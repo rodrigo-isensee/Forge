@@ -3,40 +3,35 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-contador-develop-atual
-commit: c82fac2c2cfc774255550f58ddfcc6af76e67b57
+commit: 4ef246e06962dac3df8757fde7c80033cb5f41ef
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-28
 ---
-# QA: contador pela develop do GitHub (v048 E14.1, cartão E14.4)
+# QA: contador pela develop do GitHub, delta da volta 1 (c82fac2c..4ef246e0)
 
-Domínio do QA aprovado no head c82fac2c. CI do PR #973 ainda pendente quando li (bateria, catraca, instalação em `pending`): a linha `- ci:` não pôde ser gravada e o `forge-check pr` recusa o aprovado até o CI do `Revisar-sha` fechar verde; o tech-lead confere antes do merge (PARECER-LE-O-CI).
+Domínio do QA aprovado no head 4ef246e0. Meu A1 da rodada anterior (corte de 160 sem teste) está resolvido; nenhum achado novo.
+- ci: 4ef246e06962dac3df8757fde7c80033cb5f41ef verde
 
-## Achados
-- A1 (recomendado) bin/forge_estado.py:166 · o corte do motivo foi de 120 para 160 caracteres e nenhum teste o guarda: trocar `[:160]` por `[:120]` mantém os 25 testes de test_forge_status_estado verdes (mutante vivo, rodado à mão). Pôr no teste do motivo uma mensagem maior que 120.
+## Resolução do achado anterior
+- A1 (corte 160): `Contador.test_motivo_longo_do_fetch_chega_ate_o_passe_ref` falha com `[:120]` (M14 morreu).
 
 ## Critério → teste → resultado
-O pedido não traz `CA-n`; as obrigações vêm do brief (E14.1).
-| Obrigação | Teste | Fronteira protegida | Resultado |
+| Obrigação do delta | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Sem --ref lê a develop do origin, mesmo com origin/develop local velha, e diz de onde leu | DevelopDoOrigin.test_origin_develop_atrasada_conta_pela_do_origin | ref local atrasada (1 contra 3) | passou; vermelho na base |
-| Commit já presente não busca nada | DevelopDoOrigin.test_commit_ja_presente_conta_sem_fetch | ref local intacta | passou; vermelho |
-| Origin ilegível ou sem develop: falha clara, sem número, com saída por --ref | test_origin_ilegivel_e_erro_claro, test_origin_sem_develop_e_erro_claro | rc 2, stdout vazio | passou; vermelho |
-| Fetch que falha: erro com o sha do origin | test_fetch_que_falha_e_erro_claro | commit ausente | passou; vermelho |
-| Sem origin: develop local, ou erro sem develop | test_sem_origin_nem_develop_e_erro, LinhaDaVersao (valores trocados) | sem remoto | passou; vermelho |
-| Com --ref a linha não muda | LinhaDaVersao.test_com_ref_nao_diz_a_fonte | formato antigo | passou; não prova na base (comportamento preservado, esperado) |
-| Status mostra o motivo do contador e o teto do tempo | Contador.test_falha_do_contador_chega_com_o_motivo, test_contador_lento_nao_verificavel | timeout | passou; o primeiro não prova na base (ver A1) |
-
-Valores esperados trocados nos testes antigos: conferi um a um no diff; só ganharam o sufixo ` (develop local, sem origin)`, sem afrouxar asserção (sete deles caem na base, provados).
+| A1 do review: remoto bare do teste sem manutenção | DevelopDoOrigin.setUp (`remoto_sem_manutencao`) | n/a | suíte dos dois módulos: 61 testes, OK |
+| A1 da segurança S1: só a linha refs/heads/develop exata vale | test_ramo_que_termina_em_refs_heads_develop_nao_e_a_develop | isca `a/refs/heads/develop` listada antes (cauda) | passou; M12 morreu |
+| S2: sem a linha exata, rc 2 sem número | test_so_a_isca_sem_a_develop_e_erro_claro | origin só com a isca | passou; M13 morreu |
+| A2 review/A1 QA: corte do motivo em 160 | Contador.test_motivo_longo_do_fetch_chega_ate_o_passe_ref | motivo > 120 | passou; M14 morreu |
+| A3 review: docstring e índice | leitura do diff (docstring diz que lê a rede e pode buscar; indice-forge.md com a mesma linha) | n/a | conferido |
 
 ## Cenários e resultado real
-- `python3 -m unittest tests.test_forge_contador tests.test_forge_status_estado`: 58 testes, OK.
-- `bin/forge-testes --vermelho 9479650b4b822b68656adaf20a714cf66e416ed7 --modulos test_forge_contador,test_forge_status_estado`: `vermelho: base=9479650b4b82 head=c82fac2c2cfc`; `test_origin_develop_atrasada_conta_pela_do_origin · H=ok · B=falha · prova (asserção)`; 18 provam por asserção, 40 não provam (herdados); os seis de DevelopDoOrigin provam.
-- `bin/forge-mutante --cobertura --base 9479650b…`: toda condição mudada de forge-contador coberta (linhas 31, 36, 37, 44, 151, 154); as três specs antigas editadas conferem com a fonte nova.
-- `bin/forge-mutante tests/mutantes/v048-contador-develop-atual.json tests/mutantes/v048-contador-develop-atual-2.json --processos 3`: `pedido=v048-contador-develop-atual rev=c82fac2c2cfc`; M1 a M11 todos `morreu` (11 de 11).
-- Mutante extra à mão: `[:160]` para `[:120]` em forge_estado.py sobrevive (A1).
-- Sem E2E nem acessibilidade: ferramenta de linha de comando, sem tela.
+- `python3 -m unittest tests.test_forge_contador tests.test_forge_status_estado`: 61 testes, OK.
+- `bin/forge-testes --vermelho c82fac2c --modulos test_forge_contador,test_forge_status_estado`: contagem: não prova (passa na base)=59; prova (asserção)=2 (S1 e S2 caem na base; o teste do corte de 160 passa na base porque o corte já estava lá, e é provado por M14, que o derruba com [:120]).
+- `bin/forge-mutante tests/mutantes/v048-contador-develop-atual-2.json --base c82fac2c`: `base=c82fac2c2cfc mb=c82fac2c2cfc rev=4ef246e06962`; M9 a M14 todos `morreu`.
+- `bin/forge-mutante` das duas specs, `--processos 3`: `rev=4ef246e06962`; M1 a M14 todos `morreu` (14 de 14).
+- Sem E2E nem acessibilidade: ferramenta de linha de comando.
