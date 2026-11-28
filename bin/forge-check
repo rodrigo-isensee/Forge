@@ -1783,6 +1783,12 @@ def etapas_dos_briefs_da_branch(raiz, branch):
     return ids
 
 
+def escolha_dos_briefs(etapas):
+    """CONFERENCIA-DOIS-PEDIDOS (uma fonte só do `pedido_da_conferencia` e do `parecer pedido`): dos pedidos dos briefs da branch
+    ({pedido: etapas}), com dois ou mais, os que têm brief de `Etapa: codigo` (a entrega é dele, os outros só mandaram portão)."""
+    return {i for i, e in etapas.items() if "codigo" in e} if len(etapas) > 1 else set(etapas)
+
+
 def pedido_da_conferencia(raiz, pedido, branch):
     """E7 (TEMPO-B2): (caminho, texto, problema) do pedido do `forge-check pr`: o `docs/pedidos/<pedido>.md` das raízes (`caminho_do_pedido`)
     ou, no slug da branch do Forge, o `Pedido:` único dos briefs (`docs/briefs/` das raízes) cuja `Branch:` é a da ref, sem o sufixo `-REV`
@@ -1794,7 +1800,7 @@ def pedido_da_conferencia(raiz, pedido, branch):
         caminho = None
     if caminho is None or not arquivo_existe(caminho):
         etapas = etapas_dos_briefs_da_branch(raiz, branch) if branch else {}
-        ids = {i for i, e in etapas.items() if "codigo" in e} if len(etapas) > 1 else set(etapas)  # CONFERENCIA-DOIS-PEDIDOS
+        ids = escolha_dos_briefs(etapas)
         if len(ids) != 1 and etapas:  # dois pedidos e não um só com brief de codigo: ambíguo, falha fechada
             return None, None, f"os briefs da branch {nome_seguro(branch)} citam mais de um pedido ({', '.join(sorted(map(nome_seguro, etapas)))})"
         if not ids:
@@ -2210,7 +2216,7 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
         ausente(f"{pasta}: {tipo}: sem o status {contexto} no PR da branch {nome_seguro(branch)} para o pedido `{pedido}`; "
                 f"fora da lista fechada, o parecer em arquivo não vale (M20.1) ({rid})")
         return []
-    veredito, url, origem = publicados[1][tipo]
+    veredito, url, origem = publicados[1][tipo][:3]
     if veredito is None:
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
     campo, motivo = veredito_do_parecer(raiz, pedido, {"parecer": veredito, "commit": origem}, tipo, ref, base, ()) or (None, None)
@@ -4064,9 +4070,21 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
           file=sys.stderr)
     if estado != "success":
         return 1
-    print("\n".join([f"Parecer: {t} {publicados[1][t][0]} {publicados[1][t][1]} origem {publicados[1][t][2]}" for t in exigidos]
+    print("\n".join([linha_parecer(pareceres, t, *publicados[1][t]) for t in exigidos]
                     or [f"Parecer: nenhum exigido em {head}"]))
     return 0
+
+
+def linha_parecer(pareceres, tipo, veredito, url, origem, sha256):
+    """M15.1: `Parecer: <contexto> <estado> <sha40> sha256 <64> <url>`, só do resultado da leitura (`vigentes`)."""
+    return f"Parecer: {pareceres.CONTEXTOS[tipo]} {pareceres.ESTADOS[veredito]} {origem} sha256 {sha256} {url}"
+
+
+def linha_parecer_valida(pareceres, linha):
+    """M15.1 e M16.1: a linha na forma exata de `linha_parecer` (estado `success`, URL de comentário) ou a do PR sem exigidos."""
+    m = re.fullmatch(rf"Parecer: (?:{'|'.join(map(re.escape, pareceres.CONTEXTOS.values()))}) success [0-9a-f]{{40}} sha256 "
+                     r"[0-9a-f]{64} (\S+)|Parecer: nenhum exigido em [0-9a-f]{40}", linha)
+    return bool(m) and (m[1] is None or bool(pareceres.URL_DO_COMENTARIO.fullmatch(m[1])))
 
 
 def cmd_parecer_pedido(raiz, branch):
@@ -4074,7 +4092,7 @@ def cmd_parecer_pedido(raiz, branch):
     o único com brief de `Etapa: codigo`, como CONFERENCIA-DOIS-PEDIDOS), nunca o parecer nem o comentário que se confere; nenhum
     ou ambíguo: rc 1, nada no stdout."""
     etapas = etapas_dos_briefs_da_branch(raiz, branch)
-    ids = {i for i, e in etapas.items() if "codigo" in e} if len(etapas) > 1 else set(etapas)
+    ids = escolha_dos_briefs(etapas)
     if len(ids) != 1:
         print(f"parecer pedido: {len(etapas)} pedido(s) nos briefs da branch {nome_seguro(branch)}, nenhum escolhido (C0-3)", file=sys.stderr)
         return 1
@@ -11758,9 +11776,9 @@ def squashes_sem_parecer(raiz, develop):
     if cod or not criados:
         return None if cod else []
     cod, saida = git(raiz, "log", "--first-parent", "--format=%H%x00%B%x1e", f"{criados.split()[-1]}..{develop}")
-    registros = [r.strip("\n").partition("\x00") for r in saida.split("\x1e")]
+    registros, pareceres = [r.strip("\n").partition("\x00") for r in saida.split("\x1e")], modulo_do_bin("forge_pareceres")
     return None if cod else [sha for sha, _, msg in registros if sha and not any(
-        linha.startswith("Parecer: ") for linha in msg.strip().split("\n\n")[-1].splitlines())]
+        linha_parecer_valida(pareceres, linha) for linha in msg.strip().split("\n\n")[-1].splitlines())]
 
 
 def aviso_de_squash_sem_parecer(raiz, develop):

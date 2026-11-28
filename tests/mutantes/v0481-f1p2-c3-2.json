@@ -25,20 +25,20 @@
     },
     {
       "id": "C3-M11",
-      "guarda": "C0-3: com dois pedidos, só o do brief de codigo",
+      "guarda": "C0-3 e CONFERENCIA-DOIS-PEDIDOS: com dois pedidos, só o do brief de codigo",
       "arquivo": "bin/forge-check",
-      "de": "if \"codigo\" in e} if len(etapas) > 1 else set(etapas)\n    if len(ids) != 1:",
-      "para": "if \"codigo\" in e} if False else set(etapas)\n    if len(ids) != 1:",
+      "de": "return {i for i, e in etapas.items() if \"codigo\" in e} if len(etapas) > 1 else set(etapas)",
+      "para": "return {i for i, e in etapas.items() if \"codigo\" in e} if False else set(etapas)",
       "testes": [
         "tests.test_forge_pareceres.PedidoDaBranch.test_dois_pedidos_vale_o_do_codigo"
       ]
     },
     {
       "id": "C3-M12",
-      "guarda": "C0-3: o pedido do brief de codigo, não o de portão",
+      "guarda": "C0-3 e CONFERENCIA-DOIS-PEDIDOS: o pedido do brief de codigo, não o de portão",
       "arquivo": "bin/forge-check",
-      "de": "if \"codigo\" in e} if len(etapas) > 1 else set(etapas)\n    if len(ids) != 1:\n        print(f\"parecer pedido:",
-      "para": "if \"codigo\" not in e} if len(etapas) > 1 else set(etapas)\n    if len(ids) != 1:\n        print(f\"parecer pedido:",
+      "de": "return {i for i, e in etapas.items() if \"codigo\" in e} if len(etapas) > 1 else set(etapas)",
+      "para": "return {i for i, e in etapas.items() if \"codigo\" not in e} if len(etapas) > 1 else set(etapas)",
       "testes": [
         "tests.test_forge_pareceres.PedidoDaBranch.test_dois_pedidos_vale_o_do_codigo"
       ]

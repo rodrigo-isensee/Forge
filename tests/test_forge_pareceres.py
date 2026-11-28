@@ -611,6 +611,11 @@ class Vigentes(GhFalso):
         return sha, self.publicado(id_=600 + segundo, sha=sha, **kw) | {"created_at": f"2026-11-27T10:00:{segundo:02d}Z",
                                                                          "id": segundo}
 
+    def hash_do_comentario(self, id_):
+        """M15.1: o sha256 do corpo do comentário no GitHub falso, calculado aqui, não lido da descrição do status."""
+        corpo = self.estado()["comentarios"][str(id_)]["body"]
+        return hashlib.sha256(fp().normalizar(corpo).encode()).hexdigest()
+
     def vigentes(self, *publicados, pr=7):
         por_commit = {}
         for sha, s in sorted(publicados, key=lambda x: -x[1]["id"]):
@@ -621,11 +626,11 @@ class Vigentes(GhFalso):
     def test_c14_aprovado_herdado_traz_a_origem(self):
         """A origem é o commit do status, não o head nem um intermediário: o domínio se mede dela (C2b)."""
         lido = self.vigentes(self.em(self.a, 1))
-        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a)})
+        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a, self.hash_do_comentario(601))})
 
     def test_c13_failure_mais_novo_barra_success_antigo(self):
         lido = self.vigentes(self.em(self.a, 1), self.em(self.b, 2, state="failure", veredito="reprovado"))
-        self.assertEqual(lido["review"][:1] + lido["review"][2:], ("reprovado", self.b))
+        self.assertEqual(lido["review"], ("reprovado", self.URL.format(602), self.b, self.hash_do_comentario(602)))
 
     def test_mais_novo_pelo_tempo_nao_pelo_commit(self):
         lido = self.vigentes(self.em(self.b, 1, state="failure", veredito="reprovado"), self.em(self.a, 2))
@@ -649,7 +654,7 @@ class Vigentes(GhFalso):
     def test_c13_origem_fora_da_historia_do_head(self):
         self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": self.a}, {"oid": self.c}, {"oid": self.b}]})
         lido = self.vigentes(self.em(self.c, 1))
-        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c))
+        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c, None))
 
     def test_c0_2_origem_ausente_na_copia_falha_fechada(self):
         fora = "d" * 40
@@ -1165,6 +1170,7 @@ class ListaFechada(unittest.TestCase):
 # linhas depois da virada (M15.2, M16.1).
 class Agregar(GhFalso):
     URL, publicado, registrar, em, commit = Ler.URL, Ler.publicado, Ler.registrar, Vigentes.em, Vigentes.commit
+    hash_do_comentario = Vigentes.hash_do_comentario
 
     def setUp(self):
         super().setUp()
@@ -1208,10 +1214,10 @@ class Agregar(GhFalso):
         self.assertIn("PR da lista fechada, vale o arquivo; nada gravado", erro)
 
     def test_aprovado_vigente_grava_success_e_imprime_as_linhas(self):
-        """M15.1: a linha traz tipo, veredito, o comentário e a origem do status, lidos de `vigentes`."""
+        """M15.1: `Parecer: <contexto> <estado> <sha40> sha256 <64> <url>`, com a origem do status e o sha256 do comentário."""
         rc, saida, _ = self.agregar(self.b, frozenset(), self.em(self.a, 1))
         self.assertEqual(rc, 0)
-        self.assertEqual(saida, f"Parecer: review aprovado {self.URL.format(601)} origem {self.a}\n")
+        self.assertEqual(saida, f"Parecer: parecer-review success {self.a} sha256 {self.hash_do_comentario(601)} {self.URL.format(601)}\n")
         self.assertEqual(self.agregados(), [("success", "todos os exigidos")])
         self.assertIn(f"/statuses/{self.b}", self.gravou_status()[0][3])  # no head do PR, não na origem
 
@@ -1356,11 +1362,23 @@ class SquashSemParecer(unittest.TestCase):
 
     def test_depois_da_virada_so_o_bloco_final_vale(self):
         self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
-        bom = self.commitar("feat: com as linhas (#2)\n\ncorpo do PR\n\nParecer: review aprovado https://x origem " + "a" * 40)
-        meio = self.commitar("feat: linha no meio (#3)\n\nParecer: review aprovado https://x\n\nresto do corpo")
+        linha = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/2#issuecomment-9"
+        bom = self.commitar(f"feat: com as linhas (#2)\n\ncorpo do PR\n\n{linha}")
+        meio = self.commitar(f"feat: linha no meio (#3)\n\n{linha}\n\nresto do corpo")
         nenhum = self.commitar("feat: sem as linhas (#4)\n\ncorpo")
-        self.assertNotIn(bom, self.sem())
+        dependabot = self.commitar(f"build: dependabot (#5)\n\nParecer: nenhum exigido em {'c' * 40}")
         self.assertEqual(self.sem(), [nenhum, meio])
+        self.assertNotIn(bom, self.sem()), self.assertNotIn(dependabot, self.sem())
+
+    def test_m16_1_so_a_forma_exata_vale(self):
+        """Segurança A2 (T16): fora da forma do M15.1 no bloco final (a linha solta do corpo do autor), o squash é acusado."""
+        self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
+        boa = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/2#issuecomment-9"
+        for forjada in ("Parecer: review aprovado https://x origem " + "a" * 40, boa.replace("success", "failure"),
+                        boa.replace("parecer-review", "parecer-outro"), boa.replace("b" * 64, "b" * 12),
+                        boa.replace("#issuecomment-9", "#x"), boa + " resto", "Parecer: nenhum exigido em abc"):
+            with self.subTest(forjada=forjada):
+                self.assertIn(self.commitar(f"feat: forjada (#6)\n\n{forjada}"), self.sem())
 
     def test_develop_ausente_nada_e_git_que_falha_none(self):
         self.assertEqual(fc().squashes_sem_parecer(self.tmp, "origin/develop"), [])

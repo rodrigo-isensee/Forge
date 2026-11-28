@@ -6,8 +6,8 @@
       "id": "C3-M16",
       "guarda": "M16.1: só o bloco final da mensagem conta",
       "arquivo": "bin/forge-check",
-      "de": "linha.startswith(\"Parecer: \") for linha in msg.strip().split(\"\\n\\n\")[-1].splitlines())]",
-      "para": "linha.startswith(\"Parecer: \") for linha in msg.splitlines())]",
+      "de": "linha_parecer_valida(pareceres, linha) for linha in msg.strip().split(\"\\n\\n\")[-1].splitlines())]",
+      "para": "linha_parecer_valida(pareceres, linha) for linha in msg.splitlines())]",
       "testes": [
         "tests.test_forge_pareceres.SquashSemParecer.test_depois_da_virada_so_o_bloco_final_vale"
       ]

@@ -20,7 +20,7 @@ echo "forge-check $*" >> "$REGISTRO"
 if [ "$1 $2" = "parecer agregar" ]; then cat "$ESTADO/agregar" 2>/dev/null; exit "$(cat "$ESTADO/agregar_rc" 2>/dev/null || echo 0)"; fi
 exit "${CHECK_RC:-0}"
 '''
-LINHAS = "Parecer: review aprovado https://github.com/o/r/pull/7#issuecomment-1 origem " + "a" * 40
+LINHAS = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/7#issuecomment-1"
 
 
 class FecharAgregado(unittest.TestCase):
@@ -66,6 +66,16 @@ class FecharAgregado(unittest.TestCase):
         self.assertIn("forge-check parecer agregar p1 --ref refs/heads/melhoria/x --base origin/develop --branch melhoria/x",
                       self.chamadas())
         self.assertIn(f"--body Objetivo do PR.\n\n{LINHAS}\n", self.merge())
+
+    def test_m16_1_linha_parecer_do_corpo_do_autor_sai(self):
+        """Segurança A2 (T16): a linha `Parecer: ` forjada no corpo do PR não chega ao squash; o resto do corpo fica."""
+        self.com_a_lista()
+        (self.estado / "agregar").write_text(LINHAS + "\n")
+        (self.estado / "corpo").write_text(f"Objetivo do PR.\n{LINHAS.replace('a' * 40, 'f' * 40)}\nFim.\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(f"--body Objetivo do PR.\nFim.\n\n{LINHAS}\n", self.merge())
+        self.assertNotIn("f" * 40, self.merge())
 
     def test_com_a_lista_e_nenhuma_linha_o_merge_segue_sem_body(self):
         self.com_a_lista()

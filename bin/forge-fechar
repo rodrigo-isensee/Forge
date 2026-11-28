@@ -1916,7 +1916,8 @@ if [ "$ja_mesclado" = 0 ]; then
       || die "parou no passo 3b: o agregado pareceres não ficou success (forge-check parecer agregar); nada foi mesclado"
     if [ -n "$linhas_parecer" ]; then
       corpo_pr="$(ler "$gh" pr view "$pr_n" --json body --jq .body)" || die "parou no passo 3b: não consegui ler o corpo do PR para a mensagem do merge"
-      corpo_do_merge=(--body "$corpo_pr"$'\n\n'"$linhas_parecer")
+      # M16.1: a linha `Parecer: ` do corpo do autor sai; só as da leitura fecham a mensagem
+      corpo_do_merge=(--body "$(printf '%s\n' "$corpo_pr" | sed '/^Parecer: /d')"$'\n\n'"$linhas_parecer")
     fi
   fi
   ler_exigidos_do_destino
