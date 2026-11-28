@@ -68,7 +68,7 @@
    "guarda": "E13.6: linha que nao e par nao vira par (condicao)",
    "arquivo": "scripts/validar-yaml-workflow.py",
    "de": "if not par:",
-   "para": "if par:",
+   "para": "if not par or resto:",
    "testes": [
     "tests.test_validar_yaml_workflow.ValidarYaml.test_defeito_depois_de_linha_sem_par_continua_sendo_achado"
    ]
