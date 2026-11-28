@@ -3,41 +3,35 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-validar-yaml-workflow
-commit: d7a8c8f9e4508668b497477e1283b08ae0322fb5
-parecer: reprovado
-escopo: completo
+commit: 8bf54d3793253f733dcac2c1cfe236db9a95c01d
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-28
 ---
-# QA: validador de YAML dos workflows (E13.6, revisão E13.18)
+# QA: validador de YAML dos workflows (E13.6, revisão E13.18; delta da volta 3, E13.60)
 
-## Achados
-- A1 (bloqueante) scripts/validar-yaml-workflow.py:44 · mutante sobrevivente (Q10, escrito pelo QA): trocar o `continue` de `if not par:` por `break` passa nos 13 testes; linha sem par (item `- v1`) passaria a calar o resto do arquivo. Falta teste com defeito depois de linha sem par. M10 morre por erro, não por asserção
-- A2 (recomendado) tests/mutantes/v048-validar-yaml-workflow.json:12 · M2, M10 e M11 morrem por erro do teste (`if False:` deixa `mapas[col]` sem chave; `.strip()` em None). Troque por mutantes semânticos: Q2 (`- {chave}`) e Q11 (`or "x:"`) morrem por asserção; M10 só com `break` e o teste de A1
-- A3 (recomendado) tests/test_validar_yaml_workflow.py:12 · o teste carrega o script no import; na base sem o script o módulo cai com FileNotFoundError e `forge-testes --vermelho` sai "sem veredito". Vermelho feito à mão (abaixo); carregar o script dentro de `setUpModule` daria veredito
+- ci: 8bf54d3793253f733dcac2c1cfe236db9a95c01d verde via 9d2c3e52217474cb0233106830339b96e482668d (diff dele só em docs/reviews/; `gh pr checks`: tudo pass fora `bateria (pareceres)`, `bateria` e `catraca`)
 
-## Critério → teste → resultado
-Sem especificação de UX nem contrato de API: a obrigação é a ordem do dono E13.6 (VALIDAR-YAML-DO-WORKFLOW) e o brief.
-| Critério | Teste | Fronteira protegida | Resultado |
+## Revalidação dos meus achados
+- A1 (Q10, `continue` por `break` na linha sem par): fechado; sob o mutante, 2 testes falham (asserção).
+- A2 (M2, M10, M11 morriam por erro): fechado; `forge-mutante` da spec principal, rev 8bf54d379325: M1 a M10, M12, M13 e M15 a M18 `morreu`, nenhuma linha `(erro)`; M11 e M14 saíram da spec.
+- A3 (vermelho sem veredito): fechado; carga em `setUpModule`. `bin/forge-testes --vermelho a19718532c83 --modulos test_validar_yaml_workflow` sai 0: `base=a19718532c83 head=8bf54d379325`, os 21 testes `H=ok · B=erro · prova (API ausente)`.
+
+## Delta 418faf58..8bf54d37
+| Mudança | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| `: ` em valor simples recusado (#929) | test_dois_pontos_sem_aspas_no_valor_e_recusado | valor com `: ` no meio | passou |
-| valor terminado em `:` recusado | test_valor_terminado_em_dois_pontos_e_recusado | `:` no fim | passou |
-| tabulação recusada | test_tabulacao_na_indentacao_e_recusada | tab na indentação | passou |
-| chave repetida no mapa recusada | test_chave_repetida_no_mesmo_mapa_e_recusada | duplicata vizinha | passou |
-| mesma chave em itens de lista passa | test_mesma_chave_em_itens_diferentes_passa | item novo limpa o mapa | passou |
-| bloco, comentário e linha em branco não conferidos | test_corpo_de_bloco_nao_e_conferido, test_comentario_com_dois_pontos_nao_e_conferido, test_linha_em_branco_dentro_do_bloco_nao_encerra_o_corpo | corpo do bloco, `#` | passou |
-| workflows do repositório passam | test_workflows_do_repositorio_passam | rc 0, saída vazia | passou |
-| CLI: rc 1 com arquivo:linha; rc 2 ilegível | test_cli_sai_1_com_defeito_e_nomeia_arquivo_e_linha, test_arquivo_ilegivel_sai_2 | rc 1 e 2 | passou |
-| linha sem par não interrompe a conferência | nenhum | linha sem par antes de um defeito | sem teste (A1) |
+| laço dos itens por índice, linear (S4) | test_itens_repetidos_em_linha_longa_sao_lineares (64k, 128k, 256k repetições, teto 0,5 s) | máximo (256 mil itens) | passou; spec -b M4 (`resto = resto[i:]` dentro do laço) morre |
+| `.github` ou `.github/workflows` como symlink: rc 2, sem ecoar | test_pasta_de_workflows_ou_github_como_link_sai_2 | symlink nas duas pastas; conteúdo do alvo fora do repo não vaza | passou; spec -b M3 (`if False:`) morre |
+| subprocessos com `-I` e env mínimo | `_rodar` usado em todos os testes de CLI | n/a | passou |
+| módulo carregado em `setUpModule` | vermelho acima | base sem o script | passou |
+| chave sem valor (`or ""`) | test_workflow_bom_passa; spec -b M1 `or "x:"` | valor vazio | morre por asserção |
 
 ## Cenários e resultado real
-- Local: `python3 -m unittest tests.test_validar_yaml_workflow` = 13 testes OK.
-- Vermelho (manual, base a1971853 mais só o teste novo): `FileNotFoundError: .../scripts/validar-yaml-workflow.py` na carga do módulo; os 13 não rodam. `bin/forge-testes --vermelho a19718532c83 --modulos test_validar_yaml_workflow` deu `sem veredito (prazo, sinal ou executor sem registro em B)` (A3).
-- Mutantes declarados (`bin/forge-mutante tests/mutantes/v048-validar-yaml-workflow.json`, rev d7a8c8f9e450): M1 a M14 todos `morreu`; M2, M10 e M11 com `(erro) o teste declarado deu erro sob o mutante e passa sem ele` (A2).
-- Mutantes do QA (spec fora do repositório): Q2 `morreu` (asserção); Q11 `morreu` (asserção); Q10 `sobreviveu` (A1).
-- Caso do #929 sobre o ci.yml atual: `name:` do passo da linha 64 com ` (nota: sem aspas)` acrescentado dá `ci-ruim.yml:64: valor simples com ...`, rc 1; o ci.yml e o diario.yml reais, rc 0, e as versões históricas de 2bdf1a2e a 502c235b do ci.yml também. Os commits do #929 com o defeito original não estão no histórico (squash), então o caso é o reproduzido por injeção.
-- Sondas sem defeito falso: URL, `12:30`, aspas multilinha, escalar multilinha, CRLF, itens de lista repetidos. Fora do subconjunto declarado na docstring: chave citada repetida, âncora, `[x: y]`.
-- CI do head (`gh pr checks`, lido na hora): bateria (pareceres), (passos), (python 3.14), (verificações longas), catraca e catraca (conferência) em pass; suítes 1 a 5 de 5 ainda pending. Sem a linha `ci:` até concluírem; a volta a grava.
+- Local: `python3 -m unittest tests.test_validar_yaml_workflow` = 21 testes OK.
+- Mutantes, uma chamada por spec (as duas juntas, o `forge-mutante` recusa: pedidos diferentes): `v048-validar-yaml-workflow.json` rev 8bf54d379325, 16 mutantes, todos `morreu`, rc 0; `v048-validar-yaml-workflow-b.json` rev 8bf54d379325, M1 a M4 (os M19 e M20 do brief) `morreu`, rc 0. Nenhum por erro.
+- Mutante meu, `continue` por `break` na linha 50: 2 testes falham.
+- A spec -b termina sem quebra de linha final (cosmético, sem efeito).
