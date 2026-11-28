@@ -7,7 +7,7 @@
    "guarda": "E13.6: chave sem valor",
    "arquivo": "scripts/validar-yaml-workflow.py",
    "de": "(par.group(2) or \"\")",
-   "para": "(par.group(2))",
+   "para": "(par.group(2) or \"x:\")",
    "testes": [
     "tests.test_validar_yaml_workflow.ValidarYaml.test_workflow_bom_passa"
    ]

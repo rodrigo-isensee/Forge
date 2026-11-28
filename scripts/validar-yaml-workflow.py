@@ -35,11 +35,13 @@ def validar(texto):
         if "\t" in bruta[:indent]:
             erros.append((n, "tabulação na indentação (o YAML só aceita espaços)"))
             continue
-        col, itens = indent, False
-        while resto.startswith("- "):
-            itens = True
-            col += len(resto) - len(resto[1:].lstrip())
-            resto = resto[1:].lstrip()
+        col, itens, i = indent, False, 0
+        while resto.startswith("- ", i):  # por índice: sem copiar o resto da linha a cada item (S4)
+            itens, j = True, i + 1
+            while j < len(resto) and resto[j] in " \t":
+                j += 1
+            col, i = col + j - i, j
+        resto = resto[i:]
         resto = re.sub(r"\s#.*$", "", resto).rstrip()
         for k in [k for k in mapas if k > col or (itens and k >= col)]:
             del mapas[k]
@@ -61,7 +63,11 @@ def main(argv):
     if argv:
         arquivos = [Path(a) for a in argv]
     else:
-        pasta = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+        raiz = Path(__file__).resolve().parent.parent
+        pasta = raiz / ".github" / "workflows"
+        if os.path.islink(raiz / ".github") or os.path.islink(pasta):
+            print(f"{pasta}: pasta de workflows ou .github é link; recusado", file=sys.stderr)
+            return 2
         arquivos = sorted([*pasta.glob("*.yml"), *pasta.glob("*.yaml")])
     if not arquivos:
         print("nenhum workflow para validar (sem .github/workflows/*.yml?)", file=sys.stderr)

@@ -12,9 +12,15 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "validar-yaml-workflow.py"
-spec = importlib.util.spec_from_file_location("validar_yaml_workflow", SCRIPT)
-vyw = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(vyw)
+vyw = None
+
+
+def setUpModule():
+    """Carrega o script aqui (e não no import): sem ele na base, o teste falha com veredito, não cai no import."""
+    global vyw
+    spec = importlib.util.spec_from_file_location("validar_yaml_workflow", SCRIPT)
+    vyw = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vyw)
 
 BOM = """name: x
 on:
@@ -36,6 +42,12 @@ jobs:
         with:
           chave: 'it''s: ok'
 """
+
+
+def _rodar(script, *args, cwd=None):
+    """Roda o script isolado (-I) e com ambiente mínimo."""
+    return subprocess.run([sys.executable, "-I", str(script), *args], capture_output=True, text=True, timeout=20,
+                          cwd=cwd, env={"PATH": "/usr/bin:/bin"})
 
 
 def defeitos(texto):
@@ -80,19 +92,19 @@ class ValidarYaml(unittest.TestCase):
         self.assertEqual(defeitos("run: >-\n  a: b: c\n\tz\nnext: 1\n"), [])
 
     def test_workflows_do_repositorio_passam(self):
-        r = subprocess.run([sys.executable, str(SCRIPT)], cwd=RAIZ, capture_output=True, text=True)
+        r = _rodar(SCRIPT, cwd=RAIZ)
         self.assertEqual((r.returncode, r.stdout), (0, ""))
 
     def test_cli_sai_1_com_defeito_e_nomeia_arquivo_e_linha(self):
         with tempfile.TemporaryDirectory() as d:
             arq = Path(d) / "w.yml"
             arq.write_text("jobs:\n  a:\n    name: x: y\n", encoding="utf-8")
-            r = subprocess.run([sys.executable, str(SCRIPT), str(arq)], capture_output=True, text=True)
+            r = _rodar(SCRIPT, str(arq))
         self.assertEqual(r.returncode, 1)
         self.assertIn("w.yml:3:", r.stdout)
 
     def test_arquivo_ilegivel_sai_2(self):
-        r = subprocess.run([sys.executable, str(SCRIPT), "/nao/existe.yml"], capture_output=True, text=True)
+        r = _rodar(SCRIPT, "/nao/existe.yml")
         self.assertEqual(r.returncode, 2)
 
     def _arvore(self, d):
@@ -103,20 +115,36 @@ class ValidarYaml(unittest.TestCase):
         wf.mkdir(parents=True)
         return Path(d) / "scripts" / SCRIPT.name, wf
 
-    def _rodar(self, script, *args):
-        return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, timeout=20)
-
     def test_linha_longa_de_espacos_e_linear(self):
         for n in (10000, 20000, 40000):
             t = time.perf_counter()
             vyw.validar("a: x" + " " * n + "y\n")
             self.assertLess(time.perf_counter() - t, 0.05, n)
 
+    def test_itens_repetidos_em_linha_longa_sao_lineares(self):
+        for n in (64000, 128000, 256000):
+            t = time.perf_counter()
+            vyw.validar("- " * n + "a: b\n")
+            self.assertLess(time.perf_counter() - t, 0.5, n)
+
+    def test_pasta_de_workflows_ou_github_como_link_sai_2(self):
+        for alvo in ("workflows", ".github"):
+            with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as fora:
+                script, wf = self._arvore(d)
+                (Path(fora) / "x.yml").write_text("segredo: token: XYZ-fora-do-repo\n", encoding="utf-8")
+                alvo_real = Path(d) / ".github" / alvo if alvo == "workflows" else Path(d) / ".github"
+                shutil.rmtree(alvo_real)
+                os.symlink(fora, alvo_real)
+                r = _rodar(script)
+            self.assertEqual(r.returncode, 2, alvo)
+            self.assertIn("é link", r.stderr)
+            self.assertNotIn("XYZ-fora-do-repo", r.stdout + r.stderr)
+
     def test_link_para_arquivo_especial_sai_2(self):
         with tempfile.TemporaryDirectory() as d:
             script, wf = self._arvore(d)
             os.symlink("/dev/zero", wf / "zero.yml")
-            r = self._rodar(script)
+            r = _rodar(script)
         self.assertEqual(r.returncode, 2)
         self.assertIn("não é arquivo regular", r.stderr)
 
@@ -125,7 +153,7 @@ class ValidarYaml(unittest.TestCase):
             script, wf = self._arvore(d)
             (Path(fora) / "fora.txt").write_text("segredo: token: XYZ-fora-do-repo\n", encoding="utf-8")
             os.symlink(Path(fora) / "fora.txt", wf / "link.yml")
-            r = self._rodar(script)
+            r = _rodar(script)
         self.assertEqual(r.returncode, 2)
         self.assertNotIn("XYZ-fora-do-repo", r.stdout + r.stderr)
 
@@ -133,16 +161,16 @@ class ValidarYaml(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             arq = Path(d) / "grande.yml"
             arq.write_text("a: " + "x" * (1 << 20) + "\n", encoding="utf-8")
-            r = self._rodar(SCRIPT, str(arq))
+            r = _rodar(SCRIPT, str(arq))
         self.assertEqual(r.returncode, 2)
         self.assertIn("1 MiB", r.stderr)
 
     def test_sem_workflow_nenhum_sai_2(self):
         with tempfile.TemporaryDirectory() as d:
             script, _ = self._arvore(d)
-            r = self._rodar(script)
+            r = _rodar(script)
             shutil.rmtree(Path(d) / ".github")
-            r2 = self._rodar(script)
+            r2 = _rodar(script)
         self.assertEqual((r.returncode, r2.returncode), (2, 2))
         self.assertIn("nenhum workflow", r.stderr)
 
