@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_forge_contador.DevelopDoOrigin.test_so_a_isca_sem_a_develop_e_erro_claro"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "DEVELOP-DO-GITHUB: o motivo do contador no status vai até 160 caracteres (em 120 perde o passe --ref do fetch)",
+      "arquivo": "bin/forge_estado.py",
+      "de": "        raise NaoVerificavel(\" \".join((r.stderr or \"forge-contador sem saída\").split())[:160])",
+      "para": "        raise NaoVerificavel(\" \".join((r.stderr or \"forge-contador sem saída\").split())[:120])",
+      "testes": [
+        "tests.test_forge_status_estado.Contador.test_motivo_longo_do_fetch_chega_ate_o_passe_ref"
+      ]
     }
   ]
 }

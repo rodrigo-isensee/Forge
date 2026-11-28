@@ -155,6 +155,13 @@ class Contador(unittest.TestCase):
                                     "^forge-contador: não li a develop do origin; conte por uma ref local com --ref"):
             E.contador(ctx(plugin=self.plugin(corpo)), RAIZ, AGORA)
 
+    def test_motivo_longo_do_fetch_chega_ate_o_passe_ref(self):
+        # o motivo do fetch que falha passa de 120 caracteres até o `(`; o corte em 160 guarda a saída por --ref
+        corpo = ("import sys\nsys.exit('forge-contador: a develop do origin está em 0123456789ab, que falta aqui, e o "
+                 "fetch falhou; rode git fetch origin develop ou passe --ref (git fetch -q origin develop: fatal: x)')\n")
+        with self.assertRaisesRegex(E.NaoVerificavel, "rode git fetch origin develop ou passe --ref"):
+            E.contador(ctx(plugin=self.plugin(corpo)), RAIZ, AGORA)
+
 
 class Executar(unittest.TestCase):
     def test_sem_rede_as_linhas_do_gh_sao_nao_verificaveis_e_rc_0(self):
