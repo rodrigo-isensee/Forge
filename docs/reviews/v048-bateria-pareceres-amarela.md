@@ -27,7 +27,7 @@ Confere. O #948 (E47.1) só trata como espera as linhas do `cmd_pr` que casam co
 
 ## Sondas
 - S1 · hooks/novo.py commitado, parecer de QA aprovado commitado, review reprovado com `commit:` = sha desse commit só de parecer (código igual), `--modo pareceres` · espera: rc 1 (base 9479650b: rc 1) · obtido: rc 3, "espera: só falta o parecer"
-- S2 · hooks/novo.py, review reprovado com `commit: deadbeefcafe` (não existe no repositório), `--modo pareceres` · espera: rc 1 (base 9479650b: rc 1) · obtido: rc 3, "espera: só falta o parecer"
+- S2 · hooks/novo.py, review reprovado com `commit: 0000000000000000000000000000000000000000` (não existe no repositório), `--modo pareceres` · espera: rc 1 (base 9479650b: rc 1) · obtido: rc 3, "espera: só falta o parecer"
 
 ## CI
 - ci: no 9e04af04 (PR #971), as 5 partes da suíte ainda estão pendentes e a `catraca (conferência)` está vermelha (arquivo protegido, espera o rótulo). Este parecer não aprova, então não grava a linha de CI verde.
