@@ -58,6 +58,7 @@ class PareceresDaBranch(Repositorio):
         self.assertTrue(any(l.startswith("docs/reviews/pbr-a.md: commit: desatualizado") for l in antes), antes)
         self.assertEqual(self.pr(sha), [])
         self.assertEqual(self.pr(sha, base=None), [])  # sem --base: a develop, como na branch de trabalho
+        self.assertEqual(fc.branch_do_pr(self.repo, PEDIDO, None, "develop"), "melhoria/b")  # sem ref: o HEAD solto no sha
 
     def test_parecer_da_propria_branch_desatualizado_ainda_reprova(self):
         self.pareceres_de_b()
