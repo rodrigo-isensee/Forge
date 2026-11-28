@@ -14,7 +14,8 @@ data: 2026-11-28
 ---
 # QA: validador de YAML dos workflows (E13.6; delta da volta 4, E14.31)
 
-- ci: db1a7af9ad14f3ef1690a09a31cdefb21668c8c7 verde (run 46175938472: suíte 1 a 5 de 5, bateria passos, python 3.14 e verificações longas, teto de pulados, instalação e árvore já provada em pass; catraca e catraca (conferência) pass no run 46175938460; fora bateria (pareceres) e bateria)
+- ci: db1a7af9ad14f3ef1690a09a31cdefb21668c8c7 verde
+- CI lido: run 46175938472: suíte 1 a 5 de 5, bateria passos, python 3.14 e verificações longas, teto de pulados, instalação e árvore já provada em pass; catraca e catraca (conferência) pass no run 46175938460; fora bateria (pareceres) e bateria
 
 ## Delta 8bf54d37..db1a7af9 (só tests/, o script não mudou)
 | Mudança | Teste / mutante | Fronteira protegida | Resultado |
