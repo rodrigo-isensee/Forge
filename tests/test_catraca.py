@@ -4820,6 +4820,20 @@ class EsperaNaoEVermelho(Base):
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
         self.assertNotIn("sem parecer aprovado", r.stdout)
 
+    def test_qa_velho_com_defeito_de_tipo_nao_exigido_sai_1(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("qa", "reprovado")
+        self.repo.escreve("hooks/novo.py", "x = 2\n")
+        self.repo.commit()
+        sha = self.repo.git("rev-parse", "--short", "HEAD").strip()
+        self.parecer("review", commit=sha, commita=False)
+        self.parecer("revisao-seguranca", commit=sha, commita=False)
+        self.parecer("revisao-devops", "reprovado", commit=sha, commita=False)
+        self.repo.commit()
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
     def test_riscos_aceitos_sem_aceite_sem_arquivo_sensivel_sai_1(self):
         self.repo.escreve("docs/x.md", "x = 1\n")
         self.parecer("review", "riscos-aceitos")
