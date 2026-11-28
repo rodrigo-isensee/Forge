@@ -31,6 +31,26 @@
       "testes": [
         "tests.test_forge_contador.LinhaDaVersao.test_com_ref_nao_diz_a_fonte"
       ]
+    },
+    {
+      "id": "M12",
+      "guarda": "DEVELOP-DO-GITHUB: só o nome exato refs/heads/develop do ls-remote vale (a isca a/refs/heads/develop vem antes)",
+      "arquivo": "bin/forge-contador",
+      "de": "    sha = next((s for s, _, nome in (linha.partition(\"\\t\") for linha in linhas) if nome == \"refs/heads/develop\"), \"\")",
+      "para": "    sha = next((s for s, _, nome in (linha.partition(\"\\t\") for linha in linhas) if nome.endswith(\"refs/heads/develop\")), \"\")",
+      "testes": [
+        "tests.test_forge_contador.DevelopDoOrigin.test_ramo_que_termina_em_refs_heads_develop_nao_e_a_develop"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "DEVELOP-DO-GITHUB: origin só com a isca, sem a develop real, é erro sem número",
+      "arquivo": "bin/forge-contador",
+      "de": "    if not sha:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.DevelopDoOrigin.test_so_a_isca_sem_a_develop_e_erro_claro"
+      ]
     }
   ]
 }

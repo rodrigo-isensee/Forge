@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Forge: linha do contador da versão e visão do backlog para o aviso de marco. Só leitura; erro sai com 2.
+"""Forge: linha do contador da versão e visão do backlog para o aviso de marco. Lê a rede e pode buscar a develop do origin; erro sai com 2.
 REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit faltar), nunca uma origin/develop local
 velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
 README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última marca vX.Y.Z, ou "sem contagem" se não
@@ -38,9 +38,13 @@ def ref_padrao(raiz):
             return "develop", "develop local, sem origin"
         raise Erro("sem origin e sem develop; passe --ref")
     try:
-        sha = git(raiz, "ls-remote", "--exit-code", "origin", "refs/heads/develop").partition("\t")[0]
+        linhas = git(raiz, "ls-remote", "--exit-code", "origin", "refs/heads/develop").splitlines()
     except Erro as e:
         raise Erro(f"não li a develop do origin; conte por uma ref local com --ref ({e})") from e
+    # o ls-remote casa pela cauda (refs/heads/a/refs/heads/develop também): só o nome exato vale
+    sha = next((s for s, _, nome in (linha.partition("\t") for linha in linhas) if nome == "refs/heads/develop"), "")
+    if not sha:
+        raise Erro("não li a develop do origin; conte por uma ref local com --ref (o origin não tem refs/heads/develop)")
     if not existe(raiz, "cat-file", "-e", sha + "^{commit}"):
         try:
             git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", "develop")

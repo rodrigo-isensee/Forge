@@ -265,6 +265,29 @@ class DevelopDoOrigin(Base):
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn(f"a develop do origin está em {self.nova[:12]}, que falta aqui, e o fetch falhou", r.stderr)
 
+    def isca(self):
+        """Ramo órfão `a/refs/heads/develop` no origin (plugin.json 5.0.8): o ls-remote o lista antes da develop real."""
+        self.git("switch", "-q", "--orphan", "isca")
+        self.commit({".claude-plugin/plugin.json": json.dumps({"version": "5.0.8"})}, "isca")
+        self.git("push", "-q", "origin", "isca:refs/heads/a/refs/heads/develop")
+        self.git("switch", "-q", "develop")
+
+    def test_ramo_que_termina_em_refs_heads_develop_nao_e_a_develop(self):
+        # sonda S1 da revisao-seguranca (731bb09): conta pela develop real, não pela isca
+        self.isca()
+        r = self.contador()
+        self.assertEqual((r.returncode, r.stdout), (0, f"0.1.1: 3 de 20 (develop do origin em {self.nova[:12]})\n"),
+                         r.stderr)
+
+    def test_so_a_isca_sem_a_develop_e_erro_claro(self):
+        # sonda S2 da revisao-seguranca (731bb09): sem a develop real, rc=2 com o motivo e sem número
+        self.isca()
+        self.git("--git-dir", str(self.remoto), "branch", "-m", "develop", "outra")
+        r = self.contador()
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("não li a develop do origin", r.stderr)
+        self.assertIn("o origin não tem refs/heads/develop", r.stderr)
+
     def test_sem_origin_nem_develop_e_erro(self):
         self.git("remote", "remove", "origin")
         self.git("branch", "-m", "outra")
