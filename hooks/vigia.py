@@ -62,6 +62,10 @@ REGRAS_DE_CONTORNO = {"R-CONFORMIDADE", "R-MAIN"}  # só nelas o próprio alvo �
 SUBCOMANDOS_DE_ESCRITA = {"push", "merge", "rebase", "cherry-pick", "reset", "commit", "create"}
 _ESCRITA = re.compile(r"(?<![\w.-])(?:tee|cp|mv|install|ln|rm|touch|dd|truncate|sed\s+-\S*i|perl|python3?|ruby|node|"
                       r"sh|bash|zsh|eval|source)(?![\w.-])|>|<<")
+# Redireção de descritor para /dev/null (`2>/dev/null`, `> /dev/null`, `&>>/dev/null`) entre separadores do shell: descarta a
+# saída, não grava arquivo; sai do comando antes do alvo e dos verbos (HOOK-PARADA-CONTA-REDIRECAO). Colada a outra grafia
+# (`>/dev/null'x'`, `>/dev/null.x`) fica, e segue contando como escrita.
+_DESCARTE = re.compile(r"(?<![^\s;&|(])(?:\d*|&)>>?[ \t]*/dev/null(?=[\s;&|)]|$)")
 PODADOS = {".git", "node_modules"}  # nunca se desce neles
 # Gravidade: só o contorno acusa (violação); arquivo em vigor mudado pode ser o usuário ou o `forge-upgrade` (mudança).
 GRAVIDADE = {"contorno": (0, "violação(ões)"), "versao-sumiu": (0, "violação(ões)"), "erro-hook": (1, "aviso(s)"), "em-vigor": (2, "mudança(s)"), "git": (2, "mudança(s)"),
@@ -162,6 +166,7 @@ def perfil_da_chamada(nome, entrada, raiz):
     comando = entrada.get("command")
     if nome != "Bash" or not isinstance(comando, str):
         return vazio
+    comando = _DESCARTE.sub(" ", comando)
     try:
         palavras = shlex.split(comando, comments=False)
     except ValueError:
@@ -602,10 +607,15 @@ def depende_do_dono(celulas, responsavel):
 
 
 def agentes_rodando(hook, raiz):
-    """Registros vigentes do R-TETO (reserva ou agente iniciado), pela mesma leitura do `agentes.py`; ilegível levanta."""
+    """Registros vigentes do R-TETO (reserva ou agente iniciado), pela mesma leitura do `agentes.py`; ilegível levanta.
+    AGENTE-PRESO-SEM-BAIXA (v048 E12.2): sem o agente que a notificação terminal prova parado (`agentes.Liberacao`), que
+    não conta como rodando nem como preso; a baixa no arquivo fica com o próximo evento do `agentes.py`."""
     import agentes  # só no Stop: o módulo é grande
-    estado = agentes.ler_estado(agentes.arquivo_de_estado(raiz))  # sem diretório comum (None), o TypeError é a dúvida
-    return agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())
+    arquivo = agentes.arquivo_de_estado(raiz)
+    estado = agentes.ler_estado(arquivo)  # sem diretório comum (None), o TypeError é a dúvida
+    leitor = agentes.Hook("agentes")  # a trava `pesado` da Liberacao é a da pasta do agentes.json, não a do vigia
+    leitor.entrada, leitor._run, agora = hook.entrada, arquivo.parent, time.time()
+    return agentes.vigentes(estado["agentes"], agora, hook.expira_s(), agentes.Liberacao(leitor, agora))
 
 
 # F4 (v0481 E34.1 e E34.6): PR aberto sem agente e instância presa, sem rede ----------------------------
