@@ -12,5 +12,17 @@
         "tests.test_forge_pareceres.Agregado.test_le_pela_leitura_unica_no_repositorio_do_origin"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_pareceres.py",
+      "trecho": "not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas)",
+      "motivo": "a guarda do agregado saiu para a leitura única statuses_de, que a mantém com o mutante M6 de v0481-g2-1-publicar.json"
+    },
+    {
+      "arquivo": "bin/forge_pareceres.py",
+      "trecho": "isinstance(s, dict)",
+      "motivo": "o filtro de item que não é objeto do agregado saiu para statuses_de; Agregado.test_item_que_nao_e_objeto_fica_de_fora segue cobrindo"
+    }
   ]
 }
