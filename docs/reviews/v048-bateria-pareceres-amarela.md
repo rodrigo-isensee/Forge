@@ -3,38 +3,43 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-bateria-pareceres-amarela
-commit: 9e04af0458c8d1b8d521756fb3189dc2937d9fd4
+commit: 35ea891235dc7844814674ab2a5247683027a632
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048 · espera amarela da bateria (pareceres) (E14.7, BATERIA-PARECERES-ESPERA-AMARELA, E14.2)
+# Review: v048 · espera amarela da bateria (pareceres), volta 1 (E14.32, E14.2)
 
-1.ª rodada completa no head 9e04af04 (Base-sha 9479650b), PR #971 em rascunho.
+Revalidação do PR #971 (rascunho) no head 35ea8912. A 1.ª rodada (head 9e04af04) reprovou com A1 (commit inexistente e commit só de parecer viravam espera) e A2 (guardas sem mutante nem teste do ramo).
 
-## Causa diagnosticada contra o #948
-Confere. O #948 (E47.1) só trata como espera as linhas do `cmd_pr` que casam com `LINHA_DE_ESPERA` (parecer ausente ou `commit: desatualizado`, tests/catraca.py:156). Um reprovado gera `parecer: o último parecer não é aprovado`, porque `veredito_do_parecer` (bin/forge-check:2237) devolve `parecer` antes de olhar o commit; essa linha nunca casa. Além disso, o reprovado de QA na develop entra por `outros`, que tirava a espera. O log do #965 (run 46170588506, job 141057883028) mostra os dois casos: review reprovado `docs/reviews/v0481-ambiente-claude-path.md` e QA reprovado `docs/qa/v0481-ambiente-claude-path.md`, os dois de commit antigo. Também confere que o CI roda a catraca da base (ci.yml:609-613): o conserto só vale nos PRs abertos depois da junção, e o próprio #971 segue vermelho na bateria (pareceres).
+## Delta lido
+`forge-check parecer delta docs/reviews/v048-bateria-pareceres-amarela.md`: intervalo 9e04af04..35ea8912, no domínio `tests/catraca.py`, `tests/mutantes/v048-bateria-pareceres-amarela.json` e `tests/test_catraca.py`. Fora do domínio: os pareceres de QA, segurança e review da 1.ª rodada.
+
+## Conferência dos achados da 1.ª rodada
+- A1 (1.ª rodada): resolvido. Em tests/catraca.py:2138, só entra em `velhos` o motivo `desatualizado: ... mudou depois do parecer`, que só sai da última linha de `commit_vale` (bin/forge-check:963). "Commit não existe" (:937), "não foi possível comparar", "não comparei" (:958) e o AQ-5 (:972) ficam de fora. Sem `commit:` válido, `veredito_do_parecer` devolve None e o parecer segue como defeito, então o `fc.COMMIT.match` removido não fazia falta.
+- A2 (1.ª rodada): resolvido. M5 (:2135), M6 (:2164), M7 (:2148, `so_velhos`) e M8 (:2172) estão declarados. Cada um tem teste de comportamento do ramo de falha. M2 e M3 foram realinhados.
+- `so_velhos` é uma fonte única para os dois retornos, que antes duplicavam a expressão. Os testes novos são 7, não 6 como diz o brief. Os de subprocesso limpam o ambiente e chamam o Python com `-I`.
 
 ## O que foi rodado
-- Testes do diff: `python3 -m unittest tests.test_catraca.EsperaNaoEVermelho`: 19 testes, OK.
-- Mutantes declarados: `bin/forge-mutante tests/mutantes/v048-bateria-pareceres-amarela.json`: M1 (:2104), M2 (:2137) e M3 (:2181) morreram; `tests/mutantes/v0481-espera-amarela-3.json` M14 (:2182, spec realinhada) morreu.
-- Mutantes não declarados nas guardas novas (cópia em $TMPDIR, classes EsperaNaoEVermelho e ParecerReprovadoBarraSempre, 41 testes): com `:2135` trocado para `True` no lugar de `valor == "reprovado"` e `:2159`/`:2167` devolvendo `False`, todos os 41 seguem verdes, ou seja, sobrevivem.
-- Sondas S1 e S2 abaixo, rodadas no head e na base (tests/catraca.py de 9479650b sobre a mesma árvore).
+- `python3 -m unittest tests.test_catraca.EsperaNaoEVermelho`: 26 testes, OK.
+- `bin/forge-mutante tests/mutantes/v048-bateria-pareceres-amarela.json` (rev 35ea891235dc): M1, M2, M3, M5, M6, M7 e M8 morreram.
+- `python3 -m unittest tests.test_forge_mutante.ConferirTodas`: FAILED (failures=1). É o mesmo vermelho do CI (A1 abaixo).
+- Mutante não declarado na cópia do head, com `and "mudou depois do parecer" in veredito[1]` tirado de :2138: os testes de EsperaNaoEVermelho e de ParecerReprovadoBarraSempre seguem verdes (A2).
+- Sondas S1 a S3 refeitas no head, num teste próprio sobre o mesmo harness (`EsperaNaoEVermelho`).
 
 ## Achados
-- A1 (bloqueante) tests/catraca.py:2137 · `veredito[0] == "commit"` também vale para o commit só de parecer (AQ-5, forge-check:2241) e o inexistente (:937): o reprovado do código atual vira espera (S1, S2). Exija o motivo `desatualizado: ... mudou depois do parecer` de `commit_vale`.
-- A2 (bloqueante) tests/catraca.py:2135 · as guardas novas em :2135, :2159 e :2167 não têm mutante declarado nem teste do ramo. Trocadas, as 41 provas seguem verdes. Falta o caso do PR sem arquivo sensível com reprovado velho (rc 3), e o de `riscos-aceitos` sem aceite e de commit velho (rc 1). Um mutante por linha (R-REVIEW, qa-testing).
+- A1 (bloqueante) tests/catraca.py:2165 · o delta reescreve :2165 e :2173 sem alinhar M26/M27 (v0481-espera-amarela-5.json:6,16), que miram essas linhas; com o M1 de v0481-espera-amarela.json:6 (:2177), o CI fica vermelho (parte 4/5, ConferirTodas). Realinhe ou aposente as três specs.
+- A2 (recomendado) tests/catraca.py:2138 · a 2.ª metade da condição (`"mudou depois do parecer" in`) não tem teste: sem ela, nenhum teste fica vermelho. O ramo `desatualizado: não comparei` (bin/forge-check:958) cairia em espera. Falta um teste com base trazida que dê esse motivo e saia 1.
 
 ## Sondas
-- S1 · hooks/novo.py commitado, parecer de QA aprovado commitado, review reprovado com `commit:` = sha desse commit só de parecer (código igual), `--modo pareceres` · espera: rc 1 (base 9479650b: rc 1) · obtido: rc 3, "espera: só falta o parecer"
-- S2 · hooks/novo.py, review reprovado com `commit: 0000000000000000000000000000000000000000` (não existe no repositório), `--modo pareceres` · espera: rc 1 (base 9479650b: rc 1) · obtido: rc 3, "espera: só falta o parecer"
+- S1 · hooks/novo.py commitado, QA aprovado commitado, review reprovado com `commit:` = sha40 desse commit só de parecer, `--modo pareceres` · espera: rc 1 · obtido: rc 1, sem "espera"
+- S2 · hooks/novo.py commitado, review reprovado com `commit: 0000000000000000000000000000000000000000`, `--modo pareceres` · espera: rc 1 · obtido: rc 1, sem "espera"
+- S3 · hooks/novo.py, review reprovado e código mudado depois do parecer, `--modo pareceres` · espera: rc 3 · obtido: rc 3
 
 ## CI
-- ci: no 9e04af04 (PR #971), as 5 partes da suíte ainda estão pendentes e a `catraca (conferência)` está vermelha (arquivo protegido, espera o rótulo). Este parecer não aprova, então não grava a linha de CI verde.
+- ci: 35ea891235dc7844814674ab2a5247683027a632 vermelho. Run 46175439931 concluído: `suíte (python 3.12, parte 4/5)` com failures=1 (A1). As partes 1, 2, 3 e 5, os passos, a instalação e as verificações longas estão verdes. `bateria (pareceres)`, `catraca` e `catraca (conferência)` esperam o parecer ou o rótulo. Sem o CI verde, este parecer não aprova.
 
 ## Parecer
-Reprovado. A causa está certa e o caminho principal funciona (reprovado de commit cujo código mudou → rc 3; reprovado do código atual com commit válido → rc 1; reprovado velho somado a reprovado atual → rc 1). O defeito está no critério de "velho": ele reusa o veredito inteiro do `forge-check` com o parecer forçado para aprovado, e esse veredito devolve `commit` também quando não sabe qual código foi revisado (commit só de parecer, commit que não existe, comparação que falhou). O brief pede que nenhum reprovado do código atual vire espera; S1 e S2 provam que vira, e a base não tinha essa regressão. A junção continua barrada nos dois casos (o agregador fica pendente), então o efeito é a cor errada, não um merge indevido.
+Reprovado só por A1. A lógica do delta está certa: os dois bloqueantes da 1.ª rodada caíram, como mostram as sondas S1 e S2 e os mutantes M5 a M8. Falta alinhar as specs antigas cujo `de` a 1.ª rodada tirou da fonte, para a suíte do CI ficar verde. A2 vira cartão depois do merge.
 
-Sugestão para A1: em `pareceres_que_nao_aprovam`, marque como velho só quando `fc.commit_vale(...)` (ou o motivo do veredito) começar por `desatualizado:` e citar o arquivo que mudou (`mudou depois do parecer`). "Commit não existe", "não foi possível comparar", "não comparei" e o AQ-5 continuam vermelhos. Ponha S1 e S2 como testes do ramo de falha. Para A2: um mutante por linha em `tests/mutantes/v048-bateria-pareceres-amarela.json` (:2135, :2159, :2167), cada um com o teste de comportamento que o mata.
-
-Tamanho: cerca de 17 linhas de código em tests/catraca.py, um comportamento só, dentro do H1. O fragmento em `changelog.d/` está presente. Commit único, Conventional Commits em português, mensagem clara.
+Tamanho do delta: cerca de 10 linhas de código em tests/catraca.py, um comportamento só, dentro do H1. Commits em Conventional Commits em português, um por mudança coerente.
