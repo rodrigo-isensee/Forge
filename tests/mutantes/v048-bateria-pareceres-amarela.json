@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "E14.2: o reprovado sobre o código de agora, de commit inexistente ou só de parecer segue defeito (só `desatualizado ... mudou depois do parecer` entra em velhos)",
       "arquivo": "tests/catraca.py",
-      "de": "                if motivo.startswith(\"desatualizado:\") and \"mudou depois do parecer\" in motivo:",
+      "de": "                if veredito and veredito[1].startswith(\"desatualizado:\") and \"mudou depois do parecer\" in veredito[1]:",
       "para": "                if True:",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1",

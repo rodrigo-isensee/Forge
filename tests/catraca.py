@@ -2134,8 +2134,8 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
                 continue
             if velhos is not None and valor == "reprovado":
                 veredito = fc.veredito_do_parecer(Path(raiz), ped, {**campos, "parecer": "aprovado"}, tipo, head, base, ())
-                motivo = (veredito or ("", ""))[1]
-                if motivo.startswith("desatualizado:") and "mudou depois do parecer" in motivo:  # só o código que mudou; o resto é defeito
+                # só o código que mudou depois do parecer é espera; commit inexistente ou só de parecer (AQ-5) é defeito
+                if veredito and veredito[1].startswith("desatualizado:") and "mudou depois do parecer" in veredito[1]:
                     velhos.add(fc.caminho_impresso(rel))
             achadas.append(msg(rid, f"parecer que não aprova: {fc.caminho_impresso(rel)} (parecer: {valor})",
                                "o último parecer do tipo não aprova (ou `riscos-aceitos` sem o aceite do usuário), e a mudança entraria mesmo assim",
