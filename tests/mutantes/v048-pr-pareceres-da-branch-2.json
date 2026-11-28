@@ -7,9 +7,39 @@
       "guarda": "E14.60: branch: de base do fluxo não vira branch de trabalho",
       "arquivo": "bin/forge-check",
       "de": "    return ramo if ramo not in BASES_DO_FLUXO else None\n",
-      "para": "    return ramo\n",
+      "para": "    return ramo if ramo not in () else None\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.60: sem ref, o diff vai até o HEAD",
+      "arquivo": "bin/forge-check",
+      "de": "nomes_do_intervalo(raiz, base_sha, ref or \"HEAD\", tres_pontos=True",
+      "para": "nomes_do_intervalo(raiz, base_sha, ref, tres_pontos=True",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.60: sem ref, o frontmatter é lido no HEAD",
+      "arquivo": "bin/forge-check",
+      "de": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome) or {}",
+      "para": "frontmatter_do_parecer(raiz, ref, nome) or {}",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E14.60: .md sem frontmatter na pasta de parecer não derruba",
+      "arquivo": "bin/forge-check",
+      "de": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome) or {}",
+      "para": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome)",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_arquivo_fora_das_pastas_de_parecer_nao_escolhe"
       ]
     }
   ]

@@ -67,6 +67,7 @@ class PareceresDaBranch(Repositorio):
     def test_branch_dos_pareceres_do_diff(self):
         sha = self.pareceres_de_b()
         self.assertEqual(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "origin/develop"), "melhoria/b")
+        self.assertEqual(fc.branch_dos_pareceres(self.repo, PEDIDO, None, "develop"), "melhoria/b")  # sem ref: o HEAD
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, "outro", sha, "develop"))  # parecer de outro pedido não escolhe
         git("branch", "None", "develop", cwd=self.repo)  # sem a base, o diff não parte de um ref de nome qualquer
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "homolog"))  # sem a base no clone: a regra de hoje
@@ -86,7 +87,8 @@ class PareceresDaBranch(Repositorio):
 
     def test_arquivo_fora_das_pastas_de_parecer_nao_escolhe(self):
         sha = self.commitar({**parecer("reviews", "pbr-b", "", self.b), "docs/notas/pbr-b.md": parecer("reviews", "x", "melhoria/z", self.b)
-                             ["docs/reviews/x.md"], "docs/reviews/pbr-b.txt": parecer("reviews", "y", "melhoria/z", self.b)["docs/reviews/y.md"]},
+                             ["docs/reviews/x.md"], "docs/reviews/pbr-b.txt": parecer("reviews", "y", "melhoria/z", self.b)["docs/reviews/y.md"],
+                             "docs/reviews/solto.md": "sem frontmatter\n"},
                             "fora")
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
 
