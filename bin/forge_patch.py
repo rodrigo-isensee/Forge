@@ -19,7 +19,7 @@ import conformidade
 TETO_DA_FICHA = 256 * 1024
 GIT = ("git", "-c", "core.fsmonitor=false", "-c", "core.pager=cat", "-c", "diff.external=")
 SUMARIO_ACEITO = re.compile(r" (?:create|delete) mode 100(?:644|755) \S+")  # arquivo comum criado ou apagado; o resto recusa
-CAMINHO_TORTO = re.compile(r"[\s*?\[\]\\]")
+CAMINHO_TORTO = re.compile(r"^~|[\s*?\[\]\\]")  # o `~` do começo: a política o expande para a pasta pessoal, o patch não
 
 
 class Recusa(Exception):
@@ -30,21 +30,18 @@ def casa():
     return Path(pwd.getpwuid(os.getuid()).pw_dir)  # do banco de usuários, nunca de HOME: o ambiente não muda caminho nenhum
 
 
-def forge_check():
-    """O `bin/forge-check` vizinho como módulo: o mesmo `NUNCA_PATCH_DO_DONO` e o resolvedor de pedido do `anotar`."""
+def forge_check():  # o `bin/forge-check` vizinho como módulo: o mesmo `NUNCA_PATCH_DO_DONO` e o resolvedor do `anotar`
     carregador = importlib.machinery.SourceFileLoader("forge_check_patch", str(AQUI / "forge-check"))
     modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
     carregador.exec_module(modulo)
     return modulo
 
 
-def vigente():
-    """Este módulo roda da cópia vigente: o cache de plugins do Claude Code ou o clone do `jarvis-forge`."""
+def vigente():  # este módulo roda da cópia vigente: o cache de plugins do Claude Code ou o clone do `jarvis-forge`
     return any(AQUI.is_relative_to(casa() / r) for r in (".claude/plugins", ".local/share/forge/vigente"))
 
 
-def raizes():
-    """Onde a cópia pode estar: as pastas de cópias do Forge e a raiz de cada sessão registrada na máquina."""
+def raizes():  # onde a cópia pode estar: as duas pastas de cópias do Forge e, do índice 2 em diante, as sessões registradas
     lista = [casa() / ".forge-contrib" / "wt", Path("/workspaces/.forge-contrib/.forge/wt")]
     try:
         sessoes = json.loads((casa() / ".forge" / "maquina" / "projetos-ativos.json").read_text(encoding="utf-8"))["sessoes"]
@@ -59,14 +56,21 @@ def git(copia, *args, entrada=None):
     return r.returncode, r.stdout.decode("utf-8", "replace")
 
 
-def conferir_copia(copia):
-    """(ramo, head) da cópia: nas raízes, sem link, raiz do repositório, fora da integração e limpa; senão `Recusa`."""
+def identidade(pasta):  # o mesmo repositório tem um destes igual: o diretório comum (worktree, no Forge) ou o origin (clone)
+    origem = git(pasta, "config", "--get", "remote.origin.url")[1].strip().rstrip("/").removesuffix(".git")
+    comum = git(pasta, "rev-parse", "--path-format=absolute", "--git-common-dir")[1].strip()
+    return {"comum " + comum} | ({"origem " + origem} if origem else set())
+
+
+def conferir_copia(copia):  # (ramo, head): nas raízes, sem link, raiz do repositório de uma sessão, fora da integração, limpa
     real = Path(os.path.realpath(copia))
     if real != Path(os.path.abspath(copia)) or not any(real.is_relative_to(r) for r in raizes()):
         raise Recusa(f"cópia fora das raízes conhecidas ou por link: {copia}")
     rc, topo = git(real, "rev-parse", "--show-toplevel")
     if rc != 0 or Path(os.path.realpath(topo.strip())) != real:
         raise Recusa(f"a cópia não é a raiz de uma cópia de trabalho do git: {copia}")
+    if not any(identidade(real) & identidade(s) for s in raizes()[2:]):
+        raise Recusa(f"cópia de outro repositório: nem worktree nem clone (mesmo origin) de uma sessão registrada: {copia}")
     rc, ramo = git(real, "symbolic-ref", "--short", "-q", "HEAD")
     if rc != 0 or ramo.strip() in {"main", "master", "develop", "homolog"}:  # R-MAIN, R-FLUXO
         raise Recusa(f"ramo protegido ou HEAD solto: '{ramo.strip()}'")
@@ -76,8 +80,7 @@ def conferir_copia(copia):
     return ramo.strip(), git(real, "rev-parse", "HEAD")[1].strip()
 
 
-def conferir_patch(copia, ramo, patch, arquivos, fc):
-    """O patch muda só `arquivos`, travados, fora dos que nunca isentam, em arquivo comum e limpo no head; senão `Recusa`."""
+def conferir_patch(copia, ramo, patch, arquivos, fc):  # só `arquivos`, travados, fora dos que nunca isentam, comuns e limpos
     rc, numstat = git(copia, "apply", "--numstat", "-z", "-", entrada=patch)
     registros = [r for r in numstat.split("\0") if r]
     if rc != 0 or not registros or any(not re.fullmatch(r"\d+\t\d+\t[^\t]+", r) for r in registros):
@@ -98,15 +101,14 @@ def conferir_patch(copia, ramo, patch, arquivos, fc):
         raise Recusa("o patch não aplica limpo no head")
 
 
-def preparar(ident, copia, pedido, motivo, arquivos):
-    """Confere tudo e grava a ficha (cabeçalho, linha vazia, patch); devolve a linha do comando do dono."""
+def preparar(ident, copia, pedido, motivo, arquivos):  # confere, grava a ficha (cabeçalho, linha vazia, patch), dá o comando
     if not re.fullmatch(r"[a-z0-9-]{1,40}", ident):
         raise Recusa("id fora de [a-z0-9-]{1,40}")
     if not vigente():
         raise Recusa(f"este forge-patch não é o da cópia vigente ({AQUI}): o comando do dono rodaria código da cópia")
     fc = forge_check()
-    if not motivo.strip() or fc.com_controle(motivo) or fc.pedido_para_anotar(copia, pedido) is None:
-        raise Recusa("motivo vazio ou com controle, ou pedido sem docs/pedidos/<id>.md")
+    if not motivo.strip() or fc.com_controle(motivo + copia) or fc.pedido_para_anotar(copia, pedido) is None:
+        raise Recusa("motivo vazio, caractere de controle no motivo ou na cópia, ou pedido sem docs/pedidos/<id>.md")
     pasta = casa() / ".forge-contrib" / "patches"
     origem = pasta / f"{ident}.patch"
     if not origem.is_file() or origem.is_symlink() or origem.stat().st_size > TETO_DA_FICHA:

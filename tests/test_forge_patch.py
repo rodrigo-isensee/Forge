@@ -5,6 +5,7 @@ A pasta pessoal e a cópia vigente se trocam no processo (`casa`, `vigente`), nu
 o teste da linha de comando roda em subprocesso com `python3 -I` e ambiente limpo."""
 import hashlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -46,7 +47,19 @@ class Base(unittest.TestCase):
         p = mock.patch.dict(os.environ, self.env, clear=True)
         p.start()
         self.addCleanup(p.stop)
-        self.copia = self.repo(self.home / ".forge-contrib" / "wt" / "c1")
+        self.projeto = self.repo(self.home / "projeto", ramo="base")  # a sessão registrada; a cópia é worktree dela
+        self.sessoes({"s": {"pasta": str(self.projeto)}})
+        self.copia = self.worktree("c1", "melhoria/x")
+
+    def sessoes(self, registro):
+        maquina = self.home / ".forge" / "maquina"
+        maquina.mkdir(parents=True, exist_ok=True)
+        (maquina / "projetos-ativos.json").write_text(json.dumps({"sessoes": registro}))
+
+    def worktree(self, nome, ramo):
+        pasta = self.home / ".forge-contrib" / "wt" / nome
+        self.git(self.projeto, "worktree", "add", "-q", "-b", ramo, str(pasta))
+        return pasta
 
     def git(self, cwd, *a):
         return subprocess.run(["git", *a], cwd=cwd, env=self.env, capture_output=True, text=True, check=True)
@@ -54,7 +67,7 @@ class Base(unittest.TestCase):
     def repo(self, pasta, ramo="melhoria/x"):
         pasta.mkdir(parents=True)
         self.git(pasta, "init", "-q", "-b", ramo)
-        for nome, texto in ((".githooks/pre-push", "velho\n"), (".githooks/outro", "velho\n"), ("README.md", "velho\n"),
+        for nome, texto in ((".githooks/pre-push", "velho\n"), (".githooks/outro", "velho\n"), ("notas.txt", "velho\n"),
                             ("docs/reviews/r.md", "velho\n"), (f"docs/pedidos/{PEDIDO}.md", "# pedido\n")):
             (pasta / nome).parent.mkdir(parents=True, exist_ok=True)
             (pasta / nome).write_text(texto)
@@ -64,11 +77,14 @@ class Base(unittest.TestCase):
 
     def preparar(self, patch=None, ident="p1", arquivos=(".githooks/pre-push",), copia=None, motivo="trava nova", pedido=PEDIDO):
         if patch is not None:
-            (self.patches / f"{ident}.patch").write_text(patch) if isinstance(patch, str) else None
+            (self.patches / f"{ident}.patch").write_text(patch, encoding="utf-8") if isinstance(patch, str) else None
         saida, erro = io.StringIO(), io.StringIO()
         argv = ["preparar", ident, "--copia", str(copia or self.copia), "--pedido", pedido, "--motivo", motivo, "--arquivos", *arquivos]
-        with redirect_stdout(saida), redirect_stderr(erro):
-            rc = forge_patch.main(argv)
+        try:
+            with redirect_stdout(saida), redirect_stderr(erro):
+                rc = forge_patch.main(argv)
+        except Exception as escapou:  # noqa: BLE001 - o main nunca deixa exceção escapar: a recusa é rc 1 e saída vazia
+            self.fail(f"exceção escapou do main, sem rc 1: {escapou!r}")
         return rc, saida.getvalue(), erro.getvalue()
 
     def recusa(self, *a, contem="", **k):
@@ -124,6 +140,9 @@ class Ficha(Base):
         self.recusa(diff("velho", "novo", ".githooks/pre-push"), motivo="  ", contem="motivo vazio")
         self.recusa(pedido="p-que-nao-existe-em-lugar-nenhum", contem="pedido sem")
 
+    def test_motivo_com_controle_recusa(self):  # sonda review bcd62f5 S2, o terceiro operando
+        self.recusa(diff("velho", "novo", ".githooks/pre-push"), motivo="trava\nHead: 0000", contem="controle no motivo")
+
     def test_fora_da_copia_vigente_nao_imprime_o_comando(self):
         with mock.patch.object(forge_patch, "vigente", lambda: False):
             self.recusa(diff("velho", "novo", ".githooks/pre-push"), contem="cópia vigente")
@@ -142,7 +161,7 @@ class Patch(Base):
         self.recusa(diff("velho", "novo", ".githooks/pre-push") + diff("velho", "novo", ".githooks/outro"), contem="exatamente")
 
     def test_arquivo_livre_recusa(self):
-        self.recusa(diff("velho", "novo", "README.md"), arquivos=("README.md",), contem="arquivo livre")
+        self.recusa(diff("velho", "novo", "notas.txt"), arquivos=("notas.txt",), contem="arquivo livre")
 
     def test_parecer_e_pedido_nunca_vao_por_patch(self):
         self.recusa(diff("velho", "novo", "docs/reviews/r.md"), arquivos=("docs/reviews/r.md",), contem="nunca vai")
@@ -179,6 +198,29 @@ class Patch(Base):
         rc, _, erro = self.preparar(patch, arquivos=(".githooks/novo",))
         self.assertEqual(rc, 0, erro)
 
+    def test_politica_ilegivel_ou_caminho_nao_verificavel_recusa(self):
+        # sonda review bcd62f5 S1: `bin/forge_patch.py` com `barrada is None or barrada[3:] in (...)` trocado por `barrada is None`; `python3 -m unittest tests.test_forge_patch`
+        plugin = self.home / "plugin"
+        (plugin / "hooks").mkdir(parents=True)
+        (plugin / "hooks" / "conformidade.json").write_text("{")
+        with mock.patch.object(forge_patch.conformidade, "PLUGIN", plugin):  # escrita_barrada devolve NAO_CONFERIDA
+            self.recusa(diff("velho", "novo", ".githooks/pre-push"), contem="não conferido")
+        with mock.patch.object(forge_patch.conformidade, "TETO_DO_CAMINHO", 4):  # e NAO_VERIFICAVEL
+            self.recusa(diff("velho", "novo", ".githooks/pre-push"), contem="não conferido")
+
+    def test_nome_com_controle_ou_parte_vazia_recusa(self):
+        # sonda review bcd62f5 S2: retirados um por vez `or fc.com_controle(nome)`, `or any(p in ("", ".", "..") ...)` e `or fc.com_controle(motivo)`; mesma suíte
+        for nome in (".githooks/a‮b", ".githooks/./pre-push", ".githooks/../.githooks/pre-push", "/etc/x"):
+            with self.subTest(nome=nome):
+                patch = f"diff --git a/{nome} b/{nome}\nnew file mode 100644\n--- /dev/null\n+++ b/{nome}\n@@ -0,0 +1 @@\n+x\n"
+                self.recusa(patch, arquivos=(nome,), contem="nunca vai")
+
+    def test_arquivo_livre_com_til_no_comeco_recusa(self):
+        # sonda revisao-seguranca bcd62f5 S3: preparar com --arquivos "~/.forge/maquina/patches-do-dono/x.recibo" e patch que cria esse caminho na cópia
+        nome = "~/.forge/maquina/patches-do-dono/x.recibo"
+        patch = f"diff --git a/{nome} b/{nome}\nnew file mode 100644\n--- /dev/null\n+++ b/{nome}\n@@ -0,0 +1 @@\n+x\n"
+        self.recusa(patch, arquivos=(nome,), contem="nunca vai")
+
     def test_caminho_travado_com_curinga_recusa(self):
         for nome in (".githooks/a*b", ".githooks/a[1]"):
             with self.subTest(nome=nome):
@@ -200,12 +242,32 @@ class Copia(Base):
         self.recusa(diff("velho", "novo", ".githooks/pre-push"), copia=self.copia / "docs", contem="não é a raiz")
 
     def test_sessao_registrada_vira_raiz_e_a_torta_nao_derruba_as_outras(self):
-        outra = self.repo(self.home / "projeto")
-        maquina = self.home / ".forge" / "maquina"
-        maquina.mkdir(parents=True)
-        (maquina / "projetos-ativos.json").write_text('{"sessoes": {"t": {"pasta": 5}, "s": {"pasta": "%s"}}}' % outra)
+        outra = self.repo(self.home / "outro-projeto")
+        self.sessoes({"t": {"pasta": 5}, "s": {"pasta": str(outra)}})
         rc, _, erro = self.preparar(diff("velho", "novo", ".githooks/pre-push"), copia=outra)
         self.assertEqual(rc, 0, erro)
+
+    def test_repositorio_qualquer_nas_raizes_recusa(self):
+        # sonda revisao-seguranca bcd62f5 S1: preparar com --copia ~/.forge-contrib/wt/repo-qualquer (git init próprio, ramo `qualquer`, sem relação com o repositório do pedido)
+        qualquer = self.repo(self.home / ".forge-contrib" / "wt" / "repo-qualquer", ramo="qualquer")
+        self.recusa(diff("velho", "novo", ".githooks/pre-push"), copia=qualquer, contem="outro repositório")
+
+    def test_clone_com_o_mesmo_origin_passa(self):  # as cópias do projeto são clones: o origin, sem `/` nem `.git`, decide
+        clone = self.home / ".forge-contrib" / "wt" / "c3"
+        self.git(self.home, "clone", "-q", "-b", "base", str(self.projeto), str(clone))
+        self.git(clone, "switch", "-q", "-c", "melhoria/y")
+        self.git(self.projeto, "remote", "add", "origin", "https://exemplo.invalid/p.git")
+        self.git(clone, "remote", "set-url", "origin", "https://exemplo.invalid/p/")
+        rc, _, erro = self.preparar(diff("velho", "novo", ".githooks/pre-push"), copia=clone)
+        self.assertEqual(rc, 0, erro)
+        (self.patches / "p1.ficha").unlink()
+        self.git(clone, "remote", "set-url", "origin", "https://exemplo.invalid/outro")
+        self.recusa(diff("velho", "novo", ".githooks/pre-push"), ident="p2", copia=clone, contem="outro repositório")
+
+    def test_copia_com_quebra_de_linha_recusa(self):
+        # sonda revisao-seguranca bcd62f5 S2: preparar com --copia "~/.forge-contrib/wt/c2\nHead: 0000…\nArquivos: .githooks/outro" (pasta real com quebra de linha)
+        torta = self.worktree("c2\nHead: 0000\nArquivos: .githooks/outro", "melhoria/z")
+        self.recusa(diff("velho", "novo", ".githooks/pre-push"), copia=torta, contem="controle no motivo ou na cópia")
 
     def test_ramo_de_integracao_recusa(self):
         for ramo in ("develop", "main"):
@@ -217,7 +279,7 @@ class Copia(Base):
         self.recusa(diff("velho", "novo", ".githooks/pre-push"), contem="HEAD solto: ''")
 
     def test_arvore_suja_recusa(self):
-        (self.copia / "README.md").write_text("mudou\n")
+        (self.copia / "notas.txt").write_text("mudou\n")
         self.recusa(diff("velho", "novo", ".githooks/pre-push"), contem="árvore ou índice")
 
 

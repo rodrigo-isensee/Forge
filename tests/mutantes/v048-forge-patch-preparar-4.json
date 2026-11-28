@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-patch-preparar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "forge-patch preparar: cópia de outro repositório (nem worktree nem clone de sessão registrada) recusa",
+      "arquivo": "bin/forge_patch.py",
+      "de": "    if not any(identidade(real) & identidade(s) for s in raizes()[2:]):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_patch.Copia.test_repositorio_qualquer_nas_raizes_recusa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "forge-patch preparar: origin vazio não conta como identidade (dois repositórios sem origin não são o mesmo)",
+      "arquivo": "bin/forge_patch.py",
+      "de": "({\"origem \" + origem} if origem else set())",
+      "para": "({\"origem \" + origem} if True else set())",
+      "testes": [
+        "tests.test_forge_patch.Copia.test_repositorio_qualquer_nas_raizes_recusa"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "forge-patch preparar: nome com `~` no começo recusa (a política o expande, o patch não)",
+      "arquivo": "bin/forge_patch.py",
+      "de": "CAMINHO_TORTO = re.compile(r\"^~|",
+      "para": "CAMINHO_TORTO = re.compile(r\"",
+      "testes": [
+        "tests.test_forge_patch.Patch.test_arquivo_livre_com_til_no_comeco_recusa"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "forge-patch preparar: nome com caractere de controle recusa",
+      "arquivo": "bin/forge_patch.py",
+      "de": " or fc.com_controle(nome)\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_forge_patch.Patch.test_nome_com_controle_ou_parte_vazia_recusa"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "forge-patch preparar: nome com parte vazia, `.` ou `..` recusa",
+      "arquivo": "bin/forge_patch.py",
+      "de": " or any(p in (\"\", \".\", \"..\") for p in nome.split(\"/\"))",
+      "para": "",
+      "testes": [
+        "tests.test_forge_patch.Patch.test_nome_com_controle_ou_parte_vazia_recusa"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "forge-patch preparar: política ilegível (NAO_CONFERIDA) recusa, nunca passa como travado",
+      "arquivo": "bin/forge_patch.py",
+      "de": "((conformidade.NAO_CONFERIDA,), (conformidade.NAO_VERIFICAVEL,))",
+      "para": "((conformidade.NAO_VERIFICAVEL,),)",
+      "testes": [
+        "tests.test_forge_patch.Patch.test_politica_ilegivel_ou_caminho_nao_verificavel_recusa"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "forge-patch preparar: caminho não verificável (NAO_VERIFICAVEL) recusa",
+      "arquivo": "bin/forge_patch.py",
+      "de": "((conformidade.NAO_CONFERIDA,), (conformidade.NAO_VERIFICAVEL,))",
+      "para": "((conformidade.NAO_CONFERIDA,),)",
+      "testes": [
+        "tests.test_forge_patch.Patch.test_politica_ilegivel_ou_caminho_nao_verificavel_recusa"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "forge-patch preparar: cópia com caractere de controle recusa (cabeçalho da ficha sem linha injetada)",
+      "arquivo": "bin/forge_patch.py",
+      "de": "fc.com_controle(motivo + copia)",
+      "para": "fc.com_controle(motivo)",
+      "testes": [
+        "tests.test_forge_patch.Copia.test_copia_com_quebra_de_linha_recusa"
+      ]
+    }
+  ]
+}

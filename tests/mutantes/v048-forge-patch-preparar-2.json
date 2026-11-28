@@ -67,8 +67,8 @@
       "id": "M15",
       "guarda": "forge-patch preparar: motivo vazio recusa",
       "arquivo": "bin/forge_patch.py",
-      "de": "    if not motivo.strip() or fc.com_controle(motivo)",
-      "para": "    if fc.com_controle(motivo)",
+      "de": "    if not motivo.strip() or fc.com_controle(motivo + copia)",
+      "para": "    if fc.com_controle(motivo + copia)",
       "testes": [
         "tests.test_forge_patch.Ficha.test_motivo_vazio_ou_pedido_sem_arquivo_recusa"
       ]

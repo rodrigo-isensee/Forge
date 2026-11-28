@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-forge-patch-preparar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "forge-patch preparar: motivo com caractere de controle recusa",
+      "arquivo": "bin/forge_patch.py",
+      "de": "fc.com_controle(motivo + copia)",
+      "para": "fc.com_controle(copia)",
+      "testes": [
+        "tests.test_forge_patch.Ficha.test_motivo_com_controle_recusa"
+      ]
+    }
+  ]
+}
