@@ -3,33 +3,31 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-pr-pareceres-da-branch
-commit: b171fa4e2e664cf7a4b730da78e83d3ff8bcef2b
-parecer: reprovado
+commit: 501d68aa964687611cf48d567a276e9b22224f9d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048, FORGE-CHECK-PARECER-POR-BRANCH (E14.69)
+# Review: v048, FORGE-CHECK-PARECER-POR-BRANCH (E14.69), volta 1 (E14.94)
 
-1ª rodada completa no head b171fa4e (base develop adc1d8b0, PR #978 em rascunho). Diff lido inteiro: `bin/forge-check` (`branch_do_pr`, `branch_dos_pareceres` e as duas chamadas no `pr_da_cli`), o fragmento `changelog.d/v048-pr-pareceres-da-branch.md`, `tests/test_pr_pareceres_da_branch.py`, as três specs novas e as duas realinhadas.
+Revalidação do delta b171fa4e..501d68aa (PR #978 em rascunho). Delta lido: `forge-check parecer delta docs/reviews/v048-pr-pareceres-da-branch.md` deu `revalida: sim (este parecer barrou: o último parecer não é aprovado)`; li o diff de `bin/forge-check`, `bin/forge-testes`, `tests/test_meta85_revalida.py`, `tests/test_pr_pareceres_da_branch.py` e as specs de mutantes tocadas.
+
+- ci: 501d68aa964687611cf48d567a276e9b22224f9d verde
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:1692 · no HEAD solto o branch_do_pr dá a base develop ao pr, mas o revalida do parecer delta (bin/forge-check:4206) segue com base_sem_flag_do_pr sem branch e lê o diff literal; a fonte única pr × delta (A1 E34.10) diverge e tests/test_meta85_revalida.py:81 fica vermelho
-- A2 (bloqueante) bin/forge-testes:167 · o módulo novo tests/test_pr_pareceres_da_branch.py usa o forge-check e não entrou no mapa FORGE_CHECK; tests/test_testes_tocados.py:987 falha no CI (parte 1/5) e local; sem ele o --listar não aponta o teste do item
-- A3 (recomendado) bin/forge-check:1734 · branch_do_pr repete o for-each-ref e o filtro de HEAD e bases que branch_do_sha já faz; uma leitura só (branch_do_sha devolvendo as branches de trabalho) tira a regra duplicada
-- A4 (recomendado) bin/forge-check:1705 · no caminho sem base, a branch já vem do branch_do_pr da linha 1692; a recomputação por branch_da_ref/branch_do_sha ficou sem efeito e pode sair
-- A5 (recomendado) bin/forge-check:1754 · o branch: tirado do texto do parecer não passa por validação de nome antes de ir ao gh como argumento posicional; o mesmo A2 da segurança, citado sem refazer
+- A6 (recomendado) bin/forge-check:1759 · branch_de_trabalho_valida aceita `HEAD` (check-ref-format passa em refs/heads/HEAD), que branches_de_trabalho exclui; incluir "HEAD" na recusa deixa as duas regras iguais
 
-## Sondas
-- S1 · python3 -m unittest tests.test_meta85_revalida.RevalidaSoQuemBarrou.test_fora_da_branch_de_trabalho_revalida_pelo_diff_literal · espera: OK (como na develop adc1d8b0) · obtido: FAIL no b171fa4e, o pr sem `docs/reviews/p1.md: commit: desatualizado`
-- S2 · python3 -m unittest tests.test_testes_tocados.MapaDoForgeCheck.test_mapa_lista_todo_modulo_que_usa_o_forge_check · espera: OK · obtido: FAIL, faltam no mapa FORGE_CHECK ['test_pr_pareceres_da_branch']
+## Conferência dos achados da 1.ª rodada
+- **A1 (resolvido):** `parecer_delta` (bin/forge-check:4223) passa a mesma `branch_do_pr` ao `base_sem_flag_do_pr`; o pr e o revalida voltam à fonte única do A1 E34.10. A expectativa de `tests/test_meta85_revalida.py:81` não afrouxou: o caso antigo (HEAD solto, código da develop, pr que barra e revalida pelo diff literal) segue igual no parecer sem `branch:`, que é a regra de antes; o caso com `branch:` único virou teste próprio (`test_head_solto_com_a_branch_dos_pareceres_simula_a_base_como_o_pr`), o comportamento do E14.60 aceito na 1.ª rodada. M23 morre se o delta voltar ao `None`; M33 (v0478) segue morrendo pela linha nova.
+- **A2 (resolvido):** `test_pr_pareceres_da_branch` está na tupla `FORGE_CHECK` (bin/forge-testes:167); `MapaDoForgeCheck` OK local e partes 1/5 e 2/5 verdes no CI.
+- **A3 (resolvido):** `branches_de_trabalho` é a leitura única do for-each-ref para `branch_do_sha` e `branch_do_pr`; equivalência conferida: git que falha ou sem sha dá None, duas branches dão None, nenhuma vai aos pareceres, uma é a dela.
+- **A4 (resolvido):** a recomputação sem efeito saiu do caminho sem base; a branch vem do `branch_do_pr` da linha 1692 (M56 do lote-l08 realinhado, morre).
+- **A5 / A2 da segurança (resolvido no que pedia):** `branch_de_trabalho_valida` recusa hífen inicial, `origin/`, `refs/`, base do fluxo e o que o `git check-ref-format` recusa; o argumento ao git começa por `refs/heads/`, sem injeção de opção. Teste com subtestes para os seis nomes e o caso válido; M18 a M20 e M9 morrem. O `HEAD` que escapa é o A6, sem gatilho provado.
+- **Recomendados:** linha morta removida; M5 e M12 agora afirmam o `None` por valor (o `para` devolve uma branch, não exceção); contagem de testes conferida (21 testes OK nos três módulos tocados).
 
 ## Parecer
-Reprovado. O núcleo está certo e no escopo do E14.60: a branch da ref e a única branch no sha seguem antes dos pareceres; duas branches de trabalho no sha, o git que falha, `branch:` duplo, vazio ou de base do fluxo e a falta da base caem na falha fechada de antes (o `None`, o mais recente do pedido). O parecer da própria branch segue exigido (`test_parecer_da_propria_branch_desatualizado_ainda_reprova`), e o filtro por branch é mais estreito que a regra anterior, então o portão não afrouxa. As duas specs antigas (M55 do lote-l08, M1 da v047) só trocam o `de` para a linha nova; o `para` do M1 da v047 acompanha o `de` mantendo a mesma mutação (`is None` → `is not None`), e os dois morrem no b171fa4e.
+Aprovado. O delta faz o que os achados pediam, sem escopo extra, e o portão não afrouxa: a única expectativa mudada mantém a regra antiga coberta pelo caso sem `branch:`, e o filtro novo de nome só estreita o que vira branch.
 
-O que reprova são dois defeitos provados pelo CI do próprio head (run 46185427575):
-- **A1** (o mesmo A1 da segurança): o comportamento novo no HEAD solto muda a base do `pr` e não a do `revalida:`, que a docstring de `base_sem_flag_do_pr` (bin/forge-check:1657) declara fonte única dos dois. Sugestão: o `revalida_do_parecer` (bin/forge-check:4206) passar a branch de `branch_do_pr` ao `base_sem_flag_do_pr`, e o teste da linha 81 virar o caso novo (HEAD solto com o `branch:` único dos pareceres simula a develop nos dois), com o caso antigo mantido para o HEAD solto sem pareceres no diff. Mudar a expectativa de um teste de achado de segurança pede o destaque no PR.
-- **A2**: incluir `test_pr_pareceres_da_branch` na tupla `FORGE_CHECK` de `bin/forge-testes`.
+Verificadores rodados à mão no 501d68aa: `bin/forge-mutante --cobertura --base b171fa4e` rc=0 (toda guarda mudada com mutante declarado, a apagada isenta com motivo); M1 a M25 das quatro specs do pedido, M33 da v0478 e M56 do lote-l08, todos mortos (1 processo); `tests.test_pr_pareceres_da_branch`, `tests.test_meta85_revalida` e `tests.test_testes_tocados.MapaDoForgeCheck`, 21 testes OK.
 
-CI do head b171fa4e: `suíte (python 3.12, parte 1/5)` e `parte 2/5` vermelhas (as falhas das S2 e S1); `catraca (conferência)` espera o rótulo do R-CONFORMIDADE (bin/forge-check), fora da conta. Sem CI verde, não aprova (PARECER-LE-O-CI).
-
-Verificadores rodados à mão no b171fa4e: `bin/forge-mutante --cobertura --base adc1d8b0` (rc=0, toda condição mudada com mutante declarado); M1 a M17 das três specs novas, M55 do lote-l08 e M1 da v047, todos mortos (1 processo); `tests.test_pr_pareceres_da_branch` com os dois testes das specs realinhadas, 8 testes OK. Tamanho: 35 linhas de código em `bin/forge-check`, dentro do H1.
+CI do head 501d68aa (run 46190770247): suíte partes 1/5 a 5/5, bateria (passos), (python 3.14), (verificações longas) e instalação verdes. `bateria (pareceres)` espera este parecer; `catraca` e `catraca (conferência)` (run 46190846829) esperam o rótulo `afrouxa-regra` do dono pelo R-CONFORMIDADE (mudança em bin/forge-check), fora da conta.
