@@ -1416,14 +1416,17 @@ VALOR_DE_CONTAINS = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/@^~-]*$")
 
 
 def forma_de_leitura_git(chave, args):
-    """E8 (C-1, C-2): lista branca exata de `git branch` (sem argumento, `--list`, `-r`, `--contains <commit>` ou
-    `--contains=<commit>`, e o padrão sem `-` só junto de `--list`) e de `git worktree` (só `list`, sem argumento)."""
+    """E8 (C-1, C-2): lista branca exata de `git branch` (sem argumento, `--list`, `-r`, `-a`, `--contains <commit>` ou
+    `--contains=<commit>`, e o padrão sem `-` só junto de `--list`; `--show-current` só sozinho; E14.115) e de
+    `git worktree` (só `list`, sem argumento)."""
     if chave == "git worktree":
         return args == ["list"]
+    if args == ["--show-current"]:
+        return True
     padroes, lista, i = [], False, 0
     while i < len(args):
         a = args[i]
-        if a in ("--list", "-r"):
+        if a in ("--list", "-r", "-a"):
             lista = lista or a == "--list"
         elif a == "--contains":
             i += 1

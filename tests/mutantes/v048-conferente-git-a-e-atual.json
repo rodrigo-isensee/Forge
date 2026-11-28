@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-conferente-git-a-e-atual",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "--show-current com argumento junto passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if args == [\"--show-current\"]:",
+      "para": "if args[:1] == [\"--show-current\"]:",
+      "testes": [
+        "tests.test_guarda_conferente.LeituraDeGitDoConferente.test_a_e_show_current_nao_abrem_escrita"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "--show-current sozinho deixa de ser aceito",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if args == [\"--show-current\"]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_guarda_conferente.LeituraDeGitDoConferente.test_passam_as_formas_de_leitura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "-a deixa de ser aceito",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if a in (\"--list\", \"-r\", \"-a\"):",
+      "para": "if a in (\"--list\", \"-r\"):",
+      "testes": [
+        "tests.test_guarda_conferente.LeituraDeGitDoConferente.test_passam_as_formas_de_leitura"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "-a agrupado com escrita passa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if a in (\"--list\", \"-r\", \"-a\"):",
+      "para": "if a in (\"--list\", \"-r\") or a.startswith(\"-a\"):",
+      "testes": [
+        "tests.test_guarda_conferente.LeituraDeGitDoConferente.test_a_e_show_current_nao_abrem_escrita"
+      ]
+    }
+  ]
+}
