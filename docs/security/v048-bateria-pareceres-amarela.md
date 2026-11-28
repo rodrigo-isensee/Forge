@@ -34,8 +34,8 @@ Os 19 testes de `tests.test_catraca.EsperaNaoEVermelho`, entre eles os 3 novos, 
 - A1 (bloqueante) tests/catraca.py:2137 · `veredito[0] == "commit"` aceita também `commit não existe`, `não foi possível comparar`, `não comparei` e o AQ-5: reprovado do código atual com sha inventado ou commit só de parecer sai rc 3 (S1 a S3), contra o requisito da E14.2 e a falha fechada da E47.6
 
 ## Sondas
-- S1 · hooks/novo.py commitado, review reprovado com `commit: deadbeefdeadbeef` (inexistente), `--modo pareceres` · espera: rc 1 · obtido: rc 3, `catraca: espera`
-- S2 · só docs/x.md alterado, review reprovado com `commit: deadbeef` (inexistente), `--modo pareceres` · espera: rc 1 · obtido: rc 3, `catraca: espera`
+- S1 · hooks/novo.py commitado, review reprovado com `commit: 0000000000000000000000000000000000000000` (inexistente), `--modo pareceres` · espera: rc 1 · obtido: rc 3, `catraca: espera`
+- S2 · só docs/x.md alterado, review reprovado com `commit: 0000000000000000000000000000000000000000` (inexistente), `--modo pareceres` · espera: rc 1 · obtido: rc 3, `catraca: espera`
 - S3 · hooks/novo.py commitado, QA aprovado commitado, review reprovado com `commit:` = commit só de parecer (código igual), `--modo pareceres` · espera: rc 1 · obtido: rc 3, `catraca: espera`
 
 ## Detalhe dos achados
