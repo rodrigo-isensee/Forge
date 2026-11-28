@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-contador"
 
@@ -217,6 +217,7 @@ class DevelopDoOrigin(Base):
         self.commit({".claude-plugin/plugin.json": json.dumps({"version": "0.1.0"}), "changelog.d/a.md": "a"})
         self.remoto = self.dir / "remoto.git"
         self.git("clone", "-q", "--bare", str(self.raiz), str(self.remoto), cwd=self.dir)
+        remoto_sem_manutencao(self.remoto)
         self.git("remote", "add", "origin", str(self.remoto))
         self.git("fetch", "-q", "origin")
         self.velha = self.git("rev-parse", "origin/develop").stdout.strip()
