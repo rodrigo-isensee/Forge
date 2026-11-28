@@ -2,7 +2,7 @@
 
 O desarme do merge automático (`--disable-auto` no merge do `gh pr`) não mescla nada: o parecer o deixa passar sem
 `forge-check pr` verde. A forma que o hook não lê como o gh (`=true` sozinha, valor de outra opção, `=false`,
-`--admin`, `--auto`, grupo de opções curtas, depois de `--`) segue como merge. Roda a mesma máquina do
+`--admin` (também entre `pr` e `merge`), `--auto`, grupo de opções curtas, depois de `--`) segue como merge. Roda a mesma máquina do
 `tests/test_hooks.py`; existe à parte para os mutantes de `tests/mutantes/` rodarem rápido."""
 import sys
 import unittest
@@ -31,7 +31,7 @@ class DesarmaAuto(unittest.TestCase):
         self.rodar("pr-merge-desarma-auto-*-libera.json", 2, 0)
 
     def test_forma_duvidosa_segue_como_merge(self):
-        self.rodar("pr-merge-desarma-auto-*-bloqueia.json", 7, 2)
+        self.rodar("pr-merge-desarma-auto-*-bloqueia.json", 8, 2)
 
 
 if __name__ == "__main__":

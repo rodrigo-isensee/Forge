@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "HOOK-DISABLE-AUTO: o desarme do merge automático sai da análise como leitura",
       "arquivo": "hooks/parecer.py",
-      "de": "            if \"--disable-auto\" in args and desarma_o_auto(args):",
+      "de": "            if \"--disable-auto\" in args and desarma_o_auto(toks[i + 1:j] + args):",
       "para": "            if False:",
       "testes": [
         "tests.test_hooks_desarma_auto.DesarmaAuto.test_desarme_passa_sem_parecer"
@@ -16,8 +16,8 @@
       "id": "M8",
       "guarda": "HOOK-DISABLE-AUTO: só a palavra `--disable-auto` entra no desarme (`=true` sozinha segue como merge)",
       "arquivo": "hooks/parecer.py",
-      "de": "            if \"--disable-auto\" in args and desarma_o_auto(args):",
-      "para": "            if desarma_o_auto(args):",
+      "de": "            if \"--disable-auto\" in args and desarma_o_auto(toks[i + 1:j] + args):",
+      "para": "            if desarma_o_auto(toks[i + 1:j] + args):",
       "testes": [
         "tests.test_hooks_desarma_auto.DesarmaAuto.test_forma_duvidosa_segue_como_merge"
       ]

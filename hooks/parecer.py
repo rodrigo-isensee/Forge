@@ -490,7 +490,8 @@ def analisar(toks):
             alvo = (posicionais(args, READY_COM_VALOR) or [None])[0]
             return ("prready", alvo, bandeira(args, READY_COM_VALOR, {"--undo"}), repo or repo_da_url(alvo))
         if toks[j: j + 1] == ["merge"]:
-            if "--disable-auto" in args and desarma_o_auto(args):  # o `in` antes: sem passo a mais no merge comum
+            # o `in` antes: sem passo a mais no merge comum; a opção entre `pr` e `merge` entra na leitura (A2)
+            if "--disable-auto" in args and desarma_o_auto(toks[i + 1:j] + args):
                 return None  # HOOK-DISABLE-AUTO: desligar o merge automático não mescla nada
             alvo = (posicionais(args, MERGE_PR_COM_VALOR) or [None])[0]
             return ("prmerge", repo or repo_da_url(alvo), alvo)
