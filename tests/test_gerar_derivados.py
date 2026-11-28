@@ -13,12 +13,17 @@ RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "gerar-derivados.py"
 
 # Gerador falso: grava o derivado com "novo"; no --conferir, rc 0 se o derivado já é "novo", senão 1. Registra o GIT_DIR
-# que recebeu, e sai 3 se o arquivo `vermelho` existe na raiz.
+# que recebeu; com o arquivo `excecao` na raiz quebra com exceção, com `traceback-rc0` só cita um traceback e sai 0, e
+# com `vermelho` sai 3.
 FALSO = '''import os, sys
 from pathlib import Path
 raiz = Path(__file__).resolve().parent.parent
 derivado = raiz / "docs" / DERIVADO
 (raiz / "visto-git-dir").write_text(os.environ.get("GIT_DIR", "-"), encoding="utf-8")
+if (raiz / "excecao").exists():
+    raise RuntimeError("estourou")
+if (raiz / "traceback-rc0").exists():
+    print("Traceback (most recent call last): só citado"); sys.exit(0)
 if (raiz / "vermelho").exists():
     print("quebrou"); sys.exit(3)
 if sys.argv[1:] == ["--conferir"]:
@@ -83,6 +88,23 @@ class GerarDerivados(unittest.TestCase):
                 r = self.rodar(*args)
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("gerador vermelho (rc=3): quebrou", r.stdout)
+
+    def test_excecao_do_gerador_e_gerador_vermelho_numa_linha_nao_desatualizado(self):
+        (self.raiz / "excecao").write_text("", encoding="utf-8")
+        for args in ((), ("--conferir",)):
+            with self.subTest(args=args):
+                r = self.rodar(*args)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("índice do Forge: docs/indice-forge.md: gerador vermelho (exceção em "
+                              "scripts/indice-forge.py): RuntimeError: estourou\n", r.stdout)
+                self.assertNotIn("desatualizado", r.stdout)
+                self.assertNotIn("Traceback", r.stdout)
+
+    def test_traceback_citado_com_rc_0_nao_e_excecao(self):
+        (self.raiz / "traceback-rc0").write_text("", encoding="utf-8")
+        r = self.rodar("--conferir")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.count(": em dia"), 2)
 
     def test_gerador_ausente_e_pulado_e_os_outros_rodam(self):
         (self.raiz / "scripts" / "indice-fixtures.py").unlink()
