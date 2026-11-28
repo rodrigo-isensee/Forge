@@ -2134,7 +2134,7 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
                 continue
             if velhos is not None and valor == "reprovado":
                 veredito = fc.veredito_do_parecer(Path(raiz), ped, {**campos, "parecer": "aprovado"}, tipo, head, base, ())
-                motivo = veredito[1] if veredito else ""
+                motivo = (veredito or ("", ""))[1]
                 if motivo.startswith("desatualizado:") and "mudou depois do parecer" in motivo:  # só o código que mudou; o resto é defeito
                     velhos.add(fc.caminho_impresso(rel))
             achadas.append(msg(rid, f"parecer que não aprova: {fc.caminho_impresso(rel)} (parecer: {valor})",
