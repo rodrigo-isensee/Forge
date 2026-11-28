@@ -41,6 +41,37 @@
    "testes": [
     "tests.test_validar_yaml_workflow.ValidarYaml.test_itens_repetidos_em_linha_longa_sao_lineares"
    ]
+  },
+  {
+   "id": "M5",
+   "guarda": "E13.6: tab depois do traco conta como separador do item",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "resto[j] in \" \\t\"",
+   "para": "resto[j] in \" \"",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_tab_depois_do_traco_conta_na_coluna_do_item"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "E13.6: separador do item e consumido ate o fim",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "while j < len(resto) and resto[j] in",
+   "para": "while False and resto[j] in",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_tab_depois_do_traco_conta_na_coluna_do_item",
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_mesma_chave_em_itens_diferentes_passa"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "E13.6: linha que nao e par nao vira par (condicao)",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "if not par:",
+   "para": "if par:",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_defeito_depois_de_linha_sem_par_continua_sendo_achado"
+   ]
   }
  ]
 }
