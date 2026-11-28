@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-branch-valida-head",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "A6 do review do #978 (E14.128): branch: HEAD não é branch de trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome == \"HEAD\":\n        return None\n",
+      "para": "    if False:\n        return None\n",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_head_fica_com_a_regra_de_hoje"
+      ]
+    }
+  ]
+}

@@ -1754,8 +1754,10 @@ def branch_dos_pareceres(raiz, pedido, ref, base):
 
 def branch_de_trabalho_valida(raiz, nome):
     """A2 da segurança (E14.60): o `branch:` vem do texto do parecer e segue como argumento posicional ao `gh`; vale só o nome de
-    branch de trabalho: sem hífen inicial, sem `origin/` nem `refs/`, fora das bases do fluxo e aceito pelo `git check-ref-format`.
-    Senão None (a regra de hoje)."""
+    branch de trabalho: sem hífen inicial, sem `origin/` nem `refs/`, fora das bases do fluxo e de `HEAD` (que o `branches_de_trabalho`
+    também exclui; A6 do review do #978) e aceito pelo `git check-ref-format`. Senão None (a regra de hoje)."""
+    if nome == "HEAD":
+        return None
     if nome.startswith("-") or nome.startswith(("origin/", "refs/")) or nome in BASES_DO_FLUXO:
         return None
     cod, _ = git(raiz, "check-ref-format", f"refs/heads/{nome}")

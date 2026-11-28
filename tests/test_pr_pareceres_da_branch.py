@@ -115,6 +115,12 @@ class PareceresDaBranch(Repositorio):
                 self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
         self.assertEqual(fc.branch_de_trabalho_valida(self.repo, "melhoria/b"), "melhoria/b")
 
+    def test_branch_head_fica_com_a_regra_de_hoje(self):  # A6 do review do #978: o branches_de_trabalho também exclui HEAD
+        sha = self.commitar({**parecer("reviews", "pbr-b", "HEAD", self.b), **parecer("qa", "pbr-b", "HEAD", self.b)}, "head")
+        self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
+        self.assertIsNone(fc.branch_de_trabalho_valida(self.repo, "HEAD"))
+        self.assertEqual(fc.branch_de_trabalho_valida(self.repo, "melhoria/HEAD"), "melhoria/HEAD")  # só o nome exato
+
     def test_arquivo_fora_das_pastas_de_parecer_nao_escolhe(self):
         sha = self.commitar({**parecer("reviews", "pbr-b", "", self.b), "docs/notas/pbr-b.md": parecer("reviews", "x", "melhoria/z", self.b)
                              ["docs/reviews/x.md"], "docs/reviews/pbr-b.txt": parecer("reviews", "y", "melhoria/z", self.b)["docs/reviews/y.md"],
