@@ -3,40 +3,37 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-validar-yaml-workflow
-commit: d7a8c8f9e4508668b497477e1283b08ae0322fb5
-parecer: reprovado
+commit: 418faf58fdeccad239d75eeeaf22b41c9340db1e
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
 # Review: v048 · validador de YAML dos workflows (E13.6, PR #967)
 
-1ª rodada completa (E13.17) no head d7a8c8f9, base a1971853.
+2ª rodada (E13.46), só o delta d7a8c8f9..418faf58 das voltas 1 e 2, base a1971853. A 1ª rodada (E13.17, head d7a8c8f9) reprovou pelo A1 (índice derivado).
 
-## Escopo conferido
-- Diff: `scripts/validar-yaml-workflow.py` (77 linhas, só biblioteca padrão), `tests/test_validar_yaml_workflow.py` (13 testes), `tests/mutantes/v048-validar-yaml-workflow.json` (14 mutantes), fragmento `changelog.d/`.
-- Tamanho (H1): 77 linhas de código, um comportamento (validar o subconjunto de YAML); dentro do teto.
-- Fora do item por corte declarado no pedido (E13.6, histórico 13:44): encaixe no `.githooks/pre-push` (PREPUSH-VALIDA-YAML) e verde só com obrigatórios em `bin/forge-fechar` (VERDE-SO-COM-OBRIGATORIOS), como cartões.
-- R-CUSTO: nada pago, nada de rede; R-NEUTRO: nada de projeto.
+## Delta lido
+`forge-check parecer delta docs/reviews/v048-validar-yaml-workflow.md`: intervalo d7a8c8f9..418faf58, no domínio `docs/indice-forge.md`, `scripts/validar-yaml-workflow.py`, `tests/mutantes/v048-validar-yaml-workflow.json`, `tests/mutantes/v048-validar-yaml-workflow-b.json`, `tests/test_validar_yaml_workflow.py`. Nada mais foi relido.
 
-## O defeito do #929 e os workflows de hoje
-- O `ci.yml` do envio 385a268a (o reprovado pelo devops em 26/11 23:17, run 45924102244 sem jobs) acusa exatamente a linha 360 (`name: Fumaça no Python 3.14 (F6: ...)`), rc 1, e nada mais.
-- Os 5 workflows do head (`catraca.yml`, `ci.yml`, `diario.yml`, `obsoletas.yml`, `release.yml`): rc 0, saída vazia.
-- Sondas próprias sem falso positivo: `branches: [a]`, `run: echo a:b`, URL `http://x.y/z`, `${{ x }}`, `'a: b'`, comentário com `:`, a mesma chave em `with:` de itens diferentes; e o corpo `>` seguido de `b: c: d` acusa a linha de fora do bloco.
+## O que o delta resolve
+- A1 da 1ª rodada (índice): `docs/indice-forge.md` ganhou a linha de `validar-yaml-workflow.py`; `python3 -m unittest tests.test_indice_forge` OK local, e a parte 4/5 do CI, que caía nele, ficou verde no head.
+- Linha sem par (M15, A1 do QA): `test_defeito_depois_de_linha_sem_par_continua_sendo_achado` mata o `continue` trocado por `break`.
+- Regex de comentário: `\s#.*$` mais `rstrip()` mantém a semântica (`a: b  # c: d` limpo; `k: v:\t# q` acusado) e é linear. Medi: 40000 espaços em 0,6 ms e 400000 em 4,9 ms; o regex antigo leva 0,21 s com 10000, logo o teto de 0,05 s do teste separa os dois com folga de cerca de 100 vezes.
+- `lstat` com `S_ISREG`, teto de 1 MiB lido com `read(TETO + 1)` e lista vazia com rc 2: guardas curtas, mensagem no stderr, sem eco do conteúdo; os 5 workflows do head seguem com rc 0.
+- Tamanho (H1): 18 linhas de código no delta; o arquivo todo tem 91. Dentro do teto.
 
 ## Verificação local (só o diff)
-- `python3 -m unittest tests.test_validar_yaml_workflow`: 13 testes, OK.
-- `bin/forge-mutante --processos 1 tests/mutantes/v048-validar-yaml-workflow.json`: 14 de 14 morreram (M2, M10 e M11 por erro do teste); `--cobertura --base a1971853`: toda condição do diff coberta; `--conferir --base a1971853`: trechos no lugar.
-- CI do head (run 46166823206): vermelho; `suíte (python 3.12, parte 4/5)` falhou em `tests/test_indice_forge.py` (:41, :50, :65): `docs/indice-forge.md` sem a linha de `validar-yaml-workflow.py`. Reproduzido local: `python3 -m unittest tests.test_indice_forge`, 3 falhas. As demais partes e baterias do run, verdes.
+- `python3 -m unittest tests.test_validar_yaml_workflow tests.test_indice_forge`: 38 testes, OK.
+- `bin/forge-mutante --processos 1` nas duas specs: 16 de 16 morreram (M2 e M10 da spec principal e M1 da `-b` por erro do teste, assunto do parecer de QA); `--cobertura --base d7a8c8f9`: as três guardas novas (:66, :72, :77) cobertas por M16, M17 e M18; `--conferir --base d7a8c8f9`: trechos no lugar.
+- ci: 418faf58fdeccad239d75eeeaf22b41c9340db1e verde (run 46170466369: suíte 1/5 a 5/5, baterias passos, verificações longas e python 3.14, instalação e teto de pulados verdes; catraca e conferência verdes no run 46170466413; fora `bateria (pareceres)` e `bateria`, que esperam os pareceres).
+
+## Fora do delta (cartão, não devolve)
+- O A4 do parecer de segurança da 2ª rodada (laço dos itens `- ` quadrático, linha 39) está em código anterior ao delta; é do domínio da segurança e não o repito. O A2 da 1ª rodada (`aspas` no fragmento do changelog) segue sem mudança e vira cartão com os recomendados.
 
 ## Achados
-- A1 (bloqueante) docs/indice-forge.md:1 · índice derivado não regenerado: o script novo em scripts/ não tem linha no índice e test_indice_forge cai (CI parte 4/5 e local, 3 falhas); rode scripts/gerar-derivados.py (ou scripts/indice-forge.py) e commite o índice, como pede a definição de pronto
-- A2 (recomendado) changelog.d/v048-validar-yaml-workflow.md:2 · o fragmento lista "aspas" entre o que o validador confere, mas o script não confere aspas (a docstring, linha 9, diz que valor entre aspas não tem o conteúdo conferido); tirar "aspas" do texto
-- A3 (recomendado) tests/test_validar_yaml_workflow.py:77 · os três subprocessos (77, 84, 89) chamam o Python sem `-I` e herdam o ambiente; a prática do Forge para teste com subprocesso é ambiente limpo e `-I`, para PYTHONPATH ou PYTHONSTARTUP do ambiente não alcançarem o script
+- A1 (recomendado) tests/test_validar_yaml_workflow.py:107 · o `_rodar` novo repete o A3 da 1ª rodada: subprocesso sem `-I` e com o ambiente herdado; mesma correção, `[sys.executable, "-I", ...]` e `env` mínimo, junto do cartão do A3
 
 ## Sondas
-- S1 · python3 -m unittest tests.test_indice_forge (head d7a8c8f9) · espera: OK · obtido: FAILED (failures=3), docs/indice-forge.md desatualizado
 
 ## Parecer
-Reprovado pelo A1: o CI do head está vermelho porque o índice derivado (`docs/indice-forge.md`) não foi regenerado; correção mecânica do autor. No mérito, o validador faz o que o E13.6 pede dentro do corte declarado: pega o defeito real do #929 na linha certa e não acusa nada nos 5 workflows de hoje; o código é curto, legível, sem dependência, com saída e códigos de retorno documentados. A2 e A3 são recomendados: texto do changelog e higiene dos subprocessos do teste.
-
-M2, M10 e M11 morrerem por erro e o mutante `break` em `if not par:` sobreviver são achados do parecer de QA (`docs/qa/v048-validar-yaml-workflow.md`, A1 bloqueante e A2), não repetidos aqui; conferi que o teste de chave repetida cai com o mutante semântico `... and False` (retorno vazio), logo a lacuna do M2 é do mutante, não do teste. A correção do A1 do QA entra antes deste parecer ser revalidado pelo delta.
+Aprovado no delta: o A1 da 1ª rodada está resolvido (índice regenerado, CI do head verde), e a volta 2 entrega o que o delta promete com guardas curtas, mutante por guarda e teste do ramo de falha de cada uma. O único achado é recomendado (higiene do subprocesso do teste, já em cartão pelo A3 anterior). O bloqueio de segurança (A4) é de outro portão e sobre código fora do delta.
