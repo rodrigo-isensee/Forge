@@ -26,7 +26,8 @@ data: 2026-11-28
 - `bin/forge-mutante --processos 1`, uma chamada por spec: 16 de 16 e 7 de 7 morreram (M5 e M6 em :41, M7 em :49).
 - `bin/forge-mutante --cobertura --base a1971853`: nenhuma linha `sem mutante`; :41 coberta por M5 e M6, :49 por M7. `--conferir --base a1971853`: trechos no lugar.
 - `catraca (conferência)` do head passou (run 46175938460), sem a reclamação de :41 e :49.
-- ci: db1a7af9ad14f3ef1690a09a31cdefb21668c8c7 verde (run 46175938472: 13 pass e 5 pulados, fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer)
+- CI do head: run 46175938472, 13 pass e 5 pulados, fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer.
+- ci: db1a7af9ad14f3ef1690a09a31cdefb21668c8c7 verde
 
 ## Sondas
 - S1 · `scripts/validar-yaml-workflow.py:41` com `in " \t"` trocado por `in " "`, `python3 -m unittest tests.test_validar_yaml_workflow` · espera: FAILED · obtido: FAILED (failures=2)
