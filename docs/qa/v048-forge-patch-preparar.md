@@ -3,52 +3,42 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-patch-preparar
-commit: 8481ef0666bca6b664e12e205d6e6ba0cc135c2c
-parecer: reprovado
-escopo: completo
+commit: 4a8e57f20cb1a245327bafe4c67955374c2076e3
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-28
 ---
-# QA: forge-patch preparar (corte C1, E13.54)
+# QA: forge-patch preparar (corte C1, E13.54), volta 1
 
-## Achados
-- A1 (bloqueante) bin/forge_patch.py:94 · o teste test_hooks.EscritaPublica.test_nenhum_hook_nem_script_usa_a_funcao falha no CI e local: chamada nova de `escrita_barrada` fora de bin/forge-check; volta ao modelo de ameaças (VV-3, C-1) ou a guarda muda com destaque.
-- A2 (bloqueante) tests/test_forge_patch.py:1 · test_reval_delta.Guarda.test_caminho_de_texto_so_e_citado_como_a_lista_conhece falha no CI e local: o teste novo cita README.md 3 vezes e a lista CITACOES_CONHECIDAS diz 0; atualizar a lista ou tirar a citação.
-- A3 (recomendado) tests/mutantes/v048-forge-patch-preparar-2.json:1 · M11 e M21 morrem por erro (TypeError, FileExistsError escapando), não por asserção; vale ter a asserção explícita de rc 1 e saída vazia nesses dois casos, sem depender da exceção.
+Delta 8481ef06..4a8e57f2 (volta 1; a 1.ª rodada reprovou por A1 guarda C-1, A2 citação de README.md e A3 mutantes por erro).
+
+- ci: 4a8e57f20cb1a245327bafe4c67955374c2076e3 verde (`gh pr checks`: suíte python 3.12 partes 1 a 5, bateria passos, python 3.14, verificações longas, instalação, catraca e catraca (conferência) em pass; fora `bateria (pareceres)`, que espera o parecer).
 
 ## Critério → teste → resultado
-Sem especificação de UX para o pedido; as obrigações são as do desenho C1 (ARQUIVO-TRAVADO-APROVA-COM-COMANDO) e as guardas do diff.
+Sem especificação de UX; as obrigações são os achados da volta 1 e as guardas do diff.
 
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Grava a ficha e imprime o comando com sha256, sem aplicar | Grava.test_patch_protegido_grava_... | n/a | passou |
-| Ficha existente não é sobrescrita | Grava.test_ficha_existente_nao_e_sobrescrita | modo `x` | passou |
-| Id fora de [a-z0-9-]{1,40} | Ficha.test_id_torto_recusa | id torto | passou |
-| Patch por symlink, acima de 256 KiB, ficha acima do teto | Ficha.test_patch_por_link / test_patch_acima / test_ficha_inteira | máximo | passou |
-| Fora da cópia vigente não imprime comando | Ficha.test_fora_da_copia_vigente..., LinhaDeComando | permissão | passou |
-| Cópia fora das raízes, por symlink, subpasta, ramo de integração, árvore suja | classe Copia | permissão | passou |
-| Patch: binário, renomeação, modo, symlink, curinga, fora da lista, livre, protegido, não aplica | classe Patch | vazio e limites | passou |
-| Suíte inteira no CI | bateria do PR | n/a | falhou (A1, A2) |
+| A1 segurança: cópia só de sessão registrada (worktree ou mesmo origin) | Copia.test_repositorio_qualquer_nas_raizes_recusa, test_clone_com_o_mesmo_origin_passa (M25, M26) | repositório alheio, origin vazio, `/` e `.git` finais | passou |
+| A2 segurança: nome com `~` no começo | Patch.test_arquivo_livre_com_til_no_comeco_recusa (M27) | `~` inicial | passou |
+| A3 segurança: cópia e motivo com controle | Copia.test_copia_com_quebra_de_linha_recusa, Ficha.test_motivo_com_controle_recusa (M32, M33) | `\n` na cópia e no motivo | passou |
+| Guarda C-1 só aceita bin/forge_patch.py | test_hooks.EscritaPublica.test_nenhum_hook_nem_script_usa_a_funcao | chamada fora da lista | passou |
+| README.md fora da fixture | Patch.test_arquivo_livre_recusa, Copia.test_arvore_suja_recusa (notas.txt); test_reval_delta | citação | passou |
+| Operandos: controle e parte vazia no nome, política ilegível, caminho não verificável | Patch.test_nome_com_controle_ou_parte_vazia_recusa, test_politica_ilegivel_ou_caminho_nao_verificavel_recusa (M28 a M31) | NAO_CONFERIDA, NAO_VERIFICAVEL, `.`, `..` | passou |
+| Exceção escapando do main vira falha (A3 do QA) | Base.preparar com self.fail | rc 1 e saída vazia | passou |
 
 ## Cenários e resultado real
-- ci: 8481ef0666bca6b664e12e205d6e6ba0cc135c2c vermelho (suíte parte 1/5 falhou nos dois testes de A1 e A2; parte 2/5 ainda pendente na leitura; demais verdes).
-- Sondagem à mão: `com_controle` recusa \n, \r, U+2028, U+0085, \x0b, ESC, U+202E e NUL no motivo e no nome de arquivo, então a ficha não aceita campo injetado.
-- Local: os 2 testes de A1 e A2 falham também na cópia de revisão.
+- Local, cópia de revisão no head: `python3 -m unittest tests.test_forge_patch tests.test_hooks.EscritaPublica tests.test_reval_delta`: 52 testes, OK.
+- Mutantes (5 specs, 33 mutantes, `--processos 3`), saída 0, M1 a M33 todos `morreu`, nenhum com `(erro)`:
+```
+forge-mutante: pedido=v048-forge-patch-preparar rev=4a8e57f20cb1 (5 specs)
+M1 · morreu · bin/forge_patch.py:67 ... M11 · morreu · bin/forge_patch.py:98 ... M21 · morreu · bin/forge_patch.py:139 ... M33 · morreu · bin/forge_patch.py:110
+```
+- `forge-mutante --cobertura --base 9479650b4b82`: toda linha de guarda do diff `coberta`; nenhuma `não coberto`.
 
 ## Vermelho antes do verde
-`forge-testes --vermelho origin/develop --modulos test_forge_patch` rodado do `bin/` da cópia do head dá 25 "não prova (passa na base)": o script põe o próprio `bin/` no `sys.path` e o teste importa `forge_patch` da cópia do head, não da base. Rodado do `bin/forge-testes` da develop, contra a mesma cópia:
-```
-vermelho: base=9479650b4b82 head=8481ef0666bc módulos=test_forge_patch (restrito por --modulos)
-revertidos à base: bin/forge-patch, bin/forge_patch.py, changelog.d/v048-forge-patch-preparar.md, docs/indice-forge.md
-contagem: prova (API ausente)=26
-```
-
-## Mutantes declarados
-`forge-mutante` das 3 specs (24 mutantes), saída 0:
-```
-M1..M24 · morreu (M11 e M21 · morreu · (erro) o teste declarado deu erro sob o mutante e passa sem ele)
-```
-`--cobertura --base 9479650b4b82`: todas as linhas de guarda do diff com mutante declarado; nenhuma sem cobertura.
+`bin/forge-testes --vermelho 8481ef0666bca6b664e12e205d6e6ba0cc135c2c --modulos test_forge_patch` (delta da volta): `prova (asserção)=5` (til, repositório qualquer, clone com origin, cópia com quebra de linha, motivo com controle); `não prova (passa na base)=28`. Os testes de M28 a M31 passam na base de propósito: a guarda já existia e quem a prova é o mutante, que morre.
