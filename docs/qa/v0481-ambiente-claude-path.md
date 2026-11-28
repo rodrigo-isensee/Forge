@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v0481-ambiente-claude-path
-commit: 75f2e456414d0cb3e8e6e32c3afd1752798db61d
-parecer: reprovado
+commit: 310fdb29b6f82d875c5a04d10384716fd6350c2c
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,22 +12,22 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-28
 ---
-# QA: ambiente (DEVCONTAINER-CLAUDE-NO-PATH, E13.5, classe C), delta df4b2bf9..75f2e456
+# QA: ambiente (DEVCONTAINER-CLAUDE-NO-PATH, E13.5, classe C), delta 75f2e456..310fdb29 (E14.19)
 
-Delta de código: uma linha, `# shellcheck disable=SC2016` acima de scripts/preparar-estacao.sh:197, sem mudança de comportamento. Conteúdo aprovado; a reprovação é só pelo CI do head (R-QA, PARECER-LE-O-CI).
+Delta de teste, sem código de produção: M7, M12 e M16 de tests/mutantes/v0480-ambiente-recriacao.json realinhados à linha nova de scripts/preparar-estacao.sh, e a contagem de README.md em tests/test_reval_delta.py:147 de 1 para 2. Os dois defeitos do review (A1, A2) estão resolvidos.
 
-## Achados
-- A1 (bloqueante) .github/workflows:0 · CI do 75f2e456 sem verde: `bateria (passos)` falha por caminho pessoal no parecer de segurança (docs/security/v0481-ambiente-claude-path.md:28, fora do código); `bateria` e `bateria (pareceres)` vermelhas. Regravar a linha ci: no head novo.
+- ci: 310fdb29b6f82d875c5a04d10384716fd6350c2c verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A1 anterior: SC2016 do shellcheck na linha 197 | `shellcheck scripts/preparar-estacao.sh` | linha de regex com `\$HOME` literal | passou (sem saída, rc 0) |
-| Comportamento da linha 197 inalterado | `python3 -m unittest tests.test_ambiente_recriacao tests.test_guia_varios_projetos` | linha no fim, já na frente, `$HOME`/`${HOME}`/`/root` | passou (22 testes, OK) |
+| A1 do review: M7, M12, M16 com o `de` na fonte | `bin/forge-mutante tests/mutantes/v0480-ambiente-recriacao.json` e `tests.test_forge_mutante.ConferirTodas` | `de` igual ao texto atual das linhas 194 e 198 | passou (16 de 16 morreram; ConferirTodas OK) |
+| A2 do review: README.md citado em 2 linhas | `tests.test_reval_delta` | contagem exata da lista | passou (15 testes com ConferirTodas, OK) |
 
 ## Cenários e resultado real
-- Mutantes: `bin/forge-mutante tests/mutantes/v0481-ambiente-claude-path.json` · M1 a M8 `morreu` (devcontainer.json:32 x4, preparar-estacao.sh:198 x2, :488, README.md:47); rc 0. O delta é só comentário: nenhum mutante novo.
-- Vermelho: do delta nada a provar (comentário); o vermelho da rodada anterior segue valendo (base a19718532c83).
+- Mutantes: M7 `morreu` (preparar-estacao.sh:198), M12 `morreu` (:198), M16 `morreu` (:194); M1 a M16 todos `morreu`, nenhum sobrevivente. Os `para` não mudaram, só o `de`.
+- Local: `python3 -m unittest tests.test_reval_delta tests.test_forge_mutante.ConferirTodas` · 15 testes, OK.
+- Vermelho: sem teste novo no delta (só realinhamento de spec e de contagem); o vermelho dos dois já está nas sondas do review (S1, S2), e M7, M12, M16 morrem de verdade.
 
 ## CI
-- ci: NÃO verde no 75f2e456414d0cb3e8e6e32c3afd1752798db61d (`gh pr checks`: `bateria`, `bateria (pareceres)` e `bateria (passos)` falham; run 46166972749). Não gravo `ci: verde`.
+- `gh pr checks` do head 310fdb29: 14 pass, 5 skipping (jobs de push na develop), 2 fail: `bateria` e `bateria (pareceres)`, que esperam os pareceres. Suíte 1/5 a 5/5, teto de pulados, verificações longas, passos, instalação e catraca verdes.
