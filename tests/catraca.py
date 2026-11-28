@@ -2143,6 +2143,11 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
     return achadas
 
 
+def so_velhos(nao_aprovam, velhos):
+    """E14.2: todo parecer que não aprova é reprovado velho (o autor corrigiu e falta o parecer novo); um atual é defeito."""
+    return bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)
+
+
 def _violacoes_de_pareceres(raiz, base, head, ramo, base_ref):
     return _pareceres_e_espera(raiz, base, head, ramo, base_ref)[0]
 
@@ -2157,7 +2162,7 @@ def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
     velhos = set()
     nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo, velhos, b)
     if not tocados:
-        return nao_aprovam, bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)
+        return nao_aprovam, so_velhos(nao_aprovam, velhos)
     achados = []
     for ped in pedidos:  # todos os pedidos da branch passam: um aprovado não cobre o reprovado de outro
         linhas = [l for l in fc.cmd_pr(Path(raiz), ped, head, base, ramo) if l.strip()]  # E11: o parecer é o da branch do PR
@@ -2165,7 +2170,7 @@ def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
             linhas = [l for l in linhas if not l.startswith("docs/qa") and "(R-QA)" not in l]
         achados += linhas
     if pedidos and not achados:
-        return nao_aprovam, bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)
+        return nao_aprovam, so_velhos(nao_aprovam, velhos)
     exige = "review e QA" if base_ref == "homolog" else "review"
     detalhe = f" ({'; '.join(achados[:2])})" if achados else ""
     caminhos = caminhos_de_pareceres(fc, raiz, head) if achados else set()

@@ -58,8 +58,8 @@
       "id": "M7",
       "guarda": "E14.2 volta 1: sem arquivo sensível, um defeito atual tira a espera (todos os que não aprovam precisam ser velhos)",
       "arquivo": "tests/catraca.py",
-      "de": "        return nao_aprovam, bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)\n    achados = []",
-      "para": "        return nao_aprovam, bool(nao_aprovam) and any(any(c in v for c in velhos) for v in nao_aprovam)\n    achados = []",
+      "de": "    return bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)",
+      "para": "    return bool(nao_aprovam) and any(any(c in v for c in velhos) for v in nao_aprovam)",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_velho_e_outro_atual_sem_arquivo_sensivel_sai_1"
       ]
@@ -71,18 +71,7 @@
       "de": "    if pedidos and not achados:",
       "para": "    if False:",
       "testes": [
-        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente",
-        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_defeito_de_tipo_nao_exigido_sai_1"
-      ]
-    },
-    {
-      "id": "M9",
-      "guarda": "E14.2 volta 1: no PR que toca sensível sem achado do cmd_pr, um defeito atual tira a espera do velho",
-      "arquivo": "tests/catraca.py",
-      "de": "        return nao_aprovam, bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)\n    exige =",
-      "para": "        return nao_aprovam, bool(nao_aprovam) and any(any(c in v for c in velhos) for v in nao_aprovam)\n    exige =",
-      "testes": [
-        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_defeito_de_tipo_nao_exigido_sai_1"
+        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente"
       ]
     }
   ]
