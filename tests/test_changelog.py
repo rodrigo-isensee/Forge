@@ -142,6 +142,43 @@ class Release(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("## [0.1.9] - 2026-02-02", (self.dir / "CHANGELOG.md").read_text(encoding="utf-8"))
 
+    def _recusada_sem_mexer(self, versao, trecho, manifesto='{"version": "0.1.0"}\n'):
+        r = forge_changelog(self.dir, "release", versao, "2026-02-02")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(trecho, r.stderr)
+        self.assertEqual((self.dir / "CHANGELOG.md").read_text(encoding="utf-8"), CABECALHO)
+        self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), manifesto)
+        self.assertTrue((self.dir / "changelog.d" / "x.md").exists())
+
+    def test_versao_com_zero_a_esquerda_e_recusada_sem_mexer(self):
+        # CHANGELOG-RELEASE-VERSAO-VALIDA (v048 E14.22): SemVer proíbe zero à esquerda em qualquer parte
+        self._com_fragmento()
+        for versao in ("0.47.09", "0.07.1", "01.0.0"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "zero à esquerda")
+
+    def test_versao_menor_ou_igual_a_atual_e_recusada_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        for versao in ("0.3.0", "0.2.9", "0.0.1"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "não é maior que a atual 0.3.0", manifesto)
+
+    def test_versao_atual_fora_de_x_y_z_recusa_a_release_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0-beta"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        self._recusada_sem_mexer("0.4.0", "fora de X.Y.Z", manifesto)
+
+    def test_versao_maior_com_zero_sem_zero_a_esquerda_e_aceita(self):
+        self._com_fragmento()
+        (self.dir / ".claude-plugin" / "plugin.json").write_text('{"version": "0.9.9"}\n', encoding="utf-8")
+        r = forge_changelog(self.dir, "release", "0.10.0", "2026-02-02")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("## [0.10.0] - 2026-02-02", (self.dir / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), '{"version": "0.10.0"}\n')
+
     def test_sobe_a_versao_dos_dois_manifestos_quando_o_dev_existe(self):
         dev = self.dir / "dev" / ".claude-plugin"
         dev.mkdir(parents=True)

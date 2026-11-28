@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "release recusa versao com zero a esquerda em qualquer parte",
+      "arquivo": "bin/forge-changelog",
+      "de": "if re.search(r\"(?:^|\\.)0\\d\", args.versao):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_com_zero_a_esquerda_e_recusada_sem_mexer"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "release recusa versao igual a atual (menor ou igual, nao so menor)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if atual is not None and (maior, menor, patch) <= atual:",
+      "para": "if atual is not None and (maior, menor, patch) < atual:",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_menor_ou_igual_a_atual_e_recusada_sem_mexer"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "versao_atual le o manifesto da raiz quando ele existe",
+      "arquivo": "bin/forge-changelog",
+      "de": "    if not caminho.exists():\n        return None\n    texto = json.loads",
+      "para": "    if caminho.exists():\n        return None\n    texto = json.loads",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_menor_ou_igual_a_atual_e_recusada_sem_mexer"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "versao atual fora de X.Y.Z recusa a release (falha fechada)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", texto):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_atual_fora_de_x_y_z_recusa_a_release_sem_mexer"
+      ]
+    }
+  ]
+}
