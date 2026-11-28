@@ -3,30 +3,25 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v0481-ambiente-claude-path
-commit: 75f2e456414d0cb3e8e6e32c3afd1752798db61d
-parecer: reprovado
+commit: 310fdb29b6f82d875c5a04d10384716fd6350c2c
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048 (E13.22, PR #965, volta 1, delta df4b2bf9..75f2e456)
+# Review: v048 (E14.18, PR #965, voltas 2 e 3, delta 75f2e456..310fdb29)
 
-Revalidação. Li só `forge-check parecer delta docs/reviews/v0481-ambiente-claude-path.md`: intervalo df4b2bf9..75f2e456, no domínio só `scripts/preparar-estacao.sh` (+1 linha, `# shellcheck disable=SC2016` com motivo acima da 197).
-
-## Achados
-- A1 (bloqueante) scripts/preparar-estacao.sh:198 · o CI do head segue vermelho pelo diff: a regex nova desta linha deixou M7, M12 e M16 de tests/mutantes/v0480-ambiente-recriacao.json (linhas 66, 116, 156) com o `de` fora da fonte, e a suíte parte 4/5 cai em test_forge_mutante.py:1564. Alinhe as três trocas.
-- A2 (recomendado) tests/test_guia_varios_projetos.py:31 · o teste novo é a 2.ª linha que cita README.md, e a lista em tests/test_reval_delta.py:147 diz 1. A suíte parte 1/5 do 4ac2698e cai em test_reval_delta.py:195. Suba a contagem para 2; sem isso o CI segue vermelho.
-
-## Sondas
-- S1 · `python3 -m unittest tests.test_forge_mutante.ConferirTodas` · espera: OK (na base a1971853 dá OK) · obtido: FAILED no 75f2e456 e no df4b2bf9, M7, M12 e M16 de v0480-ambiente-recriacao.json
-- S2 · `python3 -m unittest tests.test_reval_delta.Guarda.test_caminho_de_texto_so_e_citado_como_a_lista_conhece` · espera: OK (na base dá OK) · obtido: FAILED no 4ac2698e, `README.md: 2 linhas, a lista diz 1`
+Revalidação. Li só `forge-check parecer delta docs/reviews/v0481-ambiente-claude-path.md`: intervalo 75f2e456..310fdb29, no domínio só `tests/mutantes/v0480-ambiente-recriacao.json` (M7, M12, M16) e `tests/test_reval_delta.py` (1 linha).
 
 ## Delta lido
-- A1 da 1.ª rodada resolvido: `shellcheck scripts/preparar-estacao.sh` no 75f2e456 sai 0. A diretiva tem motivo e segue o padrão da linha de baixo.
-- O descendente 4ac2698e só muda docs/qa/ e docs/security/ (2 arquivos, +21/-30) e tira o caminho pessoal: `scripts/verificar-contribuicao.sh` dá ok, e a bateria (passos) do run 46167394478 passou.
-- A1 repete o bloqueante da 1.ª rodada: a mesma linha da regex ainda deixa o CI vermelho, agora na suíte. No df4b2bf9 a suíte não rodou, porque a bateria (verificações longas) caiu antes no SC2016. O A2 é novo e fora do delta, então fica recomendado (G1.2), mas derruba o CI que o merge exige.
+- A1 da rodada anterior resolvido: M7 e M12 trazem no `de` a regex nova da scripts/preparar-estacao.sh:198, e M16 ancora no comentário `# DEVCONTAINER-CLAUDE-NO-PATH` da linha 195, logo abaixo do `[ "$simular" = 0 ] || return 0` (194). As guardas e os testes de cada mutante não mudam; só o texto de busca acompanha a fonte.
+- A2 da rodada anterior resolvido: tests/test_reval_delta.py:147 passa a contar 2 linhas de tests/test_guia_varios_projetos.py que citam README.md, com o mesmo motivo `teste-le`.
+- O descendente 93308382 só muda docs/qa/v0481-ambiente-claude-path.md (parecer do QA), fora do código.
 
 ## Verificação
-- CI do 4ac2698e (run 46167394478, descendente só com pareceres): suíte partes 1/5 e 4/5 vermelhas (A2, A1), o resto verde fora bateria (pareceres), bateria e catraca. Sem CI verde, sem linha `ci:`.
+- `bin/forge-mutante --processos 1 --ids M7,M12,M16 tests/mutantes/v0480-ambiente-recriacao.json` no 310fdb29: M7 `morreu` (:198), M12 `morreu` (:198), M16 `morreu` (:194), rc 0.
+- `bin/forge-mutante --conferir --base a1971853`: "conferidas: o trecho de cada spec do diff está no lugar".
+- `python3 -m unittest tests.test_forge_mutante.ConferirTodas tests.test_reval_delta`: 15 testes, OK (eram as sondas S1 e S2 da rodada anterior, então FAILED).
+- ci: 310fdb29b6f82d875c5a04d10384716fd6350c2c verde (run 46170588506: suíte partes 1/5 a 5/5, bateria (passos), bateria (verificações longas), bateria (python 3.14), instalação e teto de pulados em success; só bateria (pareceres) e bateria vermelhas, à espera dos pareceres).
 
 ## Parecer
-Reprovado. O delta está correto, mas o CI do head que a segurança deixou está vermelho por dois defeitos do próprio diff, os dois provados (S1, S2), e sem CI verde não há aprovação (PARECER-LE-O-CI). Volta ao autor: alinhar M7, M12 e M16 da spec v0480 e subir para 2 a contagem do README.md em tests/test_reval_delta.py:147. Antes do envio, ele roda local os dois testes das sondas. A2 e A3 da 1.ª rodada continuam recomendados e viram cartão.
+Aprovado. O delta é só de teste e spec, alinha os três mutantes à linha nova sem afrouxar nenhum (os três seguem mortos) e corrige a contagem que derrubava a suíte 1/5. Com o CI do head verde, os dois bloqueantes da rodada anterior estão fechados. A2 e A3 da 1.ª rodada (filtro do ambiente no subprocesso de tests/test_ambiente_recriacao.py:219 e `+ ""` na :277) continuam recomendados e viram cartão depois do merge.
