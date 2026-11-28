@@ -24,7 +24,7 @@
      "de": "if \"\\t\" in bruta[:indent]:", "para": "if False:",
      "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_tabulacao_na_indentacao_e_recusada"]},
     {"id": "M8", "guarda": "E13.6: item de lista abre mapa novo", "arquivo": "scripts/validar-yaml-workflow.py",
-     "de": "while resto.startswith(\"- \"):", "para": "while False:",
+     "de": "while resto.startswith(\"- \", i):", "para": "while False:",
      "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_mesma_chave_em_itens_diferentes_passa"]},
     {"id": "M9", "guarda": "E13.6: item novo limpa o mapa do item anterior", "arquivo": "scripts/validar-yaml-workflow.py",
      "de": "k > col or (itens and k >= col)", "para": "k > col",
@@ -49,6 +49,12 @@
      "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_link_para_arquivo_especial_sai_2", "tests.test_validar_yaml_workflow.ValidarYaml.test_link_para_fora_nao_ecoa_o_conteudo"]},
     {"id": "M18", "guarda": "E13.6: arquivo acima de 1 MiB sai 2", "arquivo": "scripts/validar-yaml-workflow.py",
      "de": "if len(dados) > TETO:", "para": "if False:",
-     "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_arquivo_acima_de_1_mib_sai_2"]}
+     "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_arquivo_acima_de_1_mib_sai_2"]},
+    {"id": "M19", "guarda": "E13.6: pasta de workflows ou .github como link sai 2", "arquivo": "scripts/validar-yaml-workflow.py",
+     "de": "if os.path.islink(raiz / \".github\") or os.path.islink(pasta):", "para": "if False:",
+     "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_pasta_de_workflows_ou_github_como_link_sai_2"]},
+    {"id": "M20", "guarda": "E13.6: itens repetidos em linha longa em tempo linear (S4)", "arquivo": "scripts/validar-yaml-workflow.py",
+     "de": "            col, i = col + j - i, j\n        resto = resto[i:]", "para": "            col, i = col + j - i, j\n            resto = resto[i:]; i = 0",
+     "testes": ["tests.test_validar_yaml_workflow.ValidarYaml.test_itens_repetidos_em_linha_longa_sao_lineares"]}
   ]
 }
