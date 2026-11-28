@@ -16,7 +16,8 @@ data: 2026-11-28
 
 Delta 8481ef06..4a8e57f2 (volta 1; a 1.ª rodada reprovou por A1 guarda C-1, A2 citação de README.md e A3 mutantes por erro).
 
-- ci: 4a8e57f20cb1a245327bafe4c67955374c2076e3 verde (`gh pr checks`: suíte python 3.12 partes 1 a 5, bateria passos, python 3.14, verificações longas, instalação, catraca e catraca (conferência) em pass; fora `bateria (pareceres)`, que espera o parecer).
+- ci: 4a8e57f20cb1a245327bafe4c67955374c2076e3 verde
+- leitura do CI (`gh pr checks`): suíte python 3.12 partes 1 a 5, bateria passos, python 3.14, verificações longas, instalação, catraca e catraca (conferência) em pass; fora `bateria (pareceres)`, que espera o parecer).
 
 ## Critério → teste → resultado
 Sem especificação de UX; as obrigações são os achados da volta 1 e as guardas do diff.
