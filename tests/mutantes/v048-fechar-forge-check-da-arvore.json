@@ -1,0 +1,36 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FCA-M1",
+      "guarda": "o forge-check ao lado do script vale fora do modo de teste (FECHAR-USA-FORGE-CHECK-DA-ARVORE)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if false; then check=\"${eu%/*}/forge-check\"; fi",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_com_o_forge_check_ao_lado_usa_o_dele_e_nao_o_do_path"
+      ]
+    },
+    {
+      "id": "FCA-M2",
+      "guarda": "o ao lado sem permissão de execução não vale: cai no do PATH",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if [ -f \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_ao_lado_sem_permissao_de_execucao_usa_o_do_path"
+      ]
+    },
+    {
+      "id": "FCA-M3",
+      "guarda": "o ao lado que não é arquivo (pasta) não vale: cai no do PATH",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_ao_lado_que_e_pasta_usa_o_do_path"
+      ]
+    }
+  ]
+}
