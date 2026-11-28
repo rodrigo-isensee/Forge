@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.60: sem branch de trabalho no sha, a branch do PR sai dos pareceres do diff",
       "arquivo": "bin/forge-check",
-      "de": "    return None if cod or trabalho else branch_dos_pareceres(raiz, pedido, ref, base)\n",
-      "para": "    return None\n",
+      "de": "    return trabalho.pop() if trabalho else branch_dos_pareceres(raiz, pedido, ref, base)\n",
+      "para": "    return trabalho.pop() if trabalho else None\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
       ]
@@ -45,10 +45,10 @@
     },
     {
       "id": "M5",
-      "guarda": "E14.60: sem diff legível, a regra de hoje",
+      "guarda": "E14.60: sem diff legível, a regra de hoje (None afirmado, não exceção)",
       "arquivo": "bin/forge-check",
       "de": "    if not nomes:\n        return None\n    ramos = set()",
-      "para": "    if False:\n        return None\n    ramos = set()",
+      "para": "    if not nomes:\n        return \"melhoria/sem-diff\"\n    ramos = set()",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
       ]
@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "E14.60: dois valores de branch: ficam com a regra de hoje",
       "arquivo": "bin/forge-check",
-      "de": "ramo = ramos.pop() if len(ramos) == 1 else None",
-      "para": "ramo = ramos.pop() if ramos else None",
+      "de": "ramos.pop()) if len(ramos) == 1 else None",
+      "para": "ramos.pop()) if ramos else None",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje"
       ]

@@ -6,9 +6,10 @@
       "id": "M9",
       "guarda": "E14.60: branch: de base do fluxo não vira branch de trabalho",
       "arquivo": "bin/forge-check",
-      "de": "    return ramo if ramo not in BASES_DO_FLUXO else None\n",
-      "para": "    return ramo if ramo not in () else None\n",
+      "de": "or nome in BASES_DO_FLUXO:\n        return None\n    cod, _ = git(raiz, \"check-ref-format\"",
+      "para": "or False:\n        return None\n    cod, _ = git(raiz, \"check-ref-format\"",
       "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje",
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje"
       ]
     },
@@ -34,40 +35,40 @@
     },
     {
       "id": "M12",
-      "guarda": "E14.60: .md sem frontmatter na pasta de parecer não derruba",
+      "guarda": "E14.60: .md sem frontmatter na pasta de parecer não escolhe (None afirmado, não exceção)",
       "arquivo": "bin/forge-check",
       "de": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome) or {}",
-      "para": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome)",
+      "para": "frontmatter_do_parecer(raiz, ref or \"HEAD\", nome) or {\"pedido\": pedido, \"branch\": \"melhoria/solto\"}",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_arquivo_fora_das_pastas_de_parecer_nao_escolhe"
       ]
     },
     {
       "id": "M13",
-      "guarda": "E14.60: a branch da ref ou do sha vem antes dos pareceres",
+      "guarda": "E14.60: a branch da ref vem antes do sha e dos pareceres",
       "arquivo": "bin/forge-check",
-      "de": "    if nome := branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha):\n        return nome\n",
-      "para": "    if False:\n        return nome\n",
+      "de": "    if nome := branch_da_ref(raiz, ref):\n        return nome\n    trabalho =",
+      "para": "    if False:\n        return nome\n    trabalho =",
       "testes": [
-        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje"
       ]
     },
     {
       "id": "M14",
       "guarda": "E14.60: duas branches de trabalho no sha seguem a falha fechada",
       "arquivo": "bin/forge-check",
-      "de": "    return None if cod or trabalho else",
-      "para": "    return None if cod else",
+      "de": "    if trabalho is None or len(trabalho) > 1:\n",
+      "para": "    if trabalho is None:\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje"
       ]
     },
     {
       "id": "M15",
-      "guarda": "E14.60: o git que falha não escolhe pelos pareceres",
+      "guarda": "E14.60: o git que falha não vira conjunto vazio (e não escolhe pelos pareceres)",
       "arquivo": "bin/forge-check",
-      "de": "    return None if cod or trabalho else",
-      "para": "    return None if trabalho else",
+      "de": "    if cod:\n        return None\n    nomes = set()\n    for ref in saida.splitlines():",
+      "para": "    if False:\n        return None\n    nomes = set()\n    for ref in saida.splitlines():",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje"
       ]
@@ -76,8 +77,8 @@
       "id": "M16",
       "guarda": "E14.60: base do fluxo no sha não conta como branch de trabalho",
       "arquivo": "bin/forge-check",
-      "de": "not in (\"HEAD\", *BASES_DO_FLUXO)]\n    return None if cod",
-      "para": "not in (\"HEAD\",)]\n    return None if cod",
+      "de": "        if nome not in (\"HEAD\", *BASES_DO_FLUXO):\n            nomes.add(nome)\n    return nomes\n",
+      "para": "        if nome not in (\"HEAD\",):\n            nomes.add(nome)\n    return nomes\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
       ]

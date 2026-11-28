@@ -6,8 +6,78 @@
       "id": "M17",
       "guarda": "E14.60: sem ref, o sha do HEAD decide a branch do PR",
       "arquivo": "bin/forge-check",
-      "de": "    sha = sha_do_commit(raiz, ref or \"HEAD\")\n    if nome := branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha):",
-      "para": "    sha = sha_do_commit(raiz, ref)\n    if nome := branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha):",
+      "de": "    trabalho = branches_de_trabalho(raiz, sha_do_commit(raiz, ref or \"HEAD\"))\n",
+      "para": "    trabalho = branches_de_trabalho(raiz, sha_do_commit(raiz, ref))\n",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "A2 da segurança (E14.60): branch: com hífen inicial não vai ao gh",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome.startswith(\"-\") or nome.startswith((",
+      "para": "    if False or nome.startswith((",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "A2 da segurança (E14.60): branch: com origin/ ou refs/ não é branch de trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "nome.startswith((\"origin/\", \"refs/\")) or nome in BASES_DO_FLUXO:",
+      "para": "False or nome in BASES_DO_FLUXO:",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "A2 da segurança (E14.60): branch: que o git check-ref-format recusa não vale",
+      "arquivo": "bin/forge-check",
+      "de": "    cod, _ = git(raiz, \"check-ref-format\", f\"refs/heads/{nome}\")\n    return None if cod else nome\n",
+      "para": "    cod, _ = git(raiz, \"check-ref-format\", f\"refs/heads/{nome}\")\n    return nome\n",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E14.60: o git que falha no sha (None) não escolhe pelos pareceres",
+      "arquivo": "bin/forge-check",
+      "de": "    trabalho = branches_de_trabalho(raiz, sha_do_commit(raiz, ref or \"HEAD\"))\n    if trabalho is None or",
+      "para": "    trabalho = branches_de_trabalho(raiz, sha_do_commit(raiz, ref or \"HEAD\")) or set()\n    if trabalho is None or",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E14.60: sem o sha, nenhuma branch (o ref de nome None não conta)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not sha:\n        return None\n    cod, saida = git(raiz, \"for-each-ref\"",
+      "para": "    if False:\n        return None\n    cod, saida = git(raiz, \"for-each-ref\"",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "A1 do review e da segurança (E14.60): o revalida do parecer delta lê a mesma branch do pr",
+      "arquivo": "bin/forge-check",
+      "de": "    branch = branch_do_pr(raiz, campos.get(\"pedido\", \"\"), ate, base)  # E14.60",
+      "para": "    branch = None  # E14.60",
+      "testes": [
+        "tests.test_meta85_revalida.RevalidaSoQuemBarrou.test_head_solto_com_a_branch_dos_pareceres_simula_a_base_como_o_pr"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "A3 do review (E14.60): o branch_do_sha lê as branches de trabalho pela fonte única",
+      "arquivo": "bin/forge-check",
+      "de": "    nomes = branches_de_trabalho(raiz, sha) or set()\n    return nomes.pop() if len(nomes) == 1 else None\n",
+      "para": "    nomes = set()\n    return nomes.pop() if len(nomes) == 1 else None\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
       ]

@@ -72,6 +72,7 @@ class PareceresDaBranch(Repositorio):
         sha = self.pareceres_de_b()
         git("branch", "-q", "melhoria/gemea", sha, cwd=self.repo)
         self.assertIsNone(fc.branch_do_pr(self.repo, PEDIDO, sha, "develop"))  # duas no sha: a ambiguidade falha fechada
+        self.assertEqual(fc.branch_do_pr(self.repo, PEDIDO, "melhoria/b", "develop"), "melhoria/b")  # a ref nomeia: vem antes do sha
         self.assertTrue(any(l.startswith("docs/reviews/pbr-a.md: commit:") for l in self.pr(sha)))
         git("branch", "-q", "-D", "melhoria/gemea", cwd=self.repo)
         git_real = fc.git
@@ -88,6 +89,7 @@ class PareceresDaBranch(Repositorio):
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, "outro", sha, "develop"))  # parecer de outro pedido não escolhe
         git("branch", "None", "develop", cwd=self.repo)  # sem a base, o diff não parte de um ref de nome qualquer
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "homolog"))  # sem a base no clone: a regra de hoje
+        self.assertIsNone(fc.branches_de_trabalho(self.repo, None))  # sem o sha, nada (o ref de nome None não conta)
         self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, self.head("develop"), "develop"))  # sem diff
 
     def test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje(self):
@@ -101,6 +103,14 @@ class PareceresDaBranch(Repositorio):
                 sha = self.commitar({**parecer("reviews", "pbr-b", "melhoria/b", self.b), **arquivos, **extra}
                                     if nome == "duas branches" else {**arquivos, **extra}, nome)
                 self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
+
+    def test_branch_de_nome_invalido_fica_com_a_regra_de_hoje(self):  # A2 da segurança: o branch: vai ao gh como argumento
+        for nome in ("--repo=x/y", "-x", "origin/melhoria/b", "refs/heads/melhoria/b", "melhoria/a..b", "develop"):
+            with self.subTest(nome):
+                git("reset", "-q", "--hard", self.b, cwd=self.repo)
+                sha = self.commitar({**parecer("reviews", "pbr-b", nome, self.b), **parecer("qa", "pbr-b", nome, self.b)}, "invalido")
+                self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
+        self.assertEqual(fc.branch_de_trabalho_valida(self.repo, "melhoria/b"), "melhoria/b")
 
     def test_arquivo_fora_das_pastas_de_parecer_nao_escolhe(self):
         sha = self.commitar({**parecer("reviews", "pbr-b", "", self.b), "docs/notas/pbr-b.md": parecer("reviews", "x", "melhoria/z", self.b)
