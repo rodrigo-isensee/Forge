@@ -3,30 +3,27 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fechar-forge-check-da-arvore
-commit: 6037cc12839f35df2152cb628472413986cd087f
-parecer: aprovado
+commit: 64aa84357a55ec4324ef973e5d452fdaf115b1ee
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048 · FECHAR-USA-FORGE-CHECK-DA-ARVORE (E14.108)
+# Review: v048 · FECHAR-USA-FORGE-CHECK-DA-ARVORE (E14.112, volta 1)
 
-1ª rodada completa no head 6037cc12 (Base-sha 0885e4f8, um commit: `fix(fechar): usa o forge-check da própria árvore fora do modo de teste (v048 E14.105)`).
+Revalidação do delta 6037cc12..64aa8435 (Base-sha 0885e4f8). Delta lido (`forge-check parecer delta`): `revalida: sim (desatualizado: bin/forge-fechar mudou depois do parecer)`; li só bin/forge-fechar, changelog.d/, tests/test_fechar.py, tests/test_fechar_check_da_arvore.py e tests/mutantes/v048-fechar-forge-check-da-arvore{,-2}.json.
 
-- ci: 6037cc12839f35df2152cb628472413986cd087f verde
+- ci: 64aa84357a55ec4324ef973e5d452fdaf115b1ee vermelho (run 46196273137, `suíte (python 3.12, parte 1/5)` em failure)
 
 ## Achados
-- A1 (recomendado) bin/forge-fechar:470 · o `|| printf '%s' "$check"` (check fora do PATH) não tem teste nem mutante; só muda o texto do log, mas é linha com `||` no diff: um caso com PATH sem forge-check fixaria a linha `forge-check usado: forge-check`.
-- A2 (recomendado) tests/test_fechar_check_da_arvore.py:20 · a classe toma `setUp`, `git`, `chamadas` e `tearDown` de `test_fechar.Fechar` por atribuição; mudança no setUp de lá quebra este arquivo sem aviso. Um mixin ou função de ambiente compartilhada em `test_fechar` deixaria o contrato explícito.
+- A1 (bloqueante) tests/test_fechar_check_da_arvore.py:86 · CI do head vermelho: test_testes_tocados (test_mapa_lista_todo_modulo_que_usa_o_forge_check) acusa `faltam no mapa FORGE_CHECK: ['test_fechar_check_da_arvore']` (`bin/forge-check` nas linhas 86 e 94); reproduzido local. Pôr no FORGE_CHECK de bin/forge-testes:160 ou no discard do teste.
 
 ## Parecer
-**Aprovado** no meu portão (código, testes, commit). O diff faz o que E14.105 pede, nada além: fora do modo de teste, `check` passa a ser `${eu%/*}/forge-check` quando é arquivo e executável, e o do PATH só sem ele (bin/forge-fechar:260-261); o modo de teste (:247-248) não muda; a linha `forge-check usado:` (:470) sai no log depois dos registradores, e o 1c (:1529) já usava `$(dirname "$eu")/forge-check`, então o script fica coerente com ele mesmo.
+**Reprovado**, só pelo CI vermelho do head (A1, defeito provado: a suíte falha). O código do delta está correto no meu portão e, com o A1 corrigido sem tocar em bin/forge-fechar, o portão fica aprovado na volta.
 
-Tamanho (H1): 4 linhas de código, um comportamento. Commit único em Conventional Commits, com a etapa; fragmento `changelog.d/` presente.
+Código (bin/forge-fechar): a A2 da segurança segue o link do próprio script até o arquivo real (:246-251; laço com link cíclico não alcança este ponto, o bash recusa abrir o script antes); a A1 e a A3 conferem o ao lado depois da linha `forge-check usado:` (:478) e antes do passo 1: link recusado com o alvo na mensagem (:482), origin/develop sem `bin/forge-check` recusada (:484) e blob do ao lado (`git hash-object --no-filters`) igual ao da `refs/remotes/origin/develop`, buscada antes pelo FECHAR-NUNCA-AUTO (:486). Entre a escolha (:269) e a conferência só há criação de log e o fetch já existente; `die` está definido (:106). O modo de teste não muda. Tamanho (H1): cerca de 20 linhas de código, um comportamento. Commits em Conventional Commits com a etapa; fragmento do changelog atualizado.
 
-Testes: os 5 casos cobrem ao lado executável, ao lado sem `+x`, ao lado pasta, sem ao lado e modo de teste; o falso de `forge-check` anota a marca e o teste confere quem foi chamado, não só o texto do log. Rodei `python3 -m unittest tests.test_fechar_check_da_arvore`: 5 OK. Rodei `bin/forge-mutante --processos 1 tests/mutantes/v048-fechar-forge-check-da-arvore.json`: FCA-M1, M2 e M3 `morreu · bin/forge-fechar:261`, rc 0.
+Testes: 13 casos (S1-S3 da segurança, develop sem forge-check, link quebrado, variável sem modo de teste, PATH sem forge-check, mais os antigos), com o falso anotando quem foi chamado. O mixin `AmbienteFechar` só move `setUp`, `git`, `chamadas` e `tearDown` para a base; `Fechar` herda os mesmos métodos, então os testes antigos não mudam (meus A1 e A2 da 1.ª rodada resolvidos pelo FCA-M10 e pelo mixin). Rodei `python3 -m unittest tests.test_fechar_check_da_arvore`: 13 OK; `python3 -m unittest tests.test_fechar`: 115 OK; `shellcheck bin/forge-fechar`: rc 0.
 
-Cobertura: `bin/forge-mutante --cobertura --base 0885e4f8…` imprime `não coberto: bin/forge-fechar` com rc 0. É o comportamento documentado da ferramenta (bin/forge-mutante:47-49 e :879-880): arquivo shell sai sempre `não coberto`, por arquivo, porque a cobertura só analisa condição Python; a lista de guardas do shell é manual. Conferida à mão: a guarda nova da :261 tem os três mutantes (if inteiro, sem `-x`, sem `-f`); o `||` da :470 fica no A1.
+Mutantes: `bin/forge-mutante --processos 1` com as duas specs: FCA-M1..M10 `morreu` (:269, :247, :249, :481, :482, :484, :486, :478), rc 0; uma guarda por linha mudada, todas com teste do ramo de falha.
 
-Segurança: o parecer da segurança no mesmo head (docs/security/v048-fechar-forge-check-da-arvore.md, commit 790c112) está reprovado, com A1-A3 bloqueantes (blob do ao lado sem conferência contra a origin/develop, link do próprio script, ao lado que é link) e sondas S1-S3. Cito sem refazer (`R-SEGURANCA`); a correção volta ao autor e muda a :245/:261, o que reabre este portão pelo `forge-check parecer delta`.
-
-CI: run 46194283019 (CI) e 46194282893 (Catraca) do 6037cc12 concluídos em `success`, com todas as partes da suíte verdes.
+CI: run 46196273137 do 64aa8435 concluído em `failure`; as partes 2-5 da suíte, instalação, passos e verificações longas verdes; a parte 1/5 falha no A1. `bateria (pareceres)`, `bateria` e `catraca` esperam parecer.
