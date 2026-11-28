@@ -3,43 +3,39 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-bateria-pareceres-amarela
-commit: 35ea891235dc7844814674ab2a5247683027a632
-parecer: reprovado
+commit: 113d6e7903145af2651ef9d5f9f7106ca554a73f
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048 · espera amarela da bateria (pareceres), volta 1 (E14.32, E14.2)
+# Review: v048 · espera amarela da bateria (pareceres), volta 2 (E14.44, E14.2)
 
-Revalidação do PR #971 (rascunho) no head 35ea8912. A 1.ª rodada (head 9e04af04) reprovou com A1 (commit inexistente e commit só de parecer viravam espera) e A2 (guardas sem mutante nem teste do ramo).
+Revalidação do PR #971 (rascunho) no head 113d6e79. A volta 1 (head 35ea8912) reprovou com A1 (specs M26/M27/M1 fora da fonte, parte 4/5 vermelha) e A2 recomendado (2.ª metade da condição de tests/catraca.py:2138 sem teste).
 
 ## Delta lido
-`forge-check parecer delta docs/reviews/v048-bateria-pareceres-amarela.md`: intervalo 9e04af04..35ea8912, no domínio `tests/catraca.py`, `tests/mutantes/v048-bateria-pareceres-amarela.json` e `tests/test_catraca.py`. Fora do domínio: os pareceres de QA, segurança e review da 1.ª rodada.
+`forge-check parecer delta docs/reviews/v048-bateria-pareceres-amarela.md`: intervalo 35ea8912..113d6e79, com `revalida: sim`. No domínio estão `tests/mutantes/v048-bateria-pareceres-amarela.json` (M9), `tests/mutantes/v0481-espera-amarela-5.json` (M26, M27), `tests/mutantes/v0481-espera-amarela.json` (M1) e `tests/test_catraca.py` (2 testes). Fora do domínio: os pareceres de QA, segurança e review da volta 1. O delta não muda `tests/catraca.py`.
 
-## Conferência dos achados da 1.ª rodada
-- A1 (1.ª rodada): resolvido. Em tests/catraca.py:2138, só entra em `velhos` o motivo `desatualizado: ... mudou depois do parecer`, que só sai da última linha de `commit_vale` (bin/forge-check:963). "Commit não existe" (:937), "não foi possível comparar", "não comparei" (:958) e o AQ-5 (:972) ficam de fora. Sem `commit:` válido, `veredito_do_parecer` devolve None e o parecer segue como defeito, então o `fc.COMMIT.match` removido não fazia falta.
-- A2 (1.ª rodada): resolvido. M5 (:2135), M6 (:2164), M7 (:2148, `so_velhos`) e M8 (:2172) estão declarados. Cada um tem teste de comportamento do ramo de falha. M2 e M3 foram realinhados.
-- `so_velhos` é uma fonte única para os dois retornos, que antes duplicavam a expressão. Os testes novos são 7, não 6 como diz o brief. Os de subprocesso limpam o ambiente e chamam o Python com `-I`.
+## Conferência dos achados da volta 1
+- A1 (volta 1): resolvido. O `de` de M26 e M27 agora é o retorno com `so_velhos(nao_aprovam, velhos)` (:2164, :2172). O de M1 é `linha_de_espera(l, caminhos, velhos)` (:2177). Os três morrem e `ConferirTodas` fica verde. No CI do head, a parte 4/5 passou.
+- A2 (volta 1): resolvido. `test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera` traz a base por merge e força `arquivos_divergentes` a devolver None, o que dá o motivo `desatualizado: não comparei` (bin/forge-check:958). O teste afirma que a comparação foi tentada e que não houve espera. M9 tira a 2.ª metade da condição e morre pela asserção (`AssertionError: True is not false`), não por erro. O `forge_check()` carrega um módulo novo a cada chamada, então a troca de `arquivos_divergentes` não vaza para outros testes.
+- S1 da volta 1 virou teste de regressão: `test_reprovado_de_commit_so_de_parecer_com_sha40_sai_1`.
 
 ## O que foi rodado
-- `python3 -m unittest tests.test_catraca.EsperaNaoEVermelho`: 26 testes, OK.
-- `bin/forge-mutante tests/mutantes/v048-bateria-pareceres-amarela.json` (rev 35ea891235dc): M1, M2, M3, M5, M6, M7 e M8 morreram.
-- `python3 -m unittest tests.test_forge_mutante.ConferirTodas`: FAILED (failures=1). É o mesmo vermelho do CI (A1 abaixo).
-- Mutante não declarado na cópia do head, com `and "mudou depois do parecer" in veredito[1]` tirado de :2138: os testes de EsperaNaoEVermelho e de ParecerReprovadoBarraSempre seguem verdes (A2).
-- Sondas S1 a S3 refeitas no head, num teste próprio sobre o mesmo harness (`EsperaNaoEVermelho`).
+- `python3 -m unittest tests.test_catraca.EsperaNaoEVermelho`: 28 testes, OK.
+- `python3 -m unittest tests.test_forge_mutante.ConferirTodas`: 5 testes, OK.
+- `bin/forge-mutante tests/mutantes/v048-bateria-pareceres-amarela.json` (rev 113d6e790314): M1, M2, M3, M5, M6, M7, M8 e M9 morreram.
+- `bin/forge-mutante` nas specs antigas: M26 (:2164), M27 (:2172) e M1 de v0481-espera-amarela.json (:2177) morreram.
+- M9 aplicado à mão na cópia, com o teste novo rodado sozinho: falha por asserção. A fonte foi restaurada depois.
 
 ## Achados
-- A1 (bloqueante) tests/catraca.py:2165 · o delta reescreve :2165 e :2173 sem alinhar M26/M27 (v0481-espera-amarela-5.json:6,16), que miram essas linhas; com o M1 de v0481-espera-amarela.json:6 (:2177), o CI fica vermelho (parte 4/5, ConferirTodas). Realinhe ou aposente as três specs.
-- A2 (recomendado) tests/catraca.py:2138 · a 2.ª metade da condição (`"mudou depois do parecer" in`) não tem teste: sem ela, nenhum teste fica vermelho. O ramo `desatualizado: não comparei` (bin/forge-check:958) cairia em espera. Falta um teste com base trazida que dê esse motivo e saia 1.
-
-## Sondas
-- S1 · hooks/novo.py commitado, QA aprovado commitado, review reprovado com `commit:` = sha40 desse commit só de parecer, `--modo pareceres` · espera: rc 1 · obtido: rc 1, sem "espera"
-- S2 · hooks/novo.py commitado, review reprovado com `commit: 0000000000000000000000000000000000000000`, `--modo pareceres` · espera: rc 1 · obtido: rc 1, sem "espera"
-- S3 · hooks/novo.py, review reprovado e código mudado depois do parecer, `--modo pareceres` · espera: rc 3 · obtido: rc 3
+- A1 (recomendado) tests/test_catraca.py:21 · `import unittest.mock` repete o `from unittest import mock` de :23. O teste novo usa `unittest.mock.patch.object` e o resto do arquivo usa `mock.patch`. Basta usar `mock.patch.object` e tirar a importação.
 
 ## CI
-- ci: 35ea891235dc7844814674ab2a5247683027a632 vermelho. Run 46175439931 concluído: `suíte (python 3.12, parte 4/5)` com failures=1 (A1). As partes 1, 2, 3 e 5, os passos, a instalação e as verificações longas estão verdes. `bateria (pareceres)`, `catraca` e `catraca (conferência)` esperam o parecer ou o rótulo. Sem o CI verde, este parecer não aprova.
+- ci: 113d6e7903145af2651ef9d5f9f7106ca554a73f verde
+
+Run 46179650605: as partes 1/5 a 5/5 da suíte, `bateria (python 3.14)`, os passos, as verificações longas, a instalação e a árvore provada estão verdes. `bateria (pareceres)`, `bateria`, `catraca` e `catraca (conferência)` esperam o parecer ou o rótulo.
 
 ## Parecer
-Reprovado só por A1. A lógica do delta está certa: os dois bloqueantes da 1.ª rodada caíram, como mostram as sondas S1 e S2 e os mutantes M5 a M8. Falta alinhar as specs antigas cujo `de` a 1.ª rodada tirou da fonte, para a suíte do CI ficar verde. A2 vira cartão depois do merge.
+Aprovado. Os dois achados da volta 1 caíram. M9 prova que o ramo `não comparei` segue como defeito, e o CI do head está verde fora dos checks que esperam parecer ou rótulo. O A1 recomendado vira cartão depois do merge.
 
-Tamanho do delta: cerca de 10 linhas de código em tests/catraca.py, um comportamento só, dentro do H1. Commits em Conventional Commits em português, um por mudança coerente.
+O delta tem só testes e specs, sem código de produção, e fica dentro do H1. O commit segue Conventional Commits em português.
