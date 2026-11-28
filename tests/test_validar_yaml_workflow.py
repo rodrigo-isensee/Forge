@@ -70,6 +70,9 @@ class ValidarYaml(unittest.TestCase):
     def test_tabulacao_na_indentacao_e_recusada(self):
         self.assertTrue(any("tabulação" in m for m in defeitos("a:\n\tb: 1\n")))
 
+    def test_tab_depois_do_traco_conta_na_coluna_do_item(self):
+        self.assertTrue(any("repetida" in m for m in defeitos("-  \ta: 1\n    a: 2\n")))
+
     def test_chave_repetida_no_mesmo_mapa_e_recusada(self):
         self.assertTrue(any("repetida" in m for m in defeitos("a:\n  b: 1\n  b: 2\n")))
 
@@ -131,7 +134,9 @@ class ValidarYaml(unittest.TestCase):
         for alvo in ("workflows", ".github"):
             with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as fora:
                 script, wf = self._arvore(d)
-                (Path(fora) / "x.yml").write_text("segredo: token: XYZ-fora-do-repo\n", encoding="utf-8")
+                destino = Path(fora) / "workflows" if alvo == ".github" else Path(fora)
+                destino.mkdir(exist_ok=True)
+                (destino / "x.yml").write_text("segredo: token: XYZ-fora-do-repo\n", encoding="utf-8")
                 alvo_real = Path(d) / ".github" / alvo if alvo == "workflows" else Path(d) / ".github"
                 shutil.rmtree(alvo_real)
                 os.symlink(fora, alvo_real)
