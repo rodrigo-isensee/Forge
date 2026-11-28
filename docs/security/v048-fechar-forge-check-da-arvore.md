@@ -3,40 +3,45 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fechar-forge-check-da-arvore
-commit: 6037cc12839f35df2152cb628472413986cd087f
+commit: 64aa84357a55ec4324ef973e5d452fdaf115b1ee
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-11-28
 ---
-# Review de segurança: v048 (FECHAR-USA-FORGE-CHECK-DA-ARVORE, E14.110)
+# Review de segurança: v048 (FECHAR-USA-FORGE-CHECK-DA-ARVORE, volta 1, E14.114)
 
-1ª rodada completa no head 6037cc12 (base 0885e4f8). Diff lido inteiro: `bin/forge-fechar` (+4), `tests/test_fechar_check_da_arvore.py`, `tests/mutantes/v048-fechar-forge-check-da-arvore.json`, fragmento do changelog. Requisito do brief: o forge-check escolhido é sempre o da mesma árvore do script (sem PATH, sem variável, sem link de fora quando o ao lado existe); arquivo não executável ou pasta não vale.
+Volta por delta: 6037cc12..64aa8435 (commits 68a31ab9 e 64aa8435). A 1ª rodada (reprovado, A1-A3 bloqueantes, A4 recomendado) fica no git. `forge-check parecer delta` lido: no domínio, `bin/forge-fechar`, `tests/test_fechar.py`, `tests/test_fechar_check_da_arvore.py` e os dois `tests/mutantes/v048-fechar-forge-check-da-arvore*.json`; fora, só o fragmento do changelog. Releitura de `bin/forge-fechar:245-271` e `:476-488` e do uso de `$check` até o passo 1 (`:1873`): nenhum uso do binário antes da conferência (`:480-488`), que roda depois de `copia_da_develop` (`:386`, que já buscou a origin/develop no mesmo repositório).
 
-Gatilhos: controle do fluxo de merge (o portão de pareceres do passo 1 do `forge-fechar`), escolha de executável por caminho em `bin/`.
+As correções de segurança estão certas (A1-A4 corrigidos, sondas refeitas abaixo). O único bloqueante é o CI vermelho do head: o parecer só aprova com o CI do Revisar-sha verde.
 
-- ci: 6037cc12839f35df2152cb628472413986cd087f pendente (suíte partes 1-5 em andamento na leitura; bateria, catraca e instalação passaram). O parecer não afirma CI verde.
+Gatilhos: controle do fluxo de merge (portão de pareceres do passo 1 do `forge-fechar`), escolha de executável por caminho em `bin/`.
+
+- ci: 64aa84357a55ec4324ef973e5d452fdaf115b1ee vermelho (suíte parte 1/5: `test_testes_tocados.MapaDoForgeCheck.test_mapa_lista_todo_modulo_que_usa_o_forge_check`; as partes 2-5, a instalação e a catraca passaram; a bateria (pareceres) espera parecer)
 
 ## Achados
-- A1 (bloqueante) bin/forge-fechar:261 · o forge-check ao lado é aceito sem conferir o blob contra origin/develop:bin/forge-check, como o forge-fechar já faz (:375); cópia alterada sem commit no clone fechar-develop (gravável pelo agente) decide o passo 1; antes vinha do cache do plugin, protegido. explorável: S1
-- A2 (bloqueante) bin/forge-fechar:245 · `eu` resolve a pasta com pwd -P mas não o link do próprio script: forge-fechar chamado por link de outra pasta usa o forge-check dessa pasta (outra árvore), e a conferência de blob (:375) passa porque segue o link. explorável: S2
-- A3 (bloqueante) bin/forge-fechar:261 · forge-check ao lado que é link para fora da árvore é aceito (-f e -x seguem o link) e a linha `forge-check usado:` (:470) grava o caminho do link, não o alvo: o log não diz qual binário decidiu. explorável: S3
-- A4 (recomendado) tests/test_fechar_check_da_arvore.py:85 · faltam casos: FORGE_CHECK sem FORGE_FECHAR_TESTE ignorado com o ao lado presente (sonda passou, sem teste) e ao lado como link quebrado (cai no PATH); um teste por sonda S1-S3 quando corrigidos.
+- A5 (bloqueante) tests/test_fechar_check_da_arvore.py:3 · CI vermelho no head: a docstring nova cita `bin/forge-check` e o módulo falta no mapa `FORGE_CHECK` de `bin/forge-testes:160`; o teste estrutural acusa `faltam no mapa FORGE_CHECK: ['test_fechar_check_da_arvore']`. Incluir o módulo no mapa (ou tirar a citação literal).
+
+## Estado dos achados anteriores
+- A1 (bloqueante) corrigido: `bin/forge-fechar:483-487` exige `git hash-object --no-filters` do ao lado igual a `origin/develop:bin/forge-check`, senão `die` antes do passo 1; develop sem o arquivo também recusa (`:484`). Testes `test_s1_ao_lado_alterado_sem_commit_e_recusado_antes_do_passo_1` e `test_develop_sem_forge_check_recusa_o_ao_lado`; FCA-M6, M8 e M9 morrem.
+- A2 (bloqueante) corrigido: `bin/forge-fechar:246-252` segue o link do próprio script (absoluto e relativo à pasta do link) até o arquivo real; `pwd -P` resolve as pastas intermediárias. Testes `test_s2_*` (dois); FCA-M4 e M5 morrem.
+- A3 (bloqueante) corrigido: `bin/forge-fechar:482` recusa o ao lado que é link, com o alvo na mensagem (vai ao log). Teste `test_s3_ao_lado_que_e_link_para_fora_e_recusado_com_o_alvo_no_log`; FCA-M7 morre.
+- A4 (recomendado) corrigido: testes da variável ignorada fora do modo de teste e do link quebrado (cai no PATH), mais um por S1-S3; o mixin `AmbienteFechar` (`tests/test_fechar.py:197`) deixa explícito o ambiente herdado.
 
 ## Sondas
-- S1 · ao lado bin/forge-check trocado por script que anota "ao-lado-adulterado" (sem commit), forge-fechar fora do modo de teste · espera: recusa antes do passo 1 (blob difere da origin/develop) · obtido: passo 1 rodou com ele (marcas ['ao-lado-adulterado'])
-- S2 · outra/forge-fechar link para fab/bin/forge-fechar, outra/forge-check e fab/bin/forge-check executáveis, rodar outra/forge-fechar · espera: usa fab/bin/forge-check (a árvore do script) · obtido: usou outra/forge-check (marcas ['da-pasta-do-link'])
-- S3 · fab/bin/forge-check link para fora/forge-check executável · espera: recusa ou cai no PATH, log com o alvo · obtido: usou o de fora (marcas ['link-de-fora']), log `forge-check usado: .../fab/bin/forge-check`
+- S1 · ao lado publicado na develop e depois trocado sem commit por script que anota "ao-lado-adulterado" · espera: recusa antes do passo 1 · obtido: rc 1, marcas [], log `recusado: o forge-check ao lado (...) difere do bin/forge-check da origin/develop`
+- S2 · outra/forge-fechar link absoluto para fab/bin/forge-fechar, outra/forge-check executável · espera: usa fab/bin/forge-check · obtido: marcas ['ao-lado'], `forge-check usado: .../fab/bin/forge-check`
+- S3 · fab/bin/forge-check link para fora/forge-check, com o mesmo conteúdo publicado · espera: recusa com o alvo no log · obtido: rc 1, marcas [], `é link para .../fora/forge-check`
 
-## Detalhe dos achados
-Sondas rodadas com uma subclasse de `CheckDaArvore` (mesmo ambiente: repositório temporário, `gh` falso, cópia do forge-fechar comitada na develop do projeto, sem `FORGE_FECHAR_TESTE`), fora da árvore revisada. Também conferido: `FORGE_CHECK` apontando outro binário sem o modo de teste é ignorado e o ao lado vale; link quebrado no ao lado cai no PATH. Os 5 testes novos passam e os 3 mutantes (FCA-M1..M3) morrem. O `forge-mutante --cobertura --base origin/develop` imprime `não coberto: bin/forge-fechar` com rc 0: a condição sem mutante é o `||` da linha 470 (o `printf` quando o check não está no PATH), que só muda o texto do log; não é portão nem achado.
+## Verificações
+- Sondas refeitas no head em pasta minha fora da árvore (subclasse de `CheckDaArvore`, sem `FORGE_FECHAR_TESTE`); provam as correções e nenhuma prova bloqueante novo. Variantes também corretas: S2 em cadeia (link absoluto para pasta-link com link relativo, cada pasta com o seu forge-check) chega à fab; S3 com link relativo dentro da própria pasta também é recusado.
+- Os 13 testes de `tests/test_fechar_check_da_arvore.py` passam (rodados junto com as minhas 6 sondas: 19 OK).
+- `forge-mutante` nos dois specs: FCA-M1..M10 morrem. `--cobertura --base origin/develop` ainda imprime `não coberto: bin/forge-fechar` (rc 0). Não é portão, e as condições novas de segurança (`:247`, `:249`, `:481-486`) têm mutante morto.
+- Laço do `readlink` sem saída: não alcançável, porque o bash não abre um script por link em ciclo.
+- Janela entre a conferência (`:486`) e a execução (`:1873`): quem consegue trocar o arquivo nesse meio também troca o próprio `forge-fechar`, que o bash lê aos poucos e tem a mesma janela desde FECHAR-NUNCA-AUTO. Vai como cartão da classe, não como achado do delta.
 
-**A1.** Evidência: `bin/forge-fechar:261` aceita `${eu%/*}/forge-check` só por `-f`/`-x`; `copia_da_develop` (:368-377) confere o blob do forge-fechar e nada do forge-check. Caminho: o agente que fecha (ou um clone sujo) roda `~/.forge-contrib/wt/fechar-develop/bin/forge-fechar`, que passa a conferência de blob; o `bin/forge-check` ao lado, alterado na árvore de trabalho (área gravável pelo agente no sandbox), responde 0 ao `forge-check pr` do passo 1 (:1856) e o PR segue ao merge sem os pareceres. Antes, o binário vinha do PATH, o do cache do plugin, que o sandbox nega à escrita (o atalho por PATH continua existindo quando o ao lado falta, e é anterior a este PR). Severidade: alta (portão de merge contornável por arquivo local, R-CONFORMIDADE). Correção mínima: fora do modo de teste, com o ao lado escolhido, exigir `git hash-object --no-filters -- <ao lado>` igual a `git rev-parse refs/remotes/origin/develop:bin/forge-check` (a mesma busca que `copia_da_develop` já faz), senão `die` com "nada foi feito"; teste com o ao lado diferente do comitado. Esforço: P. Dono: tech-lead (autor).
-
-**A2.** Evidência: `bin/forge-fechar:245` monta `eu` com `pwd -P` da pasta de `BASH_SOURCE` mais o `basename`, sem resolver o link do arquivo. Caminho: forge-fechar ligado por link em pasta do PATH do usuário onde há outro forge-check (versão instalada antiga): a escolha cai nele, que é o defeito de versão que este PR corrige, e o requisito "mesma árvore" falha. Severidade: média. Correção mínima: resolver o próprio script antes de `eu` (laço `readlink` até o arquivo real, portável sem `-f`), e usar a pasta resolvida para o forge-check; teste com o forge-fechar chamado por link. Esforço: P. Dono: tech-lead.
-
-**A3.** Evidência: `bin/forge-fechar:261` (`-f`/`-x` seguem link) e `:470` (`command -v` de caminho absoluto devolve o próprio caminho). Caminho: `bin/forge-check` virando link (na árvore de trabalho ou por commit) faz o portão rodar um binário de fora da árvore, e o log aponta o link. Severidade: média. Correção mínima: recusar o ao lado com `[ -L ]` (cai no PATH ou `die`, a escolher pelo autor, e o teste fixa) e, com A1, a conferência de blob cobre o conteúdo. Esforço: P. Dono: tech-lead.
-
-**A4.** Recomendado: cobrir em teste o que as sondas mostraram correto (variável ignorada fora do teste, link quebrado) e um teste por S1-S3 depois da correção, com mutante para cada nova condição.
+## Cartões (fora do delta, para o dono do `forge-fechar`)
+- C1 · `bin/forge-fechar:366`, `:368`, `:957`: `catraca.py`, `promover-homolog.py` e `forge-copia` ainda saem de `dirname "${BASH_SOURCE[0]}"`, sem seguir o link do script; chamado por link, vêm da árvore do link e não da do arquivo conferido. Correção mínima: derivar os três de `${eu%/*}` (já resolvido). Anterior a este PR.
+- C2 · conferir e executar a mesma cópia: rodar o forge-check (e o próprio forge-fechar) a partir de uma cópia do blob conferido em pasta 700 do usuário fecha a janela entre verificação e uso dos dois. Anterior a este PR.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Revisão estática e sondas locais em repositório temporário; nenhuma ferramenta externa necessária para o diff (shell e testes); `gitleaks` não rodado: o diff não traz credencial nem configuração.
+Nenhum risco aceito. Revisão estática e sondas locais em repositório temporário; o diff não traz credencial, dependência nem workflow (`gitleaks` e `zizmor` não se aplicam).
