@@ -4767,6 +4767,75 @@ class EsperaNaoEVermelho(Base):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertNotIn("catraca: espera", r.stdout)
 
+    # volta 1 (review A1, segurança A1, QA A1/A2): só o `desatualizado: ... mudou depois do parecer` é espera; o resto é defeito
+    def _reprovado_com_commit(self, sha, sensivel=True):
+        self.repo.escreve("hooks/novo.py" if sensivel else "docs/x.md", "x = 1\n")
+        self.repo.commit()
+        self.parecer("review", "reprovado", commit=sha, commita=False)
+
+    def test_reprovado_de_commit_inexistente_sai_1(self):
+        for sensivel in (True, False):
+            with self.subTest(sensivel=sensivel):
+                self.setUp()
+                self._reprovado_com_commit("0" * 40, sensivel)
+                r = self.pareceres()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_reprovado_de_commit_so_de_parecer_sai_1(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("qa")  # grava o QA sobre o commit do código; o commit seguinte é só de parecer
+        self.repo.commit()
+        self._reprovado_com_commit(self.repo.git("rev-parse", "--short", "HEAD").strip())
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_reprovado_velho_sem_arquivo_sensivel_sai_3(self):
+        self.repo.escreve("docs/x.md", "x = 1\n")
+        self.parecer("review", "reprovado")
+        self.repo.escreve("docs/x.md", "x = 2\n")
+        r = self.pareceres()
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+
+    def test_reprovado_velho_e_outro_atual_sem_arquivo_sensivel_sai_1(self):
+        self.repo.escreve("docs/x.md", "x = 1\n")
+        self.parecer("review", "reprovado")
+        self.repo.escreve("docs/x.md", "x = 2\n")
+        self.parecer("qa", "reprovado")
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("qa", "reprovado")
+        self.repo.escreve("hooks/novo.py", "x = 2\n")
+        self.repo.commit()
+        sha = self.repo.git("rev-parse", "--short", "HEAD").strip()
+        self.parecer("review", commit=sha, commita=False)
+        self.parecer("revisao-seguranca", commit=sha, commita=False)
+        self.repo.commit()
+        r = self.pareceres()
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertNotIn("sem parecer aprovado", r.stdout)
+
+    def test_riscos_aceitos_sem_aceite_sem_arquivo_sensivel_sai_1(self):
+        self.repo.escreve("docs/x.md", "x = 1\n")
+        self.parecer("review", "riscos-aceitos")
+        self.repo.escreve("docs/x.md", "x = 2\n")
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_riscos_aceitos_sem_aceite_e_reprovado_velho_sai_1(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("review", "riscos-aceitos")
+        self.repo.escreve("hooks/novo.py", "x = 2\n")
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
     def test_sonda_s1_arquivo_com_a_marca_e_parecer_reprovado_sai_1(self):
         self.repo.escreve(f"hooks/{catraca.SO_ESPERA_PARECER}", "x = 1\n")
         self.parecer("review", "reprovado")
