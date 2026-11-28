@@ -6,8 +6,8 @@
       "id": "FCA-M1",
       "guarda": "o forge-check ao lado do script vale fora do modo de teste (FECHAR-USA-FORGE-CHECK-DA-ARVORE)",
       "arquivo": "bin/forge-fechar",
-      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
-      "para": "  if false; then check=\"${eu%/*}/forge-check\"; fi",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if false; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
       "testes": [
         "tests.test_fechar_check_da_arvore.CheckDaArvore.test_com_o_forge_check_ao_lado_usa_o_dele_e_nao_o_do_path"
       ]
@@ -16,8 +16,8 @@
       "id": "FCA-M2",
       "guarda": "o ao lado sem permissão de execução não vale: cai no do PATH",
       "arquivo": "bin/forge-fechar",
-      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
-      "para": "  if [ -f \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if [ -f \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
       "testes": [
         "tests.test_fechar_check_da_arvore.CheckDaArvore.test_ao_lado_sem_permissao_de_execucao_usa_o_do_path"
       ]
@@ -26,10 +26,60 @@
       "id": "FCA-M3",
       "guarda": "o ao lado que não é arquivo (pasta) não vale: cai no do PATH",
       "arquivo": "bin/forge-fechar",
-      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
-      "para": "  if [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\"; fi",
+      "de": "  if [ -f \"${eu%/*}/forge-check\" ] && [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
+      "para": "  if [ -x \"${eu%/*}/forge-check\" ]; then check=\"${eu%/*}/forge-check\" ao_lado=\"${eu%/*}/forge-check\"; fi",
       "testes": [
         "tests.test_fechar_check_da_arvore.CheckDaArvore.test_ao_lado_que_e_pasta_usa_o_do_path"
+      ]
+    },
+    {
+      "id": "FCA-M4",
+      "guarda": "o forge-fechar chamado por link usa a árvore do arquivo real, não a pasta do link (A2)",
+      "arquivo": "bin/forge-fechar",
+      "de": "while [ -L \"$fonte\" ]; do",
+      "para": "while false; do",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_s2_chamado_por_link_usa_o_forge_check_da_arvore_do_script"
+      ]
+    },
+    {
+      "id": "FCA-M5",
+      "guarda": "o link relativo do próprio script se resolve a partir da pasta do link (A2)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  case $link_alvo in /*) fonte=\"$link_alvo\" ;; *) fonte=\"$(dirname -- \"$fonte\")/$link_alvo\" ;; esac",
+      "para": "  case $link_alvo in /*) fonte=\"$link_alvo\" ;; *) fonte=\"$link_alvo\" ;; esac",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_s2_link_relativo_tambem_chega_a_arvore_do_script"
+      ]
+    },
+    {
+      "id": "FCA-M6",
+      "guarda": "o ao lado escolhido passa pela conferência de link e blob (A1, A3)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -n \"$ao_lado\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_s1_ao_lado_alterado_sem_commit_e_recusado_antes_do_passo_1"
+      ]
+    },
+    {
+      "id": "FCA-M7",
+      "guarda": "o ao lado que é link é recusado, com o alvo no log (A3)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ ! -L \"$ao_lado\" ] || die \"recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- \"$ao_lado\"); nada foi feito\"",
+      "para": "  true || die \"recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- \"$ao_lado\"); nada foi feito\"",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_s3_ao_lado_que_e_link_para_fora_e_recusado_com_o_alvo_no_log"
+      ]
+    },
+    {
+      "id": "FCA-M8",
+      "guarda": "a origin/develop sem bin/forge-check recusa o ao lado (A1)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  blob_develop=\"$(git rev-parse -q --verify \"refs/remotes/origin/develop:$na_develop\")\" || die \"recusado: a origin/develop não tem $na_develop para conferir o ao lado ($ao_lado); nada foi feito\"",
+      "para": "  blob_develop=\"$(git rev-parse -q --verify \"refs/remotes/origin/develop:$na_develop\")\" || true",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_develop_sem_forge_check_recusa_o_ao_lado"
       ]
     }
   ]

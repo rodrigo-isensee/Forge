@@ -1,9 +1,11 @@
 """FECHAR-USA-FORGE-CHECK-DA-ARVORE (v048 E14.105): fora do modo de teste, o `forge-fechar` usa o `forge-check` ao lado dele (a mesma
-árvore) quando existe e é executável; só sem ele, o do PATH (o do plugin instalado, outra versão). A linha `forge-check usado:` do log diz
-qual foi. O modo de teste (FORGE_FECHAR_TESTE=1, FORGE_CHECK) não muda.
+árvore, com o link do próprio script resolvido) quando existe e é executável; só sem ele, o do PATH (o do plugin instalado, outra versão).
+O ao lado que é link (alvo no log) ou que difere do bin/forge-check da origin/develop é recusado antes do passo 1. A linha
+`forge-check usado:` do log diz qual foi. O modo de teste (FORGE_FECHAR_TESTE=1, FORGE_CHECK) não muda.
 
-Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` falso) sem herdar os testes dele.
+O ambiente vem de `test_fechar.AmbienteFechar` (repositório temporário, `gh` falso), herdado sem os testes de `Fechar`.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -16,11 +18,9 @@ import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe se
 FALSO = '#!/usr/bin/env bash\necho "{marca} $*" >> "$REGISTRO"\nexit 1\n'
 
 
-class CheckDaArvore(unittest.TestCase):
-    git, chamadas, tearDown = base.Fechar.git, base.Fechar.chamadas, base.Fechar.tearDown
-
+class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
     def setUp(self):
-        base.Fechar.setUp(self)
+        super().setUp()
         self.fab = self.tmp / "fab" / "bin"
         self.fab.mkdir(parents=True)
         shutil.copy(base.SCRIPT, self.fab / "forge-fechar")
@@ -30,22 +30,32 @@ class CheckDaArvore(unittest.TestCase):
         (self.caminho / "gh").symlink_to(self.tmp / "gh")
         # FECHAR-NUNCA-AUTO: fora do modo de teste a cópia tem de ser a da origin/develop
         (self.proj / "bin").mkdir()
-        shutil.copy(base.SCRIPT, self.proj / "bin" / "forge-fechar")
-        self.git("add", "bin/forge-fechar")
-        self.git("commit", "-q", "-m", "chore: fechar")
+        self.publicar("forge-fechar", base.SCRIPT)
+
+    def publicar(self, nome, origem):
+        """Comita `origem` como bin/<nome> na develop do projeto (a origin/develop que o forge-fechar confere)."""
+        shutil.copy(origem, self.proj / "bin" / nome)
+        self.git("add", f"bin/{nome}")
+        self.git("commit", "-q", "-m", f"chore: {nome}")
         self.git("push", "-q", "origin", "develop")
 
     def falso(self, caminho, marca, executavel=True):
         caminho.write_text(FALSO.format(marca=marca), encoding="utf-8")
         caminho.chmod(0o755 if executavel else 0o644)
 
-    def rodar(self, teste=False):
+    def ao_lado(self, marca="ao-lado"):
+        """O forge-check ao lado, executável e igual ao da origin/develop."""
+        self.falso(self.fab / "forge-check", marca)
+        self.publicar("forge-check", self.fab / "forge-check")
+
+    def rodar(self, teste=False, script=None, caminho=None, **extra):
         fora = ("FORGE_CHECK", "FORGE_GH", "FORGE_PROMOVER", "FORGE_FECHAR_INTERVALO", "FORGE_FECHAR_PAUSA")
         env = {k: v for k, v in self.env.items() if k not in fora + (() if teste else ("FORGE_FECHAR_TESTE",))}
-        env["PATH"] = f"{self.caminho}:{env['PATH']}"
+        env["PATH"] = f"{caminho or self.caminho}:{env['PATH']}"
         if teste:
             env.update(FORGE_CHECK=str(self.tmp / "check"), FORGE_GH=str(self.tmp / "gh"))
-        r = subprocess.run(["bash", str(self.fab / "forge-fechar"), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
+        env.update(extra)
+        r = subprocess.run(["bash", str(script or self.fab / "forge-fechar"), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
                            capture_output=True, text=True, timeout=60)
         logs = list((self.tmp / "logs").glob("forge-fechar-*.log"))
         self.assertEqual(len(logs), 1, r.stdout + r.stderr)
@@ -55,11 +65,71 @@ class CheckDaArvore(unittest.TestCase):
         return [c.split()[0] for c in self.chamadas() if c.split()[0] != "gh" and c.split()[1:2] == ["pr"]]
 
     def test_com_o_forge_check_ao_lado_usa_o_dele_e_nao_o_do_path(self):
-        self.falso(self.fab / "forge-check", "ao-lado")
+        self.ao_lado()
         r, log = self.rodar()
         self.assertIn("parou no passo 1", r.stderr)
         self.assertEqual(self.marcas(), ["ao-lado"], self.chamadas())
         self.assertIn(f"forge-check usado: {self.fab.resolve() / 'forge-check'}\n", log)
+
+    def test_forge_check_da_variavel_sem_modo_de_teste_e_ignorado(self):
+        self.ao_lado()
+        r, log = self.rodar(FORGE_CHECK=str(self.tmp / "check"))
+        self.assertIn("parou no passo 1", r.stderr)
+        self.assertEqual(self.marcas(), ["ao-lado"], self.chamadas())
+        self.assertIn(f"forge-check usado: {self.fab.resolve() / 'forge-check'}\n", log)
+
+    def test_s1_ao_lado_alterado_sem_commit_e_recusado_antes_do_passo_1(self):
+        self.ao_lado()
+        self.falso(self.fab / "forge-check", "ao-lado-adulterado")
+        r, log = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("difere do bin/forge-check da origin/develop", log)
+        self.assertNotIn("parou no passo 1", r.stderr)
+        self.assertEqual(self.marcas(), [], self.chamadas())
+
+    def test_develop_sem_forge_check_recusa_o_ao_lado(self):
+        self.falso(self.fab / "forge-check", "ao-lado")
+        r, log = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("a origin/develop não tem bin/forge-check", log)
+        self.assertEqual(self.marcas(), [], self.chamadas())
+
+    def test_s2_chamado_por_link_usa_o_forge_check_da_arvore_do_script(self):
+        self.ao_lado()
+        outra = self.tmp / "outra"
+        outra.mkdir()
+        (outra / "forge-fechar").symlink_to(self.fab / "forge-fechar")
+        self.falso(outra / "forge-check", "da-pasta-do-link")
+        r, log = self.rodar(script=outra / "forge-fechar")
+        self.assertIn("parou no passo 1", r.stderr)
+        self.assertEqual(self.marcas(), ["ao-lado"], self.chamadas())
+        self.assertIn(f"forge-check usado: {self.fab.resolve() / 'forge-check'}\n", log)
+
+    def test_s2_link_relativo_tambem_chega_a_arvore_do_script(self):
+        self.ao_lado()
+        outra = self.tmp / "outra"
+        outra.mkdir()
+        (outra / "forge-fechar").symlink_to(os.path.relpath(self.fab / "forge-fechar", outra))
+        self.falso(outra / "forge-check", "da-pasta-do-link")
+        r, _ = self.rodar(script=outra / "forge-fechar")
+        self.assertEqual(self.marcas(), ["ao-lado"], self.chamadas())
+
+    def test_s3_ao_lado_que_e_link_para_fora_e_recusado_com_o_alvo_no_log(self):
+        fora = self.tmp / "fora"
+        fora.mkdir()
+        self.falso(fora / "forge-check", "link-de-fora")
+        (self.fab / "forge-check").symlink_to(fora / "forge-check")
+        self.publicar("forge-check", fora / "forge-check")  # mesmo conteúdo: só o link decide a recusa
+        r, log = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn(f"é link para {fora / 'forge-check'}", log)
+        self.assertEqual(self.marcas(), [], self.chamadas())
+
+    def test_ao_lado_link_quebrado_usa_o_do_path(self):
+        (self.fab / "forge-check").symlink_to(self.tmp / "nao-existe")
+        r, log = self.rodar()
+        self.assertIn("parou no passo 1", r.stderr)
+        self.assertEqual(self.marcas(), ["do-path"], self.chamadas())
 
     def test_ao_lado_sem_permissao_de_execucao_usa_o_do_path(self):
         self.falso(self.fab / "forge-check", "ao-lado", executavel=False)
@@ -80,6 +150,14 @@ class CheckDaArvore(unittest.TestCase):
         self.assertIn("parou no passo 1", r.stderr)
         self.assertEqual(self.marcas(), ["do-path"], self.chamadas())
         self.assertIn(f"forge-check usado: {self.caminho / 'forge-check'}\n", log)
+
+    def test_sem_forge_check_no_path_o_log_diz_o_nome(self):
+        vazio = self.tmp / "vazio"
+        vazio.mkdir()
+        (vazio / "gh").symlink_to(self.tmp / "gh")
+        sem = ":".join(d for d in self.env["PATH"].split(":") if d and not (Path(d) / "forge-check").exists())
+        _, log = self.rodar(caminho=vazio, PATH=f"{vazio}:{sem}")
+        self.assertIn("forge-check usado: forge-check\n", log)
 
     def test_modo_de_teste_segue_o_forge_check_da_variavel(self):
         self.falso(self.fab / "forge-check", "ao-lado")
