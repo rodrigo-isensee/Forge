@@ -25,7 +25,9 @@ data: 2026-11-28
 ## Verificação local (só o diff)
 - `python3 -m unittest tests.test_validar_yaml_workflow tests.test_indice_forge`: 38 testes, OK.
 - `bin/forge-mutante --processos 1` nas duas specs: 16 de 16 morreram (M2 e M10 da spec principal e M1 da `-b` por erro do teste, assunto do parecer de QA); `--cobertura --base d7a8c8f9`: as três guardas novas (:66, :72, :77) cobertas por M16, M17 e M18; `--conferir --base d7a8c8f9`: trechos no lugar.
-- ci: 418faf58fdeccad239d75eeeaf22b41c9340db1e verde (run 46170466369: suíte 1/5 a 5/5, baterias passos, verificações longas e python 3.14, instalação e teto de pulados verdes; catraca e conferência verdes no run 46170466413; fora `bateria (pareceres)` e `bateria`, que esperam os pareceres).
+- ci: 418faf58fdeccad239d75eeeaf22b41c9340db1e verde
+- suíte: 418faf58fdeccad239d75eeeaf22b41c9340db1e rc=0 módulos=test_validar_yaml_workflow,test_indice_forge
+- Checks lidos (run 46170466369: suíte 1/5 a 5/5, baterias passos, verificações longas e python 3.14, instalação e teto de pulados verdes; catraca e conferência verdes no run 46170466413; fora `bateria (pareceres)` e `bateria`, que esperam os pareceres).
 
 ## Fora do delta (cartão, não devolve)
 - O A4 do parecer de segurança da 2ª rodada (laço dos itens `- ` quadrático, linha 39) está em código anterior ao delta; é do domínio da segurança e não o repito. O A2 da 1ª rodada (`aspas` no fragmento do changelog) segue sem mudança e vira cartão com os recomendados.
