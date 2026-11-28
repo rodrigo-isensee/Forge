@@ -51,6 +51,7 @@ class PareceresDaBranch(Repositorio):
     def test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte(self):
         sha = self.pareceres_de_b()
         self.assertEqual(self.pr("melhoria/b"), [])  # a branch pelo nome, como antes
+        self.assertEqual(self.pr(sha), [])  # o sha com uma branch só nele: a dela, como antes
         self.sem_branch(sha)
         git("branch", "-q", "homolog", sha, cwd=self.repo)  # uma base do fluxo no sha não é branch de trabalho
         antes =fc.cmd_pr(self.repo, PEDIDO, sha, self.head("develop"))  # a regra de hoje sem branch: o mais recente do pedido (o de A)
