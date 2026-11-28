@@ -52,6 +52,7 @@ class PareceresDaBranch(Repositorio):
         sha = self.pareceres_de_b()
         self.assertEqual(self.pr("melhoria/b"), [])  # a branch pelo nome, como antes
         self.assertEqual(self.pr(sha), [])  # o sha com uma branch só nele: a dela, como antes
+        self.assertEqual(fc.branch_do_sha(self.repo, sha), "melhoria/b")  # pela leitura única das branches de trabalho
         self.sem_branch(sha)
         git("branch", "-q", "homolog", sha, cwd=self.repo)  # uma base do fluxo no sha não é branch de trabalho
         antes =fc.cmd_pr(self.repo, PEDIDO, sha, self.head("develop"))  # a regra de hoje sem branch: o mais recente do pedido (o de A)
@@ -73,6 +74,8 @@ class PareceresDaBranch(Repositorio):
         git("branch", "-q", "melhoria/gemea", sha, cwd=self.repo)
         self.assertIsNone(fc.branch_do_pr(self.repo, PEDIDO, sha, "develop"))  # duas no sha: a ambiguidade falha fechada
         self.assertEqual(fc.branch_do_pr(self.repo, PEDIDO, "melhoria/b", "develop"), "melhoria/b")  # a ref nomeia: vem antes do sha
+        git("branch", "-q", "melhoria/so", self.head("develop"), cwd=self.repo)  # uma só no sha, sem diff: a dela, sem os pareceres
+        self.assertEqual(fc.branch_do_pr(self.repo, PEDIDO, self.head("develop"), "develop"), "melhoria/so")
         self.assertTrue(any(l.startswith("docs/reviews/pbr-a.md: commit:") for l in self.pr(sha)))
         git("branch", "-q", "-D", "melhoria/gemea", cwd=self.repo)
         git_real = fc.git

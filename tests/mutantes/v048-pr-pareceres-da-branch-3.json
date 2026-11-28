@@ -37,7 +37,7 @@
       "guarda": "A2 da segurança (E14.60): branch: que o git check-ref-format recusa não vale",
       "arquivo": "bin/forge-check",
       "de": "    cod, _ = git(raiz, \"check-ref-format\", f\"refs/heads/{nome}\")\n    return None if cod else nome\n",
-      "para": "    cod, _ = git(raiz, \"check-ref-format\", f\"refs/heads/{nome}\")\n    return nome\n",
+      "para": "    cod, _ = git(raiz, \"check-ref-format\", f\"refs/heads/{nome}\")\n    return None if False else nome\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje"
       ]
