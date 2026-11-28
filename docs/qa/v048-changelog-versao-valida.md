@@ -4,11 +4,11 @@ contrato: 1
 pedido: v048
 branch: melhoria/v048-changelog-versao-valida
 commit: 410c18752ff16d9057c2940392ef251ccef94543
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 0
+bugs_medios: 1
 bugs_baixos: 0
 data: 2026-11-28
 ---
@@ -19,7 +19,8 @@ data: 2026-11-28
 CI do head lido por `gh pr checks`: tudo verde fora `bateria (pareceres)`, que espera os pareceres (suíte 1 a 5 de 5, bateria 3.14, verificações longas, passos, instalação, teto de pulados, catraca e árvore já provada: pass).
 
 ## Achados
-- A1 (recomendado) tests/test_changelog.py:172 · test_versao_maior_com_zero_sem_zero_a_esquerda_e_aceita passa na base (H=ok B=ok): é guarda contra falso positivo da regex, não prova da mudança; o brief previa 4 testes vermelhos, são 3.
+- A1 (bloqueante) bin/forge-changelog:202 · zero à esquerda se dribla com dígito Unicode: o `\d` das linhas 181, 200 e 202 aceita `٠`; fullmatch X.Y.Z de `0.4.٠٩` é True e a busca de zero à esquerda é False (python3). Usar [0-9] ou re.ASCII e testar.
+- A2 (recomendado) tests/test_changelog.py:172 · test_versao_maior_com_zero_sem_zero_a_esquerda_e_aceita passa na base (H=ok B=ok): é guarda contra falso positivo da regex, não prova da mudança; o brief previa 4 testes vermelhos, são 3.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
