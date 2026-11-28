@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "E14.60: sem diff legível, a regra de hoje (None afirmado, não exceção)",
       "arquivo": "bin/forge-check",
-      "de": "    if not nomes:\n        return None\n    ramos = set()",
-      "para": "    if not nomes:\n        return \"melhoria/sem-diff\"\n    ramos = set()",
+      "de": "    if not mudados_do_pr:\n        return None\n    ramos = set()",
+      "para": "    if not mudados_do_pr:\n        return \"melhoria/sem-diff\"\n    ramos = set()",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
       ]

@@ -1740,11 +1740,11 @@ def branch_dos_pareceres(raiz, pedido, ref, base):
     diff e não escolhe nem trava. Sem a base, sem diff legível, sem `branch:`, com dois valores ou com uma base do fluxo: None (a
     regra de hoje, o mais recente do pedido)."""
     base_sha = ref_da_base(raiz, base.removeprefix("origin/"))
-    nomes = nomes_do_intervalo(raiz, base_sha, ref or "HEAD", tres_pontos=True, estrito=True) if base_sha else None
-    if not nomes:
+    mudados_do_pr = nomes_do_intervalo(raiz, base_sha, ref or "HEAD", tres_pontos=True, estrito=True) if base_sha else None
+    if not mudados_do_pr:
         return None
     ramos = set()
-    for nome in nomes:
+    for nome in mudados_do_pr:
         if nome.endswith(".md") and nome.rpartition("/")[0] in PASTAS_DE_PARECER:
             campos = frontmatter_do_parecer(raiz, ref or "HEAD", nome) or {}
             if campos.get("pedido") == pedido and campos.get("branch"):
