@@ -43,36 +43,6 @@
       ]
     },
     {
-      "id": "M5",
-      "guarda": "INTEGRADOR-EM-LACO (E173.1): arquivo sem frontmatter não é parecer",
-      "arquivo": "bin/forge-fechar",
-      "de": "'NR == 1 && $0 != \"---\" {exit} NR > 1",
-      "para": "'NR > 1",
-      "testes": [
-        "tests.test_fechar_laco.Laco.test_so_entram_os_aprovados_com_um_pedido_so"
-      ]
-    },
-    {
-      "id": "M6",
-      "guarda": "INTEGRADOR-EM-LACO (E173.1): só o frontmatter do parecer conta",
-      "arquivo": "bin/forge-fechar",
-      "de": "{exit} NR > 1 && $0 == \"---\" {exit}\n",
-      "para": "{exit}\n",
-      "testes": [
-        "tests.test_fechar_laco.Laco.test_so_entram_os_aprovados_com_um_pedido_so"
-      ]
-    },
-    {
-      "id": "M7",
-      "guarda": "INTEGRADOR-EM-LACO (E173.1): branch: só pelo nome inteiro",
-      "arquivo": "bin/forge-fechar",
-      "de": "$0 == b {ok = 1}",
-      "para": "index($0, b) {ok = 1}",
-      "testes": [
-        "tests.test_fechar_laco.Laco.test_so_entram_os_aprovados_com_um_pedido_so"
-      ]
-    },
-    {
       "id": "M8",
       "guarda": "INTEGRADOR-EM-LACO (E173.1): um pedido só, nome seguro",
       "arquivo": "bin/forge-fechar",

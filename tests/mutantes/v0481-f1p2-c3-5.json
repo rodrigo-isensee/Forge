@@ -1,0 +1,67 @@
+{
+  "pedido": "v0481",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C3-M28",
+      "guarda": "M15.1: a leitura devolve o sha256 do comentário que aprova",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None)",
+      "para": "None if lido[0] else None)",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_c14_aprovado_herdado_traz_a_origem",
+        "tests.test_forge_pareceres.Agregar.test_aprovado_vigente_grava_success_e_imprime_as_linhas"
+      ]
+    },
+    {
+      "id": "C3-M33",
+      "guarda": "M15.1: o status que não vale não traz sha256",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None)",
+      "para": "DESCRICAO.fullmatch(s[\"description\"])[2] if True else None)",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_c13_origem_fora_da_historia_do_head"
+      ]
+    },
+    {
+      "id": "C3-M29",
+      "guarda": "M16.1: a URL da linha é a de um comentário",
+      "arquivo": "bin/forge-check",
+      "de": "    return bool(m) and (m[1] is None or bool(pareceres.URL_DO_COMENTARIO.fullmatch(m[1])))",
+      "para": "    return bool(m)",
+      "testes": [
+        "tests.test_forge_pareceres.SquashSemParecer.test_m16_1_so_a_forma_exata_vale"
+      ]
+    },
+    {
+      "id": "C3-M30",
+      "guarda": "M16.1: só o estado success vale na linha",
+      "arquivo": "bin/forge-check",
+      "de": "values()))}) success [0-9a-f]{{40}} sha256 ",
+      "para": "values()))}) \\S+ [0-9a-f]{{40}} sha256 ",
+      "testes": [
+        "tests.test_forge_pareceres.SquashSemParecer.test_m16_1_so_a_forma_exata_vale"
+      ]
+    },
+    {
+      "id": "C3-M31",
+      "guarda": "M16.1: só os contextos da lista fechada",
+      "arquivo": "bin/forge-check",
+      "de": "rf\"Parecer: (?:{'|'.join(map(re.escape, pareceres.CONTEXTOS.values()))}) success",
+      "para": "rf\"Parecer: (?:\\S+) success",
+      "testes": [
+        "tests.test_forge_pareceres.SquashSemParecer.test_m16_1_so_a_forma_exata_vale"
+      ]
+    },
+    {
+      "id": "C3-M32",
+      "guarda": "M16.1: a linha Parecer: do corpo do autor sai antes do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "corpo_do_merge=(--body \"$(printf '%s\\n' \"$corpo_pr\" | sed '/^Parecer: /d')\"",
+      "para": "corpo_do_merge=(--body \"$(printf '%s\\n' \"$corpo_pr\" | cat)\"",
+      "testes": [
+        "tests.test_fechar_agregado.FecharAgregado.test_m16_1_linha_parecer_do_corpo_do_autor_sai"
+      ]
+    }
+  ]
+}
