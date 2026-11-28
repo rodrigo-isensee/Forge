@@ -18,6 +18,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+import unittest.mock
 from types import SimpleNamespace
 from unittest import mock
 from pathlib import Path
@@ -4790,6 +4791,35 @@ class EsperaNaoEVermelho(Base):
         r = self.pareceres()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_reprovado_de_commit_so_de_parecer_com_sha40_sai_1(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("qa")
+        self.repo.commit()
+        self._reprovado_com_commit(self.repo.git("rev-parse", "HEAD").strip())
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera(self):
+        """A2 da volta 2: `desatualizado: não comparei` (git sem comparar a base) não diz que o código mudou; segue defeito."""
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("review", "reprovado")
+        self.repo.commit()
+        self.repo.git("checkout", "-q", "develop")
+        self.repo.escreve("docs/da-base.md", "x\n")
+        self.repo.commit()
+        self.repo.git("tag", "-f", "base")
+        self.repo.git("checkout", "-q", "pr")
+        self.repo.git("merge", "-q", "--no-edit", "develop")
+        fc = catraca.forge_check()
+        chamadas = []
+        fc.arquivos_divergentes = lambda *a, **k: chamadas.append(a) or None
+        with unittest.mock.patch.object(catraca, "forge_check", lambda: fc):
+            viol, so_espera = catraca._pareceres_e_espera(self.repo.dir, "base", "HEAD", "pr", "develop")
+        self.assertTrue(viol)
+        self.assertTrue(chamadas)  # a comparação foi tentada e falhou: o motivo é `não comparei`
+        self.assertFalse(so_espera)
 
     def test_reprovado_velho_sem_arquivo_sensivel_sai_3(self):
         self.repo.escreve("docs/x.md", "x = 1\n")

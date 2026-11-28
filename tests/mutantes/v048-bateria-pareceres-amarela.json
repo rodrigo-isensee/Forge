@@ -73,6 +73,16 @@
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente"
       ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E14.2 volta 2: `desatualizado: não comparei` (a comparação com a base falhou) segue defeito; só `mudou depois do parecer` é espera",
+      "arquivo": "tests/catraca.py",
+      "de": " and \"mudou depois do parecer\" in veredito[1]:",
+      "para": ":",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera"
+      ]
     }
   ]
 }
