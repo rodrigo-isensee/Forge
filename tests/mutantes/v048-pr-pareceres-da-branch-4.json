@@ -16,7 +16,7 @@
   "isentas": [
     {
       "arquivo": "bin/forge-check",
-      "trecho": "    if not nomes:",
+      "trecho": "not nomes",
       "motivo": "com a lista vazia o laço já devolve None (troca equivalente); só o None do git que falha chega à guarda, e qualquer troca da condição vira exceção; o M5 afirma o None devolvido"
     },
     {
