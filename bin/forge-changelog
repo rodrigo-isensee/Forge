@@ -178,7 +178,7 @@ def versao_atual():
     if not caminho.exists():
         return None
     texto = json.loads(caminho.read_text(encoding="utf-8"))["version"]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", texto):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", texto):
         sys.exit(f"{MANIFESTOS[0]}: versão atual '{texto}' fora de X.Y.Z; recusado. Nada foi gravado.")
     return tuple(int(n) for n in texto.split("."))
 
@@ -197,9 +197,9 @@ def release(args):
         return
     if not args.versao or not args.data:
         sys.exit("Uso: forge-changelog release <versão> <data> (ou release --anexar <versão>).")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", args.versao):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.versao):
         sys.exit("Versão no formato X.Y.Z.")
-    if re.search(r"(?:^|\.)0\d", args.versao):
+    if re.search(r"(?:^|\.)0[0-9]", args.versao):
         sys.exit(f"Versão {args.versao} recusada: parte com zero à esquerda (proibido no SemVer). Nada foi gravado.")
     maior, menor, patch = (int(n) for n in args.versao.split("."))
     if patch > 9:
@@ -269,7 +269,7 @@ def anexar_por_tipo(linhas, agrupado):
 def anexar(versao):
     """`release --anexar`: junta os fragmentos à entrada `## [versao]` que já está no CHANGELOG.md e os apaga. Não mexe
     nos manifestos (a versão já foi gravada) nem em `[Não publicado]`; recusa versão que não está no CHANGELOG."""
-    if not re.fullmatch(r"\d+\.\d+\.\d+", versao):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versao):
         sys.exit("Versão no formato X.Y.Z.")
     caminho = Path("CHANGELOG.md")
     conferir_caminho(caminho, "CHANGELOG.md", Path.cwd().resolve())

@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "release recusa versao com zero a esquerda em qualquer parte",
       "arquivo": "bin/forge-changelog",
-      "de": "if re.search(r\"(?:^|\\.)0\\d\", args.versao):",
+      "de": "if re.search(r\"(?:^|\\.)0[0-9]\", args.versao):",
       "para": "if False:",
       "testes": [
         "tests.test_changelog.Release.test_versao_com_zero_a_esquerda_e_recusada_sem_mexer"
@@ -36,10 +36,40 @@
       "id": "M4",
       "guarda": "versao atual fora de X.Y.Z recusa a release (falha fechada)",
       "arquivo": "bin/forge-changelog",
-      "de": "if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", texto):",
+      "de": "if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", texto):",
       "para": "if False:",
       "testes": [
         "tests.test_changelog.Release.test_versao_atual_fora_de_x_y_z_recusa_a_release_sem_mexer"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "versao atual so com digito ASCII (sem o barra-d Unicode)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", texto):",
+      "para": "if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", texto):",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_atual_com_digito_nao_ascii_recusa_a_release_sem_mexer"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "versao da release so com digito ASCII (sem o barra-d Unicode)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", args.versao):",
+      "para": "if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", args.versao):",
+      "testes": [
+        "tests.test_changelog.Release.test_versao_com_digito_nao_ascii_e_recusada_sem_mexer"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "versao do --anexar so com digito ASCII (sem o barra-d Unicode)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", versao):",
+      "para": "if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", versao):",
+      "testes": [
+        "tests.test_changelog.ReleaseAnexar.test_versao_com_digito_nao_ascii_e_recusada_no_formato"
       ]
     }
   ]

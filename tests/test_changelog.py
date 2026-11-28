@@ -171,7 +171,27 @@ class Release(Base):
         (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
         self._recusada_sem_mexer("0.4.0", "fora de X.Y.Z", manifesto)
 
+    def test_versao_com_digito_nao_ascii_e_recusada_sem_mexer(self):
+        # Sondas S1 e S2 da segurança (5a8dd2e): o \d do Python casa dígito Unicode e driblava a recusa de zero à esquerda.
+        # S1: release 0.4.٠٩ 2026-02-02 (zero e nove arábico-índicos; manifesto 0.3.0, um fragmento)
+        # S2: release １.０.０ 2026-02-02 (dígitos de largura total)
+        # Com [0-9], as duas param no formato X.Y.Z (antes da busca de zero à esquerda), com rc 1 e nada gravado.
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        for versao in ("0.4.\u0660\u0669", "\uff11.\uff10.\uff10"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "Versão no formato X.Y.Z.", manifesto)
+
+    def test_versao_atual_com_digito_nao_ascii_recusa_a_release_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "\u0660.\u0663.\u0660"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        self._recusada_sem_mexer("0.4.0", "fora de X.Y.Z", manifesto)
+
     def test_versao_maior_com_zero_sem_zero_a_esquerda_e_aceita(self):
+        # Guarda contra falso positivo da busca de zero à esquerda (0.10.0 tem "0" depois de ponto e não é zero à
+        # esquerda): passa também na base por desenho, não é prova da mudança (QA A2 de 5a8dd2e).
         self._com_fragmento()
         (self.dir / ".claude-plugin" / "plugin.json").write_text('{"version": "0.9.9"}\n', encoding="utf-8")
         r = forge_changelog(self.dir, "release", "0.10.0", "2026-02-02")
@@ -426,6 +446,15 @@ class ReleaseAnexar(Base):
         r = forge_changelog(self.dir, "release", "--anexar", "0.3.0")
         self.assertEqual(r.returncode, 1)
         self.assertIn("não tem a versão 0.3.0", r.stderr)
+        self.assertEqual(self.texto(), self.ENTRADA)
+        self.assertTrue((self.pasta / "a.md").exists())
+
+    def test_versao_com_digito_nao_ascii_e_recusada_no_formato(self):
+        # Segurança A1 de 5a8dd2e: o \d da conferência do --anexar casava dígito Unicode.
+        (self.pasta / "a.md").write_text("### Adicionado\n- A1\n", encoding="utf-8")
+        r = forge_changelog(self.dir, "release", "--anexar", "\u0660.\u0662.\u0660")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Versão no formato X.Y.Z.", r.stderr)
         self.assertEqual(self.texto(), self.ENTRADA)
         self.assertTrue((self.pasta / "a.md").exists())
 
