@@ -265,8 +265,8 @@ def tem_status(registrada, statuses):
 
 
 def vigentes(raiz, pr, head, pedido):
-    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem) ou (None, motivo, origem)} do status mais
-    novo de cada contexto, das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. C0-1: o índice é o status;
+    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem, sha256) ou (None, motivo, origem, None)} do
+    status mais novo de cada contexto (o sha256 é o da descrição, conferido contra o comentário; M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. C0-1: o índice é o status;
     o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior. C0-2: a origem é ancestral do
     head e está entre os commits do PR; o domínio da origem ao head fica com quem lê (C2b). Linha do registro (M4.1) de um
     commit do PR sem o status correspondente: Recusa (CONTROLE-RUN-GRAFIA). Erro ou resposta fora do contrato: Recusa."""
@@ -290,7 +290,7 @@ def vigentes(raiz, pr, head, pedido):
                 _, origem, s = max(dela, key=lambda x: x[0])
                 lido = (conferir(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
                         if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)"))
-                lidos[tipo] = (*lido, origem)
+                lidos[tipo] = (*lido, origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None)  # M15.1
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"leitura do PR: resposta do gh fora do contrato ({type(e).__name__}) (M19.1)") from None
     return lidos

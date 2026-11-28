@@ -244,3 +244,16 @@ em ed6e6dbf (o #940 e o #956) mesclada, no teto do "Ambiente fixo" (6081660):
 - remedido com a develop em ae194fa9 (o #958 mesclado), no teto 6081660, log sem edição:
   `{'execucoes': 557, 'subprocessos': 4510, 'sono': 0, 'interpretador': 6089793, 'ambiente': 256}`, em 556 casos;
   a mesma medida: o #958 não soma passo ao corpus, e o teto segue 6089793 (+19314 sobre 5897219, 0,328%)
+
+## C3 volta 1 (v0481 E45.88, o #964 sobre a base d056c2ca)
+
+A volta 1 do C3 extrai a escolha CONFERENCIA-DOIS-PEDIDOS do `pedido_da_conferencia` em `escolha_dos_briefs` (A2 do
+review 264da84: uma fonte só com o `parecer pedido`); cada chamada soma 2 passos (a chamada e o início da função):
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest tests.test_hooks_volta_corpus`, log sem edição:
+  - `'6089985 interpretador, acima do teto de 6089793 (medida 6089793 mais o ruído 0)'`
+  - `{'execucoes': 557, 'subprocessos': 4510, 'sono': 0, 'interpretador': 6089985, 'ambiente': 256}`, em 556 casos
+- o head anterior (264da842), na mesma máquina e na mesma rodada: `test_corpus_nos_dois_hooks` OK no teto 6089793; a
+  diferença é só a da volta
+- medida nova: 6089985 (+192, 0,003% sobre 5897219); total sobre 5897219: +19314 + 192 = +19506 passos (0,331%)
+- decisão do time (tech-lead, autor da volta), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39
+  permite registrando cada aumento; os subprocessos (4510) seguem abaixo do teto de 4631
