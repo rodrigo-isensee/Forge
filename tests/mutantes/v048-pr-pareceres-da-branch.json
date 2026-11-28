@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E14.60: sem branch da ref nem do sha, a branch do PR sai dos pareceres do diff",
+      "guarda": "E14.60: sem branch de trabalho no sha, a branch do PR sai dos pareceres do diff",
       "arquivo": "bin/forge-check",
-      "de": "            or branch_dos_pareceres(raiz, pedido, ref, base))",
-      "para": "            or None)",
+      "de": "    return None if cod or trabalho else branch_dos_pareceres(raiz, pedido, ref, base)\n",
+      "para": "    return None\n",
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
       ]

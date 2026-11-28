@@ -50,8 +50,10 @@ class PareceresDaBranch(Repositorio):
 
     def test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte(self):
         sha = self.pareceres_de_b()
+        self.assertEqual(self.pr("melhoria/b"), [])  # a branch pelo nome, como antes
         self.sem_branch(sha)
-        antes = fc.cmd_pr(self.repo, PEDIDO, sha, self.head("develop"))  # a regra de hoje sem branch: o mais recente do pedido (o de A)
+        git("branch", "-q", "homolog", sha, cwd=self.repo)  # uma base do fluxo no sha não é branch de trabalho
+        antes =fc.cmd_pr(self.repo, PEDIDO, sha, self.head("develop"))  # a regra de hoje sem branch: o mais recente do pedido (o de A)
         self.assertTrue(any(l.startswith("docs/reviews/pbr-a.md: commit: desatualizado") for l in antes), antes)
         self.assertEqual(self.pr(sha), [])
         self.assertEqual(self.pr(sha, base=None), [])  # sem --base: a develop, como na branch de trabalho
@@ -63,6 +65,19 @@ class PareceresDaBranch(Repositorio):
         saida = self.pr(sha)
         self.assertTrue(any(l.startswith("docs/reviews/pbr-b.md: commit: desatualizado") for l in saida), saida)
         self.assertFalse(any("pbr-a" in l for l in saida), saida)
+
+    def test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje(self):
+        sha = self.pareceres_de_b()
+        git("branch", "-q", "melhoria/gemea", sha, cwd=self.repo)
+        self.assertIsNone(fc.branch_do_pr(self.repo, PEDIDO, sha, "develop"))  # duas no sha: a ambiguidade falha fechada
+        self.assertTrue(any(l.startswith("docs/reviews/pbr-a.md: commit:") for l in self.pr(sha)))
+        git("branch", "-q", "-D", "melhoria/gemea", cwd=self.repo)
+        git_real = fc.git
+
+        def sem_for_each_ref(raiz, *args, **kw):
+            return (1, "") if args[:1] == ("for-each-ref",) else git_real(raiz, *args, **kw)
+        with mock.patch.object(fc, "git", sem_for_each_ref):
+            self.assertIsNone(fc.branch_do_pr(self.repo, PEDIDO, sha, "develop"))  # o git que falha não escolhe pelos pareceres
 
     def test_branch_dos_pareceres_do_diff(self):
         sha = self.pareceres_de_b()

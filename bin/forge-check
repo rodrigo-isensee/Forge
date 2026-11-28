@@ -1724,10 +1724,15 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
 
 
 def branch_do_pr(raiz, pedido, ref, base):
-    """A branch do PR conferido pelo `pr_da_cli`: a da ref, a única cujo head é o sha dela ou, sem nenhuma (o modo só remota do
-    `forge-fechar`), a dos pareceres do próprio diff (`branch_dos_pareceres`)."""
-    return (branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))
-            or branch_dos_pareceres(raiz, pedido, ref, base))
+    """A branch do PR conferido pelo `pr_da_cli`: a da ref, a única cujo head é o sha dela ou, sem nenhuma branch de trabalho no sha
+    (o modo só remota do `forge-fechar`), a dos pareceres do próprio diff (`branch_dos_pareceres`). Duas no sha ou o git que falha:
+    None, a falha fechada de antes."""
+    sha = sha_do_commit(raiz, ref or "HEAD")
+    if nome := branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha):
+        return nome
+    cod, saida = git(raiz, "for-each-ref", f"--points-at={sha}", "--format=%(refname)", "refs/heads", "refs/remotes/origin")
+    trabalho = [r for r in saida.splitlines() if r.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/") not in ("HEAD", *BASES_DO_FLUXO)]
+    return None if cod or trabalho else branch_dos_pareceres(raiz, pedido, ref, base)
 
 
 def branch_dos_pareceres(raiz, pedido, ref, base):
