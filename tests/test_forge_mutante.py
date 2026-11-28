@@ -250,6 +250,21 @@ class ValidacaoDaSpec(unittest.TestCase):
         self.assertTrue(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]))
         self.assertTrue(self.f.validar_specs([]))
 
+    def test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido(self):  # E14.77
+        a = {"pedido": "x", "mutantes": [mutante("M1")]}
+        b = {"pedido": "x-2", "mutantes": [mutante("M2")]}
+        c = {"pedido": "x-3", "mutantes": [mutante("M3")]}
+        self.assertEqual(self.f.validar_specs([a, b, c], ["tests/mutantes/x.json", "tests/mutantes/x-2.json",
+                                                         "x-3.json"]), [])
+        # o sufixo do pedido sem o do nome, ou o contrário, ou sufixo diferente do nome: pedidos diferentes
+        for nome in ("x.json", "x-3.json", "y-2.json", "x-2.txt"):
+            with self.subTest(nome=nome):
+                self.assertTrue(self.f.validar_specs([a, b], ["x.json", nome]))
+        self.assertTrue(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M2")]}],
+                                             ["x.json", "x-2.json"]))
+        self.assertTrue(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M2")]}],
+                                             ["x.json", "x-a.json"]), "o sufixo é número")
+
 
 class Encerramento(unittest.TestCase):
     """L33: depois do sinal ou do erro de um processo, nenhum teste novo começa."""
