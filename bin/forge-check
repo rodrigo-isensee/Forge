@@ -1689,7 +1689,7 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
     previo_dos_checks = previo or sem_checks
     suite = (previo_dos_checks or adiar_suite) if conferir else None  # PARECER-SO-COM-CI-VERDE: o adiar do `suite_do_parecer`
     if base is None:
-        branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))
+        branch = branch or branch_do_pr(raiz, pedido, ref, "develop")
         if base_sem_flag_do_pr(raiz, ref, branch):
             base = "develop"
     if conferir:  # T1: código sem teste sinalizado (a classe T isenta), antes do veredito
@@ -1717,10 +1717,36 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
         print(f"pr: promoção: o head é o da integração e a base é {nome}; a conferência do head ficou nos PRs da leva (TEMPO-B2)", file=sys.stderr)
         avisar_rebase_merge(raiz)
         return cmd_pr(raiz, pedido, ref, resolvida, branch, previo)  # na leva da promoção valem os pareceres de todos os itens
-    branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))  # o sha do forge-fechar
+    branch = branch or branch_do_pr(raiz, pedido, ref, nome)  # o sha do forge-fechar
     return cmd_pr(raiz, pedido, ref, resolvida, branch, previo, suite, True) + (conferencia_do_head(raiz, pedido, ref, resolvida, branch, previo)
                                                                    + tamanho_do_pr(raiz, ref, nome, branch, previo)
                                                                    + checks_do_head(raiz, ref, branch, previo_dos_checks) if conferir else [])
+
+
+def branch_do_pr(raiz, pedido, ref, base):
+    """A branch do PR conferido pelo `pr_da_cli`: a da ref, a única cujo head é o sha dela ou, sem nenhuma (o modo só remota do
+    `forge-fechar`), a dos pareceres do próprio diff (`branch_dos_pareceres`)."""
+    return (branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))
+            or branch_dos_pareceres(raiz, pedido, ref, base))
+
+
+def branch_dos_pareceres(raiz, pedido, ref, base):
+    """FORGE-CHECK-PARECER-POR-BRANCH (v048 E14.60): com a ref num sha que nenhuma branch aponta, o `branch:` único dos pareceres do
+    `pedido` que o diff da ref desde o merge-base com a `base` muda; o parecer de item já mesclado, trazido pela base, fica fora do
+    diff e não escolhe nem trava. Sem a base, sem diff legível, sem `branch:`, com dois valores ou com uma base do fluxo: None (a
+    regra de hoje, o mais recente do pedido)."""
+    base_sha = ref_da_base(raiz, base.removeprefix("origin/"))
+    nomes = nomes_do_intervalo(raiz, base_sha, ref or "HEAD", tres_pontos=True, estrito=True) if base_sha else None
+    if not nomes:
+        return None
+    ramos = set()
+    for nome in nomes:
+        if nome.endswith(".md") and nome.rpartition("/")[0] in PASTAS_DE_PARECER:
+            campos = frontmatter_do_parecer(raiz, ref or "HEAD", nome) or {}
+            if campos.get("pedido") == pedido and campos.get("branch"):
+                ramos.add(campos["branch"])
+    ramo = ramos.pop() if len(ramos) == 1 else None
+    return ramo if ramo not in BASES_DO_FLUXO else None
 
 
 def promocao(raiz, ref, base):

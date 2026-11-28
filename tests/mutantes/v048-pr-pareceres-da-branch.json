@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-pr-pareceres-da-branch",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.60: sem branch da ref nem do sha, a branch do PR sai dos pareceres do diff",
+      "arquivo": "bin/forge-check",
+      "de": "            or branch_dos_pareceres(raiz, pedido, ref, base))",
+      "para": "            or None)",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.60: sem --base, a branch dos pareceres decide a base develop e o filtro",
+      "arquivo": "bin/forge-check",
+      "de": "        branch = branch or branch_do_pr(raiz, pedido, ref, \"develop\")\n",
+      "para": "        branch = branch or branch_da_ref(raiz, ref)\n",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.60: com --base, a branch dos pareceres filtra",
+      "arquivo": "bin/forge-check",
+      "de": "    branch = branch or branch_do_pr(raiz, pedido, ref, nome)  # o sha do forge-fechar",
+      "para": "    branch = branch or branch_da_ref(raiz, ref)  # o sha do forge-fechar",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_de_item_ja_mesclado_nao_trava_o_seguinte",
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_parecer_da_propria_branch_desatualizado_ainda_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.60: sem a base no clone, nenhum diff (nada de ref de nome qualquer)",
+      "arquivo": "bin/forge-check",
+      "de": "tres_pontos=True, estrito=True) if base_sha else None",
+      "para": "tres_pontos=True, estrito=True) if True else None",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.60: sem diff legível, a regra de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "    if not nomes:\n        return None\n    ramos = set()",
+      "para": "    if False:\n        return None\n    ramos = set()",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.60: só .md das pastas de parecer escolhem",
+      "arquivo": "bin/forge-check",
+      "de": "if nome.endswith(\".md\") and nome.rpartition(\"/\")[0] in PASTAS_DE_PARECER:",
+      "para": "if nome.endswith(\".md\"):",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_arquivo_fora_das_pastas_de_parecer_nao_escolhe"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.60: só o parecer do pedido e com branch: escolhe",
+      "arquivo": "bin/forge-check",
+      "de": "if campos.get(\"pedido\") == pedido and campos.get(\"branch\"):",
+      "para": "if campos.get(\"branch\"):",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_dos_pareceres_do_diff"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.60: dois valores de branch: ficam com a regra de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "ramo = ramos.pop() if len(ramos) == 1 else None",
+      "para": "ramo = ramos.pop() if ramos else None",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje"
+      ]
+    }
+  ]
+}

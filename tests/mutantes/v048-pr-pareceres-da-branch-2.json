@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-pr-pareceres-da-branch",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E14.60: branch: de base do fluxo não vira branch de trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "    return ramo if ramo not in BASES_DO_FLUXO else None\n",
+      "para": "    return ramo\n",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_dois_valores_sem_branch_ou_base_do_fluxo_ficam_com_a_regra_de_hoje"
+      ]
+    }
+  ]
+}
