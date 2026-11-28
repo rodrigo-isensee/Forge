@@ -107,8 +107,8 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
 
     def test_s2_link_relativo_tambem_chega_a_arvore_do_script(self):
         self.ao_lado()
-        outra = self.tmp / "outra"
-        outra.mkdir()
+        outra = self.tmp / "outra" / "funda"  # dois níveis: o relativo lido do cwd (proj, um nível) não chegaria à fab
+        outra.mkdir(parents=True)
         (outra / "forge-fechar").symlink_to(os.path.relpath(self.fab / "forge-fechar", outra))
         self.falso(outra / "forge-check", "da-pasta-do-link")
         r, _ = self.rodar(script=outra / "forge-fechar")
