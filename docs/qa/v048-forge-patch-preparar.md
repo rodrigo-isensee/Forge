@@ -17,7 +17,7 @@ data: 2026-11-28
 ## Achados
 - A1 (bloqueante) bin/forge_patch.py:94 · o teste test_hooks.EscritaPublica.test_nenhum_hook_nem_script_usa_a_funcao falha no CI e local: chamada nova de `escrita_barrada` fora de bin/forge-check; volta ao modelo de ameaças (VV-3, C-1) ou a guarda muda com destaque.
 - A2 (bloqueante) tests/test_forge_patch.py:1 · test_reval_delta.Guarda.test_caminho_de_texto_so_e_citado_como_a_lista_conhece falha no CI e local: o teste novo cita README.md 3 vezes e a lista CITACOES_CONHECIDAS diz 0; atualizar a lista ou tirar a citação.
-- A3 (recomendado) tests/mutantes/v048-forge-patch-preparar-2.json:M11 · M11 e M21 morrem por erro (TypeError, FileExistsError escapando), não por asserção; vale ter a asserção explícita de rc 1 e saída vazia nesses dois casos, sem depender da exceção.
+- A3 (recomendado) tests/mutantes/v048-forge-patch-preparar-2.json:1 · M11 e M21 morrem por erro (TypeError, FileExistsError escapando), não por asserção; vale ter a asserção explícita de rc 1 e saída vazia nesses dois casos, sem depender da exceção.
 
 ## Critério → teste → resultado
 Sem especificação de UX para o pedido; as obrigações são as do desenho C1 (ARQUIVO-TRAVADO-APROVA-COM-COMANDO) e as guardas do diff.
