@@ -2896,6 +2896,11 @@ class JarvisForgeVigente(unittest.TestCase):
             subprocess.run([git, "-C", str(pasta), *args], env=self.env, check=True, capture_output=True)
         return git
 
+    # Sondas da revisão de segurança 80ae548 (PAR-P1), o caso que este teste reproduz no TMPDIR:
+    # S1 · `git -C /workspaces/.forge-contrib/.forge/wt/v048-reinicio-sem-envio-security-engineer config --local sonda.teste 1` no Bash com sandbox
+    #   (gravou: a config local do clone de agente é gravável no sandbox, por isso o jarvis-forge recusa a cópia com comando nela)
+    # S2 · repositório em `~/.forge-contrib/wt/v048-sonda-se` com `core.fsmonitor='touch .../FSMONITOR_RODOU; false'`, depois `git -C <pasta> status --porcelain -uno`
+    #   (aqui: a marca não pode existir depois da abertura)
     def test_clone_com_config_que_roda_comando_recusa_sem_rodar(self):
         """Segurança A1: core.fsmonitor ou filter.*.clean na config local do clone: recusa citando a cópia, sem status."""
         for chave, valor in (("core.fsmonitor", None), ("filter.x.clean", "touch {marca}")):
