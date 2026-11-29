@@ -20,7 +20,7 @@
       "de": "rf\"\\1{GIT_FALHA}\\0\"",
       "para": "rf\"\\1{GIT_VAZIO}\\0\"",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita"
+        "tests.test_git_neutro.GitNeutro.test_driver_de_merge_zerado_e_false_e_nao_vazio"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "de": "GIT_VALORES = {GIT_VAZIO: \"\", GIT_FALHA: \"false\"}",
       "para": "GIT_VALORES = {GIT_VAZIO: \"\", GIT_FALHA: \"\"}",
       "testes": [
-        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita"
+        "tests.test_git_neutro.GitNeutro.test_driver_de_merge_zerado_e_false_e_nao_vazio"
       ]
     },
     {

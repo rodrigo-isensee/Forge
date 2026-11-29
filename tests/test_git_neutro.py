@@ -132,7 +132,7 @@ class GitNeutro(unittest.TestCase):
 
     def test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita(self):
         """S1 da segurança (volta 1) pelo `git()`: o driver do atacante sai 0 (merge limpo, que abriria a conferência);
-        zerado, ele não roda, e o valor `false` deixa o conflito (falha fechada; vazio, o `sh -c ""` sairia 0)."""
+        zerado, ele não roda, e o merge simulado conflita (falha fechada)."""
         self.lados_divergentes()
         self.config("merge.m.driver", str(self.programa("driver")))
         for nome, arquivo in (("info/attributes", self.rep / ".git" / "info" / "attributes"),
@@ -143,6 +143,23 @@ class GitNeutro(unittest.TestCase):
                 self.assertEqual(self.git_do_forge("merge-tree", "--write-tree", "--name-only", "um", "outro")[0], 1)
                 self.assertFalse(self.marca.exists())
                 arquivo.unlink()
+
+    def test_driver_de_merge_zerado_e_false_e_nao_vazio(self):
+        """O que o `git()` entrega ao git: o driver vai para a variável que vale `false`; vazio, o resultado do merge
+        simulado fica com a versão do git (o 2.43 da estação conflita, e o teste acima não separa os dois valores)."""
+        self.config("merge.m.driver", str(self.programa("driver")))
+        registro = self.tmp / "registro"
+        falso = self.tmp / "bin-registro"
+        falso.mkdir()
+        real = shutil.which("git")
+        (falso / "git").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" "valor=$FORGE_GIT_FALHA" >> {registro}\nexec {real} "$@"\n',
+                                   encoding="utf-8")
+        (falso / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{falso}{os.pathsep}{os.environ.get('PATH', '')}"}):
+            self.assertEqual(self.git_do_forge("diff", "--quiet")[0], 0)
+        linhas = registro.read_text(encoding="utf-8").splitlines()
+        self.assertIn("--config-env=merge.m.driver=FORGE_GIT_FALHA", linhas)
+        self.assertEqual(linhas[-1], "valor=false")
 
     def test_s1_driver_de_merge_nao_roda_no_hook_parecer(self):
         """S1 da segurança (s6.sh), de ponta a ponta: `cd <pasta> && gh pr create` com o parecer desatualizado por um merge
