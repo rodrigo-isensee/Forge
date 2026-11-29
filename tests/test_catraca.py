@@ -2426,6 +2426,17 @@ class PoliticaDeConformidade(Base):
                 repo.commit()
                 self.assertTrue(any(f"mudança em {rel}" in v for v in repo.violacoes()), repo.violacoes())
 
+    def test_modulos_do_resultado_e_da_autorizacao_do_forge_check_sao_protegidos(self):
+        """MODULOS-DE-CONTROLE-FORA-DA-CATRACA (E14.339): o forge-check importa a concessão e o tamanho desses módulos;
+        mudá-los numa branch gravaria resultado e autorização que o hook aceita, então a mudança pede o rótulo."""
+        for rel in ("bin/forge_autorizacao.py", "bin/forge_tamanho.py"):
+            with self.subTest(rel):
+                repo = Repo()
+                self.addCleanup(repo.fecha)
+                repo.escreve(rel, "x = 1\n")
+                repo.commit()
+                self.assertTrue(any(v.startswith("R-CONFORMIDADE") and f"mudança em {rel}" in v for v in repo.violacoes()), repo.violacoes())
+
     def test_politica_ausente_na_base_nao_acusa(self):
         self.repo.git("rm", "-q", "hooks/conformidade.json")
         self.repo.git("commit", "-q", "-m", "tira")
