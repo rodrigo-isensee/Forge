@@ -277,9 +277,11 @@ jobs:
           if [ "$provada" != true ] && [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ] && [ "$ACAO" = synchronize ] \
             && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$ANTES" ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
             so_parecer=true
+            lista=$(git diff --name-only --no-renames "$ANTES" "$HEAD_SHA") || so_parecer=false
             while IFS= read -r f; do
-              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "$f" tests/; then so_parecer=false; break; fi
-            done < <(git diff --name-only --no-renames "$ANTES" "$HEAD_SHA")
+              [ "$so_parecer" = true ] || break
+              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "$f" tests/ || grep -rqF -- "${f##*/}" tests/; then so_parecer=false; break; fi
+            done <<< "$lista"
           fi
           if [ "$so_parecer" = true ]; then
             run=$(gh api "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py run "$REPO" || true)

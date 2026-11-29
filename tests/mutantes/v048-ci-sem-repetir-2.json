@@ -3,7 +3,7 @@
  "executor": "unittest",
  "mutantes": [
   {
-   "id": "M1",
+   "id": "M15",
    "guarda": "o envio grava a base que testou, com o sha no nome",
    "arquivo": ".github/workflows/ci.yml",
    "de": "name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}",
@@ -13,7 +13,7 @@
    ]
   },
   {
-   "id": "M2",
+   "id": "M16",
    "guarda": "o reaproveitamento só vale sem prova já dada pelo script",
    "arquivo": ".github/workflows/ci.yml",
    "de": "[ \"$provada\" != true ] && [ \"$EVENTO\" = pull_request ]",
@@ -23,7 +23,7 @@
    ]
   },
   {
-   "id": "M3",
+   "id": "M17",
    "guarda": "testes que leem docs rodam quando a suíte é reaproveitada",
    "arquivo": ".github/workflows/ci.yml",
    "de": "if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'",
@@ -33,7 +33,7 @@
    ]
   },
   {
-   "id": "M4",
+   "id": "M18",
    "guarda": "só run concluído vale",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "r.get(\"status\") == \"completed\"",
@@ -43,7 +43,7 @@
    ]
   },
   {
-   "id": "M5",
+   "id": "M19",
    "guarda": "só o ci.yml vale",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "r.get(\"path\") == \".github/workflows/ci.yml\"",
@@ -53,7 +53,7 @@
    ]
   },
   {
-   "id": "M6",
+   "id": "M20",
    "guarda": "só run do mesmo repositório vale",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": ".get(\"full_name\") == repo",
@@ -63,7 +63,7 @@
    ]
   },
   {
-   "id": "M7",
+   "id": "M21",
    "guarda": "vale o run mais novo",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "max(ids, default=\"\")",
@@ -73,7 +73,7 @@
    ]
   },
   {
-   "id": "M8",
+   "id": "M22",
    "guarda": "artefato expirado não vale",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "a.get(\"expired\") is False",
@@ -83,7 +83,7 @@
    ]
   },
   {
-   "id": "M9",
+   "id": "M23",
    "guarda": "a base é a deste envio",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "a.get(\"name\", \"\").startswith(f\"base-{base}-\")",
@@ -93,7 +93,7 @@
    ]
   },
   {
-   "id": "M10",
+   "id": "M24",
    "guarda": "só job em success conta",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "j.get(\"conclusion\") == \"success\"",
@@ -103,7 +103,7 @@
    ]
   },
   {
-   "id": "M11",
+   "id": "M25",
    "guarda": "job repetido conta uma vez",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "len({j[\"name\"] for j in dados.get(\"jobs\", []) if j.get(\"conclusion\") == \"success\" and JOBS.match(j.get(\"name\", \"\"))})",
@@ -113,7 +113,7 @@
    ]
   },
   {
-   "id": "M12",
+   "id": "M26",
    "guarda": "só os jobs do 3.12 contam",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "3\\.12, parte",
@@ -123,7 +123,7 @@
    ]
   },
   {
-   "id": "M13",
+   "id": "M27",
    "guarda": "o teto de pulados do 3.12 conta",
    "arquivo": "scripts/ci-reaproveita.py",
    "de": "pulados \\(python 3\\.12\\)",

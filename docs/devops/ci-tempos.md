@@ -24,8 +24,8 @@ Rótulo e descrição do PR já não disparam o ci.yml (só a catraca). Falha fe
 ## DEPOIS
 Envio só de parecer (este arquivo, docs/devops, 73af0ffc sobre o head 3c0992b5 com a suíte verde), run 46291091410 do ci.yml, medido em 2026-11-29:
 - O passo `arvore` reaproveitou o run verde do head anterior (base gravada em `base-<sha>-1`); as 5 partes saíram em 6 a 8 s cada
-  (antes 5,2 a 7,9 min de mediana por parte) e o teto de pulados em 22 s; os testes que leem docs rodaram no job de pulados.
-- Tempo de execução somado do caminho crítico: ~1 min (árvore 11 s, passos 20 s, parte mais lenta 8 s, teto 22 s), contra ~8 min de suíte.
+  (antes 5,2 a 7,9 min de mediana por parte) e o teto de pulados em 23 s; os testes que leem docs rodaram no job de pulados.
+- Tempo de execução somado do caminho crítico: ~1 min (árvore 11 s, passos 20 s, parte mais lenta 8 s, teto 23 s), contra ~8 min de suíte.
 - Duração do run: 9,7 min (17:42:24 a 17:52:06), dos quais quase tudo é fila de runner: os 6 jobs da suíte esperaram de 33 s a 241 s
   e o teto de pulados ainda esperou até o fim; fila é o que sobra de gargalo e não depende do workflow.
 - Rodadas por head: 1 (um run por envio, mas sem a suíte). Um envio com código novo continua rodando a suíte inteira (parte

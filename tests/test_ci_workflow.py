@@ -60,7 +60,8 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         shutil.copy(RAIZ / "scripts" / "ci-reaproveita.py", self.repo / "scripts" / "ci-reaproveita.py")
         self.git("init", "-q", "-b", "x")
         self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(1)\n", "codigo.py": "a = 1\n", "docs/reviews/a.md": "1\n",
-                       "tests/leitor.py": "LE = 'docs/reviews/citado.md'\n"})
+                       "tests/leitor.py": "LE = 'docs/reviews/citado.md'\n",
+                       "tests/partes.py": "P = ('docs/security', 'so-no-nome.md')\n"})
         self.antes = self.commitar()
 
     def api(self, runs=None, artefatos=None, jobs=None):
@@ -120,6 +121,15 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
                                       {"docs/devops/pp1-pre-push.patch": "m\n"}, {"docs/reviews/citado.md": "m\n"},
                                       {"docs/reviews/sub/x.md": "m\n"}, {"docs/pedidos/v.md": "2\n"},
                                       {"docs/reviews/b.md": "2\n", "tests/t.py": "x\n"}, {"docs/reviews/b.md": "2\n", "docs/roteiro.md": "y\n"}))
+
+    def test_arquivo_citado_so_pelo_nome_roda_a_suite(self):
+        # test_decisor monta o caminho por partes: a busca pelo nome do arquivo pega o que a busca pelo caminho inteiro perde
+        self.varios("provada=false", ({"docs/security/so-no-nome.md": "m\n"},))
+
+    def test_git_diff_que_falha_deixa_a_prova_falsa(self):
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, ANTES="0" * 39 + "1"), "provada=false")
+        self.setUp()
+        self.assertEqual(self.provada({"codigo.py": "a = 99\n"}, HEAD_SHA="f" * 40), "provada=false")
 
     def test_cada_guarda_do_envio_derruba_a_prova(self):
         for troca in ({"EVENTO": "push"}, {"BASE_REF": "homolog"}, {"ACAO": "opened"}, {"HEAD_REPO": "fork/r"}, {"ANTES": ""},
