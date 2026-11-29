@@ -498,6 +498,22 @@ verificar_container() {
   return 1
 }
 
+# GIT-SEM-LAZY-FETCH-ANTIGO: a proteção da cópia (alias que baixaria objeto em clone parcial) depende de GIT_NO_LAZY_FETCH, que o
+# git antigo ignora em silêncio. Confere pelo comportamento, não pela versão (distro que fez backport também passa): num repositório
+# descartável com clone parcial, ler um blob ausente com a variável ligada tem de FALHAR; se o git buscar o objeto, ele a ignora.
+git_respeita_no_lazy_fetch() {
+  local d ok=1 blob
+  d="$(mktemp -d)" || return 1
+  if git init -q "$d/o" && git -C "$d/o" config uploadpack.allowFilter true && git -C "$d/o" config uploadpack.allowAnySHA1InWant true \
+     && echo x > "$d/o/f" && git -C "$d/o" add f && git -C "$d/o" -c user.name=forge -c user.email=forge@forge.invalid commit -q -m x \
+     && git -c protocol.file.allow=always clone -q --no-checkout --filter=blob:none "file://$d/o" "$d/c" 2>/dev/null; then
+    blob="$(git -C "$d/o" rev-parse HEAD:f)"
+    if GIT_NO_LAZY_FETCH=1 git -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then ok=1; else ok=0; fi
+  fi
+  rm -rf "$d"
+  [ "$ok" = 0 ]
+}
+
 if [ "$verificar" = 1 ]; then
   verificar_container
   exit $?
@@ -535,6 +551,16 @@ if [ ${#faltam[@]} -gt 0 ]; then
   fazer sudo apt-get install -y "${faltam[@]}"
 else
   echo "todos já instalados."
+fi
+
+passo "Git com GIT_NO_LAZY_FETCH (proteção da cópia contra alias)"
+if tem git; then
+  if git_respeita_no_lazy_fetch; then
+    echo "git $(git --version | command awk '{print $3}'): respeita GIT_NO_LAZY_FETCH."
+  else
+    echo "erro: este git ($(git --version)) ignora GIT_NO_LAZY_FETCH, e a proteção da cópia contra alias depende dela. Atualize o git para 2.39.4, 2.43.4, 2.45.1 ou mais novo (ou uma versão do distro com o backport) e rode de novo: sudo apt-get install -y --only-upgrade git (ou o PPA git-core/ppa)." >&2
+    exit 1
+  fi
 fi
 
 passo "GitHub CLI (gh >= $GH_MINIMO, repositório oficial)"

@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o resultado da conferencia e 'a leitura do blob ausente falhou' (ok=0)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "  [ \"$ok\" = 0 ]\n",
+      "para": "  [ \"$ok\" != 2 ]\n",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_ignora_a_variavel_e_recusado_com_o_que_atualizar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "repositorio de prova que nao monta nao vira aprovacao (falha fechada)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "local d ok=1 blob",
+      "para": "local d ok=0 blob",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_clone_parcial_que_nao_sai_nao_conta_como_respeito"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a preparacao recusa o git que ignora a variavel",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "  if git_respeita_no_lazy_fetch; then",
+      "para": "  if true; then",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_ignora_a_variavel_e_recusado_com_o_que_atualizar"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a leitura de prova roda com GIT_NO_LAZY_FETCH ligada",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if GIT_NO_LAZY_FETCH=1 git -C",
+      "para": "if git -C",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_respeita_a_variavel_segue"
+      ]
+    }
+  ]
+}
