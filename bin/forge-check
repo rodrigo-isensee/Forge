@@ -10951,13 +10951,13 @@ def brief_selado_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa):
     return next(briefs_selados_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa), None)
 
 
-def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief):
+def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None):
     """E23.17 (b): o escopo declarado da etapa codigo numa branch com volta: o do brief mais recente unido ao de cada brief selado anterior
     de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. ([arquivos], função)."""
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     anteriores = [(a, t) for a, t, s in briefs_selados_da_entrega(raiz, caminho, texto, branch, "codigo")
                   if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)]
-    declarados = [escopo_declarado(t, branch) for t in [brief] + [t for _, t in anteriores]]
+    declarados = [escopo_declarado(t, branch, raiz, head) for t in [brief] + [t for _, t in anteriores]]
     return [a for a, _ in anteriores], lambda nome: next((r for d in declarados if (r := d(nome))), None)
 
 
@@ -10967,10 +10967,10 @@ def item_do_entregar(t):
     return re.sub(r"[`'\".;]+$", "", t.lstrip("`'\""))
 
 
-def escopo_declarado(texto, branch):
+def escopo_declarado(texto, branch, raiz=None, head=None):
     """P2 (0.43.1): função nome -> rótulo (ou None) do escopo que o brief selado declara: os itens da linha `- arquivos:` do Entregar
     (caminho exato, `pasta/` ou glob); sem ela, os caminhos citados no Entregar. Sempre valem os módulos `tests.test_x` dos PQ (o teste
-    que prova) e o fragmento `changelog.d/<slug da branch>.md`."""
+    que prova) e o fragmento `changelog.d/<slug da branch>.md`. Com `raiz` e `head`, também os realinhados (`realinhado_do_declarado`)."""
     secoes = secoes_por(texto, CABECALHO_BRIEF)
     entregar = secoes.get("Entregar", [])
     linhas = [m.group(1) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha))]
@@ -10988,8 +10988,38 @@ def escopo_declarado(texto, branch):
             if nome == item or (item.endswith("/") and nome.startswith(item)) \
                     or (any(c in item for c in "*?[") and fnmatch.fnmatchcase(nome, item)):
                 return item
-        return None
+        return realinhado_do_declarado(raiz, head, slug, itens, nome)
     return casa
+
+
+SPEC_N = re.compile(r"(tests/mutantes/[\w.-]+)-\d+\.json")
+CASO_DE_HOOK = re.compile(r"tests/hooks/([\w.-]+)/[^/]+\.json")
+
+
+def realinhado_do_declarado(raiz, head, slug, itens, nome):
+    """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): o rótulo do arquivo que o declarado cobre sem citá-lo, ou None: a spec `<slug>-N.json` da
+    regra dos 8 mutantes com `<slug>.json` declarado; na branch de marca (`slug` `marca-<versão>`) com o `CHANGELOG.md` declarado, o fragmento `changelog.d/*.md`
+    ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta."""
+    if (m := SPEC_N.fullmatch(nome)) and f"{m.group(1)}.json" in itens:
+        return f"{m.group(1)}.json (spec -N)"
+    if raiz is None or head is None:
+        return None
+    if slug.startswith("marca-") and "CHANGELOG.md" in itens and re.fullmatch(r"changelog\.d/[^/]+\.md", nome):
+        cod, saida = git(raiz, "ls-tree", head, "--", nome)
+        return "CHANGELOG.md (fragmento apagado pela marca)" if cod == 0 and not saida else None
+    if m := CASO_DE_HOOK.fullmatch(nome):
+        for teste in (t for t in itens if re.fullmatch(r"tests/test_\w+\.py", t)):
+            cod, fonte = git(raiz, "show", f"{head}:{teste}")
+            if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):
+                return f"{teste} (caso do teste declarado)"
+    return None
+
+
+def le_a_pasta_de_casos(fonte, pasta):
+    """O teste `fonte` lê `tests/hooks/<pasta>/`: cita a pasta dos casos (`FIXTURES` ou `"hooks"`) e a `<pasta>` em literal, ou todas
+    (`"*/*.json"`)."""
+    return bool(re.search(r"\bFIXTURES\b|[\"']hooks[\"']", fonte)) and bool(
+        re.search(rf"[\"'](?:{re.escape(pasta)}(?:/[^\"']*)?|\*/\*\.json)[\"']|tests/hooks/{re.escape(pasta)}/", fonte))
 
 
 def prova_do_arquivo(raiz, head, comando):
@@ -11254,9 +11284,9 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     valido = desde_valido(raiz, texto, head, base_sha, base_ref)[0]
     valido = desde_do_parecer_aprovado(raiz, caminho, texto, branch, head, base_sha, base_ref, valido) or valido  # E16.1
     desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)
-    declarado = escopo_declarado(brief, branch)
+    declarado = escopo_declarado(brief, branch, raiz, head)
     if etapa == "codigo":  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
-        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief)
+        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head)
         for anterior in anteriores:
             print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
     rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras)
