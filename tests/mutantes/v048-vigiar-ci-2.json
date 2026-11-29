@@ -53,6 +53,36 @@
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_pendente_e_depois_verde_sai_com_0"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "rollup ausente vale como lista vazia",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "pr.get(\"statusCheckRollup\") or []",
+      "para": "pr.get(\"statusCheckRollup\") and []",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o nome do check: name do check run, senão context do status",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "c.get(\"name\") or c.get(\"context\") or \"?\"",
+      "para": "c.get(\"name\") and c.get(\"context\") or \"?\"",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "reprovado pela conclusion do check run ou pelo state do status",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "(c.get(\"conclusion\") or c.get(\"state\")) in QUEBRADO",
+      "para": "(c.get(\"conclusion\") and c.get(\"state\")) in QUEBRADO",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
+      ]
     }
   ]
 }

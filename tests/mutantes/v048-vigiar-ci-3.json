@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-vigiar-ci",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "a espera volta enquanto não há veredito",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    while True:",
+      "para": "    while False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pendente_e_depois_verde_sai_com_0"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "o comando roda quando chamado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if __name__ != \"__main__\":",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pendente_e_depois_verde_sai_com_0"
+      ]
+    }
+  ]
+}

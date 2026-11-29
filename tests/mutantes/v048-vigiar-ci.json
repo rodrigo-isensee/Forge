@@ -57,7 +57,7 @@
       "guarda": "só MERGED encerra com 0; CLOSED com 1",
       "arquivo": "bin/forge-vigiar-ci",
       "de": "0 if estado == \"MERGED\" else 1",
-      "para": "0",
+      "para": "0 if estado != \"MERGED\" else 1",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_pr_fora_de_open_encerra"
       ]

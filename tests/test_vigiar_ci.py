@@ -9,13 +9,13 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-vigiar-ci"
-# gh falso: a n-ésima chamada devolve resp/<n>.json (a última se repete); resp/rc faz o gh falhar com esse código.
+# gh falso: a n-ésima chamada devolve resp/<n>.json (a última se repete); com resp/rc, sai com esse código depois.
 GH_FALSO = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_DIR/log"
 n=$(( $(cat "$GH_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$GH_DIR/n"
-[ -f "$GH_DIR/rc" ] && exit "$(cat "$GH_DIR/rc")"
 [ -f "$GH_DIR/$n.json" ] || n=$(ls "$GH_DIR" | grep -c '^[0-9]*\\.json$')
 cat "$GH_DIR/$n.json"
+exit "$(cat "$GH_DIR/rc" 2>/dev/null || echo 0)"
 """
 
 
@@ -71,7 +71,7 @@ class VigiarCi(unittest.TestCase):
 
     def test_agregador_que_espera_parecer_nao_segura_a_espera(self):
         self.respostas(pr(run("testes"), run("bateria (espera parecer)"), run("bateria", "IN_PROGRESS", ""),
-                          {"context": "pareceres", "state": "PENDING"}))
+                          {"context": "pareceres", "state": "PENDING"}), pr(run("testes", conclusao="FAILURE")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
 
@@ -79,11 +79,12 @@ class VigiarCi(unittest.TestCase):
         for estado, rc in (("MERGED", 0), ("CLOSED", 1)):
             with self.subTest(estado=estado):
                 (self.resp / "n").unlink(missing_ok=True)
-                self.respostas(pr(run("testes", "IN_PROGRESS", ""), estado=estado))
+                self.respostas(pr(run("testes", "IN_PROGRESS", ""), estado=estado), pr(run("testes")))
                 r = self.vigiar()
                 self.assertEqual((r.returncode, r.stdout), (rc, f"fim={estado}\n"), r.stderr)
 
     def test_gh_que_falha_ou_resposta_ilegivel_sai_com_2(self):
+        self.respostas(pr(run("testes")))  # o gh que falha com JSON legível na saída ainda é erro
         (self.resp / "rc").write_text("1", encoding="utf-8")
         self.assertEqual(self.vigiar().returncode, 2)
         (self.resp / "rc").unlink()
