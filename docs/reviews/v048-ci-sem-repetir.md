@@ -3,43 +3,38 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ci-sem-repetir
-commit: 4f0860d7cde7e53f5e601f0ff3bbe12f5947c31f
-parecer: reprovado
+commit: a55f240f6ab5cc3cda108d0d6525d65c5413e07e
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.502, PR #1015, revalidação da volta 2, CI-SEM-REPETIR E14.373)
+# Review: v048 (E14.585, PR #1015, revalidação da volta 3, CI-SEM-REPETIR E14.373)
 
 ## Escopo lido
-- Delta lido por `forge-check parecer delta docs/reviews/v048-ci-sem-repetir.md` (intervalo `3c0992b5..4f0860d7`): `.github/workflows/ci.yml`, `docs/devops/ci-tempos.md`, `tests/mutantes/v048-ci-sem-repetir-2.json`, `tests/test_ci_workflow.py`. Nada fora dele.
-- Tamanho (H1): ci.yml +2 linhas líquidas; um comportamento só.
+- Li o delta que `forge-check parecer delta docs/reviews/v048-ci-sem-repetir.md` mostra (intervalo `4f0860d7..a55f240f`, commit a55f240f, E14.517): `.github/workflows/ci.yml`, `tests/mutantes/v048-ci-sem-repetir.json`, `tests/mutantes/v048-ci-sem-repetir-2.json`, `tests/test_ci_workflow.py`. Não reli nada além disso.
+- Tamanho (H1): no ci.yml, 1 linha líquida a menos. Um comportamento só.
 
-## Revalidação dos achados da volta 1
-- A1 (caminho montado por partes): resolvido. A linha 283 também procura `${f##*/}` em tests/; `grep -rlF heredoc-donos.md tests/` e `release-0.47.15.md` acham test_decisor.py. O teste novo `test_arquivo_citado_so_pelo_nome_roda_a_suite` mata o mutante que tira essa busca (conferi à mão).
-- A5 (git diff que falha): o comportamento está certo, mas quem o garante é o here-string, não a guarda nova. Com `lista` vazia, `<<< "$lista"` entrega uma linha vazia, que o regex recusa. Tirar o `|| so_parecer=false` (linha 280) ou o `[ "$so_parecer" = true ] || break` (linha 282) deixa `tests.test_ci_workflow` inteiro verde (S2). Por isso as duas guardas ficam sem teste e sem mutante (A7).
-- Spec 2 renumerada M15 a M27: ok, `--conferir` passa nela.
-- DEPOIS em ci-tempos.md: 23 s para o teto, igual nas linhas 27 e 28.
+## Escopo acusado pela conferência da entrega
+- `scripts/ci-reaproveita.py` (commits afad3634 e 3c0992b5, E14.409): faz parte necessária da entrega. Os passos do `arvore` em ci.yml:286, 288 e 289 o chamam para filtrar a resposta da API. `tests/test_ci_workflow.py:60` o copia para o harness. Os mutantes M23 a M27 da spec 2 o cobrem. Se ele sair, o reaproveitamento quebra.
+- `docs/indice-forge.md` (+1 linha, 3c0992b5): também é necessário. Todo script versionado em `scripts/` precisa de uma linha nesse índice, que `tests/test_indice_forge.py` confere e `scripts/gerar-derivados.py` gera. Sem a linha, a suíte fica vermelha.
+- Os dois ficam. O que falta é declará-los no brief do autor, uma lacuna de declaração e não de código.
+
+## Revalidação dos achados da volta 2
+- A6: resolvido. O `de` do M8 aponta agora para `grep -rqF -- "${f##*/}" tests/; then` (ci.yml:282), e o M8 morre. O M5 ficou declarado como `equivalente`, e a justificativa se sustenta: sem o `git cat-file`, o `git diff` do commit ausente falha, e o `|| so_parecer=false` da linha 280 deixa a prova falsa. Quem prova esse ramo é o M28.
+- A7: resolvido. A linha 280 ganhou o teste `test_git_diff_que_imprime_um_parecer_e_sai_com_1_deixa_a_prova_falsa`. Nele, um git falso imprime `docs/reviews/b.md` e sai com 1. O M28 (`|| true`) morre nesse teste. O atalho da linha 282 saiu, como pedi.
+- A busca `grep -rqF -- "$f" tests/` saiu, porque a busca por `${f##*/}` a contém: quem cita o caminho também cita o nome. A falha continua fechada, e o M8 cobre a linha.
 
 ## Checklist (regras de leitura, só o delta)
-1. Escopo: o delta faz o que A1 e A5 pediam, nada além.
-4. Falha fechada: o here-string falha fechado sozinho. A guarda da linha 280 só faria diferença se o `git diff` imprimisse parte da lista e depois falhasse, e nenhum teste exercita esse caso.
-7. Testes: o caso da A1 está coberto. O caso da A5 passa sem a guarda: o primeiro assert usa `ANTES` inexistente, que o `git cat-file` (linha 278) já barra; o segundo cai no regex.
-11. Teste de ausência: a busca pelo nome do arquivo amplia o "não citado em tests/" e erra para o lado seguro (só roda a suíte a mais).
+1. Escopo: o delta faz o que A6 e A7 pediam, nem mais nem menos.
+4. Falha fechada: a lista parcial de um `git diff` que falha não prova mais "só parecer", e o teste novo o mostra.
+7. Testes: a guarda nova tem teste do ramo de falha, um subprocesso com o git falso no PATH do harness.
+11. Teste de ausência: com a busca pelo nome, o "não citado em tests/" ficou igual ou mais largo, e o erro possível só roda a suíte a mais.
+12. Git falso: imita só o subcomando `diff` (pelo `$1` exato) e repassa o resto ao git real. Não é mais frouxo que o script.
 
 ## Verificadores
-- ci: 4f0860d7cde7e53f5e601f0ff3bbe12f5947c31f vermelho. No run 46293729949 do ci.yml, `suíte (python 3.12, parte 4/5)` falhou em `test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes`: `['tests/mutantes/v048-ci-sem-repetir.json: M8'] != []` (A6).
-- Testes afetados, rodados aqui: `python3 -m unittest tests.test_ci_workflow`: OK.
-- Mutantes: `bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json --base 3c0992b5 --processos 1`: M8 inválido ("o trecho aparece 0 vezes"), M5 sobreviveu, os outros 12 morreram. `--conferir --base 3c0992b5` passa só porque confere apenas a spec editada (a 2); a 1 não foi editada. `--cobertura` não lê as guardas do yml.
-
-## Achados
-- A6 (bloqueante) .github/workflows/ci.yml:283 · a troca desta linha apagou o trecho do M8 da spec 1 (mutantes/v048-ci-sem-repetir.json:79): o M8 sai inválido e a parte 4/5 do CI falha (S1). Com a linha 280, o M5 (o do cat-file) passou a sobreviver. Ajuste os dois na spec.
-- A7 (bloqueante) .github/workflows/ci.yml:280 · as guardas novas das linhas 280 e 282 estão sem mutante declarado, e tirá-las não derruba nenhum teste (S2): o here-string já falha fechado. Teste a 280 com um git falso que imprime um parecer e sai com 1, e declare o mutante; a 282 é só atalho e pode sair.
-
-## Sondas
-- S1 · `bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json --base 3c0992b5 --processos 1` · espera: 14 morreram · obtido: M8 inválido (trecho 0 vezes), M5 sobreviveu; CI run 46293729949 parte 4/5 vermelho no mesmo M8
-- S2 · trocar no ci.yml `"$HEAD_SHA") || so_parecer=false` por `|| true`, e `[ "$so_parecer" = true ] || break` por `true`; `python3 -m unittest tests.test_ci_workflow` · espera: FAILED · obtido: OK nos dois
+- ci: a55f240f6ab5cc3cda108d0d6525d65c5413e07e verde (run 46298278395 do ci.yml, headSha a55f240f, conclusion success). As 5 partes da suíte, o teto de pulados, a instalação e os passos estão em pass no `gh pr checks 1015`.
+- Testes afetados, rodados aqui: `python3 -m unittest tests.test_ci_workflow tests.test_indice_forge` deu 30 testes OK.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json --base 4f0860d7 --processos 1` mata todos, fora o M5, declarado equivalente. Na spec 2, todos morrem, o M28 incluso. `bin/forge-mutante --conferir --base 4f0860d7`: "o trecho de cada spec do diff está no lugar".
 
 ## Parecer
-Reprovado. A A1 está resolvida e testada, a spec 2 e o doc de tempos estão certos. Dois achados bloqueiam:
-- A6: o CI do head está vermelho porque o M8 da spec 1 aponta para um trecho que a correção da A1 mudou, e o M5 virou sobrevivente. Atualize o `de` do M8 para a linha nova e reveja o M5: troque o mutante ou tire o `cat-file`, que ficou redundante. Bloqueia.
-- A7: as guardas da A5 não têm teste que as prove. Teste a linha 280 com um git falso (o harness já põe o gh falso no PATH) que imprime `docs/reviews/b.md` e sai com 1; espere `provada=false` e declare o mutante. Tire a linha 282 ou declare um mutante dela que morra. Bloqueia.
+Aprovado. A A6 e a A7 estão resolvidas, e o CI do head está verde. `scripts/ci-reaproveita.py` e `docs/indice-forge.md` ficam: o primeiro é chamado pelo ci.yml, e o segundo é exigido pela suíte.
