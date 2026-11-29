@@ -96,9 +96,9 @@ class RecomendadoViraCartao(unittest.TestCase):
 # diz que o recomendado de segurança não explorável pelo revisor, sem outra volta, vira cartão. A regra e os dois textos
 # que decidem a volta dizem o mesmo, cada um com as próprias palavras, e o explorável continua voltando.
 NAO_EXPLORAVEL = {
-    "docs/regras/R-SEGURANCA.md": "salvo a que o revisor marca `não explorável`, que sem outra volta vira cartão",
+    "docs/regras/R-SEGURANCA.md": "A que o revisor abre com `não explorável:`, sem outra volta, vira cartão",
     "skills/briefs-e-conferencia/autor-ate-o-merge.md": "sozinha, não abre volta: vira cartão (`R-SEGURANCA`)",
-    "agents/security-engineer.md": "sem ela, vira cartão (`R-SEGURANCA`; na dúvida, não marque)",
+    "agents/security-engineer.md": "salvo o aberto por `não explorável:` (`R-SEGURANCA`; na dúvida, não marque)",
 }
 
 
@@ -110,8 +110,13 @@ class RecomendadoNaoExploravel(unittest.TestCase):
 
     def test_so_o_revisor_marca_e_o_exploravel_segue_voltando(self):
         regra = ler("docs/regras/R-SEGURANCA.md")
-        self.assertIn("O resto é recomendação, que volta e é corrigida antes do merge, salvo a que o revisor marca", regra)
+        self.assertIn("O resto é recomendação, que volta e é corrigida antes do merge (G1.2", regra)
         self.assertIn("o bloqueante pede `explorável: S<n>`", regra)
+
+    def test_a_volta_aberta_vale_por_qualquer_motivo(self):  # review A3: a decisão C não estreita o motivo da volta aberta
+        texto = ler("skills/briefs-e-conferencia/autor-ate-o-merge.md")
+        self.assertIn("só entra numa volta já aberta por qualquer motivo", texto)
+        self.assertNotIn("já sai por outro portão", texto)
 
     def test_os_textos_nao_copiam_a_frase_um_do_outro(self):
         frases = list(NAO_EXPLORAVEL.values())
