@@ -52,5 +52,12 @@
         "tests.test_maquina.FilaPesada.test_carga_no_limite_ou_memoria_abaixo_do_piso_configurado_espera"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "len(outras_vezes(hook, uso, agora)) >= vagas()",
+      "motivo": "a guarda da vaga fixa sai inteira com maquina_cheia: a admissao passa a tem_folga, cujos ramos M1 (carga, nao vaga), M5 (sem vez viva) e M6 (o caminho rapido usa a folga) provam; mutar a linha apagada nao tem alvo"
+    }
   ]
 }
