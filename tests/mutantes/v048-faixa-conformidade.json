@@ -44,9 +44,9 @@
     },
     {
       "id": "HOOK-PROPRIA-COPIA-M4",
-      "guarda": "a cópia é do agente só com o -<papel> dele no nome (S4: a de outro agente recusa)",
+      "guarda": "a cópia é do agente só com o -<papel> dele no fim do nome (S4: a de outro agente recusa)",
       "arquivo": "hooks/conformidade.py",
-      "de": "if re.search(rf\"(?:^|-){re.escape(papel)}(?:-|$)\", copia.group(1)):",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
       "para": "if True:",
       "testes": [
         "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
@@ -58,6 +58,26 @@
       "arquivo": "hooks/conformidade.py",
       "de": "if (alvo + os.sep).startswith(topo) else None",
       "para": "if False else None",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M7",
+      "guarda": "o -<papel> vale só no fim do nome, com o sufixo numerado (S1: o papel no meio, vindo da branch, recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "para": "if papel and re.search(rf\"-{re.escape(papel)}(?:-|$)\", copia.group(1)):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M8",
+      "guarda": "papel vazio (agent_type vazio ou só forge:) não tem cópia (S2: a cópia v1--2 recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "para": "if re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
       "testes": [
         "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
       ]

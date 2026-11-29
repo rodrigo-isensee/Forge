@@ -4935,15 +4935,15 @@ def principal(hook):
 # na chamada, sem constante no carregamento (custo do corpus: só o subagente na sessão do Forge chega aqui).
 def fora_da_propria_copia(caminho, pasta, raiz, agent_type):
     """O Write, Edit, MultiEdit ou NotebookEdit do subagente na sessão do Forge cai numa cópia de `wt/` (pasta com `.git`)
-    cujo nome não tem o `-<papel>` dele (o nome do `forge-copia clone --papel`: `<branch>-<papel>`, com `-2`, `-d2`...),
-    ou na raiz da sessão fora de uma cópia: devolve o motivo; senão None. O resto (`$TMPDIR`, a pasta de controle, o
-    scratchpad, a pasta de saída de `wt/` sem `.git`) segue com as outras regras. O Bash é limite declarado
-    (`docs/hooks.md`): a grafia do shell não se fecha por texto."""
+    cujo nome não termina no `-<papel>` dele (o nome do `forge-copia clone --papel`: `<branch>-<papel>`, com `-2`, `-3`;
+    o papel no meio, vindo do nome da branch, não conta), ou na raiz da sessão fora de uma cópia: devolve o motivo; senão
+    None. O resto (`$TMPDIR`, a pasta de controle, o scratchpad, a pasta de saída de `wt/` sem `.git`) segue com as
+    outras regras. O Bash é limite declarado (`docs/hooks.md`): a grafia do shell não se fecha por texto."""
     alvo = os.path.realpath(os.path.join(pasta, expandir_home(caminho)))
     copia = re.search(r"/\.forge(?:-contrib)?/wt/([^/]+)/", alvo)
     if copia and os.path.lexists(os.path.join(alvo[:copia.end()], ".git")):
-        papel = str(agent_type).rpartition(":")[2]  # o subagente sem tipo fica `None`: nenhuma cópia é dele
-        if re.search(rf"(?:^|-){re.escape(papel)}(?:-|$)", copia.group(1)):
+        papel = str(agent_type).rpartition(":")[2]  # sem tipo, `None` (o forge-copia não dá maiúscula); `forge:`, vazio
+        if papel and re.search(rf"-{re.escape(papel)}(?:-[0-9]+)?$", copia.group(1)):
             return None
         return f"cópia de outro agente ({copia.group(1)}; papel: {papel})"
     topo = os.path.realpath(raiz).rstrip(os.sep) + os.sep

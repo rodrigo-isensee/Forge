@@ -155,10 +155,10 @@ class PropriaCopia(unittest.TestCase):
 
     def test_fixtures_propria_copia(self):
         pasta = test_hooks.FIXTURES / "conformidade"
-        fixtures = test_hooks.minimo([test_hooks.Fixture(p) for p in sorted(pasta.glob("propria-copia-*.json"))], 10,
+        fixtures = test_hooks.minimo([test_hooks.Fixture(p) for p in sorted(pasta.glob("propria-copia-*.json"))], 14,
                                      "propria-copia-*")
         codigos = [f.dados["esperado"]["codigo"] for f in fixtures]
-        self.assertEqual((codigos.count(2), codigos.count(0)), (5, 5), "os dois lados do corpus")
+        self.assertEqual((codigos.count(2), codigos.count(0)), (8, 6), "os dois lados do corpus")
         casos = [(f"conformidade/{f.caminho.stem}", f) for f in fixtures]
         self.assertEqual(self.executar_em_lote(casos), len(fixtures), "toda fixture é verificada")
 
