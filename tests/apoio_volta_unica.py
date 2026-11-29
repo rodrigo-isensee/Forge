@@ -148,10 +148,13 @@ if _pasta:
             os.write(fd, (linha + "\\n").encode())
         finally:
             os.close(fd)
+    _biblioteca = os.path.dirname(os.__file__) + os.sep
     def _contar(evento, argumentos):
+        # O `subprocess` do 3.13+ abre o filho por `os.posix_spawn` também com `close_fds` e já contou o `Popen`.
+        if evento == "os.posix_spawn" and sys._getframe(1).f_code.co_filename.startswith(_biblioteca):
+            return
         if evento in ("subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.fork", "os.forkpty"):
             _anotar("subprocesso")
-    _biblioteca = os.path.dirname(os.__file__) + os.sep
     def _sono(segundos):  # o evento `time.sleep` da auditoria só existe do Python 3.13 em diante
         if not sys._getframe(1).f_code.co_filename.startswith(_biblioteca):  # a espera do `subprocess` não é do hook
             _anotar(f"sono {float(segundos)!r}")
