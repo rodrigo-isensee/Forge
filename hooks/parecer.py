@@ -32,6 +32,7 @@ import functools
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -148,6 +149,7 @@ BASES = ("develop", "origin/develop", "main", "origin/main", "master", "origin/m
 # PR-HOOK-PRAZO: o prazo vencido do `gh pr create`, `gh pr ready` ou `gh pr merge` sem o resultado gravado diz o comando que o
 # grava (cabe nos 200 caracteres)
 CONTORNO_DO_PRAZO = "rode antes forge-check pr"
+TETO_DO_CORPO = 64 * 1024  # F5 (E14.531): o `--body-file` que o hook lê para a exceção do H1
 # `gravado` do `verificar`: o `gh pr create` exige o resultado gravado; `gh pr ready` e `gh pr merge` o usam como atalho (E2.117)
 EXIGE, ATALHO = "exige", "atalho"
 
@@ -501,7 +503,7 @@ def ordem_do_gh(toks):
 
 
 def analisar(toks):
-    """('cd', dir) | ('pr', None, base, head, rascunho, repo) | ('prmerge', repo, alvo) | ('prready', alvo, desfaz, repo)
+    """('cd', dir) | ('pr', None, base, head, rascunho, repo, body_file) | ('prmerge', repo, alvo) | ('prready', alvo, desfaz, repo)
     | ('api', args)
     | ('merge', dir, [(branch, [refs candidatas])]) | ('branch', dir, nome) | None."""
     sem = sem_atribuicoes(toks)
@@ -530,7 +532,7 @@ def analisar(toks):
                                                                if a.startswith("GH_REPO=")), None)
         if toks[j: j + 1] == ["create"]:
             return ("pr", None, opcao(args, "--base", "-B"), opcao(args, "--head", "-H"),
-                    bandeira(args, CREATE_COM_VALOR, {"--draft", "-d"}), repo)
+                    bandeira(args, CREATE_COM_VALOR, {"--draft", "-d"}), repo, opcao(args, "--body-file", "-F"))
         if toks[j: j + 1] == ["ready"]:
             alvo = (posicionais(args, READY_COM_VALOR) or [None])[0]
             return ("prready", alvo, bandeira(args, READY_COM_VALOR, {"--undo"}), repo or repo_da_url(alvo))
@@ -930,11 +932,53 @@ def verificar(hook, raiz, branch, ref, base, dica="", gravado=None):
         bloquear("R-REVIEW", f"{dica}{motivo}")
 
 
-def pull_request(hook, pasta, base, head, rascunho):
+def corpo_do_arquivo(raiz, pasta, caminho):
+    """F5 (E14.531): o texto do `--body-file <caminho literal>`, só para a exceção do H1, ou "" (não libera): `-` (stdin), caminho
+    com expansão, link simbólico, fora da cópia, o que não é arquivo comum e o acima de `TETO_DO_CORPO`."""
+    if not caminho or caminho == "-" or any(c in caminho for c in "$`*?[{~<>"):
+        return ""
+    alvo = Path(pasta or raiz) / caminho
+    if not Path(os.path.realpath(alvo)).is_relative_to(os.path.realpath(raiz)):
+        return ""
+    try:
+        fd = os.open(alvo, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0))  # o link simbólico falha aqui
+    except OSError:
+        return ""
+    try:
+        comum = stat.S_ISREG(os.fstat(fd).st_mode)
+        dados = os.read(fd, TETO_DO_CORPO + 1) if comum else b""
+    finally:
+        os.close(fd)
+    return dados.decode("utf-8", "replace") if len(dados) <= TETO_DO_CORPO else ""
+
+
+def tamanho_na_abertura(raiz, pasta, base, head, corpo_em):
+    """F5-TAMANHO-PELA-FERRAMENTA (E14.531, ordem do dono 26/11): no clone do Forge, o `gh pr create` para a `develop` (com ou sem
+    `--draft`; sem `--base`, também) passa pela conta do H1 do `forge-check` (`tamanho_na_abertura`) contra a `origin/develop` local:
+    acima do teto e sem a exceção `teto: excedido` no `--body-file`, recusa com o corte sugerido. A develop ou o head que não existe
+    localmente recusa (falha fechada, ADR 0009 seção 7)."""
+    if nome_da_branch(base or "develop") != "develop":
+        return
+    alvo = head or "HEAD"
+    de = next((r for r in ("origin/develop", "develop") if existe(raiz, r)), None)
+    ate = next((r for r in (alvo, f"origin/{nome_da_branch(alvo)}") if existe(raiz, r)), None)
+    if not de:
+        bloquear("R-REVIEW", "develop não existe localmente, sem o tamanho a conferir (F5, H1). Corrigir: git fetch origin develop")
+    if not ate:
+        bloquear("R-REVIEW", f"branch `{nome_da_branch(alvo)}` não existe localmente, sem o tamanho a conferir (F5, H1). Corrigir: "
+                             "git fetch origin")
+    recusa = forge_check().tamanho_na_abertura(raiz, de, ate, corpo_do_arquivo(raiz, pasta, corpo_em))
+    if recusa:
+        bloquear("R-REVIEW", recusa.removeprefix("R-REVIEW: "))
+
+
+def pull_request(hook, pasta, base, head, rascunho, corpo_em=None):
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz:
         return
     forge = e_clone_do_forge(raiz)
+    if forge:
+        tamanho_na_abertura(raiz, pasta, base, head, corpo_em)  # F5 (E14.531): antes do retorno do rascunho
     if forge and rascunho:
         return  # no Forge, o PR nasce em rascunho e só sai dele com o parecer (`gh pr ready`)
     atual = git(raiz, "branch", "--show-current")[1]
@@ -1449,7 +1493,8 @@ def conferir(hook, partes, pasta, branches, ambiente=SEM_AMBIENTE, acompanhado=F
         elif parte[0] == "cd":
             pasta = (depois_do_cd(pasta, sem[1:], mexidas) if sem[1:] else resolver("~", mexidas, pasta)) if solto else None
         elif parte[0] == "pr":
-            pull_request(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[5], mexidas), *gh_na), parte[2], parte[3], parte[4])
+            pull_request(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[5], mexidas), *gh_na), parte[2], parte[3], parte[4],
+                         parte[6])
         elif parte[0] == "prready":
             pronto_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[3], mexidas), *gh_na), parte[1], parte[2])
         elif parte[0] == "prmerge":
