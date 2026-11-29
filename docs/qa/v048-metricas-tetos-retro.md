@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-metricas-tetos-retro
-commit: 51ad562de7039eb10e24dad0e06fe9fd23efe658
+commit: c74e3505ccfa2ff6800b39a8c9b41b2ba5071fb9
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -59,4 +59,24 @@ CI do run 46291891439 (head 7290aaec): concluído com sucesso, incluindo as 5 pa
 - Vermelho: `bin/forge-testes --vermelho 1e2ac34505f7679905c3bcd92c5c69095bc10f79 --modulos test_ritmo` deu `vermelho: base=1e2ac34505f7 head=51ad562de703 módulos=test_ritmo`; os testes de `Tetos`, incluindo os 4 novos (subpasta, corpo do merge, merge sem marca, merge posterior), saem `H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=14; prova (asserção)=13`.
 - Local: `python3 -m unittest tests.test_ritmo tests.test_metricas_texto` 29 testes OK.
 - Mutação: `bin/forge-mutante --processos 2` nas 3 specs (M1 a M19): todos `morreu` (M16 linha 114, M17 e M18 linha 102, M19 linha 118), nenhum sobrevivente nem equivalente. `bin/forge-mutante --cobertura --base 7290aaec0155` lista `coberta` nas linhas 102 (M17, M18) e 118 (M19), nenhum `não coberto`; `base=7290aaec0155 mb=7290aaec0155 rev=51ad562de7039eb10e24dad0e06fe9fd23efe658`.
+- Bugs: nenhum.
+
+## Volta 2 (delta até c74e3505, E14.542)
+
+`forge-check parecer delta` (intervalo 51ad562d..c74e3505) lista no domínio: `bin/forge-ritmo`, `tests/test_ritmo.py`, `tests/mutantes/v048-metricas-tetos-retro-3.json`. Reteste só disso: `mensagem_do_merge` percorre `rev-list --first-parent --merges --reverse sha..HEAD`, usa o primeiro merge M com `merge-base --is-ancestor sha M` = 0 e mantém a recusa por `M^1`.
+
+- ci: c74e3505ccfa2ff6800b39a8c9b41b2ba5071fb9 verde
+
+`gh pr checks` do PR 1027: runs 46302375853 e 46302375858 com headSha c74e3505, concluídos com sucesso (5 partes da suíte, python 3.14, instalação, teto de pulados, catraca, bateria pareceres e espera parecer).
+
+| Critério (delta) | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Commit depois do que sobe o teto ainda acha o merge | Tetos.test_commit_depois_do_que_sobe_o_teto_ainda_acha_o_merge | commit posterior ao teto no ramo | passou; falha na base |
+| Ramo que mesclou a develop ainda acha o merge | Tetos.test_ramo_que_mesclou_a_develop_ainda_acha_o_merge | merge da develop dentro do ramo | passou; falha na base |
+| Merge alheio anterior não dá motivo ao commit do ramo | Tetos.test_merge_alheio_anterior_nao_da_motivo_ao_commit_do_ramo | merge anterior sem relação | passou; falha na base |
+| M17 e M18 refeitos na spec -3 | M17 linha 104, M18 linha 102 | recusa por `M^1`, merge sem marca | morrem |
+
+- Vermelho: `bin/forge-testes --vermelho 1e2ac34505f7679905c3bcd92c5c69095bc10f79 --modulos test_ritmo` deu os 3 testes novos de `Tetos` com `H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=14; prova (asserção)=16`.
+- Local: `python3 -m unittest tests.test_ritmo tests.test_metricas_texto` 32 testes OK.
+- Mutação: `bin/forge-mutante --processos 2 --base 51ad562de7039eb10e24dad0e06fe9fd23efe658 tests/mutantes/v048-metricas-tetos-retro-3.json` rc=0, `base=51ad562de703`: M16 (linha 117), M17 (104), M18 (102), M19 (121) `morreu`. `--cobertura --base 51ad562d` lista M17 e M18 como `coberta`, nenhum `não coberto`.
 - Bugs: nenhum.
