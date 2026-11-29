@@ -15,6 +15,7 @@ TETO_PADRAO = 20
 FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
 
 
 class Erro(Exception):
@@ -22,11 +23,11 @@ class Erro(Exception):
 
 
 def git(raiz, *args):
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True, errors="replace",
+    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True,  # bytes: o CR do assunto chega inteiro
                        stdin=subprocess.DEVNULL, env=os.environ | {"GIT_TERMINAL_PROMPT": "0"})
     if r.returncode != 0:
-        raise Erro(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+        raise Erro(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout.decode(errors="replace")
 
 
 def existe(raiz, *args):
@@ -85,12 +86,17 @@ def entregues(raiz, ref):
     return "sem contagem" if assuntos and not prs else prs
 
 
+def visivel(texto):
+    """Troca cada caractere de controle por \\xNN visível."""
+    return CONTROLE.sub(lambda c: "\\x%02x" % ord(c[0]), texto)
+
+
 def por_dia(raiz, ref, desde):
     """Linhas 'dia:' em ordem de data, as 'fora:' e a do ritmo, pelos merges de primeira linha da ref."""
     marca = None if desde else ultima_marca(raiz, ref)
-    log = git(raiz, "log", "--first-parent", "--format=%H%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
+    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
     dias, fora = {}, []
-    for linha in log.splitlines():
+    for linha in filter(None, log.split("\0")):  # NUL entre commits: CR ou LF no assunto não abre linha nova
         sha, _, resto = linha.partition("\t")
         quando, _, assunto = resto.partition("\t")
         try:
@@ -101,7 +107,7 @@ def por_dia(raiz, ref, desde):
             continue
         m = PR.search(assunto)
         if m is None:
-            fora.append(f"fora: {sha[:7]} {assunto}")
+            fora.append(f"fora: {sha[:7]} {visivel(assunto)}")
             continue
         dias.setdefault(dia.isoformat(), []).insert(0, f"#{m[1] or m[2]}")
     linhas = [f"dia: {d} itens={len(prs)} prs={','.join(prs)}" for d, prs in sorted(dias.items())]
@@ -178,6 +184,8 @@ def main(argv=None):
     p.add_argument("--por-dia", action="store_true", help="itens que entraram na REF por dia, com os PRs")
     p.add_argument("--desde", type=dt.date.fromisoformat, help="com --por-dia, conta a partir desta data (AAAA-MM-DD)")
     a = p.parse_args(argv)
+    if a.ref and a.ref.startswith("-"):
+        p.error(f"--ref {a.ref!r} começa com '-': o git a leria como opção")
     if a.desde and not a.por_dia:
         p.error("--desde pede --por-dia")
     if a.desde and a.desde > a.data:

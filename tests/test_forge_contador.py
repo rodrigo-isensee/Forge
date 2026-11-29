@@ -372,10 +372,6 @@ class Backlog(Base):
         self.assertEqual((r.returncode, r.stdout), (2, ""))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RitmoPorDia(Base):
     """M2-REGISTRO-RITMO-DIA (v048 E14.250): --por-dia conta os itens que entraram na develop em cada dia, com os PRs."""
 
@@ -411,7 +407,27 @@ class RitmoPorDia(Base):
 
     def test_dia_pelo_fuso_da_maquina(self):
         self.em("2026-11-27T23:30:00-03:00", "feat: a (#1)")
-        self.assertEqual(self.contador("--por-dia", "--ref", "develop").stdout.splitlines()[0], "dia: 2026-11-28 itens=1 prs=#1")
+        r = self.contador("--por-dia", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "dia: 2026-11-28 itens=1 prs=#1\nritmo: 1 dias, mediana 1 itens/dia\n"),
+                         r.stderr)
+
+    def test_ref_que_comeca_com_traco_e_recusada(self):
+        # sonda S1 da segurança: forge-contador --raiz . --ref=--output=/tmp/claude-0/sonda-sec/injetado --por-dia --desde 2020-01-01
+        self.tres_merges()
+        alvo = self.dir / "injetado"
+        r = self.contador("--ref=--output=" + str(alvo), "--por-dia", "--desde", "2020-01-01", "--data", "2026-11-29")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("começa com '-'", r.stderr)
+        self.assertFalse(alvo.exists())
+
+    def test_controle_no_assunto_sai_escapado_em_fora(self):
+        # sonda S2 da segurança: commit com assunto printf 'y \033[31mred' e forge-contador --ref develop --por-dia
+        self.em("2026-11-27T10:00:00+00:00", "y \033[31mred\rdia: 2026-11-27 itens=99 \x07\x7f\x9b")
+        sha = self.git("rev-parse", "--short=7", "HEAD").stdout.strip()
+        r = self.contador("--por-dia", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout),
+                         (0, f"fora: {sha} y \\x1b[31mred\\x0ddia: 2026-11-27 itens=99 \\x07\\x7f\\x9b\n"
+                             "ritmo: 0 dias, mediana 0 itens/dia\n"), r.stderr)
 
     def test_desde_a_ultima_marca(self):
         self.tres_merges()
@@ -460,3 +476,7 @@ class RitmoPorDia(Base):
         r = self.contador("--por-dia", "--ref", "develop")
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn("data ilegível no commit abc1234", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
