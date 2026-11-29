@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Forge: espera os checks do head de um PR terminarem e avisa o resultado (O6-VIGIA-CI-POR-PR, PR-2).
+
+Uso: forge-vigiar-ci <número do PR ou branch> [--intervalo S]
+A cada volta, um `gh pr view --json state,statusCheckRollup` (leitura só, nenhum run de CI: custo zero, R-CUSTO). Espera
+sem teto fixo enquanto houver check pendente, fora os agregadores que só esperam parecer (`bateria`, `bateria (espera
+parecer)` e o status `pareceres`), que não acabam sem o parecer. Saída: `fim=verde` e 0 com todos concluídos sem
+vermelho; `fim=vermelho: <checks>` e 1 com a lista dos reprovados; `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de
+`OPEN`; erro do gh ou de leitura, `fim=erro` e 2. Roda como comando, em segundo plano (`run_in_background`), nunca
+dentro de hook (ADR 0003, hook sem rede). Reversão: apagar este arquivo.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
+ESPERAM_PARECER = {"bateria", "bateria (espera parecer)", "pareceres"}
+ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+
+
+def ler_pr(alvo):
+    """O PR lido pelo gh, ou None se o gh falha ou devolve o que não é objeto."""
+    try:
+        r = subprocess.run(["gh", "pr", "view", alvo, "--json", "state,statusCheckRollup"],
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return None
+    try:
+        pr = json.loads(r.stdout)
+    except ValueError:
+        return None
+    return pr if isinstance(pr, dict) else None
+
+
+def veredito(pr):
+    """(linha, código) quando o PR terminou; None enquanto há check pendente que não espera parecer."""
+    estado = pr.get("state")
+    if estado != "OPEN":
+        return f"fim={estado}", 0 if estado == "MERGED" else 1
+    checks = [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
+    nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
+    if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in ESPERAM_PARECER for c in checks):
+        return None
+    vermelhos = sorted({nome(c) for c in checks if (c.get("conclusion") or c.get("state")) in QUEBRADO})
+    if vermelhos:
+        return "fim=vermelho: " + ", ".join(vermelhos), 1
+    return "fim=verde", 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("alvo", help="número do PR ou nome da branch")
+    ap.add_argument("--intervalo", type=float, default=30.0, help="segundos entre as leituras (padrão 30)")
+    a = ap.parse_args(argv)
+    if not ALVO.fullmatch(a.alvo):
+        ap.error(f"PR ou branch inválido: {a.alvo!r}")
+    while True:
+        pr = ler_pr(a.alvo)
+        if pr is None:
+            print(f"fim=erro: o gh não leu o PR {a.alvo}", flush=True)
+            return 2
+        fim = veredito(pr)
+        if fim is not None:
+            print(fim[0], flush=True)
+            return fim[1]
+        time.sleep(a.intervalo)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
