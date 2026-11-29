@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-forge-testes-nome-pontuado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o ponto do nome pontuado precisa de identificador depois: ponto final de frase não conta",
+      "arquivo": "bin/forge-testes",
+      "de": "    padrao = re.compile(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\")",
+      "para": "    padrao = re.compile(rf\"(?<!\\w){nome}\\.(?!py\\b)|[\\\"']{nome}[\\\"']\")",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "comentário e docstring não contam: a busca lê só o código",
+      "arquivo": "bin/forge-testes",
+      "de": "    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None",
+      "para": "    return padrao.search(texto) is not None and padrao.search(texto) is not None",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o texto que o tokenize não lê conta inteiro",
+      "arquivo": "bin/forge-testes",
+      "de": "    except (tokenize.TokenError, SyntaxError):\n        return texto",
+      "para": "    except (tokenize.TokenError, SyntaxError):\n        return \"\"",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_texto_que_o_tokenize_nao_le_conta_inteiro"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o comentário sai do texto lido",
+      "arquivo": "bin/forge-testes",
+      "de": "        if ficha.type == tokenize.COMMENT or docstring:",
+      "para": "        if docstring:",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a docstring sai do texto lido",
+      "arquivo": "bin/forge-testes",
+      "de": "        if ficha.type == tokenize.COMMENT or docstring:",
+      "para": "        if ficha.type == tokenize.COMMENT:",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a string seguida de mais código não é docstring",
+      "arquivo": "bin/forge-testes",
+      "de": "        docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO",
+      "para": "        docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a string depois de outro token na instrução não é docstring",
+      "arquivo": "bin/forge-testes",
+      "de": "        docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO",
+      "para": "        docstring = ficha.type == tokenize.STRING and depois in SEPARAM_INSTRUCAO",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam",
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a linha em branco ou de comentário antes da docstring não a esconde (o NL sai das fichas)",
+      "arquivo": "bin/forge-testes",
+      "de": "        fichas = [t for t in tokenize.generate_tokens(io.StringIO(texto).readline) if t.type != tokenize.NL]",
+      "para": "        fichas = [t for t in tokenize.generate_tokens(io.StringIO(texto).readline) if t.type != tokenize.NL or True]",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-forge-testes-nome-pontuado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o texto que não casa cru não passa pelo so_codigo (custo do plano, A1 do review)",
+      "arquivo": "bin/forge-testes",
+      "de": "    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None",
+      "para": "    return (padrao.search(texto) is not None or True) and padrao.search(so_codigo(texto)) is not None",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_texto_que_nao_cita_o_nome_nem_e_tokenizado"
+      ]
+    }
+  ]
+}
