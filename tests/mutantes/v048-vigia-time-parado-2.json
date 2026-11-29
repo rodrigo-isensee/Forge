@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o cabeçalho de coluna muda a coluna corrente",
       "arquivo": "hooks/vigia.py",
-      "de": "        if linha.startswith(\"## \"):\n            encerrada",
-      "para": "        if False:\n            encerrada",
+      "de": "if linha[:3] == \"## \":  # o título da coluna",
+      "para": "if False:  # o título da coluna",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
       ]
@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o quadro lido no Stop é o que dispensa (review A4)",
       "arquivo": "hooks/vigia.py",
-      "de": "ler_quadro(quadro_do(raiz)) if quadro is None else quadro)",
-      "para": "\"\" if quadro is None else quadro)",
+      "de": "if quadro is None else quadro)",
+      "para": "if False else quadro)",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
       ]
@@ -40,6 +40,16 @@
       "para": "calado(hook, prs_parados, hook, raiz, vivos, agora, \"\")",
       "testes": [
         "tests.test_hook_vigia.AvisoUmaLeitura.test_pr_dispensado_pelo_quadro_lido_no_stop"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: só as colunas Pronto e Fechado sem entrega são encerradas",
+      "arquivo": "hooks/vigia.py",
+      "de": "encerrada = _normal(linha[3:]) in COLUNAS_ENCERRADAS",
+      "para": "encerrada = _normal(linha[3:]) not in COLUNAS_ENCERRADAS",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
       ]
     }
   ]

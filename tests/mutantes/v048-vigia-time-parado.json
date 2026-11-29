@@ -17,7 +17,7 @@
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: na coluna encerrada, a marca de espera não dispensa (review A3)",
       "arquivo": "hooks/vigia.py",
       "de": "marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA",
-      "para": "marca_do_trecho = _MARCA_ATIVA",
+      "para": "marca_do_trecho = _MARCA_ENCERRADA if False else _MARCA_ATIVA",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
       ]

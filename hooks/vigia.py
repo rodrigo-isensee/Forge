@@ -722,7 +722,7 @@ def prs_dispensados(texto):
     depois de `entregue pelo`/`resolvido pelo`. Nas colunas encerradas, a marca de espera não conta."""
     dispensados, encerrada = set(), False
     for linha in (texto or "").splitlines():  # sem quadro (None), nada
-        if linha.startswith("## "):
+        if linha[:3] == "## ":  # o título da coluna
             encerrada = _normal(linha[3:]) in COLUNAS_ENCERRADAS
             continue
         marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA
