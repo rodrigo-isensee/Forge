@@ -180,7 +180,7 @@ LEITORES_DE_TEXTO = ("test_anotar", "test_citacao", "test_clareza", "test_depend
                      "test_forge_mutante", "test_jarvis_nucleo", "test_modelos_projeto", "test_stack_prereq_sistema",
                      "test_textos_dono_f7", "test_textos_dono_f10", "test_qa_lote_l09", "test_conferente_estavel", "test_jarvis_n_jar_a", "test_reval_delta",
                      "test_orcamento_instrucao", "test_metricas_texto", "test_aq1_texto", "test_textos_034",
-                     "test_achado_teto_doc", "test_medidas_m14b",
+                     "test_achado_teto_doc", "test_medidas_m14b", "test_docs_metodo_merge",
                      "test_ambiente_sem_auto_update", "test_sessao_automatica",
                      "test_frontmatter_agentes", "test_guia_varios_projetos", "test_retro_pendentes", "test_jarvis_rotulo_pelo_dono")  # EST-M4: a guarda C-2 lê agents/ e skills/; E2.363: agents/ e stacks/*/agents/
 CONTEUDO = ("test_forge", "test_changelog", "test_sobreposicao_quadro", "test_novo_projeto", "test_doutor",
@@ -227,7 +227,7 @@ MAPA = [
                            "test_fechar_rascunho", "test_fechar_ref_por_nome", "test_fechar_sha_arvore", "test_fechar_sha_conferido",
                            "test_fechar_sinal", "test_fechar_aviso_rotulo", "test_fechar_corrida_rotulo", "test_fechar_espera_catraca",
                            "test_fechar_pr_numero", "test_fechar_busca_pareceres", "test_fechar_limpar_clone", "test_fechar_sem_auto", "test_fechar_tmp", "test_fechar_vars_vazias", "test_conf_escopo", "test_entrega_git_falha", "test_erros_no_brief", "test_forge", "test_hooks",
-                           "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt")),
+                           "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt", "test_docs_metodo_merge")),
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio")),
