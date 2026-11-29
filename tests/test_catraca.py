@@ -4726,6 +4726,21 @@ class EsperaNaoEVermelho(Base):
         self.repo.config(dono="outra")
         self.assertEqual(self.cli(titulo="feat(x): y", eventos=[]).returncode, 1)
 
+    # O1-ESPERA-PENDENTE (v048 E14.161): só mudança em arquivo protegido espera o rótulo, com ou sem a marca no título
+    def test_so_protegido_sem_titulo_e_espera_sai_3(self):
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+        r = self.cli(titulo="fix(x): y", eventos=[])
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn("mudança em bin/forge-check", r.stdout)
+        self.assertIn("só há mudança em arquivo protegido e falta o rótulo do dono", r.stdout)
+
+    def test_protegido_e_dono_trocado_sem_titulo_sai_1(self):
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+        self.repo.config(dono="outra")
+        r = self.cli(titulo="fix(x): y", eventos=[])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("catraca: espera", r.stdout)
+
     def test_sem_eventos_da_api_e_vermelho_mesmo_com_o_titulo(self):
         self.repo.config(dono="outra")
         self.assertEqual(self.cli(titulo="feat(x): y [afrouxa-regra]").returncode, 1)

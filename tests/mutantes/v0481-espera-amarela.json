@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "E47.1: a regra só espera o rótulo com o título que declara o afrouxamento",
       "arquivo": "tests/catraca.py",
-      "de": "eventos is not None and TITULO_AFROUXA.search(os.environ.get(\"PR_TITULO\", \"\")):",
+      "de": "eventos is not None and (TITULO_AFROUXA.search(os.environ.get(\"PR_TITULO\", \"\")) or so_protegido):",
       "para": "eventos is not None:",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_regra_sem_titulo_afrouxa_e_defeito_sai_1"
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "E47.1: sem os eventos da API, a regra fica vermelha mesmo com o título",
       "arquivo": "tests/catraca.py",
-      "de": "if not custo and not liberado and eventos is not None and TITULO_AFROUXA",
-      "para": "if not custo and not liberado and TITULO_AFROUXA",
+      "de": "if not custo and not liberado and eventos is not None and (TITULO_AFROUXA",
+      "para": "if not custo and not liberado and (TITULO_AFROUXA",
       "testes": [
         "tests.test_catraca.EsperaDoRotuloSoComAApiRespondendo.test_sem_eventos_sai_1_com_o_resto_respondendo"
       ]
