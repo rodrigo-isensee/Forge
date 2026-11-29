@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "o fecho parte também dos módulos da regra",
       "arquivo": "bin/forge-testes",
-      "de": "[achado[1], *junto]",
-      "para": "[achado[1]]",
+      "de": "(achado[1], *junto)",
+      "para": "(achado[1],)",
       "testes": [
         "tests.test_testes_tocados.QuemImporta.test_hook_leva_a_quem_o_importa_pelo_fecho_no_plano_e_nos_afetados",
         "tests.test_testes_tocados.QuemImporta.test_no_repositorio_o_plano_do_hook_traz_todo_teste_que_importa_um_modulo_do_plano"

@@ -62,7 +62,7 @@
   "entrada": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "/usr/bin/gh pr merge feature/x --squash"
+      "command": "/usr/bin/gh pr merge feature/x --merge"
     },
     "hook_event_name": "PreToolUse",
     "tool_use_id": "toolu_9"

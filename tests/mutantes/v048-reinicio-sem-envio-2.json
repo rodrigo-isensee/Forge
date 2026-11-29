@@ -1,0 +1,82 @@
+{
+  "pedido": "v048-reinicio-sem-envio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "REINICIO-SEM-ENVIO: registro que não é objeto fica fora, sem derrubar a leitura",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if isinstance(a, dict) and isinstance(a.get(\"desde\"), (int, float))",
+      "para": "if isinstance(a.get(\"desde\"), (int, float))",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_registro_torto_nao_esconde_o_registro_valido"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "REINICIO-SEM-ENVIO: `desde` que não é número fica fora, sem derrubar a leitura",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if isinstance(a, dict) and isinstance(a.get(\"desde\"), (int, float))",
+      "para": "if isinstance(a, dict)",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_registro_torto_nao_esconde_o_registro_valido"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "REINICIO-SEM-ENVIO: branch que não é texto fica fora, sem derrubar a leitura",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "for b in a.get(\"branches\") or [] if isinstance(b, str)}",
+      "para": "for b in a.get(\"branches\") or []}",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_registro_torto_nao_esconde_o_registro_valido"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "REINICIO-SEM-ENVIO: contagem que não é número não entra na comparação",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [[ \"$fora\" =~ ^[0-9]+$ ]] && [ \"$fora\" -gt 0 ]; then",
+      "para": "if [ \"$fora\" -gt 0 ]; then",
+      "equivalente": "sem a regex, contagem vazia ou com texto faz o [ -gt ] falhar dentro do if, que vale falso sem sair pelo set -e; a regex só cala o aviso do bash no stderr"
+    },
+    {
+      "id": "M13",
+      "guarda": "REINICIO-SEM-ENVIO: git que falha não dá saída para o filtro",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "return r.stdout if r.returncode == 0 else \"\"",
+      "para": "return r.stdout",
+      "equivalente": "git que falha em worktree list ou symbolic-ref não escreve no stdout (o erro vai ao stderr), e a linha vazia não casa com a branch nem com o prefixo worktree"
+    },
+    {
+      "id": "M14",
+      "guarda": "REINICIO-SEM-ENVIO: o ~/Forge (config protegida) não passa pela recusa da config",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$d\" != \"$HOME/Forge\" ] &&",
+      "para": "if [ \"$d\" != \"/nenhuma\" ] &&",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_forge_com_fsmonitor_nao_roda_o_comando_no_status"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "REINICIO-SEM-ENVIO: cópia com config que roda comando é recusada",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"' || true)\" ]; then",
+      "para": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"' || true)\" ] && false; then",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_clone_com_config_que_roda_comando_recusa_sem_rodar"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "REINICIO-SEM-ENVIO: cópia recusada pela config não roda o status nem o rev-list",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "--show-origin'\" >&2\n      continue\n",
+      "para": "--show-origin'\" >&2\n",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_clone_com_config_que_roda_comando_recusa_sem_rodar"
+      ]
+    }
+  ]
+}

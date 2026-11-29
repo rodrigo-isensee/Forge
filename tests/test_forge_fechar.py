@@ -479,5 +479,83 @@ class ReleituraAposReady(unittest.TestCase):
         self.assertEqual(self.releituras(), [])
 
 
+# FECHAR-LINKS-DOS-AUXILIARES (v048 E14.303, C1 da segurança do #983): chamado por um link simbólico, o forge-fechar acha catraca.py,
+# promover-homolog.py e forge-copia na árvore do arquivo real, nunca na pasta do link. A pasta do link traz os três falsos; cada um, se
+# rodar, grava a marca `falso_<nome>` no ESTADO.
+FALSO_AUXILIAR = 'import os, pathlib\npathlib.Path(os.environ["ESTADO"], "falso_{nome}").write_text("rodou")\n'
+
+
+def pasta_ligada(tmp):
+    """Cria tmp/ligado/{bin,tests,scripts} com os auxiliares falsos e bin/forge-fechar como link para o script real; devolve o link."""
+    raiz = tmp / "ligado"
+    for rel, nome in (("tests/catraca.py", "catraca"), ("scripts/promover-homolog.py", "promover"), ("bin/forge-copia", "copia")):
+        (raiz / rel).parent.mkdir(parents=True, exist_ok=True)
+        (raiz / rel).write_text(FALSO_AUXILIAR.format(nome=nome))
+    link = raiz / "bin" / "forge-fechar"
+    link.symlink_to(fechar_base.SCRIPT)
+    return link
+
+
+class AuxiliaresPeloLink(unittest.TestCase):
+    """O --dry-run chamado pelo link imprime o promover-homolog da árvore real e importa a catraca dela, não os falsos ao lado do link."""
+    F = fechar_base.Fechar
+    setUp, tearDown, git = F.setUp, F.tearDown, F.git
+
+    def pelo_link(self, *args, sem=()):
+        env = {k: v for k, v in self.env.items() if k not in sem}
+        return subprocess.run(["bash", str(pasta_ligada(self.tmp)), *args], cwd=self.proj, env=env, capture_output=True, text=True,
+                              timeout=60)
+
+    def test_promover_sai_da_arvore_real(self):
+        r = self.pelo_link("p1", "--ref", "melhoria/x", "--dry-run", sem=("FORGE_PROMOVER",))
+        real = fechar_base.RAIZ / "scripts" / "promover-homolog.py"
+        self.assertIn(f"python3 -I {real} --conferir-ref", r.stdout, r.stderr)
+        self.assertNotIn(str(self.tmp / "ligado"), r.stdout)
+        self.assertFalse((self.estado / "falso_promover").exists())
+
+    def test_catraca_sai_da_arvore_real(self):
+        r = self.pelo_link("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("não consegui conferir se o diff toca caminho de controle", r.stdout)
+        self.assertFalse((self.estado / "falso_catraca").exists())
+
+
+class LimparPeloLink(unittest.TestCase):
+    """O --limpar chamado pelo link passa a cópia ao forge-copia da árvore real (ele apaga o clone limpo), não ao falso ao lado do link."""
+    F = LimparSemMerge
+    setUp, setUp_f, tearDown, git, clone = F.setUp, F.setUp_f, F.tearDown, F.git, F.clone
+
+    def test_forge_copia_sai_da_arvore_real(self):
+        d = self.clone()
+        r = subprocess.run(["bash", str(pasta_ligada(self.tmp)), "p1", "--ref", "melhoria/x", "--limpar"], cwd=self.proj, env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse((self.estado / "falso_copia").exists())
+        self.assertFalse(d.exists())
+        self.assertIn("limpeza: sem merge, cópias apagadas=1", r.stdout)
+
+
+# FECHAR-MERGE-COMMIT (v048 E14.391, decisão do dono de 29/11; R-FLUXO e ADR 0012): a develop só por merge commit. O merge do passo 6 sai
+# com --merge preso ao head conferido, nunca com --squash nem --rebase; o --dry-run anuncia o mesmo método.
+class MergeCommitNaDevelop(unittest.TestCase):
+    F = fechar_base.Fechar
+    setUp, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+
+    def test_merge_da_develop_e_merge_commit_preso_ao_head(self):
+        sha = self.git("rev-parse", "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        merges = [c for c in self.chamadas() if c.startswith("gh pr merge")]
+        self.assertEqual(merges, [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
+        self.assertIn("[6] merge (--merge) em develop", r.stdout)
+
+    def test_dry_run_anuncia_merge_commit(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("gh pr merge melhoria/x --merge --match-head-commit <head conferido>", r.stdout)
+        self.assertNotIn("--squash", r.stdout)
+        self.assertNotIn("--rebase", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

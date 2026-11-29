@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from test_volta_por_delta import selar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
@@ -182,6 +183,7 @@ class Volta(Repo):
         arq = self.repo / "docs" / "briefs" / "exemplo-dev-exemplo-1.md"
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_text(self.ANTERIOR.format(base=base), encoding="utf-8")
+        selar(self.repo / "docs" / "pedidos" / "exemplo.md", arq)  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
         (self.repo / ".git" / "info" / "exclude").write_text("docs/briefs/\n", encoding="utf-8")
         return base
 

@@ -290,3 +290,48 @@ Os drivers de merge, a assinatura e o transporte (A1, A4 e A5 da segurança) nã
   segunda troca do `re`); total sobre 5897219: +19506 + 586 = +20092 passos (0,341%); no CI, esperado 6091031 (+460)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631
+
+## MERGE-SO-MERGE-COMMIT-NA-DEVELOP (v048 E14.306, o #1009 com a develop em 31ddb406)
+
+O hook `parecer` passa a ler o método do `gh pr merge` (`metodos_do_merge`) e a conferir a base (`so_merge_commit`):
+o carregamento do módulo soma as definições novas (o `import sys`, as constantes, a lista `AVISOS` e as duas funções)
+em cada uma das 557 execuções do hook no corpus (cerca de 4 passos por execução), e os `gh pr merge` do corpus somam a
+leitura dos argumentos. Os subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, log sem edição:
+  - a develop em 31ddb406 (árvore por `git archive`, teto do interpretador posto em 1 só para ler a contagem):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6090571, 'ambiente': 256}`
+  - o head da branch com a develop em 31ddb406 mesclada (6def8487), no teto 6090571:
+    `'6092831 interpretador, acima do teto de 6090571 (medida 6090571 mais o ruído 0)'`
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6092831, 'ambiente': 256}`, em 556 casos
+- a mesma diferença (+2260) que o review, o QA e a segurança mediram no d08bfc54 sobre a base 1bc33680 (6092245 contra
+  6089985): o custo é só o da mudança; no CI, com um nível a mais do tmp, esperado 6093291 (+460), o valor que o CI
+  mediu no d08bfc54 (parte 4/5)
+- sondas da 1ª rodada (44afdc4) que provaram o bloqueante, hoje OK com a medida nova:
+  - review S2: `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks` no d08bfc54
+  - segurança S2: python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks (head d08bfc54)
+  - segurança S3: o mesmo teste na árvore da base 1bc336800b4f62a03511909c466e87de80d081bf (git archive)
+- medida nova: 6092831 (+2260, 0,038% sobre 5897219); total sobre 5897219: +20092 + 2260 = +22352 passos (0,379%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631
+
+## SELO-EJ34-SONDA (v048 E14.418, o #1017 com a develop em 87b03dc7)
+
+As checagens do selo do brief no `bin/forge-check` (escrita, citação e o EJ 34) passam a tirar da conta a linha de achado
+e a linha de sonda conferidas com o parecer do pedido: o `bin/forge-check`, carregado pelos dois hooks do corpus, soma as
+definições novas em cada carregamento. Os subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, log sem edição:
+  - a develop em 87b03dc7 (árvore por `git archive`, teto do interpretador posto em 1 só para ler a contagem):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6092831, 'ambiente': 256}`
+  - o head da branch com a develop em 87b03dc7 mesclada (f5e42e6a, lógica do 38ce9041), no teto 6092831:
+    `'6094490 interpretador, acima do teto de 6092831 (medida 6092831 mais o ruído 0)'`
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6094490, 'ambiente': 256}`, em 556 casos
+- a mesma diferença (+1659) que o review, o QA e a segurança mediram no 38ce9041 (A1 dos três pareceres em f5e42e6):
+  o custo é só o da mudança; no CI, com um nível a mais do tmp, esperado 6094950 (+460), o valor que o CI mediu no
+  38ce9041 (parte 4/5)
+- sonda da 1ª rodada (f5e42e6) que provou o bloqueante, hoje OK com a medida nova:
+  - review S1: python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks no 38ce9041 e no 87b03dc7
+- medida nova: 6094490 (+1659, 0,028% sobre 5897219); total sobre 5897219: +22352 + 1659 = +24011 passos (0,407%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631

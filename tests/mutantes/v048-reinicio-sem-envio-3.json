@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-reinicio-sem-envio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "REINICIO-SEM-ENVIO: o status não roda o core.fsmonitor",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " -c core.fsmonitor=false \\\n",
+      "para": " \\\n",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_forge_com_fsmonitor_nao_roda_o_comando_no_status"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "REINICIO-SEM-ENVIO: develop, homolog e main não recebem sugestão de envio",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "        develop|homolog|main|\"\")",
+      "para": "        nenhuma)",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_commit_local_em_branch_protegida_nao_sugere_envio"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "REINICIO-SEM-ENVIO: a branch do comando sugerido sai citada para o shell",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "push origin $(printf %q \"$b\")",
+      "para": "push origin $b",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_comando_sugerido_cita_caminho_e_branch_para_o_shell"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "REINICIO-SEM-ENVIO: o caminho do comando sugerido sai citado para o shell",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    qd=\"$(printf %q \"$d\")\"",
+      "para": "    qd=\"$d\"",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_comando_sugerido_cita_caminho_e_branch_para_o_shell"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "REINICIO-SEM-ENVIO: sem agentes.json (ou sem pasta de estado) não é falha de leitura",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if arquivo is None or not Path(arquivo).exists():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_avisa_quando_nao_le_o_agentes_json"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "REINICIO-SEM-ENVIO: leitura do agentes.json que falha avisa numa linha",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    echo \"jarvis-forge: aviso: não li o agentes.json",
+      "para": "    true || echo \"jarvis-forge: aviso: não li o agentes.json",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_avisa_quando_nao_le_o_agentes_json"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "REINICIO-SEM-ENVIO: só a config local e a da worktree recusam; a global do usuário não",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"'",
+      "para": "awk -F '\\t' '1'",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_config_global_do_usuario_com_filter_nao_recusa_o_clone"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "REINICIO-SEM-ENVIO: o git sobre a cópia não faz busca preguiçosa (partial clone com ext::)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  GIT_NO_LAZY_FETCH=1 git -C \"$d\"",
+      "para": "  git -C \"$d\"",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge",
+        "tests.test_forge.JarvisForgeVigente.test_busca_preguicosa_do_clone_nao_roda_o_remoto"
+      ]
+    }
+  ]
+}

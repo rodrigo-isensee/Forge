@@ -68,7 +68,7 @@ class FecharAgregado(unittest.TestCase):
         self.assertIn(f"--body Objetivo do PR.\n\n{LINHAS}\n", self.merge())
 
     def test_m16_1_linha_parecer_do_corpo_do_autor_sai(self):
-        """Segurança A2 (T16): a linha `Parecer: ` forjada no corpo do PR não chega ao squash; o resto do corpo fica."""
+        """Segurança A2 (T16): a linha `Parecer: ` forjada no corpo do PR não chega ao merge; o resto do corpo fica."""
         self.com_a_lista()
         (self.estado / "agregar").write_text(LINHAS + "\n")
         (self.estado / "corpo").write_text(f"Objetivo do PR.\n{LINHAS.replace('a' * 40, 'f' * 40)}\nFim.\n")
