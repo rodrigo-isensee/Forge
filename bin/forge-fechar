@@ -1072,6 +1072,24 @@ ler_pr_antes_do_merge() {
   [ "$por_nome" = "$pr_n" ] || die "parou no passo 6: o nome da branch $ref resolve para o PR #${por_nome:-desconhecido}, não para o #$pr_n guardado; há mais de um PR aberto desse head; feche o outro e rode de novo"
 }
 
+# reler_apos_ready (passo 6, FECHAR-RELE-PR-NO-ERRO): o `gh pr ready` falhou, mas o erro pode ser passageiro (um 502 com a mudança feita) ou o
+# PR pode ter sido mesclado por outro nesse meio. Relê o PR uma vez (isDraft, state, mergedBy): MERGED define mesclado_por (o login de quem
+# mesclou, "-" sem ele) e o merge não se repete; aberto e pronto segue para o merge; outro estado, ou a leitura que falha, para.
+reler_apos_ready() {
+  local linha r_rascunho r_estado r_por
+  linha="$(ler "$gh" pr view "$pr_n" --json isDraft,state,mergedBy --jq '"\(.isDraft) \(.state) \(.mergedBy.login // "-")"')" \
+    || die "parou no passo 6: não consegui marcar o PR como pronto nem reler o estado dele"
+  read -r r_rascunho r_estado r_por <<<"$linha"
+  if [ "$r_estado" = MERGED ]; then
+    mesclado_por="${r_por:--}"
+    echo "o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete."
+    return 0
+  fi
+  { [ "$r_estado" = OPEN ] && [ "$r_rascunho" = false ]; } \
+    || die "parou no passo 6: não consegui marcar o PR como pronto (relido: rascunho ${r_rascunho:-?}, estado ${r_estado:-?})"
+  echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
+}
+
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
 estado_do_pr() {
   local linha
@@ -2064,12 +2082,12 @@ if [ "$ja_mesclado" = 0 ]; then
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
-    if [ "$pre_rascunho" = true ]; then
-      "$gh" pr ready "$ref" || die "parou no passo 6: não consegui marcar o PR como pronto"
-    fi
+    mesclado_por=""
+    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
-    if ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
+    if [ -n "$mesclado_por" ]; then :
+    elif ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
       estado_do_pr || true
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."

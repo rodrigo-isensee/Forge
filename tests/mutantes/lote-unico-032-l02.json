@@ -22,8 +22,8 @@
       "id": "M3",
       "guarda": "o rascunho vira pronto antes do merge (a entrega não fica em rascunho)",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$pre_rascunho\" = true ]; then",
-      "para": "if false; then",
+      "de": "if [ \"$pre_rascunho\" = true ] && ! \"$gh\" pr ready",
+      "para": "if false && ! \"$gh\" pr ready",
       "testes": ["tests.test_fechar_rascunho.RascunhoDaEntrega.test_rascunho_do_mesmo_head_e_reusado_e_vira_pronto_antes_do_merge"]
     },
     {
