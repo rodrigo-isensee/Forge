@@ -33,4 +33,4 @@ Diff de 1e2ac345 a b4af760c: `hooks/agentes.py` (o Popen do cat-file em lote pas
 
 ## Achados
 - A1 (bloqueante) hooks/agentes.py:1126 · `*self.fc.GIT_NEUTRO` é linha de guarda mudada sem mutante; removê-la deixa todos os testes verdes (M2 sobreviveu). Declarar M2 como equivalente com justificativa, ou testar.
-- A2 (bloqueante) PR 1025 · `catraca (conferência)` vermelho: preencher "## Projeto de origem" e "## Como medir" no corpo do PR; depois confirmar `teto de pulados` verde no head.
+- A2 (bloqueante) .github/pull_request_template.md:1 · corpo do PR 1025: `catraca (conferência)` vermelho: preencher "## Projeto de origem" e "## Como medir" no corpo do PR; depois confirmar `teto de pulados` verde no head.
