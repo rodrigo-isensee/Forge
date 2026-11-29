@@ -82,3 +82,21 @@ Pedido v048, etapa E14.307 (agile-coach). Só leitura: nenhuma branch apagada, n
 
 ## Melhoria vista
 - Problema: a limpeza de PR mesclado só olha o head do PR; 11 branches tinham commit depois do merge (pareceres e uma docstring) e ficaram fora da develop sem ninguém pedir. Evidência: a tabela acima e a limpeza E14.297 (7 apagadas, 11 ficaram). A E12.1 já propôs recusar na limpeza a branch que andou depois do merge; o que falta é o pós-merge dos pareceres ir para a develop antes do merge (hoje 5 casos de parecer perdido, 1 de código).
+
+## Heads das branches apagadas em 29/11
+Decisão do dono de 29/11 (~07:50, Histórico do v048): apagadas sem cartão (E14.312). Head completo de cada uma, conferido no `git ls-remote` antes do `git push origin --delete`; o commit continua recuperável pelo SHA enquanto o GitHub o guardar.
+
+| Branch | Head |
+|---|---|
+| `melhoria/v0479-adotar-vermelho` | `ff562dc7baa8a440e1893ffbd8e662f4fe3bd4ae` |
+| `melhoria/v0479-ae1-medida-afirmacao` | `d2a8378939148b75400c8e05d8a414cbc7b5b790` |
+| `melhoria/v0479-ae1-movimento-prova` | `d50440abb0c7133e86be0f6f85aeea08978b2d25` |
+| `melhoria/v0479-bp2-i1-conserto` | `2c9330e35d84ce576550e545a72fce75f43dce99` |
+| `melhoria/v0479-bp3-s1-atalho` | `636975d724da261b3bd09a79ab32438ac4f168c5` |
+| `melhoria/v0479-bp3-s4-retomada` | `452f2a039100b9ffec7234df3543f574c4ffc92a` |
+| `melhoria/v0479-bp3-s6-textos` | `f13f2b4f723a41394685433fa53b5d340cebd95c` |
+| `melhoria/v0479-conformidade-til-link` | `a9e055f6e61f77de538bec84112bc590cebd0cc4` |
+| `melhoria/v0479-heredoc-extglob` | `ee95c389420901af8c14f7f735a538ebf6d6c296` |
+| `melhoria/v0479-pp1-aplicado-dono` | `8496ce5df3260e2511c8627545dcd14389c6e466` |
+| `melhoria/v0480-g1-2-3` | `03635a60aecdab09f0b50d054a03688b26af1898` |
+| `melhoria/v0480-seg-conformidade` | `9d888193bf234e00513e15d3405b3a88489a3068` |
