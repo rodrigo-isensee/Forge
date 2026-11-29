@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-abrir-pr
-commit: c1f81d6b5f007e360057a026c95dd074a4c5109b
-parecer: reprovado
+commit: 2cffc7e583f484f4ae4ffcff1d37cac9730c320a
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,27 +12,21 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-28
 ---
-# QA: v048 forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1, classe C, E14.186, volta 1, delta até c1f81d6b)
+# QA: v048 forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1, classe C, E14.198, volta 2, delta até 2cffc7e5)
 
-Delta de d0727d1b a c1f81d6b (`forge-check parecer delta`: bin/forge-abrir-pr, as duas specs de mutante e tests/test_forge_abrir_pr.py). O gh recebe pelo stdin o corpo conferido, `--corpo -` sai 2, o `origin/<ramo>` tem de ser igual ao HEAD pelo nome inteiro da ref, e o teste do `GITHUB_TOKEN` falha sem a retirada. Os 11 testes passam, os 13 mutantes morrem e os 11 testes saem vermelhos na base. Os A1 e A2 da 1ª rodada estão resolvidos; reprovado por um teste estrutural que o delta derruba (A1 abaixo).
+Delta de c1f81d6b a 2cffc7e5 (`forge-check parecer delta`): só `tests/test_forge_abrir_pr.py` (import e a chamada `remoto_sem_manutencao(self.origem)` logo depois do `git init --bare` do setUp) e o parecer do review. `bin/forge-abrir-pr` não mudou. O A1 da volta 1 está resolvido: a guarda de ambiente de git passa, os 11 testes passam e os 13 mutantes seguem mortos.
 
-- ci: não cumprido. No head c1f81d6b a `suíte (python 3.12, parte 3/5)` e a `bateria` falham: `test_ambiente_git.LeituraEstatica.test_todo_repositorio_bare_recebe_a_configuracao_no_remoto` (A1). Reproduzido local.
+- ci: 2cffc7e583f484f4ae4ffcff1d37cac9730c320a verde
 
 ## Critério → teste → resultado (delta)
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| O gh recebe o corpo conferido, não outro arquivo (A1 review e segurança) | `test_tudo_verde_cria_o_pr_sempre_em_rascunho` (stdin igual ao CORPO), `test_de_subpasta_o_gh_recebe_o_corpo_conferido` | cwd em subpasta; corpo da raiz reprovado | passa; M5 morre |
-| `--corpo -` recusado | `test_corpo_traco_e_recusado_sem_gh` | stdin diferente do arquivo conferido | passa; M9 morre |
-| origin/<ramo> igual ao HEAD pelo nome inteiro (A2 segurança) | `test_remoto_diferente_do_head_sai_1_sem_gh` (ausente com ref `a/refs/heads/...` que termina igual; push pendente) | ref com sufixo; remoto atrás | passa; M11 e M12 morrem |
-| Catraca sem `GITHUB_TOKEN` (meu A1) | `test_catraca_roda_sem_github_token` | token no env, proxy morto | passa; M13 morre; vermelho na base |
-| Fora de repositório sai 2 (A2 review) | `test_fora_de_repositorio_sai_2_sem_gh` | cwd fora do git | passa; M10 morre |
+| Todo repositório bare de teste recebe a configuração do remoto (A1 da volta 1) | `test_ambiente_git.LeituraEstatica.test_todo_repositorio_bare_recebe_a_configuracao_no_remoto` | bare do setUp sem `remoto_sem_manutencao` | passa (falhava no c1f81d6b) |
+| Comportamento do `forge-abrir-pr` inalterado | `tests.test_forge_abrir_pr` (11) | n/a (código de produção intacto) | passa |
 
 ## Execução
+- `python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_todo_repositorio_bare_recebe_a_configuracao_no_remoto` · Ran 1 test, OK; no c1f81d6b, FAIL registrado na volta 1.
 - `python3 -m unittest tests.test_forge_abrir_pr` · Ran 11 tests, OK.
-- `bin/forge-testes --vermelho c6edfe252eb20da14d82745164a86c484c57775c --modulos tests.test_forge_abrir_pr` · `vermelho: base=c6edfe252eb2 head=c1f81d6b5f00`; os 11 testes `H=ok · B=falha · prova (asserção)`; `contagem: prova (asserção)=11`.
-- `bin/forge-mutante tests/mutantes/v048-abrir-pr.json tests/mutantes/v048-abrir-pr-2.json` · `rev=c1f81d6b5f00`; M1 a M13 `morreu`. Um mutante por linha de guarda mudada no diff: conferido (corpo `-`, `cod` do rev-parse, `not ramo`, remoto igual, nome inteiro, retirada do token).
-
-- `python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_todo_repositorio_bare_recebe_a_configuracao_no_remoto` · FAIL: `test_forge_abrir_pr.py:22: setUp cria repositório bare sem remoto_sem_manutencao`.
-
-## Achados
-- A1 (bloqueante) tests/test_forge_abrir_pr.py:40 · O `git init --bare` do setUp não usa `remoto_sem_manutencao`; a guarda de ambiente de git derruba a suíte (parte 3/5 e bateria do CI; reproduzido local). Criar o bare pela regra de `test_ambiente_git`, com o ambiente do helper.
+- `python3 -m unittest tests.test_forge_abrir_pr tests.test_ambiente_git` · Ran 31 tests, OK.
+- `bin/forge-mutante --base c1f81d6b5f007e360057a026c95dd074a4c5109b tests/mutantes/v048-abrir-pr.json tests/mutantes/v048-abrir-pr-2.json` · `base=c1f81d6b5f00 rev=2cffc7e583f4`; M1 a M13 `morreu`.
+- Vermelho antes do verde: o delta não cria teste; a falha antes (c1f81d6b) e o verde depois (2cffc7e5) são os do `test_ambiente_git` acima. Os 11 testes do módulo seguem vermelhos na base, provados na volta 1.
