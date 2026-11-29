@@ -32,6 +32,26 @@ def carregar_forge_check():
     return modulo
 
 
+def selar(pedido, brief, rel=None, sha=None):
+    """Grava no fim do `## Histórico` do `pedido` a linha `brief selado` do `brief` (a do `brief selar`), com o sha256 dele ou `sha`."""
+    if not Path(brief).is_file():  # o anterior que não existe: a recusa é do forge-check
+        return
+    rel = rel or f"docs/briefs/{Path(brief).name}"
+    linha = f"- 2026-10-19 16:10: brief selado {rel} {sha or hashlib.sha256(Path(brief).read_bytes()).hexdigest()}\n"
+    texto = Path(pedido).read_text(encoding="utf-8")
+    if linha in texto:
+        return
+    if not texto.endswith("\n"):
+        texto += "\n"
+    inicio = texto.find("\n## Histórico\n")
+    if inicio < 0:
+        texto += f"\n## Histórico\n{linha}"
+    else:
+        fim = texto.find("\n## ", inicio + 1)
+        texto = texto + linha if fim < 0 else texto[:fim + 1] + linha + texto[fim + 1:]
+    Path(pedido).write_text(texto, encoding="utf-8")
+
+
 class Repositorio(unittest.TestCase):
     """Repositório com a `develop` e a branch `melhoria/x`; o pedido mora fora dele (a cópia principal do Jarvis)."""
     mostra_origem = False
@@ -850,6 +870,7 @@ class BriefDeVolta(Repositorio):
         self.commitar({f"docs/reviews/{nome}.md": self.REVIEW.format(c=self.c1[:7], p=p, corpo=self.ACHADOS if corpo is None else corpo)}, "parecer")
 
     def gerar(self, *extra, ref="melhoria/x", volta=None, pedido=None):
+        selar(pedido or self.pedido, self.repo / (volta or self.rel_anterior))  # BRIEF-VOLTA-CONTA-SEM-SELO: a volta parte de um selado
         args = ["brief", "gerar", "--pedido", pedido or self.pedido, "--destino", "forge:dev-exemplo",
                 "--volta", volta or self.rel_anterior, *extra]
         if ref:
@@ -1062,6 +1083,7 @@ class BriefDeVolta(Repositorio):
         linhas = [l for l in self.ANTERIOR.read_text(encoding="utf-8").split("\n") if not l.startswith("Branch:")]
         arq = self.repo / "docs" / "briefs" / nome
         arq.write_text(f"{linhas[0]}\n{cabeca}" + "\n".join(linhas[1:]), encoding="utf-8")
+        selar(self.pedido, arq)  # só o selado conta como volta (BRIEF-VOLTA-CONTA-SEM-SELO)
         return f"docs/briefs/{nome}"
 
     def volta_de(self, texto, rel, conteudo):
@@ -1072,6 +1094,7 @@ class BriefDeVolta(Repositorio):
     def test_volta_conta_o_item_e_nao_a_cadeia(self):  # G1.1 (review A1 e S1, segurança A2 e S5)
         rc, saida = self.gerar()
         (self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md").write_text(saida, encoding="utf-8")
+        selar(self.pedido, self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md")  # a volta selada é sucessora
         rc, recusa = self.gerar()  # o brief original de novo: outra "volta 1"
         self.assertEqual(rc, 1, recusa)
         self.assertIn("já tem volta", recusa)
