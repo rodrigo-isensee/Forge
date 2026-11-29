@@ -3,18 +3,18 @@ tipo: qa
 contrato: 1
 pedido: release-0.48.1
 branch: melhoria/marca-0.48.1
-commit: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b
+commit: aa35164c7daa9e182070876acd3a98c82c07a31b
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-11-28
+data: 2026-11-29
 ---
 # QA: release-0.48.1
 
-- ci: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b verde
+- ci: aa35164c7daa9e182070876acd3a98c82c07a31b verde
 
 Leva da 0.48.1 contra a main (`origin/main..0aa5d7f9`: 75 commits, 287 arquivos). Passada única, sem rodar a bateria inteira (R-QA, PARECER-LE-O-CI). O head do PR #989 (`0aa5d7f9`) é descendente do Revisar-sha `78bc9200`; o diff entre os dois é só `docs/qa/`, `docs/reviews/` e `docs/security/` (G3.7), e o CI abaixo é o do head.
 
@@ -38,3 +38,12 @@ Delta desde 78bc9200: o PR 987 (bin/forge-abrir-pr, v048 E14.159) mesclado na de
 - Fragmentos: changelog.d só com README.md; [Não publicado] vazio.
 - Contagem: a seção [0.48.1] tem 32 entradas (31 antes do 987, 32 depois); o brief diz 31. Divergência de contagem do brief, sem efeito no código nem no changelog.
 - CI do head d430ed4d (gh pr checks melhoria/marca-0.48.1): todos pass (bateria, bateria python 3.14, pareceres, passos, verificações longas, suítes 1 a 5 de 5, teto de pulados, catraca e conferência, instalação); os skipping são os de push na develop. Não rerrodei a suíte.
+
+## Revalidação no head aa35164c (E2.8, PR 994: anexo dos PRs 972, 993, 991, 990 e 978)
+`forge-check parecer delta` não resolve: o commit do parecer anterior (d430ed4d) não existe mais na cópia; o delta foi lido à mão em `origin/develop...HEAD` (6 arquivos: CHANGELOG.md e 5 fragmentos apagados). O CI é o do head aa35164c.
+- Cinco entradas: o diff do CHANGELOG.md bate, texto idêntico, com os cinco fragmentos apagados; Adicionado (993, 991), Alterado (972), Corrigido (990, 978), todas na seção [0.48.1].
+- Fragmentos: `bin/forge-changelog conferir-release` dá "ok: changelog.d/ sem fragmentos pendentes"; changelog.d só com README.md.
+- Fechado: [Não publicado] sem entrada nova; plugin.json fora do diff, segue 0.48.1.
+- Regras afrouxadas na descrição do PR 994: 972 (decisão do dono 28/11, B), 990 (R-CONFORMIDADE), 978 (rótulo afrouxa-regra); vão para a descrição do PR da main.
+- CI do head (gh pr checks 994): bateria, bateria (pareceres, passos, python 3.14, verificações longas), suítes 1 a 5 de 5, teto de pulados, catraca e conferência, instalação, árvore já provada: todos pass.
+- Só texto de changelog: sem código, sem mutante a declarar, sem teste novo. O job "release exige versão nova e changelog fechado" não está na lista de checks do PR (roda na develop); a prova local é o conferir-release acima.
