@@ -501,17 +501,33 @@ verificar_container() {
 # GIT-SEM-LAZY-FETCH-ANTIGO: a proteção da cópia (alias que baixaria objeto em clone parcial) depende de GIT_NO_LAZY_FETCH, que o
 # git antigo ignora em silêncio. Confere pelo comportamento, não pela versão (distro que fez backport também passa): num repositório
 # descartável com clone parcial, ler um blob ausente com a variável ligada tem de FALHAR; se o git buscar o objeto, ele a ignora.
+# Controle positivo: a mesma leitura SEM a variável tem de funcionar (a busca preguiçosa existe aqui); senão a falha não prova nada.
+# Isolada da config do usuário e do sistema (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, template vazio): hook, template ou insteadOf
+# dele não rodam. Retorno: 0 respeita; 1 ignora; 2 não deu para montar ou controlar a prova (mensagem com o passo em stderr).
 git_respeita_no_lazy_fetch() {
-  local d ok=1 blob
-  d="$(mktemp -d)" || return 1
-  if git init -q "$d/o" && git -C "$d/o" config uploadpack.allowFilter true && git -C "$d/o" config uploadpack.allowAnySHA1InWant true \
-     && echo x > "$d/o/f" && git -C "$d/o" add f && git -C "$d/o" -c user.name=forge -c user.email=forge@forge.invalid commit -q -m x \
-     && git -c protocol.file.allow=always clone -q --no-checkout --filter=blob:none "file://$d/o" "$d/c" 2>/dev/null; then
-    blob="$(git -C "$d/o" rev-parse HEAD:f)"
-    if GIT_NO_LAZY_FETCH=1 git -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then ok=1; else ok=0; fi
+  local d blob passo=""
+  local -a g=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.templateDir= -c protocol.file.allow=always)
+  d="$(mktemp -d)" || { echo "erro: não consegui montar a prova do GIT_NO_LAZY_FETCH (passo: mktemp; sem pasta temporária gravável)." >&2; return 2; }
+  if   ! "${g[@]}" init -q "$d/o" 2>/dev/null; then passo="git init"
+  elif ! "${g[@]}" -C "$d/o" config uploadpack.allowFilter true || ! "${g[@]}" -C "$d/o" config uploadpack.allowAnySHA1InWant true; then passo="git config"
+  elif ! { echo x > "$d/o/f" && "${g[@]}" -C "$d/o" add f; } 2>/dev/null; then passo="git add"
+  elif ! "${g[@]}" -C "$d/o" -c user.name=forge -c user.email=forge@forge.invalid commit -q -m x 2>/dev/null; then passo="git commit"
+  elif ! "${g[@]}" clone -q --no-checkout --filter=blob:none "file://$d/o" "$d/c" 2>/dev/null; then passo="git clone --filter=blob:none"
+  elif ! blob="$("${g[@]}" -C "$d/o" rev-parse HEAD:f 2>/dev/null)"; then passo="git rev-parse"
+  fi
+  if [ -n "$passo" ]; then
+    rm -rf "$d"
+    echo "erro: não consegui montar a prova do GIT_NO_LAZY_FETCH (passo que falhou: $passo). Isto não diz que o git é antigo; veja a mensagem do git e corrija o ambiente." >&2
+    return 2
+  fi
+  if GIT_NO_LAZY_FETCH=1 "${g[@]}" -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then rm -rf "$d"; return 1; fi
+  if ! "${g[@]}" -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then
+    rm -rf "$d"
+    echo "erro: não consegui controlar a prova do GIT_NO_LAZY_FETCH (a busca preguiçosa não funcionou nem sem a variável); sem isso a falha não prova que o git respeita a variável." >&2
+    return 2
   fi
   rm -rf "$d"
-  [ "$ok" = 0 ]
+  return 0
 }
 
 if [ "$verificar" = 1 ]; then
@@ -555,10 +571,14 @@ fi
 
 passo "Git com GIT_NO_LAZY_FETCH (proteção da cópia contra alias)"
 if tem git; then
-  if git_respeita_no_lazy_fetch; then
+  rc_lazy=0
+  git_respeita_no_lazy_fetch || rc_lazy=$?
+  if [ "$rc_lazy" = 0 ]; then
     echo "git $(git --version | command awk '{print $3}'): respeita GIT_NO_LAZY_FETCH."
-  else
+  elif [ "$rc_lazy" = 1 ]; then
     echo "erro: este git ($(git --version)) ignora GIT_NO_LAZY_FETCH, e a proteção da cópia contra alias depende dela. Atualize o git para 2.39.4, 2.43.4, 2.45.1 ou mais novo (ou uma versão do distro com o backport) e rode de novo: sudo apt-get install -y --only-upgrade git (ou o PPA git-core/ppa)." >&2
+    exit 1
+  else
     exit 1
   fi
 fi
