@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-abrir-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "--corpo - recusado: o gh não lê corpo que a catraca não viu",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.corpo == \"-\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_corpo_traco_e_recusado_sem_gh"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "fora de repositório sai 2 logo após o rev-parse",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if cod:\n        print(\"forge-abrir-pr: fora",
+      "para": "    if False:\n        print(\"forge-abrir-pr: fora",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_fora_de_repositorio_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "origin/<branch> diferente do HEAD (push pendente ou ausente) vira falta e barra o gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if cod == 0 and remoto == [head]:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_remoto_diferente_do_head_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o ls-remote vale só pelo nome inteiro da ref, não pelo fim",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if ln.split(\"\\t\")[-1] == nome]",
+      "para": "if ln.split(\"\\t\")[-1].endswith(nome)]",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_remoto_diferente_do_head_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a catraca roda sem GITHUB_TOKEN: nada de API",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    os.environ.pop(\"GITHUB_TOKEN\", None)",
+      "para": "    pass",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_catraca_roda_sem_github_token"
+      ]
+    }
+  ]
+}
