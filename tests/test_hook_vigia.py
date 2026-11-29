@@ -112,6 +112,7 @@ class MarcaDoProprioPr(unittest.TestCase):
     def test_marca_vale_para_o_pr_logo_antes(self):
         self.assertEqual(vigia.prs_dispensados("| X | #988 espera o conserto do #1011 |"), {988})
         self.assertEqual(vigia.prs_dispensados("| X | revisar #1011 depois do #988 |"), {1011})
+        self.assertEqual(vigia.prs_dispensados("| X | revisar #1011, #988 espera o conserto |"), {988})
 
     def test_mesclado_negado_nao_dispensa(self):
         self.assertEqual(vigia.prs_dispensados("| X | PR aberto: #1020 (rascunho), ainda não mesclado |"), set())
