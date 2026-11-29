@@ -310,6 +310,7 @@ class FilaPesada(Maquina):
 
     def test_vez_com_desde_no_futuro_nao_ocupa(self):
         """Segurança A2 (sonda S2): a vez forjada com `desde` adiante nunca venceria."""
+        self.medida(40.0, 32.0)  # só a vez que não conta deixa passar
         self.gravar("pesado.json", dict([self.vez("x", time.time() + 9e6), self.vez("z", time.time() + 9e6)]))
         self.assertEqual(self.pedir(self.projeto("y"), "b", nucleos=12).returncode, 0)
 
