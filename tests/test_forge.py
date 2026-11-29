@@ -2554,8 +2554,11 @@ class JarvisForgeVigente(unittest.TestCase):
             "claude": 'exit 0',
             "tmux": 'exit 0',
             # REINICIO-SEM-ENVIO: responde pela cópia (-C): só a STUB_COPIA tem commit fora, sujeira ou branch
-            "git": ('case "$*" in\n'
-                    '  "-C ${STUB_COPIA:-/nenhuma} status --porcelain -uno") printf "%s" "${STUB_COPIA_SUJO:-}" ;;\n'
+            # STUB_GIT_REAL: o git de verdade responde pela STUB_COPIA (o caso de abuso da config local)
+            "git": ('[ -n "${STUB_GIT_REAL:-}" ] && [ "$1 $2" = "-C ${STUB_COPIA:-/nenhuma}" ] && exec "$STUB_GIT_REAL" "$@"\n'
+                    'case "$*" in\n'
+                    '  "-C ${STUB_COPIA:-/nenhuma} config --includes --name-only --get-regexp "*) printf "%s" "${STUB_COPIA_CONFIG:-}" ;;\n'
+                    '  "-C ${STUB_COPIA:-/nenhuma} -c core.fsmonitor=false status --porcelain -uno") printf "%s" "${STUB_COPIA_SUJO:-}" ;;\n'
                     '  "-C ${STUB_COPIA:-/nenhuma} rev-list --count HEAD --not --remotes") echo "${STUB_COPIA_FORA:-0}" ;;\n'
                     '  "-C ${STUB_COPIA:-/nenhuma} symbolic-ref --short HEAD") echo "${STUB_COPIA_BRANCH:-}" ;;\n'
                     '  *"worktree list --porcelain"*) printf "%s" "${STUB_WORKTREES:-}" ;;\n'
@@ -2878,6 +2881,100 @@ class JarvisForgeVigente(unittest.TestCase):
                        STUB_WORKTREES=f"worktree {sumiu}\nHEAD abc\nbranch refs/heads/melhoria/v048-x\nprunable x\n")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(self.abriu())
+
+    def repo_real(self, pasta, branch, marca):
+        """REINICIO-SEM-ENVIO (caso de abuso): repositório de verdade, descartável no TMPDIR, com um commit na `branch` e a
+        config local que o agente no sandbox pode gravar: core.fsmonitor que cria a `marca`."""
+        git = shutil.which("git")
+        pasta.mkdir(parents=True, exist_ok=True)
+        for args in (["init", "-q", "-b", branch], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q",
+                                                    "--allow-empty", "-m", "x"]):
+            subprocess.run([git, "-C", str(pasta), *args], env=self.env, check=True, capture_output=True)
+        (pasta / "a.txt").write_text("a\n", encoding="utf-8")
+        for args in (["add", "a.txt"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a"],
+                     ["config", "core.fsmonitor", f"touch {marca}; false"]):
+            subprocess.run([git, "-C", str(pasta), *args], env=self.env, check=True, capture_output=True)
+        return git
+
+    def test_clone_com_config_que_roda_comando_recusa_sem_rodar(self):
+        """Segurança A1: core.fsmonitor ou filter.*.clean na config local do clone: recusa citando a cópia, sem status."""
+        for chave, valor in (("core.fsmonitor", None), ("filter.x.clean", "touch {marca}")):
+            with self.subTest(chave=chave):
+                self.registro.unlink(missing_ok=True)
+                clone = self.registrar_agente()
+                shutil.rmtree(clone)
+                marca = Path(self._tmp.name) / f"MARCA-{chave}"
+                git = self.repo_real(clone, "melhoria/v048-x", marca)
+                if valor:
+                    subprocess.run([git, "-C", str(clone), "config", "--unset", "core.fsmonitor"], env=self.env, check=True)
+                    subprocess.run([git, "-C", str(clone), "config", chave, valor.format(marca=marca)], env=self.env,
+                                   check=True)
+                    (clone / ".gitattributes").write_text("* filter=x\n", encoding="utf-8")
+                    (clone / "a.txt").write_text("b\n", encoding="utf-8")
+                r = self.rodar("--sem-tmux", STUB_COPIA=str(clone), STUB_GIT_REAL=git)
+                self.assertFalse(marca.exists(), "a config local do clone rodou comando fora do sandbox")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                linhas = [l for l in r.stderr.splitlines() if f"recusado: {clone} " in l]
+                self.assertEqual(len(linhas), 1, r.stderr)
+                self.assertIn("config local com comando", linhas[0])
+                self.assertFalse(self.abriu())
+
+    def test_forge_com_fsmonitor_nao_roda_o_comando_no_status(self):
+        """O ~/Forge (config protegida) não passa pela recusa da config, mas o status leva -c core.fsmonitor=false."""
+        forge = self.home / "Forge"
+        marca = Path(self._tmp.name) / "MARCA-forge"
+        git = self.repo_real(forge, "develop", marca)
+        subprocess.run([git, "-C", str(forge), "remote", "add", "origin", "https://exemplo.invalido/F.git"], env=self.env,
+                       check=True)
+        subprocess.run([git, "-C", str(forge), "update-ref", "refs/remotes/origin/develop", "HEAD"], env=self.env, check=True)
+        (forge / "a.txt").write_text("b\n", encoding="utf-8")
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(forge), STUB_GIT_REAL=git)
+        self.assertFalse(marca.exists(), "o status rodou o core.fsmonitor")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn(f"recusado: {forge} (sujo)", r.stderr)
+        self.assertNotIn("config local com comando", r.stderr)
+
+    def test_commit_local_em_branch_protegida_nao_sugere_envio(self):
+        """Review A1: em develop, homolog ou main o envio é recusado; a mensagem manda conferir e levar a uma branch de trabalho."""
+        for branch in ("develop", "homolog", "main"):
+            with self.subTest(branch=branch):
+                r = self.rodar("--sem-tmux", STUB_COPIA=str(self.home / "Forge"), STUB_COPIA_BRANCH=branch, STUB_COPIA_FORA="1")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertNotIn("push origin", r.stderr)
+                self.assertIn(f"em {branch}, que não recebe envio", r.stderr)
+                self.assertIn(f"'git -C {self.home}/Forge switch --no-track -c melhoria/<nome>'", r.stderr)
+
+    def test_comando_sugerido_cita_caminho_e_branch_para_o_shell(self):
+        """Segurança A2: caminho com espaço e branch com ; saem com printf %q no comando sugerido."""
+        branch = "melhoria/v048-x;id"
+        self.registrar_agente(branch=branch)
+        wt = Path(self._tmp.name) / "w x"
+        wt.mkdir()
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(wt), STUB_COPIA_BRANCH=branch, STUB_COPIA_FORA="1",
+                       STUB_WORKTREES=f"worktree {wt}\nHEAD abc\nbranch refs/heads/{branch}\n")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        qwt = str(wt).replace(" ", "\\ ")
+        self.assertIn(f"envie com 'git -C {qwt} push origin melhoria/v048-x\\;id'", r.stderr)
+
+    def test_avisa_quando_nao_le_o_agentes_json(self):
+        """Review A2: sem hooks/agentes.py na vigente (o --dev pode nem ter vigente), uma linha de aviso; sem agentes.json, nada."""
+        r = self.rodar("--sem-tmux", "--dev")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len([l for l in r.stderr.splitlines() if "não li o agentes.json" in l]), 1, r.stderr)
+        for retorno in ("None", None):
+            with self.subTest(retorno=retorno):
+                self.registro.unlink(missing_ok=True)
+                self.registrar_agente()
+                estado = Path(self._tmp.name) / "agentes.json"
+                if retorno:
+                    (self.vigente / "hooks/agentes.py").write_text(f"def arquivo_de_estado(raiz):\n    return {retorno}\n",
+                                                                   encoding="utf-8")
+                else:
+                    estado.unlink()
+                r = self.rodar("--sem-tmux")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn("não li o agentes.json", r.stderr)
+                self.assertTrue(self.abriu())
 
     def test_dev_atravessa_o_tmux(self):
         r = self.rodar("--dev")

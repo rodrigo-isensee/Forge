@@ -206,7 +206,7 @@ consultar_fontes() {
 }
 # REINICIO-SEM-ENVIO (O6-VIGIA-CI-POR-PR): as cópias conferidas antes de abrir: o ~/Forge e as das branches que o agentes.json
 # registrou nas últimas 24 h (worktree do ~/Forge ou clone em ~/.forge-contrib com o nome de forge-copia); varrer todas
-# recusaria sempre (resto de squash antigo). O estado ilegível deixa só o ~/Forge.
+# recusaria sempre (resto de squash antigo). Sem agentes.json, só o ~/Forge; leitura que falha também, com uma linha de aviso.
 copias_a_conferir() {
   echo "$HOME/Forge"
   timeout 20 python3 -I -c 'import glob, json, subprocess, sys, time
@@ -214,7 +214,10 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1] + "/hooks")
 import agentes
 forge, contrib = Path(sys.argv[2]), Path(sys.argv[3])
-estado = json.loads(Path(agentes.arquivo_de_estado(forge)).read_text(encoding="utf-8"))
+arquivo = agentes.arquivo_de_estado(forge)
+if arquivo is None or not Path(arquivo).exists():
+    sys.exit(0)
+estado = json.loads(Path(arquivo).read_text(encoding="utf-8"))
 agora = time.time()
 branches = {b for a in estado.get("agentes") or [] if isinstance(a, dict) and isinstance(a.get("desde"), (int, float))
             and agora - a["desde"] < 86400 for b in a.get("branches") or [] if isinstance(b, str)}
@@ -231,23 +234,40 @@ for b in sorted(branches):
     nome = glob.escape(b.split("/", 1)[-1].replace("/", "-"))
     for d in sorted(glob.glob(f"{contrib}/wt/{nome}*") + glob.glob(f"{contrib}/.forge/wt/{nome}*")):
         if git("-C", d, "symbolic-ref", "--short", "HEAD").strip() == b:
-            print(d)' "$vigente" "$HOME/Forge" "$HOME/.forge-contrib" 2>/dev/null || true
+            print(d)' "$vigente" "$HOME/Forge" "$HOME/.forge-contrib" 2>/dev/null ||
+    echo "jarvis-forge: aviso: não li o agentes.json pela cópia vigente; conferi só o ~/Forge e as cópias já listadas" >&2
 }
 # Commit fora do remoto ou mudança rastreada em qualquer cópia: recusa abrir (decisão do Jarvis pela ordem do dono, sem opção
 # de abrir mesmo assim), com uma linha por cópia e o comando para enviar ou conferir. Pasta que sumiu ou git que falha: não conta.
+# O script roda fora do sandbox e a config local das cópias de agente é gravável por eles: cópia com config que roda comando
+# no status (core.fsmonitor, filter.*) é recusada sem rodar o status; o status ainda leva -c core.fsmonitor=false. Caminho e
+# branch saem com printf %q, para o comando sugerido não executar nada a mais se colado.
 recusar_se_nao_enviado() {
-  local d fora sujo achou=0
+  local d qd b fora sujo log achou=0
   while IFS= read -r d; do
     [ -d "$d" ] || continue
+    qd="$(printf %q "$d")"
+    if [ "$d" != "$HOME/Forge" ] &&
+      [ -n "$(git -C "$d" config --includes --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null || true)" ]; then
+      achou=1
+      echo "jarvis-forge: recusado: $qd (config local com comando: core.fsmonitor ou filter); confira à mão com 'git -C $qd config --local --list --show-origin'" >&2
+      continue
+    fi
     fora="$(git -C "$d" rev-list --count HEAD --not --remotes 2>/dev/null || true)"
-    sujo="$(git -C "$d" status --porcelain -uno 2>/dev/null || true)"
+    sujo="$(git -C "$d" -c core.fsmonitor=false status --porcelain -uno 2>/dev/null || true)"
     if [[ "$fora" =~ ^[0-9]+$ ]] && [ "$fora" -gt 0 ]; then
       achou=1
-      echo "jarvis-forge: recusado: $d ($fora commits fora do remoto); envie com 'git -C $d push origin $(git -C "$d" symbolic-ref --short HEAD 2>/dev/null || echo '<branch>')' ou confira com 'git -C $d log --oneline HEAD --not --remotes'" >&2
+      b="$(git -C "$d" symbolic-ref --short HEAD 2>/dev/null || true)"
+      log="git -C $qd log --oneline HEAD --not --remotes"
+      case "$b" in
+        develop|homolog|main|"")  # o envio direto é recusado (R-FLUXO): só conferir e levar a uma branch de trabalho
+          echo "jarvis-forge: recusado: $qd ($fora commits fora do remoto em ${b:-HEAD solto}, que não recebe envio); confira com '$log' e leve os commits para uma branch de trabalho ('git -C $qd switch --no-track -c melhoria/<nome>')" >&2 ;;
+        *) echo "jarvis-forge: recusado: $qd ($fora commits fora do remoto); envie com 'git -C $qd push origin $(printf %q "$b")' ou confira com '$log'" >&2 ;;
+      esac
     fi
     if [ -n "$sujo" ]; then
       achou=1
-      echo "jarvis-forge: recusado: $d (sujo); confira com 'git -C $d status' e commite e envie, ou descarte" >&2
+      echo "jarvis-forge: recusado: $qd (sujo); confira com 'git -C $qd status' e commite e envie, ou descarte" >&2
     fi
   done < <(copias_a_conferir | awk '!visto[$0]++')
   if [ "$achou" = 1 ]; then

@@ -47,6 +47,36 @@
       "de": "return r.stdout if r.returncode == 0 else \"\"",
       "para": "return r.stdout",
       "equivalente": "git que falha em worktree list ou symbolic-ref não escreve no stdout (o erro vai ao stderr), e a linha vazia não casa com a branch nem com o prefixo worktree"
+    },
+    {
+      "id": "M14",
+      "guarda": "REINICIO-SEM-ENVIO: o ~/Forge (config protegida) não passa pela recusa da config",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$d\" != \"$HOME/Forge\" ] &&",
+      "para": "if [ \"$d\" != \"/nenhuma\" ] &&",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_forge_com_fsmonitor_nao_roda_o_comando_no_status"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "REINICIO-SEM-ENVIO: cópia com config que roda comando é recusada",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "--get-regexp '^(core\\.fsmonitor|filter\\..*\\.(clean|smudge|process))$' 2>/dev/null || true)\" ]; then",
+      "para": "--get-regexp '^(core\\.fsmonitor|filter\\..*\\.(clean|smudge|process))$' 2>/dev/null || true)\" ] && false; then",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_clone_com_config_que_roda_comando_recusa_sem_rodar"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "REINICIO-SEM-ENVIO: cópia recusada pela config não roda o status nem o rev-list",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "--show-origin'\" >&2\n      continue\n",
+      "para": "--show-origin'\" >&2\n",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_clone_com_config_que_roda_comando_recusa_sem_rodar"
+      ]
     }
   ]
 }
