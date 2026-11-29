@@ -39,7 +39,7 @@
       "de": "and vez_viva(trava, agora, min(hook.expira_s(), TRAVA_S))",
       "para": "and vez_viva(trava, agora, 0)",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_maquina_sem_folga_diz_a_pasta_da_maquina_e_os_projetos"
+        "tests.test_maquina.FilaPesada.test_maquina_cheia_diz_a_pasta_da_maquina_e_os_projetos"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "    if not tem_folga(hook, uso, agora):\n        nomes",
       "para": "    if False:\n        nomes",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_maquina_sem_folga_diz_a_pasta_da_maquina_e_os_projetos"
+        "tests.test_maquina.FilaPesada.test_maquina_cheia_diz_a_pasta_da_maquina_e_os_projetos"
       ]
     },
     {

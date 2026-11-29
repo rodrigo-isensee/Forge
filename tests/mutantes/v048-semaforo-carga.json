@@ -36,10 +36,10 @@
       "id": "M5",
       "guarda": "O7 PR2: sem vez viva de outro projeto admite sem medir",
       "arquivo": "hooks/pesado.py",
-      "de": "    if not outras:\n        return True\n    vezes",
-      "para": "    if not outras:\n        return False\n    vezes",
+      "de": "    if not outras:",
+      "para": "    if outras:",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_carga_baixar"
+        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_vaga_da_maquina"
       ]
     },
     {

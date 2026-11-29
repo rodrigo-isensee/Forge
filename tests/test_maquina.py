@@ -277,7 +277,7 @@ class FilaPesada(Maquina):
         self.medida(0.1, 32.0)  # a carga baixa
         self.assertEqual(proc.wait(timeout=20), 0, proc.stderr.read())
 
-    def test_maquina_sem_folga_diz_a_pasta_da_maquina_e_os_projetos(self):
+    def test_maquina_cheia_diz_a_pasta_da_maquina_e_os_projetos(self):
         self.medida(40.0, 32.0)
         self.gravar("pesado.json", dict([self.vez("x"), self.vez("z")]))
         r = self.pedir(self.projeto("y"), "b", nucleos=12)
@@ -319,7 +319,7 @@ class FilaPesada(Maquina):
             with self.subTest(nucleos=nucleos), mock.patch.object(pesado.os, "cpu_count", return_value=nucleos):
                 self.assertEqual(pesado.vagas(), vagas)
 
-    def test_bateria_de_outro_projeto_espera_a_carga_baixar(self):
+    def test_bateria_de_outro_projeto_espera_a_vaga_da_maquina(self):
         self.medida(40.0, 32.0)
         cheios = [self.projeto("p0")]
         self.assertEqual(self.pedir(cheios[0], "a0").returncode, 0, "sem vez viva a máquina admite")

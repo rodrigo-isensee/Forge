@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "O7: memoria exige o piso mais a folga de 4 GB",
       "arquivo": "hooks/pesado.py",
-      "de": "memoria >= agentes.PISO_GB_PADRAO + FOLGA_GB",
-      "para": "memoria >= agentes.PISO_GB_PADRAO",
+      "de": "memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso) + FOLGA_GB",
+      "para": "memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso)",
       "testes": [
         "tests.test_pesado_livre.Livre.test_memoria_no_piso_mais_folga_admite_e_abaixo_espera"
       ]

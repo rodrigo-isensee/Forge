@@ -59,7 +59,7 @@
       "de": "{**vezes, chave: trava} if trava else vezes)",
       "para": "{**vezes, chave: trava} if not trava else vezes)",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_carga_baixar"
+        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_vaga_da_maquina"
       ]
     },
     {

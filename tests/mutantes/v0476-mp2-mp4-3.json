@@ -19,7 +19,7 @@
       "de": "        if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \\\n                and frente_parada(fila_viva(",
       "para": "        if not ocupada(hook, trava, uso, agora) \\\n                and frente_parada(fila_viva(",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_carga_baixar"
+        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_vaga_da_maquina"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "and tem_folga(hook, uso, agora) \\\n                        and frente_parada(vivas, agora, senha):",
       "para": "\\\n                        and frente_parada(vivas, agora, senha):",
       "testes": [
-        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_carga_baixar"
+        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_vaga_da_maquina"
       ]
     },
     {
