@@ -90,7 +90,11 @@ class CorpoDoArquivo(unittest.TestCase):
 
     def test_pasta_e_fifo_nao_liberam(self):
         os.mkdir(Path(self.raiz, "pasta"))
-        self.assertEqual(parecer.corpo_do_arquivo(self.raiz, self.raiz, "pasta"), "")
+        try:
+            pasta = parecer.corpo_do_arquivo(self.raiz, self.raiz, "pasta")
+        except OSError as falha:  # ler a pasta levanta erro: vira afirmação, não erro do teste (A4 do review)
+            pasta = repr(falha)
+        self.assertEqual(pasta, "")
         if not hasattr(os, "mkfifo"):
             self.skipTest("sem FIFO nesta plataforma")
         fifo = Path(self.raiz, "fifo")
