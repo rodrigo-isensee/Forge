@@ -3,29 +3,31 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-faixa-forge-testes
-commit: 7b2b563bcda696855d6f79e1c12d3af963a07fee
-parecer: reprovado
+commit: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048, faixa bin/forge-testes (PR 1012, 1.ª rodada, E14.368)
+# Review: v048, faixa bin/forge-testes (PR 1012, 2.ª rodada, E14.386)
 
-Escopo: AFETADOS-LOCAIS (E14.341). O módulo de teste que vem no diff passa a rodar o próprio plano (ele, o fecho de importação, JUNTO_DO_MODULO, quem cita o caminho dele e quem varre tests/), e o módulo apagado segue na suíte completa. 36 linhas de código, um comportamento só, abaixo do teto H1.
+Escopo: AFETADOS-LOCAIS (E14.341), volta 1 (E14.375). A 1.ª rodada (E14.368, no 7b2b563b) reprovou com A1 (CI vermelho em test_afetados_catraca_custo) e A2 (quem roda o módulo de teste pelo nome pontuado ficava fora do plano). Esta rodada lê só o delta.
+
+Delta lido: `forge-check parecer delta docs/reviews/v048-faixa-forge-testes.md`, intervalo `7b2b563b..e75d6d3f`, commits 4d9f9527 e e75d6d3f. Arquivos: `bin/forge-testes` 436-445 (`citam_o_nome` e `cita_o_nome`, 9 linhas de código, abaixo do teto H1), `tests/test_afetados_catraca_custo.py`:121, `tests/test_forge_testes.py` 56-62, `tests/test_testes_tocados.py` 948-961 e M7 e M8 em `tests/mutantes/v048-faixa-forge-testes.json`. O resto da branch já foi lido no 7b2b563b.
 
 ## Achados
-- A1 (bloqueante) tests/test_afetados_catraca_custo.py:121 · CI vermelho no head: o tests/test_forge_testes.py novo entra pela convenção no plano de bin/forge-testes, e o teste ainda espera {"test_testes_tocados"}. Realinhe a expectativa no mesmo PR; o teste falha também localmente.
-- A2 (bloqueante) bin/forge-testes:435 · o plano deixa de fora quem roda o módulo pelo nome pontuado: test_fechar_tmp roda "test_fechar_pr_numero.PrPorNumero..." num subprocesso e não entra no plano de tests/test_fechar_pr_numero.py. Cite também o nome do módulo seguido de "." e escreva o teste do ramo.
+- A1 (recomendado) bin/forge-testes:445 · o regex lê comentário e docstring, e o ponto final de uma frase conta como nome pontuado: a docstring "do test_pesos_teto." (tests/test_hooks.py:750) põe o test_hooks (195 s) no plano do test_pesos_teto (0,2 s). Exigir `\.[A-Z]` depois do nome, como o teste da MapaCobre já faz, tira esse caso.
 
 ## Sondas
-- S1 · tests/test_afetados_catraca_custo.py, LimiteLocal.test_testes_do_arquivo_mudado, no 7b2b563b (CI, run 46259557548, parte 5/5, e local) · espera: OK · obtido: FAIL, sobra 'test_forge_testes'
-- S2 · planejar(["tests/test_fechar_pr_numero.py"]) no 7b2b563b · espera: test_fechar_tmp no plano · obtido: dirigido com 12 módulos, sem test_fechar_tmp
-- S3 · renomear PrPorNumero.test_saida_do_create_sem_numero_para_com_a_mensagem_do_pr_criado numa cópia e rodar tests.test_fechar_tmp · espera: OK, se não depende dele · obtido: FAILED (failures=1); no 7b2b563b sem a troca: OK
+- S1 · planejar(["tests/test_fechar_pr_numero.py"]) no e75d6d3f · espera: test_fechar_tmp no plano · obtido: dirigido, 13 módulos, com test_fechar_tmp (A2 da 1.ª rodada resolvido)
+- S2 · cita_o_nome de cada módulo de tests/ contra os textos dos outros, no e75d6d3f · espera: só dependência de verdade · obtido: 138 arestas, quase todas redundantes (varredura de tests/ ou import); com custo, só test_hooks no plano do test_pesos_teto (A1)
 
 ## Verificação
-- ci: 7b2b563bcda696855d6f79e1c12d3af963a07fee vermelho (run 46259557548: `suíte (python 3.12, parte 5/5)` falhou em test_afetados_catraca_custo, ver A1). O descendente 2575007b só traz o parecer de segurança, então o CI dele vai dar o mesmo resultado.
-- Mutantes declarados, rodados com `bin/forge-mutante --processos 1`: v048-faixa-forge-testes M1 a M6 morreram; v047-mapa-testes M1 morreu por erro do teste, como já morria na base (`achado[1]` com `achado` None); v047-mapa-testes-2 M10 morreu. O realinhamento das duas specs antigas não esconde mutante vivo.
-- Testes do diff rodados localmente: `tests.test_forge_testes`, `tests.test_testes_tocados.Mapa`, `MapaCobreImportacaoEVarredura` e `Execucao.test_arquivo_novo_nao_versionado_conta`: 28 testes, OK.
-- Sonda ampla: procurei os módulos de tests/ que citam o nome de outro módulo e não estão no plano dele. Quase todos são comentários ou nomes de módulos de brinquedo em repositórios falsos. A única dependência de verdade é a do A2.
+- ci: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4 verde (`gh pr checks 1012`, runs 46263657303 e 46263657243, headSha e75d6d3f, conclusion success; as 5 partes da suíte passaram, inclusive a 5/5, que antes falhava pelo A1).
+- A1 da 1.ª rodada: test_afetados_catraca_custo.py:121 agora espera {"test_testes_tocados", "test_forge_testes"}; o LimiteLocal passa localmente e no CI.
+- A2 da 1.ª rodada: `cita_o_nome` casa o nome seguido de ponto (sem `.py`) ou entre aspas, como palavra inteira. O teste de brinquedo cobre test_ab, o_test_a, test_a_b e test_a.py, que não casam, e tests.test_a, que casa. O teste real da MapaCobre afirma um mínimo (`rodados >= 1`, o LACOS do test_fechar_tmp).
+- Mutantes rodados com `bin/forge-mutante --processos 1 --ids M7,M8`: M7 morreu (bin/forge-testes:436) e M8 também (bin/forge-testes:445). `--cobertura --base 7b2b563b`: as duas linhas de guarda novas estão cobertas por M7 e M8.
+- Testes do diff rodados localmente: `tests.test_forge_testes`, `tests.test_testes_tocados.MapaCobreImportacaoEVarredura` e `tests.test_afetados_catraca_custo.LimiteLocal`: 14 testes, OK.
+- Entregar da volta (E14.375): os commits 4d9f9527 e e75d6d3f cobrem os dois itens.
 
 ## Parecer
-Reprovado. A estrutura está boa: o `fecho_de_importacao` sai do `quem_importa` sem duplicar código, a guarda do apagado e do módulo fora de pacote tem teste do ramo de falha, e há um mutante por guarda nova. Os dois testes renomeados de tests/test_testes_tocados.py trocam a opção C da M8 pela ordem do dono de 27/11; o rótulo é do dono (R-CONFORMIDADE). Faltam duas coisas. A1: o CI do head está vermelho, e o realinhamento de test_afetados_catraca_custo.py:121 basta. A2: o plano não cumpre o critério de levar quem depende do módulo de teste mudado, porque a citação pelo nome pontuado (execução por `python -m unittest <módulo>.<Classe>`) fica de fora. A correção é uma agulha a mais no `citam`, com um teste de brinquedo e um mutante. Na volta, revalido só o delta.
+Aprovado. Os dois bloqueantes da 1.ª rodada foram resolvidos no delta, com teste de comportamento e um mutante por guarda, e o CI do head está verde. O A1 desta rodada é recomendado porque incluir módulo a mais no plano não esconde defeito, só custa tempo local. Ele vira cartão depois do merge.
