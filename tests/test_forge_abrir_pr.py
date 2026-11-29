@@ -98,8 +98,10 @@ class AbrirPr(unittest.TestCase):
     def test_remoto_diferente_do_head_sai_1_sem_gh(self):
         self.salvar("if x > 9:")
         self.git("push", "-q", "origin", "melhoria/x:refs/heads/a/refs/heads/melhoria/x")  # o ls-remote casa pelo fim
-        casos = {"push pendente": lambda: self.git("commit", "-q", "--allow-empty", "-m", "novo"),
-                 "branch ausente no origin": lambda: self.git("push", "-q", "origin", "--delete", "melhoria/x")}
+        casos = {"ausente no origin, só a ref que termina igual e aponta o HEAD":
+                 lambda: self.git("push", "-q", "origin", "--delete", "melhoria/x"),
+                 "push pendente": lambda: (self.git("push", "-q", "origin", "melhoria/x"),
+                                           self.git("commit", "-q", "--allow-empty", "-m", "novo"))}
         for nome, preparar in casos.items():
             with self.subTest(nome):
                 preparar()
