@@ -96,8 +96,8 @@
       "id": "I70",
       "guarda": "bin/forge-check:7978 not NAO_TOCAR.search(l) (negada)",
       "arquivo": "bin/forge-check",
-      "de": "    corpo = [l for nome, linhas in secoes.items() for l in linhas if not NAO_TOCAR.search(l)]",
-      "para": "    corpo = [l for nome, linhas in secoes.items() for l in linhas if not (not NAO_TOCAR.search(l))]",
+      "de": "for linhas in secoes.values() for l in linhas if not NAO_TOCAR.search(l)]",
+      "para": "for linhas in secoes.values() for l in linhas if not (not NAO_TOCAR.search(l))]",
       "testes": [
         "tests.test_t1_codigo_sem_teste",
         "tests.test_aq5_parecer_novo",

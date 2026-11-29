@@ -229,8 +229,18 @@ if _pasta:
 # C3 volta 1 (v0481 E45.88, a escolha CONFERENCIA-DOIS-PEDIDOS numa função só, A2 do review): 6089793 -> 6089985 (+192,
 # 2 passos por chamada do `pedido_da_conferencia`; total sobre 5897219: +19506 passos, 0,331%). Decisão do time, abaixo
 # de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "C3 volta 1".
+# SEG-GIT-NEUTRO-UNICO (v048 E14.184, a leitura das chaves de filtro no `git()` do forge-check): 6089985 -> 6090571 (+586,
+# medido sobre a develop em 62d6f42f; a volta 1 tira o laço por chave, que somava no CI os 4 `filter.lfs.*` da config do
+# sistema do runner; total sobre 5897219: +20092 passos, 0,341%). Decisão do time, abaixo de 0,5% no total; prova em
+# tests/provas/v0479-corpus-custo.md, "SEG-GIT-NEUTRO-UNICO".
+# MERGE-SO-MERGE-COMMIT-NA-DEVELOP (v048 E14.306, a leitura do método do `gh pr merge` no hook `parecer`): 6090571 ->
+# 6092831 (+2260, medido sobre a develop em 31ddb406; total sobre 5897219: +22352 passos, 0,379%). Decisão do time,
+# abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "MERGE-SO-MERGE-COMMIT-NA-DEVELOP".
+# SELO-EJ34-SONDA (v048 E14.418, as linhas de achado e de sonda conferidas nas checagens do selo do bin/forge-check):
+# 6092831 -> 6094490 (+1659, medido sobre a develop em 87b03dc7; total sobre 5897219: +24011 passos, 0,407%). Decisão
+# do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "SELO-EJ34-SONDA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6089985}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6094490}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

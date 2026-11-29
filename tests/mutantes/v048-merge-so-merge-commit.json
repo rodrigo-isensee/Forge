@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E14306-M1",
+      "guarda": "o -- encerra a leitura das opções",
+      "arquivo": "hooks/parecer.py",
+      "de": "while j < len(args) and args[j] != \"--\":",
+      "para": "while j < len(args):",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_valor_de_opcao_e_depois_do_traco_duplo_nao_sao_metodo"
+      ]
+    },
+    {
+      "id": "E14306-M2",
+      "guarda": "o valor de opção valorada não é método",
+      "arquivo": "hooks/parecer.py",
+      "de": "        if a in MERGE_PR_COM_VALOR:\n            j += 1",
+      "para": "        if False:\n            j += 1",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_valor_de_opcao_e_depois_do_traco_duplo_nao_sao_metodo"
+      ]
+    },
+    {
+      "id": "E14306-M3",
+      "guarda": "opção longa lida pelo nome, não letra a letra",
+      "arquivo": "hooks/parecer.py",
+      "de": "        elif a.startswith(\"--\"):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_merge_commit_passa_sem_aviso"
+      ]
+    },
+    {
+      "id": "E14306-M4",
+      "guarda": "--squash=false não conta como squash",
+      "arquivo": "hooks/parecer.py",
+      "de": "if nome in METODOS_DO_MERGE and (not igual or valor.lower() in VERDADE):",
+      "para": "if nome in METODOS_DO_MERGE:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_merge_commit_passa_sem_aviso"
+      ]
+    },
+    {
+      "id": "E14306-M5",
+      "guarda": "grupo de opções curtas lido",
+      "arquivo": "hooks/parecer.py",
+      "de": "        elif a.startswith(\"-\"):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_e_rebase_na_develop_recusam_com_o_comando_certo"
+      ]
+    },
+    {
+      "id": "E14306-M6",
+      "guarda": "letra de método no grupo conta",
+      "arquivo": "hooks/parecer.py",
+      "de": "if f\"-{letra}\" in METODOS_DO_MERGE:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_e_rebase_na_develop_recusam_com_o_comando_certo"
+      ]
+    },
+    {
+      "id": "E14306-M7",
+      "guarda": "o resto do grupo depois da letra valorada é valor",
+      "arquivo": "hooks/parecer.py",
+      "de": "if f\"-{letra}\" in MERGE_PR_COM_VALOR:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_valor_de_opcao_e_depois_do_traco_duplo_nao_sao_metodo"
+      ]
+    },
+    {
+      "id": "E14306-M8",
+      "guarda": "base fora da develop e da homolog não confere o método",
+      "arquivo": "hooks/parecer.py",
+      "de": "if base not in BASES_SO_MERGE_COMMIT:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_base_fora_da_develop_e_da_homolog_nao_confere_o_metodo"
+      ]
+    }
+  ]
+}

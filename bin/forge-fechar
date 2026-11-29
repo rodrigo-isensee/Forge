@@ -13,7 +13,8 @@
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
 # falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); (7) limpeza.
 # FECHAR-SEM-AUTO-MERGE (decisão do dono de 21/11): o merge é sempre direto, pelo script, preso ao head conferido
-# (`gh pr merge <branch> --squash --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# (`gh pr merge <branch> --merge --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# FECHAR-MERGE-COMMIT (decisão do dono de 29/11, R-FLUXO e ADR 0012): develop e homolog só por merge commit, nunca por squash.
 # --armar: recusado (código 1, sem nada feito): o merge automático é proibido pelo dono; rode sem ele, que o script espera os checks e mescla.
 # FECHAR-NUNCA-AUTO (decisão do dono de 24/11): antes de tudo (também --dry-run e --limpar), busca a origin/develop e recusa (código 1, nada feito)
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
@@ -220,7 +221,7 @@ if [ -n "$raiz_proj" ] && [ -f "$raiz_proj/CLAUDE.md" ]; then
 fi
 git check-ref-format --branch "$ref" >/dev/null 2>&1 || die "--ref não é um nome de branch válido: $ref"
 case "$base" in
-  origin/develop) alvo=develop; metodo=--squash ;;
+  origin/develop) alvo=develop; metodo=--merge ;;
   origin/main|main) die "base main recusada: a main é só do dono (R-MAIN)" ;;
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
@@ -363,9 +364,12 @@ ${medida:-Ver a seção de medição do pedido $pedido.}
 ## Checklist
 - [ ] Rótulo \`afrouxa-regra\` pedido ao dono (marque só se a mudança afrouxa regra protegida; o dono aplica o rótulo)"
 
-catraca="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/tests/catraca.py"
+# FECHAR-LINKS-DOS-AUXILIARES (C1 da segurança do #983): os auxiliares saem da árvore do arquivo real ($eu, o link já seguido), nunca da
+# pasta do link pelo qual o script foi chamado.
+raiz_do_script="$(cd "${eu%/*}/.." && pwd -P)"
+catraca="$raiz_do_script/tests/catraca.py"
 # FF-1/C-2: o promover-homolog do diretório deste script, nunca o scripts/ da worktree da branch (o cwd vira o dela logo abaixo).
-promover="${promover_teste:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/promover-homolog.py}"
+promover="${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "rode dentro do repositório do Forge"
 cd "$(git rev-parse --show-toplevel)"
 if ! grep -qE '"name"[[:space:]]*:[[:space:]]*"forge"' .claude-plugin/plugin.json 2>/dev/null; then
@@ -954,7 +958,7 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
+    if python3 -I "$raiz_do_script/bin/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
 git -C $(printf '%q' "$d") status --short --branch"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
@@ -1051,8 +1055,8 @@ checks_do_head_verdes() {
 }
 # mesclar_direto <método> <head> [--subject T --body C]: o único `gh pr merge` do script (passo 6 e P6), por nome de branch ($ref, que o hook
 # `parecer` exige), direto e preso ao head, sempre depois de checks_do_head_verdes (FECHAR-SEM-AUTO-MERGE). FECHAR-PROMOVER-MENSAGEM-PT: o merge
-# com --merge (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
-# O --squash do passo 6 usa o título do PR.
+# da promoção (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
+# O --merge do passo 6 fica com esse título (o forge-contador e o forge-placar o leem) e o corpo do agregado, quando há.
 mesclar_direto() { "$gh" pr merge "$ref" "$1" --match-head-commit "$2" "${@:3}"; }
 
 # ler_pr_antes_do_merge (passo 6): lê o PR pelo número guardado (as leituras do passo 6 vão por ele; o merge segue por nome de branch, que o hook

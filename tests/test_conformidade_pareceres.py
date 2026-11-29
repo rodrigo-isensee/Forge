@@ -5,6 +5,7 @@ gravado pelo papel do tipo e recusa sem o registro. De ponta a ponta: o hook de 
 import contextlib
 import io
 import json
+import os
 import socket
 import subprocess
 import threading
@@ -500,7 +501,7 @@ class ParecerDeItem(NoTerminal):
     def test_transporte_de_nome_livre_nao_roda_no_clone_parcial(self):
         """Sonda S9 da segurança (0c74349, A5): o nome do transporte é livre e a chave por protocolo da cópia vence a geral;
         com `remote.origin.vcs=x/../payload`, a busca preguiçosa rodaria o `./payload` da cópia, fora do sandbox. A lista
-        de recusa por nome não fecha; `GIT_ALLOW_PROTOCOL=none` no ambiente desse git fecha (S10)."""
+        de recusa por nome não fecha; o `GIT_NO_LAZY_FETCH=1` no ambiente desse git fecha (A1 do #995)."""
         marca = self.repo / "MARCA9"
         self.git("config", "extensions.partialClone", "origin")
         self.git("config", "remote.origin.promisor", "true")
@@ -513,6 +514,43 @@ class ParecerDeItem(NoTerminal):
         (self.repo / ".git" / "refs/remotes/origin/develop").write_text("1" * 40 + "\n", encoding="utf-8")
         self.libera_write(self.ITENS[:1])
         self.assertFalse(marca.exists(), "o hook rodou o transporte de nome livre da cópia")
+
+    def test_transporte_chamado_none_nao_roda_no_clone_parcial(self):
+        """Sonda S11 da segurança (#944, A6): `GIT_ALLOW_PROTOCOL=none` é a lista de permissão com um transporte chamado
+        `none`; com `remote.origin.vcs=none` e um `git-remote-none` no PATH, a busca preguiçosa o rodaria. Fecha o
+        `GIT_NO_LAZY_FETCH=1`: sem busca preguiçosa, nenhum transporte é lançado."""
+        marca = self.repo / "MARCA11"
+        caminho = self.tmp / "helpers"
+        caminho.mkdir()
+        helper = caminho / "git-remote-none"
+        helper.write_text(f"#!/bin/sh\ntouch {marca}\n", encoding="utf-8")
+        helper.chmod(0o755)
+        self.git("config", "extensions.partialClone", "origin")
+        self.git("config", "remote.origin.promisor", "true")
+        self.git("config", "remote.origin.vcs", "none")
+        (self.repo / ".git" / "refs/remotes/origin/develop").write_text("1" * 40 + "\n", encoding="utf-8")
+        entrada = {"tool_name": "Write", "tool_input": {"file_path": str(self.repo / self.ITENS[0][0]), "content": "x\n"},
+                   "hook_event_name": "PreToolUse", "tool_use_id": "toolu_8", "agent_type": self.ITENS[0][1]}
+        r = rodar("conformidade", entrada, self.repo,
+                  extra={"HOME": str(self.casa), "CLAUDE_PROJECT_DIR": str(self.repo),
+                         "PATH": f"{caminho}{os.pathsep}{os.environ.get('PATH', '')}"})
+        self.assertNotIn("parecer de item", r.stderr)
+        self.assertFalse(marca.exists(), "o hook rodou o transporte chamado none da cópia")
+
+    def test_alias_do_helper_nao_roda_no_clone_parcial(self):
+        """Sondas S1 e S2 da segurança (#995, A1): o helper roda como `git remote-<nome>`, e o git acha o
+        `alias.remote-<nome>` da config da cópia, sem nada no PATH; a lista do ambiente libera o nome lido (`none` ou o
+        vazio). O `GIT_NO_LAZY_FETCH=1` fecha: sem busca preguiçosa, nenhum transporte é lançado."""
+        self.git("config", "extensions.partialClone", "origin")
+        self.git("config", "remote.origin.promisor", "true")
+        (self.repo / ".git" / "refs/remotes/origin/develop").write_text("1" * 40 + "\n", encoding="utf-8")
+        for nome in ("", "none"):
+            with self.subTest(vcs=nome):
+                marca = self.repo / f"MARCA_ALIAS{nome}"
+                self.git("config", "remote.origin.vcs", nome)
+                self.git("config", f"alias.remote-{nome}", f"!touch {marca}")
+                self.libera_write(self.ITENS[:1])
+                self.assertFalse(marca.exists(), f"o hook rodou o alias.remote-{nome} da cópia")
 
     def test_remoto_lento_nao_recusa_o_parecer_dormente(self):
         self.armar("sleep 4")

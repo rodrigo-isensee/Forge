@@ -59,9 +59,11 @@ tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as du
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
+Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11): roda ele mesmo, quem o importa (o fecho), quem
+reaproveita o código dele, quem cita o caminho dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte
+completa.
 Falha fechada: qualquer caminho sem entrada no mapa nem teste pela convenção, `tests/config.json`, este script (que contém o mapa),
-um módulo mapeado que não existe, um erro ao ler o git e todo módulo de teste no diff (alterado, novo ou apagado:
-ele pode importar outro, ler todos os de tests/ ou carregá-los pelo nome) fazem rodar a suíte completa. O `--vermelho`
+um módulo mapeado que não existe, um erro ao ler o git e o módulo de teste apagado fazem rodar a suíte completa. O `--vermelho`
 sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano dos outros caminhos, sem os dados de teste
 (tests/mutantes/, fixtures, corpus); quando esse plano é a suíte completa, diz o motivo numa linha e roda todos.
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
@@ -161,9 +163,9 @@ FORGE_CHECK = ("test_anotar", "test_comando_pronto", "test_promocao_por_marca", 
                "test_conf_escopo", "test_conferencia_registrar", "test_decisao_aprovacao", "test_decisao_aprovacao_raiz", "test_erros_no_brief", "test_hook_ansi_c", "test_citacao_p2", "test_fechar_check_da_arvore",
                "test_entrega_git_falha", "test_estado_da_branch", "test_etapa_do_brief", "test_forge", "test_guarda_conferente", "test_guarda_git", "test_hooks", "test_hook_erro_libera", "test_estado_ilegivel", "test_hooks_parecer_pasta",
                "test_isencoes", "test_medida_cpu", "test_medidas_m14b", "test_forge_medidas", "test_mensagem_conferente", "test_pedido_fora", "test_portao_diff_proprio", "test_sobreposicao_quadro",
-               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_volta_por_delta", "test_brief_sonda_escrita", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
+               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
                "test_decisoes", "test_ordens", "test_fila_ocupacao", "test_proximo", "test_comportamento", "test_conferente_estavel", "test_historico_hora", "test_reval_delta", "test_revisor_wt", "test_governanca", "test_selo_e_entrega",
-               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_git_rede_config", "test_criterios",
+               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_brief_volta_selada", "test_git_rede_config", "test_git_neutro", "test_criterios",
                "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
 # `tests/apoio_volta_unica.py`) quebra quando o test_hooks muda o lote; pedir tests/test_hooks.py pelo caminho os roda junto.
@@ -279,8 +281,8 @@ MAPA = [
 # CLAUDE.md, .claude/ e .gitignore. Tudo o que não casa com uma regra acima cai na suíte completa (o apoio também:
 # decisão 7 do dono sobre a opção C da M8). O hook leva também a quem o importa (`quem_importa`, E1.253).
 # O próprio script entra na suíte completa: ver ALTERA_O_MAPA.
-# Módulo de teste no diff não tem regra: cai na suíte completa (M8, opção C). Um teste pode importar outro, ler todos os
-# de tests/ ou carregá-los pelo nome; o mapa não tenta saber como, e por isso não há grafo de importação para divergir.
+# Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11, no lugar da opção C da M8): roda ele, quem o importa
+# pelo fecho, JUNTO_DO_MODULO e quem varre tests/ (`modulos_do_teste`); o apagado cai na suíte completa.
 ALTERA_O_MAPA = {"bin/forge-testes", "tests/config.json"}
 # O2 (0.44.1): sem regra no MAPA, o teste se acha pelo nome: bin/forge-x -> tests/test_forge_x.py, hooks/x.py e scripts/x.py ->
 # tests/test_x.py, mais quem varre a pasta (test_forge varre as três; test_testes_tocados, scripts/). O MAPA fica para as exceções:
@@ -311,6 +313,9 @@ EXERCITAM = [
 # test_forge varre estas pastas (neutralidade, anti-duplicação, referências): caminho sem mapa nelas o leva.
 PASTAS_VARRIDAS = ("bin/", "scripts/", "hooks/", "agents/", "skills/", "stacks/", "docs/", "templates/", "dev/")
 VARRE_OS_TESTES = re.compile(r"glob\(\s*[\"']test_?\*\.py[\"']\s*\)")
+# AFETADOS-LOCAIS: no plano do módulo de teste do diff, também `glob("*.py")` e `rglob(...)` (o test_apoio_sandbox varre
+# tests/ por `rglob("*.py")`); na dúvida o módulo entra, e a MapaCobreImportacaoEVarredura (C.2) confere a lista.
+VARRE_A_PASTA_DE_TESTES = re.compile(r"r?glob\(\s*[\"'](?:test_?)?\*\.py[\"']\s*\)")
 MINIMO_DA_AGULHA = 5  # nome de arquivo mais curto que isto (ex.: `x.py`) casaria com quase tudo
 MODULO_DE_TESTE = re.compile(r"tests/(test_[a-z0-9_]+)\.py")
 SUBMODULO_DE_TESTE = re.compile(r"tests/((?:[a-z0-9_]+/)*test_[a-z0-9_]+)\.py")  # o da raiz ou o de um pacote de tests/
@@ -367,6 +372,7 @@ def planejar(caminhos, raiz=Path(".")):
                 casou = destino
                 break
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
+        casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
@@ -417,6 +423,28 @@ def modulos_do_novo(caminho, raiz=Path(".")):
     return None
 
 
+def modulos_do_teste(caminho, raiz=Path(".")):
+    """AFETADOS-LOCAIS (ordem do dono de 27/11): o módulo de teste do diff roda ele mesmo, quem o importa (o fecho),
+    quem reaproveita o código dele (JUNTO_DO_MODULO), quem cita o caminho dele e quem varre tests/, como no `--afetados`;
+    o CI do PR roda a suíte inteira. None (suíte completa) para o apagado, o link e o que o discover não acha (pasta sem __init__.py)."""
+    nome, textos = nome_do_modulo(caminho), textos_dos_testes(raiz)
+    if not nome or nome not in textos:
+        return None
+    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}
+    importam = fecho_de_importacao((nome, nome.rsplit(".", 1)[-1]), raiz, textos)
+    citam_o_caminho = citam(textos, {caminho})  # quem lê o arquivo pelo caminho (MapaCobreOQueOsTestesLeem)
+    citam_o_nome = {m for m, texto in textos.items() if cita_o_nome(nome.rsplit(".", 1)[-1], texto)}
+    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho, *citam_o_nome}))
+
+
+def cita_o_nome(modulo, texto):
+    """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto ou entre
+    aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa). O test_x.py fica com o
+    citam_o_caminho."""
+    nome = re.escape(modulo)
+    return re.search(rf"(?<!\w){nome}\.(?!py\b)|[\"']{nome}[\"']", texto) is not None
+
+
 def importados(texto):
     """Os módulos que o texto importa (IMPORTA), sem o `as`."""
     nomes = set()
@@ -433,11 +461,16 @@ def quem_importa(caminho, raiz=Path("."), junto=()):
     achado = HOOK.fullmatch(caminho)
     if not achado:
         return set()
-    textos = textos_dos_testes(raiz)
+    return fecho_de_importacao((achado[1], *junto), raiz)
+
+
+def fecho_de_importacao(nomes, raiz=Path("."), textos=None):
+    """Os módulos de teste que importam algum de `nomes`, direto ou por hook, apoio ou outro módulo de teste."""
+    textos = textos_dos_testes(raiz) if textos is None else textos
     lidos = {p.stem: p.read_text(encoding="utf-8", errors="replace") for pasta in ("hooks", "tests")
              for p in sorted((raiz / pasta).glob("*.py")) if p.is_file()}
     importa = {nome: importados(texto) for nome, texto in {**lidos, **textos}.items()}
-    vistos, fila = set(), [achado[1], *junto]
+    vistos, fila = set(), list(nomes)
     while fila:
         nome = fila.pop()
         if nome in vistos:

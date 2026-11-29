@@ -11,7 +11,7 @@ abaixo: duas suítes completas ao mesmo tempo esgotam a memória (R-TETO); os sc
 pesados salvo nas formas leves exatas (MAQ-A1b).
 Estado em .forge/run/pesado.json.
 MP4 (diretriz 35): a fila é uma só para a máquina (`_maquina`: `pesado.fila/` e, em `pesado.json`, a vez de cada projeto
-pela pasta do estado dele), com no máximo `vagas()` tarefas pesadas ao mesmo tempo, 1 por NUCLEOS_POR_VAGA núcleos. A senha
+pela pasta do estado dele), com tarefas pesadas ao mesmo tempo só enquanto `livre` (carga e memória) admite, com intervalo de INTERVALO_S entre admissões. A senha
 leva a chave do projeto: a de projeto cuja vez já está tomada não anda agora e não segura quem vem atrás com vaga livre.
 Orkastery 5 (0.44.2): ocupado, o PreToolUse ESPERA a vez numa fila flock (a mesma ideia do .githooks/pre-push: senha presa
 por flock em .forge/run/pesado.fila/, a de processo morto se descarta) até ESPERA_S; a fila anda pela versão da branch (a
@@ -52,7 +52,8 @@ PESADOS_DO_FORGE = ["python3 -m unittest discover", "python -m unittest discover
 
 # Orkastery 5: espera na fila em vez de bloquear. O timeout do PreToolUse do pesado em hooks.json fica acima deste teto.
 ESPERA_S = 240
-NUCLEOS_POR_VAGA = 6
+NUCLEOS_POR_VAGA = 6  # só o `forge-status` mostra as vagas; a admissão é por `livre`
+INTERVALO_S = 15  # O7: a admissão seguinte espera a carga assentar depois da anterior
 PASSO_S = 0.5
 SEM_VERSAO = 999999
 VERSAO_DA_BRANCH = re.compile(r"(?:^|/)v(\d)(\d{2})(\d{1,2})?(?:\b|-)")
@@ -157,7 +158,7 @@ def frente_parada(vivas, agora, vez_na_fila=None):
 
 
 def vagas():
-    """MP4: tarefas pesadas ao mesmo tempo na máquina: 1 por NUCLEOS_POR_VAGA núcleos, no mínimo 1."""
+    """Vagas que o `forge-status` mostra: 1 por NUCLEOS_POR_VAGA núcleos, no mínimo 1 (a admissão não usa mais)."""
     return max(1, (os.cpu_count() or 1) // NUCLEOS_POR_VAGA)
 
 
@@ -165,9 +166,9 @@ CARGA_MAXIMA = 0.75  # O7: load de 1 min por núcleo abaixo do qual a máquina e
 FOLGA_GB = 4.0  # O7: MemAvailable exigida acima do piso de memória (2 GB), ou seja, 6 GB livres
 
 
-def livre(proc=None, vivas=0, nproc=None):
+def livre(proc=None, vivas=0, nproc=None, piso=None):
     """O7-SEMAFORO-PESADO: a máquina admite uma tarefa pesada agora? Sim quando não há vez viva (`vivas` == 0: nunca morre
-    de fome) ou quando load1/nproc < CARGA_MAXIMA e MemAvailable >= piso + FOLGA_GB. Medida que não dá (sem /proc, sem
+    de fome) ou quando load1/nproc < CARGA_MAXIMA e MemAvailable >= piso + FOLGA_GB (`piso`: o `piso_memoria_gb` do projeto, padrão 2 GB). Medida que não dá (sem /proc, sem
     nproc) não admite com vez viva: espera, nunca falha. `proc` aponta para outra raiz de /proc (teste); lê por agentes.medir."""
     if vivas <= 0:
         return True
@@ -176,17 +177,34 @@ def livre(proc=None, vivas=0, nproc=None):
     nproc = agentes.nucleos() if nproc is None else nproc
     if carga is None or memoria is None or not nproc:
         return False
-    return carga / nproc < CARGA_MAXIMA and memoria >= agentes.PISO_GB_PADRAO + FOLGA_GB
+    return carga / nproc < CARGA_MAXIMA and memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso) + FOLGA_GB
 
 
-def outras_vezes(hook, uso, agora):
-    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`)."""
-    return [chave for chave, t in _maquina.ler("pesado.json").items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
+def outras_vezes(hook, uso, agora, vezes=None):
+    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`); `vezes`: o `pesado.json` já lido."""
+    vezes = _maquina.ler("pesado.json") if vezes is None else vezes
+    return [chave for chave, t in vezes.items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
 
 
-def maquina_cheia(hook, uso, agora):
-    """MP4: as vezes vivas dos outros projetos já tomam todas as vagas da máquina."""
-    return len(outras_vezes(hook, uso, agora)) >= vagas()
+def intervalo_s():
+    """O intervalo entre admissões: INTERVALO_S, ou FORGE_PESADO_INTERVALO_S (>= 0) para os testes."""
+    try:
+        return max(0, int(os.environ.get("FORGE_PESADO_INTERVALO_S", INTERVALO_S)))
+    except ValueError:
+        return INTERVALO_S
+
+
+def tem_folga(hook, uso, agora):
+    """O7: a máquina admite outra tarefa pesada? Sem vez viva de outro projeto, sim; com vez, só se nenhuma foi admitida há menos de
+    `intervalo_s` e `livre` (carga e memória, com o `piso_memoria_gb` do projeto) diz que sim."""
+    vezes = _maquina.ler("pesado.json")  # uma leitura só: a vez solta entre duas leituras dava KeyError (QA e segurança A1)
+    outras = outras_vezes(hook, uso, agora, vezes)
+    if not outras:
+        return True
+    if any(0 <= agora - vezes[c].get("desde", -1e9) < intervalo_s() for c in outras):
+        return False
+    import agentes  # tardio: agentes importa pesado (ciclo)
+    return livre(vivas=len(outras), piso=agentes.piso_de_memoria(hook.config()))
 
 
 def marcar_na_maquina(hook, trava):
@@ -419,7 +437,7 @@ def principal(hook):
                 marcar_na_maquina(hook, None)
             return
         agora = time.time()
-        if not ocupada(hook, trava, uso, agora) and not maquina_cheia(hook, uso, agora) \
+        if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \
                 and frente_parada(fila_viva(pasta_da_fila()), agora):
             dono = pid_da_sessao()
             gravar_a_vez(hook, arquivo, dono, inicio_de(dono), comando, agora, uso)
@@ -431,9 +449,9 @@ def motivo(hook, trava, uso, agora):
     """Review A3: qual trava segura a vez; só a do projeto se apaga em `.forge/run/pesado.json`."""
     if ocupada(hook, trava, uso, agora):
         return f"tarefa pesada de outra sessão ou agente{descricao(trava, agora)}; se travou, apague .forge/run/pesado.json"
-    if maquina_cheia(hook, uso, agora):
+    if not tem_folga(hook, uso, agora):
         nomes = ", ".join(sorted(Path(c).parent.parent.name for c in outras_vezes(hook, uso, agora)))
-        return f"máquina cheia: {vagas()} vaga(s) com {nomes} (~/.forge/maquina/pesado.json)"
+        return f"máquina sem folga: carga ou memória no limite, ou admissão há menos de {intervalo_s()} s, com {nomes} (~/.forge/maquina/pesado.json)"
     return "senha à frente na fila da máquina que pode andar (~/.forge/maquina/pesado.fila/)"
 
 
@@ -463,7 +481,7 @@ def esperar_a_vez(hook, raiz, arquivo, comando, uso):
             with hook.trava(), _maquina.trava():
                 trava, agora = ler_trava(arquivo), time.time()
                 vivas = fila_viva(pasta)
-                if not ocupada(hook, trava, uso, agora) and not maquina_cheia(hook, uso, agora) \
+                if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \
                         and frente_parada(vivas, agora, senha):
                     gravar_a_vez(hook, arquivo, dono, inicio, comando, agora, uso)
                     return

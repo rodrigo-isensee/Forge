@@ -57,7 +57,7 @@
   "entrada": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "gh pr merge feature/x --repo outra-org/produto"
+      "command": "gh pr merge feature/x --merge --repo outra-org/produto"
     },
     "hook_event_name": "PreToolUse",
     "tool_use_id": "toolu_9"
