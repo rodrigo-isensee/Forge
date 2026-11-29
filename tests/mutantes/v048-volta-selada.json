@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief com o nome no Histórico e outro sha256 não conta como volta",
       "arquivo": "bin/forge-check",
-      "de": "        if not selado(selos, arq, conteudo):\n            continue",
-      "para": "        if not selado(selos, arq, conteudo):\n            pass",
+      "de": "        if not selado(selos, arq, conteudo):",
+      "para": "        if False:",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale"
       ]
