@@ -1120,8 +1120,11 @@ class GitEmLote:
         if not SHA_COMPLETO.fullmatch(str(ref)):
             return self.originais[1](raiz, ref)
         if raiz not in self.lotes:
-            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}  # como o `git` do forge-check
-            self.lotes[raiz] = subprocess.Popen(["git", "-C", str(raiz), "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+            # GIT-FORA-DO-PONTO-UNICO (A6 do #996): a receita do `git` do forge-check, que não aceita stdin aos poucos: sem as
+            # GIT_* herdadas, com `GIT_NEUTRO` e sem transporte (no clone parcial, o objeto ausente não roda o `uploadpack` da pasta)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | self.fc.GIT_SEM_TRANSPORTE
+            self.lotes[raiz] = subprocess.Popen(["git", "-C", str(raiz), *self.fc.GIT_NEUTRO, "cat-file",
+                                                 "--batch-check=%(objectname) %(objecttype)"],
                                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
         lote = self.lotes[raiz]
         lote.stdin.write(f"{ref}^{{commit}}\n")
