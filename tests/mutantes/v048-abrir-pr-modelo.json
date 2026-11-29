@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-abrir-pr-modelo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o arquivo de --secoes só é lido quando dado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if a.secoes else {}",
+      "para": "if True else {}",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_so_a_opcao_sem_arquivo_de_secoes_basta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "seção dada vazia conta como não dada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "dadas.items() if x}",
+      "para": "dadas.items() if True}",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_secao_que_falta_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem --etapa, O que muda não cita etapa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if a.etapa else \"\"",
+      "para": "if True else \"\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_etapa_o_que_muda_traz_so_o_pedido_e_os_arquivos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o texto dado preenche a seção do modelo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if titulo in dadas or titulo in auto:",
+      "para": "if titulo in auto:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_corpo_o_rascunho_sai_com_o_modelo_preenchido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "Sem teste sai do corpo montado quando não dada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "elif titulo == \"Sem teste\":",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_corpo_o_rascunho_sai_com_o_modelo_preenchido"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "--corpo junto de --secoes ou --secao sai 2",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if a.corpo and (a.secoes or a.secao):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_corpo_junto_de_secoes_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "seção exigida que falta sai 1 com a lista, sem gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if corpo is None and faltam:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_secao_que_falta_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "modelo do PR que não se lê sai 2, sem traceback",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        except (OSError, UnicodeError) as erro:",
+      "para": "        except UnicodeError as erro:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_modelo_ou_sem_arquivo_de_secoes_sai_2_sem_gh"
+      ]
+    }
+  ]
+}
