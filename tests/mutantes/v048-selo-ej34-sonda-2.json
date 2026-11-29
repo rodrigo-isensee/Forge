@@ -1,0 +1,77 @@
+{
+  "pedido": "v048-selo-ej34-sonda",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "SELO-ESCRITA-RECOMENDADO: o texto do recomendado decidido sai da barreira de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if texto and (m.group(1), m.group(3), texto) in conferidos:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_volta_com_o_recomendado_decidido_nao_barra_a_escrita"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "SELO-ESCRITA-RECOMENDADO: só o recomendado cujo texto e id batem com o parecer fica isento",
+      "arquivo": "bin/forge-check",
+      "de": "    if texto and (m.group(1), m.group(3), texto) in conferidos:\n",
+      "para": "    if texto:\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado",
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_sha_no_achado_conferido_nao_e_lido_e_o_alterado_segue_lido"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "SELO-SHA-SONDA: as sondas com a espera chegam ao conjunto conferido",
+      "arquivo": "bin/forge-check",
+      "de": "achados_do_pedido(pareceres, pedido_id) | esperas_do_pedido(pareceres, pedido_id)\n",
+      "para": "achados_do_pedido(pareceres, pedido_id)\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "SELO-SHA-SONDA: a sonda de parecer de outro pedido não isenta o sha",
+      "arquivo": "bin/forge-check",
+      "de": "    return {(p[\"tipo\"], s[\"id\"], s[\"entrada\"], s[\"espera\"]) for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id and not p[\"problemas\"]\n",
+      "para": "    return {(p[\"tipo\"], s[\"id\"], s[\"entrada\"], s[\"espera\"]) for p in pareceres if not p[\"problemas\"]\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_sonda_de_parecer_de_outro_pedido_segue_conferida"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "SELO-SHA-SONDA: só a sonda com entrada e espera iguais às do parecer fica isenta",
+      "arquivo": "bin/forge-check",
+      "de": "    if m and (m.group(1), m.group(3), m.group(4), linha[m.end():].rstrip(\"\\n\")) in conferidos:\n",
+      "para": "    if m:\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_sonda_com_espera_alterada_segue_conferida"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "SELO-SHA-SONDA: a citação lê as linhas sem o texto conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    return (shas_fora_da_base(raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias)\n",
+      "para": "    return (shas_fora_da_base(raiz, texto, [l for linhas in secoes.values() for l in linhas], copias)\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "SELO-SHA-SONDA: as sondas conferidas chegam à checagem de citação",
+      "arquivo": "bin/forge-check",
+      "de": "ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)\n",
+      "para": "ler_pedido_brief(pedido_txt), copias, pedido_id)\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado"
+      ]
+    }
+  ]
+}

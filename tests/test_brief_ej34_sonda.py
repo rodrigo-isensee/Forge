@@ -58,8 +58,107 @@ class SondaComWorktreeDeExemplo(vv2.BriefDeVolta):
                 self.recusado(texto, ref=ref)
 
 
+A2_1003 = ("`--brief` lê qualquer caminho, sem exigir `docs/briefs` nem conferir o selo (`selo_do_brief` do forge-check): o autor passa "
+           "um brief próprio com `arquivos: *` e a guarda aprova. Prender ao diretório dos briefs ou ao selo.")  # A2 da segurança, PR 1003
+A1_1003 = ("- A1 (bloqueante) bin/forge-abrir-pr:155 · `diff --name-only` com renomeação lista só o destino: `git mv fora.py bin/fora.py` "
+           "(fora.py fora da linha arquivos:) sai 0 e abre o PR; o `git rm` do mesmo arquivo sai 1. Corrigir com `--no-renames` e teste de "
+           "renomeação.")  # o parecer reprovado traz o bloqueante ao lado do recomendado
+ENTRA = " · entra (recomendado junto na volta, ordem do dono)"  # a decisão do Jarvis no brief de volta do PR 1003
+BARRADA_BRIEFS = 'escrita: barrada "docs/briefs"'
+CABECALHO = SEGURANCA.split("## Achados")[0]
+
+
+class RecomendadoComCaminhoDeBriefs(vv2.BriefDeVolta):  # SELO-ESCRITA-RECOMENDADO: o A2 do parecer de segurança do PR 1003
+    def setUp(self):
+        super().setUp()
+        corpo = f"## Achados\n{A1_1003}\n- A2 (recomendado) bin/forge-abrir-pr:135 · {A2_1003}\n"
+        self.commitar({"docs/security/s1.md": CABECALHO.replace("SHA7", self.c1[:7]) + corpo}, "parecer de segurança")
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        texto = saida.replace(" · PREENCHER: entra ou corta", ENTRA)
+        self.texto = "\n".join(l for l in texto.splitlines() if "PREENCHER" not in l) + "\n"
+        self.linha = next(l for l in self.texto.splitlines() if l.startswith("- (revisao-seguranca ") and " A2) " in l)
+        self.assertTrue(self.linha.endswith(f"{A2_1003} [bin/forge-abrir-pr:135]{ENTRA}"), self.linha)
+
+    def barrado(self, texto):
+        rc, saida = self.conferir(texto)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(BARRADA_BRIEFS, saida)
+
+    def test_volta_com_o_recomendado_decidido_nao_barra_a_escrita(self):  # vermelho na base: barrava `docs/briefs` do A2
+        rc, saida = self.conferir(self.texto)
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn(BARRADA_BRIEFS, saida)
+
+    def test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado(self):
+        casos = {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "decisão": self.linha + " em `docs/briefs`",
+                 "sem o separador": self.linha.replace(ENTRA, " entra")}
+        for nome, para in casos.items():
+            with self.subTest(nome):
+                self.barrado(self.texto.replace(self.linha, para))
+
+    def test_caminho_fora_da_linha_do_achado_segue_barrado(self):
+        self.barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `docs/briefs`"))
+
+
+A1_1015 = ("o filtro de \"mesma base\" lê `.pull_requests[].base.sha` do run anterior, mas a API devolve o estado atual do PR, não a "
+           "base do run: com a develop avançada (merge sem exigir branch atualizada), um envio só de docs reaproveita o verde de outra base (S1).")
+S1_1015 = ("- S1 · `gh api repos/<repo>/actions/runs/46264002128 --jq '{head_sha,prs:[.pull_requests[]|{base:.base.sha,head:.head.sha}]}'` "
+           "· espera: head e base do PR no momento do run (head 4be9d81f) · obtido: head_sha 4be9d81f, mas pull_requests.head f9c2ad77 e "
+           "base e4e7db5b, o head e a base atuais do PR #1013")  # a sonda S1 da segurança no PR 1015, literal
+SHA_1015 = "citação: sha 4be9d81 não existe"
+
+
+class SondaComShaDeOutroPr(vv2.BriefDeVolta):  # SELO-SHA-SONDA: a sonda S1 do parecer de segurança do PR 1015
+    def setUp(self):
+        super().setUp()
+        corpo = f"## Achados\n- A1 (bloqueante) .github/workflows/ci.yml:278 · {A1_1015}\n\n## Sondas\n{S1_1015}\n"
+        self.commitar({"docs/security/s1.md": CABECALHO.replace("SHA7", self.c1[:7]) + corpo}, "parecer de segurança")
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        self.texto = self.preenchido(saida)
+        self.sonda = next(l for l in self.texto.splitlines() if l.startswith("- (sonda revisao-seguranca "))
+        self.assertIn("(head 4be9d81f)", self.sonda)
+
+    def recusado(self, texto, ref="melhoria/x"):
+        rc, saida = self.conferir(texto, ref=ref)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(SHA_1015, saida)
+
+    def test_volta_com_a_sonda_do_parecer_nao_confere_o_sha_citado(self):  # vermelho na base: recusava o head do run de outro PR
+        rc, saida = self.conferir(self.texto)
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("citação: sha", saida)
+
+    def test_sonda_com_espera_alterada_segue_conferida(self):
+        self.recusado(self.texto.replace(self.sonda, self.sonda.replace("no momento do run", "na hora do run")))
+
+    def test_sha_fora_da_linha_ou_sem_ref_segue_conferido(self):
+        self.recusado(self.texto.replace(self.sonda, self.sonda + "\n- compare com o head 4be9d81f"))
+        self.recusado(self.texto, ref=None)
+
+    def test_sonda_de_parecer_de_outro_pedido_segue_conferida(self):
+        outro = (CABECALHO.replace("pedido: pedido-sintetico", "pedido: outro-pedido").replace("SHA7", self.c1[:7])
+                 + f"## Achados\n- A1 (bloqueante) .github/workflows/ci.yml:278 · {A1_1015}\n\n## Sondas\n{S1_1015}\n")
+        self.commitar({"docs/security/outro.md": outro}, "parecer de outro pedido")
+        rc, saida = self.conferir(self.texto, "--parecer", "docs/security/outro.md")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(SHA_1015, saida)
+
+    def test_sha_no_achado_conferido_nao_e_lido_e_o_alterado_segue_lido(self):
+        modulo = vv2.carregar_forge_check()
+        linha = "- (revisao-seguranca 0123456 A1) visto no head 4be9d81f [x.py:1] · entra"
+        conferidos = {("revisao-seguranca", "A1", "visto no head 4be9d81f [x.py:1]")}
+        self.assertEqual(modulo.sem_citacao_conferida(linha, conferidos), "- (revisao-seguranca 0123456 A1)  · entra")
+        for nome, outra in {"texto": linha.replace("visto", "lido"), "id": linha.replace(" A1)", " A2)")}.items():
+            with self.subTest(nome):
+                self.assertIn("4be9d81f", modulo.sem_citacao_conferida(outra, conferidos))
+
+
 for _nome in [n for n in dir(vv2.BriefDeVolta) if n.startswith("test_")]:  # os testes herdados já rodam no módulo deles
     setattr(SondaComWorktreeDeExemplo, _nome, None)
+    setattr(RecomendadoComCaminhoDeBriefs, _nome, None)
+    setattr(SondaComShaDeOutroPr, _nome, None)
 
 
 if __name__ == "__main__":
