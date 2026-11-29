@@ -242,8 +242,15 @@ espera="$faixa_valor"
 faixa --espera-ci "$espera_ci" 0 7200 5
 espera_ci="$faixa_valor"
 # O lote roda cada item por este mesmo script; FORGE_FECHAR_ITEM o troca só com FORGE_FECHAR_TESTE=1, como os outros falsos.
-eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A2): segue o link do próprio script até o arquivo real; a pasta dele é a árvore (o forge-check ao lado).
+fonte="${BASH_SOURCE[0]}"
+while [ -L "$fonte" ]; do
+  link_alvo="$(readlink -- "$fonte")"
+  case $link_alvo in /*) fonte="$link_alvo" ;; *) fonte="$(dirname -- "$fonte")/$link_alvo" ;; esac
+done
+eu="$(cd "$(dirname -- "$fonte")" && pwd -P)/$(basename -- "$fonte")"
 
+ao_lado=""
 if [ "${FORGE_FECHAR_TESTE:-}" = 1 ]; then
   check="${FORGE_CHECK:-forge-check}"
   gh="${FORGE_GH:-gh}"
@@ -255,7 +262,11 @@ else
   if [ -n "${FORGE_CHECK:-}${FORGE_GH:-}${FORGE_PROMOVER:-}${FORGE_FECHAR_ITEM:-}" ]; then
     echo "aviso: FORGE_CHECK/FORGE_GH/FORGE_FECHAR_ITEM/FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1; usando forge-check, gh, promover-homolog e este script reais." >&2
   fi
+  # FECHAR-USA-FORGE-CHECK-DA-ARVORE: o forge-check ao lado deste script (o da mesma árvore), não o do PATH (o do plugin instalado,
+  # outra versão, discorda no mesmo head); só sem ele, executável, o do PATH. A linha `forge-check usado:` do log diz qual foi; o ao lado é
+  # conferido (link e blob da origin/develop) logo depois dela.
   check=forge-check
+  if [ -f "${eu%/*}/forge-check" ] && [ -x "${eu%/*}/forge-check" ]; then check="${eu%/*}/forge-check" ao_lado="${eu%/*}/forge-check"; fi
   gh=gh
 fi
 # As esperas por variável têm teto e piso, antes de qualquer passo: valor alto prende o script, valor que não é número o mata depois do PR
@@ -464,6 +475,16 @@ trap fim EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+echo "forge-check usado: $(command -v -- "$check" 2>/dev/null || printf '%s' "$check")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A1, A3): o ao lado não pode ser link (o alvo, fora da árvore, decidiria o passo 1) e tem de ser, byte a byte,
+# o arquivo de mesmo nome em bin/ na origin/develop já buscada (cópia alterada sem commit no clone decidiria o portão); senão para, sem nada feito.
+if [ -n "$ao_lado" ]; then
+  [ ! -L "$ao_lado" ] || die "recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- "$ao_lado"); nada foi feito"
+  na_develop="bin/${ao_lado##*/}"
+  blob_develop="$(git rev-parse -q --verify "refs/remotes/origin/develop:$na_develop")" || die "recusado: a origin/develop não tem $na_develop para conferir o ao lado ($ao_lado); nada foi feito"
+  blob_ao_lado="$(git hash-object --no-filters -- "$ao_lado")"
+  [ "$blob_ao_lado" = "$blob_develop" ] || die "recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop"
+fi
 [ -z "$medida" ] || printf 'medida: %s\n' "${medida//$'\n'/$'\n'medida: }"
 # dormir <segundos>: o sleep roda em segundo plano e o script espera nele (`wait` volta na hora com um sinal tratado); com o sleep em primeiro
 # plano o trap de TERM/INT/HUP só correria quando ele acabasse (até o intervalo, 120 s no teto). O `fim` mata o sleep que sobrar.
@@ -1049,6 +1070,24 @@ ler_pr_antes_do_merge() {
   [ "${pre_estado:-OPEN}" != MERGED ] || return 0
   por_nome="$(ler "$gh" pr view "$ref" --json number --jq '.number')" || die "parou no passo 6: não consegui reler o PR pelo nome da branch"
   [ "$por_nome" = "$pr_n" ] || die "parou no passo 6: o nome da branch $ref resolve para o PR #${por_nome:-desconhecido}, não para o #$pr_n guardado; há mais de um PR aberto desse head; feche o outro e rode de novo"
+}
+
+# reler_apos_ready (passo 6, FECHAR-RELE-PR-NO-ERRO): o `gh pr ready` falhou, mas o erro pode ser passageiro (um 502 com a mudança feita) ou o
+# PR pode ter sido mesclado por outro nesse meio. Relê o PR uma vez (isDraft, state, mergedBy): MERGED define mesclado_por (o login de quem
+# mesclou, "-" sem ele) e o merge não se repete; aberto e pronto segue para o merge; outro estado, ou a leitura que falha, para.
+reler_apos_ready() {
+  local linha r_rascunho r_estado r_por
+  linha="$(ler "$gh" pr view "$pr_n" --json isDraft,state,mergedBy --jq '"\(.isDraft) \(.state) \(.mergedBy.login // "-")"')" \
+    || die "parou no passo 6: não consegui marcar o PR como pronto nem reler o estado dele"
+  read -r r_rascunho r_estado r_por <<<"$linha"
+  if [ "$r_estado" = MERGED ]; then
+    mesclado_por="${r_por:--}"
+    echo "o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete."
+    return 0
+  fi
+  { [ "$r_estado" = OPEN ] && [ "$r_rascunho" = false ]; } \
+    || die "parou no passo 6: não consegui marcar o PR como pronto (relido: rascunho ${r_rascunho:-?}, estado ${r_estado:-?})"
+  echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
 }
 
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
@@ -2043,12 +2082,12 @@ if [ "$ja_mesclado" = 0 ]; then
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
-    if [ "$pre_rascunho" = true ]; then
-      "$gh" pr ready "$ref" || die "parou no passo 6: não consegui marcar o PR como pronto"
-    fi
+    mesclado_por=""
+    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
-    if ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
+    if [ -n "$mesclado_por" ]; then :
+    elif ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
       estado_do_pr || true
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."

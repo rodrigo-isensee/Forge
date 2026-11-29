@@ -1561,6 +1561,22 @@ class ConferirTodas(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn("tests/mutantes/x.json: spec inválida", r.stderr)
 
+    def test_spec_que_aponta_para_arquivo_de_teste_sai_2_com_a_mensagem_da_execucao_em_todas_e_em_base(self):
+        # E14.129: o --conferir recusa o que a execução recusa (arquivo de teste não se muta), nos dois modos
+        self.salvar({"tests/test_a.py": "x = 1\n"})
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [
+            mutante(arquivo="tests/test_a.py", de="x = 1", para="x = 2", testes=["tests.test_a"])]})})
+        esperado = "tests/mutantes/x.json: spec inválida (M1: arquivo de teste não se muta)"
+        for args in (("--conferir", "--todas"), ("--conferir", "--base", "HEAD~1")):
+            with self.subTest(args):
+                r = self.todas(*args)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertNotIn("conferidas:", r.stdout)
+                self.assertIn(esperado, r.stderr)
+        r = self.todas("tests/mutantes/x.json")  # a execução diz o mesmo
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("M1: arquivo de teste não se muta", r.stderr)
+
     def test_todas_vem_so_com_conferir_e_sem_base_spec_nem_cobertura(self):
         self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:")]})})
         for args in (("--todas",), ("--conferir", "--todas", "--base", "HEAD"), ("--conferir", "--todas", "spec.json"),

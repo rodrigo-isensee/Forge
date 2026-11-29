@@ -58,8 +58,8 @@
       "id": "M56",
       "guarda": "sem --base, o sha da ref acha a branch dos pareceres (pr_da_cli)",
       "arquivo": "bin/forge-check",
-      "de": "        branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or \"HEAD\"))  # o sha do forge-fechar\n        return cmd_pr",
-      "para": "        branch = branch or branch_da_ref(raiz, ref)  # o sha do forge-fechar\n        return cmd_pr",
+      "de": "        branch = branch or branch_do_pr(raiz, pedido, ref, \"develop\")\n        if base_sem_flag_do_pr",
+      "para": "        branch = branch or branch_da_ref(raiz, ref)\n        if base_sem_flag_do_pr",
       "testes": [
         "tests.test_forge.ForgeCheck.test_pr_parecer_da_branch_da_ref_vale_sobre_o_de_outra_branch"
       ]
