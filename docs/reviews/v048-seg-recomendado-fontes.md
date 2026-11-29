@@ -3,28 +3,25 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-seg-recomendado-fontes
-commit: 6ac0e9211dfdc7bfc95d06b4f80bb4969583a071
-parecer: reprovado
+commit: 51180c2407f1f6c05a12d8c43cbf4726e97b3785
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.455, PR #1020, 1.ª rodada)
+# Review: v048 (E14.493, PR #1020, delta da volta 1)
 
-Escopo lido: `git diff 1e2ac345..6ac0e921` (5 arquivos: `docs/regras/R-SEGURANCA.md`, `skills/briefs-e-conferencia/autor-ate-o-merge.md`, `agents/security-engineer.md`, `tests/test_achado_teto_doc.py`, fragmento em `changelog.d/`). Classe C (controle do Forge em `docs/regras/`). Referência: passo 6 de `agents/jarvis.md` e a decisão C do dono de 2026-11-28 11:47 (gravada em `docs/pedidos/v0481.md`).
+Delta lido: `forge-check parecer delta docs/reviews/v048-seg-recomendado-fontes.md`, intervalo `6ac0e921..51180c24`. No domínio: `agents/security-engineer.md`, `changelog.d/v048-seg-recomendado-fontes.md`, `docs/regras/R-SEGURANCA.md`, `skills/briefs-e-conferencia/autor-ate-o-merge.md` e `tests/test_achado_teto_doc.py`. A 1.ª rodada fica no git (6b836a30).
 
-- ci: 6ac0e9211dfdc7bfc95d06b4f80bb4969583a071 vermelho (run 46282012051: suíte parte 3/5 e parte 5/5 falham; o resto verde fora `bateria (pareceres)`, `bateria` e `catraca`)
-
-## Achados
-- A1 (bloqueante) docs/regras/R-SEGURANCA.md:15 · CI parte 3/5: test_metricas_texto reprova R-SEGURANCA, frase_max 53 (teto 46) e frase_media_x10 195 (teto 176). A frase nova alonga a regra e a saída da linha Propósito sobe a média; encurte a frase sem subir o teto (o detalhe já está no autor-ate-o-merge).
-- A2 (bloqueante) agents/security-engineer.md:17 · CI parte 5/5: test_orcamento_instrucao reprova security-engineer, agente_caracteres 6788 (teto 6645) e total_caracteres 18639 (teto 18619). Enxugue o acréscimo (cite R-SEGURANCA em vez de repetir a condição) sem subir o teto.
-- A3 (bloqueante) skills/briefs-e-conferencia/autor-ate-o-merge.md:10 · "só pega carona num brief que já sai por outro portão" estreita a decisão C ("se a volta já existir por outro motivo"): exclui a volta aberta pelo bloqueante da própria segurança (precedente do #967, Histórico 28/11 14:04) ou por CI e conflito. Troque por "por outro motivo".
+- ci: 51180c2407f1f6c05a12d8c43cbf4726e97b3785 verde
 
 ## Sondas
 
 ## Parecer
-Reprovado. A intenção está certa e as três fontes seguem a decisão C no essencial: só o revisor marca `não explorável`, o explorável continua voltando e o bloqueante segue pedindo `explorável: S<n>`. Os três textos usam palavras diferentes e citam `R-SEGURANCA`. O `RecomendadoNaoExploravel` passa localmente (13 testes com os dois de teto; só os dois de teto falham).
+Aprovado. Os três achados da 1.ª rodada foram resolvidos, sem subir nenhum teto:
 
-- A1 e A2 são defeito provado pelo CI do head: os testes de tamanho de texto, que o H3 manda o autor rodar antes de entregar, não estão na lista de afetados do PR. A saída das ferramentas está acima; não refiz a medida.
-- A3 é de requisito. O brief pede os três textos coerentes. A regra e o security-engineer dizem "sem outra volta" e "numa volta já aberta", o que inclui qualquer motivo. O autor-ate-o-merge restringe a "outro portão", e por isso a recomendação não explorável deixaria de pegar carona na volta aberta só pelo bloqueante da segurança, como o Jarvis fez no #967.
-- Retirada da linha `Propósito:`: o conteúdo não se perde. O `docs/regras/README.md` diz que o texto fica só ali e que os demais citam o ID, e o `R-QA` já não tem essa linha. Lembrete para o A1: a retirada tira duas frases curtas e por isso sobe a `frase_media`.
-- Título com `[afrouxa-regra: R-SEGURANCA, decisão do dono 28/11 11:47 C]`, como pede o `CLAUDE.md`. Não há guarda de código no diff, então nenhum mutante a declarar. Fragmento de changelog presente.
+- A1 resolvido. Em `docs/regras/R-SEGURANCA.md:15`, a frase longa virou três. A suíte parte 3/5 (`test_metricas_texto`) está verde no head. `tests/config.json` fica fora do diff, então nenhum teto subiu.
+- A2 resolvido. Em `agents/security-engineer.md:17`, o formato e os limites da linha de achado passam a ser apontados pelo modelo, e a condição do não explorável cita `R-SEGURANCA` em vez de repeti-la. A suíte parte 5/5 (`test_orcamento_instrucao`) está verde no head.
+- A3 resolvido. `skills/briefs-e-conferencia/autor-ate-o-merge.md:10` agora diz "volta já aberta por qualquer motivo" e lista outro portão, bloqueante da própria segurança, CI e conflito, como pede a decisão C. O teste novo `test_a_volta_aberta_vale_por_qualquer_motivo` exige o texto novo e a ausência do antigo ("já sai por outro portão"). Item 11 do checklist: o alvo do teste de ausência foi relido.
+- A4 da segurança, na parte de texto: as três fontes usam a marca literal `não explorável:` com as próprias palavras. `test_os_textos_nao_copiam_a_frase_um_do_outro` segue no arquivo e a regra continua citada pelo ID.
+- `python3 -m unittest tests.test_achado_teto_doc` passou localmente: 12 testes OK. Não há guarda de código no delta, então não há mutante a declarar. O fragmento de changelog cita E14.465.
+- Os dois itens que viram cartão não estão neste delta, como manda o brief: o A3 da segurança em `docs/security/_modelo.md` e o aviso de máquina no `brief gerar --volta`.
