@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-abrir-pr"
 CORPO = ("## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
          "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n")
-GH_FALSO = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$GH_LOG\"\nexit \"${GH_RC:-0}\"\n"
+GH_FALSO = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$GH_LOG\"\ncat > \"$GH_CORPO\"\nexit \"${GH_RC:-0}\"\n"
 
 
 class AbrirPr(unittest.TestCase):
@@ -28,13 +28,17 @@ class AbrirPr(unittest.TestCase):
         (falsos / "gh").write_text(GH_FALSO, encoding="utf-8")
         (falsos / "gh").chmod(0o755)
         self.log = Path(t.name) / "gh.log"
+        self.corpo_gh = Path(t.name) / "gh.corpo"
+        self.origem = Path(t.name) / "origem.git"
         self.env = sem_manutencao({"PATH": f"{falsos}:{os.environ.get('PATH', '/usr/bin:/bin')}", "HOME": t.name,
-                                   "LANG": "C.UTF-8", "GH_LOG": str(self.log), "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "LANG": "C.UTF-8", "GH_LOG": str(self.log), "GH_CORPO": str(self.corpo_gh), "GIT_CONFIG_GLOBAL": "/dev/null",
                                    "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
         self.dir.mkdir()
         self.git("init", "-q", "-b", "develop")
         self.git("commit", "-q", "--allow-empty", "-m", "base")
+        subprocess.run(["git", "init", "-q", "--bare", str(self.origem)], env=self.env, capture_output=True, check=True)
+        self.git("remote", "add", "origin", str(self.origem))
         self.git("switch", "-q", "-c", "melhoria/x")
         (self.dir / "corpo.md").write_text(CORPO, encoding="utf-8")
 
@@ -49,11 +53,12 @@ class AbrirPr(unittest.TestCase):
         (self.dir / "tests" / "mutantes" / "x.json").write_text(json.dumps(spec), encoding="utf-8")
         self.git("add", "lib.py", "tests")
         self.git("commit", "-qm", "c")
+        self.git("push", "-q", "origin", "melhoria/x")
 
-    def abrir(self, *extra, rc_gh="0"):
+    def abrir(self, *extra, rc_gh="0", cwd=None, env=None, entrada=None):
         return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "x", "--corpo", "corpo.md", "--titulo", "feat: x",
-                               *extra], cwd=self.dir, env={**self.env, "GH_RC": rc_gh}, capture_output=True, text=True,
-                              timeout=300)
+                               *extra], cwd=cwd or self.dir, env={**self.env, "GH_RC": rc_gh, **(env or {})},
+                              capture_output=True, text=True, timeout=300, input=entrada)
 
     def chamadas_do_gh(self):
         return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
@@ -63,8 +68,54 @@ class AbrirPr(unittest.TestCase):
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
-                                                 "--body-file corpo.md"])
+                                                 "--body-file -"])
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO)
         self.assertIn("PR em rascunho aberto para melhoria/x", r.stdout)
+
+    def test_de_subpasta_o_gh_recebe_o_corpo_conferido(self):
+        self.salvar("if x > 9:")
+        (self.dir / "corpo.md").write_text(CORPO.split("## Como medir")[0], encoding="utf-8")  # o da raiz reprova
+        (self.dir / "sub").mkdir()
+        (self.dir / "sub" / "corpo.md").write_text(CORPO, encoding="utf-8")
+        r = self.abrir(cwd=self.dir / "sub")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO)
+
+    def test_corpo_traco_e_recusado_sem_gh(self):
+        self.salvar("if x > 9:")
+        (self.dir / "-").write_text(CORPO, encoding="utf-8")
+        r = self.abrir("--corpo", "-", entrada=CORPO.split("## Como medir")[0])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--corpo - não vale", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_catraca_roda_sem_github_token(self):
+        self.test_catraca_regras_vermelha_sai_1_sem_gh(env={"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "d/r", "PR_NUMBER": "1",
+                                                            "HEAD_SHA": "0" * 40, "HTTPS_PROXY": "http://127.0.0.1:9"})
+        r = self.ultimo
+        self.assertNotIn("API do GitHub", r.stdout + r.stderr)  # com o token, a catraca consultaria a API do rótulo
+
+    def test_remoto_diferente_do_head_sai_1_sem_gh(self):
+        self.salvar("if x > 9:")
+        self.git("push", "-q", "origin", "melhoria/x:refs/heads/a/refs/heads/melhoria/x")  # o ls-remote casa pelo fim
+        casos = {"push pendente": lambda: self.git("commit", "-q", "--allow-empty", "-m", "novo"),
+                 "branch ausente no origin": lambda: self.git("push", "-q", "origin", "--delete", "melhoria/x")}
+        for nome, preparar in casos.items():
+            with self.subTest(nome):
+                preparar()
+                r = self.abrir()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("remoto: origin/melhoria/x", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_fora_de_repositorio_sai_2_sem_gh(self):
+        fora = self.dir.parent / "fora"
+        fora.mkdir()
+        (fora / "corpo.md").write_text(CORPO, encoding="utf-8")
+        r = self.abrir(cwd=fora)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("fora de um repositório git", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_spec_de_mutante_desatualizada_sai_1_com_a_linha_mutante_e_sem_gh(self):
         self.salvar("if x > 8:")
@@ -83,14 +134,15 @@ class AbrirPr(unittest.TestCase):
         self.assertNotIn("catraca regras:", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
-    def test_catraca_regras_vermelha_sai_1_sem_gh(self):
+    def test_catraca_regras_vermelha_sai_1_sem_gh(self, env=None):
         self.salvar("if x > 9:")
         (self.dir / "bin").mkdir()
         chave = "ANTHROPIC_" + "API_KEY"  # custo em bin/: a catraca reprova sem liberação
         (self.dir / "bin" / "x").write_text(f"#!/bin/sh\necho ${chave}\n", encoding="utf-8")
         self.git("add", "bin")
         self.git("commit", "-qm", "custo")
-        r = self.abrir()
+        self.git("push", "-q", "origin", "melhoria/x")
+        r = self.ultimo = self.abrir(env=env)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("catraca regras: R-CUSTO", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])

@@ -57,8 +57,8 @@
       "id": "M6",
       "guarda": "sem branch atual (HEAD solto) sai 2, sem gh",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "    if cod or cod_mb or cod_ramo or not ramo:",
-      "para": "    if cod or cod_mb or cod_ramo:",
+      "de": "    if cod_mb or cod_ramo or not ramo:",
+      "para": "    if cod_mb or cod_ramo:",
       "testes": [
         "tests.test_forge_abrir_pr.AbrirPr.test_entrada_invalida_sai_2_sem_gh"
       ]
