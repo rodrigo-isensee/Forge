@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: sem quadro, nenhum PR é dispensado (o texto vazio, não None)",
       "arquivo": "hooks/vigia.py",
-      "de": "dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) or \"\")",
-      "para": "dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)))",
+      "de": "_TRECHO_DO_QUADRO.split(texto or \"\")",
+      "para": "_TRECHO_DO_QUADRO.split(texto)",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_sem_quadro_nada_sai"
       ]

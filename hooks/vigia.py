@@ -693,7 +693,7 @@ def prs_parados(hook, raiz, vivos, agora):
     if not prs or len(vivos) >= agentes.calcular_teto(agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(raiz))[0]:
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
-    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) or "")
+    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)))
     prs = [pr for pr in prs if pr[0] not in dispensados]
     return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas]
 
@@ -708,7 +708,7 @@ def prs_dispensados(texto):
     """Números de PR citados num trecho do quadro (célula ou parte dela entre `;` e `·`) com marca de espera ou de
     mesclado (`MARCAS_DO_PR`): `PR-1 #988 espera o conserto`, `entregue pelo #1002`."""
     dispensados = set()
-    for trecho in _TRECHO_DO_QUADRO.split(texto):
+    for trecho in _TRECHO_DO_QUADRO.split(texto or ""):  # sem quadro (None), nada
         if any(marca in _normal(trecho) for marca in MARCAS_DO_PR):
             dispensados.update(int(n) for n in _NUMERO_DO_PR.findall(trecho))
     return dispensados
