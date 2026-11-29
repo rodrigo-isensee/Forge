@@ -31,6 +31,16 @@
       "testes": [
         "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
       ]
+    },
+    {
+      "id": "M28",
+      "guarda": "REINICIO-SEM-ENVIO: o status não desce ao submódulo nem roda o filter da config dele",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " status --porcelain -uno --ignore-submodules=all ",
+      "para": " status --porcelain -uno ",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_filter_do_submodulo_nao_roda_no_status"
+      ]
     }
   ]
 }

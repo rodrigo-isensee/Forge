@@ -263,7 +263,8 @@ recusar_se_nao_enviado() {
       continue
     fi
     fora="$(git_copia "$d" rev-list --count HEAD --not --remotes 2>/dev/null || true)"
-    sujo="$(git_copia "$d" status --porcelain -uno 2>/dev/null || true)"
+    # sem descer ao submódulo: o filter da config dele (.git/modules/<s>/config) a recusa acima não lê
+    sujo="$(git_copia "$d" status --porcelain -uno --ignore-submodules=all 2>/dev/null || true)"
     if [[ "$fora" =~ ^[0-9]+$ ]] && [ "$fora" -gt 0 ]; then
       achou=1
       b="$(git_copia "$d" symbolic-ref --short HEAD 2>/dev/null || true)"

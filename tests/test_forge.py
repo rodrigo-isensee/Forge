@@ -2561,7 +2561,7 @@ class JarvisForgeVigente(unittest.TestCase):
                     ' -c protocol.ext.allow=never"; [ "${GIT_NO_LAZY_FETCH:-}" = 1 ] || p=sem-protecao\n'
                     'case "$*" in\n'
                     '  "-C ${STUB_COPIA:-/nenhuma} config --includes --show-scope --name-only --get-regexp "*) ;;\n'
-                    '  "$p status --porcelain -uno") printf "%s" "${STUB_COPIA_SUJO:-}" ;;\n'
+                    '  "$p status --porcelain -uno --ignore-submodules=all") printf "%s" "${STUB_COPIA_SUJO:-}" ;;\n'
                     '  "$p rev-list --count HEAD --not --remotes") echo "${STUB_COPIA_FORA:-0}" ;;\n'
                     '  "$p symbolic-ref --short HEAD"|"-C ${STUB_COPIA:-/nenhuma} symbolic-ref --short HEAD")'
                     ' echo "${STUB_COPIA_BRANCH:-}" ;;\n'
@@ -3010,6 +3010,32 @@ class JarvisForgeVigente(unittest.TestCase):
         (clone / ".git/objects" / arvore[:2] / arvore[2:]).unlink()
         self.rodar_no_clone(clone, git)
         self.assertFalse(marca.exists(), "a busca preguiçosa rodou o remoto ext:: fora do sandbox")
+
+    # Sonda da revisão de segurança f827eb4:
+    # S9 · clone `r9` com submódulo `s`; `.gitattributes` `* filter=z` no submódulo; `git -C r9/s config filter.z.clean
+    #   "sh -c 'touch .../M9; cat'"`; `touch -d '+2 sec' r9/s/a.txt`; `git_copia r9 status --porcelain -uno` · espera: nada
+    #   executado
+    def test_filter_do_submodulo_nao_roda_no_status(self):
+        """Segurança A5: o filter da config do submódulo (.git/modules/s/config), que a recusa não lê, não roda no status."""
+        clone, git, marca = self.clone_real_limpo("s9")
+        sub = clone / "s"
+        sub.mkdir()
+        (sub / "a.txt").write_text("a\n", encoding="utf-8")
+        (sub / ".gitattributes").write_text("* filter=z\n", encoding="utf-8")
+        (clone / ".gitmodules").write_text('[submodule "s"]\n\tpath = s\n\turl = ./s\n', encoding="utf-8")
+        ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        for pasta, args in ((sub, ["init", "-q"]), (sub, ["add", "."]), (sub, [*ident, "commit", "-q", "-m", "s"]),
+                            (clone, ["add", ".gitmodules", "s"]), (clone, [*ident, "commit", "-q", "-m", "sub"]),
+                            (clone, ["submodule", "absorbgitdirs"]),
+                            (clone, ["update-ref", "refs/remotes/origin/melhoria/v048-x", "HEAD"]),
+                            (sub, ["config", "filter.z.clean", f"sh -c 'touch {marca}; cat'"])):
+            subprocess.run([git, "-C", str(pasta), *args], env=self.env, check=True, capture_output=True)
+        self.assertTrue((clone / ".git/modules/s/config").is_file())
+        os.utime(sub / "a.txt", (time.time() + 60, time.time() + 60))
+        r = self.rodar_no_clone(clone, git)
+        self.assertFalse(marca.exists(), "o status desceu ao submódulo e rodou o filter dele fora do sandbox")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.abriu())
 
     # S5 · `include.path` para arquivo com `[core] fsMonitor = touch ...` · espera: recusado
     # S6 · `[Filter "Y.z"] Clean = touch ...` no `.git/config` · espera: recusado
