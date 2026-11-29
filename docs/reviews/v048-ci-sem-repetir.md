@@ -32,7 +32,8 @@ data: 2026-11-29
 12. Git falso: imita só o subcomando `diff` (pelo `$1` exato) e repassa o resto ao git real. Não é mais frouxo que o script.
 
 ## Verificadores
-- ci: a55f240f6ab5cc3cda108d0d6525d65c5413e07e verde (run 46298278395 do ci.yml, headSha a55f240f, conclusion success). As 5 partes da suíte, o teto de pulados, a instalação e os passos estão em pass no `gh pr checks 1015`.
+- ci: a55f240f6ab5cc3cda108d0d6525d65c5413e07e verde
+- Run do CI: 46298278395 do ci.yml, headSha a55f240f, conclusion success. As 5 partes da suíte, o teto de pulados, a instalação e os passos estão em pass no `gh pr checks 1015`.
 - Testes afetados, rodados aqui: `python3 -m unittest tests.test_ci_workflow tests.test_indice_forge` deu 30 testes OK.
 - Mutantes: `bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json --base 4f0860d7 --processos 1` mata todos, fora o M5, declarado equivalente. Na spec 2, todos morrem, o M28 incluso. `bin/forge-mutante --conferir --base 4f0860d7`: "o trecho de cada spec do diff está no lugar".
 
