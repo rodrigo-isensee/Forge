@@ -3,14 +3,14 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-reinicio-sem-envio
-commit: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0
+commit: 284bbd43535ea5ce1583600d2dc150898b677c75
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-11-28
+data: 2026-11-29
 ---
 # QA: v048 reinício sem envio (O6 PR-1)
 
@@ -53,4 +53,21 @@ Domínio lido por `forge-check parecer delta`: `scripts/jarvis-forge`, `tests/te
 - Linhas de guarda mudadas conferidas contra a lista: recusa por config (M14 a M16), `-c core.fsmonitor=false` (M17), branches protegidas (M18), `%q` da branch (M19) e do caminho (M20), saída sem agentes.json (M21), aviso (M22). Nenhuma sem mutante.
 - A leitura da config usa `git config --includes --name-only --get-regexp`, que não executa nada; `rev-list` e `symbolic-ref` não rodam comando da config. Ficam fora do regex só chaves que agem em outros comandos (hooks, pager), que o status não aciona.
 - CI lido em gh pr checks do PR 988: suíte partes 1 a 5, bateria passos, python 3.14 e verificações longas, instalação, árvore já provada na develop, catraca e catraca (conferência) em pass; bateria (pareceres) fora da conta.
-- ci: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0 verde
+- (volta 1) ci: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0 verde
+
+## Revalidação (volta 2, delta 6e3e4d29..284bbd43)
+Domínio lido por `forge-check parecer delta` (sem o que veio da develop): `scripts/jarvis-forge`, `tests/test_forge.py`, mutantes `-2`, `-3` e `-4` (o resto do diff de `tests/test_forge.py`, o `selar` das voltas, é ajuste de apoio). Critério → teste → resultado:
+
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| A3 review: só config local e worktree recusam; a global do usuário (filter.lfs) não (S1) | test_config_global_do_usuario_com_filter_nao_recusa_o_clone | escopo global com filter e fsmonitor, repositório real | passou |
+| A3 segurança: status sem escrever o índice nem rodar hook, em `.git/hooks` e em `core.hooksPath` (S3, S4) | test_hook_do_clone_nao_roda_no_status | hook post-index-change real, 2 subtestes | passou |
+| A4 segurança: sem busca preguiçosa em partial clone com remoto `ext::` (S8) | test_busca_preguicosa_do_clone_nao_roda_o_remoto | árvore do HEAD ausente, remoto que executa comando | passou |
+| S5 e S6: include e `[Filter "Y.z"] Clean` ainda recusam | test_comando_por_include_ou_secao_em_maiuscula_recusa | include.path e nome em maiúscula, repositório real | passou |
+| A4 review: HEAD solto não sugere envio | test_commit_local_em_branch_protegida_nao_sugere_envio (4 subtestes) | branch vazia | passou |
+
+- Vermelho (à mão, `scripts/jarvis-forge` de 6e3e4d29 na cópia, testes do head, depois restaurado ao head): `python3 -m unittest test_forge.JarvisForgeVigente` Ran 39, FAILED (failures=16). Caem S1 (`test_config_global_do_usuario_com_filter_nao_recusa_o_clone`), S3 e S4 (`test_hook_do_clone_nao_roda_no_status`, os 2 subtestes), S8 (`test_busca_preguicosa_do_clone_nao_roda_o_remoto`) e os testes de stub que exigem `git_copia`. S5 e S6 passam no script antigo: guardam a recusa que já existia. No head: Ran 39, OK.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-reinicio-sem-envio.json tests/mutantes/v048-reinicio-sem-envio-2.json tests/mutantes/v048-reinicio-sem-envio-3.json tests/mutantes/v048-reinicio-sem-envio-4.json --base 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0` (`base=6e3e4d29cbb8 mb=6e3e4d29cbb8 rev=284bbd43535e`; rodado sozinho, em série com os testes): M1 a M11 e M14 a M27 `morreu`; M12 e M13 `equivalente` (aceitos na 1ª rodada). Saída 0 (aviso "apoio de teste no diff: todos os mutantes entram", pelo merge da develop). M23 morre pelo teste real da config global; M24 a M27 pelo stub.
+- O falso estrito dos M24 a M27 não esconde regressão: o stub de `git` só responde pela cópia se a chamada leva as quatro proteções e `GIT_NO_LAZY_FETCH=1`; sem elas o teste cai. Conferi o outro lado à mão, com repositório real: tirar uma camada sozinha não derruba os testes reais (defesa em camadas: `ext::` segue barrado por `protocol.ext.allow=never` e o hook por `--no-optional-locks`, e o inverso); tirar o par lazy+ext derruba o S8 (failures=1) e o par locks+hooksPath derruba S3 e S4 (failures=2). Cada camada isolada é guardada pelo stub; o efeito real, pelo repositório de verdade.
+- Linhas de guarda mudadas conferidas contra a lista: escopo da config (M15, M23), `-c core.fsmonitor=false` na função (M17), `GIT_NO_LAZY_FETCH` (M24), `--no-optional-locks` (M25), `core.hooksPath` (M26), `protocol.ext.allow` (M27); os três usos de `git_copia` (rev-list, status, symbolic-ref) ficam sob o mesmo stub. Nenhuma sem mutante.
+- ci: 284bbd43535ea5ce1583600d2dc150898b677c75 verde
