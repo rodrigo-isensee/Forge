@@ -35,7 +35,8 @@ retoma sem encerrar a vez. Uma vez por vez: com `stop_hook_active` (o Stop que s
 ou quadro ilegível (link, FIFO, não regular) cala e vai ao erros.log (dúvida não bloqueia).
 F4 (v0481 E34.6): com agente rodando ou não, conta também os PRs sem agente da lista em disco `prs-abertos.json` (o
 `forge-check` a grava; sem rede no hook) e os agentes presos há mais de 10 min; teto de 280 no `reason` (ADR 0003, item 7).
-HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): o PR que o quadro cita com marca de espera ou de mesclado fica fora.
+HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): o PR que o quadro marca como à espera ou mesclado fica fora (a marca
+vale só para o seu PR, inteira e sem negação; nas colunas encerradas, só a de mesclado).
 O aviso de agente terminado chega ao Jarvis como turno, que acaba neste mesmo `Stop`; o `SubagentStop` não bloqueia (prenderia o agente).
 """
 import hashlib
@@ -685,32 +686,50 @@ def ler_prs_abertos(raiz, agora):
                   and isinstance(p.get("head"), str) and _HEAD.fullmatch(p["head"]) and p.get("papel") in PAPEIS)
 
 
-def prs_parados(hook, raiz, vivos, agora):
+def prs_parados(hook, raiz, vivos, agora, quadro=None):
     """`#<n> <papel>` de cada PR da lista sem registro vigente na branch dele, com vaga livre no teto do R-TETO, e que o
-    quadro não dá por mesclado nem à espera (`prs_dispensados`)."""
+    quadro não dá por mesclado nem à espera (`prs_dispensados`). `quadro`: o texto já lido no Stop; None, lê aqui."""
     import agentes
     prs = ler_prs_abertos(raiz, agora)
     if not prs or len(vivos) >= agentes.calcular_teto(agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(raiz))[0]:
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
-    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)))
+    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) if quadro is None else quadro)
     prs = [pr for pr in prs if pr[0] not in dispensados]
     return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas]
 
 
 # HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): a lista vale 15 min e não sabe da espera; sem rede, o quadro diz o resto.
-MARCAS_DO_PR = MARCAS_DE_DEPENDENCIA + ("não sela", "entregue pelo", "mesclado", "mesclou", "resolvido pelo")
-_TRECHO_DO_QUADRO = re.compile(r"[|;·\n]")
+# A marca é palavra inteira ("esperado" não é "espera") e não vale depois de "não" ("ainda não mesclado").
+MARCAS_DE_MESCLADO = ("mesclado", "mesclou")
+COLUNAS_ENCERRADAS = ("pronto", "fechado sem entrega")  # nelas, a espera já passou: só a marca de mesclado conta
+
+
+def _marcas(marcas):
+    return re.compile(r"(?<!\bnão )\b(?:" + "|".join(map(re.escape, marcas)) + r")\b")
+
+
+_MARCA_ATIVA = _marcas(MARCAS_DE_DEPENDENCIA + MARCAS_DE_MESCLADO)  # vale para o #n logo antes dela
+_MARCA_ENCERRADA = _marcas(MARCAS_DE_MESCLADO)
+_ENTREGUE_PELO = re.compile(r"(?<!\bnão )\b(?:entregue|resolvido) pelo #(\d{1,7})\b")  # vale para o #n logo depois
+_TRECHO_DO_QUADRO = re.compile(r"[|;·]")
 _NUMERO_DO_PR = re.compile(r"#(\d{1,7})\b")
 
 
 def prs_dispensados(texto):
-    """Números de PR citados num trecho do quadro (célula ou parte dela entre `;` e `·`) com marca de espera ou de
-    mesclado (`MARCAS_DO_PR`): `PR-1 #988 espera o conserto`, `entregue pelo #1002`."""
-    dispensados = set()
-    for trecho in _TRECHO_DO_QUADRO.split(texto or ""):  # sem quadro (None), nada
-        if any(marca in _normal(trecho) for marca in MARCAS_DO_PR):
-            dispensados.update(int(n) for n in _NUMERO_DO_PR.findall(trecho))
+    """Números de PR que o quadro dá por mesclado ou à espera, cada um pela marca do seu trecho (célula ou parte dela
+    entre `;` e `·`): o último `#n` antes da marca (`#988 espera o conserto do #1011` dispensa só o #988) ou o logo
+    depois de `entregue pelo`/`resolvido pelo`. Nas colunas encerradas, a marca de espera não conta."""
+    dispensados, encerrada = set(), False
+    for linha in (texto or "").splitlines():  # sem quadro (None), nada
+        if linha.startswith("## "):
+            encerrada = _normal(linha[3:]) in COLUNAS_ENCERRADAS
+            continue
+        marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA
+        for trecho in _TRECHO_DO_QUADRO.split(_normal(linha)):
+            dispensados.update(int(n) for n in _ENTREGUE_PELO.findall(trecho))
+            for marca in marca_do_trecho.finditer(trecho):
+                dispensados.update(int(n) for n in _NUMERO_DO_PR.findall(trecho, 0, marca.start())[-1:])
     return dispensados
 
 
@@ -760,7 +779,8 @@ def aviso_time_parado(hook, raiz):
         if not sessao_do_jarvis(hook):
             return None
         vivos = agentes_rodando(hook, raiz)  # só objetos: `agentes.dentro_do_prazo` exige dict
-        livres = [] if vivos else cartoes_livres(ler_quadro(quadro_do(raiz)) or "")
+        quadro = ler_quadro(quadro_do(raiz)) or ""  # lido uma vez por Stop: os cartões livres e os PRs dispensados
+        livres = [] if vivos else cartoes_livres(quadro)
     except Exception as erro:  # noqa: BLE001 - nunca falha a sessão; dúvida não bloqueia o encerramento
         hook.registrar_erro(erro)
         return None
@@ -769,7 +789,7 @@ def aviso_time_parado(hook, raiz):
         primeiro = f", primeiro {livres[0]}" if _ID_DO_CARTAO.fullmatch(livres[0]) else ""
         partes.append(f"{len(livres)} cartões disponíveis{primeiro}")
     agora = time.time()
-    partes += ate("PR sem agente", calado(hook, prs_parados, hook, raiz, vivos, agora), 3)
+    partes += ate("PR sem agente", calado(hook, prs_parados, hook, raiz, vivos, agora, quadro), 3)
     partes += ate("preso há mais de 10 min", calado(hook, instancias_presas, hook, vivos, agora), 1)
     while len(partes) > 1 and len(f"time parado: {'; '.join(partes)}; retome sem esperar o dono") > TETO_DO_AVISO:
         partes.pop()  # o teto corta a última parte inteira; o sufixo fixo fica

@@ -24,12 +24,15 @@ class FalsoHook:
     def campo(self, chave):
         return self.entrada.get(chave)
 
+    def registrar_erro(self, erro):
+        raise AssertionError(f"erro inesperado no aviso: {erro!r}")
+
 
 def item(numero, head):
     return {"number": numero, "head": head, "papel": "integração"}
 
 
-class PrDispensadoPeloQuadro(unittest.TestCase):
+class ComListaEQuadro(unittest.TestCase):
     def setUp(self):
         self.pasta = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.pasta, ignore_errors=True)
@@ -50,6 +53,8 @@ class PrDispensadoPeloQuadro(unittest.TestCase):
         (self.pasta / "KANBAN.md").write_text(quadro, encoding="utf-8")
         return vigia.prs_parados(FalsoHook(), self.pasta, [], self.agora)
 
+
+class PrDispensadoPeloQuadro(ComListaEQuadro):
     def test_mesclado_e_a_espera_ficam_fora(self):
         quadro = ("## Pronto para fazer (WIP 5)\n" + CABECALHO
                   + "| O6 | vigia | v048 | forge:tech-lead | x | x | PR-1 #988 espera o conserto; PR-2 #1020 aprovado |\n"
@@ -57,7 +62,7 @@ class PrDispensadoPeloQuadro(unittest.TestCase):
                   + "| SELO | a volta 1 do #1011 não sela; isentar | v048 | forge:tech-lead | x | x | origem |\n"
                   + "## Pronto\n" + CABECALHO
                   + "| GIT | git antigo | v048 | forge:devops-engineer | x | x | entregue pelo #1002 (2ed) |\n")
-        self.assertEqual(self.parados(quadro), ["#1020 integração"])
+        self.assertEqual(self.parados(quadro), ["#1011 integração", "#1020 integração"])  # "não sela" não é marca
 
     def test_pr_citado_sem_marca_segue_no_aviso(self):
         quadro = ("## Pronto para fazer (WIP 5)\n" + CABECALHO
@@ -69,8 +74,58 @@ class PrDispensadoPeloQuadro(unittest.TestCase):
         self.assertEqual(self.parados("| X | #988 aprovado; espera o dono · #1002 mesclado |\n"),
                          ["#988 integração", "#1003 integração", "#1011 integração", "#1020 integração"])
 
+    def test_espera_em_coluna_encerrada_nao_dispensa(self):
+        quadro = ("## Pronto\n" + CABECALHO + "| GIT | x | v048 | forge:tech-lead | x | x | #988 espera o conserto |\n"
+                  + "## Fechado sem entrega\n" + CABECALHO + "| Y | x | v048 | x | x | x | #1003 depende de #1 |\n"
+                  + "## Em andamento\n" + CABECALHO + "| Z | x | v048 | x | x | x | #1011 espera o dono |\n")
+        self.assertEqual(self.parados(quadro), ["#988 integração", "#1002 integração", "#1003 integração",
+                                                "#1020 integração"])
+
     def test_sem_quadro_nada_sai(self):
         self.assertEqual(len(vigia.prs_parados(FalsoHook(), self.pasta, [], self.agora)), 5)
+
+
+class AvisoUmaLeitura(ComListaEQuadro):
+    """Review A4: o Stop lê o quadro uma vez e o passa aos cartões livres e aos PRs dispensados."""
+
+    def test_pr_dispensado_pelo_quadro_lido_no_stop(self):
+        kanban = self.pasta / "KANBAN.md"
+        kanban.write_text("## Em andamento\n" + CABECALHO + "| X | x | v048 | x | x | x | #988 espera o dono |\n",
+                          encoding="utf-8")
+        leituras, ler = [], vigia.ler_quadro
+        for alvo, nome, valor in ((vigia, "sessao_do_jarvis", lambda _h: True),
+                                  (vigia, "agentes_rodando", lambda _h, _r: []),
+                                  (agentes, "transcript_da_sessao", lambda _h: None),
+                                  (vigia, "ler_quadro", lambda c: (leituras.append(c), ler(c))[1])):
+            remendo = mock.patch.object(alvo, nome, valor)
+            remendo.start()
+            self.addCleanup(remendo.stop)
+        aviso = vigia.aviso_time_parado(FalsoHook(), self.pasta)
+        self.assertEqual(aviso, "time parado: PR sem agente: #1002 integração, #1003 integração, #1011 integração e "
+                                "mais 1; retome sem esperar o dono")
+        self.assertEqual(leituras.count(kanban), 1)
+
+
+class MarcaDoProprioPr(unittest.TestCase):
+    """Sondas do review e da segurança (1e5d32d): a marca vale só para o PR a que se refere, inteira e sem negação."""
+
+    def test_marca_vale_para_o_pr_logo_antes(self):
+        self.assertEqual(vigia.prs_dispensados("| X | #988 espera o conserto do #1011 |"), {988})
+        self.assertEqual(vigia.prs_dispensados("| X | revisar #1011 depois do #988 |"), {1011})
+
+    def test_mesclado_negado_nao_dispensa(self):
+        self.assertEqual(vigia.prs_dispensados("| X | PR aberto: #1020 (rascunho), ainda não mesclado |"), set())
+        self.assertEqual(vigia.prs_dispensados("| X | #1020 não mesclado, CI vermelho |"), set())
+        self.assertEqual(vigia.prs_dispensados("| X | #1011 ainda não mesclado |"), set())
+
+    def test_marca_dentro_de_outra_palavra_nao_dispensa(self):
+        self.assertEqual(vigia.prs_dispensados("| X | #1020 CI vermelho, resultado esperado era verde |"), set())
+        self.assertEqual(vigia.prs_dispensados("| X | #1011 resultado esperado: verde |"), set())
+        self.assertEqual(vigia.prs_dispensados("| X | #1011 (inesperado) |"), set())
+
+    def test_entregue_pelo_vale_so_para_o_pr_logo_depois(self):
+        self.assertEqual(vigia.prs_dispensados("| X | entregue pelo #1002, revisar #1020 |"), {1002})
+        self.assertEqual(vigia.prs_dispensados("| X | entregue pelo agente, revisar #1020 |"), set())
 
 
 if __name__ == "__main__":

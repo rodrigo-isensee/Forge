@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-vigia-time-parado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o cabeçalho de coluna muda a coluna corrente",
+      "arquivo": "hooks/vigia.py",
+      "de": "        if linha.startswith(\"## \"):\n            encerrada",
+      "para": "        if False:\n            encerrada",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: não sela não é marca do PR (review A2)",
+      "arquivo": "hooks/vigia.py",
+      "de": "MARCAS_DE_MESCLADO = (\"mesclado\", \"mesclou\")",
+      "para": "MARCAS_DE_MESCLADO = (\"mesclado\", \"mesclou\", \"não sela\")",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o quadro lido no Stop é o que dispensa (review A4)",
+      "arquivo": "hooks/vigia.py",
+      "de": "ler_quadro(quadro_do(raiz)) if quadro is None else quadro)",
+      "para": "\"\" if quadro is None else quadro)",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o Stop passa o quadro lido uma vez aos PRs (review A4)",
+      "arquivo": "hooks/vigia.py",
+      "de": "calado(hook, prs_parados, hook, raiz, vivos, agora, quadro)",
+      "para": "calado(hook, prs_parados, hook, raiz, vivos, agora, \"\")",
+      "testes": [
+        "tests.test_hook_vigia.AvisoUmaLeitura.test_pr_dispensado_pelo_quadro_lido_no_stop"
+      ]
+    }
+  ]
+}
