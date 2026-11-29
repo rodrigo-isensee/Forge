@@ -1,0 +1,48 @@
+{
+  "pedido": "v048-faixa-forge-testes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "módulo de teste apagado ou fora de pacote não ganha plano: segue na suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not nome or nome not in textos:",
+      "para": "    if not nome:",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_apagado_segue_na_suite_completa",
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_fora_de_pacote_segue_na_suite_completa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o módulo de teste no diff tem plano próprio, não a suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "                 or modulos_do_teste(caminho, raiz))",
+      "para": "                 or None)",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros",
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_listar_com_o_script_e_o_teste_dele_nao_e_a_suite_completa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "entra só quem varre tests/, não todo módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}",
+      "para": "    varrem = {m for m, texto in textos.items() if True}",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "quem varre tests/ por rglob ou glob(\"*.py\") também entra",
+      "arquivo": "bin/forge-testes",
+      "de": "VARRE_A_PASTA_DE_TESTES = re.compile(r\"r?glob\\(\\s*[\\\"'](?:test_?)?\\*\\.py[\\\"']\\s*\\)\")",
+      "para": "VARRE_A_PASTA_DE_TESTES = VARRE_OS_TESTES",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
+      ]
+    }
+  ]
+}
