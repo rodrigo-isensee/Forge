@@ -14,16 +14,16 @@
       "id": "M2",
       "guarda": "PR-MAIN-CITA-ROTULOS: só entra o item cujo merge commit está na origin/homolog",
       "arquivo": "bin/forge-fechar",
-      "de": "    git merge-base --is-ancestor \"$oid\" refs/remotes/origin/homolog 2>/dev/null || continue",
-      "para": "    git merge-base --is-ancestor \"$oid\" refs/remotes/origin/homolog 2>/dev/null || true",
+      "de": "  git merge-base --is-ancestor \"$1\" refs/remotes/origin/homolog 2>/dev/null || rc=$?",
+      "para": "  true || rc=$?",
       "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
     },
     {
       "id": "M3",
       "guarda": "PR-MAIN-CITA-ROTULOS: o item já na origin/main (versão anterior) fica fora",
       "arquivo": "bin/forge-fechar",
-      "de": "    git merge-base --is-ancestor \"$oid\" refs/remotes/origin/main 2>/dev/null && continue",
-      "para": "    git merge-base --is-ancestor \"$oid\" refs/remotes/origin/main 2>/dev/null && true",
+      "de": "  git merge-base --is-ancestor \"$1\" refs/remotes/origin/main 2>/dev/null || rc=$?",
+      "para": "  false || rc=1",
       "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
     },
     {
