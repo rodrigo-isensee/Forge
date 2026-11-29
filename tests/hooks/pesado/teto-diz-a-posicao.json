@@ -1,5 +1,5 @@
 {
-  "descricao": "Orkastery 5: ocupado, espera na fila até o teto e recusa dizendo a posição.",
+  "descricao": "Orkastery 5: ocupado, espera na fila até o teto e recusa dizendo a posição. O7 PR3: o teto vencido admite sem a vez, com o aviso (ordem do dono de 28/11).",
   "env": {
     "FORGE_PESADO_ESPERA_S": "1"
   },
@@ -20,8 +20,8 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "posição 1 de 1",
+    "codigo": 0,
+    "aviso": "posição 1 de 1",
     "estado": {
       "pesado.json": {
         "contem": [

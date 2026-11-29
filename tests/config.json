@@ -483,8 +483,8 @@
       "teto de agentes adaptativo",
       "o único limite é a memória livre",
       "nunca relaxa as regras abaixo",
-      "\\*\\*tarefas pesadas uma de cada vez\\*\\*",
-      "A suíte inteira roda uma por vez\\.",
+      "\\*\\*tarefas pesadas pelo semáforo da carga\\*\\*",
+      "o teto nunca recusa\\. A suíte inteira entra pelo mesmo semáforo\\.",
       "`suite-partes\\.py --duas-partes` junta as 2 partes só com load1 < nproc e memória sobre o piso",
       "Reverter se passar de 21 FLAKY em 7 dias"
     ],

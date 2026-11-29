@@ -209,7 +209,7 @@ class EstadoDoCloneInerte(ClonePronto):
     def pesado(self, onde, agente, uso, evento="PreToolUse"):
         entrada = {"hook_event_name": evento, "session_id": "s", "cwd": str(onde), "tool_name": "Bash", "agent_id": agente,
                    "tool_use_id": uso, "tool_input": {"command": self.SUITE}}
-        return rodar_hook("pesado", entrada, onde, self.proc(4), {"FORGE_PESADO_ESPERA_S": "0"})  # 0.44.2: sem espera na fila, recusa na hora
+        return rodar_hook("pesado", entrada, onde, self.proc(4), {"FORGE_PESADO_ESPERA_S": "0"})  # sem espera na fila: o teto vence na hora (O7 PR3: admite com aviso)
 
     def test_suite_de_outro_agente_no_clone_e_na_worktree_bloqueia(self):
         self.assertEqual(self.pesado(self.clone, "a1", "u1").returncode, 0)
@@ -217,11 +217,10 @@ class EstadoDoCloneInerte(ClonePronto):
         self.assertEqual(stat.S_IMODE(self.comum.stat().st_mode), 0o700)
         self.assertEqual((self.comum / ".gitignore").read_text(encoding="utf-8"), "*\n")
         r = self.pesado(self.wt, "a2", "u2")
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("R-TETO", r.stderr)
-        recusas = (self.comum / "recusas.log").read_text(encoding="utf-8").splitlines()  # RN-6 (0.43.3): a recusa do pesado também
-        self.assertEqual(len(recusas), 1, recusas)
-        self.assertRegex(recusas[0], r" pesado R-TETO mem_gb=- nproc=- ativos=- motivo=pesado$")
+        self.assertEqual(r.returncode, 0, r.stderr)  # O7 PR3: o teto vencido admite sem a vez, com o aviso
+        self.assertIn("R-TETO: aviso: tarefa pesada de outra sessão", r.stderr)
+        self.assertIn('"u1"', (self.comum / "pesado.json").read_text(encoding="utf-8"), "a vez segue com a1")
+        self.assertFalse((self.comum / "recusas.log").exists(), "RN-6: o teto vencido não é recusa")
         self.assertEqual(self.pesado(self.clone, "a1", "u1", "PostToolUse").returncode, 0)
         self.assertEqual(self.pesado(self.wt, "a2", "u3").returncode, 0)
         self.assertTrue((self.clone / ".forge").is_file(), "`.forge` do clone continua sendo o arquivo")

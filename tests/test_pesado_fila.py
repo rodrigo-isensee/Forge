@@ -1,5 +1,6 @@
 """Orkastery 5 (0.44.2): o hook `pesado` espera a vez numa fila flock em vez de bloquear na hora; a versão em curso (a menor)
-passa na frente; cartão em "Aguardando o dono" recusa; o teto vencido recusa com a posição (fixtures em tests/hooks/pesado)."""
+passa na frente; cartão em "Aguardando o dono" recusa; o teto vencido admite sem a vez, com aviso da posição (O7 PR3, ordem
+do dono de 28/11; fixtures em tests/hooks/pesado)."""
 import fcntl
 import json
 import os
@@ -55,8 +56,24 @@ class Fila(unittest.TestCase):
         _, preso = pesado.entrar_na_fila(Path(env["FORGE_MAQUINA"]) / "pesado.fila", 0)  # MP4: a fila é da máquina
         self.addCleanup(preso.close)
         r = subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 2, "livre, mas outro está na fila na frente")
+        self.assertEqual(r.returncode, 0, "livre, mas outro está na fila na frente: espera e admite com aviso no teto")
         self.assertIn("posição 2 de 2", r.stderr)
+        self.assertFalse((trava / "pesado.json").exists(), "admitida no teto sem pegar a vez")
+
+    def test_aguardando_o_dono_segue_recusando_e_vai_ao_recusas_log(self):
+        """O7 PR3: o teto vencido deixou de recusar; a recusa que fica (cartão em "Aguardando o dono") segue no `recusas.log` (RN-6)."""
+        import tempfile
+        outro = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"], env=ambiente_limpo())
+        self.addCleanup(outro.wait)
+        self.addCleanup(outro.kill)
+        caminho = RAIZ / "tests/hooks/pesado/aguardando-o-dono-recusa.json"
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        raiz, entrada = Fixture(caminho, dados).montar(Path(tempfile.mkdtemp(prefix="forge-pesado-dono-")), outro.pid)
+        r = subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, env=ambiente_limpo(), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        recusas = [l for f in raiz.rglob("recusas.log") for l in f.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(recusas), 1, recusas)
+        self.assertRegex(recusas[0], r" pesado R-TETO mem_gb=- nproc=- ativos=- motivo=pesado$")
 
     def test_espera_a_vez_e_pega_quando_solta(self):
         import tempfile
@@ -90,17 +107,23 @@ class TravaDeVinteMinutos(unittest.TestCase):
         if horas is not None:
             dados["config"] = {"pesados": PESADOS_DA_STACK, "expiracao_horas": horas}
         raiz, entrada = Fixture(caminho, dados).montar(Path(tempfile.mkdtemp(prefix="forge-pesado-1200-")), outro.pid)
+        self.raiz = raiz
         env = dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S="1")
         r = subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, env=env, capture_output=True, text=True, timeout=60)
         trava = next(p for p in (raiz / ".forge" / "run", raiz / ".git" / "forge" / "run") if (p / "pesado.json").exists())
         return r, (trava / "pesado.json").read_text(encoding="utf-8")
 
     def test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila(self):
+        """O7 PR3 (vermelho na base: código 2): com a vez ocupada, FORGE_PESADO_ESPERA_S=1 vencido admite com o aviso no
+        stderr e no `systemMessage`, sem pegar a vez e sem linha no `recusas.log`."""
         r, trava = self.rodar(700)
-        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stderr.startswith("R-TETO: aviso: "), r.stderr)
         self.assertIn("há 11 min", r.stderr)
         self.assertIn("posição 1 de 1", r.stderr)
+        self.assertEqual(r.stdout, json.dumps({"systemMessage": r.stderr.rstrip("\n")}, ensure_ascii=False) + "\n")
         self.assertNotIn("toolu_9", trava)
+        self.assertEqual(list(self.raiz.rglob("recusas.log")), [], "o teto vencido não é recusa")
 
     def test_pid_vivo_ha_mais_de_20_min_solta(self):
         r, trava = self.rodar(1300)

@@ -34,7 +34,8 @@ Formato do fixture:
   esperado    codigo, saida (trecho do systemMessage; só o `vigia` e o `decisao`, no Stop, escrevem no stdout), pergunta (trecho do motivo: só o
               `conformidade` pede confirmação, `permissionDecision: ask` no stdout, código 0), stderr (trecho), stderr_sem ([trechos] que a recusa não pode ter), estado {arquivo: {contem: [...], ausente: [...]}}, sem_arquivo [...],
               sem_run (true: .forge/run/ não foi criado), erros_log (trecho)
-              aviso (trecho; só o `agentes`, código 0: a linha no stderr e o mesmo trecho no `systemMessage` do stdout)
+              aviso (trecho; só o `agentes` e o `pesado` no teto vencido (O7 PR3), código 0: a linha no stderr e o mesmo trecho no
+              `systemMessage` do stdout)
               sem_caminho ([caminho]: não existem; {tmp} vale)
   resultado_do_pr  {"pedido": p, "base": b} depois dos passos: o `cmd_pr` do pedido no HEAD, sem violação (o teste falha se houver),
               e o resultado gravado pela função do `forge-check pr` (PR-HOOK-PRAZO: o `gh pr create` só o lê)
@@ -213,18 +214,18 @@ FAMILIAS_DE_RECUSA = {
     "conformidade/flag-config-hookspath-bloqueia": "git config",
     "parecer/forge-clone-pr-merge-reprovado-bloqueia": "merge com parecer reprovado (R-REVIEW)",
     "parecer/forge-clone-pr-create-sem-parecer-bloqueia": "PR sem parecer (R-REVIEW)",
-    "pesado/outra-ativa-bloqueia": "tarefa pesada de outra sessão (R-TETO)",
+    "pesado/aguardando-o-dono-recusa": "cartão em Aguardando o dono (R-TETO; o teto vencido admite com aviso desde o O7 PR3)",
 }
 # Tabela 2.4 da ADR 0013: no `pesado`, a trava de recurso fica aberta quando nenhuma das duas leituras fecha (como na
 # develop); o `$'…'` sem `#` não tem leitura antiga, e na crase em par a antiga (a da develop) tira o comando com o
 # comentário que começa na crase.
-FORA_DO_T2 = {("pesado/outra-ativa-bloqueia", "$'"), ("pesado/outra-ativa-bloqueia", "crase em par"),
-              ("pesado/outra-ativa-bloqueia", "crase em par, aspas duplas"),
+FORA_DO_T2 = {("pesado/aguardando-o-dono-recusa", "$'"), ("pesado/aguardando-o-dono-recusa", "crase em par"),
+              ("pesado/aguardando-o-dono-recusa", "crase em par, aspas duplas"),
               # CRASE-ASPA-HOOK: a linha com corpo de crase que não se lê é ilegível, e o `pesado` libera a ilegível
-              ("pesado/outra-ativa-bloqueia", "aspa na crase"),
+              ("pesado/aguardando-o-dono-recusa", "aspa na crase"),
               # O `pesado` não lê o corpo da crase nem a substituição entre aspas (ADR 0013)
-              ("pesado/outra-ativa-bloqueia", "dentro de crase"), ("pesado/outra-ativa-bloqueia", "crase entre aspas com texto"),
-              ("pesado/outra-ativa-bloqueia", "atribuição com $( entre aspas"), ("pesado/outra-ativa-bloqueia", "$( entre aspas")}
+              ("pesado/aguardando-o-dono-recusa", "dentro de crase"), ("pesado/aguardando-o-dono-recusa", "crase entre aspas com texto"),
+              ("pesado/aguardando-o-dono-recusa", "atribuição com $( entre aspas"), ("pesado/aguardando-o-dono-recusa", "$( entre aspas")}
 # FICHAS-CORPUS-BASH (T5): a ação de cada família de recusa, numa linha só, e o hook cuja leitura a confere (o
 # `conformidade` lê todas). Guarda do corpus (`PROIBIDO_NO_ORACULO`): nenhuma palavra começa por `/` (`core.hooksPath h`
 # no lugar de `/tmp/h`).
@@ -884,8 +885,8 @@ class Hooks(unittest.TestCase):
             self.assertEqual((saida["hookEventName"], saida["permissionDecision"]), ("PreToolUse", "ask"))
             self.assertNotIn("\n", saida["permissionDecisionReason"], "uma linha só")
             self.assertIn(esperado["pergunta"], saida["permissionDecisionReason"])
-        elif "aviso" in esperado:  # H2 (v047): o `agentes` avisa sem recusar, uma linha no stderr e no systemMessage
-            self.assertEqual((f.hook, esperado["codigo"]), ("agentes", 0))
+        elif "aviso" in esperado:  # H2 (v047) e O7 PR3: o `agentes` e o `pesado` avisam sem recusar, no stderr e no systemMessage
+            self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("pesado", 0)))
             self.assertTrue(r.stdout.strip(), f"o aviso sai no `systemMessage` do stdout: {esperado['aviso']}")
             saida = json.loads(r.stdout)
             self.assertEqual(list(saida), ["systemMessage"])

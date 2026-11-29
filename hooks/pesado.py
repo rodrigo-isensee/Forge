@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Forge: tarefa pesada uma de cada vez (ADR 0003, R-TETO).
+"""Forge: tarefa pesada pelo semáforo da carga (ADR 0003, R-TETO).
 
 PreToolUse (Bash): se um comando simples da linha começa com um item de `pesados` (.forge/config.json) e outra
-sessão ou agente tem tarefa pesada ativa (trava com PID vivo, com menos de TRAVA_S), bloqueia; senão pega a trava.
+sessão ou agente tem tarefa pesada ativa (trava com PID vivo, com menos de TRAVA_S), espera a vez; senão pega a trava.
 Vivo não é o zumbi nem o pid reaproveitado (o início do processo vai na trava); o hook que fica órfão na fila sai dela
 (PROCESSO-ORFAO). O comando se lê atrás dos lançadores do `_comum` e por caminho (`/x/bin/forge-mutante`; B4).
 PostToolUse, PostToolUseFailure e PermissionDenied (Bash) do mesmo comando soltam a trava.
@@ -16,25 +16,27 @@ leva a chave do projeto: a de projeto cuja vez já está tomada não anda agora 
 Orkastery 5 (0.44.2): ocupado, o PreToolUse ESPERA a vez numa fila flock (a mesma ideia do .githooks/pre-push: senha presa
 por flock em .forge/run/pesado.fila/, a de processo morto se descarta) até ESPERA_S; a fila anda pela versão da branch (a
 versão em curso, a menor, primeiro) e depois pela chegada. Cartão da branch em "Aguardando o dono" recusa na hora. Passado o
-teto, bloqueia dizendo a posição na fila.
+teto, admite sem a vez, com aviso da posição na fila (O7, ordem do dono de 28/11: o semáforo espera e nunca falha).
 """
 import fcntl
+import json
 import os
 import re
 import stat
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras, sem_atribuicoes,
-                    separar_lancadores)
+from _comum import (bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras, mensagem,
+                    sem_atribuicoes, separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
 EVENTOS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
 # Sem o par Post (permissão negada, outro hook bloqueou), a trava não prende as outras sessões por horas. Com o PID
 # vivo ela vale até 1.200 s, acima da suíte em série (até 693 s, MAQ-I9); com o PID morto solta na hora. A espera na
-# fila (ESPERA_S) não muda: o teto dela é o timeout do PreToolUse, e quem passa dele recusa com a posição.
+# fila (ESPERA_S) não muda: o teto dela é o timeout do PreToolUse, e quem passa dele roda com aviso da posição.
 TRAVA_S = 1200
 # Palavras que só lançam a ferramenta: `sudo`, `npx playwright`, `pnpm exec playwright`...
 LANCADORES = {"sudo", "env", "time", "nice", "nohup", "exec", "command", "npx", "pnpx", "bunx", "uvx"}
@@ -415,6 +417,14 @@ def registrar_a_recusa(hook):
         pass
 
 
+def admitir_com_aviso(texto):
+    """O7 PR3 (ordem do dono, 28/11): o teto vencido admite sem a vez (código 0), com o aviso numa linha do stderr e no
+    `systemMessage` do stdout, como o `avisar` do `agentes`; a trava segue com quem a tem."""
+    linha = mensagem("R-TETO", f"aviso: {texto}")
+    print(linha, file=sys.stderr)
+    print(json.dumps({"systemMessage": linha}, ensure_ascii=False))
+
+
 def principal(hook):
     if hook.campo("tool_name") != "Bash":
         return
@@ -463,7 +473,7 @@ def descricao(trava, agora):
 
 
 def esperar_a_vez(hook, raiz, arquivo, comando, uso):
-    """Orkastery 5: ocupado, espera na fila até o teto; cartão em "Aguardando o dono" recusa; o teto vencido recusa com a posição."""
+    """Orkastery 5: ocupado, espera na fila até o teto; cartão em "Aguardando o dono" recusa; o teto vencido admite com aviso."""
     branch = branch_de(hook.cwd())
     if aguardando_o_dono(raiz, branch):
         registrar_a_recusa(hook)
@@ -485,9 +495,8 @@ def esperar_a_vez(hook, raiz, arquivo, comando, uso):
                     gravar_a_vez(hook, arquivo, dono, inicio, comando, agora, uso)
                     return
             time.sleep(PASSO_S)
-        registrar_a_recusa(hook)
-        bloquear("R-TETO", f"{motivo(hook, trava, uso, agora)}; "
-                           f"fila: posição {vivas.index(senha) + 1} de {len(vivas)} após {espera_s()} s (versão em curso na frente).")
+        admitir_com_aviso(f"{motivo(hook, trava, uso, agora)}; fila: posição {vivas.index(senha) + 1} de {len(vivas)} "
+                          f"após {espera_s()} s; roda sem a vez (o semáforo nunca recusa).")
     finally:
         preso.close()
         senha.unlink(missing_ok=True)

@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "O7 PR3: o teto vencido admite com aviso (código 0), não recusa",
+      "arquivo": "hooks/pesado.py",
+      "de": "        admitir_com_aviso(f\"{motivo(hook, trava, uso, agora)}; fila:",
+      "para": "        bloquear(\"R-TETO\", f\"{motivo(hook, trava, uso, agora)}; fila:",
+      "testes": [
+        "tests.test_pesado_fila.TravaDeVinteMinutos.test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "O7 PR3: o teto vencido nao vai ao recusas.log (registrar_a_recusa saiu da espera)",
+      "arquivo": "hooks/pesado.py",
+      "de": "        admitir_com_aviso(f\"{motivo(hook, trava, uso, agora)}; fila:",
+      "para": "        registrar_a_recusa(hook)\n        admitir_com_aviso(f\"{motivo(hook, trava, uso, agora)}; fila:",
+      "testes": [
+        "tests.test_pesado_fila.TravaDeVinteMinutos.test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "O7 PR3: o aviso leva o R-TETO e a marca aviso",
+      "arquivo": "hooks/pesado.py",
+      "de": "    linha = mensagem(\"R-TETO\", f\"aviso: {texto}\")",
+      "para": "    linha = mensagem(\"R-TETO\", texto)",
+      "testes": [
+        "tests.test_pesado_fila.TravaDeVinteMinutos.test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "O7 PR3: o aviso chega ao usuario no systemMessage do stdout",
+      "arquivo": "hooks/pesado.py",
+      "de": "    print(json.dumps({\"systemMessage\": linha}, ensure_ascii=False))",
+      "para": "    pass",
+      "testes": [
+        "tests.test_pesado_fila.TravaDeVinteMinutos.test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila"
+      ]
+    }
+  ]
+}
