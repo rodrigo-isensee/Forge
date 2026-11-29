@@ -257,3 +257,17 @@ review 264da84: uma fonte só com o `parecer pedido`); cada chamada soma 2 passo
 - medida nova: 6089985 (+192, 0,003% sobre 5897219); total sobre 5897219: +19314 + 192 = +19506 passos (0,331%)
 - decisão do time (tech-lead, autor da volta), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39
   permite registrando cada aumento; os subprocessos (4510) seguem abaixo do teto de 4631
+
+## SEG-GIT-NEUTRO-UNICO (v048 E14.184, a branch melhoria/v048-git-neutro sobre a develop em 9aace7c8)
+
+O `git()` único do `forge-check` passa a ler, uma vez por pasta no processo, as chaves de filtro da config (`git config
+--get-regexp`) antes dos subcomandos que podem passar conteúdo pelos filtros (G1 do levantamento de git fora do sandbox,
+alta e explorável); os da lista `GIT_SEM_FILTRO` não leem. Cada leitura soma a chamada do `subprocess.run`, a do `split`,
+a volta do laço e a chamada e o início de `git_sem_filtros`:
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`:
+  - a develop em 9aace7c8, com o teto de subprocessos posto em 1 só para ler a contagem:
+    `{'execucoes': 557, 'subprocessos': 4510, 'sono': 0, 'interpretador': 6089985, 'ambiente': 256}`
+  - esta branch: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6090474, 'ambiente': 256}`
+- medida nova: 6090474 (+489, 0,008% sobre 5897219); total sobre 5897219: +19506 + 489 = +19995 passos (0,339%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607, +97 leituras da config) seguem abaixo do teto de 4631

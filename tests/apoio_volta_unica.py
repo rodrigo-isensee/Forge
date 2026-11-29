@@ -229,8 +229,11 @@ if _pasta:
 # C3 volta 1 (v0481 E45.88, a escolha CONFERENCIA-DOIS-PEDIDOS numa função só, A2 do review): 6089793 -> 6089985 (+192,
 # 2 passos por chamada do `pedido_da_conferencia`; total sobre 5897219: +19506 passos, 0,331%). Decisão do time, abaixo
 # de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "C3 volta 1".
+# SEG-GIT-NEUTRO-UNICO (v048 E14.184, a leitura das chaves de filtro no `git()` do forge-check): 6089985 -> 6090474 (+489;
+# total sobre 5897219: +19995 passos, 0,339%). Decisão do time, abaixo de 0,5% no total; prova em
+# tests/provas/v0479-corpus-custo.md, "SEG-GIT-NEUTRO-UNICO".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6089985}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6090474}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
