@@ -4382,6 +4382,7 @@ CABECALHO_ACHADOS = re.compile(r"^##\s+Achados\s*$")
 SONDA = re.compile(r"^- (S\d+) · (.+?) · espera: (.+?) · obtido: (.+?)\s*$")  # PAR-P1: a sonda que provou o bloqueante
 CABECALHO_SONDAS = re.compile(r"^##\s+Sondas\s*$")
 SONDA_NO_ENTREGAR = re.compile(r"^- \(sonda (review|qa|revisao-seguranca|revisao-devops) ([0-9a-f]{7}) (S\d+)\) grave no corpus da branch: (.+?) · espera: ")  # C-6
+ACHADO_NO_ENTREGAR = r"^- \((review|qa|revisao-seguranca|revisao-devops) ([0-9a-f]{7}) (A\d+)\) (.+?)\s*$"  # BRIEF-ACHADO-ESCRITA-FALSA; compilado só na chamada (o corpus dos hooks carrega o módulo)
 MINIMO_DA_SONDA = 8  # C-3: entrada mais curta casa em qualquer lugar; nunca dá ok sozinha
 TETO_DO_ACHADO = 300
 SECOES_COPIADAS = ("Objetivo", "Relatório")  # byte a byte do brief anterior; o Fora do escopo e as decisões saem do pedido (0.43.1, C2)
@@ -5064,7 +5065,15 @@ def sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, arquivos):
     if not sha_ref:
         return set()
     pareceres, _, erro = pareceres_da_ref(raiz, texto, pedido_txt, pedido_id, ref, sha_ref, arquivos)
-    return set() if erro else sondas_do_pedido(pareceres, pedido_id)
+    return set() if erro else sondas_do_pedido(pareceres, pedido_id) | achados_do_pedido(pareceres, pedido_id)
+
+
+def achados_do_pedido(pareceres, pedido_id):
+    """BRIEF-ACHADO-ESCRITA-FALSA: (tipo, id, texto) de cada achado dos pareceres deste pedido e sem problema, como a linha
+    `- (<tipo> <sha7> A<n>) <texto> [<arquivo>:<linha>]` que o `brief gerar --volta` copia (o sha é o `commit` do parecer, de
+    `marca_do_achado`, e não entra na comparação); o de outro pedido não entra."""
+    return {(p["tipo"], a["id"], texto_do_achado(a))
+            for p in pareceres if p["campos"].get("pedido") == pedido_id and not p["problemas"] for a in p["achados"]}
 
 
 def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=None, proprio=None):
@@ -9283,10 +9292,18 @@ def sem_entrada_de_sonda(linha, sondas):
     return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in sondas else linha
 
 
+def sem_texto_de_achado(linha, conferidos):
+    """BRIEF-ACHADO-ESCRITA-FALSA: a linha de achado cuja (tipo, id, texto) está em `conferidos` (relidos do parecer deste pedido
+    na --ref) sem o texto (o caminho citado nele é a superfície do achado, não arquivo a gravar); a marca segue. Outra linha, intacta."""
+    m = re.match(ACHADO_NO_ENTREGAR, linha)
+    return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha
+
+
 def caminhos_do_entregar(secoes, sondas=frozenset()):
     """VV-3: cada palavra com `/` dentro de crases no `## Entregar` e cada item da linha `- arquivos:` (0.43.1), na ordem e sem
-    repetir. Fora a entrada das linhas de sonda em `sondas` (`sondas_conferidas`, brief de volta conferido contra a --ref)."""
-    entregar = secoes.get("Entregar", [])
+    repetir. Fora a entrada das linhas de sonda e o texto das de achado em `sondas` (`sondas_conferidas`, brief de volta conferido
+    contra a --ref)."""
+    entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get("Entregar", [])]
     texto = "\n".join(sem_entrada_de_sonda(linha, sondas) for linha in entregar)
     crases = [p for t in re.findall(r"`([^`\n]+)`", texto) for p in t.split() if "/" in p]
     declarados = [item_do_entregar(t) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha)) for t in re.split(r"[,\s]+", m.group(1))]
