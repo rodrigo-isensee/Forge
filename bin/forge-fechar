@@ -125,7 +125,7 @@ readonly CHECKS_EXIGIDOS=("CI/bateria" "CI/bateria (python 3.14)" "Catraca/catra
 [ "${#CHECKS_EXIGIDOS[@]}" -gt 0 ] || die "CHECKS_EXIGIDOS vazia: o merge sem check exigido é recusado (I4)"
 exigidos=("${CHECKS_EXIGIDOS[@]}")  # E3.45: mais os do ruleset e da proteção do destino (ler_exigidos_do_destino); os pares nunca saem
 
-pedido="" ref="" base="origin/develop" titulo="" origem="" muda="" medir="" espera=1800 seco=0 esperar=0 limpar=0 sem_limpar=0 trazida=0 so_remota=0 base_2b="" arvore_mt="" dorme_pid="" promover_teste="" subida_n="" subida_ini="" subida_extra="" branch_criada=""  # nascem vazios: o fim nunca age em valor herdado do ambiente (R2 do parecer de segurança do lote a)
+pedido="" ref="" base="origin/develop" titulo="" origem="" muda="" medir="" espera=1800 seco=0 esperar=0 limpar=0 sem_limpar=0 trazida=0 so_remota=0 base_2b="" arvore_mt="" dorme_pid="" promover_teste="" develop_conferida="" subida_n="" subida_ini="" subida_extra="" branch_criada=""  # nascem vazios: o fim nunca age em valor herdado do ambiente (R2 do parecer de segurança do lote a)
 estado_lido=0
 laco=0 corte=0 agora_teste="" lote=0 item_de_lote=0 promover_sha="" espera_ci=3600 ci_falhou=0 ci_st="" ci_ruins="" ja_mesclado=1 posicionais=()  # lote, promoção pela marca e espera do CI da develop
 sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem vazios (nada herdado do ambiente)
@@ -370,6 +370,33 @@ raiz_do_script="$(cd "${eu%/*}/.." && pwd -P)"
 catraca="$raiz_do_script/tests/catraca.py"
 # FF-1/C-2: o promover-homolog do diretório deste script, nunca o scripts/ da worktree da branch (o cwd vira o dela logo abaixo).
 promover="${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}"
+# FECHAR-RODA-A-COPIA-CONFERIDA (C2 da segurança do #983): cada auxiliar Python (catraca, promover-homolog, forge-copia) é lido uma vez, o
+# blob desses bytes é conferido com o do mesmo caminho na origin/develop que copia_da_develop conferiu, e roda esse conteúdo, não o arquivo
+# relido do disco: trocar o arquivo depois da conferência não muda o que roda. __file__ segue o caminho real (o auxiliar acha os vizinhos
+# como antes). Esperado vazio (FORGE_FECHAR_COPIA_LIVRE ou FORGE_PROMOVER dos testes) não confere; `ausente` recusa.
+readonly CARREGAR_CONFERIDO='import hashlib, sys, types
+def carregar(caminho, esperado, nome):
+    with open(caminho, "rb") as f:
+        dados = f.read()
+    blob = hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+    if esperado and blob != esperado:
+        sys.exit(f"forge-fechar: recusado: {caminho} (blob {blob[:12]}) difere do da origin/develop conferida ({esperado[:12]}); nada rodou dele")
+    modulo = types.ModuleType(nome)
+    modulo.__file__ = caminho
+    sys.modules[nome] = modulo
+    exec(compile(dados, caminho, "exec"), modulo.__dict__)
+    return modulo
+'
+# python3 -I -c "$RODAR_CONFERIDO" <caminho> <blob esperado> [args...]: roda o auxiliar como script (__main__) com os bytes conferidos.
+readonly RODAR_CONFERIDO="$CARREGAR_CONFERIDO"'
+caminho, esperado = sys.argv[1:3]
+sys.argv = [caminho, *sys.argv[3:]]
+carregar(caminho, esperado, "__main__")'
+# blob_conferido <caminho na árvore>: o blob dele na develop conferida; vazio sem conferência; `ausente` se ela não o tem.
+blob_conferido() {
+  [ -n "$develop_conferida" ] || return 0
+  git rev-parse -q --verify "$develop_conferida:$1" 2>/dev/null || echo ausente
+}
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "rode dentro do repositório do Forge"
 cd "$(git rev-parse --show-toplevel)"
 if ! grep -qE '"name"[[:space:]]*:[[:space:]]*"forge"' .claude-plugin/plugin.json 2>/dev/null; then
@@ -384,10 +411,13 @@ copia_da_develop() {
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" >/dev/null 2>&1 \
     || die "recusado: não consegui buscar a origin/develop (git fetch origin develop) para conferir esta cópia ($eu); nada foi feito"
   dela="$(git rev-parse -q --verify "refs/remotes/origin/develop:bin/forge-fechar")" || die "recusado: a origin/develop não tem bin/forge-fechar para conferir esta cópia ($eu); nada foi feito"
+  develop_conferida="$(git rev-parse -q --verify "refs/remotes/origin/develop^{commit}")"
   meu="$(git hash-object --no-filters -- "$eu")"
   [ "$meu" = "$dela" ] || die "recusado: esta cópia ($eu, blob ${meu:0:12}) difere do bin/forge-fechar da origin/develop (blob ${dela:0:12}): cópia velha mescla pela regra antiga (FECHAR-NUNCA-AUTO); nada foi feito. Use a da develop: git worktree add --detach $wt origin/develop (se já existe: git -C $wt switch --detach origin/develop) e rode $wt/bin/forge-fechar com os mesmos argumentos"
 }
 copia_da_develop
+blob_catraca="$(blob_conferido tests/catraca.py)" blob_copia="$(blob_conferido bin/forge-copia)" blob_promover=""
+[ -n "$promover_teste" ] || blob_promover="$(blob_conferido scripts/promover-homolog.py)"
 
 # Log em arquivo: stdout e stderr continuam na tela; cada linha também vai ao arquivo, com hora e sem segredo (ver `mascarar`).
 # A pasta é por usuário e só é aceita se for diretório de verdade (sem link simbólico) e do próprio usuário; o modo é ajustado para 700 (com aviso), setgid incluído.
@@ -958,7 +988,7 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I "$raiz_do_script/bin/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
+    if python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
 git -C $(printf '%q' "$d") status --short --branch"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
@@ -1229,7 +1259,7 @@ promovivel() {
 conferir_1c() {
   local saida_1c rc_1c=0
   [ -f "$promover" ] || die "parou no passo 1c: não achei $promover (nada foi aberto nem mesclado)"
-  saida_1c="$(timeout 300 python3 -I "$promover" --conferir-ref "$1" 2>&1)" || rc_1c=$?
+  saida_1c="$(timeout 300 python3 -I -c "$RODAR_CONFERIDO" "$promover" "$blob_promover" --conferir-ref "$1" 2>&1)" || rc_1c=$?
   [ "$rc_1c" = 0 ] || die "parou no passo 1c: ${arvore_1c:-a árvore que entra na $alvo} não é promovível (rc $rc_1c; nada foi aberto nem mesclado): $saida_1c
 com release na develop ainda não promovida, promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)${2:-}"
 }
@@ -1450,13 +1480,9 @@ fechar_laco() {
 
 # par_de_promocao <head> <base>: rc 0 só se o par está em PROMOCOES de tests/catraca.py, a tabela única do CI, da catraca e do arvore-testada.
 par_de_promocao() {
-  python3 -I - "$catraca" "$1" "$2" 2>/dev/null <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("catraca", sys.argv[1])
-c = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(c)
-sys.exit(0 if c.linha_de_promocao(sys.argv[2], sys.argv[3]) else 1)
-PY
+  python3 -I -c "$CARREGAR_CONFERIDO"'
+c = carregar(sys.argv[1], sys.argv[2], "catraca")
+sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>/dev/null
 }
 
 # promover_marca (RELEASE-EM-1H, diretriz 27): a homolog recebe exatamente o commit da marca, nunca o topo da develop, pelo ramo
@@ -1784,21 +1810,16 @@ if [ "$seco" = 1 ]; then
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"
   # Aviso: os caminhos de controle vêm da lista PROTEGIDOS da própria catraca (tests/catraca.py), sem cópia aqui.
-  if ! controles="$(python3 -I - "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" 2>/dev/null <<'PY'
-import importlib.util, sys
+  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
 pasta, raiz, base, ref = sys.argv[1:5]
 sys.path.insert(0, pasta)
-spec = importlib.util.spec_from_file_location("catraca", pasta + "/catraca.py")
-c = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(c)
+c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
 cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
 if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
     sys.exit(1)
 for a in (x for x in saida.split("\0") if x):
     if a.startswith(c.PROTEGIDOS):
-        print(a)
-PY
-)"; then
+        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" "$blob_catraca" 2>/dev/null)"; then
     echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
   elif [ -n "$controles" ]; then
     echo "aviso: o diff de $ref toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE): $(printf '%s' "$controles" | tr '\n' ' ')"

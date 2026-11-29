@@ -557,5 +557,91 @@ class MergeCommitNaDevelop(unittest.TestCase):
         self.assertNotIn("--rebase", r.stdout)
 
 
+# FECHAR-RODA-A-COPIA-CONFERIDA (v048 E14.510, C2 da segurança do #983): com a conferência da cópia ligada (sem FORGE_FECHAR_COPIA_LIVRE),
+# catraca.py, promover-homolog.py e forge-copia rodam dos bytes lidos uma vez e conferidos contra o blob do mesmo caminho na origin/develop
+# conferida; arquivo do disco diferente dela não roda.
+AUXILIARES = ("bin/forge-fechar", "tests/catraca.py", "scripts/promover-homolog.py", "bin/forge-copia")
+DIFERE = "difere do da origin/develop conferida"
+AVISO_CATRACA = "não consegui conferir se o diff toca caminho de controle"
+
+
+def publicar_auxiliares(teste, **trocas):
+    """Um commit na develop do servidor com o forge-fechar e os três auxiliares iguais aos reais, salvo os de `trocas` (caminho -> bytes)."""
+    for rel in AUXILIARES:
+        texto = trocas.get(rel, (fechar_base.RAIZ / rel).read_bytes())
+        if texto is None:  # None: o caminho fica fora da develop
+            continue
+        (teste.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (teste.proj / rel).write_bytes(texto)
+        teste.git("add", rel)
+    teste.git("commit", "-q", "-m", "chore: auxiliares")
+    teste.git("push", "-q", "origin", "develop")
+
+
+class AuxiliarConferido(unittest.TestCase):
+    F = fechar_base.Fechar
+    tearDown, git, fechar = F.tearDown, F.git, F.fechar
+
+    def setUp(self):
+        self.F.setUp(self)
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+
+    def test_iguais_a_develop_rodam(self):
+        publicar_auxiliares(self)
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn(AVISO_CATRACA, r.stdout)
+        sem_falso = {k: v for k, v in self.env.items() if k != "FORGE_PROMOVER"}
+        r = subprocess.run(["bash", str(fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--dry-run"], cwd=self.proj, env=sem_falso,
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotIn(DIFERE, r.stderr + r.stdout)
+
+    def test_catraca_diferente_da_develop_nao_roda(self):
+        publicar_auxiliares(self, **{"tests/catraca.py": b"PROTEGIDOS = ()\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(AVISO_CATRACA, r.stdout)
+
+    def test_catraca_ausente_na_develop_nao_roda(self):
+        publicar_auxiliares(self, **{"tests/catraca.py": None})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(AVISO_CATRACA, r.stdout)
+
+    def test_promover_diferente_da_develop_para_o_1c(self):
+        publicar_auxiliares(self, **{"scripts/promover-homolog.py": b"import sys\nsys.exit(0)\n"})
+        sem_falso = {k: v for k, v in self.env.items() if k != "FORGE_PROMOVER"}
+        r = subprocess.run(["bash", str(fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--dry-run"], cwd=self.proj, env=sem_falso,
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("parou no passo 1c", r.stderr)
+        self.assertIn(DIFERE, r.stderr)
+
+
+class LimparComCopiaConferida(unittest.TestCase):
+    """O --limpar não passa a cópia a um forge-copia diferente do da develop conferida: ela fica, com código 3."""
+    F = LimparSemMerge
+    setUp_f, tearDown, git, fechar, clone = F.setUp_f, F.tearDown, F.git, F.fechar, F.clone
+
+    def setUp(self):
+        self.F.setUp(self)
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+
+    def test_forge_copia_diferente_da_develop_nao_apaga(self):
+        publicar_auxiliares(self, **{"bin/forge-copia": b"import shutil, sys\nshutil.rmtree(sys.argv[2])\n"})
+        d = self.clone()
+        r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+        self.assertIn(DIFERE, r.stderr)
+
+    def test_forge_copia_igual_a_develop_apaga(self):
+        publicar_auxiliares(self)
+        d = self.clone()
+        r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(d.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

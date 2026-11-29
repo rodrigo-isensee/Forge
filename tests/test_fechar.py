@@ -332,13 +332,18 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         env = {k: v for k, v in self.env.items() if k not in ("FORGE_FECHAR_TESTE", "FORGE_CHECK", "FORGE_GH",
                                                               "FORGE_FECHAR_INTERVALO", "FORGE_FECHAR_PAUSA")}
         env.update(PATH=f"{caminho}:{env['PATH']}", FORGE_PROMOVER=promover_falso(self.tmp / "falso.py", "falso", rc=0))
-        # FECHAR-NUNCA-AUTO: fora do modo de teste a cópia tem de ser a da origin/develop; o servidor recebe este bin/forge-fechar
+        # FECHAR-NUNCA-AUTO: fora do modo de teste a cópia tem de ser a da origin/develop; o servidor recebe este bin/forge-fechar e,
+        # pela FECHAR-RODA-A-COPIA-CONFERIDA (v048 E14.510), o promover da fábrica, que só roda se igual ao da develop conferida
+        fabrica = self.fabrica_copiada()
+        do_cwd = (self.proj / "scripts" / "promover-homolog.py").read_bytes()
+        (self.proj / "scripts" / "promover-homolog.py").write_bytes((fabrica.parent.parent / "scripts" / "promover-homolog.py").read_bytes())
         (self.proj / "bin").mkdir()
         shutil.copy(SCRIPT, self.proj / "bin" / "forge-fechar")
-        self.git("add", "bin/forge-fechar")
+        self.git("add", "bin/forge-fechar", "scripts/promover-homolog.py")
         self.git("commit", "-q", "-m", "chore: fechar")
         self.git("push", "-q", "origin", "develop")
-        r = subprocess.run(["bash", str(self.fabrica_copiada()), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
+        (self.proj / "scripts" / "promover-homolog.py").write_bytes(do_cwd)
+        r = subprocess.run(["bash", str(fabrica), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
                            capture_output=True, text=True, timeout=60)
         self.assertIn("FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1", r.stderr)
         self.assert_parou_no_1c(r)
