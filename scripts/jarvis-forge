@@ -6,7 +6,7 @@
 # commit local, ou se estiver sem rede; sessão tmux já aberta não é tocada). Uma vez por dia consulta, com
 # `forge-check fontes`, a fonte de harness e mostra uma linha se houver versão nova. Retoma a última conversa, com
 # chat remoto e, se instalado, o canal do Telegram. Carrega também o plugin de desenvolvimento `forge-dev` (a pasta
-# `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal.
+# `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal. Recusa abrir (sai 1) com commit fora do remoto ou cópia suja no ~/Forge ou nas cópias das branches do agentes.json das últimas 24 h.
 # Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente
 #   --sem-tmux           abre direto no terminal, sem criar ou anexar a sessão do tmux
 #   --atualizar-vigente  atualiza a cópia vigente para a origin/develop (recusa se tiver mudanças ou commits locais) e sai
@@ -204,8 +204,60 @@ consultar_fontes() {
   if [ "$codigo" != 3 ]; then mkdir -p "$estado" && : > "$cache"; fi  # 3 = sem rede: tenta de novo na próxima abertura
   return 0
 }
+# REINICIO-SEM-ENVIO (O6-VIGIA-CI-POR-PR): as cópias conferidas antes de abrir: o ~/Forge e as das branches que o agentes.json
+# registrou nas últimas 24 h (worktree do ~/Forge ou clone em ~/.forge-contrib com o nome de forge-copia); varrer todas
+# recusaria sempre (resto de squash antigo). O estado ilegível deixa só o ~/Forge.
+copias_a_conferir() {
+  echo "$HOME/Forge"
+  timeout 20 python3 -I -c 'import glob, json, subprocess, sys, time
+from pathlib import Path
+sys.path.insert(0, sys.argv[1] + "/hooks")
+import agentes
+forge, contrib = Path(sys.argv[2]), Path(sys.argv[3])
+estado = json.loads(Path(agentes.arquivo_de_estado(forge)).read_text(encoding="utf-8"))
+agora = time.time()
+branches = {b for a in estado.get("agentes") or [] if isinstance(a, dict) and isinstance(a.get("desde"), (int, float))
+            and agora - a["desde"] < 86400 for b in a.get("branches") or [] if isinstance(b, str)}
+def git(*args):
+    r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=10)
+    return r.stdout if r.returncode == 0 else ""
+pasta = None
+for linha in git("-C", str(forge), "worktree", "list", "--porcelain").splitlines():
+    if linha.startswith("worktree "):
+        pasta = linha[9:]
+    elif linha.startswith("branch refs/heads/") and linha[18:] in branches:
+        print(pasta)
+for b in sorted(branches):
+    nome = glob.escape(b.split("/", 1)[-1].replace("/", "-"))
+    for d in sorted(glob.glob(f"{contrib}/wt/{nome}*") + glob.glob(f"{contrib}/.forge/wt/{nome}*")):
+        if git("-C", d, "symbolic-ref", "--short", "HEAD").strip() == b:
+            print(d)' "$vigente" "$HOME/Forge" "$HOME/.forge-contrib" 2>/dev/null || true
+}
+# Commit fora do remoto ou mudança rastreada em qualquer cópia: recusa abrir (decisão do Jarvis pela ordem do dono, sem opção
+# de abrir mesmo assim), com uma linha por cópia e o comando para enviar ou conferir. Pasta que sumiu ou git que falha: não conta.
+recusar_se_nao_enviado() {
+  local d fora sujo achou=0
+  while IFS= read -r d; do
+    [ -d "$d" ] || continue
+    fora="$(git -C "$d" rev-list --count HEAD --not --remotes 2>/dev/null || true)"
+    sujo="$(git -C "$d" status --porcelain -uno 2>/dev/null || true)"
+    if [[ "$fora" =~ ^[0-9]+$ ]] && [ "$fora" -gt 0 ]; then
+      achou=1
+      echo "jarvis-forge: recusado: $d ($fora commits fora do remoto); envie com 'git -C $d push origin $(git -C "$d" symbolic-ref --short HEAD 2>/dev/null || echo '<branch>')' ou confira com 'git -C $d log --oneline HEAD --not --remotes'" >&2
+    fi
+    if [ -n "$sujo" ]; then
+      achou=1
+      echo "jarvis-forge: recusado: $d (sujo); confira com 'git -C $d status' e commite e envie, ou descarte" >&2
+    fi
+  done < <(copias_a_conferir | awk '!visto[$0]++')
+  if [ "$achou" = 1 ]; then
+    echo "jarvis-forge: não abri a sessão: há trabalho não enviado nas cópias acima; envie ou descarte e rode de novo." >&2
+    exit 1
+  fi
+}
 # O que ocorre uma vez por abertura: dentro do tmux a sessão reentra neste script (FORGE_ABERTURA_FEITA) e não repete.
 if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
+  if ! sessao_aberta; then recusar_se_nao_enviado; fi
   # sessão tmux já aberta só é reanexada: não troca o plugin sob ela (a atualização espera o reinício), mas avisa se está atrás
   if [ "$dev" = 0 ]; then
     if sessao_aberta; then avisar_na_sessao_aberta; else atualizar_ao_abrir; fi

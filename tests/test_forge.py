@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -2552,7 +2553,12 @@ class JarvisForgeVigente(unittest.TestCase):
         corpos = {
             "claude": 'exit 0',
             "tmux": 'exit 0',
+            # REINICIO-SEM-ENVIO: responde pela cópia (-C): só a STUB_COPIA tem commit fora, sujeira ou branch
             "git": ('case "$*" in\n'
+                    '  "-C ${STUB_COPIA:-/nenhuma} status --porcelain -uno") printf "%s" "${STUB_COPIA_SUJO:-}" ;;\n'
+                    '  "-C ${STUB_COPIA:-/nenhuma} rev-list --count HEAD --not --remotes") echo "${STUB_COPIA_FORA:-0}" ;;\n'
+                    '  "-C ${STUB_COPIA:-/nenhuma} symbolic-ref --short HEAD") echo "${STUB_COPIA_BRANCH:-}" ;;\n'
+                    '  *"worktree list --porcelain"*) printf "%s" "${STUB_WORKTREES:-}" ;;\n'
                     '  *"remote get-url"*) [ -z "${STUB_GIT_SEM_ORIGIN:-}" ] || exit 2; echo https://exemplo.invalido/Forge.git ;;\n'
                     '  "clone "*) mkdir -p "${@: -1}/.git" ;;\n'
                     '  *"rev-parse HEAD"*) [ -n "${STUB_GIT_HEAD_FIXO:-}" ] && echo fixo || wc -l < "$REGISTRO" ;;\n'
@@ -2790,7 +2796,88 @@ class JarvisForgeVigente(unittest.TestCase):
         claude = [c for c in self.chamadas() if c.startswith("claude --")][0]
         self.assertIn("--plugin-dir . ", claude)
         self.assertFalse(self.vigente.exists())
-        self.assertFalse([c for c in self.chamadas() if c.startswith("git ")])
+        # REINICIO-SEM-ENVIO confere o ~/Forge também no --dev; a cópia vigente segue intocada
+        self.assertFalse([c for c in self.chamadas() if c.startswith("git ") and f"-C {self.home}/Forge " not in c])
+
+    def registrar_agente(self, branch="melhoria/v048-x", horas=0.0, antes=()):
+        """REINICIO-SEM-ENVIO: agentes.json com um registro da `branch` de `horas` atrás (depois dos `antes`), lido pelo hook
+        falso da vigente."""
+        (self.vigente / ".git").mkdir(parents=True, exist_ok=True)
+        (self.vigente / "hooks").mkdir(exist_ok=True)
+        estado = Path(self._tmp.name) / "agentes.json"
+        estado.write_text(json.dumps({"agentes": [*antes, {"id": "a1", "desde": time.time() - horas * 3600,
+                                                           "branches": [branch]}]}), encoding="utf-8")
+        (self.vigente / "hooks/agentes.py").write_text(
+            f"def arquivo_de_estado(raiz):\n    return {str(estado)!r}\n", encoding="utf-8")
+        clone = self.home / ".forge-contrib/wt/v048-x-tech-lead"
+        clone.mkdir(parents=True, exist_ok=True)
+        return clone
+
+    def abriu(self):
+        return any(c.startswith("claude --") for c in self.chamadas())
+
+    def test_recusa_abrir_com_trabalho_nao_enviado_no_clone_da_branch(self):
+        """O6 PR-1: commit fora e sujeira no clone da branch registrada: sai 1, lista a cópia com os comandos e não abre."""
+        clone = self.registrar_agente()
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(clone), STUB_COPIA_BRANCH="melhoria/v048-x", STUB_COPIA_FORA="2",
+                       STUB_COPIA_SUJO=" M hooks/vigia.py\n")
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn(f"recusado: {clone} (2 commits fora do remoto); envie com 'git -C {clone} push origin melhoria/v048-x'",
+                      r.stderr)
+        self.assertIn(f"recusado: {clone} (sujo); confira com 'git -C {clone} status'", r.stderr)
+        self.assertIn("não abri a sessão", r.stderr)
+        self.assertFalse(self.abriu())
+
+    def test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge(self):
+        for extra in ({"STUB_COPIA_FORA": "1"}, {"STUB_COPIA_SUJO": " M a.txt\n"}):
+            with self.subTest(extra=extra):
+                r = self.rodar("--sem-tmux", STUB_COPIA=str(self.home / "Forge"), **extra)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn(f"recusado: {self.home}/Forge (", r.stderr)
+                self.assertFalse(self.abriu())
+
+    def test_abre_quando_o_registro_passou_de_24_h(self):
+        clone = self.registrar_agente(horas=25)
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(clone), STUB_COPIA_BRANCH="melhoria/v048-x", STUB_COPIA_FORA="2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.abriu())
+
+    def test_abre_quando_o_clone_esta_em_outra_branch(self):
+        clone = self.registrar_agente()
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(clone), STUB_COPIA_BRANCH="melhoria/outra", STUB_COPIA_FORA="2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.abriu())
+
+    def test_worktree_da_branch_registrada_conta_e_a_de_outra_nao(self):
+        self.registrar_agente()
+        wt = Path(self._tmp.name) / "wt"
+        wt.mkdir()
+        for branch, rc in (("melhoria/v048-x", 1), ("melhoria/outra", 0)):
+            with self.subTest(branch=branch):
+                self.registro.unlink(missing_ok=True)
+                r = self.rodar("--sem-tmux", STUB_COPIA=str(wt), STUB_COPIA_SUJO=" M a\n",
+                               STUB_WORKTREES=f"worktree {wt}\nHEAD abc\nbranch refs/heads/{branch}\n")
+                self.assertEqual(r.returncode, rc, r.stderr)
+                self.assertEqual(self.abriu(), rc == 0)
+
+    def test_registro_torto_nao_esconde_o_registro_valido(self):
+        """Registro que não é objeto, `desde` que não é número e branch que não é texto ficam fora; o válido ainda recusa."""
+        tortos = ("x", {"desde": "ontem", "branches": ["melhoria/v048-x"]}, {"desde": time.time(), "branches": [5]})
+        for torto in tortos:
+            with self.subTest(torto=torto):
+                self.registro.unlink(missing_ok=True)
+                clone = self.registrar_agente(antes=(torto,))
+                r = self.rodar("--sem-tmux", STUB_COPIA=str(clone), STUB_COPIA_BRANCH="melhoria/v048-x", STUB_COPIA_FORA="1")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertFalse(self.abriu())
+
+    def test_worktree_que_sumiu_nao_conta(self):
+        self.registrar_agente()
+        sumiu = Path(self._tmp.name) / "sumiu"
+        r = self.rodar("--sem-tmux", STUB_COPIA=str(sumiu), STUB_COPIA_SUJO=" M a\n",
+                       STUB_WORKTREES=f"worktree {sumiu}\nHEAD abc\nbranch refs/heads/melhoria/v048-x\nprunable x\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.abriu())
 
     def test_dev_atravessa_o_tmux(self):
         r = self.rodar("--dev")
