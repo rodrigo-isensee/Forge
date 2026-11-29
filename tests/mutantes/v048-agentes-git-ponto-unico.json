@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-agentes-git-ponto-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GIT-FORA-DO-PONTO-UNICO: o cat-file do lote roda sem transporte (o objeto ausente do clone parcial não roda o uploadpack da pasta)",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not k.startswith(\"GIT_\")} | self.fc.GIT_SEM_TRANSPORTE",
+      "para": "if not k.startswith(\"GIT_\")}",
+      "testes": [
+        "tests.test_hook_agentes_git.LoteSemTransporte.test_objeto_ausente_no_clone_parcial_nao_roda_o_uploadpack_da_pasta"
+      ]
+    }
+  ]
+}
