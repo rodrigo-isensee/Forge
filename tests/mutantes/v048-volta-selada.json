@@ -24,12 +24,13 @@
     },
     {
       "id": "M4",
-      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief com o nome no Histórico e outro sha256 não conta como volta",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A1): a contagem vale pelo nome selado, sem exigir o sha256; o selado editado segue contando",
       "arquivo": "bin/forge-check",
-      "de": "        if not selado(selos, arq, conteudo):",
-      "para": "        if False:",
+      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "para": "        if arq.name not in nomes or not selado(selos, arq, arq.read_bytes()) or arq.resolve() == proprio:",
       "testes": [
-        "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale"
+        "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale",
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_editada_segue_contando"
       ]
     },
     {
@@ -47,10 +48,20 @@
       "id": "M6",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: a conferência da volta conta os selados do pedido (R-QA e já tem volta)",
       "arquivo": "bin/forge-check",
-      "de": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos_do_pedido(pedido_txt))",
+      "de": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)",
       "para": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, ())",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A2): a conferência recusa o anterior nunca selado, como o gerar",
+      "arquivo": "bin/forge-check",
+      "de": "    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar",
+      "para": "    if False:  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_conferencia_recusa_anterior_nunca_selado"
       ]
     }
   ]

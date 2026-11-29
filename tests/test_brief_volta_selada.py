@@ -61,17 +61,39 @@ class VoltaSelada(_SemTestesHerdados):
         self.assertEqual(rc, 1, saida)
         self.assertIn("não é brief selado do pedido", saida)
 
-    def test_selo_com_outro_sha_nao_vale(self):  # selado é o sha256 batendo com o arquivo, não só o nome no Histórico
+    def test_selo_com_outro_sha_nao_vale(self):  # de anterior, selado é o sha256 batendo com o arquivo, não só o nome no Histórico
         selar(self.pedido, self.brief_anterior, sha="0" * 64)
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 1, saida)
         self.assertIn("não é brief selado do pedido", saida)
         selar(self.pedido, self.brief_anterior)
-        saida = self.com_rascunho()
-        selar(self.pedido, self.rascunho, sha="0" * 64)  # o rascunho com selo de outro conteúdo segue não contando
+        self.com_rascunho()
+        selar(self.pedido, self.rascunho, sha="0" * 64)  # na contagem, vale o nome selado: o selo de outro conteúdo conta (segurança A1)
         rc, saida = self.gerar_cru()
-        self.assertEqual(rc, 0, saida)
-        self.assertIn("## Entregar (volta 1)\n", saida)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("já tem volta", saida)
+
+    def test_volta_selada_editada_segue_contando(self):  # segurança S1: editar 1 byte da volta selada não zera a contagem (R-QA)
+        self.com_rascunho()
+        selar(self.pedido, self.rascunho)
+        with open(self.rascunho, "a", encoding="utf-8") as f:
+            f.write("\n")
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("já tem volta", saida)
+        self.assertNotIn("## Entregar", saida)
+
+    def test_conferencia_recusa_anterior_nunca_selado(self):  # segurança S2: o Volta-de: para um brief sem selo reprova, como no gerar
+        self.com_rascunho()
+        selar(self.pedido, self.rascunho)
+        rc, segunda = self.gerar_cru(volta="docs/briefs/pedido-sintetico-dev-exemplo-2.md")
+        self.assertEqual(rc, 0, segunda)
+        pedido = Path(self.pedido)
+        pedido.write_text("".join(l for l in pedido.read_text(encoding="utf-8").splitlines(keepends=True)
+                                  if "brief selado docs/briefs/pedido-sintetico-dev-exemplo-2.md " not in l), encoding="utf-8")
+        rc, conferencia = self.conferir(self.preenchido(segunda), nome="pedido-sintetico-dev-exemplo-3.md")
+        self.assertNotEqual(rc, 0, conferencia)
+        self.assertIn("pedido-sintetico-dev-exemplo-2.md\" não é brief selado do pedido", conferencia)
 
     def test_volta_selada_segue_contando(self):
         volta1 = self.com_rascunho()

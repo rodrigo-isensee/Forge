@@ -4894,16 +4894,15 @@ def selado(selos, arquivo, conteudo):
 def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
     """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
     `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
-    fica fora, e o não selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não é volta)."""
+    fica fora, e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta). Conta o nome entre os selos, bata o
+    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior."""
     voltas = sucessores = 0
     nomes = {Path(rel).name for rel, _ in selos}
     for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
         if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
             continue
-        conteudo = arq.read_bytes()
-        if not selado(selos, arq, conteudo):
-            continue
-        texto = conteudo[:4096].decode("utf-8", errors="replace")
+        with open(arq, "rb") as f:
+            texto = f.read(4096).decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
             voltas += grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) == branch
@@ -5106,7 +5105,10 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
         return [(f"volta: anterior ilegível {nome_seguro(m.group(1))}", True)]
     if hashlib.sha256(conteudo).hexdigest() != m.group(2):
         return [("volta: anterior diferente (sha256)", True)]
-    saida = []
+    saida, selos = [], selos_do_pedido(pedido_txt)
+    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar
+        saida.append((f"volta: o anterior {nome_seguro(m.group(1))} não é brief selado do pedido (sem a linha `brief selado` com o "
+                      "sha256 dele no Histórico); Corrigir: aponte o Volta-de: para o último brief selado da branch", True))
     novos, antigos = blocos_literais(texto), blocos_literais(anterior)
     for nome in SECOES_COPIADAS:  # 0.43.1: o Fora do escopo sai do pedido (a conferência do corte o cobra), não do anterior
         if bloco_sem_final(novos.get(nome, [])) != bloco_sem_final(antigos.get(nome, [])):
@@ -5117,7 +5119,7 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
     if motivo := branch_do_anterior_diferente(do_item, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))):
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} {motivo}", True))
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos_do_pedido(pedido_txt))
+    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
     if sucessores:
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} já tem volta; Corrigir: gere a partir do último brief da branch", True))
     real = max(n, n_anterior + 1, voltas + 1)  # R-QA: a contagem do item, mesmo com a numeração contornada
