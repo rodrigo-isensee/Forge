@@ -3,39 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-abrir-pr-arquivos
-commit: f478aec3916cb2b5f40a3c6cffbb4e4223398475
-parecer: reprovado
+commit: a24b24b7d580386633e3e4317eba1d40b42c4069
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR 1003, E14.317, 1ª rodada)
+# Review de segurança: v048 (PR 1003, E14.483, revalidação por delta)
 
-Escopo: diff `1bc33680..f478aec3` (`bin/forge-abrir-pr`, `tests/test_forge_abrir_pr.py`, `tests/mutantes/v048-abrir-pr-arquivos.json`, `docs/indice-forge.md`, fragmento do changelog).
+Delta lido: `forge-check parecer delta` de `f478aec3..a24b24b7`, sem o que veio da develop; no domínio, `bin/forge-abrir-pr` (commit 5df50ece) e `bin/forge-testes` (a24b24b7, só o nome `test_forge_abrir_pr` no mapa `FORGE_CHECK`). Lidos também, fora do domínio, `tests/test_forge_abrir_pr.py` e as specs de mutante do PR. A 1ª rodada (f478aec3) fica no git.
 
 ## Gatilhos
 Gatilhos: controle do Forge (guarda de escopo do PR pelo brief selado, antes do cliente do GitHub).
 
 ## Resumo
-- Nomes do diff não injetam nada no cliente: a criação do PR segue com lista de argumentos sem shell e corpo pelo stdin (`bin/forge-abrir-pr:174-175`); os nomes só viram linhas `brief:` no stdout. Sonda local com nomes `bin/a<LF>b`, `bin/$(touch PWNED)`, `-x.py` e `bin/ç.py`: o git os devolve entre aspas com escape C, todos acusados como fora, rc=1, gh não chamado, nenhum arquivo criado (falha fechada).
-- Brief ilegível sai 2 sem gh (`:135-138`, teste `test_brief_ilegivel_sai_2_sem_gh`); o conteúdo do brief nunca é impresso (só o tipo do erro).
-- Defeito provado: renomear um arquivo fora do escopo para um caminho declarado passa sem falta, porque `git diff --name-only` com detecção de renomeação lista só o destino (`:155`); a remoção simples do mesmo arquivo é acusada (A1, S1).
-- O caminho do `--brief` não fica preso a `docs/briefs` nem ao selo: qualquer arquivo legível serve, inclusive um brief escrito pelo próprio autor com `arquivos: *` (A2). Sem vazamento de conteúdo; é bypass da guarda, que já é opcional.
-- Testes: `tests.test_forge_abrir_pr` na cópia de revisão, 21 testes OK.
-- CI do head f478aec3 na leitura: suíte 3/5 pendente, o resto verde (suíte 1, 2, 4 e 5, bateria, catraca, instalação); não afirmo CI verde, e o parecer reprova por A1.
+- ci: a24b24b7d580386633e3e4317eba1d40b42c4069 verde (runs 46289879253 e 46289939991 no head, `success`; suíte 1/5 a 5/5, bateria, catraca e instalação passaram).
+- A1 anterior (renomeação) corrigido: `bin/forge-abrir-pr:158` usa `--no-renames`, então a origem da renomeação entra na lista. A minha sonda S1 virou teste: `test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh` (rc=1, `brief: fora.py ...`, gh não chamado).
+- A2 anterior (brief sem selo) corrigido: `:159-161` passa o brief pelo `selo_do_brief` do forge-check com os mesmos bytes lidos uma vez (`:137`, sem corrida entre o hash e a leitura). Brief fora de `docs/briefs/` ou mudado depois do selo vira falta `brief:` e sai 1 antes do gh (`:176-179`). Testes `test_brief_fora_de_docs_briefs_sai_1_sem_gh` e `test_brief_mudado_depois_do_selo_sai_1_sem_gh`.
+- Aceitos mais estreitos (`:81-82`): parecer só `.md` direto na pasta. A sonda direta na função confirma que `docs/security/aceites/x.md` agora é falta; antes, o `startswith` aceitava a pasta de aceites do usuário. `docs/devops/run.sh`, `docs/reviews/x.py`, `docs/security/sub/x.md` e `tests/mutantes/v0480-y.json` também são faltas.
+- A guarda `__main__` (`:190`) só deixa o teste importar o módulo; o comando continua com o mesmo comportamento.
+- Testes: `tests.test_forge_abrir_pr` na cópia de revisão, 25 testes OK.
 
 ## Achados
-- A1 (bloqueante) bin/forge-abrir-pr:155 · `diff --name-only` com renomeação lista só o destino: `git mv fora.py bin/fora.py` (fora.py fora da linha arquivos:) sai 0 e abre o PR; o `git rm` do mesmo arquivo sai 1. Corrigir com `--no-renames` e teste de renomeação.
-- A2 (recomendado) bin/forge-abrir-pr:135 · `--brief` lê qualquer caminho, sem exigir `docs/briefs` nem conferir o selo (`selo_do_brief` do forge-check): o autor passa um brief próprio com `arquivos: *` e a guarda aprova. Prender ao diretório dos briefs ou ao selo.
 
 ## Sondas
-- S1 · repo do teste com fora.py na base; na branch `git mv fora.py bin/fora.py`, commit, push; `forge-abrir-pr x --corpo corpo.md --titulo 'feat: x' --brief brief.md` (arquivos: lib.py, bin/) · espera: rc=1 com `brief: fora.py fora da linha arquivos:` e sem gh · obtido: rc=0, gh pr create chamado 1 vez
 
 ## Detalhe dos achados
-**A1.** Evidência: `bin/forge-abrir-pr:155` (`fc.git(raiz, "diff", "--name-only", f"{mb}..HEAD")`), usado em `fora_do_brief` (`:76-82`). O git tem `diff.renames` ligado por padrão, então a renomeação vira uma linha só, com o caminho novo; a origem, apagada da árvore, não passa pela guarda. Caminho de ataque: o agente autor (o ator que a guarda de escopo vigia) tira da árvore um arquivo fora do brief (teste, hook, regra) movendo-o para uma pasta declarada; a guarda aprova e o PR abre. A remoção direta do mesmo arquivo é acusada, então é furo de requisito ("lista os arquivos do diff fora dela"), não escolha. Severidade: baixa a média (os portões de review, a catraca e as invariantes seguem depois), bloqueante por ser defeito provado em controle com gatilho. Correção mínima: `"diff", "--name-only", "--no-renames", f"{mb}..HEAD"` na linha 155 (lista origem e destino; a montagem do corpo passa a listar os dois, o que é mais fiel), mais um teste `git mv` de arquivo fora para pasta declarada esperando rc=1 com a origem acusada, e um mutante que tire o `--no-renames`. Esforço: P. Dono: tech-lead (autor da E14.232).
+Estado dos achados anteriores: A1 (bloqueante) resolvido em 5df50ece (`bin/forge-abrir-pr:158`). A2 (recomendado) resolvido em 5df50ece (`:159-161`), pela segunda opção da correção mínima (o selo).
 
-**A2.** Evidência: `bin/forge-abrir-pr:135` lê `Path(a.brief)` sem conferir pasta nem selo. Caminho de ataque: o autor escreve um arquivo com `- arquivos: *` no Entregar e o passa em `--brief`; tudo casa pelo glob. Sem ganho de confidencialidade (o conteúdo não é impresso; `--brief /etc/hostname` deu rc=1 acusando `lib.py`, falha fechada). O ganho do autor é igual a omitir o `--brief` (teste `test_sem_brief_o_diff_nao_e_conferido`), por isso recomendado. Correção mínima: recusar com rc=2 o brief cujo caminho resolvido (`Path.resolve()`) não esteja em `docs/briefs/` do repositório de contribuição, ou conferir o selo com `selo_do_brief` do forge-check; o aproveitamento pleno vem quando quem chama (Jarvis ou `forge-fechar`) passar o brief obrigatoriamente. Esforço: P. Dono: tech-lead.
-
-Observação sem caminho de ataque: `tests/mutantes/{pedido}[^/]*\.json` (`:80`) aceita specs de pedido de prefixo igual (pedido `v04` aceita `v048-x.json`); o `pedido` é dado pelo próprio autor.
+Observações sem caminho de ataque (não bloqueiam):
+- O `selo_do_brief` acha o pedido a partir da raiz do próprio brief (`bin/forge-check:10696`). Uma árvore `<qualquer>/docs/briefs` + `<qualquer>/docs/pedidos` montada pelo autor passa no selo; o próprio teste monta a fábrica assim. Isso não dá ao autor mais do que omitir o `--brief`, que é opcional (`test_sem_brief_o_diff_nao_e_conferido`). O hook `agentes` usa o mesmo modelo de confiança. Prender a raiz ao repositório de contribuição só tem efeito quando quem chama tornar o `--brief` obrigatório.
+- A spec aceita `tests/mutantes/<pedido>(-[^/]+)?\.json` (`:81`). Com o id do pedido (ex.: `v048`), isso aceita a spec de qualquer branch do mesmo pedido, não só `<pedido>-<n>`. São testes, revistos pelos portões; o assunto é do tech-lead (A2 do review dele).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas de varredura de segredos, SAST e de workflows ausentes no PATH desta estação (lacuna registrada; revisão manual e sondas locais).
+Nenhum risco aceito. As ferramentas de varredura de segredos, de SAST e de workflows não estão no PATH desta estação (lacuna registrada). Fiz revisão manual, rodei o teste do PR e uma sonda direta em `fora_do_brief`.
