@@ -12,6 +12,7 @@
     "tool_use_id": "toolu_9"
   },
   "esperado": {
-    "codigo": 0
+    "codigo": 0,
+    "aviso": "R-FLUXO: aviso: gh pr merge de `develop` na homolog sem método; use gh pr merge develop --merge --match-head-commit"
   }
 }

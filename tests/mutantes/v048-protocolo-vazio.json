@@ -1,0 +1,16 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C1B2-PROTOCOLO-VAZIO-M1",
+      "guarda": "A1 da segurança (#995, S1 e S2): `GIT_NO_LAZY_FETCH=1` no ambiente do `cat-file` da lista; sem ele, a busca preguiçosa lança o transporte de nome vazio, cujo `alias.remote-` da cópia roda sem nada no PATH",
+      "arquivo": "hooks/conformidade.py",
+      "de": "SEM_PROTOCOLO = {\"GIT_ALLOW_PROTOCOL\": \"\", \"GIT_NO_LAZY_FETCH\": \"1\"}",
+      "para": "SEM_PROTOCOLO = {\"GIT_ALLOW_PROTOCOL\": \"\"}",
+      "testes": [
+        "tests.test_conformidade_pareceres.ParecerDeItem.test_alias_do_helper_nao_roda_no_clone_parcial"
+      ]
+    }
+  ]
+}

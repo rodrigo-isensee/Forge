@@ -1,0 +1,66 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E14306-M9",
+      "guarda": "squash ou rebase na develop recusa",
+      "arquivo": "hooks/parecer.py",
+      "de": "if metodos - {\"merge\"}:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_e_rebase_na_develop_recusam_com_o_comando_certo"
+      ]
+    },
+    {
+      "id": "E14306-M10",
+      "guarda": "sem método, avisa",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not metodos:\n        AVISOS.append",
+      "para": "    if False:\n        AVISOS.append",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_sem_metodo_avisa_o_usuario_e_passa"
+      ]
+    },
+    {
+      "id": "E14306-M11",
+      "guarda": "o aviso só sai quando há aviso",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if AVISOS:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_merge_commit_passa_sem_aviso"
+      ]
+    },
+    {
+      "id": "E14306-M12",
+      "guarda": "a homolog também só aceita merge commit",
+      "arquivo": "hooks/parecer.py",
+      "de": "BASES_SO_MERGE_COMMIT = (\"develop\", \"homolog\")",
+      "para": "BASES_SO_MERGE_COMMIT = (\"develop\",)",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_na_promocao_a_homolog_recusa"
+      ]
+    },
+    {
+      "id": "E14306-M13",
+      "guarda": "a promoção entre branches de integração confere o método",
+      "arquivo": "hooks/parecer.py",
+      "de": "        return so_merge_commit(branch, base, metodos)  # promoção",
+      "para": "        return  # promoção",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_na_promocao_a_homolog_recusa"
+      ]
+    },
+    {
+      "id": "E14306-M14",
+      "guarda": "o merge de branch de entrega confere o método depois do parecer",
+      "arquivo": "hooks/parecer.py",
+      "de": "    so_merge_commit(branch, base, metodos)  # depois do parecer",
+      "para": "    pass  # depois do parecer",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_e_rebase_na_develop_recusam_com_o_comando_certo"
+      ]
+    }
+  ]
+}

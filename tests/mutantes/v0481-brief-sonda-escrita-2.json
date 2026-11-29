@@ -46,8 +46,8 @@
       "id": "M12",
       "guarda": "as sondas conferidas chegam a barreira de escrita do destino",
       "arquivo": "bin/forge-check",
-      "de": "sondas=sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set())",
-      "para": "sondas=sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if not destino else set())",
+      "de": "    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()\n",
+      "para": "    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if not destino else set()\n",
       "testes": [
         "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_volta_com_a_sonda_do_parecer_nao_barra_a_escrita"
       ]

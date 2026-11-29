@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Forge: decisao (ANTI-ALUC-F4-HOOK-DECISAO, fatia L28a; v0478 E172.6) - avisa a mensagem ao dono com mais de uma decisão.
 
-Stop da sessão do Jarvis (`agent_type` do papel `jarvis` em `conformidade.json`, pelo `sessao_do_jarvis` do `vigia`; a sessão
-que não se identifica cala): lê a mensagem final ao dono (o campo last_assistant_message do evento; sem ele, a última do
-transcrito, pelo `mensagem_ao_dono` do `meta`) e aplica a regra do `forge-check transcricao decisoes` (`medir_decisoes` de
+Stop da sessão do Jarvis (`agent_type` do papel `jarvis` em `conformidade.json`, pelo `sessao_do_jarvis` do `vigia`, que no resume
+e no compact sem `agent_type` lê o papel gravado no `SessionStart`; a sessão aberta sem `--agent` cala): lê a mensagem final
+ao dono (o campo last_assistant_message do evento; sem ele, a última do transcrito, pelo `mensagem_ao_dono` do `meta`) e aplica a regra do `forge-check transcricao decisoes` (`medir_decisoes` de
 bin/forge_transcricao.py, fonte única): mais de um grupo de opções A/B/C, ou um grupo sem "Recomendo", viola `R-DECISAO`.
 Com violação, uma linha ao USUÁRIO (`systemMessage`; nunca `additionalContext` nem `decision`: ADR 0003, item 1) e saída 0.
 Nesta fatia NUNCA bloqueia: o bloqueio (L28b, com `stop_hook_active`) só depois da medida e da decisão do dono.

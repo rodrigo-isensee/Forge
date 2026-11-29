@@ -153,12 +153,18 @@ class Mapa(unittest.TestCase):
         self.assertEqual(modo, "dirigido")
         self.assertIn("test_hooks", modulos)
 
-    # M8, opção C (critério de fim, item 3): módulo de teste no diff não tem regra e roda a suíte inteira.
-    def test_modulo_de_teste_no_diff_cai_na_completa_com_o_motivo_sem_mapa(self):
-        for caminho in ("tests/test_fechar.py", "tests/test_sugerir.py",  # importado por 13 `test_fechar_*`; sem importador
-                        "tests/test_modulo_novo_que_nao_existe.py", "tests/test_forge.py"):  # novo ou apagado; varre tests/
+    # AFETADOS-LOCAIS (no lugar da opção C da M8): o módulo de teste no diff roda ele, quem o importa e quem varre tests/;
+    # o apagado segue na suíte completa.
+    def test_modulo_de_teste_no_diff_roda_o_plano_dele_e_o_apagado_cai_na_completa(self):
+        varrem = {"test_ambiente_git", "test_forge", "test_testes_tocados"}
+        for caminho, esperados in (("tests/test_fechar.py", {"test_fechar", "test_fechar_corte"}),  # importado pelos test_fechar_*
+                                   ("tests/test_sugerir.py", {"test_sugerir"}), ("tests/test_forge.py", {"test_forge"})):
             with self.subTest(caminho):
-                self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
+                modo, modulos = self.plano(caminho)
+                self.assertEqual(modo, "dirigido")
+                self.assertLessEqual(esperados | varrem, set(modulos))
+        caminho = "tests/test_modulo_novo_que_nao_existe.py"
+        self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
 
     def test_caminho_sem_mapa_cai_na_completa(self):
         for caminho in ("coisa-nova/x.py", ".github/workflows/ci.yml", ".githooks/pre-push", "LICENSE",
@@ -565,7 +571,8 @@ class Execucao(unittest.TestCase):
     def test_arquivo_novo_nao_versionado_conta(self):
         (self.dir / "tests" / "test_novo.py").write_text("x = 1\n", encoding="utf-8")
         r = self.rodar("--listar")
-        self.assertIn("suíte completa (tests/test_novo.py sem mapa)", r.stdout)  # o teste novo leva à completa
+        self.assertIn("test_novo", r.stdout)  # o teste novo entra no plano (AFETADOS-LOCAIS)
+        self.assertNotIn("nada alterado", r.stdout)
 
     def test_sem_mapa_cai_na_completa_e_o_script_de_outra_copia_nao_a_roda(self):  # MAQ-I9 (C-1)
         (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
@@ -879,13 +886,14 @@ class NaoEPortao(unittest.TestCase):
 
 
 class MapaCobreImportacaoEVarredura(unittest.TestCase):
-    """M8, opção C: importação entre testes e varredura de pasta (`glob`, `rglob`, `iterdir`) não pedem grafo no mapa,
-    porque módulo de teste no diff roda a suíte inteira."""
+    """Importação entre testes e varredura de pasta (`glob`, `rglob`, `iterdir`): o módulo de teste no diff leva quem o
+    importa e quem varre tests/ ao plano (AFETADOS-LOCAIS, no lugar da opção C da M8, que rodava a suíte inteira)."""
 
     @classmethod
     def setUpClass(cls):
         cls.f = carregar()
         cls.testes = sorted(p.stem for p in (RAIZ / "tests").glob("test_*.py"))
+        cls.planos = {}
 
     def importados(self, texto):
         """Módulos de teste importados por nome (`import`, `from ... import`, `import_module` com literal)."""
@@ -922,18 +930,35 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
         return achados, pastas
 
     def cobre(self, caminho, modulo):
-        modo, planejados = self.f.planejar([caminho], RAIZ)
+        if caminho not in self.planos:  # o plano do módulo de teste lê tests/ inteiro: um por caminho
+            self.planos[caminho] = self.f.planejar([caminho], RAIZ)
+        modo, planejados = self.planos[caminho]
         return modo == "completo" or modulo in planejados
 
-    def test_todo_teste_importado_por_outro_leva_quem_importa_a_suite_inteira(self):  # critério C.1
+    def test_todo_teste_importado_por_outro_leva_quem_importa_a_suite_inteira_ou_ao_plano(self):  # critério C.1
         arestas = 0
         for modulo in self.testes:
             importados = self.importados((RAIZ / "tests" / f"{modulo}.py").read_text(encoding="utf-8"))
             for importado in sorted(importados & set(self.testes)):
                 arestas += 1
                 with self.subTest(modulo=modulo, importado=importado):
-                    self.assertEqual(self.f.planejar([f"tests/{importado}.py"], RAIZ)[0], "completo")
+                    self.assertTrue(self.cobre(f"tests/{importado}.py", modulo))
         self.assertGreaterEqual(arestas, 31)  # as 31 linhas de `import`/`from` entre testes na varredura da segurança
+
+    def test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano(self):  # A2 do review (v048 E14.375)
+        """`python -m unittest test_x.Classe.test_y` num subprocesso: o literal que começa pelo nome de outro módulo de
+        teste seguido de ponto leva quem o escreve ao plano desse módulo (o test_fechar_tmp ao do test_fechar_pr_numero)."""
+        rodados = 0
+        for modulo in self.testes:
+            for no in ast.walk(ast.parse((RAIZ / "tests" / f"{modulo}.py").read_text(encoding="utf-8"))):
+                achado = isinstance(no, ast.Constant) and isinstance(no.value, str) \
+                    and re.match(r"(?:tests\.)?(test_[a-z0-9_]+)\.[A-Z]", no.value)
+                if not achado or achado[1] == modulo or achado[1] not in self.testes:
+                    continue
+                rodados += 1
+                with self.subTest(modulo=modulo, rodado=achado[1]):
+                    self.assertTrue(self.cobre(f"tests/{achado[1]}.py", modulo))
+        self.assertGreaterEqual(rodados, 1)  # o LACOS do test_fechar_tmp
 
     def test_toda_varredura_de_pasta_conhecida_leva_o_modulo_a_suite_inteira_ou_ao_plano(self):  # critério C.2
         total, varrem_tests = 0, set()
@@ -946,7 +971,7 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
                 with self.subTest(modulo=modulo, caminho=caminho):
                     self.assertTrue(self.cobre(caminho, modulo))
         self.assertGreaterEqual(total, 1000)
-        # quem varre `tests/` cai quando um módulo de teste muda: todo módulo de teste dá a suíte inteira (C.1 e `Mapa`)
+        # quem varre `tests/` entra no plano de todo módulo de teste que muda (C.1 e `Mapa`, AFETADOS-LOCAIS)
         self.assertLessEqual({"test_ambiente_git", "test_testes_tocados", "test_forge"}, varrem_tests)
 
 

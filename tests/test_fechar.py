@@ -267,7 +267,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         chamadas = self.chamadas()
         self.assertEqual(chamadas[0], "forge-check pr p1 --ref refs/heads/melhoria/x --base origin/develop")  # B5: o parecer é conferido no sha
         self.assertTrue(any(c.startswith("gh pr create --base develop --head melhoria/x") for c in chamadas))
-        self.assertIn(f"gh pr merge melhoria/x --squash --match-head-commit {sha}", chamadas)
+        self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {sha}", chamadas)
         self.assertNotIn("melhoria/x", self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
         self.assertEqual(self.git("branch", "--list", "melhoria/x"), "")
         corpo = self.registro.read_text()

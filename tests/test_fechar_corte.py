@@ -36,9 +36,17 @@ exit "$(cat "$ESTADO/rc_item" 2>/dev/null || echo 0)"
 # git na frente do falso da base: a busca da marca na develop falha com $ESTADO/log_falha e o --numstat do forge-check (git -C <raiz>
 # diff --numstat) com $ESTADO/numstat_falha; o
 # `git <sub>` que cita o ramo da marca falha com $ESTADO/falha_marca_<sub>. A variável sem o prefixo GIT_: o forge-check tira as GIT_* do ambiente do git.
+# O subcomando do forge-check é o 1.º argumento depois das opções globais (`-C`/`-c` com valor, `--config-env=...` e afins),
+# como o git o acha: o `git()` põe o GIT_NEUTRO e os filtros zerados entre o `-C` e o subcomando (A3 do review do #996).
 GIT_LOG = r'''#!/usr/bin/env bash
 if [ -f "$ESTADO/log_falha" ] && [ "$1 $2" = "log -1" ]; then exit 128; fi
-if [ -f "$ESTADO/numstat_falha" ] && [ "$1 $3 $4" = "-C diff --numstat" ]; then exit 128; fi
+sub=""; seguinte=""; valor=0
+for a; do
+  if [ -n "$sub" ]; then seguinte=$a; break; fi
+  if [ "$valor" = 1 ]; then valor=0; continue; fi
+  case $a in -C|-c) valor=1 ;; -*) ;; *) sub=$a ;; esac
+done
+if [ -f "$ESTADO/numstat_falha" ] && [ "$1 $sub $seguinte" = "-C diff --numstat" ]; then exit 128; fi
 if [ -f "$ESTADO/falha_marca_$1" ]; then case "$*" in *marca-*) exit 128 ;; esac; fi
 exec "$FALSO_GIT_DA_BASE" "$@"
 '''
