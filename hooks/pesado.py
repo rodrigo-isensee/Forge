@@ -22,12 +22,11 @@ import fcntl
 import os
 import re
 import stat
-import subprocess
 import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras, sem_atribuicoes,
+from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, sem_atribuicoes,
                     separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
@@ -68,8 +67,9 @@ def espera_s():
 
 
 def branch_de(pasta):
-    return subprocess.run(["git", "-C", str(pasta), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True,
-                          stdin=subprocess.DEVNULL).stdout.strip()
+    """A branch da pasta pelo ponto único do git (`_comum.git`: sem GIT_* herdadas, com limite de tempo); falha, vazio."""
+    codigo, saida = git(pasta, "rev-parse", "--abbrev-ref", "HEAD")
+    return saida if codigo == 0 else ""
 
 
 def prioridade(branch):
