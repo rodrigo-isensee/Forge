@@ -13,7 +13,8 @@ data: 2026-11-28
 Escopo revisado: `c6edfe25...988d7765` (2 commits, 3 arquivos, +44): `tests/test_forge_mutante.py` (+16, um teste em `ConferirTodas`), `tests/mutantes/v048-mutante-conferir-spec-de-teste.json` (M1, M2) e `changelog.d/v048-mutante-conferir-limpa.md`. `bin/forge-mutante` não muda, como o brief pede.
 
 ## Verificação
-- ci: 988d7765c9007ed769784cafdae99dca726cde2e verde (PR #985, run 46207200301: suíte 1/5 a 5/5, instalação, bateria (passos), bateria (verificações longas), teto de pulados, catraca (conferência) concluídos e verdes).
+- ci: 988d7765c9007ed769784cafdae99dca726cde2e verde
+- CI lido: PR #985, run 46207200301; suíte 1/5 a 5/5, instalação, bateria (passos), bateria (verificações longas), teto de pulados e catraca (conferência) concluídos e verdes.
 - Teste afetado: `python3 -m unittest tests.test_forge_mutante.ConferirTodas` · 6 testes, OK.
 - Mutantes declarados: `bin/forge-mutante tests/mutantes/v048-mutante-conferir-spec-de-teste.json` · M1 morreu (`bin/forge-mutante:501`), M2 morreu (`bin/forge-mutante:860`), rc=0.
 
