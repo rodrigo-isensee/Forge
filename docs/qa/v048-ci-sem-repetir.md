@@ -58,10 +58,10 @@ Corrigido A1, reteste: `python3 -m unittest tests.test_ambiente_git.LeituraEstat
 - ci: 3c0992b518c983e0fbd7058b1f60a35f18b0ae13 verde
 O run 46289138348 do 3c0992b5 (CI e Catraca) concluiu success, com as 5 partes, teto de pulados e verificações verdes; o do descendente cfad452c (run 46292046920) também. O head atual 97857945 tem CI em curso e não é o revisado.
 
-Reprovado por A1: as duas specs de mutantes não rodam juntas. O A1 do 1º parecer (sem_manutencao) está corrigido: `python3 -m unittest tests.test_ambiente_git.LeituraEstatica tests.test_ci_workflow`, 19 testes OK.
+Reprovado por A2: as duas specs de mutantes não rodam juntas. O A1 do 1º parecer (sem_manutencao) está corrigido: `python3 -m unittest tests.test_ambiente_git.LeituraEstatica tests.test_ci_workflow`, 19 testes OK.
 
 ## Achados
-- A1 (bloqueante) tests/mutantes/v048-ci-sem-repetir-2.json:1 · mesmo pedido em duas specs exige id único no conjunto; os ids M1-M13 repetem os da spec 1 e `bin/forge-mutante spec1 spec2` recusa ("id de mutante repetido"), sem rodar. Renumere a spec 2 (M15-M27).
+- A2 (bloqueante) tests/mutantes/v048-ci-sem-repetir-2.json:1 · mesmo pedido em duas specs exige id único no conjunto; os ids M1-M13 repetem os da spec 1 e `bin/forge-mutante spec1 spec2` recusa ("id de mutante repetido"), sem rodar. Renumere a spec 2 (M15-M27).
 
 ## Delta → teste → resultado
 | Mudança | Teste | Fronteira protegida | Resultado |
@@ -73,7 +73,7 @@ Reprovado por A1: as duas specs de mutantes não rodam juntas. O A1 do 1º parec
 
 Vermelho (`bin/forge-testes --vermelho origin/develop --modulos tests.test_ci_workflow`, rc 0): `vermelho: base=6cf0da5065a7 head=97857945287b`; os 8 testes de ReaproveitaSoDeEnvioSoDeParecer saem `H=ok · B=erro · prova (API ausente)` (a base não tem o script nem o passo); contagem: prova (API ausente)=8.
 
-Mutação, em série: spec 1 (`bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json`, rev=97857945287b) M1-M14 morreram; spec 2 (`...-2.json`) M1-M13 morreram; 27 mortos, 0 sobrevivente, nenhum equivalente. Juntas, recusadas (A1). `--cobertura --base 6cf0da50...`: ci.yml `não coberto` (a ferramenta só cobre Python; a lista cobre cada guarda do trecho novo); as 3 linhas Python de scripts/ci-reaproveita.py saem `coberta`.
+Mutação, em série: spec 1 (`bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json`, rev=97857945287b) M1-M14 morreram; spec 2 (`...-2.json`) M1-M13 morreram; 27 mortos, 0 sobrevivente, nenhum equivalente. Juntas, recusadas (A2). `--cobertura --base 6cf0da50...`: ci.yml `não coberto` (a ferramenta só cobre Python; a lista cobre cada guarda do trecho novo); as 3 linhas Python de scripts/ci-reaproveita.py saem `coberta`.
 
 ## DEPOIS medido contra o run 46291091410 (73af0ffc, ANTES=3c0992b5)
 Conferido por `gh run view` e `gh api`, e confere: duração 9,7 min (17:42:24 a 17:52:06); artefato `base-6cf0da50...-1` gravado e não expirado; os passos de teste das 5 partes `skipped` (reaproveito real) e o job de pulados rodou "Testes que leem docs (suíte reaproveitada...)"; partes de 6, 6, 7, 8 e 8 s; teto 22 s; árvore 11 s, passos 20 s, soma ~1 min; fila das 5 partes de 33 a 241 s; o ANTES (5,2 a 7,9 min) bate com a seção ANTES. Imprecisão menor: o texto diz que os 6 jobs da suíte esperaram de 33 a 241 s, mas o teto esperou 23 s; só as 5 partes vão de 33 a 241 s. O doc já traz a ressalva n = 1.
