@@ -2145,7 +2145,8 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
 def volta_do_autor(raiz, fc, ped, commit, head, base):
     """PARECERES-ESPERA-AMARELA (v048 E14.491): o reprovado é de um commit já respondido pelo autor, decidido só pelo `commit:` e
     pelo git: o commit existe, é ancestral do head e diferente dele, e um commit do autor depois dele (sem merge e fora da `base`)
-    muda arquivo fora dos livres do pedido (pareceres, quadro, anexos). Reprovado do head, só parecer depois ou git falho: False."""
+    muda arquivo fora dos livres do pedido (pareceres, quadro, anexos) que segue mudado no delta líquido (`diff`) até o head.
+    Reprovado do head, só parecer depois, commit desfeito pelo revert ou git falho: False."""
     if not fc.COMMIT.match(commit):
         return False
     cod, sha = git(raiz, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
@@ -2158,8 +2159,11 @@ def volta_do_autor(raiz, fc, ped, commit, head, base):
     cod, saida = git(raiz, "log", "--no-merges", "--format=", "--name-only", "-z", f"{sha}..{topo}", f"^{base}")
     if cod:  # o log que falha não prova a volta
         return False
-    livres = fc.livres_do_pedido(ped)
-    return any(fc.desatualiza(n, livres) for n in (x.strip("\n") for x in saida.split("\0")) if n)
+    cod, liquido = git(raiz, "diff", "--name-only", "-z", sha, topo)  # o commit desfeito pelo revert deixa a árvore revisada
+    if cod:  # o diff que falha não prova a volta
+        return False
+    livres, mudados = fc.livres_do_pedido(ped), set(liquido.split("\0"))
+    return any(fc.desatualiza(n, livres) and n in mudados for n in (x.strip("\n") for x in saida.split("\0")) if n)
 
 
 def so_velhos(nao_aprovam, velhos):

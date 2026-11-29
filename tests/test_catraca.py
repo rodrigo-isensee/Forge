@@ -4943,10 +4943,49 @@ class EsperaNaoEVermelho(Base):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
         self.parecer("revisao-seguranca", "reprovado", commita=False)
-        self._volta("hooks/novo.py")
+        self._volta("tests/test_novo.py")  # desatualiza o review e fica fora do domínio da segurança: a base saía 1
         r = self.pareceres()
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
         self.assertIn(catraca.SO_ESPERA_PARECER, r.stdout)
+
+    def test_reprovado_com_commit_e_o_revert_dele_sai_1(self):
+        """Sonda S1 da segurança (E14.544): o commit desfeito pelo revert deixa a árvore igual à revisada; não é volta."""
+        revisado = self._revisado_e_revert()
+        fc = catraca.forge_check()
+        self.assertEqual(self.repo.git("diff", "--stat", revisado, "HEAD", "--", "hooks/").strip(), "")
+        self.assertFalse(catraca.volta_do_autor(self.repo.dir, fc, "ped", revisado, "HEAD", "base"))
+        r = self.pareceres()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("ped.md: parecer: o último parecer não é aprovado", r.stdout)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_revert_com_outro_arquivo_mudado_depois_sai_3(self):
+        self._revisado_e_revert()
+        self._volta("tests/test_novo.py")
+        r = self.pareceres()
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn(catraca.SO_ESPERA_PARECER, r.stdout)
+
+    def _revisado_e_revert(self):
+        """O reprovado commitado sozinho, depois o commit de código e o revert dele; devolve o `commit:` do parecer."""
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.parecer("review", "reprovado")
+        revisado = self.repo.git("rev-parse", "HEAD").strip()
+        self.repo.commit()  # o parecer num commit só dele: o revert não o desfaz
+        self._volta("hooks/novo.py", "x = 3\n")
+        self.repo.git("revert", "--no-edit", "HEAD")
+        return revisado
+
+    def test_volta_do_autor_com_diff_que_falha_e_defeito(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.repo.commit()
+        self._volta("hooks/novo.py")
+        fc, real = catraca.forge_check(), catraca.git
+        anterior = self.repo.git("rev-parse", "HEAD~1").strip()
+        self.assertTrue(catraca.volta_do_autor(self.repo.dir, fc, "ped", anterior, "HEAD", "base"))
+        falso = lambda raiz, *a: (128, real(raiz, *a)[1]) if a[0] == "diff" else real(raiz, *a)  # noqa: E731
+        with unittest.mock.patch.object(catraca, "git", falso):
+            self.assertFalse(catraca.volta_do_autor(self.repo.dir, fc, "ped", anterior, "HEAD", "base"))
 
     def test_reprovado_com_so_merge_da_base_depois_sai_1(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
