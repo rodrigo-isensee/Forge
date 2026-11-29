@@ -34,6 +34,7 @@ Mesma regra de amostra das métricas de fluxo. Taxa de falha e tempo de recupera
 3. O que atrapalhou (fatos, não pessoas).
 4. **No máximo 1 causa nova**, escolhida por `forge-placar` e `forge-placar propostas` (o checklist: métrica, `Mudança: código:` ou `Mudança: texto:`, critério de reversão, Início e Revisão de 1 a 30 dias; uma proposta aberta por vez), mais a tabela das linhas `MELHORIA:` (`R-DECISAO`), que são só candidatas. O ciclo é do `agile-coach` com o `tech-lead`, sem a pessoa.
 5. Revisão das propostas vencidas: `forge-placar comparar --antes <data> --depois <data> --metrica <m>` (rc 0 manter, rc 1 reverter a mudança inteira, rc 3 inconclusivo), com o resultado gravado. `ERRO-JARVIS:` entra como dado, com `Prevenção: eval/trava: <caso>` ou `sem trava possível`. Proibido: regra, lembrete ou checklist em texto sem métrica e prazo; trava sem eval; segunda proposta aberta. À pessoa, só a linha `resumo:` do `forge-placar`.
+- Tetos: `forge ritmo tetos --desde <retro anterior>`
 - Na retrospectiva da 0.42, rode `forge-check provas medida --desde <abertura da 0.41>` e leve o número (conferências de entrega pegas só pelo conferente × as que o CI com a M15 pegaria) ao cartão EST-M2B-REAVALIAR (0.43), como a decisão 9 do dono pede.
 
 ## Experimentos de melhoria (`docs/kanban/melhorias.md`)

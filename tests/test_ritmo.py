@@ -176,5 +176,107 @@ class ComandoRitmo(unittest.TestCase):
         self.assertIn("forge ritmo <valor>", r.stdout)
 
 
+# MEDIDA-TETOS-RETRO (v048 E14.431): `forge ritmo tetos --desde <ref>` lista, na retrospectiva, cada teto que subiu ou
+# sumiu (limite_linhas em tests/config.json; tetos de docs/regras/orcamento.json) com o commit e o motivo; sem motivo sai 1.
+CONFIG = "tests/config.json"
+ORCAMENTO = "docs/regras/orcamento.json"
+
+
+def orcamento(teto=100, alvo=50, nucleo=1000):
+    return {"nucleo": {"teto_caracteres": nucleo},
+            "agentes": {"x": {"teto": {"agente_caracteres": teto, "marcadores": 10}, "alvo": {"agente_caracteres": alvo}}}}
+
+
+class Tetos(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="tetos-"))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.dir), "LANG": "C.UTF-8",
+                                   "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
+                                   "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        self.git("init", "-q", "-b", "develop")
+        self.salvar("base", {CONFIG: {"limite_linhas": {"agente": 110, "skill": 133}}, ORCAMENTO: orcamento()})
+        self.git("tag", "retro")
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
+
+    def salvar(self, assunto, arquivos):
+        for nome, dados in arquivos.items():
+            (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / nome).write_text(dados if isinstance(dados, str) else json.dumps(dados), encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-qm", assunto)
+
+    def tetos(self, *args):
+        return subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-ritmo"), "tetos", *args], cwd=self.dir, env=self.env,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_limite_que_sobe_sem_motivo_sai_1_com_o_commit(self):
+        self.salvar("feat: mais espaço", {CONFIG: {"limite_linhas": {"agente": 120, "skill": 133}}})
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tetos: tests/config.json limite_linhas.agente 110->120 em ", r.stdout)
+        self.assertIn("sem-motivo · feat: mais espaço", r.stdout)
+        self.assertIn("tetos: subiram=1 sem-motivo=1", r.stdout)
+
+    def test_limite_que_sobe_com_afrouxa_regra_no_assunto_sai_0(self):
+        self.salvar("feat: mais espaço [Afrouxa-Regra: decisão do dono]", {CONFIG: {"limite_linhas": {"agente": 120, "skill": 133}}})
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("motivo=afrouxa-regra", r.stdout)
+        self.assertIn("tetos: subiram=1 sem-motivo=0", r.stdout)
+
+    def test_teto_que_desce_ou_nasce_nao_conta(self):
+        self.salvar("feat: aperta", {CONFIG: {"limite_linhas": {"agente": 100, "skill": 133, "hooks": 300}},
+                                     ORCAMENTO: orcamento(teto=90, nucleo=900)})
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "tetos: subiram=0 sem-motivo=0\n")
+
+    def test_limite_removido_conta_como_afrouxado(self):
+        self.salvar("chore: limpa", {CONFIG: {"limite_linhas": {"agente": 110}}})
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("limite_linhas.skill 133->removido", r.stdout)
+
+    def test_orcamento_conta_teto_do_agente_e_do_nucleo_e_ignora_o_alvo(self):
+        self.salvar("docs: alvo novo", {ORCAMENTO: orcamento(alvo=80)})
+        self.salvar("docs: textos", {ORCAMENTO: orcamento(teto=150, alvo=80, nucleo=1200)})
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("docs/regras/orcamento.json agentes.x.agente_caracteres 100->150", r.stdout)
+        self.assertIn("docs/regras/orcamento.json nucleo.teto_caracteres 1000->1200", r.stdout)
+        self.assertNotIn("alvo", r.stdout)
+        self.assertIn("tetos: subiram=2 sem-motivo=2", r.stdout)
+
+    def test_subida_antes_do_desde_fica_fora(self):
+        self.salvar("feat: mais espaço", {CONFIG: {"limite_linhas": {"agente": 120, "skill": 133}}})
+        self.git("tag", "-f", "retro")
+        self.assertEqual(self.tetos("--desde", "retro").stdout, "tetos: subiram=0 sem-motivo=0\n")
+
+    def test_json_ilegivel_ou_valor_nao_inteiro_nao_derruba(self):
+        self.salvar("wip: tipos", {CONFIG: {"limite_linhas": {"agente": True, "skill": "200"}}})
+        self.salvar("wip: quebrado", {CONFIG: "{", ORCAMENTO: "[]"})
+        r = self.tetos("--desde", "retro")
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("limite_linhas.agente 110->removido", r.stdout)
+        self.assertIn("nucleo.teto_caracteres 1000->removido", r.stdout)
+        self.assertNotIn("->200", r.stdout)
+        self.assertNotIn("->True", r.stdout)
+
+    def test_ref_invalida_sai_2(self):
+        r = self.tetos("--desde", "nao-existe")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("ref inválida: nao-existe", r.stderr)
+
+    def test_uso_errado_sai_2(self):
+        for args in ((), ("--desde",), ("--ate", "retro"), ("--desde", "--help"), ("--desde", "retro", "x")):
+            with self.subTest(args=args):
+                r = self.tetos(*args)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("uso: forge ritmo tetos --desde <ref>", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

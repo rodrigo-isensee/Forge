@@ -2,8 +2,12 @@
 """Forge: ritmo do time no projeto (0.45.7, E3). Rode no terminal, dentro do projeto. Só biblioteca padrão.
 Uso: forge ritmo            mostra o ritmo de agora e as opções
      forge ritmo <valor>    grava `ritmo` no .forge/config.json: econômico, equilibrado ou acelerado (sem acento também vale)
+     forge ritmo tetos --desde <ref>   na retrospectiva (MEDIDA-TETOS-RETRO): cada teto que subiu ou sumiu de <ref> até HEAD
+                            (limite_linhas em tests/config.json; tetos de docs/regras/orcamento.json), com o commit e o motivo
 O hook `agentes` lê o valor (econômico: um agente por vez). Tarefa pesada segue uma por vez em qualquer ritmo.
 Saída: 0 feito, 1 fora de um projeto do Forge ou config.json ilegível (nada gravado), 2 valor desconhecido.
+`tetos`: só leitura; 0 sem teto subido sem motivo, 1 com algum (`sem-motivo`: abra cartão com o caso), 2 uso ou ref inválida.
+Motivo registrado = `afrouxa-regra` no assunto do commit que subiu o teto (o destaque que o CLAUDE.md pede no título do PR).
 """
 import json
 import os
@@ -54,6 +58,64 @@ def config_do_projeto():
     return arquivo, dados
 
 
+FONTES_DE_TETOS = ("tests/config.json", "docs/regras/orcamento.json")
+MARCA_DE_MOTIVO = "afrouxa-regra"
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True)
+
+
+def objeto(valor):
+    return valor if isinstance(valor, dict) else {}
+
+
+def tetos_do_arquivo(caminho, texto):
+    """{nome: número} dos tetos de um dos arquivos de FONTES_DE_TETOS; {} se o texto não for JSON de objeto."""
+    try:
+        dados = objeto(json.loads(texto))
+    except ValueError:
+        return {}
+    if caminho == FONTES_DE_TETOS[0]:
+        pares = [(f"limite_linhas.{k}", v) for k, v in objeto(dados.get("limite_linhas")).items()]
+    else:
+        pares = [("nucleo.teto_caracteres", objeto(dados.get("nucleo")).get("teto_caracteres"))]
+        for nome, ag in objeto(dados.get("agentes")).items():
+            pares += [(f"agentes.{nome}.{k}", v) for k, v in objeto(objeto(ag).get("teto")).items()]
+    return {k: v for k, v in pares if isinstance(v, int) and not isinstance(v, bool)}
+
+
+def tetos_em(rev, caminho):
+    """Os tetos do arquivo em `rev`; arquivo ou rev ausente dá saída vazia, que não é JSON: {}."""
+    return tetos_do_arquivo(caminho, git("show", f"{rev}:{caminho}").stdout)
+
+
+def afrouxados(antes, depois):
+    """[(nome, de, para)]: teto que subiu ou sumiu (para None); teto novo ou que desceu é aperto e fica fora."""
+    return [(k, v, depois.get(k)) for k, v in sorted(antes.items()) if k not in depois or depois[k] > v]
+
+
+def cmd_tetos(args):
+    if len(args) != 2 or args[0] != "--desde" or args[1].startswith("-"):
+        falhar(2, "uso: forge ritmo tetos --desde <ref>")
+    if git("rev-parse", "--verify", "--quiet", f"{args[1]}^{{commit}}").returncode != 0:
+        falhar(2, f"ref inválida: {args[1]}")
+    subiram = sem_motivo = 0
+    for caminho in FONTES_DE_TETOS:
+        commits = git("log", "--reverse", "--no-merges", "--format=%H%x09%s", f"{args[1]}..HEAD", "--", caminho)
+        for linha in commits.stdout.splitlines():
+            sha, _, assunto = linha.partition("\t")
+            for nome, de, para in afrouxados(tetos_em(f"{sha}^", caminho), tetos_em(sha, caminho)):
+                motivo = MARCA_DE_MOTIVO in assunto.lower()
+                subiram += 1
+                sem_motivo += not motivo
+                final = "removido" if para is None else para
+                etiqueta = f"motivo={MARCA_DE_MOTIVO}" if motivo else "sem-motivo"
+                print(f"tetos: {caminho} {nome} {de}->{final} em {sha[:10]} {etiqueta} · {assunto}")
+    print(f"tetos: subiram={subiram} sem-motivo={sem_motivo}")
+    return 1 if sem_motivo else 0
+
+
 def opcoes():
     for nome, texto in OPCOES.items():
         print(f"  {nome}: {texto}")
@@ -64,6 +126,8 @@ def main(args):
     if args[:1] in (["-h"], ["--help"]):
         print(__doc__.strip())
         return 0
+    if args[:1] == ["tetos"]:
+        return cmd_tetos(args[1:])
     if len(args) > 1:
         falhar(2, "um valor só: forge ritmo <valor> (forge ritmo -h mostra o uso).")
     arquivo, dados = config_do_projeto()
