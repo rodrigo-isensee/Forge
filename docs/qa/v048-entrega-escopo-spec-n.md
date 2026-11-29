@@ -16,7 +16,9 @@ data: 2026-11-29
 
 Delta lido com `forge-check parecer delta` (domínio: `bin/forge-check`, `bin/forge-testes`, `tests/test_forge_check_entrega.py` e as duas specs de mutante). O head remoto 08400e4c só soma pareceres de review e segurança sobre 0f1092fa.
 
-- ci: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611 verde via 08400e4c7e3d30f2d3caab62088aee0a3faeab8e (o run de 0f1092fa foi substituído pelo do descendente, cujo diff é só docs/reviews/ e docs/security/; no descendente todos os checks passam, fora `bateria (pareceres)` e `bateria`, que esperam parecer)
+- ci: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611 verde via 08400e4c7e3d30f2d3caab62088aee0a3faeab8e
+
+Run de 0f1092fa substituído pelo do descendente (diff só em docs/reviews/ e docs/security/); no descendente todos os checks passam, fora `bateria (pareceres)` e `bateria`, que esperam parecer.
 
 ## Achados
 - A1 (recomendado) bin/forge-check:11022 · `le_a_pasta_de_casos` ainda aceita o texto `tests/hooks` em comentário ou string: `le_a_pasta_de_casos('# ver tests/hooks\nx="parecer"', 'parecer')` devolve True; é o A1 aberto da segurança (E14.572), cuja decisão vale
