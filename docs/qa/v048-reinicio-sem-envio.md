@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-reinicio-sem-envio
-commit: 284bbd43535ea5ce1583600d2dc150898b677c75
+commit: 34679731842a9984e0fd7f505ecfd7cbbe981cff
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -70,4 +70,18 @@ Domínio lido por `forge-check parecer delta` (sem o que veio da develop): `scri
 - Mutantes: `bin/forge-mutante tests/mutantes/v048-reinicio-sem-envio.json tests/mutantes/v048-reinicio-sem-envio-2.json tests/mutantes/v048-reinicio-sem-envio-3.json tests/mutantes/v048-reinicio-sem-envio-4.json --base 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0` (`base=6e3e4d29cbb8 mb=6e3e4d29cbb8 rev=284bbd43535e`; rodado sozinho, em série com os testes): M1 a M11 e M14 a M27 `morreu`; M12 e M13 `equivalente` (aceitos na 1ª rodada). Saída 0 (aviso "apoio de teste no diff: todos os mutantes entram", pelo merge da develop). M23 morre pelo teste real da config global; M24 a M27 pelo stub.
 - O falso estrito dos M24 a M27 não esconde regressão: o stub de `git` só responde pela cópia se a chamada leva as quatro proteções e `GIT_NO_LAZY_FETCH=1`; sem elas o teste cai. Conferi o outro lado à mão, com repositório real: tirar uma camada sozinha não derruba os testes reais (defesa em camadas: `ext::` segue barrado por `protocol.ext.allow=never` e o hook por `--no-optional-locks`, e o inverso); tirar o par lazy+ext derruba o S8 (failures=1) e o par locks+hooksPath derruba S3 e S4 (failures=2). Cada camada isolada é guardada pelo stub; o efeito real, pelo repositório de verdade.
 - Linhas de guarda mudadas conferidas contra a lista: escopo da config (M15, M23), `-c core.fsmonitor=false` na função (M17), `GIT_NO_LAZY_FETCH` (M24), `--no-optional-locks` (M25), `core.hooksPath` (M26), `protocol.ext.allow` (M27); os três usos de `git_copia` (rev-list, status, symbolic-ref) ficam sob o mesmo stub. Nenhuma sem mutante.
-- ci: 284bbd43535ea5ce1583600d2dc150898b677c75 verde
+- (volta 2) ci: 284bbd43535ea5ce1583600d2dc150898b677c75 verde
+
+## Revalidação (volta 3, delta 284bbd43..34679731)
+Domínio lido por `forge-check parecer delta`: `scripts/jarvis-forge`, `tests/test_forge.py`, mutante `-4`. Critério → teste → resultado:
+
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| A5 segurança: o status da cópia não desce ao submódulo nem roda o filter da config dele (S9) | test_filter_do_submodulo_nao_roda_no_status | repositório real com submódulo absorvido e filter.z.clean na config dele | passou |
+
+- Vermelho (à mão, `scripts/jarvis-forge` de 284bbd43 na cópia, teste do head, depois restaurado): `test_filter_do_submodulo_nao_roda_no_status` `FAILED (failures=1)`, "o status desceu ao submódulo e rodou o filter dele fora do sandbox". No head: `Ran 1 OK`.
+- Pronto, rodado por mim (log próprio, `head=34679731842a9984e0fd7f505ecfd7cbbe981cff rc=0`): `python3 -m unittest tests.test_forge.JarvisForgeVigente` `Ran 40 tests, OK`.
+- Mutantes, rodados por mim em série: `bin/forge-mutante tests/mutantes/v048-reinicio-sem-envio.json -2 -3 -4 --base 284bbd43535ea5ce1583600d2dc150898b677c75` (`base=284bbd43535e mb=284bbd43535e rev=34679731842a`): 26 `morreu` (M1 a M11, M14 a M28; M28 em `scripts/jarvis-forge:267`); M12 e M13 `equivalente` (aceitos na 1ª rodada). Saída 0.
+- Linha de guarda mudada conferida contra a lista: `--ignore-submodules=all` no status (M28). Nenhuma sem mutante.
+- O ajuste do stub de `git` em `tests/test_forge.py` (esperar a nova forma do status) é apoio; M28 morre pelo teste real.
+- ci: 34679731842a9984e0fd7f505ecfd7cbbe981cff verde
