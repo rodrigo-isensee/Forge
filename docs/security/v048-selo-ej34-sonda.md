@@ -3,40 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-selo-ej34-sonda
-commit: 38ce9041c61d448383ff2f196b1aa7517a348754
-parecer: reprovado
+commit: 15c276c77bf437cd9fb1fee09a5af54a5be4215e
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR 1017, família do selo, E14.416)
+# Review de segurança: v048 (PR 1017, família do selo, volta 1, E14.425)
 
-1ª rodada no head 38ce9041, diff desde a base 87b03dc7 (`bin/forge-check`, `bin/forge-testes`, `tests/test_brief_ej34_sonda.py`, mutantes, fragmento do changelog). Decisão do dono por referência: E14.410 e E14.377 do pedido v048.
+Revalidação por delta do parecer reprovado em 38ce9041 (E14.416, ele fica no git). Revisor: security-engineer, não o autor.
 
-CI do head 38ce9041 (run 46275576934): vermelho na suíte, parte 4/5 (A1). No mérito de segurança, o controle não tem achado.
+- ci: 15c276c77bf437cd9fb1fee09a5af54a5be4215e verde (run 46279100604: as cinco partes da suíte, passos, verificações longas, python 3.14, instalação, teto de pulados e árvore provada verdes; só `bateria (pareceres)` e o agregado `bateria`, que falha só por ele, esperam este parecer)
 
 ## Gatilhos
-Gatilhos: controle do Forge (`bin/forge-check`, conferência do `brief selar`: barreira de escrita, EJ 34, citação de sha).
+Gatilhos: controle do Forge (`bin/forge-check`, conferência do `brief selar`), herdado da 1ª rodada.
 
-## Achados
-- A1 (bloqueante) tests/test_hooks_volta_corpus.py:228 · CI do head vermelho: test_corpus_nos_dois_hooks dá interpretador 6094950 acima do teto 6093291 (ruído 0, contagem determinística); o código novo do bin/forge-check, carregado no corpus dos hooks, passou da medida. Reduzir o custo ou remedir MEDIDA_DO_CORPUS com prova em tests/provas.
+## Revalidação por delta
+`forge-check parecer delta` no intervalo `38ce9041..15c276c7`: nenhum arquivo do domínio mudou; fora do domínio, `tests/apoio_volta_unica.py` e `tests/provas/v0479-corpus-custo.md`. `bin/forge-check`, hooks, `.githooks/` e `.github/` sem mudança no intervalo (`git diff --stat`); o resto são os três pareceres da 1ª rodada.
 
-## O que foi conferido
-Pergunta do brief: fora do texto que bate com o parecer conferido do próprio pedido, nada escapa das três checagens.
+Delta lido por inteiro:
+- `tests/apoio_volta_unica.py:239-243`: só a constante `MEDIDA_DO_CORPUS["interpretador"]` sobe de 6092831 para 6094490 (+1659), com a linha de histórico SELO-EJ34-SONDA; `RUIDO_DO_CORPUS` segue 0, subprocessos e o teto deles (4631) sem mudança. A catraca de custo continua determinística e fechada.
+- `tests/provas/v0479-corpus-custo.md` (seção SELO-EJ34-SONDA): +1659 é exatamente o que a 1ª rodada mediu entre a base 87b03dc7 e a lógica do 38ce9041; somado ao nível a mais do tmp no CI (+460), dá 6094950, o valor do CI na parte 4/5 do 38ce9041. Total 24011/5897219 = 0,407%, abaixo de 0,5% (decisão do time, registrada).
 
-- Porta única: as três isenções leem só o conjunto de `sondas_conferidas` (`bin/forge-check:5074`), vazio sem `Volta-de:`, sem `--ref`, com erro de leitura, com parecer de outro pedido ou com problema (`sondas_do_pedido`, `achados_do_pedido` e `esperas_do_pedido`, este em `bin/forge-check:5084`, filtram `pedido` e `problemas`). Testes: `test_sem_ref_ou_sem_volta_de_segue_recusado`, `test_sha_fora_da_linha_ou_sem_ref_segue_conferido`, `test_sonda_de_parecer_de_outro_pedido_segue_conferida`.
-- Igualdade exata: achado por (tipo, id, texto com `[arquivo:linha]`); sonda por (tipo, id, entrada) no EJ 34 e na escrita, e por (tipo, id, entrada, espera) na citação de sha (`bin/forge-check:9329`). Ids `A<n>` e `S<n>` não colidem entre os dois formatos de linha.
-- Recomendado decidido (`bin/forge-check:9318`): só sai o texto conferido antes do último ` · `; a decisão fica na linha e segue nas três checagens. Separador a mais, texto alterado ou decisão com caminho, sha ou worktree: a linha inteira segue conferida.
-- A marca `(<tipo> <sha7> <id>)` nunca sai: o sha7 dela segue na citação (`SHA_CITADO`, 7 a 40 hex, `bin/forge-check:9560`).
-- EJ 34 (`bin/forge-check:9755`) e citação (`bin/forge-check:9649`) aplicam a mesma remoção; o `espera:` da sonda segue no EJ 34 e na escrita.
+Conclusão: o custo novo é só o da exceção aprovada no mérito; nenhuma lógica mudou desde a 1ª rodada, então a análise do controle (porta única de `sondas_conferidas`, igualdade exata, falha fechada) segue válida sem releitura.
 
-Sondas próprias, nas funções do head (todas falham fechado): decisão do recomendado com sha estranho e com worktree de outra branch seguem na linha; sonda com sufixo depois do `espera:` igual segue inteira na citação; dois separadores ` · ` mantêm o texto; tipo trocado (`review` no lugar de `revisao-seguranca`) mantém o texto; `\r` no fim da sonda mantém a linha inteira na citação. Rodados localmente `tests.test_brief_ej34_sonda` e `tests.test_brief_sonda_escrita`: 25 testes, OK.
+Achados anteriores:
+- A1 (bloqueante, CI vermelho no corpus): fechado. Medida remedida com prova em `tests/provas/`, como a correção mínima pedia; `test_corpus_nos_dois_hooks` passa no CI do head (parte 4/5 verde).
 
-Confiança herdada (fora deste delta, já aceita no BRIEF-SONDA-ESCRITA): o texto isento é o do parecer na `--ref`, gravado pelo papel dono da pasta (hook `conformidade`); este PR não amplia quem escreve o parecer, só as checagens que o leem.
-
-## Detalhe dos achados
-A1. Evidência: job 141386031118 (suíte, parte 4/5) do run 46275576934 no head; `tests/test_hooks_volta_corpus.py:228`; `MEDIDA_DO_CORPUS` em `tests/apoio_volta_unica.py:239`. A develop na base 87b03dc7 não tem o código novo. Caminho: o teto do corpus é o controle de custo dos hooks (CORPUS-CUSTO-CONTADOR); entrar com ele vermelho tira a catraca de custo da próxima mudança, e o CI do Revisar-sha não fica verde para o merge. Severidade: baixa no mérito, bloqueante como portão. Correção mínima: cortar o trabalho a mais no caminho que os hooks carregam, ou remedir a medida no CI com a prova registrada em `tests/provas/`, como em `tests/provas/v0479-corpus-custo.md`. Esforço P. Dono: tech-lead (autor do PR).
-
-No mérito de segurança (o que o brief pede), nada escapa. A superfície tem severidade baixa: o que deixa de ser conferido é texto idêntico ao de um parecer válido do mesmo pedido. Com o A1 corrigido e o CI verde, a volta por delta pode aprovar.
+O A2 recomendado do review (tech-lead) virou cartão; não é deste domínio.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: leitura do diff, sondas locais só com a biblioteca padrão, os dois módulos de teste acima e o log do CI do head; a suíte inteira fica no CI.
+Riscos aceitos: nenhum. Ferramentas: `forge-check parecer delta`, leitura do diff e o CI do head; a suíte inteira roda no CI.
