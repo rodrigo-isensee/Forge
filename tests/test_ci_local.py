@@ -1202,6 +1202,14 @@ class EsperaAmarelaNosWorkflows(unittest.TestCase):
                                    env={"PATH": "/usr/bin:/bin", "CONFERENCIA": resultado}, capture_output=True, text=True, timeout=30)
                 self.assertEqual(bool(p.returncode), bool(esperado))
 
+    def test_agregador_da_catraca_tem_permissions_vazio_proprio(self):
+        """E14.53 (CATRACA-AGREGADOR-PERMISSOES): o agregador só lê `needs`; não herda o contents: read do topo."""
+        texto = (RAIZ / ".github" / "workflows" / "catraca.yml").read_text(encoding="utf-8")
+        bloco = re.search(r"(?ms)^  catraca:\n(.*?)(?=^  \S|\Z)", texto)
+        self.assertIsNotNone(bloco, "catraca.yml: sem o job catraca")
+        cabecalho = bloco.group(1).split("    steps:")[0]
+        self.assertRegex(cabecalho, r"(?m)^    permissions: \{\}\s*$", "catraca.yml: o job catraca sem `permissions: {}` próprio")
+
     def test_sufixo_so_com_todos_os_needs_verdes(self):
         """E47.6 (A1 da segurança): com um `needs` do agregador fora de success, o nome é o exato (o defeito fica vermelho nele);
         a condição do sufixo é avaliada pelo avaliador do ci-local, com cada `needs` reprovado de cada vez."""

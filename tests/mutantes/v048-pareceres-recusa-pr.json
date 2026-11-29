@@ -1,0 +1,28 @@
+{
+  "pedido": "v048-pareceres-recusa-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "agregado lê pela leitura única statuses_de, no repositório do origin (C2A-RECOMENDADOS A1)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    contas, lista, faltam = contas_aceitas(raiz), statuses_de(raiz, repositorio_do_remoto(raiz), sha), []",
+      "para": "    contas, lista, faltam = contas_aceitas(raiz), [s for p in gh(raiz, [\"api\", \"--paginate\", \"--slurp\", f\"repos/{{owner}}/{{repo}}/commits/{sha}/statuses\"]) for s in p if isinstance(s, dict)], []",
+      "testes": [
+        "tests.test_forge_pareceres.Agregado.test_le_pela_leitura_unica_no_repositorio_do_origin"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_pareceres.py",
+      "trecho": "not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas)",
+      "motivo": "a guarda do agregado saiu para a leitura única statuses_de, que a mantém com o mutante M6 de v0481-g2-1-publicar.json"
+    },
+    {
+      "arquivo": "bin/forge_pareceres.py",
+      "trecho": "isinstance(s, dict)",
+      "motivo": "o filtro de item que não é objeto do agregado saiu para statuses_de; Agregado.test_item_que_nao_e_objeto_fica_de_fora segue cobrindo"
+    }
+  ]
+}

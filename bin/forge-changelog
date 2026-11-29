@@ -171,6 +171,18 @@ def ler_manifestos(versao):
     return lidos
 
 
+def versao_atual():
+    """(X, Y, Z) do `version` do manifesto da raiz, já conferido por `ler_manifestos`; None sem o manifesto. Versão atual
+    fora de X.Y.Z recusa a release (falha fechada): sem ela não há como saber se a nova é maior."""
+    caminho = Path(MANIFESTOS[0])
+    if not caminho.exists():
+        return None
+    texto = json.loads(caminho.read_text(encoding="utf-8"))["version"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", texto):
+        sys.exit(f"{MANIFESTOS[0]}: versão atual '{texto}' fora de X.Y.Z; recusado. Nada foi gravado.")
+    return tuple(int(n) for n in texto.split("."))
+
+
 def gravar_versao(manifestos):
     """Grava o texto já conferido por `ler_manifestos`."""
     for caminho, novo_texto in manifestos:
@@ -185,8 +197,10 @@ def release(args):
         return
     if not args.versao or not args.data:
         sys.exit("Uso: forge-changelog release <versão> <data> (ou release --anexar <versão>).")
-    if not re.fullmatch(r"\d+\.\d+\.\d+", args.versao):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.versao):
         sys.exit("Versão no formato X.Y.Z.")
+    if re.search(r"(?:^|\.)0[0-9]", args.versao):
+        sys.exit(f"Versão {args.versao} recusada: parte com zero à esquerda (proibido no SemVer). Nada foi gravado.")
     maior, menor, patch = (int(n) for n in args.versao.split("."))
     if patch > 9:
         sys.exit(f"Versão {args.versao} recusada: o patch vai até 9 (VERSAO-PATCH-ATE-9); depois de {maior}.{menor}.9 "
@@ -215,6 +229,10 @@ def release(args):
     if not antigas and not arquivos:
         sys.exit("Nada a publicar: sem fragmentos em changelog.d/ nem linhas em '[Não publicado]'.")
     manifestos = ler_manifestos(args.versao)
+    atual = versao_atual()
+    if atual is not None and (maior, menor, patch) <= atual:
+        sys.exit(f"Versão {args.versao} recusada: não é maior que a atual {'.'.join(map(str, atual))} "
+                 f"({MANIFESTOS[0]}). Nada foi gravado.")
     corpo = list(antigas)
     for tipo in TIPOS:
         if agrupado[tipo]:
@@ -251,7 +269,7 @@ def anexar_por_tipo(linhas, agrupado):
 def anexar(versao):
     """`release --anexar`: junta os fragmentos à entrada `## [versao]` que já está no CHANGELOG.md e os apaga. Não mexe
     nos manifestos (a versão já foi gravada) nem em `[Não publicado]`; recusa versão que não está no CHANGELOG."""
-    if not re.fullmatch(r"\d+\.\d+\.\d+", versao):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", versao):
         sys.exit("Versão no formato X.Y.Z.")
     caminho = Path("CHANGELOG.md")
     conferir_caminho(caminho, "CHANGELOG.md", Path.cwd().resolve())

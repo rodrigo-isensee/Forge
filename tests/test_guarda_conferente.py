@@ -134,7 +134,8 @@ class LeituraDeGitDoConferente(ProjetoDoConferente):
     def test_passam_as_formas_de_leitura(self):
         for comando in ("git branch", "git branch --list 'melhoria/*'", "git branch -r", "git branch --contains 928e61b",
                         "git branch --contains=928e61b", "git branch -r --contains origin/develop", "git branch -r --list x",
-                        "git -C . --no-pager branch", "git worktree list"):
+                        "git -C . --no-pager branch", "git worktree list", "git branch -a", "git branch --show-current",
+                        "git branch -a --list 'melhoria/*'", "git branch -a --contains 928e61b"):
             with self.subTest(comando):
                 r = self.bash(comando)
                 self.assertEqual(r.returncode, 0, r.stderr)
@@ -143,9 +144,22 @@ class LeituraDeGitDoConferente(ProjetoDoConferente):
         for comando in ("git branch x", "git branch -D develop", "git branch -d x", "git branch -m a b", "git branch -f x HEAD",
                         "git branch -u origin/x", "git branch --edit-description", "git branch --del x", "git branch --cont x",
                         "git branch --contains -D", "git branch --contains", "git branch --contains x novo", "git branch -rd x",
-                        "git branch -a", "git branch -v", "git branch --show-current", "git branch --list -x",
+                        "git branch -v", "git branch --list -x",
                         "git worktree add ../w", "git worktree prune", "git worktree remove w", "git worktree list --porcelain",
                         "git worktree", "git -c core.pager=x branch", "git branch $(pwd)", "git branch > saida"):
+            with self.subTest(comando):
+                r = self.bash(comando)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("R-CONFORMIDADE", r.stderr)
+
+    def test_a_e_show_current_nao_abrem_escrita(self):
+        """E14.115: `-a` e `--show-current` entram só como leitura; criar, apagar, renomear ou argumento junto seguem recusados."""
+        for comando in ("git branch -a x", "git branch -a -D x", "git branch -a -d x", "git branch -a -m a b", "git branch -a -M a b",
+                        "git branch -a -c a b", "git branch -a -f x HEAD", "git branch -ad x", "git branch -aD x", "git branch -ar",
+                        "git branch --all x", "git branch --show-current x", "git branch --show-current -D x",
+                        "git branch --show-current -a", "git branch --show-current --list", "git branch -a --show-current",
+                        "git branch --show-current --show-current", "git branch --show-curr", "git branch --show-current=x",
+                        "git worktree list -a", "git worktree list --show-current"):
             with self.subTest(comando):
                 r = self.bash(comando)
                 self.assertEqual(r.returncode, 2, r.stderr)

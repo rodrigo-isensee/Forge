@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "E47.6: só espera com cada linha do cmd_pr de parecer ausente ou desatualizado; reprovado é defeito",
       "arquivo": "tests/catraca.py",
-      "de": "    so_espera = all(linha_de_espera(l, caminhos) for l in achados)",
+      "de": "    so_espera = all(linha_de_espera(l, caminhos, velhos) for l in achados)",
       "para": "    so_espera = True",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_parecer_reprovado_e_defeito_sai_1"
