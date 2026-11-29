@@ -3,34 +3,40 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-time-parado
-commit: ce20bff602a67168408c3ed28a0db8b0ae63c684
-parecer: reprovado
+commit: 70eb121b0dd5684ab387044f7c999f360a5dcbf2
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.469, PR #1024, 1.ª rodada no head ce20bff6)
+# Review: v048 (E14.550, PR #1024, volta 1 no head 70eb121b)
 
-Escopo: HOOK-TIME-PARADO-DESATUALIZADO (E14.445). `prs_parados` em `hooks/vigia.py` tira da parte "PR sem agente" o PR que o quadro dispensa (`prs_dispensados`, sem rede), com teste novo em `tests/test_hook_vigia.py` e quatro mutantes em `tests/mutantes/v048-vigia-time-parado.json`.
+Escopo: HOOK-TIME-PARADO-DESATUALIZADO (E14.445), volta 1 dos achados da 1.ª rodada (E14.469, reprovada no head ce20bff6 por A1). `prs_dispensados` em `hooks/vigia.py` casa a marca por palavra inteira e fora da negação, dispensa só o PR a que a marca se refere e, nas colunas Pronto e Fechado sem entrega, conta só a marca de mesclado; o Stop lê o quadro uma vez e o passa a `prs_parados`.
 
-- ci: ce20bff602a67168408c3ed28a0db8b0ae63c684 verde
+- ci: 70eb121b0dd5684ab387044f7c999f360a5dcbf2 verde
+
+## Revalidação no head 70eb121b (delta lido)
+Delta lido: `forge-check parecer delta docs/reviews/v048-vigia-time-parado.md`, intervalo ce20bff6..70eb121b; no domínio `changelog.d/v048-vigia-time-parado.md`, `hooks/vigia.py`, `tests/mutantes/v048-vigia-time-parado.json`, `tests/mutantes/v048-vigia-time-parado-2.json` e `tests/test_hook_vigia.py`.
+
+Achados da 1.ª rodada:
+- A1 (bloqueante): resolvido. As três sondas S1 a S3 viraram testes (`MarcaDoProprioPr`) e devolvem `set()`; a marca é `\b...\b` com `(?<!\bnão )` (`hooks/vigia.py:708`), e "#988 espera o conserto do #1011" dispensa só o #988 (o achado de segurança A1, a S4).
+- A2 (recomendado): resolvido. "não sela" saiu das marcas; o #1015 volta ao aviso no quadro real (M10 guarda).
+- A3 (recomendado): resolvido na parte da espera: nas colunas encerradas só "mesclado"/"mesclou" contam (M2, M9, M13).
+- A4 (recomendado): resolvido. `aviso_time_parado` lê o quadro uma vez (`hooks/vigia.py:782`) e o passa por `quadro`; o teste `AvisoUmaLeitura` conta uma leitura (M11, M12).
+
+Mudança aceita: o quadro agora é lido também com agente rodando; ilegível, o aviso inteiro cala e o erro vai ao erros.log, em vez de calar só os cartões. Está no PR e segue a regra de dúvida que não bloqueia.
+
+O par 50c962b (isenção) e 70eb121 (revert) não deixa resto: `git diff 7dbc2c19 70eb121b` sai vazio.
 
 ## Achados
-- A1 (bloqueante) hooks/vigia.py:712 · marca casa por substring, sem negação nem limite de palavra: "ainda não mesclado" conta como mesclado e "esperado" como espera. O quadro real tem "#1011 (rascunho), ainda não mesclado" e o hook o dispensa; esconde PR parado (S1 a S3).
-- A2 (recomendado) hooks/vigia.py:702 · "não sela" não é marca de espera nem de mesclado: no quadro real dispensa o #1015 pela linha do defeito do selo. Restrinja as marcas ao que o pedido define ou registre a decisão no PR.
-- A3 (recomendado) hooks/vigia.py:708 · a dispensa vale enquanto o texto existir em qualquer coluna, inclusive em Pronto: o cartão que descreve o próprio defeito dispensa #1003 e #1011 para sempre, e "#988 espera o conserto" segue dispensando depois do conserto. Cartão para limitar o alcance.
-- A4 (recomendado) hooks/vigia.py:696 · o quadro (cerca de 0,7 MB) passa a ser lido duas vezes por Stop (aqui e na linha 763); ler uma vez e passar o texto.
-
-## Sondas
-- S1 · prs_dispensados('| X | PR aberto: #1020 (rascunho), ainda não mesclado |') · espera: set() · obtido: {1020}
-- S2 · prs_dispensados('| X | #1020 não mesclado, CI vermelho |') · espera: set() · obtido: {1020}
-- S3 · prs_dispensados('| X | #1020 CI vermelho, resultado esperado era verde |') · espera: set() · obtido: {1020}
+- A5 (recomendado) hooks/vigia.py:709 · a negação só vale colada à marca: "#1020 ainda não foi mesclado" e "#1020 nao mesclado" (sem acento) dispensam o #1020. O quadro real não traz a forma hoje; cartão para aceitar até duas palavras entre "não" e a marca e a grafia sem acento.
 
 ## Parecer
-Reprovado por A1. A estrutura é boa: um comportamento, 21 linhas de código, sem rede, quadro ausente tratado (texto vazio) e o filtro aplicado antes da guarda da branch ocupada. A falha está no casamento da marca: `any(marca in _normal(trecho) ...)` aceita a marca negada e a palavra mais longa, e o quadro real já traz o caso ("ainda não mesclado" junto do #1011). Sugestão: casar a marca com limite de palavra (`\b`) e recusar o trecho em que "não" ou "ainda não" precede a marca; teste com "ainda não mesclado" e "esperado" no mesmo trecho do número, que precisam seguir no aviso. A2 a A4 não devolvem e viram cartão depois do merge.
+Aprovado. O delta faz o que a volta pedia, nem mais: 30 linhas de código em `hooks/vigia.py`, um comportamento (a marca do quadro dispensa só o seu PR), sem rede, e cada guarda mudada tem mutante declarado com teste do ramo de falha. A5 não devolve e vira cartão depois do merge.
 
 Conferido:
-- CI do head ce20bff6 (`gh pr checks 1024`, rc=0): todos os checks concluídos e verdes, incluindo as cinco partes da suíte, instalação, "bateria (passos)" e "catraca (conferência)".
-- Testes do diff, rodados à mão: `python3 -m unittest tests.test_hook_vigia tests.test_hook_vigia_f4`, 50 testes, OK.
-- `bin/forge-mutante tests/mutantes/v048-vigia-time-parado.json` no head: os quatro mutantes morreram (filtro do dispensado, linha 697; marca do trecho, linha 712; separadores do trecho, linha 703; quadro ausente, linha 711, este por erro do teste sob o mutante, o que vale porque o teste passa sem ele).
-- Quadro real (`~/.forge-contrib/KANBAN.md`) contra os PRs abertos (`gh pr list`): ficam fora #1003, #1011 e #1015; ficam no aviso #1019 a #1026.
-- Commits em Conventional Commits, em português, com a etapa; fragmento em `changelog.d/` presente; sem `CHANGELOG.md` editado.
+- CI do head 70eb121b (`gh pr checks 1024`, rc=0; `headRefOid` igual ao Revisar-sha): todos os checks concluídos e verdes, incluindo as cinco partes da suíte, instalação, "bateria (passos)", "catraca (conferência)" e "teto de pulados".
+- Testes do diff, à mão: `python3 -m unittest tests.test_hook_vigia tests.test_hook_vigia_f4`, 56 testes, OK.
+- `bin/forge-mutante` nas duas specs no head: M1 a M13 morreram (M4 por erro do teste sob o mutante, que passa sem ele).
+- Quadro real (`~/.forge-contrib/KANBAN.md`) contra os PRs abertos (`gh pr list`: 1015, 1024, 1027, 1031 a 1033, 1035): nenhum é dispensado; os dispensados vão até o #1014.
+- Sondas extras de leitura: "não entregue pelo #1002" não dispensa; "#988 depende de #1011" dispensa só o #988; "NÃO MESCLADO" e "não  mesclado" (dois espaços) não dispensam, pela normalização.
+- Commits em Conventional Commits, em português, com a etapa; fragmento em `changelog.d/` atualizado; sem `CHANGELOG.md` editado.
