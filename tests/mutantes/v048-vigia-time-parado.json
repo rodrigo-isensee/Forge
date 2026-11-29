@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o PR que o quadro dispensa sai da parte PR sem agente",
       "arquivo": "hooks/vigia.py",
-      "de": "prs = [pr for pr in prs if pr[0] not in dispensados]",
-      "para": "prs = [pr for pr in prs]",
+      "de": "if pr[0] not in dispensados]",
+      "para": "if pr[0] in dispensados]",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
       ]
