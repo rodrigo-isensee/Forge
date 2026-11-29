@@ -52,5 +52,12 @@
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/vigia.py",
+      "trecho": "any(marca in _normal(trecho) for marca in MARCAS_DO_PR)",
+      "motivo": "condição substituída pelas expressões _MARCA_ATIVA, _MARCA_ENCERRADA e _ENTREGUE_PELO (M2, M5 a M8); o casamento por substring era o defeito do review A1"
+    }
   ]
 }
