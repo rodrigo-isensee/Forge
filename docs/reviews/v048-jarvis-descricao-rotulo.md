@@ -18,7 +18,8 @@ Revalidação por delta. Delta lido: `forge-check parecer delta docs/reviews/v04
 ## Parecer
 Aprovado.
 
-- ci: 66e91580ec060b1c4b6362174dd2df51ed97fbd1 verde (`gh pr checks 972`: suíte 5/5, instalação, catraca (conferência), bateria (passos, verificações longas, python 3.14), teto de pulados e árvore provada, todos `pass` no head 66e91580).
+- ci: 66e91580ec060b1c4b6362174dd2df51ed97fbd1 verde
+- CI lido em `gh pr checks 972` no head 66e91580: suíte 5/5, instalação, catraca (conferência), bateria (passos, verificações longas, python 3.14), teto de pulados e árvore provada, todos `pass`.
 - A1 da segurança: `conferencia-da-entrega.md:17` só deixa reaplicar o `afrouxa-regra` com decisão do dono registrada que cite o head novo (sha), depois de o dono ver o diff protegido desde o head rotulado (P9); sem ela, não renova e pergunta (`R-DECISAO`). O texto não trata mais o hook como barreira: diz que, com a mesma conta, o hook `conformidade` não distingue o Jarvis do dono. Os dois trechos novos estão em `tests/config.json:774-775`, e `tests/test_jarvis_rotulo_pelo_dono.py` confere as duas frases, a ausência da frase antiga do hook e o apontador na `SKILL.md`. Cumpre. O mérito de segurança fica com o parecer da segurança.
 - `agents/jarvis.md` e `skills/briefs-e-conferencia/SKILL.md` são idênticos ao head aprovado b731d978 (`git diff b731d978 66e91580` vazio nesses dois arquivos): orçamento de palavras mantido.
 - Meus recomendados: o A1 está em `docs/visao-geral.md:88` (descrição de PR e renovação de rótulo com decisão do dono no head; "não implementa código"); o A2, em `autor-ate-o-merge.md:7` (pendente aos 15 min: laço sem teto da regra 6 da `esperar-estado` até o estado terminal). Os dois cumprem.
