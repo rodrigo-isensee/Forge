@@ -391,7 +391,7 @@ def so_merge_commit(branch, base, metodos):
         bloquear("R-FLUXO", f"gh pr merge com {' e '.join(sorted(metodos - {'merge'}))} na {base} reescreve os commits, e o "
                             f"parecer e a entrega apontam para commits fora dela. Corrigir: {certo}")
     if not metodos:
-        AVISOS.append(f"Forge: gh pr merge de `{branch}` na {base} sem método; use {certo} (squash e rebase quebram a "
+        AVISOS.append(f"R-FLUXO: aviso: gh pr merge de `{branch}` na {base} sem método; use {certo} (squash e rebase quebram a "
                       "conferência)")
 
 
@@ -1223,14 +1223,14 @@ def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
     if base in ("main", "master"):
         bloquear("R-MAIN", f"gh pr merge de `{branch}` (base {base}) é do usuário. Corrigir: deixe o PR "
                            "aberto e peça ao usuário que o mescle.")
-    so_merge_commit(branch, base, metodos)
     if branch in INTEGRACAO:
-        return  # promoção entre branches de integração
+        return so_merge_commit(branch, base, metodos)  # promoção entre branches de integração
     ref = next((r for r in (branch, f"origin/{branch}") if existe(raiz, r)), None)
     if ref is None:
         bloquear("R-REVIEW", f"branch `{branch}` não existe localmente, sem parecer a conferir. Corrigir: "
                              "git fetch e tente de novo.")
     verificar(hook, raiz, branch, ref, next((b for b in (base, f"origin/{base}") if existe(raiz, b)), None), gravado=ATALHO)
+    so_merge_commit(branch, base, metodos)  # depois do parecer: a recusa dele vem antes
 
 
 def merge_por_api(hook, pasta, args):

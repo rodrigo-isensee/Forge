@@ -884,8 +884,8 @@ class Hooks(unittest.TestCase):
             self.assertEqual((saida["hookEventName"], saida["permissionDecision"]), ("PreToolUse", "ask"))
             self.assertNotIn("\n", saida["permissionDecisionReason"], "uma linha só")
             self.assertIn(esperado["pergunta"], saida["permissionDecisionReason"])
-        elif "aviso" in esperado:  # H2 (v047): o `agentes` avisa sem recusar, uma linha no stderr e no systemMessage
-            self.assertEqual((f.hook, esperado["codigo"]), ("agentes", 0))
+        elif "aviso" in esperado:  # H2 (v047) e E14.306 (v048): o `agentes` e o `parecer` avisam sem recusar, uma linha no stderr e no systemMessage
+            self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("parecer", 0)))
             self.assertTrue(r.stdout.strip(), f"o aviso sai no `systemMessage` do stdout: {esperado['aviso']}")
             saida = json.loads(r.stdout)
             self.assertEqual(list(saida), ["systemMessage"])
