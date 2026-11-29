@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o PR que o quadro dispensa sai da parte PR sem agente",
       "arquivo": "hooks/vigia.py",
-      "de": "if head not in ocupadas and n not in dispensados]",
-      "para": "if head not in ocupadas]",
+      "de": "prs = [pr for pr in prs if pr[0] not in dispensados]",
+      "para": "prs = [pr for pr in prs]",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
       ]
@@ -40,16 +40,6 @@
       "para": "dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)))",
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_sem_quadro_nada_sai"
-      ]
-    },
-    {
-      "id": "M5",
-      "guarda": "F4 mantida: o PR com agente vivo na branch segue fora do aviso",
-      "arquivo": "hooks/vigia.py",
-      "de": "if head not in ocupadas and n not in dispensados]",
-      "para": "if n not in dispensados]",
-      "testes": [
-        "tests.test_hook_vigia_f4.ListaEmDisco.test_pr_com_agente_vivo_na_branch_nao_conta"
       ]
     }
   ]

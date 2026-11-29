@@ -694,7 +694,8 @@ def prs_parados(hook, raiz, vivos, agora):
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
     dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) or "")
-    return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas and n not in dispensados]
+    prs = [pr for pr in prs if pr[0] not in dispensados]
+    return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas]
 
 
 # HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): a lista vale 15 min e não sabe da espera; sem rede, o quadro diz o resto.
