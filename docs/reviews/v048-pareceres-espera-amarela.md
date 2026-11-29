@@ -3,29 +3,22 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-pareceres-espera-amarela
-commit: 3d77cc5cef8668d23c86444efb9dcb363b1cf6c9
-parecer: reprovado
+commit: d08b96aa8d57ad4eecca2c414ce5efd441a0396f
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (PR 1031, PARECERES-ESPERA-AMARELA, E14.521, 1ª rodada)
+# Review: v048 (PR 1031, PARECERES-ESPERA-AMARELA, E14.561, revalidação da volta 1)
 
-Revisado: `dd5bbbeb..3d77cc5c` (tests/catraca.py `volta_do_autor` e o chamador em `pareceres_que_nao_aprovam`, tests/test_catraca.py, tests/mutantes/v048-pareceres-espera-amarela.json, M2/M5/M9 de tests/mutantes/v048-bateria-pareceres-amarela.json, docs/protecao-de-branch.md, fragmento).
+Revisado só o delta: `forge-check parecer delta docs/reviews/v048-pareceres-espera-amarela.md`, intervalo `3d77cc5cef8668d23c86444efb9dcb363b1cf6c9..d08b96aa8d57ad4eecca2c414ce5efd441a0396f`, no domínio: tests/catraca.py, tests/mutantes/v048-pareceres-espera-amarela.json, tests/mutantes/v048-pareceres-espera-amarela-2.json, tests/test_catraca.py, tests/test_reval_delta.py.
 
-- ci: 3d77cc5cef8668d23c86444efb9dcb363b1cf6c9 vermelho (run 46298151182: "suíte (python 3.12, parte 5/5)" e "bateria" em failure)
-
-## Achados
-- A1 (bloqueante) tests/test_catraca.py:4938 · CI do Revisar-sha vermelho: o README.md citado no teste novo quebra test_reval_delta.Guarda.test_caminho_de_texto_so_e_citado_como_a_lista_conhece ("README.md: 2 linhas, a lista diz 1"); troque por caminho já listado ou atualize a lista da guarda.
-
-## Sondas
-- S1 · python3 -m unittest tests.test_reval_delta.Guarda.test_caminho_de_texto_so_e_citado_como_a_lista_conhece no 3d77cc5c · espera: OK · obtido: FAILED, "(a) tests/test_catraca.py · README.md: 2 linhas, a lista diz 1"
+- ci: d08b96aa8d57ad4eecca2c414ce5efd441a0396f verde
 
 ## Parecer
-Reprovado só pelo A1 (defeito provado pelo CI e reproduzido localmente; R-REVIEW, PARECER-LE-O-CI). A lógica está correta e no escopo de E14.491; com o A1 corrigido, a volta é só de teste.
+Aprovado. O A1 da 1ª rodada está resolvido: o CI do Revisar-sha (run 46305296886) passou nas 5 partes da suíte, e `tests.test_reval_delta.Guarda` passa localmente.
 
-Conferido:
-- Um comportamento, cerca de 25 linhas de código em tests/catraca.py (dentro do teto H1). A decisão usa só o `commit:` (regex `COMMIT`, sem chegar ao git como opção) e o git (`rev-parse`, `merge-base --is-ancestor`, `log --no-merges ... ^<base efetiva>`), como pede o pedido; a condição antiga pelo texto do veredito sai inteira e a isenção na spec diz o motivo.
-- Reprovado do head revisado não vira espera: `commit:` igual ao head (40 ou abreviado) dá `log` vazio e `any()` falso (`test_reprovado_que_cita_o_head_sai_1`); os commits de parecer depois dele tocam só os livres do pedido (pareceres, quadro, `achados-recorrentes.md`, fragmento do pedido) e não contam (E5 morre por `test_parecer_reprovado_e_defeito_sai_1` e `test_reprovado_do_codigo_de_agora_segue_1`); `commit:` fora da história, só merge da base e falha do git saem rc 1 (E2 a E4, M9). Único caso de borda é o par commit e revert, já registrado como A2 (recomendado) no parecer de segurança; concordo com a severidade, porque espera não libera o merge.
-- Asserção mudada em `tests/test_catraca.py:4848` (`chamadas` de `assertTrue` para `== []`): justificada. O caminho que chamava `arquivos_divergentes` (o `veredito_do_parecer` com o parecer forçado a aprovado) saiu do código; o teste segue útil, porque o M9 realinhado (sem o `^base`) morre por ele (o commit de `docs/da-base.md` da develop contaria como volta). Não afrouxa: o veredito e o `so_espera` falso continuam afirmados.
-- Mutantes: E1 a E7 morreram (rev 3d77cc5cef86, 1 processo); M2, M5 e M9 realinhados morreram; `forge-mutante --cobertura --base dd5bbbeb` rc 0, toda guarda mudada coberta ou isenta. Testes afetados: `tests.test_catraca.EsperaNaoEVermelho` 38 OK localmente.
-- Docs (`docs/protecao-de-branch.md`) e fragmento descrevem o comportamento entregue.
+Conferido no delta:
+- Lista da guarda (`_NOME` em tests/test_reval_delta.py): `tests/test_catraca.py` passa de 1 para 2 com comentário que diz o motivo. Faz sentido: as duas citações de `README.md` (linhas 4347 e 4938) são dados sintéticos de teste, sem efeito normativo. O comentário da lista pede também o parecer de segurança, que é do security-engineer.
+- `volta_do_autor` (tests/catraca.py:2162-2166): o `git diff --name-only -z <commit> <head>` só restringe, por um `and` no `any()`. Por isso não abre espera para o reprovado do head: com o `commit:` igual ao head, o `log` sai vazio antes do diff. O diff que falha devolve False, ou seja, é defeito (rc 1). A docstring descreve o comportamento novo. São cerca de 6 linhas de código, um comportamento só, dentro do teto H1.
+- Testes novos: o par commit e revert sai 1 e não mostra "catraca: espera" (sonda S1 da segurança); o revert seguido de outra mudança fora dos livres sai 3; o `git` falso, que devolve 128 só no `diff`, prova o ramo de falha, e o mesmo teste afirma antes o True com o git real. O teste reforçado `test_review_desatualizado_e_seguranca_reprovada_de_antes_sai_3` agora falha na base: com tests/catraca.py da dd5bbbeb sai "1 != 3".
+- Mutantes: E5 e E6 realinhados à linha nova, E8 (o `if cod` do diff) e E9 (sem o `n in mudados`, na spec -2) morreram em d08b96aa8d57, com 1 processo. `forge-mutante --cobertura --base 3d77cc5c`: as linhas 2163 e 2166 estão cobertas. Testes afetados: `tests.test_catraca.EsperaNaoEVermelho` e `tests.test_reval_delta.Guarda` (43 testes, OK).
