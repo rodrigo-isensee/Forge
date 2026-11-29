@@ -314,3 +314,24 @@ leitura dos argumentos. Os subprocessos não mudam.
 - medida nova: 6092831 (+2260, 0,038% sobre 5897219); total sobre 5897219: +20092 + 2260 = +22352 passos (0,379%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631
+
+## SELO-EJ34-SONDA (v048 E14.418, o #1017 com a develop em 87b03dc7)
+
+As checagens do selo do brief no `bin/forge-check` (escrita, citação e o EJ 34) passam a tirar da conta a linha de achado
+e a linha de sonda conferidas com o parecer do pedido: o `bin/forge-check`, carregado pelos dois hooks do corpus, soma as
+definições novas em cada carregamento. Os subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, log sem edição:
+  - a develop em 87b03dc7 (árvore por `git archive`, teto do interpretador posto em 1 só para ler a contagem):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6092831, 'ambiente': 256}`
+  - o head da branch com a develop em 87b03dc7 mesclada (f5e42e6a, lógica do 38ce9041), no teto 6092831:
+    `'6094490 interpretador, acima do teto de 6092831 (medida 6092831 mais o ruído 0)'`
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6094490, 'ambiente': 256}`, em 556 casos
+- a mesma diferença (+1659) que o review, o QA e a segurança mediram no 38ce9041 (A1 dos três pareceres em f5e42e6):
+  o custo é só o da mudança; no CI, com um nível a mais do tmp, esperado 6094950 (+460), o valor que o CI mediu no
+  38ce9041 (parte 4/5)
+- sonda da 1ª rodada (f5e42e6) que provou o bloqueante, hoje OK com a medida nova:
+  - review S1: python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks no 38ce9041 e no 87b03dc7
+- medida nova: 6094490 (+1659, 0,028% sobre 5897219); total sobre 5897219: +22352 + 1659 = +24011 passos (0,407%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631
