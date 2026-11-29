@@ -2118,8 +2118,8 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
     ele não aprova. O "último" usa a chave do `cmd_pr` (data, caminho); o critério é o dele: `aprovado`, ou `riscos-aceitos` com
     o aceite do usuário. Não depende de arquivo sensível, do tipo ser exigido nem da base (QA na `develop` inclusive). Com `ramo`,
     só contam os pareceres com `branch: <ramo>`, como no `cmd_pr` (E11). BATERIA-PARECERES-ESPERA-AMARELA (E14.2): com o conjunto
-    `velhos`, entram nele os caminhos dos `reprovado` cujo `commit:` o código já passou (o critério do `forge-check` aplicado como
-    se fosse aprovado): o autor corrigiu e falta o parecer novo, que é espera; o reprovado sobre o código de agora segue defeito."""
+    `velhos`, entram nele os caminhos dos `reprovado` de commit já respondido por commit do autor (`volta_do_autor`, E14.491):
+    o autor corrigiu e falta o parecer novo, que é espera; o reprovado sobre o código de agora segue defeito."""
     achadas = []
     for ped in pedidos:
         for tipo, (_, rid) in fc.PASTA_E_REGRA.items():
@@ -2134,15 +2134,32 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
             valor = campos.get("parecer")
             if valor == "aprovado" or (valor == "riscos-aceitos" and fc.aceite_do_usuario(Path(raiz), ped, campos.get("commit"), head)):
                 continue
-            if velhos is not None and valor == "reprovado":
-                veredito = fc.veredito_do_parecer(Path(raiz), ped, {**campos, "parecer": "aprovado"}, tipo, head, base, ())
-                # só o código que mudou depois do parecer é espera; commit inexistente ou só de parecer (AQ-5) é defeito
-                if veredito and veredito[1].startswith("desatualizado:") and "mudou depois do parecer" in veredito[1]:
-                    velhos.add(fc.caminho_impresso(rel))
+            if velhos is not None and valor == "reprovado" and volta_do_autor(raiz, fc, ped, campos.get("commit") or "", head, base):
+                velhos.add(fc.caminho_impresso(rel))
             achadas.append(msg(rid, f"parecer que não aprova: {fc.caminho_impresso(rel)} (parecer: {valor})",
                                "o último parecer do tipo não aprova (ou `riscos-aceitos` sem o aceite do usuário), e a mudança entraria mesmo assim",
                                f"corrija e peça novo parecer, e confira com `bin/forge-check pr {ped}`", f"docs/regras/{rid}.md"))
     return achadas
+
+
+def volta_do_autor(raiz, fc, ped, commit, head, base):
+    """PARECERES-ESPERA-AMARELA (v048 E14.491): o reprovado é de um commit já respondido pelo autor, decidido só pelo `commit:` e
+    pelo git: o commit existe, é ancestral do head e diferente dele, e um commit do autor depois dele (sem merge e fora da `base`)
+    muda arquivo fora dos livres do pedido (pareceres, quadro, anexos). Reprovado do head, só parecer depois ou git falho: False."""
+    if not fc.COMMIT.match(commit):
+        return False
+    cod, sha = git(raiz, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    cod_h, topo = git(raiz, "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}")
+    sha, topo = sha.strip(), topo.strip()
+    if cod or cod_h:  # o `commit:` igual ao head não tem commit depois: o `log` vazio o recusa
+        return False
+    if git(raiz, "merge-base", "--is-ancestor", sha, topo)[0]:
+        return False
+    cod, saida = git(raiz, "log", "--no-merges", "--format=", "--name-only", "-z", f"{sha}..{topo}", f"^{base}")
+    if cod:  # o log que falha não prova a volta
+        return False
+    livres = fc.livres_do_pedido(ped)
+    return any(fc.desatualiza(n, livres) for n in (x.strip("\n") for x in saida.split("\0")) if n)
 
 
 def so_velhos(nao_aprovam, velhos):
