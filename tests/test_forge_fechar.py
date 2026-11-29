@@ -535,5 +535,27 @@ class LimparPeloLink(unittest.TestCase):
         self.assertIn("limpeza: sem merge, cópias apagadas=1", r.stdout)
 
 
+# FECHAR-MERGE-COMMIT (v048 E14.391, decisão do dono de 29/11; R-FLUXO e ADR 0012): a develop só por merge commit. O merge do passo 6 sai
+# com --merge preso ao head conferido, nunca com --squash nem --rebase; o --dry-run anuncia o mesmo método.
+class MergeCommitNaDevelop(unittest.TestCase):
+    F = fechar_base.Fechar
+    setUp, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+
+    def test_merge_da_develop_e_merge_commit_preso_ao_head(self):
+        sha = self.git("rev-parse", "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        merges = [c for c in self.chamadas() if c.startswith("gh pr merge")]
+        self.assertEqual(merges, [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
+        self.assertIn("[6] merge (--merge) em develop", r.stdout)
+
+    def test_dry_run_anuncia_merge_commit(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("gh pr merge melhoria/x --merge --match-head-commit <head conferido>", r.stdout)
+        self.assertNotIn("--squash", r.stdout)
+        self.assertNotIn("--rebase", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

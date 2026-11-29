@@ -12,7 +12,8 @@ da sessão (HK3-PARECER, E1 e E3).
 Os pareceres exigidos são os do forge-check (P5, `exigidos_do_pr`: a classe T dispensa o QA e exige o review; os gatilhos de
 segurança e devops somam por cima); `.md` de controle (`agents/`, `skills/`, `stacks/*/agents|skills/`, `stacks/*/seguranca.md` e `pronto.md`, `docs/regras/`, `templates/projeto/`, `CLAUDE.md`) não tem isenção. Libera
 atualização a partir de uma branch de integração e promoção entre branches de integração. O merge de PR (ADR 0008, 4.3) é resolvido sem rede, pela branch: base `main` é `R-MAIN`;
-PR só por número, `gh api` de merge e merge no Forge a partir de projeto são `R-CONTRIB`.
+PR só por número, `gh api` de merge e merge no Forge a partir de projeto são `R-CONTRIB`; com base `develop` ou `homolog`,
+`--squash` e `--rebase` recusam (`R-FLUXO`) e o merge sem método só avisa o usuário (MERGE-SO-MERGE-COMMIT-NA-DEVELOP).
 No clone do Forge (`raiz_de_estado`: `~/Forge` e as worktrees de `~/.forge-contrib/wt/`) age também, sem
 `hooks_desligados`, e o PR fica em rascunho até o parecer: `gh pr create --draft` passa sem parecer e `gh pr ready`
 exige o parecer, como o merge (o GitHub não mescla PR em rascunho).
@@ -31,6 +32,7 @@ import functools
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -350,6 +352,49 @@ def bandeira(args, com_valor, nomes):
     return ligada
 
 
+# MERGE-SO-MERGE-COMMIT-NA-DEVELOP (E14.306): o squash e o rebase reescrevem os commits, e o parecer e a entrega ficam
+# apontando para commits fora da develop (o #994); na develop e na homolog, só o merge commit
+METODOS_DO_MERGE = {"--merge": "merge", "-m": "merge", "--squash": "squash", "-s": "squash", "--rebase": "rebase",
+                    "-r": "rebase"}
+BASES_SO_MERGE_COMMIT = ("develop", "homolog")
+AVISOS = []  # MERGE-SO-MERGE-COMMIT-NA-DEVELOP: o que só avisa o usuário (`systemMessage`, saída 0), na ordem
+
+
+def metodos_do_merge(args):
+    """Os métodos (`merge`, `squash`, `rebase`) que o `gh pr merge` lê: pula o valor das opções valoradas, lê o grupo de
+    curtas letra a letra até a que leva valor (`-sd`, `-bx`) e para no `--`; `--squash=false` não conta."""
+    metodos, j = set(), 0
+    while j < len(args) and args[j] != "--":
+        a = args[j]
+        j += 1
+        if a in MERGE_PR_COM_VALOR:
+            j += 1
+        elif a.startswith("--"):
+            nome, igual, valor = a.partition("=")
+            if nome in METODOS_DO_MERGE and (not igual or valor.lower() in VERDADE):
+                metodos.add(METODOS_DO_MERGE[nome])
+        elif a.startswith("-"):
+            for letra in a[1:]:
+                if f"-{letra}" in METODOS_DO_MERGE:
+                    metodos.add(METODOS_DO_MERGE[f"-{letra}"])
+                if f"-{letra}" in MERGE_PR_COM_VALOR:
+                    break  # o resto do grupo é o valor
+    return frozenset(metodos)
+
+
+def so_merge_commit(branch, base, metodos):
+    """Na develop e na homolog, `--squash` e `--rebase` recusam com o comando certo; sem método, só avisa."""
+    if base not in BASES_SO_MERGE_COMMIT:
+        return
+    certo = f"gh pr merge {branch} --merge --match-head-commit <sha do head conferido>"
+    if metodos - {"merge"}:
+        bloquear("R-FLUXO", f"gh pr merge com {' e '.join(sorted(metodos - {'merge'}))} na {base} reescreve os commits, e o "
+                            f"parecer e a entrega apontam para commits fora dela. Corrigir: {certo}")
+    if not metodos:
+        AVISOS.append(f"R-FLUXO: aviso: gh pr merge de `{branch}` na {base} sem método; use {certo} (squash e rebase quebram a "
+                      "conferência)")
+
+
 def desarma_o_auto(args):
     """O `merge --disable-auto` do `gh pr` só desliga o merge automático (HOOK-DISABLE-AUTO): é leitura para o parecer.
     Vale só a forma que o hook lê como o gh: a palavra `--disable-auto` (quem chama confere; `--disable-auto=true`
@@ -494,7 +539,7 @@ def analisar(toks):
             if "--disable-auto" in args and desarma_o_auto(toks[i + 1:j] + args):
                 return None  # HOOK-DISABLE-AUTO: desligar o merge automático não mescla nada
             alvo = (posicionais(args, MERGE_PR_COM_VALOR) or [None])[0]
-            return ("prmerge", repo or repo_da_url(alvo), alvo)
+            return ("prmerge", repo or repo_da_url(alvo), alvo, metodos_do_merge(toks[i + 1:j] + args))
         return None
     if toks[0] != "git":
         return None
@@ -1163,7 +1208,7 @@ def pasta_do_gh(hook, pasta, repo, mexidas=frozenset(), resolvida=True):
                          "do clone (cd <clone>)")
 
 
-def merge_de_pr(hook, pasta, repo, alvo):
+def merge_de_pr(hook, pasta, repo, alvo, metodos=frozenset()):
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz:
         return
@@ -1179,12 +1224,13 @@ def merge_de_pr(hook, pasta, repo, alvo):
         bloquear("R-MAIN", f"gh pr merge de `{branch}` (base {base}) é do usuário. Corrigir: deixe o PR "
                            "aberto e peça ao usuário que o mescle.")
     if branch in INTEGRACAO:
-        return  # promoção entre branches de integração
+        return so_merge_commit(branch, base, metodos)  # promoção entre branches de integração
     ref = next((r for r in (branch, f"origin/{branch}") if existe(raiz, r)), None)
     if ref is None:
         bloquear("R-REVIEW", f"branch `{branch}` não existe localmente, sem parecer a conferir. Corrigir: "
                              "git fetch e tente de novo.")
     verificar(hook, raiz, branch, ref, next((b for b in (base, f"origin/{base}") if existe(raiz, b)), None), gravado=ATALHO)
+    so_merge_commit(branch, base, metodos)  # depois do parecer: a recusa dele vem antes
 
 
 def merge_por_api(hook, pasta, args):
@@ -1269,6 +1315,10 @@ def principal(hook):
         return
     ambiente = SEM_AMBIENTE._replace(mexidas=mexidas_do_texto(textos))  # o `conferir` soma os DESVIOS
     conferir_linha(hook, SED_LE.sub(r"cat\2", comando), [(hook.cwd(), {}, ambiente)])
+    if AVISOS:  # só sem recusa: o `bloquear` sai antes
+        aviso = " ".join(dict.fromkeys(AVISOS))
+        print(aviso, file=sys.stderr)
+        print(json.dumps({"systemMessage": aviso}, ensure_ascii=False))
 
 
 def marcas_da_chamada(original, comando, corpos, leitores):
@@ -1403,7 +1453,8 @@ def conferir(hook, partes, pasta, branches, ambiente=SEM_AMBIENTE, acompanhado=F
         elif parte[0] == "prready":
             pronto_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[3], mexidas), *gh_na), parte[1], parte[2])
         elif parte[0] == "prmerge":
-            merge_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[1], mexidas), *gh_na), parte[1], parte[2])
+            merge_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[1], mexidas), *gh_na), parte[1], parte[2],
+                        parte[3])
         elif parte[0] == "api":
             api_depois_de_cd_sem_resolver(hook, raiz_gh, parte[1], pasta is not None)  # A13 da E3.34
             merge_por_api(hook, raiz_gh, parte[1])

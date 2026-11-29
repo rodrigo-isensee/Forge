@@ -1,0 +1,27 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-MERGE-COMMIT: a develop por merge commit (--merge), nunca por squash",
+      "arquivo": "bin/forge-fechar",
+      "de": "origin/develop) alvo=develop; metodo=--merge ;;",
+      "para": "origin/develop) alvo=develop; metodo=--squash ;;",
+      "testes": [
+        "tests.test_forge_fechar.MergeCommitNaDevelop.test_merge_da_develop_e_merge_commit_preso_ao_head",
+        "tests.test_forge_fechar.MergeCommitNaDevelop.test_dry_run_anuncia_merge_commit"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-MERGE-COMMIT: o merge da develop sai preso ao head conferido (--match-head-commit)",
+      "arquivo": "bin/forge-fechar",
+      "de": "mesclar_direto() { \"$gh\" pr merge \"$ref\" \"$1\" --match-head-commit \"$2\" \"${@:3}\"; }",
+      "para": "mesclar_direto() { \"$gh\" pr merge \"$ref\" \"$1\" \"${@:3}\"; }",
+      "testes": [
+        "tests.test_forge_fechar.MergeCommitNaDevelop.test_merge_da_develop_e_merge_commit_preso_ao_head"
+      ]
+    }
+  ]
+}
