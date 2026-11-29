@@ -3,58 +3,58 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-abrir-pr-arquivos
-commit: f478aec3916cb2b5f40a3c6cffbb4e4223398475
+commit: a24b24b7d580386633e3e4317eba1d40b42c4069
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-29
 ---
-# QA: v048-abrir-pr-arquivos (E14.316, 1ª rodada)
+# QA: v048-abrir-pr-arquivos (E14.482, revalidação do delta da volta)
 
-- ci: f478aec3916cb2b5f40a3c6cffbb4e4223398475 verde
+- ci: a24b24b7d580386633e3e4317eba1d40b42c4069 verde
 
-CI do head f478aec3 (run 46252118045): suíte 1 a 5 de 5, teto de pulados, instalação, bateria (passos, pareceres, verificações longas, python 3.14) e catraca, todos success. O run do commit de parecer de segurança (01c44d27) é posterior e só toca docs/security.
+CI do PR #1003 no head a24b24b7 (run 46289879253): suíte 1 a 5 de 5, teto de pulados, instalação, bateria (passos, pareceres, verificações longas, python 3.14, espera parecer) e catraca, todos pass.
 
-## Achados
+Delta (`forge-check parecer delta`, sem o que veio da develop): `bin/forge-abrir-pr`, `bin/forge-testes`, `tests/test_forge_abrir_pr.py`, as duas specs de mutante e o fragmento do changelog.
 
 ## Critério → teste → resultado
-Obrigação: O2 PR3 (E14.316), `forge-abrir-pr --brief` lista os arquivos do diff fora da linha `arquivos:` e sai 1 sem gh.
-
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| tudo declarado ou aceito cria o rascunho | ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho | aceitos: teste, spec do pedido, fragmento, pareceres, derivados | passou; vermelho na base |
-| arquivo fora sai 1 com a lista, sem gh | ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh | logo fora do limite: tests/test_dir/b.py, spec de outro pedido, docs/reviewsx, derivado com sufixo | passou; vermelho na base |
-| brief ilegível sai 2 sem gh | ArquivosDoBrief.test_brief_ilegivel_sai_2_sem_gh | arquivo ausente | passou; vermelho na base |
-| sem --brief não confere | ArquivosDoBrief.test_sem_brief_o_diff_nao_e_conferido | opção ausente (regressão; passa na base por desenho) | passou |
+| A1 review: parecer só `.md` direto na pasta | ForaDoBriefDireto.test_sonda_s1_do_review; ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1 | docs/devops/run.sh, docs/reviews/x.py, docs/security/sub/x.md | passou; falha na base |
+| A2 review: spec só `<pedido>.json` ou `<pedido>-<n>.json` | idem (tests/mutantes/y.json, x0-y.json, v0480-y.json) | spec de outro pedido com prefixo parecido | passou; falha na base |
+| A1 segurança: diff com `--no-renames` | ArquivosDoBrief.test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh | origem da renomeação fora da linha | passou; vermelho na base |
+| A2 segurança: brief conferido pelo selo | test_brief_fora_de_docs_briefs_sai_1_sem_gh; test_brief_mudado_depois_do_selo_sai_1_sem_gh | brief fora de docs/briefs/; brief alterado após o selo | passou; vermelho na base |
+| mapa de `bin/forge-testes` | `test_forge_abrir_pr` na tupla FORGE_CHECK | n/a | presente |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho origin/develop --modulos test_forge_abrir_pr` (rc=1 pelos testes herdados que passam na base e por desenho não provam; os 3 novos provam; nenhum cai no HEAD):
+`bin/forge-testes --vermelho 5df50ece~1 --modulos test_forge_abrir_pr` (base = antes da volta): 4 provam por asserção (arquivo_fora, brief_fora_de_docs_briefs, brief_mudado_depois_do_selo, renomeacao), nenhum cai no HEAD:
 
 ```
-vermelho: base=1bc336800b4f head=f478aec3916c módulos=test_forge_abrir_pr (restrito por --modulos)
-ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh · H=ok · B=falha · prova (asserção)
-ArquivosDoBrief.test_brief_ilegivel_sai_2_sem_gh · H=ok · B=falha · prova (asserção)
-ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=18; prova (asserção)=3
+contagem: não prova (passa na base)=20; prova (asserção)=4; sem veredito=1
+ForaDoBriefDireto.test_sonda_s1_do_review · H=ok · B=erro · sem veredito
 ```
+A sonda S1 sai "sem veredito" só porque a base importa o módulo e executa `sys.exit(main())` (sem a guarda `__main__`), o que dá erro de carga. Provado à mão, na base com apenas a guarda `__main__` acrescentada e o teste do head: `FAILED (failures=1)` na asserção da lista de faltas (a base aceita `docs/devops/run.sh`, `docs/reviews/x.py` e `tests/mutantes/v0480-y.json`). Local: `python3 -m unittest tests.test_forge_abrir_pr`: 25 testes, OK.
 
 ## Mutantes
-`bin/forge-mutante --cobertura --base 1bc336800b4f`: as três condições mudadas (linhas 82, 135, 156) têm mutante (M1 a M8). `bin/forge-mutante tests/mutantes/v048-abrir-pr-arquivos.json`:
+`bin/forge-mutante tests/mutantes/v048-abrir-pr-arquivos.json tests/mutantes/v048-abrir-pr-arquivos-2.json`:
 
 ```
-M1 · morreu · bin/forge-abrir-pr:156
-M2 · morreu · bin/forge-abrir-pr:135
-M3 · morreu · bin/forge-abrir-pr:82
-M4 · morreu · bin/forge-abrir-pr:82
-M5 · morreu · bin/forge-abrir-pr:80
-M6 · morreu · bin/forge-abrir-pr:80
+M1 · morreu · bin/forge-abrir-pr:163
+M2 · morreu · bin/forge-abrir-pr:137
+M3 · morreu · bin/forge-abrir-pr:84
+M4 · morreu · bin/forge-abrir-pr:84
+M5 · morreu · bin/forge-abrir-pr:81
+M6 · morreu · bin/forge-abrir-pr:81
 M7 · morreu · bin/forge-abrir-pr:82
-M8 · morreu · bin/forge-abrir-pr:82
+M8 · morreu · bin/forge-abrir-pr:84
+N1 · morreu · bin/forge-abrir-pr:158
+N2 · morreu · bin/forge-abrir-pr:159
+N3 · morreu · bin/forge-abrir-pr:160
+N4 · morreu · bin/forge-abrir-pr:82
+N5 · morreu · bin/forge-abrir-pr:138
+N6 · morreu · bin/forge-abrir-pr:190 · (erro) o teste declarado deu erro sob o mutante e passa sem ele
 ```
-8 de 8 mortos, nenhum sobrevivente.
-
-## Cenários e resultado real
-Todos os testes de `test_forge_abrir_pr` passam no head. O diff (bin/forge-abrir-pr, teste, spec de mutantes, fragmento, índice derivado) está no escopo. Sem bug aberto.
+14 de 14 mortos, nenhum sobrevivente.
