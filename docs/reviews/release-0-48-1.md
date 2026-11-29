@@ -3,10 +3,10 @@ tipo: review
 contrato: 1
 pedido: release-0.48.1
 branch: melhoria/marca-0.48.1
-commit: 78bc920077189e83976029d726aa328073855636
+commit: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-11-28
+data: 2026-11-29
 ---
 # Review: release-0.48.1
 
@@ -21,5 +21,13 @@ Review da leva da 0.48.1 contra a main (`origin/main..78bc9200`, E2.1), no domí
 - Caminho da promoção: os rulesets exigem `bateria`, `catraca` e `bateria (python 3.14)` na homolog e na main. Os três estão verdes no Revisar-sha e no head 0aa5d7f9 do #989, com `instalação (python 3.14)` (ponta a ponta) e as 5 partes da suíte também verdes. Na leva, os gatilhos de `ci.yml` e `catraca.yml` não mudam; a única mudança em `.github/` é `permissions: {}` no job agregador da catraca (#977), que só reduz privilégio.
 - `R-CUSTO`: o diff da leva fora de `docs/`, `tests/` e `changelog.d/` não chama API paga nem serviço cobrado. As mudanças em `.devcontainer/devcontainer.json` e `scripts/preparar-estacao.sh` (#965) só mexem em PATH, mensagens e no `&&` do `mktemp`; o clone continua sendo da main pública, sem credencial.
 
+## Revalidação no head d430ed4d (E2.5)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0-48-1.md`, intervalo `78bc9200..d430ed4d` sem o que veio da develop; no domínio, só `CHANGELOG.md` (+1 linha, a do #987); o aviso de desatualizado vinha do `changelog.d/v048-abrir-pr.md`, agora apagado pela marca.
+- ci: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b verde (PR #989, `gh pr checks` rc=0: suíte 5/5, instalação, `bateria (python 3.14)`, `bateria` e `catraca` verdes).
+- Composição: a develop (5e366f60) entrou pelo merge 0bd846f5; `origin/main..5e366f60` em first-parent são 31 merges de PR, os 30 acima mais o #987 (`MERGED`, merge 5e366f60, sem rótulo, logo sem `afrouxa-regra`); a main segue ancestral do head.
+- Nada fora dos PRs: `git diff 5e366f60 d430ed4d` toca só os dois manifestos (0.48.1), `CHANGELOG.md`, os 31 fragmentos apagados de `changelog.d/` (fica o README) e pareceres em `docs/reviews/`, `docs/qa/`, `docs/security/` e `docs/devops/`.
+- CHANGELOG fiel aos 31 itens: a seção `[0.48.1]` tem 32 linhas (o #960 tem 2), cada linha de cada um dos 31 fragmentos aparece nela igual, sem sobra; `[Não publicado]` vazio.
+- `R-CUSTO`: o `bin/forge-abrir-pr` só chama `forge-mutante`, a catraca local e `gh pr create --draft`; nenhuma API paga.
+
 ## Parecer
-Aprovado. A leva tem exatamente os 30 PRs aprovados da develop mais a marca. O CHANGELOG reproduz os 30 fragmentos sem perder nem acrescentar nada, a versão é a mesma nos dois manifestos, os checks que os rulesets da homolog e da main exigem estão verdes, e nada consome dinheiro.
+Aprovado no head d430ed4d. A leva tem exatamente os 31 PRs aprovados da develop (os 30 da rodada anterior mais o #987) e a marca. O CHANGELOG reproduz os 31 fragmentos sem perder nem acrescentar nada, a versão é a mesma nos dois manifestos, os checks que os rulesets da homolog e da main exigem estão verdes, e nada consome dinheiro.
