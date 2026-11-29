@@ -2895,6 +2895,34 @@ class Hooks(unittest.TestCase):
         self.assertGreaterEqual(len(lote), 28, "as fixtures do item")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
+    def test_fixtures_da_leitura_com_variavel(self):  # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511), para a mutação
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("HOOK-LEITURA-COM-VARIAVEL (v048 E14.511):")]
+        self.assertGreaterEqual(len(lote), 12, "as fixtures do item")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_leitura_com_variavel_recusa_o_que_nao_prova_leitura(self):  # E14.511: um caso por guarda
+        _, conformidade, _ = modulos_dos_hooks()
+        recusadas = {
+            "comentario": "grep 'git push' $T/x #c",
+            "aspa sem par": "grep 'git push $T",
+            "saída para arquivo": "grep x $T > $T/y",
+            "variável fora da forma lida": "cat $@",
+            "variável colada na opção": "grep -e$T 'git push'",
+            "git que não lê": "git push origin $B",
+            "gh que não lê": "gh pr merge $N",
+            "sed que executa": "sed -n '1e rm' $T",
+            "programa fora da lista": "python3 x $T",
+            "opção que executa": "rg --pre=sh x $T",
+        }
+        for caso, linha in recusadas.items():
+            with self.subTest(caso=caso):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+        for linha in ("grep -n 'git push' \"$TMPDIR/x\"; echo $?", "sed -n 1,5p $T", "gh pr checks $N --repo o/r",
+                      "git show $C:.claude/x 2>/dev/null"):
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+
     def test_fixtures_do_rverify_falso_positivo(self):  # E16.1 (v0457): a prova pelo destino, fora de projeto
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
                 if f.dados.get("descricao", "").startswith("HOOK-RVERIFY-FALSO-POSITIVO:")]

@@ -1,0 +1,92 @@
+{
+  "pedido": "v048-conformidade-leitura-variavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "crase, # e várias linhas recusam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if re.search(r\"[`\\n#]\", linha):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a linha que o leitor não fecha recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if lida.ilegivel or len(lida.partes) != 1 or not lida.partes[0]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "saída só para /dev/null",
+      "arquivo": "hooks/conformidade.py",
+      "de": "any(d != \"/dev/null\" for d in destinos)",
+      "para": "any(False for d in destinos)",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "variável fora da forma lida ou colada em opção recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if any(\"$\" in s or s != p and p[0] in \"-+\" for s, p in zip(palavras_sem, palavras)):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "git só log, show e diff",
+      "arquivo": "hooks/conformidade.py",
+      "de": "argumentos and argumentos[0] in GIT_LEITURA:",
+      "para": "argumentos:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "gh só pr checks, view e diff",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif prog == \"gh\" and \" \".join(argumentos[:2]) in GH_PR_SO_LE:",
+      "para": "elif prog == \"gh\":",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sed só imprime linhas",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and SED_SO_IMPRIME.fullmatch((palavras + [\"\", \"\"])[2]):",
+      "para": ":",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "programa fora da lista de leitores recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif prog not in LEITORES_SEM_EXEC and prog != \"echo\":",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    }
+  ]
+}

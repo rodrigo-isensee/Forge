@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-conformidade-leitura-variavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "opção que executa recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not opcoes_sem_exec(argumentos) or any(re.match(r\"[\\[*?]\", a) or \"{\" in a for a in argumentos):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a linha crítica só de leitura com variável libera",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and achado[0] == \"$\" and leitura_com_variavel(comando):",
+      "para": "and achado[0] == \"$\" and False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    }
+  ]
+}
