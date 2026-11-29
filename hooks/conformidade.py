@@ -4944,10 +4944,10 @@ def fora_da_propria_copia(caminho, pasta, raiz, agent_type):
     alvo = os.path.realpath(os.path.join(pasta, expandir_home(caminho)))
     copia = COPIA_EM_WT.search(alvo)
     if copia and os.path.lexists(os.path.join(alvo[:copia.end()], ".git")):
-        papel = (agent_type or "").rpartition(":")[2]
-        if papel and re.search(rf"(?:^|-){re.escape(papel)}(?:-|$)", copia.group(1)):
+        papel = str(agent_type).rpartition(":")[2]  # o subagente sem tipo fica `None`: nenhuma cópia é dele
+        if re.search(rf"(?:^|-){re.escape(papel)}(?:-|$)", copia.group(1)):
             return None
-        return f"cópia de outro agente ({copia.group(1)}; papel: {papel or 'sem tipo'})"
+        return f"cópia de outro agente ({copia.group(1)}; papel: {papel})"
     topo = os.path.realpath(raiz).rstrip(os.sep) + os.sep
     return "raiz da sessão (a cópia principal)" if (alvo + os.sep).startswith(topo) else None
 
