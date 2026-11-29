@@ -1,4 +1,4 @@
-"""bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1 e PR2): confere mutantes e catraca e só então cria o PR, sempre em rascunho;
+"""bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1 a PR3): confere mutantes e catraca e só então cria o PR, sempre em rascunho;
 sem --corpo, monta a descrição pelo modelo do PR com as seções dadas."""
 import json
 import os
@@ -246,6 +246,59 @@ class CorpoPeloModelo(Repo):
         r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "secoes.md"))
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("não li o modelo .github/pull_request_template.md", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+BRIEF = "Pedido: x\n\n## Entregar\n- o item (E1)\n- arquivos: lib.py, bin/\n\n## Pronto quando\n- PQ-1 (cmd): `true`\n"
+ACEITOS = ("tests/test_a.py", "tests/mutantes/x-2.json", "changelog.d/x.md", "docs/reviews/x.md", "docs/qa/x.md",
+           "docs/security/x.md", "docs/devops/x.md", "docs/indice-forge.md", "docs/hooks-fixtures.md", "bin/y")
+FORA = ("outro.py", "tests/mutantes/y.json", "tests/test_dir/b.py", "docs/reviewsx/x.md", "docs/indice-forge.md.bak")
+
+
+class ArquivosDoBrief(Repo):
+    """PR3: com --brief, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e derivados."""
+    def setUp(self):
+        super().setUp()
+        (self.dir / "brief.md").write_text(BRIEF, encoding="utf-8")
+
+    def commitar(self, nomes):
+        for nome in nomes:
+            (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
+            spec = self.dir / "tests" / "mutantes" / "x.json"  # spec válida: o forge-mutante --conferir lê todas
+            (self.dir / nome).write_text(spec.read_text(encoding="utf-8") if nome.endswith(".json") else "x\n", encoding="utf-8")
+        self.git("add", *nomes)
+        self.git("commit", "-qm", "arquivos")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def test_tudo_declarado_ou_aceito_cria_o_rascunho(self):
+        self.salvar("if x > 9:")
+        self.commitar(ACEITOS)
+        r = self.abrir("--brief", "brief.md")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh(self):
+        self.salvar("if x > 9:")
+        self.commitar(ACEITOS + FORA)
+        r = self.abrir("--brief", "brief.md")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        acusados = sorted(ln.split()[1] for ln in r.stdout.splitlines() if ln.startswith("brief: "))
+        self.assertEqual(acusados, sorted(FORA))
+        self.assertIn("brief: outro.py fora da linha arquivos: do brief", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_sem_brief_o_diff_nao_e_conferido(self):
+        self.salvar("if x > 9:")
+        self.commitar(FORA)
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+
+    def test_brief_ilegivel_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--brief", "nada.md")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("ou o brief: FileNotFoundError", r.stderr)
         self.assertEqual(self.chamadas_do_gh(), [])
 
 

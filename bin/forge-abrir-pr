@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Forge: abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 e PR2).
+"""Forge: abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3).
 
 Uso: forge-abrir-pr <pedido> (--corpo ARQUIVO | [--secoes ARQUIVO] [--secao TÍTULO=TEXTO]...) --titulo T [--etapa E]
-     [--base develop]
+     [--base develop] [--brief ARQUIVO]
 Sem --corpo, o corpo sai de `.github/pull_request_template.md` sem os comentários: cada `## Título` recebe o texto dado
 (as seções `## ` do arquivo de --secoes; o --secao, repetível, vale por cima); `O que muda` ganha o pedido, a etapa e
 os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto de origem`, `Situação observada` ou
@@ -14,7 +14,10 @@ sem chamar o gh. Erro de uso ou de git: 2. Reusa sem copiar: a catraca (`tests/c
 carregados do diretório deste arquivo, como o `forge-fechar` faz; o `forge-mutante` roda por subprocesso. A catraca roda
 sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh recebe pelo stdin (`--body-file -`) o texto
 que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
-ser o HEAD conferido: push pendente ou remoto à frente é falta. Reversão: apagar este arquivo.
+ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
+do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
+specs `tests/mutantes/<pedido>*.json`, pareceres (`docs/reviews`, `docs/qa`, `docs/security`, `docs/devops`) nem os
+derivados de `GERADORES` (`scripts/gerar-derivados.py`). Reversão: apagar este arquivo.
 """
 import argparse
 import contextlib
@@ -32,6 +35,7 @@ PEDIDO = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 MODELO = ".github/pull_request_template.md"
 EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
 CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
+PARECERES = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
 
 
 def carregar(nome, caminho):
@@ -69,6 +73,15 @@ def conferir_remoto(fc, raiz, ramo):
     return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
 
 
+def fora_do_brief(fc, texto, ramo, pedido, nomes):
+    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief nem a lista dos sempre aceitos cobrem."""
+    declarado = fc.escopo_declarado(texto, ramo)
+    derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
+    aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}[^/]*\.json")
+    return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
+            if not (declarado(n) or aceito.fullmatch(n) or n.startswith(PARECERES) or n in derivados)]
+
+
 def partes(texto):
     """[(título, texto)] de cada `## Título` do markdown; o que vem antes do primeiro cabeçalho fica de fora."""
     cortes = list(CABECALHO.finditer(texto)) + [None]
@@ -103,6 +116,7 @@ def argumentos(argv):
     ap.add_argument("--etapa", help="etapa do pedido citada em `O que muda`")
     ap.add_argument("--titulo", required=True)
     ap.add_argument("--base", default="develop")
+    ap.add_argument("--brief", help="brief selado: o diff tem de caber na linha `arquivos:` dele")
     a = ap.parse_args(argv)
     if a.corpo == "-":
         ap.error("--corpo - não vale: o corpo conferido sai de um arquivo")
@@ -118,8 +132,9 @@ def main(argv=None):
     try:
         corpo = Path(a.corpo).read_text(encoding="utf-8") if a.corpo else None
         dadas = ler_secoes(a)
+        brief = Path(a.brief).read_text(encoding="utf-8") if a.brief else None
     except (OSError, UnicodeDecodeError) as erro:
-        print(f"forge-abrir-pr: não li o corpo {a.corpo or a.secoes}: {type(erro).__name__}", file=sys.stderr)
+        print(f"forge-abrir-pr: não li o corpo {a.corpo or a.secoes} ou o brief: {type(erro).__name__}", file=sys.stderr)
         return 2
     faltam = [t for t in EXIGIDAS if t not in dadas]
     if corpo is None and faltam:
@@ -137,16 +152,18 @@ def main(argv=None):
     if cod_mb or cod_ramo or not ramo:
         print(f"forge-abrir-pr: o git não leu a base {a.base}, o merge-base ou a branch atual", file=sys.stderr)
         return 2
+    nomes = fc.git(raiz, "diff", "--name-only", f"{mb}..HEAD")[1]
+    faltas = fora_do_brief(fc, brief, ramo, a.pedido, nomes) if brief is not None else []
     if corpo is None:
         try:
             modelo = (raiz / MODELO).read_text(encoding="utf-8")
         except (OSError, UnicodeError) as erro:
             print(f"forge-abrir-pr: não li o modelo {MODELO}: {type(erro).__name__}", file=sys.stderr)
             return 2
-        corpo = montar_corpo(modelo, a, fc.git(raiz, "diff", "--name-only", f"{mb}..HEAD")[1], dadas)
+        corpo = montar_corpo(modelo, a, nomes, dadas)
     os.environ.pop("GITHUB_TOKEN", None)
     catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
-    faltas = conferir_mutantes(raiz, mb)
+    faltas += conferir_mutantes(raiz, mb)
     for modo in ("regras", "pr-texto"):
         faltas += rodar_catraca(catraca, modo, raiz, mb, corpo)
     faltas += conferir_remoto(fc, raiz, ramo)
