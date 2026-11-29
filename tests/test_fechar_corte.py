@@ -39,7 +39,8 @@ echo "item $*" >> "$REGISTRO"
 exit "$(cat "$ESTADO/rc_item" 2>/dev/null || echo 0)"
 '''
 # git na frente do falso da base: a busca da marca na develop falha com $ESTADO/log_falha e o --numstat do forge-check (git -C <raiz>
-# diff --numstat) com $ESTADO/numstat_falha; o
+# diff --numstat) com $ESTADO/numstat_falha; o `merge-base --is-ancestor <oid> refs/remotes/origin/main` sai com o código gravado em
+# $ESTADO/merge_base_main_rc; o
 # `git <sub>` que cita o ramo da marca falha com $ESTADO/falha_marca_<sub>. A variável sem o prefixo GIT_: o forge-check tira as GIT_* do ambiente do git.
 # O subcomando do forge-check é o 1.º argumento depois das opções globais (`-C`/`-c` com valor, `--config-env=...` e afins),
 # como o git o acha: o `git()` põe o GIT_NEUTRO e os filtros zerados entre o `-C` e o subcomando (A3 do review do #996).
@@ -53,6 +54,8 @@ for a; do
 done
 if [ -f "$ESTADO/numstat_falha" ] && [ "$1 $sub $seguinte" = "-C diff --numstat" ]; then exit 128; fi
 if [ -f "$ESTADO/falha_marca_$1" ]; then case "$*" in *marca-*) exit 128 ;; esac; fi
+if [ -f "$ESTADO/merge_base_main_rc" ] && [ "$1 $2 $4" = "merge-base --is-ancestor refs/remotes/origin/main" ]; then
+  exit "$(cat "$ESTADO/merge_base_main_rc")"; fi
 exec "$FALSO_GIT_DA_BASE" "$@"
 '''
 CHANGELOG = "# Changelog\n\n## [Não publicado]\n\n## [0.9.0] - 2026-01-01\n### Adicionado\n- inicio\n"
@@ -491,12 +494,14 @@ class Corte(unittest.TestCase):
         self.git("push", "-q", "origin", "develop")
         so_na_develop = self.git("rev-parse", "HEAD")
         (self.estado / "oid_99").write_text(na_homolog)
-        # Entram só os merge commits da homolog fora da main; o da main, o só da develop, o desconhecido e a linha sem commit ficam fora.
+        # Entram os merge commits da homolog fora da main; o da main e o só da develop ficam fora; o desconhecido e a linha sem commit
+        # (merge-base com 128) vão ao "não li" com aviso (v048 E14.554).
         (self.estado / "itens_rotulo").write_text(
             f"874 {na_homolog}\n12 {na_main}\n913 {so_na_develop}\n914 {'f' * 40}\n915\n908 {na_homolog}\n")
         r = self.fechar("--corte")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("Itens da versão com o rótulo afrouxa-regra: #874 #908.", self.corpo_da_main())
+        self.assertIn("Itens da versão com o rótulo afrouxa-regra: #874 #908; não li #914 #915 (confira à mão).", self.corpo_da_main())
+        self.assertIn("aviso: não li na homolog e na main o merge commit de #914 #915 (afrouxa-regra, 0.9.1)", r.stderr)
         for arquivo, esperado in (("itens_rotulo", "Itens da versão com o rótulo afrouxa-regra: nenhum."),
                                   ("itens_falha", "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão).")):
             with self.subTest(arquivo=arquivo):
@@ -506,6 +511,22 @@ class Corte(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
                 self.assertIn(esperado, self.corpo_da_main())
         self.assertIn("aviso: não li os itens com o rótulo afrouxa-regra da 0.9.1; confira à mão no PR da main.", r.stderr)
+
+    def test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li(self):  # v048 E14.554 (FECHAR-ROTULOS-MERGE-BASE-128)
+        self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
+        na_homolog = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop:homolog")
+        (self.estado / "itens_rotulo").write_text(f"874 {na_homolog}\n")
+        # O 1 da main é "fora da main" (entra); o 0 é "já na main" (fica fora); o 2 e o 128 não dizem nada: "não li" com aviso.
+        for rc, linha, avisa in (("1", ": #874.", False), ("0", ": nenhum.", False),
+                                 ("2", ": não li #874 (confira à mão).", True), ("128", ": não li #874 (confira à mão).", True)):
+            with self.subTest(rc=rc):
+                (self.estado / "merge_base_main_rc").write_text(rc)
+                self.registro.write_text("")
+                r = self.fechar("--corte")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertIn("Itens da versão com o rótulo afrouxa-regra" + linha, self.corpo_da_main())
+                self.assertEqual("aviso: não li na homolog e na main o merge commit de #874" in r.stderr, avisa, r.stderr)
 
 
 if __name__ == "__main__":

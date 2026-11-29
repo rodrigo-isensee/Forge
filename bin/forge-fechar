@@ -1664,19 +1664,31 @@ rotulo_da_promocao() {
 }
 # itens_com_rotulo <versão> (v048 E14.428, PR-MAIN-CITA-ROTULOS): a linha do corpo do PR da main com os PRs mesclados na develop com o
 # rótulo afrouxa-regra cujo merge commit está na origin/homolog e fora da origin/main (os da versão); pelo rótulo, não pelo título (o #908
-# da 0.47.19 levou o rótulo sem a marca no título). A leitura que falha só avisa e põe "não li" no corpo.
+# da 0.47.19 levou o rótulo sem a marca no título). A leitura que falha só avisa e põe "não li" no corpo; o item cujo merge-base sai com
+# código fora de 0 e 1 (128: o objeto não existe) vai ao "não li" com aviso, sem sumir como fora da versão (v048 E14.554).
+# na_versao <oid>: 0 na origin/homolog e fora da origin/main; 1 fora da versão (o código 1 do merge-base); 2 não li (qualquer outro código).
+na_versao() {
+  local rc=0
+  git merge-base --is-ancestor "$1" refs/remotes/origin/homolog 2>/dev/null || rc=$?
+  [ "$rc" != 1 ] || return 1
+  [ "$rc" = 0 ] || return 2
+  git merge-base --is-ancestor "$1" refs/remotes/origin/main 2>/dev/null || rc=$?
+  case $rc in 0) return 1 ;; 1) return 0 ;; *) return 2 ;; esac
+}
 itens_com_rotulo() {
-  local lista n oid achados=""
+  local lista n oid r achados="" nao_li=""
   lista="$(ler "$gh" pr list --base develop --state merged --label afrouxa-regra --limit 500 --json number,mergeCommit \
     --jq '.[] | "\(.number) \(.mergeCommit.oid // "")"')" \
     || { echo "aviso: não li os itens com o rótulo afrouxa-regra da $1; confira à mão no PR da main." >&2
          echo "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão)."; return 0; }
   while read -r n oid; do
-    git merge-base --is-ancestor "$oid" refs/remotes/origin/homolog 2>/dev/null || continue
-    git merge-base --is-ancestor "$oid" refs/remotes/origin/main 2>/dev/null && continue
-    achados="$achados #$n"
+    [ -n "$n" ] || continue
+    r=0; na_versao "$oid" || r=$?
+    case $r in 0) achados="$achados #$n" ;; 2) nao_li="$nao_li #$n" ;; esac
   done <<<"$lista"
-  echo "Itens da versão com o rótulo afrouxa-regra:${achados:- nenhum}."
+  if [ -z "$nao_li" ]; then echo "Itens da versão com o rótulo afrouxa-regra:${achados:- nenhum}."; return 0; fi
+  echo "aviso: não li na homolog e na main o merge commit de$nao_li (afrouxa-regra, $1); confira à mão no PR da main." >&2
+  echo "Itens da versão com o rótulo afrouxa-regra:${achados:+$achados;} não li$nao_li (confira à mão)."
 }
 # corte_da_versao (CORTE-PELO-CONTADOR, D4 do estudo determinístico): ver o cabeçalho. Volta com 0; o que para sai pelo die ou pelo código do --promover.
 corte_da_versao() {
