@@ -13,6 +13,16 @@
       ]
     },
     {
+      "id": "M15",
+      "guarda": "SELO-ESCRITA-RECOMENDADO: a linha que não é de achado passa intacta",
+      "arquivo": "bin/forge-check",
+      "de": "    texto, _, decisao = m.group(4).rpartition(\" · \") if m else (\"\", \"\", \"\")\n",
+      "para": "    texto, _, decisao = m.group(4).rpartition(\" · \") if True else (\"\", \"\", \"\")\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_caminho_fora_da_linha_do_achado_segue_barrado"
+      ]
+    },
+    {
       "id": "M9",
       "guarda": "SELO-ESCRITA-RECOMENDADO: só o recomendado cujo texto e id batem com o parecer fica isento",
       "arquivo": "bin/forge-check",
