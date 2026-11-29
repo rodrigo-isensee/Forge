@@ -37,8 +37,8 @@
       "id": "M5",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief não selado não serve de anterior do brief gerar --volta",
       "arquivo": "bin/forge-check",
-      "de": "    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO",
-      "para": "    if False:  # BRIEF-VOLTA-CONTA-SEM-SELO",
+      "de": "    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca",
+      "para": "    if False:  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_rascunho_nao_serve_de_anterior",
         "tests.test_brief_volta_selada.VoltaSelada.test_anterior_sem_selo_e_recusado"
