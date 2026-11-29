@@ -3,47 +3,57 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-faixa-forge-testes
-commit: 7b2b563bcda696855d6f79e1c12d3af963a07fee
-parecer: reprovado
-escopo: completo
+commit: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-29
 ---
-# QA: v048 E14.369 (AFETADOS-LOCAIS, E14.341), 1ª rodada no 7b2b563b
+# QA: v048 E14.387, revalidação da volta 1 no e75d6d3f (delta desde o 7b2b563b)
 
-## Achados
-- A1 (bloqueante) tests/test_afetados_catraca_custo.py:121 · o test_forge_testes.py novo casa por convenção com bin/forge-testes e `LimiteLocal.test_testes_do_arquivo_mudado` passa a ver {test_testes_tocados, test_forge_testes}; a suíte do CI (parte 5/5) cai. Ajustar o teste ou o plano.
+- ci: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4 verde
+
+## Escopo do delta
+`forge-check parecer delta` lista no domínio do QA: bin/forge-testes, tests/mutantes/v048-faixa-forge-testes.json, tests/test_afetados_catraca_custo.py, tests/test_forge_testes.py, tests/test_testes_tocados.py (intervalo 7b2b563b..e75d6d3f).
 
 ## CI do head
-CI do 7b2b563bcda696855d6f79e1c12d3af963a07fee não está verde: `suíte (python 3.12, parte 5/5)` falhou (`FAILED (failures=1)`) e `bateria` falhou por isso; as demais partes, `bateria (pareceres)`, passos e instalação passaram; catraca (espera rótulo) pass. Por isso não há linha de CI verde neste parecer.
+`gh pr checks` do PR 1012 (head e75d6d3f): suíte partes 1 a 5 pass, bateria (verificações longas), bateria (python 3.14), bateria (passos), bateria (pareceres), instalação, catraca (conferência e espera rótulo), teto de pulados: pass; os demais, skipping (push na develop). Nada falhando.
+
+## Achados da 1ª rodada
+| Achado | Reteste | Resultado |
+|---|---|---|
+| A1 test_afetados_catraca_custo.py:121 espera também test_forge_testes | `cd tests && python3 -m unittest test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado` rodado por mim: OK; a parte 5/5 do CI passou | resolvido |
+| A2 (review) quem roda o módulo pelo nome entra no plano | testes e mutantes M7 e M8 abaixo | resolvido |
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Módulo de teste no diff roda o plano (ele, fecho, varredura de tests/) | test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros, test_o_importador_do_importador_vem_pelo_fecho; Mapa.test_modulo_de_teste_no_diff_roda_o_plano_dele_e_o_apagado_cai_na_completa | varredura por glob e rglob; fecho de 2 níveis | passou |
-| Quem cita o caminho entra | test_quem_le_o_arquivo_pelo_caminho_entra | n/a | passou |
-| Apagado, fora de pacote: suíte completa; pacote: nome do pacote | test_apagado_segue_na_suite_completa, test_fora_de_pacote_segue_na_suite_completa, test_modulo_de_pacote_roda_pelo_nome_do_pacote | arquivo inexistente; pasta sem `__init__.py` | passou |
-| --listar bin/forge-contador e o teste dele dá plano curto | test_listar_com_o_script_e_o_teste_dele_nao_e_a_suite_completa | n/a | passou |
-| Realinhamento da M8 e das specs v047 | Mapa, Execucao.test_arquivo_novo_nao_versionado_conta, MapaCobreImportacaoEVarredura; mutantes v047 | n/a | passou |
-| Os demais testes que o plano novo põe em jogo | test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado | n/a | falhou no head (A1); passa na base |
+| Quem roda o módulo pelo nome (nome seguido de ponto ou entre aspas) entra no plano | test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra | `test_ab.C`, `o_test_a.C`, `test_a_b`, `test_a.py` ficam fora; `tests.test_a.C`, `'test_a'` entram | passou |
+| Todo teste do repositório que roda outro pelo nome leva ao plano dele | test_testes_tocados.MapaCobreImportacaoEVarredura.test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano | mínimo de 1 ocorrência (guarda de suíte vazia) | passou |
+| Expectativa do mapa de bin/forge-testes inclui test_forge_testes | test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado | n/a | passou |
 
-## Cenários e resultado real
-Vermelho antes do verde (rodado por mim, módulos test_forge_testes e test_testes_tocados):
+## Vermelho antes do verde (rodado por mim)
+Comando: `bin/forge-testes --vermelho 7b2b563b --modulos test_forge_testes,test_testes_tocados,test_afetados_catraca_custo`, rc=0 (base = parecer da 1ª rodada, mesmo código do 7b2b563b):
 ```
-vermelho: base=31ddb406955a head=7b2b563bcda6 módulos=test_forge_testes,test_testes_tocados (restrito por --modulos)
-revertidos à base: bin/forge-testes, changelog.d/v048-faixa-forge-testes.md, docs/melhoria/faixa-forge-testes.md
-tests.test_forge_testes.ModuloDeTesteNoDiff.test_listar_com_o_script_e_o_teste_dele_nao_e_a_suite_completa · H=ok · B=falha · prova (asserção)
-tests.test_forge_testes.ModuloDeTesteNoDiff.test_modulo_de_pacote_roda_pelo_nome_do_pacote · H=ok · B=falha · prova (asserção)
-tests.test_forge_testes.ModuloDeTesteNoDiff.test_o_importador_do_importador_vem_pelo_fecho · H=ok · B=falha · prova (asserção)
-tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_le_o_arquivo_pelo_caminho_entra · H=ok · B=falha · prova (asserção)
-tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros · H=ok · B=falha · prova (asserção)
-tests.test_testes_tocados.Mapa.test_modulo_de_teste_no_diff_roda_o_plano_dele_e_o_apagado_cai_na_completa · H=ok · B=falha · prova (asserção)
+vermelho: 3 módulos em duas cópias, em série; prazo de 600 s por módulo e cópia (teto 3600 s)
+tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra · H=ok · B=falha · prova (asserção)
+tests.test_testes_tocados.MapaCobreImportacaoEVarredura.test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=230; prova (asserção)=2; pulado=1
 ```
-Mutantes (bin/forge-mutante tests/mutantes/v048-faixa-forge-testes.json, rc=0): M1 a M6 morreram. Specs v047 realinhadas (v047-mapa-testes.json e -2.json): M1 a M13 morreram. A checagem --cobertura --base 31ddb406 lista M1, M2, M3 e M5 cobrindo as linhas de guarda mudadas.
 
-Reprodução de A1: rodar test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado (dentro de tests/) falha com `Items in the first set but not the second: 'test_forge_testes'`, o mesmo erro do log do CI.
-
-Bug: ver A1 (alta, responsável: o autor do PR).
+## Mutantes (`bin/forge-mutante tests/mutantes/v048-faixa-forge-testes.json --base 7b2b563b`, rc=0)
+```
+base=7b2b563bcda696855d6f79e1c12d3af963a07fee mb=7b2b563bcda696855d6f79e1c12d3af963a07fee rev=e75d6d3fc256f32fa53f9efd91af5c077b26f4d4
+M1 · morreu · bin/forge-testes:431
+M2 · morreu · bin/forge-testes:375
+M3 · morreu · bin/forge-testes:433
+M4 · morreu · bin/forge-testes:318
+M5 · morreu · bin/forge-testes:469
+M6 · morreu · bin/forge-testes:435
+M7 · morreu · bin/forge-testes:436
+M8 · morreu · bin/forge-testes:445
+```
+`bin/forge-mutante --cobertura --base 7b2b563b`: coberta bin/forge-testes:436 (M7) e :445 (M8); as linhas de guarda mudadas no delta têm mutante.
