@@ -3197,10 +3197,10 @@ class Hooks(unittest.TestCase):
         """`gh -b x pr merge 1` vira `gh pr -b x merge 1` (`ordem_do_gh`): a opção com valor entre `pr` e o subcomando é
         pulada como o gh pula, e o `-R` dali segue valendo."""
         parecer = modulos_dos_hooks()[2]
-        self.assertEqual(parecer.analisar(["gh", "-b", "x", "pr", "merge", "1"]), ("prmerge", None, "1"))
-        self.assertEqual(parecer.analisar(["gh", "-R", "o/r", "-t", "x", "pr", "merge", "1"]), ("prmerge", "o/r", "1"))
-        self.assertEqual(parecer.analisar(["gh", "pr", "--repo=o/r", "--body", "x", "merge", "f"]), ("prmerge", "o/r", "f"))
-        self.assertEqual(parecer.analisar(["gh", "pr", "-Ro/r", "merge", "f"]), ("prmerge", "o/r", "f"))
+        self.assertEqual(parecer.analisar(["gh", "-b", "x", "pr", "merge", "1"]), ("prmerge", None, "1", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "-R", "o/r", "-t", "x", "pr", "merge", "1"]), ("prmerge", "o/r", "1", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "pr", "--repo=o/r", "--body", "x", "merge", "f"]), ("prmerge", "o/r", "f", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "pr", "-Ro/r", "merge", "f"]), ("prmerge", "o/r", "f", frozenset()))
         self.assertIsNone(parecer.analisar(["gh", "pr", "--", "x", "merge", "f"]), "o `--` para: não é opção com valor")
 
     def test_expansao_por_palavra_chaves(self):  # E168.9 (A5 da segurança do #854): a chave que o bash expande
@@ -3218,7 +3218,7 @@ class Hooks(unittest.TestCase):
         (pasta / "config.yml").write_text("aliases:\n    junta: pr merge\n", encoding="utf-8")
         analise = parecer.alias_do_gh([f"GH_CONFIG_DIR={pasta}"], ["gh", "-R", "o/r", "junta", "feature/x"], None)
         self.assertEqual((analise or ())[:2], ("alias", "junta"))
-        self.assertIn(("prmerge", "o/r", "feature/x"), analise[2])
+        self.assertIn(("prmerge", "o/r", "feature/x", frozenset()), analise[2])
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "sem FIFO no sistema")
     def test_graphql_arquivo_que_nao_e_regular_e_ilegivel(self):  # E168.5 (A2 da segurança do #854)
