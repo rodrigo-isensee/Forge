@@ -183,6 +183,19 @@ class Release(Base):
             with self.subTest(versao=versao):
                 self._recusada_sem_mexer(versao, "Versão no formato X.Y.Z.", manifesto)
 
+    def test_data_com_digito_nao_ascii_e_recusada_sem_mexer(self):
+        # CHANGELOG-DATA-ASCII (v048 E14.127): o \d do Python casa dígito Unicode e gravava a data no CHANGELOG.md
+        self._com_fragmento()
+        manifesto = '{"version": "0.1.0"}\n'
+        for data in ("2026-02-0\u0662", "\uff12\uff10\uff12\uff16-02-02"):
+            with self.subTest(data=data):
+                r = forge_changelog(self.dir, "release", "0.2.0", data)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("Data no formato AAAA-MM-DD.", r.stderr)
+                self.assertEqual((self.dir / "CHANGELOG.md").read_text(encoding="utf-8"), CABECALHO)
+                self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), manifesto)
+                self.assertTrue((self.dir / "changelog.d" / "x.md").exists())
+
     def test_versao_atual_com_digito_nao_ascii_recusa_a_release_sem_mexer(self):
         self._com_fragmento()
         manifesto = '{"version": "\u0660.\u0663.\u0660"}\n'

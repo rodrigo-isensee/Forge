@@ -1,0 +1,26 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "FCA-M9",
+      "guarda": "o ao lado que difere do bin/forge-check da origin/develop é recusado antes do passo 1 (A1)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$blob_ao_lado\" = \"$blob_develop\" ] || die \"recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop\"",
+      "para": "  true || die \"recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop\"",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_s1_ao_lado_alterado_sem_commit_e_recusado_antes_do_passo_1"
+      ]
+    },
+    {
+      "id": "FCA-M10",
+      "guarda": "sem forge-check no PATH, a linha do log diz o nome usado (review A1)",
+      "arquivo": "bin/forge-fechar",
+      "de": "echo \"forge-check usado: $(command -v -- \"$check\" 2>/dev/null || printf '%s' \"$check\")\"",
+      "para": "echo \"forge-check usado: $(command -v -- \"$check\" 2>/dev/null || true)\"",
+      "testes": [
+        "tests.test_fechar_check_da_arvore.CheckDaArvore.test_sem_forge_check_no_path_o_log_diz_o_nome"
+      ]
+    }
+  ]
+}
