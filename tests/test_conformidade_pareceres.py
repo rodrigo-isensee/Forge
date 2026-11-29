@@ -143,6 +143,26 @@ class PastaDeControleDoForge(unittest.TestCase):
         self.assertEqual(self.executar_em_lote(casos), len(fixtures), "toda fixture é verificada")
 
 
+class PropriaCopia(unittest.TestCase):
+    """HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md, S1, S4 e S7): na sessão do Forge, o
+    Write, Edit e NotebookEdit do subagente na raiz da sessão ou na cópia de `wt/` de outro agente recusam; a própria cópia
+    (`<branch>-<papel>`, com sufixo), a pasta de saída sem `.git`, o que fica fora e a sessão principal seguem livres. Só
+    as fixtures `propria-copia-*`, para os mutantes de `tests/mutantes/v048-faixa-conformidade.json`."""
+    executar_em_lote = test_hooks.Hooks.executar_em_lote
+    executar_fixture = test_hooks.Hooks.executar_fixture
+    _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
+    depende_de_pid_ou_trava = staticmethod(test_hooks.Hooks.depende_de_pid_ou_trava)
+
+    def test_fixtures_propria_copia(self):
+        pasta = test_hooks.FIXTURES / "conformidade"
+        fixtures = test_hooks.minimo([test_hooks.Fixture(p) for p in sorted(pasta.glob("propria-copia-*.json"))], 10,
+                                     "propria-copia-*")
+        codigos = [f.dados["esperado"]["codigo"] for f in fixtures]
+        self.assertEqual((codigos.count(2), codigos.count(0)), (5, 5), "os dois lados do corpus")
+        casos = [(f"conformidade/{f.caminho.stem}", f) for f in fixtures]
+        self.assertEqual(self.executar_em_lote(casos), len(fixtures), "toda fixture é verificada")
+
+
 class NoTerminal(GhFalso):
     """A sessão de projeto com o hook de verdade e o `gh` falso, sem casos: a base de `PeloTerminal` e do C1b-2."""
 

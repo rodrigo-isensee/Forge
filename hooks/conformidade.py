@@ -4906,6 +4906,12 @@ def principal(hook):
                 hook.registrar_erro(erro)
                 bloquear("R-CONTRIB", "erro interno ao conferir o rótulo afrouxa-regra; o hook não pôde decidir. "
                                       "Corrigir: veja .forge/run/erros.log e leve ao dono do Forge (R-DECISAO)")
+        if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo("agent_id"):
+            alvo = entrada.get("file_path") or entrada.get("notebook_path") or ""
+            fora = fora_da_propria_copia(alvo, hook.cwd(), raiz, hook.campo("agent_type"))
+            if fora:
+                bloquear("R-CONFORMIDADE", f"{fora}: subagente grava só na própria cópia. Corrigir: use a sua "
+                                           "(forge-copia clone --papel <papel>)")
         if not (com_lista and na_sessao_do_forge):
             prova_fora_de_projeto(hook, pol, papel, ferramenta, entrada, raiz, na_sessao_do_forge)
             return
@@ -4922,6 +4928,28 @@ def principal(hook):
         bloquear("R-CONFORMIDADE", f"erro interno do hook conformidade para o papel {papel}, que só escreve na "
                                    "lista de permissão; ele não pôde decidir. Corrigir: veja .forge/run/erros.log e "
                                    "leve ao usuário (R-DECISAO)")
+
+
+# HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md): a cópia de trabalho de `wt/` (a de
+# `~/.forge-contrib/wt/` ou de `.forge/wt/`) pelo caminho real; o primeiro nome depois de `wt/` é a cópia.
+COPIA_EM_WT = re.compile(r"/\.forge(?:-contrib)?/wt/([^/]+)/")
+
+
+def fora_da_propria_copia(caminho, pasta, raiz, agent_type):
+    """O Write, Edit, MultiEdit ou NotebookEdit do subagente na sessão do Forge cai numa cópia de `wt/` (pasta com `.git`)
+    cujo nome não tem o `-<papel>` dele (o nome do `forge-copia clone --papel`: `<branch>-<papel>`, com `-2`, `-d2`...),
+    ou na raiz da sessão fora de uma cópia: devolve o motivo; senão None. O resto (`$TMPDIR`, a pasta de controle, o
+    scratchpad, a pasta de saída de `wt/` sem `.git`) segue com as outras regras. O Bash é limite declarado
+    (`docs/hooks.md`): a grafia do shell não se fecha por texto."""
+    alvo = os.path.realpath(os.path.join(pasta, expandir_home(caminho)))
+    copia = COPIA_EM_WT.search(alvo)
+    if copia and os.path.lexists(os.path.join(alvo[:copia.end()], ".git")):
+        papel = (agent_type or "").rpartition(":")[2]
+        if papel and re.search(rf"(?:^|-){re.escape(papel)}(?:-|$)", copia.group(1)):
+            return None
+        return f"cópia de outro agente ({copia.group(1)}; papel: {papel or 'sem tipo'})"
+    topo = os.path.realpath(raiz).rstrip(os.sep) + os.sep
+    return "raiz da sessão (a cópia principal)" if (alvo + os.sep).startswith(topo) else None
 
 
 def decidir(hook, guarda, ferramenta, entrada):

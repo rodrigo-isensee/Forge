@@ -1,0 +1,56 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HOOK-PROPRIA-COPIA-M1",
+      "guarda": "só o subagente (agent_id) passa pela guarda da própria cópia; a sessão principal grava na raiz",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"):",
+      "para": "if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M2",
+      "guarda": "o motivo achado recusa o Write, Edit e NotebookEdit do subagente (S1 e S4)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if fora:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M3",
+      "guarda": "só a pasta de wt/ com .git é cópia; a pasta de saída sem .git segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if copia and os.path.lexists(os.path.join(alvo[:copia.end()], \".git\")):",
+      "para": "if copia:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M4",
+      "guarda": "a cópia é do agente só com o -<papel> dele no nome (S4: a de outro agente recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"(?:^|-){re.escape(papel)}(?:-|$)\", copia.group(1)):",
+      "para": "if papel:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M5",
+      "guarda": "a raiz da sessão fora de uma cópia recusa, pelo caminho real (S1 e o `..`)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return \"raiz da sessão (a cópia principal)\" if (alvo + os.sep).startswith(topo) else None",
+      "para": "return None",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    }
+  ]
+}

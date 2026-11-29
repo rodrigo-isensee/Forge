@@ -132,6 +132,7 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `pr-*`
 - `profundidade-*`
 - `projeto-*`
+- `propria-*`
 - `protegido-*`
 - `push-*`
 - `r10-*`
