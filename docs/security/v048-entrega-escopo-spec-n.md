@@ -3,36 +3,62 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-escopo-spec-n
-commit: 04fd55082f1f005684212afb09c3be75549e1e03
+commit: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (ENTREGA-ESCOPO-SPEC-N, PR 1032, 1ª rodada, E14.527)
+# Review de segurança: v048 (ENTREGA-ESCOPO-SPEC-N, PR 1032, volta 1, E14.572)
 
-Revisor: security-engineer, não o autor. Diff lido por inteiro: `5beee0a5..04fd5508` (`bin/forge-check`, `tests/test_forge_check_entrega.py`, `tests/mutantes/v048-entrega-escopo-spec-n.json`, fragmento do changelog).
+Revisor: security-engineer, não o autor. Delta lido com `forge-check parecer delta`: `04fd5508..0f1092fa`. No domínio: `bin/forge-check`, `bin/forge-testes` e `tests/test_forge_check_entrega.py`. As specs de mutante ficam fora do domínio. A rodada anterior está no git.
 
-- ci: 04fd55082f1f005684212afb09c3be75549e1e03 vermelho (run 46298396890: suíte parte 4/5 falhou em `test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, interpretador 6096056 acima do teto 6094950; partes 1 a 3 ainda pendentes na leitura)
+- ci: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611 verde
 
-Gatilhos: controle do Forge (conferência da entrega, `forge-check entrega`, que acusa arquivo fora do escopo declarado no brief selado).
+Gatilhos: controle do Forge (conferência da entrega, `forge-check entrega`).
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:11021 · le_a_pasta_de_casos aceita qualquer literal "hooks" (chave do manifesto, pasta hooks/ da raiz) e o nome da pasta em qualquer literal: teste declarado que não lê tests/hooks/<pasta>/ isenta os casos dela (S1, S2, S3)
+- A1 (bloqueante) bin/forge-check:11022 · aberto (parcial): S1 a S3 corrigidas, mas um texto ainda isenta. "tests/hooks/<pasta>/" num comentário, docstring ou string de repositório temporário casa as duas condições; test_forge.py, test_volta_por_delta.py e o próprio teste novo isentam pastas que não leem (S4 a S7)
 
 ## Sondas
-- S1 · escopo_declarado("## Entregar\n- x (E1)\n- arquivos: bin/app, tests/test_forge_check_versao_livre.py\n", "melhoria/x", ".", HEAD)("tests/hooks/parecer/qualquer.json") · espera: None · obtido: tests/test_forge_check_versao_livre.py (caso do teste declarado)
-- S2 · mesmo brief com tests/test_maquina.py, nome tests/hooks/pesado/qualquer.json · espera: None · obtido: tests/test_maquina.py (caso do teste declarado)
-- S3 · mesmo brief com tests/test_agentes_clone.py, nome tests/hooks/pesado/qualquer.json · espera: None · obtido: tests/test_agentes_clone.py (caso do teste declarado)
+- S4 · escopo_declarado(brief com bin/app, tests/test_forge.py, "melhoria/x", ".", 0f1092fa)("tests/hooks/parecer/qualquer.json") · espera: None · obtido: tests/test_forge.py (caso do teste declarado)
+- S5 · mesmo brief com tests/test_volta_por_delta.py, nome tests/hooks/parecer/qualquer.json · espera: None · obtido: tests/test_volta_por_delta.py (caso do teste declarado)
+- S6 · mesmo brief com tests/test_forge_check_entrega.py, nomes tests/hooks/conformidade/qualquer.json e tests/hooks/pesado/qualquer.json · espera: None · obtido: tests/test_forge_check_entrega.py (caso do teste declarado), nos dois
+- S7 · le_a_pasta_de_casos('# os casos ficam em tests/hooks/parecer/\nx = 1\n', "parecer") · espera: False · obtido: True
 
 ## Detalhe dos achados
-**A1.** Evidência: `bin/forge-check:11018-11022`. A primeira condição é `\bFIXTURES\b|["']hooks["']`, e a segunda aceita `"<pasta>"` em qualquer literal. Na árvore do head, os três testes das sondas não leem `tests/hooks/`: `tests/test_forge_check_versao_livre.py:21` tem `"hooks": "./hooks/hooks.json"` (chave do manifesto) e `:64` `self.commit("parecer")`; `tests/test_maquina.py:14` lê `RAIZ / "hooks"` (o código dos hooks) e `:218` `self.hook("pesado", ...)`; `tests/test_agentes_clone.py:19` lê `parent.parent / "hooks"` e `:212` `rodar_hook("pesado", ...)`. Rodei a regra contra os 285 testes do head: ela casa com 50 testes, e uma parte deles só pela chave ou pela pasta `hooks/` da raiz. Caminho de ataque: um autor com brief que declara um desses testes edita ou apaga casos em `tests/hooks/parecer/` ou `tests/hooks/pesado/`. Esses arquivos são o corpus dos hooks de controle, lido por `tests/test_hooks.py` e não pelo teste declarado. A conferência da entrega, que existe para acusar o arquivo fora do declarado, sai `escopo: ok`. Isso fere o requisito do brief: nenhum arquivo de outro teste passa a contar como declarado, e um texto no teste não abre isenção. Severidade: média. É um controle de processo; o code review continua de pé, mas a isenção some do relatório que o revisor lê. Correção mínima: a primeira condição passa a exigir que a fonte aponte para `tests/hooks`, nunca só o literal `"hooks"`: o texto `tests/hooks`, ou `"tests" / "hooks"`, ou `Path(__file__)...parent / "hooks"` com um só `.parent`. Também entra no teste novo um caso de recusa com cada uma das três formas das sondas (chave `"hooks"` de manifesto, `RAIZ / "hooks"`, `parent.parent / "hooks"`), mais o mutante que devolve o literal `"hooks"` sozinho. Esforço: P. Dono: o autor de E14.505 (faixa `bin/forge-check`).
+**A1, estado da volta.** As três formas das sondas da 1ª rodada agora ficam fora: `escopo_declarado` devolve None para `test_forge_check_versao_livre.py`, `test_maquina.py` e `test_agentes_clone.py`. O teste novo de recusa (`test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora`) cobre as três. O requisito do brief, porém, segue sem cumprimento: um texto no teste não pode isentar os casos de uma pasta que ele não lê.
 
-Fora dos achados, conferidas sem defeito:
-- Spec -N (`:10995`, `:11005`). Exige `fullmatch` e que `<slug>.json` esteja declarado por igualdade exata (glob e `pasta/` não valem). `[\w.-]` não aceita `/`, então o caminho não sai de `tests/mutantes/`. O grupo guloso não confunde slugs: `x-1-2.json` procura `x-1.json`, e `y-2.json` com `x.json` declarado segue fora (teste `test_spec_n_de_outro_slug_segue_fora`).
-- Fragmento da marca (`:11007-11009`). Exige `slug` `marca-*`, `CHANGELOG.md` declarado por igualdade, o nome direto em `changelog.d/` e a ausência no head (`ls-tree` com `cod == 0` e saída vazia). O git que falha não isenta, e o fragmento que segue no head também não. O nome da branch vem do `Branch:` do brief selado e não do autor. A regra também isentaria apagar `changelog.d/README.md` numa branch de marca, o que `forge-changelog release` nunca faz (`bin/forge-changelog:343` o exclui). Não vejo ali caminho de ataque com ganho, então não abro achado.
-- O caso de hook (`:11010-11014`) só considera itens `tests/test_\w+\.py` exatos, e `git show` com código diferente de 0 não isenta. O defeito está só na heurística de A1.
+Evidência: `bin/forge-check:11022`. A âncora `tests/hooks\b` aceita o texto em qualquer lugar da fonte. A segunda condição aceita `tests/hooks/<pasta>/` também em qualquer lugar. Com isso, uma única ocorrência de `tests/hooks/<pasta>/`, num comentário, numa docstring ou numa string de dado, satisfaz as duas condições (S7).
 
-O CI vermelho não é achado meu: é o teto de custo do corpus dos hooks. Os hooks carregam `bin/forge-check`, e o código novo no módulo sobe a contagem do interpretador. A causa provável é este PR; o dono é o autor, com o tech-lead. Mesmo sem A1, isso impede a aprovação.
+Casos reais no head, conferidos contra todos os `tests/test_*.py`:
+- `tests/test_forge.py:4882` traz `"alvo": "tests/hooks/"`, um evento sintético. O arquivo também tem os literais `"parecer"`, `"agentes"` e `"estado"`, e com isso isenta `tests/hooks/{agentes,estado,parecer}/` sem ler nenhuma dessas pastas (S4).
+- `tests/test_volta_por_delta.py:1625` grava `tests/hooks/x/caso.json` num repositório temporário e tem o literal `"parecer"`, o que isenta `tests/hooks/parecer/` (S5).
+- `tests/test_forge_check_entrega.py`, o teste declarado deste mesmo PR, traz `"*/*.json"` e `tests/hooks/<pasta>/` dentro das strings de fixture (`:14` e seguintes). Ele isenta as 14 pastas de `tests/hooks/`, sem ler nenhuma (S6).
+
+Caminho de ataque: um autor com brief que declara um desses testes edita ou apaga casos em `tests/hooks/parecer/` ou em outra pasta. `test_forge.py` é declarado com frequência. Esses casos são o corpus dos hooks de controle, e a conferência da entrega sai `escopo: ok`. Severidade: média, porque é um controle de processo e o code review continua de pé.
+
+A culpa é em parte minha: a correção mínima da 1ª rodada propôs aceitar "o texto `tests/hooks`" como âncora, e esse texto continua sendo só texto. O critério não mudou. A1 dizia "teste declarado que não lê tests/hooks/<pasta>/ isenta os casos dela", e é o que S4 a S7 provam.
+
+Correção mínima, das duas opções a preferida é a primeira:
+1. Tirar a terceira regra (caso de hook) de `realinhado_do_declarado`. Quem muda casos de `tests/hooks/<pasta>/` passa a declará-los no brief, pelo nome ou pelo padrão da pasta, que a conferência já aceita. Ficam sem heurística a errar e sem custo de `git show` por item. O teste passa a afirmar que o caso de hook segue fora.
+2. Se a isenção precisa ficar, a fonte é lida pelos tokens: comentários e docstrings saem, e a pasta precisa aparecer como segmento de caminho na mesma expressão da âncora (`FIXTURES / "<pasta>"`, `FIXTURES.glob("<pasta>/…")`, `RAIZ / "tests/hooks/<pasta>/…"`). Nesse caso, S4 a S7 entram como casos de recusa no teste, mais o mutante que devolve `tests/hooks\b` sozinho.
+
+Esforço: P na opção 1, M na 2. Dono: o autor de E14.505 (faixa `bin/forge-check`).
+
+Fora do achado, no delta, conferido sem defeito:
+- `SPEC_N` e `CASO_DE_HOOK` viraram texto e são compilados no uso (`re.fullmatch`). A semântica é a mesma de antes: `fullmatch` e o declarado por igualdade exata. O CI do corpus (partes 1 a 5) está verde no head.
+- Falha do git (`test_git_que_falha_nao_isenta_o_fragmento`): o head `0`×40 faz o `ls-tree` sair diferente de 0, e o fragmento segue fora. O teste prova a condição `cod == 0`.
+- A asserção de assinatura em `declarado` (`inspect.signature`) só troca o erro por uma falha legível e não abre nada.
+- `bin/forge-testes:169` acrescenta `test_forge_check_entrega` ao mapa `FORGE_CHECK`. É só a escolha de testes afetados, sem efeito em controle.
+
+`python3 -m unittest tests.test_forge_check_entrega`: 11 testes, OK. Ou seja, o teste novo passa e não pega S4 a S7.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: leitura do diff, sondas locais (chamada direta de `escopo_declarado` e `le_a_pasta_de_casos` no head), varredura da heurística contra todos os `tests/test_*.py` do head, `python3 -m unittest tests.test_forge_check_entrega` (9 testes, OK) e o log do job vermelho do CI. `gitleaks`, `zizmor`, `actionlint` e Semgrep não foram usados: o delta não traz segredo nem workflow.
+Riscos aceitos: nenhum. Ferramentas usadas:
+- `forge-check parecer delta`;
+- sondas locais por chamada direta de `escopo_declarado` e `le_a_pasta_de_casos` no head;
+- varredura da heurística contra todos os `tests/test_*.py` do head, pasta por pasta;
+- o teste do módulo;
+- `gh pr checks`.
+
+`gitleaks`, `zizmor`, `actionlint` e Semgrep não foram usados: o delta não traz segredo nem workflow.
