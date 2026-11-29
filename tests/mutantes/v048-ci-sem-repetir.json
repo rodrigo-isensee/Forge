@@ -45,6 +45,7 @@
   {
    "id": "M5",
    "guarda": "head anterior fora do clone não reaproveita",
+   "equivalente": "o git diff --quiet logo depois falha (rc 128) com um commit ausente do clone: a guarda é cinto e suspensório",
    "arquivo": ".github/workflows/ci.yml",
    "de": "git cat-file -e \"$ANTES^{commit}\" 2>/dev/null \\",
    "para": "true \\",

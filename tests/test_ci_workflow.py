@@ -97,6 +97,7 @@ class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
 
     def test_prova_ja_dada_pelo_script_nao_consulta_o_envio_anterior(self):
         self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(0)\n"})
+        self.antes = self.commitar()
         self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=true")
         self.assertFalse((self.d / "gh.log").exists())  # a API nem foi chamada
 
