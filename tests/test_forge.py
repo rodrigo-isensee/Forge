@@ -6329,6 +6329,8 @@ class VoltaComRecomendacao(unittest.TestCase):
         return git("rev-parse", "HEAD", cwd=self.repo).stdout.strip()[:7]
 
     def gerar(self, *extra, ref="melhoria/x"):
+        from test_volta_por_delta import selar  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
+        selar(self.pedido, self.repo / self.rel_anterior)
         args = ["brief", "gerar", "--pedido", str(self.pedido), "--destino", "forge:dev-exemplo", "--volta", self.rel_anterior, *extra]
         if ref:
             args += ["--ref", ref]
@@ -7094,6 +7096,8 @@ class BaseShaDoBrief(RepoComOrigem):
         anterior.parent.mkdir(parents=True, exist_ok=True)
         anterior.write_text(BRIEF.replace("Agente destino: forge:dev-exemplo\n", f"Agente destino: forge:dev-exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {'1' * 40}\n", 1), encoding="utf-8")
         (self.repo / ".git" / "info" / "exclude").write_text("docs/briefs/\n", encoding="utf-8")
+        from test_volta_por_delta import selar  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
+        selar(self.pedido, anterior)
         r = rodar_fc("brief", "gerar", "--pedido", str(self.pedido), "--destino", "forge:dev-exemplo", "--volta", f"docs/briefs/{ID}-dev-exemplo-1.md",
                      "--ref", "melhoria/x", "--parecer", "docs/reviews/p1.md", raiz=self.repo, home=self.home)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

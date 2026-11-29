@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "FF-1/C-2: o promover vem do diretorio do forge-fechar, nao do cwd da branch",
       "arquivo": "bin/forge-fechar",
-      "de": "/..\" && pwd -P)/scripts/promover-homolog.py}\"",
-      "para": "/..\" && pwd -P >/dev/null; echo scripts)/promover-homolog.py}\"",
+      "de": "promover=\"${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}\"",
+      "para": "promover=\"${promover_teste:-scripts/promover-homolog.py}\"",
       "testes": [
         "tests.test_fechar.Fechar.test_1c_usa_o_script_do_diretorio_do_fechar_e_nao_o_do_cwd"
       ]

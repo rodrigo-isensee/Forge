@@ -1,0 +1,70 @@
+{
+  "pedido": "v048-fechar-rele-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RP1",
+      "guarda": "só o PR em rascunho chama o pr ready",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"$pre_rascunho\" = true ] && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
+      "para": "    if true && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_pr_que_nao_e_rascunho_nao_chama_o_ready"]
+    },
+    {
+      "id": "RP2",
+      "guarda": "só o pr ready que falha leva à releitura",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"$pre_rascunho\" = true ] && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
+      "para": "    if [ \"$pre_rascunho\" = true ] && { \"$gh\" pr ready \"$ref\"; true; }; then reler_apos_ready; fi",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_passa_nao_rele"]
+    },
+    {
+      "id": "RP3",
+      "guarda": "o PR que a releitura mostra MERGED não recebe novo merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ -n \"$mesclado_por\" ]; then :",
+      "para": "    if false; then :",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_falha_com_o_pr_ja_merged_segue_sem_merge_e_diz_quem_mesclou"]
+    },
+    {
+      "id": "RP4",
+      "guarda": "a releitura que falha para com a mensagem própria",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || die \"parou no passo 6: não consegui marcar o PR como pronto nem reler o estado dele\"",
+      "para": "    || true",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_releitura_que_falha_para"]
+    },
+    {
+      "id": "RP5",
+      "guarda": "MERGED na releitura segue sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$r_estado\" = MERGED ]; then",
+      "para": "  if false; then",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_falha_com_o_pr_ja_merged_segue_sem_merge_e_diz_quem_mesclou"]
+    },
+    {
+      "id": "RP6",
+      "guarda": "só o PR aberto segue para o merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "  { [ \"$r_estado\" = OPEN ] && [ \"$r_rascunho\" = false ]; } \\",
+      "para": "  { true && [ \"$r_rascunho\" = false ]; } \\",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_falha_com_o_pr_fechado_e_pronto_para"]
+    },
+    {
+      "id": "RP7",
+      "guarda": "o PR ainda em rascunho para",
+      "arquivo": "bin/forge-fechar",
+      "de": "  { [ \"$r_estado\" = OPEN ] && [ \"$r_rascunho\" = false ]; } \\",
+      "para": "  { [ \"$r_estado\" = OPEN ] && true; } \\",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_falha_com_o_pr_ainda_rascunho_para"]
+    },
+    {
+      "id": "RP8",
+      "guarda": "o MERGED da releitura volta sem cair na conferência de aberto",
+      "arquivo": "bin/forge-fechar",
+      "de": "    echo \"o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete.\"\n    return 0",
+      "para": "    echo \"o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete.\"\n    :",
+      "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_falha_com_o_pr_ja_merged_segue_sem_merge_e_diz_quem_mesclou"]
+    }
+  ]
+}

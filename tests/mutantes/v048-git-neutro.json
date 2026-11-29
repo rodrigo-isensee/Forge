@@ -1,0 +1,88 @@
+{
+  "pedido": "v048-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: o git() roda com fsmonitor e ganchos desligados",
+      "arquivo": "bin/forge-check",
+      "de": "    r = subprocess.run([\"git\", \"-C\", str(raiz), *GIT_NEUTRO, *sem_filtros, *args]",
+      "para": "    r = subprocess.run([\"git\", \"-C\", str(raiz), *sem_filtros, *args]",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_s4_fsmonitor_da_pasta_do_agente_nao_roda_no_hook",
+        "tests.test_git_neutro.GitNeutro.test_fsmonitor_nao_roda_no_git_direto",
+        "tests.test_git_neutro.GitNeutro.test_gancho_da_pasta_nao_roda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: leitura da config com código 2 ou mais não lista filtros (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if r.returncode > 1:\n        return None",
+      "para": "    if False:\n        return None",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_leitura_da_config_falha_e_o_comando_nao_roda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: o código 1 do config é nenhuma chave, não falha (limite)",
+      "arquivo": "bin/forge-check",
+      "de": "    if r.returncode > 1:\n        return None",
+      "para": "    if r.returncode > 0:\n        return None",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_codigo_1_do_config_e_nenhuma_chave_e_o_comando_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: sem a lista de filtros, o comando não roda",
+      "arquivo": "bin/forge-check",
+      "de": "    if sem_filtros is None:\n        return 128",
+      "para": "    if False:\n        return 128",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_leitura_da_config_falha_e_o_comando_nao_roda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: cada chave de filtro lida é zerada",
+      "arquivo": "bin/forge-check",
+      "de": ".split(\"\\0\")[:-1]",
+      "para": ".split(\"\\0\")[:0]",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: o smudge também é zerado",
+      "arquivo": "bin/forge-check",
+      "de": "GIT_FILTRO = r\"^(filter[.].*[.](clean|smudge|process|required)|",
+      "para": "GIT_FILTRO = r\"^(filter[.].*[.](clean|process|required)|",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: o nome do filtro com `=` passa pelo --config-env",
+      "arquivo": "bin/forge-check",
+      "de": "rf\"--config-env=\\1={GIT_VAZIO}\\0\"",
+      "para": "rf\"-c\\1=\\0\"",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "SEG-GIT-NEUTRO-UNICO: a recusa devolve bytes com bruto, como o git",
+      "arquivo": "bin/forge-check",
+      "de": "        return 128, (b\"\" if bruto else \"\")",
+      "para": "        return 128, (b\"\" if False else \"\")",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_leitura_da_config_falha_e_o_comando_nao_roda"
+      ]
+    }
+  ]
+}

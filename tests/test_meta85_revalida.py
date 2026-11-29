@@ -19,9 +19,21 @@ class RevalidaSoQuemBarrou(Repositorio):
         super().setUp()
         self.c1 = self.commitar({"src/app.py": "x = 1\n"}, "entrega")
 
-    def parecer(self, tipo, veredito):
+    def parecer(self, tipo, veredito, sem_branch=False):
         rel, revisor = CAMINHO[tipo]
-        self.commitar({rel: PARECER.format(tipo=tipo, c=self.c1, p=veredito, revisor=revisor)}, f"parecer {tipo}")
+        texto = PARECER.format(tipo=tipo, c=self.c1, p=veredito, revisor=revisor)
+        self.commitar({rel: texto.replace("branch: melhoria/x\n", "") if sem_branch else texto}, f"parecer {tipo}")
+        return rel
+
+    def head_solto_com_a_develop(self, sem_branch):
+        """A branch traz o código novo da develop por merge e o HEAD solto segue com um commit fora do domínio, sem branch no sha."""
+        rel = self.parecer("review", "aprovado", sem_branch)
+        git("switch", "-q", "develop", cwd=self.repo)
+        self.commitar({"src/outro.py": "y = 1\n"}, "a develop muda o código")
+        git("switch", "-q", "melhoria/x", cwd=self.repo)
+        git("merge", "-q", "--no-edit", "develop", cwd=self.repo)  # o código novo vem da base
+        git("switch", "-q", "--detach", cwd=self.repo)
+        self.commitar({"changelog.d/p1.md": "- x\n"}, "HEAD solto, sem branch")
         return rel
 
     def revalida(self, rel):
@@ -71,16 +83,15 @@ class RevalidaSoQuemBarrou(Repositorio):
         self.assertTrue(linha.startswith("revalida: sim (desatualizado: src/app.py mudou depois do parecer"), linha)
 
     def test_fora_da_branch_de_trabalho_revalida_pelo_diff_literal(self):  # A1 E34.10: sem branch, o `pr` não simula a base
-        rel = self.parecer("review", "aprovado")
-        git("switch", "-q", "develop", cwd=self.repo)
-        self.commitar({"src/outro.py": "y = 1\n"}, "a develop muda o código")
-        git("switch", "-q", "melhoria/x", cwd=self.repo)
-        git("merge", "-q", "--no-edit", "develop", cwd=self.repo)  # o código novo vem da base
-        git("switch", "-q", "--detach", cwd=self.repo)
-        self.commitar({"changelog.d/p1.md": "- x\n"}, "HEAD solto, sem branch")
+        rel = self.head_solto_com_a_develop(sem_branch=True)  # E14.60: sem `branch:` nos pareceres do diff, a regra de antes
         self.assertIn(f"{rel}: commit: desatualizado", self.check("pr", "p1")[1])  # o `pr` lê o diff literal e barra
         linha = self.revalida(rel)
         self.assertTrue(linha.startswith("revalida: sim (desatualizado: src/outro.py mudou depois do parecer"), linha)
+
+    def test_head_solto_com_a_branch_dos_pareceres_simula_a_base_como_o_pr(self):  # E14.60: a mesma branch nos dois comandos
+        rel = self.head_solto_com_a_develop(sem_branch=False)  # o `branch:` único do diff é a branch do PR
+        self.assertNotIn(f"{rel}: commit:", self.check("pr", "p1")[1])  # o `pr` simula a base e o parecer vale
+        self.assertEqual(self.revalida(rel), "revalida: não (não barrou e o domínio não mudou; o parecer segue valendo)")
 
     def test_branch_de_trabalho_pelo_sha_simula_a_base_como_o_pr(self):  # A1 E34.10: o código vindo da develop não vence o parecer
         rel = self.parecer("review", "aprovado")

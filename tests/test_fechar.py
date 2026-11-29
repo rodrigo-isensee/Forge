@@ -194,7 +194,10 @@ def promover_falso(caminho, marca, rc='int(os.environ.get("PROMOVER_RC", "0"))')
     return str(caminho)
 
 
-class Fechar(unittest.TestCase):
+class AmbienteFechar:
+    """Ambiente dos testes do forge-fechar (repositório temporário, `gh`, `git` e `forge-check` falsos), sem testes: as classes de outros
+    arquivos o herdam junto com `unittest.TestCase`, e a mudança aqui vale para todas (contrato explícito, não cópia de métodos)."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="fechar-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)  # cada pasta criada aqui (também a do subteste) é apagada no fim do teste
@@ -244,13 +247,15 @@ class Fechar(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.strip()
 
+    def chamadas(self):
+        return self.registro.read_text().splitlines()
+
+
+class Fechar(AmbienteFechar, unittest.TestCase):
     def fechar(self, *args, **extra):
         env = dict(self.env, **extra)
         return subprocess.run(["bash", str(SCRIPT), *args], cwd=self.proj, env=env, capture_output=True, text=True,
                               timeout=60)
-
-    def chamadas(self):
-        return self.registro.read_text().splitlines()
 
     def estado_do_repo(self):
         return (self.git("branch", "-a"), self.git("rev-parse", "develop"), self.git("ls-remote", "origin"))
@@ -262,7 +267,7 @@ class Fechar(unittest.TestCase):
         chamadas = self.chamadas()
         self.assertEqual(chamadas[0], "forge-check pr p1 --ref refs/heads/melhoria/x --base origin/develop")  # B5: o parecer é conferido no sha
         self.assertTrue(any(c.startswith("gh pr create --base develop --head melhoria/x") for c in chamadas))
-        self.assertIn(f"gh pr merge melhoria/x --squash --match-head-commit {sha}", chamadas)
+        self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {sha}", chamadas)
         self.assertNotIn("melhoria/x", self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
         self.assertEqual(self.git("branch", "--list", "melhoria/x"), "")
         corpo = self.registro.read_text()

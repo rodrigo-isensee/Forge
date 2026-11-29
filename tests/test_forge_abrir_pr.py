@@ -1,0 +1,253 @@
+"""bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1 e PR2): confere mutantes e catraca e só então cria o PR, sempre em rascunho;
+sem --corpo, monta a descrição pelo modelo do PR com as seções dadas."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+
+RAIZ = Path(__file__).resolve().parent.parent
+FERRAMENTA = RAIZ / "bin" / "forge-abrir-pr"
+CORPO = ("## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
+         "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n")
+MODELO = ("## Projeto de origem\n<!-- c -->\n\n## Situação observada\n<!-- c -->\n\n## O que muda\n<!-- c -->\n\n"
+          "## Como medir\n<!-- c -->\n\n## Sem teste\n<!-- c -->\n\n## Checklist\n- [ ] a\n")
+SECOES = ("antes do primeiro cabeçalho\n## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
+          "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n")
+GH_FALSO = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$GH_LOG\"\ncat > \"$GH_CORPO\"\nexit \"${GH_RC:-0}\"\n"
+
+
+class Repo(unittest.TestCase):
+    """Repositório temporário com origin, modelo do PR e um gh falso que grava as chamadas e o corpo."""
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.dir = Path(t.name) / "repo"
+        falsos = Path(t.name) / "falsos"
+        falsos.mkdir()
+        (falsos / "gh").write_text(GH_FALSO, encoding="utf-8")
+        (falsos / "gh").chmod(0o755)
+        self.log = Path(t.name) / "gh.log"
+        self.corpo_gh = Path(t.name) / "gh.corpo"
+        self.origem = Path(t.name) / "origem.git"
+        self.env = sem_manutencao({"PATH": f"{falsos}:{os.environ.get('PATH', '/usr/bin:/bin')}", "HOME": t.name,
+                                   "LANG": "C.UTF-8", "GH_LOG": str(self.log), "GH_CORPO": str(self.corpo_gh), "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        self.dir.mkdir()
+        self.git("init", "-q", "-b", "develop")
+        (self.dir / ".github").mkdir()
+        (self.dir / ".github" / "pull_request_template.md").write_text(MODELO, encoding="utf-8")
+        self.git("add", ".github")
+        self.git("commit", "-q", "-m", "base")
+        subprocess.run(["git", "init", "-q", "--bare", str(self.origem)], env=self.env, capture_output=True, check=True)
+        remoto_sem_manutencao(self.origem)
+        self.git("remote", "add", "origin", str(self.origem))
+        self.git("switch", "-q", "-c", "melhoria/x")
+        (self.dir / "corpo.md").write_text(CORPO, encoding="utf-8")
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, check=True)
+
+    def salvar(self, de):
+        (self.dir / "tests" / "mutantes").mkdir(parents=True, exist_ok=True)
+        (self.dir / "lib.py").write_text("x = 1\nif x > 9:\n    x = 2\n", encoding="utf-8")
+        spec = {"pedido": "x", "mutantes": [{"id": "M1", "guarda": "o limite de x", "arquivo": "lib.py", "de": de,
+                                             "para": "if x > 1:", "testes": ["tests.test_x.T.test_a"]}]}
+        (self.dir / "tests" / "mutantes" / "x.json").write_text(json.dumps(spec), encoding="utf-8")
+        self.git("add", "lib.py", "tests")
+        self.git("commit", "-qm", "c")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def abrir(self, *extra, rc_gh="0", cwd=None, env=None, entrada=None, corpo=("--corpo", "corpo.md")):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "x", *corpo, "--titulo", "feat: x", *extra], cwd=cwd or self.dir, env={**self.env, "GH_RC": rc_gh, **(env or {})},
+                              capture_output=True, text=True, timeout=300, input=entrada)
+
+    def chamadas_do_gh(self):
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+
+class AbrirPr(Repo):
+    def test_tudo_verde_cria_o_pr_sempre_em_rascunho(self):
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
+                                                 "--body-file -"])
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO)
+        self.assertIn("PR em rascunho aberto para melhoria/x", r.stdout)
+
+    def test_de_subpasta_o_gh_recebe_o_corpo_conferido(self):
+        self.salvar("if x > 9:")
+        (self.dir / "corpo.md").write_text(CORPO.split("## Como medir")[0], encoding="utf-8")  # o da raiz reprova
+        (self.dir / "sub").mkdir()
+        (self.dir / "sub" / "corpo.md").write_text(CORPO, encoding="utf-8")
+        r = self.abrir(cwd=self.dir / "sub")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO)
+
+    def test_corpo_traco_e_recusado_sem_gh(self):
+        self.salvar("if x > 9:")
+        (self.dir / "-").write_text(CORPO, encoding="utf-8")
+        r = self.abrir("--corpo", "-", entrada=CORPO.split("## Como medir")[0])
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--corpo - não vale", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_catraca_roda_sem_github_token(self):
+        self.test_catraca_regras_vermelha_sai_1_sem_gh(env={"GITHUB_TOKEN": "t", "GITHUB_REPOSITORY": "d/r", "PR_NUMBER": "1",
+                                                            "HEAD_SHA": "0" * 40, "HTTPS_PROXY": "http://127.0.0.1:9"})
+        r = self.ultimo
+        self.assertNotIn("API do GitHub", r.stdout + r.stderr)  # com o token, a catraca consultaria a API do rótulo
+
+    def test_remoto_diferente_do_head_sai_1_sem_gh(self):
+        self.salvar("if x > 9:")
+        self.git("push", "-q", "origin", "melhoria/x:refs/heads/a/refs/heads/melhoria/x")  # o ls-remote casa pelo fim
+        casos = {"ausente no origin, só a ref que termina igual e aponta o HEAD":
+                 lambda: self.git("push", "-q", "origin", "--delete", "melhoria/x"),
+                 "push pendente": lambda: (self.git("push", "-q", "origin", "melhoria/x"),
+                                           self.git("commit", "-q", "--allow-empty", "-m", "novo"))}
+        for nome, preparar in casos.items():
+            with self.subTest(nome):
+                preparar()
+                r = self.abrir()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("remoto: origin/melhoria/x", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_fora_de_repositorio_sai_2_sem_gh(self):
+        fora = self.dir.parent / "fora"
+        fora.mkdir()
+        (fora / "corpo.md").write_text(CORPO, encoding="utf-8")
+        r = self.abrir(cwd=fora)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("fora de um repositório git", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_spec_de_mutante_desatualizada_sai_1_com_a_linha_mutante_e_sem_gh(self):
+        self.salvar("if x > 8:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("mutante: tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+        self.assertIn("nada foi criado", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_corpo_sem_como_medir_sai_1_com_r_contrib_e_sem_gh(self):
+        self.salvar("if x > 9:")
+        (self.dir / "corpo.md").write_text(CORPO.split("## Como medir")[0], encoding="utf-8")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("catraca pr-texto: R-CONTRIB: PR sem a seção 'Como medir' preenchida", r.stdout)
+        self.assertNotIn("catraca regras:", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_catraca_regras_vermelha_sai_1_sem_gh(self, env=None):
+        self.salvar("if x > 9:")
+        (self.dir / "bin").mkdir()
+        chave = "ANTHROPIC_" + "API_KEY"  # custo em bin/: a catraca reprova sem liberação
+        (self.dir / "bin" / "x").write_text(f"#!/bin/sh\necho ${chave}\n", encoding="utf-8")
+        self.git("add", "bin")
+        self.git("commit", "-qm", "custo")
+        self.git("push", "-q", "origin", "melhoria/x")
+        r = self.ultimo = self.abrir(env=env)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("catraca regras: R-CUSTO", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_gh_que_falha_sai_1(self):
+        self.salvar("if x > 9:")
+        r = self.abrir(rc_gh="1")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("o gh pr create saiu com 1", r.stderr)
+
+    def test_entrada_invalida_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        casos = {"base que não existe": ("--base", "nao-existe"), "corpo ausente": ("--corpo", "nada.md")}
+        for nome, extra in casos.items():
+            with self.subTest(nome):
+                r = self.abrir(*extra)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "X Y", "--corpo", "corpo.md", "--titulo", "t"],
+                           cwd=self.dir, env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("pedido inválido", r.stderr)
+        self.git("switch", "-q", "--detach")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("ou a branch atual", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+class CorpoPeloModelo(Repo):
+    """PR2: sem --corpo, as seções dadas (--secoes ARQUIVO e --secao TÍTULO=TEXTO) preenchem o modelo do PR."""
+    def setUp(self):
+        super().setUp()
+        (self.dir / "secoes.md").write_text(SECOES, encoding="utf-8")
+
+    def test_sem_corpo_o_rascunho_sai_com_o_modelo_preenchido(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--etapa", "E1", "--secao", "Situação observada= nada montava o corpo ",
+                       "--secao", "O que muda=o corpo sai do modelo", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"),
+                         "## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
+                         "## Situação observada\nnada montava o corpo\n\n"
+                         "## O que muda\no corpo sai do modelo\n\nPedido: x · etapa E1\n\n- `lib.py`\n- `tests/mutantes/x.json`\n\n"
+                         "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n\n"
+                         "## Checklist\n- [ ] a\n")
+
+    def test_sem_etapa_o_que_muda_traz_so_o_pedido_e_os_arquivos(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Situação observada=nada montava", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("## O que muda\nPedido: x\n\n- `lib.py`\n", self.corpo_gh.read_text(encoding="utf-8"))
+
+    def test_so_a_opcao_sem_arquivo_de_secoes_basta(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Projeto de origem=Forge: melhoria da própria fábrica, sem projeto de fora.",
+                       "--secao", "Situação observada=nada", "--secao", "Como medir=Rodar o teste do comando e ver o rc 0.",
+                       corpo=())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("## Situação observada\nnada\n", self.corpo_gh.read_text(encoding="utf-8"))
+
+    def test_secao_que_falta_sai_1_com_a_lista_sem_gh(self):
+        self.salvar("if x > 9:")
+        casos = {"vazia pela opção": (("--secao", "Situação observada= "), "Situação observada"),
+                 "sem igual": (("--secao", "Situação observada"), "Situação observada"),
+                 "nenhuma dada": ((), "Projeto de origem, Situação observada, Como medir")}
+        for nome, (extra, lista) in casos.items():
+            with self.subTest(nome):
+                r = self.abrir(*extra, corpo=("--secoes", "secoes.md") if extra else ())
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"forge-abrir-pr: x: faltam seções do modelo (--secoes ou --secao): {lista}", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_corpo_junto_de_secoes_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        for extra in (("--secoes", "secoes.md"), ("--secao", "Como medir=algo")):
+            with self.subTest(extra):
+                r = self.abrir(*extra)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--corpo não se junta", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_sem_modelo_ou_sem_arquivo_de_secoes_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "nada.md"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("não li o corpo nada.md", r.stderr)
+        (self.dir / ".github" / "pull_request_template.md").unlink()
+        r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("não li o modelo .github/pull_request_template.md", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

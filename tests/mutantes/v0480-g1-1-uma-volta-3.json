@@ -26,10 +26,10 @@
       "id": "M19",
       "guarda": "a conferência não conta o próprio brief",
       "arquivo": "bin/forge-check",
-      "de": "if arq.is_file() and arq.resolve() != proprio else",
-      "para": "if arq.is_file() else",
+      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "para": "        if arq.name not in nomes or not arq.is_file():",
       "testes": [
-        "tests.test_volta_por_delta.BriefDeVolta.test_conferencia_recusa_a_numeracao_contornada"
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
       ]
     },
     {
