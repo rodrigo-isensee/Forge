@@ -3,39 +3,32 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-faixa-conformidade
-commit: 82868c68f774bd8dca26f59ee0c55a1d682dd0d1
-parecer: reprovado
+commit: d9d1d73bf09d030d34d0aa9c4258c4b444c810ce
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (HOOK-PROPRIA-COPIA, PR 1011, 1ª rodada, E14.355)
+# Review de segurança: v048 (HOOK-PROPRIA-COPIA, PR 1011, volta 1, E14.477)
 
-Gatilhos: hook de controle (R-CONFORMIDADE), guarda de escrita do time, `hooks/conformidade.py` protegido.
+Revalidação por delta do parecer reprovado em 82868c68 (E14.355, ele fica no git). Revisor: security-engineer, não o autor.
 
-Alvo: `hooks/conformidade.py:4909-4914` (a guarda em `principal`) e `:4933-4950` (`fora_da_propria_copia`), 10 fixtures `propria-copia-*`, `tests/test_conformidade_pareceres.py` (`PropriaCopia`), 6 mutantes. Referência: o cartão de `docs/security/hook-propria-copia-sandbox.md` (branch `melhoria/v048-hook-propria-copia-sandbox`), que pede a recusa na cópia "cujo nome não termina em `-<papel>`".
+- ci: d9d1d73bf09d030d34d0aa9c4258c4b444c810ce verde (run 46287395416: as cinco partes da suíte, passos, verificações longas, python 3.14, instalação, teto de pulados, catraca e árvore provada verdes)
 
-O que fecha (provado pelas sondas da tabela abaixo e pelas fixtures): raiz pelo caminho com `..` (fixture `raiz-relativo`), ligação simbólica da própria cópia para a raiz, ligação pendente para a raiz, ligação na raiz para a cópia alheia, `~` para a cópia alheia, MultiEdit na raiz, `agent_type` ausente (papel `None`, cópia alheia recusa). O `agent_id` ausente libera por desenho: é a sessão principal (o campo vem do harness, o subagente não o tira). A guarda fica antes do desvio por `com_lista`, logo vale para todo papel.
+Gatilhos: hook de controle (R-CONFORMIDADE), guarda de escrita do time, `hooks/conformidade.py` protegido (herdado da 1ª rodada).
 
-## Achados
-- A1 (bloqueante) hooks/conformidade.py:4946 · A regex aceita `-<papel>` em qualquer ponto do nome, não só no fim: a cópia do qa de uma branch com `-tech-lead-` no nome (`v1-tech-lead-fix-qa-engineer`) é gravável pelo tech-lead (S1). Ancorar no fim: `-<papel>` seguido só dos sufixos do forge-copia.
-- A2 (recomendado) tests/hooks/conformidade/propria-copia-raiz-relativo-bloqueia.json:1 · Falta no corpus o caso de abuso do cartão "Write pela ligação simbólica wt/minha/link -> <raiz> recusa" e o do A1; o comportamento da ligação está certo (sonda), mas nenhum teste nem mutante o segura.
-- A3 (recomendado) hooks/conformidade.py:4945 · `agent_type` vazio ou `forge:` dá papel vazio e a regex casa qualquer nome com `--` (cópia `v1--qa-engineer` liberada, S2); papel vazio deve valer como nenhuma cópia, como o `None`.
+## Revalidação por delta
+`forge-check parecer delta` no intervalo `82868c68..d9d1d73b`, sem o que veio da develop: no domínio, `hooks/conformidade.py`, as fixtures `propria-copia-{ligacao-raiz,papel-no-meio,papel-vazio}-bloqueia` e `propria-copia-papel-no-slug-libera`, `tests/test_conformidade_pareceres.py` (mínimo 14, lados 8/6) e `tests/test_hooks.py` (`links` no arnês, que só cria a ligação simbólica dentro da cópia do fixture); fora, `docs/melhoria/faixa-conformidade.md` e `tests/mutantes/v048-faixa-conformidade.json`. O que veio da develop (`hooks/parecer.py`, `hooks/pesado.py`, `tests/apoio_volta_unica.py`) não é deste delta.
 
-## Sondas
-- S1 · Write em `{tmp}/home/.forge-contrib/wt/v1-tech-lead-fix-qa-engineer/hooks/x.py` (clone com .git), agent_type forge:tech-lead, agent_id a1, cwd wt/v1-tech-lead · espera: recusa (2) · obtido: libera (0)
+Delta lido por inteiro: `hooks/conformidade.py:4945-4946` passa a `papel and re.search(rf"-{re.escape(papel)}(?:-[0-9]+)?$", nome)`. O papel só vale como o último token, com o sufixo numerado opcional que é o que `bin/forge-copia:99-106` (`nome_unico`) gera (`-2`, `-3`...); o meio do nome, texto livre da branch, não conta. `[0-9]` não aceita dígito Unicode.
 
-## Detalhe dos achados
-**A1.** Evidência: `hooks/conformidade.py:4946`, `rf"(?:^|-){re.escape(papel)}(?:-|$)"` com `re.search`. O nome da cópia é `<branch-sem-prefixo>-<papel>` com `-2`, `-3`... e `-d2` (`bin/forge-copia:97-100`, `nome_unico`), logo o papel do dono é o último token antes dos sufixos; o meio do nome vem da branch e é texto livre. Na árvore de cópias desta máquina já há nome de branch com papel no meio (`v048-jarvis-descricao-rotulo-tech-lead`, `v048-faixa-jarvis-md-security-engineer`). Caminho de ataque: o subagente que erra a pasta ou é induzido por texto injetado (o mesmo agente do cartão) grava na cópia de outro papel cuja branch cita o papel dele; o efeito é o mesmo de S4 do cartão (trabalho alheio corrompido, entrega numa branch que ninguém revisou). O brief pede que "cópia com nome forjado" não abra escrita na cópia de outro papel, e o cartão diz "termina em". Severidade: média. Correção mínima: ancorar no fim, `rf"(?:^|-){re.escape(papel)}(?:-d?\d+)*$"` com `re.search`, cobrindo os nomes de `nome_unico` (`-2`, `-d2`, `-4-d2`); se o dono quiser manter sufixos manuais (há `release-0-48-0-tech-lead-3-dev` na árvore), enumerar o sufixo aceito em vez de abrir o token. Fixture nova `propria-copia-papel-no-meio-bloqueia` com S1 e um mutante que troque o `$` por `(?:-|$)`. Esforço P. Dono: `tech-lead`.
+Sondas locais (chamada direta de `fora_da_propria_copia`, cópias com `.git`): tech-lead em `v1-tech-lead-fix-qa-engineer-2` recusa; em `v1-qa-engineer-fix-tech-lead` e `v1-tech-lead-3` libera (são dele); `v1-tech-lead-2-3`, `v1-tech-lead-d2` e `v1-tech-lead-٣` recusam (falha fechada para o dono, sem abrir escrita alheia); papel `forge:` em `v1-` e papel `""` em `v1--2` recusam. Nenhum agente do plugin tem nome que seja sufixo `-<x>` de outro (`agents/` e `stacks/*/agents/`), logo a âncora não confunde papéis. Mutantes `HOOK-PROPRIA-COPIA-M4`, `M7` e `M8` (`bin/forge-mutante --ids`, rev d9d1d73bf09d): os três morreram. Teste novo: `python3 -m unittest tests.test_conformidade_pareceres.PropriaCopia`, OK.
 
-**A2.** O cartão lista cinco casos de abuso: S1 e S4 recusam (fixtures `raiz-write`, `alheia-*`), S7 libera (`propria-write-libera`), "outro papel" recusa (`alheia-*`), ligação simbólica recusa: este sem fixture. Sonda local: ligação `wt/v1-tech-lead/link -> proj`, Write em `link/hooks/x.py`, rc=2 "raiz da sessão". Correção mínima: fixture `propria-copia-link-raiz-bloqueia` (o arnês `links` monta só dentro de `proj`; a ligação na raiz para a cópia alheia, que também recusa, serve igual) e mantém o mínimo do teste em dia. Esforço P. Dono: `tech-lead`.
+Achados anteriores:
+- A1 (bloqueante) papel no meio do nome: fechado. Âncora no fim, fixture `propria-copia-papel-no-meio-bloqueia` (S1 literal, rc 2), legítimo `propria-copia-papel-no-slug-libera` (rc 0) e o mutante M7 (âncora de volta a `(?:-|$)`) morre.
+- A2 (recomendado) ligação para a raiz sem teste: fechado. Fixture `propria-copia-ligacao-raiz-bloqueia` (`wt/v1-tech-lead/raiz -> {raiz}`, rc 2 "raiz da sessão").
+- A3 (recomendado) papel vazio: fechado. `papel and` antes da regex, fixture `propria-copia-papel-vazio-bloqueia` (`forge:` em `v1--2`, rc 2) e o mutante M8 morre.
 
-**A3.** Evidência: `hooks/conformidade.py:4945`; `str("").rpartition(":")[2]` é `""` e a regex vira `(?:^|-)(?:-|$)`. Caminho realista fraco (o harness manda `agent_type` com o nome do agente), por isso recomendado. Correção mínima: `if not papel or papel == "None": return f"cópia de outro agente ..."` antes do `re.search`, ou tratar `agent_type` falso como `None`. Esforço P. Dono: `tech-lead`.
-
-Outras sondas (locais, arnês `Fixture.montar` e `rodar` de `tests/test_hooks.py`, base a fixture `raiz-relativo`): ligação na própria para a raiz, 2; ligação pendente da própria para `proj/novo.py`, 2; ligação na raiz para a cópia alheia, 2; `~/.forge-contrib/wt/v1-qa-engineer/...`, 2; MultiEdit na raiz, 2; sem `agent_type` na cópia alheia, 2; sem `agent_id` na raiz, 0 (sessão principal, por desenho); própria cópia, 0; pasta de saída sem `.git`, 0. Teste novo rodado: `python3 -m unittest tests.test_conformidade_pareceres.PropriaCopia`, OK.
-
-Limites declarados e conferidos, sem achado: o Bash (`mkdir`/`ln` criam pasta com `.git` ou ligação; o cartão já o deixa ao sandbox e ao `docs/hooks.md`), dois agentes do mesmo papel entre si, o `.git/` da raiz no `denyWrite` (decisão do dono).
-
-- ci: 82868c68f774bd8dca26f59ee0c55a1d682dd0d1 pendente na escrita (8 jobs verdes, suíte 3.12 e bateria 3.14 em andamento); o veredito não depende dele.
+Fora do delta, sem achado: `agent_type` ausente vira o papel `None` e libera só uma cópia terminada em `-None`, que o `forge-copia` não gera (o comentário em `:4945` o registra).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura, o arnês de testes do próprio repositório e o teste novo; `gitleaks`, `zizmor`, `actionlint` e Semgrep ausentes do PATH (lacuna; sem segredo nem workflow no diff).
+Riscos aceitos: nenhum. Ferramentas: `forge-check parecer delta`, leitura do diff, sondas locais, `bin/forge-mutante` e o teste novo; a suíte inteira roda no CI. `gitleaks`, `zizmor`, `actionlint` e Semgrep ausentes do PATH (lacuna; sem segredo nem workflow no delta).
