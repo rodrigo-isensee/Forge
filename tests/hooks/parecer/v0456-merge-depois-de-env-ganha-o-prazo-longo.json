@@ -62,7 +62,7 @@
   "entrada": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "env GH_PROMPT_DISABLED=1 gh pr merge feature/x --squash"
+      "command": "env GH_PROMPT_DISABLED=1 gh pr merge feature/x --merge"
     },
     "hook_event_name": "PreToolUse",
     "tool_use_id": "toolu_9"
