@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-gerador-diagnostico-excecao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.76 traceback na saída de um gerador com rc diferente de 0 é exceção",
+      "arquivo": "scripts/gerar-derivados.py",
+      "de": "    if rc == 0 or TRACEBACK not in saida:",
+      "para": "    if rc == 0 or True:",
+      "testes": [
+        "tests.test_gerar_derivados.GerarDerivados.test_excecao_do_gerador_e_gerador_vermelho_numa_linha_nao_desatualizado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.76 traceback só citado por um gerador que sai 0 não é exceção",
+      "arquivo": "scripts/gerar-derivados.py",
+      "de": "    if rc == 0 or TRACEBACK not in saida:",
+      "para": "    if TRACEBACK not in saida:",
+      "testes": [
+        "tests.test_gerar_derivados.GerarDerivados.test_traceback_citado_com_rc_0_nao_e_excecao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.76 exceção do gerador sai como gerador vermelho antes do ramo desatualizado do --conferir",
+      "arquivo": "scripts/gerar-derivados.py",
+      "de": "        if erro is not None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_gerar_derivados.GerarDerivados.test_excecao_do_gerador_e_gerador_vermelho_numa_linha_nao_desatualizado"
+      ]
+    }
+  ]
+}

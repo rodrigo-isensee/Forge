@@ -333,6 +333,13 @@ class Agregado(GhFalso):
         with self.assertRaises(fp().Recusa):
             fp().agregado(str(self.repo), self.sha, ["review"])
 
+    def test_le_pela_leitura_unica_no_repositorio_do_origin(self):
+        """C2A-RECOMENDADOS A1: o agregado lê os statuses por `statuses_de` (a leitura do `ler`), no repositório do `origin`,
+        e não por uma segunda leitura paginada com o `{owner}/{repo}` que o `gh` resolve."""
+        self.agregado(self.status("parecer-review"), exigidos=("review",))
+        self.assertIn(["api", "--hostname", "github.com", "--paginate", "--slurp",
+                       f"repos/dono/repo/commits/{self.sha}/statuses"], self.chamadas())
+
 
 class Ler(GhFalso):
     """G2.2, a leitura (E29.1, F1 do estudo de atrito): o status vale só com o comentário íntegro do PR do head e das contas."""

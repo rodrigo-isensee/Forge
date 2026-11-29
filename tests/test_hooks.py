@@ -4053,6 +4053,7 @@ class EscritaPublica(unittest.TestCase):
     def test_nenhum_hook_nem_script_usa_a_funcao(self):  # C-1: só a definição (e, depois, a chamada no forge-check)
         achados = git("grep", "-n", "escrita_barrada", "--", "hooks", "bin", "scripts", ".githooks", cwd=RAIZ).stdout
         fora = [linha for linha in achados.splitlines() if not linha.startswith("bin/forge-check:")
+                and not linha.startswith("bin/forge_patch.py:")  # docs/security/v048-forge-patch-preparar.md A4: portão positivo
                 and not re.match(r"hooks/conformidade\.py:\d+:def escrita_barrada\(", linha)]
         self.assertEqual(fora, [], "chamada nova de escrita_barrada: volte ao modelo de ameaças (VV-3, C-1)")
 

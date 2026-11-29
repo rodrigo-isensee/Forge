@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-mutante-spec-dividida",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.77: o sufixo só sai quando o pedido declarado é igual a <base>-<n> do nome",
+      "arquivo": "bin/forge-mutante",
+      "de": "if m and pedido == f\"{m.group(1)}-{m.group(2)}\" else pedido",
+      "para": "if m else pedido",
+      "testes": [
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.77: a spec dividida sai do mesmo pedido (sem tirar o sufixo, o pedido seria outro)",
+      "arquivo": "bin/forge-mutante",
+      "de": "return m.group(1) if m and",
+      "para": "return pedido if m and",
+      "testes": [
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.77: o agrupamento usa o pedido normalizado pelo nome da spec",
+      "arquivo": "bin/forge-mutante",
+      "de": "por_pedido.setdefault(pedido_da_spec(dados[\"pedido\"], nome), [])",
+      "para": "por_pedido.setdefault(dados[\"pedido\"], [])",
+      "testes": [
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.77: o sufixo é só o número (n) antes de .json",
+      "arquivo": "bin/forge-mutante",
+      "de": "r\"(.+)-([0-9]+)\\.json\"",
+      "para": "r\"(.+)-([0-9a-z]+)\\.json\"",
+      "testes": [
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido"
+      ]
+    }
+  ]
+}
