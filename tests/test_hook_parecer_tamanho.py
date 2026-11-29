@@ -95,8 +95,6 @@ class CorpoDoArquivo(unittest.TestCase):
         except OSError as falha:  # ler a pasta levanta erro: vira afirmação, não erro do teste (A4 do review)
             pasta = repr(falha)
         self.assertEqual(pasta, "")
-        if not hasattr(os, "mkfifo"):
-            self.skipTest("sem FIFO nesta plataforma")
         fifo = Path(self.raiz, "fifo")
         os.mkfifo(fifo)
         # A4 do review (E14.576): o FIFO com escritor aberto e a exceção escrita nele; ler o FIFO devolveria o MOTIVO
