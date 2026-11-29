@@ -308,9 +308,12 @@ SEM_TRANSPORTE = ("-c", "protocol.allow=never", "-c", "protocol.file.allow=never
                   "-c", "protocol.fd.allow=never")
 # A5 da segurança (0c74349): o nome do transporte é livre (`remote.<nome>.vcs`, `<nome>::`) e a chave
 # `protocol.<nome>.allow` da cópia vence a geral, então nenhuma lista de recusa fecha; a lista de permissão vazia do
-# ambiente vence toda chave `protocol.*` (S10). A `SEM_TRANSPORTE` fica como segunda camada. Valor vazio, nunca `none`: a
-# lista `none` libera um transporte chamado `none` (`remote.<nome>.vcs=none`, S11 e A6 da segurança, #944).
-SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": ""}
+# ambiente vence toda chave `protocol.*` (S10). Mas nenhum valor dela é lista vazia: o git a divide por `:` e libera o
+# nome lido (`none` libera `remote.<nome>.vcs=none`, S11 e A6 da segurança, #944; o vazio libera o de nome vazio), e o
+# helper roda como `git remote-<nome>`, que acha o `alias.remote-<nome>` da cópia sem nada no PATH (A1 da segurança, #995).
+# Quem fecha é o `GIT_NO_LAZY_FETCH=1`: sem busca preguiçosa, nenhum transporte é lançado; a lista e a `SEM_TRANSPORTE`
+# ficam como segunda camada.
+SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}
 CONFIG_NO_AMBIENTE = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+|PARAMETERS)$")
 REFSPEC_NA_CONFIG = re.compile(r"remote\..+\.(fetch|push)", re.I)
 # IMPL-FURO-HOOK-N, N5 (L22, C-22-1): na branch de integração a única entrada é o `git merge` com parecer; o que grava
@@ -2796,7 +2799,7 @@ class Guarda:
 
     def lista_fechada(self, topo):
         """A lista existe na `origin/develop` local da cópia ou no `HEAD` (a branch aberta depois da virada a traz). Só refs
-        locais e sem transporte (`SEM_PROTOCOLO` e `SEM_TRANSPORTE`): sem rede no hook (ADR 0003 item 2) e sem rodar a configuração da cópia
+        locais e sem transporte (`SEM_PROTOCOLO`, com `GIT_NO_LAZY_FETCH=1`, e `SEM_TRANSPORTE`): sem rede no hook (ADR 0003 item 2) e sem rodar a configuração da cópia
         (`remote.origin.uploadpack`), nem pela busca preguiçosa do clone parcial. O ref
         recuado à mão esconde a lista: aceito, quem decide é o servidor (C5a)."""
         if topo not in self._listas:
