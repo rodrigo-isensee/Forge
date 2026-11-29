@@ -26,7 +26,7 @@
       "id": "M55",
       "guarda": "o sha da ref acha a branch dos pareceres (forge-fechar)",
       "arquivo": "bin/forge-check",
-      "de": "    branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or \"HEAD\"))  # o sha do forge-fechar\n    return cmd_pr",
+      "de": "    branch = branch or branch_do_pr(raiz, pedido, ref, nome)  # o sha do forge-fechar\n    return cmd_pr",
       "para": "    branch = branch or branch_da_ref(raiz, ref)  # o sha do forge-fechar\n    return cmd_pr",
       "testes": [
         "tests.test_forge.ConferenciaPresaAoHead.test_so_os_pareceres_da_branch_contam_e_falham_fechado"

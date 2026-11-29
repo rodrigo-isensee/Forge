@@ -151,6 +151,7 @@ SEM_LISTA = "não consegui listar os arquivos alterados"
 NAO_LIBERAVEL = "o rótulo não libera esta violação"  # marca comum das violações de falha do git (a guarda do rótulo a procura)
 # F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): rc 3 = só falta parecer ou rótulo; o workflow deixa o check exigido pendente
 # (amarelo, ainda barrando a junção). Defeito (teste, conflito, regra quebrada, parecer que reprova) segue no rc 1.
+# O1-ESPERA-PENDENTE (v048 E14.161): só mudança em arquivo protegido é espera do rótulo, com ou sem a marca no título.
 ESPERA = 3
 SO_ESPERA_PARECER = "espera: só falta o parecer"  # texto para quem lê; a decisão é o booleano de pareceres_e_espera (E47.6)
 LINHA_DE_ESPERA = re.compile(r"^(?:(docs/[a-z]+): [a-z-]+: sem parecer (?:para o pedido|da branch) |(docs/[a-z]+/[^:\s]+\.md): commit: desatualizado)")
@@ -2314,12 +2315,15 @@ def _main(a):
                 prs = liberado_por_pr_mesclado_ou_none(raiz, a.base, a.head, viol, fonte, dono, falhas)
                 if prs:
                     liberado = f"mesmo conteúdo já rotulado no PR mesclado {', '.join('#' + n for n in prs)}"
-            if not custo and not liberado and eventos is not None and TITULO_AFROUXA.search(os.environ.get("PR_TITULO", "")):
+            # O1-ESPERA-PENDENTE (v048 E14.161): só arquivo protegido espera o rótulo mesmo sem a marca no título
+            so_protegido = all(map(arquivo_da_violacao, viol))
+            if not custo and not liberado and eventos is not None and (TITULO_AFROUXA.search(os.environ.get("PR_TITULO", "")) or so_protegido):
+                motivo = "só há mudança em arquivo protegido" if so_protegido else f"o título declara `[{ROTULO}`"
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
                 if not falhas:
-                    return espera(f"o título declara `[{ROTULO}` e falta o rótulo do dono", viol)
-                print(f"catraca: o título declara `[{ROTULO}`, mas {', '.join(falhas)} não respondeu: vermelho, não espera")
+                    return espera(f"{motivo} e falta o rótulo do dono", viol)
+                print(f"catraca: {motivo}, mas {', '.join(falhas)} não respondeu: vermelho, não espera")
             if liberado:
                 resumo(titulo, [f"liberado pelo rótulo `{ROTULO}` do dono ({liberado}): {len(viol)} violação(ões) aceita(s)"] + viol)
                 print(f"catraca: {len(viol)} violação(ões) liberada(s) pelo rótulo `{ROTULO}` do dono ({liberado}).")
