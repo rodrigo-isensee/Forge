@@ -1,0 +1,67 @@
+{
+  "pedido": "v048-brief-achado-escrita",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a linha de achado perde so o texto copiado do parecer",
+      "arquivo": "bin/forge-check",
+      "de": "if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha",
+      "para": "if None else linha",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_volta_com_o_achado_do_parecer_nao_barra_a_escrita"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so o achado conferido contra o parecer sai da barreira de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha",
+      "para": "if m else linha",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_com_texto_alterado_segue_barrado",
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_o_achado_segue_barrado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o Entregar passa linha a linha pela isencao do achado",
+      "arquivo": "bin/forge-check",
+      "de": "entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get(\"Entregar\", [])]",
+      "para": "entregar = list(secoes.get(\"Entregar\", []))",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_volta_com_o_achado_do_parecer_nao_barra_a_escrita"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "os achados conferidos chegam a barreira de escrita junto das sondas",
+      "arquivo": "bin/forge-check",
+      "de": "sondas_do_pedido(pareceres, pedido_id) | achados_do_pedido(pareceres, pedido_id)",
+      "para": "sondas_do_pedido(pareceres, pedido_id)",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_volta_com_o_achado_do_parecer_nao_barra_a_escrita"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o achado de parecer de outro pedido nao isenta a escrita",
+      "arquivo": "bin/forge-check",
+      "de": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id and not p[\"problemas\"] for a in",
+      "para": "for p in pareceres if not p[\"problemas\"] for a in",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_de_parecer_de_outro_pedido_segue_barrado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o achado de parecer com problema nao isenta a escrita",
+      "arquivo": "bin/forge-check",
+      "de": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id and not p[\"problemas\"] for a in",
+      "para": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id for a in",
+      "testes": [
+        "tests.test_brief_sonda_escrita.AchadoComCaminhoDeHook.test_achado_de_parecer_com_problema_segue_barrado"
+      ]
+    }
+  ]
+}
