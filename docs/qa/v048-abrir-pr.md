@@ -37,4 +37,4 @@ data: 2026-11-28
 
 ## Achados
 - A1 (bloqueante) bin/forge-abrir-pr:80 · A linha `os.environ.pop("GITHUB_TOKEN", None)` é guarda (a catraca roda sem API) e não tem mutante nem teste: removida, os 6 testes passam (Q4 sobreviveu). Declarar o mutante e afirmar a ausência do token (GITHUB_TOKEN no env do teste, catraca sem consulta).
-- A2 (bloqueante) melhoria/v048-abrir-pr · Sem PR e sem CI do head d0727d1b; review e QA não aprovam sem ele. O tech-lead abre o PR em rascunho.
+- A2 (bloqueante) bin/forge-abrir-pr:1 · Sem PR e sem CI do head d0727d1b; review e QA não aprovam sem ele. O tech-lead abre o PR em rascunho.
