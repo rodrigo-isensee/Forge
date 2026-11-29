@@ -16,7 +16,8 @@ name: CI
 # sem prova, erro de rede ou evento fora da lista, a suíte roda inteira. Os passos e os agregadores não mudam. Commit de PR que só muda
 # docs/reviews/, docs/qa/, docs/security/, docs/devops/ ou docs/ux/ (fora modelos _* e docs/security/{ameacas,aceites}/),
 # com a bateria verde no commit anterior, pula os passos pesados do job de passos (gate por passo, nunca paths-ignore: ele
-# deixaria o check exigido pendente); as partes da suíte rodam sempre. A18: as partes esperam o job de passos baratos (lint,
+# deixaria o check exigido pendente); as partes da suíte pulam a suíte (CI-SEM-REPETIR, v048) quando a árvore de código do envio de PR
+# (fora de docs/reviews, qa, security, devops e pedidos) é a do head anterior, com as 5 partes verdes no run dele. A18: as partes esperam o job de passos baratos (lint,
 # degrau, validação do plugin, changelog; sem medida do vermelho ainda): passo vermelho pula as partes e o job de verificações
 # longas (Provas, shellcheck, e2e), e os agregadores reprovam sem esperar a suíte.
 on:
@@ -261,10 +262,25 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          ANTES: ${{ github.event.before }}
+          ACAO: ${{ github.event.action }}
           REF: ${{ github.ref }}
         run: |
           provada=false
           if python3 scripts/arvore-testada.py --python 3.12; then provada=true; fi
+          # CI-SEM-REPETIR (v048 E14.373): envio de PR (base develop, mesmo repositório) cuja árvore de código (tudo fora de docs/reviews,
+          # docs/qa, docs/security, docs/devops e docs/pedidos) é igual à do head anterior, e cujo run anterior (concluído, mesma base)
+          # tem as 5 partes e o teto de pulados em success, não roda a suíte de novo. Falha fechada: qualquer dúvida deixa provada=false.
+          if [ "$provada" != true ] && [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ] && [ "$ACAO" = synchronize ] \
+            && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$ANTES" ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null \
+            && git diff --quiet "$ANTES" "$HEAD_SHA" -- . ':(exclude)docs/reviews' ':(exclude)docs/qa' ':(exclude)docs/security' ':(exclude)docs/devops' ':(exclude)docs/pedidos'; then
+            run=$(gh api "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .head_repository.full_name == env.REPO and ([.pull_requests[].base.sha] | index(env.BASE_SHA)))] | sort_by(.id) | last | .id // empty' 2>/dev/null || true)
+            if [[ "$run" =~ ^[0-9]+$ ]]; then
+              verdes=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "success" and (.name | test("^suíte \\(python 3\\.12, parte [1-5]/5\\)$|^teto de pulados \\(python 3\\.12\\)$"))) | .name] | unique | length' 2>/dev/null || echo 0)
+              if [ "$verdes" = 6 ]; then provada=true; echo "código igual ao de $ANTES, suíte verde no run $run: a suíte não roda de novo" >> "$GITHUB_STEP_SUMMARY"; fi
+            fi
+          fi
           echo "provada=$provada" >> "$GITHUB_OUTPUT"
           echo "árvore provada na develop (3.12): $provada" >> "$GITHUB_STEP_SUMMARY"
 
@@ -388,6 +404,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Testes que leem docs (suíte reaproveitada do envio anterior; CI-SEM-REPETIR)
+        if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'
+        run: python3 -m unittest tests.test_forge.Neutralidade tests.test_forge.Referencias tests.test_forge.AntiDuplicacao tests.test_forge.NeutralidadeDoNucleo -v
       - name: Pulados das 5 partes (T3)
         if: needs.arvore.outputs.provada != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
