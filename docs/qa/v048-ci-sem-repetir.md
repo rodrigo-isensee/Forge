@@ -84,9 +84,9 @@ Conferido por `gh run view` e `gh api`, e confere: duração 9,7 min (17:42:24 a
 Reprovado: a spec 1 de mutantes ficou velha com o `ci.yml` novo e as duas specs juntas saem rc 1. O A2 da volta 1 (ids repetidos) está corrigido: rodam juntas, M15 a M27 na spec 2. Os dois testes novos e o laço estão certos no comportamento.
 
 ## Achados
-- A3 (bloqueante) tests/mutantes/v048-ci-sem-repetir.json:1 · M8: o `de` ` || grep -rqF -- "$f" tests/; then` aparece 0 vezes no ci.yml novo (agora segue ` || grep ... "${f##*/}"`); sai `inválido` e a guarda de citado em tests/ fica sem mutante. Reescreva o trecho.
-- A4 (bloqueante) tests/mutantes/v048-ci-sem-repetir.json:1 · M5 sobrevive: sem o `git cat-file`, o `git diff` do commit ausente falha e a falha fechada do A5 cobre; é equivalente e precisa do campo `equivalente` com a justificativa (ou sai da spec).
-- A5 (bloqueante) tests/mutantes/v048-ci-sem-repetir-2.json:1 · as guardas novas do ci.yml:280-283 (`|| so_parecer=false`, `[ "$so_parecer" = true ] || break`, grep pelo nome `${f##*/}`) não têm mutante; é um por linha de guarda mudada. Declare as que valem (Q2 mata) e as equivalentes com justificativa (Q1, Q3, Q4).
+- A3 (bloqueante) .github/workflows/ci.yml:283 · a linha mudada invalidou o M8 da spec 1: o `de` ` || grep -rqF -- "$f" tests/; then` aparece 0 vezes no ci.yml novo (agora segue ` || grep ... "${f##*/}"`); sai `inválido` e a guarda de citado em tests/ fica sem mutante. Reescreva o trecho.
+- A4 (bloqueante) .github/workflows/ci.yml:278 · a falha fechada da linha 280 deixou o M5 da spec 1 sobrevivente: sem o `git cat-file`, o `git diff` do commit ausente falha e a falha fechada do A5 cobre; é equivalente e precisa do campo `equivalente` com a justificativa (ou sai da spec).
+- A5 (bloqueante) .github/workflows/ci.yml:280 · as guardas novas das linhas 280-283 (`|| so_parecer=false`, `[ "$so_parecer" = true ] || break`, grep pelo nome `${f##*/}`) não têm mutante; é um por linha de guarda mudada. Declare as que valem (Q2 mata) e as equivalentes com justificativa (Q1, Q3, Q4).
 
 ## Delta → teste → resultado
 | Mudança | Teste | Fronteira protegida | Resultado |
