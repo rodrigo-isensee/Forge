@@ -13,7 +13,8 @@ data: 2026-11-28
 Diff contra o Base-sha `c6edfe25`: `bin/forge-changelog:208` (1 linha de código; H1 dentro do teto), teste em `tests/test_changelog.py`, mutante `tests/mutantes/v048-changelog-data-ascii.json` e fragmento `changelog.d/v048-changelog-data-ascii-limpa.md`.
 
 ## Verificações
-- ci: f03ddcebcbd053ac97e15f0aff4c153a0648d49e verde (PR #986, run 46207200195: suíte 1/5 a 5/5, bateria passos/python 3.14/verificações longas, instalação e catraca (conferência) em pass; `bateria (espera parecer)` aguarda o parecer)
+- ci: f03ddcebcbd053ac97e15f0aff4c153a0648d49e verde
+- checks lidos: (PR #986, run 46207200195: suíte 1/5 a 5/5, bateria passos/python 3.14/verificações longas, instalação e catraca (conferência) em pass; `bateria (espera parecer)` aguarda o parecer)
 - mutante: `bin/forge-mutante tests/mutantes/v048-changelog-data-ascii.json` · o mutante da guarda `bin/forge-changelog:208` (devolve o `\d`) morreu
 - teste afetado: `python3 -m unittest tests.test_changelog` · `Ran 101 tests ... OK`
 
