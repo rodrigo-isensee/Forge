@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "O7: sem vez viva admite sempre (nunca morre de fome)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if vivas <= 0:\n        return True",
+      "para": "    if vivas < 0:\n        return True",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_sem_vez_viva_admite_mesmo_com_a_maquina_cheia"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "O7: carga por nucleo abaixo de 0,75 (no limite espera)",
+      "arquivo": "hooks/pesado.py",
+      "de": "carga / nproc < CARGA_MAXIMA",
+      "para": "carga / nproc <= CARGA_MAXIMA",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_carga_no_limite_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "O7: memoria exige o piso mais a folga de 4 GB",
+      "arquivo": "hooks/pesado.py",
+      "de": "memoria >= agentes.PISO_GB_PADRAO + FOLGA_GB",
+      "para": "memoria >= agentes.PISO_GB_PADRAO",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_memoria_no_piso_mais_folga_admite_e_abaixo_espera"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "O7: sem medida com vez viva espera (nao admite)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if carga is None or memoria is None or not nproc:\n        return False",
+      "para": "    if carga is None or memoria is None or not nproc:\n        return True",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_sem_medida_com_vez_viva_espera"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "O7: nproc nao informado usa agentes.nucleos (FORGE_NPROC)",
+      "arquivo": "hooks/pesado.py",
+      "de": "nproc is None else nproc",
+      "para": "False else nproc",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_nproc_omitido_usa_o_nucleos_do_ambiente"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "O7: sem carga com vez viva espera (condicao carga is None)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if carga is None or memoria is None",
+      "para": "    if carga is not None or memoria is None",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_ociosa_com_vez_viva_admite"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "O7: sem memoria com vez viva espera (condicao memoria is None)",
+      "arquivo": "hooks/pesado.py",
+      "de": "carga is None or memoria is None or not nproc",
+      "para": "carga is None or memoria is not None or not nproc",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_ociosa_com_vez_viva_admite"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "O7: nproc zero ou ausente com vez viva espera (condicao not nproc)",
+      "arquivo": "hooks/pesado.py",
+      "de": "memoria is None or not nproc:",
+      "para": "memoria is None or nproc:",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_ociosa_com_vez_viva_admite"
+      ]
+    }
+  ]
+}

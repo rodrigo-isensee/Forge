@@ -242,8 +242,15 @@ espera="$faixa_valor"
 faixa --espera-ci "$espera_ci" 0 7200 5
 espera_ci="$faixa_valor"
 # O lote roda cada item por este mesmo script; FORGE_FECHAR_ITEM o troca só com FORGE_FECHAR_TESTE=1, como os outros falsos.
-eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A2): segue o link do próprio script até o arquivo real; a pasta dele é a árvore (o forge-check ao lado).
+fonte="${BASH_SOURCE[0]}"
+while [ -L "$fonte" ]; do
+  link_alvo="$(readlink -- "$fonte")"
+  case $link_alvo in /*) fonte="$link_alvo" ;; *) fonte="$(dirname -- "$fonte")/$link_alvo" ;; esac
+done
+eu="$(cd "$(dirname -- "$fonte")" && pwd -P)/$(basename -- "$fonte")"
 
+ao_lado=""
 if [ "${FORGE_FECHAR_TESTE:-}" = 1 ]; then
   check="${FORGE_CHECK:-forge-check}"
   gh="${FORGE_GH:-gh}"
@@ -255,7 +262,11 @@ else
   if [ -n "${FORGE_CHECK:-}${FORGE_GH:-}${FORGE_PROMOVER:-}${FORGE_FECHAR_ITEM:-}" ]; then
     echo "aviso: FORGE_CHECK/FORGE_GH/FORGE_FECHAR_ITEM/FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1; usando forge-check, gh, promover-homolog e este script reais." >&2
   fi
+  # FECHAR-USA-FORGE-CHECK-DA-ARVORE: o forge-check ao lado deste script (o da mesma árvore), não o do PATH (o do plugin instalado,
+  # outra versão, discorda no mesmo head); só sem ele, executável, o do PATH. A linha `forge-check usado:` do log diz qual foi; o ao lado é
+  # conferido (link e blob da origin/develop) logo depois dela.
   check=forge-check
+  if [ -f "${eu%/*}/forge-check" ] && [ -x "${eu%/*}/forge-check" ]; then check="${eu%/*}/forge-check" ao_lado="${eu%/*}/forge-check"; fi
   gh=gh
 fi
 # As esperas por variável têm teto e piso, antes de qualquer passo: valor alto prende o script, valor que não é número o mata depois do PR
@@ -464,6 +475,16 @@ trap fim EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+echo "forge-check usado: $(command -v -- "$check" 2>/dev/null || printf '%s' "$check")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A1, A3): o ao lado não pode ser link (o alvo, fora da árvore, decidiria o passo 1) e tem de ser, byte a byte,
+# o arquivo de mesmo nome em bin/ na origin/develop já buscada (cópia alterada sem commit no clone decidiria o portão); senão para, sem nada feito.
+if [ -n "$ao_lado" ]; then
+  [ ! -L "$ao_lado" ] || die "recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- "$ao_lado"); nada foi feito"
+  na_develop="bin/${ao_lado##*/}"
+  blob_develop="$(git rev-parse -q --verify "refs/remotes/origin/develop:$na_develop")" || die "recusado: a origin/develop não tem $na_develop para conferir o ao lado ($ao_lado); nada foi feito"
+  blob_ao_lado="$(git hash-object --no-filters -- "$ao_lado")"
+  [ "$blob_ao_lado" = "$blob_develop" ] || die "recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop"
+fi
 [ -z "$medida" ] || printf 'medida: %s\n' "${medida//$'\n'/$'\n'medida: }"
 # dormir <segundos>: o sleep roda em segundo plano e o script espera nele (`wait` volta na hora com um sinal tratado); com o sleep em primeiro
 # plano o trap de TERM/INT/HUP só correria quando ele acabasse (até o intervalo, 120 s no teto). O `fim` mata o sleep que sobrar.
@@ -1340,12 +1361,11 @@ segundos_de() {
   [ -n "$1" ] || return 1
   date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null
 }
-# pedido_da_branch <branch>: o único `pedido:` dos pareceres de review do head buscado (refs/remotes/origin/<branch>) com `branch:` igual a ela.
+# pedido_da_branch <branch> (C3, C0-3): o pedido dos briefs da pasta de controle que citam a branch (forge-check parecer pedido), nunca
+# o `pedido:` do parecer ou do comentário que o passo seguinte confere (a conferência ficaria tautológica).
 pedido_da_branch() {
-  local arqs peds
-  arqs="$(git grep -lF -e "branch: $1" "refs/remotes/origin/$1" -- docs/reviews/ 2>/dev/null)"
-  peds="$(while IFS= read -r a; do git show "$a" 2>/dev/null | awk -v b="branch: $1" 'NR == 1 && $0 != "---" {exit} NR > 1 && $0 == "---" {exit}
-    /^pedido: / {p = $2} $0 == b {ok = 1} END {if (ok && p != "") print p}'; done <<<"$arqs" | sort -u)"
+  local peds
+  peds="$("$check" parecer pedido "$1" 2>/dev/null)" || return 1
   # um nome só: vazio e mais de um (a quebra de linha fica fora da classe) não casam
   [[ "$peds" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || return 1
   printf '%s' "$peds"
@@ -1370,7 +1390,7 @@ fechar_laco() {
     case "$br" in melhoria/*) ;; *) continue ;; esac
     git check-ref-format --branch "$br" >/dev/null 2>&1 || continue
     if ! git fetch -q --no-tags origin "+refs/heads/$br:refs/remotes/origin/$br" >/dev/null 2>&1; then echo "aviso: PR #$n: não busquei $br; fica para a próxima volta." >&2; continue; fi
-    if ! ped="$(pedido_da_branch "$br")"; then echo "PR #$n ($br): sem um pedido só nos pareceres de review da branch; fica de fora."; continue; fi
+    if ! ped="$(pedido_da_branch "$br")"; then echo "PR #$n ($br): sem um pedido só nos briefs da branch (C0-3); fica de fora."; continue; fi
     if ! "$check" pr "$ped" --ref "refs/remotes/origin/$br" --base "$base" >/dev/null 2>&1; then echo "PR #$n ($br): pareceres do pedido $ped não aprovados no head ($check pr $ped --ref origin/$br); fica de fora."; continue; fi
     aprovados+=("$ped:$br")
   done <<<"$lista"
@@ -1907,6 +1927,20 @@ else
 fi
 
 if [ "$ja_mesclado" = 0 ]; then
+  # C3 (F1 parte 2, M13.1, M15.1): com a lista fechada na develop do servidor (base_2b, lida no 2b pelo ls-remote), o agregado
+  # `pareceres` sai só do status vigente de cada exigido deste forge-check, e as linhas `Parecer:` dele fecham a mensagem do merge.
+  # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.
+  corpo_do_merge=()
+  if [ "$alvo" = develop ] && git cat-file -e "$base_2b:.github/pareceres-lista-fechada.json" 2>/dev/null; then
+    passo "3b" "agregado: $check parecer agregar $pedido --ref $ref_check --base $base --branch $ref"
+    linhas_parecer="$("$check" parecer agregar "$pedido" --ref "$ref_check" --base "$base" --branch "$ref")" \
+      || die "parou no passo 3b: o agregado pareceres não ficou success (forge-check parecer agregar); nada foi mesclado"
+    if [ -n "$linhas_parecer" ]; then
+      corpo_pr="$(ler "$gh" pr view "$pr_n" --json body --jq .body)" || die "parou no passo 3b: não consegui ler o corpo do PR para a mensagem do merge"
+      # M16.1: a linha `Parecer: ` do corpo do autor sai; só as da leitura fecham a mensagem
+      corpo_do_merge=(--body "$(printf '%s\n' "$corpo_pr" | sed '/^Parecer: /d')"$'\n\n'"$linhas_parecer")
+    fi
+  fi
   ler_exigidos_do_destino
   inicio=$SECONDS
   apos_rotulo=0
@@ -2035,7 +2069,7 @@ if [ "$ja_mesclado" = 0 ]; then
     fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
-    if ! mesclar_direto "$metodo" "$remoto_sha"; then
+    if ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
       estado_do_pr || true
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."

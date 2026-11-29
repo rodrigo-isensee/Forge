@@ -72,6 +72,8 @@ jobs:
     # O check exigido. always(): conferência vermelha, cancelada ou pulada reprova este (pulado contaria como verde).
     needs: [conferencia]
     if: always()
+    # O agregador só lê o resultado da conferência (needs): sem token, menor privilégio (E14.53).
+    permissions: {}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

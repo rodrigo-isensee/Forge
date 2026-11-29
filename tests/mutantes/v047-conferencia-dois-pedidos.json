@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "com dois pedidos, só o que tem brief de codigo na branch fica",
       "arquivo": "bin/forge-check",
-      "de": "ids = {i for i, e in etapas.items() if \"codigo\" in e} if len(etapas) > 1",
-      "para": "ids = {i for i, e in etapas.items() if True} if len(etapas) > 1",
+      "de": "return {i for i, e in etapas.items() if \"codigo\" in e} if len(etapas) > 1",
+      "para": "return {i for i, e in etapas.items() if True} if len(etapas) > 1",
       "testes": [
         "tests.test_conferencia_dois_pedidos.PedidoDaConferencia.test_dois_pedidos_um_so_com_codigo_e_o_da_conferencia"
       ]

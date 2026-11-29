@@ -91,7 +91,8 @@ inválido; 2 = spec inválida, controle vermelho, mutante inválido, sem veredit
 aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore de trabalho se confere a cada mutante
 pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero.
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
-Specs de pedidos diferentes numa chamada saem 2, com o texto das chamadas, uma por pedido.
+Specs de pedidos diferentes numa chamada saem 2, com o texto das chamadas, uma por pedido; a `<pedido>-<n>.json`
+com `"pedido": "<pedido>-<n>"` é a spec dividida do `<pedido>` e passa junto com `<pedido>.json`.
 Nunca escreve na árvore de trabalho nem muta arquivo de teste. Só até 16 mutantes por spec. Sem shell. Uma spec
 inválida barra todas antes de rodar qualquer mutante.
 
@@ -460,6 +461,16 @@ def id_de_teste_valido(teste):
             and all(p.isidentifier() and unicodedata.normalize("NFKC", p) == p for p in partes[1:]))
 
 
+SUFIXO_DE_SPEC = re.compile(r"(.+)-([0-9]+)\.json")
+
+
+def pedido_da_spec(pedido, nome):
+    """O pedido a que a spec pertence: a spec dividida `<pedido>-<n>.json` declara `<pedido>-<n>` e é do `<pedido>`;
+    o sufixo só sai quando o nome do arquivo o traz igual (pedido de fato diferente continua diferente)."""
+    m = SUFIXO_DE_SPEC.fullmatch(os.path.basename(nome))
+    return m.group(1) if m and pedido == f"{m.group(1)}-{m.group(2)}" else pedido
+
+
 def validar_specs(lista, nomes=None):
     """Problemas do conjunto de specs de um pedido (vazia = válido): cada uma com o seu teto, o mesmo pedido em
     todas e id de mutante único no conjunto (a cópia de cada mutante tem o nome do id). `nomes`: como cada spec veio
@@ -473,7 +484,7 @@ def validar_specs(lista, nomes=None):
         return problemas
     por_pedido = {}
     for nome, dados in zip(nomes or [f"spec{i}.json" for i in range(1, len(lista) + 1)], lista):
-        por_pedido.setdefault(dados["pedido"], []).append(shlex.quote(nome))
+        por_pedido.setdefault(pedido_da_spec(dados["pedido"], nome), []).append(shlex.quote(nome))
     if len(por_pedido) > 1:
         chamadas = " ; ".join(f"forge-mutante {' '.join(n)} (pedido {p})" for p, n in por_pedido.items())
         return [f"as specs são de pedidos diferentes; uma chamada por pedido, com as mesmas opções: {chamadas}"]

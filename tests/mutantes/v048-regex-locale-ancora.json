@@ -1,0 +1,26 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RLA-M1",
+      "guarda": "o aviso de locale só casa do começo da linha, com o programa sem espaço antes de ': line N:' (REGEX-LOCALE-ANCORA)",
+      "arquivo": "tests/apoio_locale.py",
+      "de": "AVISO_DE_LOCALE = re.compile(r\"^\\S+: line",
+      "para": "AVISO_DE_LOCALE = re.compile(r\"^.*: line",
+      "testes": [
+        "tests.test_pre_push_trava.AvisoDeLocale.test_linha_do_hook_que_imita_o_aviso_no_meio_fica"
+      ]
+    },
+    {
+      "id": "RLA-M2",
+      "guarda": "o aviso de locale exige o formato inteiro do bash ('LC_X: cannot change locale (')",
+      "arquivo": "tests/apoio_locale.py",
+      "de": "warning: setlocale: LC_[A-Z_]+: cannot change locale \\(.*\\n?\"",
+      "para": "warning: setlocale: .*\\n?\"",
+      "testes": [
+        "tests.test_pre_push_trava.AvisoDeLocale.test_linha_sem_o_formato_inteiro_do_aviso_fica"
+      ]
+    }
+  ]
+}
