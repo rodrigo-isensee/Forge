@@ -180,7 +180,6 @@ import fcntl
 import fnmatch
 import functools
 import hashlib
-import io
 import json
 import os
 import re
@@ -4887,13 +4886,24 @@ def inicio_da_volta(raiz, base, inicio, head):
     return saida.split("\n")[0].strip() if cod == 0 and saida else inicio
 
 
-def voltas_da_branch(pasta, branch, anterior, proprio=None):
-    """G1.1: (voltas do item, sucessores do anterior) pelos briefs de `pasta` com `Volta-de:`: as voltas contam os da mesma `Branch:`
-    (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido) fica fora."""
+def selado(selos, arquivo, conteudo):
+    """BRIEF-VOLTA-CONTA-SEM-SELO: o brief tem a linha `brief selado` no Histórico (`selos`, de `selos_do_pedido`) com o sha256 dele."""
+    return (Path(arquivo).name, hashlib.sha256(conteudo).hexdigest()) in {(Path(rel).name, sha) for rel, sha in selos}
+
+
+def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
+    """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
+    `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
+    fica fora, e o não selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não é volta)."""
     voltas = sucessores = 0
-    for arq in sorted(Path(pasta).glob("*.md")):  # só o começo: `Volta-de:` e `Branch:` moram no cabeçalho (milhares de briefs)
-        with open(arq, "rb") if arq.is_file() and arq.resolve() != proprio else io.BytesIO() as f:
-            texto = f.read(4096).decode("utf-8", errors="replace")
+    nomes = {Path(rel).name for rel, _ in selos}
+    for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
+        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
+            continue
+        conteudo = arq.read_bytes()
+        if not selado(selos, arq, conteudo):
+            continue
+        texto = conteudo[:4096].decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
             voltas += grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) == branch
@@ -4932,7 +4942,11 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # G1.1: a do anterior, nunca o --branch
     if motivo := branch_do_anterior_diferente(do_item, branch):  # G1.1 (segurança A2, S7 e S8)
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} {motivo}"]
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo)
+    selos = selos_do_pedido(pedido_txt)
+    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não serve de anterior
+        return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} não é brief selado do pedido (sem a linha `brief selado` com o "
+                         "sha256 dele no Histórico); Corrigir: gere a partir do último brief selado da branch"]
+    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
     if sucessores:  # G1.1: a volta sai do último brief do item
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} já tem volta; Corrigir: gere a partir do último brief da branch"]
     n = max(numero_da_volta(blocos_literais(anterior)), voltas) + 1
@@ -5103,7 +5117,7 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
     if motivo := branch_do_anterior_diferente(do_item, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))):
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} {motivo}", True))
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio)
+    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos_do_pedido(pedido_txt))
     if sucessores:
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} já tem volta; Corrigir: gere a partir do último brief da branch", True))
     real = max(n, n_anterior + 1, voltas + 1)  # R-QA: a contagem do item, mesmo com a numeração contornada

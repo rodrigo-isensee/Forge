@@ -1,0 +1,104 @@
+"""BRIEF-VOLTA-CONTA-SEM-SELO (v048 E14.374): `forge-check brief gerar --volta` parte do último brief SELADO da branch. O brief de
+volta gerado e nunca selado (sem a linha `brief selado <arquivo> <sha256>` no Histórico do pedido, com o sha256 do arquivo) não conta
+como volta, não é sucessor do anterior e não serve de anterior; o selado segue contando (R-QA)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_volta_por_delta  # noqa: E402
+from test_volta_por_delta import selar  # noqa: E402
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+
+
+class _SemTestesHerdados(test_volta_por_delta.BriefDeVolta):
+    """A base do `BriefDeVolta` (repositório, pedido, parecer reprovado), sem rodar de novo os testes dele aqui."""
+
+
+for _nome in [n for n in dir(test_volta_por_delta.BriefDeVolta) if n.startswith("test_")]:
+    setattr(_SemTestesHerdados, _nome, None)
+
+
+class VoltaSelada(_SemTestesHerdados):
+    def setUp(self):
+        super().setUp()
+        self.rascunho = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md"
+
+    def gerar_cru(self, volta=None):
+        """O `brief gerar --volta` sem selar nada antes (o `gerar` da base sela o anterior)."""
+        args = ["brief", "gerar", "--pedido", self.pedido, "--destino", "forge:dev-exemplo",
+                "--volta", volta or self.rel_anterior, "--ref", "melhoria/x"]
+        return self.check(*args)
+
+    def com_rascunho(self):
+        """O selado (volta 0) e, depois dele, a volta 1 gerada e nunca selada, da mesma branch."""
+        selar(self.pedido, self.brief_anterior)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 1)\n", saida)
+        self.rascunho.write_text(saida, encoding="utf-8")
+        return saida
+
+    def test_volta_parte_do_selado_e_ignora_o_rascunho(self):
+        self.com_rascunho()
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("já tem volta", saida)
+        self.assertIn("## Entregar (volta 1)\n", saida)  # o rascunho não conta na numeração
+        rc, conferencia = self.conferir(self.preenchido(saida), nome="pedido-sintetico-dev-exemplo-3.md")
+        self.assertNotIn("numeração contornada", conferencia)
+        self.assertNotIn("já tem volta", conferencia)
+
+    def test_rascunho_nao_serve_de_anterior(self):
+        self.com_rascunho()
+        rc, saida = self.gerar_cru(volta="docs/briefs/pedido-sintetico-dev-exemplo-2.md")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("não é brief selado do pedido", saida)
+        self.assertNotIn("## Entregar", saida)
+
+    def test_anterior_sem_selo_e_recusado(self):
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("não é brief selado do pedido", saida)
+
+    def test_selo_com_outro_sha_nao_vale(self):  # selado é o sha256 batendo com o arquivo, não só o nome no Histórico
+        selar(self.pedido, self.brief_anterior, sha="0" * 64)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("não é brief selado do pedido", saida)
+        selar(self.pedido, self.brief_anterior)
+        saida = self.com_rascunho()
+        selar(self.pedido, self.rascunho, sha="0" * 64)  # o rascunho com selo de outro conteúdo segue não contando
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 1)\n", saida)
+
+    def test_volta_selada_segue_contando(self):
+        volta1 = self.com_rascunho()
+        selar(self.pedido, self.rascunho)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("já tem volta", saida)  # selada, a volta 1 é sucessora do anterior
+        rc, segunda = self.gerar_cru(volta="docs/briefs/pedido-sintetico-dev-exemplo-2.md")
+        self.assertEqual(rc, 0, segunda)
+        self.assertIn("## Entregar (volta 2)\n", segunda)
+        rc, conferencia = self.conferir(self.preenchido(volta1), nome="pedido-sintetico-dev-exemplo-3.md")
+        self.assertIn("já tem volta", conferencia)  # na conferência, o selado segue sucessor
+
+    def test_volta_selada_reconferida_nao_e_sucessora_de_si(self):  # o próprio brief, já selado, fica fora da contagem
+        volta1 = self.preenchido(self.com_rascunho())
+        self.rascunho.write_text(volta1, encoding="utf-8")
+        selar(self.pedido, self.rascunho)
+        _, conferencia = self.conferir(volta1, nome="pedido-sintetico-dev-exemplo-2.md")
+        self.assertNotIn("já tem volta", conferencia)
+        self.assertNotIn("numeração contornada", conferencia)
+
+    def test_conferencia_ignora_o_rascunho_na_contagem(self):  # R-QA conta os selados: o rascunho não sobe a volta do item
+        saida = self.com_rascunho()
+        _, conferencia = self.conferir(self.preenchido(saida), nome="pedido-sintetico-dev-exemplo-3.md")
+        self.assertNotIn("do item) sem", conferencia)
+        self.assertNotIn("já tem volta", conferencia)
+
+
+if __name__ == "__main__":
+    unittest.main()
