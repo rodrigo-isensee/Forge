@@ -1,0 +1,16 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "data da release so com digito ASCII (sem o barra-d Unicode)",
+      "arquivo": "bin/forge-changelog",
+      "de": "if not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", args.data):",
+      "para": "if not re.fullmatch(r\"\\d{4}-\\d{2}-\\d{2}\", args.data):",
+      "testes": [
+        "tests.test_changelog.Release.test_data_com_digito_nao_ascii_e_recusada_sem_mexer"
+      ]
+    }
+  ]
+}

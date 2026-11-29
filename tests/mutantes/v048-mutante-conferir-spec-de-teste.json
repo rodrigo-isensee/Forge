@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-mutante-conferir-spec-de-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.129: spec que aponta para tests/test_*.py é inválida, na execução e no --conferir (validar_caminho)",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if TESTE.fullmatch(arquivo):\n        return [\"arquivo de teste não se muta\"]",
+      "para": "    if False:\n        return [\"arquivo de teste não se muta\"]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_spec_que_aponta_para_arquivo_de_teste_sai_2_com_a_mensagem_da_execucao_em_todas_e_em_base"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.129: o --conferir valida a spec antes de conferir o trecho",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if problemas:\n                raise ValueError(f\"{spec}: spec inválida",
+      "para": "            if False:\n                raise ValueError(f\"{spec}: spec inválida",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_spec_que_aponta_para_arquivo_de_teste_sai_2_com_a_mensagem_da_execucao_em_todas_e_em_base"
+      ]
+    }
+  ]
+}
