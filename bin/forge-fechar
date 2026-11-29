@@ -242,8 +242,15 @@ espera="$faixa_valor"
 faixa --espera-ci "$espera_ci" 0 7200 5
 espera_ci="$faixa_valor"
 # O lote roda cada item por este mesmo script; FORGE_FECHAR_ITEM o troca só com FORGE_FECHAR_TESTE=1, como os outros falsos.
-eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A2): segue o link do próprio script até o arquivo real; a pasta dele é a árvore (o forge-check ao lado).
+fonte="${BASH_SOURCE[0]}"
+while [ -L "$fonte" ]; do
+  link_alvo="$(readlink -- "$fonte")"
+  case $link_alvo in /*) fonte="$link_alvo" ;; *) fonte="$(dirname -- "$fonte")/$link_alvo" ;; esac
+done
+eu="$(cd "$(dirname -- "$fonte")" && pwd -P)/$(basename -- "$fonte")"
 
+ao_lado=""
 if [ "${FORGE_FECHAR_TESTE:-}" = 1 ]; then
   check="${FORGE_CHECK:-forge-check}"
   gh="${FORGE_GH:-gh}"
@@ -255,7 +262,11 @@ else
   if [ -n "${FORGE_CHECK:-}${FORGE_GH:-}${FORGE_PROMOVER:-}${FORGE_FECHAR_ITEM:-}" ]; then
     echo "aviso: FORGE_CHECK/FORGE_GH/FORGE_FECHAR_ITEM/FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1; usando forge-check, gh, promover-homolog e este script reais." >&2
   fi
+  # FECHAR-USA-FORGE-CHECK-DA-ARVORE: o forge-check ao lado deste script (o da mesma árvore), não o do PATH (o do plugin instalado,
+  # outra versão, discorda no mesmo head); só sem ele, executável, o do PATH. A linha `forge-check usado:` do log diz qual foi; o ao lado é
+  # conferido (link e blob da origin/develop) logo depois dela.
   check=forge-check
+  if [ -f "${eu%/*}/forge-check" ] && [ -x "${eu%/*}/forge-check" ]; then check="${eu%/*}/forge-check" ao_lado="${eu%/*}/forge-check"; fi
   gh=gh
 fi
 # As esperas por variável têm teto e piso, antes de qualquer passo: valor alto prende o script, valor que não é número o mata depois do PR
@@ -464,6 +475,16 @@ trap fim EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+echo "forge-check usado: $(command -v -- "$check" 2>/dev/null || printf '%s' "$check")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A1, A3): o ao lado não pode ser link (o alvo, fora da árvore, decidiria o passo 1) e tem de ser, byte a byte,
+# o arquivo de mesmo nome em bin/ na origin/develop já buscada (cópia alterada sem commit no clone decidiria o portão); senão para, sem nada feito.
+if [ -n "$ao_lado" ]; then
+  [ ! -L "$ao_lado" ] || die "recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- "$ao_lado"); nada foi feito"
+  na_develop="bin/${ao_lado##*/}"
+  blob_develop="$(git rev-parse -q --verify "refs/remotes/origin/develop:$na_develop")" || die "recusado: a origin/develop não tem $na_develop para conferir o ao lado ($ao_lado); nada foi feito"
+  blob_ao_lado="$(git hash-object --no-filters -- "$ao_lado")"
+  [ "$blob_ao_lado" = "$blob_develop" ] || die "recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop"
+fi
 [ -z "$medida" ] || printf 'medida: %s\n' "${medida//$'\n'/$'\n'medida: }"
 # dormir <segundos>: o sleep roda em segundo plano e o script espera nele (`wait` volta na hora com um sinal tratado); com o sleep em primeiro
 # plano o trap de TERM/INT/HUP só correria quando ele acabasse (até o intervalo, 120 s no teto). O `fim` mata o sleep que sobrar.
