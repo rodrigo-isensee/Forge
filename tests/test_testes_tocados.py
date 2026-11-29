@@ -945,6 +945,21 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
                     self.assertTrue(self.cobre(f"tests/{importado}.py", modulo))
         self.assertGreaterEqual(arestas, 31)  # as 31 linhas de `import`/`from` entre testes na varredura da segurança
 
+    def test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano(self):  # A2 do review (v048 E14.375)
+        """`python -m unittest test_x.Classe.test_y` num subprocesso: o literal que começa pelo nome de outro módulo de
+        teste seguido de ponto leva quem o escreve ao plano desse módulo (o test_fechar_tmp ao do test_fechar_pr_numero)."""
+        rodados = 0
+        for modulo in self.testes:
+            for no in ast.walk(ast.parse((RAIZ / "tests" / f"{modulo}.py").read_text(encoding="utf-8"))):
+                achado = isinstance(no, ast.Constant) and isinstance(no.value, str) \
+                    and re.match(r"(?:tests\.)?(test_[a-z0-9_]+)\.[A-Z]", no.value)
+                if not achado or achado[1] == modulo or achado[1] not in self.testes:
+                    continue
+                rodados += 1
+                with self.subTest(modulo=modulo, rodado=achado[1]):
+                    self.assertTrue(self.cobre(f"tests/{achado[1]}.py", modulo))
+        self.assertGreaterEqual(rodados, 1)  # o LACOS do test_fechar_tmp
+
     def test_toda_varredura_de_pasta_conhecida_leva_o_modulo_a_suite_inteira_ou_ao_plano(self):  # critério C.2
         total, varrem_tests = 0, set()
         for modulo in self.testes:

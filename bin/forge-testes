@@ -433,7 +433,15 @@ def modulos_do_teste(caminho, raiz=Path(".")):
     varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}
     importam = fecho_de_importacao((nome, nome.rsplit(".", 1)[-1]), raiz, textos)
     citam_o_caminho = citam(textos, {caminho})  # quem lê o arquivo pelo caminho (MapaCobreOQueOsTestesLeem)
-    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho}))
+    citam_o_nome = {m for m, texto in textos.items() if cita_o_nome(nome.rsplit(".", 1)[-1], texto)}
+    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho, *citam_o_nome}))
+
+
+def cita_o_nome(modulo, texto):
+    """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto ou entre
+    aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa)."""
+    nome = re.escape(modulo)
+    return re.search(rf"(?<!\w){nome}\.|[\"']{nome}[\"']", texto) is not None
 
 
 def importados(texto):
