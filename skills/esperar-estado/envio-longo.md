@@ -26,10 +26,12 @@ lado do `gh`). Troque `123` pelo número do PR:
 forge-vigiar-ci 123
 ```
 
-Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente (os agregadores que só esperam parecer,
-`bateria`, `bateria (espera parecer)` e o status `pareceres`, não seguram a espera): `fim=verde` (0),
-`fim=vermelho: <checks>` (1, os reprovados), `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`, e
-`fim=erro` (2) se o `gh` não lê o PR. O aviso é a saída da tarefa. Só leitura (`gh pr view`), sem custo; nunca dentro
+Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente e os exigidos já estão no rollup (rollup
+vazio é pendente). Exigidos por padrão: os agregadores do CI do Forge, `bateria` e `catraca`, que valem também com o
+nome de espera (`bateria (espera parecer)`, `catraca (espera rótulo)`); projeto com outro CI passa os seus com
+`--exige <check>`. Saída: `fim=verde` (0), `fim=vermelho: <checks>` (1, os reprovados, STALE inclusive),
+`fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR ou o estado é
+desconhecido. O aviso é a saída da tarefa. Só leitura (`gh pr view`), sem custo; nunca dentro
 de hook (ADR 0003).
 
 ## O laço do PR sem teto, à mão

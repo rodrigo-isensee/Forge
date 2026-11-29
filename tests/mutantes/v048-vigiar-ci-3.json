@@ -21,6 +21,68 @@
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_pendente_e_depois_verde_sai_com_0"
       ]
+    },
+    {
+      "id": "M19",
+      "guarda": "STALE conta como reprovado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "\"STARTUP_FAILURE\", \"STALE\"}",
+      "para": "\"STARTUP_FAILURE\"}",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_stale_e_reprovado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "estado fora de OPEN, MERGED e CLOSED sai com erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if estado not in (\"OPEN\", \"MERGED\", \"CLOSED\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_estado_desconhecido_sai_com_erro_2"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "nome com controle ou quebra de linha sai escapado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "ch if ch.isprintable() else",
+      "para": "ch if True else",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_nome_de_check_com_controle_sai_escapado",
+        "tests.test_vigiar_ci.VigiarCi.test_estado_desconhecido_sai_com_erro_2"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o agregador conta como em espera com o nome de espera no rollup",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "in nomes - {e}}",
+      "para": "in set()}",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "falta de exigido no rollup (vazio inclusive) segura a espera",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if any(e not in nomes and e not in em_espera for e in exigidos):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_rollup_vazio_ou_ausente_segue_esperando",
+        "tests.test_vigiar_ci.VigiarCi.test_rollup_sem_os_exigidos_segue_esperando"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "exigido em espera não falta",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if any(e not in nomes and e not in em_espera for e in exigidos):",
+      "para": "if any(e not in nomes for e in exigidos):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+      ]
     }
   ]
 }

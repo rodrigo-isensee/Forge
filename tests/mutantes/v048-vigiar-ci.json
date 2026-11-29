@@ -74,12 +74,12 @@
     },
     {
       "id": "M8",
-      "guarda": "check pendente segura a espera, fora o agregador que espera parecer",
+      "guarda": "exigido pendente não segura a espera quando o agregador de espera está no rollup",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": " and nome(c) not in ESPERAM_PARECER for c in checks):",
+      "de": " and nome(c) not in em_espera for c in checks):",
       "para": " for c in checks):",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_agregador_que_espera_parecer_nao_segura_a_espera"
+        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
       ]
     }
   ]
