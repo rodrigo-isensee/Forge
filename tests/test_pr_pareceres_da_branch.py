@@ -108,7 +108,7 @@ class PareceresDaBranch(Repositorio):
                 self.assertIsNone(fc.branch_dos_pareceres(self.repo, PEDIDO, sha, "develop"))
 
     def test_branch_de_nome_invalido_fica_com_a_regra_de_hoje(self):  # A2 da segurança: o branch: vai ao gh como argumento
-        for nome in ("--repo=x/y", "-x", "origin/melhoria/b", "refs/heads/melhoria/b", "melhoria/a..b", "develop"):
+        for nome in ("--repo=x/y", "-x", "origin/melhoria/b", "refs/heads/melhoria/b", "melhoria/a..b", "develop", "HEAD"):
             with self.subTest(nome):
                 git("reset", "-q", "--hard", self.b, cwd=self.repo)
                 sha = self.commitar({**parecer("reviews", "pbr-b", nome, self.b), **parecer("qa", "pbr-b", nome, self.b)}, "invalido")

@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_duas_branches_no_sha_ou_git_que_falha_seguem_a_regra_de_hoje"
       ]
+    },
+    {
+      "id": "M26",
+      "guarda": "A6 do review (E14.136): branch: HEAD não é branch de trabalho, como no branches_de_trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome == \"HEAD\":\n        return None\n    if nome.startswith(\"-\")",
+      "para": "    if False:\n        return None\n    if nome.startswith(\"-\")",
+      "testes": [
+        "tests.test_pr_pareceres_da_branch.PareceresDaBranch.test_branch_de_nome_invalido_fica_com_a_regra_de_hoje"
+      ]
     }
   ],
   "isentas": [
