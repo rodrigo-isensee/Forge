@@ -1,2 +1,2 @@
 ### Adicionado
-- forge-abrir-pr: com --brief ARQUIVO, lista os arquivos do diff fora da linha arquivos: do brief selado e sai 1 sem chamar o gh; não acusa testes tests/test_*.py, specs tests/mutantes/<pedido>*.json, o fragmento, pareceres nem derivados regerados (v048 E14.232)
+- forge-abrir-pr: com --brief ARQUIVO, lista os arquivos do diff fora da linha arquivos: do brief selado e sai 1 sem chamar o gh; o brief sem selo do pedido (fora de docs/briefs/ ou mudado depois do selo) é falta; a renomeação conta a origem e o destino; não acusa testes tests/test_*.py, specs tests/mutantes/<pedido>.json e <pedido>-<n>.json, o fragmento, pareceres .md direto na pasta de parecer nem derivados regerados (v048 E14.232, E14.332)

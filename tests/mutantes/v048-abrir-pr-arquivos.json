@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "o brief só é lido quando dado",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "if a.brief else None",
-      "para": "if False else None",
+      "de": "read_bytes() if a.brief else None",
+      "para": "read_bytes() if False else None",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
       ]
@@ -54,22 +54,22 @@
     },
     {
       "id": "M6",
-      "guarda": "spec de mutante aceita só a do pedido",
+      "guarda": "spec de mutante aceita só a do pedido, sem casar por prefixo (<pedido>.json ou <pedido>-<n>.json)",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "tests/mutantes/{re.escape(pedido)}[^/]*",
-      "para": "tests/mutantes/[^/]*",
+      "de": "tests/mutantes/{re.escape(pedido)}(-[^/]+)?\\.json",
+      "para": "tests/mutantes/{re.escape(pedido)}[^/]*\\.json",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
       ]
     },
     {
       "id": "M7",
-      "guarda": "pareceres em docs/reviews, docs/qa, docs/security e docs/devops não são falta",
+      "guarda": "pareceres aceitos só .md direto em docs/reviews, qa, security e devops",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "or n.startswith(PARECERES) or",
-      "para": "or False or",
+      "de": "|docs/(reviews|qa|security|devops)/[^/]+\\.md",
+      "para": "|docs/(reviews|qa|security|devops)/.+",
       "testes": [
-        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
       ]
     },
     {

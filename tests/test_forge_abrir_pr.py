@@ -1,5 +1,8 @@
 """bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1 a PR3): confere mutantes e catraca e só então cria o PR, sempre em rascunho;
 sem --corpo, monta a descrição pelo modelo do PR com as seções dadas."""
+import hashlib
+import importlib.machinery
+import importlib.util
 import json
 import os
 import subprocess
@@ -252,14 +255,30 @@ class CorpoPeloModelo(Repo):
 BRIEF = "Pedido: x\n\n## Entregar\n- o item (E1)\n- arquivos: lib.py, bin/\n\n## Pronto quando\n- PQ-1 (cmd): `true`\n"
 ACEITOS = ("tests/test_a.py", "tests/mutantes/x-2.json", "changelog.d/x.md", "docs/reviews/x.md", "docs/qa/x.md",
            "docs/security/x.md", "docs/devops/x.md", "docs/indice-forge.md", "docs/hooks-fixtures.md", "bin/y")
-FORA = ("outro.py", "tests/mutantes/y.json", "tests/test_dir/b.py", "docs/reviewsx/x.md", "docs/indice-forge.md.bak")
+FORA = ("outro.py", "tests/mutantes/y.json", "tests/test_dir/b.py", "docs/reviewsx/x.md", "docs/indice-forge.md.bak",
+        "docs/devops/run.sh", "docs/reviews/x.py", "docs/security/sub/x.md", "tests/mutantes/x0-y.json")
+
+
+def carregar(nome, caminho):
+    carregador = importlib.machinery.SourceFileLoader(nome, str(caminho))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(nome, carregador))
+    carregador.exec_module(modulo)
+    return modulo
 
 
 class ArquivosDoBrief(Repo):
-    """PR3: com --brief, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e derivados."""
+    """PR3: com --brief selado, o diff tem de caber na linha `arquivos:` do brief, fora testes, mutantes, fragmento, pareceres e
+    derivados. O brief selado fica fora do repositório, em `<fábrica>/docs/briefs/`, com o selo no pedido `x` da mesma fábrica."""
     def setUp(self):
         super().setUp()
-        (self.dir / "brief.md").write_text(BRIEF, encoding="utf-8")
+        fabrica = self.dir.parent / "fabrica"
+        (fabrica / "docs" / "briefs").mkdir(parents=True)
+        (fabrica / "docs" / "pedidos").mkdir()
+        self.brief = fabrica / "docs" / "briefs" / "x-tech-lead-1.md"
+        self.brief.write_text(BRIEF, encoding="utf-8")
+        sha = hashlib.sha256(BRIEF.encode("utf-8")).hexdigest()
+        (fabrica / "docs" / "pedidos" / "x.md").write_text(
+            f"# Pedido x\n\n## Histórico\n- 2026-11-29 10:00: brief selado docs/briefs/x-tech-lead-1.md {sha}\n", encoding="utf-8")
 
     def commitar(self, nomes):
         for nome in nomes:
@@ -273,18 +292,56 @@ class ArquivosDoBrief(Repo):
     def test_tudo_declarado_ou_aceito_cria_o_rascunho(self):
         self.salvar("if x > 9:")
         self.commitar(ACEITOS)
-        r = self.abrir("--brief", "brief.md")
+        r = self.abrir("--brief", str(self.brief))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(len(self.chamadas_do_gh()), 1)
 
     def test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh(self):
         self.salvar("if x > 9:")
         self.commitar(ACEITOS + FORA)
-        r = self.abrir("--brief", "brief.md")
+        r = self.abrir("--brief", str(self.brief))
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         acusados = sorted(ln.split()[1] for ln in r.stdout.splitlines() if ln.startswith("brief: "))
         self.assertEqual(acusados, sorted(FORA))
         self.assertIn("brief: outro.py fora da linha arquivos: do brief", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh(self):
+        """Sonda S1 da revisão de segurança (05c0896): repo do teste com fora.py na base; na branch `git mv fora.py bin/fora.py`, commit, push; `forge-abrir-pr x --corpo corpo.md --titulo 'feat: x' --brief brief.md` (arquivos: lib.py, bin/)"""
+        self.git("switch", "-q", "develop")
+        (self.dir / "fora.py").write_text("x = 1\n", encoding="utf-8")
+        self.git("add", "fora.py")
+        self.git("commit", "-qm", "fora na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+        self.salvar("if x > 9:")
+        (self.dir / "bin").mkdir()
+        self.git("mv", "fora.py", "bin/fora.py")
+        self.git("commit", "-qm", "renomeia")
+        self.git("push", "-q", "origin", "melhoria/x")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("brief: fora.py fora da linha arquivos:", r.stdout)
+        self.assertNotIn("brief: bin/fora.py", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_brief_fora_de_docs_briefs_sai_1_sem_gh(self):
+        (self.dir / "brief.md").write_text("Pedido: x\n\n## Entregar\n- o item (E1)\n- arquivos: *\n", encoding="utf-8")
+        self.salvar("if x > 9:")
+        self.commitar(("outro.py",))
+        r = self.abrir("--brief", "brief.md")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("brief: o brief não está em docs/briefs/", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_brief_mudado_depois_do_selo_sai_1_sem_gh(self):
+        self.brief.write_text(BRIEF.replace("lib.py, bin/", "*"), encoding="utf-8")
+        self.salvar("if x > 9:")
+        self.commitar(("outro.py",))
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("mudou depois do selo", r.stdout)
+        self.assertNotIn("brief: outro.py", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_sem_brief_o_diff_nao_e_conferido(self):
@@ -300,6 +357,16 @@ class ArquivosDoBrief(Repo):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("ou o brief: FileNotFoundError", r.stderr)
         self.assertEqual(self.chamadas_do_gh(), [])
+
+
+class ForaDoBriefDireto(unittest.TestCase):
+    """Sonda S1 do review (05c0896), chamada direto na função: código sob pasta de parecer e spec de outro pedido são faltas."""
+    def test_sonda_s1_do_review(self):
+        fc = carregar("forge_check", RAIZ / "bin" / "forge-check")
+        fora_do_brief = carregar("forge_abrir_pr", FERRAMENTA).fora_do_brief
+        faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048", "docs/devops/run.sh\ndocs/reviews/x.py\ntests/mutantes/v0480-y.json\nbin/z")
+        self.assertEqual(faltas, [f"brief: {n} fora da linha arquivos: do brief"
+                                  for n in ("docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z")])
 
 
 if __name__ == "__main__":

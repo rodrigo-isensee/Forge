@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-abrir-pr-arquivos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N1",
+      "guarda": "a renomeação lista a origem e o destino (--no-renames)",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"--name-only\", \"--no-renames\",",
+      "para": "\"--name-only\",",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_renomeacao_acusa_a_origem_fora_da_linha_sem_gh"
+      ]
+    },
+    {
+      "id": "N2",
+      "guarda": "o brief dado passa pelo selo do pedido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "fc.selo_do_brief(a.brief, brief) if brief is not None else None",
+      "para": "fc.selo_do_brief(a.brief, brief) if False else None",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_brief_fora_de_docs_briefs_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "N3",
+      "guarda": "o brief sem selo é falta, sem conferir o diff contra ele",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if sem_selo:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_brief_mudado_depois_do_selo_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "N4",
+      "guarda": "o parecer .md direto na pasta de parecer não é falta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "|docs/(reviews|qa|security|devops)/[^/]+\\.md",
+      "para": "|docs/(nenhuma)/[^/]+\\.md",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
+      ]
+    },
+    {
+      "id": "N5",
+      "guarda": "o texto do brief só é decodificado quando dado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "brief.decode(\"utf-8\") if a.brief else None",
+      "para": "brief.decode(\"utf-8\") if False else None",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
+      ]
+    },
+    {
+      "id": "N6",
+      "guarda": "o comando só roda como programa, não ao carregar o módulo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_sonda_s1_do_review"
+      ]
+    }
+  ]
+}

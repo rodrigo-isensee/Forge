@@ -16,8 +16,10 @@ sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh rece
 que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
 ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
 do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
-specs `tests/mutantes/<pedido>*.json`, pareceres (`docs/reviews`, `docs/qa`, `docs/security`, `docs/devops`) nem os
-derivados de `GERADORES` (`scripts/gerar-derivados.py`). Reversão: apagar este arquivo.
+specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
+`docs/security` e `docs/devops` nem os derivados de `GERADORES` (`scripts/gerar-derivados.py`). O brief sem selo do pedido
+(`selo_do_brief` do `forge-check`: fora de `docs/briefs/` ou mudado depois do selo) é falta. O diff sai com `--no-renames`
+(a renomeação lista a origem e o destino). Reversão: apagar este arquivo.
 """
 import argparse
 import contextlib
@@ -35,7 +37,6 @@ PEDIDO = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 MODELO = ".github/pull_request_template.md"
 EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
 CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
-PARECERES = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
 
 
 def carregar(nome, caminho):
@@ -77,9 +78,10 @@ def fora_do_brief(fc, texto, ramo, pedido, nomes):
     """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief nem a lista dos sempre aceitos cobrem."""
     declarado = fc.escopo_declarado(texto, ramo)
     derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
-    aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}[^/]*\.json")
+    aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
+                        r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
     return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
-            if not (declarado(n) or aceito.fullmatch(n) or n.startswith(PARECERES) or n in derivados)]
+            if not (declarado(n) or aceito.fullmatch(n) or n in derivados)]
 
 
 def partes(texto):
@@ -132,7 +134,8 @@ def main(argv=None):
     try:
         corpo = Path(a.corpo).read_text(encoding="utf-8") if a.corpo else None
         dadas = ler_secoes(a)
-        brief = Path(a.brief).read_text(encoding="utf-8") if a.brief else None
+        brief = Path(a.brief).read_bytes() if a.brief else None
+        texto_do_brief = brief.decode("utf-8") if a.brief else None
     except (OSError, UnicodeDecodeError) as erro:
         print(f"forge-abrir-pr: não li o corpo {a.corpo or a.secoes} ou o brief: {type(erro).__name__}", file=sys.stderr)
         return 2
@@ -152,8 +155,12 @@ def main(argv=None):
     if cod_mb or cod_ramo or not ramo:
         print(f"forge-abrir-pr: o git não leu a base {a.base}, o merge-base ou a branch atual", file=sys.stderr)
         return 2
-    nomes = fc.git(raiz, "diff", "--name-only", f"{mb}..HEAD")[1]
-    faltas = fora_do_brief(fc, brief, ramo, a.pedido, nomes) if brief is not None else []
+    nomes = fc.git(raiz, "diff", "--name-only", "--no-renames", f"{mb}..HEAD")[1]
+    sem_selo = fc.selo_do_brief(a.brief, brief) if brief is not None else None
+    if sem_selo:
+        faltas = [f"brief: {sem_selo}"]
+    else:
+        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes) if brief is not None else []
     if corpo is None:
         try:
             modelo = (raiz / MODELO).read_text(encoding="utf-8")
@@ -180,4 +187,5 @@ def main(argv=None):
     return 0
 
 
-sys.exit(main())  # só roda como comando (o nome sem .py não se importa): sem a guarda do __main__
+if __name__ == "__main__":  # o teste carrega o módulo para chamar `fora_do_brief` direto
+    sys.exit(main())
