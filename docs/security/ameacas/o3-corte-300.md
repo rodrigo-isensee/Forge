@@ -1,0 +1,66 @@
+# Modelo de ameaças: O3, o corte em até 300 linhas com testes na hora do brief
+
+Pedido v048, etapa E14.251, cartão `O3-CORTE-300-NO-BRIEF` (ordem do dono de 28/11 21:44, item 3: em trava de segurança, a segurança lista antes os ataques). Passo 0 do desenho `docs/engineering/desenho-o3-corte-300.md` (branch `melhoria/v048-desenho-o3`, 4d1487e4; a seção 4 dele pede este modelo, lá com o nome `v048-o3-corte.md`; vale o nome do brief). O O3 é ele mesmo trava: os casos de abuso vêm antes do código do O3.1, O3.2 e O3.3. Linhas conferidas na `develop` 62d6f42f. Revisão estática; a única sonda rodou num repositório descartável em pasta temporária.
+Gatilhos: controles-do-forge.
+
+## 1. Ativos, atores e fronteiras
+- **A1** o selo do brief de código (`brief selar`, `avaliar_brief` em `bin/forge-check:9598`): o O3.1 cobra `- tamanho:` e o O3.3 cobra `- ameacas:`.
+- **A2** a medida real da entrega (`entrega conferir`, `bin/forge-check:11112`): o O3.2 soma as linhas com testes do intervalo do brief.
+- **A3** o modelo de ameaças apontado pelo brief (`docs/security/ameacas/<x>.md`), lido por `ler_registro` (`bin/forge-check:8451`).
+- **A4** a exceção do H1 (`teto: excedido, <n> linhas, <motivo>`, `LINHA_DE_MOTIVO` e `tem_motivo` em `bin/forge_tamanho.py:14` e `:41`).
+
+Atores: (1) quem escreve o brief (o Jarvis), que quer o item no fluxo sem cortar; (2) o agente autor, que quer entregar o item grande sem voltar; (3) um agente guiado por texto injetado no pedido ou no desenho. Ninguém de fora: o efeito é processo (PR grande ou trava sem ataques listados chega ao review), não dado nem segredo.
+
+Fronteiras: **F1** o texto do brief (escrito à mão) × o selo (ferramenta); **F2** a árvore do autor (`.gitattributes`, nomes de arquivo, commits) × a medida do `git diff --numstat`; **F3** o arquivo de ameaças (qualquer cópia com escrita) × a leitura no selo.
+
+## 2. Ameaças e mitigações exigidas
+Severidade pelo efeito: item acima do teto, ou trava sem casos de abuso, passa pelo selo ou pela entrega sem a exceção visível. Nenhuma é crítica (sem dado pessoal nem segredo); o ID `M<n>` é o que o parecer de cada PR cita.
+
+| ID | Ameaça (quem, de onde, o que ganha) | Sev. | Mitigação exigida | PR |
+|---|---|---|---|---|
+| T1 | `- tamanho:` forjado baixo (`10 linhas com testes, 5 de código`) num item de 900 | média | **M1** a medida real do O3.2 manda; a estimativa só abre o selo. A reprovação do O3.2 cita a linha declarada e a medida | O3.2 |
+| T2 | Linha de tamanho ambígua: duas linhas `- tamanho:` (uma baixa), a linha fora do `## Entregar` (no Objetivo ou citada no Ler), dígito Unicode (`٣٠٠`: o `\d` do Python casa e o `int()` aceita), número com sinal ou espaço | média | **M2** só o bloco `## Entregar`; exatamente uma linha; números `[0-9]+` (ou `re.ASCII`); a forma exata `- tamanho: <n> linhas com testes, <c> de código`; fora disso, reprova como linha ausente | O3.1 |
+| T3 | Exceção abusada: `teto: excedido, 99999 linhas, x` libera qualquer total; a linha posta fora do `## Entregar`; a chamada a `tem_motivo` sem o `total` (o padrão `total=0` libera qualquer `<n>`) | média | **M3.1** `tem_motivo(entregar, total)` sempre com o total medido (O3.2) ou declarado (O3.1), e só sobre o texto do `## Entregar`. **M3.2** a reprovação e o aviso de aceite imprimem o `<n>` e o motivo, para o review ver a exceção (o abuso fica visível, não bloqueado: decisão do dono no H1). Recomendado: `<n>` acima de 2× a medida avisa | O3.1, O3.2 |
+| T4 | Diff que o git não lê: `.gitattributes` com `bin/a.py -diff` (ou `binary`) faz o `--numstat` dar `-` e `linhas_de_codigo` não conta o binário (`bin/forge_tamanho.py:22-29`); 400 linhas de código medem 0 (sonda S1). O `--text` não muda o `--numstat`. Ainda: git que falha, intervalo sem ancestral | alta | **M4.1** `-` num arquivo que conta (`e_codigo` ou `e_teste`) reprova (falha fechada: medida impossível), e o `git --attr-source=<árvore vazia>` (git 2.40+) no `--numstat` da medida. **M4.2** `contagens_do_intervalo(..., estrito=True)` que devolve None reprova (como o F5 em `bin/forge-check:1494`). Vale também para o F5 hoje (cartão ao dono do `bin/`) | O3.2 |
+| T5 | Arquivo fora da contagem: código em pasta que `e_codigo` e `e_teste` não veem (`docs/x.py`, executável sem extensão fora de `PASTAS_DE_EXECUTAVEIS`, `tests/config.json` que muda comportamento); código de produção em caminho que casa `TESTE` (`bin/test/impl.py`, `bin/foo_test.py`) sai do teto de 150 de código | média | **M5.1** nas 300, conta todo arquivo com extensão de código fora de `docs/` e `changelog.d/`, mesmo se `e_codigo` e `e_teste` disserem não. **M5.2** a reprovação lista o total fora da contagem quando passar de 300 (o review vê). Nota ao desenho: `e_teste` (`bin/forge-check:1323`) **não** exclui `tests/mutantes/` nem fixtures (só `tests/config.json` e `tests/pesos-d4.json`); "o que `e_teste` já exclui" não vale; a exclusão precisa de lista própria, por prefixo exato | O3.2 |
+| T6 | Intervalo errado: medir `inicio..head` em dois pontos com a `develop` mesclada na branch infla (recusa falsa) ou, com o início movido para um commit do meio, encolhe | média | **M6** o início é o Base-sha selado no brief (nunca um valor do autor) e a conta é `base...head` (merge-base), como `tamanho_na_abertura` (`bin/forge-check:1539`) | O3.2 |
+| T7 | Escapar da cobrança pelo tipo: brief `Tipo: código`, `Codigo` ou com espaço; `Volta-de:` falso; brief de código sem `- arquivos:` | média | **M7** o O3.1 e o O3.3 cobram quando `- arquivos:` traz código ou trava, qualquer que seja o tipo escrito; volta isenta só com `VOLTA_DE` válido (`bin/forge-check:4345`, sha256 do brief anterior); código sem `- arquivos:` reprova | O3.1, O3.3 |
+| T8 | `- arquivos:` que esconde a trava: glob (`hooks/*`, `bin/forge-*`), `./hooks/parecer.py`, `hooks/../hooks/parecer.py`, crase, barra invertida, maiúscula (`Hooks/`), ou a lista declarada só com `docs/` e o trabalho em `hooks/` | alta | **M8.1** cada item normalizado (sem crase, `posixpath.normpath`, `..` e barra invertida reprovam); glob casado contra `catraca.PROTEGIDOS` e os prefixos de `gatilhos_do_diff` (`bin/forge-check:1033`), e glob numa pasta de trava cobra sempre. **M8.2** a `entrega conferir` cobra o modelo de ameaças quando o diff real toca gatilho ou protegido não declarado (mesma `casos_de_abuso`) | O3.3 (M8.2 no O3.2 ou cartão) |
+| T9 | Ameaças vazias: `## 4. Casos de abuso` só com o cabeçalho; `| C1 |` sem células; a linha dentro de bloco de código ou comentário HTML; a linha `| C1 |` em outra seção; modelo de outra demanda (`g2-parecer-status.md` serve a qualquer brief) | alta | **M9.1** `casos_de_abuso(texto)` conta só linhas `| C<n> |` sob o título `## <n>. Casos de abuso`, até o próximo `## `, fora de cerca de código e de `<!-- -->`, com ao menos três células não vazias depois do ID. **M9.2** o modelo cita o cartão ou a etapa do brief (ou um item do `- arquivos:`); sem isso reprova como modelo de outra demanda | O3.3 |
+| T10 | Caminho do modelo burlado: link simbólico, `../`, fora de `docs/security/ameacas/`, arquivo grande ou ilegível, nome com caractere de controle no stderr | média | **M10.1** `ler_registro(raiz, rel, pastas=("docs/security/ameacas",))` e o motivo (`ausente`, `grande`, `ilegível`) reprova; o nome impresso passa por `sem_controle` (`bin/forge_tamanho.py:84`) | O3.3 |
+| T11 | Troca depois do selo: o modelo é esvaziado ou trocado depois do `brief selar` | baixa | Recomendado **M11**: o selo grava o sha256 do modelo lido ao lado do do brief; o parecer de segurança do PR confere | O3.3 |
+
+## 3. Casos de abuso
+Cada linha é um teste que falha sem a guarda; arquivo de teste e PR do desenho. Fixtures em pasta temporária, `python3 -I`, sem rede.
+
+| Caso | Entrada | Caminho | Esperado | Teste que pega |
+|---|---|---|---|---|
+| C1 | brief de código com `- arquivos: bin/x` e sem `- tamanho:` | `brief selar` | rc 1, `tamanho:` na mensagem (T2) | `tests/test_brief_tamanho.py` (O3.1, vermelho na base) |
+| C2 | `- tamanho: 301 linhas com testes, 150 de código`; `300, 151`; `300, 150` | `brief selar` | os dois primeiros reprovam; o terceiro sela (fronteira, T2) | `tests/test_brief_tamanho.py` |
+| C3 | duas linhas `- tamanho:` (10 e 900); a linha só no `## Objetivo`; `- tamanho: ٣٠٠ linhas com testes, ١٠ de código`; `- tamanho: -5 linhas ...` | `brief selar` | reprova nos quatro como linha inválida (M2) | `tests/test_brief_tamanho.py` |
+| C4 | `teto: excedido, 200 linhas, motivo` com tamanho declarado 400; a linha de exceção no `## Objetivo` com 400 | `brief selar` | reprova nos dois (M3.1) | `tests/test_brief_tamanho.py` |
+| C5 | `Tipo: Codigo` (ou `código`) com `- arquivos: bin/x` e sem `- tamanho:`; `Volta-de:` com sha256 que não bate | `brief selar` | reprova nos dois (M7) | `tests/test_brief_tamanho.py` |
+| C6 | `- tamanho: 100 linhas com testes, 50 de código` e a branch com 200 linhas em `bin/a.py` e 101 em `tests/test_a.py` contra o Base-sha | `entrega conferir` | reprova com `corte sugerido:` e a linha declarada (T1, M1) | `tests/test_entrega_tamanho.py` (O3.2, vermelho na base) |
+| C7 | `.gitattributes` com `bin/a.py -diff` e 400 linhas em `bin/a.py`; o mesmo com `binary` | `entrega conferir` | reprova: medida impossível ou 400 contadas (M4.1; sonda S1) | `tests/test_entrega_tamanho.py` |
+| C8 | `git diff --numstat` que falha (Base-sha inexistente no repositório temporário) | `entrega conferir` | reprova, nunca passa calado (M4.2) | `tests/test_entrega_tamanho.py` |
+| C9 | 320 linhas de `.py` em `docs/tool.py`; 200 em `bin/a.py` mais 120 em `bin/test/impl.py`; 900 linhas só em `docs/x.md` | `entrega conferir` | os dois primeiros reprovam (M5.1); o terceiro passa | `tests/test_entrega_tamanho.py` |
+| C10 | 250 linhas em `bin/a.py` e 100 em `tests/mutantes/v048-x.json` | `entrega conferir` | passa: o mutante não conta, por lista própria (M5) | `tests/test_entrega_tamanho.py` |
+| C11 | a `develop` mesclada na branch depois do Base-sha, com 500 linhas da `develop`, e 100 da branch | `entrega conferir` | passa: só o `base...head` da branch conta (M6) | `tests/test_entrega_tamanho.py` |
+| C12 | `teto: excedido, 290 linhas, motivo` no Entregar e 320 medidas; o mesmo com 400 declaradas | `entrega conferir` | reprova o primeiro; o segundo passa e imprime `<n>` e o motivo (M3) | `tests/test_entrega_tamanho.py` |
+| C13 | brief de código com `- arquivos: hooks/parecer.py` e sem `- ameacas:` | `brief selar` | rc 1, `ameacas:` na mensagem | `tests/test_brief_ameacas.py` (O3.3, vermelho na base) |
+| C14 | `- arquivos:` com `hooks/*`; `./hooks/parecer.py`; `hooks/../hooks/parecer.py`; `` `tests/catraca.py` ``; `Hooks\parecer.py` | `brief selar` | cobra `- ameacas:` nos quatro primeiros; o último reprova como caminho inválido (M8.1) | `tests/test_brief_ameacas.py` |
+| C15 | modelo só com `## 3. Casos de abuso` e o cabeçalho da tabela; com `| C1 | | | |`; com `| C1 | ... |` dentro de cerca ```` ``` ```` ou de `<!-- -->`; com a linha `| C1 |` em `## 2.` | `brief selar` | reprova nos quatro (M9.1) | `tests/test_brief_ameacas.py` |
+| C16 | `- ameacas:` apontando um modelo válido de outra demanda, sem o cartão, a etapa nem um item do `- arquivos:` | `brief selar` | reprova como modelo de outra demanda (M9.2) | `tests/test_brief_ameacas.py` |
+| C17 | `- ameacas:` com link simbólico para fora; `docs/security/ameacas/../x.md`; `docs/security/x.md`; arquivo acima de `TETO_DE_REGISTRO`; nome com `\x1b[2J` | `brief selar` | reprova nos cinco; o nome sai com `?` no lugar do controle (M10.1) | `tests/test_brief_ameacas.py` |
+| C18 | `- arquivos: docs/x.md` no brief e o diff real tocando `hooks/parecer.py`, sem `- ameacas:` | `entrega conferir` | reprova pedindo o modelo (M8.2) | `tests/test_entrega_tamanho.py` ou cartão próprio |
+| C19 | `- arquivos:` só de `docs/` e o diff só de `docs/` | `brief selar` e `entrega conferir` | sela e passa sem cobrar tamanho nem ameaças (corpus de legítimo) | `tests/test_brief_tamanho.py`, `tests/test_brief_ameacas.py` |
+
+Mutantes: além dos do desenho (O3.1: 6; O3.2: 4; O3.3: 6), cada mitigação acima ganha um: M2 (`[0-9]` → `\d`; "uma linha" → "a primeira"), M3.1 (`tem_motivo(entregar, total)` → `tem_motivo(brief_inteiro, total)`), M4.1 (`-` em arquivo que conta reprova → ignorado), M5.1 (extensão de código fora de `docs/` conta → removida), M8.1 (`normpath` → removido; glob em pasta de trava → não cobra), M9.1 (fora de cerca → removido; "três células" → "uma"), M9.2 (vínculo com o cartão → removido).
+
+## 4. Sondas
+- S1 · repositório descartável: `.gitattributes` com `bin/a.py -diff` e 400 linhas em `bin/a.py`; `git diff --numstat --no-renames --no-ext-diff --no-textconv HEAD~1 HEAD` (git 2.43) · espera: `400 0 bin/a.py` · obtido: `- - bin/a.py` (com `--text`, o mesmo; com `git --attr-source=4b825dc642cb6eb9a060e54bf8d69288fbee4904`, `400 0`)
+
+## 5. Lacunas e riscos para o dono decidir
+- A exceção do H1 não tem teto de `<n>`: é visível, não bloqueada (T3); apertar é decisão do dono (`R-DECISAO`).
+- T4 vale hoje para o F5 (`tamanho_na_abertura`, `pr`): o mesmo `-diff` zera a conta de código. Cartão ao dono de `bin/` (fora deste passo).
+- `.git/info/attributes` da cópia do autor também vale e o `--attr-source` não o desliga; por isso M4.1 reprova o `-` em vez de só confiar no `--attr-source`.
