@@ -35,5 +35,5 @@ Sem especificação de UX: critérios do brief (saída 0 verde, 1 com vermelhos,
 - Rollup vazio ou sem bateria e catraca segue pendente (test_rollup_vazio_ou_ausente_segue_esperando, test_rollup_sem_os_exigidos_segue_esperando). STALE reprova (test_stale_e_reprovado). Estado desconhecido sai fim=erro e 2 (test_estado_desconhecido_sai_com_erro_2). Nome escapado (test_nome_de_check_com_controle_sai_escapado). Opção --exige (test_exige_troca_os_checks_exigidos).
 - vermelho: base=a27039a7ccf1 head=c759c2488f94 módulos=test_vigiar_ci; 7 provam (asserção), 1 prova (API ausente), 1 sem veredito (test_agregador_em_espera_de_parecer_nao_segura_a_espera: erro na base por depender do helper novo; coberto pelos mutantes M14, M15, M22, M24), 9 herdados passam na base.
 - mutantes: 4 specs com --base a27039a7ccf1430f180c2c14d4feeda271277298: M1 a M25 morreram (M8, M13, M14, M15, M22, M24, M25 por erro do teste declarado, que passa sem o mutante); --cobertura sem condição sem mutante.
-- ci: c759c2488f940e6e7f23ad915d564f22c7f0f9e7 verde (gh pr checks: tudo concluído e verde fora bateria (pareceres), bateria e catraca como o brief manda; 5 partes da suíte, instalação, bateria passos, python e verificações longas passaram).
+- ci: c759c2488f940e6e7f23ad915d564f22c7f0f9e7 verde
 
