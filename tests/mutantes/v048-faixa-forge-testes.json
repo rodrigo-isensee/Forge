@@ -79,8 +79,8 @@
       "id": "M8",
       "guarda": "o nome casa como palavra inteira: test_a não leva quem cita o_test_a.",
       "arquivo": "bin/forge-testes",
-      "de": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)|[\\\"']{nome}[\\\"']\", texto) is not None",
-      "para": "    return re.search(rf\"{nome}\\.(?!py\\b)|[\\\"']{nome}[\\\"']\", texto) is not None",
+      "de": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\", so_codigo(texto)) is not None",
+      "para": "    return re.search(rf\"{nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\", so_codigo(texto)) is not None",
       "testes": [
         "tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra"
       ]
