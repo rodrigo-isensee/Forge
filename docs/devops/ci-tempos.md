@@ -22,4 +22,4 @@ e o teto pulam os passos; o job de pulados roda os testes que leem docs. Check e
 Rótulo e descrição do PR já não disparam o ci.yml (só a catraca). Falha fechada: qualquer dúvida roda a suíte inteira.
 
 ## DEPOIS
-(a medir num envio só de parecer, depois do PR.)
+Envio só de parecer (este arquivo, docs/devops, sobre o head 3c0992b5 com a suíte verde); números do run em seguida.
