@@ -439,9 +439,10 @@ def modulos_do_teste(caminho, raiz=Path(".")):
 
 def cita_o_nome(modulo, texto):
     """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto ou entre
-    aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa)."""
+    aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa). O test_x.py fica com o
+    citam_o_caminho."""
     nome = re.escape(modulo)
-    return re.search(rf"(?<!\w){nome}\.|[\"']{nome}[\"']", texto) is not None
+    return re.search(rf"(?<!\w){nome}\.(?!py\b)|[\"']{nome}[\"']", texto) is not None
 
 
 def importados(texto):

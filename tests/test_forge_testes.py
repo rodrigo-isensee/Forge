@@ -56,7 +56,7 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
     def test_quem_roda_o_modulo_pelo_nome_entra(self):  # A2 do review: test_fechar_tmp roda "test_fechar_pr_numero.X"
         raiz = self.brinquedo({"tests/test_a.py": "x = 1\n", "tests/test_h.py": 'LACOS = ("test_a.Classe.test_m",)\n',
                                "tests/test_i.py": "NOMES = ['test_a']\n", "tests/test_j.py": 'R = "tests.test_a.C"\n',
-                               "tests/test_k.py": 'Y = "test_ab.C", "o_test_a.C", "test_a_b"\n',
+                               "tests/test_k.py": 'Y = "test_ab.C", "o_test_a.C", "test_a_b", "test_a.py"\n',
                                "tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz),
                          ("dirigido", ["test_a", "test_h", "test_i", "test_j"]))
