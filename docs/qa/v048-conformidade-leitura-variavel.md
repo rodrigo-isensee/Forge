@@ -48,7 +48,7 @@ Reproduzi o A1 do parecer de segurança: `leitura_com_variavel` devolve True par
 - A1 (bloqueante) hooks/conformidade.py:1059 · `VARIAVEL_LIDA` aceita `$_` e `$IFS` e a checagem de opção olha só a palavra crua; `HEAD$IFS--output=F` e `echo -- --output=F && git log $_` liberam (True) e gravam ou executam; sem teste (reproduzido; igual ao A1 da segurança)
 
 - A2 (bloqueante) hooks/conformidade.py:1059 · sem lista positiva de nomes nem aspas obrigatórias, o conjunto de variáveis especiais é aberto; também saem True `cat <<$X`, `cat $F<$G` e `cat ~/.ssh/$F` (heredoc, redirecionamento de entrada e caminho sensível com variável); recusar `<` e heredoc com variável e fixar os nomes
-- A3 (recomendado) tests/mutantes/v048-conformidade-leitura-variavel.json · sem mutante para origem do valor (`$_`, `IFS`) na volta; M2 morre por erro, não por asserção
+- A3 (recomendado) tests/mutantes/v048-conformidade-leitura-variavel.json:1 · sem mutante para origem do valor (`$_`, `IFS`) na volta; M2 morre por erro, não por asserção
 
 ## Na volta
 Fixtures `-bloqueia` das sondas de A1 e A2 e o mesmo caso no teste unitário; vermelho (forge-testes não fechou nesta rodada); `forge-mutante --base 9890a396870f23a79e91978267713a38d5e3f0cf` com mutante para a nova guarda. Testes afetados locais (`test_hooks`, `test_hooks_volta_corpus`) não terminaram com a máquina carregada; valem o CI do head (suíte verde). Vermelho manual: base do hook com os testes do head, as fixtures do item dão 5 falhas e o teste unitário dá `AttributeError: ... leitura_com_variavel`; no head, `Ran 2 tests ... OK`.
