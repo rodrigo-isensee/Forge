@@ -3,41 +3,40 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-time-parado
-commit: ce20bff602a67168408c3ed28a0db8b0ae63c684
+commit: 70eb121b0dd5684ab387044f7c999f360a5dcbf2
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR #1024, HOOK-TIME-PARADO-DESATUALIZADO, 1ª rodada)
+# Review de segurança: v048 (PR #1024, HOOK-TIME-PARADO-DESATUALIZADO, volta 1)
 
-E14.471. Revisado o diff `1e2ac3450..ce20bff60` (hooks/vigia.py, tests/test_hook_vigia.py, tests/mutantes/v048-vigia-time-parado.json, changelog.d). Revisor, não autor.
+E14.552. Revisor, não autor. Delta lido por `forge-check parecer delta` (`ce20bff60..70eb121b0`): no domínio só `hooks/vigia.py`; fora dele, `tests/test_hook_vigia.py`, os dois JSON de mutantes e o changelog (lidos para conferir S1 a S4). 50c962b e 70eb121 se anulam (sem efeito líquido, conferido no diff).
 
-- ci: ce20bff602a67168408c3ed28a0db8b0ae63c684 verde
+- ci: 70eb121b0dd5684ab387044f7c999f360a5dcbf2 verde
 
-## Gatilhos
-Gatilhos: hook protegido (hooks/vigia.py), controle que analisa entrada livre (texto do quadro decide calar parte do aviso).
+Gatilhos: hook protegido (hooks/vigia.py), controle que analisa entrada livre (o texto do quadro cala parte do aviso).
 
 ## Resumo
-O que está certo: o hook continua sem rede e sem processo (só `ler_quadro`, que abre com `O_NOFOLLOW|O_NONBLOCK`, recusa o não regular e corta em 4 MiB); o quadro só filtra a lista em disco (nenhum texto do quadro vai ao `reason`, só os `#n` inteiros que já estavam em `prs-abertos.json`); sem quadro, nada sai (M4); `_NUMERO_DO_PR` e o `split` são lineares (4 MiB hostis em 0,13 s). M1 a M4 matam o que dizem.
+Os dois bloqueantes da 1ª rodada estão resolvidos: A1 corrigido (a marca dispensa só o último `#n` antes dela, `entregue pelo`/`resolvido pelo` só o logo depois; hooks/vigia.py:714 e 732; testes em tests/test_hook_vigia.py:112 e 127); A2 corrigido (fronteira de palavra e `não` imediatamente antes, hooks/vigia.py:709; testes :117 e :122). S1 a S4 dão agora {988}, {1011}, vazio, vazio. O hook segue sem rede e sem processo; nenhum texto do quadro chega ao `reason`; o quadro é lido uma vez por Stop (hooks/vigia.py:782). O quadro ilegível com agente rodando calar o aviso inteiro é o comportamento declarado no brief (dúvida não bloqueia): aceito.
 
-O que reprova: o requisito do brief ("um texto no quadro não cala o aviso de um PR além do que as marcas dizem") não vale. A marca é casada por substring no trecho inteiro e dispensa todo `#n` do trecho, não o PR a que a marca se refere. Assim calam o PR do qual o outro depende e o PR que o quadro diz explicitamente não mesclado. Provado por sonda; os casos de teste do PR não cobrem trecho com dois PRs nem negação.
+O que reprova: a nova varredura é quadrática no tamanho do trecho. Para cada marca, `_NUMERO_DO_PR.findall(trecho, 0, marca.start())` relê o trecho desde o início; um trecho longo, sem `|`, `;` nem `·`, com muitas marcas, estoura o timeout de 10 s do hook (hooks/hooks.json) muito abaixo do LIMITE_QUADRO de 4 MiB, que a 1ª rodada tinha conferido em 0,13 s. O orçamento de tempo é dimensão da matriz do analisador e regrediu neste delta.
 
 ## Achados
-- A1 (bloqueante) hooks/vigia.py:713 · a marca do trecho dispensa todos os #n dele: "#988 espera o conserto do #1011" e "revisar #1011 depois do #988" calam também o PR esperado (#1011), que é justamente o que precisa de agente; a marca vale só para o PR a que se refere
-- A2 (bloqueante) hooks/vigia.py:712 · marca casada por substring, sem fronteira de palavra nem negação: "#1011 ainda não mesclado", "resultado esperado" e "(inesperado)" dispensam o PR; o quadro afirma o contrário da marca e o aviso cala
+- A3 (bloqueante) hooks/vigia.py:732 · varredura quadrática: cada marca relê o trecho desde o início (findall de 0 a marca.start()); uma linha de 400 KB com "#1 espera " repetido leva 70 s e uma de 100 KB, 4,3 s, contra o timeout de 10 s do Stop; o vigia morre por tempo e o aviso some
+- A4 (recomendado) hooks/vigia.py:709 · a negação só vale com "não " colado à marca: "#1011 não foi mesclado", "#1011 nunca mesclado" e "#1011 não-mesclado" ainda dispensam o PR; aceitar até duas palavras entre não/nunca e a marca, e o hífen como separador
 
 ## Sondas
-- S1 · prs_dispensados("| X | #988 espera o conserto do #1011 |") · espera: {988} · obtido: [988, 1011]
-- S2 · prs_dispensados("| X | revisar #1011 depois do #988 |") · espera: {1011} · obtido: [988, 1011]
-- S3 · prs_dispensados("| X | #1011 ainda não mesclado |") · espera: vazio · obtido: [1011]
-- S4 · prs_dispensados("| X | #1011 resultado esperado: verde |") · espera: vazio · obtido: [1011]
+- S5 · prs_dispensados("| " + "#1 espera " * 40000 + "|") (400 KB, uma linha) · espera: menos de 1 s (a 1ª rodada mediu 4 MiB em 0,13 s) · obtido: 70,48 s
+- S6 · prs_dispensados("| " + "#1 espera " * 10000 + "|") (100 KB, uma linha) · espera: menos de 1 s · obtido: 4,33 s
 
 ## Detalhe dos achados
-**A1.** Evidência: hooks/vigia.py:712-713 (`dispensados.update(... _NUMERO_DO_PR.findall(trecho))`). Caminho: quem escreve o quadro (Jarvis, qualquer agente que move cartão) anota a dependência na forma natural "#A espera o #B"; o vigia passa a calar #B, o PR que destrava o outro, e o time fica parado sem aviso (supressão do alarme, falha aberta do controle). Não exige má-fé: é a escrita comum do quadro. Severidade: média (controle de disponibilidade do time; sem dado nem segredo). Correção mínima: amarrar o número à marca. Marcas que olham para trás (`depende de`, `espera`, `aguardando o dono`, `depois do`, `decisão do dono`, `bloqueado`, `pergunta ao dono`, `não sela`, `mesclado`, `mesclou`) dispensam só o `#n` mais próximo antes delas, sem outro `#` no meio; marcas que olham para frente (`entregue pelo`, `resolvido pelo`) dispensam só o `#n` logo depois. Os casos do teste atual (#988, #1002, #1003, #1011) continuam passando com essa regra; somar ao teste S1 e S2 como casos de abuso, cada um com o seu mutante. Esforço: P. Dono: forge:tech-lead (E14.445).
+**A1, A2 (1ª rodada):** corrigidos, evidência no resumo.
 
-**A2.** Evidência: hooks/vigia.py:702 e 712 (`marca in _normal(trecho)`). Caminho: o mesmo escritor do quadro anota "#n ainda não mesclado" ou "resultado esperado" e o vigia cala #n. Severidade: média. Correção mínima: casar as marcas com fronteira de palavra (`\b` em volta da marca, como expressão compilada) e não dispensar quando `mesclado`/`mesclou` vierem precedidos de `não` (ou de `ainda não`); somar S3 e S4 ao teste com mutante. A mesma substring já existe em `depende_do_dono` (hooks/vigia.py:636), fora deste diff: não entra neste parecer como bloqueante; vira cartão. Esforço: P. Dono: forge:tech-lead (E14.445).
+**A3.** Evidência: hooks/vigia.py:731-732. Caminho: quem escreve o quadro (Jarvis, agente que move cartão, ou texto colado de fora numa célula) grava uma linha longa sem separador com muitas marcas; em todo Stop do Jarvis o vigia passa do timeout de 10 s e é morto: o aviso de time parado e o de agente preso somem, e cada turno atrasa 10 s. Severidade: média (supressão do alarme, sem dado nem segredo). Correção mínima: uma passada linear por trecho, com uma expressão que case `#(\d{1,7})\b` ou a marca e guarde o último número visto; ao casar a marca, dispensar esse número. Somar S5 ao teste como caso de abuso com orçamento (por exemplo, 4 MiB numa linha em menos de 1 s) e mutante. Esforço: P. Dono: forge:tech-lead.
 
-Dimensões da família (analisador) conferidas nesta rodada: posição do número em relação à marca (antes, depois, dois números), negação, palavra que contém a marca, separadores (`|`, `;`, `·`, quebra), coluna do quadro (todas contam, inclusive `Pronto`; aceito, pois "entregue pelo" fica lá), quadro ausente, link, não regular, tamanho (4 MiB). As duas primeiras são as reprovadas.
+**A4.** Evidência: hooks/vigia.py:709 e 714 (lookbehind fixo `(?<!\bnão )`). Caminho: o quadro anota a negação numa forma comum e o vigia cala o PR não mesclado. Fica `recomendado`: a correção mínima de A2 pedia `não`/`ainda não` antes da marca, e isso foi cumprido. Esforço: P. Dono: forge:tech-lead.
+
+Dimensões conferidas nesta volta: posição do número (antes, depois, dois antes, nenhum), negação (colada, com palavra no meio, com hífen, com espaço duro, com til combinante), palavra que contém a marca, separadores, colunas encerradas (`Pronto`, `Fechado sem entrega`; `entregue pelo` segue valendo nelas, como aceito na 1ª rodada), título de coluna diferente do modelo (`templates/projeto/KANBAN.md`), quadro ausente e ilegível, tamanho e tempo. Reprovada só a de tempo.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, sondas locais na função com a biblioteca padrão, `tests.test_hook_vigia` local (4 testes, OK); CI do head conferido por `gh pr checks` e pelo `headSha` da run 46286488929. Não rodei varredura de segredos: o diff não toca configuração nem credencial.
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, leitura do diff, sondas locais na função (biblioteca padrão, `python3 -I`), `tests.test_hook_vigia` local (10 testes, OK); CI do Revisar-sha conferido por `gh run list --commit` (CI, Catraca e Obsoletas com sucesso). Sem varredura de segredos: o delta não toca configuração nem credencial.
