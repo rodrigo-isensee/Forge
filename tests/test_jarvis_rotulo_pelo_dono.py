@@ -32,9 +32,10 @@ class RenovacaoDoRotuloPeloDono(unittest.TestCase):
         self.assertNotIn("o hook `conformidade` confere a conta", linha)
         self.assertIn("a barreira é a decisão que cita o head, não o hook", linha)
 
-    def test_jarvis_cita_a_condicao_na_triagem(self):
-        texto = (RAIZ / "agents" / "jarvis.md").read_text(encoding="utf-8")
-        self.assertIn("rótulo com aval do dono no head", texto)
+    def test_skill_aponta_a_condicao(self):
+        # o núcleo do Jarvis não cabe a condição (teto de frase e de caracteres, diretriz 25): a skill que ele lê aponta o detalhe
+        texto = (RAIZ / "skills" / "briefs-e-conferencia" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("PR e rótulo: `conferencia-da-entrega.md` nesta skill", texto)
 
 
 if __name__ == "__main__":
