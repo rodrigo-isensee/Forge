@@ -136,5 +136,36 @@ class TravaDeVinteMinutos(unittest.TestCase):
         self.assertIn("toolu_9", trava)
 
 
+class VigiaDePrazo(unittest.TestCase):
+    """O7-VIGIA-PRAZO (ordem do dono de 28/11: o semáforo espera e nunca falha): o prazo do vigia vencido no PreToolUse
+    admite com aviso (código 0), como o teto do PR3; fora do PreToolUse segue o `_comum` (libera, sem aviso)."""
+
+    def rodar(self, evento):
+        import tempfile
+        caminho = RAIZ / "tests/hooks/pesado/vigia-prazo-admite.json"
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        dados["entrada"]["hook_event_name"] = evento
+        raiz, entrada = Fixture(caminho, dados).montar(Path(tempfile.mkdtemp(prefix="forge-pesado-vigia-")), os.getpid())
+        self.raiz = raiz
+        r = subprocess.run(lancador("pesado", forcar=dados["forcar"]), input=json.dumps(entrada), cwd=raiz,
+                           env=ambiente_limpo(), capture_output=True, text=True, timeout=60)
+        return r, "".join(f.read_text(encoding="utf-8") for f in raiz.rglob("erros.log"))
+
+    def test_prazo_vencido_no_pre_uso_admite_com_aviso(self):
+        """Vermelho na base: código 2, `R-TETO: o hook não decidiu`."""
+        r, erros = self.rodar("PreToolUse")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stderr.startswith("R-TETO: aviso: o hook não decidiu em "), r.stderr)
+        self.assertIn("roda sem a vez", r.stderr)
+        self.assertEqual(r.stdout, json.dumps({"systemMessage": r.stderr.rstrip("\n")}, ensure_ascii=False) + "\n")
+        self.assertIn("prazo de", erros)
+        self.assertEqual(list(self.raiz.rglob("recusas.log")), [], "o prazo vencido não é recusa")
+
+    def test_prazo_vencido_depois_da_ferramenta_libera_sem_aviso(self):
+        r, erros = self.rodar("PostToolUseFailure")
+        self.assertEqual((r.returncode, r.stderr, r.stdout), (0, "", ""))
+        self.assertIn("prazo de", erros)
+
+
 if __name__ == "__main__":
     unittest.main()

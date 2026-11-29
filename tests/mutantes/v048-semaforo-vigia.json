@@ -1,0 +1,36 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "O7-VIGIA-PRAZO: o prazo vencido fora do PreToolUse sobe ao _comum (libera sem aviso)",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if hook.entrada.get(\"hook_event_name\") != \"PreToolUse\":",
+      "para": "        if hook.entrada.get(\"hook_event_name\") == \"PreToolUse\":",
+      "testes": [
+        "tests.test_pesado_fila.VigiaDePrazo.test_prazo_vencido_depois_da_ferramenta_libera_sem_aviso"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "O7-VIGIA-PRAZO: o prazo vencido no PreToolUse admite com aviso, nao recusa",
+      "arquivo": "hooks/pesado.py",
+      "de": "    except PrazoVencido:\n        if hook.entrada",
+      "para": "    except ValueError:\n        if hook.entrada",
+      "testes": [
+        "tests.test_pesado_fila.VigiaDePrazo.test_prazo_vencido_no_pre_uso_admite_com_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "O7-VIGIA-PRAZO: o prazo vencido admitido segue no erros.log",
+      "arquivo": "hooks/pesado.py",
+      "de": "        registrar_sob_vigia(hook, Aviso(f\"prazo de",
+      "para": "        0 and registrar_sob_vigia(hook, Aviso(f\"prazo de",
+      "testes": [
+        "tests.test_pesado_fila.VigiaDePrazo.test_prazo_vencido_no_pre_uso_admite_com_aviso"
+      ]
+    }
+  ]
+}

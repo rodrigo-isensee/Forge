@@ -22,6 +22,7 @@ import fcntl
 import json
 import os
 import re
+import signal
 import stat
 import subprocess
 import sys
@@ -29,8 +30,8 @@ import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras, mensagem,
-                    sem_atribuicoes, separar_lancadores)
+from _comum import (Aviso, PrazoVencido, bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras,
+                    mensagem, registrar_sob_vigia, sem_atribuicoes, separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
 EVENTOS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
@@ -503,8 +504,22 @@ def esperar_a_vez(hook, raiz, arquivo, comando, uso):
 
 
 # VIGIA-AGENTES-PESADO (decisão do dono, 24/11): a espera na fila (ESPERA_S) mais a folga da decisão, abaixo do timeout de
-# 300 s do PreToolUse no hooks.json; vencido, o vigia do `_comum` recusa (R-TETO), em vez de o timeout liberar a tarefa.
+# 300 s do PreToolUse no hooks.json. O7-VIGIA-PRAZO (ordem do dono de 28/11): vencido no PreToolUse, admite com aviso
+# (`principal_no_prazo`), como o teto; fora dele, o `_comum` libera, como antes.
 PRAZO_DO_HOOK_S = ESPERA_S + 50
 
+
+def principal_no_prazo(hook):
+    """O `principal` sob o vigia: o prazo vencido no PreToolUse fica no erros.log e admite com aviso (código 0), sem
+    recusar; nos outros eventos sobe ao `_comum` (`prazo_vencido`), que registra e libera."""
+    try:
+        principal(hook)
+    except PrazoVencido:
+        if hook.entrada.get("hook_event_name") != "PreToolUse":
+            raise
+        registrar_sob_vigia(hook, Aviso(f"prazo de {hook.prazo_s:g} s da decisão vencido"), getattr(signal, "setitimer", None))
+        admitir_com_aviso(f"o hook não decidiu em {hook.prazo_s:g} s; roda sem a vez (o semáforo nunca recusa).")
+
+
 if __name__ == "__main__":
-    executar("pesado", principal, clone_do_forge=True, regra_do_prazo="R-TETO", prazo_do_hook=PRAZO_DO_HOOK_S)
+    executar("pesado", principal_no_prazo, regra_do_prazo="R-TETO", prazo_do_hook=PRAZO_DO_HOOK_S)

@@ -1,5 +1,5 @@
 {
-  "descricao": "VIGIA-AGENTES-PESADO (E172.3): no clone do Forge (sem .forge/versao), o prazo vencido da suíte também recusa com R-TETO: a sessão vigiada conta o clone.",
+  "descricao": "VIGIA-AGENTES-PESADO (E172.3) e O7-VIGIA-PRAZO: no clone do Forge (sem .forge/versao), o prazo vencido da suíte também admite com aviso: o semáforo nunca recusa.",
   "forge": false,
   "arquivos": {
     ".claude-plugin/plugin.json": "{\"name\": \"forge\"}\n"
@@ -17,8 +17,8 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "R-TETO: o hook não decidiu",
+    "codigo": 0,
+    "aviso": "o hook não decidiu",
     "erros_log": "prazo de"
   }
 }
