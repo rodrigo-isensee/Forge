@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ci-sem-repetir
-commit: 3c0992b518c983e0fbd7058b1f60a35f18b0ae13
+commit: 4f0860d7cde7e53f5e601f0ff3bbe12f5947c31f
 parecer: reprovado
 escopo: incremental
 bugs_criticos: 0
@@ -77,3 +77,31 @@ Mutação, em série: spec 1 (`bin/forge-mutante tests/mutantes/v048-ci-sem-repe
 
 ## DEPOIS medido contra o run 46291091410 (73af0ffc, ANTES=3c0992b5)
 Conferido por `gh run view` e `gh api`, e confere: duração 9,7 min (17:42:24 a 17:52:06); artefato `base-6cf0da50...-1` gravado e não expirado; os passos de teste das 5 partes `skipped` (reaproveito real) e o job de pulados rodou "Testes que leem docs (suíte reaproveitada...)"; partes de 6, 6, 7, 8 e 8 s; teto 22 s; árvore 11 s, passos 20 s, soma ~1 min; fila das 5 partes de 33 a 241 s; o ANTES (5,2 a 7,9 min) bate com a seção ANTES. Imprecisão menor: o texto diz que os 6 jobs da suíte esperaram de 33 a 241 s, mas o teto esperou 23 s; só as 5 partes vão de 33 a 241 s. O doc já traz a ressalva n = 1.
+
+# Volta 2 (E14.503): delta do 3c0992b5 até 4f0860d7 (Revisar-sha)
+- ci: 4f0860d7cde7e53f5e601f0ff3bbe12f5947c31f em curso (partes 1 a 5 do 3.12 e bateria 3.14 pendentes na leitura; sem verde)
+
+Reprovado: a spec 1 de mutantes ficou velha com o `ci.yml` novo e as duas specs juntas saem rc 1. O A2 da volta 1 (ids repetidos) está corrigido: rodam juntas, M15 a M27 na spec 2. Os dois testes novos e o laço estão certos no comportamento.
+
+## Achados
+- A3 (bloqueante) tests/mutantes/v048-ci-sem-repetir.json:1 · M8: o `de` ` || grep -rqF -- "$f" tests/; then` aparece 0 vezes no ci.yml novo (agora segue ` || grep ... "${f##*/}"`); sai `inválido` e a guarda de citado em tests/ fica sem mutante. Reescreva o trecho.
+- A4 (bloqueante) tests/mutantes/v048-ci-sem-repetir.json:1 · M5 sobrevive: sem o `git cat-file`, o `git diff` do commit ausente falha e a falha fechada do A5 cobre; é equivalente e precisa do campo `equivalente` com a justificativa (ou sai da spec).
+- A5 (bloqueante) tests/mutantes/v048-ci-sem-repetir-2.json:1 · as guardas novas do ci.yml:280-283 (`|| so_parecer=false`, `[ "$so_parecer" = true ] || break`, grep pelo nome `${f##*/}`) não têm mutante; é um por linha de guarda mudada. Declare as que valem (Q2 mata) e as equivalentes com justificativa (Q1, Q3, Q4).
+
+## Delta → teste → resultado
+| Mudança | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| A1 citado em tests/ só pelo nome do arquivo | test_arquivo_citado_so_pelo_nome_roda_a_suite | caminho montado por partes | passou; troca Q2 (sem o grep pelo nome) morre |
+| A5 git diff que falha deixa so_parecer falso | test_git_diff_que_falha_deixa_a_prova_falsa | ANTES ausente, HEAD_SHA inexistente | passou; Q3 e Q4 sobrevivem (abaixo) |
+| A2 spec 2 em M15 a M27 | forge-mutante com as duas specs | id único no conjunto | roda; M8 inválido, M5 sobrevive |
+| doc de tempos 22 s para 23 s | n/a | n/a | confere com a leitura da volta 1 (o teto esperou 23 s) |
+
+## Vermelho e mutação
+`bin/forge-testes --vermelho origin/develop --modulos tests.test_ci_workflow`: `vermelho: base=6cf0da5065a7 head=4f0860d7cde7`; os 10 testes de ReaproveitaSoDeEnvioSoDeParecer saem `H=ok · B=erro · prova (API ausente)`, os dois novos entre eles; contagem: prova (API ausente)=10. `python3 -m unittest tests.test_ambiente_git.LeituraEstatica tests.test_ci_workflow`: 21 testes OK.
+
+`bin/forge-mutante` das duas specs, `--processos 2` (rev=4f0860d7cde7): rc 1. M1-M4, M6, M7, M9-M14 e M15-M27 morreram; M5 sobreviveu; M8 inválido.
+
+Trocas minhas, em spec fora do repositório, sobre as linhas novas (rc 1): Q2 (sem o grep pelo nome) morreu; Q1 (sem o grep pelo caminho inteiro) sobreviveu, equivalente, pois o nome está contido no caminho; Q3 (sem `|| so_parecer=false`) e Q4 (sem o `break`) sobreviveram: com `<<< "$lista"` a lista vazia vira uma linha vazia que reprova a regex, então a falha fechada do A5 é redundante com o here-string e o teste novo não a distingue. Defesa em profundidade, não bloqueio por si; declare como equivalentes com a justificativa.
+
+## Revalidação
+Corrigidos A3 a A5, reteste: `bin/forge-mutante` das duas specs juntas (rc 0, todos mortos ou equivalentes declarados) e o CI do head verde.
