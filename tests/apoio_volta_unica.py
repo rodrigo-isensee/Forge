@@ -233,8 +233,11 @@ if _pasta:
 # medido sobre a develop em 62d6f42f; a volta 1 tira o laço por chave, que somava no CI os 4 `filter.lfs.*` da config do
 # sistema do runner; total sobre 5897219: +20092 passos, 0,341%). Decisão do time, abaixo de 0,5% no total; prova em
 # tests/provas/v0479-corpus-custo.md, "SEG-GIT-NEUTRO-UNICO".
+# MERGE-SO-MERGE-COMMIT-NA-DEVELOP (v048 E14.306, a leitura do método do `gh pr merge` no hook `parecer`): 6090571 ->
+# 6092831 (+2260, medido sobre a develop em 31ddb406; total sobre 5897219: +22352 passos, 0,379%). Decisão do time,
+# abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "MERGE-SO-MERGE-COMMIT-NA-DEVELOP".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6090571}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6092831}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
