@@ -208,9 +208,46 @@ class Tetos(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", assunto)
 
-    def tetos(self, *args):
-        return subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-ritmo"), "tetos", *args], cwd=self.dir, env=self.env,
+    def tetos(self, *args, cwd=None):
+        return subprocess.run([sys.executable, "-I", str(RAIZ / "bin/forge-ritmo"), "tetos", *args], cwd=cwd or self.dir, env=self.env,
                               capture_output=True, text=True, timeout=60)
+
+    def sobe_no_ramo_e_mescla(self, corpo_do_merge):
+        self.git("switch", "-q", "-c", "ramo")
+        self.salvar("feat: sobe no ramo", {CONFIG: {"limite_linhas": {"agente": 300, "skill": 133}}})
+        self.git("switch", "-q", "develop")
+        self.salvar("docs: outro", {"leia.md": "x"})
+        self.git("merge", "-q", "--no-ff", "ramo", "-m", "Merge pull request #1 from x/ramo", "-m", corpo_do_merge)
+
+    def test_rodado_de_subpasta_acha_o_teto_que_subiu(self):
+        self.salvar("feat: mais espaço", {CONFIG: {"limite_linhas": {"agente": 200, "skill": 133}}, "sub/leia.md": "x"})
+        r = self.tetos("--desde", "HEAD~1", cwd=self.dir / "sub")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("limite_linhas.agente 110->200", r.stdout)
+
+    def test_afrouxa_regra_no_corpo_do_merge_que_trouxe_o_commit_e_motivo(self):
+        self.sobe_no_ramo_e_mescla("feat: sobe [afrouxa-regra: decisão do dono]")
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("110->300", r.stdout)
+        self.assertIn("motivo=afrouxa-regra · feat: sobe no ramo", r.stdout)
+
+    def test_merge_sem_afrouxa_regra_segue_sem_motivo(self):
+        self.sobe_no_ramo_e_mescla("feat: sobe")
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("sem-motivo · feat: sobe no ramo", r.stdout)
+
+    def test_merge_posterior_nao_da_motivo_a_commit_da_linha_principal(self):
+        self.salvar("feat: sobe direto", {CONFIG: {"limite_linhas": {"agente": 300, "skill": 133}}})
+        self.git("switch", "-q", "-c", "outro")
+        self.salvar("docs: alheio", {"leia.md": "x"})
+        self.git("switch", "-q", "develop")
+        self.salvar("docs: mais", {"mais.md": "x"})
+        self.git("merge", "-q", "--no-ff", "outro", "-m", "Merge pull request #2", "-m", "chore: x [afrouxa-regra: outro caso]")
+        r = self.tetos("--desde", "retro")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("sem-motivo · feat: sobe direto", r.stdout)
 
     def test_limite_que_sobe_sem_motivo_sai_1_com_o_commit(self):
         self.salvar("feat: mais espaço", {CONFIG: {"limite_linhas": {"agente": 120, "skill": 133}}})

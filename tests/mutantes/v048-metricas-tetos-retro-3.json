@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-metricas-tetos-retro-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "A1: o caminho do git log parte da raiz, não da pasta atual",
+      "arquivo": "bin/forge-ritmo",
+      "de": "\"--\", f\":/{caminho}\")",
+      "para": "\"--\", caminho)",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_rodado_de_subpasta_acha_o_teto_que_subiu"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "A2: merge posterior não dá motivo a commit da linha principal",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if not merges or git(\"merge-base\"",
+      "para": "if not merges or False and git(\"merge-base\"",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_merge_posterior_nao_da_motivo_a_commit_da_linha_principal"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "A2: sem merge, sem mensagem de merge",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if not merges or git(",
+      "para": "if git(",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_sem_motivo_sai_1_com_o_commit"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "A2: afrouxa-regra no corpo do merge é motivo",
+      "arquivo": "bin/forge-ritmo",
+      "de": "or MARCA_DE_MOTIVO in mensagem_do_merge(sha).lower()",
+      "para": "or False",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_afrouxa_regra_no_corpo_do_merge_que_trouxe_o_commit_e_motivo"
+      ]
+    }
+  ]
+}

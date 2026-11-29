@@ -7,7 +7,8 @@ Uso: forge ritmo            mostra o ritmo de agora e as opções
 O hook `agentes` lê o valor (econômico: um agente por vez). Tarefa pesada segue uma por vez em qualquer ritmo.
 Saída: 0 feito, 1 fora de um projeto do Forge ou config.json ilegível (nada gravado), 2 valor desconhecido.
 `tetos`: só leitura; 0 sem teto subido sem motivo, 1 com algum (`sem-motivo`: abra cartão com o caso), 2 uso ou ref inválida.
-Motivo registrado = `afrouxa-regra` no assunto do commit que subiu o teto (o destaque que o CLAUDE.md pede no título do PR).
+Motivo registrado = `afrouxa-regra` no assunto do commit que subiu o teto ou na mensagem do merge que o trouxe à linha
+principal (com merge commit, ADR 0012, o título do PR fica no corpo do merge). Roda de qualquer pasta do repositório.
 """
 import json
 import os
@@ -95,6 +96,14 @@ def afrouxados(antes, depois):
     return [(k, v, depois.get(k)) for k, v in sorted(antes.items()) if k not in depois or depois[k] > v]
 
 
+def mensagem_do_merge(sha):
+    """A mensagem do merge da linha principal que trouxe `sha` a HEAD; "" se `sha` já está na linha principal."""
+    merges = git("rev-list", "--first-parent", "--merges", "--ancestry-path", f"{sha}..HEAD").stdout.split()
+    if not merges or git("merge-base", "--is-ancestor", sha, f"{merges[-1]}^1").returncode == 0:
+        return ""
+    return git("log", "-1", "--format=%B", merges[-1]).stdout
+
+
 def cmd_tetos(args):
     if len(args) != 2 or args[0] != "--desde" or args[1].startswith("-"):
         falhar(2, "uso: forge ritmo tetos --desde <ref>")
@@ -102,11 +111,11 @@ def cmd_tetos(args):
         falhar(2, f"ref inválida: {args[1]}")
     subiram = sem_motivo = 0
     for caminho in FONTES_DE_TETOS:
-        commits = git("log", "--reverse", "--no-merges", "--format=%H%x09%s", f"{args[1]}..HEAD", "--", caminho)
+        commits = git("log", "--reverse", "--no-merges", "--format=%H%x09%s", f"{args[1]}..HEAD", "--", f":/{caminho}")
         for linha in commits.stdout.splitlines():
             sha, _, assunto = linha.partition("\t")
             for nome, de, para in afrouxados(tetos_em(f"{sha}^", caminho), tetos_em(sha, caminho)):
-                motivo = MARCA_DE_MOTIVO in assunto.lower()
+                motivo = MARCA_DE_MOTIVO in assunto.lower() or MARCA_DE_MOTIVO in mensagem_do_merge(sha).lower()
                 subiram += 1
                 sem_motivo += not motivo
                 final = "removido" if para is None else para
