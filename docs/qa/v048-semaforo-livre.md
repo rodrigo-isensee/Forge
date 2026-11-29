@@ -14,7 +14,9 @@ data: 2026-11-29
 ---
 # QA: v048 O7 PR1 (livre() do semáforo)
 
-- ci: 654fdd784600300e7ee37f54505c6ccc4a633da9 verde (PR 993; verdes: bateria (pareceres), bateria (passos), bateria (python 3.14), bateria (verificações longas), instalação, árvore já provada, suíte 1 a 5 de 5; as duas catracas esperam parecer, fora do critério)
+- ci: 654fdd784600300e7ee37f54505c6ccc4a633da9 verde
+
+Checks do PR 993 no Revisar-sha: bateria (passos, pareceres, python 3.14, verificações longas), instalação, árvore já provada, teto de pulados e suíte 1 a 5 de 5 verdes; as duas catracas esperam parecer.
 
 ## Critério → teste → resultado
 O pedido não tem especificação de UX; as obrigações são as do brief (O7-SEMAFORO-PESADO): carga por núcleo < 0,75 e memória >= 6 GB, ou sem vez viva; sem medida não admite; admissão inalterada (o diff só acrescenta livre() e constantes).
