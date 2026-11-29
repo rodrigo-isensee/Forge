@@ -1,7 +1,10 @@
 """AV3 etapa 1 (v0457 E2.1): a forma dos comandos críticos que o vigia mede por papel em `.forge/run/comandos.jsonl`.
 Só mede: nada aqui passa a ser recusado. Os fixtures `tests/hooks/vigia/medida-*.json` cobrem o hook de ponta a ponta."""
+import contextlib
 import json
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -112,6 +115,83 @@ class FalaDoDono(unittest.TestCase):
     def test_outro_tipo_nao_conta(self):
         self.assertIsNone(vigia.texto_do_dono(self.com(type="assistant")))
         self.assertIsNone(vigia.texto_do_dono([self.DIGITADO]))
+
+
+class HookDaSessao:
+    """O mínimo do `Hook` que `iniciar` e `sessao_do_jarvis` usam; `run` é a pasta temporária (ou a exceção dada)."""
+    def __init__(self, run, **entrada):
+        self.entrada, self._run = entrada, run
+
+    def campo(self, chave):
+        return self.entrada.get(chave)
+
+    def run(self):
+        if isinstance(self._run, Exception):
+            raise self._run
+        return self._run
+
+    def expira_s(self):
+        return 12 * 3600
+
+    @contextlib.contextmanager
+    def trava(self):
+        yield
+
+
+class PapelAposReinicio(unittest.TestCase):
+    """M2-PAPEL-APOS-REINICIO (v048 E14.271): o `agent_type` do `SessionStart` fica gravado por `session_id`, e o evento da
+    mesma sessão sem `agent_type` (resume, compact) o lê; sessão sem `--agent` segue calada (L28a)."""
+    def setUp(self):
+        self.pasta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.pasta, True)
+        self.arquivo = self.pasta / "papeis.json"
+
+    def iniciar(self, **entrada):
+        vigia.iniciar(HookDaSessao(self.pasta, hook_event_name="SessionStart", **entrada), self.pasta)
+
+    def jarvis(self, run=None, **entrada):
+        return vigia.sessao_do_jarvis(HookDaSessao(self.pasta if run is None else run, hook_event_name="Stop", **entrada))
+
+    def test_startup_do_jarvis_e_compact_sem_agent_type_seguem_jarvis(self):
+        self.iniciar(source="startup", agent_type="forge:jarvis", session_id="s1")
+        self.iniciar(source="compact", session_id="s1")
+        self.assertTrue(self.jarvis(session_id="s1"))
+        self.assertFalse(self.jarvis(session_id="s2"))
+
+    def test_agent_type_do_evento_prevalece(self):
+        self.iniciar(source="startup", agent_type="forge:jarvis", session_id="s1")
+        self.assertFalse(self.jarvis(session_id="s1", agent_type="forge:dev"))
+
+    def test_startup_sem_agent_type_nao_grava_e_cala(self):
+        self.iniciar(source="startup", session_id="s1")
+        self.assertFalse(self.arquivo.exists())
+        self.assertFalse(self.jarvis(session_id="s1"))
+
+    def test_session_id_que_nao_e_texto_cala(self):
+        self.assertFalse(self.jarvis(session_id=["s1"]))
+
+    def test_arquivo_ilegivel_cala_e_o_startup_o_refaz(self):
+        self.arquivo.write_text("{", encoding="utf-8")
+        self.assertFalse(self.jarvis(session_id="s1"))
+        self.iniciar(source="startup", agent_type="forge:jarvis", session_id="s1")
+        self.assertTrue(self.jarvis(session_id="s1"))
+
+    def test_arquivo_que_nao_e_objeto_cala_e_o_startup_o_refaz(self):
+        self.arquivo.write_text('["forge:jarvis"]', encoding="utf-8")
+        self.assertFalse(self.jarvis(session_id="s1"))
+        self.iniciar(source="startup", agent_type="forge:jarvis", session_id="s1")
+        self.assertTrue(self.jarvis(session_id="s1"))
+
+    def test_pasta_de_estado_ilegivel_cala(self):
+        self.assertFalse(self.jarvis(run=NotADirectoryError("x"), session_id="s1"))
+
+    def test_guarda_so_as_ultimas_sessoes_e_so_o_papel(self):
+        for n in range(vigia.LIMITE_PAPEIS + 5):
+            self.iniciar(source="startup", agent_type="forge:jarvis", session_id=f"s{n}")
+        lembrados = json.loads(self.arquivo.read_text(encoding="utf-8"))
+        self.assertEqual(len(lembrados), vigia.LIMITE_PAPEIS)
+        self.assertNotIn("s0", lembrados)
+        self.assertEqual(set(lembrados.values()), {"forge:jarvis"})
 
 
 if __name__ == "__main__":

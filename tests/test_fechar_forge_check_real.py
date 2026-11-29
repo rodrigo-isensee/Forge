@@ -57,7 +57,7 @@ class FecharComOForgeCheckReal(unittest.TestCase):
         self.pedido.write_text(f"# real\n\n## Histórico\n- 2026-11-04 09:00: entrega conferida {self.entrega} (E1.2)\n", encoding="utf-8")
         r = self.fechar("x", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue([c for c in self.chamadas() if c.startswith("gh pr merge melhoria/x --squash")])
+        self.assertTrue([c for c in self.chamadas() if c.startswith("gh pr merge melhoria/x --merge")])
 
 
 class DevelopSoNoFim(unittest.TestCase):
@@ -76,7 +76,7 @@ class DevelopSoNoFim(unittest.TestCase):
         self.develop = self.git("rev-parse", "develop")
 
     def mesclado_no(self):
-        return [c.split()[-1] for c in self.chamadas() if c.startswith("gh pr merge melhoria/x --squash --match-head-commit")]
+        return [c.split()[-1] for c in self.chamadas() if c.startswith("gh pr merge melhoria/x --merge --match-head-commit")]
 
     def autor_mescla_a_develop(self, mao=None, estrategia=()):
         self.git("switch", "-q", "melhoria/x")

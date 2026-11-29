@@ -983,6 +983,7 @@ class PqDoExecutor(eb.Repo):
         eb.Volta.anterior(self)
         arq = self.repo / "docs" / "briefs" / "exemplo-dev-exemplo-1.md"  # G1.1: a `Branch:` do anterior é a do --branch
         arq.write_text(arq.read_text(encoding="utf-8").replace("Branch: melhoria/x ", "Branch: melhoria/x;rm ", 1), encoding="utf-8")
+        eb.selar(self.repo / "docs" / "pedidos" / "exemplo.md", arq)  # selado com o conteúdo novo (BRIEF-VOLTA-CONTA-SEM-SELO)
         self.pareceres(self.c1, p="reprovado", corpo="## Achados\n- A1 (bloqueante) src/app.py:1 · o valor está errado\n")
         _, saida, erro = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:dev-exemplo",
                                     "--volta", "docs/briefs/exemplo-dev-exemplo-1.md", "--ref", "melhoria/x", "--branch", "melhoria/x;rm")

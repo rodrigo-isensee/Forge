@@ -1,4 +1,5 @@
-"""bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1): confere mutantes e catraca e só então cria o PR, sempre em rascunho."""
+"""bin/forge-abrir-pr (O2-ABRIR-PR-UNICO, PR1 e PR2): confere mutantes e catraca e só então cria o PR, sempre em rascunho;
+sem --corpo, monta a descrição pelo modelo do PR com as seções dadas."""
 import json
 import os
 import subprocess
@@ -15,10 +16,15 @@ RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-abrir-pr"
 CORPO = ("## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
          "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n")
+MODELO = ("## Projeto de origem\n<!-- c -->\n\n## Situação observada\n<!-- c -->\n\n## O que muda\n<!-- c -->\n\n"
+          "## Como medir\n<!-- c -->\n\n## Sem teste\n<!-- c -->\n\n## Checklist\n- [ ] a\n")
+SECOES = ("antes do primeiro cabeçalho\n## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
+          "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n")
 GH_FALSO = "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$GH_LOG\"\ncat > \"$GH_CORPO\"\nexit \"${GH_RC:-0}\"\n"
 
 
-class AbrirPr(unittest.TestCase):
+class Repo(unittest.TestCase):
+    """Repositório temporário com origin, modelo do PR e um gh falso que grava as chamadas e o corpo."""
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -36,7 +42,10 @@ class AbrirPr(unittest.TestCase):
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
         self.dir.mkdir()
         self.git("init", "-q", "-b", "develop")
-        self.git("commit", "-q", "--allow-empty", "-m", "base")
+        (self.dir / ".github").mkdir()
+        (self.dir / ".github" / "pull_request_template.md").write_text(MODELO, encoding="utf-8")
+        self.git("add", ".github")
+        self.git("commit", "-q", "-m", "base")
         subprocess.run(["git", "init", "-q", "--bare", str(self.origem)], env=self.env, capture_output=True, check=True)
         remoto_sem_manutencao(self.origem)
         self.git("remote", "add", "origin", str(self.origem))
@@ -56,14 +65,15 @@ class AbrirPr(unittest.TestCase):
         self.git("commit", "-qm", "c")
         self.git("push", "-q", "origin", "melhoria/x")
 
-    def abrir(self, *extra, rc_gh="0", cwd=None, env=None, entrada=None):
-        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "x", "--corpo", "corpo.md", "--titulo", "feat: x",
-                               *extra], cwd=cwd or self.dir, env={**self.env, "GH_RC": rc_gh, **(env or {})},
+    def abrir(self, *extra, rc_gh="0", cwd=None, env=None, entrada=None, corpo=("--corpo", "corpo.md")):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "x", *corpo, "--titulo", "feat: x", *extra], cwd=cwd or self.dir, env={**self.env, "GH_RC": rc_gh, **(env or {})},
                               capture_output=True, text=True, timeout=300, input=entrada)
 
     def chamadas_do_gh(self):
         return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
 
+
+class AbrirPr(Repo):
     def test_tudo_verde_cria_o_pr_sempre_em_rascunho(self):
         self.salvar("if x > 9:")
         r = self.abrir()
@@ -171,6 +181,71 @@ class AbrirPr(unittest.TestCase):
         r = self.abrir()
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("ou a branch atual", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+class CorpoPeloModelo(Repo):
+    """PR2: sem --corpo, as seções dadas (--secoes ARQUIVO e --secao TÍTULO=TEXTO) preenchem o modelo do PR."""
+    def setUp(self):
+        super().setUp()
+        (self.dir / "secoes.md").write_text(SECOES, encoding="utf-8")
+
+    def test_sem_corpo_o_rascunho_sai_com_o_modelo_preenchido(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--etapa", "E1", "--secao", "Situação observada= nada montava o corpo ",
+                       "--secao", "O que muda=o corpo sai do modelo", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"),
+                         "## Projeto de origem\nForge: melhoria da própria fábrica, sem projeto de fora.\n\n"
+                         "## Situação observada\nnada montava o corpo\n\n"
+                         "## O que muda\no corpo sai do modelo\n\nPedido: x · etapa E1\n\n- `lib.py`\n- `tests/mutantes/x.json`\n\n"
+                         "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n\n"
+                         "## Checklist\n- [ ] a\n")
+
+    def test_sem_etapa_o_que_muda_traz_so_o_pedido_e_os_arquivos(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Situação observada=nada montava", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("## O que muda\nPedido: x\n\n- `lib.py`\n", self.corpo_gh.read_text(encoding="utf-8"))
+
+    def test_so_a_opcao_sem_arquivo_de_secoes_basta(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Projeto de origem=Forge: melhoria da própria fábrica, sem projeto de fora.",
+                       "--secao", "Situação observada=nada", "--secao", "Como medir=Rodar o teste do comando e ver o rc 0.",
+                       corpo=())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("## Situação observada\nnada\n", self.corpo_gh.read_text(encoding="utf-8"))
+
+    def test_secao_que_falta_sai_1_com_a_lista_sem_gh(self):
+        self.salvar("if x > 9:")
+        casos = {"vazia pela opção": (("--secao", "Situação observada= "), "Situação observada"),
+                 "sem igual": (("--secao", "Situação observada"), "Situação observada"),
+                 "nenhuma dada": ((), "Projeto de origem, Situação observada, Como medir")}
+        for nome, (extra, lista) in casos.items():
+            with self.subTest(nome):
+                r = self.abrir(*extra, corpo=("--secoes", "secoes.md") if extra else ())
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"forge-abrir-pr: x: faltam seções do modelo (--secoes ou --secao): {lista}", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_corpo_junto_de_secoes_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        for extra in (("--secoes", "secoes.md"), ("--secao", "Como medir=algo")):
+            with self.subTest(extra):
+                r = self.abrir(*extra)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("--corpo não se junta", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_sem_modelo_ou_sem_arquivo_de_secoes_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "nada.md"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("não li o corpo nada.md", r.stderr)
+        (self.dir / ".github" / "pull_request_template.md").unlink()
+        r = self.abrir("--secao", "Situação observada=nada", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("não li o modelo .github/pull_request_template.md", r.stderr)
         self.assertEqual(self.chamadas_do_gh(), [])
 
 

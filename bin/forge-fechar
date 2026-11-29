@@ -13,7 +13,8 @@
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
 # falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); (7) limpeza.
 # FECHAR-SEM-AUTO-MERGE (decisão do dono de 21/11): o merge é sempre direto, pelo script, preso ao head conferido
-# (`gh pr merge <branch> --squash --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# (`gh pr merge <branch> --merge --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# FECHAR-MERGE-COMMIT (decisão do dono de 29/11, R-FLUXO e ADR 0012): develop e homolog só por merge commit, nunca por squash.
 # --armar: recusado (código 1, sem nada feito): o merge automático é proibido pelo dono; rode sem ele, que o script espera os checks e mescla.
 # FECHAR-NUNCA-AUTO (decisão do dono de 24/11): antes de tudo (também --dry-run e --limpar), busca a origin/develop e recusa (código 1, nada feito)
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
@@ -220,7 +221,7 @@ if [ -n "$raiz_proj" ] && [ -f "$raiz_proj/CLAUDE.md" ]; then
 fi
 git check-ref-format --branch "$ref" >/dev/null 2>&1 || die "--ref não é um nome de branch válido: $ref"
 case "$base" in
-  origin/develop) alvo=develop; metodo=--squash ;;
+  origin/develop) alvo=develop; metodo=--merge ;;
   origin/main|main) die "base main recusada: a main é só do dono (R-MAIN)" ;;
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
@@ -363,9 +364,12 @@ ${medida:-Ver a seção de medição do pedido $pedido.}
 ## Checklist
 - [ ] Rótulo \`afrouxa-regra\` pedido ao dono (marque só se a mudança afrouxa regra protegida; o dono aplica o rótulo)"
 
-catraca="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/tests/catraca.py"
+# FECHAR-LINKS-DOS-AUXILIARES (C1 da segurança do #983): os auxiliares saem da árvore do arquivo real ($eu, o link já seguido), nunca da
+# pasta do link pelo qual o script foi chamado.
+raiz_do_script="$(cd "${eu%/*}/.." && pwd -P)"
+catraca="$raiz_do_script/tests/catraca.py"
 # FF-1/C-2: o promover-homolog do diretório deste script, nunca o scripts/ da worktree da branch (o cwd vira o dela logo abaixo).
-promover="${promover_teste:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/promover-homolog.py}"
+promover="${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "rode dentro do repositório do Forge"
 cd "$(git rev-parse --show-toplevel)"
 if ! grep -qE '"name"[[:space:]]*:[[:space:]]*"forge"' .claude-plugin/plugin.json 2>/dev/null; then
@@ -954,7 +958,7 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
+    if python3 -I "$raiz_do_script/bin/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
 git -C $(printf '%q' "$d") status --short --branch"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
@@ -1051,8 +1055,8 @@ checks_do_head_verdes() {
 }
 # mesclar_direto <método> <head> [--subject T --body C]: o único `gh pr merge` do script (passo 6 e P6), por nome de branch ($ref, que o hook
 # `parecer` exige), direto e preso ao head, sempre depois de checks_do_head_verdes (FECHAR-SEM-AUTO-MERGE). FECHAR-PROMOVER-MENSAGEM-PT: o merge
-# com --merge (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
-# O --squash do passo 6 usa o título do PR.
+# da promoção (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
+# O --merge do passo 6 fica com esse título (o forge-contador e o forge-placar o leem) e o corpo do agregado, quando há.
 mesclar_direto() { "$gh" pr merge "$ref" "$1" --match-head-commit "$2" "${@:3}"; }
 
 # ler_pr_antes_do_merge (passo 6): lê o PR pelo número guardado (as leituras do passo 6 vão por ele; o merge segue por nome de branch, que o hook
@@ -1070,6 +1074,24 @@ ler_pr_antes_do_merge() {
   [ "${pre_estado:-OPEN}" != MERGED ] || return 0
   por_nome="$(ler "$gh" pr view "$ref" --json number --jq '.number')" || die "parou no passo 6: não consegui reler o PR pelo nome da branch"
   [ "$por_nome" = "$pr_n" ] || die "parou no passo 6: o nome da branch $ref resolve para o PR #${por_nome:-desconhecido}, não para o #$pr_n guardado; há mais de um PR aberto desse head; feche o outro e rode de novo"
+}
+
+# reler_apos_ready (passo 6, FECHAR-RELE-PR-NO-ERRO): o `gh pr ready` falhou, mas o erro pode ser passageiro (um 502 com a mudança feita) ou o
+# PR pode ter sido mesclado por outro nesse meio. Relê o PR uma vez (isDraft, state, mergedBy): MERGED define mesclado_por (o login de quem
+# mesclou, "-" sem ele) e o merge não se repete; aberto e pronto segue para o merge; outro estado, ou a leitura que falha, para.
+reler_apos_ready() {
+  local linha r_rascunho r_estado r_por
+  linha="$(ler "$gh" pr view "$pr_n" --json isDraft,state,mergedBy --jq '"\(.isDraft) \(.state) \(.mergedBy.login // "-")"')" \
+    || die "parou no passo 6: não consegui marcar o PR como pronto nem reler o estado dele"
+  read -r r_rascunho r_estado r_por <<<"$linha"
+  if [ "$r_estado" = MERGED ]; then
+    mesclado_por="${r_por:--}"
+    echo "o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete."
+    return 0
+  fi
+  { [ "$r_estado" = OPEN ] && [ "$r_rascunho" = false ]; } \
+    || die "parou no passo 6: não consegui marcar o PR como pronto (relido: rascunho ${r_rascunho:-?}, estado ${r_estado:-?})"
+  echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
 }
 
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
@@ -2064,12 +2086,12 @@ if [ "$ja_mesclado" = 0 ]; then
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
-    if [ "$pre_rascunho" = true ]; then
-      "$gh" pr ready "$ref" || die "parou no passo 6: não consegui marcar o PR como pronto"
-    fi
+    mesclado_por=""
+    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
-    if ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
+    if [ -n "$mesclado_por" ]; then :
+    elif ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
       estado_do_pr || true
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."

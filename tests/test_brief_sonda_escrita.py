@@ -83,8 +83,58 @@ class SondaComCaminhoDeHook(vv2.BriefDeVolta):
                 self.assertIn(BARRADA, saida)
 
 
+A3_988 = ("o `status` atualiza o índice e roda o hook `post-index-change` do clone (`.git/hooks` ou `core.hooksPath`, ambos graváveis "
+          "pelo agente no sandbox), fora do sandbox, sem fsmonitor nem filter: a recusa da `:251` não o pega (S3, S4).")
+ACHADO_988 = f"## Achados\n- A3 (bloqueante) scripts/jarvis-forge:257 · {A3_988}\n"  # o texto do A3 da segurança no PR 988
+BARRADA_HOOKS = 'escrita: barrada ".git/hooks"'
+
+
+class AchadoComCaminhoDeHook(vv2.BriefDeVolta):  # BRIEF-ACHADO-ESCRITA-FALSA: o A3 do parecer de segurança do PR 988
+    def setUp(self):
+        super().setUp()
+        self.parecer("reprovado", ACHADO_988)
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        self.texto = self.preenchido(saida)
+        self.linha = next(l for l in self.texto.splitlines() if l.startswith("- (review ") and " A3) " in l)
+        self.assertIn(A3_988, self.linha)
+
+    def conferir_barrado(self, texto, *extra, ref="melhoria/x"):
+        rc, saida = self.conferir(texto, *extra, ref=ref)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(BARRADA_HOOKS, saida)
+        return saida
+
+    def test_volta_com_o_achado_do_parecer_nao_barra_a_escrita(self):  # o brief de volta do PR 988
+        rc, saida = self.conferir(self.texto)
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn(BARRADA_HOOKS, saida)
+
+    def test_linha_comum_com_o_caminho_do_achado_segue_barrada(self):
+        self.conferir_barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `.git/hooks` da cópia"))
+
+    def test_achado_com_texto_alterado_segue_barrado(self):
+        self.conferir_barrado(self.texto.replace(self.linha, self.linha.replace("graváveis", "gravados")))
+
+    def test_sem_ref_ou_sem_volta_de_o_achado_segue_barrado(self):
+        casos = {"sem --ref": (self.texto, None), "sem Volta-de": ("\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n", "melhoria/x")}
+        for nome, (texto, ref) in casos.items():
+            with self.subTest(nome):
+                self.conferir_barrado(texto, ref=ref)
+
+    def test_achado_de_parecer_de_outro_pedido_segue_barrado(self):
+        outro = self.REVIEW.replace("pedido: pedido-sintetico", "pedido: outro-pedido").format(c=self.c1[:7], p="reprovado", corpo=ACHADO_988)
+        self.commitar({"docs/reviews/outro.md": outro}, "parecer de outro pedido")
+        self.conferir_barrado(self.texto, "--parecer", "docs/reviews/outro.md")
+
+    def test_achado_de_parecer_com_problema_segue_barrado(self):
+        self.parecer("reprovado", ACHADO_988 + "- A9 fora do formato\n")
+        self.conferir_barrado(self.texto)
+
+
 for _nome in [n for n in dir(vv2.BriefDeVolta) if n.startswith("test_")]:  # os testes herdados já rodam no módulo deles
     setattr(SondaComCaminhoDeHook, _nome, None)
+    setattr(AchadoComCaminhoDeHook, _nome, None)
 
 
 if __name__ == "__main__":

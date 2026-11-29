@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-copia-limpar-pr-mesclado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o commit fora da origem consulta o PR mesclado",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not rc and saida.strip() and cmd[0] == \"rev-list\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_contido_no_pr_mesclado_e_apagado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so o commit fora da origem consulta o PR mesclado; mudanca nao salva fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        if not rc and saida.strip() and cmd[0] == \"rev-list\":",
+      "para": "        if not rc and saida.strip():",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_mudanca_nao_salva_com_pr_mesclado_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "com a branch remota viva vale a regra de sempre",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or saida.strip():  # a branch remota existe",
+      "para": "    if rc:  # a branch remota existe",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_com_a_branch_remota_viva_vale_a_regra_de_sempre"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PR mesclado de fork nao vale",
+      "arquivo": "bin/forge-copia",
+      "de": "not campos[0].isdigit() or campos[1] != \"false\":",
+      "para": "not campos[0].isdigit():",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_pr_mesclado_de_fork_nao_vale"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so o PR cujo head contem o HEAD vale",
+      "arquivo": "bin/forge-copia",
+      "de": "        if sha and ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", sha])[0] == 0:",
+      "para": "        if sha:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_o_pr_mesclado_que_nao_contem_o_head_nao_vale"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PR mesclado sem o ref no origin nao vale e nao quebra",
+      "arquivo": "bin/forge-copia",
+      "de": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split() or [\"\"])[0]",
+      "para": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split())[0]",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_pr_mesclado_sem_o_ref_no_origin_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem PR mesclado que contenha o HEAD, a conferencia fica a de sempre",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([*g, *cmd, pr]) if pr else (rc, saida)",
+      "para": "ler([*g, *cmd, pr]) if True else (rc, saida)",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_commit_fora_da_origem_fica"
+      ]
+    }
+  ]
+}
