@@ -1054,18 +1054,21 @@ def so_leitura(linha):
     return True
 
 
-# HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): a linha crítica só de leitura com `$?`, `$NOME` ou `${NOME}` (o `$TMPDIR` do
-# arquivo temporário, o código de saída) não esconde ação: nenhum comando dela escreve, roda programa nem atribui.
-VARIAVEL_LIDA = re.compile(r"\$(?:\?|\w+|\{\w+\})")
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): a linha crítica só de leitura com `$?` ou com `$TMPDIR`/`${TMPDIR}` no início
+# da palavra não esconde ação: nenhum comando dela escreve, roda programa nem atribui. Lista fechada (E14.581): `$_` traz
+# a última palavra do comando anterior, `$IFS` divide a palavra e o nome solto esconde o caminho; só o código de saída e
+# o temporário do ambiente, que a linha não define, entram.
+VARIAVEL_LIDA = re.compile(r"\$\?|^\$(?:TMPDIR\b|\{TMPDIR\})")
 SED_SO_IMPRIME = re.compile(r"\d+(?:,(?:\d+|\$))?p")  # `sed -n 1,5p`: sem `e`, `w` nem `r`
 GH_PR_SO_LE = {"pr checks", "pr view", "pr diff"}
 
 
 def leitura_com_variavel(linha):
-    """A linha só lê, como em `so_leitura`, com a variável só fora de opção: todo comando é leitor sem execução,
-    `git log|show|diff`, `gh pr checks|view|diff`, `echo` ou `sed -n <linhas>p`, e a saída vai só para /dev/null.
-    Atribuição, `for`, `read` e `export` não são leitor; `$(`, crase, `${X:=v}`, `#` e várias linhas recusam."""
-    if re.search(r"[`\n#]", linha):
+    """A linha só lê, como em `so_leitura`, com a variável da lista fechada (`VARIAVEL_LIDA`) e fora de opção: todo
+    comando é leitor sem execução, `git log|show|diff`, `gh pr checks|view|diff`, `echo` ou `sed -n <linhas>p`, e a
+    saída vai só para /dev/null. Atribuição, `for`, `read` e `export` não são leitor; `$(`, crase, `${X:=v}`, `#`, `<`
+    (entrada e heredoc, que o leitor não devolve) e várias linhas recusam."""
+    if re.search(r"[`\n#<]", linha):
         return False
     lida = leituras(linha)
     if lida.ilegivel or len(lida.partes) != 1 or not lida.partes[0]:

@@ -1,12 +1,12 @@
 {
-  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): git log e git show com variável no argumento, caminho crítico citado: libera.",
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): git log com $TMPDIR no argumento, git show do caminho crítico citado e echo $?: libera.",
   "arquivos": {
     "src/app.js": "v1\n"
   },
   "entrada": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "git log --oneline -3 -- .claude/ $TMPDIR; git show $C:.claude/x"
+      "command": "git log --oneline -3 -- .claude/ $TMPDIR; git show HEAD:.claude/x; echo $?"
     },
     "agent_type": "forge:tech-lead",
     "hook_event_name": "PreToolUse",

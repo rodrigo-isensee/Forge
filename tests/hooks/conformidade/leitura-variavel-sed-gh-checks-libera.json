@@ -1,12 +1,12 @@
 {
-  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): sed -n de linhas e gh pr checks com variável: libera.",
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): sed -n de linhas com $TMPDIR, gh pr checks e echo $?: libera.",
   "arquivos": {
     "src/app.js": "v1\n"
   },
   "entrada": {
     "tool_name": "Bash",
     "tool_input": {
-      "command": "sed -n 1,5p \"$TMPDIR/push.txt\"; gh pr checks $N; echo 'git push'"
+      "command": "sed -n 1,5p \"$TMPDIR/push.txt\"; gh pr checks 1036; echo 'git push' $?"
     },
     "agent_type": "forge:tech-lead",
     "hook_event_name": "PreToolUse",

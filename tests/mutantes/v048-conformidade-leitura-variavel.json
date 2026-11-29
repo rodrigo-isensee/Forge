@@ -4,9 +4,9 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "crase, # e várias linhas recusam",
+      "guarda": "crase, #, < e várias linhas recusam",
       "arquivo": "hooks/conformidade.py",
-      "de": "if re.search(r\"[`\\n#]\", linha):",
+      "de": "if re.search(r\"[`\\n#<]\", linha):",
       "para": "if False:",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
