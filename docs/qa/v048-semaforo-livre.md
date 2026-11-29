@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-livre
-commit: 654fdd784600300e7ee37f54505c6ccc4a633da9
+commit: 4a40c34cf7abc00288630c0d82ae12f53c5b154d
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,7 @@ data: 2026-11-29
 ---
 # QA: v048 O7 PR1 (livre() do semáforo)
 
-- ci: 654fdd784600300e7ee37f54505c6ccc4a633da9 verde
+- ci: 4a40c34cf7abc00288630c0d82ae12f53c5b154d verde
 
 Checks do PR 993 no Revisar-sha: bateria (passos, pareceres, python 3.14, verificações longas), instalação, árvore já provada, teto de pulados e suíte 1 a 5 de 5 verdes; as duas catracas esperam parecer.
 
@@ -50,3 +50,23 @@ M3 · morreu · hooks/pesado.py:179
 M4 · morreu · hooks/pesado.py:177
 ```
 Nenhum sobrevivente; a lista cobre todas as linhas de guarda do diff.
+
+## Revalidação da volta 1 (delta 654fdd78..4a40c34c)
+`forge-check parecer delta`: no domínio só `tests/mutantes/v048-semaforo-livre.json` e `tests/test_pesado_livre.py`; `hooks/pesado.py` não mudou (diff vazio).
+
+- Teste novo `test_nproc_omitido_usa_o_nucleos_do_ambiente` (caminho nproc=None com FORGE_NPROC): M5 troca `nproc is None else nproc` e o teste o mata, então falha sem esse caminho.
+- Mutantes por condição das linhas 176 e 177 (M5 a M8, sem tocar o return), rodados no head:
+
+```
+base=654fdd784600300e7ee37f54505c6ccc4a633da9 mb=654fdd784600300e7ee37f54505c6ccc4a633da9 rev=4a40c34cf7abc00288630c0d82ae12f53c5b154d
+M1 · morreu · hooks/pesado.py:172
+M2 · morreu · hooks/pesado.py:179
+M3 · morreu · hooks/pesado.py:179
+M4 · morreu · hooks/pesado.py:177
+M5 · morreu · hooks/pesado.py:176
+M6 · morreu · hooks/pesado.py:177
+M7 · morreu · hooks/pesado.py:177
+M8 · morreu · hooks/pesado.py:177
+```
+Nenhum `(erro)`: morreram por asserção. `python3 -m unittest tests.test_pesado_livre`: 9 testes, OK.
+- CI do head: todos os checks concluídos e verdes (bateria, catraca, catraca (conferência), instalação, árvore já provada, suíte 1 a 5 de 5).
