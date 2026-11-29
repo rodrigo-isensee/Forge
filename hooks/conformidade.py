@@ -308,8 +308,9 @@ SEM_TRANSPORTE = ("-c", "protocol.allow=never", "-c", "protocol.file.allow=never
                   "-c", "protocol.fd.allow=never")
 # A5 da segurança (0c74349): o nome do transporte é livre (`remote.<nome>.vcs`, `<nome>::`) e a chave
 # `protocol.<nome>.allow` da cópia vence a geral, então nenhuma lista de recusa fecha; a lista de permissão vazia do
-# ambiente vence toda chave `protocol.*` (S10). A `SEM_TRANSPORTE` fica como segunda camada.
-SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": "none"}
+# ambiente vence toda chave `protocol.*` (S10). A `SEM_TRANSPORTE` fica como segunda camada. Valor vazio, nunca `none`: a
+# lista `none` libera um transporte chamado `none` (`remote.<nome>.vcs=none`, S11 e A6 da segurança, #944).
+SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": ""}
 CONFIG_NO_AMBIENTE = re.compile(r"^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+|PARAMETERS)$")
 REFSPEC_NA_CONFIG = re.compile(r"remote\..+\.(fetch|push)", re.I)
 # IMPL-FURO-HOOK-N, N5 (L22, C-22-1): na branch de integração a única entrada é o `git merge` com parecer; o que grava

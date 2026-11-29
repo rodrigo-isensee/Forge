@@ -1,0 +1,16 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C1B2-PROTOCOLO-VAZIO-M1",
+      "guarda": "A6 da segurança (#944, S11): a lista de permissão do ambiente do `cat-file` da lista é vazia, sem o transporte chamado `none`",
+      "arquivo": "hooks/conformidade.py",
+      "de": "SEM_PROTOCOLO = {\"GIT_ALLOW_PROTOCOL\": \"\"}",
+      "para": "SEM_PROTOCOLO = {\"GIT_ALLOW_PROTOCOL\": \"none\"}",
+      "testes": [
+        "tests.test_conformidade_pareceres.ParecerDeItem.test_transporte_chamado_none_nao_roda_no_clone_parcial"
+      ]
+    }
+  ]
+}

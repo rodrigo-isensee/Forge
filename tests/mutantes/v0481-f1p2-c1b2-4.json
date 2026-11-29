@@ -78,7 +78,7 @@
     },
     {
       "id": "C1B2-M32",
-      "guarda": "A5 (0c74349): `GIT_ALLOW_PROTOCOL=none` no ambiente do `cat-file` da lista vence a chave `protocol.<nome>.allow` de nome livre da cópia",
+      "guarda": "A5 (0c74349) e A6 (#944): `GIT_ALLOW_PROTOCOL` vazio no ambiente do `cat-file` da lista vence a chave `protocol.<nome>.allow` de nome livre da cópia",
       "arquivo": "hooks/conformidade.py",
       "de": "ambiente=SEM_PROTOCOLO)",
       "para": "ambiente={})",
