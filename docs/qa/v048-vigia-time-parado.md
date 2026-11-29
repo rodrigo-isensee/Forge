@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-time-parado
-commit: 70eb121b0dd5684ab387044f7c999f360a5dcbf2
+commit: c4eba279a0a2a36ff0431e6f9d25e24ccd07421e
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,61 +12,27 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-29
 ---
-# QA: v048 vigia time parado, volta 1 (delta ce20bff6..70eb121b)
+# QA: v048 vigia time parado, volta 2 (delta 70eb121b..c4eba279)
 
-- ci: 70eb121b0dd5684ab387044f7c999f360a5dcbf2 verde
+- ci: c4eba279a0a2a36ff0431e6f9d25e24ccd07421e verde
 
-CI do head: `gh pr checks` do PR 1024, run 46304622027 com `headSha` 70eb121b; tudo `pass` (suítes 1 a 5 de 5, catraca, bateria) fora os `skipping` de push na develop.
+CI do head: `gh pr checks` do PR 1024, run 46309236672 com `headSha` c4eba279, `success`; tudo `pass` fora os `skipping` de push na develop.
 
 ## Delta lido (`forge-check parecer delta`)
-Domínio do QA: `hooks/vigia.py`, `tests/test_hook_vigia.py`, as duas specs de mutantes, `changelog.d`. Os commits 50c962b e 70eb121 (isenção e revert) não deixam efeito líquido no diff do intervalo.
+Domínio do QA: `hooks/vigia.py`, `tests/test_hook_vigia.py`, as duas specs de mutantes, `changelog.d`. `_varredura` e `prs_dispensados` leem o trecho numa passada (regex na ordem do texto, marca negada engolida, último `#n` guardado); `findall` e `_NUMERO_DO_PR` saíram; negação por não, nao ou nunca até duas palavras antes, com espaço ou hífen.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A marca dispensa só o último #n antes dela | MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes | dois PRs no trecho | passou (erro na base) |
-| entregue/resolvido pelo dispensa o #n logo depois | MarcaDoProprioPr.test_entregue_pelo_vale_so_para_o_pr_logo_depois | #n depois da marca | passou (erro na base) |
-| Palavra inteira ("esperado" não é espera) | MarcaDoProprioPr.test_marca_dentro_de_outra_palavra_nao_dispensa | limite de palavra | passou (erro na base) |
-| Não depois de "não" | MarcaDoProprioPr.test_mesclado_negado_nao_dispensa | negação | passou (erro na base) |
-| Colunas Pronto e Fechado sem entrega: só mesclado | PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa | coluna encerrada | passou (falha na base) |
-| Quadro lido uma vez por Stop, passado por quadro=None | AvisoUmaLeitura.test_pr_dispensado_pelo_quadro_lido_no_stop | quadro ilegível calado | passou (falha na base) |
-| Rodada 1 (espera, mesclado, trecho, sem quadro) | PrDispensadoPeloQuadro (4 testes) | trecho, None | passaram |
+| A marca dispensa só o último #n antes dela | MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes | dois PRs no trecho | passou; M5 e M15 morrem |
+| Marca sem #n antes não dispensa | MarcaDoProprioPr.test_marca_sem_pr_antes_nao_dispensa | trecho sem #n | passou; M14 morre |
+| Negação até duas palavras, sem acento, hífen | MarcaDoProprioPr.test_negacao_ate_duas_palavras_antes_e_sem_acento_nao_dispensa | 0, 1 e 2 palavras entre | passou (falha na base); M6 morre |
+| Negação longe (3+ palavras ou outro trecho) não cala | MarcaDoProprioPr.test_negacao_longe_da_marca_nao_a_cala | limite de duas palavras | passou |
+| Varredura linear, 400 KB em menos de 1 s | VarreduraLinear.test_linha_de_400_kb, _100_kb, test_negacoes_repetidas | linha enorme | passou (400 e 100 KB falham na base) |
 
-As sondas S1 a S4 do pedido estão entre esses testes; nada do escopo ficou sem teste.
+Sondas minhas (fora do repositório), todas no lado seguro: `NÃO mesclado`, `Não foi mesclado`, `nunca  mesclado` (dois espaços) e `não mesclado e mesclado` não dispensam; `não tem como estar mesclado` (3 palavras) dispensa, que é o limite declarado.
 
-## Vermelho antes do verde
-```
-vermelho: base=1e2ac34505f7 head=70eb121b0dd5 módulos=test_hook_vigia (restrito por --modulos)
-revertidos à base: changelog.d/v048-vigia-time-parado.md, docs/qa/..., docs/reviews/..., docs/security/..., hooks/vigia.py
-mantidos no HEAD: tests/mutantes/v048-vigia-time-parado-2.json, tests/mutantes/v048-vigia-time-parado.json, tests/test_hook_vigia.py
-contagem: não prova (passa na base)=2; prova (API ausente)=4; prova (asserção)=4
-```
-Os 2 que passam na base são `test_pr_citado_sem_marca_segue_no_aviso` e `test_sem_quadro_nada_sai` (contenção, herdados da rodada 1; morrem sob M1 e M4).
-
-## Mutantes (`--processos 2 --base ce20bff6`)
-```
-base=ce20bff602a67168408c3ed28a0db8b0ae63c684 mb=ce20bff602a67168408c3ed28a0db8b0ae63c684 rev=70eb121b0dd5684ab387044f7c999f360a5dcbf2
-M1 · morreu · hooks/vigia.py:698
-M2 · morreu · hooks/vigia.py:728
-M3 · morreu · hooks/vigia.py:715
-M4 · morreu · hooks/vigia.py:724 · (erro) o teste declarado deu erro sob o mutante e passa sem ele
-M5 · morreu · hooks/vigia.py:732
-M6 · morreu · hooks/vigia.py:709
-M7 · morreu · hooks/vigia.py:709
-M8 · morreu · hooks/vigia.py:714
-M9 · morreu · hooks/vigia.py:725
-M10 · morreu · hooks/vigia.py:704
-M11 · morreu · hooks/vigia.py:697
-M12 · morreu · hooks/vigia.py:792
-M13 · morreu · hooks/vigia.py:726
-```
-Sem sobrevivente. `--cobertura --base 1e2ac345`: 697, 698, 724, 725, 726 e 728 cobertas (M11, M1, M4, M9, M13, M2); nenhuma condição Python mudada sem mutante.
-
-## Testes locais
-`python3 -m unittest tests.test_hook_vigia tests.test_hook_vigia_f4`: 56 testes, OK.
-
-## Sondas fora da spec (QA)
-`prs_dispensados` com: `#5 Não mesclado` e `#5 não  mesclado` (dois espaços) não dispensam; `#5 nao mesclado` (sem acento) e `#5 ainda não foi mesclado` dispensam; `## Pronto` com `#5 espera o conserto` não dispensa; `## Fechado sem entrega` com `#9 mesclado` dispensa. As duas que dispensam só escondem o aviso de um PR (dúvida cala, não bloqueia); ver A1.
-
-## Achados
-- A1 (recomendado) hooks/vigia.py:709 · a negação só pega "não " com acento e logo antes da marca: "nao mesclado" e "ainda não foi mesclado" ainda dispensam o #n; vira cartão, sem bloquear o merge (o efeito é calar um aviso).
+## Provas
+- `python3 -m unittest tests.test_hook_vigia tests.test_hook_vigia_f4`: 62 testes, OK.
+- `bin/forge-mutante --processos 2` com as duas specs: M1 a M15 `morreu` (M4 com `(erro)`: o teste dá erro sob o mutante e passa sem ele). Saída 0.
+- `bin/forge-testes --vermelho 70eb121b --modulos tests.test_hook_vigia`: rc 0; provam (falham na base) test_negacao_ate_duas_palavras..., test_linha_de_100_kb e test_linha_de_400_kb. `test_negacoes_repetidas` passa na base (a regex da volta 1 já era linear nesse caso): vale como guarda, não como vermelho.
