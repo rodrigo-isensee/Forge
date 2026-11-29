@@ -57,7 +57,7 @@ class FecharShaConferido(unittest.TestCase):
         (self.estado / "head").write_text(sha)
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn(f"gh pr merge melhoria/x --squash --match-head-commit {sha}", self.chamadas())
+        self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {sha}", self.chamadas())
         self.assertIn(f"head: {sha}", r.stdout)
 
 
@@ -84,7 +84,7 @@ class SoBranchRemota(unittest.TestCase):
         self.assertIn(r.returncode, (0, 3), r.stderr + r.stdout)
         self.assertIn(f"sem a branch local melhoria/x; confiro o head do servidor ({self.sha})", r.stderr)
         self.assertEqual(self.chamadas()[0], f"forge-check pr p1 --ref {self.sha} --base origin/develop")
-        self.assertIn(f"gh pr merge melhoria/x --squash --match-head-commit {self.sha}", self.chamadas())
+        self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {self.sha}", self.chamadas())
 
     def test_servidor_que_anda_no_passo_1_para(self):
         r = self.fechar("p1", "--ref", "melhoria/x", CHECK_ANTES=self.envia_outro_commit())
@@ -116,7 +116,7 @@ class SoBranchRemota(unittest.TestCase):
         self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
         self.assertIn(f"registro: criei a branch local melhoria/x no head do servidor ({novo})", r.stdout)
         self.assertEqual(self.chamadas()[0], "forge-check pr p1 --ref refs/heads/melhoria/x --base origin/develop")
-        self.assertIn(f"gh pr merge melhoria/x --squash --match-head-commit {novo}", self.chamadas())
+        self.assertIn(f"gh pr merge melhoria/x --merge --match-head-commit {novo}", self.chamadas())
         self.assertEqual(self.git("rev-parse", "refs/heads/melhoria/x"), novo)
 
     def test_commit_que_falta_aqui_pede_o_fetch(self):

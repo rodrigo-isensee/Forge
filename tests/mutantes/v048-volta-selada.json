@@ -1,0 +1,68 @@
+{
+  "pedido": "v048-volta-selada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: selado é o nome no Histórico com o sha256 do arquivo, não só o nome",
+      "arquivo": "bin/forge-check",
+      "de": "    return (Path(arquivo).name, hashlib.sha256(conteudo).hexdigest()) in {(Path(rel).name, sha) for rel, sha in selos}",
+      "para": "    return Path(arquivo).name in {Path(rel).name for rel, sha in selos}",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief cujo nome está selado entra na contagem das voltas",
+      "arquivo": "bin/forge-check",
+      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "para": "        if arq.name in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A1): a contagem vale pelo nome selado, sem exigir o sha256; o selado editado segue contando",
+      "arquivo": "bin/forge-check",
+      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "para": "        if arq.name not in nomes or not selado(selos, arq, arq.read_bytes()) or arq.resolve() == proprio:",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale",
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_editada_segue_contando"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief não selado não serve de anterior do brief gerar --volta",
+      "arquivo": "bin/forge-check",
+      "de": "    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca",
+      "para": "    if False:  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_rascunho_nao_serve_de_anterior",
+        "tests.test_brief_volta_selada.VoltaSelada.test_anterior_sem_selo_e_recusado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: a conferência da volta conta os selados do pedido (R-QA e já tem volta)",
+      "arquivo": "bin/forge-check",
+      "de": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)",
+      "para": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, ())",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A2): a conferência recusa o anterior nunca selado, como o gerar",
+      "arquivo": "bin/forge-check",
+      "de": "    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar",
+      "para": "    if False:  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_conferencia_recusa_anterior_nunca_selado"
+      ]
+    }
+  ]
+}
