@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-vigiar-ci",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "--exige troca os checks exigidos",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "veredito(pr, a.exige or tuple(ESPERA))",
+      "para": "veredito(pr, tuple(ESPERA))",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_exige_troca_os_checks_exigidos"
+      ]
+    }
+  ]
+}

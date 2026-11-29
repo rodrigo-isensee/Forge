@@ -1,0 +1,36 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "O1-M1",
+      "guarda": "O1-ESPERA-PENDENTE: só mudança em arquivo protegido espera o rótulo sem a marca no título",
+      "arquivo": "tests/catraca.py",
+      "de": "(TITULO_AFROUXA.search(os.environ.get(\"PR_TITULO\", \"\")) or so_protegido):",
+      "para": "(TITULO_AFROUXA.search(os.environ.get(\"PR_TITULO\", \"\"))):",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_so_protegido_sem_titulo_e_espera_sai_3"
+      ]
+    },
+    {
+      "id": "O1-M2",
+      "guarda": "O1-ESPERA-PENDENTE: outra violação junto do protegido, sem a marca, segue vermelha",
+      "arquivo": "tests/catraca.py",
+      "de": "            so_protegido = all(map(arquivo_da_violacao, viol))",
+      "para": "            so_protegido = True",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_protegido_e_dono_trocado_sem_titulo_sai_1"
+      ]
+    },
+    {
+      "id": "O1-M3",
+      "guarda": "O1-ESPERA-PENDENTE: a espera sem a marca diz que só há arquivo protegido",
+      "arquivo": "tests/catraca.py",
+      "de": "motivo = \"só há mudança em arquivo protegido\" if so_protegido else",
+      "para": "motivo = \"só há mudança em arquivo protegido\" if False else",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_so_protegido_sem_titulo_e_espera_sai_3"
+      ]
+    }
+  ]
+}

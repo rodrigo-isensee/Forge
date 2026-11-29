@@ -1720,7 +1720,7 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
     previo_dos_checks = previo or sem_checks
     suite = (previo_dos_checks or adiar_suite) if conferir else None  # PARECER-SO-COM-CI-VERDE: o adiar do `suite_do_parecer`
     if base is None:
-        branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))
+        branch = branch or branch_do_pr(raiz, pedido, ref, "develop")
         if base_sem_flag_do_pr(raiz, ref, branch):
             base = "develop"
     if conferir:  # T1: código sem teste sinalizado (a classe T isenta), antes do veredito
@@ -1730,7 +1730,6 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
             print("pr: isento de QA: diff só de .md fora do controle (MD_DE_CONTROLE: agents/, skills/, stacks/*/agents|skills|seguranca.md|pronto.md, docs/regras/, templates/projeto/, CLAUDE.md) (R-QA); o review continua exigido (R-REVIEW)",
                   file=sys.stderr)
         avisar_classe(raiz, ref, None)
-        branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))  # o sha do forge-fechar
         return cmd_pr(raiz, pedido, ref, None, branch, previo, suite, True) + (conferencia_do_head(raiz, pedido, ref, None, branch, previo)
                                                                   + tamanho_do_pr(raiz, ref, None, branch, previo)
                                                                   + checks_do_head(raiz, ref, branch, previo_dos_checks) if conferir else [])
@@ -1748,10 +1747,52 @@ def pr_da_cli(raiz, pedido, ref=None, base=None, branch=None, conferir=True, pre
         print(f"pr: promoção: o head é o da integração e a base é {nome}; a conferência do head ficou nos PRs da leva (TEMPO-B2)", file=sys.stderr)
         avisar_rebase_merge(raiz)
         return cmd_pr(raiz, pedido, ref, resolvida, branch, previo)  # na leva da promoção valem os pareceres de todos os itens
-    branch = branch or branch_da_ref(raiz, ref) or branch_do_sha(raiz, sha_do_commit(raiz, ref or "HEAD"))  # o sha do forge-fechar
+    branch = branch or branch_do_pr(raiz, pedido, ref, nome)  # o sha do forge-fechar
     return cmd_pr(raiz, pedido, ref, resolvida, branch, previo, suite, True) + (conferencia_do_head(raiz, pedido, ref, resolvida, branch, previo)
                                                                    + tamanho_do_pr(raiz, ref, nome, branch, previo)
                                                                    + checks_do_head(raiz, ref, branch, previo_dos_checks) if conferir else [])
+
+
+def branch_do_pr(raiz, pedido, ref, base):
+    """A branch do PR conferido pelo `pr_da_cli`: a da ref, a única cujo head é o sha dela ou, sem nenhuma branch de trabalho no sha
+    (o modo só remota do `forge-fechar`), a dos pareceres do próprio diff (`branch_dos_pareceres`). Duas no sha ou o git que falha:
+    None, a falha fechada de antes."""
+    if nome := branch_da_ref(raiz, ref):
+        return nome
+    trabalho = branches_de_trabalho(raiz, sha_do_commit(raiz, ref or "HEAD"))
+    if trabalho is None or len(trabalho) > 1:
+        return None
+    return trabalho.pop() if trabalho else branch_dos_pareceres(raiz, pedido, ref, base)
+
+
+def branch_dos_pareceres(raiz, pedido, ref, base):
+    """FORGE-CHECK-PARECER-POR-BRANCH (v048 E14.60): com a ref num sha que nenhuma branch aponta, o `branch:` único dos pareceres do
+    `pedido` que o diff da ref desde o merge-base com a `base` muda; o parecer de item já mesclado, trazido pela base, fica fora do
+    diff e não escolhe nem trava. Sem a base, sem diff legível, sem `branch:`, com dois valores ou com uma base do fluxo: None (a
+    regra de hoje, o mais recente do pedido)."""
+    base_sha = ref_da_base(raiz, base.removeprefix("origin/"))
+    mudados_do_pr = nomes_do_intervalo(raiz, base_sha, ref or "HEAD", tres_pontos=True, estrito=True) if base_sha else None
+    if not mudados_do_pr:
+        return None
+    ramos = set()
+    for nome in mudados_do_pr:
+        if nome.endswith(".md") and nome.rpartition("/")[0] in PASTAS_DE_PARECER:
+            campos = frontmatter_do_parecer(raiz, ref or "HEAD", nome) or {}
+            if campos.get("pedido") == pedido and campos.get("branch"):
+                ramos.add(campos["branch"])
+    return branch_de_trabalho_valida(raiz, ramos.pop()) if len(ramos) == 1 else None
+
+
+def branch_de_trabalho_valida(raiz, nome):
+    """A2 da segurança (E14.60): o `branch:` vem do texto do parecer e segue como argumento posicional ao `gh`; vale só o nome de
+    branch de trabalho: sem hífen inicial, sem `origin/` nem `refs/`, fora das bases do fluxo e aceito pelo `git check-ref-format`.
+    Senão None (a regra de hoje). `HEAD` fica fora como no `branches_de_trabalho` (A6 do review)."""
+    if nome == "HEAD":
+        return None
+    if nome.startswith("-") or nome.startswith(("origin/", "refs/")) or nome in BASES_DO_FLUXO:
+        return None
+    cod, _ = git(raiz, "check-ref-format", f"refs/heads/{nome}")
+    return None if cod else nome
 
 
 def promocao(raiz, ref, base):
@@ -1865,15 +1906,24 @@ def conferidas_fora_da_forma(texto):
 def branch_do_sha(raiz, sha):
     """E7 (review A1): a branch de trabalho cujo head é `sha` (local ou `origin/`), se for uma só; senão None. O `forge-fechar` passa o
     sha, não o nome: sem isto o `pr` não acharia os briefs da branch."""
+    nomes = branches_de_trabalho(raiz, sha) or set()
+    return nomes.pop() if len(nomes) == 1 else None
+
+
+def branches_de_trabalho(raiz, sha):
+    """As branches de trabalho (local ou `origin/`, fora `HEAD` e as bases do fluxo) cujo head é `sha`; None sem o sha ou com o git
+    que falha. Uma leitura só para o `branch_do_sha` e o `branch_do_pr` (A3 do review, E14.60)."""
     if not sha:
         return None
     cod, saida = git(raiz, "for-each-ref", f"--points-at={sha}", "--format=%(refname)", "refs/heads", "refs/remotes/origin")
+    if cod:
+        return None
     nomes = set()
-    for ref in ([] if cod else saida.splitlines()):
+    for ref in saida.splitlines():
         nome = ref.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/")
         if nome not in ("HEAD", *BASES_DO_FLUXO):
             nomes.add(nome)
-    return nomes.pop() if len(nomes) == 1 else None
+    return nomes
 
 
 def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=False):
@@ -4203,7 +4253,8 @@ def parecer_delta(raiz, arquivo, ate, base):
             print(f"dispensado: {nome_seguro(n)} (teste do QA aprovado em {q[:7]})")
         elif n not in dentro:
             print(f"fora do dominio: {nome_seguro(n)}")
-    revalida = revalida_do_parecer(raiz, campos, tipo, fim, base_sem_flag_do_pr(raiz, ate, None, base), dispensados)  # A1 E34.10: a base do `pr`
+    branch = branch_do_pr(raiz, campos.get("pedido", ""), ate, base)  # E14.60: a mesma branch do `pr`, inclusive a dos pareceres
+    revalida = revalida_do_parecer(raiz, campos, tipo, fim, base_sem_flag_do_pr(raiz, ate, branch, base), dispensados)  # A1 E34.10: a base do `pr`
     if not dentro:
         print("delta: nenhum arquivo do domínio mudou")
         print(revalida)
