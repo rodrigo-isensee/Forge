@@ -161,6 +161,24 @@ def vagas():
     return max(1, (os.cpu_count() or 1) // NUCLEOS_POR_VAGA)
 
 
+CARGA_MAXIMA = 0.75  # O7: load de 1 min por núcleo abaixo do qual a máquina está livre
+FOLGA_GB = 4.0  # O7: MemAvailable exigida acima do piso de memória (2 GB), ou seja, 6 GB livres
+
+
+def livre(proc=None, vivas=0, nproc=None):
+    """O7-SEMAFORO-PESADO: a máquina admite uma tarefa pesada agora? Sim quando não há vez viva (`vivas` == 0: nunca morre
+    de fome) ou quando load1/nproc < CARGA_MAXIMA e MemAvailable >= piso + FOLGA_GB. Medida que não dá (sem /proc, sem
+    nproc) não admite com vez viva: espera, nunca falha. `proc` aponta para outra raiz de /proc (teste); lê por agentes.medir."""
+    if vivas <= 0:
+        return True
+    import agentes  # tardio: agentes importa pesado (ciclo)
+    carga, memoria, _ = agentes.medir(proc)
+    nproc = agentes.nucleos() if nproc is None else nproc
+    if carga is None or memoria is None or not nproc:
+        return False
+    return carga / nproc < CARGA_MAXIMA and memoria >= agentes.PISO_GB_PADRAO + FOLGA_GB
+
+
 def outras_vezes(hook, uso, agora):
     """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`)."""
     return [chave for chave, t in _maquina.ler("pesado.json").items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
