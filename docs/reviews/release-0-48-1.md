@@ -13,7 +13,7 @@ data: 2026-11-29
 Review da leva da 0.48.1 contra a main (`origin/main..78bc9200`, E2.1), no domínio do tech-lead: composição da leva, marca da versão, CHANGELOG, caminho da promoção e custo (`R-REVIEW`, `R-FLUXO`, `R-CUSTO`). O código de cada item já passou pelos portões do próprio PR (pedido v048); este parecer não os refaz.
 
 ## O que foi conferido
-- ci: 78bc920077189e83976029d726aa328073855636 verde
+- CI da 1.ª rodada: 78bc9200 verde.
 - Composição: a main (74eed9a7, v0.48.0) é ancestral do Revisar-sha; o first-parent de `origin/main..9aace7c8` (ponta da develop) é só merge de PR. São 30 PRs, todos `MERGED` na develop: #940, #944, #947, #952, #956, #957, #958, #959, #960, #962, #963, #964, #965, #967, #968, #969, #970, #971, #973, #974, #975, #977, #979, #980, #981, #982, #983, #984, #985, #986.
 - Nada fora dos PRs aprovados: `git diff 9aace7c8 78bc9200` toca só `.claude-plugin/plugin.json` e `dev/.claude-plugin/plugin.json` (0.48.0 → 0.48.1), `CHANGELOG.md` (+36), os 30 fragmentos apagados de `changelog.d/` (fica o README) e os três pareceres da marca em `docs/reviews/`, `docs/qa/` e `docs/security/`. O merge 51850bed só trouxe a develop.
 - CHANGELOG fiel: a seção `[0.48.1] - 2026-11-29` tem 31 linhas, e cada linha de cada um dos 30 fragmentos aparece nela, igual (o `v048-afetados-catraca-custo.md` tem 2 linhas, do #960). A data vem do relógio em UTC (já era 29/11 em UTC quando o commit foi feito); `[Não publicado]` ficou vazio. As duas versões do manifesto batem com o CHANGELOG.
@@ -23,7 +23,8 @@ Review da leva da 0.48.1 contra a main (`origin/main..78bc9200`, E2.1), no domí
 
 ## Revalidação no head d430ed4d (E2.5)
 - Delta lido: `forge-check parecer delta docs/reviews/release-0-48-1.md`, intervalo `78bc9200..d430ed4d` sem o que veio da develop; no domínio, só `CHANGELOG.md` (+1 linha, a do #987); o aviso de desatualizado vinha do `changelog.d/v048-abrir-pr.md`, agora apagado pela marca.
-- ci: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b verde (PR #989, `gh pr checks` rc=0: suíte 5/5, instalação, `bateria (python 3.14)`, `bateria` e `catraca` verdes).
+- ci: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b verde
+- CI lido no PR #989 (`gh pr checks` rc=0): suíte 5/5, instalação, `bateria (python 3.14)`, `bateria` e `catraca` verdes.
 - Composição: a develop (5e366f60) entrou pelo merge 0bd846f5; `origin/main..5e366f60` em first-parent são 31 merges de PR, os 30 acima mais o #987 (`MERGED`, merge 5e366f60, sem rótulo, logo sem `afrouxa-regra`); a main segue ancestral do head.
 - Nada fora dos PRs: `git diff 5e366f60 d430ed4d` toca só os dois manifestos (0.48.1), `CHANGELOG.md`, os 31 fragmentos apagados de `changelog.d/` (fica o README) e pareceres em `docs/reviews/`, `docs/qa/`, `docs/security/` e `docs/devops/`.
 - CHANGELOG fiel aos 31 itens: a seção `[0.48.1]` tem 32 linhas (o #960 tem 2), cada linha de cada um dos 31 fragmentos aparece nela igual, sem sobra; `[Não publicado]` vazio.
