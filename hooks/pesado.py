@@ -180,9 +180,10 @@ def livre(proc=None, vivas=0, nproc=None, piso=None):
     return carga / nproc < CARGA_MAXIMA and memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso) + FOLGA_GB
 
 
-def outras_vezes(hook, uso, agora):
-    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`)."""
-    return [chave for chave, t in _maquina.ler("pesado.json").items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
+def outras_vezes(hook, uso, agora, vezes=None):
+    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`); `vezes`: o `pesado.json` já lido."""
+    vezes = _maquina.ler("pesado.json") if vezes is None else vezes
+    return [chave for chave, t in vezes.items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
 
 
 def intervalo_s():
@@ -196,10 +197,10 @@ def intervalo_s():
 def tem_folga(hook, uso, agora):
     """O7: a máquina admite outra tarefa pesada? Sem vez viva de outro projeto, sim; com vez, só se nenhuma foi admitida há menos de
     `intervalo_s` e `livre` (carga e memória, com o `piso_memoria_gb` do projeto) diz que sim."""
-    outras = outras_vezes(hook, uso, agora)
+    vezes = _maquina.ler("pesado.json")  # uma leitura só: a vez solta entre duas leituras dava KeyError (QA e segurança A1)
+    outras = outras_vezes(hook, uso, agora, vezes)
     if not outras:
         return True
-    vezes = _maquina.ler("pesado.json")
     if any(0 <= agora - vezes[c].get("desde", -1e9) < intervalo_s() for c in outras):
         return False
     import agentes  # tardio: agentes importa pesado (ciclo)

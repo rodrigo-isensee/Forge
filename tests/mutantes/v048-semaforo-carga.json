@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_maquina.FilaPesada.test_carga_no_limite_ou_memoria_abaixo_do_piso_configurado_espera"
       ]
+    },
+    {
+      "id": "M7",
+      "guarda": "QA e seguranca A1: tem_folga decide sobre uma leitura so do estado da maquina",
+      "arquivo": "hooks/pesado.py",
+      "de": "    outras = outras_vezes(hook, uso, agora, vezes)",
+      "para": "    outras = outras_vezes(hook, uso, agora)",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_folga_le_o_estado_da_maquina_uma_vez_so"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "QA e seguranca A1: outras_vezes usa o estado ja lido",
+      "arquivo": "hooks/pesado.py",
+      "de": "    vezes = _maquina.ler(\"pesado.json\") if vezes is None else vezes",
+      "para": "    vezes = _maquina.ler(\"pesado.json\")",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_folga_le_o_estado_da_maquina_uma_vez_so"
+      ]
     }
   ],
   "isentas": [

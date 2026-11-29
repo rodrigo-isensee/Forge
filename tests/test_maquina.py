@@ -314,6 +314,16 @@ class FilaPesada(Maquina):
         self.gravar("pesado.json", dict([self.vez("x", time.time() + 9e6), self.vez("z", time.time() + 9e6)]))
         self.assertEqual(self.pedir(self.projeto("y"), "b", nucleos=12).returncode, 0)
 
+    def test_folga_le_o_estado_da_maquina_uma_vez_so(self):
+        """QA e segurança A1 (sonda S1): a vez solta entre duas leituras (o Post de outro projeto, fora da trava no teto) não dá
+        KeyError, que o hook liberaria; a decisão sai de uma leitura só e a recusa pelo intervalo segue."""
+        class Gancho:
+            run, config, campo, expira_s = (lambda s: Path("/eu/.forge/run")), (lambda s: {}), (lambda s, k: "eu"), (lambda s: 7200)
+        viva = {"/p/.forge/run": {"pid": os.getpid(), "agente": "outro", "tool_use_id": "t", "desde": time.time()}}
+        with mock.patch.dict(os.environ, {"FORGE_PESADO_INTERVALO_S": "15"}), \
+                mock.patch.object(pesado._maquina, "ler", side_effect=[viva, {}]):
+            self.assertIs(pesado.tem_folga(Gancho(), "u", time.time()), False)
+
     def test_vagas_um_por_seis_nucleos(self):
         for nucleos, vagas in ((None, 1), (4, 1), (6, 1), (12, 2), (18, 3)):
             with self.subTest(nucleos=nucleos), mock.patch.object(pesado.os, "cpu_count", return_value=nucleos):
@@ -393,7 +403,7 @@ class SemProjeto(StatusDaMaquina):
         self.assertEqual(len(linhas), 3)
         medida, escape = linhas[1:]
         for trecho in ("máquina: 12 núcleos", "carga 1.5", "memória 8.0 de 16.0 GB disponíveis", "disco ",
-                       "recusa cópia nova acima de 90%", "tarefas pesadas 0 de ", "teto 12 agentes"):
+                       "recusa cópia nova acima de 90%", "tarefas pesadas 0 (admissão pela carga)", "teto 12 agentes"):
             self.assertIn(trecho, medida)
         self.assertEqual(escape, "máquina: FORGE_CARGA_LIVRE vale (um projeto ativo ou nenhum; só o dono)")
 
@@ -485,7 +495,7 @@ class UmProjeto(StatusDaMaquina):
     def test_tarefa_pesada_viva_conta(self):
         self.ativo("alfa")
         self.gravar("pesado.json", {"x": {"pid": os.getpid(), "desde": time.time()}})
-        self.assertIn("tarefas pesadas 1 de ", self.linhas()[1])
+        self.assertIn("tarefas pesadas 1 (admissão pela carga)", self.linhas()[1])
 
 
 class VariosProjetos(StatusDaMaquina):
