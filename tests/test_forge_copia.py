@@ -571,6 +571,12 @@ class Limpar(Base):
         self.mesclados.write_text("7 true\n")
         self.fica(d, "commit fora da origem")
 
+    def test_pr_mesclado_sem_o_ref_no_origin_fica(self):
+        d = self.clone()
+        self.mesclado(d)
+        self.mesclados.write_text("8 false\n")  # o gh lista o 8, mas o origin não tem refs/pull/8/head
+        self.fica(d, "commit fora da origem")
+
     def test_com_a_branch_remota_viva_vale_a_regra_de_sempre(self):
         d = self.clone()
         self.mesclado(d, apagar=False)

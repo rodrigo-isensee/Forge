@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_forge_copia.Limpar.test_o_pr_mesclado_que_nao_contem_o_head_nao_vale"
       ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PR mesclado sem o ref no origin nao vale e nao quebra",
+      "arquivo": "bin/forge-copia",
+      "de": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split() or [\"\"])[0]",
+      "para": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split())[0]",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_pr_mesclado_sem_o_ref_no_origin_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem PR mesclado que contenha o HEAD, a conferencia fica a de sempre",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([*g, *cmd, pr]) if pr else (rc, saida)",
+      "para": "ler([*g, *cmd, pr]) if True else (rc, saida)",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_commit_fora_da_origem_fica"
+      ]
     }
   ]
 }
