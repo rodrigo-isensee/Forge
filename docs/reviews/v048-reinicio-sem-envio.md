@@ -3,30 +3,30 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-reinicio-sem-envio
-commit: fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7
-parecer: aprovado
+commit: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-28
 ---
-# Review: v048 (O6 PR-1, reinício sem envio), 1ª rodada (E14.175)
+# Review: v048 (O6 PR-1, reinício sem envio), revalidação da volta 1 (E14.203)
 
-Escopo: diff `c6edfe25..fbe7c9f0`: `scripts/jarvis-forge` (`copias_a_conferir`, `recusar_se_nao_enviado` e a chamada antes de abrir), 7 testes em `tests/test_forge.py` (classe `JarvisForgeVigente`), 13 mutantes em `tests/mutantes/v048-reinicio-sem-envio*.json` e o fragmento do changelog.
+Escopo: só o delta `fbe7c9f0..6e3e4d29`, lido por `forge-check parecer delta docs/reviews/v048-reinicio-sem-envio.md`: `changelog.d/v048-reinicio-sem-envio.md`, `scripts/jarvis-forge`, `tests/mutantes/v048-reinicio-sem-envio-2.json`, `tests/mutantes/v048-reinicio-sem-envio-3.json` e `tests/test_forge.py`. A 1.ª rodada (head `fbe7c9f0`) aprovou com A1 e A2 recomendados; esta volta trata os dois e os A1 e A2 da segurança.
 
 ## Achados
-- A1 (recomendado) scripts/jarvis-forge:246 · com o ~/Forge em develop, homolog ou main e commit local, a mensagem manda `push origin develop`, que o `.githooks/pre-push:164` recusa; nessas três branches, sugira só o `log` ou mover o commit para uma `melhoria/*`.
-- A2 (recomendado) scripts/jarvis-forge:215 · no `--dev` a lista de cópias importa `hooks/agentes.py` da vigente, que pode nem existir; aí só o ~/Forge é conferido, em silêncio; avise numa linha quando a leitura do agentes.json falha (o comentário já admite o caso).
+- A3 (bloqueante) scripts/jarvis-forge:251 · o `git config --get-regexp` lê todos os escopos: `filter.lfs.*` do `git lfs install` ou `core.fsmonitor=true` no ~/.gitconfig recusam toda cópia de agente, mesmo limpa, e a sessão não abre; leia só a config local e a da worktree (`--show-scope` ou `--local`) (S1).
+- A4 (recomendado) tests/test_forge.py:2942 · o ramo `""` (HEAD solto) do `case` da `scripts/jarvis-forge:263` não tem teste; só develop, homolog e main passam por este teste.
+
+## Sondas
+- S1 · clone de agente real sem filter nem fsmonitor na config local, `filter.lfs.clean/process` no `~/.gitconfig`, `jarvis-forge --sem-tmux` · espera: sem `config local com comando` · obtido: `recusado: <clone> (config local com comando: ...)`, rc=1, não abriu
 
 ## Parecer
-Aprovado no código revisado. Faz o que a etapa pede, nem mais: recusa abrir sem sessão tmux aberta quando há commit fora de todos os remotos ou mudança rastreada no ~/Forge e nos clones e worktrees das branches registradas no agentes.json nas últimas 24 h; o resto passa. Regras: `R-FLUXO` e `R-VERIFY` intocadas; a mensagem só sugere `push origin <branch>`, sem `-u` nem `--force`.
-
-- Trabalho não enviado de verdade: sonda real nesta máquina (funções extraídas do head, vigente real) listou 21 cópias e recusou 3, todas trabalho de fato fora do remoto: `v048-abrir-pr-tech-lead` (2 commits que `git cherry` contra o head remoto marca `+`), `v048-o1-espera-pendente-tech-lead` (1 commit) e `v048-semaforo-livre-devops-engineer` (`M hooks/pesado.py`). Nenhum falso positivo nas outras 18.
-- Custo: a conferência inteira levou 2,6 s com 21 cópias (glob por prefixo, um `git` por cópia, `timeout 20` no Python); sem varredura de disco.
-- Mensagem: uma linha por cópia com `git -C <cópia> push origin <branch>` e a alternativa `log`; o caso das branches protegidas é o A1.
-- Leitura frouxa do estado (registro torto, `desde` não numérico, branch não texto) fica fora sem derrubar o válido, com teste. Estado ilegível deixa só o ~/Forge (falha aberta, declarada no comentário; A2).
-- Falso do `git` no teste casa a linha exata por `-C <cópia>` (checklist 12), não substring; o `test_dev_...` afrouxado só aceita git com `-C ~/Forge`, e a vigente segue intocada.
-- Tamanho: cerca de 53 linhas de código, um comportamento (H1).
-- Mutantes: `bin/forge-mutante` nas duas specs: M1 a M11 morreram; M12 e M13 equivalentes, e concordo com a justificativa (o `[ -gt ]` com texto vale falso dentro do `if`; git que falha não escreve no stdout). `--cobertura --base c6edfe25` só diz `não coberto: scripts/jarvis-forge` (shell fica fora da ferramenta); conferi à mão as guardas do diff (`if` da abertura, `[ -d ]`, `fora`, `sujo`, `achou`, os filtros e o `== b`): cada uma tem mutante.
-- Testes à mão: `python3 -m unittest tests.test_forge.JarvisForgeVigente` em ambiente limpo, 30 testes OK. `shellcheck scripts/jarvis-forge` sem aviso.
-- Segurança: o `git status` em clone que o agente grava (fsmonitor) é o A1 do parecer de segurança (`docs/security/v048-reinicio-sem-envio.md`); cito, sem refazer (`R-SEGURANCA`). A correção dele muda este trecho e volta para revalidação do delta.
-
-- ci: fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7 verde
+Reprovado pelo A3. O resto do delta resolve o que pediu:
+- A1 do review: em develop, homolog, main e HEAD solto a mensagem manda conferir com `log` e levar os commits a uma `melhoria/*` com `switch --no-track -c`, sem `push`; coerente com `R-FLUXO` e o pre-push.
+- A2 do review: sem agentes.json, ou `arquivo_de_estado` que devolve `None`, fica em silêncio; leitura que falha (vigente sem `hooks/agentes.py`, JSON torto, timeout) avisa numa linha no stderr. Testado.
+- A2 da segurança: `printf %q` no caminho e na branch das mensagens, com teste de espaço e `;`.
+- A1 da segurança: a recusa por config e o `-c core.fsmonitor=false` funcionam no caso local (testes de abuso com repositório real no TMPDIR, marca não criada); a forma da leitura da config é o A3. A segurança reprovou o mesmo head pelo `post-index-change` e pelo `ext::` na busca preguiçosa (A3 e A4 de `docs/security/v048-reinicio-sem-envio.md`); cito, sem refazer (`R-SEGURANCA`). A correção deles pode trocar o mecanismo da `:251` e da `:257`; o A3 deste parecer vale para qualquer lista de negação que leia a config.
+- Tamanho: cerca de 30 linhas de código no delta, um comportamento (H1).
+- Mutantes: `bin/forge-mutante` nas specs `-2` e `-3`: M14 a M22 morreram (M1 a M11 seguem mortos; M12 e M13 equivalentes, como na 1.ª rodada). Cada guarda nova do diff (`if` da config, `continue`, `-c core.fsmonitor=false`, o `case`, os dois `printf %q`, o `if arquivo is None`, o `|| echo` do aviso) tem um mutante.
+- Testes à mão: `python3 -m unittest tests.test_forge.JarvisForgeVigente` em ambiente limpo, 35 testes OK; `shellcheck scripts/jarvis-forge` sem aviso.
+- O falso do `git` só encaminha ao git real pela `-C <STUB_COPIA>` exata (checklist 12); o ambiente do teste zera a config global, por isso a suíte não vê o A3.
+- CI: o run do `6e3e4d29` foi cancelado pelo envio do parecer de segurança (`a2c3e44d`, só `docs/security/`); o do descendente seguia pendente na leitura. Sem linha `ci:`, que o reprovado não exige.
