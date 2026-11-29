@@ -14,7 +14,9 @@ data: 2026-11-29
 ---
 # QA: v048-fechar-rele-pr (PR 997, E14.260)
 
-- ci: 5c3b1078c7cf3376dd96547535717fc2118b3491 verde (run 46244626979: suíte 1 a 5 de 5, instalação, bateria passos, pareceres, verificações longas, python 3.14, árvore já provada, teto de pulados; todos success)
+- ci: 5c3b1078c7cf3376dd96547535717fc2118b3491 verde
+
+Run 46244626979 do 5c3b1078: suíte 1 a 5 de 5, instalação, bateria (passos, pareceres, verificações longas, python 3.14), árvore já provada, teto de pulados, todos success.
 
 Escopo: o passo 6 do `bin/forge-fechar` relê `isDraft,state,mergedBy` quando o comando de marcar pronto falha (`reler_apos_ready`). Sem especificação de UX (correção de controle); as obrigações vêm do brief e do comentário da função: MERGED segue sem novo merge e diz quem mesclou, aberto e pronto segue, o resto e a leitura que falha param.
 
