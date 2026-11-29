@@ -3,16 +3,16 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/marca-0.48.1
-commit: 78bc920077189e83976029d726aa328073855636
+commit: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-11-28
+data: 2026-11-29
 ---
 # Review: v048-marca-0.48.1
 
 Marca da 0.48.1 (E14.179), corte na `develop` em c6edfe25 (#984), PR #989 em rascunho, head 9b015044. Revisei a marca e a versão inteira desde a marca da 0.48.0 (a90a7a93, #953). Não rodei a suíte (ela roda no CI, `R-REVIEW`); rodei só os testes do arquivo que o diff toca.
 
-- ci: 78bc920077189e83976029d726aa328073855636 verde
+- ci: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b verde
 
 ## Conferido
 - Itens da versão: `git log --first-parent a90a7a93..c6edfe25` lista 27 merges (#940 a #984). Cada um acrescenta exatamente um fragmento em `changelog.d/`, e os 27 fragmentos são os 27 que a marca apaga: correspondência um a um, sem sobra nem falta. #983, #985 e #986 entraram depois do corte e ficam para a 0.48.2, como o brief manda.
@@ -38,3 +38,13 @@ Delta lido: `forge-check parecer delta docs/reviews/v048-marca-0.48.1.md`, inter
 - CI do head (`gh pr checks 989`, run 46215159564, headSha 78bc9200, success): está tudo verde, inclusive `catraca (conferência)`, que agora tem o corpo do PR.
 
 Aprovado no head 78bc9200. O parecer anterior falava em fragmentos para a 0.48.2; isso caiu com a decisão técnica do Jarvis de anexá-los à 0.48.1.
+
+## Revalidação (E14.214, head d430ed4d)
+Delta lido: `forge-check parecer delta docs/reviews/v048-marca-0.48.1.md`, intervalo 78bc9200..d430ed4d, sem o que veio da base. No domínio só `CHANGELOG.md`, com +1 linha e nenhuma removida.
+- Base: 0bd846f5 junta a `develop` em 5e366f60 (#987; é a `origin/develop` atual e o Base-sha do brief). O `git show --cc` do merge sai vazio, então não houve resolução de conflito.
+- Anexo (`bin/forge-changelog release --anexar 0.48.1`, d430ed4d): a linha nova fica no fim de `### Adicionado` da `[0.48.1]` (`CHANGELOG.md:15`). É o texto exato do fragmento `changelog.d/v048-abrir-pr.md` em 0bd846f5, que é do grupo Adicionado. O mesmo commit apaga o fragmento, e `changelog.d/` fica só com o `README.md`. Os dois manifestos seguem em 0.48.1. `git diff --check 0bd846f5 d430ed4d` saiu limpo.
+- Ferramentas no head: `bin/forge-changelog conferir-release` deu "ok: changelog.d/ sem fragmentos pendentes", rc=0; `scripts/conferir-release.py --base 5e366f60` deu "versão base: 0.48.0 | versão da release: 0.48.1", rc=0; `python3 -m unittest tests.test_changelog` deu OK.
+- Versão: `git log --first-parent a90a7a93..5e366f60` tem 31 itens.
+- CI do head (`gh pr checks 989`, run 46219235469, headSha d430ed4d, success): está tudo verde, inclusive `catraca` e `catraca (conferência)`.
+
+Aprovado no head d430ed4d.
