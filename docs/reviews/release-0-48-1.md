@@ -2,8 +2,8 @@
 tipo: review
 contrato: 1
 pedido: release-0.48.1
-branch: melhoria/marca-0.48.1
-commit: d430ed4d9b2814c138d46a3f6fbfa0dbc252661b
+branch: melhoria/marca-0.48.1-anexo-972
+commit: aa35164c7daa9e182070876acd3a98c82c07a31b
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
@@ -30,5 +30,15 @@ Review da leva da 0.48.1 contra a main (`origin/main..78bc9200`, E2.1), no domí
 - CHANGELOG fiel aos 31 itens: a seção `[0.48.1]` tem 32 linhas (o #960 tem 2), cada linha de cada um dos 31 fragmentos aparece nela igual, sem sobra; `[Não publicado]` vazio.
 - `R-CUSTO`: o `bin/forge-abrir-pr` só chama `forge-mutante`, a catraca local e `gh pr create --draft`; nenhuma API paga.
 
+## Revalidação no head aa35164c (E2.7, PR #994)
+- Delta lido: `forge-check parecer delta docs/reviews/release-0-48-1.md` recusou ("commit d430ed4d... não existe": a branch melhoria/marca-0.48.1 entrou por squash no #989); li o delta à mão, `git diff 62d6f42f aa35164c` (Base-sha, develop), que toca só `CHANGELOG.md` (+5) e os cinco fragmentos apagados; o merge e4b86e05 só trouxe a develop.
+- ci: aa35164c7daa9e182070876acd3a98c82c07a31b verde
+- CI lido no PR #994 (`gh pr checks` rc=0, head aa35164c): suíte 5/5, instalação, `bateria (python 3.14)`, `bateria`, `bateria (pareceres)` e `catraca` verdes.
+- Entradas fiéis aos PRs mesclados (`MERGED` em 29/11, fragmento criado pelo commit do próprio PR na develop): #972 `v048-jarvis-descricao-rotulo.md` (Alterado), #993 `v048-semaforo-livre.md` e #991 `v048-vigiar-ci.md` (Adicionado), #990 `v048-o1-espera-pendente.md` e #978 `v048-pr-pareceres-da-branch.md` (Corrigido); cada linha entrou igual, na seção do tipo dela.
+- Nenhum fragmento sobra: `bin/forge-changelog conferir-release` imprime "ok: changelog.d/ sem fragmentos pendentes" (fica o README); a seção `[0.48.1]` tem 37 linhas, as 32 anteriores mais as 5; `[Não publicado]` vazio; os dois manifestos dizem 0.48.1.
+- Composição: `origin/main..origin/develop` em first-parent são 37 merges: os 31 PRs e a marca #989 da rodada anterior mais os cinco. A main (74eed9a7) não é ancestral da develop (as promoções entram por squash), mas o `git merge-tree` dela com o head não acusa conflito.
+- Regras afrouxadas (para o PR da main), conferidas com a descrição do #994: #972 (marca no título, decisão do dono 28/11 11:47 B, sem rótulo), #990 (R-CONFORMIDADE, título e rótulo) e #978 (só o rótulo `afrouxa-regra`); #993 e #991 sem marca nem rótulo. Somam-se aos dez rótulos da 1.ª rodada.
+- `R-CUSTO`: o anexo só move texto de changelog.
+
 ## Parecer
-Aprovado no head d430ed4d. A leva tem exatamente os 31 PRs aprovados da develop (os 30 da rodada anterior mais o #987) e a marca. O CHANGELOG reproduz os 31 fragmentos sem perder nem acrescentar nada, a versão é a mesma nos dois manifestos, os checks que os rulesets da homolog e da main exigem estão verdes, e nada consome dinheiro.
+Aprovado no head aa35164c. A leva soma os 31 PRs anteriores mais #972, #993, #991, #990 e #978; o CHANGELOG reproduz os 36 fragmentos sem sobra, a versão 0.48.1 é a mesma nos dois manifestos e no CHANGELOG, as regras afrouxadas estão listadas para o PR da main e o CI do head está verde.
