@@ -3,29 +3,34 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-metricas-tetos-retro
-commit: 7290aaec0155e828abd5c573fa317b3e22c32f35
+commit: 51ad562de7039eb10e24dad0e06fe9fd23efe658
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.484, PR 1027, 1ª rodada no head 7290aaec)
+# Review: v048 (E14.528, PR 1027, delta da volta 1 até 51ad562d)
 
-Escopo lido: `git diff 1e2ac345...7290aaec` (Base-sha do brief): `bin/forge-ritmo` (64 linhas de código, dentro do teto H1), `tests/test_ritmo.py` (classe `Tetos`), `tests/mutantes/v048-metricas-tetos-retro.json` e `-2.json`, `skills/kanban-metricas/SKILL.md`, `changelog.d/v048-metricas-tetos-retro.md`. Item da etapa E14.431 (MEDIDA-TETOS-RETRO).
+Revalidação: li só o delta de `forge-check parecer delta docs/reviews/v048-metricas-tetos-retro.md`, intervalo `7290aaec..51ad562d`: `bin/forge-ritmo`, `tests/test_ritmo.py`, `tests/mutantes/v048-metricas-tetos-retro-3.json`, `skills/kanban-metricas/SKILL.md`, `changelog.d/v048-metricas-tetos-retro.md`.
 
 ## Verificação
-- CI do head 7290aaec (run 46291891439), lido na hora do parecer: bateria, instalação, catraca e conferência verdes; suíte 1/5 a 5/5 ainda pendente. Sem a linha de CI verde: o parecer reprova por A1, não pelo CI.
-- Testes do diff, à mão: `python3 -m unittest tests.test_ritmo` · 23 testes, OK.
-- Mutantes declarados: `bin/forge-mutante --processos 1` nas duas specs · M1 a M15 morreram.
-- Leitura das regras "leitura" de `docs/engineering/praticas.md` que alcançam o diff (nomes, tamanho, duplicação; regras com ID): funções curtas e com nome claro; só leitura, como o pedido manda.
-- Histórico real: `forge ritmo tetos --desde 6a45a92c1` (primeiro commit) dá `subiram=0 sem-motivo=0`; conferi à parte os 4 commits que mexeram em `docs/regras/orcamento.json` e os de `limite_linhas`: nenhum teto subiu, a saída bate.
+- ci: 51ad562de7039eb10e24dad0e06fe9fd23efe658 verde (run 46297806918: bateria, instalação, suíte 1/5 a 5/5, teto de pulados, catraca e conferência, todos `pass`).
+- Testes do diff, à mão: `python3 -m unittest tests.test_ritmo` · 27 testes, OK.
+- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-metricas-tetos-retro-3.json` · M16 a M19 morreram.
+- A1 da 1.ª rodada: resolvido. O `git log` usa `:/caminho`, e `test_rodado_de_subpasta_acha_o_teto_que_subiu` cobre a subpasta (M16 morre).
+- A3 da 1.ª rodada: resolvido. A linha da skill diz "Tetos do Forge".
+- A2 da 1.ª rodada: o autor o implementou com `mensagem_do_merge`. Os 3 testes passam, mas só cobrem o ramo de um commit único mesclado direto. Veja A4.
 
 ## Achados
-- A1 (bloqueante) bin/forge-ritmo:105 · `git log -- caminho` lê o caminho a partir da pasta atual: rodado de uma subpasta do repositório, um teto que subiu some e sai `subiram=0`, rc=0 (S1). O `config_do_projeto` do mesmo script usa a raiz (`--show-toplevel`). Use `:/caminho` ou cwd na raiz, com teste rodado de subpasta.
-- A2 (recomendado) bin/forge-ritmo:10 · A doc iguala "assunto do commit" ao "título do PR", mas a develop usa merge commit (ADR 0012): o título fica no corpo do merge, que `--no-merges` pula. Em 5 de 6 PRs recentes com afrouxa-regra no título, nenhum commit do ramo o tem no assunto: dá `sem-motivo` falso.
-- A3 (recomendado) skills/kanban-metricas/SKILL.md:37 · A skill vale para todo projeto, mas os dois arquivos lidos são do repositório do Forge; num projeto o comando sempre diz `subiram=0`. Diga que a linha é da retrospectiva do Forge.
+- A4 (bloqueante) bin/forge-ritmo:101 · Com `--first-parent`, o `--ancestry-path` do git 2.43 só vê descendentes no caminho do primeiro pai: se o commit do teto não é a ponta do ramo (outro commit depois, parecer ou merge da develop), não acha o merge e sai `sem-motivo`, rc=1 (S1, S2, S3). No Forge, o parecer vem sempre depois do código.
 
 ## Sondas
-- S1 · repo temporário, tests/config.json limite_linhas.agente 110->200 num commit, `forge-ritmo tetos --desde HEAD~1` rodado em sub/ · espera: linha do teto 110->200 e rc=1 (como na raiz) · obtido: `tetos: subiram=0 sem-motivo=0`, rc=0
+- S1 · ramo `feat: sobe no ramo` 110->300 e depois `docs: depois`; develop anda; merge --no-ff com corpo `[afrouxa-regra: decisão do dono]` · espera: motivo=afrouxa-regra, rc=0 · obtido: `sem-motivo · feat: sobe no ramo`, rc=1
+- S2 · ramo sobe 110->300, develop anda, ramo faz merge da develop, develop mescla o ramo com `[afrouxa-regra: y]` no corpo · espera: motivo=afrouxa-regra, rc=0 · obtido: `sem-motivo · feat: sobe`, rc=1
+- S3 · sub-ramo sobe 300->400, mesclado em ramo2, ramo2 mesclado na develop com `[afrouxa-regra: w]` no corpo · espera: motivo=afrouxa-regra, rc=0 · obtido: `sem-motivo · feat: sobe sub`, rc=1
 
 ## Parecer
-Reprovado por A1: defeito provado com gatilho comum (o `forge` não muda de pasta, e o subcomando irmão já resolve a raiz), e a falha é silenciosa: a medida diz "nada subiu" com rc=0. Correção pequena no autor: pathspec `:/` (ou `cwd` da raiz no `git()`) e um teste em `Tetos` que roda de uma subpasta. A2 e A3 não devolvem: o brief declara a regra do motivo pelo assunto como limite; A2 registra a evidência de que, com o merge commit, o limite gera falso `sem-motivo` e a frase da doc está errada, para virar cartão (sonda: ramo com `feat: sobe no ramo` 110->300 e merge --no-ff com o corpo `[afrouxa-regra: ...]` sai `sem-motivo`, rc=1). Na volta, revalido só o delta.
+Reprovado por A4. O docstring e o changelog dizem que o motivo vem do corpo do merge que trouxe o commit, mas no caso comum o código não acha esse merge: no Forge, todo PR tem commits de parecer depois do código. A medida segue com `sem-motivo` falso, o mesmo efeito que o A2 apontou. Na sonda de depuração (S2), `git rev-list --first-parent --merges --ancestry-path <sha>..HEAD` volta vazio; sem `--ancestry-path`, volta o merge.
+
+Correção no autor: liste os merges da linha principal (`rev-list --first-parent --merges <sha>..HEAD`, sem `--ancestry-path`). Do mais antigo para o mais novo, escolha o primeiro com `merge-base --is-ancestor <sha> <merge>`; se `<sha>` já é ancestral do `^1` desse merge, devolva "". A guarda do commit direto (M17) fica como está.
+
+Testes que faltam: na `Tetos`, um ramo com um commit depois do que sobe o teto (S1) e um ramo que mesclou a develop antes do merge (S2), com mutante para a guarda nova. A1 e A3 fecham. Na volta, revalido só o delta.
