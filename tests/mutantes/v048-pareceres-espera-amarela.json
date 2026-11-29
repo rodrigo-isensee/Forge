@@ -65,6 +65,16 @@
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_volta_so_em_documentacao_sai_3",
         "tests.test_catraca.EsperaNaoEVermelho.test_review_desatualizado_e_seguranca_reprovada_de_antes_sai_3"
       ]
+    },
+    {
+      "id": "E7",
+      "guarda": "E14.491: o nome vazio do fim da saída -z do git não conta como arquivo de código da volta",
+      "arquivo": "tests/catraca.py",
+      "de": "for x in saida.split(\"\\0\")) if n)",
+      "para": "for x in saida.split(\"\\0\")) if True)",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1"
+      ]
     }
   ]
 }
