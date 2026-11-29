@@ -14,7 +14,7 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 RAIZ = Path(__file__).resolve().parent.parent
 CI = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 NOME_DO_PASSO = "      - name: Árvore já provada na develop (SP4; sem prova, a suíte roda inteira)\n"
-GH_FALSO = '#!/bin/sh\ncase "$2" in\n  *"/jobs"*) echo "$FALSO_VERDES" ;;\n  *) echo "$FALSO_RUN" ;;\nesac\n'
+GH_FALSO = '#!/bin/sh\necho "$2" >> "$FALSO_LOG"\ncase "$2" in\n  *"/jobs"*) echo "$FALSO_VERDES" ;;\n  *) echo "$FALSO_RUN" ;;\nesac\n'
 
 
 def run_do_passo():
@@ -66,7 +66,7 @@ class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
         saida.write_text("", encoding="utf-8")
         env = {**self.env, "GITHUB_OUTPUT": str(saida), "GITHUB_STEP_SUMMARY": str(resumo), "REPO": "o/r", "EVENTO": "pull_request",
                "BASE_REF": "develop", "HEAD_REPO": "o/r", "HEAD_SHA": cabeca, "BASE_SHA": "b" * 40, "ANTES": self.antes,
-               "ACAO": "synchronize", "FALSO_RUN": "4242", "FALSO_VERDES": "6", "GH_TOKEN": "x"}
+               "ACAO": "synchronize", "FALSO_RUN": "4242", "FALSO_VERDES": "6", "FALSO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x"}
         env.update(troca)
         r = subprocess.run(["bash", "-c", run_do_passo()], cwd=self.repo, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -95,9 +95,10 @@ class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
                 self.setUp()
                 self.assertEqual(self.provada(so_parecer, **troca), "provada=false")
 
-    def test_prova_ja_dada_pelo_script_nao_depende_do_envio_anterior(self):
+    def test_prova_ja_dada_pelo_script_nao_consulta_o_envio_anterior(self):
         self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(0)\n"})
-        self.assertEqual(self.provada({"codigo.py": "a = 3\n"}, EVENTO="push"), "provada=true")
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=true")
+        self.assertFalse((self.d / "gh.log").exists())  # a API nem foi chamada
 
     def test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada(self):
         pulados = CI.split("  pulados-doze:\n", 1)[1].split("\n  bateria-python-tres-quatorze:", 1)[0]

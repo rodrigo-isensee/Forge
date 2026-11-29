@@ -1,50 +1,116 @@
 {
-  "pedido": "v048",
-  "executor": "unittest",
-  "mutantes": [
-    {"id": "M1", "guarda": "só PR reaproveita o envio anterior", "arquivo": ".github/workflows/ci.yml",
-     "de": "[ \"$EVENTO\" = pull_request ] && [ \"$BASE_REF\" = develop ] && [ \"$ACAO\"",
-     "para": "true && [ \"$BASE_REF\" = develop ] && [ \"$ACAO\"",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M2", "guarda": "só base develop reaproveita", "arquivo": ".github/workflows/ci.yml",
-     "de": "[ \"$BASE_REF\" = develop ] && [ \"$ACAO\"",
-     "para": "true && [ \"$ACAO\"",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M3", "guarda": "só o evento synchronize reaproveita", "arquivo": ".github/workflows/ci.yml",
-     "de": "[ \"$ACAO\" = synchronize ]",
-     "para": "true",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M4", "guarda": "head de fork não reaproveita", "arquivo": ".github/workflows/ci.yml",
-     "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ]",
-     "para": "true && [ -n \"$ANTES\" ]",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M5", "guarda": "head anterior ausente ou fora do clone não reaproveita", "arquivo": ".github/workflows/ci.yml",
-     "de": "[ -n \"$ANTES\" ] && git cat-file -e \"$ANTES^{commit}\" 2>/dev/null",
-     "para": "true",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M6", "guarda": "árvore de código diferente roda a suíte", "arquivo": ".github/workflows/ci.yml",
-     "de": "git diff --quiet \"$ANTES\" \"$HEAD_SHA\" -- .",
-     "para": "git diff --quiet \"$ANTES\" \"$HEAD_SHA\" -- docs/reviews",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_arvore_de_codigo_diferente_roda_a_suite_inteira"]},
-    {"id": "M7", "guarda": "pedidos fica fora da árvore de código", "arquivo": ".github/workflows/ci.yml",
-     "de": " ':(exclude)docs/pedidos'",
-     "para": "",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_so_parecer_descricao_e_pedido_reaproveitam"]},
-    {"id": "M8", "guarda": "sem run anterior numérico não reaproveita", "arquivo": ".github/workflows/ci.yml",
-     "de": "if [[ \"$run\" =~ ^[0-9]+$ ]]; then",
-     "para": "if true; then",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M9", "guarda": "só as 5 partes e o teto de pulados verdes provam a suíte", "arquivo": ".github/workflows/ci.yml",
-     "de": "if [ \"$verdes\" = 6 ]; then",
-     "para": "if [ \"$verdes\" -ge 0 ]; then",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"]},
-    {"id": "M10", "guarda": "o reaproveitamento só vale sem prova já dada pelo script", "arquivo": ".github/workflows/ci.yml",
-     "de": "if [ \"$provada\" != true ] && [ \"$EVENTO\"",
-     "para": "if true && [ \"$EVENTO\"",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_prova_ja_dada_pelo_script_nao_depende_do_envio_anterior"]},
-    {"id": "M11", "guarda": "testes que leem docs rodam quando a suíte é reaproveitada", "arquivo": ".github/workflows/ci.yml",
-     "de": "if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'",
-     "para": "if: false",
-     "testes": ["tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada"]}
-  ]
+ "pedido": "v048",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "só PR reaproveita o envio anterior",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "&& [ \"$EVENTO\" = pull_request ] && [ \"$BASE_REF\"",
+   "para": "&& true && [ \"$BASE_REF\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "só base develop reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$BASE_REF\" = develop ] && [ \"$ACAO\" = synchronize ] \\",
+   "para": "true && [ \"$ACAO\" = synchronize ] \\",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "só o evento synchronize reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$ACAO\" = synchronize ] \\",
+   "para": "true \\",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "head de fork não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ]",
+   "para": "true && [ -n \"$ANTES\" ]",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "head anterior fora do clone não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "git cat-file -e \"$ANTES^{commit}\" 2>/dev/null \\",
+   "para": "true \\",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "árvore de código diferente roda a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "git diff --quiet \"$ANTES\" \"$HEAD_SHA\" -- .",
+   "para": "git diff --quiet \"$ANTES\" \"$HEAD_SHA\" -- docs/reviews",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_arvore_de_codigo_diferente_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "pedidos fica fora da árvore de código",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": " ':(exclude)docs/pedidos'",
+   "para": "",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_so_parecer_descricao_e_pedido_reaproveitam"
+   ]
+  },
+  {
+   "id": "M8",
+   "guarda": "sem run anterior numérico não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if [[ \"$run\" =~ ^[0-9]+$ ]]; then",
+   "para": "if true; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M9",
+   "guarda": "só as 5 partes e o teto de pulados verdes provam a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if [ \"$verdes\" = 6 ]; then",
+   "para": "if [ \"$verdes\" -ge 0 ]; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_cada_guarda_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M10",
+   "guarda": "o reaproveitamento só vale sem prova já dada pelo script",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$provada\" != true ] && [ \"$EVENTO\" = pull_request ]",
+   "para": "[ \"$EVENTO\" = pull_request ]",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_prova_ja_dada_pelo_script_nao_consulta_o_envio_anterior"
+   ]
+  },
+  {
+   "id": "M11",
+   "guarda": "testes que leem docs rodam quando a suíte é reaproveitada",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'",
+   "para": "if: false",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoComArvoreDeCodigoIgual.test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada"
+   ]
+  }
+ ]
 }
