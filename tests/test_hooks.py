@@ -2939,8 +2939,7 @@ class Hooks(unittest.TestCase):
         intacto. Na volta anterior a prova liberava, e o `$_` levava `--output=alvo.txt` ao git diff, que o esvaziava."""
         _, conformidade, _ = modulos_dos_hooks()
         bash, git = shutil.which("bash"), shutil.which("git")
-        if not bash or not git:
-            self.skipTest("bash ou git ausente")
+        self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
         linha = "cat -- --output=alvo.txt 2>/dev/null; git diff $_"
         with tempfile.TemporaryDirectory() as pasta:
             alvo = Path(pasta, "alvo.txt")
