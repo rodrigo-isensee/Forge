@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "só o hook entra no fecho; o apoio de tests/ segue na completa",
       "arquivo": "bin/forge-testes",
-      "de": "    if not achado:\n        return set()\n    textos = textos_dos_testes(raiz)\n",
-      "para": "    if False:\n        return set()\n    textos = textos_dos_testes(raiz)\n",
+      "de": "    if not achado:\n        return set()\n    return fecho_de_importacao(",
+      "para": "    if False:\n        return set()\n    return fecho_de_importacao(",
       "testes": [
         "tests.test_testes_tocados.QuemImporta.test_apoio_de_tests_importado_segue_na_completa"
       ]

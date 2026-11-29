@@ -48,6 +48,11 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
                                "tests/test_e.py": "from test_b import x\n", "tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz), ("dirigido", ["test_a", "test_b", "test_e"]))
 
+    def test_quem_le_o_arquivo_pelo_caminho_entra(self):
+        raiz = self.brinquedo({"tests/test_a.py": "x = 1\n", "tests/test_g.py": 'LIDOS = {"tests/test_a.py": 2}\n',
+                               "tests/test_d.py": "y = 2\n"})
+        self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz), ("dirigido", ["test_a", "test_g"]))
+
     def test_apagado_segue_na_suite_completa(self):
         raiz = self.brinquedo({"tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_sumiu.py"], raiz), ("completo", ["tests/test_sumiu.py sem mapa"]))

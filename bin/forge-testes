@@ -60,7 +60,8 @@ test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
 Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11): roda ele mesmo, quem o importa (o fecho), quem
-reaproveita o código dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte completa.
+reaproveita o código dele, quem cita o caminho dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte
+completa.
 Falha fechada: qualquer caminho sem entrada no mapa nem teste pela convenção, `tests/config.json`, este script (que contém o mapa),
 um módulo mapeado que não existe, um erro ao ler o git e o módulo de teste apagado fazem rodar a suíte completa. O `--vermelho`
 sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano dos outros caminhos, sem os dados de teste
@@ -370,8 +371,8 @@ def planejar(caminhos, raiz=Path(".")):
             if re.fullmatch(padrao, caminho):
                 casou = destino
                 break
-        casou = (casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
-                 or modulos_do_teste(caminho, raiz))
+        casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
+        casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
@@ -424,14 +425,15 @@ def modulos_do_novo(caminho, raiz=Path(".")):
 
 def modulos_do_teste(caminho, raiz=Path(".")):
     """AFETADOS-LOCAIS (ordem do dono de 27/11): o módulo de teste do diff roda ele mesmo, quem o importa (o fecho),
-    quem reaproveita o código dele (JUNTO_DO_MODULO) e quem varre tests/, como no `--afetados`; o CI do PR roda a suíte
-    inteira. None (suíte completa) para o apagado, o link e o que o discover não acha (pasta sem __init__.py)."""
+    quem reaproveita o código dele (JUNTO_DO_MODULO), quem cita o caminho dele e quem varre tests/, como no `--afetados`;
+    o CI do PR roda a suíte inteira. None (suíte completa) para o apagado, o link e o que o discover não acha (pasta sem __init__.py)."""
     nome, textos = nome_do_modulo(caminho), textos_dos_testes(raiz)
     if not nome or nome not in textos:
         return None
     varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}
     importam = fecho_de_importacao((nome, nome.rsplit(".", 1)[-1]), raiz, textos)
-    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam}))
+    citam_o_caminho = citam(textos, {caminho})  # quem lê o arquivo pelo caminho (MapaCobreOQueOsTestesLeem)
+    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho}))
 
 
 def importados(texto):
@@ -458,19 +460,14 @@ def fecho_de_importacao(nomes, raiz=Path("."), textos=None):
     textos = textos_dos_testes(raiz) if textos is None else textos
     lidos = {p.stem: p.read_text(encoding="utf-8", errors="replace") for pasta in ("hooks", "tests")
              for p in sorted((raiz / pasta).glob("*.py")) if p.is_file()}
-    todos, importa = {**lidos, **textos}, {}
+    importa = {nome: importados(texto) for nome, texto in {**lidos, **textos}.items()}
     vistos, fila = set(), list(nomes)
     while fila:
         nome = fila.pop()
         if nome in vistos:
             continue
         vistos.add(nome)
-        for outro, texto in todos.items():
-            if nome in texto:  # só quem cita o nome o importa; o IMPORTA, caro, roda só nesses e uma vez por texto
-                if outro not in importa:
-                    importa[outro] = importados(texto)
-                if nome in importa[outro]:
-                    fila.append(outro)
+        fila += [outro for outro, nomes in importa.items() if nome in nomes]
     return vistos & set(textos)
 
 
