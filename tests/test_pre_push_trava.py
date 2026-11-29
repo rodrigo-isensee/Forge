@@ -894,5 +894,79 @@ class TodoTesteDoHookUsaHomeTemporario(unittest.TestCase):
                 self.assertRegex(p.read_text(encoding="utf-8"), r"\bHOME\s*=\s*str\(", f"{p.name} roda o hook sem HOME temporário")
 
 
+class ModeloFalhaFechada(unittest.TestCase):
+    """E14.595 PREPUSH-MODELO-FALHA-ABERTA: sem dirname o pre-push do modelo não pode soltar o envio sem a checagem do projeto."""
+    MODELO = RAIZ / "templates" / "projeto" / ".githooks" / "pre-push"
+    ANTIGA = 'local_hook="$(dirname "$0")/pre-push.local"'
+    PROPOSTA = RAIZ / "docs" / "devops" / "prepush-falha-fechada.md"
+
+    def modelo_corrigido(self):
+        """O modelo como o dono o terá: se a linha antiga ainda existe, aplica o diff da proposta numa cópia."""
+        texto = self.MODELO.read_text(encoding="utf-8")
+        if self.ANTIGA not in texto:
+            return texto
+        achou = re.search(r"```diff\n(.*?)```", self.PROPOSTA.read_text(encoding="utf-8"), re.S)
+        self.assertIsNotNone(achou, "a proposta precisa trazer o bloco diff")
+        with tempfile.TemporaryDirectory() as t:
+            pasta = Path(t)
+            alvo = pasta / "templates" / "projeto" / ".githooks"
+            alvo.mkdir(parents=True)
+            (alvo / "pre-push").write_text(texto, encoding="utf-8")
+            (pasta / "p.diff").write_text(achou.group(1), encoding="utf-8")
+            r = subprocess.run(["git", "apply", str(pasta / "p.diff")], cwd=pasta, env=AMBIENTE, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (alvo / "pre-push").read_text(encoding="utf-8")
+
+    def envia(self, texto_do_hook):
+        """Roda o gancho numa cópia com dirname quebrado e um pre-push.local que barra; devolve (rc, saída)."""
+        with tempfile.TemporaryDirectory() as t:
+            raiz, fake, fora = Path(t) / "repo", Path(t) / "bin", Path(t) / "casa"
+            for p in (raiz, fake, fora):
+                p.mkdir()
+            amb = dict(AMBIENTE, HOME=str(fora), XDG_RUNTIME_DIR=str(fora), TMPDIR=str(fora), PATH=f"{fake}:{AMBIENTE['PATH']}",
+                       GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            (fake / "dirname").write_text("#!/bin/sh\nexit 127\n")
+            (fake / "dirname").chmod(0o755)
+
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=raiz, env=amb, capture_output=True, text=True, check=True).stdout.strip()
+            git("init", "-q", "-b", "base")
+            (raiz / "a.py").write_text("x = 1\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            (raiz / "a.py").write_text("x = 2\n")
+            git("commit", "-q", "-am", "muda")
+            novo = git("rev-parse", "HEAD")
+            ganchos = raiz / ".githooks"
+            ganchos.mkdir()
+            (ganchos / "pre-push").write_text(texto_do_hook, encoding="utf-8")
+            (ganchos / "pre-push.local").write_text("#!/bin/sh\necho local-rodou >&2\nexit 1\n")
+            for nome in ("pre-push", "pre-push.local"):
+                (ganchos / nome).chmod(0o755)
+            r = subprocess.run([str(ganchos / "pre-push"), "origin", "x"], input=f"refs/heads/f {novo} refs/heads/f {base}\n",
+                               cwd=raiz, env=amb, capture_output=True, text=True, start_new_session=True)
+            return r.returncode, r.stdout + r.stderr
+
+    def test_sem_dirname_o_envio_roda_a_checagem_do_projeto_e_e_barrado(self):
+        rc, saida = self.envia(self.modelo_corrigido())
+        self.assertIn("local-rodou", saida)
+        self.assertEqual(rc, 1, saida)
+
+    def test_mutantes_da_guarda(self):
+        """Cada guarda tocada, quebrada na cópia corrigida, faz a falha aberta voltar."""
+        bom = self.modelo_corrigido()
+        nova = 'case "$0" in */*) hook_dir="${0%/*}" ;; *) hook_dir="." ;; esac\nlocal_hook="${hook_dir}/pre-push.local"'
+        mutantes = {
+            "volta ao dirname": (nova, self.ANTIGA),
+            "pasta com barra no caminho vira vazia": ('hook_dir="${0%/*}"', 'hook_dir=""'),
+        }
+        for nome, (de, para) in mutantes.items():
+            with self.subTest(nome):
+                self.assertIn(de, bom)
+                rc, saida = self.envia(bom.replace(de, para))
+                self.assertFalse(rc == 1 and "local-rodou" in saida, nome)
+
+
 if __name__ == "__main__":
     unittest.main()
