@@ -27,7 +27,7 @@
       "guarda": "F5: com --body, --fill, --template, --editor ou --web, a exceção do --body-file não vale (A3 da segurança)",
       "arquivo": "hooks/parecer.py",
       "de": "None if \"outro\" in lidas else ultima.get(\"corpo\")",
-      "para": "ultima.get(\"corpo\")",
+      "para": "None if False else ultima.get(\"corpo\")",
       "testes": [
         "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_outro_corpo_tira_a_excecao_e_new_e_create",
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
@@ -59,8 +59,8 @@
       "id": "M20",
       "guarda": "F5: depois do `--` nada é opção",
       "arquivo": "hooks/parecer.py",
-      "de": "    while j < len(args) and args[j] != \"--\":",
-      "para": "    while j < len(args):",
+      "de": "    while j < len(args) and args[j] != \"--\":\n        a, j = args[j], j + 1",
+      "para": "    while j < len(args):\n        a, j = args[j], j + 1",
       "testes": [
         "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_valor_de_outra_opcao_nao_conta"
       ]

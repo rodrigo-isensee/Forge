@@ -24,10 +24,10 @@
     },
     {
       "id": "M11",
-      "guarda": "F5: sem --head, o head é a branch atual (e o origin dela, A5 do review)",
+      "guarda": "F5: sem --head, o head é a branch atual; com ele, a do --head (A5 do review)",
       "arquivo": "hooks/parecer.py",
       "de": "    nome = nome_da_branch(head) if head else atual",
-      "para": "    nome = nome_da_branch(head) if head else \"\"",
+      "para": "    nome = nome_da_branch(head) if False else atual",
       "testes": [
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]

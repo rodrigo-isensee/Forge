@@ -139,6 +139,15 @@ class LeituraDoCreate(unittest.TestCase):
         self.assertEqual(self.pr("gh pr create --base develop")[7], ())
         self.assertEqual(self.pr("gh pr create -B a --base=b -H x --head y -F c --body-file d")[7], ("--base", "--body-file", "--head"))
 
+    def test_opcao_sem_valor_no_fim(self):
+        """`--base` ou `-B` sem valor no fim da linha: sem base lida e sem erro (o gh recusa a linha)."""
+        for linha in ("gh pr create --base", "gh pr create -B", "gh pr create --base develop -B"):
+            try:
+                base = self.pr(linha)[2]
+            except Exception as falha:  # noqa: BLE001 - o índice fora da lista vira afirmação, não erro do teste
+                base = repr(falha)
+            self.assertIsNone(base, linha)
+
     def test_valor_de_outra_opcao_nao_conta(self):
         self.assertEqual(self.pr("gh pr create --title -B --base develop")[2], "develop")
         self.assertIsNone(self.pr("gh pr create --base develop --title --body-file corpo.md")[6])

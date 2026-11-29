@@ -68,9 +68,19 @@
       "guarda": "F5: sem corte (o cálculo falhou), a recusa sai sem ele",
       "arquivo": "bin/forge_tamanho.py",
       "de": "enumerate((corte or [])[:2], 1))",
-      "para": "enumerate(corte[:2], 1))",
+      "para": "enumerate((corte and [])[:2], 1))",
       "testes": [
         "tests.test_hook_parecer_tamanho.RecusaCurta.test_cabe_com_o_comando_e_a_excecao"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "F5: a opção longa sem valor no fim da linha não lê fora da lista",
+      "arquivo": "hooks/parecer.py",
+      "de": "                valor, j = (args[j] if j < len(args) else None), j + 1",
+      "para": "                valor, j = (args[j] if True else None), j + 1",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_opcao_sem_valor_no_fim"
       ]
     }
   ]
