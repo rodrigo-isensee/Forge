@@ -163,12 +163,9 @@ def gravar_status(raiz, sha, contexto, estado, texto, url=None):
 
 def agregado(raiz, sha, exigidos):
     """(estado, descrição): `success` só com o status mais novo de cada contexto exigido, da conta aceita (M1.4), em `success` e
-    com a descrição do `publicar`; senão `pending` com o que falta (M13.1). Lê todas as páginas (M19.1)."""
-    contas = contas_aceitas(raiz)
-    paginas = gh(raiz, ["api", "--paginate", "--slurp", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses"])
-    if not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas):
-        raise Recusa("statuses ilegíveis")
-    lista, faltam = [s for p in paginas for s in p if isinstance(s, dict)], []
+    com a descrição do `publicar`; senão `pending` com o que falta (M13.1). Lê todas as páginas pela leitura única do `ler`
+    (`statuses_de`, no repositório do `origin`; M18.1, M19.1)."""
+    contas, lista, faltam = contas_aceitas(raiz), statuses_de(raiz, repositorio_do_remoto(raiz), sha), []
     for tipo in exigidos:
         dela = [s for s in lista if s.get("context") == CONTEXTOS[tipo]
                 and login(s.get("creator")) in contas]  # filtro antes do mais novo (M1.2)
