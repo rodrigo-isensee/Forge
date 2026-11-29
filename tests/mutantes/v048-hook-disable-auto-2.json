@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-hook-disable-auto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-DISABLE-AUTO: a opção entre `pr` e `merge` (`--admin=true`) entra na leitura do desarme (A2)",
+      "arquivo": "hooks/parecer.py",
+      "de": "desarma_o_auto(toks[i + 1:j] + args):",
+      "para": "desarma_o_auto(args):",
+      "testes": [
+        "tests.test_hooks_desarma_auto.DesarmaAuto.test_forma_duvidosa_segue_como_merge"
+      ]
+    }
+  ]
+}

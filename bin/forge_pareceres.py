@@ -163,12 +163,9 @@ def gravar_status(raiz, sha, contexto, estado, texto, url=None):
 
 def agregado(raiz, sha, exigidos):
     """(estado, descrição): `success` só com o status mais novo de cada contexto exigido, da conta aceita (M1.4), em `success` e
-    com a descrição do `publicar`; senão `pending` com o que falta (M13.1). Lê todas as páginas (M19.1)."""
-    contas = contas_aceitas(raiz)
-    paginas = gh(raiz, ["api", "--paginate", "--slurp", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses"])
-    if not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas):
-        raise Recusa("statuses ilegíveis")
-    lista, faltam = [s for p in paginas for s in p if isinstance(s, dict)], []
+    com a descrição do `publicar`; senão `pending` com o que falta (M13.1). Lê todas as páginas pela leitura única do `ler`
+    (`statuses_de`, no repositório do `origin`; M18.1, M19.1)."""
+    contas, lista, faltam = contas_aceitas(raiz), statuses_de(raiz, repositorio_do_remoto(raiz), sha), []
     for tipo in exigidos:
         dela = [s for s in lista if s.get("context") == CONTEXTOS[tipo]
                 and login(s.get("creator")) in contas]  # filtro antes do mais novo (M1.2)
@@ -265,8 +262,8 @@ def tem_status(registrada, statuses):
 
 
 def vigentes(raiz, pr, head, pedido):
-    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem) ou (None, motivo, origem)} do status mais
-    novo de cada contexto, das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. C0-1: o índice é o status;
+    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem, sha256) ou (None, motivo, origem, None)} do
+    status mais novo de cada contexto (o sha256 é o da descrição, conferido contra o comentário; M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. C0-1: o índice é o status;
     o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior. C0-2: a origem é ancestral do
     head e está entre os commits do PR; o domínio da origem ao head fica com quem lê (C2b). Linha do registro (M4.1) de um
     commit do PR sem o status correspondente: Recusa (CONTROLE-RUN-GRAFIA). Erro ou resposta fora do contrato: Recusa."""
@@ -290,7 +287,7 @@ def vigentes(raiz, pr, head, pedido):
                 _, origem, s = max(dela, key=lambda x: x[0])
                 lido = (conferir(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
                         if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)"))
-                lidos[tipo] = (*lido, origem)
+                lidos[tipo] = (*lido, origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None)  # M15.1
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"leitura do PR: resposta do gh fora do contrato ({type(e).__name__}) (M19.1)") from None
     return lidos

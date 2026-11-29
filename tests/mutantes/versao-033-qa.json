@@ -89,8 +89,8 @@
       "id": "Q9",
       "guarda": "-r deixa de ser aceito",
       "arquivo": "hooks/conformidade.py",
-      "de": "if a in (\"--list\", \"-r\"):",
-      "para": "if a == \"--list\":",
+      "de": "if a in (\"--list\", \"-r\", \"-a\"):",
+      "para": "if a in (\"--list\", \"-a\"):",
       "testes": [
         "tests.test_guarda_conferente.LeituraDeGitDoConferente.test_passam_as_formas_de_leitura"
       ]

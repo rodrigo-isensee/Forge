@@ -1112,7 +1112,7 @@ FORGE_CHECK_GRAVA_EXATA = ("--destino-arquivo",)
 # decide quem grava lá); o `transcricao anonimizar` grava no 2.º argumento. Os que gravam em caminho livre ficam na 2.ª lista.
 FORGE_CHECK_ESCRITAS = {"anotar": "docs/pedidos", "brief": "docs/briefs", "medida": "docs/kanban", "pedido": "docs/pedidos",
                         "pausa": ".forge", "rodar": ".forge", "meta": ".forge"}  # 0.44.2: `rodar` (S5) e `meta` (S4) gravam em .forge/run  # X1: `pausa` sem `--retomar` grava .forge/pausa.json  # S2: `pedido fala --gravar`
-FORGE_CHECK_EM_CAMINHO_LIVRE = {"movimento", "registrar"}
+FORGE_CHECK_EM_CAMINHO_LIVRE = {"movimento", "registrar", "agregar"}  # C3: `parecer agregar` grava status no GitHub, nada no disco
 # 0.43.1 (P1, P2): a forma nova grava no `## Histórico` do pedido: `brief selar` (o selo) e `entrega --pedido` (a `entrega conferida`),
 # esta salvo com `--sem-gravar`. A forma antiga do `entrega` (pedido posicional) só lê.
 # `test` no papel só de leitura: só estas, com um caminho (`agents/conferente.md`); o `-v` reavalia o índice como código.
@@ -1416,14 +1416,17 @@ VALOR_DE_CONTAINS = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/@^~-]*$")
 
 
 def forma_de_leitura_git(chave, args):
-    """E8 (C-1, C-2): lista branca exata de `git branch` (sem argumento, `--list`, `-r`, `--contains <commit>` ou
-    `--contains=<commit>`, e o padrão sem `-` só junto de `--list`) e de `git worktree` (só `list`, sem argumento)."""
+    """E8 (C-1, C-2): lista branca exata de `git branch` (sem argumento, `--list`, `-r`, `-a`, `--contains <commit>` ou
+    `--contains=<commit>`, e o padrão sem `-` só junto de `--list`; `--show-current` só sozinho; E14.115) e de
+    `git worktree` (só `list`, sem argumento)."""
     if chave == "git worktree":
         return args == ["list"]
+    if args == ["--show-current"]:
+        return True
     padroes, lista, i = [], False, 0
     while i < len(args):
         a = args[i]
-        if a in ("--list", "-r"):
+        if a in ("--list", "-r", "-a"):
             lista = lista or a == "--list"
         elif a == "--contains":
             i += 1

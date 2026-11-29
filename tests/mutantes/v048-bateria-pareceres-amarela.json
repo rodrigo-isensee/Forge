@@ -1,0 +1,88 @@
+{
+  "pedido": "v048-bateria-pareceres-amarela",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.2: o reprovado de commit que o código já passou é espera do parecer novo",
+      "arquivo": "tests/catraca.py",
+      "de": "    if dono in velhos and linha.startswith(dono + \": parecer: o último parecer não é aprovado\"):",
+      "para": "    if False and dono in velhos and linha.startswith(dono + \": parecer: o último parecer não é aprovado\"):",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_de_commit_que_o_codigo_ja_passou_sai_3"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.2: o reprovado sobre o código de agora, de commit inexistente ou só de parecer segue defeito (só `desatualizado ... mudou depois do parecer` entra em velhos)",
+      "arquivo": "tests/catraca.py",
+      "de": "                if veredito and veredito[1].startswith(\"desatualizado:\") and \"mudou depois do parecer\" in veredito[1]:",
+      "para": "                if True:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1",
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_de_commit_inexistente_sai_1",
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_de_commit_so_de_parecer_sai_1"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.2: outro reprovado atual tira a espera do velho",
+      "arquivo": "tests/catraca.py",
+      "de": "    defeitos = [v for v in outros if not any(c in v for c in velhos)]",
+      "para": "    defeitos = [v for v in outros if any(c in v for c in velhos)]",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_velho_com_outro_reprovado_atual_sai_1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.2 volta 1: só o reprovado vira espera (riscos-aceitos sem aceite é defeito)",
+      "arquivo": "tests/catraca.py",
+      "de": "            if velhos is not None and valor == \"reprovado\":",
+      "para": "            if velhos is not None:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_riscos_aceitos_sem_aceite_sem_arquivo_sensivel_sai_1"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.2 volta 1: PR sem arquivo sensível com reprovado velho é espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not tocados:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_velho_sem_arquivo_sensivel_sai_3"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.2 volta 1: sem arquivo sensível, um defeito atual tira a espera (todos os que não aprovam precisam ser velhos)",
+      "arquivo": "tests/catraca.py",
+      "de": "    return bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)",
+      "para": "    return bool(nao_aprovam) and any(any(c in v for c in velhos) for v in nao_aprovam)",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_velho_e_outro_atual_sem_arquivo_sensivel_sai_1"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.2 volta 1: o PR que toca sensível e não tem achado do cmd_pr devolve só o velho como espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if pedidos and not achados:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E14.2 volta 2: `desatualizado: não comparei` (a comparação com a base falhou) segue defeito; só `mudou depois do parecer` é espera",
+      "arquivo": "tests/catraca.py",
+      "de": " and \"mudou depois do parecer\" in veredito[1]:",
+      "para": ":",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera"
+      ]
+    }
+  ]
+}

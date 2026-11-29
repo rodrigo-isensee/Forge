@@ -250,6 +250,21 @@ class ValidacaoDaSpec(unittest.TestCase):
         self.assertTrue(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]))
         self.assertTrue(self.f.validar_specs([]))
 
+    def test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido(self):  # E14.77
+        a = {"pedido": "x", "mutantes": [mutante("M1")]}
+        b = {"pedido": "x-2", "mutantes": [mutante("M2")]}
+        c = {"pedido": "x-3", "mutantes": [mutante("M3")]}
+        self.assertEqual(self.f.validar_specs([a, b, c], ["tests/mutantes/x.json", "tests/mutantes/x-2.json",
+                                                         "x-3.json"]), [])
+        # o sufixo do pedido sem o do nome, ou o contrário, ou sufixo diferente do nome: pedidos diferentes
+        for nome in ("x.json", "x-3.json", "y-2.json", "x-2.txt"):
+            with self.subTest(nome=nome):
+                self.assertTrue(self.f.validar_specs([a, b], ["x.json", nome]))
+        self.assertTrue(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M2")]}],
+                                             ["x.json", "x-2.json"]))
+        self.assertTrue(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M2")]}],
+                                             ["x.json", "x-a.json"]), "o sufixo é número")
+
 
 class Encerramento(unittest.TestCase):
     """L33: depois do sinal ou do erro de um processo, nenhum teste novo começa."""
@@ -1959,6 +1974,21 @@ class LimiteDosModulos(unittest.TestCase):
                     mock.patch("sys.stderr", new_callable=io.StringIO) as saida:
                 self.assertEqual(f.modulos_listados(["bin/forge-lib"]), set())
                 self.assertIn("forge-testes --listar falhou", saida.getvalue())
+
+
+class ContratoDoListar(unittest.TestCase):
+    """v048 E9.2 (review e QA c7df039 A1, sonda S1): com a catraca no plano do forge-testes, o modulos_listados, que lê o
+    stdout inteiro do --listar, segue dando o recorte H5 de um diff em bin/ (antes, o conjunto vazio)."""
+
+    def test_modulos_listados_de_bin_forge_mutante_no_forge(self):
+        origem = os.getcwd()
+        os.chdir(RAIZ)  # o forge-testes roda na pasta atual, com o ambiente dela (sem os GIT_* de quem roda a suíte)
+        self.addCleanup(os.chdir, origem)
+        limpo = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/"),
+                                "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        with mock.patch.dict(os.environ, limpo, clear=True):
+            listados = carregar().modulos_listados(["bin/forge-mutante"])
+        self.assertLessEqual({"test_forge_mutante", "test_hooks_volta_corpus", "test_pre_push_patch"}, listados)
 
 
 class CoberturaDoPedidoInteiro(unittest.TestCase):

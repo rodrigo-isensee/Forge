@@ -44,10 +44,10 @@
     },
     {
       "id": "M6",
-      "guarda": "agregado: statuses ilegíveis recusam (M19.1)",
+      "guarda": "agregado: statuses ilegíveis recusam, pela leitura única statuses_de (M19.1; v048 E14.97)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    if not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas):\n        raise Recusa(\"statuses ilegíveis\")",
-      "para": "    if False:\n        raise Recusa(\"statuses ilegíveis\")",
+      "de": "    if not isinstance(paginas, list) or not all(isinstance(p, list) for p in paginas):\n        raise Recusa(f\"statuses de {sha[:7]} ilegíveis (M19.1)\")",
+      "para": "    if False:\n        raise Recusa(f\"statuses de {sha[:7]} ilegíveis (M19.1)\")",
       "testes": ["tests.test_forge_pareceres.Agregado.test_statuses_ilegiveis_recusam"]
     },
     {

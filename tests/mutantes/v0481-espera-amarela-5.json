@@ -6,7 +6,7 @@
       "id": "M26",
       "guarda": "volta 2 do #948 (A1 do QA, Q1): sem arquivo sensível, o parecer que reprova não vira espera",
       "arquivo": "tests/catraca.py",
-      "de": "    if not tocados:\n        return nao_aprovam, False",
+      "de": "    if not tocados:\n        return nao_aprovam, so_velhos(nao_aprovam, velhos)",
       "para": "    if not tocados:\n        return nao_aprovam, True",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_sem_arquivo_sensivel_sai_1"
@@ -16,7 +16,7 @@
       "id": "M27",
       "guarda": "volta 2 do #948 (A1 do QA, Q2): com o cmd_pr sem achado, o QA que reprova não vira espera",
       "arquivo": "tests/catraca.py",
-      "de": "    if pedidos and not achados:\n        return nao_aprovam, False",
+      "de": "    if pedidos and not achados:\n        return nao_aprovam, so_velhos(nao_aprovam, velhos)",
       "para": "    if pedidos and not achados:\n        return nao_aprovam, True",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_qa_reprovado_com_review_aprovado_e_arquivo_sensivel_sai_1"
