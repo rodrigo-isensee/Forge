@@ -101,6 +101,7 @@ class SoMergeCommit(unittest.TestCase):
     def test_sem_metodo_avisa_o_usuario_e_passa(self):
         codigo, erro, saida = self.rodar("gh pr merge feature/x")
         self.assertEqual(codigo, 0)
+        self.assertIn("systemMessage", saida, "sem método, o usuário recebe o aviso")
         aviso = json.loads(saida)["systemMessage"]
         self.assertIn("gh pr merge feature/x --merge --match-head-commit", aviso)
         self.assertIn(aviso, erro)
