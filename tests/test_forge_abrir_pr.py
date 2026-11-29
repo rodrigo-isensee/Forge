@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -38,6 +38,7 @@ class AbrirPr(unittest.TestCase):
         self.git("init", "-q", "-b", "develop")
         self.git("commit", "-q", "--allow-empty", "-m", "base")
         subprocess.run(["git", "init", "-q", "--bare", str(self.origem)], env=self.env, capture_output=True, check=True)
+        remoto_sem_manutencao(self.origem)
         self.git("remote", "add", "origin", str(self.origem))
         self.git("switch", "-q", "-c", "melhoria/x")
         (self.dir / "corpo.md").write_text(CORPO, encoding="utf-8")
