@@ -1,0 +1,3 @@
+### Corrigido
+- forge-check brief: a trava EJ 34 não lê como worktree de outra branch o caminho de exemplo na linha de achado ou de sonda copiada de parecer conferido do pedido (brief de volta com --ref); fora dessas linhas segue recusada (v048 E14.377, SELO-EJ34-SONDA-FALSO-POSITIVO)
+- forge-check brief: o texto do recomendado decidido (` · entra ...`) copiado de parecer conferido não conta como caminho a gravar, e o sha citado na sonda (entrada e espera iguais às do parecer) ou no achado conferido não é cobrado na citação; a decisão e a marca seguem conferidas, e fora dessas linhas tudo segue como antes (v048 E14.410, SELO-ESCRITA-RECOMENDADO, SELO-SHA-SONDA)
