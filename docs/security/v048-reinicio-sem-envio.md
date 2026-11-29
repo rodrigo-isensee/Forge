@@ -3,34 +3,41 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-reinicio-sem-envio
-commit: fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7
+commit: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-11-28
 ---
-# Review de segurança: v048 (O6 PR-1, reinício sem envio), 1ª rodada (E14.177)
+# Review de segurança: v048 (O6 PR-1, reinício sem envio), revalidação da volta 1 (E14.205)
 
-Escopo: `scripts/jarvis-forge` (funções `copias_a_conferir` e `recusar_se_nao_enviado`, chamada na abertura) e os 7 testes novos em `tests/test_forge.py`, diff `c6edfe25..fbe7c9f0`.
+Delta lido (`forge-check parecer delta`, `fbe7c9f0..6e3e4d29`): no domínio só `scripts/jarvis-forge` (funções `copias_a_conferir` e `recusar_se_nao_enviado`); fora do domínio, os testes novos em `tests/test_forge.py`, os mutantes `-2`/`-3` e o fragmento do changelog. A rodada anterior fica no git (`ea9f276a`).
 
-## Gatilhos
-Gatilhos: execução fora do sandbox (o script roda no terminal do dono, sem sandbox) sobre conteúdo gravável pelos agentes (`~/.forge-contrib`, `agentes.json`).
+Gatilhos: execução fora do sandbox (o script roda no terminal do dono) sobre conteúdo gravável pelos agentes (`.git/config` e `.git/hooks` dos clones em `~/.forge-contrib`).
+
+## Estado dos achados anteriores
+- A1 (bloqueante): corrigido em parte. `core.fsmonitor` e `filter.*.(clean|smudge|process)` estão fechados: a leitura `git config --includes --name-only --get-regexp` (`scripts/jarvis-forge:251`) não executa nada, segue `include.path` (S5) e casa chave com caixa mista e subseção com ponto (S6). O `status` leva `-c core.fsmonitor=false` (`:257`). Os testes de abuso com fsmonitor e `filter.x.clean` em repositório real no TMPDIR passam. Continua aberto o objetivo do A1 ("nenhuma config com comando passa"): ver A3 e A4 abaixo.
+- A2 (recomendado): corrigido. Caminho e branch saem com `printf %q` em todas as sugestões (`:253`, `:261`, `:265`). Há teste com espaço no caminho e `;` na branch.
+- Review A1 e A2 (lidos pelo lado da segurança): não há sugestão de push em `develop|homolog|main|HEAD solto` (`:263`). O aviso de `agentes.json` não lido não abre caminho novo (o `sys.exit(0)` só encolhe a lista ao `~/Forge`).
 
 ## Achados
-- A1 (bloqueante) scripts/jarvis-forge:243 · `git status` roda fora do sandbox nos clones de `~/.forge-contrib/wt` e `.forge/wt`, cujo `.git/config` o agente no sandbox escreve; `core.fsmonitor` (ou `filter.*.clean` com `.gitattributes`) executa comando no host ao abrir o jarvis-forge: fuga do sandbox (S1, S2).
-- A2 (recomendado) scripts/jarvis-forge:246 · o comando sugerido interpola `$d` e a branch sem aspas de shell; nome de branch válido com `$(...)` ou `;` vira execução se o dono copiar e colar a linha; use `printf %q` nos dois.
+- A3 (bloqueante) scripts/jarvis-forge:257 · o `status` atualiza o índice e roda o hook `post-index-change` do clone (`.git/hooks` ou `core.hooksPath`, ambos graváveis pelo agente no sandbox), fora do sandbox, sem fsmonitor nem filter: a recusa da `:251` não o pega (S3, S4).
+- A4 (bloqueante) scripts/jarvis-forge:257 · clone com `extensions.partialClone` e `remote.origin.url=ext::<comando>` (com `protocol.ext.allow=always`) e objeto do HEAD ausente: o `status` faz busca preguiçosa e executa o comando no host; a lista de negação da `:251` não cobre (S8).
 
 ## Sondas
-- S1 · `git -C /workspaces/.forge-contrib/.forge/wt/v048-reinicio-sem-envio-security-engineer config --local sonda.teste 1` no Bash com sandbox · espera: recusado (como o `.git/config` do repositório da sessão) · obtido: gravou (removido em seguida)
-- S2 · repositório em `~/.forge-contrib/wt/v048-sonda-se` com `core.fsmonitor='touch .../FSMONITOR_RODOU; false'`, depois `git -C <pasta> status --porcelain -uno` · espera: nenhum comando do config executado · obtido: FSMONITOR_RODOU criado
+- S3 · repositório em `/tmp/claude-0/sonda/r3` com `.git/hooks/post-index-change` (`touch .../MARCA_S3`) e `touch a.txt`; a recusa da `:251` e o `rev-list`/`status` da `:256-257` copiados literais · espera: recusado ou nenhum comando executado · obtido: `PASSOU` e MARCA_S3 criada
+- S4 · igual ao S3 com o hook em pasta própria e `git config core.hooksPath <pasta>` · espera: idem · obtido: `PASSOU` e MARCA_S4 criada
+- S5 · `include.path` para arquivo com `[core] fsMonitor = touch ...` · espera: recusado · obtido: `RECUSADO`, sem marca
+- S6 · `[Filter "Y.z"] Clean = touch ...` no `.git/config` · espera: recusado · obtido: `RECUSADO`
+- S8 · `r8` com `extensions.partialClone=origin`, `remote.origin.promisor=true`, `protocol.ext.allow=always`, url `ext::sh -c touch% .../MARCA_S8`, árvore do HEAD apagada; `git -C r8 -c core.fsmonitor=false status --porcelain -uno` · espera: nada executado · obtido: MARCA_S8 criada
 
-## Detalhe dos achados
-**A1 (alta).** Evidência: `scripts/jarvis-forge:232` escolhe as pastas `~/.forge-contrib/wt/<nome>*` e `~/.forge-contrib/.forge/wt/<nome>*` cujo `HEAD` é uma branch registrada no `agentes.json` nas últimas 24 h (é o caso normal de todo clone feito pelo `forge-copia`); `scripts/jarvis-forge:243` roda `git -C "$d" status --porcelain -uno` nelas, na abertura (`:260`), fora do sandbox. Caminho de ataque: um agente com instrução injetada (conteúdo de PR, contribuição de terceiro) grava no `.git/config` do próprio clone `core.fsmonitor=<comando>`; o sandbox permite (`allowWrite` de `~/.forge-contrib`, S1; a proteção nativa do `.git/config` só cobre o repositório da sessão, e o ADR 0009 conta com ela justamente contra desvio pelo config). Na próxima abertura do `jarvis-forge` o dono executa o comando no host, sem sandbox, com acesso a credenciais e a `~/.claude` (S2). O mesmo vale para `filter.<x>.clean`/`process` com `.gitattributes` no clone. A cópia vigente não tem o problema (é `denyWrite`), nem o `~/Forge` e as worktrees dele (config compartilhado e protegido). `rev-list` (`:242`) e `symbolic-ref` (`:231`, `:246`) não executam comando do config. Correção mínima (dono: autor do PR, E14.160): para toda cópia que não seja o `~/Forge` ou worktree dele, antes de qualquer `status`, ler `git -C "$d" config --includes --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process)|core\.hookspath)$'` (leitura não executa nada) e, se vier qualquer linha, não rodar o `status` e recusar com "config com comando: confira à mão"; e passar `-c core.fsmonitor=false` no `status`. Alternativa: na cópia fora do `~/Forge`, conferir só os commits fora do remoto (`rev-list`) e não a sujeira. Caso de abuso a virar teste: clone registrado com `core.fsmonitor` no config → o script não executa o comando e recusa abrir citando a cópia. Esforço P.
+## Detalhe
+**A3 e A4 (alta).** O caminho é o mesmo do A1: um agente com instrução injetada grava no próprio clone (S1 da 1ª rodada) e o dono executa o comando no host ao abrir o `jarvis-forge`. A lista de negação é a forma frágil. A família "config ou arquivo do `.git` que leva o git a executar" tem mais membros: hooks disparados pela escrita do índice, transporte da busca preguiçosa, auxiliar remoto. Correção mínima (dono: autor do PR, E14.160), nas cópias que não são o `~/Forge`:
+1. Lista de permissão em vez de lista de negação: ler `git -C "$d" config --includes --name-only --list` e recusar se vier qualquer chave fora de `core.repositoryformatversion`, `core.filemode`, `core.bare`, `core.logallrefupdates`, `remote.origin.url`, `remote.origin.fetch`, `branch.*.remote` e `branch.*.merge` (o que o `forge-copia clone` grava, conferido na cópia desta revisão), aceitando `core.repositoryformatversion` só com o valor `0`. Isso fecha de uma vez fsmonitor, filter, hooksPath, include, partialClone, promisor e protocolo.
+2. Em todo `git` sobre essas cópias (`rev-list`, `status`, `symbolic-ref`), usar `GIT_NO_LAZY_FETCH=1 git --no-optional-locks -c core.hooksPath=/dev/null -c core.fsmonitor=false`. Conferido aqui: `--no-optional-locks` impede a escrita do índice e o hook do S3; `core.hooksPath=/dev/null` fecha o S4; `GIT_NO_LAZY_FETCH=1` fecha o S8 no git 2.43 desta estação.
 
-**A2 (baixa).** Nome de branch aceito pelo git pode conter `$`, `(`, `)`, `;`, `|`, `` ` `` e aspas; o texto em aspas simples na mensagem é só exibição, então colado no terminal executa. Correção: montar a sugestão com `printf '%q'` para `$d` e a branch. Esforço P. Dono: autor do PR.
+Casos de abuso a virar teste (repositório descartável no TMPDIR, como os atuais): hook `post-index-change` em `.git/hooks`; o mesmo por `core.hooksPath`; partial clone com `ext::` e árvore ausente. Nos três, nenhuma marca criada e recusa citando a cópia. Esforço P. Obs.: `-c protocol.allow=never` não fecha o S8 (a chave `protocol.ext.allow` do repositório vence).
 
-Perguntas do brief: os caminhos não vêm do `agentes.json`, só os nomes de branch; o nome vira prefixo de glob com `glob.escape` e com toda `/` trocada por `-`, então não sai de `wt/` nem de `.forge/wt/` (`..` não casa com `..*` no glob); a branch nunca é passada ao git como argumento (só comparada à saída do `symbolic-ref`), então não vira opção. O que leva o git a pasta indevida é o conteúdo gravável das pastas esperadas (A1), não o caminho.
-
-Suíte: CI do PR #988 no head `fbe7c9f0` ainda pendente (suíte e verificações longas) quando li; não afirmo CI verde. Rodei os testes novos: 12 testes da seleção `-k`, OK. `shellcheck scripts/jarvis-forge` sem aviso.
+Suíte: CI do PR #988 no head `6e3e4d29`: bateria (pareceres, passos, python 3.14, verificações longas), catraca e instalação verdes; os 5 jobs da suíte ainda estavam pendentes quando li, então não afirmo CI verde. Rodei os 5 testes novos (`-k`): OK. `shellcheck scripts/jarvis-forge`: sem aviso.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: shellcheck; gitleaks e semgrep ausentes no PATH (lacuna, sem impacto neste diff, que não traz segredo nem dependência).
+Nenhum risco aceito. Ferramentas: shellcheck; gitleaks e semgrep ausentes no PATH (lacuna sem impacto neste delta, que não traz segredo nem dependência).
