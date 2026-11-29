@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-reinicio-sem-envio
-commit: fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7
+commit: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -37,4 +37,20 @@ Escopo: `scripts/jarvis-forge` recusa abrir a sessão (sai 1) com commit fora do
 - `forge-mutante --cobertura --base c6edfe25`: `não coberto: scripts/jarvis-forge` (shell não é analisado pela ferramenta; os 11 mutantes cobrem à mão as linhas de guarda: M2-M5 recusa, M6-M11 filtro de 24 h, branch e worktree, M1 a chamada).
 - Diff conferido: o código só toca `scripts/jarvis-forge`, testes e mutantes; o `--dev` mantém o ~/Forge conferido e a vigente intocada.
 
-- ci: fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7 verde via 0d02171c64d1c9567f0e11622321216d71a318b6
+## Revalidação (volta 1, delta fbe7c9f0..6e3e4d29)
+Domínio lido por `forge-check parecer delta`: `scripts/jarvis-forge`, `tests/test_forge.py`, mutantes `-2` e `-3`, changelog. Critério → teste → resultado do delta:
+
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| A1 segurança: config com core.fsmonitor ou filter.*.clean recusada sem rodar status | test_clone_com_config_que_roda_comando_recusa_sem_rodar (subtestes das duas chaves) | config que executa comando, em repositório descartável | passou |
+| A1: status do ~/Forge não executa o fsmonitor | test_forge_com_fsmonitor_nao_roda_o_comando_no_status | `-c core.fsmonitor=false` | passou |
+| A1 review: develop, homolog, main e HEAD solto sem sugerir push | test_commit_local_em_branch_protegida_nao_sugere_envio (3 subtestes) | branches protegidas | passou |
+| A2 segurança: caminho e branch citados com printf %q | test_comando_sugerido_cita_caminho_e_branch_para_o_shell | metacaracteres de shell | passou |
+| A2 review: aviso quando o agentes.json não é lido | test_avisa_quando_nao_le_o_agentes_json | leitura falha | passou |
+
+- Vermelho (à mão: `scripts/jarvis-forge` de fbe7c9f0 na cópia, depois restaurado ao head): os 5 testes novos caem na base (4 testes: `FAILED (failures=6)`; config que roda comando: `FAILED (failures=2)`, chaves core.fsmonitor e filter.x.clean). No head, os 13 testes do filtro: `Ran 13 OK`.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-reinicio-sem-envio.json tests/mutantes/v048-reinicio-sem-envio-2.json tests/mutantes/v048-reinicio-sem-envio-3.json --processos 3 --base fbe7c9f0bff5f603cd1e6f25a0862b48733b2ae7` (`base=fbe7c9f0bff5 mb=fbe7c9f0bff5 rev=6e3e4d29cbb8`): M1 a M11 e M14 a M22 `morreu`; M12 e M13 `equivalente` (aceitos na 1ª rodada). Saída 0; os 9 novos mortos pela asserção.
+- Linhas de guarda mudadas conferidas contra a lista: recusa por config (M14 a M16), `-c core.fsmonitor=false` (M17), branches protegidas (M18), `%q` da branch (M19) e do caminho (M20), saída sem agentes.json (M21), aviso (M22). Nenhuma sem mutante.
+- A leitura da config usa `git config --includes --name-only --get-regexp`, que não executa nada; `rev-list` e `symbolic-ref` não rodam comando da config. Ficam fora do regex só chaves que agem em outros comandos (hooks, pager), que o status não aciona.
+- CI lido em gh pr checks do PR 988: suíte partes 1 a 5, bateria passos, python 3.14 e verificações longas, instalação, árvore já provada na develop, catraca e catraca (conferência) em pass; bateria (pareceres) fora da conta.
+- ci: 6e3e4d29cbb81efd2f6234d2758607a504c6c3b0 verde
