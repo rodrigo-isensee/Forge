@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-pr-pareceres-da-branch
-commit: 501d68aa964687611cf48d567a276e9b22224f9d
+commit: 14d80c85205c4154f8ee1cd8ff99a8bc43c1d5d7
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -35,3 +35,20 @@ Os quatro achados da 1ª rodada estão resolvidos no delta: A1 e A2 (as duas fal
 | Mapa FORGE_CHECK completo | `MapaDoForgeCheck.test_mapa_lista_todo_modulo_que_usa_o_forge_check` | módulo novo | passou |
 | `branch:` inválido não escolhe | `test_branch_de_nome_invalido_fica_com_a_regra_de_hoje` | hífen, `origin/`, `refs/`, `..`, base do fluxo | passou |
 | Leitura única das branches de trabalho | `test_duas_branches_no_sha_...`, `test_branch_dos_pareceres_do_diff` | duas no sha, sem sha | passou |
+
+## Volta E14.136 (delta d130edf5..14d80c85, E14.149)
+O merge da develop mantém as duas entradas no mapa FORGE_CHECK (bin/forge-testes:167: test_hooks_desarma_auto e test_pr_pareceres_da_branch) e o A6 está resolvido: branch_de_trabalho_valida recusa HEAD (bin/forge-check:1759). Nada afrouxou.
+
+- ci: 14d80c85205c4154f8ee1cd8ff99a8bc43c1d5d7 verde
+
+### Provas (volta)
+- CI do head: gh pr checks, suíte 1/5 a 5/5, bateria (passos), (python 3.14), (verificações longas), (espera parecer), (pareceres), instalação, teto de pulados e árvore já provada verdes; os dois checks de catraca falham por R-CONFORMIDADE (mudança em bin/forge-check pede o rótulo afrouxa-regra do dono), fora da conta do QA.
+- Vermelho: `bin/forge-testes --vermelho d130edf5 --modulos test_pr_pareceres_da_branch` · `vermelho: base=d130edf57347 head=14d80c85205c`; test_branch_de_nome_invalido_fica_com_a_regra_de_hoje · H=ok · B=falha · prova (asserção); `contagem: não prova (passa na base)=6; prova (asserção)=1`.
+- Mutante: `bin/forge-mutante tests/mutantes/v048-pr-pareceres-da-branch-4.json --base 501d68aa964687611cf48d567a276e9b22224f9d` · `rev=14d80c85205c`: M25 morreu (bin/forge-check:1734), M26 morreu (bin/forge-check:1759).
+- Afetados: `python3 -m unittest tests.test_pr_pareceres_da_branch tests.test_hooks_desarma_auto` · 9 testes OK.
+- Delta de QA (forge-check parecer delta): bin/forge-check, bin/forge-testes, a spec -4 e o teste, todos lidos.
+
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| HEAD não vale como branch: | test_branch_de_nome_invalido_fica_com_a_regra_de_hoje | nome HEAD | passou (vermelho na base) |
+| Mapa mantém as duas entradas | grep em bin/forge-testes:167 | conflito do merge | passou |
