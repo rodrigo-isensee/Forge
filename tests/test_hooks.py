@@ -18,7 +18,7 @@ Formato do fixture:
               | {"ref": "refs/remotes/origin/b"} (aponta para o HEAD) | {"config": {chave: valor}} (git config local)
               | {"arquivos": {...}, "commit": msg}  ({HEAD} no texto vira o hash do commit atual)
   repos       {pasta relativa a {tmp}: {"arquivos": {...}, "branch": b, "remotos": {nome: url}}} outros repositórios git
-              (ex.: um clone do Forge em {tmp}/home/Forge), com um commit inicial
+              (ex.: um clone do Forge em {tmp}/home/Forge), com um commit inicial; "links": {caminho: alvo} na cópia
   proc        /proc simulado do hook `agentes`: {"loadavg": texto, "mem_gb": disponível, "mem_total_gb": total (16),
               "nproc": núcleos (8)} ou {"ausente": true} (padrão: sem leitura, ou seja, o padrão 3)
   estado      {arquivo: objeto ou texto} gravados em .forge/run/ antes de rodar
@@ -549,11 +549,13 @@ class Fixture:
             gravar_resultado_aprovado(raiz, **self.dados["resultado_do_pr"])
 
     def repositorio(self, pasta, conf, mapa):
-        """Outro repositório git do fixture (`repos`): arquivos, um commit, os remotos, a `config` (chave e valor) e a
+        """Outro repositório git do fixture (`repos`): arquivos, links simbólicos, um commit, os remotos, a `config` (chave e valor) e a
         `config_bruta` (texto anexado ao `.git/config`, para a configuração que o `git config` não grava)."""
         pasta.mkdir(parents=True)
         repositorio_vazio(pasta, conf.get("branch", "develop"))
         self.gravar(pasta, {"README.md": "repo\n", **conf.get("arquivos", {})}, mapa)
+        for rel, alvo in conf.get("links", {}).items():  # link simbólico dentro da cópia (HOOK-PROPRIA-COPIA, A2)
+            (pasta / rel).symlink_to(substituir(alvo, mapa, 0))
         git("add", "-A", cwd=pasta)
         git("commit", "-q", "-m", "base", cwd=pasta)
         for nome, url in conf.get("remotos", {}).items():

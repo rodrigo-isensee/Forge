@@ -1,0 +1,45 @@
+{
+  "descricao": "HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md): na sessão do Forge, o subagente o qa grava na própria cópia com o sufixo numerado (`-qa-engineer-2`): libera.",
+  "arquivos": {
+    "hooks/x.py": "v1\n",
+    ".claude-plugin/plugin.json": "{\"name\": \"forge\"}\n"
+  },
+  "forge": false,
+  "env": {
+    "HOME": "{tmp}/home",
+    "CLAUDE_PROJECT_DIR": "{tmp}/proj"
+  },
+  "repos": {
+    "home/.forge-contrib/wt/v1-tech-lead": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      }
+    },
+    "home/.forge-contrib/wt/v1-qa-engineer": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      }
+    },
+    "home/.forge-contrib/wt/v1-qa-engineer-2": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      }
+    }
+  },
+  "entrada": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{tmp}/home/.forge-contrib/wt/v1-qa-engineer-2/hooks/x.py",
+      "old_string": "repo",
+      "new_string": "x"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9",
+    "cwd": "{tmp}/home/.forge-contrib/wt/v1-qa-engineer-2",
+    "agent_type": "forge:qa-engineer",
+    "agent_id": "a1"
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

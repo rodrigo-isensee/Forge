@@ -1,0 +1,48 @@
+{
+  "descricao": "HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md): na sessão do Forge, o tech-lead grava pela ligação simbólica da própria cópia que aponta para a raiz da sessão (`wt/v1-tech-lead/raiz -> {raiz}`): o caminho real decide, recusa.",
+  "arquivos": {
+    "hooks/x.py": "v1\n",
+    ".claude-plugin/plugin.json": "{\"name\": \"forge\"}\n"
+  },
+  "forge": false,
+  "env": {
+    "HOME": "{tmp}/home",
+    "CLAUDE_PROJECT_DIR": "{tmp}/proj"
+  },
+  "repos": {
+    "home/.forge-contrib/wt/v1-tech-lead": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      },
+      "links": {
+        "raiz": "{raiz}"
+      }
+    },
+    "home/.forge-contrib/wt/v1-qa-engineer": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      }
+    },
+    "home/.forge-contrib/wt/v1-qa-engineer-2": {
+      "arquivos": {
+        "hooks/x.py": "v1\n"
+      }
+    }
+  },
+  "entrada": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{tmp}/home/.forge-contrib/wt/v1-tech-lead/raiz/hooks/y.py",
+      "content": "x\n"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9",
+    "cwd": "{tmp}/home/.forge-contrib/wt/v1-tech-lead",
+    "agent_type": "forge:tech-lead",
+    "agent_id": "a1"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-CONFORMIDADE: raiz da sessão"
+  }
+}
