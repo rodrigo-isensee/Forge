@@ -17,7 +17,7 @@ Escopo: só o delta `fbe7c9f0..6e3e4d29`, lido por `forge-check parecer delta do
 - A4 (recomendado) tests/test_forge.py:2942 · o ramo `""` (HEAD solto) do `case` da `scripts/jarvis-forge:263` não tem teste; só develop, homolog e main passam por este teste.
 
 ## Sondas
-- S1 · clone de agente real sem filter nem fsmonitor na config local, `filter.lfs.clean/process` no `~/.gitconfig`, `jarvis-forge --sem-tmux` · espera: sem `config local com comando` · obtido: `recusado: <clone> (config local com comando: ...)`, rc=1, não abriu
+- S1 · clone de agente real sem filter nem fsmonitor na configuração local do clone, a configuração global do usuário com filter.lfs (clean e process), `jarvis-forge --sem-tmux` · espera: sem `config local com comando` · obtido: `recusado: <clone> (config local com comando: ...)`, rc=1, não abriu
 
 ## Parecer
 Reprovado pelo A3. O resto do delta resolve o que pediu:
