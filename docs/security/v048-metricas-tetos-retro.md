@@ -31,7 +31,7 @@ Sem achado bloqueante nem recomendado. O que foi conferido:
 - **Entrada malformada no histórico:** JSON ilegível, raiz não objeto e valor não inteiro (inclusive booleano) viram `{}` ou são descartados, sem exceção (`bin/forge-ritmo:77`, teste `test_json_ilegivel_ou_valor_nao_inteiro_nao_derruba`).
 - **Custo:** um `git show` por commit que toca um dos dois arquivos; 300 commits de histórico em 0,7 s.
 
-Observações sem caminho de ataque (proporcionalidade; não são achados): o assunto do commit é impresso como o git o devolve, o mesmo que `git log` já mostra a quem roda no próprio repositório; a marca `afrouxa-regra` é medida da retrospectiva, não portão (nenhum workflow nem hook chama o subcomando), então quem a escreve no assunto sem motivo não ganha acesso, só some de uma lista que o review do PR já confere; `--no-merges` deixa de fora mudança feita só num commit de merge, irrelevante no fluxo de merge por squash da `develop`.
+Observações sem caminho de ataque (proporcionalidade; não são achados): o assunto do commit é impresso como o git o devolve, o mesmo que `git log` já mostra a quem roda no próprio repositório; a marca `afrouxa-regra` é medida da retrospectiva, não portão (nenhum workflow nem hook chama o subcomando), então quem a escreve no assunto sem motivo não ganha acesso, só some de uma lista que o review do PR já confere; `--no-merges` deixa de fora o teto mudado só num commit de merge (a `develop` usa merge commit, ADR 0012, e há merges da `develop` nos ramos), o que é falso negativo da medida, sem ganho para um atacante; a precisão da medida fica com o review (A1 e A2 do parecer do `tech-lead`).
 
 Teste novo rodado localmente: a classe `Tetos` de `tests/test_ritmo.py`, 9 testes, OK. A suíte inteira fica com o CI do head.
 
