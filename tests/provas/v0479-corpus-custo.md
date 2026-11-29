@@ -307,6 +307,10 @@ leitura dos argumentos. Os subprocessos não mudam.
 - a mesma diferença (+2260) que o review, o QA e a segurança mediram no d08bfc54 sobre a base 1bc33680 (6092245 contra
   6089985): o custo é só o da mudança; no CI, com um nível a mais do tmp, esperado 6093291 (+460), o valor que o CI
   mediu no d08bfc54 (parte 4/5)
+- sondas da 1ª rodada (44afdc4) que provaram o bloqueante, hoje OK com a medida nova:
+  - review S2: `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks` no d08bfc54
+  - segurança S2: python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks (head d08bfc54)
+  - segurança S3: o mesmo teste na árvore da base 1bc336800b4f62a03511909c466e87de80d081bf (git archive)
 - medida nova: 6092831 (+2260, 0,038% sobre 5897219); total sobre 5897219: +20092 + 2260 = +22352 passos (0,379%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631

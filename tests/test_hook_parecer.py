@@ -3,7 +3,12 @@ develop e na homolog (o squash do #994 deixou o parecer e a entrega apontando pa
 só avisa o usuário (`systemMessage`, saída 0).
 
 Roda o `principal` do hook no mesmo processo, numa cópia git temporária com `develop` e `feature/x`; o `verificar` (a
-conferência do parecer) é trocado por um que aprova, para o teste ver só o método."""
+conferência do parecer) é trocado por um que aprova, para o teste ver só o método.
+
+O git da cópia roda com o ambiente do ponto único (`ambiente_git.sem_manutencao`). Sondas da 1ª rodada (44afdc4) que
+provaram o bloqueante, hoje OK:
+- review S1: `python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico` no d08bfc54
+- segurança S1: python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico"""
 import contextlib
 import io
 import json
