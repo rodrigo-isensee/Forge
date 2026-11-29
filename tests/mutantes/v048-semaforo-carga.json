@@ -67,7 +67,7 @@
       "guarda": "QA e seguranca A1: outras_vezes usa o estado ja lido",
       "arquivo": "hooks/pesado.py",
       "de": "    vezes = _maquina.ler(\"pesado.json\") if vezes is None else vezes",
-      "para": "    vezes = _maquina.ler(\"pesado.json\")",
+      "para": "    vezes = _maquina.ler(\"pesado.json\") if vezes is not None else vezes",
       "testes": [
         "tests.test_maquina.FilaPesada.test_folga_le_o_estado_da_maquina_uma_vez_so"
       ]
