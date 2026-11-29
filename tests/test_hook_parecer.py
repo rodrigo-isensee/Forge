@@ -19,8 +19,12 @@ HOOKS = Path(__file__).resolve().parent.parent / "hooks"
 sys.path.insert(0, str(HOOKS))
 import parecer  # noqa: E402
 
-AMBIENTE_GIT = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1",
-                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
+AMBIENTE = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/nonexistent",
+                           "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
 
 
 class HookFalso:
@@ -47,7 +51,7 @@ class SoMergeCommit(unittest.TestCase):
         cls.raiz = Path(cls._tmp.name).resolve()
         for args in (["init", "-q", "-b", "develop"], ["commit", "-q", "--allow-empty", "-m", "base"],
                      ["branch", "feature/x"], ["branch", "homolog"]):
-            subprocess.run(["git", "-C", str(cls.raiz), *args], check=True, env=AMBIENTE_GIT, capture_output=True)
+            subprocess.run(["git", "-C", str(cls.raiz), *args], check=True, env=AMBIENTE, capture_output=True)
 
     @classmethod
     def tearDownClass(cls):
@@ -60,7 +64,7 @@ class SoMergeCommit(unittest.TestCase):
     def rodar(self, comando):
         """(código, stderr, stdout) do `principal`: 2 se recusou, 0 se passou."""
         erro, saida = io.StringIO(), io.StringIO()
-        with mock.patch.object(parecer, "verificar"), mock.patch.dict(os.environ, AMBIENTE_GIT, clear=True), \
+        with mock.patch.object(parecer, "verificar"), mock.patch.dict(os.environ, AMBIENTE, clear=True), \
                 contextlib.redirect_stderr(erro), contextlib.redirect_stdout(saida):
             try:
                 parecer.principal(HookFalso(self.raiz, comando))
@@ -108,12 +112,12 @@ class SoMergeCommit(unittest.TestCase):
 
     def test_base_fora_da_develop_e_da_homolog_nao_confere_o_metodo(self):
         subprocess.run(["git", "-C", str(self.raiz), "config", "branch.feature/x.gh-merge-base", "release"], check=True,
-                       env=AMBIENTE_GIT)
+                       env=AMBIENTE)
         try:
             self.assertEqual(self.rodar("gh pr merge feature/x --squash"), (0, "", ""))
         finally:
             subprocess.run(["git", "-C", str(self.raiz), "config", "--unset", "branch.feature/x.gh-merge-base"],
-                           check=True, env=AMBIENTE_GIT)
+                           check=True, env=AMBIENTE)
 
 
 if __name__ == "__main__":
