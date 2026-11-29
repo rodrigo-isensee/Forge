@@ -3,38 +3,34 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-rotulo-pelo-time
-commit: e2d90cc688db5e78cd39ce9a49ff7899fda1c73a
-parecer: reprovado
-escopo: completo
+commit: 781c01b055a841dd97b864b4079ac3d5cac4d8ef
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-29
 ---
-# QA: v048 rótulo afrouxa-regra pelo time na develop e na homolog (E14.273, PR 1000, 1ª rodada, head e2d90cc6)
+# QA: v048 rótulo afrouxa-regra pelo time, delta da volta 1 (E14.299, PR 1000, head 781c01b0)
 
-Diff desde a base 03eeb589: `docs/regras/R-LIMITES.md`, `skills/briefs-e-conferencia/conferencia-da-entrega.md`, `tests/config.json`, `tests/test_jarvis_rotulo_pelo_dono.py`, `changelog.d/`. Sem código de `bin/`, `hooks/` ou `.githooks/`: não há mutante a declarar. Reprovado por um defeito de CI: o teste de métricas do texto reprova `R-LIMITES.md` no head.
+Delta desde e2d90cc6 (`forge-check parecer delta`): `changelog.d/`, ADR 0018, `docs/regras/R-LIMITES.md`, `conferencia-da-entrega.md`, `tests/config.json`, `tests/test_jarvis_rotulo_pelo_dono.py`. Sem código de `bin/`, `hooks/`, `.githooks/`: nenhum mutante a declarar. O A1 da 1ª rodada (frase de 58 palavras) está resolvido.
 
-- ci: não verde no `e2d90cc688db5e78cd39ce9a49ff7899fda1c73a`: `suíte (python 3.12, parte 4/5)` falhou (run 46246138322); os demais checks do head, fora `bateria (pareceres)`, `bateria` e `catraca`, passaram ou seguiam em curso. Sem a linha `ci: ... verde`.
+- ci: 781c01b055a841dd97b864b4079ac3d5cac4d8ef verde (`gh pr checks`: suíte 1/5 a 5/5, teto de pulados, instalação, verificações longas, pareceres e passos verdes; `bateria (pareceres)` e `catraca (espera rótulo)` também passam)
 
 ## Critério → teste → resultado
-| Obrigação (decisão do dono de 29/11, opção A) | Teste | Fronteira protegida | Resultado |
+| Obrigação (decisão do dono de 29/11) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Na `main` o rótulo segue só do dono e o PR da `main` lista toda regra afrouxada | `RotuloNaMainSoDoDono.test_main_segue_do_dono_e_lista_as_regras` | a exceção do time vem depois da proibição (`index`) | passa; falha na base |
-| O texto antigo sem base saiu | `RotuloNaMainSoDoDono.test_texto_antigo_sem_base_saiu` | frase antiga ausente | passa; falha na base |
-| Na `develop`/`homolog` o time renova só com as três revisões aprovadas no head | `RotuloNaDevelopEHomologPeloTime.test_regra_exige_as_tres_revisoes_no_head_e_aponta_a_conferencia` | remissão a `conferencia-da-entrega.md` | passa; falha na base |
-| `forge-check pr` aprovado no head e registrado no Histórico antes de aplicar | `RotuloNaDevelopEHomologPeloTime.test_skill_exige_forge_check_pr_no_head_registrado_antes` | "sem isso, não renova" | passa; falha na base |
-| Na `main` continua decisão do dono que cite o head (P9) | `RotuloNaDevelopEHomologPeloTime.test_skill_renova_pelo_time_fora_da_main` | ramo da `main` preservado | passa; falha na base |
-| Invariantes protegem a `main` (trecho da main e 4 novos) | `tests/config.json` `invariantes` (testes estruturais do CI) | trecho removido derruba a suíte | invariantes conferidas no diff; a suíte do CI tem a parte 4/5 vermelha por outro teste (A1) |
-| Texto de `R-LIMITES.md` dentro do teto de métrica | `test_metricas_texto.MetricasDoTexto.test_nenhuma_metrica_passa_do_teto` | `frase_max` 47 | **falha** (A1) |
+| Exceção do time só depois do merge do cartão (R-LIMITES) | `test_regra_condiciona_a_excecao_ao_cartao_da_ferramenta` | texto exato da condição | passa; falha na base |
+| Antes do cartão, a renovação segue com o dono em toda base | `test_renovacao_antes_do_cartao_segue_com_o_dono_em_toda_base` | sem `forge-check pr` na linha | passa; falha na base |
+| Condição antes da regra; catraca da `main` não herda; R3 | `test_item_do_time_so_vale_depois_do_cartao` | ordem condição < regra | passa; falha na base |
+| Primeira aplicação e renovação, três pareceres no head, mesmo sem segurança na classe | `test_item_do_time_cobre_aplicacao_e_renovacao_com_os_tres_pareceres` | `commit:` igual ao head; `main` nunca | passa; falha na base |
+| Tipos citados = `EXIGIDOS` da ferramenta | `test_os_tres_tipos_citados_sao_os_exigidos_da_ferramenta` | lista exata | passa (guarda; passa também na base) |
+| Emenda do ADR 0018 alinhada | `test_adr_alinha_a_emenda_a_decisao_de_29_11` | R1 espera o cartão | passa; falha na base |
+| Parte da `main` inalterada | `RotuloNaMainSoDoDono` (2 testes) | frase da `main` | passa (já passava na base: guarda de regressão) |
+| Frase no teto de 47 palavras | `test_metricas_texto` | `frase_max` 47 | passa |
 
 ## Execução
-- Vermelho antes do verde: `bin/forge-testes --vermelho 03eeb589a --modulos test_jarvis_rotulo_pelo_dono` · `vermelho: base=03eeb589aafc head=e2d90cc688db`; 5 testes novos "prova (asserção)" e 3 herdados "não prova (passa na base)" (os da renovação anterior, que seguem válidos); contagem: não prova=3; prova=5.
-- `python3 -m unittest tests.test_jarvis_rotulo_pelo_dono` · 8 testes, OK.
-- `python3 -m unittest tests.test_forge tests.test_orcamento_instrucao` · 663 testes, OK.
-- `python3 -m unittest tests.test_metricas_texto` · FAIL: `docs/regras/R-LIMITES.md: frase_max = 58 passa do teto 47 em 11`, a linha do item do rótulo (reproduzido local e igual ao CI).
-- O texto das regras e da skill confere com a decisão: a `main` fica do dono, a exceção é só `develop` e `homolog`, com a condição do `forge-check pr` no head.
-
-## Achados
-- A1 (bloqueante) docs/regras/R-LIMITES.md:11 · o item novo do rótulo tem uma frase de 58 palavras, teto 47 (`test_metricas_texto`, vermelho no CI, parte 4/5, e local). Parta a frase em duas sem mudar o sentido, mantendo os trechos das invariantes; não suba o teto.
+- `python3 -m unittest tests.test_metricas_texto tests.test_jarvis_rotulo_pelo_dono tests.test_orcamento_instrucao` · 21 testes, OK.
+- Vermelho: `bin/forge-testes --vermelho e2d90cc68 --modulos test_jarvis_rotulo_pelo_dono` · `vermelho: base=e2d90cc688db head=781c01b055a8`; contagem: não prova (passa na base)=6; prova (asserção)=5 (os 5 testes novos da volta; os que passam na base são guardas da `main` e da ferramenta, ou herdados).
+- Invariantes novas em `tests/config.json` (seis) conferidas contra os trechos do texto; as da `main` seguem intactas.
