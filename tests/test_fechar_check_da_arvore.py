@@ -79,6 +79,7 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
         self.assertIn(f"forge-check usado: {self.fab.resolve() / 'forge-check'}\n", log)
 
     def test_s1_ao_lado_alterado_sem_commit_e_recusado_antes_do_passo_1(self):
+        """Sonda S1 (revisao-seguranca 601c64e): ao lado publicado na develop e depois trocado sem commit por script que anota "ao-lado-adulterado"."""
         self.ao_lado()
         self.falso(self.fab / "forge-check", "ao-lado-adulterado")
         r, log = self.rodar()
@@ -95,6 +96,7 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
         self.assertEqual(self.marcas(), [], self.chamadas())
 
     def test_s2_chamado_por_link_usa_o_forge_check_da_arvore_do_script(self):
+        """Sonda S2 (revisao-seguranca 601c64e): outra/forge-fechar link absoluto para fab/bin/forge-fechar, outra/forge-check executável."""
         self.ao_lado()
         outra = self.tmp / "outra"
         outra.mkdir()
@@ -115,6 +117,7 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
         self.assertEqual(self.marcas(), ["ao-lado"], self.chamadas())
 
     def test_s3_ao_lado_que_e_link_para_fora_e_recusado_com_o_alvo_no_log(self):
+        """Sonda S3 (revisao-seguranca 601c64e): fab/bin/forge-check link para fora/forge-check, com o mesmo conteúdo publicado."""
         fora = self.tmp / "fora"
         fora.mkdir()
         self.falso(fora / "forge-check", "link-de-fora")
