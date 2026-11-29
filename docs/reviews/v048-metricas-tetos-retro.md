@@ -13,7 +13,8 @@ data: 2026-11-29
 Revalidação: li só o delta de `forge-check parecer delta docs/reviews/v048-metricas-tetos-retro.md`, intervalo `51ad562d..c74e3505`. No domínio: `bin/forge-ritmo`, `tests/test_ritmo.py`, `tests/mutantes/v048-metricas-tetos-retro-3.json`.
 
 ## Verificação
-- ci: c74e3505ccfa2ff6800b39a8c9b41b2ba5071fb9 verde (run 46302375853: bateria, instalação, suíte 1/5 a 5/5, teto de pulados, árvore já provada, catraca e conferência, todos `pass`).
+- ci: c74e3505ccfa2ff6800b39a8c9b41b2ba5071fb9 verde
+- Run do CI lido: 46302375853 (bateria, instalação, suíte 1/5 a 5/5, teto de pulados, árvore já provada, catraca e conferência, todos `pass`).
 - Testes do diff, rodados à mão: `python3 -m unittest tests.test_ritmo` · 30 testes, OK.
 - Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-metricas-tetos-retro-3.json` · M16 a M19 morreram. M17 cai em `bin/forge-ritmo:104`, a recusa por `M^1`, e M18 em `:102`, o merge que contém o commit.
 - A4: resolvido. `mensagem_do_merge` (`bin/forge-ritmo:99-107`) percorre `rev-list --first-parent --merges --reverse sha..HEAD`, sem `--ancestry-path`. Usa o primeiro merge que contém `sha` e devolve "" se `sha` já está em `M^1`. É a correção pedida na volta 1.
