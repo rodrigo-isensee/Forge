@@ -260,7 +260,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
     def estado_do_repo(self):
         return (self.git("branch", "-a"), self.git("rev-parse", "develop"), self.git("ls-remote", "origin"))
 
-    def test_fluxo_completo_mescla_com_merge_commit_e_limpa(self):
+    def test_fluxo_completo_mescla_com_squash_e_limpa(self):
         sha = self.git("rev-parse", "melhoria/x")
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
