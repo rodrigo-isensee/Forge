@@ -17,9 +17,26 @@ usa o `TMPDIR` da sessão), e grava o log com caminho literal:
 
 `TMPDIR=$(mktemp -d) <envio> > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`
 
-## O laço do PR sem teto (regra 6)
-Para a sessão principal, com o `run_in_background`; a mesma saída do laço com teto, sem `fim=teto`. Troque `123` pelo
-número do PR:
+## O CI do PR sem teto (regra 6): `forge-vigiar-ci`
+Para a sessão principal, lance com o `run_in_background` o comando (no PATH com o plugin ativo; no Forge,
+`bin/forge-vigiar-ci`), com o número do PR ou a branch e sem variável de shell (a `conformidade` recusa `$TMPDIR` ao
+lado do `gh`). Troque `123` pelo número do PR:
+
+```bash
+forge-vigiar-ci 123
+```
+
+Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente e os exigidos já estão no rollup (rollup
+vazio é pendente). Exigidos por padrão: os agregadores do CI do Forge, `bateria` e `catraca`, que valem também com o
+nome de espera (`bateria (espera parecer)`, `catraca (espera rótulo)`); projeto com outro CI passa os seus com
+`--exige <check>`. Saída: `fim=verde` (0), `fim=vermelho: <checks>` (1, os reprovados, STALE inclusive),
+`fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR ou o estado é
+desconhecido. O aviso é a saída da tarefa. Só leitura (`gh pr view`), sem custo; nunca dentro
+de hook (ADR 0003).
+
+## O laço do PR sem teto, à mão
+Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_background`; a mesma saída do laço com
+teto, sem `fim=teto`. Troque `123` pelo número do PR:
 
 ```bash
 n=123; while :; do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { echo "fim=erro"; break; }; [ "$e" = OPEN ] || { echo "fim=$e"; break; }; s=$(gh pr checks "$n" 2>&1); c=$?; case $s in *"no checks reported"*) c=8;; esac; [ "$c" -eq 8 ] || { echo "fim=checks:$c"; break; }; sleep 30; done

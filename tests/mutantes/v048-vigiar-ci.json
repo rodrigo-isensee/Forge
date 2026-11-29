@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-vigiar-ci",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "gh ausente ou que trava vale como erro, sem quebrar",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except (OSError, subprocess.TimeoutExpired):\n        return None",
+      "para": "    except (subprocess.TimeoutExpired,):\n        return None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_sem_gh_no_path_sai_com_2"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "gh que falha vale como erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if r.returncode != 0:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_gh_que_falha_ou_resposta_ilegivel_sai_com_2"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "resposta que não é JSON vale como erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except ValueError:\n        return None",
+      "para": "    except ValueError:\n        return {}",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_gh_que_falha_ou_resposta_ilegivel_sai_com_2"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "resposta JSON que não é objeto vale como erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "return pr if isinstance(pr, dict) else None",
+      "para": "return pr if True else None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_gh_que_falha_ou_resposta_ilegivel_sai_com_2"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "PR fora de OPEN encerra a espera",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if estado != \"OPEN\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pr_fora_de_open_encerra"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "só MERGED encerra com 0; CLOSED com 1",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "0 if estado == \"MERGED\" else 1",
+      "para": "0 if estado != \"MERGED\" else 1",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pr_fora_de_open_encerra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "item do rollup que não é objeto fica de fora",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if isinstance(c, dict)]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_item_do_rollup_que_nao_e_objeto_fica_de_fora"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "exigido pendente não segura a espera quando o agregador de espera está no rollup",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": " and nome(c) not in em_espera for c in checks):",
+      "para": " for c in checks):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+      ]
+    }
+  ]
+}
