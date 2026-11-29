@@ -31,4 +31,4 @@ Base 87b03dc79515. O diff toca bin/forge-check, bin/forge-testes, 2 specs de mut
 - volta 1, delta 38ce9041..15c276c7 (`forge-check parecer delta`: no meu domínio só tests/apoio_volta_unica.py e tests/provas/v0479-corpus-custo.md; bin/forge-check não mudou): MEDIDA_DO_CORPUS interpretador 6092831 -> 6094490 (+1659; total sobre 5897219 = +24011, 0,407%, abaixo de 0,5%), com a linha de histórico e a prova.
 - A1 da 1ª rodada resolvido: `python3 -m unittest tests.test_hooks_volta_corpus` no head: 34 testes, OK. Medida minha: com o teto em 6094489 o teste cai com `6094490 interpretador, acima do teto de 6094489`; a medida bate com a do autor (exata, ruído 0). Árvore devolvida ao estado do head.
 - A2 recomendado do review (bin/forge-check:9755) não é do meu domínio; vira cartão pelo tech-lead.
-- ci: 15c276c77bf437cd9fb1fee09a5af54a5be4215e verde (gh pr checks: suíte partes 1/5 a 5/5, instalação, python 3.14, passos, verificações longas, teto de pulados, árvore já provada e catraca (conferência) verdes; fora bateria (pareceres), bateria e catraca, que esperam parecer ou rótulo).
+- ci: 15c276c77bf437cd9fb1fee09a5af54a5be4215e verde
