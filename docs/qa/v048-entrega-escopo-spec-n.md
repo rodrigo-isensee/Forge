@@ -3,24 +3,23 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-escopo-spec-n
-commit: 04fd55082f1f005684212afb09c3be75549e1e03
-parecer: reprovado
-escopo: completo
+commit: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-29
 ---
-# QA: v048 ENTREGA-ESCOPO-SPEC-N-E-REALINHADOS (E14.505, classe C, 1ª rodada, E14.526)
+# QA: v048 ENTREGA-ESCOPO-SPEC-N-E-REALINHADOS (E14.571, classe C, volta 1, delta 04fd5508..0f1092fa)
 
-Diff de 5beee0a5 a 04fd5508: `bin/forge-check` (`escopo_declarado` e `escopo_das_voltas` recebem `raiz` e `head`; novos `realinhado_do_declarado` e `le_a_pasta_de_casos`), `tests/test_forge_check_entrega.py`, a spec `tests/mutantes/v048-entrega-escopo-spec-n.json` (M1 a M8) e o fragmento do changelog.
+Delta lido com `forge-check parecer delta` (domínio: `bin/forge-check`, `bin/forge-testes`, `tests/test_forge_check_entrega.py` e as duas specs de mutante). O head remoto 08400e4c só soma pareceres de review e segurança sobre 0f1092fa.
 
-- ci: 04fd55082f1f005684212afb09c3be75549e1e03 vermelho (`suíte (python 3.12, parte 4/5)` cai em `test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`; a causa é o diff, A1)
+- ci: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611 verde via 08400e4c7e3d30f2d3caab62088aee0a3faeab8e (o run de 0f1092fa foi substituído pelo do descendente, cujo diff é só docs/reviews/ e docs/security/; no descendente todos os checks passam, fora `bateria (pareceres)` e `bateria`, que esperam parecer)
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:10991 · o diff sobe o `interpretador` do corpus da volta de 6094490 para 6095596 (+1106) sem recalibrar `MEDIDA_DO_CORPUS`; `test_corpus_nos_dois_hooks` cai (CI parte 4/5: 6096056 contra 6094950); a base 5beee0a5 passa
-- A2 (recomendado) tests/test_forge_check_entrega.py:80 · no `--vermelho`, 4 testes de `Realinhados` saem "sem veredito" (erro de assinatura na base, rc=2); mostre-os falhando por asserção na base; os M3, M4 e M6 já provam o comportamento
+- A1 (recomendado) bin/forge-check:11022 · `le_a_pasta_de_casos` ainda aceita o texto `tests/hooks` em comentário ou string: `le_a_pasta_de_casos('# ver tests/hooks\nx="parecer"', 'parecer')` devolve True; é o A1 aberto da segurança (E14.572), cuja decisão vale
 
 ## Critério → teste → resultado
 | Obrigação | Teste | Fronteira protegida | Resultado |
@@ -32,12 +31,14 @@ Diff de 5beee0a5 a 04fd5508: `bin/forge-check` (`escopo_declarado` e `escopo_das
 | Sem `raiz` e `head` o git não isenta | `Realinhados.test_sem_raiz_e_head_so_vale_a_spec_n` | raiz e head ausentes | passou (M2) |
 | Caso `tests/hooks/<pasta>/*.json` do teste declarado que lê a pasta | `PelaConferencia.test_caso_do_teste_declarado_conta_e_o_de_outra_pasta_segue_fora`; `Realinhados.test_caso_de_teste_que_le_todas_as_pastas`; `Realinhados.test_le_a_pasta_de_casos` | outra pasta; subpasta; `*/*.json` | passou (M5, M7) |
 | Teste não declarado, que não lê a pasta ou lê outra: segue fora | `Realinhados.test_caso_de_teste_que_nao_le_a_pasta_ou_nao_declarado_segue_fora` | 4 negativos | passou (M6, M8) |
-| CI do head verde | `gh pr checks` | n/a | reprovado: parte 4/5 vermelha (A1) |
+| CI do head verde | `gh pr checks` | n/a | verde (ver `ci:`) |
+| Caso de hook só com teste que aponta para `tests/hooks` (texto, `"tests" / "hooks"`, `__file__` com um `.parent`) | `Realinhados.test_le_a_pasta_de_casos`; `Realinhados.test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora` | `"hooks"` sozinho; `RAIZ / "hooks"` | passou (M7, M10); comentário com o texto ainda isenta (A1) |
+| O git que falha não isenta o fragmento | `Realinhados.test_git_que_falha_nao_isenta_o_fragmento` | git rc != 0 com saída vazia | passou (M4, M9) |
 
 ## Execução
-- Módulos vizinhos, local (Python 3.12.3): `python3 -m unittest tests.test_forge_check_entrega tests.test_selo_e_entrega tests.test_conf_escopo` · Ran 229 tests, OK (20 min, máquina carregada).
-- Vermelho: `bin/forge-testes --vermelho 5beee0a5511c59eb7b4cebea3d71989920584e8e --modulos test_forge_check_entrega` · `vermelho: base=5beee0a5511c head=04fd55082f1f módulos=test_forge_check_entrega (restrito por --modulos)`; revertidos à base: `bin/forge-check` e o fragmento. Contagem: prova (asserção)=3, prova (API ausente)=1, não prova (passa na base)=1 (a guarda negativa `test_spec_n_de_outro_slug_segue_fora`), sem veredito=4; rc=2 (A2).
-- Mutantes: `bin/forge-mutante tests/mutantes/v048-entrega-escopo-spec-n.json --processos 2` · M1 a M8 `morreu` (M2 por `(erro)`, com o controle verde), rc=0.
-- Cobertura: `bin/forge-mutante --cobertura --base 5beee0a5511c59eb7b4cebea3d71989920584e8e` · as 8 linhas de guarda mudadas têm mutante (M1 a M8), rc=0.
-- Corpus (A1): `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, em cópia `git archive` de cada sha: 5beee0a5 · OK; 04fd5508 · FAIL `6095596 interpretador, acima do teto de 6094490`.
-- Não rodei a suíte inteira (é do CI do PR); as partes 1, 2 e 3 do CI estavam pendentes na leitura.
+- Vermelho: `bin/forge-testes --vermelho 5beee0a5511c59eb7b4cebea3d71989920584e8e --modulos test_forge_check_entrega` · rc=0 · `vermelho: base=5beee0a5511c head=0f1092fa81f6 módulos=test_forge_check_entrega`; prova (asserção)=8, prova (API ausente)=2 (`test_le_a_pasta_de_casos`, `test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora`), não prova=1 (a guarda negativa `test_spec_n_de_outro_slug_segue_fora`, coberta por M1). O A2 da rodada 1 está resolvido: nenhum sem veredito.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-entrega-escopo-spec-n.json tests/mutantes/v048-entrega-escopo-spec-n-2.json --processos 2` · `rev=0f1092fa81f6`, M1 a M10 `morreu` (M2 por `(erro)` com o controle verde), rc=0.
+- Cobertura: `bin/forge-mutante --cobertura --base 5beee0a5511c59eb7b4cebea3d71989920584e8e` · as 8 linhas de guarda mudadas (11003, 11005, 11007, 11009, 11010, 11011, 11013, 11022) têm mutante.
+- Corpus (A1 da rodada 1): `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica tests.test_testes_tocados` em 0f1092fa · Ran 224 tests, OK (skipped=1, sandbox sem /proc do outro namespace); no CI a parte 4/5 passa. SPEC_N e CASO_DE_HOOK viram texto e `MEDIDA_DO_CORPUS` não mudou.
+- Mapa do forge-testes: `test_forge_check_entrega` entra em `FORGE_CHECK` (uma linha), e o módulo roda no vermelho acima.
+- Não rodei a suíte inteira (é do CI do PR).
