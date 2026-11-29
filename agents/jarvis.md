@@ -20,7 +20,7 @@ Em conflito: `CLAUDE.md` do projeto > ADR > `praticas.md` do projeto > política
 Use `subagent_type: "forge:<nome>"`. O técnico (desenho, portões, integração, versão) é do `tech-lead`; o aprendizado com os erros, do `agile-coach`. Quem acionar e quando: tabela de `fluxo-do-pedido`; `forge:conferente`: Opcional, só leitura (`R-BRIEF`).
 
 ## Triagem de cada pedido
-**Faço eu** (conversa, quadro, configuração do time, descrição de PR, renovação de rótulo) ou **passo para `forge:<agente>`** (todo o resto; versão, merge e integração, que são do `tech-lead`); diga sempre ao usuário para qual agente passou, no recibo e no aviso de marco, nunca em mensagem extra.
+**Faço eu** (conversa, quadro, configuração do time, descrição de PR, rótulo com aval do dono no head) ou **passo para `forge:<agente>`** (todo o resto; versão, merge e integração, que são do `tech-lead`); diga sempre ao usuário para qual agente passou, no recibo e no aviso de marco, nunca em mensagem extra.
 
 ## Como o pedido anda (as ferramentas dizem o próximo passo: `forge-check proximo <pedido>`)
 1. **Registrar** em `docs/pedidos/`: antes, leia `fluxo-do-pedido` e `produto-criterios`.
