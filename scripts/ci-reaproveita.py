@@ -2,7 +2,7 @@
 """CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte
 do envio anterior vale. Lê o JSON no stdin e imprime uma linha; qualquer dúvida imprime vazio (falha fechada, quem chama exige o formato).
   run <repo>          id do último run concluído do ci.yml, do mesmo repositório (vazio se nenhum)
-  base <base-sha>     `1` se o run tem o artefato `base-<base-sha>` não expirado (a base que ele mesmo gravou; a API dá a base
+  base <base-sha>     `1` se o run tem o artefato `base-<base-sha>-<tentativa>` não expirado (a base que ele mesmo gravou; a API dá a base
                       atual do PR, não a do run); vazio se não
   verdes              quantos dos 6 jobs da suíte (5 partes e teto de pulados) terminaram em success"""
 import json
@@ -19,7 +19,7 @@ def run_anterior(dados, repo):
 
 
 def base_gravada(dados, base):
-    return 1 if any(a.get("name") == f"base-{base}" and a.get("expired") is False for a in dados.get("artifacts", [])) else ""
+    return 1 if any(a.get("name", "").startswith(f"base-{base}-") and a.get("expired") is False for a in dados.get("artifacts", [])) else ""
 
 
 def verdes(dados):

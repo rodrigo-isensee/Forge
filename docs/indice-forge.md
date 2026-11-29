@@ -94,6 +94,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | --- | --- |
 | `arvore-testada.py` | a árvore deste checkout já passou pela suíte na develop? (EST-M7, decisões do dono 7a e 29). Só biblioteca padrão. |
 | `ci-local` | ci-local: roda localmente a bateria do CI sobre um PR e, com --publicar, grava o resultado como commit status `ci-local`. |
+| `ci-reaproveita.py` | CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte |
 | `cobertura.py` | coletor de cobertura por linha (piso de cobertura, versao-048 E3). Só biblioteca padrão. |
 | `conferir-promocao.py` | Forge DV-3(b), uso `conferir-promocao.py --ref REF`: a ponta da homolog e da main é merge commit sem conteúdo próprio |
 | `conferir-release.py` | Release exige versão nova e changelog fechado (mesma checagem para o PR para a main e para a homolog). |

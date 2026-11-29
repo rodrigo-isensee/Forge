@@ -6,7 +6,7 @@
    "id": "M1",
    "guarda": "o envio grava a base que testou, com o sha no nome",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "name: base-${{ github.event.pull_request.base.sha }}",
+   "de": "name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}",
    "para": "name: base",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_envio_grava_a_base_que_testou"
@@ -86,8 +86,8 @@
    "id": "M9",
    "guarda": "a base é a deste envio",
    "arquivo": "scripts/ci-reaproveita.py",
-   "de": "a.get(\"name\") == f\"base-{base}\"",
-   "para": "a.get(\"name\") != \"\"",
+   "de": "a.get(\"name\", \"\").startswith(f\"base-{base}-\")",
+   "para": "a.get(\"name\", \"\") != \"\"",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]

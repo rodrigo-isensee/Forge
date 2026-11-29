@@ -21,7 +21,7 @@ NOME_DO_PASSO = "      - name: Árvore já provada na develop (SP4; sem prova, a
 BASE = "b" * 40
 CI_YML = ".github/workflows/ci.yml"
 RUN = {"id": 4242, "path": CI_YML, "status": "completed", "head_repository": {"full_name": "o/r"}}
-ARTEFATOS = {"artifacts": [{"name": f"base-{BASE}", "expired": False}]}
+ARTEFATOS = {"artifacts": [{"name": f"base-{BASE}-1", "expired": False}]}
 JOBS = [{"name": f"suíte (python 3.12, parte {n}/5)", "conclusion": "success"} for n in range(1, 6)] + [
     {"name": "teto de pulados (python 3.12)", "conclusion": "success"}, {"name": "outro", "conclusion": "success"}]
 # o gh falso só responde a consulta exata (head do envio anterior, evento, run) e devolve o JSON que a API daria
@@ -132,8 +132,8 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         outro = {**RUN, "id": 4243}
         ruins = ({"runs": [{**RUN, "status": "in_progress"}]}, {"runs": [{**RUN, "path": ".github/workflows/x.yml"}]},
                  {"runs": [{**RUN, "head_repository": {"full_name": "fork/r"}}]}, {"runs": []}, {"runs": [RUN, outro]},
-                 {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40, "expired": False}]}},
-                 {"artefatos": {"artifacts": [{"name": f"base-{BASE}", "expired": True}]}},
+                 {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40 + "-1", "expired": False}]}},
+                 {"artefatos": {"artifacts": [{"name": f"base-{BASE}-1", "expired": True}]}},
                  {"jobs": JOBS[1:]}, {"jobs": JOBS[:5]}, {"jobs": JOBS[:5] + [{**JOBS[5], "conclusion": "failure"}]},
                  {"jobs": [JOBS[0]] * 6}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
                  {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
@@ -161,7 +161,7 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
 
     def test_o_envio_grava_a_base_que_testou(self):
         passo = CI.split("      - name: Grava a base testada", 1)[1].split("\n  partes-doze:", 1)[0]
-        self.assertIn("name: base-${{ github.event.pull_request.base.sha }}", passo)
+        self.assertIn("name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}", passo)
         self.assertIn("if: github.event_name == 'pull_request'", passo)
 
     def test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada(self):
