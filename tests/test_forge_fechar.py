@@ -384,5 +384,100 @@ class LimparSemMerge(unittest.TestCase):
         self.assertTrue(outra.is_dir())
 
 
+# FECHAR-RELE-PR-NO-ERRO (v048 E14.237): o `gh pr ready` falso falha com ready_falha (502); com ready_mescla o PR passa a MERGED e com
+# ready_marca deixa de ser rascunho, como se o erro fosse passageiro. A releitura só responde à forma exata que o script pede; estado_releitura
+# e rascunho_releitura mudam só o que ela devolve.
+READY = '''  "pr ready")
+    [ -f "$ESTADO/ready_falha" ] || exit 0
+    [ -f "$ESTADO/ready_mescla" ] && echo MERGED > "$ESTADO/estado"
+    [ -f "$ESTADO/ready_marca" ] && echo "develop false" > "$ESTADO/pre"
+    echo "HTTP 502" >&2; exit 1 ;;
+'''
+RELEITURA = '''if [ "$1 $2" = "pr view" ] && [ "$4" = --json ] && [ "$5" = isDraft,state,mergedBy ]; then
+  [[ "$3" =~ ^[0-9]+$ ]] && [ "$6" = --jq ] && [ "$7" = '"\\(.isDraft) \\(.state) \\(.mergedBy.login // "-")"' ] && [ $# = 7 ] || exit 64
+  [ -f "$ESTADO/releitura_falha" ] && exit 1
+  r="$(cat "$ESTADO/rascunho_releitura" 2>/dev/null || cut -d' ' -f2 "$ESTADO/pre")"
+  e="$(cat "$ESTADO/estado_releitura" 2>/dev/null || cat "$ESTADO/estado" 2>/dev/null || echo OPEN)"
+  echo "$r $e $(cat "$ESTADO/mesclou" 2>/dev/null || echo -)"; exit 0
+fi
+'''
+
+
+class ReleituraAposReady(unittest.TestCase):
+    """O passo 6 relê o PR uma vez quando o `gh pr ready` falha: MERGED segue sem novo merge e diz quem mesclou; aberto e pronto segue
+    para o merge; rascunho, outro estado ou a releitura que falha param. Ambiente de `test_fechar.Fechar` (git e gh falsos)."""
+    F = fechar_base.Fechar
+    setUp_f, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+
+    def setUp(self):
+        self.setUp_f()
+        gh = self.tmp / "gh"
+        texto = gh.read_text(encoding="utf-8")
+        self.assertEqual(texto.count('  "pr ready") exit 0 ;;\n'), 1)
+        self.assertEqual(texto.count(CASO), 1)
+        gh.write_text(texto.replace('  "pr ready") exit 0 ;;\n', READY, 1).replace(CASO, RELEITURA + CASO, 1), encoding="utf-8")
+        (self.estado / "pre").write_text("develop true\n")
+        (self.estado / "ready_falha").write_text("")
+
+    def rodar(self):
+        return self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+
+    def merges(self):
+        return [c for c in self.chamadas() if c.startswith("gh pr merge")]
+
+    def releituras(self):
+        return [c for c in self.chamadas() if "isDraft,state,mergedBy" in c]
+
+    def para(self, texto):
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("parou no passo 6", r.stderr)
+        self.assertIn(texto, r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_ready_que_falha_com_o_pr_ja_merged_segue_sem_merge_e_diz_quem_mesclou(self):
+        (self.estado / "ready_mescla").write_text("")
+        (self.estado / "mesclou").write_text("dono\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("já consta MERGED (mesclado por dono); o merge não se repete", r.stdout)
+        self.assertEqual(self.merges(), [])
+        self.assertEqual(len(self.releituras()), 1)
+
+    def test_ready_que_falha_mas_marcou_segue_para_o_merge(self):
+        (self.estado / "ready_marca").write_text("")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("a releitura mostra o PR #7 aberto e pronto; sigo para o merge", r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_ready_que_falha_com_o_pr_ainda_rascunho_para(self):
+        self.para("relido: rascunho true, estado OPEN")
+
+    def test_ready_que_falha_com_o_pr_fechado_e_pronto_para(self):
+        (self.estado / "rascunho_releitura").write_text("false\n")
+        (self.estado / "estado_releitura").write_text("CLOSED\n")
+        self.para("relido: rascunho false, estado CLOSED")
+
+    def test_releitura_que_falha_para(self):
+        (self.estado / "releitura_falha").write_text("")
+        self.para("não consegui marcar o PR como pronto nem reler o estado dele")
+        self.assertEqual(len(self.releituras()), 3)  # a releitura é uma leitura: `ler` tenta até 3 vezes
+
+    def test_ready_que_passa_nao_rele(self):
+        (self.estado / "ready_falha").unlink()
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.releituras(), [])
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_pr_que_nao_e_rascunho_nao_chama_o_ready(self):
+        (self.estado / "pre").write_text("develop false\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse([c for c in self.chamadas() if c.startswith("gh pr ready")])
+        self.assertEqual(self.releituras(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,33 +3,35 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-git-neutro
-commit: 86cfe853e49d9faa8006ffd030db4046f592fb90
-parecer: reprovado
+commit: 1ea120bab8596179c96c1c3241160dc8ebdf9aa6
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.256, PR 996, 1.ª rodada no head 86cfe853)
+# Review: v048 (E14.292, PR 996, revalidação da volta 1 no head 1ea120ba)
 
-Escopo: o `git()` único de `bin/forge-check` com `GIT_NEUTRO` e os filtros da config zerados por `--config-env` (G1 de SEG-GIT-FORA-DO-SANDBOX, E14.184); `tests/test_git_neutro.py`; 12 mutantes; merge da develop em `bin/forge-testes`; custo do corpus.
+Escopo: só o delta `86cfe853..1ea120ba` (`forge-check parecer delta docs/reviews/v048-git-neutro.md`). O resto da branch ficou como lido na 1.ª rodada (E14.256, reprovada em 86cfe853). Critério: o mesmo da rodada anterior, sem `critério mudou:`.
 
-## Achados
-- A1 (bloqueante) tests/test_git_neutro.py:31 · O CI do head reprova `test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico`: o `env_limpo()` do teste novo não é montado com `ambiente_git.sem_manutencao` (ponto único). Monte o env da montagem por ele.
-- A2 (bloqueante) tests/apoio_volta_unica.py:236 · O CI do head reprova `test_hooks_volta_corpus.test_corpus_nos_dois_hooks`: 6092098 passos, acima do teto 6090474. A medida foi tirada sobre a develop em 9aace7c8, antes do merge de 62d6f42f. Meça de novo no head e registre a prova.
-- A3 (bloqueante) tests/test_fechar_corte.py:41 · O falso casa `"$1 $3 $4" = "-C diff --numstat"` por posição. Com o GIT_NEUTRO e os --config-env antes do subcomando, o numstat_falha não dispara e test_marca_que_nao_mede_nao_envia dá 0 != 1 (verde na base 62d6f42f). O falso deve achar o subcomando depois das opções.
+- delta lido: `bin/forge-check` (GIT_NEUTRO, GIT_FILTRO, GIT_VALORES, GIT_SEM_TRANSPORTE, `git_sem_filtros`, `git`), `tests/test_git_neutro.py`, `tests/test_fechar_corte.py`:39-50, `tests/apoio_volta_unica.py`:232-237, `tests/mutantes/v048-git-neutro.json` (M5 a M7), `tests/mutantes/v048-git-neutro-3.json` (M13 a M18), `tests/provas/v0479-corpus-custo.md` (seção da volta 1), `changelog.d/v048-git-neutro.md`.
+- ci: 1ea120bab8596179c96c1c3241160dc8ebdf9aa6 verde
 
-## Sondas
-- S1 · python3 -m unittest tests.test_fechar_corte.Corte.test_marca_que_nao_mede_nao_envia no head 86cfe853 e na base 62d6f42f · espera: OK nos dois · obtido: FAIL no head (0 != 1, fim: código 0), OK na base
+## Fechamento dos achados da 1.ª rodada
+- A1 fechado: o `env_limpo()` de `tests/test_git_neutro.py` passa por `ambiente_git.sem_manutencao`. A parte 3/5 do CI (`test_ambiente_git`) está verde no head.
+- A2 fechado: a medida foi refeita sobre a develop em 62d6f42f e o laço por chave saiu (duas trocas do `re` sobre `--name-only`). Assim as chaves `filter.lfs.*` do runner não pesam mais no custo. Teto 6090571 (+586, total 0,341%, abaixo de 0,5%), com prova em `tests/provas/v0479-corpus-custo.md`. A parte 4/5 está verde.
+- A3 fechado: o falso de `tests/test_fechar_corte.py` acha o subcomando como o git acha: pula `-C`/`-c` com o valor e as opções `-*` (o `--config-env=` do `git()` vai na forma com `=`), e casa o nome exato (checklist 12). `test_marca_que_nao_mede_nao_envia` passa.
 
-## Leitura (regras "leitura" do praticas.md que alcançam o diff)
-- Faz o que o G1 pede (fsmonitor, ganchos, filtros clean/smudge/process/required). O `--config-env` com valor vazio desliga o driver (o git ignora comando vazio), e o nome com `=` passa porque o git corta no último `=`. A leitura falha fechada (128 sem rodar).
-- `GIT_SEM_FILTRO` não inclui subcomandos que passam conteúdo pelo clean ou smudge (`status`, `diff`, `add`, `checkout` e `commit` leem). Os `diff` com patch já levam `--no-ext-diff --no-textconv`.
-- Tamanho: 32 linhas de código em `bin/forge-check` e um comportamento só, dentro do H1. O merge em `bin/forge-testes` só acrescenta `test_git_neutro` e mantém as entradas da develop.
-- A segurança fica no parecer do `security-engineer` (`R-SEGURANCA`) e não é refeita aqui.
+## Leitura (regras "leitura" do praticas.md que alcançam o delta)
+- Drivers de merge: `merge.<d>.driver` entra no `GIT_FILTRO`, e a segunda troca o aponta para `FORGE_GIT_FALHA` (`false`), que cai no conflito. É falha fechada. O `merge-tree` não está em `GIT_SEM_FILTRO`, então sempre lê a config. O teste pelo `git()` direto e o de ponta a ponta pelo hook `parecer` matam o M13.
+- `log.showSignature=false` no GIT_NEUTRO cobre o `log` e o `show`, que pulam a leitura da config.
+- `GIT_ALLOW_PROTOCOL=none` e `GIT_NO_LAZY_FETCH=1` valem só fora de `GIT_REDE` (`ls-remote`, `fetch`). O `ls-remote` segue funcionando (M18). Nenhum `git()` de `bin/` e `hooks/` roda `push`, `pull` ou `clone` por esse ponto, então fora dos casos de ataque o comportamento não muda.
+- Leitura por `re`: com `-z --name-only`, cada nome sai como `chave\0`. Como nome não tem NUL, a primeira troca pega todos. A segunda acha o `=` final porque `[^\0]*` é guloso, e o nome com `=` segue certo. Se um nome de filtro tiver o texto `--config-env=merge.` no meio, ele recebe `false` em vez de vazio: ainda é falha fechada e nada roda.
+- Tamanho: o delta em `bin/forge-check` tem cerca de 20 linhas de código e o item soma pouco mais de 50, dentro do H1, com um comportamento só (a config da pasta não executa nada).
+- A segurança fica com o parecer do `security-engineer` (`R-SEGURANCA`) e não é refeita aqui.
 
 ## Verificadores
-- `python3 -m unittest tests.test_git_neutro`: 8 testes, OK.
-- `bin/forge-mutante --processos 1 tests/mutantes/v048-git-neutro.json tests/mutantes/v048-git-neutro-2.json`: M1 a M12 morreram. O M4 morre por erro (TypeError de `*None`), não por asserção, e segue falhando fechado.
-- CI do head 86cfe853 (PR 996): vermelho. Falham as partes 1/5 (`test_fechar_corte`), 3/5 (`test_ambiente_git`) e 4/5 (`test_hooks_volta_corpus`). Sem `- ci: ... verde`.
+- `python3 -m unittest tests.test_git_neutro tests.test_fechar_corte`: 44 testes, OK.
+- `bin/forge-mutante --processos 1 tests/mutantes/v048-git-neutro-3.json tests/mutantes/v048-git-neutro.json`: M13 a M18 e M1 a M8 morreram.
+- CI do head 1ea120ba (run 46247994387, `headSha` conferido, `success`): as cinco partes da suíte, a instalação e o teto de pulados estão verdes.
 
 ## Parecer
-Reprovado. O código do `git()` está correto e dentro do escopo, mas o CI do head está vermelho por três defeitos provados que o diff causa (A1 a A3). Os três se corrigem nos testes e na medida, sem mudar a lógica do `bin/forge-check`. Na volta, a revalidação lê o delta (`forge-check parecer delta`) e o CI verde do novo head.
+Aprovado. Os três bloqueantes da 1.ª rodada estão fechados. O que a segurança apontou (A1, A4, A5) entrou com teste de comportamento e um mutante por guarda, e o CI do head está verde.
