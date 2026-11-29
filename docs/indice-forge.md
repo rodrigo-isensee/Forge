@@ -9,6 +9,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | Arquivo | O que faz |
 | --- | --- |
 | `forge` | despachante de subcomandos. `forge <sub> [args]` executa `bin/forge-<sub>`. |
+| `forge-abrir-pr` | abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1). |
 | `forge-adotar` | traz um projeto que já existe para o Forge, sem quebrar nada (ADR 0015, item 4; fase E, L46). |
 | `forge-atualizar` | atualiza o Forge do projeto com ponto de retorno (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge-changelog` | changelog por fragmentos (ADR 0006), para PRs paralelos não conflitarem no CHANGELOG.md. Só biblioteca padrão. |
