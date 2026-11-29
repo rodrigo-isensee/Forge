@@ -16,7 +16,7 @@ data: 2026-11-29
 
 Delta desde e2d90cc6 (`forge-check parecer delta`): `changelog.d/`, ADR 0018, `docs/regras/R-LIMITES.md`, `conferencia-da-entrega.md`, `tests/config.json`, `tests/test_jarvis_rotulo_pelo_dono.py`. Sem código de `bin/`, `hooks/`, `.githooks/`: nenhum mutante a declarar. O A1 da 1ª rodada (frase de 58 palavras) está resolvido.
 
-- ci: 781c01b055a841dd97b864b4079ac3d5cac4d8ef verde (`gh pr checks`: suíte 1/5 a 5/5, teto de pulados, instalação, verificações longas, pareceres e passos verdes; `bateria (pareceres)` e `catraca (espera rótulo)` também passam)
+- ci: 781c01b055a841dd97b864b4079ac3d5cac4d8ef verde
 
 ## Critério → teste → resultado
 | Obrigação (decisão do dono de 29/11) | Teste | Fronteira protegida | Resultado |
