@@ -63,24 +63,57 @@ class RotuloNaMainSoDoDono(unittest.TestCase):
         self.assertNotIn("O rótulo `afrouxa-regra` é só do dono do Forge.", R_LIMITES.read_text(encoding="utf-8"))
 
 
+# Volta 1 do #1000 (v048 E14.281): a exceção do time só vale depois do cartão ROTULO-PELO-TIME-FERRAMENTA (A1 do review,
+# A2 da segurança); vale na primeira aplicação e na renovação (A4), com os três pareceres no head (A3).
+TIME = "- **Rótulo pelo time na `develop` e na `homolog`"
+
+
 class RotuloNaDevelopEHomologPeloTime(unittest.TestCase):
-    def test_regra_exige_as_tres_revisoes_no_head_e_aponta_a_conferencia(self):
+    def test_regra_condiciona_a_excecao_ao_cartao_da_ferramenta(self):
         linha = item(R_LIMITES, "- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.**")
-        self.assertIn("Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head", linha)
-        self.assertIn("(`conferencia-da-entrega.md`)", linha)
+        self.assertIn("Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head, "
+                      "só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA (`conferencia-da-entrega.md`)", linha)
 
-    def test_skill_exige_forge_check_pr_no_head_registrado_antes(self):
+    def test_renovacao_antes_do_cartao_segue_com_o_dono_em_toda_base(self):
         linha = item(CONFERENCIA, "- **Renovação do rótulo:**")
-        self.assertIn("`forge-check pr <pedido>` aprovado nesse head e a saída registrada no Histórico do pedido antes de aplicar", linha)
-        self.assertIn("sem isso, não renova", linha)
+        self.assertIn("**Na `main`**, e na `develop` e na `homolog` até o merge do cartão ROTULO-PELO-TIME-FERRAMENTA, "
+                      "o Jarvis só o aplica de novo com decisão do dono registrada", linha)
+        self.assertNotIn("forge-check pr", linha)
 
-    def test_skill_renova_pelo_time_fora_da_main(self):
-        linha = item(CONFERENCIA, "- **Renovação do rótulo:**")
-        self.assertTrue(linha, "linha da renovação do rótulo sumiu")
-        self.assertIn("**Na `develop` e na `homolog`**", linha)
-        self.assertIn("review, QA e segurança aprovaram o head novo", linha)
-        self.assertIn("`forge-check pr <pedido>` aprovado nesse head", linha)
-        self.assertIn("**Na `main`**, o Jarvis só o aplica de novo com decisão do dono registrada", linha)
+    def test_item_do_time_so_vale_depois_do_cartao(self):
+        linha = item(CONFERENCIA, TIME)
+        self.assertTrue(linha, "item do rótulo pelo time sumiu")
+        self.assertIn("só vale depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA na `develop`", linha)
+        self.assertIn("a catraca do PR da `main` não herda o rótulo do time", linha)
+        self.assertIn("R3 da Emenda ROTULO-PELO-TIME do ADR 0018", linha)
+        self.assertIn("Até esse merge, o rótulo segue com o dono, item a item.", linha)
+        # a condição vem antes da regra do time: lida até a metade, a exceção não vale já
+        self.assertLess(linha.index("só vale depois do merge"), linha.index("o time só aplica o rótulo"))
+
+    def test_item_do_time_cobre_aplicacao_e_renovacao_com_os_tres_pareceres(self):
+        linha = item(CONFERENCIA, TIME)
+        self.assertIn("na primeira aplicação e em cada renovação, o time só aplica o rótulo com review, QA e segurança "
+                      "aprovados no head atual", linha)
+        self.assertIn("(`review`, `qa` e `revisao-seguranca`, os `EXIGIDOS` de `bin/forge_autorizacao.py`)", linha)
+        self.assertIn("com `commit:` igual ao head, mesmo quando a classe do PR não pede segurança", linha)
+        self.assertIn("`forge-check pr <pedido>` aprovado nesse head, com a saída registrada no Histórico do pedido antes de aplicar",
+                      linha)
+        self.assertIn("sem isso, não aplica nem renova", linha)
+        self.assertIn("Na `main`, nunca: lá o rótulo é só do dono", linha)
+
+    def test_os_tres_tipos_citados_sao_os_exigidos_da_ferramenta(self):
+        # o texto não pode citar um tipo que a ferramenta não exige (ou omitir um que exige)
+        import re
+        fonte = (RAIZ / "bin" / "forge_autorizacao.py").read_text(encoding="utf-8")
+        exigidos = re.search(r'^EXIGIDOS = \(([^)]*)\)', fonte, re.M).group(1)
+        self.assertEqual(re.findall(r'"([^"]+)"', exigidos), ["review", "qa", "revisao-seguranca"])
+
+    def test_adr_alinha_a_emenda_a_decisao_de_29_11(self):
+        texto = (RAIZ / "docs" / "adr" / "0018-autorizacao-do-dono-gravada.md").read_text(encoding="utf-8")
+        inicio = texto.index("## Emenda ROTULO-PELO-TIME")
+        trecho = texto[inicio:texto.index("\n## ", inicio + 1)]
+        self.assertIn("### Atualização de 29/11 (decisão do dono, opção A)", trecho)
+        self.assertIn("O efeito de R1 passa a esperar o merge do cartão ROTULO-PELO-TIME-FERRAMENTA", trecho)
 
 
 if __name__ == "__main__":

@@ -470,6 +470,7 @@
       "O rótulo `afrouxa-regra` na `main` é só do dono do Forge",
       "e o PR da `main` lista toda regra afrouxada",
       "o time o aplica e renova com as três revisões aprovadas no head",
+      "só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA",
       "só cria ou renomeia um rótulo com esse nome",
       "aplicar ou delegar esse rótulo a um agente é \\*\\*proibido\\*\\*",
       "barra branch, commit, envio e PR no Forge vindos de sessão de projeto",
@@ -775,8 +776,13 @@
       "Abrir e mesclar o PR seguem com o `tech-lead`",
       "o Jarvis só o aplica de novo com decisão do dono registrada que cite o head novo do PR \\(sha\\)",
       "sem ela, não renova e pergunta ao dono",
-      "o time o aplica de novo só quando review, QA e segurança aprovaram o head novo",
-      "`forge-check pr <pedido>` aprovado nesse head e a saída registrada no Histórico do pedido antes de aplicar"
+      "e na `develop` e na `homolog` até o merge do cartão ROTULO-PELO-TIME-FERRAMENTA, o Jarvis só o aplica de novo",
+      "só vale depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA na `develop`",
+      "a catraca do PR da `main` não herda o rótulo do time",
+      "na primeira aplicação e em cada renovação, o time só aplica o rótulo com review, QA e segurança aprovados no head atual",
+      "com `commit:` igual ao head, mesmo quando a classe do PR não pede segurança",
+      "`forge-check pr <pedido>` aprovado nesse head, com a saída registrada no Histórico do pedido antes de aplicar",
+      "sem isso, não aplica nem renova"
     ],
     "skills/briefs-e-conferencia/autor-ate-o-merge.md": [
       "\\*\\*O autor fica com o item até o merge:\\*\\*",
