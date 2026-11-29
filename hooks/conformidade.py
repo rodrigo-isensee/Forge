@@ -4931,10 +4931,8 @@ def principal(hook):
 
 
 # HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md): a cópia de trabalho de `wt/` (a de
-# `~/.forge-contrib/wt/` ou de `.forge/wt/`) pelo caminho real; o primeiro nome depois de `wt/` é a cópia.
-COPIA_EM_WT = re.compile(r"/\.forge(?:-contrib)?/wt/([^/]+)/")
-
-
+# `~/.forge-contrib/wt/` ou de `.forge/wt/`) pelo caminho real; o primeiro nome depois de `wt/` é a cópia. A regex fica
+# na chamada, sem constante no carregamento (custo do corpus: só o subagente na sessão do Forge chega aqui).
 def fora_da_propria_copia(caminho, pasta, raiz, agent_type):
     """O Write, Edit, MultiEdit ou NotebookEdit do subagente na sessão do Forge cai numa cópia de `wt/` (pasta com `.git`)
     cujo nome não tem o `-<papel>` dele (o nome do `forge-copia clone --papel`: `<branch>-<papel>`, com `-2`, `-d2`...),
@@ -4942,7 +4940,7 @@ def fora_da_propria_copia(caminho, pasta, raiz, agent_type):
     scratchpad, a pasta de saída de `wt/` sem `.git`) segue com as outras regras. O Bash é limite declarado
     (`docs/hooks.md`): a grafia do shell não se fecha por texto."""
     alvo = os.path.realpath(os.path.join(pasta, expandir_home(caminho)))
-    copia = COPIA_EM_WT.search(alvo)
+    copia = re.search(r"/\.forge(?:-contrib)?/wt/([^/]+)/", alvo)
     if copia and os.path.lexists(os.path.join(alvo[:copia.end()], ".git")):
         papel = str(agent_type).rpartition(":")[2]  # o subagente sem tipo fica `None`: nenhuma cópia é dele
         if re.search(rf"(?:^|-){re.escape(papel)}(?:-|$)", copia.group(1)):
