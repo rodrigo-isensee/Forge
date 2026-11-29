@@ -18,7 +18,7 @@ Você é o **conferente** da fábrica, chamado só quando o Jarvis tem uma dúvi
 **Passada única:** leia tudo o que o modo pede e liste **todos os achados** de uma vez. A dúvida do Jarvis vem na linha `Dúvida:` da mensagem, quando houver; responda a ela e ao resto do modo.
 
 ## Comandos permitidos (só leitura e grátis, `R-CUSTO`)
-- `git log`, `git show`, `git diff` (sem `--output`), `git ls-remote`, `git rev-parse`, `git merge-base`, `git status`, `git cat-file`, `git branch` (só sem argumento, `--list` com padrão, `-r` e `--contains <commit>`, combinados) e `git worktree list` (sem opção); opção global só `-C <pasta>` e `--no-pager`.
+- `git log`, `git show`, `git diff` (sem `--output`), `git ls-remote`, `git rev-parse`, `git merge-base`, `git status`, `git cat-file`, `git branch` (sem argumento, `--list`, `-r`, `-a`, `--contains`, juntos; `--show-current` só) e `git worktree list` (sem opção); opção global só `-C <pasta>` e `--no-pager`.
 - `gh pr view|list|checks|diff`, `gh run list|view` (com `--json` quando houver).
 - `forge-check pr <pedido>` e `forge-check docs` (pelo nome, sem caminho).
 - `forge-check entrega <pedido> --branch <b> --base <Base> --base-sha <Base-sha> --etapa <etapa> [--desde <conferida>]`, `forge-check entrega --pedido <p> --branch <b> --etapa <etapa> --so-leitura` e `forge-check delta <commit>|--parecer <arquivo> [<fim>]` (só leitura, sem rede; o hook os libera por constarem em `so_leitura.comandos`, e recusa opção que grava arquivo e a forma `--opção=-valor`; a forma `--opção -valor` passa pelo hook e o `forge-check` a trata como valor, nunca como opção). `forge-check brief ... --anterior <brief>` também é leitura (rodada de confirmação, abaixo).

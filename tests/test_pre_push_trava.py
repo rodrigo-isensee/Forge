@@ -16,14 +16,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
+from apoio_locale import AVISO_DE_LOCALE  # noqa: E402  (REGEX-LOCALE-ANCORA: só a linha inteira do aviso do bash)
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
 # FORGE_SUITE_* (processos, medição, trava) da suíte que roda estes testes não vazam para a suíte de brinquedo.
 AMBIENTE = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_SUITE_"))})
-
-# O bash avisa do locale ausente na máquina com o caminho da cópia (o CI tem o locale): o texto não vem da trava.
-AVISO_DE_LOCALE = re.compile(r"^.*: line \d+: warning: setlocale: .*\n?", re.M)
 
 AMBIENTE["FORGE_PREPUSH_SUITE"] = "afetados"  # ENVIO-LEVE: o padrão do hook não roda teste; estes testes exercitam o plano dos afetados
 SUITE_RAPIDA = '''import unittest, pathlib
@@ -81,6 +79,24 @@ fcntl.flock(f, fcntl.LOCK_EX)
 print("pronto", flush=True)
 time.sleep(600)
 '''
+
+
+class AvisoDeLocale(unittest.TestCase):
+    """AVISO_DE_LOCALE tira só a linha inteira do aviso do bash, nunca uma linha do hook que o imite."""
+
+    AVISO = "/tmp/copia/.githooks/pre-push: line 3: warning: setlocale: LC_ALL: cannot change locale (xx_YY.UTF-8): No such file or directory\n"
+
+    def test_tira_o_aviso_do_bash_inteiro(self):
+        self.assertEqual(AVISO_DE_LOCALE.sub("", "bash: line 1: warning: setlocale: LC_ALL: cannot change locale (x)\n"), "")
+        self.assertEqual(AVISO_DE_LOCALE.sub("", self.AVISO + "pre-push: fila\n"), "pre-push: fila\n")
+
+    def test_linha_do_hook_que_imita_o_aviso_no_meio_fica(self):
+        linha = "pre-push: fila (x: line 3: warning: setlocale: LC_ALL: cannot change locale (y)) esperando a vez\n"
+        self.assertEqual(AVISO_DE_LOCALE.sub("", linha), linha)
+
+    def test_linha_sem_o_formato_inteiro_do_aviso_fica(self):
+        linha = "x: line 3: warning: setlocale: texto da trava\n"
+        self.assertEqual(AVISO_DE_LOCALE.sub("", linha), linha)
 
 
 class PrePushTrava(unittest.TestCase):

@@ -62,6 +62,8 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `b7-*`
 - `b8-*`
 - `brief-*`
+- `c1b2-*`
+- `c1b3-*`
 - `codigo-*`
 - `comentario-*`
 - `commit-*`
@@ -292,6 +294,7 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `contorno-*`
 - `corrigir-*`
 - `d-*`
+- `descarte-*`
 - `e51-*`
 - `em-*`
 - `entrada-*`

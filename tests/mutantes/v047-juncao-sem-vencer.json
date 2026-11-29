@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "sem --base o pr_da_cli procura a base implicita (E2.201)",
       "arquivo": "bin/forge-check",
-      "de": "    if base is None:\n        branch = branch or branch_da_ref(raiz, ref)",
-      "para": "    if base is not None:\n        branch = branch or branch_da_ref(raiz, ref)",
+      "de": "    if base is None:\n        branch = branch or branch_do_pr(raiz, pedido, ref, \"develop\")",
+      "para": "    if base is not None:\n        branch = branch or branch_do_pr(raiz, pedido, ref, \"develop\")",
       "testes": [
         "tests.test_forge_check_base_igual.JuncaoSemBase.test_merge_limpo_da_develop_nao_vence"
       ]

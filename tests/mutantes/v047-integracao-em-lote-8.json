@@ -76,8 +76,8 @@
       "id": "IL-M64",
       "guarda": "o merge do item é preso ao head",
       "arquivo": "bin/forge-fechar",
-      "de": "if ! mesclar_direto \"$metodo\" \"$remoto_sha\"; then",
-      "para": "if ! mesclar_direto \"$metodo\" \"${remoto_sha:0:7}\"; then",
+      "de": "if ! mesclar_direto \"$metodo\" \"$remoto_sha\" \"${corpo_do_merge[@]}\"; then",
+      "para": "if ! mesclar_direto \"$metodo\" \"${remoto_sha:0:7}\" \"${corpo_do_merge[@]}\"; then",
       "testes": [
         "tests.test_fechar_auto_merge.SemAutoMerge.test_merge_direto_preso_ao_head_sem_auto_nem_admin"
       ]

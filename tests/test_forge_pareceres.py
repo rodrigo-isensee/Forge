@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -333,6 +333,13 @@ class Agregado(GhFalso):
         with self.assertRaises(fp().Recusa):
             fp().agregado(str(self.repo), self.sha, ["review"])
 
+    def test_le_pela_leitura_unica_no_repositorio_do_origin(self):
+        """C2A-RECOMENDADOS A1: o agregado lê os statuses por `statuses_de` (a leitura do `ler`), no repositório do `origin`,
+        e não por uma segunda leitura paginada com o `{owner}/{repo}` que o `gh` resolve."""
+        self.agregado(self.status("parecer-review"), exigidos=("review",))
+        self.assertIn(["api", "--hostname", "github.com", "--paginate", "--slurp",
+                       f"repos/dono/repo/commits/{self.sha}/statuses"], self.chamadas())
+
 
 class Ler(GhFalso):
     """G2.2, a leitura (E29.1, F1 do estudo de atrito): o status vale só com o comentário íntegro do PR do head e das contas."""
@@ -611,6 +618,11 @@ class Vigentes(GhFalso):
         return sha, self.publicado(id_=600 + segundo, sha=sha, **kw) | {"created_at": f"2026-11-27T10:00:{segundo:02d}Z",
                                                                          "id": segundo}
 
+    def hash_do_comentario(self, id_):
+        """M15.1: o sha256 do corpo do comentário no GitHub falso, calculado aqui, não lido da descrição do status."""
+        corpo = self.estado()["comentarios"][str(id_)]["body"]
+        return hashlib.sha256(fp().normalizar(corpo).encode()).hexdigest()
+
     def vigentes(self, *publicados, pr=7):
         por_commit = {}
         for sha, s in sorted(publicados, key=lambda x: -x[1]["id"]):
@@ -621,11 +633,11 @@ class Vigentes(GhFalso):
     def test_c14_aprovado_herdado_traz_a_origem(self):
         """A origem é o commit do status, não o head nem um intermediário: o domínio se mede dela (C2b)."""
         lido = self.vigentes(self.em(self.a, 1))
-        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a)})
+        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a, self.hash_do_comentario(601))})
 
     def test_c13_failure_mais_novo_barra_success_antigo(self):
         lido = self.vigentes(self.em(self.a, 1), self.em(self.b, 2, state="failure", veredito="reprovado"))
-        self.assertEqual(lido["review"][:1] + lido["review"][2:], ("reprovado", self.b))
+        self.assertEqual(lido["review"], ("reprovado", self.URL.format(602), self.b, self.hash_do_comentario(602)))
 
     def test_mais_novo_pelo_tempo_nao_pelo_commit(self):
         lido = self.vigentes(self.em(self.b, 1, state="failure", veredito="reprovado"), self.em(self.a, 2))
@@ -649,7 +661,7 @@ class Vigentes(GhFalso):
     def test_c13_origem_fora_da_historia_do_head(self):
         self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": self.a}, {"oid": self.c}, {"oid": self.b}]})
         lido = self.vigentes(self.em(self.c, 1))
-        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c))
+        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c, None))
 
     def test_c0_2_origem_ausente_na_copia_falha_fechada(self):
         fora = "d" * 40
@@ -694,6 +706,18 @@ class Vigentes(GhFalso):
                 self.estado(pr_view=original | mudar)
                 with self.assertRaises(fp().Recusa):
                     self.vigentes(self.em(self.a, 1))
+
+    def test_pr_nao_numerico_sai_recusa(self):
+        """C2A-RECOMENDADOS A2: o número do PR fora da forma é Recusa, nunca ValueError solto."""
+        for pr in ("abc", None, "7a"):
+            with self.subTest(pr):
+                try:
+                    self.vigentes(self.em(self.a, 1), pr=pr)
+                    erro = None
+                except Exception as e:  # na base, o ValueError solto cai na asserção abaixo, não em erro do teste
+                    erro = e
+                self.assertIsInstance(erro, fp().Recusa, f"{type(erro).__name__}: {erro}")
+                self.assertIn("fora do contrato", str(erro))
 
     def test_status_sem_created_at_fora_do_contrato(self):
         sha, status = self.em(self.a, 1)
@@ -891,6 +915,521 @@ class Politica(unittest.TestCase):
         for arq in workflows:
             texto = arq.read_text(encoding="utf-8").replace("secrets.GITHUB_TOKEN", "")
             self.assertNotIn("secrets", texto, arq.name)
+
+
+class PrPeloStatus(GhFalso):
+    """C2b (F1 parte 2): o `forge-check pr` lê o parecer pelo status vigente (C2a) só com a lista fechada na develop do `origin`;
+    sem ela, o caminho de arquivo de hoje, sem chamar o `gh`. O domínio do tipo se mede da origem do status ao head (M11.1, M12.1)."""
+    URL, publicado, registrar, em, commit = Ler.URL, Ler.publicado, Ler.registrar, Vigentes.em, Vigentes.commit
+
+    def setUp(self):
+        super().setUp()
+        self.a = self.sha
+        self.b = self.commit("b")  # b: filho de a sem mudança
+        (self.repo / "bin").mkdir()
+        (self.repo / "bin" / "x.py").write_text("print(1)\n", encoding="utf-8")
+        for args in (["add", "bin/x.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "código"]):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+        self.d = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, env=self.env, capture_output=True, text=True).stdout.strip()
+
+    def pr(self, head, lista, *publicados, previo=False, branch=BRANCH, topo=None, chamar=None):
+        """As linhas do review do `cmd_pr` (do `forge-check pr`, `pelo_status`) no `head` do PR #7 (commits a e head), com
+        `lista_fechada` devolvendo `lista`; `chamar` troca a chamada."""
+        por_commit = {}
+        for sha, s in sorted(publicados, key=lambda x: -x[1]["id"]):
+            por_commit.setdefault(sha, [[]])[0].append(s)
+        self.estado(por_commit=por_commit, prs=[self.estado()["prs"][0] | {"headRefOid": topo or head}] if self.estado()["prs"] else [],
+                    pr_view={"number": 7, "headRefName": BRANCH, "url": "https://github.com/dono/repo/pull/7",
+                             "commits": [{"oid": self.a}, {"oid": topo or head}]})
+        with mock.patch.object(fc().modulo_do_bin("forge_pareceres"), "lista_fechada", return_value=lista):
+            with contextlib.redirect_stderr(io.StringIO()):  # o aviso do `--previo`
+                saida = (chamar or (lambda: fc().cmd_pr(self.repo, PEDIDO, head, None, branch, previo=previo, pelo_status=True)))()
+        return [x for x in saida if x.startswith("docs/reviews")]
+
+    def test_sem_a_lista_nada_muda(self):
+        """Dormente: o status aprovado não conta, o arquivo segue exigido e o `gh` nem é chamado."""
+        self.assertEqual(self.pr(self.b, None, self.em(self.a, 1)), [f"docs/reviews: review: sem parecer para o pedido `{PEDIDO}` (R-REVIEW)"])
+        self.assertEqual(self.chamadas(), [])
+
+    def test_pr_da_lista_com_status_aprovado_e_dominio_intacto_passa(self):
+        self.assertEqual(self.pr(self.b, frozenset({7}), self.em(self.a, 1)), [])
+
+    def test_dominio_mexido_depois_da_origem_recusa(self):
+        """M12.1: a origem a, não o head, é o ponto de partida: bin/x.py mudou em d depois do status de a."""
+        linhas = self.pr(self.d, frozenset({7}), self.em(self.a, 1))
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn(f"status parecer-review de {self.a[:7]}", linhas[0])
+        self.assertIn("commit: desatualizado: bin/x.py mudou depois do parecer", linhas[0])
+
+    def test_sem_ref_le_o_head(self):
+        """Sem `--ref`, o head é o HEAD da cópia (d, com bin/x.py depois do status de a)."""
+        self.assertIn("commit: desatualizado: bin/x.py", self.pr(None, frozenset({7}), self.em(self.a, 1), topo=self.d)[0])
+
+    def test_ref_que_nao_resolve_reprova(self):
+        self.assertIn("leitura do status parecer-review recusada: o commit  não é o head",
+                      self.pr("f" * 40, frozenset({7}), self.em(self.a, 1))[0])
+
+    def test_reprovado_vigente_barra(self):
+        linhas = self.pr(self.b, frozenset({7}), self.em(self.a, 1, state="failure", veredito="reprovado"))
+        self.assertIn("parecer: o último parecer não é aprovado", linhas[0])
+
+    def test_status_que_nao_vale_reprova(self):
+        linhas = self.pr(self.b, frozenset(), self.em(self.a, 1, registro=False))
+        self.assertIn(f"docs/reviews: review: status parecer-review de {self.a[:7]} não vale: status sem registro", linhas[0])
+
+    def test_fora_da_lista_so_o_status(self):
+        """M20.1: fora da lista, sem status o tipo falta (o arquivo não é lido); na lista, sem status, o caminho de arquivo."""
+        self.assertIn("fora da lista fechada, o parecer em arquivo não vale (M20.1)", self.pr(self.b, frozenset({8}))[0])
+        self.assertEqual(self.pr(self.b, frozenset({7})), [f"docs/reviews: review: sem parecer para o pedido `{PEDIDO}` (R-REVIEW)"])
+
+    def test_sem_pr_aberto_fica_ausente(self):
+        """Antes do PR (o pré-voo do envio), nenhum publicado: ausente, que o `--previo` só avisa."""
+        self.estado(prs=[])
+        self.assertEqual(self.pr(self.b, frozenset(), previo=True), [])
+        self.assertIn("sem o status parecer-review", self.pr(self.b, frozenset())[0])
+
+    def test_branch_de_integracao_segue_o_arquivo(self):
+        """Na promoção (branch de integração) o status não entra: o caminho de arquivo de hoje."""
+        self.assertEqual(self.pr(self.b, frozenset({7}), self.em(self.a, 1), branch="develop"),
+                         [f"docs/reviews: review: sem parecer para o pedido `{PEDIDO}` (R-REVIEW)"])
+
+    def test_hook_e_catraca_seguem_o_arquivo(self):
+        """O `cmd_pr` sem `pelo_status` (o hook `parecer` e a catraca) não lê a lista nem o `gh` (CORPUS-CUSTO-CONTADOR)."""
+        mod = fc().modulo_do_bin("forge_pareceres")
+        with mock.patch.object(mod, "lista_fechada", side_effect=AssertionError("lida")):
+            linhas = self.pr(self.b, frozenset({7}), self.em(self.a, 1),
+                             chamar=lambda: fc().cmd_pr(self.repo, PEDIDO, self.b, None, BRANCH))
+        self.assertEqual(linhas, [f"docs/reviews: review: sem parecer para o pedido `{PEDIDO}` (R-REVIEW)"])
+
+    def test_forge_check_pr_le_o_status(self):
+        """O `pr_da_cli` (o `forge-check pr` e o `forge-fechar`) liga o status nos dois caminhos: o diff literal (o head a já
+        está na develop, sem base) e a base da develop (o head b fora dela, sem e com `--base`)."""
+        for head, base in ((self.a, None), (self.b, None), (self.b, "develop")):
+            with self.subTest(head=head, base=base):
+                self.assertEqual(self.pr(head, frozenset({7}), self.em(self.a, 1), chamar=lambda: fc().pr_da_cli(
+                    self.repo, PEDIDO, head, base, BRANCH, conferir=False)), [])
+
+    def test_leitura_recusada_reprova(self):
+        self.estado(falha=True)
+        self.assertIn("leitura do status parecer-review recusada: gh pr list saiu com 1", self.pr(self.b, frozenset({7}))[0])
+
+
+class ListaFechada(unittest.TestCase):
+    """C2b (M20.1, M10.1): a lista fechada sai da develop do `origin` pelo commit do `git ls-remote`, nunca do head nem de um ref
+    local recuado ou forjado; sem rede, do ref local; fora da forma ou só no ref local com a develop remota fora da cópia: Recusa."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(self.tmp)])
+        self.remoto, self.repo = self.tmp / "remoto.git", self.tmp / "repo"
+        self.env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        p = mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin", "HOME": str(self.tmp)}, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+        self.git(self.tmp, "init", "-q", "--bare", "-b", "develop", str(self.remoto))
+        remoto_sem_manutencao(self.remoto)
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.repo))
+        self.git(self.repo, "remote", "add", "origin", str(self.remoto))
+        self.vazio = self.commitar(None)
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+
+    def commitar(self, lista, enviar=True):
+        arq = self.repo / fp().LISTA_FECHADA
+        if lista is None:
+            arq.unlink(missing_ok=True)
+        else:
+            arq.parent.mkdir(exist_ok=True)
+            arq.write_text(lista, encoding="utf-8")
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+        if enviar:
+            self.git(self.repo, "push", "-q", "origin", "develop")
+            self.git(self.repo, "fetch", "-q", "origin")
+        return self.git(self.repo, "rev-parse", "HEAD")
+
+    def lista(self):
+        return fp().lista_fechada(str(self.repo))
+
+    def test_sem_o_arquivo_dormente(self):
+        self.assertIsNone(self.lista())
+
+    def test_lista_da_develop_remota(self):
+        self.commitar("[7, 12]")
+        self.assertEqual(self.lista(), frozenset({7, 12}))
+
+    def test_lista_so_no_head_nao_vale(self):
+        self.git(self.repo, "switch", "-q", "-c", "melhoria/x")
+        self.commitar("[7]", enviar=False)
+        self.assertIsNone(self.lista())
+
+    def test_ref_local_forjado_perde_para_o_remoto(self):
+        com = self.commitar("[7]")
+        self.commitar(None)
+        self.git(self.repo, "update-ref", "refs/remotes/origin/develop", com)
+        self.assertIsNone(self.lista())
+
+    def outro_envia(self, lista=None):
+        """Outra cópia avança a develop do `origin` (com a lista, se dada) depois do clone; esta cópia não busca."""
+        outro = self.tmp / "outro"
+        if not outro.exists():
+            self.git(self.tmp, "clone", "-q", str(self.remoto), str(outro))
+        if lista is not None:
+            (outro / ".github").mkdir(exist_ok=True)
+            (outro / fp().LISTA_FECHADA).write_text(lista, encoding="utf-8")
+            self.git(outro, "add", "-A")
+        self.git(outro, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "y")
+        self.git(outro, "push", "-q", "origin", "develop")
+        return self.git(outro, "rev-parse", "HEAD")
+
+    def test_develop_remota_fora_da_copia_busca_uma_vez(self):
+        """M10.1: com o commit da develop remota fora da cópia, um `git fetch origin develop` e a leitura nele."""
+        self.commitar("[7]")
+        novo = self.outro_envia("[7, 9]")
+        try:
+            lida = self.lista()
+        except fp().Recusa as e:  # antes do E45.48, a recusa sem buscar: falha por asserção, não erro do teste
+            lida = e
+        self.assertEqual(lida, frozenset({7, 9}))
+        self.assertEqual(self.git(self.repo, "cat-file", "-t", novo), "commit")
+
+    def test_sonda_s1_lista_so_na_develop_remota_nao_fica_dormente(self):
+        """Sonda S1 da segurança (b816015), falha aberta antes do E45.48: antes, None (dormente, o arquivo valia para todo PR);
+        agora o fetch traz a lista e ela vale (a falha do fetch é a Recusa, no teste seguinte)."""
+        # S1: sonda_lista.sh: origin bare, develop ganha .github/pareceres-lista-fechada.json `[947]` depois do clone, cópia sem fetch, `lista_fechada(cópia)`
+        self.outro_envia("[947]")
+        self.assertEqual(self.lista(), frozenset({947}))
+
+    def test_fetch_que_nao_traz_o_commit_recusa(self):
+        """M10.1, falha fechada: o fetch falha (rede, permissão) e o commit remoto segue fora da cópia: Recusa, nunca o ref local."""
+        self.outro_envia("[947]")
+        original, chamadas = fp().git_lido, []
+        modulo = fp()
+
+        def sem_fetch(raiz, *args):
+            chamadas.append(args[0])
+            return (128, "") if args[0] == "fetch" else original(raiz, *args)
+
+        with mock.patch.object(modulo, "git_lido", sem_fetch):
+            with self.assertRaisesRegex(modulo.Recusa, "depois do git fetch origin develop"):
+                modulo.lista_fechada(str(self.repo))
+        self.assertEqual(chamadas.count("fetch"), 1)
+
+    def test_sonda_s2_ref_local_recuado_sem_rede_fica_dormente_ate_o_c5a(self):
+        """Sonda S2 da segurança (b816015; A2, cartão C5A-PENDENCIAS-DO-STATUS, fora do E45.48). Hoje dormente (None): sem lista
+        em vigor não há status a ler; o C5a troca a espera para Recusa e este teste muda com ele."""
+        # S2: mesma cópia, `git update-ref refs/remotes/origin/develop <raiz sem a lista>` e origin inalcançável, `lista_fechada(cópia)`
+        self.commitar("[947]")
+        self.git(self.repo, "update-ref", "refs/remotes/origin/develop", self.vazio)
+        self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        self.assertIsNone(self.lista())
+
+    def test_sonda_s3_hook_da_copia_nao_roda_no_fetch(self):
+        """Sonda S3 da segurança (2182673, A3): o fetch do hook parecer roda fora do sandbox; hook plantado na cópia não executa."""
+        # S3: sonda_s3.sh: origin bare, develop avança depois do clone, cópia sem fetch e com `.git/hooks/reference-transaction` executável que grava `marca`, `lista_fechada(cópia)` · espera: hook não executado
+        marca, hook = self.tmp / "marca", self.repo / ".git" / "hooks" / "reference-transaction"
+        hook.write_text(f"#!/bin/sh\ntouch '{marca}'\n", encoding="utf-8")
+        hook.chmod(0o755)
+        self.outro_envia("[947]")
+        self.assertEqual(self.lista(), frozenset({947}))
+        self.assertFalse(marca.exists())
+
+    def test_protocolo_ext_da_copia_nao_roda(self):
+        """A3: `protocol.ext.allow=always` na config local não faz o `ls-remote` rodar o comando de uma URL `ext::`."""
+        marca = self.tmp / "marca"
+        self.git(self.repo, "config", "protocol.ext.allow", "always")
+        self.git(self.repo, "remote", "set-url", "origin", f"ext::touch {marca}")
+        self.lista()
+        self.assertFalse(marca.exists())
+
+    def test_so_a_linha_exata_da_develop(self):
+        """O padrão do `ls-remote` casa o fim do nome: `a/refs/heads/develop` com a lista não vale pela develop."""
+        com = self.commitar("[7]", enviar=False)
+        self.git(self.repo, "push", "-q", "origin", f"{com}:refs/heads/a/refs/heads/develop")
+        self.git(self.repo, "reset", "-q", "--hard", self.vazio)
+        self.assertIsNone(self.lista())
+
+    def test_sem_rede_vale_o_ref_local(self):
+        self.commitar("[7]")
+        self.git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        self.assertEqual(self.lista(), frozenset({7}))
+
+    def test_git_herdado_nao_desvia_a_leitura(self):
+        """`GIT_DIR` no ambiente não troca a cópia lida: a lista de outra cópia não vale nesta."""
+        self.commitar("[7]")
+        limpo = self.tmp / "limpo"
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(limpo))
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git")}):
+            self.assertIsNone(fp().lista_fechada(str(limpo)))
+
+    def test_fora_da_forma_recusa(self):
+        for texto in ('{"prs": [7]}', '[7, "8"]', "[true]", "[7,", ""):
+            with self.subTest(texto):
+                self.commitar(texto)
+                with self.assertRaisesRegex(fp().Recusa, "fora da forma"):
+                    self.lista()
+
+
+# C3 da F1 parte 2 (v0481 E45.88; desenho em anexo, linha C3): `forge-check parecer agregar` grava no head do PR só o
+# agregado `pareceres` do status vigente de cada exigido do próprio `forge-check` (M13.1) e imprime as linhas `Parecer:`
+# (M15.1); `parecer pedido` tira o pedido da branch só dos briefs (C0-3); o `metricas` acusa o squash da develop sem as
+# linhas depois da virada (M15.2, M16.1).
+class Agregar(GhFalso):
+    URL, publicado, registrar, em, commit = Ler.URL, Ler.publicado, Ler.registrar, Vigentes.em, Vigentes.commit
+    hash_do_comentario = Vigentes.hash_do_comentario
+
+    def setUp(self):
+        super().setUp()
+        self.a = self.sha
+        self.b = self.commit("b")  # b: filho de a sem mudança
+        (self.repo / "bin").mkdir()
+        (self.repo / "bin" / "x.py").write_text("print(1)\n", encoding="utf-8")
+        for args in (["add", "bin/x.py"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "código"]):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+        self.d = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, env=self.env, capture_output=True, text=True).stdout.strip()
+
+    def agregar(self, head, lista, *publicados, exigidos=("review",), branch=BRANCH):
+        """(rc, stdout, stderr) do `parecer agregar` no `head` do PR #7 (commits a e head), com `lista_fechada` devolvendo `lista`
+        e `exigidos_do_pr` devolvendo `exigidos` (None: o cálculo real do `forge-check`)."""
+        por_commit = {}
+        for sha, s in sorted(publicados, key=lambda x: -x[1]["id"]):
+            por_commit.setdefault(sha, [[]])[0].append(s)
+        self.estado(por_commit=por_commit, prs=[self.estado()["prs"][0] | {"headRefOid": head}],
+                    pr_view={"number": 7, "headRefName": BRANCH, "url": "https://github.com/dono/repo/pull/7",
+                             "commits": [{"oid": self.a}, {"oid": head}]})
+        saida, erro = io.StringIO(), io.StringIO()
+        with contextlib.ExitStack() as pilha:
+            pilha.enter_context(mock.patch.object(fc().modulo_do_bin("forge_pareceres"), "lista_fechada", return_value=lista))
+            if exigidos is not None:
+                pilha.enter_context(mock.patch.object(fc(), "exigidos_do_pr", return_value=(list(exigidos), [])))
+            pilha.enter_context(contextlib.redirect_stdout(saida)), pilha.enter_context(contextlib.redirect_stderr(erro))
+            rc = fc().cmd_parecer_agregar(self.repo, PEDIDO, head, "develop", branch)
+        return rc, saida.getvalue(), erro.getvalue()
+
+    def agregados(self):
+        return [(s["state"], s["description"]) for s in self.estado()["statuses"] if s["context"] == "pareceres"]
+
+    def test_dormente_nada_grava_nem_le(self):
+        """Sem a lista fechada na develop do `origin`: rc 0, nenhuma linha `Parecer:` e o `gh` nem é chamado."""
+        self.assertEqual(self.agregar(self.b, None, self.em(self.a, 1))[:2], (0, ""))
+        self.assertEqual(self.chamadas(), [])
+
+    def test_pr_da_lista_vale_o_arquivo_nada_grava(self):
+        rc, saida, erro = self.agregar(self.b, frozenset({7}), self.em(self.a, 1))
+        self.assertEqual((rc, saida, self.gravou_status()), (0, "", []))
+        self.assertIn("PR da lista fechada, vale o arquivo; nada gravado", erro)
+
+    def test_aprovado_vigente_grava_success_e_imprime_as_linhas(self):
+        """M15.1: `Parecer: <contexto> <estado> <sha40> sha256 <64> <url>`, com a origem do status e o sha256 do comentário."""
+        rc, saida, _ = self.agregar(self.b, frozenset(), self.em(self.a, 1))
+        self.assertEqual(rc, 0)
+        self.assertEqual(saida, f"Parecer: parecer-review success {self.a} sha256 {self.hash_do_comentario(601)} {self.URL.format(601)}\n")
+        self.assertEqual(self.agregados(), [("success", "todos os exigidos")])
+        self.assertIn(f"/statuses/{self.b}", self.gravou_status()[0][3])  # no head do PR, não na origem
+
+    def test_m13_1_exigido_sem_status_fica_pending(self):
+        """M13.1: os exigidos são os do `forge-check` (review e QA), não os que o portão publicou: só o review aprovado não basta."""
+        rc, saida, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1), exigidos=("review", "qa"))
+        self.assertEqual((rc, saida), (1, ""))
+        self.assertEqual(self.agregados(), [("pending", "1 exigido(s) sem valer")])
+        self.assertIn("sem o status parecer-qa", erro)
+
+    def test_reprovado_vigente_grava_failure(self):
+        rc, saida, _ = self.agregar(self.b, frozenset(), self.em(self.a, 1, state="failure", veredito="reprovado"))
+        self.assertEqual((rc, saida), (1, ""))
+        self.assertEqual(self.agregados(), [("failure", "reprovado: parecer-review")])
+
+    def test_dominio_mexido_depois_da_origem_fica_pending(self):
+        """M11.1 e M12.1: bin/x.py mudou em d depois do status de a; o agregado não fica success."""
+        rc, _, erro = self.agregar(self.d, frozenset(), self.em(self.a, 1))
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.agregados(), [("pending", "1 exigido(s) sem valer")])
+        self.assertIn("commit: desatualizado: bin/x.py", erro)
+
+    def test_status_que_nao_vale_fica_pending(self):
+        self.assertEqual(self.agregar(self.b, frozenset(), self.em(self.a, 1, registro=False))[0], 1)
+        self.assertEqual(self.agregados()[0][0], "pending")
+
+    def test_leitura_recusada_nada_grava(self):
+        self.estado(falha_em="--slurp")
+        rc, saida, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1))
+        self.assertEqual((rc, saida, self.gravou_status()), (1, "", []))
+        self.assertIn("parecer agregar: recusado:", erro)
+
+    def test_sem_pr_aberto_recusa(self):
+        """Sem o PR aberto da branch no head, nada a agregar: Recusa do `pr_aberto`, nada gravado."""
+        rc, _, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1), branch="melhoria/outra")
+        self.assertEqual((rc, self.gravou_status()), (1, []))
+        self.assertIn("recusado", erro)
+
+    def test_branch_de_integracao_ou_head_que_nao_resolve_recusa(self):
+        for head, branch in ((self.b, "develop"), ("f" * 40, BRANCH)):
+            with self.subTest(head=head, branch=branch):
+                self.assertEqual(self.agregar(head, frozenset(), branch=branch)[0], 1)
+        self.assertEqual(self.chamadas(), [])
+
+    def test_dependabot_exigidos_vazio_success_sem_status_de_papel(self):
+        """Risco do desenho (Dependabot): com `exigidos_do_pr` vazio o agregado fica success, com a linha que diz isso."""
+        rc, saida, _ = self.agregar(self.b, frozenset(), exigidos=())
+        self.assertEqual((rc, saida), (0, f"Parecer: nenhum exigido em {self.b}\n"))
+        self.assertEqual(self.agregados(), [("success", "todos os exigidos")])
+
+    def test_dependabot_nao_serve_a_pr_com_codigo(self):
+        """A prova: num PR que muda código (bin/x.py, head e filho de a), o `forge-check` exige parecer; sem status, pending."""
+        arvore = subprocess.run(["git", "rev-parse", f"{self.d}^{{tree}}"], cwd=self.repo, env=self.env, capture_output=True,
+                                text=True).stdout.strip()
+        e = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", arvore, "-p", self.a, "-m", "e"],
+                           cwd=self.repo, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+        subprocess.run(["git", "update-ref", "refs/heads/develop", self.a], cwd=self.repo, env=self.env, check=True)
+        self.assertIn("review", fc().exigidos_do_pr(self.repo, PEDIDO, e, "refs/heads/develop")[0])
+        rc, saida, _ = self.agregar(e, frozenset(), exigidos=None)
+        self.assertEqual((rc, saida), (1, ""))
+        self.assertEqual(self.agregados()[0][0], "pending")
+
+
+class PedidoDaBranch(unittest.TestCase):
+    """C0-3: o pedido sai dos briefs da pasta de controle que citam a branch, nunca do parecer que se confere."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(self.tmp)])
+        self.repo, self.controle = self.tmp / "repo", self.tmp / "controle"
+        (self.controle / "docs" / "briefs").mkdir(parents=True)
+        (self.repo / "docs" / "reviews").mkdir(parents=True)
+        env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        subprocess.run(["git", "init", "-q", "-b", "develop"], cwd=self.repo, env=env, check=True)
+        (self.repo / "docs" / "reviews" / "v8.md").write_text(f"---\ntipo: review\npedido: v8\nbranch: {BRANCH}\n---\n", encoding="utf-8")
+
+    def brief(self, nome, pedido, etapa="codigo", branch=BRANCH):
+        (self.controle / "docs" / "briefs" / nome).write_text(
+            f"Agente destino: forge:tech-lead\nPedido: {pedido}\nTipo: codigo\nBranch: {branch}   Base: develop\nEtapa: {etapa}   Cobre: E1\n",
+            encoding="utf-8")
+
+    def pedido(self, branch=BRANCH):
+        saida, erro = io.StringIO(), io.StringIO()
+        with mock.patch.object(fc(), "RAIZES_DE_BRIEF", (self.controle,)), contextlib.redirect_stdout(saida), \
+                contextlib.redirect_stderr(erro):
+            rc = fc().cmd_parecer_pedido(self.repo, branch)
+        return rc, saida.getvalue(), erro.getvalue()
+
+    def test_um_pedido_nos_briefs(self):
+        self.brief("v9-tech-lead-1.md", "v9")
+        self.brief("v9-qa-engineer-2.md", "v9", etapa="qa")
+        self.assertEqual(self.pedido()[:2], (0, "v9\n"))
+
+    def test_so_o_parecer_da_branch_nao_vale(self):
+        """O `pedido: v8` do parecer de review da branch não escolhe nada sem brief (a conferência seria tautológica)."""
+        rc, saida, erro = self.pedido()
+        self.assertEqual((rc, saida), (1, ""))
+        self.assertIn("nenhum escolhido (C0-3)", erro)
+
+    def test_brief_de_outra_branch_nao_conta(self):
+        self.brief("v9-tech-lead-1.md", "v9", branch=BRANCH + "-2")
+        self.assertEqual(self.pedido()[0], 1)
+
+    def test_dois_pedidos_vale_o_do_codigo(self):
+        self.brief("v9-tech-lead-1.md", "v9")
+        self.brief("v7-security-engineer-1.md", "v7", etapa="revisao-seguranca")
+        self.assertEqual(self.pedido()[:2], (0, "v9\n"))
+
+    def test_dois_pedidos_sem_um_so_do_codigo_e_ambiguo(self):
+        self.brief("v9-tech-lead-1.md", "v9")
+        self.brief("v7-tech-lead-1.md", "v7")
+        self.assertEqual(self.pedido()[:2], (1, ""))
+
+
+class SquashSemParecer(unittest.TestCase):
+    """M15.2 e M16.1: o `metricas` acusa o commit da develop depois da virada sem `Parecer:` no bloco final da mensagem."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(self.tmp)])
+        self.env = sem_manutencao({"PATH": "/usr/bin:/bin", "HOME": str(self.tmp), "GIT_CONFIG_NOSYSTEM": "1"})
+        self.git("init", "-q", "-b", "develop")
+        self.antes = self.commitar("feat: antes da virada")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=self.tmp, env=self.env,
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def commitar(self, mensagem, arquivo=None):
+        if arquivo:
+            (self.tmp / arquivo).parent.mkdir(parents=True, exist_ok=True)
+            (self.tmp / arquivo).write_text("[]\n", encoding="utf-8")
+            self.git("add", arquivo)
+        self.git("commit", "-q", "--allow-empty", "-m", mensagem)
+        return self.git("rev-parse", "HEAD")
+
+    def sem(self):
+        return fc().squashes_sem_parecer(self.tmp, "develop")
+
+    def test_antes_da_virada_nada(self):
+        self.assertEqual(self.sem(), [])
+
+    def test_depois_da_virada_so_o_bloco_final_vale(self):
+        self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
+        linha = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/2#issuecomment-9"
+        bom = self.commitar(f"feat: com as linhas (#2)\n\ncorpo do PR\n\n{linha}")
+        meio = self.commitar(f"feat: linha no meio (#3)\n\n{linha}\n\nresto do corpo")
+        nenhum = self.commitar("feat: sem as linhas (#4)\n\ncorpo")
+        dependabot = self.commitar(f"build: dependabot (#5)\n\nParecer: nenhum exigido em {'c' * 40}")
+        self.assertEqual(self.sem(), [nenhum, meio])
+        self.assertNotIn(bom, self.sem()), self.assertNotIn(dependabot, self.sem())
+
+    def test_m16_1_so_a_forma_exata_vale(self):
+        """Segurança A2 (T16): fora da forma do M15.1 no bloco final (a linha solta do corpo do autor), o squash é acusado."""
+        self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
+        boa = f"Parecer: parecer-review success {'a' * 40} sha256 {'b' * 64} https://github.com/o/r/pull/2#issuecomment-9"
+        for forjada in ("Parecer: review aprovado https://x origem " + "a" * 40, boa.replace("success", "failure"),
+                        boa.replace("parecer-review", "parecer-outro"), boa.replace("b" * 64, "b" * 12),
+                        boa.replace("#issuecomment-9", "#x"), boa + " resto", "Parecer: nenhum exigido em abc"):
+            with self.subTest(forjada=forjada):
+                self.assertIn(self.commitar(f"feat: forjada (#6)\n\n{forjada}"), self.sem())
+
+    def test_develop_ausente_nada_e_git_que_falha_none(self):
+        self.assertEqual(fc().squashes_sem_parecer(self.tmp, "origin/develop"), [])
+        self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
+        for respostas in ([(128, "")], [(0, "x"), (128, "")]):  # o git que falha na busca da virada ou na leitura dos commits
+            with self.subTest(respostas=respostas), mock.patch.object(fc(), "sha_do_commit", return_value="x"), \
+                    mock.patch.object(fc(), "git", side_effect=respostas):
+                self.assertIsNone(fc().squashes_sem_parecer(self.tmp, "develop"))
+
+    def test_metricas_avisa_no_stderr(self):
+        self.commitar("feat(ci): a virada (#1)", fc().modulo_do_bin("forge_pareceres").LISTA_FECHADA)
+        nenhum = self.commitar("feat: sem as linhas (#4)")
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro):
+            fc().aviso_de_squash_sem_parecer(self.tmp, "develop")
+        self.assertIn(f"1 commit(s) de \"develop\" depois da virada sem linha `Parecer:` no bloco final (M15.2, M16.1): {nenhum[:7]}",
+                      erro.getvalue())
+
+    def test_aviso_da_leitura_que_falha_e_silencio_sem_squash(self):
+        for sem, esperado in ((None, "não li os commits de \"develop\" depois da virada (git)"), ([], "")):
+            with self.subTest(sem=sem):
+                erro = io.StringIO()
+                with mock.patch.object(fc(), "squashes_sem_parecer", return_value=sem), contextlib.redirect_stderr(erro):
+                    fc().aviso_de_squash_sem_parecer(self.tmp, "develop")
+                self.assertIn(esperado, erro.getvalue()) if esperado else self.assertEqual(erro.getvalue(), "")
+
+    def test_o_subcomando_metricas_chama_o_aviso_e_os_outros_nao(self):
+        modulo = mock.Mock(executar=mock.Mock(return_value=0))
+        for cmd, chamadas in (("metricas", [mock.call(self.tmp, "develop")]), ("regras", [])):
+            with self.subTest(cmd=cmd), mock.patch.object(fc(), "governanca", return_value=modulo), \
+                    mock.patch.object(fc(), "guarda_de_versao", return_value=None), \
+                    mock.patch.object(fc(), "aviso_de_squash_sem_parecer") as aviso:
+                a = mock.Mock(cmd=cmd, raiz_pedidos=None, develop="develop")
+                self.assertEqual(fc().executar(a, self.tmp), 0)
+                self.assertEqual(aviso.call_args_list, chamadas)
+
+    def test_os_subcomandos_agregar_e_pedido_chegam_a_funcao(self):
+        for acao, funcao, args in (("agregar", "cmd_parecer_agregar", (PEDIDO, "HEAD", "develop", BRANCH)),
+                                   ("pedido", "cmd_parecer_pedido", (BRANCH,))):
+            with self.subTest(acao=acao), mock.patch.object(fc(), "guarda_de_versao", return_value=None), \
+                    mock.patch.object(fc(), funcao, return_value=7) as chamada:
+                a = mock.Mock(cmd="parecer", acao=acao, pedido=PEDIDO, ref="HEAD", base="develop", branch=BRANCH)
+                self.assertEqual(fc().executar(a, self.tmp), 7)
+                chamada.assert_called_once_with(self.tmp, *args)
 
 
 if __name__ == "__main__":

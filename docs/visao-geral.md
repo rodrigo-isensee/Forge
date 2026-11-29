@@ -85,7 +85,7 @@ O Jarvis do Forge roda sobre uma cópia vigente da `develop`, não sobre a cópi
 
 | Agente | Papel |
 |---|---|
-| Jarvis | Única interface com o dono: triagem, planejamento, delegação, quadro e resumo de entrega ao dono; não implementa |
+| Jarvis | Única interface com o dono: triagem, planejamento, delegação, quadro, resumo de entrega ao dono, descrição de PR e renovação de rótulo com decisão do dono no head; não implementa código |
 | `ux-designer` | Design Thinking até o protótipo validado; revisão da interface pronta |
 | `software-architect` | Arquitetura, modelo de dados, integrações, requisitos não funcionais, ADRs |
 | `tech-lead` | Boas práticas, code review (`R-REVIEW`), versionamento, integração, release e PR |
