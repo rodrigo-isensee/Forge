@@ -41,6 +41,26 @@
       "testes": [
         "tests.test_hook_parecer.SoMergeCommit.test_squash_na_promocao_a_homolog_recusa"
       ]
+    },
+    {
+      "id": "E14306-M13",
+      "guarda": "a promoção entre branches de integração confere o método",
+      "arquivo": "hooks/parecer.py",
+      "de": "        return so_merge_commit(branch, base, metodos)  # promoção",
+      "para": "        return  # promoção",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_na_promocao_a_homolog_recusa"
+      ]
+    },
+    {
+      "id": "E14306-M14",
+      "guarda": "o merge de branch de entrega confere o método depois do parecer",
+      "arquivo": "hooks/parecer.py",
+      "de": "    so_merge_commit(branch, base, metodos)  # depois do parecer",
+      "para": "    pass  # depois do parecer",
+      "testes": [
+        "tests.test_hook_parecer.SoMergeCommit.test_squash_e_rebase_na_develop_recusam_com_o_comando_certo"
+      ]
     }
   ]
 }
