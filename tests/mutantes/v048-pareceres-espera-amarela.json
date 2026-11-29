@@ -76,5 +76,12 @@
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "\"mudou depois do parecer\" in veredito[1]",
+      "motivo": "E14.491: a condição sai inteira; a espera do reprovado passa a ser a volta_do_autor (commit: e git), coberta por E1 a E7 e pelo M2/M5/M9 da spec do E14.2"
+    }
   ]
 }
