@@ -68,6 +68,7 @@ class GitSemLazyFetch(unittest.TestCase):
         r = self.preparar(NOVO)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("passo: mktemp", r.stderr)
+        self.assertNotIn("passo que falhou", r.stderr)  # parou no mktemp, sem seguir montando em pasta vazia
         self.assertNotIn("ignora GIT_NO_LAZY_FETCH", r.stderr)
 
     def test_sem_controle_positivo_a_falha_nao_aprova(self):
