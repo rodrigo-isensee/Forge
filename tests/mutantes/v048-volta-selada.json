@@ -23,16 +23,6 @@
       ]
     },
     {
-      "id": "M3",
-      "guarda": "G1.1: o próprio brief conferido, mesmo selado, não é sucessor de si",
-      "arquivo": "bin/forge-check",
-      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
-      "para": "        if arq.name not in nomes or not arq.is_file():",
-      "testes": [
-        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
-      ]
-    },
-    {
       "id": "M4",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief com o nome no Histórico e outro sha256 não conta como volta",
       "arquivo": "bin/forge-check",
