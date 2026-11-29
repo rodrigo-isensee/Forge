@@ -17,10 +17,15 @@ import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe se
 # gh falso: `pr list` devolve $ESTADO/pr_main (o número do PR homolog -> main aberto; sem o arquivo, nenhum) ou falha com $ESTADO/lista_falha;
 # `pr create` devolve o endereço do PR ou falha com $ESTADO/create_falha. Os rótulos da promoção mesclada (`pr list --head promocao/...`)
 # vêm de $ESTADO/rotulos, um nome por linha (o --jq não roda aqui; o nome exato é conferido no script); `pr edit` falha com $ESTADO/edit_falha.
+# Os itens mesclados na develop com o rótulo (`pr list --base develop ... --label afrouxa-regra`) vêm de $ESTADO/itens_rotulo, "<número> <merge
+# commit>" por linha, ou falham com $ESTADO/itens_falha; a busca sem o rótulo exato devolve um item a mais (#99), que o corpo não pode citar.
 GH_CORTE = r'''#!/usr/bin/env bash
 echo "gh $*" >> "$REGISTRO"
 case "$1 $2" in
   "pr list") [ -f "$ESTADO/lista_falha" ] && exit 1
+    case "$*" in *"--base develop --state merged "*) [ -f "$ESTADO/itens_falha" ] && exit 1
+      case " $* " in *" --label afrouxa-regra "*) ;; *) echo "99 $(cat "$ESTADO/oid_99" 2>/dev/null)" ;; esac
+      cat "$ESTADO/itens_rotulo" 2>/dev/null; exit 0 ;; esac
     case "$*" in *"--head promocao/"*" --state merged "*) [ -f "$ESTADO/rotulos_falha" ] && exit 1; cat "$ESTADO/rotulos" 2>/dev/null; exit 0 ;; esac
     cat "$ESTADO/pr_main" 2>/dev/null; exit 0 ;;
   "pr create") [ -f "$ESTADO/create_falha" ] && exit 1; echo "https://github.com/o/r/pull/77" ;;
@@ -471,6 +476,36 @@ class Corte(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("aviso: não li os rótulos da promoção da 0.9.1; confira se o PR da main pede afrouxa-regra.", r.stderr)
         self.assertIn("[V4]", r.stdout)
+
+    def corpo_da_main(self):
+        texto = self.registro.read_text()
+        return texto[texto.index("gh pr create --base main"):]
+
+    def test_pr_da_main_cita_os_itens_com_afrouxa_regra(self):  # v048 E14.428 (PR-MAIN-CITA-ROTULOS, A3 do review da 0.47.19)
+        na_main = self.git("rev-parse", "HEAD")
+        self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
+        na_homolog = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop:homolog")
+        (self.proj / "a").write_text("depois da promoção\n")
+        self.git("commit", "-q", "-am", "feat: depois da promoção")
+        self.git("push", "-q", "origin", "develop")
+        so_na_develop = self.git("rev-parse", "HEAD")
+        (self.estado / "oid_99").write_text(na_homolog)
+        # Entram só os merge commits da homolog fora da main; o da main, o só da develop, o desconhecido e a linha sem commit ficam fora.
+        (self.estado / "itens_rotulo").write_text(
+            f"874 {na_homolog}\n12 {na_main}\n913 {so_na_develop}\n914 {'f' * 40}\n915\n908 {na_homolog}\n")
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("Itens da versão com o rótulo afrouxa-regra: #874 #908.", self.corpo_da_main())
+        for arquivo, esperado in (("itens_rotulo", "Itens da versão com o rótulo afrouxa-regra: nenhum."),
+                                  ("itens_falha", "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão).")):
+            with self.subTest(arquivo=arquivo):
+                (self.estado / arquivo).write_text("")
+                self.registro.write_text("")
+                r = self.fechar("--corte")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertIn(esperado, self.corpo_da_main())
+        self.assertIn("aviso: não li os itens com o rótulo afrouxa-regra da 0.9.1; confira à mão no PR da main.", r.stderr)
 
 
 if __name__ == "__main__":
