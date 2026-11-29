@@ -97,11 +97,14 @@ def afrouxados(antes, depois):
 
 
 def mensagem_do_merge(sha):
-    """A mensagem do merge da linha principal que trouxe `sha` a HEAD; "" se `sha` já está na linha principal."""
-    merges = git("rev-list", "--first-parent", "--merges", "--ancestry-path", f"{sha}..HEAD").stdout.split()
-    if not merges or git("merge-base", "--is-ancestor", sha, f"{merges[-1]}^1").returncode == 0:
-        return ""
-    return git("log", "-1", "--format=%B", merges[-1]).stdout
+    """A mensagem do 1.º merge da linha principal que contém `sha`; "" se `sha` já estava no primeiro pai dele ou não há merge."""
+    for merge in git("rev-list", "--first-parent", "--merges", "--reverse", f"{sha}..HEAD").stdout.split():
+        if git("merge-base", "--is-ancestor", sha, merge).returncode != 0:
+            continue
+        if git("merge-base", "--is-ancestor", sha, f"{merge}^1").returncode == 0:
+            return ""
+        return git("log", "-1", "--format=%B", merge).stdout
+    return ""
 
 
 def cmd_tetos(args):

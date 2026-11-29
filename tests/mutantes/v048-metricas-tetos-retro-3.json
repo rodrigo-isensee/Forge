@@ -16,20 +16,20 @@
       "id": "M17",
       "guarda": "A2: merge posterior não dá motivo a commit da linha principal",
       "arquivo": "bin/forge-ritmo",
-      "de": "if not merges or git(\"merge-base\"",
-      "para": "if not merges or False and git(\"merge-base\"",
+      "de": "f\"{merge}^1\").returncode == 0",
+      "para": "f\"{merge}^1\").returncode == 99",
       "testes": [
         "tests.test_ritmo.Tetos.test_merge_posterior_nao_da_motivo_a_commit_da_linha_principal"
       ]
     },
     {
       "id": "M18",
-      "guarda": "A2: sem merge, sem mensagem de merge",
+      "guarda": "A4: só o merge que contém o commit dá a mensagem",
       "arquivo": "bin/forge-ritmo",
-      "de": "if not merges or git(",
-      "para": "if git(",
+      "de": "sha, merge).returncode != 0",
+      "para": "sha, merge).returncode == 99",
       "testes": [
-        "tests.test_ritmo.Tetos.test_limite_que_sobe_sem_motivo_sai_1_com_o_commit"
+        "tests.test_ritmo.Tetos.test_merge_alheio_anterior_nao_da_motivo_ao_commit_do_ramo"
       ]
     },
     {
