@@ -432,6 +432,7 @@ def iniciar(hook, raiz):
         if not (continuacao and "erros" in estado):
             estado["erros"] = tamanho(hook.run() / "erros.log")
         gravar_json(hook.run() / "vigia.json", estado)
+        lembrar_papel(hook)
 
 
 def violacoes_de_erros(hook, estado):
@@ -540,6 +541,9 @@ COLUNA_LIVRE = "pronto para fazer"
 # Comparadas com a Obs. em minúsculas e com o espaço repetido reduzido a um (`_normal`).
 MARCAS_DE_DEPENDENCIA = ("depende de", "espera", "aguardando o dono", "depois do", "decisão do dono", "bloqueado",
                          "pergunta ao dono")
+ARQUIVO_DE_PAPEIS = "papeis.json"  # session_id -> agent_type do SessionStart (M2-PAPEL-APOS-REINICIO)
+LIMITE_PAPEIS = 32
+LIMITE_AGENTE = 100
 RESPONSAVEL_DONO = "usuário"  # skills/kanban-scrum: Responsável "usuário" quando o cartão depende do dono
 LIMITE_QUADRO = 4 * 1024 * 1024  # o quadro do Forge tem ~0,5 MB; acima disso, cala
 _ID_DO_CARTAO = re.compile(r"[A-Za-z0-9.-]{1,16}")  # o ID vai ao modelo: lista positiva (emenda da ADR 0003, item 7)
@@ -550,9 +554,37 @@ def _normal(texto):
 
 
 def sessao_do_jarvis(hook):
-    """Só a sessão que se identifica como o Jarvis (`agent_type` do papel `jarvis`); sem `agent_type`, não se sabe: cala."""
+    """Só a sessão que se identifica como o Jarvis (`agent_type` do papel `jarvis`). Sem `agent_type` no evento (resume ou
+    compact), vale o que o `SessionStart` gravou para a mesma `session_id` (M2-PAPEL-APOS-REINICIO); sem ele, cala."""
     papeis = ler_json(PLUGIN / "hooks" / "conformidade.json", {}).get("papeis", {})
-    return hook.campo("agent_type") in papeis.get("jarvis", [])
+    return (hook.campo("agent_type") or papel_lembrado(hook)) in papeis.get("jarvis", [])
+
+
+def papel_lembrado(hook):
+    """O `agent_type` que o `SessionStart` gravou para esta `session_id`, ou None (ausente ou ilegível: a regra de antes)."""
+    sessao = hook.campo("session_id")
+    if not isinstance(sessao, str):
+        return None
+    try:
+        lembrados = ler_json(hook.run() / ARQUIVO_DE_PAPEIS, {})
+    except (OSError, ValueError):
+        return None
+    return lembrados.get(sessao) if isinstance(lembrados, dict) else None
+
+
+def lembrar_papel(hook):
+    """No `SessionStart` com `agent_type`, grava só ele por `session_id` (as últimas LIMITE_PAPEIS sessões)."""
+    agente, sessao = hook.campo("agent_type"), hook.campo("session_id")
+    if not (isinstance(agente, str) and agente and isinstance(sessao, str) and sessao):
+        return
+    try:
+        lembrados = ler_json(hook.run() / ARQUIVO_DE_PAPEIS, {})
+    except ValueError:  # ilegível: recomeça
+        lembrados = {}
+    lembrados = lembrados if isinstance(lembrados, dict) else {}
+    lembrados.pop(sessao, None)
+    lembrados[sessao] = agente[:LIMITE_AGENTE]
+    gravar_json(hook.run() / ARQUIVO_DE_PAPEIS, dict(list(lembrados.items())[-LIMITE_PAPEIS:]))
 
 
 def quadro_do(raiz):

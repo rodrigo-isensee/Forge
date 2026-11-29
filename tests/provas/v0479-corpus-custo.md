@@ -257,3 +257,36 @@ review 264da84: uma fonte só com o `parecer pedido`); cada chamada soma 2 passo
 - medida nova: 6089985 (+192, 0,003% sobre 5897219); total sobre 5897219: +19314 + 192 = +19506 passos (0,331%)
 - decisão do time (tech-lead, autor da volta), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39
   permite registrando cada aumento; os subprocessos (4510) seguem abaixo do teto de 4631
+
+## SEG-GIT-NEUTRO-UNICO (v048 E14.184, a branch melhoria/v048-git-neutro sobre a develop em 9aace7c8)
+
+O `git()` único do `forge-check` passa a ler, uma vez por pasta no processo, as chaves de filtro da config (`git config
+--get-regexp`) antes dos subcomandos que podem passar conteúdo pelos filtros (G1 do levantamento de git fora do sandbox,
+alta e explorável); os da lista `GIT_SEM_FILTRO` não leem. Cada leitura soma a chamada do `subprocess.run`, a do `split`,
+a volta do laço e a chamada e o início de `git_sem_filtros`:
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`:
+  - a develop em 9aace7c8, com o teto de subprocessos posto em 1 só para ler a contagem:
+    `{'execucoes': 557, 'subprocessos': 4510, 'sono': 0, 'interpretador': 6089985, 'ambiente': 256}`
+  - esta branch: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6090474, 'ambiente': 256}`
+- medida nova: 6090474 (+489, 0,008% sobre 5897219); total sobre 5897219: +19506 + 489 = +19995 passos (0,339%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607, +97 leituras da config) seguem abaixo do teto de 4631
+
+### SEG-GIT-NEUTRO-UNICO, volta 1 (v048 E14.270, a branch sobre a develop em 62d6f42f)
+
+O CI do head 86cfe853 (run 46244626109, parte 4/5) mediu 6092098 contra o teto 6090934 (a medida 6090474 mais os 460
+de um nível a mais do tmp no runner). A sobra, 1164 = 97 leituras x 12 passos, é o laço por chave: a config do sistema do
+runner tem os 4 `filter.lfs.*` (clean, smudge, process, required), que a máquina do autor não tem, e cada chave somava 3
+passos (duas chamadas e a volta do laço). A volta 1 monta as opções com duas trocas do `re` sobre os nomes
+(`--name-only`), sem laço em Python: o custo por leitura não muda com as chaves da máquina, e a medida local vale no CI.
+Os drivers de merge, a assinatura e o transporte (A1, A4 e A5 da segurança) não somam chamada (constantes e o mesmo
+`re.sub`).
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo teste, com o teto do interpretador posto em 1 só para ler a
+  contagem, cada árvore exportada por `git archive`:
+  - a develop em 62d6f42f: `{'execucoes': 557, 'subprocessos': 4510, 'sono': 0, 'interpretador': 6089985, 'ambiente': 256}`
+  - o head anterior 86cfe853: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6090474, 'ambiente': 256}`
+  - esta volta: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6090571, 'ambiente': 256}`
+- medida nova: 6090571 (+586 sobre a develop, 0,010% sobre 5897219; +97 sobre o head anterior, 1 por leitura, a
+  segunda troca do `re`); total sobre 5897219: +19506 + 586 = +20092 passos (0,341%); no CI, esperado 6091031 (+460)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631

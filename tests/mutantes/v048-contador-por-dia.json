@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-contador-por-dia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "M2-REGISTRO-RITMO-DIA: merge sem #n no assunto vai para fora: e não conta",
+      "arquivo": "bin/forge-contador",
+      "de": "        if m is None:",
+      "para": "        if m is not None:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_merge_sem_numero_sai_em_fora_e_nao_conta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "M2-REGISTRO-RITMO-DIA: --desde depois de hoje sai 2",
+      "arquivo": "bin/forge-contador",
+      "de": "    if a.desde and a.desde > a.data:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_desde_depois_de_hoje_e_recusado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "M2-REGISTRO-RITMO-DIA: data do commit ilegível sai 2 com o sha, nunca 0",
+      "arquivo": "bin/forge-contador",
+      "de": "            raise Erro(f\"data ilegível no commit {sha[:7]}: {quando!r}\") from e",
+      "para": "            continue",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_data_ilegivel_do_commit_e_erro_com_o_sha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "M2-REGISTRO-RITMO-DIA: com --desde, merge de dia anterior não conta",
+      "arquivo": "bin/forge-contador",
+      "de": "        if desde and dia < desde:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_desde_corta_pela_data_e_ignora_a_marca"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "M2-REGISTRO-RITMO-DIA: --desde sem --por-dia é recusado",
+      "arquivo": "bin/forge-contador",
+      "de": "    if a.desde and not a.por_dia:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_desde_sem_por_dia_e_recusado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "M2-REGISTRO-RITMO-DIA: --por-dia troca a linha da versão pelas linhas por dia",
+      "arquivo": "bin/forge-contador",
+      "de": "        if a.por_dia:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "M2-REGISTRO-RITMO-DIA: com --desde, a marca não corta",
+      "arquivo": "bin/forge-contador",
+      "de": "    marca = None if desde else ultima_marca(raiz, ref)",
+      "para": "    marca = None if None else ultima_marca(raiz, ref)",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_desde_corta_pela_data_e_ignora_a_marca"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "M2-REGISTRO-RITMO-DIA: sem dia nenhum, mediana 0 em vez de exceção",
+      "arquivo": "bin/forge-contador",
+      "de": "    mediana = f\"{statistics.median(contas):g}\" if contas else \"0\"",
+      "para": "    mediana = f\"{statistics.median(contas):g}\" if True else \"0\"",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_marca_no_topo_da_zero_dias"
+      ]
+    }
+  ]
+}

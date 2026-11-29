@@ -78,7 +78,7 @@
     },
     {
       "id": "C1B2-M32",
-      "guarda": "A5 (0c74349): `GIT_ALLOW_PROTOCOL=none` no ambiente do `cat-file` da lista vence a chave `protocol.<nome>.allow` de nome livre da cópia",
+      "guarda": "A5 (0c74349) e A1 do #995: o ambiente do `cat-file` da lista (`GIT_NO_LAZY_FETCH=1`, sem busca preguiçosa) não lança o transporte de nome livre da cópia, que a chave `protocol.<nome>.allow` dela liberaria",
       "arquivo": "hooks/conformidade.py",
       "de": "ambiente=SEM_PROTOCOLO)",
       "para": "ambiente={})",
