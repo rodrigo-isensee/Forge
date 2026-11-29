@@ -58,7 +58,7 @@ def conferir_remoto(fc, raiz, ramo):
     _, head = fc.git(raiz, "rev-parse", "HEAD")
     if cod == 0 and remoto == [head]:
         return []
-    return [f"remoto: origin/{ramo} ({(remoto or ['ausente'])[0]}) difere do HEAD {head}: envie a branch antes do PR"]
+    return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
 
 
 def argumentos(argv):
