@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-contador-por-dia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "M2-REGISTRO-RITMO-DIA: sem marca, conta a ref inteira; com marca, corta nela",
+      "arquivo": "bin/forge-contador",
+      "de": "    log = git(raiz, \"log\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if marca else []))",
+      "para": "    log = git(raiz, \"log\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if True else []))",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "M2-REGISTRO-RITMO-DIA: o número vem do merge (#n do Merge pull request) ou do squash ((#n) no fim)",
+      "arquivo": "bin/forge-contador",
+      "de": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] or m[2]}\")",
+      "para": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] and m[2]}\")",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "M2-REGISTRO-RITMO-DIA: com --ref, a saída do --por-dia não diz a fonte",
+      "arquivo": "bin/forge-contador",
+      "de": "            print(\"\\n\".join(por_dia(a.raiz, ref, a.desde)) + (f\" ({fonte})\" if fonte else \"\"))",
+      "para": "            print(\"\\n\".join(por_dia(a.raiz, ref, a.desde)) + (f\" ({fonte})\" if True else \"\"))",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_merge_sem_numero_sai_em_fora_e_nao_conta"
+      ]
+    }
+  ]
+}

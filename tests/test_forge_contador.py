@@ -374,3 +374,89 @@ class Backlog(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RitmoPorDia(Base):
+    """M2-REGISTRO-RITMO-DIA (v048 E14.250): --por-dia conta os itens que entraram na develop em cada dia, com os PRs."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["TZ"] = "UTC"
+
+    def em(self, quando, msg):
+        self.env["GIT_COMMITTER_DATE"] = quando
+        self.commit({msg: msg}, msg)
+        del self.env["GIT_COMMITTER_DATE"]
+
+    def tres_merges(self):
+        self.em("2026-11-27T10:00:00+00:00", "feat: a (#1)")
+        self.em("2026-11-27T15:00:00+00:00", "Merge pull request #2 from x/b")
+        self.em("2026-11-28T09:00:00+00:00", "fix: c (#3)")
+
+    def test_dois_dias_dao_duas_linhas_com_os_prs(self):
+        self.tres_merges()
+        r = self.contador("--por-dia", "--data", "2026-11-29")
+        self.assertEqual((r.returncode, r.stdout), (0, "dia: 2026-11-27 itens=2 prs=#1,#2\ndia: 2026-11-28 itens=1 prs=#3\n"
+                                                      "ritmo: 2 dias, mediana 1.5 itens/dia (develop local, sem origin)\n"),
+                         r.stderr)
+
+    def test_merge_sem_numero_sai_em_fora_e_nao_conta(self):
+        self.em("2026-11-27T10:00:00+00:00", "feat: a (#1)")
+        self.em("2026-11-27T11:00:00+00:00", "chore: direto")
+        sha = self.git("rev-parse", "--short=7", "HEAD").stdout.strip()
+        r = self.contador("--por-dia", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout),
+                         (0, f"dia: 2026-11-27 itens=1 prs=#1\nfora: {sha} chore: direto\nritmo: 1 dias, mediana 1 itens/dia\n"),
+                         r.stderr)
+
+    def test_dia_pelo_fuso_da_maquina(self):
+        self.em("2026-11-27T23:30:00-03:00", "feat: a (#1)")
+        self.assertEqual(self.contador("--por-dia", "--ref", "develop").stdout.splitlines()[0], "dia: 2026-11-28 itens=1 prs=#1")
+
+    def test_desde_a_ultima_marca(self):
+        self.tres_merges()
+        self.git("tag", "v1.0.0", "HEAD~1")
+        self.assertEqual(self.contador("--por-dia", "--ref", "develop").stdout,
+                         "dia: 2026-11-28 itens=1 prs=#3\nritmo: 1 dias, mediana 1 itens/dia\n")
+
+    def test_desde_corta_pela_data_e_ignora_a_marca(self):
+        self.tres_merges()
+        self.git("tag", "v1.0.0")
+        r = self.contador("--por-dia", "--ref", "develop", "--desde", "2026-11-28", "--data", "2026-11-29")
+        self.assertEqual((r.returncode, r.stdout), (0, "dia: 2026-11-28 itens=1 prs=#3\nritmo: 1 dias, mediana 1 itens/dia\n"),
+                         r.stderr)
+
+    def test_marca_no_topo_da_zero_dias(self):
+        self.tres_merges()
+        self.git("tag", "v1.0.0")
+        self.assertEqual(self.contador("--por-dia", "--ref", "develop").stdout, "ritmo: 0 dias, mediana 0 itens/dia\n")
+
+    def test_desde_depois_de_hoje_e_recusado(self):
+        self.tres_merges()
+        r = self.contador("--por-dia", "--ref", "develop", "--desde", "2026-11-30", "--data", "2026-11-29")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("depois de hoje", r.stderr)
+
+    def test_desde_ilegivel_e_recusado(self):
+        r = self.contador("--por-dia", "--desde", "28/11")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+
+    def test_desde_sem_por_dia_e_recusado(self):
+        self.tres_merges()
+        r = self.contador("--ref", "develop", "--desde", "2026-11-28", "--data", "2026-11-29")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("--desde pede --por-dia", r.stderr)
+
+    def test_data_ilegivel_do_commit_e_erro_com_o_sha(self):
+        self.tres_merges()
+        falso = self.dir / "falso"
+        falso.mkdir()
+        real = subprocess.run(["sh", "-c", "command -v git"], capture_output=True, text=True, check=True).stdout.strip()
+        # git falso: só o subcomando exato "log" (depois de -C <raiz>) mente na data; o resto vai ao git real
+        (falso / "git").write_text(f'#!/bin/sh\nif [ "$3" = log ]; then printf "abc1234def\\tontem\\tfeat: x (#9)\\n"; '
+                                   f'exit 0; fi\nexec {real} "$@"\n', encoding="utf-8")
+        (falso / "git").chmod(0o755)
+        self.env["PATH"] = f"{falso}{os.pathsep}{self.env.get('PATH', '')}"
+        r = self.contador("--por-dia", "--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("data ilegível no commit abc1234", r.stderr)
