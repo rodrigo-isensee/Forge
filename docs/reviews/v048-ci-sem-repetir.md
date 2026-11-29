@@ -3,46 +3,46 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ci-sem-repetir
-commit: 6d3fdc2a07b4e528970586a62b48ef06ac3a5325
+commit: 3c0992b518c983e0fbd7058b1f60a35f18b0ae13
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (E14.404, PR #1015, 1ª rodada, CI-SEM-REPETIR E14.373)
+# Review: v048 (E14.487, PR #1015, revalidação da volta 1, CI-SEM-REPETIR E14.373)
 
 ## Escopo lido
-- Diff `6cf0da50..6d3fdc2a` (4 commits e o merge da develop): `.github/workflows/ci.yml` (20 linhas de código, abaixo do teto H1), `tests/test_ci_workflow.py` (novo), `tests/mutantes/v048-ci-sem-repetir.json` (11 mutantes), `changelog.d/v048-ci-sem-repetir.md` e `docs/devops/ci-tempos.md` (o ANTES).
-- Pedido: um comportamento só, falha fechada em toda dúvida, nomes dos checks exigidos iguais e um passo de testes de docs que cubra o que o reaproveitamento deixaria de rodar.
+- Delta lido por `forge-check parecer delta docs/reviews/v048-ci-sem-repetir.md` (intervalo `6d3fdc2a..cfad452c`): `.github/workflows/ci.yml`, `scripts/ci-reaproveita.py` (novo, 38 linhas), `tests/test_ci_workflow.py`, `tests/mutantes/v048-ci-sem-repetir.json` e `-2.json` (27 mutantes), `docs/devops/ci-tempos.md` (DEPOIS), `docs/indice-forge.md`, `changelog.d/v048-ci-sem-repetir.md`. Código revisado em `3c0992b5`; `73af0ffc` e `cfad452c` só mudam `docs/devops/ci-tempos.md`.
+- Tamanho (H1): ci.yml +20 linhas líquidas e o script de 38, abaixo do teto; um comportamento só.
 
-## Checklist (regras de leitura)
-1. Escopo: um comportamento só; os nomes dos checks não mudam; nenhum teste sai. Mas a cobertura do passo de docs não fecha (A1) e a guarda de "mesma base" não confere nada (A2).
-2. Regras: o próprio ci.yml (linha 17) já tira do pulo por docs os modelos `_*` e `docs/security/{ameacas,aceites}/`; a exclusão nova pega `docs/security` e `docs/devops` inteiros e afrouxa essa regra (A1).
-3. Legibilidade: o passo cabe num bloco com comentário; o jq longo da linha 278 junta 4 filtros sem teste (A4).
-4. Falha fechada: `run` fora de `^[0-9]+$`, `verdes` diferente de 6, `ANTES` ausente ou fora do clone deixam `provada=false`; a cadeia (o run anterior também reaproveitado) só fica segura com a base conferida, e hoje não está (A2).
-7. Testes: o passo roda de verdade num repositório descartável (bom); o `gh` falso ignora a consulta (A4); o módulo novo deixa a suíte vermelha (A3).
-12. Falso de `gh`: mais frouxo que o script; responde o mesmo id para qualquer consulta, então os filtros `path`, `status`, `head_repository` e `base.sha` nunca são exercitados (A4).
+## Revalidação dos achados da 1ª rodada
+- A1 (exclusão larga): estreitada a pareceres `.md` direto nas 4 pastas, sem `_`, fora de subpastas, e não citados em tests/. Resolve `_modelo.md`, `ameacas/`, `aceites/` e `docs/pedidos`. Não resolve o caso que a própria A1 citava: test_decisor.py:207-210 lê `docs/security/release-0.47.15.md` e `heredoc-donos.md` montando o caminho por partes, e o `grep -rqF` do caminho inteiro não o acha (S1). Continua bloqueante.
+- A2 (base pelo estado atual do PR): resolvido. A base vem do artefato `base-<BASE_SHA>-<tentativa>` gravado pelo próprio run; conferi no run 46289138348 do `3c0992b5` o artefato `base-6cf0da50...-1`. A cadeia (run anterior também reaproveitado) fica consistente, porque cada elo exige a mesma base.
+- A3 (`sem_manutencao`): resolvido; `tests.test_ambiente_git.LeituraEstatica` passa.
+- A4 (gh falso frouxo): resolvido. O falso só responde a consulta exata e os filtros moram em `scripts/ci-reaproveita.py`, com status, path, repositório, último id, expirado, nome da base, conclusão e regex dos jobs exercitados e com mutante.
+
+## Checklist (regras de leitura, só o delta)
+1. Escopo: faz o que o pedido manda; checks exigidos com o mesmo nome; nenhum teste sai.
+3. Legibilidade: o script é pequeno, uma função por filtro, falha fechada com `except` comentado.
+4. Falha fechada: o laço sobre `git diff --name-only` parte de `so_parecer=true`, e um `git diff` que falha não entrega nenhuma linha. Aí o laço não roda e a prova passa (S2, A5). Hoje não há gatilho, porque o checkout usa `fetch-depth: 0` e o head é pai do merge; por isso fica como recomendado.
+7. Testes: o passo real roda num repositório descartável; os casos negativos cobrem cada classe de caminho e cada guarda do envio.
+11. Teste de ausência: o "não citado em tests/" é um teste de ausência por substring do caminho inteiro e não acha o caminho montado por partes (A1).
+12. Falso de `gh`: confere a consulta exata (nome do endpoint e `head_sha`), como o passo faz.
 
 ## Verificadores
-- ci: 6d3fdc2a07b4e528970586a62b48ef06ac3a5325 vermelho (run 46271401940, `suíte (python 3.12, parte 3/5)` em failure: `test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico` com `test_ci_workflow.py:49`)
-- Testes afetados, rodados aqui: `tests.test_ci_workflow` OK; `tests.test_ambiente_git.LeituraEstatica` FAIL, a mesma falha do CI (A3).
-- Mutantes: `bin/forge-mutante tests/mutantes/v048-ci-sem-repetir.json --base 6cf0da50 --processos 1`: M1 a M4 e M6 a M11 morreram; M5 equivalente declarado (o `git diff` seguinte falha com rc 128 sem o commit).
-- Segurança (docs/security/v048-ci-sem-repetir.md, reprovado no mesmo head) chegou aos mesmos dois defeitos de A1 e A2; cito sem refazer a parte dela.
+- ci: 3c0992b518c983e0fbd7058b1f60a35f18b0ae13 verde (run 46289138348 do ci.yml, suíte inteira: 5 partes de 5,7 a 16,1 min e o teto em success; `bateria (pareceres)` e catraca à parte). O head `cfad452c` (run 46292046920) também está verde, já com a suíte reaproveitada.
+- Testes afetados, rodados aqui: `python3 -m unittest tests.test_ci_workflow tests.test_ambiente_git.LeituraEstatica`: 19 testes, OK.
+- Mutantes: `bin/forge-mutante <spec> --base 6d3fdc2a --processos 1`, uma spec por vez (juntas, a ferramenta recusa os ids repetidos entre specs): os 14 da 1ª e os 13 da 2ª morreram. `--conferir --base 6d3fdc2a`: trechos no lugar. `--cobertura --base 6d3fdc2a`: aponta "não coberto: .github/workflows/ci.yml" (a ferramenta não lê as guardas do yml), e as guardas do yml têm mutante declarado e morto.
+- DEPOIS: medido de verdade. Conferi o run 46291091410 (`73af0ffc`, só ci-tempos.md): partes de 6 a 8 s, teto 22 s, run de 9,7 min (17:42:24 a 17:52:06), quase tudo fila. Bate com o doc.
 
 ## Achados
-- A1 (bloqueante) .github/workflows/ci.yml:277 · a exclusão tira docs/security e docs/devops inteiros, mas a suíte lê docs/security/_modelo.md (test_modelos_citados.py:47, test_achado_teto_doc.py:32) e pareceres reais (test_decisor.py:208), fora das 4 classes do passo novo: mudar esses arquivos pula o teste que quebraria (S1).
-- A2 (bloqueante) .github/workflows/ci.yml:278 · o filtro "mesma base" lê `.pull_requests[].base.sha` do run anterior, que a API dá do estado atual do PR, igual ao BASE_SHA deste envio; com a develop avançada, reaproveita a suíte de outro merge (S2, S3). Confira a base do run anterior de outro jeito ou rode a suíte.
-- A3 (bloqueante) tests/test_ci_workflow.py:49 · `self.env` não passa por `sem_manutencao` (tests/ambiente_git.py): `test_ambiente_git.LeituraEstatica` reprova e a parte 3/5 do CI do head fica vermelha (S4).
-- A4 (recomendado) tests/test_ci_workflow.py:17 · o `gh` falso devolve o mesmo id para qualquer consulta; os filtros jq da linha 278 (path, completed, head_repository, base.sha) e o regex dos jobs nunca são exercitados nem têm mutante; faça o falso aplicar o jq sobre um JSON de runs.
+- A1 (bloqueante) .github/workflows/ci.yml:281 · o "não citado em tests/" busca o caminho inteiro, mas test_decisor.py:207-210 lê docs/security/release-0.47.15.md e heredoc-donos.md por partes; mudar ou apagar um deles reaproveita a suíte sem rodar o teste que quebra (S1). Busque também pelo nome do arquivo.
+- A5 (recomendado) .github/workflows/ci.yml:282 · `so_parecer=true` antes do laço: se o `git diff` da substituição de processo falha, nenhuma linha entra e a prova passa com código mudado (S2); grave a lista com `|| so_parecer=false` antes do laço.
 
 ## Sondas
-- S1 · `git ls-files -- . ':(exclude)docs/reviews' ':(exclude)docs/qa' ':(exclude)docs/security' ':(exclude)docs/devops' ':(exclude)docs/pedidos' | grep -c '^docs/security/_modelo.md$'` · espera: 1 (o modelo lido pela suíte conta como código) · obtido: 0
-- S2 · `gh api .../actions/runs?branch=melhoria/v048-fechar-merge-commit` (PR #1014 já mesclado) · espera: `pull_requests` de cada run com a base da época · obtido: `pull_requests` vazio nos 4 runs (o campo é o estado atual do PR, não do run)
-- S3 · runs do PR #988 (02:44Z, 02:58Z, 03:01Z) e `gh pr view 988 --json baseRefOid` · espera: base de cada run independente do PR atual · obtido: os 3 com 9aace7c8, igual ao baseRefOid atual
-- S4 · `python3 -m unittest tests.test_ambiente_git.LeituraEstatica` no head 6d3fdc2a · espera: OK · obtido: FAIL `test_ci_workflow.py:49: self.env não é montado com sem_manutencao`
+- S1 · `grep -rqF -- docs/security/heredoc-donos.md tests/` (e release-0.47.15.md) e o regex do passo sobre o mesmo caminho · espera: rc 0 (citado: lido por test_decisor.py:208) · obtido: rc 1 nos dois e regex aceita: o envio só com esse arquivo reaproveita
+- S2 · `provada({"codigo.py": "a = 99\n"}, HEAD_SHA="f"*40)` no harness de tests/test_ci_workflow.py · espera: provada=false · obtido: provada=true (com HEAD_SHA certo: provada=false)
 
 ## Parecer
-Reprovado. A ideia e a forma (passo executado de verdade no teste, falha fechada nas guardas de evento, fork e contagem) estão certas, mas três defeitos provados impedem o merge:
-- A1: a árvore de código tem de incluir o que a suíte lê. Sugestão: excluir só os pareceres, com o mesmo recorte da linha 17 (fora `_*`, `docs/security/{ameacas,aceites}/`) e sem os arquivos citados em teste, ou rodar no passo novo também os módulos que leem `docs/security` e `docs/devops`. Bloqueia.
-- A2: a guarda de base não guarda. Sugestão: tirar a base do run anterior de algo gravado pelo próprio run (por exemplo, o `arvore` grava o BASE_SHA no resumo ou num artefato e o envio seguinte o compara), ou exigir que a develop não tenha andado desde o `created_at` do run anterior; na dúvida, `provada=false`. Bloqueia.
-- A3: montar o ambiente pelo `sem_manutencao` e rodar `tests.test_ambiente_git` antes do envio. Bloqueia.
-- A4 vira cartão depois do merge.
+Reprovado. A2, A3 e A4 estão resolvidos, o script novo é pequeno e testado, os 27 mutantes morrem e o DEPOIS foi medido de verdade. Falta só a A1, no caso que a 1ª rodada já citava:
+- A1: hoje o filtro procura em tests/ só o caminho inteiro. Sugestão: procurar também o nome do arquivo (`${f##*/}`) e falhar fechado em qualquer ocorrência, com um caso no teste que monte o caminho por partes (como test_decisor.py:208). Bloqueia.
+- A5: vira cartão depois do merge. Como custa uma linha, pode entrar nesta volta.
