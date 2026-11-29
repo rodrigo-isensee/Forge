@@ -131,6 +131,16 @@
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]
+  },
+  {
+   "id": "M28",
+   "guarda": "o git diff que falha deixa a prova falsa mesmo imprimindo um parecer",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$HEAD_SHA\") || so_parecer=false",
+   "para": "\"$HEAD_SHA\") || true",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_git_diff_que_imprime_um_parecer_e_sai_com_1_deixa_a_prova_falsa"
+   ]
   }
  ]
 }

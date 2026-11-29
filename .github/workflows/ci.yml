@@ -279,8 +279,7 @@ jobs:
             so_parecer=true
             lista=$(git diff --name-only --no-renames "$ANTES" "$HEAD_SHA") || so_parecer=false
             while IFS= read -r f; do
-              [ "$so_parecer" = true ] || break
-              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "$f" tests/ || grep -rqF -- "${f##*/}" tests/; then so_parecer=false; break; fi
+              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "${f##*/}" tests/; then so_parecer=false; break; fi
             done <<< "$lista"
           fi
           if [ "$so_parecer" = true ]; then

@@ -131,6 +131,14 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.setUp()
         self.assertEqual(self.provada({"codigo.py": "a = 99\n"}, HEAD_SHA="f" * 40), "provada=false")
 
+    def test_git_diff_que_imprime_um_parecer_e_sai_com_1_deixa_a_prova_falsa(self):
+        # a lista parcial que o git imprime antes de falhar não vale: só a saída de um diff completo prova "só parecer"
+        git_real = shutil.which("git")
+        (self.d / "bin" / "git").write_text(f'#!/bin/sh\n[ "$1" = diff ] && {{ echo docs/reviews/b.md; exit 1; }}\nexec {git_real} "$@"\n',
+                                            encoding="utf-8")
+        (self.d / "bin" / "git").chmod(0o755)
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
+
     def test_cada_guarda_do_envio_derruba_a_prova(self):
         for troca in ({"EVENTO": "push"}, {"BASE_REF": "homolog"}, {"ACAO": "opened"}, {"HEAD_REPO": "fork/r"}, {"ANTES": ""},
                       {"ANTES": "0" * 40}):

@@ -48,6 +48,7 @@
    "arquivo": ".github/workflows/ci.yml",
    "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && git cat-file -e \"$ANTES^{commit}\" 2>/dev/null; then",
    "para": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && true; then",
+   "equivalente": "sem o git cat-file, o git diff do commit ausente falha e a falha fechada (|| so_parecer=false) já deixa a prova falsa: mesmo resultado observável",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
    ]
@@ -74,9 +75,9 @@
   },
   {
    "id": "M8",
-   "guarda": "parecer citado em tests/ roda a suíte",
+   "guarda": "parecer citado em tests/ (pelo caminho ou só pelo nome) roda a suíte",
    "arquivo": ".github/workflows/ci.yml",
-   "de": " || grep -rqF -- \"$f\" tests/; then",
+   "de": " || grep -rqF -- \"${f##*/}\" tests/; then",
    "para": "; then",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
