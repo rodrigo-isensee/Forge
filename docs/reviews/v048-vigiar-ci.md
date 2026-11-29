@@ -24,7 +24,8 @@ E14.221 (tech-lead): [branch melhoria/v048-vigiar-ci] review delta da volta 1 do
 - Tamanho (H1): bin/forge-vigiar-ci com 93 linhas no total, um comportamento; dentro do teto.
 - Testes do item: `python3 -m unittest tests.test_vigiar_ci`, 17 testes, OK.
 - Mutantes: `bin/forge-mutante --processos 1` nas 3 specs, M1 a M25 morreram (M8, M13 a M15, M22, M24 e M25 por erro, o teste declarado erra sob o mutante e passa sem ele); `--cobertura --base a27039a7`, sem guarda descoberta.
-- ci: c759c2488f940e6e7f23ad915d564f22c7f0f9e7 verde (`gh pr checks 991`: 16 pass, 5 skipping, nenhum pendente nem falho).
+- CI do head lido em `gh pr checks 991`: 16 pass, 5 skipping, nenhum pendente nem falho.
+- ci: c759c2488f940e6e7f23ad915d564f22c7f0f9e7 verde
 
 ## Parecer
 Aprovado. Os três achados da 1ª rodada estão corrigidos, cada um com teste e mutante, e o CI do head está verde. A1 é recomendado (rótulo posto depois, mesmo SHA; o forge-fechar confere os checks de novo) e vira cartão depois do merge.
