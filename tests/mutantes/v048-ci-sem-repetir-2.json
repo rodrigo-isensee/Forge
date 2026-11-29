@@ -1,0 +1,136 @@
+{
+ "pedido": "v048",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "o envio grava a base que testou, com o sha no nome",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "name: base-${{ github.event.pull_request.base.sha }}",
+   "para": "name: base",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_envio_grava_a_base_que_testou"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "o reaproveitamento só vale sem prova já dada pelo script",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$provada\" != true ] && [ \"$EVENTO\" = pull_request ]",
+   "para": "[ \"$EVENTO\" = pull_request ]",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_prova_ja_dada_pelo_script_nao_consulta_o_envio_anterior"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "testes que leem docs rodam quando a suíte é reaproveitada",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'",
+   "para": "if: false",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "só run concluído vale",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "r.get(\"status\") == \"completed\"",
+   "para": "True",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "só o ci.yml vale",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "r.get(\"path\") == \".github/workflows/ci.yml\"",
+   "para": "True",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "só run do mesmo repositório vale",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": ".get(\"full_name\") == repo",
+   "para": ".get(\"full_name\") != \"\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "vale o run mais novo",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "max(ids, default=\"\")",
+   "para": "min(ids, default=\"\")",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_mais_novo_vale_e_a_resposta_estranha_nao"
+   ]
+  },
+  {
+   "id": "M8",
+   "guarda": "artefato expirado não vale",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "a.get(\"expired\") is False",
+   "para": "a.get(\"expired\") is not None",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M9",
+   "guarda": "a base é a deste envio",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "a.get(\"name\") == f\"base-{base}\"",
+   "para": "a.get(\"name\") != \"\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M10",
+   "guarda": "só job em success conta",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "j.get(\"conclusion\") == \"success\"",
+   "para": "j.get(\"conclusion\") != \"\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M11",
+   "guarda": "job repetido conta uma vez",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "len({j[\"name\"] for j in dados.get(\"jobs\", []) if j.get(\"conclusion\") == \"success\" and JOBS.match(j.get(\"name\", \"\"))})",
+   "para": "len([j[\"name\"] for j in dados.get(\"jobs\", []) if j.get(\"conclusion\") == \"success\" and JOBS.match(j.get(\"name\", \"\"))])",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M12",
+   "guarda": "só os jobs do 3.12 contam",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "3\\.12, parte",
+   "para": "3\\.1., parte",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M13",
+   "guarda": "o teto de pulados do 3.12 conta",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "pulados \\(python 3\\.12\\)",
+   "para": "pulados \\(python 3\\.1.\\)",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  }
+ ]
+}

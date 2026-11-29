@@ -1,7 +1,10 @@
-"""CI-SEM-REPETIR (v048 E14.373): o passo `arvore` do ci.yml reaproveita a suíte verde do envio anterior do PR só quando a árvore de
-código é a mesma. O `run` do passo é extraído do ci.yml e executado de verdade num repositório descartável, com um `gh` falso que
-responde o que a API responderia; árvore igual reaproveita, árvore diferente (ou qualquer guarda faltando) roda a suíte inteira."""
+"""CI-SEM-REPETIR (v048 E14.373): o passo `arvore` do ci.yml reaproveita a suíte verde do envio anterior do PR só quando todo caminho
+mudado é parecer, o run anterior gravou a base testada e tem as 6 partes verdes. O `run` do passo é extraído do ci.yml e executado de
+verdade num repositório descartável, com um `gh` falso que confere a consulta e devolve o JSON que a API devolveria (os filtros são de
+scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,12 +12,24 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 RAIZ = Path(__file__).resolve().parent.parent
 CI = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 NOME_DO_PASSO = "      - name: Árvore já provada na develop (SP4; sem prova, a suíte roda inteira)\n"
-GH_FALSO = '#!/bin/sh\necho "$2" >> "$FALSO_LOG"\ncase "$2" in\n  *"/jobs"*) echo "$FALSO_VERDES" ;;\n  *) echo "$FALSO_RUN" ;;\nesac\n'
+BASE = "b" * 40
+CI_YML = ".github/workflows/ci.yml"
+RUN = {"id": 4242, "path": CI_YML, "status": "completed", "head_repository": {"full_name": "o/r"}}
+ARTEFATOS = {"artifacts": [{"name": f"base-{BASE}", "expired": False}]}
+JOBS = [{"name": f"suíte (python 3.12, parte {n}/5)", "conclusion": "success"} for n in range(1, 6)] + [
+    {"name": "teto de pulados (python 3.12)", "conclusion": "success"}, {"name": "outro", "conclusion": "success"}]
+# o gh falso só responde a consulta exata (head do envio anterior, evento, run) e devolve o JSON que a API daria
+GH_FALSO = ('#!/bin/sh\necho "$2" >> "$FALSO_LOG"\ncase "$2" in\n'
+            '  "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100") cat "$FALSO_DIR/runs.json" ;;\n'
+            '  "repos/$REPO/actions/runs/4242/artifacts?per_page=100"|"repos/$REPO/actions/runs//artifacts?per_page=100") cat "$FALSO_DIR/artefatos.json" ;;\n'
+            '  "repos/$REPO/actions/runs/4242/jobs?per_page=100"|"repos/$REPO/actions/runs//jobs?per_page=100") cat "$FALSO_DIR/jobs.json" ;;\n'
+            '  *) echo "consulta inesperada: $2" >&2; exit 1 ;;\nesac\n')
 
 
 def run_do_passo():
@@ -28,7 +43,7 @@ def run_do_passo():
     return "\n".join(linhas) + "\n"
 
 
-class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
+class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
         self.addCleanup(self._t.cleanup)
@@ -37,13 +52,24 @@ class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
         (self.d / "bin").mkdir()
         (self.d / "bin" / "gh").write_text(GH_FALSO, encoding="utf-8")
         (self.d / "bin" / "gh").chmod(0o755)
-        self.env = {"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null",
-                    "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-        self.repo.mkdir()
+        self.env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        self.api(runs=[RUN], artefatos=ARTEFATOS, jobs=JOBS)
+        (self.repo / "scripts").mkdir(parents=True)
+        shutil.copy(RAIZ / "scripts" / "ci-reaproveita.py", self.repo / "scripts" / "ci-reaproveita.py")
         self.git("init", "-q", "-b", "x")
-        self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(1)\n", "codigo.py": "a = 1\n", "docs/reviews/a.md": "1\n"})
+        self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(1)\n", "codigo.py": "a = 1\n", "docs/reviews/a.md": "1\n",
+                       "tests/leitor.py": "LE = 'docs/reviews/citado.md'\n"})
         self.antes = self.commitar()
+
+    def api(self, runs=None, artefatos=None, jobs=None):
+        dados = {"runs": runs and {"workflow_runs": runs}, "artefatos": artefatos, "jobs": jobs and {"jobs": jobs}}
+        if runs == []:
+            dados["runs"] = {"workflow_runs": []}
+        for nome, valor in dados.items():
+            if valor is not None:
+                (self.d / f"{nome}.json").write_text(json.dumps(valor), encoding="utf-8")
 
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.repo, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
@@ -65,41 +91,78 @@ class ReaproveitaSoComArvoreDeCodigoIgual(unittest.TestCase):
         saida, resumo = self.d / "saida", self.d / "resumo"
         saida.write_text("", encoding="utf-8")
         env = {**self.env, "GITHUB_OUTPUT": str(saida), "GITHUB_STEP_SUMMARY": str(resumo), "REPO": "o/r", "EVENTO": "pull_request",
-               "BASE_REF": "develop", "HEAD_REPO": "o/r", "HEAD_SHA": cabeca, "BASE_SHA": "b" * 40, "ANTES": self.antes,
-               "ACAO": "synchronize", "FALSO_RUN": "4242", "FALSO_VERDES": "6", "FALSO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x"}
+               "BASE_REF": "develop", "HEAD_REPO": "o/r", "HEAD_SHA": cabeca, "BASE_SHA": BASE, "ANTES": self.antes,
+               "ACAO": "synchronize", "FALSO_DIR": str(self.d), "FALSO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x"}
         env.update(troca)
         r = subprocess.run(["bash", "-c", run_do_passo()], cwd=self.repo, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return saida.read_text(encoding="utf-8").strip()
 
-    def test_so_parecer_descricao_e_pedido_reaproveitam(self):
-        for alterado in ({"docs/reviews/b.md": "2\n"}, {"docs/qa/q.md": "2\n"}, {"docs/security/s.md": "2\n"},
-                         {"docs/devops/d.md": "2\n"}, {"docs/pedidos/v.md": "2\n"}):
-            with self.subTest(alterado=list(alterado)):
+    def varios(self, esperado, casos, **troca):
+        for mudar in casos:
+            with self.subTest(mudar=list(mudar)):
                 self.setUp()
-                self.assertEqual(self.provada(alterado), "provada=true")
+                self.assertEqual(self.provada(mudar, **troca), esperado)
 
-    def test_arvore_de_codigo_diferente_roda_a_suite_inteira(self):
-        for alterado in ({"codigo.py": "a = 2\n"}, {"docs/outro.md": "x\n"}, {".github/workflows/ci.yml": "x\n"},
-                         {"docs/reviews/_modelo.md": "m\n", "tests/t.py": "x\n"}, {"docs/pedidos/v.md": "2\n", "docs/roteiro.md": "y\n"}):
-            with self.subTest(alterado=list(alterado)):
-                self.setUp()
-                self.assertEqual(self.provada(alterado), "provada=false")
+    def test_so_parecer_de_classe_reaproveita_e_a_consulta_confere(self):
+        self.varios("provada=true", ({"docs/reviews/b.md": "2\n"}, {"docs/qa/q.md": "2\n"}, {"docs/security/s.md": "2\n"},
+                                     {"docs/devops/d.md": "2\n", "docs/qa/q.md": "2\n"}))
+        consultas = (self.d / "gh.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([c.split("?")[0] for c in consultas], ["repos/o/r/actions/runs", "repos/o/r/actions/runs/4242/artifacts",
+                                                                "repos/o/r/actions/runs/4242/jobs"])
+        self.assertIn("head_sha=" + self.antes, consultas[0])
 
-    def test_cada_guarda_derruba_a_prova(self):
-        so_parecer = {"docs/reviews/b.md": "2\n"}
+    def test_qualquer_outro_caminho_roda_a_suite_inteira(self):
+        # código, parecer de modelo (_), ameaças, aceite, arquivo que não é .md, parecer citado em teste, pedido e docs fora das classes
+        self.varios("provada=false", ({"codigo.py": "a = 2\n"}, {"docs/outro.md": "x\n"}, {CI_YML: "x\n"},
+                                      {"docs/security/_modelo.md": "m\n"}, {"docs/reviews/_modelo.md": "m\n"},
+                                      {"docs/security/ameacas/x.md": "m\n"}, {"docs/security/aceites/x.md": "m\n"},
+                                      {"docs/devops/pp1-pre-push.patch": "m\n"}, {"docs/reviews/citado.md": "m\n"},
+                                      {"docs/reviews/sub/x.md": "m\n"}, {"docs/pedidos/v.md": "2\n"},
+                                      {"docs/reviews/b.md": "2\n", "tests/t.py": "x\n"}, {"docs/reviews/b.md": "2\n", "docs/roteiro.md": "y\n"}))
+
+    def test_cada_guarda_do_envio_derruba_a_prova(self):
         for troca in ({"EVENTO": "push"}, {"BASE_REF": "homolog"}, {"ACAO": "opened"}, {"HEAD_REPO": "fork/r"}, {"ANTES": ""},
-                      {"ANTES": "0" * 40}, {"FALSO_RUN": ""}, {"FALSO_RUN": "4242; true"}, {"FALSO_VERDES": "5"}, {"FALSO_VERDES": "0"},
-                      {"FALSO_VERDES": "7"}):
+                      {"ANTES": "0" * 40}):
             with self.subTest(troca=troca):
                 self.setUp()
-                self.assertEqual(self.provada(so_parecer, **troca), "provada=false")
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}, **troca), "provada=false")
+
+    def test_o_run_anterior_precisa_servir(self):
+        outro = {**RUN, "id": 4243}
+        ruins = ({"runs": [{**RUN, "status": "in_progress"}]}, {"runs": [{**RUN, "path": ".github/workflows/x.yml"}]},
+                 {"runs": [{**RUN, "head_repository": {"full_name": "fork/r"}}]}, {"runs": []}, {"runs": [RUN, outro]},
+                 {"artefatos": {"artifacts": []}}, {"artefatos": {"artifacts": [{"name": "base-" + "c" * 40, "expired": False}]}},
+                 {"artefatos": {"artifacts": [{"name": f"base-{BASE}", "expired": True}]}},
+                 {"jobs": JOBS[1:]}, {"jobs": JOBS[:5]}, {"jobs": JOBS[:5] + [{**JOBS[5], "conclusion": "failure"}]},
+                 {"jobs": [JOBS[0]] * 6}, {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS]},
+                 {"jobs": [{**j, "name": j["name"].replace("3.12", "3.14")} for j in JOBS[:5]] + JOBS[5:]},
+                 {"jobs": JOBS[:5] + [{**JOBS[5], "name": JOBS[5]["name"].replace("3.12", "3.14")}]})
+        for troca in ruins:
+            with self.subTest(troca=list(troca)):
+                self.setUp()
+                self.api(**troca)
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
+
+    def test_o_run_mais_novo_vale_e_a_resposta_estranha_nao(self):
+        self.api(runs=[{**RUN, "id": 7}, RUN])  # o fake só atende o 4242: ele é o último
+        self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=true")
+        for lixo in ("não é json", "[]", '{"workflow_runs": null}'):
+            with self.subTest(lixo=lixo):
+                self.setUp()
+                (self.d / "runs.json").write_text(lixo, encoding="utf-8")
+                self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=false")
 
     def test_prova_ja_dada_pelo_script_nao_consulta_o_envio_anterior(self):
         self.escrever({"scripts/arvore-testada.py": "import sys\nsys.exit(0)\n"})
         self.antes = self.commitar()
         self.assertEqual(self.provada({"docs/reviews/b.md": "2\n"}), "provada=true")
         self.assertFalse((self.d / "gh.log").exists())  # a API nem foi chamada
+
+    def test_o_envio_grava_a_base_que_testou(self):
+        passo = CI.split("      - name: Grava a base testada", 1)[1].split("\n  partes-doze:", 1)[0]
+        self.assertIn("name: base-${{ github.event.pull_request.base.sha }}", passo)
+        self.assertIn("if: github.event_name == 'pull_request'", passo)
 
     def test_pulados_roda_os_testes_que_leem_docs_quando_a_suite_e_reaproveitada(self):
         pulados = CI.split("  pulados-doze:\n", 1)[1].split("\n  bateria-python-tres-quatorze:", 1)[0]

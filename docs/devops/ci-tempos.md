@@ -14,9 +14,11 @@ Duração do run = `updatedAt - startedAt` (inclui a espera dos jobs na fila den
 
 ## Mudança
 O passo `arvore` do ci.yml passa a dar `provada=true` também quando o envio de PR (base develop, mesmo repositório, evento
-`synchronize`) tem a árvore de código idêntica à do head anterior (`git diff --quiet ANTES HEAD` fora de docs/reviews, qa, security,
-devops e pedidos) e o run anterior do ci.yml (concluído, mesma base) tem as 5 partes e o teto de pulados em success. As partes e o
-teto pulam os passos; o job de pulados roda os testes que leem docs. Check exigido (`bateria`), catraca e pareceres seguem iguais.
+`synchronize`) só muda, desde o head anterior, pareceres `.md` de docs/reviews, qa, security ou devops (nome sem `_` no início, fora de
+`ameacas/` e `aceites/`, e que nenhum arquivo de tests/ cita pelo caminho) e o run anterior do ci.yml (concluído) tem as 5 partes e o
+teto de pulados em success e gravou o artefato `base-<BASE_SHA>` igual ao deste envio (a base vem do artefato que o próprio run gravou,
+não de `pull_requests[].base.sha`, que a API dá do estado atual do PR). Os filtros da API estão em scripts/ci-reaproveita.py. As partes
+e o teto pulam os passos; o job de pulados roda os testes que leem docs. Check exigido (`bateria`), catraca e pareceres seguem iguais.
 Rótulo e descrição do PR já não disparam o ci.yml (só a catraca). Falha fechada: qualquer dúvida roda a suíte inteira.
 
 ## DEPOIS

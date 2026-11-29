@@ -269,20 +269,41 @@ jobs:
         run: |
           provada=false
           if python3 scripts/arvore-testada.py --python 3.12; then provada=true; fi
-          # CI-SEM-REPETIR (v048 E14.373): envio de PR (base develop, mesmo repositório) cuja árvore de código (tudo fora de docs/reviews,
-          # docs/qa, docs/security, docs/devops e docs/pedidos) é igual à do head anterior, e cujo run anterior (concluído, mesma base)
-          # tem as 5 partes e o teto de pulados em success, não roda a suíte de novo. Falha fechada: qualquer dúvida deixa provada=false.
+          # CI-SEM-REPETIR (v048 E14.373): envio de PR (base develop, mesmo repositório) em que todo caminho mudado desde o head anterior é
+          # parecer .md de docs/reviews, qa, security ou devops (sem _ no início, fora de ameacas/ e aceites/, nem citado em tests/), e cujo
+          # run anterior (concluído) gravou o artefato base-<BASE_SHA> e tem as 5 partes e o teto de pulados em success, não roda a suíte
+          # de novo. Falha fechada: qualquer dúvida deixa provada=false.
+          so_parecer=false
           if [ "$provada" != true ] && [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ] && [ "$ACAO" = synchronize ] \
-            && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$ANTES" ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null \
-            && git diff --quiet "$ANTES" "$HEAD_SHA" -- . ':(exclude)docs/reviews' ':(exclude)docs/qa' ':(exclude)docs/security' ':(exclude)docs/devops' ':(exclude)docs/pedidos'; then
-            run=$(gh api "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .head_repository.full_name == env.REPO and ([.pull_requests[].base.sha] | index(env.BASE_SHA)))] | sort_by(.id) | last | .id // empty' 2>/dev/null || true)
+            && [ "$HEAD_REPO" = "$REPO" ] && [ -n "$ANTES" ] && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+            so_parecer=true
+            while IFS= read -r f; do
+              if ! [[ "$f" =~ ^docs/(reviews|qa|security|devops)/[^_/][^/]*\.md$ ]] || grep -rqF -- "$f" tests/; then so_parecer=false; break; fi
+            done < <(git diff --name-only --no-renames "$ANTES" "$HEAD_SHA")
+          fi
+          if [ "$so_parecer" = true ]; then
+            run=$(gh api "repos/$REPO/actions/runs?head_sha=$ANTES&event=pull_request&per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py run "$REPO" || true)
             if [[ "$run" =~ ^[0-9]+$ ]]; then
-              verdes=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "success" and (.name | test("^suíte \\(python 3\\.12, parte [1-5]/5\\)$|^teto de pulados \\(python 3\\.12\\)$"))) | .name] | unique | length' 2>/dev/null || echo 0)
-              if [ "$verdes" = 6 ]; then provada=true; echo "código igual ao de $ANTES, suíte verde no run $run: a suíte não roda de novo" >> "$GITHUB_STEP_SUMMARY"; fi
+              base=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py base "$BASE_SHA" || true)
+              verdes=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" 2>/dev/null | python3 scripts/ci-reaproveita.py verdes || echo 0)
+              if [ "$base" = 1 ] && [ "$verdes" = 6 ]; then provada=true; echo "só parecer desde $ANTES, suíte verde no run $run sobre a mesma base: a suíte não roda de novo" >> "$GITHUB_STEP_SUMMARY"; fi
             fi
           fi
           echo "provada=$provada" >> "$GITHUB_OUTPUT"
           echo "árvore provada na develop (3.12): $provada" >> "$GITHUB_STEP_SUMMARY"
+      - name: Base deste envio, para o reaproveitamento do próximo (CI-SEM-REPETIR)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: mkdir -p "$RUNNER_TEMP/base" && echo "$BASE_SHA" > "$RUNNER_TEMP/base/base"
+      - name: Grava a base testada (artefato base-sha)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: base-${{ github.event.pull_request.base.sha }}
+          path: ${{ runner.temp }}/base/base
+          overwrite: true
+          retention-days: 7
 
   partes-doze:
     name: suíte (python 3.12, parte ${{ matrix.parte }}/5)
