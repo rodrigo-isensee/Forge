@@ -1,0 +1,67 @@
+{
+  "pedido": "v048-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M13",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1, A1 da segurança): os drivers de merge da config são zerados",
+      "arquivo": "bin/forge-check",
+      "de": "|merge[.].*[.]driver)$\"",
+      "para": ")$\"",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita",
+        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_no_hook_parecer"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1): o driver de merge zerado vale `false`, não vazio (conflito, falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "rf\"\\1{GIT_FALHA}\\0\"",
+      "para": "rf\"\\1{GIT_VAZIO}\\0\"",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1): o valor do driver zerado sai com erro",
+      "arquivo": "bin/forge-check",
+      "de": "GIT_VALORES = {GIT_VAZIO: \"\", GIT_FALHA: \"false\"}",
+      "para": "GIT_VALORES = {GIT_VAZIO: \"\", GIT_FALHA: \"\"}",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_s1_driver_de_merge_nao_roda_e_o_merge_simulado_conflita"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1, A4 da segurança): a assinatura não é conferida",
+      "arquivo": "bin/forge-check",
+      "de": ", \"-c\", \"log.showSignature=false\")",
+      "para": ")",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_programa_da_assinatura_nao_roda_no_log_nem_no_show"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1, A5 da segurança): fora de GIT_REDE, sem transporte",
+      "arquivo": "bin/forge-check",
+      "de": "| ({} if rede else GIT_SEM_TRANSPORTE)",
+      "para": "| ({} if True else GIT_SEM_TRANSPORTE)",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_clone_parcial_nao_busca_o_objeto_ausente"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "SEG-GIT-NEUTRO-UNICO (volta 1): os comandos de GIT_REDE seguem com transporte",
+      "arquivo": "bin/forge-check",
+      "de": "| ({} if rede else GIT_SEM_TRANSPORTE)",
+      "para": "| (GIT_SEM_TRANSPORTE if rede else GIT_SEM_TRANSPORTE)",
+      "testes": [
+        "tests.test_git_neutro.GitNeutro.test_comando_de_rede_segue_com_transporte"
+      ]
+    }
+  ]
+}

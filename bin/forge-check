@@ -598,9 +598,17 @@ GIT_CONFIG_DO_AMBIENTE = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_[0-9]+|
 # SEG-GIT-NEUTRO-UNICO (G1): o hook roda fora do sandbox na pasta do `-C` do agente; a config dela não executa nada. A receita de
 # `hooks/salvar.py` (GIT_SEGURO) sem o `--literal-pathspecs`, mais os filtros (clean, smudge, process) de qualquer `.gitattributes`
 # ou `info/attributes` (o `--attr-source` não cobre o `info/attributes`) zerados pelo nome, por `--config-env` (nome com `=` passa).
-GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
-GIT_FILTRO = r"^filter[.].*[.](clean|smudge|process|required)$"  # ERE do `git config --get-regexp`: o git filtra, sem laço aqui
+# Volta 1 (segurança A1, A4, A5): os drivers de merge (`merge.<d>.driver`, que o `merge-tree` roda) valem `false`, nunca vazio
+# (o `sh -c ""` sai 0 e o merge simulado sairia limpo; o `false` cai no conflito: falha fechada); a assinatura não é conferida
+# (`log.showSignature` roda o `gpg.program` da pasta no `log` e no `show`); fora de `GIT_REDE`, nenhum transporte: a lista de
+# permissão vazia do ambiente vence toda chave `protocol.*` da pasta (S10 de hooks/conformidade.py, `SEM_PROTOCOLO`) e fecha a
+# busca preguiçosa do clone parcial, que rodaria o `remote.<n>.uploadpack`; o `GIT_NO_LAZY_FETCH` a fecha também no git 2.44+.
+GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false")
+GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
 GIT_VAZIO = "FORGE_GIT_VAZIO"
+GIT_FALHA = "FORGE_GIT_FALHA"
+GIT_VALORES = {GIT_VAZIO: "", GIT_FALHA: "false"}
+GIT_SEM_TRANSPORTE = {"GIT_ALLOW_PROTOCOL": "none", "GIT_NO_LAZY_FETCH": "1"}
 # Subcomandos (no 1.º argumento) que não passam conteúdo pelos filtros: pulam a leitura da config, que dobraria os processos
 # dos hooks (teto do corpus). Opção global antes do subcomando, ou subcomando fora da lista, lê (na dúvida, zera).
 GIT_SEM_FILTRO = {"rev-parse", "rev-list", "merge-base", "cat-file", "show", "branch", "log", "ls-tree", "for-each-ref", "grep",
@@ -611,26 +619,30 @@ GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no
 
 def git_sem_filtros(raiz, env, chave_do_cache):
     """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro da config vista em `raiz` (vazio: sem filtro, nem
-    obrigatório), ou None se a leitura falhar (o código 1 é "nenhuma chave"; outro, o git do comando falharia igual: na
-    dúvida, não roda)."""
-    r = subprocess.run(["git", "-C", raiz, *GIT_NEUTRO, "config", "-z", "--get-regexp", GIT_FILTRO], capture_output=True,
-                       text=True, errors="surrogateescape", env=env, timeout=GIT_TIMEOUT_S, stdin=subprocess.DEVNULL)
+    obrigatório) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
+    1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). Sem laço em Python, só duas trocas
+    do `re` sobre os nomes (`chave\\0` cada um): o custo do corpus não muda com as chaves da máquina (o `filter.lfs.*` da
+    config do sistema do runner do CI somava 12 passos por leitura, A2 e A3 do #996)."""
+    r = subprocess.run(["git", "-C", raiz, *GIT_NEUTRO, "config", "-z", "--name-only", "--get-regexp", GIT_FILTRO],
+                       capture_output=True, text=True, errors="surrogateescape", env=env, timeout=GIT_TIMEOUT_S,
+                       stdin=subprocess.DEVNULL)
     if r.returncode > 1:
         return None
-    lidos = [f"--config-env={item.partition(chr(10))[0]}={GIT_VAZIO}" for item in r.stdout.split("\0") if item]  # chave\nvalor
+    zerados = re.sub(r"([^\0]+)\0", rf"--config-env=\1={GIT_VAZIO}\0", r.stdout)
+    lidos = re.sub(rf"(--config-env=merge[.][^\0]*=){GIT_VAZIO}\0", rf"\1{GIT_FALHA}\0", zerados).split("\0")[:-1]
     GIT_FILTROS_LIDOS[chave_do_cache] = lidos
     return lidos
 
 
 def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     """Único ponto que roda git (aqui e nos hooks): sem as variáveis GIT_* herdadas (nos comandos de `GIT_REDE`, menos
-    as de `GIT_CONFIG_DO_AMBIENTE`; `ambiente` entra depois do filtro, só nessa chamada), com `GIT_NEUTRO` e os filtros zerados
+    as de `GIT_CONFIG_DO_AMBIENTE`; fora deles, com `GIT_SEM_TRANSPORTE`; `ambiente` entra depois, só nessa chamada), com `GIT_NEUTRO` e os filtros zerados
     (`git_sem_filtros`; falha na leitura: 128 sem rodar) e com limite de tempo
     (subprocess.TimeoutExpired sobe; nos hooks vira erro interno: libera, ou bloqueia se o comando tem marcador crítico, ADR 0009, seção 7). Devolve (código, stdout); com `bruto`, o stdout sai em bytes e sem `strip`.
     `entrada`: o stdin do git (bytes com `bruto`), como o `cat-file --batch` de `textos_da_arvore`."""
     rede = bool(args) and args[0] in GIT_REDE
-    env = {k: v for k, v in os.environ.items()
-           if not k.startswith("GIT_") or (rede and GIT_CONFIG_DO_AMBIENTE.fullmatch(k))} | (ambiente or {}) | {GIT_VAZIO: ""}
+    env = ({k: v for k, v in os.environ.items() if not k.startswith("GIT_") or (rede and GIT_CONFIG_DO_AMBIENTE.fullmatch(k))}
+           | ({} if rede else GIT_SEM_TRANSPORTE) | (ambiente or {}) | GIT_VALORES)
     chave = None if args and args[0] in GIT_SEM_FILTRO else (raiz, ambiente and tuple(ambiente.items()))  # sem chamada: teto do corpus
     sem_filtros = ([] if chave is None else GIT_FILTROS_LIDOS[chave] if chave in GIT_FILTROS_LIDOS
                    else git_sem_filtros(raiz, env, chave))

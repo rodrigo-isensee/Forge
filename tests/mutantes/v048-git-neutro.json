@@ -48,8 +48,8 @@
       "id": "M5",
       "guarda": "SEG-GIT-NEUTRO-UNICO: cada chave de filtro lida é zerada",
       "arquivo": "bin/forge-check",
-      "de": "for item in r.stdout.split(\"\\0\") if item]",
-      "para": "for item in r.stdout.split(\"\\0\") if False]",
+      "de": ".split(\"\\0\")[:-1]",
+      "para": ".split(\"\\0\")[:0]",
       "testes": [
         "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
       ]
@@ -58,8 +58,8 @@
       "id": "M6",
       "guarda": "SEG-GIT-NEUTRO-UNICO: o smudge também é zerado",
       "arquivo": "bin/forge-check",
-      "de": "GIT_FILTRO = r\"^filter[.].*[.](clean|smudge|process|required)$\"",
-      "para": "GIT_FILTRO = r\"^filter[.].*[.](clean|process|required)$\"",
+      "de": "GIT_FILTRO = r\"^(filter[.].*[.](clean|smudge|process|required)|",
+      "para": "GIT_FILTRO = r\"^(filter[.].*[.](clean|process|required)|",
       "testes": [
         "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
       ]
@@ -68,8 +68,8 @@
       "id": "M7",
       "guarda": "SEG-GIT-NEUTRO-UNICO: o nome do filtro com `=` passa pelo --config-env",
       "arquivo": "bin/forge-check",
-      "de": "    lidos = [f\"--config-env={item.partition(chr(10))[0]}={GIT_VAZIO}\"",
-      "para": "    lidos = [f\"-c{item.partition(chr(10))[0]}=\"",
+      "de": "rf\"--config-env=\\1={GIT_VAZIO}\\0\"",
+      "para": "rf\"-c\\1=\\0\"",
       "testes": [
         "tests.test_git_neutro.GitNeutro.test_filtros_do_info_attributes_e_do_gitattributes_nao_rodam"
       ]
