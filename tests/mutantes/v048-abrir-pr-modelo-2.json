@@ -41,6 +41,26 @@
       "testes": [
         "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_corpo_o_rascunho_sai_com_o_modelo_preenchido"
       ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a falha de leitura cita o arquivo de --secoes quando não há --corpo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "{a.corpo or a.secoes}",
+      "para": "{a.corpo}",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_sem_modelo_ou_sem_arquivo_de_secoes_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a lista do que falta traz só as seções exigidas não dadas",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if t not in dadas]",
+      "para": "if t in dadas]",
+      "testes": [
+        "tests.test_forge_abrir_pr.CorpoPeloModelo.test_secao_que_falta_sai_1_com_a_lista_sem_gh"
+      ]
     }
   ]
 }
