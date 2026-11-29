@@ -41,6 +41,46 @@
       "testes": [
         "tests.test_pesado_livre.Livre.test_sem_medida_com_vez_viva_espera"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "O7: nproc nao informado usa agentes.nucleos (FORGE_NPROC)",
+      "arquivo": "hooks/pesado.py",
+      "de": "nproc is None else nproc",
+      "para": "False else nproc",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_nproc_omitido_usa_o_nucleos_do_ambiente"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "O7: sem carga com vez viva espera (condicao carga is None)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if carga is None or memoria is None",
+      "para": "    if False or memoria is None",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_sem_medida_com_vez_viva_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "O7: sem memoria com vez viva espera (condicao memoria is None)",
+      "arquivo": "hooks/pesado.py",
+      "de": "carga is None or memoria is None or not nproc",
+      "para": "carga is None or False or not nproc",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_sem_medida_com_vez_viva_espera"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "O7: nproc zero ou ausente com vez viva espera (condicao not nproc)",
+      "arquivo": "hooks/pesado.py",
+      "de": "memoria is None or not nproc:",
+      "para": "memoria is None or False:",
+      "testes": [
+        "tests.test_pesado_livre.Livre.test_sem_medida_com_vez_viva_espera"
+      ]
     }
   ]
 }

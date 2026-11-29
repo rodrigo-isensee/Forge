@@ -1,8 +1,10 @@
 """O7-SEMAFORO-PESADO (PR1): `pesado.livre` admite pela carga e pela memória, ou quando não há vez viva."""
+import os
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -51,6 +53,13 @@ class Livre(unittest.TestCase):
         self.assertFalse(pesado.livre(self.proc(None, 18.0), vivas=1, nproc=12))
         self.assertFalse(pesado.livre(self.proc(1.0, None), vivas=1, nproc=12))
         self.assertFalse(pesado.livre(self.proc(1.0, 18.0), vivas=1, nproc=0))
+
+    def test_nproc_omitido_usa_o_nucleos_do_ambiente(self):
+        proc = self.proc(10.0, 18.0)
+        with mock.patch.dict(os.environ, {"FORGE_NPROC": "16"}):
+            self.assertTrue(pesado.livre(proc, vivas=1))  # 10/16 < 0.75
+        with mock.patch.dict(os.environ, {"FORGE_NPROC": "12"}):
+            self.assertFalse(pesado.livre(proc, vivas=1))  # 10/12 >= 0.75
 
 
 if __name__ == "__main__":
