@@ -1,0 +1,77 @@
+{
+  "pedido": "v048-f5-tamanho-hook",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M23",
+      "guarda": "F5: a curta sem valor não engole o resto do grupo",
+      "arquivo": "hooks/parecer.py",
+      "de": "                if curta not in CREATE_COM_VALOR:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_ultima_ocorrencia_e_repetidas"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "F5: o valor colado à curta (-Bdevelop, -B=develop) vem antes da palavra seguinte",
+      "arquivo": "hooks/parecer.py",
+      "de": "                if a[k + 1:]:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_ultima_ocorrencia_e_repetidas",
+        "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "F5: só as opções lidas entram na leitura",
+      "arquivo": "hooks/parecer.py",
+      "de": "            if chave:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_ultima_ocorrencia_e_repetidas"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "F5: a opção longa é lida como longa",
+      "arquivo": "hooks/parecer.py",
+      "de": "        if a.startswith(\"--\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_ultima_ocorrencia_e_repetidas"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "F5: a branch atual é a marcada pelo for-each-ref",
+      "arquivo": "hooks/parecer.py",
+      "de": "for marca, ref in pares if marca == \"*\"), \"\")",
+      "para": "for marca, ref in pares if True), \"\")",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "F5: o corte longo se corta no espaço que sobra; o comando e a exceção ficam inteiros (A2 do review)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(prs if len(prs) <= folga else",
+      "para": "(prs if True else",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.RecusaCurta.test_cabe_com_o_comando_e_a_excecao"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "F5: sem corte (o cálculo falhou), a recusa sai sem ele",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "enumerate((corte or [])[:2], 1))",
+      "para": "enumerate(corte[:2], 1))",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.RecusaCurta.test_cabe_com_o_comando_e_a_excecao"
+      ]
+    }
+  ]
+}

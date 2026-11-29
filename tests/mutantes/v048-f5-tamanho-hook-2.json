@@ -14,7 +14,7 @@
     },
     {
       "id": "M10",
-      "guarda": "o que nao e arquivo comum nao e lido",
+      "guarda": "F5: o FIFO (com escritor e a exceção escrita) não é lido: só o arquivo comum (A4 do review, E14.576)",
       "arquivo": "hooks/parecer.py",
       "de": "TETO_DO_CORPO + 1) if comum else b\"\"",
       "para": "TETO_DO_CORPO + 1) if True else b\"\"",
@@ -24,30 +24,30 @@
     },
     {
       "id": "M11",
-      "guarda": "sem --head, o head e o HEAD",
+      "guarda": "F5: sem --head, o head é a branch atual (e o origin dela, A5 do review)",
       "arquivo": "hooks/parecer.py",
-      "de": "    alvo = head or \"HEAD\"",
-      "para": "    alvo = head",
+      "de": "    nome = nome_da_branch(head) if head else atual",
+      "para": "    nome = nome_da_branch(head) if head else \"\"",
       "testes": [
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]
     },
     {
       "id": "M12",
-      "guarda": "a base e a develop que existe localmente",
+      "guarda": "F5: a develop só vale se existe (origin ou local)",
       "arquivo": "hooks/parecer.py",
-      "de": "(\"origin/develop\", \"develop\") if existe(raiz, r)), None)",
-      "para": "(\"origin/develop\", \"develop\") if True), None)",
+      "de": "\"refs/heads/develop\")) if ref in refs),",
+      "para": "\"refs/heads/develop\")) if True),",
       "testes": [
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]
     },
     {
       "id": "M13",
-      "guarda": "o head e a ref que existe localmente",
+      "guarda": "F5: o head só vale se existe; o origin/<head> vem antes do local (A5 do review)",
       "arquivo": "hooks/parecer.py",
-      "de": "nome_da_branch(alvo)}\") if existe(raiz, r)), None)",
-      "para": "nome_da_branch(alvo)}\") if True), None)",
+      "de": "(nome, f\"refs/heads/{nome}\")) if ref in refs),",
+      "para": "(nome, f\"refs/heads/{nome}\")) if True),",
       "testes": [
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]

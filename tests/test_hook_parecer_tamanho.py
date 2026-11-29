@@ -19,6 +19,7 @@ from test_hooks import FIXTURES, Fixture  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
+import _comum  # noqa: E402
 import parecer  # noqa: E402
 
 MOTIVO = "teto: excedido, 151 linhas, cortar mais deixa a suíte vermelha\n"
@@ -49,6 +50,27 @@ class TamanhoNaAbertura(unittest.TestCase):
         self.assertEqual(saida.exception.code, 2)
         self.assertIn("develop não existe localmente", erro.getvalue())
 
+    def test_git_que_nao_le_o_diff_recusa(self):
+        """Falha fechada (E14.576): a develop e o head existem, mas sem base comum (branch órfã) o `git diff a...b` falha e recusa."""
+        raiz = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, raiz)
+        autor = ("-c", "user.email=t@example.com", "-c", "user.name=T")
+        git("init", "-q", "-b", "develop", cwd=raiz)
+        git(*autor, "commit", "-q", "--allow-empty", "-m", "base", cwd=raiz)
+        git("switch", "-q", "--orphan", "feature/x", cwd=raiz)
+        git(*autor, "commit", "-q", "--allow-empty", "-m", "órfã", cwd=raiz)
+        erro = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(erro):
+                parecer.tamanho_na_abertura(raiz, raiz, "develop", None, None)
+            resultado = "liberou"
+        except SystemExit as saida:
+            resultado = saida.code
+        except Exception as falha:  # noqa: BLE001 - o mutante que tira a guarda quebra adiante; a afirmação o mostra
+            resultado = repr(falha)
+        self.assertEqual(resultado, 2)
+        self.assertIn("o git não leu o diff develop...feature/x", erro.getvalue())
+
 
 class CorpoDoArquivo(unittest.TestCase):
     """`corpo_do_arquivo` direto: o teto de 64 KiB e o arquivo que não é comum."""
@@ -69,9 +91,18 @@ class CorpoDoArquivo(unittest.TestCase):
     def test_pasta_e_fifo_nao_liberam(self):
         os.mkdir(Path(self.raiz, "pasta"))
         self.assertEqual(parecer.corpo_do_arquivo(self.raiz, self.raiz, "pasta"), "")
-        if hasattr(os, "mkfifo"):
-            os.mkfifo(Path(self.raiz, "fifo"))
-            self.assertEqual(parecer.corpo_do_arquivo(self.raiz, self.raiz, "fifo"), "", "o FIFO não trava nem libera")
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("sem FIFO nesta plataforma")
+        fifo = Path(self.raiz, "fifo")
+        os.mkfifo(fifo)
+        # A4 do review (E14.576): o FIFO com escritor aberto e a exceção escrita nele; ler o FIFO devolveria o MOTIVO
+        leitor = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+        self.addCleanup(os.close, leitor)
+        escritor = os.open(fifo, os.O_WRONLY)
+        self.addCleanup(os.close, escritor)
+        os.write(escritor, MOTIVO.encode())
+        self.assertEqual(parecer.corpo_do_arquivo(self.raiz, self.raiz, "fifo"), "", "o FIFO não trava nem libera")
+        self.assertEqual(os.read(leitor, 1024).decode(), MOTIVO, "o hook não leu o FIFO")
 
     def test_link_e_expansao_nao_liberam(self):
         self.gravar("corpo.md", MOTIVO)
@@ -93,6 +124,49 @@ class CorpoDoArquivo(unittest.TestCase):
         copia.mkdir()
         self.assertEqual(parecer.corpo_do_arquivo(str(copia), str(copia), "../fora.md"), "")
         self.assertEqual(parecer.corpo_do_arquivo(str(copia), str(copia), str(Path(self.raiz, "fora.md"))), "")
+
+
+class LeituraDoCreate(unittest.TestCase):
+    """`analisar` lê o `gh pr create` como o gh (pflag): a última ocorrência, o valor de outra opção pulado e o alias `new`."""
+
+    def pr(self, linha):
+        return parecer.analisar(linha.split())
+
+    def test_ultima_ocorrencia_e_repetidas(self):
+        self.assertEqual(self.pr("gh pr create --base homolog --base develop")[2], "develop")
+        self.assertEqual(self.pr("gh pr create -B homolog -Bdevelop")[2], "develop")
+        self.assertEqual(self.pr("gh pr create -dB=develop")[2], "develop")  # o grupo de curtas; o `bandeira` o lê desligado
+        self.assertEqual(self.pr("gh pr create --base develop")[7], ())
+        self.assertEqual(self.pr("gh pr create -B a --base=b -H x --head y -F c --body-file d")[7], ("--base", "--body-file", "--head"))
+
+    def test_valor_de_outra_opcao_nao_conta(self):
+        self.assertEqual(self.pr("gh pr create --title -B --base develop")[2], "develop")
+        self.assertIsNone(self.pr("gh pr create --base develop --title --body-file corpo.md")[6])
+        self.assertEqual(self.pr("gh pr create --base develop -- -B homolog")[2:3], ("develop",))
+
+    def test_outro_corpo_tira_a_excecao_e_new_e_create(self):
+        self.assertEqual(self.pr("gh pr create -F corpo.md")[6], "corpo.md")
+        for outro in ("--body x", "-f", "--fill-first", "-T modelo", "--web"):
+            self.assertIsNone(self.pr(f"gh pr create -F corpo.md {outro}")[6], outro)
+        self.assertEqual(self.pr("gh pr new --draft --base develop")[:5], ("pr", None, "develop", None, True))
+
+
+class RecusaCurta(unittest.TestCase):
+    """A2 do review (E14.576): a recusa cabe na linha do hook com o comando do corte inteiro e a exceção no `--body-file`."""
+
+    def test_cabe_com_o_comando_e_a_excecao(self):
+        tamanho = parecer.forge_check().modulo_do_bin("forge_tamanho")
+        longo = [(150, [("bin/" + "x" * 80 + ".py", 150)]), (1, [("bin/" + "y" * 80 + ".py", 1)])]
+        for corte in ([(150, [("bin/a.py", 150)]), (1, [("bin/b.py", 1)])], longo, None):  # None: o cálculo do corte falhou
+            try:
+                linha = _comum.mensagem("R-REVIEW", tamanho.recusa_curta(151, corte))
+            except Exception as falha:  # noqa: BLE001 - o corte None que quebra a função vira afirmação, não erro do teste
+                linha = repr(falha)
+            self.assertLessEqual(len(linha), _comum.LIMITE_MENSAGEM, linha)
+            self.assertIn("forge-check pr <pedido> --previo", linha)
+            self.assertTrue(linha.endswith("`teto: excedido, 151 linhas, <motivo>` no --body-file"), linha)
+        self.assertIn("PR 1: bin/a.py; PR 2: bin/b.py", _comum.mensagem("R-REVIEW", tamanho.recusa_curta(151, [
+            (150, [("bin/a.py", 150)]), (1, [("bin/b.py", 1)])])))
 
 
 if __name__ == "__main__":

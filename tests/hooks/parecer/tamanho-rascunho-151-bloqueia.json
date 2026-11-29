@@ -29,6 +29,6 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "corte sugerido: PR 1 (150): bin/a.py 150; PR 2 (1): bin/b.py 1"
+    "stderr": "R-REVIEW: 151 linhas de código acima do teto de 150 (H1). Corte: PR 1: bin/a.py; PR 2: bin/b.py (inteiro: forge-check pr <pedido> --previo). Ou `teto: excedido, 151 linhas, <motivo>` no --body-file"
   }
 }

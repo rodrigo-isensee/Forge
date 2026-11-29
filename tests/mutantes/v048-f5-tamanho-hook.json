@@ -64,10 +64,10 @@
     },
     {
       "id": "M7",
-      "guarda": "a recusa do tamanho bloqueia o gh pr create",
+      "guarda": "F5: acima do teto e sem a exceção, a conta recusa com a linha curta",
       "arquivo": "hooks/parecer.py",
-      "de": "    if recusa:\n        bloquear(\"R-REVIEW\", recusa.removeprefix",
-      "para": "    if False:\n        bloquear(\"R-REVIEW\", recusa.removeprefix",
+      "de": "    if tamanho.recusa_de_abertura(total, None, corpo_do_arquivo(raiz, pasta, corpo_em)):",
+      "para": "    if False:",
       "testes": [
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]
