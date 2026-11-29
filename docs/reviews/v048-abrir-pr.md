@@ -16,7 +16,8 @@ data: 2026-11-28
 - O delta não muda guarda (`if`, `||`, `die`, `exit`, `return` de erro): sem mutante novo; os 13 mutantes da volta 1 seguem valendo para o bin, que não mudou.
 
 ## Verificação
-- ci: 2cffc7e583f484f4ae4ffcff1d37cac9730c320a verde (`gh pr checks 987` rc=0; runs 46215094888 e 46215094898, suíte partes 1/5 a 5/5 pass)
+- ci: 2cffc7e583f484f4ae4ffcff1d37cac9730c320a verde
+- leitura do CI: `gh pr checks 987` rc=0 no head 2cffc7e5; runs 46215094888 e 46215094898, suíte partes 1/5 a 5/5 pass.
 - testes afetados: `python3 -m unittest tests.test_ambiente_git tests.test_forge_abrir_pr` · `Ran 31 tests` / `OK`.
 - tamanho (H1): inalterado, 116 linhas de código no bin, um comportamento.
 
