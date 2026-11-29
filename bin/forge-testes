@@ -329,9 +329,9 @@ SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
 HOOK = re.compile(r"hooks/([a-z_][a-z0-9_]*)\.py")
-# `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
 # o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
 SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
+# `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
 IMPORTA = re.compile(r"(?<![\w.])(?:from\s+([A-Za-z_][\w.]*)\s+import\b|import\s+([A-Za-z_][\w.]*(?:\s+as\s+\w+)?"
                      r"(?:\s*,\s*[A-Za-z_][\w.]*(?:\s+as\s+\w+)?)*))")
 
@@ -447,7 +447,9 @@ def cita_o_nome(modulo, texto):
     no código (E14.506: o ponto final de frase em comentário ou docstring não conta). O test_x.py fica com o
     citam_o_caminho."""
     nome = re.escape(modulo)
-    return re.search(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']", so_codigo(texto)) is not None
+    padrao = re.compile(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']")
+    # o so_codigo só troca caracteres por espaço, então não cria casamento: tokeniza só o texto que já casa cru (custo)
+    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None
 
 
 @functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por módulo do diff

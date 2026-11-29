@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o ponto do nome pontuado precisa de identificador depois: ponto final de frase não conta",
       "arquivo": "bin/forge-testes",
-      "de": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\", so_codigo(texto)) is not None",
-      "para": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)|[\\\"']{nome}[\\\"']\", so_codigo(texto)) is not None",
+      "de": "    padrao = re.compile(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\")",
+      "para": "    padrao = re.compile(rf\"(?<!\\w){nome}\\.(?!py\\b)|[\\\"']{nome}[\\\"']\")",
       "testes": [
         "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "comentário e docstring não contam: a busca lê só o código",
       "arquivo": "bin/forge-testes",
-      "de": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\", so_codigo(texto)) is not None",
-      "para": "    return re.search(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\", texto) is not None",
+      "de": "    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None",
+      "para": "    return padrao.search(texto) is not None and padrao.search(texto) is not None",
       "testes": [
         "tests.test_forge_testes.ModuloDeTesteNoDiff.test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam"
       ]

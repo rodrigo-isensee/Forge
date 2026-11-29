@@ -77,6 +77,15 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
                                "tests/test_r.py": 'def f():\n    X = "test_a.C"\n  y\n', "tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz), ("dirigido", ["test_a", "test_q", "test_r"]))
 
+    def test_texto_que_nao_cita_o_nome_nem_e_tokenizado(self):  # A1 do review: o plano não tokeniza o que não casa cru
+        lidos = []
+        original = self.f.so_codigo
+        self.f.so_codigo = lambda texto: lidos.append(texto) or original(texto)
+        self.addCleanup(setattr, self.f, "so_codigo", original)
+        self.assertFalse(self.f.cita_o_nome("test_a", "x = 1  # nada aqui\n"))
+        self.assertTrue(self.f.cita_o_nome("test_a", 'CMD = ["test_a.C"]\n'))
+        self.assertEqual(lidos, ['CMD = ["test_a.C"]\n'])
+
     def test_apagado_segue_na_suite_completa(self):
         raiz = self.brinquedo({"tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_sumiu.py"], raiz), ("completo", ["tests/test_sumiu.py sem mapa"]))
