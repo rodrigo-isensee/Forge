@@ -363,9 +363,12 @@ ${medida:-Ver a seção de medição do pedido $pedido.}
 ## Checklist
 - [ ] Rótulo \`afrouxa-regra\` pedido ao dono (marque só se a mudança afrouxa regra protegida; o dono aplica o rótulo)"
 
-catraca="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/tests/catraca.py"
+# FECHAR-LINKS-DOS-AUXILIARES (C1 da segurança do #983): os auxiliares saem da árvore do arquivo real ($eu, o link já seguido), nunca da
+# pasta do link pelo qual o script foi chamado.
+raiz_do_script="$(cd "${eu%/*}/.." && pwd -P)"
+catraca="$raiz_do_script/tests/catraca.py"
 # FF-1/C-2: o promover-homolog do diretório deste script, nunca o scripts/ da worktree da branch (o cwd vira o dela logo abaixo).
-promover="${promover_teste:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/promover-homolog.py}"
+promover="${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "rode dentro do repositório do Forge"
 cd "$(git rev-parse --show-toplevel)"
 if ! grep -qE '"name"[[:space:]]*:[[:space:]]*"forge"' .claude-plugin/plugin.json 2>/dev/null; then
@@ -954,7 +957,7 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
+    if python3 -I "$raiz_do_script/bin/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
 git -C $(printf '%q' "$d") status --short --branch"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
