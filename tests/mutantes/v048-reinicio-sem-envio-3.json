@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "REINICIO-SEM-ENVIO: o status não roda o core.fsmonitor",
       "arquivo": "scripts/jarvis-forge",
-      "de": "git -C \"$d\" -c core.fsmonitor=false status",
-      "para": "git -C \"$d\" status",
+      "de": " -c core.fsmonitor=false \\\n",
+      "para": " \\\n",
       "testes": [
         "tests.test_forge.JarvisForgeVigente.test_forge_com_fsmonitor_nao_roda_o_comando_no_status"
       ]
@@ -60,6 +60,27 @@
       "para": "    true || echo \"jarvis-forge: aviso: não li o agentes.json",
       "testes": [
         "tests.test_forge.JarvisForgeVigente.test_avisa_quando_nao_le_o_agentes_json"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "REINICIO-SEM-ENVIO: só a config local e a da worktree recusam; a global do usuário não",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"'",
+      "para": "awk -F '\\t' '1'",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_config_global_do_usuario_com_filter_nao_recusa_o_clone"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "REINICIO-SEM-ENVIO: o git sobre a cópia não faz busca preguiçosa (partial clone com ext::)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  GIT_NO_LAZY_FETCH=1 git -C \"$d\"",
+      "para": "  git -C \"$d\"",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge",
+        "tests.test_forge.JarvisForgeVigente.test_busca_preguicosa_do_clone_nao_roda_o_remoto"
       ]
     }
   ]

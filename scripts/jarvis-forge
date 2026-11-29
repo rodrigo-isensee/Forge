@@ -239,25 +239,34 @@ for b in sorted(branches):
 }
 # Commit fora do remoto ou mudança rastreada em qualquer cópia: recusa abrir (decisão do Jarvis pela ordem do dono, sem opção
 # de abrir mesmo assim), com uma linha por cópia e o comando para enviar ou conferir. Pasta que sumiu ou git que falha: não conta.
-# O script roda fora do sandbox e a config local das cópias de agente é gravável por eles: cópia com config que roda comando
-# no status (core.fsmonitor, filter.*) é recusada sem rodar o status; o status ainda leva -c core.fsmonitor=false. Caminho e
-# branch saem com printf %q, para o comando sugerido não executar nada a mais se colado.
+# O script roda fora do sandbox e a config local e o .git das cópias de agente são graváveis por eles: cópia com config local
+# ou da worktree que roda comando no status (core.fsmonitor, filter.*) é recusada sem rodar o status; a global, do usuário
+# (filter.lfs do git lfs install), não conta. Caminho e branch saem com printf %q, para o comando sugerido não executar nada a
+# mais se colado.
+# Git sobre a cópia sem rodar nada dela: sem escrita do índice (hook post-index-change), sem hooks, sem fsmonitor e sem busca
+# preguiçosa (partial clone com remoto ext:: ou uploadpack).
+git_copia() {
+  local d="$1"; shift
+  GIT_NO_LAZY_FETCH=1 git -C "$d" --no-optional-locks -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+    -c protocol.ext.allow=never "$@"
+}
 recusar_se_nao_enviado() {
   local d qd b fora sujo log achou=0
   while IFS= read -r d; do
     [ -d "$d" ] || continue
     qd="$(printf %q "$d")"
     if [ "$d" != "$HOME/Forge" ] &&
-      [ -n "$(git -C "$d" config --includes --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null || true)" ]; then
+      [ -n "$(git -C "$d" config --includes --show-scope --name-only --get-regexp '^(core\.fsmonitor|filter\..*\.(clean|smudge|process))$' 2>/dev/null |
+        awk -F '\t' '$1 == "local" || $1 == "worktree"' || true)" ]; then
       achou=1
       echo "jarvis-forge: recusado: $qd (config local com comando: core.fsmonitor ou filter); confira à mão com 'git -C $qd config --local --list --show-origin'" >&2
       continue
     fi
-    fora="$(git -C "$d" rev-list --count HEAD --not --remotes 2>/dev/null || true)"
-    sujo="$(git -C "$d" -c core.fsmonitor=false status --porcelain -uno 2>/dev/null || true)"
+    fora="$(git_copia "$d" rev-list --count HEAD --not --remotes 2>/dev/null || true)"
+    sujo="$(git_copia "$d" status --porcelain -uno 2>/dev/null || true)"
     if [[ "$fora" =~ ^[0-9]+$ ]] && [ "$fora" -gt 0 ]; then
       achou=1
-      b="$(git -C "$d" symbolic-ref --short HEAD 2>/dev/null || true)"
+      b="$(git_copia "$d" symbolic-ref --short HEAD 2>/dev/null || true)"
       log="git -C $qd log --oneline HEAD --not --remotes"
       case "$b" in
         develop|homolog|main|"")  # o envio direto é recusado (R-FLUXO): só conferir e levar a uma branch de trabalho

@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-reinicio-sem-envio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "REINICIO-SEM-ENVIO: o status não escreve o índice (hook post-index-change)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " --no-optional-locks -c core.hooksPath",
+      "para": " -c core.hooksPath",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "REINICIO-SEM-ENVIO: o git sobre a cópia não roda hook do clone (.git/hooks ou core.hooksPath)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " -c core.hooksPath=/dev/null -c core.fsmonitor=false \\",
+      "para": " -c core.fsmonitor=false \\",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "REINICIO-SEM-ENVIO: o git sobre a cópia recusa o transporte ext:: da config dela",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    -c protocol.ext.allow=never \"$@\"",
+      "para": "    \"$@\"",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
+      ]
+    }
+  ]
+}

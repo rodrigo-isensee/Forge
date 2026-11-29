@@ -62,8 +62,8 @@
       "id": "M15",
       "guarda": "REINICIO-SEM-ENVIO: cópia com config que roda comando é recusada",
       "arquivo": "scripts/jarvis-forge",
-      "de": "--get-regexp '^(core\\.fsmonitor|filter\\..*\\.(clean|smudge|process))$' 2>/dev/null || true)\" ]; then",
-      "para": "--get-regexp '^(core\\.fsmonitor|filter\\..*\\.(clean|smudge|process))$' 2>/dev/null || true)\" ] && false; then",
+      "de": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"' || true)\" ]; then",
+      "para": "awk -F '\\t' '$1 == \"local\" || $1 == \"worktree\"' || true)\" ] && false; then",
       "testes": [
         "tests.test_forge.JarvisForgeVigente.test_clone_com_config_que_roda_comando_recusa_sem_rodar"
       ]
