@@ -406,7 +406,7 @@ jobs:
           python-version: "3.12"
       - name: Testes que leem docs (suíte reaproveitada do envio anterior; CI-SEM-REPETIR)
         if: needs.arvore.outputs.provada == 'true' && github.event_name == 'pull_request' && github.base_ref == 'develop'
-        run: python3 -m unittest tests.test_forge.Neutralidade tests.test_forge.Referencias tests.test_forge.AntiDuplicacao tests.test_forge.NeutralidadeDoNucleo -v
+        run: python3 -m unittest tests.test_forge.NeutralidadeDoNucleo tests.test_forge.Neutralidade tests.test_forge.Referencias tests.test_forge.AntiDuplicacao -v
       - name: Pulados das 5 partes (T3)
         if: needs.arvore.outputs.provada != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
