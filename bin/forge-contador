@@ -4,15 +4,18 @@ REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit falt
 velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
 README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última marca vX.Y.Z, ou "sem contagem" se não
 der para saber. Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
-Teto: teto_versao no config.json do .forge (padrão 20)."""
-import argparse, json, math, os, re, subprocess, sys
+Teto: teto_versao no config.json do .forge (padrão 20).
+--por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
+com os PRs, desde a última marca ou --desde; merge sem #n no assunto sai em "fora:" e não conta."""
+import argparse, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
 
 TETO_PADRAO = 20
 FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-PR = re.compile(r"^Merge pull request #\d+|\(#\d+\)$")
+PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
 
 
 class Erro(Exception):
@@ -20,11 +23,11 @@ class Erro(Exception):
 
 
 def git(raiz, *args):
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True, errors="replace",
+    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True,  # bytes: o CR do assunto chega inteiro
                        stdin=subprocess.DEVNULL, env=os.environ | {"GIT_TERMINAL_PROMPT": "0"})
     if r.returncode != 0:
-        raise Erro(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+        raise Erro(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout.decode(errors="replace")
 
 
 def existe(raiz, *args):
@@ -81,6 +84,36 @@ def entregues(raiz, ref):
     assuntos = git(raiz, "log", "--first-parent", "--format=%s", f"{marca}..{ref}" if marca else ref).splitlines()
     prs = sum(1 for a in assuntos if PR.search(a))
     return "sem contagem" if assuntos and not prs else prs
+
+
+def visivel(texto):
+    """Troca cada caractere de controle por \\xNN visível."""
+    return CONTROLE.sub(lambda c: "\\x%02x" % ord(c[0]), texto)
+
+
+def por_dia(raiz, ref, desde):
+    """Linhas 'dia:' em ordem de data, as 'fora:' e a do ritmo, pelos merges de primeira linha da ref."""
+    marca = None if desde else ultima_marca(raiz, ref)
+    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
+    dias, fora = {}, []
+    for linha in filter(None, log.split("\0")):  # NUL entre commits: CR ou LF no assunto não abre linha nova
+        sha, _, resto = linha.partition("\t")
+        quando, _, assunto = resto.partition("\t")
+        try:
+            dia = dt.datetime.fromisoformat(quando).astimezone().date()
+        except ValueError as e:
+            raise Erro(f"data ilegível no commit {sha[:7]}: {quando!r}") from e
+        if desde and dia < desde:
+            continue
+        m = PR.search(assunto)
+        if m is None:
+            fora.append(f"fora: {sha[:7]} {visivel(assunto)}")
+            continue
+        dias.setdefault(dia.isoformat(), []).insert(0, f"#{m[1] or m[2]}")
+    linhas = [f"dia: {d} itens={len(prs)} prs={','.join(prs)}" for d, prs in sorted(dias.items())]
+    contas = [len(prs) for prs in dias.values()]
+    mediana = f"{statistics.median(contas):g}" if contas else "0"
+    return linhas + fora + [f"ritmo: {len(contas)} dias, mediana {mediana} itens/dia"]
 
 
 def teto(raiz):
@@ -148,11 +181,22 @@ def main(argv=None):
     for opcao, padrao in (("--raiz", "."), ("--ref", None), ("--quadro", None), ("--historico", None)):
         p.add_argument(opcao, default=padrao)
     p.add_argument("--data", type=dt.date.fromisoformat, default=dt.date.today())
+    p.add_argument("--por-dia", action="store_true", help="itens que entraram na REF por dia, com os PRs")
+    p.add_argument("--desde", type=dt.date.fromisoformat, help="com --por-dia, conta a partir desta data (AAAA-MM-DD)")
     a = p.parse_args(argv)
+    if a.ref and a.ref.startswith("-"):
+        p.error(f"--ref {a.ref!r} começa com '-': o git a leria como opção")
+    if a.desde and not a.por_dia:
+        p.error("--desde pede --por-dia")
+    if a.desde and a.desde > a.data:
+        p.error(f"--desde {a.desde} depois de hoje ({a.data})")
     if a.historico and not a.quadro:
         p.error("--historico pede --quadro")
     try:
         ref, fonte = (a.ref, None) if a.ref else ref_padrao(a.raiz)
+        if a.por_dia:
+            print("\n".join(por_dia(a.raiz, ref, a.desde)) + (f" ({fonte})" if fonte else ""))
+            return 0
         limite = teto(a.raiz)
         linhas = [f"{versao_seguinte(a.raiz, ref)}: {entregues(a.raiz, ref)} de {limite}"
                   + (f" ({fonte})" if fonte else "")]
