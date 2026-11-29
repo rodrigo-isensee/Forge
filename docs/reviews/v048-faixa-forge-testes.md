@@ -22,7 +22,8 @@ Delta lido: `forge-check parecer delta docs/reviews/v048-faixa-forge-testes.md`,
 - S2 · cita_o_nome de cada módulo de tests/ contra os textos dos outros, no e75d6d3f · espera: só dependência de verdade · obtido: 138 arestas, quase todas redundantes (varredura de tests/ ou import); com custo, só test_hooks no plano do test_pesos_teto (A1)
 
 ## Verificação
-- ci: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4 verde (`gh pr checks 1012`, runs 46263657303 e 46263657243, headSha e75d6d3f, conclusion success; as 5 partes da suíte passaram, inclusive a 5/5, que antes falhava pelo A1).
+- ci: e75d6d3fc256f32fa53f9efd91af5c077b26f4d4 verde
+- Leitura do CI: `gh pr checks 1012`, runs 46263657303 e 46263657243, headSha e75d6d3f, conclusion success; as 5 partes da suíte passaram, inclusive a 5/5, que antes falhava pelo A1.
 - A1 da 1.ª rodada: test_afetados_catraca_custo.py:121 agora espera {"test_testes_tocados", "test_forge_testes"}; o LimiteLocal passa localmente e no CI.
 - A2 da 1.ª rodada: `cita_o_nome` casa o nome seguido de ponto (sem `.py`) ou entre aspas, como palavra inteira. O teste de brinquedo cobre test_ab, o_test_a, test_a_b e test_a.py, que não casam, e tests.test_a, que casa. O teste real da MapaCobre afirma um mínimo (`rodados >= 1`, o LACOS do test_fechar_tmp).
 - Mutantes rodados com `bin/forge-mutante --processos 1 --ids M7,M8`: M7 morreu (bin/forge-testes:436) e M8 também (bin/forge-testes:445). `--cobertura --base 7b2b563b`: as duas linhas de guarda novas estão cobertas por M7 e M8.
