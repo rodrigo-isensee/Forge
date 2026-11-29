@@ -12,7 +12,9 @@ data: 2026-11-29
 
 Escopo: só o delta `7e09b1b8..d894238a`, lido por `forge-check parecer delta docs/reviews/v048-protocolo-vazio.md` (no domínio: `hooks/conformidade.py`, `tests/test_conformidade_pareceres.py`, `tests/mutantes/v048-protocolo-vazio.json`, `tests/mutantes/v0481-f1p2-c1b2-4.json`, `docs/hooks.md`, `changelog.d/v048-protocolo-vazio.md`). Fora do delta, nada relido.
 
-- ci: d894238a451f6a43304117b662fabe7683cf7a29 verde (run 46246762767, todos os jobs concluídos em sucesso ou pulados por evento)
+- ci: d894238a451f6a43304117b662fabe7683cf7a29 verde
+
+CI do head revisado: run 46246762767, todos os jobs concluídos em sucesso ou pulados por evento.
 
 ## Delta lido
 - `hooks/conformidade.py:316`: `SEM_PROTOCOLO = {"GIT_ALLOW_PROTOCOL": "", "GIT_NO_LAZY_FETCH": "1"}`. O `git()` de `hooks/_comum.py:285` só filtra as `GIT_*` herdadas e soma o `ambiente` depois, então a variável chega ao `cat-file` de `lista_fechada` (linha 2807) e o PATH segue herdado (o `!touch` do teste roda de fato sem a correção). Comentário e docstring dizem o mecanismo real. Fecha o meu A1 (e o A6 do #944 pelo mesmo caminho).
