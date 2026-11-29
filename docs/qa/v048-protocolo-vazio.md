@@ -14,7 +14,9 @@ data: 2026-11-29
 ---
 # QA: v048 protocolo vazio (E14.283, PR 995, volta 1, delta até d894238a)
 
-- ci: d894238a451f6a43304117b662fabe7683cf7a29 verde (`gh pr checks`: suítes 1/5 a 5/5, passos, python 3.14, verificações longas, instalação, árvore provada, teto de pulados e `bateria (pareceres)`/`espera parecer`: pass; run 46246762767 no head)
+- ci: d894238a451f6a43304117b662fabe7683cf7a29 verde
+
+Checks do head (`gh pr checks`, run 46246762767): suítes 1/5 a 5/5, passos, python 3.14, verificações longas, instalação, árvore provada, teto de pulados: pass.
 
 Delta lido por `forge-check parecer delta` (7e09b1b8..d894238a): hooks/conformidade.py, tests/test_conformidade_pareceres.py, os dois JSON de mutantes, docs/hooks.md e o fragmento. Fora do delta, o resto da 1ª rodada não foi relido. Fica de fora, por decisão do brief, a segunda camada para git sem `GIT_NO_LAZY_FETCH`.
 
