@@ -10,6 +10,14 @@ import unittest
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 CONFERENCIA = RAIZ / "skills" / "briefs-e-conferencia" / "conferencia-da-entrega.md"
+R_LIMITES = RAIZ / "docs" / "regras" / "R-LIMITES.md"
+
+
+def item(arquivo, inicio):
+    for linha in arquivo.read_text(encoding="utf-8").splitlines():
+        if linha.startswith(inicio):
+            return linha
+    return ""
 
 
 def linha_da_renovacao():
@@ -36,6 +44,43 @@ class RenovacaoDoRotuloPeloDono(unittest.TestCase):
         # o núcleo do Jarvis não cabe a condição (teto de frase e de caracteres, diretriz 25): a skill que ele lê aponta o detalhe
         texto = (RAIZ / "skills" / "briefs-e-conferencia" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("PR e rótulo: `conferencia-da-entrega.md` nesta skill", texto)
+
+
+# ROTULO-PELO-TIME (v048 E14.236, decisão do dono de 29/11, opção A): na develop e na homolog o time aplica e renova o
+# `afrouxa-regra` com as três revisões aprovadas no head (forge-check pr); na main o rótulo segue só do dono.
+class RotuloNaMainSoDoDono(unittest.TestCase):
+    def test_main_segue_do_dono_e_lista_as_regras(self):
+        linha = item(R_LIMITES, "- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.**")
+        self.assertTrue(linha, "item do rótulo na main sumiu")
+        self.assertIn("com a conta dona do repositório e decisão do dono registrada", linha)
+        self.assertIn("aplicar ou delegar esse rótulo a um agente é **proibido**", linha)
+        self.assertIn("o PR da `main` lista toda regra afrouxada", linha)
+        # a exceção do time vem depois da proibição da main, para não afrouxar a main
+        self.assertLess(linha.index("**proibido**"), linha.index("Na `develop` e na `homolog`"))
+
+    def test_texto_antigo_sem_base_saiu(self):
+        # o texto antigo proibia o time em qualquer base, contra a decisão do dono de 29/11
+        self.assertNotIn("O rótulo `afrouxa-regra` é só do dono do Forge.", R_LIMITES.read_text(encoding="utf-8"))
+
+
+class RotuloNaDevelopEHomologPeloTime(unittest.TestCase):
+    def test_regra_exige_as_tres_revisoes_no_head_e_aponta_a_conferencia(self):
+        linha = item(R_LIMITES, "- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.**")
+        self.assertIn("Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head", linha)
+        self.assertIn("(`conferencia-da-entrega.md`)", linha)
+
+    def test_skill_exige_forge_check_pr_no_head_registrado_antes(self):
+        linha = item(CONFERENCIA, "- **Renovação do rótulo:**")
+        self.assertIn("`forge-check pr <pedido>` aprovado nesse head e a saída registrada no Histórico do pedido antes de aplicar", linha)
+        self.assertIn("sem isso, não renova", linha)
+
+    def test_skill_renova_pelo_time_fora_da_main(self):
+        linha = item(CONFERENCIA, "- **Renovação do rótulo:**")
+        self.assertTrue(linha, "linha da renovação do rótulo sumiu")
+        self.assertIn("**Na `develop` e na `homolog`**", linha)
+        self.assertIn("review, QA e segurança aprovaram o head novo", linha)
+        self.assertIn("`forge-check pr <pedido>` aprovado nesse head", linha)
+        self.assertIn("**Na `main`**, o Jarvis só o aplica de novo com decisão do dono registrada", linha)
 
 
 if __name__ == "__main__":
