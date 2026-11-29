@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-vigia-time-parado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o PR que o quadro dispensa sai da parte PR sem agente",
+      "arquivo": "hooks/vigia.py",
+      "de": "if head not in ocupadas and n not in dispensados]",
+      "para": "if head not in ocupadas]",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: só o trecho com marca de espera ou de mesclado dispensa o PR",
+      "arquivo": "hooks/vigia.py",
+      "de": "if any(marca in _normal(trecho) for marca in MARCAS_DO_PR):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_pr_citado_sem_marca_segue_no_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: a marca vale só no trecho entre ; e · da célula que cita o PR",
+      "arquivo": "hooks/vigia.py",
+      "de": "_TRECHO_DO_QUADRO = re.compile(r\"[|;·\\n]\")",
+      "para": "_TRECHO_DO_QUADRO = re.compile(r\"[|\\n]\")",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_marca_em_outro_trecho_nao_dispensa"
+      ]
+    }
+  ]
+}

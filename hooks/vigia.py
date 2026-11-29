@@ -35,6 +35,7 @@ retoma sem encerrar a vez. Uma vez por vez: com `stop_hook_active` (o Stop que s
 ou quadro ilegível (link, FIFO, não regular) cala e vai ao erros.log (dúvida não bloqueia).
 F4 (v0481 E34.6): com agente rodando ou não, conta também os PRs sem agente da lista em disco `prs-abertos.json` (o
 `forge-check` a grava; sem rede no hook) e os agentes presos há mais de 10 min; teto de 280 no `reason` (ADR 0003, item 7).
+HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): o PR que o quadro cita com marca de espera ou de mesclado fica fora.
 O aviso de agente terminado chega ao Jarvis como turno, que acaba neste mesmo `Stop`; o `SubagentStop` não bloqueia (prenderia o agente).
 """
 import hashlib
@@ -685,13 +686,31 @@ def ler_prs_abertos(raiz, agora):
 
 
 def prs_parados(hook, raiz, vivos, agora):
-    """`#<n> <papel>` de cada PR da lista sem registro vigente na branch dele, com vaga livre no teto do R-TETO."""
+    """`#<n> <papel>` de cada PR da lista sem registro vigente na branch dele, com vaga livre no teto do R-TETO, e que o
+    quadro não dá por mesclado nem à espera (`prs_dispensados`)."""
     import agentes
     prs = ler_prs_abertos(raiz, agora)
     if not prs or len(vivos) >= agentes.calcular_teto(agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(raiz))[0]:
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
-    return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas]
+    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) or "")
+    return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas and n not in dispensados]
+
+
+# HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): a lista vale 15 min e não sabe da espera; sem rede, o quadro diz o resto.
+MARCAS_DO_PR = MARCAS_DE_DEPENDENCIA + ("não sela", "entregue pelo", "mesclado", "mesclou", "resolvido pelo")
+_TRECHO_DO_QUADRO = re.compile(r"[|;·\n]")
+_NUMERO_DO_PR = re.compile(r"#(\d{1,7})\b")
+
+
+def prs_dispensados(texto):
+    """Números de PR citados num trecho do quadro (célula ou parte dela entre `;` e `·`) com marca de espera ou de
+    mesclado (`MARCAS_DO_PR`): `PR-1 #988 espera o conserto`, `entregue pelo #1002`."""
+    dispensados = set()
+    for trecho in _TRECHO_DO_QUADRO.split(texto):
+        if any(marca in _normal(trecho) for marca in MARCAS_DO_PR):
+            dispensados.update(int(n) for n in _NUMERO_DO_PR.findall(trecho))
+    return dispensados
 
 
 def ate(nome, itens, quantos):
