@@ -9660,8 +9660,9 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief, pedido_id)
+    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()
     linhas = conferir_brief(texto, pedido_txt, destino, brief.name, pedido_id, conteudo, caminho if destino else None, bytes_anterior, cobradas,
-                            raiz=raiz, sondas=sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set())
+                            raiz=raiz, sondas=sondas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))
@@ -9672,7 +9673,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
-    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
+    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres
         linhas += conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, pareceres, cobradas, Path(brief).resolve())
     elif numero_da_volta(blocos_literais(texto)):  # G1.1: a volta sem `Volta-de:` fugiria da contagem
@@ -9700,19 +9701,21 @@ def nome_de_worktree_da_branch(nome, curto):
     return any(p == b or (len(p) >= 3 and b.startswith(p)) for p in re.split(r"[-_.]", nome) if p for b in da_branch)
 
 
-def travas_dos_evals(texto, secoes, pedido_id):
+def travas_dos_evals(texto, secoes, pedido_id, sondas=frozenset()):
     """0.43.3 (time-aprende): erros de forma do catálogo que voltaram depois da prevenção em texto, cada um com o caso em
     tests/evals/test_regressao_forma.py. Reprovam: `Branch:` com o prefixo duplicado (EJ 1/100); worktree em
     `~/.forge-contrib/wt/` de outra branch (EJ 34); `commit:` do parecer tirado de `rev-parse HEAD` (EJ 84); recomendado
     condicional no Entregar ("só se couber"), sem decisão (EJ 89); pasta em /tmp no Entregar sem o id do pedido no nome, comum
     aos agentes em paralelo (EJ 88); e, no `Pronto quando`, pasta em /tmp que o resto do brief não cria (EJ 96) ou arquivo solto
-    em /tmp sem o id do pedido no nome, que outro agente sobrescreve (EJ 101). Modelo do `mktemp` (`XXXXXX`) é sempre único."""
+    em /tmp sem o id do pedido no nome, que outro agente sobrescreve (EJ 101). Modelo do `mktemp` (`XXXXXX`) é sempre único.
+    SELO-EJ34-SONDA-FALSO-POSITIVO: o EJ 34 não lê a entrada da sonda nem o texto do achado em `sondas` (copiados de parecer
+    conferido do pedido na --ref, como na escrita): o caminho citado ali é exemplo do parecer, não worktree a usar."""
     saida = []
     branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))
     if branch and len(partes := branch.split("/")) > 2 and partes[0] == partes[1]:
         saida.append((f"branch: prefixo duplicado em {nome_seguro(sem_controle(branch))} (EJ 1/100)", True))
     curto = branch.split("/", 1)[1] if branch and "/" in branch else None
-    corpo = [l for nome, linhas in secoes.items() for l in linhas if not NAO_TOCAR.search(l)]
+    corpo = [sem_entrada_de_sonda(sem_texto_de_achado(l, sondas), sondas) for linhas in secoes.values() for l in linhas if not NAO_TOCAR.search(l)]
     citadas = [curto] + BRANCH_CITADA_NO_BRIEF.findall(texto) if curto else []  # revisão de várias branches cita cada worktree
     for nome in dict.fromkeys(m.group(1).strip(".") for l in corpo for m in WORKTREE_CITADA.finditer(l)):
         if citadas and nome and not any(nome_de_worktree_da_branch(nome, b) for b in citadas):
