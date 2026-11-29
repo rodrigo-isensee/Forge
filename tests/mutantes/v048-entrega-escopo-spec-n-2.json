@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-entrega-escopo-spec-n",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o git que falha não isenta o fragmento (A2 do review)",
+      "arquivo": "bin/forge-check",
+      "de": "if cod == 0 and not saida else None",
+      "para": "if not saida else None",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_git_que_falha_nao_isenta_o_fragmento"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o teste aponta para tests/hooks, não para o literal \"hooks\" sozinho (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "return bool(re.search(r\"tests/hooks\\b|[\\\"']tests[\\\"']\\s*/\\s*[\\\"']hooks[\\\"']|__file__\\)(?:\\.resolve\\(\\))?\\.parent\\s*/\\s*[\\\"']hooks[\\\"']\",\n                          fonte)) and bool(",
+      "para": "return bool(re.search(r\"\\bFIXTURES\\b|[\\\"']hooks[\\\"']\", fonte)) and bool(",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora"
+      ]
+    }
+  ]
+}

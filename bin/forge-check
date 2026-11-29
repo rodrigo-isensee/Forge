@@ -10992,22 +10992,22 @@ def escopo_declarado(texto, branch, raiz=None, head=None):
     return casa
 
 
-SPEC_N = re.compile(r"(tests/mutantes/[\w.-]+)-\d+\.json")
-CASO_DE_HOOK = re.compile(r"tests/hooks/([\w.-]+)/[^/]+\.json")
+SPEC_N = r"(tests/mutantes/[\w.-]+)-\d+\.json"  # em texto: compilados no uso, sem custo na carga do módulo pelos hooks
+CASO_DE_HOOK = r"tests/hooks/([\w.-]+)/[^/]+\.json"
 
 
 def realinhado_do_declarado(raiz, head, slug, itens, nome):
     """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): o rótulo do arquivo que o declarado cobre sem citá-lo, ou None: a spec `<slug>-N.json` da
     regra dos 8 mutantes com `<slug>.json` declarado; na branch de marca (`slug` `marca-<versão>`) com o `CHANGELOG.md` declarado, o fragmento `changelog.d/*.md`
     ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta."""
-    if (m := SPEC_N.fullmatch(nome)) and f"{m.group(1)}.json" in itens:
+    if (m := re.fullmatch(SPEC_N, nome)) and f"{m.group(1)}.json" in itens:
         return f"{m.group(1)}.json (spec -N)"
     if raiz is None or head is None:
         return None
     if slug.startswith("marca-") and "CHANGELOG.md" in itens and re.fullmatch(r"changelog\.d/[^/]+\.md", nome):
         cod, saida = git(raiz, "ls-tree", head, "--", nome)
         return "CHANGELOG.md (fragmento apagado pela marca)" if cod == 0 and not saida else None
-    if m := CASO_DE_HOOK.fullmatch(nome):
+    if m := re.fullmatch(CASO_DE_HOOK, nome):
         for teste in (t for t in itens if re.fullmatch(r"tests/test_\w+\.py", t)):
             cod, fonte = git(raiz, "show", f"{head}:{teste}")
             if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):
@@ -11016,9 +11016,11 @@ def realinhado_do_declarado(raiz, head, slug, itens, nome):
 
 
 def le_a_pasta_de_casos(fonte, pasta):
-    """O teste `fonte` lê `tests/hooks/<pasta>/`: cita a pasta dos casos (`FIXTURES` ou `"hooks"`) e a `<pasta>` em literal, ou todas
-    (`"*/*.json"`)."""
-    return bool(re.search(r"\bFIXTURES\b|[\"']hooks[\"']", fonte)) and bool(
+    """O teste `fonte` lê `tests/hooks/<pasta>/`: aponta para `tests/hooks` (o texto `tests/hooks`, `"tests" / "hooks"` ou
+    `__file__` com um só `.parent` / `"hooks"`; a pasta `hooks/` da raiz e a chave `"hooks"` não valem) e cita a `<pasta>` em
+    literal, ou todas (`"*/*.json"`)."""
+    return bool(re.search(r"tests/hooks\b|[\"']tests[\"']\s*/\s*[\"']hooks[\"']|__file__\)(?:\.resolve\(\))?\.parent\s*/\s*[\"']hooks[\"']",
+                          fonte)) and bool(
         re.search(rf"[\"'](?:{re.escape(pasta)}(?:/[^\"']*)?|\*/\*\.json)[\"']|tests/hooks/{re.escape(pasta)}/", fonte))
 
 

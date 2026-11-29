@@ -1,6 +1,7 @@
 """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): a conferência da entrega não acusa como fora do declarado a spec `<slug>-N.json` da regra dos
 8 mutantes, o fragmento `changelog.d/*.md` apagado pela branch de marca e o caso `tests/hooks/<pasta>/*.json` de um teste declarado
 que lê a pasta. Nada além disso fica isento. Repositório temporário (o de `test_selo_e_entrega`)."""
+import inspect
 import sys
 import unittest
 from pathlib import Path
@@ -11,6 +12,10 @@ from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 TESTE_QUE_LE = 'FIXTURES = Path(__file__).parent / "hooks"\nPASTA = FIXTURES / "conformidade"\n'
 TESTE_DE_TODAS = 'FIXTURES = Path(__file__).parent / "hooks"\nTODAS = sorted(FIXTURES.glob("*/*.json"))\n'
+# A1 da segurança (PR 1032): formas que citam "hooks" e a pasta sem ler tests/hooks/<pasta>/ (sondas S1 a S3).
+NAO_LEEM = {"chave do manifesto": 'MANIFESTO = {"hooks": "./hooks/hooks.json"}\nself.commit("parecer")\n',
+            "hooks/ da raiz": 'HOOKS = RAIZ / "hooks"\nself.hook("pesado")\n',
+            "parent.parent": 'H = Path(__file__).resolve().parent.parent / "hooks"\nrodar_hook("pesado")\n'}
 
 
 def brief_com(*arquivos):
@@ -52,8 +57,9 @@ class PelaConferencia(Repositorio):
 class Realinhados(Repositorio):
     """`escopo_declarado` com a raiz e o head: cada regra isenta só o seu caso."""
 
-    def declarado(self, brief, branch="melhoria/x", com_head=True):
-        head = self.git("rev-parse", "HEAD")
+    def declarado(self, brief, branch="melhoria/x", com_head=True, head=None):
+        self.assertIn("head", inspect.signature(fc.escopo_declarado).parameters, "escopo_declarado sem a raiz e o head")
+        head = head or self.git("rev-parse", "HEAD")
         return fc.escopo_declarado(brief, branch, *((str(self.proj), head) if com_head else ()))
 
     def commitar(self, arquivos, apagar=()):
@@ -78,6 +84,11 @@ class Realinhados(Repositorio):
         self.commitar({}, apagar=["changelog.d/a.md"])
         self.assertIsNone(self.declarado(brief_com("CHANGELOG.md"))("changelog.d/a.md"))
         self.assertIsNone(self.declarado(brief_com("bin/app"), "melhoria/marca-1.2.3")("changelog.d/a.md"))
+
+    def test_git_que_falha_nao_isenta_o_fragmento(self):  # A2 do review: head que não existe, o ls-tree sai 128 com saída vazia
+        self.commitar({"changelog.d/b.md": "- b\n"})
+        casa = self.declarado(brief_com("CHANGELOG.md"), "melhoria/marca-1.2.3", head="0" * 40)
+        self.assertIsNone(casa("changelog.d/a.md"))
 
     def test_sem_raiz_e_head_so_vale_a_spec_n(self):
         self.commitar({"changelog.d/a.md": "- a\n"})
@@ -105,6 +116,16 @@ class Realinhados(Repositorio):
         self.assertTrue(fc.le_a_pasta_de_casos('x = "tests/hooks/vigia/a.json"\nFIXTURES = 1\n', "vigia"))
         self.assertFalse(fc.le_a_pasta_de_casos(TESTE_QUE_LE, "vigia"))
         self.assertFalse(fc.le_a_pasta_de_casos('PASTA = "conformidade"\n', "conformidade"))
+        self.assertTrue(fc.le_a_pasta_de_casos('F = RAIZ / "tests" / "hooks"\nP = "pesado"\n', "pesado"))
+        self.assertTrue(fc.le_a_pasta_de_casos('F = Path(__file__).resolve().parent / "hooks"\nP = "pesado"\n', "pesado"))
+
+    def test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora(self):
+        for forma, fonte in NAO_LEEM.items():
+            with self.subTest(forma):
+                pasta = "parecer" if "parecer" in fonte else "pesado"
+                self.assertFalse(fc.le_a_pasta_de_casos(fonte, pasta))
+                self.commitar({"tests/test_h.py": fonte})
+                self.assertIsNone(self.declarado(brief_com("tests/test_h.py"))(f"tests/hooks/{pasta}/qualquer.json"))
 
 
 if __name__ == "__main__":
