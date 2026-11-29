@@ -119,6 +119,20 @@ class MarcaDoProprioPr(unittest.TestCase):
         self.assertEqual(vigia.prs_dispensados("| X | #1020 não mesclado, CI vermelho |"), set())
         self.assertEqual(vigia.prs_dispensados("| X | #1011 ainda não mesclado |"), set())
 
+    def test_negacao_ate_duas_palavras_antes_e_sem_acento_nao_dispensa(self):
+        """Review A5, QA A1, segurança A4 (ead7d60): não/nao/nunca até duas palavras antes, com espaço ou hífen."""
+        for texto in ("#1020 ainda não foi mesclado", "#1020 nao mesclado", "#1011 não foi mesclado",
+                      "#1011 nunca mesclado", "#1011 não-mesclado", "#1011 nao foi ainda mesclado"):
+            with self.subTest(texto=texto):
+                self.assertEqual(vigia.prs_dispensados(f"| X | {texto} |"), set())
+
+    def test_negacao_longe_da_marca_nao_a_cala(self):
+        self.assertEqual(vigia.prs_dispensados("| X | #1011 não tem CI vermelho, foi mesclado |"), {1011})
+        self.assertEqual(vigia.prs_dispensados("| X | #1011 não mesclado; #1012 mesclado |"), {1012})
+
+    def test_marca_sem_pr_antes_nao_dispensa(self):
+        self.assertEqual(vigia.prs_dispensados("| X | espera o conserto do #1011 |"), set())
+
     def test_marca_dentro_de_outra_palavra_nao_dispensa(self):
         self.assertEqual(vigia.prs_dispensados("| X | #1020 CI vermelho, resultado esperado era verde |"), set())
         self.assertEqual(vigia.prs_dispensados("| X | #1011 resultado esperado: verde |"), set())
@@ -127,6 +141,25 @@ class MarcaDoProprioPr(unittest.TestCase):
     def test_entregue_pelo_vale_so_para_o_pr_logo_depois(self):
         self.assertEqual(vigia.prs_dispensados("| X | entregue pelo #1002, revisar #1020 |"), {1002})
         self.assertEqual(vigia.prs_dispensados("| X | entregue pelo agente, revisar #1020 |"), set())
+
+
+class VarreduraLinear(unittest.TestCase):
+    """Segurança A3 e sondas S5 e S6 (ead7d60): uma passada por trecho; o Stop morre aos 10 s."""
+
+    def assert_rapido(self, texto, esperado):
+        inicio = time.perf_counter()
+        self.assertEqual(vigia.prs_dispensados(texto), esperado)
+        self.assertLess(time.perf_counter() - inicio, 1.0)
+
+    def test_linha_de_400_kb(self):
+        self.assert_rapido("| " + "#1 espera " * 40000 + "|", {1})
+
+    def test_linha_de_100_kb(self):
+        self.assert_rapido("| " + "#1 espera " * 10000 + "|", {1})
+
+    def test_negacoes_repetidas(self):
+        self.assert_rapido("| #1 " + "não - " * 40000 + "|", set())
+        self.assert_rapido("| #1 " + "nunca foi " * 40000 + "|", set())
 
 
 if __name__ == "__main__":

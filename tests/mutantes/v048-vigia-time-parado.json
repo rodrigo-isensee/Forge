@@ -44,22 +44,23 @@
     },
     {
       "id": "M5",
-      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: a marca dispensa só o último #n antes dela (segurança A1)",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: a marca dispensa só o último #n antes dela (segurança A1, A3)",
       "arquivo": "hooks/vigia.py",
-      "de": "marca.start())[-1:])",
-      "para": "marca.start()))",
+      "de": "ultimo = int(achado[1])",
+      "para": "ultimo = ultimo or int(achado[1])",
       "testes": [
         "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes"
       ]
     },
     {
       "id": "M6",
-      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca depois de não não dispensa (review A1, segurança A2)",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca negada (não, nao, nunca até duas palavras antes) não dispensa (review A5, QA A1, segurança A4)",
       "arquivo": "hooks/vigia.py",
-      "de": "return re.compile(r\"(?<!\\bnão )\\b(?:\"",
-      "para": "return re.compile(r\"\\b(?:\"",
+      "de": "return re.compile(r\"\\b(?:não|nao|nunca)",
+      "para": "return re.compile(r\"\\b(?:XXX)",
       "testes": [
-        "tests.test_hook_vigia.MarcaDoProprioPr.test_mesclado_negado_nao_dispensa"
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_mesclado_negado_nao_dispensa",
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_negacao_ate_duas_palavras_antes_e_sem_acento_nao_dispensa"
       ]
     },
     {

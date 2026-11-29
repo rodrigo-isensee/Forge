@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca sem #n antes no trecho não dispensa nada",
+      "arquivo": "hooks/vigia.py",
+      "de": "elif achado[2] and ultimo is not None:",
+      "para": "elif achado[2]:",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_sem_pr_antes_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o #n visto no trecho é o que a marca seguinte dispensa (segurança A3)",
+      "arquivo": "hooks/vigia.py",
+      "de": "if achado[1]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes"
+      ]
     }
   ]
 }

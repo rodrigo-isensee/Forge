@@ -700,20 +700,23 @@ def prs_parados(hook, raiz, vivos, agora, quadro=None):
 
 
 # HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): a lista vale 15 min e não sabe da espera; sem rede, o quadro diz o resto.
-# A marca é palavra inteira ("esperado" não é "espera") e não vale depois de "não" ("ainda não mesclado").
+# A marca é palavra inteira ("esperado" não é "espera") e não vale negada: "não", "nao" ou "nunca" até duas palavras antes,
+# com espaço ou hífen ("ainda não foi mesclado", "não-mesclado").
 MARCAS_DE_MESCLADO = ("mesclado", "mesclou")
 COLUNAS_ENCERRADAS = ("pronto", "fechado sem entrega")  # nelas, a espera já passou: só a marca de mesclado conta
 
 
-def _marcas(marcas):
-    return re.compile(r"(?<!\bnão )\b(?:" + "|".join(map(re.escape, marcas)) + r")\b")
+def _varredura(marcas):
+    """Uma passada só pelo trecho (segurança A3): a marca negada casa inteira e é engolida; senão, o `#n` (grupo 1) ou a
+    marca (grupo 2), na ordem do texto."""
+    marca = "(?:" + "|".join(map(re.escape, marcas)) + ")"
+    return re.compile(r"\b(?:não|nao|nunca)(?:[ -]\w+){0,2}[ -]" + marca + r"\b|#(\d{1,7})\b|\b(" + marca + r")\b")
 
 
-_MARCA_ATIVA = _marcas(MARCAS_DE_DEPENDENCIA + MARCAS_DE_MESCLADO)  # vale para o #n logo antes dela
-_MARCA_ENCERRADA = _marcas(MARCAS_DE_MESCLADO)
+_MARCA_ATIVA = _varredura(MARCAS_DE_DEPENDENCIA + MARCAS_DE_MESCLADO)  # vale para o #n logo antes dela
+_MARCA_ENCERRADA = _varredura(MARCAS_DE_MESCLADO)
 _ENTREGUE_PELO = re.compile(r"(?<!\bnão )\b(?:entregue|resolvido) pelo #(\d{1,7})\b")  # vale para o #n logo depois
 _TRECHO_DO_QUADRO = re.compile(r"[|;·]")
-_NUMERO_DO_PR = re.compile(r"#(\d{1,7})\b")
 
 
 def prs_dispensados(texto):
@@ -728,8 +731,12 @@ def prs_dispensados(texto):
         marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA
         for trecho in _TRECHO_DO_QUADRO.split(_normal(linha)):
             dispensados.update(int(n) for n in _ENTREGUE_PELO.findall(trecho))
-            for marca in marca_do_trecho.finditer(trecho):
-                dispensados.update(int(n) for n in _NUMERO_DO_PR.findall(trecho, 0, marca.start())[-1:])
+            ultimo = None
+            for achado in marca_do_trecho.finditer(trecho):
+                if achado[1]:
+                    ultimo = int(achado[1])
+                elif achado[2] and ultimo is not None:
+                    dispensados.add(ultimo)
     return dispensados
 
 
