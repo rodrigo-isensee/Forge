@@ -30,4 +30,5 @@ Testes à mão: `python3 tests/test_protecao_develop_ruleset.py` OK (2 testes); 
 Aprovado no delta. Os três achados da rodada anterior estão resolvidos.
 
 - suíte: d1821aaf37695a73b0a349d266aa42ac4ec09f9a rc=0 módulos=test_protecao_develop_ruleset,test_modelos_projeto,test_textos_034,test_doutor_protecao_gh,test_qa_doutor_f8
-- CI: sem PR aberto para a branch; o CI só roda no PR e este parecer não afirma CI verde. O autor abre o PR em rascunho; o merge espera o CI do head verde.
+- ci: d1821aaf37695a73b0a349d266aa42ac4ec09f9a verde via abade182178a8fa4160529f2f3e4e1ca07063898
+- CI lido em `gh pr checks 1068` (PR em rascunho, head abade182): 18 pass, 5 skipping (jobs de push na develop), nenhum pendente nem falho. De d1821aaf a abade182 o diff é só `docs/reviews/`, `docs/qa/` e `docs/security/` (E14.794).
