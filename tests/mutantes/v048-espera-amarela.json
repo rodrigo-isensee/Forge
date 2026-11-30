@@ -8,7 +8,7 @@
       "de": "github.event.pull_request.head.repo.full_name == github.repository && ",
       "para": "",
       "testes": [
-        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_pr_do_proprio_repositorio"
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_pr_do_proprio_repositorio_e_de_gente"
       ]
     },
     {
@@ -18,7 +18,7 @@
       "de": "novo=pending",
       "para": "novo=success",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_com_o_nome_da_espera_em_qualquer_estado_antigo",
+        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_assim_que_o_job_de_espera_passa_mesmo_com_o_run_em_andamento",
         "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_5_o_estado_gravado_so_e_pending_ou_success"
       ]
     },
@@ -49,7 +49,7 @@
       "de": "if [ \"$conclusao\" != success ]; then",
       "para": "if [ \"$conclusao\" = nada ]; then",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_run_que_nao_terminou_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+        "tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "leu os jobs do run; vermelho (falha fechada)\"; exit 1;",
       "para": "leu os jobs do run; vermelho (falha fechada)\"; exit 0;",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava"
+        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_runs_jobs_ou_status_e_vermelho_e_nao_grava"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 1;",
       "para": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 0;",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava"
+        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_runs_jobs_ou_status_e_vermelho_e_nao_grava"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "*) echo \"fluxo desconhecido: nada a gravar\"; exit 0 ;;",
       "para": "*) export CONTEXTO=\"bateria (espera parecer)\"; exato=\"bateria\"; descricao=\"x\" ;;",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_run_que_nao_terminou_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+        "tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
       ]
     },
     {
@@ -99,7 +99,7 @@
       "de": "select(.conclusion == \"success\")",
       "para": "select(.conclusion != \"nada\")",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_a_consulta_dos_jobs_so_conta_os_verdes_deste_run"
+        "tests.test_espera_amarela.EsperaRoda.test_a_consulta_pega_os_runs_de_pr_do_head_e_os_jobs_so_contam_os_verdes_deste_run"
       ]
     },
     {
@@ -119,7 +119,7 @@
       "de": "export CONTEXTO=\"catraca (espera rótulo)\"",
       "para": "export CONTEXTO=\"catraca\"",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_com_o_nome_da_espera_em_qualquer_estado_antigo",
+        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_assim_que_o_job_de_espera_passa_mesmo_com_o_run_em_andamento",
         "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_4_o_contexto_gravado_so_e_um_dos_dois_literais_e_nunca_o_exato"
       ]
     },
