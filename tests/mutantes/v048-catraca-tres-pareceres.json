@@ -83,5 +83,12 @@
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "a.startswith(SENSIVEIS)",
+      "motivo": "a condição da base segue inteira como operando da nova (`na_develop or a.startswith(SENSIVEIS)`), provada pelo M2 e pelos testes fora da develop (EsperaNaoEVermelho, base melhoria/outra)"
+    }
   ]
 }
