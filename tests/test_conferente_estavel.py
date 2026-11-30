@@ -12,7 +12,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 TEXTO = (RAIZ / "agents" / "conferente.md").read_text(encoding="utf-8")
-COMANDOS_SHA = "03a2e78d49168c6f09aed92c288a1a98ab77401bf5cd289af78d97caf6f583c7"  # D4 da 0.44.0: `entrega --pedido ... --so-leitura`
+COMANDOS_SHA = "15958629fd08a65801fd9842f3f6b34225ac3d6c270af9773e74f0b4ac164f34"  # E14.115 da v048 (decisão Q1 do dono, 14/11): `git branch -a` e `--show-current`
 
 
 def paragrafo(titulo):

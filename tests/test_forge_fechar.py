@@ -6,8 +6,10 @@ como o 404 da branch sem regra.
 
 MP6 (v0474 E3.251): o --limpar também acha e apaga os clones da branch em ~/.forge-contrib/wt (classe LimparClones).
 """
+import os
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -275,6 +277,170 @@ class LimparClones(unittest.TestCase):
         self.assertIn(f"rm -rf -- {d}", r.stdout)
 
 
+def envelhecer(p, dias=3):
+    """Põe a entrada (e tudo dentro dela, sem seguir link) com mtime de `dias` atrás: sem nada mudado há 2 dias."""
+    t = time.time() - dias * 86400
+    for raiz, pastas, arqs in os.walk(p, topdown=False):
+        for n in pastas + arqs:
+            os.utime(os.path.join(raiz, n), (t, t), follow_symlinks=False)
+    os.utime(p, (t, t), follow_symlinks=False)
+
+
+class LimparAntigos(unittest.TestCase):
+    """LIMPEZA-MP6-NAO-DEU-CONTA (v048 E14.691): depois do limpar_clones, o passo 7 apaga de ~/.forge-contrib/wt a entrada sem nada mudado
+    há 2 dias: a solta (sem `.git`) sempre; o clone do mesmo origin só limpo, sem commit fora da origem e com a branch apagada no origin ou
+    mesclada. Cada teste falha sem a mudança (a entrada antiga ficaria) ou com a guarda tirada (a que tem dono ou trabalho sairia)."""
+    F = fechar_base.Fechar
+    setUp, tearDown, git, fechar, resumo = F.setUp, F.tearDown, F.git, F.fechar, F.resumo
+    clone, mesclado, limpar = LimparClones.clone, LimparClones.mesclado, LimparClones.limpar
+
+    def wt(self, nome):
+        return self.tmp / ".forge-contrib" / "wt" / nome
+
+    def velho(self, nome="c2", branch="develop", nova=False):
+        d = self.clone(nome, "develop")
+        if branch != "develop":
+            self.git("switch", "-q", *(["-c"] if nova else []), branch, cwd=d)
+        return d
+
+    def rodar(self, *antigas):
+        for p in antigas:
+            envelhecer(p)
+        r = self.limpar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        return r
+
+    def test_solta_antiga_sai_e_a_mexida_fica(self):
+        self.wt("x").parent.mkdir(parents=True)
+        log, sonda, nova, mexida = self.wt("velho.log"), self.wt("sonda"), self.wt("novo.log"), self.wt("sonda-viva")
+        log.write_text("x\n")
+        (sonda / "fundo").mkdir(parents=True)
+        (sonda / "fundo" / "f.txt").write_text("x\n")
+        nova.write_text("x\n")
+        (mexida / "fundo").mkdir(parents=True)
+        (mexida / "fundo" / "hoje.txt").write_text("x\n")
+        envelhecer(mexida)
+        os.utime(mexida / "fundo" / "hoje.txt")  # só um arquivo lá dentro mudou agora: tem dono aberto
+        r = self.rodar(log, sonda)
+        self.assertFalse(log.exists() or sonda.exists())
+        self.assertTrue(nova.exists() and mexida.is_dir())
+        self.assertIn("registro: faxina de wt: apaguei 2 soltas e 0 clones", r.stdout)
+
+    def test_git_quebrado_nao_e_solta(self):
+        d = self.wt("quebrado")
+        d.mkdir(parents=True)
+        (d / ".git").symlink_to(self.tmp / "nao-existe")
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_antigo_de_branch_apagada_sai(self):
+        d = self.velho(branch="melhoria/y", nova=True)
+        r = self.rodar(d)
+        self.assertFalse(d.exists())
+        self.assertIn("apaguei 0 soltas e 1 clones", r.stdout)
+
+    def test_clone_antigo_mesclado_e_destacado_na_develop_saem(self):
+        d, dest = self.velho(), self.velho("c3")
+        self.git("switch", "-q", "--detach", cwd=dest)
+        self.rodar(d, dest)
+        self.assertFalse(d.exists() or dest.exists())
+
+    def test_clone_antigo_de_branch_viva_nao_mesclada_fica(self):
+        d = self.velho(branch="melhoria/x")
+        self.git("switch", "-q", "-c", "melhoria/z", cwd=d)
+        self.git("commit", "-q", "--allow-empty", "-m", "enviado e nao mesclado", cwd=d)
+        self.git("push", "-q", "origin", "melhoria/z", cwd=d)
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_antigo_sujo_fica(self):
+        d = self.velho(branch="melhoria/y", nova=True)
+        (d / "novo").write_text("x\n")
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_antigo_com_commit_nao_enviado_fica(self):
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "local", cwd=d)
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_commit_enviado_por_outra_copia_sai(self):  # as refs do clone não o cobrem; as pontas lidas agora, sim (LIMPAR-CLONE-NAO-LISTADO)
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "enviado de outro lugar", cwd=d)
+        self.git("fetch", "-q", str(d), "melhoria/y")
+        self.git("push", "-q", "origin", "FETCH_HEAD:refs/heads/melhoria/w")
+        self.rodar(d)
+        self.assertFalse(d.exists())
+
+    def enviado_e_apagado(self, pr=False):  # melhoria/y com commit enviado; a branch some do origin sem merge (a ref remota do clone fica)
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "enviado e apagado", cwd=d)
+        self.git("push", "-q", "origin", "melhoria/y", cwd=d)
+        if pr:  # o PR guarda o head da branch apagada (refs/pull/<n>/head, pontas do origin)
+            self.git("push", "-q", "origin", "melhoria/y:refs/pull/7/head", cwd=d)
+        self.git("fetch", "-q", "origin", "melhoria/y")  # esta cópia lê o commit: a conta vai até as pontas, sem parar no rev-list que falha
+        self.git("push", "-q", "origin", "--delete", "melhoria/y")
+        self.assertTrue(self.git("rev-parse", "-q", "--verify", "refs/remotes/origin/melhoria/y", cwd=d))
+        return d
+
+    def test_clone_de_branch_enviada_e_apagada_sem_merge_fica(self):  # S1 do review df2d1b6: o commit só existe no clone
+        d = self.enviado_e_apagado()
+        r = self.rodar(d)
+        self.assertTrue(d.is_dir(), r.stdout)
+
+    def test_clone_de_branch_apagada_com_pr_sai(self):  # o refs/pull/7/head do origin ainda guarda o commit
+        d = self.enviado_e_apagado(pr=True)
+        r = self.rodar(d)
+        self.assertFalse(d.exists(), r.stdout + r.stderr)
+
+    def test_solta_com_clone_dentro_fica(self):  # A1 do QA df2d1b6: o clone aninhado com commit não enviado
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "local", cwd=d)
+        pasta = self.wt("pasta-solta")
+        pasta.mkdir()
+        d.rename(pasta / "repo")
+        r = self.rodar(pasta)
+        self.assertTrue((pasta / "repo" / ".git").is_dir(), r.stdout)
+
+    def test_worktree_antiga_fica(self):  # A2 do review df2d1b6: o `.git` arquivo não é clone (o rm levaria o registro da worktree)
+        d = self.wt("wt-velha")
+        d.parent.mkdir(parents=True)
+        self.git("worktree", "add", "-q", "-b", "melhoria/q", str(d), "develop")
+        r = self.rodar(d)
+        self.assertTrue((d / ".git").is_file(), r.stdout)
+
+    def test_clone_sem_commit_no_head_fica(self):
+        d = self.velho()
+        self.git("switch", "-q", "--orphan", "orfa", cwd=d)
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_recente_de_branch_apagada_fica(self):
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.rodar()
+        self.assertTrue(d.is_dir())
+
+    def test_clone_antigo_de_outro_origin_fica(self):
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("remote", "set-url", "origin", str(self.tmp / "outro.git"), cwd=d)
+        self.rodar(d)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_antigo_da_branch_do_item_e_do_limpar_clones(self):  # nao mesclado: o limpar_clones o deixa pendente e aqui ele fica
+        d = self.velho(branch="melhoria/x")
+        self.git("switch", "-q", "-c", "melhoria/z", cwd=d)
+        self.git("commit", "-q", "--allow-empty", "-m", "fora do merge", cwd=d)
+        self.git("push", "-q", "origin", "melhoria/z", cwd=d)
+        self.git("switch", "-q", "-C", "melhoria/x", cwd=d)
+        self.mesclado()  # o head mesclado é o da melhoria/x de antes
+        self.git("push", "-q", "origin", "--delete", "melhoria/x")
+        envelhecer(d)
+        r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+
+
 class LimparSemMerge(unittest.TestCase):
     """LIMPEZA-AO-FIM-DO-ITEM: o --limpar sem PR MERGED nem aberto passa as cópias de $ref ao `forge-copia limpar` (PR fechado sem merge);
     só a cópia limpa sai, e a branch local e a remota ficam. O `gh` do forge-copia é o falso do PATH (sem rede, R-CUSTO)."""
@@ -382,6 +548,265 @@ class LimparSemMerge(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertFalse(d.exists())
         self.assertTrue(outra.is_dir())
+
+
+# FECHAR-RELE-PR-NO-ERRO (v048 E14.237): o `gh pr ready` falso falha com ready_falha (502); com ready_mescla o PR passa a MERGED e com
+# ready_marca deixa de ser rascunho, como se o erro fosse passageiro. A releitura só responde à forma exata que o script pede; estado_releitura
+# e rascunho_releitura mudam só o que ela devolve.
+READY = '''  "pr ready")
+    [ -f "$ESTADO/ready_falha" ] || exit 0
+    [ -f "$ESTADO/ready_mescla" ] && echo MERGED > "$ESTADO/estado"
+    [ -f "$ESTADO/ready_marca" ] && echo "develop false" > "$ESTADO/pre"
+    echo "HTTP 502" >&2; exit 1 ;;
+'''
+RELEITURA = '''if [ "$1 $2" = "pr view" ] && [ "$4" = --json ] && [ "$5" = isDraft,state,mergedBy ]; then
+  [[ "$3" =~ ^[0-9]+$ ]] && [ "$6" = --jq ] && [ "$7" = '"\\(.isDraft) \\(.state) \\(.mergedBy.login // "-")"' ] && [ $# = 7 ] || exit 64
+  [ -f "$ESTADO/releitura_falha" ] && exit 1
+  r="$(cat "$ESTADO/rascunho_releitura" 2>/dev/null || cut -d' ' -f2 "$ESTADO/pre")"
+  e="$(cat "$ESTADO/estado_releitura" 2>/dev/null || cat "$ESTADO/estado" 2>/dev/null || echo OPEN)"
+  echo "$r $e $(cat "$ESTADO/mesclou" 2>/dev/null || echo -)"; exit 0
+fi
+'''
+
+
+class ReleituraAposReady(unittest.TestCase):
+    """O passo 6 relê o PR uma vez quando o `gh pr ready` falha: MERGED segue sem novo merge e diz quem mesclou; aberto e pronto segue
+    para o merge; rascunho, outro estado ou a releitura que falha param. Ambiente de `test_fechar.Fechar` (git e gh falsos)."""
+    F = fechar_base.Fechar
+    setUp_f, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+
+    def setUp(self):
+        self.setUp_f()
+        gh = self.tmp / "gh"
+        texto = gh.read_text(encoding="utf-8")
+        self.assertEqual(texto.count('  "pr ready") exit 0 ;;\n'), 1)
+        self.assertEqual(texto.count(CASO), 1)
+        gh.write_text(texto.replace('  "pr ready") exit 0 ;;\n', READY, 1).replace(CASO, RELEITURA + CASO, 1), encoding="utf-8")
+        (self.estado / "pre").write_text("develop true\n")
+        (self.estado / "ready_falha").write_text("")
+
+    def rodar(self):
+        return self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+
+    def merges(self):
+        return [c for c in self.chamadas() if c.startswith("gh pr merge")]
+
+    def releituras(self):
+        return [c for c in self.chamadas() if "isDraft,state,mergedBy" in c]
+
+    def para(self, texto):
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("parou no passo 6", r.stderr)
+        self.assertIn(texto, r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_ready_que_falha_com_o_pr_ja_merged_segue_sem_merge_e_diz_quem_mesclou(self):
+        (self.estado / "ready_mescla").write_text("")
+        (self.estado / "mesclou").write_text("dono\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("já consta MERGED (mesclado por dono); o merge não se repete", r.stdout)
+        self.assertEqual(self.merges(), [])
+        self.assertEqual(len(self.releituras()), 1)
+
+    def test_ready_que_falha_mas_marcou_segue_para_o_merge(self):
+        (self.estado / "ready_marca").write_text("")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("a releitura mostra o PR #7 aberto e pronto; sigo para o merge", r.stdout)
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_ready_que_falha_com_o_pr_ainda_rascunho_para(self):
+        self.para("relido: rascunho true, estado OPEN")
+
+    def test_ready_que_falha_com_o_pr_fechado_e_pronto_para(self):
+        (self.estado / "rascunho_releitura").write_text("false\n")
+        (self.estado / "estado_releitura").write_text("CLOSED\n")
+        self.para("relido: rascunho false, estado CLOSED")
+
+    def test_releitura_que_falha_para(self):
+        (self.estado / "releitura_falha").write_text("")
+        self.para("não consegui marcar o PR como pronto nem reler o estado dele")
+        self.assertEqual(len(self.releituras()), 3)  # a releitura é uma leitura: `ler` tenta até 3 vezes
+
+    def test_ready_que_passa_nao_rele(self):
+        (self.estado / "ready_falha").unlink()
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.releituras(), [])
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_pr_que_nao_e_rascunho_nao_chama_o_ready(self):
+        (self.estado / "pre").write_text("develop false\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse([c for c in self.chamadas() if c.startswith("gh pr ready")])
+        self.assertEqual(self.releituras(), [])
+
+
+# FECHAR-LINKS-DOS-AUXILIARES (v048 E14.303, C1 da segurança do #983): chamado por um link simbólico, o forge-fechar acha catraca.py,
+# promover-homolog.py e forge-copia na árvore do arquivo real, nunca na pasta do link. A pasta do link traz os três falsos; cada um, se
+# rodar, grava a marca `falso_<nome>` no ESTADO.
+FALSO_AUXILIAR = 'import os, pathlib\npathlib.Path(os.environ["ESTADO"], "falso_{nome}").write_text("rodou")\n'
+
+
+def pasta_ligada(tmp):
+    """Cria tmp/ligado/{bin,tests,scripts} com os auxiliares falsos e bin/forge-fechar como link para o script real; devolve o link."""
+    raiz = tmp / "ligado"
+    for rel, nome in (("tests/catraca.py", "catraca"), ("scripts/promover-homolog.py", "promover"), ("bin/forge-copia", "copia")):
+        (raiz / rel).parent.mkdir(parents=True, exist_ok=True)
+        (raiz / rel).write_text(FALSO_AUXILIAR.format(nome=nome))
+    link = raiz / "bin" / "forge-fechar"
+    link.symlink_to(fechar_base.SCRIPT)
+    return link
+
+
+class AuxiliaresPeloLink(unittest.TestCase):
+    """O --dry-run chamado pelo link imprime o promover-homolog da árvore real e importa a catraca dela, não os falsos ao lado do link."""
+    F = fechar_base.Fechar
+    setUp, tearDown, git = F.setUp, F.tearDown, F.git
+
+    def pelo_link(self, *args, sem=()):
+        env = {k: v for k, v in self.env.items() if k not in sem}
+        return subprocess.run(["bash", str(pasta_ligada(self.tmp)), *args], cwd=self.proj, env=env, capture_output=True, text=True,
+                              timeout=60)
+
+    def test_promover_sai_da_arvore_real(self):
+        r = self.pelo_link("p1", "--ref", "melhoria/x", "--dry-run", sem=("FORGE_PROMOVER",))
+        real = fechar_base.RAIZ / "scripts" / "promover-homolog.py"
+        self.assertIn(f"python3 -I {real} --conferir-ref", r.stdout, r.stderr)
+        self.assertNotIn(str(self.tmp / "ligado"), r.stdout)
+        self.assertFalse((self.estado / "falso_promover").exists())
+
+    def test_catraca_sai_da_arvore_real(self):
+        r = self.pelo_link("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("não consegui conferir se o diff toca caminho de controle", r.stdout)
+        self.assertFalse((self.estado / "falso_catraca").exists())
+
+
+class LimparPeloLink(unittest.TestCase):
+    """O --limpar chamado pelo link passa a cópia ao forge-copia da árvore real (ele apaga o clone limpo), não ao falso ao lado do link."""
+    F = LimparSemMerge
+    setUp, setUp_f, tearDown, git, clone = F.setUp, F.setUp_f, F.tearDown, F.git, F.clone
+
+    def test_forge_copia_sai_da_arvore_real(self):
+        d = self.clone()
+        r = subprocess.run(["bash", str(pasta_ligada(self.tmp)), "p1", "--ref", "melhoria/x", "--limpar"], cwd=self.proj, env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse((self.estado / "falso_copia").exists())
+        self.assertFalse(d.exists())
+        self.assertIn("limpeza: sem merge, cópias apagadas=1", r.stdout)
+
+
+# FECHAR-MERGE-COMMIT (v048 E14.391, decisão do dono de 29/11; R-FLUXO e ADR 0012): a develop só por merge commit. O merge do passo 6 sai
+# com --merge preso ao head conferido, nunca com --squash nem --rebase; o --dry-run anuncia o mesmo método.
+class MergeCommitNaDevelop(unittest.TestCase):
+    F = fechar_base.Fechar
+    setUp, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+
+    def test_merge_da_develop_e_merge_commit_preso_ao_head(self):
+        sha = self.git("rev-parse", "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        merges = [c for c in self.chamadas() if c.startswith("gh pr merge")]
+        self.assertEqual(merges, [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
+        self.assertIn("[6] merge (--merge) em develop", r.stdout)
+
+    def test_dry_run_anuncia_merge_commit(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("gh pr merge melhoria/x --merge --match-head-commit <head conferido>", r.stdout)
+        self.assertNotIn("--squash", r.stdout)
+        self.assertNotIn("--rebase", r.stdout)
+
+
+# FECHAR-RODA-A-COPIA-CONFERIDA (v048 E14.510, C2 da segurança do #983): com a conferência da cópia ligada (sem FORGE_FECHAR_COPIA_LIVRE),
+# catraca.py, promover-homolog.py e forge-copia rodam dos bytes lidos uma vez e conferidos contra o blob do mesmo caminho na origin/develop
+# conferida; arquivo do disco diferente dela não roda.
+AUXILIARES = ("bin/forge-fechar", "tests/catraca.py", "scripts/promover-homolog.py", "bin/forge-copia")
+DIFERE = "difere do da origin/develop conferida"
+AVISO_CATRACA = "não consegui conferir se o diff toca caminho de controle"
+
+
+def publicar_auxiliares(teste, **trocas):
+    """Um commit na develop do servidor com o forge-fechar e os três auxiliares iguais aos reais, salvo os de `trocas` (caminho -> bytes)."""
+    for rel in AUXILIARES:
+        texto = trocas.get(rel, (fechar_base.RAIZ / rel).read_bytes())
+        if texto is None:  # None: o caminho fica fora da develop
+            continue
+        (teste.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (teste.proj / rel).write_bytes(texto)
+        teste.git("add", rel)
+    teste.git("commit", "-q", "-m", "chore: auxiliares")
+    teste.git("push", "-q", "origin", "develop")
+
+
+class AuxiliarConferido(unittest.TestCase):
+    F = fechar_base.Fechar
+    tearDown, git, fechar = F.tearDown, F.git, F.fechar
+
+    def setUp(self):
+        self.F.setUp(self)
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+
+    def test_iguais_a_develop_rodam(self):
+        publicar_auxiliares(self)
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn(AVISO_CATRACA, r.stdout)
+        sem_falso = {k: v for k, v in self.env.items() if k != "FORGE_PROMOVER"}
+        r = subprocess.run(["bash", str(fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--dry-run"], cwd=self.proj, env=sem_falso,
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotIn(DIFERE, r.stderr + r.stdout)
+
+    def test_catraca_diferente_da_develop_nao_roda(self):
+        publicar_auxiliares(self, **{"tests/catraca.py": b"PROTEGIDOS = ()\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(AVISO_CATRACA, r.stdout)
+
+    def test_catraca_ausente_na_develop_nao_roda(self):
+        publicar_auxiliares(self, **{"tests/catraca.py": None})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(AVISO_CATRACA, r.stdout)
+
+    def test_promover_diferente_da_develop_para_o_1c(self):
+        publicar_auxiliares(self, **{"scripts/promover-homolog.py": b"import sys\nsys.exit(0)\n"})
+        sem_falso = {k: v for k, v in self.env.items() if k != "FORGE_PROMOVER"}
+        r = subprocess.run(["bash", str(fechar_base.SCRIPT), "p1", "--ref", "melhoria/x", "--dry-run"], cwd=self.proj, env=sem_falso,
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("parou no passo 1c", r.stderr)
+        self.assertIn(DIFERE, r.stderr)
+
+
+class LimparComCopiaConferida(unittest.TestCase):
+    """O --limpar não passa a cópia a um forge-copia diferente do da develop conferida: ela fica, com código 3."""
+    F = LimparSemMerge
+    setUp_f, tearDown, git, fechar, clone = F.setUp_f, F.tearDown, F.git, F.fechar, F.clone
+
+    def setUp(self):
+        self.F.setUp(self)
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+
+    def test_forge_copia_diferente_da_develop_nao_apaga(self):
+        publicar_auxiliares(self, **{"bin/forge-copia": b"import shutil, sys\nshutil.rmtree(sys.argv[2])\n"})
+        d = self.clone()
+        r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertTrue(d.is_dir())
+        self.assertIn(DIFERE, r.stderr)
+
+    def test_forge_copia_igual_a_develop_apaga(self):
+        publicar_auxiliares(self)
+        d = self.clone()
+        r = self.fechar("p1", "--ref", "melhoria/x", "--limpar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertFalse(d.exists())
 
 
 if __name__ == "__main__":

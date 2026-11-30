@@ -8,11 +8,13 @@
 # (2b) se a base andou desde o ponto de partida: com conflito real (`git merge-tree --write-tree`) ou falha de leitura, para e devolve ao agente; sem
 # conflito, em melhoria/* traz a base sozinho (H4: commit de merge com a árvore do merge-tree, `git push origin` de sempre, sem forçar nem pular o
 # pre-push) e recomeça a cadeia no head novo, uma vez por cadeia; fora de melhoria/* ou na cadeia recomeçada, avisa e segue sem trazer (E8);
+# F3 (v0481 E30.1): o 2b é o único lugar em que a base entra sem conflito; o parecer aprovado no head revisado vale no head com a base.
 # (4) espera e lê os checks; (5) recusa rótulo pedido (título que o cita ou item do checklist marcado) e ainda não aplicado; (6) merge preso ao head conferido
 # (logo antes dele, a execução mais recente de cada check-run obrigatório do head, catraca incluída, tem de estar em completed/success:
 # falha terminada para; pendente ou ausente espera até --espera e relê; FECHAR-CHECKS-ANTES-DO-MERGE); (7) limpeza.
 # FECHAR-SEM-AUTO-MERGE (decisão do dono de 21/11): o merge é sempre direto, pelo script, preso ao head conferido
-# (`gh pr merge <branch> --squash --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# (`gh pr merge <branch> --merge --match-head-commit <sha>`), e só depois da conferência acima; nenhum caminho entrega o merge ao GitHub.
+# FECHAR-MERGE-COMMIT (decisão do dono de 29/11, R-FLUXO e ADR 0012): develop e homolog só por merge commit, nunca por squash.
 # --armar: recusado (código 1, sem nada feito): o merge automático é proibido pelo dono; rode sem ele, que o script espera os checks e mescla.
 # FECHAR-NUNCA-AUTO (decisão do dono de 24/11): antes de tudo (também --dry-run e --limpar), busca a origin/develop e recusa (código 1, nada feito)
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
@@ -84,14 +86,13 @@
 # --corte (CORTE-PELO-CONTADOR, D4 do estudo determinístico; ordem do dono de 24/11: corte ao chegar a 20 itens): V1 busca develop, homolog
 # e main e lê a versão do plugin.json de cada uma e o PR homolog -> main aberto. Develop à frente da homolog (a marca mesclada): sem PR da
 # main aberto, V2 roda o --promover no commit que mudou a versão na develop (com o PR aberto, espera o dono). Homolog à frente da main sem
-# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono). V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
+# PR aberto: V3 abre o PR homolog -> main (o merge é só do dono), com o corpo citando os itens da versão com o rótulo afrouxa-regra. V4 lê o bin/forge-contador da origin/develop; com N de teto ou mais, V5
 # grava a marca (forge-changelog release <versão> numa worktree sobre a origin/develop), envia melhoria/marca-<versão> e abre o PR em
 # rascunho para a develop, que segue o fluxo de sempre (pareceres e --laco). Ramo da marca já no origin, nada faz. Rodar de novo retoma.
 # CORTE-MARCA-PRONTA (v0481 E13.15): a seção sai com o dia local; o corpo do PR da marca traz a linha de teto que o 1c cobra e os pareceres
 # release-<versão>, e a tela, a classe; com o ramo já no origin, o fragmento novo da develop entra na seção (--anexar) antes do merge da
 # marca; o V3 imprime o pedido do rótulo afrouxa-regra ao dono quando a promoção o levou.
-# AUTORIZACOES-FIXAS (v0481 E14.52, emenda da ADR 0018): abaixo do teto, o V4 corta uma vez por dia a partir das 06:00 locais, com ao
-# menos 1 item, só com uma corte-diario ativa (forge-check autorizacao ler --ato corte-diario), gravada no corpo do PR da marca (corte_diario).
+# VERSAO-COM-20 (v0481 E36.1, ordem do dono de 26/11): a versão fecha só com o contador no teto (20 itens); abaixo dele, nada corta.
 # Aceita só --base, --espera, --espera-ci e --dry-run (lê e imprime o que faria). O --laco que termina com 0 roda o --corte no fim.
 # FORGE_FECHAR_PAUSA (segundos, padrão 3) é a espera entre as tentativas de leitura repetida.
 # Faixas (recusadas antes do passo 1, com a faixa na mensagem): FORGE_FECHAR_PAUSA 1 a 30; FORGE_FECHAR_INTERVALO 5 a 120 (o piso cai
@@ -124,7 +125,7 @@ readonly CHECKS_EXIGIDOS=("CI/bateria" "CI/bateria (python 3.14)" "Catraca/catra
 [ "${#CHECKS_EXIGIDOS[@]}" -gt 0 ] || die "CHECKS_EXIGIDOS vazia: o merge sem check exigido é recusado (I4)"
 exigidos=("${CHECKS_EXIGIDOS[@]}")  # E3.45: mais os do ruleset e da proteção do destino (ler_exigidos_do_destino); os pares nunca saem
 
-pedido="" ref="" base="origin/develop" titulo="" origem="" muda="" medir="" espera=1800 seco=0 esperar=0 limpar=0 sem_limpar=0 trazida=0 so_remota=0 base_2b="" arvore_mt="" dorme_pid="" promover_teste="" subida_n="" subida_ini="" subida_extra="" branch_criada=""  # nascem vazios: o fim nunca age em valor herdado do ambiente (R2 do parecer de segurança do lote a)
+pedido="" ref="" base="origin/develop" titulo="" origem="" muda="" medir="" espera=1800 seco=0 esperar=0 limpar=0 sem_limpar=0 trazida=0 so_remota=0 base_2b="" arvore_mt="" dorme_pid="" promover_teste="" develop_conferida="" subida_n="" subida_ini="" subida_extra="" branch_criada=""  # nascem vazios: o fim nunca age em valor herdado do ambiente (R2 do parecer de segurança do lote a)
 estado_lido=0
 laco=0 corte=0 agora_teste="" lote=0 item_de_lote=0 promover_sha="" espera_ci=3600 ci_falhou=0 ci_st="" ci_ruins="" ja_mesclado=1 posicionais=()  # lote, promoção pela marca e espera do CI da develop
 sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem vazios (nada herdado do ambiente)
@@ -220,7 +221,7 @@ if [ -n "$raiz_proj" ] && [ -f "$raiz_proj/CLAUDE.md" ]; then
 fi
 git check-ref-format --branch "$ref" >/dev/null 2>&1 || die "--ref não é um nome de branch válido: $ref"
 case "$base" in
-  origin/develop) alvo=develop; metodo=--squash ;;
+  origin/develop) alvo=develop; metodo=--merge ;;
   origin/main|main) die "base main recusada: a main é só do dono (R-MAIN)" ;;
   *) die "base fora do fluxo: $base (use origin/develop; a promoção à homolog é manual)" ;;
 esac
@@ -242,8 +243,15 @@ espera="$faixa_valor"
 faixa --espera-ci "$espera_ci" 0 7200 5
 espera_ci="$faixa_valor"
 # O lote roda cada item por este mesmo script; FORGE_FECHAR_ITEM o troca só com FORGE_FECHAR_TESTE=1, como os outros falsos.
-eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A2): segue o link do próprio script até o arquivo real; a pasta dele é a árvore (o forge-check ao lado).
+fonte="${BASH_SOURCE[0]}"
+while [ -L "$fonte" ]; do
+  link_alvo="$(readlink -- "$fonte")"
+  case $link_alvo in /*) fonte="$link_alvo" ;; *) fonte="$(dirname -- "$fonte")/$link_alvo" ;; esac
+done
+eu="$(cd "$(dirname -- "$fonte")" && pwd -P)/$(basename -- "$fonte")"
 
+ao_lado=""
 if [ "${FORGE_FECHAR_TESTE:-}" = 1 ]; then
   check="${FORGE_CHECK:-forge-check}"
   gh="${FORGE_GH:-gh}"
@@ -255,7 +263,11 @@ else
   if [ -n "${FORGE_CHECK:-}${FORGE_GH:-}${FORGE_PROMOVER:-}${FORGE_FECHAR_ITEM:-}" ]; then
     echo "aviso: FORGE_CHECK/FORGE_GH/FORGE_FECHAR_ITEM/FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1; usando forge-check, gh, promover-homolog e este script reais." >&2
   fi
+  # FECHAR-USA-FORGE-CHECK-DA-ARVORE: o forge-check ao lado deste script (o da mesma árvore), não o do PATH (o do plugin instalado,
+  # outra versão, discorda no mesmo head); só sem ele, executável, o do PATH. A linha `forge-check usado:` do log diz qual foi; o ao lado é
+  # conferido (link e blob da origin/develop) logo depois dela.
   check=forge-check
+  if [ -f "${eu%/*}/forge-check" ] && [ -x "${eu%/*}/forge-check" ]; then check="${eu%/*}/forge-check" ao_lado="${eu%/*}/forge-check"; fi
   gh=gh
 fi
 # As esperas por variável têm teto e piso, antes de qualquer passo: valor alto prende o script, valor que não é número o mata depois do PR
@@ -298,13 +310,17 @@ repetir() {
 # `git ls-remote` casa pelo fim do nome (refs/heads/a/refs/heads/<branch> também sai): só vale a linha com a coluna 2 igual ao nome inteiro.
 # O prefixo (com_teto 10) roda na frente do git. A coluna 1 tem de ser um sha hexadecimal (40 ou 64 caracteres); linha que casa o nome com outra
 # coisa na coluna 1 é leitura que falhou (rc 1), nunca um valor que segue para os passos seguintes. `remoto_exato --pontas` (origem_atual,
-# LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/* e refs/tags/*, sem as descascadas (^{}).
+# LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/*, refs/tags/* e refs/pull/*/head (o PR guarda
+# o head da branch apagada), sem as descascadas (^{}).
+# `remoto_exato --nomes` (limpar_antigos), pela mesma chamada, o nome de cada refs/heads/* do origin.
 remoto_exato() {
-  local nome="refs/heads/$1" saida_remota; shift
+  local nome="refs/heads/$1" saida_remota nomes=0; shift
   [ "$nome" != "refs/heads/--pontas" ] || nome="refs/*"
+  [ "$nome" != "refs/heads/--nomes" ] || nome="refs/*" nomes=1
   saida_remota="$("$@" git ls-remote origin "$nome")" || return 1
+  [ "$nomes" = 0 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
   if [ "$nome" = "refs/*" ]; then
-    printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads|tags)\// && $2 !~ /\^\{\}$/ { print $1 }'
+    printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads\/|tags\/|pull\/[^\/]+\/head$)/ && $2 !~ /\^\{\}$/ { print $1 }'
     return 0
   fi
   printf '%s\n' "$saida_remota" | awk -v r="$nome" '$2 == r { if ((length($1) == 40 || length($1) == 64) && $1 ~ /^[0-9a-f]+$/) print $1; else ruim = 1; exit } END { exit ruim }'
@@ -352,9 +368,39 @@ ${medida:-Ver a seção de medição do pedido $pedido.}
 ## Checklist
 - [ ] Rótulo \`afrouxa-regra\` pedido ao dono (marque só se a mudança afrouxa regra protegida; o dono aplica o rótulo)"
 
-catraca="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/tests/catraca.py"
+# FECHAR-LINKS-DOS-AUXILIARES (C1 da segurança do #983): os auxiliares saem da árvore do arquivo real ($eu, o link já seguido), nunca da
+# pasta do link pelo qual o script foi chamado.
+raiz_do_script="$(cd "${eu%/*}/.." && pwd -P)"
+catraca="$raiz_do_script/tests/catraca.py"
 # FF-1/C-2: o promover-homolog do diretório deste script, nunca o scripts/ da worktree da branch (o cwd vira o dela logo abaixo).
-promover="${promover_teste:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/promover-homolog.py}"
+promover="${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}"
+# FECHAR-RODA-A-COPIA-CONFERIDA (C2 da segurança do #983): cada auxiliar Python (catraca, promover-homolog, forge-copia) é lido uma vez, o
+# blob desses bytes é conferido com o do mesmo caminho na origin/develop que copia_da_develop conferiu, e roda esse conteúdo, não o arquivo
+# relido do disco: trocar o arquivo depois da conferência não muda o que roda. __file__ segue o caminho real (o auxiliar acha os vizinhos
+# como antes). Esperado vazio (FORGE_FECHAR_COPIA_LIVRE ou FORGE_PROMOVER dos testes) não confere; `ausente` recusa.
+readonly CARREGAR_CONFERIDO='import hashlib, sys, types
+def carregar(caminho, esperado, nome):
+    with open(caminho, "rb") as f:
+        dados = f.read()
+    blob = hashlib.sha1(b"blob %d\0" % len(dados) + dados).hexdigest()
+    if esperado and blob != esperado:
+        sys.exit(f"forge-fechar: recusado: {caminho} (blob {blob[:12]}) difere do da origin/develop conferida ({esperado[:12]}); nada rodou dele")
+    modulo = types.ModuleType(nome)
+    modulo.__file__ = caminho
+    sys.modules[nome] = modulo
+    exec(compile(dados, caminho, "exec"), modulo.__dict__)
+    return modulo
+'
+# python3 -I -c "$RODAR_CONFERIDO" <caminho> <blob esperado> [args...]: roda o auxiliar como script (__main__) com os bytes conferidos.
+readonly RODAR_CONFERIDO="$CARREGAR_CONFERIDO"'
+caminho, esperado = sys.argv[1:3]
+sys.argv = [caminho, *sys.argv[3:]]
+carregar(caminho, esperado, "__main__")'
+# blob_conferido <caminho na árvore>: o blob dele na develop conferida; vazio sem conferência; `ausente` se ela não o tem.
+blob_conferido() {
+  [ -n "$develop_conferida" ] || return 0
+  git rev-parse -q --verify "$develop_conferida:$1" 2>/dev/null || echo ausente
+}
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "rode dentro do repositório do Forge"
 cd "$(git rev-parse --show-toplevel)"
 if ! grep -qE '"name"[[:space:]]*:[[:space:]]*"forge"' .claude-plugin/plugin.json 2>/dev/null; then
@@ -369,10 +415,13 @@ copia_da_develop() {
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" >/dev/null 2>&1 \
     || die "recusado: não consegui buscar a origin/develop (git fetch origin develop) para conferir esta cópia ($eu); nada foi feito"
   dela="$(git rev-parse -q --verify "refs/remotes/origin/develop:bin/forge-fechar")" || die "recusado: a origin/develop não tem bin/forge-fechar para conferir esta cópia ($eu); nada foi feito"
+  develop_conferida="$(git rev-parse -q --verify "refs/remotes/origin/develop^{commit}")"
   meu="$(git hash-object --no-filters -- "$eu")"
   [ "$meu" = "$dela" ] || die "recusado: esta cópia ($eu, blob ${meu:0:12}) difere do bin/forge-fechar da origin/develop (blob ${dela:0:12}): cópia velha mescla pela regra antiga (FECHAR-NUNCA-AUTO); nada foi feito. Use a da develop: git worktree add --detach $wt origin/develop (se já existe: git -C $wt switch --detach origin/develop) e rode $wt/bin/forge-fechar com os mesmos argumentos"
 }
 copia_da_develop
+blob_catraca="$(blob_conferido tests/catraca.py)" blob_copia="$(blob_conferido bin/forge-copia)" blob_promover=""
+[ -n "$promover_teste" ] || blob_promover="$(blob_conferido scripts/promover-homolog.py)"
 
 # Log em arquivo: stdout e stderr continuam na tela; cada linha também vai ao arquivo, com hora e sem segredo (ver `mascarar`).
 # A pasta é por usuário e só é aceita se for diretório de verdade (sem link simbólico) e do próprio usuário; o modo é ajustado para 700 (com aviso), setgid incluído.
@@ -464,6 +513,16 @@ trap fim EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 trap 'exit 129' HUP
+echo "forge-check usado: $(command -v -- "$check" 2>/dev/null || printf '%s' "$check")"
+# FECHAR-USA-FORGE-CHECK-DA-ARVORE (A1, A3): o ao lado não pode ser link (o alvo, fora da árvore, decidiria o passo 1) e tem de ser, byte a byte,
+# o arquivo de mesmo nome em bin/ na origin/develop já buscada (cópia alterada sem commit no clone decidiria o portão); senão para, sem nada feito.
+if [ -n "$ao_lado" ]; then
+  [ ! -L "$ao_lado" ] || die "recusado: o forge-check ao lado ($ao_lado) é link para $(readlink -- "$ao_lado"); nada foi feito"
+  na_develop="bin/${ao_lado##*/}"
+  blob_develop="$(git rev-parse -q --verify "refs/remotes/origin/develop:$na_develop")" || die "recusado: a origin/develop não tem $na_develop para conferir o ao lado ($ao_lado); nada foi feito"
+  blob_ao_lado="$(git hash-object --no-filters -- "$ao_lado")"
+  [ "$blob_ao_lado" = "$blob_develop" ] || die "recusado: o forge-check ao lado ($ao_lado, blob ${blob_ao_lado:0:12}) difere do $na_develop da origin/develop (blob ${blob_develop:0:12}); nada foi feito. Atualize a cópia: git -C ${eu%/bin/*} switch --detach origin/develop"
+fi
 [ -z "$medida" ] || printf 'medida: %s\n' "${medida//$'\n'/$'\n'medida: }"
 # dormir <segundos>: o sleep roda em segundo plano e o script espera nele (`wait` volta na hora com um sinal tratado); com o sleep em primeiro
 # plano o trap de TERM/INT/HUP só correria quando ele acabasse (até o intervalo, 120 s no teto). O `fim` mata o sleep que sobrar.
@@ -655,7 +714,7 @@ buscar_de() {
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
 # comando que apaga. LIMPAR-CLONE-NAO-LISTADO (v0478 E132.6): o commit que as refs remotas do clone não cobrem (elas podem estar velhas, E128.2)
 # vale como "na origem" se as pontas lidas agora da origin (ls-remote) o alcançam; a busca é desta cópia, só por leitura (buscar_de), e o clone
-# não roda fetch (o .git/config dele poria comando no fetch). A ref remota de uma branch já apagada no origin ainda conta como "na origem". O git
+# não roda fetch (o .git/config dele poria comando no fetch). A ref remota velha (branch apagada no origin) não conta como "na origem". O git
 # do clone roda sem fsmonitor e sem trava opcional (o .git/config dele é gravável no sandbox; como o forge-adotar, C-46-2). Define `copia_st`
 # (`nenhum`: nenhum clone da branch) e acrescenta a `pend_cmds`.
 origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das refs do clone fica fora da origem) e busca o que falta delas e dos mesclados
@@ -668,8 +727,23 @@ origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das
 # url_normal <url> (FECHAR-LIMPAR-URL-GIT, v0478 E166.1): a URL sem a barra final e depois sem o `.git` final, para `x`, `x/`, `x.git` e `x.git/`
 # casarem (o clone feito com outro formato da mesma origin não fica de fora da limpeza).
 url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
+# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo, stash ou
+# commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
+# heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
+# branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
+# (só do clone) faz o rev-list falhar: fica. Usa `g`, `pontas` e `lida` de quem chama (limpar_clones, limpar_antigos).
+preso_na_copia() {
+  local fora
+  [ "$lida" = 1 ] || { origem_atual; lida=1; }
+  fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
+  [ "$fora" = erro ] || fora="$fora$("${g[@]}" for-each-ref --format=' %(objectname)' refs/remotes 2>/dev/null || echo ' erro')"
+  # shellcheck disable=SC2086  # uma ponta por palavra
+  [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
+  [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
+    || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] || [ -n "$fora" ]
+}
 limpar_clones() {
-  local d url_aqui url_dela sha_dela comum fora h ancestral pontas="" lida=0
+  local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
   local -a g
   copia_st=""
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
@@ -692,18 +766,9 @@ git -C $(printf '%q' "$d") remote -v"
     fi
     sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
     [ "$lida" = 1 ] || { origem_atual; lida=1; }
-    # LIMPAR-CLONE-PARECER (v0481 E14.1): só as tags arquivo/* (da origin, apagadas lá) ficam fora da conta; outra tag local, o stash e a nota
-    # contam (a tag que a origin ainda tem já sai pelas pontas)
-    fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
-    # o que as pontas de agora e os heads mesclados não alcançam (o commit da branch já mesclada por squash, com a ref remota dela apagada,
-    # é ancestral do head mesclado); commit que esta cópia não lê (só do clone) faz o rev-list falhar: fica
-    # shellcheck disable=SC2086  # uma ponta por palavra
-    [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
     ancestral=1
     for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
-    if [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-      || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] \
-      || [ -n "$fora" ] || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
+    if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
       echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
       pend_cmds="$pend_cmds
@@ -719,6 +784,36 @@ git -C $(printf '%q' "$d") status --short --branch"
 rm -rf -- $(printf '%q' "$d")"
     fi
   done
+}
+# limpar_antigos (LIMPEZA-MP6-NAO-DEU-CONTA, v048 E14.691): a faxina de 29/11 (docs/melhoria/faxina-wt-2911.tsv) apagou 1761 entradas de
+# ~/.forge-contrib/wt que o limpar_clones (só a branch do item) não vê: 1458 logs soltos, 215 clones de branch apagada no origin, 52 de branch
+# mesclada e 19 destacados. Aqui sai a entrada sem nada mudado há 2 dias (o dono aberto mexe nela; a busca que falha conta como mexida): a
+# solta (sem `.git` em nível algum: log, sonda, cache; do link sai só o link; `.git` quebrado fica) sempre; o clone (`.git` pasta, mesmo origin, outra branch) só solto pelo
+# preso_na_copia e com a branch apagada no origin (ls-remote lido agora) ou o head mesclado (sha_confere; o destacado, só este). Worktree
+# (`.git` arquivo) e o repositório que roda ficam. Só registra: o que fica não é pendência do item.
+limpar_antigos() {
+  local d out heads="" br sha url_aqui comum pontas="" lida=0 soltos=0 clones=0
+  local -a g
+  url_aqui="$(git remote get-url origin 2>/dev/null || true)"
+  comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+  heads="$(remoto_exato --nomes com_teto 10 2>/dev/null)" || heads=""
+  while IFS= read -r -d '' d; do
+    if ! out="$(find "$d" -mmin -2880 -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
+    if [ ! -e "$d/.git" ]; then  # a solta com repositório dentro (`.git` em qualquer nível, o link quebrado também) fica
+      if ! out="$(find "$d" -name .git -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
+      if rm -rf -- "$d"; then soltos=$((soltos + 1)); fi
+      continue
+    fi
+    if [ ! -d "$d/.git" ] || [ "$(cd "$d/.git" && pwd -P)" = "$comum" ] || [ -z "$url_aqui" ] || [ -z "$heads" ]; then continue; fi
+    g=(git --no-optional-locks -c core.fsmonitor= -C "$d")
+    [ "$(url_normal "$("${g[@]}" remote get-url origin 2>/dev/null || true)")" = "$(url_normal "$url_aqui")" ] || continue
+    br="$("${g[@]}" symbolic-ref -q HEAD 2>/dev/null || true)"
+    sha="$("${g[@]}" rev-parse -q --verify HEAD 2>/dev/null)" || continue
+    [ "$br" != "refs/heads/$ref" ] || continue  # a da branch do item é do limpar_clones
+    if [ -n "$br" ] && ! grep -qxF -- "$br" <<<"$heads"; then :; elif ! sha_confere "$sha"; then continue; fi
+    if ! preso_na_copia && rm -rf -- "$d"; then clones=$((clones + 1)); fi
+  done < <(find "${HOME:-}/.forge-contrib/wt/" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+  [ "$soltos$clones" = 00 ] || echo "registro: faxina de wt: apaguei $soltos soltas e $clones clones sem nada mudado há 2 dias (LIMPEZA-MP6-NAO-DEU-CONTA)"
 }
 # copia_propria <pasta> (FORGE-FECHAR-CLONE-LIMPAR): a cópia principal deste repositório está na branch $ref (`git worktree list` a dá como árvore
 # de $ref, mas ela é a principal): não sai daqui. Branch e cópia ficam pendentes; com commit sem merge, só a leitura (leitura_sem_merge); sem ele,
@@ -859,6 +954,7 @@ git branch -D $(printf '%q' "$ref")"
   # O campo do config vai no fim do estado da branch, a última coisa da linha `limpeza:` (só existe quando o passo acima o definiu).
   [ -z "${cfg_campo:-}" ] || br_st="$br_st$cfg_campo"
   limpar_clones
+  limpar_antigos
   if [ -n "$propria" ]; then
     copia_propria "$propria"
     rem_st=pendente  # o push daqui tiraria a origin/$ref do clone, e o limpar_clones da outra cópia o veria com commit fora da origem
@@ -933,7 +1029,7 @@ limpar_copias_sem_merge() {
   done
   [ "${#copias[@]}" != 0 ] || die "parou no --limpar: sem prova de merge: nenhum PR MERGED em $alvo para $ref e nenhuma cópia dela; nada foi apagado"
   for d in "${copias[@]}"; do
-    if python3 -I "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/forge-copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
+    if python3 -I -c "$RODAR_CONFERIDO" "$raiz_do_script/bin/forge-copia" "$blob_copia" limpar "$d" --base "$base"; then apagadas=$((apagadas + 1)); else pend="$pend
 git -C $(printf '%q' "$d") status --short --branch"; fi
   done
   echo "limpeza: sem merge, cópias apagadas=$apagadas; a branch local e a remota de $ref ficam"
@@ -1030,8 +1126,8 @@ checks_do_head_verdes() {
 }
 # mesclar_direto <método> <head> [--subject T --body C]: o único `gh pr merge` do script (passo 6 e P6), por nome de branch ($ref, que o hook
 # `parecer` exige), direto e preso ao head, sempre depois de checks_do_head_verdes (FECHAR-SEM-AUTO-MERGE). FECHAR-PROMOVER-MENSAGEM-PT: o merge
-# com --merge (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
-# O --squash do passo 6 usa o título do PR.
+# da promoção (P6) leva título e corpo em português; sem eles, o GitHub grava "Merge pull request #N from ..." (merge_commit_title=MERGE_MESSAGE).
+# O --merge do passo 6 fica com esse título (o forge-contador e o forge-placar o leem) e o corpo do agregado, quando há.
 mesclar_direto() { "$gh" pr merge "$ref" "$1" --match-head-commit "$2" "${@:3}"; }
 
 # ler_pr_antes_do_merge (passo 6): lê o PR pelo número guardado (as leituras do passo 6 vão por ele; o merge segue por nome de branch, que o hook
@@ -1049,6 +1145,24 @@ ler_pr_antes_do_merge() {
   [ "${pre_estado:-OPEN}" != MERGED ] || return 0
   por_nome="$(ler "$gh" pr view "$ref" --json number --jq '.number')" || die "parou no passo 6: não consegui reler o PR pelo nome da branch"
   [ "$por_nome" = "$pr_n" ] || die "parou no passo 6: o nome da branch $ref resolve para o PR #${por_nome:-desconhecido}, não para o #$pr_n guardado; há mais de um PR aberto desse head; feche o outro e rode de novo"
+}
+
+# reler_apos_ready (passo 6, FECHAR-RELE-PR-NO-ERRO): o `gh pr ready` falhou, mas o erro pode ser passageiro (um 502 com a mudança feita) ou o
+# PR pode ter sido mesclado por outro nesse meio. Relê o PR uma vez (isDraft, state, mergedBy): MERGED define mesclado_por (o login de quem
+# mesclou, "-" sem ele) e o merge não se repete; aberto e pronto segue para o merge; outro estado, ou a leitura que falha, para.
+reler_apos_ready() {
+  local linha r_rascunho r_estado r_por
+  linha="$(ler "$gh" pr view "$pr_n" --json isDraft,state,mergedBy --jq '"\(.isDraft) \(.state) \(.mergedBy.login // "-")"')" \
+    || die "parou no passo 6: não consegui marcar o PR como pronto nem reler o estado dele"
+  read -r r_rascunho r_estado r_por <<<"$linha"
+  if [ "$r_estado" = MERGED ]; then
+    mesclado_por="${r_por:--}"
+    echo "o pr ready devolveu erro, mas o PR #$pr_n já consta MERGED (mesclado por $mesclado_por); o merge não se repete."
+    return 0
+  fi
+  { [ "$r_estado" = OPEN ] && [ "$r_rascunho" = false ]; } \
+    || die "parou no passo 6: não consegui marcar o PR como pronto (relido: rascunho ${r_rascunho:-?}, estado ${r_estado:-?})"
+  echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
 }
 
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
@@ -1186,7 +1300,7 @@ promovivel() {
 conferir_1c() {
   local saida_1c rc_1c=0
   [ -f "$promover" ] || die "parou no passo 1c: não achei $promover (nada foi aberto nem mesclado)"
-  saida_1c="$(timeout 300 python3 -I "$promover" --conferir-ref "$1" 2>&1)" || rc_1c=$?
+  saida_1c="$(timeout 300 python3 -I -c "$RODAR_CONFERIDO" "$promover" "$blob_promover" --conferir-ref "$1" 2>&1)" || rc_1c=$?
   [ "$rc_1c" = 0 ] || die "parou no passo 1c: ${arvore_1c:-a árvore que entra na $alvo} não é promovível (rc $rc_1c; nada foi aberto nem mesclado): $saida_1c
 com release na develop ainda não promovida, promova-a (scripts/promover-homolog.py) antes de mesclar outra branch (R-FLUXO)${2:-}"
 }
@@ -1340,12 +1454,11 @@ segundos_de() {
   [ -n "$1" ] || return 1
   date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null
 }
-# pedido_da_branch <branch>: o único `pedido:` dos pareceres de review do head buscado (refs/remotes/origin/<branch>) com `branch:` igual a ela.
+# pedido_da_branch <branch> (C3, C0-3): o pedido dos briefs da pasta de controle que citam a branch (forge-check parecer pedido), nunca
+# o `pedido:` do parecer ou do comentário que o passo seguinte confere (a conferência ficaria tautológica).
 pedido_da_branch() {
-  local arqs peds
-  arqs="$(git grep -lF -e "branch: $1" "refs/remotes/origin/$1" -- docs/reviews/ 2>/dev/null)"
-  peds="$(while IFS= read -r a; do git show "$a" 2>/dev/null | awk -v b="branch: $1" 'NR == 1 && $0 != "---" {exit} NR > 1 && $0 == "---" {exit}
-    /^pedido: / {p = $2} $0 == b {ok = 1} END {if (ok && p != "") print p}'; done <<<"$arqs" | sort -u)"
+  local peds
+  peds="$("$check" parecer pedido "$1" 2>/dev/null)" || return 1
   # um nome só: vazio e mais de um (a quebra de linha fica fora da classe) não casam
   [[ "$peds" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || return 1
   printf '%s' "$peds"
@@ -1370,7 +1483,7 @@ fechar_laco() {
     case "$br" in melhoria/*) ;; *) continue ;; esac
     git check-ref-format --branch "$br" >/dev/null 2>&1 || continue
     if ! git fetch -q --no-tags origin "+refs/heads/$br:refs/remotes/origin/$br" >/dev/null 2>&1; then echo "aviso: PR #$n: não busquei $br; fica para a próxima volta." >&2; continue; fi
-    if ! ped="$(pedido_da_branch "$br")"; then echo "PR #$n ($br): sem um pedido só nos pareceres de review da branch; fica de fora."; continue; fi
+    if ! ped="$(pedido_da_branch "$br")"; then echo "PR #$n ($br): sem um pedido só nos briefs da branch (C0-3); fica de fora."; continue; fi
     if ! "$check" pr "$ped" --ref "refs/remotes/origin/$br" --base "$base" >/dev/null 2>&1; then echo "PR #$n ($br): pareceres do pedido $ped não aprovados no head ($check pr $ped --ref origin/$br); fica de fora."; continue; fi
     aprovados+=("$ped:$br")
   done <<<"$lista"
@@ -1408,13 +1521,9 @@ fechar_laco() {
 
 # par_de_promocao <head> <base>: rc 0 só se o par está em PROMOCOES de tests/catraca.py, a tabela única do CI, da catraca e do arvore-testada.
 par_de_promocao() {
-  python3 -I - "$catraca" "$1" "$2" 2>/dev/null <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("catraca", sys.argv[1])
-c = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(c)
-sys.exit(0 if c.linha_de_promocao(sys.argv[2], sys.argv[3]) else 1)
-PY
+  python3 -I -c "$CARREGAR_CONFERIDO"'
+c = carregar(sys.argv[1], sys.argv[2], "catraca")
+sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>/dev/null
 }
 
 # promover_marca (RELEASE-EM-1H, diretriz 27): a homolog recebe exatamente o commit da marca, nunca o topo da develop, pelo ramo
@@ -1538,8 +1647,8 @@ print(fc.classe_da_entrega(raiz, "HEAD", "develop")[0])
 print(f"teto: excedido, {total} linhas, marca de versão" if tamanho.aviso_de_linhas(total) else "")
 PY
 }
-# corpo_da_marca <versão> <linha do contador> <arquivo da medida> [autorização]: o corpo do PR da marca, já com a linha de teto e os pareceres
-# release-<versão> que a promoção exige (o 1c roda forge-check pr release-<versão> --base main) e, no corte diário, a autorização usada.
+# corpo_da_marca <versão> <linha do contador> <arquivo da medida>: o corpo do PR da marca, já com a linha de teto e os pareceres
+# release-<versão> que a promoção exige (o 1c roda forge-check pr release-<versão> --base main).
 corpo_da_marca() {
   local classe="" teto=""
   { read -r classe; read -r teto; } < "$3"
@@ -1550,9 +1659,6 @@ Forge (corte da versão $1 pelo contador, forge-fechar --corte, D4 do estudo det
 forge-changelog release $1: os fragmentos de changelog.d/ juntados no CHANGELOG.md e a versão nos plugin.json ($2). Classe do PR: $classe.
 ${teto:+
 $teto
-}${4:+
-## Autorização usada (corte diário abaixo do teto, emenda AUTORIZACOES-FIXAS da ADR 0018)
-$4
 }
 ## Pareceres que a promoção exige (pedido release-$1, contra a main)
 - docs/reviews/release-$1.md (review)
@@ -1563,7 +1669,7 @@ $4
 Tempo do 20º item na develop até o PR da main aberto."
 }
 fragmentos_em() { git ls-tree --name-only "$1" changelog.d/ | grep -v -i '/readme\.md$' | grep '\.md$' | LC_ALL=C sort; }
-# anexar_na_marca <versão> <ramo> <linha do contador> [autorização] (CORTE-ANEXAR, v0481 E13.15): o fragmento que a develop recebeu depois do corte
+# anexar_na_marca <versão> <ramo> <linha do contador> (CORTE-ANEXAR, v0481 E13.15): o fragmento que a develop recebeu depois do corte
 # (ausente da base comum dela com o ramo da marca) entra na seção da versão antes do merge da marca: merge da origin/develop no ramo,
 # forge-changelog release --anexar, envio (só avanço) e o corpo do PR com o teto medido de novo; o head novo pede revalidar os pareceres.
 anexar_na_marca() {
@@ -1583,7 +1689,7 @@ anexar_na_marca() {
     die "parou no passo V5: o fragmento novo não entrou na marca da $v; a cópia fica em $tmp/marca para conferir"
   fi
   git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca do anexar; rode: git worktree remove $tmp/marca" >&2
-  "$gh" pr edit "$ramo" --body "$(corpo_da_marca "$v" "$3" "$tmp/nova-medida" "${4:-}")" >/dev/null \
+  "$gh" pr edit "$ramo" --body "$(corpo_da_marca "$v" "$3" "$tmp/nova-medida")" >/dev/null \
     || die "parou no passo V5: o fragmento entrou em $ramo, mas o corpo do PR não foi refeito (o mesmo comando não o refaz); ajuste o corpo à mão com a medida em $tmp/nova-medida"
   echo "corte: fragmento novo anexado à marca da $v em $ramo; os pareceres revalidam o head novo (forge-check parecer delta)."
 }
@@ -1597,29 +1703,37 @@ rotulo_da_promocao() {
   grep -qxF afrouxa-regra <<<"$nomes" || return 0
   echo "rótulo: a promoção da $1 levou afrouxa-regra; o PR da main vai pedir o mesmo rótulo ao dono, que o aplica no PR: gh pr view $2 --web"
 }
-# corte_diario <itens> (AUTORIZACOES-FIXAS, F3 da emenda da ADR 0018): abaixo do teto, imprime a corte-diario ativa (Id, sha256, ato,
-# alvo) só com item na develop, 06:00 locais ou mais e a última versão do CHANGELOG.md da develop de outro dia (um corte por dia); senão,
-# o motivo no stderr e código 1. Saída do forge-check fora da forma positiva não autoriza.
-corte_diario() {
-  local relogio hoje hora ultima saida
-  relogio="$(date ${agora_teste:+-d "@$agora_teste"} '+%F %H%M')" || { echo "corte: relógio ilegível." >&2; return 1; }
-  hoje="${relogio% *}" hora="${relogio#* }"
-  [ "$1" -ge 1 ] || { echo "corte: nenhum item na develop para o corte diário." >&2; return 1; }
-  [ "$((10#$hora))" -ge 600 ] || { echo "corte: o corte diário só sai a partir das 06:00 locais (agora $hora)." >&2; return 1; }
-  if ! ultima="$(git show refs/remotes/origin/develop:CHANGELOG.md)" \
-    || ! ultima="$(sed -n '/^## \[[0-9]/{s/^## \[[^]]*\] - \([0-9-]*\).*/\1/p;q;}' <<<"$ultima")"; then
-    ultima=erro
-  fi
-  if [ "$ultima" = "$hoje" ] || [ "$ultima" = erro ]; then
-    echo "corte: a develop já tem versão de hoje ($hoje) ou o CHANGELOG.md não foi lido; um corte diário por dia." >&2; return 1
-  fi
-  saida="$("$check" autorizacao ler --ato corte-diario)" || { echo "corte: ${saida:-a leitura da autorização falhou}" >&2; return 1; }
-  [[ "$saida" =~ ^autorizacao:\ (A-[0-9]+\ sha256\ [0-9a-f]{64}\ ·\ corte-diario\ ·\ fixo)$ ]] || { echo "corte: autorização corte-diario fora da forma." >&2; return 1; }
-  printf '%s\n' "${BASH_REMATCH[1]}"
+# itens_com_rotulo <versão> (v048 E14.428, PR-MAIN-CITA-ROTULOS): a linha do corpo do PR da main com os PRs mesclados na develop com o
+# rótulo afrouxa-regra cujo merge commit está na origin/homolog e fora da origin/main (os da versão); pelo rótulo, não pelo título (o #908
+# da 0.47.19 levou o rótulo sem a marca no título). A leitura que falha só avisa e põe "não li" no corpo; o item cujo merge-base sai com
+# código fora de 0 e 1 (128: o objeto não existe) vai ao "não li" com aviso, sem sumir como fora da versão (v048 E14.554).
+# na_versao <oid>: 0 na origin/homolog e fora da origin/main; 1 fora da versão (o código 1 do merge-base); 2 não li (qualquer outro código).
+na_versao() {
+  local rc=0
+  git merge-base --is-ancestor "$1" refs/remotes/origin/homolog 2>/dev/null || rc=$?
+  [ "$rc" != 1 ] || return 1
+  [ "$rc" = 0 ] || return 2
+  git merge-base --is-ancestor "$1" refs/remotes/origin/main 2>/dev/null || rc=$?
+  case $rc in 0) return 1 ;; 1) return 0 ;; *) return 2 ;; esac
+}
+itens_com_rotulo() {
+  local lista n oid r achados="" nao_li=""
+  lista="$(ler "$gh" pr list --base develop --state merged --label afrouxa-regra --limit 500 --json number,mergeCommit \
+    --jq '.[] | "\(.number) \(.mergeCommit.oid // "")"')" \
+    || { echo "aviso: não li os itens com o rótulo afrouxa-regra da $1; confira à mão no PR da main." >&2
+         echo "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão)."; return 0; }
+  while read -r n oid; do
+    [ -n "$n" ] || continue
+    r=0; na_versao "$oid" || r=$?
+    case $r in 0) achados="$achados #$n" ;; 2) nao_li="$nao_li #$n" ;; esac
+  done <<<"$lista"
+  if [ -z "$nao_li" ]; then echo "Itens da versão com o rótulo afrouxa-regra:${achados:- nenhum}."; return 0; fi
+  echo "aviso: não li na homolog e na main o merge commit de$nao_li (afrouxa-regra, $1); confira à mão no PR da main." >&2
+  echo "Itens da versão com o rótulo afrouxa-regra:${achados:+$achados;} não li$nao_li (confira à mão)."
 }
 # corte_da_versao (CORTE-PELO-CONTADOR, D4 do estudo determinístico): ver o cabeçalho. Volta com 0; o que para sai pelo die ou pelo código do --promover.
 corte_da_versao() {
-  local v_dev v_hom v_main pr_main marca linha v rc=0 tmp url ramo r aut=""
+  local v_dev v_hom v_main pr_main marca linha v rc=0 tmp url ramo r
   passo V1 "versões da develop, da homolog e da main no servidor e o PR homolog -> main aberto"
   git fetch -q --no-tags origin "+refs/heads/develop:refs/remotes/origin/develop" "+refs/heads/homolog:refs/remotes/origin/homolog" \
     "+refs/heads/main:refs/remotes/origin/main" || die "parou no passo V1: não busquei develop, homolog e main do origin (nada foi feito)"
@@ -1647,7 +1761,9 @@ corte_da_versao() {
   if [ "$v_hom" != "$v_main" ] && [ -z "$pr_main" ]; then
     passo V3 "PR homolog -> main da $v_hom (o merge é só do dono, R-MAIN)"
     if [ "$seco" = 1 ]; then echo "  rodaria: $gh pr create --base main --head homolog --title 'release $v_hom'"; return 0; fi
-    url="$("$gh" pr create --base main --head homolog --title "release $v_hom" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).")" \
+    url="$("$gh" pr create --base main --head homolog --title "release $v_hom" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).
+
+$(itens_com_rotulo "$v_hom")")" \
       || die "parou no passo V3: não abri o PR homolog -> main da $v_hom; rode o mesmo comando"
     echo "PR da main aberto: $url (só o dono mescla)"
     rotulo_da_promocao "$v_hom" "$url"
@@ -1657,16 +1773,13 @@ corte_da_versao() {
   echo "contador: $linha"
   [[ "$linha" =~ ^([0-9]+\.[0-9]+\.[0-9]+):\ ([0-9]+)\ de\ ([0-9]+)$ ]] || { echo "corte: sem contagem legível; nada a cortar."; return 0; }
   v="${BASH_REMATCH[1]}"
-  if [ "${BASH_REMATCH[2]}" -lt "${BASH_REMATCH[3]}" ]; then
-    aut="$(corte_diario "${BASH_REMATCH[2]}")" || { echo "corte: a $v ainda não fecha."; return 0; }
-    echo "corte diário abaixo do teto, pela autorização $aut"
-  fi
+  [ "${BASH_REMATCH[2]}" -ge "${BASH_REMATCH[3]}" ] || { echo "corte: a $v ainda não fecha."; return 0; }  # VERSAO-COM-20: sem corte diário
   ramo="melhoria/marca-$v"
   passo V5 "PR da marca da $v em rascunho ($ramo, forge-changelog release)"
   r="$(remoto_exato "$ramo" || echo erro)"
   if [ -n "$r" ]; then
     echo "corte: $ramo já existe no origin (ou a leitura falhou); o PR da marca segue o fluxo de sempre (pareceres e o --laco)."
-    if [ "$r" != erro ]; then anexar_na_marca "$v" "$ramo" "$linha" "$aut"; fi
+    if [ "$r" != erro ]; then anexar_na_marca "$v" "$ramo" "$linha"; fi
     return 0
   fi
   if [ "$seco" = 1 ]; then echo "  rodaria: forge-changelog release $v <hoje> sobre a origin/develop, commit, git push origin HEAD:refs/heads/$ramo e $gh pr create --draft"; return 0; fi
@@ -1680,7 +1793,7 @@ corte_da_versao() {
   fi
   git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: git worktree remove $tmp/marca" >&2
   echo "classe do PR da marca: $(head -n 1 "$tmp/medida"); a promoção exige os pareceres release-$v (review, QA e segurança)."
-  url="$("$gh" pr create --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida" "$aut")")" \
+  url="$("$gh" pr create --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
     || die "parou no passo V5: $ramo foi enviado, mas o PR não foi aberto; abra-o com $gh pr create --draft --base develop --head $ramo"
   echo "PR da marca em rascunho: $url; segue o fluxo de sempre (pareceres da classe e o --laco)."
 }
@@ -1733,7 +1846,9 @@ if [ "$seco" = 1 ]; then
   passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base"
   passo "1c" "python3 -I $promover --conferir-ref $sha_dry (a árvore que entra na $alvo é promovível; rc diferente de 0, prazo de 300 s ou script ausente param; o passo real antes busca a origin/homolog)"
   # FECHAR-DRY-RUN-1C (v0478): o --conferir-ref roda de verdade (só leitura), contra a origin/homolog local, sem busca (o --dry-run não fala com o servidor).
-  homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null || echo ausente)"
+  # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
+  homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
+    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
   conferir_1c "$sha_dry" "
 --dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
@@ -1750,21 +1865,16 @@ if [ "$seco" = 1 ]; then
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"
   # Aviso: os caminhos de controle vêm da lista PROTEGIDOS da própria catraca (tests/catraca.py), sem cópia aqui.
-  if ! controles="$(python3 -I - "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" 2>/dev/null <<'PY'
-import importlib.util, sys
+  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
 pasta, raiz, base, ref = sys.argv[1:5]
 sys.path.insert(0, pasta)
-spec = importlib.util.spec_from_file_location("catraca", pasta + "/catraca.py")
-c = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(c)
+c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
 cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
 if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
     sys.exit(1)
 for a in (x for x in saida.split("\0") if x):
     if a.startswith(c.PROTEGIDOS):
-        print(a)
-PY
-)"; then
+        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" "$blob_catraca" 2>/dev/null)"; then
     echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
   elif [ -n "$controles" ]; then
     echo "aviso: o diff de $ref toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE): $(printf '%s' "$controles" | tr '\n' ' ')"
@@ -1834,7 +1944,7 @@ if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (re
   # dela e terminaria com código 3 e um --limpar de outra cópia. Diz antes do passo 1 de onde rodar; de outra cópia, o limpar_clones a apaga.
   # Com --sem-limpar o passo 7 não roda e o motivo não vale: segue.
   if [ "$(cd "$arvore_lock" && pwd -P)/.git" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] && [ "$sem_limpar" = 0 ]; then
-    die "parou antes do passo 1: a cópia $arvore_lock está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
+    die "parou antes do passo 1: a cópia $arvore_lock está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
   fi
 fi
 
@@ -1933,6 +2043,20 @@ else
 fi
 
 if [ "$ja_mesclado" = 0 ]; then
+  # C3 (F1 parte 2, M13.1, M15.1): com a lista fechada na develop do servidor (base_2b, lida no 2b pelo ls-remote), o agregado
+  # `pareceres` sai só do status vigente de cada exigido deste forge-check, e as linhas `Parecer:` dele fecham a mensagem do merge.
+  # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.
+  corpo_do_merge=()
+  if [ "$alvo" = develop ] && git cat-file -e "$base_2b:.github/pareceres-lista-fechada.json" 2>/dev/null; then
+    passo "3b" "agregado: $check parecer agregar $pedido --ref $ref_check --base $base --branch $ref"
+    linhas_parecer="$("$check" parecer agregar "$pedido" --ref "$ref_check" --base "$base" --branch "$ref")" \
+      || die "parou no passo 3b: o agregado pareceres não ficou success (forge-check parecer agregar); nada foi mesclado"
+    if [ -n "$linhas_parecer" ]; then
+      corpo_pr="$(ler "$gh" pr view "$pr_n" --json body --jq .body)" || die "parou no passo 3b: não consegui ler o corpo do PR para a mensagem do merge"
+      # M16.1: a linha `Parecer: ` do corpo do autor sai; só as da leitura fecham a mensagem
+      corpo_do_merge=(--body "$(printf '%s\n' "$corpo_pr" | sed '/^Parecer: /d')"$'\n\n'"$linhas_parecer")
+    fi
+  fi
   ler_exigidos_do_destino
   inicio=$SECONDS
   apos_rotulo=0
@@ -2056,12 +2180,12 @@ if [ "$ja_mesclado" = 0 ]; then
     # A espera dos checks pode ser longa: releio o PR (base, head, nome) e a base de $alvo logo antes do merge (o --match-head-commit prende só o head).
     ler_pr_antes_do_merge
     conferir_base_no_merge
-    if [ "$pre_rascunho" = true ]; then
-      "$gh" pr ready "$ref" || die "parou no passo 6: não consegui marcar o PR como pronto"
-    fi
+    mesclado_por=""
+    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
-    if ! mesclar_direto "$metodo" "$remoto_sha"; then
+    if [ -n "$mesclado_por" ]; then :
+    elif ! mesclar_direto "$metodo" "$remoto_sha" "${corpo_do_merge[@]}"; then
       estado_do_pr || true
       [ "$pr_estado" = MERGED ] || die "parou no passo 6: o merge falhou (ou o head do PR mudou desde o passo 2)"
       echo "o merge devolveu erro, mas o PR consta como MERGED; confiro o head, a base e o commit de merge abaixo."

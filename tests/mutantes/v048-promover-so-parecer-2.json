@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-promover-so-parecer-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "metade da pasta: so docs/devops e docs/security tem documento livre; reviews e qa sem frontmatter param (E14.725, A1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if str(Path(arquivo).parent) in PASTAS_LIVRES and not",
+      "para": "if True and not",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_sem_frontmatter_fora_da_regra_livre_segue_parando"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "metade do ---: o parecer que abre --- e nao fecha, mesmo em devops ou security, para (E14.725, A1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "and not texto.startswith(\"---\"):  # documento livre",
+      "para": "and True:  # documento livre",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_sem_frontmatter_fora_da_regra_livre_segue_parando"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o documento livre de docs/devops sai da conta e nao reprova (E14.714)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if str(Path(arquivo).parent) in PASTAS_LIVRES and not",
+      "para": "if False and not",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o .md sem frontmatter fora da regra livre reprova como sem frontmatter (E14.725)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        elif campos is None:",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_sem_frontmatter_fora_da_regra_livre_segue_parando"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o documento posto fora da conta e dito na saida (E14.714)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if outros:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta"
+      ]
+    }
+  ]
+}

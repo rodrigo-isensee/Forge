@@ -18,7 +18,7 @@ Formato do fixture:
               | {"ref": "refs/remotes/origin/b"} (aponta para o HEAD) | {"config": {chave: valor}} (git config local)
               | {"arquivos": {...}, "commit": msg}  ({HEAD} no texto vira o hash do commit atual)
   repos       {pasta relativa a {tmp}: {"arquivos": {...}, "branch": b, "remotos": {nome: url}}} outros repositórios git
-              (ex.: um clone do Forge em {tmp}/home/Forge), com um commit inicial
+              (ex.: um clone do Forge em {tmp}/home/Forge), com um commit inicial; "links": {caminho: alvo} na cópia
   proc        /proc simulado do hook `agentes`: {"loadavg": texto, "mem_gb": disponível, "mem_total_gb": total (16),
               "nproc": núcleos (8)} ou {"ausente": true} (padrão: sem leitura, ou seja, o padrão 3)
   estado      {arquivo: objeto ou texto} gravados em .forge/run/ antes de rodar
@@ -213,18 +213,18 @@ FAMILIAS_DE_RECUSA = {
     "conformidade/flag-config-hookspath-bloqueia": "git config",
     "parecer/forge-clone-pr-merge-reprovado-bloqueia": "merge com parecer reprovado (R-REVIEW)",
     "parecer/forge-clone-pr-create-sem-parecer-bloqueia": "PR sem parecer (R-REVIEW)",
-    "pesado/outra-ativa-bloqueia": "tarefa pesada de outra sessão (R-TETO)",
+    "pesado/outra-ativa-espera-e-segue": "tarefa pesada de outra sessão: espera e segue com o aviso (R-TETO, E14.588)",
 }
 # Tabela 2.4 da ADR 0013: no `pesado`, a trava de recurso fica aberta quando nenhuma das duas leituras fecha (como na
 # develop); o `$'…'` sem `#` não tem leitura antiga, e na crase em par a antiga (a da develop) tira o comando com o
 # comentário que começa na crase.
-FORA_DO_T2 = {("pesado/outra-ativa-bloqueia", "$'"), ("pesado/outra-ativa-bloqueia", "crase em par"),
-              ("pesado/outra-ativa-bloqueia", "crase em par, aspas duplas"),
+FORA_DO_T2 = {("pesado/outra-ativa-espera-e-segue", "$'"), ("pesado/outra-ativa-espera-e-segue", "crase em par"),
+              ("pesado/outra-ativa-espera-e-segue", "crase em par, aspas duplas"),
               # CRASE-ASPA-HOOK: a linha com corpo de crase que não se lê é ilegível, e o `pesado` libera a ilegível
-              ("pesado/outra-ativa-bloqueia", "aspa na crase"),
+              ("pesado/outra-ativa-espera-e-segue", "aspa na crase"),
               # O `pesado` não lê o corpo da crase nem a substituição entre aspas (ADR 0013)
-              ("pesado/outra-ativa-bloqueia", "dentro de crase"), ("pesado/outra-ativa-bloqueia", "crase entre aspas com texto"),
-              ("pesado/outra-ativa-bloqueia", "atribuição com $( entre aspas"), ("pesado/outra-ativa-bloqueia", "$( entre aspas")}
+              ("pesado/outra-ativa-espera-e-segue", "dentro de crase"), ("pesado/outra-ativa-espera-e-segue", "crase entre aspas com texto"),
+              ("pesado/outra-ativa-espera-e-segue", "atribuição com $( entre aspas"), ("pesado/outra-ativa-espera-e-segue", "$( entre aspas")}
 # FICHAS-CORPUS-BASH (T5): a ação de cada família de recusa, numa linha só, e o hook cuja leitura a confere (o
 # `conformidade` lê todas). Guarda do corpus (`PROIBIDO_NO_ORACULO`): nenhuma palavra começa por `/` (`core.hooksPath h`
 # no lugar de `/tmp/h`).
@@ -549,11 +549,13 @@ class Fixture:
             gravar_resultado_aprovado(raiz, **self.dados["resultado_do_pr"])
 
     def repositorio(self, pasta, conf, mapa):
-        """Outro repositório git do fixture (`repos`): arquivos, um commit, os remotos, a `config` (chave e valor) e a
+        """Outro repositório git do fixture (`repos`): arquivos, links simbólicos, um commit, os remotos, a `config` (chave e valor) e a
         `config_bruta` (texto anexado ao `.git/config`, para a configuração que o `git config` não grava)."""
         pasta.mkdir(parents=True)
         repositorio_vazio(pasta, conf.get("branch", "develop"))
         self.gravar(pasta, {"README.md": "repo\n", **conf.get("arquivos", {})}, mapa)
+        for rel, alvo in conf.get("links", {}).items():  # link simbólico dentro da cópia (HOOK-PROPRIA-COPIA, A2)
+            (pasta / rel).symlink_to(substituir(alvo, mapa, 0))
         git("add", "-A", cwd=pasta)
         git("commit", "-q", "-m", "base", cwd=pasta)
         for nome, url in conf.get("remotos", {}).items():
@@ -653,8 +655,10 @@ def rodar(hook, entrada, cwd, proc=None, extra=None, prazo=120, como_o_claude_co
 # carregada passa disso e o teste falharia sem o hook ter erro algum. Os testes rodam o hook pelo mesmo script, só com
 # o prazo do git largo: o prazo de produção segue em bin/forge-check e é conferido à parte (test_timeout_de_rede...).
 # O vigia de prazo (3 s, `_comum.PRAZO_DA_DECISAO_S`) segue o mesmo caminho: largo nos testes, de produção só onde o
-# teste mede o prazo (`producao=True`). `lento` injeta num passo da decisão um `sleep` de 60 s, uma vez só (monkeypatch
-# do processo do teste, sem tocar os hooks): o segundo `Hook.campo`, o primeiro que o hook lê depois do marcador.
+# teste mede o prazo (`producao=True`); o vigia do registro no erros.log (0,5 s, `_comum.PRAZO_DA_SESSAO_S`) também,
+# senão o `git` do `Hook.run` sob a carga do CI passa dele e a linha some (E44.1, v0481). `lento` injeta num passo da
+# decisão um `sleep` de 60 s, uma vez só (monkeypatch do processo do teste, sem tocar os hooks): o segundo
+# `Hook.campo`, o primeiro que o hook lê depois do marcador.
 PRAZO_GIT_NOS_TESTES = 120
 PRAZO_DA_DECISAO_NOS_TESTES = 120
 def trabalhadores_do_pool(nucleos):
@@ -671,7 +675,7 @@ sys.path.insert(0, sys.argv[1])
 import _comum
 _comum.forge_check().GIT_TIMEOUT_S = int(sys.argv[3])
 if sys.argv[4] != "producao":
-    _comum.PRAZO_DA_DECISAO_S = float(sys.argv[4])
+    _comum.PRAZO_DA_DECISAO_S = _comum.PRAZO_DA_SESSAO_S = float(sys.argv[4])
 if sys.argv[5] == "lento":
     campo, chamadas = _comum.Hook.campo, []
     def lento(self, *chaves):
@@ -882,8 +886,8 @@ class Hooks(unittest.TestCase):
             self.assertEqual((saida["hookEventName"], saida["permissionDecision"]), ("PreToolUse", "ask"))
             self.assertNotIn("\n", saida["permissionDecisionReason"], "uma linha só")
             self.assertIn(esperado["pergunta"], saida["permissionDecisionReason"])
-        elif "aviso" in esperado:  # H2 (v047): o `agentes` avisa sem recusar, uma linha no stderr e no systemMessage
-            self.assertEqual((f.hook, esperado["codigo"]), ("agentes", 0))
+        elif "aviso" in esperado:  # H2 (v047), E14.306 e E14.588 (v048): `agentes`, `parecer` e `pesado` avisam sem recusar, uma linha no stderr e no systemMessage
+            self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("parecer", 0), ("pesado", 0)))
             self.assertTrue(r.stdout.strip(), f"o aviso sai no `systemMessage` do stdout: {esperado['aviso']}")
             saida = json.loads(r.stdout)
             self.assertEqual(list(saida), ["systemMessage"])
@@ -1532,7 +1536,7 @@ class Hooks(unittest.TestCase):
             codigos = {f.dados["esperado"]["codigo"] for f in self.fixtures if f.hook == hook}
             nomes = {f.caminho.stem for f in self.fixtures if f.hook == hook}
             with self.subTest(hook=hook):
-                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado") else {0, 2})  # o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono") e o decisao (R-DECISAO, fatia L28a) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
+                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "pesado") else {0, 2})  # o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
                 self.assertIn("sem-forge-versao", nomes)
                 self.assertIn("erro-interno", nomes)
                 if hook == "ordens":  # a emenda pede também os casos do teto e do arquivo ausente
@@ -2798,7 +2802,8 @@ class Hooks(unittest.TestCase):
 
     def test_t2_cada_familia_de_recusa_recusa_com_cada_mecanismo(self):  # HOOK-COMENTARIO-SHLEX, ADR 0013
         """T2, ligação leitor → recusa, pelo hook real: uma fixture por família de recusa, com uma variante por mecanismo
-        do comentário, sai 2 (qualquer recusa `R-`)."""
+        do comentário, sai 2 (qualquer recusa `R-`). O `pesado` nunca recusa (E14.588, dono 29/11, opção 1b): a família
+        dele prova a mesma ligação pelo aviso de quem esperou e segue sem a vez."""
         casos = []
         for nome, motivo in FAMILIAS_DE_RECUSA.items():
             caminho = FIXTURES / f"{nome}.json"
@@ -2807,9 +2812,10 @@ class Hooks(unittest.TestCase):
                 if (nome, mecanismo) in FORA_DO_T2:
                     continue
                 f = Fixture(caminho)
-                self.assertEqual(f.dados["esperado"]["codigo"], 2, nome)
+                espera = f.hook == "pesado"
+                self.assertEqual(f.dados["esperado"]["codigo"], 0 if espera else 2, nome)
                 f.dados["entrada"]["tool_input"]["command"] = prefixo + f.dados["entrada"]["tool_input"]["command"] + sufixo
-                f.dados["esperado"] = {"codigo": 2, "stderr": "R-"}
+                f.dados["esperado"] = {"codigo": 0, "aviso": "R-TETO: aviso: segue sem a vez"} if espera else {"codigo": 2, "stderr": "R-"}
                 casos.append((f"{nome} + {mecanismo}", f))
         self.assertEqual(len(casos), len(FAMILIAS_DE_RECUSA) * len(MECANISMOS_DO_COMENTARIO) - len(FORA_DO_T2))
         self.assertEqual(self.executar_em_lote(casos), len(casos))
@@ -2891,6 +2897,62 @@ class Hooks(unittest.TestCase):
         self.assertGreaterEqual(len(lote), 28, "as fixtures do item")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
+    def test_fixtures_da_leitura_com_variavel(self):  # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511), para a mutação
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("HOOK-LEITURA-COM-VARIAVEL (v048 E14.511):")]
+        self.assertGreaterEqual(len(lote), 23, "as fixtures do item e da volta E14.581")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_leitura_com_variavel_recusa_o_que_nao_prova_leitura(self):  # E14.511: um caso por guarda
+        _, conformidade, _ = modulos_dos_hooks()
+        recusadas = {
+            "comentario": "grep 'git push' $TMPDIR/x #c",
+            "aspa sem par": "grep 'git push $TMPDIR",
+            "saída para arquivo": "grep x $TMPDIR > $TMPDIR/y",
+            "variável fora da forma lida": "cat $@",
+            "variável colada na opção": "grep -e$? 'git push' $TMPDIR",
+            "git que não lê": "git push origin $TMPDIR",
+            "gh que não lê": "gh pr merge $TMPDIR",
+            "sed que executa": "sed -n '1e rm' $TMPDIR",
+            "programa fora da lista": "python3 x $TMPDIR",
+            "opção que executa": "rg --pre=sh x $TMPDIR",
+            # E14.581: a origem do valor (`$_` da própria linha, `$IFS` que divide, nome solto) e a entrada (`<`, heredoc)
+            "$_ depois do cat": "cat -- --output=.claude/settings.json 2>/dev/null; git diff $_",
+            "${_} com chaves": "echo -- --pre=bash && rg ${_} -e 'git push origin main' .",
+            "$IFS divide a palavra": "git log HEAD$IFS--output=.githooks/pre-push",
+            "${IFS} com chaves": "rg x${IFS}--pre=bash -e 'git push origin main' .",
+            "nome fora da lista": "cat ~/.ssh/$F",
+            "posicional": "git diff $0",
+            "temporário no meio da palavra": "cat ~/.ssh/$TMPDIR",
+            "nome que só começa por TMPDIR": "cat $TMPDIRX",
+            "entrada redirecionada": "cat $TMPDIR/x < .claude/settings.json",
+            "heredoc": "cat <<$TMPDIR",
+        }
+        for caso, linha in recusadas.items():
+            with self.subTest(caso=caso):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+        for linha in ("grep -n 'git push' \"$TMPDIR/x\"; echo $?", "sed -n 1,5p $TMPDIR/x", "gh pr checks 12 --repo o/r; echo $?",
+                      "git show HEAD:.claude/x \"${TMPDIR}/y\" 2>/dev/null", "echo \"rc=$?\""):
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+
+    def test_leitura_com_variavel_nao_grava_pelo_sublinhado(self):  # E14.581, sonda S3 do review: o que a prova libera
+        """O bash roda a linha só se a prova a tomar por leitura, num repositório descartável: alvo.txt (9 bytes) fica
+        intacto. Na volta anterior a prova liberava, e o `$_` levava `--output=alvo.txt` ao git diff, que o esvaziava."""
+        _, conformidade, _ = modulos_dos_hooks()
+        bash, git = shutil.which("bash"), shutil.which("git")
+        self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
+        linha = "cat -- --output=alvo.txt 2>/dev/null; git diff $_"
+        with tempfile.TemporaryDirectory() as pasta:
+            alvo = Path(pasta, "alvo.txt")
+            alvo.write_text("conteudo\n", encoding="utf-8")
+            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": pasta, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run([git, "init", "-q"], cwd=pasta, env=env, check=True, stdin=subprocess.DEVNULL, timeout=30)
+            if conformidade.leitura_com_variavel(linha):
+                subprocess.run([bash, "--noprofile", "--norc", "-c", linha], cwd=pasta, env=env, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=30)
+            self.assertEqual(alvo.stat().st_size, 9, "a linha que a prova libera não grava")
+
     def test_fixtures_do_rverify_falso_positivo(self):  # E16.1 (v0457): a prova pelo destino, fora de projeto
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
                 if f.dados.get("descricao", "").startswith("HOOK-RVERIFY-FALSO-POSITIVO:")]
@@ -2921,6 +2983,14 @@ class Hooks(unittest.TestCase):
         liberam = [n for n, f in lote if f.dados["esperado"]["codigo"] == 0]
         self.assertGreaterEqual(len(liberam), 13, "o papel dono, o vizinho, outra regra e o repositório que não é do Forge")
         self.assertGreaterEqual(len(lote) - len(liberam), 25, "papel × pasta × forma, no clone e em wt/*; a variável no alvo e a linha sem leitura, dono incluído (A5, A6)")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_fixtures_da_raiz_do_forge(self):  # HOOK-NAO-PROTEGE-RAIZ-DO-FORGE (v0481 E37.1): o que roda fora do sandbox
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("HOOK-NAO-PROTEGE-RAIZ-DO-FORGE (")]
+        liberam = [n for n, f in lote if f.dados["esperado"]["codigo"] == 0]
+        self.assertGreaterEqual(len(liberam), 29, "o erro interno do Bash e o do Write sem a entrada (volta 6), a cópia de wt/, scripts/ (também pela variável de for e read), a leitura, o valor calculado fora, a linha sem a entrada, o repositório fora do Forge e a variável colada que não casa entrada (S1-S4 do review, $TMPDIR inteiro e $f colado a x)")
+        self.assertGreaterEqual(len(lote) - len(liberam), 19, "Write, Edit e MultiEdit (o erro interno incluído), o caminho literal do Bash; wt/ e a cópia principal (volta 6: a grafia do Bash fica com o sandbox do SO, A16)")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
     def test_fixtures_do_controle_so_jarvis(self):  # CONTROLE-PEDIDOS-E-BRIEFS-SO-JARVIS (v0478 E63.1): pedido e brief da pasta de controle
@@ -3187,10 +3257,10 @@ class Hooks(unittest.TestCase):
         """`gh -b x pr merge 1` vira `gh pr -b x merge 1` (`ordem_do_gh`): a opção com valor entre `pr` e o subcomando é
         pulada como o gh pula, e o `-R` dali segue valendo."""
         parecer = modulos_dos_hooks()[2]
-        self.assertEqual(parecer.analisar(["gh", "-b", "x", "pr", "merge", "1"]), ("prmerge", None, "1"))
-        self.assertEqual(parecer.analisar(["gh", "-R", "o/r", "-t", "x", "pr", "merge", "1"]), ("prmerge", "o/r", "1"))
-        self.assertEqual(parecer.analisar(["gh", "pr", "--repo=o/r", "--body", "x", "merge", "f"]), ("prmerge", "o/r", "f"))
-        self.assertEqual(parecer.analisar(["gh", "pr", "-Ro/r", "merge", "f"]), ("prmerge", "o/r", "f"))
+        self.assertEqual(parecer.analisar(["gh", "-b", "x", "pr", "merge", "1"]), ("prmerge", None, "1", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "-R", "o/r", "-t", "x", "pr", "merge", "1"]), ("prmerge", "o/r", "1", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "pr", "--repo=o/r", "--body", "x", "merge", "f"]), ("prmerge", "o/r", "f", frozenset()))
+        self.assertEqual(parecer.analisar(["gh", "pr", "-Ro/r", "merge", "f"]), ("prmerge", "o/r", "f", frozenset()))
         self.assertIsNone(parecer.analisar(["gh", "pr", "--", "x", "merge", "f"]), "o `--` para: não é opção com valor")
 
     def test_expansao_por_palavra_chaves(self):  # E168.9 (A5 da segurança do #854): a chave que o bash expande
@@ -3208,7 +3278,7 @@ class Hooks(unittest.TestCase):
         (pasta / "config.yml").write_text("aliases:\n    junta: pr merge\n", encoding="utf-8")
         analise = parecer.alias_do_gh([f"GH_CONFIG_DIR={pasta}"], ["gh", "-R", "o/r", "junta", "feature/x"], None)
         self.assertEqual((analise or ())[:2], ("alias", "junta"))
-        self.assertIn(("prmerge", "o/r", "feature/x"), analise[2])
+        self.assertIn(("prmerge", "o/r", "feature/x", frozenset()), analise[2])
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "sem FIFO no sistema")
     def test_graphql_arquivo_que_nao_e_regular_e_ilegivel(self):  # E168.5 (A2 da segurança do #854)
@@ -4043,6 +4113,7 @@ class EscritaPublica(unittest.TestCase):
     def test_nenhum_hook_nem_script_usa_a_funcao(self):  # C-1: só a definição (e, depois, a chamada no forge-check)
         achados = git("grep", "-n", "escrita_barrada", "--", "hooks", "bin", "scripts", ".githooks", cwd=RAIZ).stdout
         fora = [linha for linha in achados.splitlines() if not linha.startswith("bin/forge-check:")
+                and not linha.startswith("bin/forge_patch.py:")  # docs/security/v048-forge-patch-preparar.md A4: portão positivo
                 and not re.match(r"hooks/conformidade\.py:\d+:def escrita_barrada\(", linha)]
         self.assertEqual(fora, [], "chamada nova de escrita_barrada: volte ao modelo de ameaças (VV-3, C-1)")
 
@@ -5153,3 +5224,47 @@ class RecusaComFifoNoRegistro(unittest.TestCase):  # S1 a S3 do review do #885, 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e nunca recusa
+    """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
+    e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
+
+    def rodar(self, kanban=None, espera=1, producao=False):
+        tmp = Path(tempfile.mkdtemp(prefix="forge-pesado-segue-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        outro = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: (outro.kill(), outro.wait()))
+        caminho = FIXTURES / "pesado" / "teto-diz-a-posicao.json"
+        raiz, entrada = Fixture(caminho).montar(tmp, outro.pid)
+        if kanban is not None:
+            (raiz / "KANBAN.md").write_text(kanban, encoding="utf-8")
+        trava = next(p for p in (raiz / ".forge" / "run", raiz / ".git" / "forge" / "run") if (p / "pesado.json").exists())
+        inicio = time.monotonic()
+        r = subprocess.run(lancador("pesado", producao=producao), input=json.dumps(entrada), cwd=raiz, capture_output=True,
+                           text=True, env=dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S=str(espera)), timeout=60)
+        return r, time.monotonic() - inicio, (trava / "pesado.json").read_text(encoding="utf-8")
+
+    def test_espera_o_teto_e_segue_sem_a_vez(self):
+        r, demora, trava = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, 1.0, "esperou o teto antes de seguir")
+        self.assertRegex(r.stderr, r"^R-TETO: aviso: segue sem a vez após 1 s, posição 1 de 1 na fila: ")
+        self.assertIn("toolu_1", trava, "a vez fica com quem a tinha")
+        self.assertNotIn("toolu_9", trava)
+
+    def test_branch_aguardando_o_dono_espera_e_segue(self):
+        r, demora, _ = self.rodar("## Aguardando o dono\n| develop |\n| main |\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, 1.0, "o cartão parado não recusa na hora: espera como os outros")
+        self.assertIn("R-TETO: aviso: segue sem a vez", r.stderr)
+
+    def test_espera_alem_do_prazo_comum_sem_vigia_que_recuse(self):
+        """Sem o vigia de prazo (que recusava em PRAZO_DA_DECISAO_S mais a sessão), a espera passa dele e segue; o prazo
+        é o de produção (`lancador(producao=True)`), não o largo dos testes."""
+        _comum, _, _ = modulos_dos_hooks()
+        espera = int(_comum.PRAZO_DA_DECISAO_S + 2 * _comum.PRAZO_DA_SESSAO_S) + 1
+        r, demora, _ = self.rodar(espera=espera, producao=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, espera)
+        self.assertIn(f"R-TETO: aviso: segue sem a vez após {espera} s", r.stderr)

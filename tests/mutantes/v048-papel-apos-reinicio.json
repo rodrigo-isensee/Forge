@@ -1,0 +1,77 @@
+{
+  "pedido": "v048-papel-apos-reinicio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem agent_type no evento, vale o papel lembrado da sessão",
+      "arquivo": "hooks/vigia.py",
+      "de": "    return (hook.campo(\"agent_type\") or papel_lembrado(hook)) in papeis.get(\"jarvis\", [])",
+      "para": "    return hook.campo(\"agent_type\") in papeis.get(\"jarvis\", [])",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_startup_do_jarvis_e_compact_sem_agent_type_seguem_jarvis"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "session_id que não é texto: regra de antes, sem levantar",
+      "arquivo": "hooks/vigia.py",
+      "de": "    if not isinstance(sessao, str):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_session_id_que_nao_e_texto_cala"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pasta de estado ou arquivo ilegível na leitura: regra de antes",
+      "arquivo": "hooks/vigia.py",
+      "de": "    except (OSError, ValueError):",
+      "para": "    except ZeroDivisionError:",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_pasta_de_estado_ilegivel_cala",
+        "tests.test_vigia.PapelAposReinicio.test_arquivo_ilegivel_cala_e_o_startup_o_refaz"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "arquivo que não é objeto na leitura: regra de antes",
+      "arquivo": "hooks/vigia.py",
+      "de": "    return lembrados.get(sessao) if isinstance(lembrados, dict) else None",
+      "para": "    return lembrados.get(sessao) if True else None",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_arquivo_que_nao_e_objeto_cala_e_o_startup_o_refaz"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SessionStart sem agent_type ou sem session_id não grava",
+      "arquivo": "hooks/vigia.py",
+      "de": "    if not (isinstance(agente, str) and agente and isinstance(sessao, str) and sessao):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_startup_sem_agent_type_nao_grava_e_cala"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "arquivo ilegível na gravação recomeça",
+      "arquivo": "hooks/vigia.py",
+      "de": "    except ValueError:  # ilegível: recomeça",
+      "para": "    except ZeroDivisionError:",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_arquivo_ilegivel_cala_e_o_startup_o_refaz"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "arquivo que não é objeto na gravação recomeça",
+      "arquivo": "hooks/vigia.py",
+      "de": "    lembrados = lembrados if isinstance(lembrados, dict) else {}",
+      "para": "    lembrados = lembrados if True else {}",
+      "testes": [
+        "tests.test_vigia.PapelAposReinicio.test_arquivo_que_nao_e_objeto_cala_e_o_startup_o_refaz"
+      ]
+    }
+  ]
+}

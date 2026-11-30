@@ -15,7 +15,7 @@ Medida: 61 branches e 8 grupos de pareceres da união na versao-043 (estudo 0.43
 - **Fluxo contínuo:** item com pareceres aprovados e CI verde entra na `develop` quando pronto. Lote e CI: `docs/fechamento-integrador.md`; a versão é uma tag e release sobre um commit da `develop`.
 - `homolog`: o `tech-lead` promove o commit da marca por PR com merge automático. Só a `homolog`: a `main` segue só com o merge do usuário.
 - `main`: **a promoção `homolog` → `main` é um PR que só o usuário mescla** (`R-MAIN`); tag `vX.Y.Z` e release saem sozinhas (`release.yml`). O `tech-lead` abre esse PR e para.
-- Métodos de merge (ADR 0012): `develop` por **squash**; `homolog` por merge commit e `main` por **merge commit**, mesclado pelo usuário. Assim, não há PR de sincronização.
+- Métodos de merge (ADR 0012): `develop` e `homolog` por merge commit (dono, 29/11) e `main` por **merge commit**, mesclado pelo usuário. Assim, não há PR de sincronização.
 - **Fila de integração na `develop`:** com arquivo em comum (`forge-check sobreposicao`), ordem de chegada; os outros não esperam. Um merge por vez, testado sobre o topo. Topo vermelho: só o conserto, preso ao head revisado (`skills/trabalho-em-paralelo/ritmo-e-corte.md`).
 - **Depois do merge, limpe tudo**: com os heads remoto e local iguais ao `headRefOid` do PR mesclado, quem mesclou apaga branch remota, worktree e branch local sem nova confirmação (só branch de trabalho: `melhoria/*`; no projeto `feature/`, `fix/`, `docs/`, `chore/`, `refactor/`). Fora disso, confirme. **Nunca** apague `develop`, `homolog` nem `main`, nem a integração do `CLAUDE.md`. Sandbox impediu: o dono roda `git worktree prune`.
 
@@ -23,5 +23,5 @@ Medida: 61 branches e 8 grupos de pareceres da união na versao-043 (estudo 0.43
 - Branch de trabalho a partir da integração (`develop` ou a do `CLAUDE.md`); ela chega à `main` por PR do usuário (`R-MAIN`). Mesma fila, conserto e limpeza do Forge.
 
 ## No Forge e no projeto
-- **Atualize a branch com a integração só na hora do merge**, salvo conflito, dependência ou base velha: antes, o `forge-check pr` confere o merge simulado.
+- **Atualize a branch com a integração só na hora do merge**, salvo conflito ou dependência: antes, o `forge-check pr` confere o merge simulado.
 - Merge sem conflito não invalida parecer; o conflito resolvido que muda o patch invalida os pareceres dos arquivos que ela tocou, cada um no seu domínio. Quem resolveu o conflito não decide o alcance: a ferramenta aponta e quem deu o parecer revalida pelo delta (`R-REVIEW`).

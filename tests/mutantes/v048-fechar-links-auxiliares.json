@@ -1,0 +1,48 @@
+{
+  "pedido": "v048-fechar-links-auxiliares",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-LINKS-DOS-AUXILIARES: a raiz dos auxiliares é a do arquivo real (o link seguido), não a do link",
+      "arquivo": "bin/forge-fechar",
+      "de": "raiz_do_script=\"$(cd \"${eu%/*}/..\" && pwd -P)\"",
+      "para": "raiz_do_script=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd -P)\"",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliaresPeloLink.test_promover_sai_da_arvore_real",
+        "tests.test_forge_fechar.AuxiliaresPeloLink.test_catraca_sai_da_arvore_real",
+        "tests.test_forge_fechar.LimparPeloLink.test_forge_copia_sai_da_arvore_real"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-LINKS-DOS-AUXILIARES: a catraca sai da raiz do arquivo real",
+      "arquivo": "bin/forge-fechar",
+      "de": "catraca=\"$raiz_do_script/tests/catraca.py\"",
+      "para": "catraca=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd -P)/tests/catraca.py\"",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliaresPeloLink.test_catraca_sai_da_arvore_real"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-LINKS-DOS-AUXILIARES: o promover-homolog sai da raiz do arquivo real",
+      "arquivo": "bin/forge-fechar",
+      "de": "promover=\"${promover_teste:-$raiz_do_script/scripts/promover-homolog.py}\"",
+      "para": "promover=\"${promover_teste:-$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd -P)/scripts/promover-homolog.py}\"",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliaresPeloLink.test_promover_sai_da_arvore_real"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-LINKS-DOS-AUXILIARES: o forge-copia do --limpar sai da raiz do arquivo real",
+      "arquivo": "bin/forge-fechar",
+      "de": "python3 -I -c \"$RODAR_CONFERIDO\" \"$raiz_do_script/bin/forge-copia\" \"$blob_copia\" limpar",
+      "para": "python3 -I -c \"$RODAR_CONFERIDO\" \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)/forge-copia\" \"$blob_copia\" limpar",
+      "testes": [
+        "tests.test_forge_fechar.LimparPeloLink.test_forge_copia_sai_da_arvore_real"
+      ]
+    }
+  ]
+}

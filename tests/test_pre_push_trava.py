@@ -4,6 +4,7 @@ Cada teste roda o hook de verdade, dentro de um repositório descartável com um
 disparar a suíte do Forge de dentro dela. A trava vive em XDG_RUNTIME_DIR apontada para uma pasta temporária.
 """
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_manutencao  # noqa: E402
 from apoio_sandbox import exigir  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
+from apoio_locale import AVISO_DE_LOCALE  # noqa: E402  (REGEX-LOCALE-ANCORA: só a linha inteira do aviso do bash)
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -80,6 +82,24 @@ fcntl.flock(f, fcntl.LOCK_EX)
 print("pronto", flush=True)
 time.sleep(600)
 '''
+
+
+class AvisoDeLocale(unittest.TestCase):
+    """AVISO_DE_LOCALE tira só a linha inteira do aviso do bash, nunca uma linha do hook que o imite."""
+
+    AVISO = "/tmp/copia/.githooks/pre-push: line 3: warning: setlocale: LC_ALL: cannot change locale (xx_YY.UTF-8): No such file or directory\n"
+
+    def test_tira_o_aviso_do_bash_inteiro(self):
+        self.assertEqual(AVISO_DE_LOCALE.sub("", "bash: line 1: warning: setlocale: LC_ALL: cannot change locale (x)\n"), "")
+        self.assertEqual(AVISO_DE_LOCALE.sub("", self.AVISO + "pre-push: fila\n"), "pre-push: fila\n")
+
+    def test_linha_do_hook_que_imita_o_aviso_no_meio_fica(self):
+        linha = "pre-push: fila (x: line 3: warning: setlocale: LC_ALL: cannot change locale (y)) esperando a vez\n"
+        self.assertEqual(AVISO_DE_LOCALE.sub("", linha), linha)
+
+    def test_linha_sem_o_formato_inteiro_do_aviso_fica(self):
+        linha = "x: line 3: warning: setlocale: texto da trava\n"
+        self.assertEqual(AVISO_DE_LOCALE.sub("", linha), linha)
 
 
 class PrePushTrava(unittest.TestCase):
@@ -602,15 +622,17 @@ class PrePushTrava(unittest.TestCase):
         primeira = self.hook()
         self.filhos.append(primeira)
         self.assertTrue(self.espera_ate(lambda: self.roda("--status")[0] == 0))
-        self.trava.write_bytes(b"\x1b]0;x\x07\x1b[2J" + b"A" * (1 << 20))
+        # o segundo campo (o pid lido pela fila) também traz controle e não tem fim
+        self.trava.write_bytes(b"\x1b]0;x\x07 \x1b[2J" + b"A" * (1 << 20))
         _, saida, _ = self.roda("--status")
         self.assertNotIn("\x1b", saida)
         self.assertNotIn("\x07", saida)
         self.assertLessEqual(len(saida), 200 + 120, "o texto da trava saiu sem limite")
         _, _, erro = self.roda(FORGE_TRAVA_ESPERA="1")
         self.assertIn("esperando a vez", erro)
+        erro = AVISO_DE_LOCALE.sub("", erro)  # mede o texto do hook, não o caminho da cópia
         self.assertNotIn("\x1b", erro)
-        self.assertLessEqual(len(erro), 200 + 400)
+        self.assertLessEqual(len(erro), 200 + 400, "o texto da trava saiu sem limite na fila")
         (self.repo / "liberar").write_text("")
         self.assertEqual(primeira.wait(timeout=60), 0)
 
@@ -873,6 +895,80 @@ class TodoTesteDoHookUsaHomeTemporario(unittest.TestCase):
         for p in executam:
             with self.subTest(p.name):
                 self.assertRegex(p.read_text(encoding="utf-8"), r"\bHOME\s*=\s*str\(", f"{p.name} roda o hook sem HOME temporário")
+
+
+class ModeloFalhaFechada(unittest.TestCase):
+    """E14.595 PREPUSH-MODELO-FALHA-ABERTA: sem dirname o pre-push do modelo não pode soltar o envio sem a checagem do projeto."""
+    MODELO = RAIZ / "templates" / "projeto" / ".githooks" / "pre-push"
+    ANTIGA = 'local_hook="$(dirname "$0")/pre-push.local"'
+    PROPOSTA = RAIZ / "docs" / "devops" / "prepush-falha-fechada.md"
+
+    def modelo_corrigido(self):
+        """O modelo como o dono o terá: se a linha antiga ainda existe, aplica o diff da proposta numa cópia."""
+        texto = self.MODELO.read_text(encoding="utf-8")
+        if self.ANTIGA not in texto:
+            return texto
+        achou = re.search(r"```diff\n(.*?)```", self.PROPOSTA.read_text(encoding="utf-8"), re.S)
+        self.assertIsNotNone(achou, "a proposta precisa trazer o bloco diff")
+        with tempfile.TemporaryDirectory() as t:
+            pasta = Path(t)
+            alvo = pasta / "templates" / "projeto" / ".githooks"
+            alvo.mkdir(parents=True)
+            (alvo / "pre-push").write_text(texto, encoding="utf-8")
+            (pasta / "p.diff").write_text(achou.group(1), encoding="utf-8")
+            r = subprocess.run(["git", "apply", str(pasta / "p.diff")], cwd=pasta, env=AMBIENTE, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (alvo / "pre-push").read_text(encoding="utf-8")
+
+    def envia(self, texto_do_hook):
+        """Roda o gancho numa cópia com dirname quebrado e um pre-push.local que barra; devolve (rc, saída)."""
+        with tempfile.TemporaryDirectory() as t:
+            raiz, fake, fora = Path(t) / "repo", Path(t) / "bin", Path(t) / "casa"
+            for p in (raiz, fake, fora):
+                p.mkdir()
+            amb = dict(AMBIENTE, HOME=str(fora), XDG_RUNTIME_DIR=str(fora), TMPDIR=str(fora), PATH=f"{fake}:{AMBIENTE['PATH']}",
+                       GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            (fake / "dirname").write_text("#!/bin/sh\nexit 127\n")
+            (fake / "dirname").chmod(0o755)
+
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=raiz, env=sem_manutencao(amb), capture_output=True, text=True, check=True).stdout.strip()
+            git("init", "-q", "-b", "base")
+            (raiz / "a.py").write_text("x = 1\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            (raiz / "a.py").write_text("x = 2\n")
+            git("commit", "-q", "-am", "muda")
+            novo = git("rev-parse", "HEAD")
+            ganchos = raiz / ".githooks"
+            ganchos.mkdir()
+            (ganchos / "pre-push").write_text(texto_do_hook, encoding="utf-8")
+            (ganchos / "pre-push.local").write_text("#!/bin/sh\necho local-rodou >&2\nexit 1\n")
+            for nome in ("pre-push", "pre-push.local"):
+                (ganchos / nome).chmod(0o755)
+            r = subprocess.run([str(ganchos / "pre-push"), "origin", "x"], input=f"refs/heads/f {novo} refs/heads/f {base}\n",
+                               cwd=raiz, env=amb, capture_output=True, text=True, start_new_session=True)
+            return r.returncode, r.stdout + r.stderr
+
+    def test_sem_dirname_o_envio_roda_a_checagem_do_projeto_e_e_barrado(self):
+        rc, saida = self.envia(self.modelo_corrigido())
+        self.assertIn("local-rodou", saida)
+        self.assertEqual(rc, 1, saida)
+
+    def test_mutantes_da_guarda(self):
+        """Cada guarda tocada, quebrada na cópia corrigida, faz a falha aberta voltar."""
+        bom = self.modelo_corrigido()
+        nova = 'case "$0" in */*) hook_dir="${0%/*}" ;; *) hook_dir="." ;; esac\nlocal_hook="${hook_dir}/pre-push.local"'
+        mutantes = {
+            "volta ao dirname": (nova, self.ANTIGA),
+            "pasta com barra no caminho vira vazia": ('hook_dir="${0%/*}"', 'hook_dir=""'),
+        }
+        for nome, (de, para) in mutantes.items():
+            with self.subTest(nome):
+                self.assertIn(de, bom)
+                rc, saida = self.envia(bom.replace(de, para))
+                self.assertFalse(rc == 1 and "local-rodou" in saida, nome)
 
 
 if __name__ == "__main__":

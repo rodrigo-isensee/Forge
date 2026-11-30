@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-abrir-pr-arquivos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com --brief, o diff é conferido contra a linha arquivos: do brief",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if brief is not None else []",
+      "para": "if False else []",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o brief só é lido quando dado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "read_bytes() if a.brief else None",
+      "para": "read_bytes() if False else None",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o arquivo fora de toda lista é falta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "            if not (declarado(n) or",
+      "para": "            if (declarado(n) or",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o declarado na linha arquivos: do brief não é falta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if not (declarado(n) or aceito",
+      "para": "if not (False or aceito",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "teste aceito só direto em tests/, pelo nome inteiro",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "tests/test_[^/]+\\.py|",
+      "para": "tests/test_.+\\.py|",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "spec de mutante aceita só a do pedido, sem casar por prefixo (<pedido>.json ou <pedido>-<n>.json)",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "tests/mutantes/{re.escape(pedido)}(-[^/]+)?\\.json",
+      "para": "tests/mutantes/{re.escape(pedido)}[^/]*\\.json",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "pareceres aceitos só .md direto em docs/reviews, qa, security e devops",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "|docs/(reviews|qa|security|devops)/[^/]+\\.md",
+      "para": "|docs/(reviews|qa|security|devops)/.+",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os derivados de GERADORES não são falta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "or n in derivados)]",
+      "para": "or False)]",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
+      ]
+    }
+  ]
+}

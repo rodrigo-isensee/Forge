@@ -35,6 +35,8 @@ retoma sem encerrar a vez. Uma vez por vez: com `stop_hook_active` (o Stop que s
 ou quadro ilegível (link, FIFO, não regular) cala e vai ao erros.log (dúvida não bloqueia).
 F4 (v0481 E34.6): com agente rodando ou não, conta também os PRs sem agente da lista em disco `prs-abertos.json` (o
 `forge-check` a grava; sem rede no hook) e os agentes presos há mais de 10 min; teto de 280 no `reason` (ADR 0003, item 7).
+HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): o PR que o quadro marca como à espera ou mesclado fica fora (a marca
+vale só para o seu PR, inteira e sem negação; nas colunas encerradas, só a de mesclado).
 O aviso de agente terminado chega ao Jarvis como turno, que acaba neste mesmo `Stop`; o `SubagentStop` não bloqueia (prenderia o agente).
 """
 import hashlib
@@ -62,6 +64,10 @@ REGRAS_DE_CONTORNO = {"R-CONFORMIDADE", "R-MAIN"}  # só nelas o próprio alvo �
 SUBCOMANDOS_DE_ESCRITA = {"push", "merge", "rebase", "cherry-pick", "reset", "commit", "create"}
 _ESCRITA = re.compile(r"(?<![\w.-])(?:tee|cp|mv|install|ln|rm|touch|dd|truncate|sed\s+-\S*i|perl|python3?|ruby|node|"
                       r"sh|bash|zsh|eval|source)(?![\w.-])|>|<<")
+# Redireção de descritor para /dev/null (`2>/dev/null`, `> /dev/null`, `&>>/dev/null`) entre separadores do shell: descarta a
+# saída, não grava arquivo; sai do comando antes do alvo e dos verbos (HOOK-PARADA-CONTA-REDIRECAO). Colada a outra grafia
+# (`>/dev/null'x'`, `>/dev/null.x`) fica, e segue contando como escrita.
+_DESCARTE = re.compile(r"(?<![^\s;&|(])(?:\d*|&)>>?[ \t]*/dev/null(?=[\s;&|)]|$)")
 PODADOS = {".git", "node_modules"}  # nunca se desce neles
 # Gravidade: só o contorno acusa (violação); arquivo em vigor mudado pode ser o usuário ou o `forge-upgrade` (mudança).
 GRAVIDADE = {"contorno": (0, "violação(ões)"), "versao-sumiu": (0, "violação(ões)"), "erro-hook": (1, "aviso(s)"), "em-vigor": (2, "mudança(s)"), "git": (2, "mudança(s)"),
@@ -162,6 +168,7 @@ def perfil_da_chamada(nome, entrada, raiz):
     comando = entrada.get("command")
     if nome != "Bash" or not isinstance(comando, str):
         return vazio
+    comando = _DESCARTE.sub(" ", comando)
     try:
         palavras = shlex.split(comando, comments=False)
     except ValueError:
@@ -427,6 +434,7 @@ def iniciar(hook, raiz):
         if not (continuacao and "erros" in estado):
             estado["erros"] = tamanho(hook.run() / "erros.log")
         gravar_json(hook.run() / "vigia.json", estado)
+        lembrar_papel(hook)
 
 
 def violacoes_de_erros(hook, estado):
@@ -535,6 +543,9 @@ COLUNA_LIVRE = "pronto para fazer"
 # Comparadas com a Obs. em minúsculas e com o espaço repetido reduzido a um (`_normal`).
 MARCAS_DE_DEPENDENCIA = ("depende de", "espera", "aguardando o dono", "depois do", "decisão do dono", "bloqueado",
                          "pergunta ao dono")
+ARQUIVO_DE_PAPEIS = "papeis.json"  # session_id -> agent_type do SessionStart (M2-PAPEL-APOS-REINICIO)
+LIMITE_PAPEIS = 32
+LIMITE_AGENTE = 100
 RESPONSAVEL_DONO = "usuário"  # skills/kanban-scrum: Responsável "usuário" quando o cartão depende do dono
 LIMITE_QUADRO = 4 * 1024 * 1024  # o quadro do Forge tem ~0,5 MB; acima disso, cala
 _ID_DO_CARTAO = re.compile(r"[A-Za-z0-9.-]{1,16}")  # o ID vai ao modelo: lista positiva (emenda da ADR 0003, item 7)
@@ -545,9 +556,37 @@ def _normal(texto):
 
 
 def sessao_do_jarvis(hook):
-    """Só a sessão que se identifica como o Jarvis (`agent_type` do papel `jarvis`); sem `agent_type`, não se sabe: cala."""
+    """Só a sessão que se identifica como o Jarvis (`agent_type` do papel `jarvis`). Sem `agent_type` no evento (resume ou
+    compact), vale o que o `SessionStart` gravou para a mesma `session_id` (M2-PAPEL-APOS-REINICIO); sem ele, cala."""
     papeis = ler_json(PLUGIN / "hooks" / "conformidade.json", {}).get("papeis", {})
-    return hook.campo("agent_type") in papeis.get("jarvis", [])
+    return (hook.campo("agent_type") or papel_lembrado(hook)) in papeis.get("jarvis", [])
+
+
+def papel_lembrado(hook):
+    """O `agent_type` que o `SessionStart` gravou para esta `session_id`, ou None (ausente ou ilegível: a regra de antes)."""
+    sessao = hook.campo("session_id")
+    if not isinstance(sessao, str):
+        return None
+    try:
+        lembrados = ler_json(hook.run() / ARQUIVO_DE_PAPEIS, {})
+    except (OSError, ValueError):
+        return None
+    return lembrados.get(sessao) if isinstance(lembrados, dict) else None
+
+
+def lembrar_papel(hook):
+    """No `SessionStart` com `agent_type`, grava só ele por `session_id` (as últimas LIMITE_PAPEIS sessões)."""
+    agente, sessao = hook.campo("agent_type"), hook.campo("session_id")
+    if not (isinstance(agente, str) and agente and isinstance(sessao, str) and sessao):
+        return
+    try:
+        lembrados = ler_json(hook.run() / ARQUIVO_DE_PAPEIS, {})
+    except ValueError:  # ilegível: recomeça
+        lembrados = {}
+    lembrados = lembrados if isinstance(lembrados, dict) else {}
+    lembrados.pop(sessao, None)
+    lembrados[sessao] = agente[:LIMITE_AGENTE]
+    gravar_json(hook.run() / ARQUIVO_DE_PAPEIS, dict(list(lembrados.items())[-LIMITE_PAPEIS:]))
 
 
 def quadro_do(raiz):
@@ -594,18 +633,24 @@ def cartoes_livres(texto):
 
 
 def depende_do_dono(celulas, responsavel):
-    """Marca de dependência na Obs. (última coluna) ou Responsável `usuário` (posição achada no cabeçalho)."""
-    if any(marca in _normal(celulas[-1]) for marca in MARCAS_DE_DEPENDENCIA):
+    """Marca de dependência na Obs. (última coluna), palavra inteira e não negada como em `_varredura` ("esperado" não é
+    "espera"; "não depende de" não conta), ou Responsável `usuário` (posição achada no cabeçalho)."""
+    if any(achado[2] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):
         return True
     dono = celulas[responsavel] if responsavel is not None and responsavel < len(celulas) else ""
     return _normal(dono) == RESPONSAVEL_DONO
 
 
 def agentes_rodando(hook, raiz):
-    """Registros vigentes do R-TETO (reserva ou agente iniciado), pela mesma leitura do `agentes.py`; ilegível levanta."""
+    """Registros vigentes do R-TETO (reserva ou agente iniciado), pela mesma leitura do `agentes.py`; ilegível levanta.
+    AGENTE-PRESO-SEM-BAIXA (v048 E12.2): sem o agente que a notificação terminal prova parado (`agentes.Liberacao`), que
+    não conta como rodando nem como preso; a baixa no arquivo fica com o próximo evento do `agentes.py`."""
     import agentes  # só no Stop: o módulo é grande
-    estado = agentes.ler_estado(agentes.arquivo_de_estado(raiz))  # sem diretório comum (None), o TypeError é a dúvida
-    return agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())
+    arquivo = agentes.arquivo_de_estado(raiz)
+    estado = agentes.ler_estado(arquivo)  # sem diretório comum (None), o TypeError é a dúvida
+    leitor = agentes.Hook("agentes")  # a trava `pesado` da Liberacao é a da pasta do agentes.json, não a do vigia
+    leitor.entrada, leitor._run, agora = hook.entrada, arquivo.parent, time.time()
+    return agentes.vigentes(estado["agentes"], agora, hook.expira_s(), agentes.Liberacao(leitor, agora))
 
 
 # F4 (v0481 E34.1 e E34.6): PR aberto sem agente e instância presa, sem rede ----------------------------
@@ -642,14 +687,59 @@ def ler_prs_abertos(raiz, agora):
                   and isinstance(p.get("head"), str) and _HEAD.fullmatch(p["head"]) and p.get("papel") in PAPEIS)
 
 
-def prs_parados(hook, raiz, vivos, agora):
-    """`#<n> <papel>` de cada PR da lista sem registro vigente na branch dele, com vaga livre no teto do R-TETO."""
+def prs_parados(hook, raiz, vivos, agora, quadro=None):
+    """`#<n> <papel>` de cada PR da lista sem registro vigente na branch dele, com vaga livre no teto do R-TETO, e que o
+    quadro não dá por mesclado nem à espera (`prs_dispensados`). `quadro`: o texto já lido no Stop; None, lê aqui."""
     import agentes
     prs = ler_prs_abertos(raiz, agora)
     if not prs or len(vivos) >= agentes.calcular_teto(agentes.ler_config(hook), ritmo=agentes.ritmo_do_projeto(raiz))[0]:
         return []
     ocupadas = {b for a in vivos for b in agentes.textos(a.get("branches")) + agentes.textos(a.get("escrita"))}
+    dispensados = prs_dispensados(ler_quadro(quadro_do(raiz)) if quadro is None else quadro)
+    prs = [pr for pr in prs if pr[0] not in dispensados]
     return [f"#{n} {papel}" for n, head, papel in prs if head not in ocupadas]
+
+
+# HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): a lista vale 15 min e não sabe da espera; sem rede, o quadro diz o resto.
+# A marca é palavra inteira ("esperado" não é "espera") e não vale negada: "não", "nao" ou "nunca" até duas palavras antes,
+# com espaço ou hífen ("ainda não foi mesclado", "não-mesclado").
+MARCAS_DE_MESCLADO = ("mesclado", "mesclou")
+COLUNAS_ENCERRADAS = ("pronto", "fechado sem entrega")  # nelas, a espera já passou: só a marca de mesclado conta
+
+
+def _varredura(marcas):
+    """Uma passada só pelo trecho (segurança A3): a marca negada casa inteira e é engolida; senão, o `#n` (grupo 1) ou a
+    marca (grupo 2), na ordem do texto."""
+    marca = "(?:" + "|".join(map(re.escape, marcas)) + ")"
+    return re.compile(r"\b(?:não|nao|nunca)(?:[ -]\w+){0,2}[ -]" + marca + r"\b|#(\d{1,7})\b|\b(" + marca + r")\b")
+
+
+_MARCA_ATIVA = _varredura(MARCAS_DE_DEPENDENCIA + MARCAS_DE_MESCLADO)  # vale para o #n logo antes dela
+_MARCA_ENCERRADA = _varredura(MARCAS_DE_MESCLADO)
+_MARCA_DE_DEPENDENCIA = _varredura(MARCAS_DE_DEPENDENCIA)  # o cartão livre (`depende_do_dono`)
+_ENTREGUE_PELO = re.compile(r"(?<!\bnão )\b(?:entregue|resolvido) pelo #(\d{1,7})\b")  # vale para o #n logo depois
+_TRECHO_DO_QUADRO = re.compile(r"[|;·]")
+
+
+def prs_dispensados(texto):
+    """Números de PR que o quadro dá por mesclado ou à espera, cada um pela marca do seu trecho (célula ou parte dela
+    entre `;` e `·`): o último `#n` antes da marca (`#988 espera o conserto do #1011` dispensa só o #988) ou o logo
+    depois de `entregue pelo`/`resolvido pelo`. Nas colunas encerradas, a marca de espera não conta."""
+    dispensados, encerrada = set(), False
+    for linha in (texto or "").splitlines():  # sem quadro (None), nada
+        if linha[:3] == "## ":  # o título da coluna
+            encerrada = _normal(linha[3:]) in COLUNAS_ENCERRADAS
+            continue
+        marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA
+        for trecho in _TRECHO_DO_QUADRO.split(_normal(linha)):
+            dispensados.update(int(n) for n in _ENTREGUE_PELO.findall(trecho))
+            ultimo = None
+            for achado in marca_do_trecho.finditer(trecho):
+                if achado[1]:
+                    ultimo = int(achado[1])
+                elif achado[2] and ultimo is not None:
+                    dispensados.add(ultimo)
+    return dispensados
 
 
 def ate(nome, itens, quantos):
@@ -698,7 +788,8 @@ def aviso_time_parado(hook, raiz):
         if not sessao_do_jarvis(hook):
             return None
         vivos = agentes_rodando(hook, raiz)  # só objetos: `agentes.dentro_do_prazo` exige dict
-        livres = [] if vivos else cartoes_livres(ler_quadro(quadro_do(raiz)) or "")
+        quadro = ler_quadro(quadro_do(raiz)) or ""  # lido uma vez por Stop: os cartões livres e os PRs dispensados
+        livres = [] if vivos else cartoes_livres(quadro)
     except Exception as erro:  # noqa: BLE001 - nunca falha a sessão; dúvida não bloqueia o encerramento
         hook.registrar_erro(erro)
         return None
@@ -707,7 +798,7 @@ def aviso_time_parado(hook, raiz):
         primeiro = f", primeiro {livres[0]}" if _ID_DO_CARTAO.fullmatch(livres[0]) else ""
         partes.append(f"{len(livres)} cartões disponíveis{primeiro}")
     agora = time.time()
-    partes += ate("PR sem agente", calado(hook, prs_parados, hook, raiz, vivos, agora), 3)
+    partes += ate("PR sem agente", calado(hook, prs_parados, hook, raiz, vivos, agora, quadro), 3)
     partes += ate("preso há mais de 10 min", calado(hook, instancias_presas, hook, vivos, agora), 1)
     while len(partes) > 1 and len(f"time parado: {'; '.join(partes)}; retome sem esperar o dono") > TETO_DO_AVISO:
         partes.pop()  # o teto corta a última parte inteira; o sufixo fixo fica

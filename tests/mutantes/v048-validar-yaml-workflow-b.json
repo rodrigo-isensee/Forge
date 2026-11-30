@@ -1,0 +1,77 @@
+{
+ "pedido": "v048-validar-yaml-workflow-b",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "E13.6: chave sem valor",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "(par.group(2) or \"\")",
+   "para": "(par.group(2) or \"x:\")",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_workflow_bom_passa"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "E13.6: o script roda como programa",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "if __name__ == \"__main__\":",
+   "para": "if False:",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_cli_sai_1_com_defeito_e_nomeia_arquivo_e_linha"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "E13.6: pasta de workflows ou .github como link sai 2",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "if os.path.islink(raiz / \".github\") or os.path.islink(pasta):",
+   "para": "if False:",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_pasta_de_workflows_ou_github_como_link_sai_2"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "E13.6: itens repetidos em linha longa em tempo linear (S4)",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "            col, i = col + j - i, j\n        resto = resto[i:]",
+   "para": "            col, i = col + j - i, j\n            resto = resto[i:]; i = 0",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_itens_repetidos_em_linha_longa_sao_lineares"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "E13.6: tab depois do traco conta como separador do item",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "resto[j] in \" \\t\"",
+   "para": "resto[j] in \" \"",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_tab_depois_do_traco_conta_na_coluna_do_item"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "E13.6: separador do item e consumido ate o fim",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "while j < len(resto) and resto[j] in",
+   "para": "while False and resto[j] in",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_tab_depois_do_traco_conta_na_coluna_do_item",
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_mesma_chave_em_itens_diferentes_passa"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "E13.6: linha que nao e par nao vira par (condicao)",
+   "arquivo": "scripts/validar-yaml-workflow.py",
+   "de": "if not par:",
+   "para": "if not par or resto:",
+   "testes": [
+    "tests.test_validar_yaml_workflow.ValidarYaml.test_defeito_depois_de_linha_sem_par_continua_sendo_achado"
+   ]
+  }
+ ]
+}

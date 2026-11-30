@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Forge: abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3).
+
+Uso: forge-abrir-pr <pedido> (--corpo ARQUIVO | [--secoes ARQUIVO] [--secao TÍTULO=TEXTO]...) --titulo T [--etapa E]
+     [--base develop] [--brief ARQUIVO]
+Sem --corpo, o corpo sai de `.github/pull_request_template.md` sem os comentários: cada `## Título` recebe o texto dado
+(as seções `## ` do arquivo de --secoes; o --secao, repetível, vale por cima); `O que muda` ganha o pedido, a etapa e
+os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto de origem`, `Situação observada` ou
+`Como medir`, sai com 1 e a lista delas, antes de qualquer conferência e sem chamar o gh.
+Ordem fixa: (1) `forge-mutante --conferir --base <merge-base>` nas specs da branch; (2) a catraca no computador, modo
+`regras` e modo `pr-texto` sobre o corpo dado; (3) só com tudo verde, `gh pr create --draft`: sempre rascunho, nunca
+pronto. Se faltar algo, sai com 1 e uma linha por falta (`mutante: ...`, `catraca regras: ...`, `catraca pr-texto: ...`),
+sem chamar o gh. Erro de uso ou de git: 2. Reusa sem copiar: a catraca (`tests/catraca.py`) e o `bin/forge-check` são
+carregados do diretório deste arquivo, como o `forge-fechar` faz; o `forge-mutante` roda por subprocesso. A catraca roda
+sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh recebe pelo stdin (`--body-file -`) o texto
+que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
+ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
+do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
+specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
+`docs/security` e `docs/devops` nem os derivados de `GERADORES` (`scripts/gerar-derivados.py`). O brief sem selo do pedido
+(`selo_do_brief` do `forge-check`: fora de `docs/briefs/` ou mudado depois do selo) é falta. O diff sai com `--no-renames`
+(a renomeação lista a origem e o destino). Reversão: apagar este arquivo.
+"""
+import argparse
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+PEDIDO = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
+MODELO = ".github/pull_request_template.md"
+EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
+CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
+
+
+def carregar(nome, caminho):
+    carregador = importlib.machinery.SourceFileLoader(nome, str(caminho))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(nome, carregador))
+    carregador.exec_module(modulo)
+    return modulo
+
+
+def conferir_mutantes(raiz, mb):
+    r = subprocess.run([sys.executable, "-I", str(AQUI / "forge-mutante"), "--conferir", "--base", mb], cwd=raiz,
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode == 0:
+        return []
+    return [f"mutante: forge-mutante --conferir saiu com {r.returncode}"] + [f"mutante: {x}" for x in (r.stdout + r.stderr).splitlines()]
+
+
+def rodar_catraca(catraca, modo, raiz, mb, corpo):
+    os.environ["PR_BODY"] = corpo
+    saida = io.StringIO()
+    with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
+        rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
+    if rc == 0:
+        return []
+    return [f"catraca {modo}: saiu com {rc}"] + [f"catraca {modo}: {x}" for x in saida.getvalue().splitlines()]
+
+
+def conferir_remoto(fc, raiz, ramo):
+    nome = f"refs/heads/{ramo}"
+    cod, saida = fc.git(raiz, "ls-remote", "origin", nome)
+    remoto = [ln.split("\t")[0] for ln in saida.splitlines() if ln.split("\t")[-1] == nome]  # casa o nome inteiro
+    _, head = fc.git(raiz, "rev-parse", "HEAD")
+    if cod == 0 and remoto == [head]:
+        return []
+    return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
+
+
+def fora_do_brief(fc, texto, ramo, pedido, nomes):
+    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief nem a lista dos sempre aceitos cobrem."""
+    declarado = fc.escopo_declarado(texto, ramo)
+    derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
+    aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
+                        r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
+    return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
+            if not (declarado(n) or aceito.fullmatch(n) or n in derivados)]
+
+
+def partes(texto):
+    """[(título, texto)] de cada `## Título` do markdown; o que vem antes do primeiro cabeçalho fica de fora."""
+    cortes = list(CABECALHO.finditer(texto)) + [None]
+    return [(m.group(1), texto[m.end():(prox.start() if prox else len(texto))].strip()) for m, prox in zip(cortes, cortes[1:])]
+
+
+def ler_secoes(a):
+    dadas = dict(partes(Path(a.secoes).read_text(encoding="utf-8"))) if a.secoes else {}
+    dadas |= {t.strip(): x.strip() for t, _, x in (item.partition("=") for item in a.secao)}
+    return {t: x for t, x in dadas.items() if x}  # seção vazia conta como não dada
+
+
+def montar_corpo(modelo, a, nomes, dadas):
+    etapa = f" · etapa {a.etapa}" if a.etapa else ""
+    auto = {"O que muda": f"Pedido: {a.pedido}{etapa}\n\n" + "\n".join(f"- `{n}`" for n in nomes.splitlines())}
+    blocos = []
+    for titulo, texto in partes(re.sub(r"<!--.*?-->", "", modelo, flags=re.S)):
+        if titulo in dadas or titulo in auto:
+            texto = "\n\n".join(x for x in (dadas.get(titulo), auto.get(titulo)) if x)
+        elif titulo == "Sem teste":
+            continue  # o modelo manda apagar a seção sem o aviso `sem teste:`
+        blocos.append(f"## {titulo}\n{texto}\n")
+    return "\n".join(blocos)
+
+
+def argumentos(argv):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("pedido")
+    ap.add_argument("--corpo", help="arquivo com o corpo pronto do PR (o --body-file do gh)")
+    ap.add_argument("--secoes", help="arquivo com as seções `## Título` que preenchem o modelo do PR")
+    ap.add_argument("--secao", action="append", default=[], help="TÍTULO=TEXTO de uma seção do modelo (repetível)")
+    ap.add_argument("--etapa", help="etapa do pedido citada em `O que muda`")
+    ap.add_argument("--titulo", required=True)
+    ap.add_argument("--base", default="develop")
+    ap.add_argument("--brief", help="brief selado: o diff tem de caber na linha `arquivos:` dele")
+    a = ap.parse_args(argv)
+    if a.corpo == "-":
+        ap.error("--corpo - não vale: o corpo conferido sai de um arquivo")
+    if a.corpo and (a.secoes or a.secao):
+        ap.error("--corpo não se junta a --secoes nem a --secao: o corpo pronto não passa pelo modelo")
+    if not PEDIDO.fullmatch(a.pedido):
+        ap.error(f"pedido inválido: {a.pedido!r}")
+    return a
+
+
+def main(argv=None):
+    a = argumentos(argv)
+    try:
+        corpo = Path(a.corpo).read_text(encoding="utf-8") if a.corpo else None
+        dadas = ler_secoes(a)
+        brief = Path(a.brief).read_bytes() if a.brief else None
+        texto_do_brief = brief.decode("utf-8") if a.brief else None
+    except (OSError, UnicodeDecodeError) as erro:
+        print(f"forge-abrir-pr: não li o corpo {a.corpo or a.secoes} ou o brief: {type(erro).__name__}", file=sys.stderr)
+        return 2
+    faltam = [t for t in EXIGIDAS if t not in dadas]
+    if corpo is None and faltam:
+        print(f"forge-abrir-pr: {a.pedido}: faltam seções do modelo (--secoes ou --secao): {', '.join(faltam)}")
+        return 1
+    fc = carregar("forge_check", AQUI / "forge-check")
+    cod, topo = fc.git(Path.cwd(), "rev-parse", "--show-toplevel")
+    if cod:
+        print("forge-abrir-pr: fora de um repositório git", file=sys.stderr)
+        return 2
+    raiz = Path(topo)
+    base = fc.base_da_entrega(raiz, a.base, so_a_pedida=True)
+    cod_mb, mb = fc.git(raiz, "merge-base", base, "HEAD") if base else (1, "")
+    cod_ramo, ramo = fc.git(raiz, "branch", "--show-current")
+    if cod_mb or cod_ramo or not ramo:
+        print(f"forge-abrir-pr: o git não leu a base {a.base}, o merge-base ou a branch atual", file=sys.stderr)
+        return 2
+    nomes = fc.git(raiz, "diff", "--name-only", "--no-renames", f"{mb}..HEAD")[1]
+    sem_selo = fc.selo_do_brief(a.brief, brief) if brief is not None else None
+    if sem_selo:
+        faltas = [f"brief: {sem_selo}"]
+    else:
+        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes) if brief is not None else []
+    if corpo is None:
+        try:
+            modelo = (raiz / MODELO).read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as erro:
+            print(f"forge-abrir-pr: não li o modelo {MODELO}: {type(erro).__name__}", file=sys.stderr)
+            return 2
+        corpo = montar_corpo(modelo, a, nomes, dadas)
+    os.environ.pop("GITHUB_TOKEN", None)
+    catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
+    faltas += conferir_mutantes(raiz, mb)
+    for modo in ("regras", "pr-texto"):
+        faltas += rodar_catraca(catraca, modo, raiz, mb, corpo)
+    faltas += conferir_remoto(fc, raiz, ramo)
+    if faltas:
+        print(f"forge-abrir-pr: {a.pedido}: falta resolver antes do PR (nada foi criado):")
+        print("\n".join(faltas))
+        return 1
+    r = subprocess.run(["gh", "pr", "create", "--draft", "--base", a.base.removeprefix("origin/"), "--head", ramo,
+                        "--title", a.titulo, "--body-file", "-"], cwd=raiz, input=corpo, text=True)
+    if r.returncode:
+        print(f"forge-abrir-pr: o gh pr create saiu com {r.returncode}", file=sys.stderr)
+        return 1
+    print(f"forge-abrir-pr: {a.pedido}: PR em rascunho aberto para {ramo}")
+    return 0
+
+
+if __name__ == "__main__":  # o teste carrega o módulo para chamar `fora_do_brief` direto
+    sys.exit(main())

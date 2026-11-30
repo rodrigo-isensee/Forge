@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "--anexar recusa versao fora de X.Y.Z",
       "arquivo": "bin/forge-changelog",
-      "de": "    if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", versao):\n",
+      "de": "    if not re.fullmatch(r\"[0-9]+\\.[0-9]+\\.[0-9]+\", versao):\n",
       "para": "    if False:\n",
       "testes": [
         "tests.test_changelog.ReleaseAnexar.test_versao_prefixo_de_outra_e_recusada"

@@ -34,10 +34,10 @@
     },
     {
       "id": "M27",
-      "guarda": "agregado: item da página que não é objeto fica de fora",
+      "guarda": "agregado: item da página que não é objeto fica de fora, pela leitura única statuses_de (v048 E14.97)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "faltam = [s for p in paginas for s in p if isinstance(s, dict)]",
-      "para": "faltam = [s for p in paginas for s in p if True]",
+      "de": "    return [s for p in paginas for s in p if isinstance(s, dict)]",
+      "para": "    return [s for p in paginas for s in p if True]",
       "testes": [
         "tests.test_forge_pareceres.Agregado.test_item_que_nao_e_objeto_fica_de_fora"
       ]

@@ -66,7 +66,7 @@
       "id": "IL-M71",
       "guarda": "par_de_promocao sai 1 fora da tabela",
       "arquivo": "bin/forge-fechar",
-      "de": "sys.exit(0 if c.linha_de_promocao(sys.argv[2], sys.argv[3]) else 1)",
+      "de": "sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)",
       "para": "sys.exit(0)",
       "testes": [
         "tests.test_fechar_lote.Promover.test_versao_fora_da_tabela_de_promocoes_para_no_p1"

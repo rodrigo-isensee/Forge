@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-catraca-promocao-api-falha",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CPAF1",
+      "guarda": "E14.752: o PR candidato sem resposta da API vai para as falhas (vermelho, não espera)",
+      "arquivo": "tests/catraca.py",
+      "de": "return falha_da_api(motivos, falhas, \"a API não devolveu o PR\", f\"o PR candidato #{n}\")",
+      "para": "return sem(motivos, \"a API não devolveu o PR\")",
+      "testes": ["tests.test_catraca.RotuloDePrMesclado.test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera"]
+    },
+    {
+      "id": "CPAF2",
+      "guarda": "E14.752: os eventos do PR candidato sem resposta da API vão para as falhas (vermelho, não espera)",
+      "arquivo": "tests/catraca.py",
+      "de": "return falha_da_api(motivos, falhas, \"a API não devolveu os eventos do PR\", f\"os eventos do #{n}\")",
+      "para": "return sem(motivos, \"a API não devolveu os eventos do PR\")",
+      "testes": ["tests.test_catraca.RotuloDePrMesclado.test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera"]
+    },
+    {
+      "id": "CPAF3",
+      "guarda": "E14.752: as execuções do PR candidato sem resposta da API vão para as falhas (vermelho, não espera)",
+      "arquivo": "tests/catraca.py",
+      "de": "return falha_da_api(motivos, falhas, \"a API não devolveu as execuções do Actions do PR\", f\"as execuções do #{n}\")",
+      "para": "return sem(motivos, \"a API não devolveu as execuções do Actions do PR\")",
+      "testes": ["tests.test_catraca.RotuloDePrMesclado.test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera"]
+    },
+    {
+      "id": "CPAF4",
+      "guarda": "E14.752: a conferência do PR mesclado repassa as falhas à de cada candidato",
+      "arquivo": "tests/catraca.py",
+      "de": "dono, intervalo, base, head, do_pr, falhas)",
+      "para": "dono, intervalo, base, head, do_pr)",
+      "testes": ["tests.test_catraca.RotuloDePrMesclado.test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera"]
+    },
+    {
+      "id": "CPAF5",
+      "guarda": "E14.752: o invólucro com prazo repassa as falhas à conferência do PR mesclado",
+      "arquivo": "tests/catraca.py",
+      "de": "prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos, falhas)",
+      "para": "prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos)",
+      "testes": ["tests.test_catraca.RotuloDePrMesclado.test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera"]
+    }
+  ]
+}

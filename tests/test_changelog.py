@@ -123,6 +123,95 @@ class Release(Base):
         (self.dir / "changelog.d").mkdir()
         (self.dir / "changelog.d" / "x.md").write_text("### Corrigido\n- X\n", encoding="utf-8")
 
+    def test_versao_com_patch_acima_de_9_e_recusada_sem_mexer(self):
+        # VERSAO-PATCH-ATE-9 (v048 E2.1): depois de X.Y.9 vem X.(Y+1).0; 0.47.10 e 0.47.20 não existem
+        self._com_fragmento()
+        for versao in ("0.47.10", "0.47.20"):
+            with self.subTest(versao=versao):
+                r = forge_changelog(self.dir, "release", versao, "2026-02-02")
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("vem 0.48.0", r.stderr)
+                self.assertEqual((self.dir / "CHANGELOG.md").read_text(encoding="utf-8"), CABECALHO)
+                self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"),
+                                 '{"version": "0.1.0"}\n')
+                self.assertTrue((self.dir / "changelog.d" / "x.md").exists())
+
+    def test_patch_9_ainda_e_aceito(self):
+        self._com_fragmento()
+        r = forge_changelog(self.dir, "release", "0.1.9", "2026-02-02")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("## [0.1.9] - 2026-02-02", (self.dir / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def _recusada_sem_mexer(self, versao, trecho, manifesto='{"version": "0.1.0"}\n'):
+        r = forge_changelog(self.dir, "release", versao, "2026-02-02")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(trecho, r.stderr)
+        self.assertEqual((self.dir / "CHANGELOG.md").read_text(encoding="utf-8"), CABECALHO)
+        self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), manifesto)
+        self.assertTrue((self.dir / "changelog.d" / "x.md").exists())
+
+    def test_versao_com_zero_a_esquerda_e_recusada_sem_mexer(self):
+        # CHANGELOG-RELEASE-VERSAO-VALIDA (v048 E14.22): SemVer proíbe zero à esquerda em qualquer parte
+        self._com_fragmento()
+        for versao in ("0.47.09", "0.07.1", "01.0.0"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "zero à esquerda")
+
+    def test_versao_menor_ou_igual_a_atual_e_recusada_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        for versao in ("0.3.0", "0.2.9", "0.0.1"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "não é maior que a atual 0.3.0", manifesto)
+
+    def test_versao_atual_fora_de_x_y_z_recusa_a_release_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0-beta"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        self._recusada_sem_mexer("0.4.0", "fora de X.Y.Z", manifesto)
+
+    def test_versao_com_digito_nao_ascii_e_recusada_sem_mexer(self):
+        # Sondas S1 e S2 da segurança (5a8dd2e): o \d do Python casa dígito Unicode e driblava a recusa de zero à esquerda.
+        # S1: release 0.4.٠٩ 2026-02-02 (zero e nove arábico-índicos; manifesto 0.3.0, um fragmento)
+        # S2: release １.０.０ 2026-02-02 (dígitos de largura total)
+        # Com [0-9], as duas param no formato X.Y.Z (antes da busca de zero à esquerda), com rc 1 e nada gravado.
+        self._com_fragmento()
+        manifesto = '{"version": "0.3.0"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        for versao in ("0.4.\u0660\u0669", "\uff11.\uff10.\uff10"):
+            with self.subTest(versao=versao):
+                self._recusada_sem_mexer(versao, "Versão no formato X.Y.Z.", manifesto)
+
+    def test_data_com_digito_nao_ascii_e_recusada_sem_mexer(self):
+        # CHANGELOG-DATA-ASCII (v048 E14.127): o \d do Python casa dígito Unicode e gravava a data no CHANGELOG.md
+        self._com_fragmento()
+        manifesto = '{"version": "0.1.0"}\n'
+        for data in ("2026-02-0\u0662", "\uff12\uff10\uff12\uff16-02-02"):
+            with self.subTest(data=data):
+                r = forge_changelog(self.dir, "release", "0.2.0", data)
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertIn("Data no formato AAAA-MM-DD.", r.stderr)
+                self.assertEqual((self.dir / "CHANGELOG.md").read_text(encoding="utf-8"), CABECALHO)
+                self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), manifesto)
+                self.assertTrue((self.dir / "changelog.d" / "x.md").exists())
+
+    def test_versao_atual_com_digito_nao_ascii_recusa_a_release_sem_mexer(self):
+        self._com_fragmento()
+        manifesto = '{"version": "\u0660.\u0663.\u0660"}\n'
+        (self.dir / ".claude-plugin" / "plugin.json").write_text(manifesto, encoding="utf-8")
+        self._recusada_sem_mexer("0.4.0", "fora de X.Y.Z", manifesto)
+
+    def test_versao_maior_com_zero_sem_zero_a_esquerda_e_aceita(self):
+        # Guarda contra falso positivo da busca de zero à esquerda (0.10.0 tem "0" depois de ponto e não é zero à
+        # esquerda): passa também na base por desenho, não é prova da mudança (QA A2 de 5a8dd2e).
+        self._com_fragmento()
+        (self.dir / ".claude-plugin" / "plugin.json").write_text('{"version": "0.9.9"}\n', encoding="utf-8")
+        r = forge_changelog(self.dir, "release", "0.10.0", "2026-02-02")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("## [0.10.0] - 2026-02-02", (self.dir / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertEqual((self.dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"), '{"version": "0.10.0"}\n')
+
     def test_sobe_a_versao_dos_dois_manifestos_quando_o_dev_existe(self):
         dev = self.dir / "dev" / ".claude-plugin"
         dev.mkdir(parents=True)
@@ -370,6 +459,15 @@ class ReleaseAnexar(Base):
         r = forge_changelog(self.dir, "release", "--anexar", "0.3.0")
         self.assertEqual(r.returncode, 1)
         self.assertIn("não tem a versão 0.3.0", r.stderr)
+        self.assertEqual(self.texto(), self.ENTRADA)
+        self.assertTrue((self.pasta / "a.md").exists())
+
+    def test_versao_com_digito_nao_ascii_e_recusada_no_formato(self):
+        # Segurança A1 de 5a8dd2e: o \d da conferência do --anexar casava dígito Unicode.
+        (self.pasta / "a.md").write_text("### Adicionado\n- A1\n", encoding="utf-8")
+        r = forge_changelog(self.dir, "release", "--anexar", "\u0660.\u0662.\u0660")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Versão no formato X.Y.Z.", r.stderr)
         self.assertEqual(self.texto(), self.ENTRADA)
         self.assertTrue((self.pasta / "a.md").exists())
 

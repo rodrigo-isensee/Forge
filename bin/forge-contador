@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Forge: linha do contador da versão e visão do backlog para o aviso de marco. Só leitura, sem rede; erro sai com 2.
-N: fragmentos changelog.d/*.md da REF sem o README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última
-marca vX.Y.Z, ou "sem contagem" se não der para saber. Teto: teto_versao no config.json do .forge (padrão 20)."""
-import argparse, json, math, re, subprocess, sys
+"""Forge: linha do contador da versão e visão do backlog para o aviso de marco. Lê a rede e pode buscar a develop do origin; erro sai com 2.
+REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit faltar), nunca uma origin/develop local
+velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
+README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última marca vX.Y.Z, ou "sem contagem" se não
+der para saber. Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
+Teto: teto_versao no config.json do .forge (padrão 20).
+--por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
+com os PRs, desde a última marca ou --desde; merge sem #n no assunto sai em "fora:" e não conta."""
+import argparse, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
 
 TETO_PADRAO = 20
 FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
-PR = re.compile(r"^Merge pull request #\d+|\(#\d+\)$")
+PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
 
 
 class Erro(Exception):
@@ -17,18 +23,38 @@ class Erro(Exception):
 
 
 def git(raiz, *args):
-    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True, errors="replace")
+    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True,  # bytes: o CR do assunto chega inteiro
+                       stdin=subprocess.DEVNULL, env=os.environ | {"GIT_TERMINAL_PROMPT": "0"})
     if r.returncode != 0:
-        raise Erro(f"git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
+        raise Erro(f"git {' '.join(args)}: {r.stderr.decode(errors='replace').strip()}")
+    return r.stdout.decode(errors="replace")
+
+
+def existe(raiz, *args):
+    return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0
 
 
 def ref_padrao(raiz):
-    for ref in ("origin/develop", "develop"):
-        if subprocess.run(["git", "-C", str(raiz), "rev-parse", "-q", "--verify", ref + "^{commit}"],
-                          capture_output=True).returncode == 0:
-            return ref
-    raise Erro("nem origin/develop nem develop existem; passe --ref")
+    """(ref, fonte). DEVELOP-DO-GITHUB (v048 E14.1): com origin, o sha da develop lá agora, trazido se faltar aqui."""
+    if not existe(raiz, "remote", "get-url", "origin"):
+        if existe(raiz, "rev-parse", "-q", "--verify", "develop^{commit}"):
+            return "develop", "develop local, sem origin"
+        raise Erro("sem origin e sem develop; passe --ref")
+    try:
+        linhas = git(raiz, "ls-remote", "--exit-code", "origin", "refs/heads/develop").splitlines()
+    except Erro as e:
+        raise Erro(f"não li a develop do origin; conte por uma ref local com --ref ({e})") from e
+    # o ls-remote casa pela cauda (refs/heads/a/refs/heads/develop também): só o nome exato vale
+    sha = next((s for s, _, nome in (linha.partition("\t") for linha in linhas) if nome == "refs/heads/develop"), "")
+    if not sha:
+        raise Erro("não li a develop do origin; conte por uma ref local com --ref (o origin não tem refs/heads/develop)")
+    if not existe(raiz, "cat-file", "-e", sha + "^{commit}"):
+        try:
+            git(raiz, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "origin", "develop")
+        except Erro as e:
+            raise Erro(f"a develop do origin está em {sha[:12]}, que falta aqui, e o fetch falhou; rode git fetch "
+                       f"origin develop ou passe --ref ({e})") from e
+    return sha, f"develop do origin em {sha[:12]}"
 
 
 def ultima_marca(raiz, ref):
@@ -45,6 +71,8 @@ def versao_seguinte(raiz, ref):
     m = VERSAO.match(str(texto).strip())
     if not m:
         raise Erro(f"versão ilegível: {texto!r}")
+    if int(m[3]) >= 9:  # VERSAO-PATCH-ATE-9: depois de X.Y.9 (ou de um patch antigo acima dele) vem X.(Y+1).0
+        return f"{m[1]}.{int(m[2]) + 1}.0"
     return f"{m[1]}.{m[2]}.{int(m[3]) + 1}"
 
 
@@ -56,6 +84,36 @@ def entregues(raiz, ref):
     assuntos = git(raiz, "log", "--first-parent", "--format=%s", f"{marca}..{ref}" if marca else ref).splitlines()
     prs = sum(1 for a in assuntos if PR.search(a))
     return "sem contagem" if assuntos and not prs else prs
+
+
+def visivel(texto):
+    """Troca cada caractere de controle por \\xNN visível."""
+    return CONTROLE.sub(lambda c: "\\x%02x" % ord(c[0]), texto)
+
+
+def por_dia(raiz, ref, desde):
+    """Linhas 'dia:' em ordem de data, as 'fora:' e a do ritmo, pelos merges de primeira linha da ref."""
+    marca = None if desde else ultima_marca(raiz, ref)
+    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
+    dias, fora = {}, []
+    for linha in filter(None, log.split("\0")):  # NUL entre commits: CR ou LF no assunto não abre linha nova
+        sha, _, resto = linha.partition("\t")
+        quando, _, assunto = resto.partition("\t")
+        try:
+            dia = dt.datetime.fromisoformat(quando).astimezone().date()
+        except ValueError as e:
+            raise Erro(f"data ilegível no commit {sha[:7]}: {quando!r}") from e
+        if desde and dia < desde:
+            continue
+        m = PR.search(assunto)
+        if m is None:
+            fora.append(f"fora: {sha[:7]} {visivel(assunto)}")
+            continue
+        dias.setdefault(dia.isoformat(), []).insert(0, f"#{m[1] or m[2]}")
+    linhas = [f"dia: {d} itens={len(prs)} prs={','.join(prs)}" for d, prs in sorted(dias.items())]
+    contas = [len(prs) for prs in dias.values()]
+    mediana = f"{statistics.median(contas):g}" if contas else "0"
+    return linhas + fora + [f"ritmo: {len(contas)} dias, mediana {mediana} itens/dia"]
 
 
 def teto(raiz):
@@ -123,13 +181,25 @@ def main(argv=None):
     for opcao, padrao in (("--raiz", "."), ("--ref", None), ("--quadro", None), ("--historico", None)):
         p.add_argument(opcao, default=padrao)
     p.add_argument("--data", type=dt.date.fromisoformat, default=dt.date.today())
+    p.add_argument("--por-dia", action="store_true", help="itens que entraram na REF por dia, com os PRs")
+    p.add_argument("--desde", type=dt.date.fromisoformat, help="com --por-dia, conta a partir desta data (AAAA-MM-DD)")
     a = p.parse_args(argv)
+    if a.ref and a.ref.startswith("-"):
+        p.error(f"--ref {a.ref!r} começa com '-': o git a leria como opção")
+    if a.desde and not a.por_dia:
+        p.error("--desde pede --por-dia")
+    if a.desde and a.desde > a.data:
+        p.error(f"--desde {a.desde} depois de hoje ({a.data})")
     if a.historico and not a.quadro:
         p.error("--historico pede --quadro")
     try:
-        ref = a.ref or ref_padrao(a.raiz)
+        ref, fonte = (a.ref, None) if a.ref else ref_padrao(a.raiz)
+        if a.por_dia:
+            print("\n".join(por_dia(a.raiz, ref, a.desde)) + (f" ({fonte})" if fonte else ""))
+            return 0
         limite = teto(a.raiz)
-        linhas = [f"{versao_seguinte(a.raiz, ref)}: {entregues(a.raiz, ref)} de {limite}"]
+        linhas = [f"{versao_seguinte(a.raiz, ref)}: {entregues(a.raiz, ref)} de {limite}"
+                  + (f" ({fonte})" if fonte else "")]
         if a.quadro:
             colunas = abertos_por_coluna(ler(a.quadro))
             total = sum(colunas.values())

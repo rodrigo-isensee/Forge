@@ -5,7 +5,6 @@ rascunho. O --laco que termina com 0 roda o --corte no fim.
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário com remoto bare e `git` falso) com `gh` e item falsos próprios; o
 `forge-contador` e o `forge-changelog` são os de verdade, ao lado do script.
 """
-import hashlib
 import json
 import subprocess
 import sys
@@ -18,10 +17,15 @@ import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe se
 # gh falso: `pr list` devolve $ESTADO/pr_main (o número do PR homolog -> main aberto; sem o arquivo, nenhum) ou falha com $ESTADO/lista_falha;
 # `pr create` devolve o endereço do PR ou falha com $ESTADO/create_falha. Os rótulos da promoção mesclada (`pr list --head promocao/...`)
 # vêm de $ESTADO/rotulos, um nome por linha (o --jq não roda aqui; o nome exato é conferido no script); `pr edit` falha com $ESTADO/edit_falha.
+# Os itens mesclados na develop com o rótulo (`pr list --base develop ... --label afrouxa-regra`) vêm de $ESTADO/itens_rotulo, "<número> <merge
+# commit>" por linha, ou falham com $ESTADO/itens_falha; a busca sem o rótulo exato devolve um item a mais (#99), que o corpo não pode citar.
 GH_CORTE = r'''#!/usr/bin/env bash
 echo "gh $*" >> "$REGISTRO"
 case "$1 $2" in
   "pr list") [ -f "$ESTADO/lista_falha" ] && exit 1
+    case "$*" in *"--base develop --state merged "*) [ -f "$ESTADO/itens_falha" ] && exit 1
+      case " $* " in *" --label afrouxa-regra "*) ;; *) echo "99 $(cat "$ESTADO/oid_99" 2>/dev/null)" ;; esac
+      cat "$ESTADO/itens_rotulo" 2>/dev/null; exit 0 ;; esac
     case "$*" in *"--head promocao/"*" --state merged "*) [ -f "$ESTADO/rotulos_falha" ] && exit 1; cat "$ESTADO/rotulos" 2>/dev/null; exit 0 ;; esac
     cat "$ESTADO/pr_main" 2>/dev/null; exit 0 ;;
   "pr create") [ -f "$ESTADO/create_falha" ] && exit 1; echo "https://github.com/o/r/pull/77" ;;
@@ -35,12 +39,23 @@ echo "item $*" >> "$REGISTRO"
 exit "$(cat "$ESTADO/rc_item" 2>/dev/null || echo 0)"
 '''
 # git na frente do falso da base: a busca da marca na develop falha com $ESTADO/log_falha e o --numstat do forge-check (git -C <raiz>
-# diff --numstat) com $ESTADO/numstat_falha; o
+# diff --numstat) com $ESTADO/numstat_falha; o `merge-base --is-ancestor <oid> refs/remotes/origin/main` sai com o código gravado em
+# $ESTADO/merge_base_main_rc; o
 # `git <sub>` que cita o ramo da marca falha com $ESTADO/falha_marca_<sub>. A variável sem o prefixo GIT_: o forge-check tira as GIT_* do ambiente do git.
+# O subcomando do forge-check é o 1.º argumento depois das opções globais (`-C`/`-c` com valor, `--config-env=...` e afins),
+# como o git o acha: o `git()` põe o GIT_NEUTRO e os filtros zerados entre o `-C` e o subcomando (A3 do review do #996).
 GIT_LOG = r'''#!/usr/bin/env bash
 if [ -f "$ESTADO/log_falha" ] && [ "$1 $2" = "log -1" ]; then exit 128; fi
-if [ -f "$ESTADO/numstat_falha" ] && [ "$1 $3 $4" = "-C diff --numstat" ]; then exit 128; fi
+sub=""; seguinte=""; valor=0
+for a; do
+  if [ -n "$sub" ]; then seguinte=$a; break; fi
+  if [ "$valor" = 1 ]; then valor=0; continue; fi
+  case $a in -C|-c) valor=1 ;; -*) ;; *) sub=$a ;; esac
+done
+if [ -f "$ESTADO/numstat_falha" ] && [ "$1 $sub $seguinte" = "-C diff --numstat" ]; then exit 128; fi
 if [ -f "$ESTADO/falha_marca_$1" ]; then case "$*" in *marca-*) exit 128 ;; esac; fi
+if [ -f "$ESTADO/merge_base_main_rc" ] && [ "$1 $2 $4" = "merge-base --is-ancestor refs/remotes/origin/main" ]; then
+  exit "$(cat "$ESTADO/merge_base_main_rc")"; fi
 exec "$FALSO_GIT_DA_BASE" "$@"
 '''
 CHANGELOG = "# Changelog\n\n## [Não publicado]\n\n## [0.9.0] - 2026-01-01\n### Adicionado\n- inicio\n"
@@ -101,6 +116,15 @@ class Corte(unittest.TestCase):
         self.assertIn("corte: a 0.9.1 ainda não fecha.", r.stdout)
         self.assertEqual(self.gh("gh pr create"), [])
         self.assertEqual(self.no_origin(MARCA), "")
+
+    def test_abaixo_do_teto_nao_ha_corte_diario(self):  # VERSAO-COM-20 (ordem do dono de 26/11): a versão fecha só com o teto
+        # sonda S2 da segurança: forge-fechar --corte com 1 item abaixo do teto às 06:00 (test_abaixo_do_teto_nao_ha_corte_diario, CI do 6e77f72a)
+        self.fragmentos(1)
+        r = self.fechar("--corte", FORGE_FECHAR_AGORA="1795586400", TZ="UTC")  # 25/11 06:00, a hora do corte diário que saiu
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("corte: a 0.9.1 ainda não fecha.", r.stdout)
+        self.assertEqual([c for c in self.chamadas() if c.startswith("forge-check")], [])  # nenhuma autorização é lida
+        self.assertEqual((self.gh("gh pr create"), self.no_origin(MARCA)), ([], ""))
 
     def test_no_teto_grava_a_marca_e_abre_o_pr_em_rascunho(self):
         self.fragmentos(2)
@@ -456,89 +480,53 @@ class Corte(unittest.TestCase):
         self.assertIn("aviso: não li os rótulos da promoção da 0.9.1; confira se o PR da main pede afrouxa-regra.", r.stderr)
         self.assertIn("[V4]", r.stdout)
 
+    def corpo_da_main(self):
+        texto = self.registro.read_text()
+        return texto[texto.index("gh pr create --base main"):]
 
-# AUTORIZACOES-FIXAS (v0481 E14.52): a corte-diario gravada como o forge-check a grava, lida pelo forge-check de verdade.
-FALA_FIXA = "autorizo o corte diario fixo"
-GRAVADOR = hashlib.sha256((base.RAIZ / "bin" / "forge-check").read_bytes()).hexdigest()
-CHECK_REAL = f'#!/usr/bin/env bash\nexec python3 -I "{base.RAIZ / "bin" / "forge-check"}" "$@"\n'
-AS_06, AS_0559, AS_07_DO_DIA_DA_0_9_0 = "1795586400", "1795586340", "1767250800"  # 25/11 06:00 e 05:59, 01/01 07:00 (UTC)
-
-
-def corte_diario(**troca):
-    campos = {"Id": "A-1", "Ato": "corte-diario", "Alvos": "fixo", "Validade": "fixa", "Validade-utc": "fixa", "Fuso": "UTC",
-              "Origem-da-validade": "sem prazo", "Estado-inicial": "ativa", "Motivo-da-pendencia": "nenhum", "Mensagem": "u-1",
-              "Hora-da-fala": "2026-11-18T00:00:00Z", "Sessao": "s-1", "Pedido": "v0481",
-              "Sha256": hashlib.sha256(FALA_FIXA.encode()).hexdigest(), "Gravado-por": GRAVADOR,
-              "Autoriza": "só o ato e os alvos acima, até a validade; não amplia outra regra (R-DECISAO)", **troca}
-    return "".join(f"{k}: {v}\n" for k, v in campos.items()) + "\n" + FALA_FIXA
-
-
-class CorteDiario(unittest.TestCase):
-    """F3 da emenda AUTORIZACOES-FIXAS: abaixo do teto, o --corte corta a partir das 06:00 locais, uma vez por dia, com item e só com
-    a corte-diario ativa, gravada no corpo do PR da marca; faltando qualquer um, nada muda."""
-    tearDown, git, fechar, chamadas = base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar, base.Fechar.chamadas
-    versao, fragmentos, gh, no_origin, sem_merge = Corte.versao, Corte.fragmentos, Corte.gh, Corte.no_origin, Corte.sem_merge
-
-    def setUp(self):
-        Corte.setUp(self)
-        (self.tmp / "check_real").write_text(CHECK_REAL, encoding="utf-8")
-        (self.tmp / "check_real").chmod(0o755)
-        (self.proj / ".forge" / "autorizacoes").mkdir(mode=0o700)
-        (self.proj / ".forge" / "autorizacoes" / "A-1").write_text(corte_diario(), encoding="utf-8")
-
-    def cortar(self, agora=AS_06, check=None):
-        return self.fechar("--corte", FORGE_FECHAR_AGORA=agora, TZ="UTC", FORGE_CHECK=check or str(self.tmp / "check_real"))
-
-    def nao_corta(self, r, motivo):
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("corte: a 0.9.1 ainda não fecha.", r.stdout)
-        self.assertIn(motivo, r.stderr)
-        self.assertEqual(self.gh("gh pr create"), [])
-        self.assertEqual(self.no_origin(MARCA), "")
-
-    def test_abaixo_do_teto_as_06h_corta_e_grava_a_autorizacao_no_corpo(self):
-        self.fragmentos(1)
-        r = self.cortar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        usada = f"A-1 sha256 {hashlib.sha256(FALA_FIXA.encode()).hexdigest()} · corte-diario · fixo"
-        self.assertIn(f"corte diário abaixo do teto, pela autorização {usada}", r.stdout)
-        self.assertEqual(len(self.gh("gh pr create --draft --base develop --head melhoria/marca-0.9.1 ")), 1)
-        self.assertIn(f"## Autorização usada (corte diário abaixo do teto, emenda AUTORIZACOES-FIXAS da ADR 0018)\n{usada}\n",
-                      self.registro.read_text())
-        self.assertNotEqual(self.no_origin(MARCA), "")
-        self.sem_merge()
-
-    def test_no_teto_o_corpo_nao_cita_autorizacao(self):
-        self.fragmentos(2)
-        r = self.cortar(check=str(self.tmp / "check"))  # o falso anota a chamada: no teto, o forge-check nem é lido
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertNotIn("## Autorização usada", self.registro.read_text())
-        self.assertEqual([c for c in self.chamadas() if c.startswith("forge-check")], [])
-
-    def test_sem_item_nao_corta(self):
-        self.nao_corta(self.cortar(), "corte: nenhum item na develop para o corte diário.")
-
-    def test_antes_das_06h_relogio_ilegivel_ou_versao_de_hoje_nao_corta(self):
-        self.fragmentos(1)
-        for agora, motivo in ((AS_0559, "só sai a partir das 06:00 locais (agora 0559)"), ("x", "corte: relógio ilegível."),
-                              (AS_07_DO_DIA_DA_0_9_0, "a develop já tem versão de hoje (2026-01-01)")):
-            with self.subTest(agora=agora):
-                self.nao_corta(self.cortar(agora), motivo)
-
-    def test_sem_corte_diario_ativa_ou_saida_fora_da_forma_nao_corta(self):
-        self.fragmentos(1)
-        self.nao_corta(self.cortar(check=str(self.tmp / "check")), "corte: autorização corte-diario fora da forma.")
-        (self.proj / ".forge" / "autorizacoes" / "A-1").write_text(corte_diario(Ato="merge-main"), encoding="utf-8")
-        self.nao_corta(self.cortar(), "corte: autorizacao: nenhuma corte-diario ativa")
-        (self.proj / ".forge" / "autorizacoes" / "A-1").unlink()
-        self.nao_corta(self.cortar(), "corte: autorizacao: nenhuma corte-diario ativa")
-
-    def test_changelog_ilegivel_na_develop_nao_corta(self):
-        self.fragmentos(1)
-        self.git("rm", "-q", "CHANGELOG.md")
-        self.git("commit", "-q", "-m", "sem changelog")
+    def test_pr_da_main_cita_os_itens_com_afrouxa_regra(self):  # v048 E14.428 (PR-MAIN-CITA-ROTULOS, A3 do review da 0.47.19)
+        na_main = self.git("rev-parse", "HEAD")
+        self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
+        na_homolog = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop:homolog")
+        (self.proj / "a").write_text("depois da promoção\n")
+        self.git("commit", "-q", "-am", "feat: depois da promoção")
         self.git("push", "-q", "origin", "develop")
-        self.nao_corta(self.cortar(), "ou o CHANGELOG.md não foi lido")
+        so_na_develop = self.git("rev-parse", "HEAD")
+        (self.estado / "oid_99").write_text(na_homolog)
+        # Entram os merge commits da homolog fora da main; o da main e o só da develop ficam fora; o desconhecido e a linha sem commit
+        # (merge-base com 128) vão ao "não li" com aviso (v048 E14.554).
+        (self.estado / "itens_rotulo").write_text(
+            f"874 {na_homolog}\n12 {na_main}\n913 {so_na_develop}\n914 {'f' * 40}\n915\n908 {na_homolog}\n")
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("Itens da versão com o rótulo afrouxa-regra: #874 #908; não li #914 #915 (confira à mão).", self.corpo_da_main())
+        self.assertIn("aviso: não li na homolog e na main o merge commit de #914 #915 (afrouxa-regra, 0.9.1)", r.stderr)
+        for arquivo, esperado in (("itens_rotulo", "Itens da versão com o rótulo afrouxa-regra: nenhum."),
+                                  ("itens_falha", "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão).")):
+            with self.subTest(arquivo=arquivo):
+                (self.estado / arquivo).write_text("")
+                self.registro.write_text("")
+                r = self.fechar("--corte")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertIn(esperado, self.corpo_da_main())
+        self.assertIn("aviso: não li os itens com o rótulo afrouxa-regra da 0.9.1; confira à mão no PR da main.", r.stderr)
+
+    def test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li(self):  # v048 E14.554 (FECHAR-ROTULOS-MERGE-BASE-128)
+        self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
+        na_homolog = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop:homolog")
+        (self.estado / "itens_rotulo").write_text(f"874 {na_homolog}\n")
+        # O 1 da main é "fora da main" (entra); o 0 é "já na main" (fica fora); o 2 e o 128 não dizem nada: "não li" com aviso.
+        for rc, linha, avisa in (("1", ": #874.", False), ("0", ": nenhum.", False),
+                                 ("2", ": não li #874 (confira à mão).", True), ("128", ": não li #874 (confira à mão).", True)):
+            with self.subTest(rc=rc):
+                (self.estado / "merge_base_main_rc").write_text(rc)
+                self.registro.write_text("")
+                r = self.fechar("--corte")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertIn("Itens da versão com o rótulo afrouxa-regra" + linha, self.corpo_da_main())
+                self.assertEqual("aviso: não li na homolog e na main o merge commit de #874" in r.stderr, avisa, r.stderr)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,83 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "O7 PR2: a admissao pela carga, nao por vaga fixa (carga baixa com vezes vivas admite)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    return livre(vivas=len(outras), piso=agentes.piso_de_memoria(hook.config()))",
+      "para": "    return len(outras) < vagas()",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_carga_baixa_admite_com_duas_vezes_vivas_que_a_vaga_fixa_recusava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "O7 PR2: o piso configurado do projeto vale, nao o padrao",
+      "arquivo": "hooks/pesado.py",
+      "de": "piso=agentes.piso_de_memoria(hook.config())",
+      "para": "piso=None",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_carga_no_limite_ou_memoria_abaixo_do_piso_configurado_espera"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "O7 PR2: admissao ha menos de 15 s segura a seguinte",
+      "arquivo": "hooks/pesado.py",
+      "de": "if any(0 <= agora - vezes[c].get(\"desde\", -1e9) < intervalo_s() for c in outras):\n        return False",
+      "para": "if False:\n        return False",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_admissao_recente_segura_a_seguinte_pelo_intervalo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "O7 PR2: sem vez viva de outro projeto admite sem medir",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if not outras:",
+      "para": "    if outras:",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_bateria_de_outro_projeto_espera_a_vaga_da_maquina"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "O7 PR2: a admissao do caminho rapido usa a folga",
+      "arquivo": "hooks/pesado.py",
+      "de": "if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \\\n                and frente_parada(fila_viva(",
+      "para": "if not ocupada(hook, trava, uso, agora) \\\n                and frente_parada(fila_viva(",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_carga_no_limite_ou_memoria_abaixo_do_piso_configurado_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "QA e seguranca A1: tem_folga decide sobre uma leitura so do estado da maquina",
+      "arquivo": "hooks/pesado.py",
+      "de": "    outras = outras_vezes(hook, uso, agora, vezes)",
+      "para": "    outras = outras_vezes(hook, uso, agora)",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_folga_le_o_estado_da_maquina_uma_vez_so"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "QA e seguranca A1: outras_vezes usa o estado ja lido",
+      "arquivo": "hooks/pesado.py",
+      "de": "    vezes = _maquina.ler(\"pesado.json\") if vezes is None else vezes",
+      "para": "    vezes = _maquina.ler(\"pesado.json\") if vezes is not None else vezes",
+      "testes": [
+        "tests.test_maquina.FilaPesada.test_folga_le_o_estado_da_maquina_uma_vez_so"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "len(outras_vezes(hook, uso, agora)) >= vagas()",
+      "motivo": "a guarda da vaga fixa sai inteira com maquina_cheia: a admissao passa a tem_folga, cujos ramos M1 (carga, nao vaga), M5 (sem vez viva) e M6 (o caminho rapido usa a folga) provam; mutar a linha apagada nao tem alvo"
+    }
+  ]
+}

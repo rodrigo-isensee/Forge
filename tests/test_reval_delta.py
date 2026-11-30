@@ -114,14 +114,16 @@ class Validade(Repositorio):
 # C-2 com o adendo da volta 1 (modelo de ameaças da 0.37): cada citação de um caminho de TEXTO por código, agente ou
 # skill, conferida uma a uma pelo security-engineer como não normativa. Chave (arquivo, caminho), valor (linhas, motivo).
 # Mudar esta lista é diff em tests/ (codigo), com review e com o parecer de segurança.
-_NOME = {"bin/forge-check": 1, "scripts/suite-paralela.py": 1, "bin/forge-novo-projeto": 2, "tests/test_catraca.py": 1,
+_NOME = {"bin/forge-check": 1, "scripts/suite-paralela.py": 1, "bin/forge-novo-projeto": 2,
+         "tests/test_catraca.py": 2,  # v048 E14.544: o README.md sintético da volta só de texto do reprovado
          "tests/test_changelog.py": 1, "tests/test_ci_local.py": 7, "tests/test_estado_da_branch.py": 1, "tests/test_etapa_do_brief.py": 1,
          "tests/test_hooks.py": 2, "tests/test_isencoes.py": 5, "tests/test_pre_push_parecer.py": 1, "tests/test_prepush_so_docs.py": 2,
          "tests/test_salvar_desfazer.py": 3, "tests/test_suite_reuso.py": 1, "tests/e2e-instalacao.sh": 1,
          "tests/test_classe_risco.py": 1, "tests/test_modelo_ci.py": 4, "tests/test_parecer_conteudo.py": 2,
          "tests/test_t1_codigo_sem_teste.py": 1,
          "tests/test_forge_contador.py": 2,  # 0.43.1 G e F: nome de arquivo sintético
-         "tests/test_fechar_corte.py": 3}  # v0478 E174.26 e v0481 E13.15: o README.md sintético da changelog.d/ do projeto de teste
+         "tests/test_fechar_corte.py": 3,  # v0478 E174.26 e v0481 E13.15: o README.md sintético da changelog.d/ do projeto de teste
+         "tests/test_forge_check_base_igual.py": 3}  # v0481 E30.4: o README.md sintético (texto à mão no merge) e a sonda S1
 CITACOES_CONHECIDAS = {**{(a, "README.md"): (n, "nome") for a, n in _NOME.items()},
                        ("hooks/conformidade.json", "docs/propostas/"): (1, "destino"),
                        ("agents/agile-coach.md", "docs/retrospectivas/"): (2, "destino"),
@@ -143,7 +145,7 @@ CITACOES_CONHECIDAS = {**{(a, "README.md"): (n, "nome") for a, n in _NOME.items(
                        ("tests/apoio_jarvis.py", "README.md"): (1, "teste-le"),  # v047 P4: o índice das regras (IDs e a linha da R-WIP)
                        ("tests/test_ambiente_sem_auto_update.py", "README.md"): (1, "teste-le"),  # v047: o teste lê o texto do README
                        ("tests/test_sessao_automatica.py", "README.md"): (1, "teste-le"),  # v047 E2.222: o teste lê o README para conferir que nenhuma instrução abre o claude sem o modo
-                       ("tests/test_guia_varios_projetos.py", "README.md"): (1, "teste-le"),  # v0478 E24.1 (MP9): o teste lê o guia no README
+                       ("tests/test_guia_varios_projetos.py", "README.md"): (2, "teste-le"),  # v0478 E24.1 (MP9): o teste lê o guia no README
                        ("bin/forge_comparar.py", "README.md"): (1, "nome")}  # v0478 AE7: arquivo do projeto sintético de cada caso, só escrito
 MOTIVOS = ("nome", "destino", "prosa", "teste-le")
 LE_CONTEUDO = ("read_text(", "open(", '"show"', "cat ")  # (d): leitura de conteúdo não se esconde atrás de `nome`

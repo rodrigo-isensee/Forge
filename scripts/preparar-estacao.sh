@@ -192,7 +192,10 @@ container_pacotes() {
 claude_ok() { [ -x "$HOME/.local/bin/claude" ]; }
 garantir_path_local() {
   [ "$simular" = 0 ] || return 0
-  command grep -qE '^[[:space:]]*export PATH=.*\.local/bin' "$HOME/.bashrc" 2>/dev/null && return 0
+  # DEVCONTAINER-CLAUDE-NO-PATH (v0481 E39.1): só conta a linha que PÕE ~/.local/bin na frente; no fim do PATH (ou depois do
+  # /usr/local/bin da imagem) o claude 2.1.224 antigo continua primeiro.
+  # shellcheck disable=SC2016 # os \$HOME do padrão são literais da regex
+  command grep -qE '^[[:space:]]*export PATH="?(\$HOME|\$\{HOME\}|/root)/\.local/bin:' "$HOME/.bashrc" 2>/dev/null && return 0
   # shellcheck disable=SC2016 # $HOME e $PATH devem ir literais para o .bashrc
   printf '\n# claude e atalhos pessoais\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$HOME/.bashrc"
   fez "$HOME/.local/bin entrou na frente do PATH do bash"
@@ -482,7 +485,7 @@ verificar_container() {
   if tem gh && ! gh auth status >/dev/null 2>&1; then
     f+=("gh sem login (o login mora em ~/.claude/gh e sobrevive à recriação; falta fazê-lo uma vez): gh auth login -s repo,workflow --web e depois $preparo")
   fi
-  claude_ok || f+=("Claude Code atual ausente em $HOME/.local/bin/claude (o do PATH pode ser antigo): rode $preparo")
+  claude_ok || f+=("Claude Code atual ausente em $HOME/.local/bin/claude (o do PATH pode ser antigo; abra o Jarvis com $HOME/.local/bin/claude): rode $preparo")
   if [ ! -d "$real" ] || [ "$(readlink -f "$HOME/.forge-contrib")" != "$(readlink -f "$real")" ]; then
     f+=("link $HOME/.forge-contrib -> $real ausente ou sem destino: rode $preparo")
   fi
@@ -493,6 +496,38 @@ verificar_container() {
   if [ ${#f[@]} -eq 0 ]; then echo "ambiente: ok"; return 0; fi
   for l in "${f[@]}"; do printf 'falta: %s\n' "$l"; done
   return 1
+}
+
+# GIT-SEM-LAZY-FETCH-ANTIGO: a proteção da cópia (alias que baixaria objeto em clone parcial) depende de GIT_NO_LAZY_FETCH, que o
+# git antigo ignora em silêncio. Confere pelo comportamento, não pela versão (distro que fez backport também passa): num repositório
+# descartável com clone parcial, ler um blob ausente com a variável ligada tem de FALHAR; se o git buscar o objeto, ele a ignora.
+# Controle positivo: a mesma leitura SEM a variável tem de funcionar (a busca preguiçosa existe aqui); senão a falha não prova nada.
+# Isolada da config do usuário e do sistema (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM, template vazio): hook, template ou insteadOf
+# dele não rodam. Retorno: 0 respeita; 1 ignora; 2 não deu para montar ou controlar a prova (mensagem com o passo em stderr).
+git_respeita_no_lazy_fetch() {
+  local d blob passo=""
+  local -a g=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.templateDir= -c protocol.file.allow=always)
+  d="$(mktemp -d)" || { echo "erro: não consegui montar a prova do GIT_NO_LAZY_FETCH (passo: mktemp; sem pasta temporária gravável)." >&2; return 2; }
+  if   ! "${g[@]}" init -q "$d/o" 2>/dev/null; then passo="git init"
+  elif ! "${g[@]}" -C "$d/o" config uploadpack.allowFilter true || ! "${g[@]}" -C "$d/o" config uploadpack.allowAnySHA1InWant true; then passo="git config"
+  elif ! { echo x > "$d/o/f" && "${g[@]}" -C "$d/o" add f; } 2>/dev/null; then passo="git add"
+  elif ! "${g[@]}" -C "$d/o" -c user.name=forge -c user.email=forge@forge.invalid commit -q -m x 2>/dev/null; then passo="git commit"
+  elif ! "${g[@]}" clone -q --no-checkout --filter=blob:none "file://$d/o" "$d/c" 2>/dev/null; then passo="git clone --filter=blob:none"
+  elif ! blob="$("${g[@]}" -C "$d/o" rev-parse HEAD:f 2>/dev/null)"; then passo="git rev-parse"
+  fi
+  if [ -n "$passo" ]; then
+    rm -rf "$d"
+    echo "erro: não consegui montar a prova do GIT_NO_LAZY_FETCH (passo que falhou: $passo). Isto não diz que o git é antigo; veja a mensagem do git e corrija o ambiente." >&2
+    return 2
+  fi
+  if GIT_NO_LAZY_FETCH=1 "${g[@]}" -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then rm -rf "$d"; return 1; fi
+  if ! "${g[@]}" -C "$d/c" cat-file -p "$blob" >/dev/null 2>&1; then
+    rm -rf "$d"
+    echo "erro: não consegui controlar a prova do GIT_NO_LAZY_FETCH (a busca preguiçosa não funcionou nem sem a variável); sem isso a falha não prova que o git respeita a variável." >&2
+    return 2
+  fi
+  rm -rf "$d"
+  return 0
 }
 
 if [ "$verificar" = 1 ]; then
@@ -532,6 +567,20 @@ if [ ${#faltam[@]} -gt 0 ]; then
   fazer sudo apt-get install -y "${faltam[@]}"
 else
   echo "todos já instalados."
+fi
+
+passo "Git com GIT_NO_LAZY_FETCH (proteção da cópia contra alias)"
+if tem git; then
+  rc_lazy=0
+  git_respeita_no_lazy_fetch || rc_lazy=$?
+  if [ "$rc_lazy" = 0 ]; then
+    echo "git $(git --version | command awk '{print $3}'): respeita GIT_NO_LAZY_FETCH."
+  elif [ "$rc_lazy" = 1 ]; then
+    echo "erro: este git ($(git --version)) ignora GIT_NO_LAZY_FETCH, e a proteção da cópia contra alias depende dela. Atualize o git para 2.39.4, 2.43.4, 2.45.1 ou mais novo (ou uma versão do distro com o backport) e rode de novo: sudo apt-get install -y --only-upgrade git (ou o PPA git-core/ppa)." >&2
+    exit 1
+  else
+    exit 1
+  fi
 fi
 
 passo "GitHub CLI (gh >= $GH_MINIMO, repositório oficial)"
@@ -658,7 +707,7 @@ fi
 
 passo "O que falta fazer à mão"
 cat <<'FIM'
-1. Abra um terminal novo (para carregar PATH e nvm), rode `claude --permission-mode auto` e faça `/login`.
+1. Abra um terminal novo (para carregar PATH e nvm), rode `~/.local/bin/claude --permission-mode auto` (no container, /root/.local/bin/claude: o `claude` de /usr/local/bin pode ser antigo) e faça `/login`.
 2. Para abrir o Jarvis: `jarvis-forge` (no Forge) ou `jarvis <projeto>`; roda no tmux, em `--permission-mode auto`, e aparece em claude.ai/code. Quem abrir o `claude` à mão usa `--permission-mode auto`.
 3. Opcional, plugin do Telegram: lembre que o bot só aceita UMA sessão por vez, em todas as máquinas.
 4. Credenciais (gh, claude, Telegram) não são copiadas entre máquinas: cada estação faz o próprio login.

@@ -153,12 +153,18 @@ class Mapa(unittest.TestCase):
         self.assertEqual(modo, "dirigido")
         self.assertIn("test_hooks", modulos)
 
-    # M8, opção C (critério de fim, item 3): módulo de teste no diff não tem regra e roda a suíte inteira.
-    def test_modulo_de_teste_no_diff_cai_na_completa_com_o_motivo_sem_mapa(self):
-        for caminho in ("tests/test_fechar.py", "tests/test_sugerir.py",  # importado por 13 `test_fechar_*`; sem importador
-                        "tests/test_modulo_novo_que_nao_existe.py", "tests/test_forge.py"):  # novo ou apagado; varre tests/
+    # AFETADOS-LOCAIS (no lugar da opção C da M8): o módulo de teste no diff roda ele, quem o importa e quem varre tests/;
+    # o apagado segue na suíte completa.
+    def test_modulo_de_teste_no_diff_roda_o_plano_dele_e_o_apagado_cai_na_completa(self):
+        varrem = {"test_ambiente_git", "test_forge", "test_testes_tocados"}
+        for caminho, esperados in (("tests/test_fechar.py", {"test_fechar", "test_fechar_corte"}),  # importado pelos test_fechar_*
+                                   ("tests/test_sugerir.py", {"test_sugerir"}), ("tests/test_forge.py", {"test_forge"})):
             with self.subTest(caminho):
-                self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
+                modo, modulos = self.plano(caminho)
+                self.assertEqual(modo, "dirigido")
+                self.assertLessEqual(esperados | varrem, set(modulos))
+        caminho = "tests/test_modulo_novo_que_nao_existe.py"
+        self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
 
     def test_caminho_sem_mapa_cai_na_completa(self):
         for caminho in ("coisa-nova/x.py", ".github/workflows/ci.yml", ".githooks/pre-push", "LICENSE",
@@ -565,7 +571,8 @@ class Execucao(unittest.TestCase):
     def test_arquivo_novo_nao_versionado_conta(self):
         (self.dir / "tests" / "test_novo.py").write_text("x = 1\n", encoding="utf-8")
         r = self.rodar("--listar")
-        self.assertIn("suíte completa (tests/test_novo.py sem mapa)", r.stdout)  # o teste novo leva à completa
+        self.assertIn("test_novo", r.stdout)  # o teste novo entra no plano (AFETADOS-LOCAIS)
+        self.assertNotIn("nada alterado", r.stdout)
 
     def test_sem_mapa_cai_na_completa_e_o_script_de_outra_copia_nao_a_roda(self):  # MAQ-I9 (C-1)
         (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
@@ -879,13 +886,14 @@ class NaoEPortao(unittest.TestCase):
 
 
 class MapaCobreImportacaoEVarredura(unittest.TestCase):
-    """M8, opção C: importação entre testes e varredura de pasta (`glob`, `rglob`, `iterdir`) não pedem grafo no mapa,
-    porque módulo de teste no diff roda a suíte inteira."""
+    """Importação entre testes e varredura de pasta (`glob`, `rglob`, `iterdir`): o módulo de teste no diff leva quem o
+    importa e quem varre tests/ ao plano (AFETADOS-LOCAIS, no lugar da opção C da M8, que rodava a suíte inteira)."""
 
     @classmethod
     def setUpClass(cls):
         cls.f = carregar()
         cls.testes = sorted(p.stem for p in (RAIZ / "tests").glob("test_*.py"))
+        cls.planos = {}
 
     def importados(self, texto):
         """Módulos de teste importados por nome (`import`, `from ... import`, `import_module` com literal)."""
@@ -922,18 +930,35 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
         return achados, pastas
 
     def cobre(self, caminho, modulo):
-        modo, planejados = self.f.planejar([caminho], RAIZ)
+        if caminho not in self.planos:  # o plano do módulo de teste lê tests/ inteiro: um por caminho
+            self.planos[caminho] = self.f.planejar([caminho], RAIZ)
+        modo, planejados = self.planos[caminho]
         return modo == "completo" or modulo in planejados
 
-    def test_todo_teste_importado_por_outro_leva_quem_importa_a_suite_inteira(self):  # critério C.1
+    def test_todo_teste_importado_por_outro_leva_quem_importa_a_suite_inteira_ou_ao_plano(self):  # critério C.1
         arestas = 0
         for modulo in self.testes:
             importados = self.importados((RAIZ / "tests" / f"{modulo}.py").read_text(encoding="utf-8"))
             for importado in sorted(importados & set(self.testes)):
                 arestas += 1
                 with self.subTest(modulo=modulo, importado=importado):
-                    self.assertEqual(self.f.planejar([f"tests/{importado}.py"], RAIZ)[0], "completo")
+                    self.assertTrue(self.cobre(f"tests/{importado}.py", modulo))
         self.assertGreaterEqual(arestas, 31)  # as 31 linhas de `import`/`from` entre testes na varredura da segurança
+
+    def test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano(self):  # A2 do review (v048 E14.375)
+        """`python -m unittest test_x.Classe.test_y` num subprocesso: o literal que começa pelo nome de outro módulo de
+        teste seguido de ponto leva quem o escreve ao plano desse módulo (o test_fechar_tmp ao do test_fechar_pr_numero)."""
+        rodados = 0
+        for modulo in self.testes:
+            for no in ast.walk(ast.parse((RAIZ / "tests" / f"{modulo}.py").read_text(encoding="utf-8"))):
+                achado = isinstance(no, ast.Constant) and isinstance(no.value, str) \
+                    and re.match(r"(?:tests\.)?(test_[a-z0-9_]+)\.[A-Z]", no.value)
+                if not achado or achado[1] == modulo or achado[1] not in self.testes:
+                    continue
+                rodados += 1
+                with self.subTest(modulo=modulo, rodado=achado[1]):
+                    self.assertTrue(self.cobre(f"tests/{achado[1]}.py", modulo))
+        self.assertGreaterEqual(rodados, 1)  # o LACOS do test_fechar_tmp
 
     def test_toda_varredura_de_pasta_conhecida_leva_o_modulo_a_suite_inteira_ou_ao_plano(self):  # critério C.2
         total, varrem_tests = 0, set()
@@ -946,7 +971,7 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
                 with self.subTest(modulo=modulo, caminho=caminho):
                     self.assertTrue(self.cobre(caminho, modulo))
         self.assertGreaterEqual(total, 1000)
-        # quem varre `tests/` cai quando um módulo de teste muda: todo módulo de teste dá a suíte inteira (C.1 e `Mapa`)
+        # quem varre `tests/` entra no plano de todo módulo de teste que muda (C.1 e `Mapa`, AFETADOS-LOCAIS)
         self.assertLessEqual({"test_ambiente_git", "test_testes_tocados", "test_forge"}, varrem_tests)
 
 
@@ -1093,10 +1118,22 @@ class ClassificacaoDoVermelho(unittest.TestCase):
         self.assertEqual(self.classe(("ok",), ("erro", "ModuleNotFoundError", "pacote.apoio"), removidos=["apoio"]),
                          "prova (API ausente)")
 
-    def test_erro_do_proprio_modulo_de_teste_e_sem_veredito_e_nunca_vermelho(self):  # CA-4
-        for b in (("erro", "ModuleNotFoundError", "nao_existe"), ("erro", "SyntaxError"), ("erro", "ValueError")):
+    def test_erro_de_carga_na_base_e_sem_veredito_e_nunca_vermelho(self):  # CA-4 e VERMELHO-ERRO-NA-BASE
+        for b in (("erro", "ModuleNotFoundError", "nao_existe"), ("erro", "SyntaxError"), ("erro", "IndentationError")):
             with self.subTest(b):
                 self.assertEqual(self.classe(("ok",), b, removidos=["apoio"]), "sem veredito")
+
+    def test_excecao_do_proprio_teste_na_base_e_prova(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        for tipo in ("ValueError", "KeyError", "TypeError", "OSError"):
+            with self.subTest(tipo):
+                self.assertEqual(self.classe(("ok",), ("erro", tipo)), "prova (exceção)")
+
+    def test_excecao_herdada_do_modulo_ou_do_setup_segue_sem_veredito(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        for chave in ("tests.m", "setUpClass (tests.m.T)", "setUpModule (tests.m)"):
+            with self.subTest(chave):
+                erro = {"id": chave, "res": "erro", "tipo": "ValueError", "nome": None}
+                b = self.f.da_base({chave: erro}, "tests.m.T.t")
+                self.assertEqual(self.f.classificar({"id": "tests.m.T.t", "res": "ok"}, b, False, set()), "sem veredito")
 
     def test_passa_nos_dois_nao_prova(self):
         self.assertEqual(self.classe(("ok",), ("ok",)), "não prova (passa na base)")
@@ -1144,7 +1181,9 @@ class ClassificacaoDoVermelho(unittest.TestCase):
     def test_arquivo_que_o_diff_cria_e_o_setup_nao_achou_na_base_e_api_ausente(self):  # A3 do review
         erro = ("erro", "FileNotFoundError", "novo.txt")
         self.assertEqual(self.classe(("ok",), erro, removidos=["novo"]), "prova (API ausente)")
-        self.assertEqual(self.classe(("ok",), erro, removidos=["outro"]), "sem veredito")
+        do_setup = {"id": "setUpClass (tests.m.T)", "res": "erro", "tipo": "FileNotFoundError", "nome": "novo.txt"}
+        b = self.f.da_base({do_setup["id"]: do_setup}, "tests.m.T.t")
+        self.assertEqual(self.f.classificar({"id": "tests.m.T.t", "res": "ok"}, b, False, {"outro"}), "sem veredito")
 
 
 class Vermelho(unittest.TestCase):
@@ -1203,7 +1242,9 @@ class Vermelho(unittest.TestCase):
         self.salvar("apoio")
 
     def modulos_do_vermelho(self, r):
-        linha = next(l for l in r.stdout.splitlines() if l.startswith("vermelho: base="))
+        linhas = [l for l in r.stdout.splitlines() if l.startswith("vermelho: base=")]
+        self.assertTrue(linhas, f"sem a linha do plano (rc={r.returncode}):\n{r.stdout}{r.stderr}")
+        linha = linhas[0]
         return linha.split("módulos=")[1].split(" ")[0].split(","), linha
 
     # M8, opção C (critério de fim, item 4): o `--vermelho` sem `--modulos` não manda módulo de teste ao `planejar`.
@@ -1287,13 +1328,132 @@ class Vermelho(unittest.TestCase):
         self.assertEqual(self.modulos_do_vermelho(r)[0], ["test_outro", "test_lib"], r.stdout + r.stderr)
         r = self.rodar("--vermelho", "HEAD~1", "--modulos", "tests.test_outro")
         self.assertEqual(self.modulos_do_vermelho(r), curto, r.stdout + r.stderr)
-        for grafia in ("tests.tests.test_outro", "tests/test_outro.py", "tests.", "test_a,,test_b", "tests.test_a;b",
-                       "Tests.test_outro", "tests.test_outro.py", "xtests.test_outro"):
+        for grafia in ("tests.tests.test_outro", "tests.", "test_a,,test_b", "tests.test_a;b",
+                       "Tests.test_outro", "tests.test_outro.py"):
             with self.subTest(grafia):
                 r = self.rodar("--vermelho", "HEAD~1", "--modulos", grafia)
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertIn("test_<nome> ou tests.test_<nome>", r.stderr)
                 self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def com_teste_em_pacote(self):
+        """Base com `tests/evals/test_novo.py` (pacote); o diff corrige `lib.py` e acrescenta o teste que o prova."""
+        self.gravar("tests/evals/__init__.py", "")
+        self.gravar("tests/evals/test_novo.py", self.BASE_TESTE)
+        self.salvar("pacote")
+        self.corrigir_lib()
+        self.gravar("tests/evals/test_novo.py", self.BASE_TESTE.replace("lib.dobro(0), 0", "lib.dobro(2), 4"))
+        self.gravar("tests/evals/test_novo.py", (self.dir / "tests/evals/test_novo.py").read_text(encoding="utf-8")
+                    + self.metodo("test_dois", "self.assertTrue(True)"))
+        self.salvar("corrige")
+
+    def test_vermelho_sem_modulos_roda_o_modulo_de_pacote_do_diff(self):  # VERMELHO-TESTS-EVALS
+        self.com_teste_em_pacote()
+        r = self.rodar("--vermelho", "HEAD~1")
+        self.assertIn("evals.test_novo", self.modulos_do_vermelho(r)[0], r.stdout + r.stderr)
+
+    def test_vermelho_aceita_modulo_de_pacote_e_caminho_com_o_mesmo_veredito(self):  # VERMELHO-TESTS-EVALS
+        """`evals.test_novo` e `tests/evals/test_novo.py` dão o veredito por teste (prova) que o módulo da raiz daria."""
+        self.com_teste_em_pacote()
+        for forma in ("evals.test_novo", "tests.evals.test_novo", "tests/evals/test_novo.py"):
+            with self.subTest(forma):
+                r = self.rodar("--vermelho", "HEAD~1", "--modulos", forma)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(self.modulos_do_vermelho(r)[0], ["evals.test_novo"], r.stdout)
+                self.assertIn("tests.evals.test_novo.T.test_um · H=ok · B=falha · prova (asserção)", r.stdout)
+                self.assertIn("tests.evals.test_novo.T.test_dois · H=ok · B=ok · não prova (passa na base)", r.stdout)
+        revertidos = [l for l in r.stdout.splitlines() if l.startswith("revertidos à base:")]
+        self.assertEqual(len(revertidos), 1, r.stdout + r.stderr)
+        self.assertNotIn("tests/evals/test_novo.py", revertidos[0])
+
+    def com_duas_classes(self):
+        """Base com as classes T e U em tests/test_lib.py; o diff corrige `lib.py` e acrescenta a classe N, nova."""
+        base = self.BASE_TESTE + self.metodo("test_dois", "self.assertTrue(True)") + "\n\nclass U(unittest.TestCase):\n    def test_u(self):\n        self.assertEqual(lib.dobro(0), 0)\n"
+        self.gravar("tests/test_lib.py", base)
+        self.salvar("duas")
+        self.corrigir_lib()
+        self.gravar("tests/test_lib.py", base.replace("lib.dobro(0), 0", "lib.dobro(2), 4")
+                    + "\n\nclass N(unittest.TestCase):\n    def test_n(self):\n        self.assertEqual(lib.dobro(3), 6)\n")
+        self.salvar("corrige")
+
+    def test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela(self):  # VERMELHO-POR-CLASSE
+        """`test_lib.T` e `tests.test_lib.U` rodam só aquela classe; `test_lib.N` (nova no diff) prova pela asserção."""
+        self.com_duas_classes()
+        for forma, ident, classe in (("test_lib.T", "T.test_um", "prova (asserção)"),
+                                     ("tests.test_lib.U", "U.test_u", "prova (asserção)"),
+                                     ("test_lib.N", "N.test_n", "prova (asserção)")):
+            with self.subTest(forma):
+                r = self.rodar("--vermelho", "HEAD~1", "--modulos", forma)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(f"tests.test_lib.{ident} · ", r.stdout)
+                self.assertIn(classe, r.stdout)
+                # só os testes da classe pedida; os que passam na base aparecem porque o módulo está no diff
+                self.assertEqual(r.stdout.count(" · H="), 2 if forma == "test_lib.T" else 1, r.stdout)
+                self.assertEqual(self.modulos_do_vermelho(r)[0], [forma.removeprefix("tests.")])
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.Inexistente")
+        self.assertNotEqual(r.returncode, 0, r.stdout)  # classe que nem o HEAD tem: sem teste, sem prova
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_semmodulo.T")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("módulo sem arquivo em tests/: test_semmodulo.T", r.stderr)
+
+    def test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada(self):  # VERMELHO-POR-CLASSE
+        """Teste que cai no HEAD e na base, em módulo que o diff mudou, é falha da entrega (e não dívida pré-existente)."""
+        quebrado = "\n\nclass V(unittest.TestCase):\n    def test_v(self):\n        self.assertEqual(1, 2)\n"
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado)
+        self.salvar("quebrado")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado + "# mudou\n")
+        self.salvar("muda")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.V")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.V.test_v · H=falha · B=falha · falha da entrega", r.stdout)
+
+    def test_vermelho_por_classe_aceita_modulo_de_pacote(self):  # VERMELHO-POR-CLASSE, VERMELHO-TESTS-EVALS
+        self.com_teste_em_pacote()
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_novo.T")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tests.evals.test_novo.T.test_um · H=ok · B=falha · prova (asserção)", r.stdout)
+
+    def test_vermelho_por_classe_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-POR-CLASSE
+        self.gravar("tests/test_novo.py", "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+                    "    @classmethod\n    def setUpClass(cls):\n        cls.v = lib.ALVO\n\n"
+                    "    def test_um(self):\n        self.assertTrue(self.v)\n")
+        self.salvar("modulo")
+        self.gravar("lib.py", self.LIB + "ALVO = 1\n")
+        self.salvar("alvo")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_novo.T")
+        self.assertIn("tests.test_novo.T.test_um · H=ok · B=erro · não prova (herdada da base)", r.stdout, r.stdout + r.stderr)
+
+    def test_vermelho_de_modulo_de_pacote_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-TESTS-EVALS
+        self.gravar("tests/evals/__init__.py", "")
+        self.gravar("tests/evals/test_novo.py", "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+                    "    @classmethod\n    def setUpClass(cls):\n        cls.v = lib.ALVO\n\n"
+                    "    def test_um(self):\n        self.assertTrue(self.v)\n")
+        self.salvar("pacote")
+        self.gravar("lib.py", self.LIB + "ALVO = 1\n")
+        self.salvar("alvo")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_novo")
+        self.assertIn("tests.evals.test_novo.T.test_um · H=ok · B=erro · não prova (herdada da base)", r.stdout,
+                      r.stdout + r.stderr)
+
+    def test_vermelho_recusa_modulo_de_pacote_sem_arquivo_e_grafia_torta(self):  # VERMELHO-TESTS-EVALS
+        self.com_teste_em_pacote()
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_falta")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("módulo sem arquivo em tests/: evals.test_falta", r.stderr)
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "xtests.test_novo")  # pacote que não existe: sem arquivo
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        for grafia in ("evals.novo", "tests/evals/novo.py", "evals/test_novo", "Evals.test_novo"):
+            with self.subTest(grafia):
+                r = self.rodar("--vermelho", "HEAD~1", "--modulos", grafia)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("test_<nome> ou tests.test_<nome>", r.stderr)
+
+    def test_vermelho_aceita_o_caminho_de_teste_da_raiz(self):  # VERMELHO-TESTS-EVALS
+        self.com_modulos_do_mapa()
+        self.gravar("lib.py", "def dobro(x):\n    return x\n# mudou\n")
+        self.salvar("muda")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "tests/test_outro.py")
+        self.assertEqual(self.modulos_do_vermelho(r)[0], ["test_outro"], r.stdout + r.stderr)
 
     def test_vermelho_com_modulo_de_teste_apagado_no_diff_nao_o_roda(self):
         self.com_modulos_do_mapa()
@@ -1326,6 +1486,30 @@ class Vermelho(unittest.TestCase):
         r = self.vermelho()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("B=erro · prova (API ausente)", r.stdout)
+
+    def test_teste_novo_que_cai_na_base_por_excecao_e_prova(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        self.gravar("lib.py", self.LIB + "\n\ndef ler(t):\n    return int(t)\n")
+        self.salvar("ler sem guarda")
+        git(self.dir, "branch", "-q", "-f", "develop", "HEAD")
+        self.gravar("lib.py", self.LIB + "\n\ndef ler(t):\n    return int(t) if t.isdigit() else None\n")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + self.metodo("test_ler", "self.assertIsNone(lib.ler('x'))"))
+        self.salvar("guarda")
+        r = self.vermelho()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.T.test_ler · H=ok · B=erro · prova (exceção)", r.stdout)
+        self.assertNotIn("sem veredito", r.stdout)
+
+    def test_teste_novo_que_nao_carrega_na_base_segue_sem_veredito(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        self.gravar("apoio.py", "VALOR = (\n")  # sintaxe quebrada na base: o import do teste é erro de carga
+        self.salvar("apoio quebrado")
+        git(self.dir, "branch", "-q", "-f", "develop", "HEAD")
+        self.gravar("apoio.py", "VALOR = 1\n")
+        self.gravar("tests/test_apoio.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                    "    def test_um(self):\n        import apoio\n        self.assertEqual(apoio.VALOR, 1)\n")
+        self.salvar("apoio")
+        r = self.vermelho()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("tests.test_apoio.T.test_um · H=ok · B=erro · sem veredito", r.stdout)
 
     def test_arquivo_de_apoio_de_tests_e_producao_e_volta_a_base(self):  # CA-3
         self.gravar("tests/apoio.py", "VALOR = 1\n")

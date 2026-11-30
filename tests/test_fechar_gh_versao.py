@@ -51,12 +51,14 @@ class FecharGhVersao(unittest.TestCase):
 
     def test_busca_origin_homolog_quando_falta(self):
         self.git("branch", "homolog", "develop", cwd=self.remoto)  # só no servidor: o clone não tem a ref remota
+        self.git("update-ref", "-d", "refs/remotes/origin/homolog")
         self.assertEqual(self.git("branch", "-r", "--list", "origin/homolog"), "")
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("origin/homolog", self.git("branch", "-r", "--list", "origin/homolog"))
 
     def test_sem_homolog_no_servidor_so_avisa(self):
+        self.git("update-ref", "-d", "refs/remotes/origin/homolog")
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("sem origin/homolog", r.stderr)

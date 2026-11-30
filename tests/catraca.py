@@ -2,7 +2,7 @@
 """Catraca anti-piora do Forge (ADR 0008, seção 3): barra, para todos inclusive o dono, a mudança que piora a fábrica.
 
 Só biblioteca padrão. Lê a base com `git show <base>:<arquivo>` (a base efetiva é o merge-base com o HEAD).
-Exceção estreita: PR de `dependabot[bot]` que só troca SHA de `uses:` em workflows passa sem rótulo e sem parecer.
+Exceção estreita: PR de `dependabot[bot]` que só troca SHA de `uses:` em workflows passa sem rótulo (os pareceres, não: E14.727).
 Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o T1: código sem teste), `pareceres` e `degrau` (o "Nada pula degrau" do CI).
 Exceção única das regras (menos `R-CUSTO`, que só tem `custo_permitido`): rótulo `afrouxa-regra` aplicado pelo `dono` (de tests/config.json da base) depois do
 último push, ou cujos arquivos protegidos (VIGIADOS_DO_ROTULO e forma compilada: mesmo blob e modo) e a piora dos testes não
@@ -47,7 +47,8 @@ CURINGA = re.compile(r"[*?\[\]\\]")  # pathspec do git casa curinga: caminho com
 REESCRITA = ("head_ref_force_pushed", "head_ref_deleted", "head_ref_restored")
 PROTEGIDOS = (".github/workflows/", ".github/rulesets/", ".github/CODEOWNERS", ".github/dependabot.yml", ".githooks/", "tests/catraca.py",
               "tests/neutralidade.py", "hooks/conformidade.py", "hooks/parecer.py", "hooks/_comum.py", "bin/forge-check",
-              "bin/forge_pareceres.py", "scripts/arvore-testada.py", "scripts/conferir-release.py")
+              "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py",
+              "scripts/arvore-testada.py", "scripts/conferir-release.py")
 SENSIVEIS = ("hooks/", "bin/", "scripts/", "migrations/", ".github/workflows/", "tests/catraca.py")
 PASTAS_CUSTO = ("hooks/", "bin/", "scripts/", ".github/")
 CUSTO = {
@@ -149,6 +150,13 @@ class ErroDeDiff(ErroDeGit):
 
 SEM_LISTA = "não consegui listar os arquivos alterados"
 NAO_LIBERAVEL = "o rótulo não libera esta violação"  # marca comum das violações de falha do git (a guarda do rótulo a procura)
+# F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): rc 3 = só falta parecer ou rótulo; o workflow deixa o check exigido pendente
+# (amarelo, ainda barrando a junção). Defeito (teste, conflito, regra quebrada, parecer que reprova) segue no rc 1.
+# O1-ESPERA-PENDENTE (v048 E14.161): só mudança em arquivo protegido é espera do rótulo, com ou sem a marca no título.
+ESPERA = 3
+SO_ESPERA_PARECER = "espera: só falta o parecer"  # texto para quem lê; a decisão é o booleano de pareceres_e_espera (E47.6)
+LINHA_DE_ESPERA = re.compile(r"^(?:(docs/[a-z]+): [a-z-]+: sem parecer (?:para o pedido|da branch) |(docs/[a-z]+/[^:\s]+\.md): commit: desatualizado)")
+TITULO_AFROUXA = re.compile(r"\[afrouxa-regra\b")
 
 
 def msg_falha_git(detalhe):
@@ -1827,7 +1835,13 @@ def prova_do_squash(raiz, pull, n, s, m, base, head, motivos=None):
     return True
 
 
-def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, head=None, motivos=None):
+def falha_da_api(motivos, falhas, texto, consulta):
+    """A API que não respondeu não é "sem rótulo": a consulta vai para `falhas` (vermelho, não espera; E14.752) e o texto para `motivos`."""
+    sem(falhas, consulta)
+    return sem(motivos, texto)
+
+
+def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, head=None, motivos=None, falhas=None):
     """(S, M, squash) do PR `n`: mesclado no `ramo` do próprio repositório (base e head), com `merge_commit_sha` M em base..head,
     último evento do rótulo `labeled` pelo dono (sem app) e S, o head no instante do rótulo (`commit_do_rotulo`), presente
     no git local e ancestral de M. Sem isso, e só se M for squash (`prova_do_squash`), S pode vir de `refs/pull/<n>/head`.
@@ -1835,20 +1849,20 @@ def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, h
     try:
         pull = fonte.pull(n)
         if not isinstance(pull, dict):
-            return sem(motivos, "a API não devolveu o PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu o PR", f"o PR candidato #{n}")
         if not pull.get("merged_at") or pull.get("merge_commit_sha") not in intervalo:
             return sem(motivos, "não foi mesclado ou o merge não está em base..head")
         if (pull.get("base") or {}).get("ref") != ramo or _repo_de(pull.get("base")) != fonte.repo or _repo_de(pull.get("head")) != fonte.repo:
             return sem(motivos, f"não é PR do próprio repositório para a `{ramo}`")
         eventos = fonte.eventos(n)
         if not isinstance(eventos, list):
-            return sem(motivos, "a API não devolveu os eventos do PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu os eventos do PR", f"os eventos do #{n}")
         ultimo = rotulo_do_dono(eventos, dono)
         if not ultimo or ultimo.get("performed_via_github_app"):
             return sem(motivos, f"o último evento do rótulo `{ROTULO}` não é `labeled` pelo dono")
         execucoes = fonte.execucoes(n, pull)
         if not isinstance(execucoes, list):
-            return sem(motivos, "a API não devolveu as execuções do Actions do PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu as execuções do Actions do PR", f"as execuções do #{n}")
         inicio, fim, ramo_pr = instante(pull["created_at"]), instante(pull["merged_at"]), pull["head"]["ref"]
         # O `pull_requests` das execuções de PR fechado vem vazio: valem as da branch dele, do próprio repositório, na vida do PR.
         do_pr = [{**e, "pull_requests": [{"number": n}]} for e in execucoes
@@ -1870,11 +1884,12 @@ def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, h
     return s, m, True
 
 
-def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None):
+def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None, falhas=None):
     """Números dos PRs mesclados que cobrem todas as violações, ou None. Só em promoção e só violações "mudança em <arquivo>":
     cada uma fica coberta se o arquivo tem em `head` o mesmo blob e modo que no head rotulado S de um PR candidato e a mesma
     violação existia em S sobre o merge-base dele com o primeiro pai do merge (o rótulo cobriu aquele arquivo). Sem
-    transitividade: o PR candidato precisa do próprio rótulo do dono. Na promoção, o motivo de não liberar vai para `motivos`."""
+    transitividade: o PR candidato precisa do próprio rótulo do dono. Na promoção, o motivo de não liberar vai para `motivos`
+    e a consulta da API que não respondeu, para `falhas` (E14.752)."""
     if fonte is None or not dono:
         return None
     arquivos = [arquivo_da_violacao(v) for v in viol]
@@ -1891,7 +1906,7 @@ def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None):
         sem(motivos, "nenhum commit de base..head que toca esses arquivos cita um PR (#n)")
     for n in numeros:
         do_pr = []
-        sm = sha_rotulado_do_mesclado(raiz, fonte, n, pr["head"]["ref"], dono, intervalo, base, head, do_pr)
+        sm = sha_rotulado_do_mesclado(raiz, fonte, n, pr["head"]["ref"], dono, intervalo, base, head, do_pr, falhas)
         if not sm:
             sem(motivos, f"#{n}: {'; '.join(do_pr)}")
             continue
@@ -1910,14 +1925,16 @@ def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None):
     return sem(motivos, f"sem PR rotulado com o mesmo arquivo (blob e modo) e a mesma violação para: {', '.join(sorted(pendentes))}")
 
 
-def liberado_por_pr_mesclado_ou_none(raiz, base, head, viol, fonte, dono):
+def liberado_por_pr_mesclado_ou_none(raiz, base, head, viol, fonte, dono, falhas=None):
     """`liberado_por_pr_mesclado`, mas git que estoura o prazo ou não executa vale como sem rótulo (M5), com mensagem; na promoção
     que não libera, imprime o motivo de cada PR candidato (antes a conferência voltava calada)."""
     motivos = []
     try:
-        prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos)
+        prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos, falhas)
     except FALHAS_DO_GIT as e:
         aviso(f"o git não terminou ({type(e).__name__})")
+        if falhas is not None:  # E47.6: o git que não terminou não vale como "falta o rótulo"
+            falhas.append("o git")
         return None
     if not prs and motivos:
         aviso(f"a conferência do PR mesclado não liberou ({' | '.join(motivos)})")
@@ -2075,19 +2092,41 @@ def violacao_de_fork(repo_head, repo_base):
 
 
 def violacoes_de_pareceres(raiz, base, head, ramo, base_ref, repo_head="", repo_base=""):
+    return pareceres_e_espera(raiz, base, head, ramo, base_ref, repo_head, repo_base)[0]
+
+
+def pareceres_e_espera(raiz, base, head, ramo, base_ref, repo_head="", repo_base=""):
+    """(violações, só espera): o booleano é True só com cada linha do `cmd_pr` de parecer ausente ou desatualizado (E47.6)."""
     if violacao_de_fork(repo_head, repo_base):
-        return violacao_de_fork(repo_head, repo_base)
+        return violacao_de_fork(repo_head, repo_base), False
     try:
-        return _violacoes_de_pareceres(raiz, base, head, ramo, base_ref)
+        return _pareceres_e_espera(raiz, base, head, ramo, base_ref)
     except FALHAS_DO_GIT as e:
-        return [violacao_de_git(e)]
+        return [violacao_de_git(e)], False
 
 
-def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None):
+def linha_de_espera(linha, caminhos, velhos=()):
+    """A linha do `cmd_pr` é só espera: o padrão ancorado no início casa e o caminho que ele separa é o mais longo dos `caminhos`
+    conhecidos (pastas e pareceres) que abre a linha. Um nome de arquivo com `: commit: desatualizado` dentro não forja a espera."""
+    m = LINHA_DE_ESPERA.match(linha)
+    dono = max((c for c in caminhos if linha.startswith(c + ": ")), key=len, default=None)
+    if dono in velhos and linha.startswith(dono + ": parecer: o último parecer não é aprovado"):
+        return True  # E14.2: reprovado de commit que o código já passou espera o parecer novo
+    return bool(m) and dono == (m.group(1) or m.group(2))
+
+
+def caminhos_de_pareceres(fc, raiz, head):
+    pastas = {pasta for pasta, _ in fc.PASTA_E_REGRA.values()}
+    return pastas | {fc.caminho_impresso(rel) for tipo in fc.PASTA_E_REGRA for rel, _ in fc.documentos(Path(raiz), tipo, head)}
+
+
+def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, base=None):
     """Violações do último parecer de cada tipo (review, qa, revisao-devops, revisao-seguranca) dos `pedidos` da branch, quando
     ele não aprova. O "último" usa a chave do `cmd_pr` (data, caminho); o critério é o dele: `aprovado`, ou `riscos-aceitos` com
     o aceite do usuário. Não depende de arquivo sensível, do tipo ser exigido nem da base (QA na `develop` inclusive). Com `ramo`,
-    só contam os pareceres com `branch: <ramo>`, como no `cmd_pr` (E11)."""
+    só contam os pareceres com `branch: <ramo>`, como no `cmd_pr` (E11). BATERIA-PARECERES-ESPERA-AMARELA (E14.2): com o conjunto
+    `velhos`, entram nele os caminhos dos `reprovado` de commit já respondido por commit do autor (`volta_do_autor`, E14.491):
+    o autor corrigiu e falta o parecer novo, que é espera; o reprovado sobre o código de agora segue defeito."""
     achadas = []
     for ped in pedidos:
         for tipo, (_, rid) in fc.PASTA_E_REGRA.items():
@@ -2102,39 +2141,102 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None):
             valor = campos.get("parecer")
             if valor == "aprovado" or (valor == "riscos-aceitos" and fc.aceite_do_usuario(Path(raiz), ped, campos.get("commit"), head)):
                 continue
+            if velhos is not None and valor == "reprovado" and volta_do_autor(raiz, fc, ped, campos.get("commit") or "", head, base):
+                velhos.add(fc.caminho_impresso(rel))
             achadas.append(msg(rid, f"parecer que não aprova: {fc.caminho_impresso(rel)} (parecer: {valor})",
                                "o último parecer do tipo não aprova (ou `riscos-aceitos` sem o aceite do usuário), e a mudança entraria mesmo assim",
                                f"corrija e peça novo parecer, e confira com `bin/forge-check pr {ped}`", f"docs/regras/{rid}.md"))
     return achadas
 
 
+def volta_do_autor(raiz, fc, ped, commit, head, base):
+    """PARECERES-ESPERA-AMARELA (v048 E14.491): o reprovado é de um commit já respondido pelo autor, decidido só pelo `commit:` e
+    pelo git: o commit existe, é ancestral do head e diferente dele, e um commit do autor depois dele (sem merge e fora da `base`)
+    muda arquivo fora dos livres do pedido (pareceres, quadro, anexos) que segue mudado no delta líquido (`diff`) até o head.
+    Reprovado do head, só parecer depois, commit desfeito pelo revert ou git falho: False."""
+    if not fc.COMMIT.match(commit):
+        return False
+    cod, sha = git(raiz, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    cod_h, topo = git(raiz, "rev-parse", "--verify", "--quiet", f"{head}^{{commit}}")
+    sha, topo = sha.strip(), topo.strip()
+    if cod or cod_h:  # o `commit:` igual ao head não tem commit depois: o `log` vazio o recusa
+        return False
+    if git(raiz, "merge-base", "--is-ancestor", sha, topo)[0]:
+        return False
+    cod, saida = git(raiz, "log", "--no-merges", "--format=", "--name-only", "-z", f"{sha}..{topo}", f"^{base}")
+    if cod:  # o log que falha não prova a volta
+        return False
+    cod, liquido = git(raiz, "diff", "--name-only", "-z", sha, topo)  # o commit desfeito pelo revert deixa a árvore revisada
+    if cod:  # o diff que falha não prova a volta
+        return False
+    livres, mudados = fc.livres_do_pedido(ped), set(liquido.split("\0"))
+    return any(fc.desatualiza(n, livres) and n in mudados for n in (x.strip("\n") for x in saida.split("\0")) if n)
+
+
+def so_velhos(nao_aprovam, velhos):
+    """E14.2: todo parecer que não aprova é reprovado velho (o autor corrigiu e falta o parecer novo); um atual é defeito."""
+    return bool(nao_aprovam) and all(any(c in v for c in velhos) for v in nao_aprovam)
+
+
 def _violacoes_de_pareceres(raiz, base, head, ramo, base_ref):
+    return _pareceres_e_espera(raiz, base, head, ramo, base_ref)[0]
+
+
+TRES_PARECERES = ("review", "qa", "revisao-seguranca")  # E14.727 (decisão do dono, #1046): todo PR para a develop, sem exceção
+# A1 da segurança do #1057: o check `bateria` vale pelo sha, e o mesmo head num PR para outra base (ou com a base editada depois)
+# o deixaria verde sem os três; por isso a regra vale em toda base que não recebe promoção, não só na develop.
+BASES_DE_PROMOCAO = ("homolog", "main")  # as bases de PROMOCOES (literal: sem passo a mais no corpus dos hooks, que carrega este módulo)
+GATILHO_DA_DEVELOP = "todo PR fora da promoção exige os três pareceres (E14.727)"
+
+
+def exigir_os_tres(fc):
+    """E14.727: nesta instância do `forge_check()` (cada chamada carrega a sua), o `cmd_pr` exige review, QA e segurança além do que
+    a classe e os gatilhos pedem; as linhas de ausente, desatualizado e reprovado são as dele. O bin/forge-check fica como está."""
+    da_classe = fc.exigidos_do_pr
+
+    def exigidos(*args, **kwargs):
+        tipos, gatilhos = da_classe(*args, **kwargs)
+        return [t for t in fc.ORDEM_DOS_PARECERES if t in {*tipos, *TRES_PARECERES}], gatilhos or [GATILHO_DA_DEVELOP]
+    fc.exigidos_do_pr = exigidos
+    return fc
+
+
+def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
     if promocao_aceita(raiz, ramo, base_ref, head):
-        return []
+        return [], False
     b = base_efetiva(raiz, base, head)
-    tocados = [a for a in alterados(raiz, b, head) if a.startswith(SENSIVEIS)]
-    fc = forge_check()
+    exige_tres = base_ref not in BASES_DE_PROMOCAO  # E14.727: fora da homolog e da main todo arquivo do diff conta, sensível ou não
+    tocados = [a for a in alterados(raiz, b, head) if exige_tres or a.startswith(SENSIVEIS)]
+    fc = exigir_os_tres(forge_check()) if exige_tres else forge_check()
     pedidos = fc.pedidos_da_branch(Path(raiz), ramo, head)
-    nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo)
+    velhos = set()
+    nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo, velhos, b)
     if not tocados:
-        return nao_aprovam
+        return nao_aprovam, so_velhos(nao_aprovam, velhos)
     achados = []
     for ped in pedidos:  # todos os pedidos da branch passam: um aprovado não cobre o reprovado de outro
         linhas = [l for l in fc.cmd_pr(Path(raiz), ped, head, base, ramo) if l.strip()]  # E11: o parecer é o da branch do PR
-        if base_ref != "homolog":  # o QA só é exigido na entrada da homolog
+        if base_ref == "main":  # o QA é exigido na entrada da homolog e em todo PR fora da promoção (E14.727)
             linhas = [l for l in linhas if not l.startswith("docs/qa") and "(R-QA)" not in l]
         achados += linhas
     if pedidos and not achados:
-        return nao_aprovam
-    exige = "review e QA" if base_ref == "homolog" else "review"
+        return nao_aprovam, so_velhos(nao_aprovam, velhos)
+    exige = "review, QA e segurança" if exige_tres else "review e QA" if base_ref == "homolog" else "review"
     detalhe = f" ({'; '.join(achados[:2])})" if achados else ""
+    caminhos = caminhos_de_pareceres(fc, raiz, head) if achados else set()
+    so_espera = all(linha_de_espera(l, caminhos, velhos) for l in achados)  # ausente ou de commit anterior; o resto é defeito
+    if so_espera:
+        detalhe += f" ({SO_ESPERA_PARECER})"
     sem_parecer = [msg("R-REVIEW", f"PR toca {tocados[0]} (e outros {len(tocados) - 1}) sem parecer aprovado de {exige}{detalhe}",
-                       "código que muda o comportamento dos agentes precisa de revisão antes de entrar",
+                       "todo PR fora da promoção entra com review, QA e segurança aprovados no head (E14.727)" if exige_tres
+                       else "código que muda o comportamento dos agentes precisa de revisão antes de entrar",
                        f"peça o parecer e confira com `bin/forge-check pr <pedido>` (parecer com `branch: {ramo}`)",
                        "docs/regras/R-REVIEW.md")]
     # o parecer de tipo exigido que não aprova já está dito no `detalhe`: só entra o que o `cmd_pr` não lê (tipo não exigido, QA na develop)
-    ja_ditos = [l.split(": parecer:", 1)[0] for l in achados if ": parecer: o último" in l]
-    return sem_parecer + [v for v in nao_aprovam if not any(caminho in v for caminho in ja_ditos)]
+    ja_ditos = [l.split(": parecer:", 1)[0] for l in achados if ": parecer:" in l]  # A2 do review: o `riscos-aceitos` também
+    outros = [v for v in nao_aprovam if not any(caminho in v for caminho in ja_ditos)]
+    defeitos = [v for v in outros if not any(c in v for c in velhos)]
+    return sem_parecer + outros, so_espera and not defeitos
 
 
 def resumo(titulo, linhas):
@@ -2224,8 +2326,8 @@ def argumentos(argv=None):
 def _main(a):
     PRAZO.reiniciar()  # o prazo da API vale por execução
     raiz = Path(a.raiz).resolve()
-    if a.modo in ("regras", "pareceres") and a.autor == DEPENDABOT and so_troca_sha_de_acoes(raiz, base_efetiva(raiz, a.base, a.head), a.head):
-        resumo(a.modo, ["PR do dependabot que só troca SHA de ações em workflows: passa sem rótulo e sem parecer (ADR 0008)"])
+    if a.modo == "regras" and a.autor == DEPENDABOT and so_troca_sha_de_acoes(raiz, base_efetiva(raiz, a.base, a.head), a.head):
+        resumo(a.modo, ["PR do dependabot que só troca SHA de ações em workflows: passa sem rótulo (ADR 0008); os pareceres, não (E14.727)"])
         return 0
     if a.modo == "pr-texto":
         corpo = os.environ.get("PR_BODY", "")
@@ -2233,8 +2335,8 @@ def _main(a):
     elif a.modo == "degrau":
         viol, titulo = violacoes_do_degrau(raiz, a.ramo, a.base_ref, a.head, os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "degrau"
     elif a.modo == "pareceres":
-        viol, titulo = violacoes_de_pareceres(raiz, a.base, a.head, a.ramo, a.base_ref,
-                                          os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
+        (viol, so_espera), titulo = pareceres_e_espera(raiz, a.base, a.head, a.ramo, a.base_ref,
+                                                       os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
     else:
         viol, titulo = violacoes_das_regras(raiz, a.base, a.head), "catraca"
         listar_valores_para_conferir(raiz, a.base, a.head)
@@ -2246,31 +2348,53 @@ def _main(a):
             cfg = json_de(raiz, base_efetiva(raiz, a.base, a.head), "tests/config.json")  # só a base: o head é do autor
             cfg = cfg if isinstance(cfg, dict) else {}
             custo = [x for x in viol if x.startswith("R-CUSTO:") or NAO_LIBERAVEL in x]  # só `custo_permitido` abre exceção de custo; o rótulo não vale nem com o git falho
-            dono, liberado = cfg.get("dono"), None
+            dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
             if not custo and eventos is not None:
                 if push and rotulo_liberado(eventos, dono, push):
                     liberado = "aplicado depois do último push"
                 else:
                     execucoes = json_raso(Path(a.execucoes).read_text(encoding="utf-8")) if a.execucoes else ([] if a.eventos else execucoes_do_pr())
                     ramo = a.ramo or ("" if a.eventos else ramo_do_pr())
-                    if execucoes is not None and rotulo_vale_pelo_conteudo(raiz, a.base, a.head, eventos, execucoes, a.pr, dono, ramo, viol):
+                    if execucoes is None:
+                        falhas.append("as execuções do PR")
+                    elif rotulo_vale_pelo_conteudo(raiz, a.base, a.head, eventos, execucoes, a.pr, dono, ramo, viol):
                         liberado = "arquivos protegidos ou diff efetivo iguais aos do instante do rótulo"
             if not custo and not liberado:
                 fonte = FonteJson(json_raso(Path(a.mesclados).read_text(encoding="utf-8"))) if a.mesclados else (
                     None if a.eventos else fonte_do_github())
-                prs = liberado_por_pr_mesclado_ou_none(raiz, a.base, a.head, viol, fonte, dono)
+                prs = liberado_por_pr_mesclado_ou_none(raiz, a.base, a.head, viol, fonte, dono, falhas)
                 if prs:
                     liberado = f"mesmo conteúdo já rotulado no PR mesclado {', '.join('#' + n for n in prs)}"
+            # O1-ESPERA-PENDENTE (v048 E14.161): só arquivo protegido espera o rótulo mesmo sem a marca no título
+            so_protegido = all(map(arquivo_da_violacao, viol))
+            if not custo and not liberado and eventos is not None and (TITULO_AFROUXA.search(os.environ.get("PR_TITULO", "")) or so_protegido):
+                motivo = "só há mudança em arquivo protegido" if so_protegido else f"o título declara `[{ROTULO}`"
+                if fonte is None or fonte.pr_atual() is None:
+                    falhas.append("o PR")
+                if not falhas:
+                    return espera(f"{motivo} e falta o rótulo do dono", viol)
+                print(f"catraca: {motivo}, mas {', '.join(falhas)} não respondeu: vermelho, não espera")
             if liberado:
                 resumo(titulo, [f"liberado pelo rótulo `{ROTULO}` do dono ({liberado}): {len(viol)} violação(ões) aceita(s)"] + viol)
                 print(f"catraca: {len(viol)} violação(ões) liberada(s) pelo rótulo `{ROTULO}` do dono ({liberado}).")
                 for v in viol:
                     print(f"catraca: liberada: {v}")
                 return 0
+    if a.modo == "pareceres" and viol and so_espera:
+        return espera("falta o parecer aprovado", viol)
     for v in viol:
         print(v)
     resumo(titulo, viol)
     return 1 if viol else 0
+
+
+def espera(motivo, viol):
+    """Só espera (parecer ou rótulo), sem defeito: rc ESPERA, que o workflow mostra pendente, nunca verde."""
+    print(f"catraca: espera ({motivo}); o check exigido fica pendente, sem vermelho")
+    for v in viol:
+        print(v)
+    resumo(f"espera: {motivo}", viol)
+    return ESPERA
 
 
 if __name__ == "__main__":

@@ -43,26 +43,6 @@
    ]
   },
   {
-   "id": "M5",
-   "guarda": "aguardando o dono recusa",
-   "arquivo": "hooks/pesado.py",
-   "de": "    if aguardando_o_dono(raiz, branch):",
-   "para": "    if False:",
-   "testes": [
-    "tests.test_hooks.Hooks.test_fixtures_do_v0442"
-   ]
-  },
-  {
-   "id": "M6",
-   "guarda": "so a secao aguardando o dono",
-   "arquivo": "hooks/pesado.py",
-   "de": "    secao = achada.group(1) if achada else \"\"",
-   "para": "    secao = achada.group(1) if achada and False else \"\"",
-   "testes": [
-    "tests.test_pesado_fila.Fila.test_aguardando_o_dono_so_na_secao"
-   ]
-  },
-  {
    "id": "M7",
    "guarda": "fila nao vazia nao pula",
    "arquivo": "hooks/pesado.py",
@@ -90,16 +70,6 @@
    "para": "int(m.group(3) or 99)",
    "testes": [
     "tests.test_pesado_fila.Fila.test_prioridade_pela_versao_da_branch"
-   ]
-  },
-  {
-   "id": "M10",
-   "guarda": "busca a branch na secao",
-   "arquivo": "hooks/pesado.py",
-   "de": "    return bool(branch) and re.search(",
-   "para": "    return bool(branch) or re.search(",
-   "testes": [
-    "tests.test_pesado_fila.Fila.test_aguardando_o_dono_so_na_secao"
    ]
   }
  ]

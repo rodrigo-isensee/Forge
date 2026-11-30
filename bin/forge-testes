@@ -2,7 +2,7 @@
 """Forge: teste dirigido durante a iteração do autor (TA-3). Só biblioteca padrão.
 
 Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO ...] [CAMINHO ...]
-     forge-testes --vermelho [BASE] [--modulos M[,M...]] [--prazo SEGUNDOS]   (M: test_<nome> ou tests.test_<nome>)
+     forge-testes --vermelho [BASE] [--modulos M[,M...]] [--prazo SEGUNDOS]   (M: test_<nome>[.Classe], tests.test_<nome>, evals.test_<nome> ou tests/evals/test_<nome>.py)
      forge-testes --texto
      forge-testes --registros [--base REF]
      forge-testes --regerar [--base REF]
@@ -16,7 +16,13 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
   --listar      mostra o plano (modo e módulos) e não roda nada
   --completa    roda a suíte inteira, sem consultar o mapa, pela trava e pela fila do `.githooks/pre-push --suite`
   --afetados    o plano do pre-push: os testes afetados (mapa, mais todo teste que cita o caminho, mais os que exercitam
-                os arquivos de controle), nunca a suíte completa; o que nenhum teste lê fica para o CI, com aviso
+                os arquivos de controle), nunca a suíte completa; o que nenhum teste lê fica para o CI, com aviso.
+                Todo plano dirigido cujo diff toca hooks/, bin/ ou um protegido da catraca (PROTEGIDOS de
+                tests/catraca.py) leva também o teste de custo (test_hooks_volta_corpus) e a catraca no modo do diff
+                (`tests/catraca.py --base REF`, depois dos módulos; a saída do comando é a primeira vermelha) (E9.1).
+                Plano com mais de LIMITE_LOCAL (1.000) testes roda só a catraca, o teste de custo e os testes do
+                arquivo mudado (o módulo de teste no diff, a regra do MAPA e o test_<nome>, sem o test_forge) e diz
+                quantos ficam para o CI do PR (E9.2)
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
   --registros  a conferência de registros (PR-VERDE B1), só leitura e em segundos: roda, em paralelo, os mesmos testes do CI
@@ -53,9 +59,11 @@ tests/test_x.py (se o arquivo existe); o mapa fica para as exceções. Sem as du
 test_forge e quem cita forge-x; bin/forge_x.py, a quem cita forge_x e test_forge; tests/mutantes/<spec>.json, aos módulos
 do campo `testes` da spec e ao test_forge_mutante. O hook leva também a quem o importa, direto ou por outro hook, apoio
 ou módulo de teste (E1.253).
+Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11): roda ele mesmo, quem o importa (o fecho), quem
+reaproveita o código dele, quem cita o caminho dele e quem varre tests/, como no `--afetados`; o apagado segue na suíte
+completa.
 Falha fechada: qualquer caminho sem entrada no mapa nem teste pela convenção, `tests/config.json`, este script (que contém o mapa),
-um módulo mapeado que não existe, um erro ao ler o git e todo módulo de teste no diff (alterado, novo ou apagado:
-ele pode importar outro, ler todos os de tests/ ou carregá-los pelo nome) fazem rodar a suíte completa. O `--vermelho`
+um módulo mapeado que não existe, um erro ao ler o git e o módulo de teste apagado fazem rodar a suíte completa. O `--vermelho`
 sem `--modulos` é a exceção: usa os módulos de teste do diff mais o plano dos outros caminhos, sem os dados de teste
 (tests/mutantes/, fixtures, corpus); quando esse plano é a suíte completa, diz o motivo numa linha e roda todos.
 A suíte completa sem `-k` (pedida ou vinda do plano) só roda pelo `.githooks/pre-push --suite` da cópia deste script
@@ -76,6 +84,7 @@ import argparse
 import ast
 import functools
 import importlib.util
+import io
 import json
 import os
 import re
@@ -85,6 +94,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tokenize
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -133,8 +143,11 @@ RAMO_BUSCAVEL = re.compile(r"[A-Za-z0-9._/-]+")  # o ramo de `--base` que vai ao
 # O que o `--vermelho` mantém no HEAD nas duas cópias: módulos de teste e dados de teste. Falha fechada: todo o
 # resto (inclusive `tests/catraca.py`, `tests/neutralidade.py` e os apoios de `tests/`) é produção e volta à base.
 # `tests/config.json` fica no HEAD porque guarda os invariantes que provam o texto (a saída lista os mantidos).
-TESTE_DO_DIFF = re.compile(r"tests/(test_[a-z0-9_]+\.py|config\.json|(fixtures|hooks|transcricoes|migracoes|mutantes)/.+)")
-NOME_DE_MODULO = re.compile(r"test_[a-z0-9_]+")
+TESTE_DO_DIFF = re.compile(r"tests/((?:[a-z0-9_]+/)*test_[a-z0-9_]+\.py|config\.json|(fixtures|hooks|transcricoes|migracoes|mutantes)/.+)")
+# `test_x`, ou `evals.test_x` de um pacote de tests/; `tests.` é o prefixo do `unittest`, cortado antes (`(?!tests\.)`)
+# VERMELHO-POR-CLASSE: `.Classe` no fim restringe a prova a uma classe do módulo (o módulo grande não estoura o prazo)
+NOME_DE_MODULO = re.compile(r"(?!tests\.)(?:[a-z0-9_]+\.)*test_[a-z0-9_]+(?:\.[A-Z][A-Za-z0-9_]*)?")
+CLASSE_NO_FIM = re.compile(r"\.[A-Z][A-Za-z0-9_]*$")
 
 # Mapa caminho -> módulos de teste. Primeira regra que casa vence; o caminho vira a união dos módulos.
 # Cada regra é (expressão regular sobre o caminho relativo à raiz, módulos em tests/). Prefira ser largo
@@ -150,19 +163,20 @@ NOME_DE_MODULO = re.compile(r"test_[a-z0-9_]+")
 # Os módulos que saíram de `test_hooks` (HOOKS-CORPUS-RAPIDO) rodam onde `test_hooks` roda e executam o `bin/forge-check`
 # pelo apoio `tests/apoio_volta_unica.py` (`test_doutor_relogio` o copia pelo apoio `tests/apoio_versao_defasada.py`).
 VOLTA_UNICA = ("test_hooks_volta_corpus", "test_hooks_volta_lancador", "test_hooks_volta_propriedades")
-FORGE_CHECK = ("test_anotar", "test_fechar_corte", "test_comando_pronto", "test_promocao_por_marca", "test_fc_pr_parecer_forjado", "test_filtros_l08_g2_ancora", "test_forge_check_pr", "test_forge_tamanho", "test_forge_pronto", "test_forge_pareceres", "test_conformidade_pareceres", "test_conferida_por_branch", "test_forge_check_base_igual", "test_forge_check_versao_livre", "test_pre_push_link_apoio", "test_v0441_review", "test_brief_forma_aceita", "test_brief_gravar", "test_catraca", "test_citacao", "test_conferencia_base_dono", "test_doutor_relogio", "test_qa_doutor_034",
-               "test_conf_escopo", "test_conferencia_registrar", "test_decisao_aprovacao", "test_decisao_aprovacao_raiz", "test_erros_no_brief", "test_hook_ansi_c", "test_citacao_p2",
+FORGE_CHECK = ("test_anotar", "test_comando_pronto", "test_promocao_por_marca", "test_fc_pr_parecer_forjado", "test_filtros_l08_g2_ancora", "test_forge_check_pr", "test_forge_tamanho", "test_forge_pronto", "test_forge_pareceres", "test_conformidade_pareceres", "test_conferida_por_branch", "test_forge_check_base_igual", "test_forge_check_versao_livre", "test_pre_push_link_apoio", "test_v0441_review", "test_brief_forma_aceita", "test_brief_gravar", "test_catraca", "test_citacao", "test_conferencia_base_dono", "test_doutor_relogio", "test_qa_doutor_034",
+               "test_conf_escopo", "test_conferencia_registrar", "test_decisao_aprovacao", "test_decisao_aprovacao_raiz", "test_erros_no_brief", "test_hook_ansi_c", "test_citacao_p2", "test_fechar_check_da_arvore",
                "test_entrega_git_falha", "test_estado_da_branch", "test_etapa_do_brief", "test_forge", "test_guarda_conferente", "test_guarda_git", "test_hooks", "test_hook_erro_libera", "test_estado_ilegivel", "test_hooks_parecer_pasta",
                "test_isencoes", "test_medida_cpu", "test_medidas_m14b", "test_forge_medidas", "test_mensagem_conferente", "test_pedido_fora", "test_portao_diff_proprio", "test_sobreposicao_quadro",
-               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_volta_por_delta", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
+               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_forge_abrir_pr", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
                "test_decisoes", "test_ordens", "test_fila_ocupacao", "test_proximo", "test_comportamento", "test_conferente_estavel", "test_historico_hora", "test_reval_delta", "test_revisor_wt", "test_governanca", "test_selo_e_entrega",
-               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_git_rede_config", "test_criterios",
-               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
+               "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_brief_volta_selada", "test_git_rede_config", "test_git_neutro", "test_criterios",
+               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
 # `tests/apoio_volta_unica.py`) quebra quando o test_hooks muda o lote; pedir tests/test_hooks.py pelo caminho os roda junto.
 REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git_comum", "test_hooks_fila27", "test_hooks_parecer_repo",
                        "test_hooks_parecer_pasta", "test_hook_destino_opaco", "test_hook_erro_libera",
-                       "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container") + VOLTA_UNICA
+                       "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container",
+                       "test_conformidade_pareceres", "test_hooks_desarma_auto") + VOLTA_UNICA
 JUNTO_DO_MODULO = {"test_hooks": REAPROVEITAM_O_LOTE}
 # Módulos que leem textos do Forge (agents/, skills/, docs/, templates/, stacks/): o filtro do pre-push tem de
 # rodá-los quando o texto muda (a conferência `MapaCobreOQueOsTestesLeem` prova a lista).
@@ -170,9 +184,9 @@ LEITORES_DE_TEXTO = ("test_anotar", "test_citacao", "test_clareza", "test_depend
                      "test_forge_mutante", "test_jarvis_nucleo", "test_modelos_projeto", "test_stack_prereq_sistema",
                      "test_textos_dono_f7", "test_textos_dono_f10", "test_qa_lote_l09", "test_conferente_estavel", "test_jarvis_n_jar_a", "test_reval_delta",
                      "test_orcamento_instrucao", "test_metricas_texto", "test_aq1_texto", "test_textos_034",
-                     "test_achado_teto_doc", "test_medidas_m14b",
+                     "test_achado_teto_doc", "test_medidas_m14b", "test_docs_metodo_merge",
                      "test_ambiente_sem_auto_update", "test_sessao_automatica",
-                     "test_frontmatter_agentes", "test_guia_varios_projetos", "test_retro_pendentes")  # EST-M4: a guarda C-2 lê agents/ e skills/; E2.363: agents/ e stacks/*/agents/
+                     "test_frontmatter_agentes", "test_guia_varios_projetos", "test_retro_pendentes", "test_jarvis_rotulo_pelo_dono")  # EST-M4: a guarda C-2 lê agents/ e skills/; E2.363: agents/ e stacks/*/agents/
 CONTEUDO = ("test_forge", "test_changelog", "test_sobreposicao_quadro", "test_novo_projeto", "test_doutor",
             "test_modelos_citados") + LEITORES_DE_TEXTO
 # O que o Forge publicado traz para um projeto: test_atualizar copia bin/, migrations/, templates/ e
@@ -217,7 +231,7 @@ MAPA = [
                            "test_fechar_rascunho", "test_fechar_ref_por_nome", "test_fechar_sha_arvore", "test_fechar_sha_conferido",
                            "test_fechar_sinal", "test_fechar_aviso_rotulo", "test_fechar_corrida_rotulo", "test_fechar_espera_catraca",
                            "test_fechar_pr_numero", "test_fechar_busca_pareceres", "test_fechar_limpar_clone", "test_fechar_sem_auto", "test_fechar_tmp", "test_fechar_vars_vazias", "test_conf_escopo", "test_entrega_git_falha", "test_erros_no_brief", "test_forge", "test_hooks",
-                           "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt")),
+                           "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt", "test_docs_metodo_merge")),
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio")),
@@ -241,7 +255,7 @@ MAPA = [
     (r"stacks/.*", CONTEUDO + ("test_hooks", "test_adotar", "test_stack_python") + VOLTA_UNICA),
     (r"(dev/)?\.claude-plugin/.*", PUBLICADO + ("test_hooks", "test_stack_python") + VOLTA_UNICA),
     (r"templates/projeto/docs/(reviews|qa|security|devops)/_modelo\.md", PUBLICADO + ("test_volta_por_delta", "test_modelos_parecer_avisos_2", "test_textos_034")),  # o teste gera parecer do modelo
-    (r"templates/projeto/\.githooks/pre-push", PUBLICADO + ("test_prepush_so_docs", "test_caminhos_extra_pre_push", "test_prepush_refs")),
+    (r"templates/projeto/\.githooks/pre-push", PUBLICADO + ("test_prepush_so_docs", "test_caminhos_extra_pre_push", "test_prepush_refs", "test_pre_push_trava")),  # v048 E14.630: ModeloFalhaFechada roda o modelo
     (r"templates/projeto/\.githooks/pre-push\.local", PUBLICADO + ("test_prepush_k152",)),  # v0478 E81.1: o teste gera e roda o pre-push.local
     (r"templates/projeto/\.forge/config\.json", PUBLICADO + ("test_ritmo",)),  # v0457 E3.9: test_ritmo lê o modelo do config
     (r"templates/projeto/(docs/devops/pos-release\.(md|passos)|scripts/pos-release)", PUBLICADO + ("test_pos_release",)),  # v047 E2.394: o teste lê os três
@@ -255,6 +269,7 @@ MAPA = [
     (r"agents/tech-lead\.md", CONTEUDO + ("test_esperar_estado",)),
     (r"skills/(briefs-e-conferencia|fluxo-do-pedido|trabalho-em-paralelo|qa-testing)/.*", CONTEUDO + ("test_comando_pronto",)),  # v0478 E66.1 e E96.1: o teste lê as cinco
     (r"skills/(produto-criterios|observabilidade-incidentes|explicar-para-o-leigo|modo-iniciante)/.*|agents/(jarvis|devops-engineer)\.md", CONTEUDO + ("test_skills_v0442",)),
+    (r"docs/devops/prepush-falha-fechada\.md", CONTEUDO + ("test_pre_push_trava",)),  # v048 E14.630: o teste aplica o diff da proposta
     (r"docs/devops/pp1-pre-push\.patch", CONTEUDO + ("test_pre_push_patch",)),  # v047 E2.567: o teste aplica o patch
     (r"docs/engineering/v0479-sandbox-controle\.patch", CONTEUDO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste aplica o patch
     (r"docs/propostas/k152-pre-push\.md", CONTEUDO + ("test_prepush_k152",)),  # v0478 E81.1: o teste aplica o diff da proposta
@@ -271,8 +286,8 @@ MAPA = [
 # CLAUDE.md, .claude/ e .gitignore. Tudo o que não casa com uma regra acima cai na suíte completa (o apoio também:
 # decisão 7 do dono sobre a opção C da M8). O hook leva também a quem o importa (`quem_importa`, E1.253).
 # O próprio script entra na suíte completa: ver ALTERA_O_MAPA.
-# Módulo de teste no diff não tem regra: cai na suíte completa (M8, opção C). Um teste pode importar outro, ler todos os
-# de tests/ ou carregá-los pelo nome; o mapa não tenta saber como, e por isso não há grafo de importação para divergir.
+# Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11, no lugar da opção C da M8): roda ele, quem o importa
+# pelo fecho, JUNTO_DO_MODULO e quem varre tests/ (`modulos_do_teste`); o apagado cai na suíte completa.
 ALTERA_O_MAPA = {"bin/forge-testes", "tests/config.json"}
 # O2 (0.44.1): sem regra no MAPA, o teste se acha pelo nome: bin/forge-x -> tests/test_forge_x.py, hooks/x.py e scripts/x.py ->
 # tests/test_x.py, mais quem varre a pasta (test_forge varre as três; test_testes_tocados, scripts/). O MAPA fica para as exceções:
@@ -303,6 +318,9 @@ EXERCITAM = [
 # test_forge varre estas pastas (neutralidade, anti-duplicação, referências): caminho sem mapa nelas o leva.
 PASTAS_VARRIDAS = ("bin/", "scripts/", "hooks/", "agents/", "skills/", "stacks/", "docs/", "templates/", "dev/")
 VARRE_OS_TESTES = re.compile(r"glob\(\s*[\"']test_?\*\.py[\"']\s*\)")
+# AFETADOS-LOCAIS: no plano do módulo de teste do diff, também `glob("*.py")` e `rglob(...)` (o test_apoio_sandbox varre
+# tests/ por `rglob("*.py")`); na dúvida o módulo entra, e a MapaCobreImportacaoEVarredura (C.2) confere a lista.
+VARRE_A_PASTA_DE_TESTES = re.compile(r"r?glob\(\s*[\"'](?:test_?)?\*\.py[\"']\s*\)")
 MINIMO_DA_AGULHA = 5  # nome de arquivo mais curto que isto (ex.: `x.py`) casaria com quase tudo
 MODULO_DE_TESTE = re.compile(r"tests/(test_[a-z0-9_]+)\.py")
 SUBMODULO_DE_TESTE = re.compile(r"tests/((?:[a-z0-9_]+/)*test_[a-z0-9_]+)\.py")  # o da raiz ou o de um pacote de tests/
@@ -314,6 +332,8 @@ SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
 HOOK = re.compile(r"hooks/([a-z_][a-z0-9_]*)\.py")
+# o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
+SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
 IMPORTA = re.compile(r"(?<![\w.])(?:from\s+([A-Za-z_][\w.]*)\s+import\b|import\s+([A-Za-z_][\w.]*(?:\s+as\s+\w+)?"
                      r"(?:\s*,\s*[A-Za-z_][\w.]*(?:\s+as\s+\w+)?)*))")
@@ -359,6 +379,7 @@ def planejar(caminhos, raiz=Path(".")):
                 casou = destino
                 break
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
+        casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
@@ -409,6 +430,54 @@ def modulos_do_novo(caminho, raiz=Path(".")):
     return None
 
 
+def modulos_do_teste(caminho, raiz=Path(".")):
+    """AFETADOS-LOCAIS (ordem do dono de 27/11): o módulo de teste do diff roda ele mesmo, quem o importa (o fecho),
+    quem reaproveita o código dele (JUNTO_DO_MODULO), quem cita o caminho dele e quem varre tests/, como no `--afetados`;
+    o CI do PR roda a suíte inteira. None (suíte completa) para o apagado, o link e o que o discover não acha (pasta sem __init__.py)."""
+    nome, textos = nome_do_modulo(caminho), textos_dos_testes(raiz)
+    if not nome or nome not in textos:
+        return None
+    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}
+    importam = fecho_de_importacao((nome, nome.rsplit(".", 1)[-1]), raiz, textos)
+    citam_o_caminho = citam(textos, {caminho})  # quem lê o arquivo pelo caminho (MapaCobreOQueOsTestesLeem)
+    citam_o_nome = {m for m, texto in textos.items() if cita_o_nome(nome.rsplit(".", 1)[-1], texto)}
+    return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho, *citam_o_nome}))
+
+
+def cita_o_nome(modulo, texto):
+    """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto e
+    identificador ou entre aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa), só
+    no código (E14.506: o ponto final de frase em comentário ou docstring não conta). O test_x.py fica com o
+    citam_o_caminho."""
+    nome = re.escape(modulo)
+    padrao = re.compile(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']")
+    # o so_codigo só troca caracteres por espaço, então não cria casamento: tokeniza só o texto que já casa cru (custo)
+    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None
+
+
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por módulo do diff
+def so_codigo(texto):
+    """O texto com comentários e docstrings trocados por espaço (E14.506); o que o tokenize não lê volta inteiro."""
+    linhas = io.StringIO(texto).readlines()  # como o tokenize as conta, só no \n
+    inicio = [0]
+    for linha in linhas:
+        inicio.append(inicio[-1] + len(linha))
+    try:
+        fichas = [t for t in tokenize.generate_tokens(io.StringIO(texto).readline) if t.type != tokenize.NL]
+    except (tokenize.TokenError, SyntaxError):
+        return texto
+    tipos = [tokenize.NEWLINE, *(t.type for t in fichas), tokenize.NEWLINE]  # o vizinho de cada ficha, com as bordas
+    trechos = []
+    for i, ficha in enumerate(fichas):
+        antes, depois = tipos[i], tipos[i + 2]
+        docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO
+        if ficha.type == tokenize.COMMENT or docstring:
+            trechos.append((inicio[ficha.start[0] - 1] + ficha.start[1], inicio[ficha.end[0] - 1] + ficha.end[1]))
+    for de, ate in reversed(trechos):
+        texto = texto[:de] + re.sub(r"\S", " ", texto[de:ate]) + texto[ate:]
+    return texto
+
+
 def importados(texto):
     """Os módulos que o texto importa (IMPORTA), sem o `as`."""
     nomes = set()
@@ -425,11 +494,16 @@ def quem_importa(caminho, raiz=Path("."), junto=()):
     achado = HOOK.fullmatch(caminho)
     if not achado:
         return set()
-    textos = textos_dos_testes(raiz)
+    return fecho_de_importacao((achado[1], *junto), raiz)
+
+
+def fecho_de_importacao(nomes, raiz=Path("."), textos=None):
+    """Os módulos de teste que importam algum de `nomes`, direto ou por hook, apoio ou outro módulo de teste."""
+    textos = textos_dos_testes(raiz) if textos is None else textos
     lidos = {p.stem: p.read_text(encoding="utf-8", errors="replace") for pasta in ("hooks", "tests")
              for p in sorted((raiz / pasta).glob("*.py")) if p.is_file()}
     importa = {nome: importados(texto) for nome, texto in {**lidos, **textos}.items()}
-    vistos, fila = set(), [achado[1], *junto]
+    vistos, fila = set(), list(nomes)
     while fila:
         nome = fila.pop()
         if nome in vistos:
@@ -537,6 +611,95 @@ def planejar_afetados(caminhos, raiz=Path(".")):
     return sorted(modulos), notas
 
 
+# E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
+# (a PROTEGIDOS de tests/catraca.py, lida pela árvore com `ast`, sem cópia da lista) leva ao plano dirigido a catraca
+# no modo do diff (`tests/catraca.py --base REF`) e o teste de custo; o CI os reprovava com os afetados verdes (#957,
+# #940, #944).
+CATRACA = "tests/catraca.py"
+TESTE_DE_CUSTO = "test_hooks_volta_corpus"
+PASTAS_DA_CATRACA = ("hooks/", "bin/", "scripts/")  # scripts/ está nas PASTAS_CUSTO e SENSIVEIS da catraca
+
+
+def protegidos_da_catraca(arquivo):
+    """A tupla PROTEGIDOS da catraca, lida sem importar nada, ou None se não a acha legível (tupla de textos não vazia)."""
+    try:
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    for no in arvore.body:
+        if isinstance(no, ast.Assign) and [getattr(alvo, "id", None) for alvo in no.targets] == ["PROTEGIDOS"]:
+            try:
+                valor = ast.literal_eval(no.value)
+            except (ValueError, SyntaxError, RecursionError, MemoryError):
+                return None
+            if isinstance(valor, tuple) and valor and all(isinstance(item, str) for item in valor):
+                return valor
+            return None
+    return None
+
+
+def toca_a_catraca(caminho, protegidos):
+    """O caminho está em hooks/, bin/ ou scripts/, é um protegido ou cai numa pasta protegida (o item terminado em `/`)."""
+    if caminho.startswith(PASTAS_DA_CATRACA):
+        return True
+    return any(caminho == item or (item.endswith("/") and caminho.startswith(item)) for item in protegidos)
+
+
+def custo_e_catraca(caminhos, raiz=Path(".")):
+    """(módulos a somar, se a catraca roda): o teste de custo, se a raiz o tem, e a catraca, quando algum caminho a toca;
+    ((), False) sem tests/catraca.py (o projeto sem catraca) ou sem caminho que a toque. Falha fechada: PROTEGIDOS
+    ilegível conta como tocada, e a catraca em link ou apagada no diff a pede, para o comando a reprovar sem executá-la."""
+    arquivo = raiz / CATRACA
+    custo = (TESTE_DE_CUSTO,) if arquivo_do_modulo(TESTE_DE_CUSTO, raiz).is_file() else ()
+    if arquivo.is_symlink() or (CATRACA in caminhos and not arquivo.is_file()):
+        return custo, True
+    if not arquivo.is_file():
+        return (), False
+    protegidos = protegidos_da_catraca(arquivo)
+    if not any(protegidos is None or toca_a_catraca(caminho, protegidos) for caminho in caminhos):
+        return (), False
+    return custo, True
+
+
+def catraca_rodavel(raiz=Path(".")):
+    """A catraca é um arquivo comum (nem link nem ausente): só assim o comando a executa."""
+    arquivo = raiz / CATRACA
+    return arquivo.is_file() and not arquivo.is_symlink()
+
+
+# E9.2 (v048, ajuste do dono de 28/11 11:19): plano dos afetados acima de uns 1.000 testes roda no computador só a catraca,
+# o teste de custo e os testes do arquivo mudado; o resto fica para o CI do PR, que roda a suíte inteira.
+LIMITE_LOCAL = 1000
+
+
+def contar_testes(modulos, raiz=Path(".")):
+    """Os testes do plano, contados sem importar (`def test*` no corpo de cada classe do módulo); ilegível conta 0."""
+    total = 0
+    for modulo in modulos:
+        try:
+            arvore = ast.parse(arquivo_do_modulo(modulo, raiz).read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
+            continue
+        total += sum(1 for classe in ast.walk(arvore) if isinstance(classe, ast.ClassDef) for no in classe.body
+                     if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and no.name.startswith("test"))
+    return total
+
+
+def testes_do_arquivo(caminhos, raiz=Path(".")):
+    """Os módulos de teste do próprio arquivo mudado, se existem: o módulo de teste no diff, a regra do MAPA e o
+    tests/test_<nome>.py de bin/, hooks/ ou scripts/ (convenção O2 ou subcomando forge-<nome>). Sem o test_forge, que
+    varre as pastas (PASTAS_VARRIDAS) e sozinho passa de 600 testes: ele fica para o CI."""
+    candidatos = set()
+    for caminho in caminhos:
+        if nome := nome_do_modulo(caminho):
+            candidatos.add(nome)
+        candidatos.update(next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), ()))
+        for padrao, grupo in ((CONVENCAO, 2), (SUBCOMANDO, 1)):
+            if achado := padrao.fullmatch(caminho):
+                candidatos.add("test_" + achado.group(grupo).replace("-", "_"))
+    return {m for m in candidatos - {"test_forge"} if arquivo_do_modulo(m, raiz).is_file()}
+
+
 def comando_dirigido(modulos, filtros, raiz=Path(".")):
     """Os módulos em paralelo (`scripts/suite-partes.py`, o mecanismo do suite-paralela) quando os dois scripts
     existem e não há `-k`; senão, em série no `unittest`, como antes."""
@@ -633,10 +796,11 @@ def anotar(modo, modulos, segundos, codigo):
 # --- `--vermelho`: a prova de que o teste derruba o defeito -------------------------------------------------------
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
-PROVA = ("prova (asserção)", "prova (API ausente)")
+PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
+ERROS_DE_CARGA = {"SyntaxError", "IndentationError", "TabError", "ModuleNotFoundError", "ImportError"}
 
 
 def ambiente_da_copia():
@@ -754,7 +918,13 @@ def classificar(h, b, mudou, removidos):
                                             and (b["nome"] or "").split(".")[-1] in removidos)
         # arquivo que o próprio diff cria e o `setUpClass` ou o `setUpModule` abriu na base: o mesmo caso, só o alvo muda
         api = api or (b["tipo"] == "FileNotFoundError" and Path(str(b["nome"])).stem in removidos)
-        return PROVA[1] if api else "sem veredito"  # erro do próprio módulo de teste não é vermelho
+        if api:
+            return PROVA[1]
+        # VERMELHO-ERRO-NA-BASE (E14.701): o próprio teste, igual nas duas cópias, cai na base por exceção em tempo de
+        # execução (não de carga: import, sintaxe; nem herdada do módulo ou do setup): a produção do diff o derruba
+        if b.get("id") == h.get("id") and b["tipo"] not in ERROS_DE_CARGA:
+            return PROVA[2]
+        return "sem veredito"  # erro de carga ou do setup: não é vermelho
     if b is not None and b["res"] == "ok":
         return "regressão"
     if b is not None and b["res"] == "falha" and not mudou:
@@ -772,7 +942,7 @@ class TodosExistiam:
 def testes_da_base(ancora, modulo):
     """`Classe.teste` do módulo de teste na versão da base, lido sem executar (`git show` e `ast`). Módulo que a base
     não tem: conjunto vazio (todos os testes são novos). Ilegível: `TodosExistiam`."""
-    caminho = f"tests/{modulo}.py"
+    caminho = arquivo_do_modulo(modulo).as_posix()
     try:
         if not git("ls-tree", ancora, "--", caminho).strip():
             return set()
@@ -799,10 +969,11 @@ def da_base(registro_b, ident, existiam=()):
     if ident in registro_b:
         return registro_b[ident]
     partes = ident.split(".")
-    for chave in (".".join(partes[:2]), partes[1] if len(partes) > 1 else "", f"setUpClass ({'.'.join(partes[:-1])})", f"setUpModule ({'.'.join(partes[:2])})"):
+    modulo = ".".join(partes[:-2])  # `tests.test_x` ou, de pacote, `tests.evals.test_x`
+    for chave in (modulo, ".".join(partes[1:-2]), f"setUpClass ({'.'.join(partes[:-1])})", f"setUpModule ({modulo})"):
         if chave in registro_b:
             entrada = registro_b[chave]
-            return {**entrada, "herdada": True} if ".".join(partes[2:]) in existiam else entrada
+            return {**entrada, "herdada": True} if ".".join(partes[-2:]) in existiam else entrada
     return None
 
 
@@ -839,12 +1010,12 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
     caminhos = [c for _, c in itens]
     producao = [(s, c) for s, c in itens if not TESTE_DO_DIFF.fullmatch(c)]
     mantidos = [c for c in caminhos if TESTE_DO_DIFF.fullmatch(c)]
-    modificados = {MODULO_DE_TESTE.fullmatch(c).group(1) for c in caminhos if MODULO_DE_TESTE.fullmatch(c)}
+    modificados = {nome_do_modulo(c) for c in caminhos if nome_do_modulo(c)}
     removidos = {Path(c).stem for s, c in producao if s == "A"}
-    todos = sorted(p.stem for p in (raiz / "tests").glob("test_*.py") if NOME_DE_MODULO.fullmatch(p.stem))
+    todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
-        ausentes = [m for m in modulos if m not in todos]
+        ausentes = [m for m in modulos if CLASSE_NO_FIM.sub("", m) not in todos]
         if ausentes:
             print(f"forge-testes --vermelho: módulo sem arquivo em tests/: {', '.join(ausentes)}", file=sys.stderr)
             return 2
@@ -874,7 +1045,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
         progresso(f"{len(modulos)} módulos em duas cópias, em série; prazo de {prazo} s por módulo e cópia "
                   f"(teto {2 * len(modulos) * prazo} s)")
         # VERMELHO-COM-PROGRESSO (v0478 E18.1): os módulos de teste do diff, os que provam, rodam primeiro
-        for numero, modulo in enumerate(sorted(modulos, key=lambda m: (m not in modificados, m)), 1):
+        for numero, modulo in enumerate(sorted(modulos, key=lambda m: (CLASSE_NO_FIM.sub("", m) not in modificados, m)), 1):
             lados, segundos = {}, {}
             for lado, copia in (("H", cabeca_dir), ("B", base_dir)):
                 registro = trabalho / f"{lado}-{modulo}.jsonl"
@@ -889,14 +1060,15 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
-            existiam = testes_da_base(ancora, modulo)
+            arquivo = CLASSE_NO_FIM.sub("", modulo)  # `evals.test_x.Classe` -> `evals.test_x`
+            existiam = testes_da_base(ancora, arquivo)
             for ident in sorted(lados["H"]):
                 h, b = lados["H"][ident], da_base(lados["B"], ident, existiam)
-                classe = classificar(h, b, modulo in modificados, removidos)
+                classe = classificar(h, b, arquivo in modificados, removidos)
                 contagem[classe] = contagem.get(classe, 0) + 1
                 sem_veredito |= classe == "sem veredito"
                 falhou |= h["res"] in ("falha", "erro")
-                if classe != "não prova (passa na base)" or modulo in modificados:
+                if classe != "não prova (passa na base)" or arquivo in modificados:
                     linhas.append(f"{ident} · H={h['res']} · B={(b or {}).get('res', '-')} · {classe}")
         depois = estado_da_arvore()
     except (RuntimeError, OSError) as erro:
@@ -1185,9 +1357,10 @@ def main(argv=None):
     if args.modulos is not None:
         # FORGE-TESTES-MODULOS-NOME: o nome com o pacote (`tests.test_x`, a forma do `unittest`) vale como `test_x`; um
         # corte só, no começo, e a validação depois dele (`tests.tests.test_x` e `tests/test_x.py` seguem recusados).
-        modulos_pedidos = [m.removeprefix("tests.") for m in args.modulos.split(",")]
+        # VERMELHO-TESTS-EVALS: o caminho do arquivo (tests/evals/test_x.py) e o módulo de pacote (evals.test_x) valem também.
+        modulos_pedidos = [nome_do_modulo(m) or m.removeprefix("tests.") for m in args.modulos.split(",")]
         if not all(NOME_DE_MODULO.fullmatch(m) for m in modulos_pedidos):
-            p.error("--modulos: nomes de módulo de teste (test_<nome> ou tests.test_<nome>) separados por vírgula")
+            p.error("--modulos: nomes de módulo de teste (test_<nome> ou tests.test_<nome>, com .Classe se quiser; pacote: evals.test_<nome> ou tests/evals/test_<nome>.py) separados por vírgula")
 
     if args.caminhos and (args.completa or args.vermelho is not None):
         p.error("caminhos não combinam com --completa nem com --vermelho")
@@ -1220,20 +1393,18 @@ def main(argv=None):
             print(aviso, file=sys.stderr)
     except RuntimeError:
         pass  # o plano abaixo trata o erro do git
+    caminhos = pedidos
     if args.completa:
         modo, detalhe = "completo", ["pedido --completa"]
     elif args.afetados:
         try:
-            alterados = pedidos or caminhos_alterados(args.base)
+            caminhos = pedidos or caminhos_alterados(args.base)
         except RuntimeError as erro:
             print(f"forge-testes: não consegui ler o git ({erro})", file=sys.stderr)
             return 2
-        detalhe, notas = planejar_afetados(alterados)
+        detalhe, notas = planejar_afetados(caminhos)
         for nota in notas:
             print(f"forge-testes: {nota}", file=sys.stderr)
-        if not detalhe:
-            print("forge-testes: nada a rodar (nenhum teste afetado). O CI do PR roda a suíte inteira.")
-            return 0
         modo = "dirigido"
     elif pedidos and (so_modulos := modulos_sem_mapa(pedidos)):
         modo, detalhe = "dirigido", so_modulos
@@ -1242,13 +1413,23 @@ def main(argv=None):
         modo, detalhe = planejar(pedidos)
     else:
         try:
-            modo, detalhe = planejar(caminhos_alterados(args.base))
+            caminhos = caminhos_alterados(args.base)
+            modo, detalhe = planejar(caminhos)
         except RuntimeError as erro:
             modo, detalhe = "completo", [f"não consegui ler o git ({erro})"]
-        else:
-            if modo == "dirigido" and not detalhe:
-                print("forge-testes: nada alterado; nada a rodar.")
-                return 0
+    catraca, extra = False, ()
+    if modo == "dirigido":  # E9.1: a catraca e o teste de custo entram antes do "nada a rodar"
+        extra, catraca = custo_e_catraca(caminhos)
+        detalhe = sorted({*detalhe, *extra})
+    if args.afetados and (total := contar_testes(detalhe)) > LIMITE_LOCAL:  # E9.2: acima do limite, só o essencial
+        detalhe = sorted({*testes_do_arquivo(caminhos), *extra})
+        print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda só a catraca, o teste"
+              f" de custo e os testes do arquivo mudado; {total - contar_testes(detalhe)} testes ficam para o CI do PR.",
+              file=sys.stderr)
+    if modo == "dirigido" and not detalhe and not catraca:
+        print("forge-testes: nada a rodar (nenhum teste afetado). O CI do PR roda a suíte inteira." if args.afetados
+              else "forge-testes: nada alterado; nada a rodar.")
+        return 0
 
     if modo == "completo":
         print(f"forge-testes: suíte completa ({'; '.join(detalhe)})")
@@ -1256,6 +1437,13 @@ def main(argv=None):
     else:
         print(f"forge-testes: dirigido ({', '.join(detalhe)}). O CI do PR roda a suíte inteira.")
         comando, modulos = comando_dirigido(detalhe, args.filtros), detalhe
+    # stderr: o stdout do plano é uma linha só, que o forge-mutante (modulos_listados) lê inteira
+    if catraca:
+        print(f"forge-testes: catraca no diff ({CATRACA} --base {args.base}): o diff toca hooks/, bin/, scripts/ ou"
+              " arquivo protegido.", file=sys.stderr)
+        if not catraca_rodavel():
+            print(f"forge-testes: {CATRACA} apagado ou trocado por link: a catraca não roda e o plano reprova.",
+                  file=sys.stderr)
     if modo == "completo":
         for filtro in args.filtros:
             comando += ["-k", filtro]
@@ -1264,7 +1452,11 @@ def main(argv=None):
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
     inicio = time.monotonic()
-    codigo = subprocess.run(comando).returncode
+    codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
+    if catraca:
+        rodavel = catraca_rodavel()
+        da_catraca = subprocess.run([sys.executable, "-I", CATRACA, "--base", args.base]).returncode if rodavel else 1
+        codigo = codigo or da_catraca
     anotar(modo, modulos, time.monotonic() - inicio, codigo)
     return codigo
 

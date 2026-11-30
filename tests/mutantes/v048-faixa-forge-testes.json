@@ -1,0 +1,89 @@
+{
+  "pedido": "v048-faixa-forge-testes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "módulo de teste apagado ou fora de pacote não ganha plano: segue na suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not nome or nome not in textos:",
+      "para": "    if not nome:",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_apagado_segue_na_suite_completa",
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_fora_de_pacote_segue_na_suite_completa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o módulo de teste no diff tem plano próprio, não a suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "        casou = casou or modulos_do_teste(caminho, raiz)",
+      "para": "        casou = casou",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros",
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_listar_com_o_script_e_o_teste_dele_nao_e_a_suite_completa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "entra só quem varre tests/, não todo módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}",
+      "para": "    varrem = {m for m, texto in textos.items() if True}",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "quem varre tests/ por rglob ou glob(\"*.py\") também entra",
+      "arquivo": "bin/forge-testes",
+      "de": "VARRE_A_PASTA_DE_TESTES = re.compile(r\"r?glob\\(\\s*[\\\"'](?:test_?)?\\*\\.py[\\\"']\\s*\\)\")",
+      "para": "VARRE_A_PASTA_DE_TESTES = VARRE_OS_TESTES",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem os textos dados, o fecho lê tests/ (o quem_importa do hook não os passa)",
+      "arquivo": "bin/forge-testes",
+      "de": "    textos = textos_dos_testes(raiz) if textos is None else textos",
+      "para": "    textos = textos_dos_testes(raiz) if False else textos",
+      "testes": [
+        "tests.test_testes_tocados.QuemImporta.test_hook_leva_a_quem_o_importa_pelo_fecho_no_plano_e_nos_afetados"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "quem lê o módulo de teste pelo caminho entra no plano dele",
+      "arquivo": "bin/forge-testes",
+      "de": "    citam_o_caminho = citam(textos, {caminho})",
+      "para": "    citam_o_caminho = set()",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_le_o_arquivo_pelo_caminho_entra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "quem roda o módulo de teste pelo nome entra no plano dele",
+      "arquivo": "bin/forge-testes",
+      "de": "    citam_o_nome = {m for m, texto in textos.items() if cita_o_nome(nome.rsplit(\".\", 1)[-1], texto)}",
+      "para": "    citam_o_nome = {m for m, texto in textos.items() if False}",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra",
+        "tests.test_testes_tocados.MapaCobreImportacaoEVarredura.test_todo_teste_rodado_pelo_nome_leva_quem_o_roda_ao_plano"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o nome casa como palavra inteira: test_a não leva quem cita o_test_a.",
+      "arquivo": "bin/forge-testes",
+      "de": "    padrao = re.compile(rf\"(?<!\\w){nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\")",
+      "para": "    padrao = re.compile(rf\"{nome}\\.(?!py\\b)(?=[A-Za-z_])|[\\\"']{nome}[\\\"']\")",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_quem_roda_o_modulo_pelo_nome_entra"
+      ]
+    }
+  ]
+}

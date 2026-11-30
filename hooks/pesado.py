@@ -2,7 +2,7 @@
 """Forge: tarefa pesada uma de cada vez (ADR 0003, R-TETO).
 
 PreToolUse (Bash): se um comando simples da linha começa com um item de `pesados` (.forge/config.json) e outra
-sessão ou agente tem tarefa pesada ativa (trava com PID vivo, com menos de TRAVA_S), bloqueia; senão pega a trava.
+sessão ou agente tem tarefa pesada ativa (trava com PID vivo, com menos de TRAVA_S), espera; senão pega a trava.
 Vivo não é o zumbi nem o pid reaproveitado (o início do processo vai na trava); o hook que fica órfão na fila sai dela
 (PROCESSO-ORFAO). O comando se lê atrás dos lançadores do `_comum` e por caminho (`/x/bin/forge-mutante`; B4).
 PostToolUse, PostToolUseFailure e PermissionDenied (Bash) do mesmo comando soltam a trava.
@@ -11,30 +11,32 @@ abaixo: duas suítes completas ao mesmo tempo esgotam a memória (R-TETO); os sc
 pesados salvo nas formas leves exatas (MAQ-A1b).
 Estado em .forge/run/pesado.json.
 MP4 (diretriz 35): a fila é uma só para a máquina (`_maquina`: `pesado.fila/` e, em `pesado.json`, a vez de cada projeto
-pela pasta do estado dele), com no máximo `vagas()` tarefas pesadas ao mesmo tempo, 1 por NUCLEOS_POR_VAGA núcleos. A senha
+pela pasta do estado dele), com tarefas pesadas ao mesmo tempo só enquanto `livre` (carga e memória) admite, com intervalo de INTERVALO_S entre admissões. A senha
 leva a chave do projeto: a de projeto cuja vez já está tomada não anda agora e não segura quem vem atrás com vaga livre.
 Orkastery 5 (0.44.2): ocupado, o PreToolUse ESPERA a vez numa fila flock (a mesma ideia do .githooks/pre-push: senha presa
 por flock em .forge/run/pesado.fila/, a de processo morto se descarta) até ESPERA_S; a fila anda pela versão da branch (a
-versão em curso, a menor, primeiro) e depois pela chegada. Cartão da branch em "Aguardando o dono" recusa na hora. Passado o
-teto, bloqueia dizendo a posição na fila.
+versão em curso, a menor, primeiro) e depois pela chegada.
+REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): o hook nunca recusa. Passado o teto, a tarefa segue sem pegar a
+vez, com um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
 """
 import fcntl
+import json
 import os
 import re
 import stat
-import subprocess
+import sys
 import time
 from pathlib import Path
 
 import _maquina
-from _comum import (bloquear, e_clone_do_forge, executar, gravar_json, ler_json, ler_trava, leituras, sem_atribuicoes,
+from _comum import (e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
                     separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
 EVENTOS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionDenied"}
 # Sem o par Post (permissão negada, outro hook bloqueou), a trava não prende as outras sessões por horas. Com o PID
 # vivo ela vale até 1.200 s, acima da suíte em série (até 693 s, MAQ-I9); com o PID morto solta na hora. A espera na
-# fila (ESPERA_S) não muda: o teto dela é o timeout do PreToolUse, e quem passa dele recusa com a posição.
+# fila (ESPERA_S) não muda: o teto dela fica abaixo do timeout do PreToolUse, e quem passa dele segue com o aviso.
 TRAVA_S = 1200
 # Palavras que só lançam a ferramenta: `sudo`, `npx playwright`, `pnpm exec playwright`...
 LANCADORES = {"sudo", "env", "time", "nice", "nohup", "exec", "command", "npx", "pnpx", "bunx", "uvx"}
@@ -50,9 +52,11 @@ PESADOS_DO_FORGE = ["python3 -m unittest discover", "python -m unittest discover
                     *PELOS_ARGUMENTOS]
 
 
-# Orkastery 5: espera na fila em vez de bloquear. O timeout do PreToolUse do pesado em hooks.json fica acima deste teto.
+# Orkastery 5: espera na fila; vencido o teto, segue (REMOVER-TRAVA-PESADO). O timeout do PreToolUse do pesado em
+# hooks.json fica acima deste teto.
 ESPERA_S = 240
-NUCLEOS_POR_VAGA = 6
+NUCLEOS_POR_VAGA = 6  # só o `forge-status` mostra as vagas; a admissão é por `livre`
+INTERVALO_S = 15  # O7: a admissão seguinte espera a carga assentar depois da anterior
 PASSO_S = 0.5
 SEM_VERSAO = 999999
 VERSAO_DA_BRANCH = re.compile(r"(?:^|/)v(\d)(\d{2})(\d{1,2})?(?:\b|-)")
@@ -67,25 +71,15 @@ def espera_s():
 
 
 def branch_de(pasta):
-    return subprocess.run(["git", "-C", str(pasta), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True,
-                          stdin=subprocess.DEVNULL).stdout.strip()
+    """A branch da pasta pelo ponto único do git (`_comum.git`: sem GIT_* herdadas, com limite de tempo); falha, vazio."""
+    codigo, saida = git(pasta, "rev-parse", "--abbrev-ref", "HEAD")
+    return saida if codigo == 0 else ""
 
 
 def prioridade(branch):
     """A versão da branch (`melhoria/v0442` -> 4402, `v0431` -> 4301): a menor é a versão em curso e passa na frente."""
     m = VERSAO_DA_BRANCH.search(branch)
     return int(m.group(1)) * 10000 + int(m.group(2)) * 100 + int(m.group(3) or 0) if m else SEM_VERSAO
-
-
-def aguardando_o_dono(raiz, branch):
-    """O cartão da branch está na seção `## Aguardando o dono` do KANBAN.md (a branch citada lá)."""
-    try:
-        texto = (Path(raiz) / "KANBAN.md").read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return False
-    achada = re.search(r"^## Aguardando o dono\s*$(.*?)(?=^## |\Z)", texto, re.M | re.S)
-    secao = achada.group(1) if achada else ""
-    return bool(branch) and re.search(r"(?<![\w/.-])" + re.escape(branch) + r"(?![\w/.-])", secao) is not None
 
 
 def pasta_da_fila():
@@ -157,18 +151,53 @@ def frente_parada(vivas, agora, vez_na_fila=None):
 
 
 def vagas():
-    """MP4: tarefas pesadas ao mesmo tempo na máquina: 1 por NUCLEOS_POR_VAGA núcleos, no mínimo 1."""
+    """Vagas que o `forge-status` mostra: 1 por NUCLEOS_POR_VAGA núcleos, no mínimo 1 (a admissão não usa mais)."""
     return max(1, (os.cpu_count() or 1) // NUCLEOS_POR_VAGA)
 
 
-def outras_vezes(hook, uso, agora):
-    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`)."""
-    return [chave for chave, t in _maquina.ler("pesado.json").items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
+CARGA_MAXIMA = 0.75  # O7: load de 1 min por núcleo abaixo do qual a máquina está livre
+FOLGA_GB = 4.0  # O7: MemAvailable exigida acima do piso de memória (2 GB), ou seja, 6 GB livres
 
 
-def maquina_cheia(hook, uso, agora):
-    """MP4: as vezes vivas dos outros projetos já tomam todas as vagas da máquina."""
-    return len(outras_vezes(hook, uso, agora)) >= vagas()
+def livre(proc=None, vivas=0, nproc=None, piso=None):
+    """O7-SEMAFORO-PESADO: a máquina admite uma tarefa pesada agora? Sim quando não há vez viva (`vivas` == 0: nunca morre
+    de fome) ou quando load1/nproc < CARGA_MAXIMA e MemAvailable >= piso + FOLGA_GB (`piso`: o `piso_memoria_gb` do projeto, padrão 2 GB). Medida que não dá (sem /proc, sem
+    nproc) não admite com vez viva: espera, nunca falha. `proc` aponta para outra raiz de /proc (teste); lê por agentes.medir."""
+    if vivas <= 0:
+        return True
+    import agentes  # tardio: agentes importa pesado (ciclo)
+    carga, memoria, _ = agentes.medir(proc)
+    nproc = agentes.nucleos() if nproc is None else nproc
+    if carga is None or memoria is None or not nproc:
+        return False
+    return carga / nproc < CARGA_MAXIMA and memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso) + FOLGA_GB
+
+
+def outras_vezes(hook, uso, agora, vezes=None):
+    """MP4: as chaves das vezes vivas dos outros projetos na máquina (o critério de `ocupada`); `vezes`: o `pesado.json` já lido."""
+    vezes = _maquina.ler("pesado.json") if vezes is None else vezes
+    return [chave for chave, t in vezes.items() if chave != str(hook.run()) and ocupada(hook, t, uso, agora)]
+
+
+def intervalo_s():
+    """O intervalo entre admissões: INTERVALO_S, ou FORGE_PESADO_INTERVALO_S (>= 0) para os testes."""
+    try:
+        return max(0, int(os.environ.get("FORGE_PESADO_INTERVALO_S", INTERVALO_S)))
+    except ValueError:
+        return INTERVALO_S
+
+
+def tem_folga(hook, uso, agora):
+    """O7: a máquina admite outra tarefa pesada? Sem vez viva de outro projeto, sim; com vez, só se nenhuma foi admitida há menos de
+    `intervalo_s` e `livre` (carga e memória, com o `piso_memoria_gb` do projeto) diz que sim."""
+    vezes = _maquina.ler("pesado.json")  # uma leitura só: a vez solta entre duas leituras dava KeyError (QA e segurança A1)
+    outras = outras_vezes(hook, uso, agora, vezes)
+    if not outras:
+        return True
+    if any(0 <= agora - vezes[c].get("desde", -1e9) < intervalo_s() for c in outras):
+        return False
+    import agentes  # tardio: agentes importa pesado (ciclo)
+    return livre(vivas=len(outras), piso=agentes.piso_de_memoria(hook.config()))
 
 
 def marcar_na_maquina(hook, trava):
@@ -370,16 +399,6 @@ def mesma_sessao(hook, trava):
     return trava.get("pid") == pid_da_sessao() and trava.get("agente") == hook.campo("agent_id")
 
 
-def registrar_a_recusa(hook):
-    """RN-6: a recusa do R-TETO daqui também vai ao `recusas.log` (motivo `pesado`), pelo `registrar_recusa` do hook `agentes`.
-    O import fica aqui dentro (o `agentes` importa este módulo) e nenhuma falha dele troca a recusa por liberação."""
-    try:
-        from agentes import registrar_recusa
-        registrar_recusa(hook, "pesado")
-    except Exception:  # noqa: BLE001 - registrar nunca troca a recusa por liberação
-        pass
-
-
 def principal(hook):
     if hook.campo("tool_name") != "Bash":
         return
@@ -401,21 +420,21 @@ def principal(hook):
                 marcar_na_maquina(hook, None)
             return
         agora = time.time()
-        if not ocupada(hook, trava, uso, agora) and not maquina_cheia(hook, uso, agora) \
+        if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \
                 and frente_parada(fila_viva(pasta_da_fila()), agora):
             dono = pid_da_sessao()
             gravar_a_vez(hook, arquivo, dono, inicio_de(dono), comando, agora, uso)
             return
-    esperar_a_vez(hook, raiz, arquivo, comando, uso)
+    esperar_a_vez(hook, arquivo, comando, uso)
 
 
 def motivo(hook, trava, uso, agora):
     """Review A3: qual trava segura a vez; só a do projeto se apaga em `.forge/run/pesado.json`."""
     if ocupada(hook, trava, uso, agora):
         return f"tarefa pesada de outra sessão ou agente{descricao(trava, agora)}; se travou, apague .forge/run/pesado.json"
-    if maquina_cheia(hook, uso, agora):
+    if not tem_folga(hook, uso, agora):
         nomes = ", ".join(sorted(Path(c).parent.parent.name for c in outras_vezes(hook, uso, agora)))
-        return f"máquina cheia: {vagas()} vaga(s) com {nomes} (~/.forge/maquina/pesado.json)"
+        return f"máquina sem folga: carga ou memória no limite, ou admissão há menos de {intervalo_s()} s, com {nomes} (~/.forge/maquina/pesado.json)"
     return "senha à frente na fila da máquina que pode andar (~/.forge/maquina/pesado.fila/)"
 
 
@@ -427,13 +446,9 @@ def descricao(trava, agora):
         return ""
 
 
-def esperar_a_vez(hook, raiz, arquivo, comando, uso):
-    """Orkastery 5: ocupado, espera na fila até o teto; cartão em "Aguardando o dono" recusa; o teto vencido recusa com a posição."""
+def esperar_a_vez(hook, arquivo, comando, uso):
+    """Orkastery 5: ocupado, espera na fila até o teto; vencido, segue sem a vez e avisa (REMOVER-TRAVA-PESADO, opção 1b)."""
     branch = branch_de(hook.cwd())
-    if aguardando_o_dono(raiz, branch):
-        registrar_a_recusa(hook)
-        bloquear("R-TETO", f"o cartão da branch `{branch}` está em \"Aguardando o dono\" no KANBAN.md; tarefa pesada não roda "
-                           "enquanto ele não responde (a vez fica com quem pode andar).")
     pasta = pasta_da_fila()
     senha, preso = entrar_na_fila(pasta, prioridade(branch), str(hook.run()))
     dono = pid_da_sessao()
@@ -441,26 +456,23 @@ def esperar_a_vez(hook, raiz, arquivo, comando, uso):
     try:
         for _ in range(int(espera_s() / PASSO_S) + 1):
             if pid_da_sessao() != dono:  # PROCESSO-ORFAO (v046): a sessão acabou; a senha sai da fila e a vez não é pega
-                bloquear("R-TETO", "a sessão que pediu a tarefa pesada acabou; a vez fica com a próxima da fila.")
+                return
             with hook.trava(), _maquina.trava():
                 trava, agora = ler_trava(arquivo), time.time()
                 vivas = fila_viva(pasta)
-                if not ocupada(hook, trava, uso, agora) and not maquina_cheia(hook, uso, agora) \
+                if not ocupada(hook, trava, uso, agora) and tem_folga(hook, uso, agora) \
                         and frente_parada(vivas, agora, senha):
                     gravar_a_vez(hook, arquivo, dono, inicio, comando, agora, uso)
                     return
             time.sleep(PASSO_S)
-        registrar_a_recusa(hook)
-        bloquear("R-TETO", f"{motivo(hook, trava, uso, agora)}; "
-                           f"fila: posição {vivas.index(senha) + 1} de {len(vivas)} após {espera_s()} s (versão em curso na frente).")
+        aviso = mensagem("R-TETO", f"aviso: segue sem a vez após {espera_s()} s, posição {vivas.index(senha) + 1} de "
+                                   f"{len(vivas)} na fila: {motivo(hook, trava, uso, agora)}.")
+        print(aviso, file=sys.stderr)
+        print(json.dumps({"systemMessage": aviso}, ensure_ascii=False))  # o aviso ao usuário, como o do `agentes`
     finally:
         preso.close()
         senha.unlink(missing_ok=True)
 
 
-# VIGIA-AGENTES-PESADO (decisão do dono, 24/11): a espera na fila (ESPERA_S) mais a folga da decisão, abaixo do timeout de
-# 300 s do PreToolUse no hooks.json; vencido, o vigia do `_comum` recusa (R-TETO), em vez de o timeout liberar a tarefa.
-PRAZO_DO_HOOK_S = ESPERA_S + 50
-
 if __name__ == "__main__":
-    executar("pesado", principal, clone_do_forge=True, regra_do_prazo="R-TETO", prazo_do_hook=PRAZO_DO_HOOK_S)
+    executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: o hook nunca recusa (REMOVER-TRAVA-PESADO)

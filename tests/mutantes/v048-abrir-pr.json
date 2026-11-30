@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-abrir-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o forge-mutante --conferir vermelho vira falta e barra o gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if r.returncode == 0:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_spec_de_mutante_desatualizada_sai_1_com_a_linha_mutante_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a catraca (regras ou pr-texto) vermelha vira falta e barra o gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if rc == 0:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_corpo_sem_como_medir_sai_1_com_r_contrib_e_sem_gh",
+        "tests.test_forge_abrir_pr.AbrirPr.test_catraca_regras_vermelha_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pedido fora do formato sai 2 antes de tudo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if not PEDIDO.fullmatch(a.pedido):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_entrada_invalida_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "corpo que não se lê sai 2, sem traceback",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    except (OSError, UnicodeDecodeError) as erro:",
+      "para": "    except UnicodeDecodeError as erro:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_entrada_invalida_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "base que não existe não chega ao merge-base",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if base else (1, \"\")",
+      "para": "if True else (1, \"\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_entrada_invalida_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem branch atual (HEAD solto) sai 2, sem gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if cod_mb or cod_ramo or not ramo:",
+      "para": "    if cod_mb or cod_ramo:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_entrada_invalida_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "qualquer falta sai 1 com a lista, sem criar o PR",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if faltas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_spec_de_mutante_desatualizada_sai_1_com_a_linha_mutante_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o gh que falha ao criar o PR sai 1",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if r.returncode:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_gh_que_falha_sai_1"
+      ]
+    }
+  ]
+}

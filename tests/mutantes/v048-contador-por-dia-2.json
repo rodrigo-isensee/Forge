@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-contador-por-dia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "M2-REGISTRO-RITMO-DIA: sem marca, conta a ref inteira; com marca, corta nela",
+      "arquivo": "bin/forge-contador",
+      "de": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if marca else []))",
+      "para": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if True else []))",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "M2-REGISTRO-RITMO-DIA: o número vem do merge (#n do Merge pull request) ou do squash ((#n) no fim)",
+      "arquivo": "bin/forge-contador",
+      "de": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] or m[2]}\")",
+      "para": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] and m[2]}\")",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "M2-REGISTRO-RITMO-DIA: com --ref, a saída do --por-dia não diz a fonte",
+      "arquivo": "bin/forge-contador",
+      "de": "            print(\"\\n\".join(por_dia(a.raiz, ref, a.desde)) + (f\" ({fonte})\" if fonte else \"\"))",
+      "para": "            print(\"\\n\".join(por_dia(a.raiz, ref, a.desde)) + (f\" ({fonte})\" if True else \"\"))",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_merge_sem_numero_sai_em_fora_e_nao_conta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "revisao-seguranca A1: --ref que começa com '-' é recusada antes de ir ao git",
+      "arquivo": "bin/forge-contador",
+      "de": "    if a.ref and a.ref.startswith(\"-\"):",
+      "para": "    if a.ref and a.ref.startswith(\"--x\"):",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_ref_que_comeca_com_traco_e_recusada"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "revisao-seguranca A2: C0, DEL e C1 do assunto saem como \\xNN",
+      "arquivo": "bin/forge-contador",
+      "de": "CONTROLE = re.compile(r\"[\\x00-\\x1f\\x7f-\\x9f]\")",
+      "para": "CONTROLE = re.compile(r\"[\\x00-\\x0c\\x7f-\\x9f]\")",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_controle_no_assunto_sai_escapado_em_fora"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "revisao-seguranca A2: os commits vêm separados por NUL, o CR do assunto não abre registro",
+      "arquivo": "bin/forge-contador",
+      "de": "    for linha in filter(None, log.split(\"\\0\")):",
+      "para": "    for linha in filter(None, log.replace(\"\\r\", \"\\n\").split(\"\\0\")):",
+      "testes": [
+        "tests.test_forge_contador.RitmoPorDia.test_controle_no_assunto_sai_escapado_em_fora"
+      ]
+    }
+  ]
+}
