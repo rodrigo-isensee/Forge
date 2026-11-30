@@ -4,6 +4,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.48.4] - 2026-11-30
+### Adicionado
+- Guia neutro de identidade separada para agentes (BP9): docs/identidade-agentes.md e nota em templates/projeto
+### Alterado
+- Skill qa-testing (E2E): teste de banco ou de navegador que não rodou (pulado, sem serviço, sem navegador) não aprova; o parecer cita comando e saída ou devolve o item como pendente. O discovery da ux-design já pedia dado real ou amostra anonimizada antes de painel simulado (#832) (BP12, E14.755).
+- Catraca: o modo pareceres (job bateria (pareceres)) exige review, QA e segurança aprovados no head em todo PR fora da promoção (a develop e qualquer outra base, porque o check `bateria` vale pelo sha), com ou sem arquivo sensível e sem a exceção do dependabot (ADR 0008, emenda); o parecer ausente ou desatualizado segue espera amarela (E14.727, decisão do dono após o #1046).
+- Quando a cópia literal da sonda ou do achado do parecer (PAR-P1) esbarra numa trava do selo do brief, a ordem cita o trecho pelo lugar no parecer (arquivo, commit: e S<n> ou A<n>) sem reescrever o texto do revisor, e as três revisões conferem na revalidação que a volta o cumpre; texto em R-BRIEF e na skill briefs-e-conferencia, protegido por invariante (decisão do dono de 30/11 06:56, B; v048 E14.699).
+### Corrigido
+- forge-fechar: o --dry-run sem a origin/homolog local para com a mensagem clara e o fetch que resolve, em vez do fatal do git; a parada da cópia principal na própria branch sugere o clone D2 que o forge-copia aceita (`--origem ... --d2 --base origin/develop`) (v048 E14.702).
+- `docs/hooks.md` descreve a guarda HOOK-PROPRIA-COPIA do hook `conformidade` (o subagente grava pelo Write e pelo Edit só na própria cópia, pelo nome `<branch>-<papel>`) com o alcance do código: sob a raiz da sessão só a cópia própria libera, e o Bash do subagente grava na raiz e na cópia alheia (limite declarado). Reabre pequeno o texto do PR 1044, com as correções do review, do QA e da segurança (v048 E14.729).
+- Mutantes: o M5 da spec do fechar-limpar-clone, com `de` e `para` em lista, vira dois mutantes de troca única (M5 e M5-2, um por guarda `lida`, cada um com o teste que o mata); o forge-mutante da main e da homolog lê a spec sem AttributeError e a catraca da promoção da 0.48.3 não cai (v048 E14.730).
+- promover-homolog: o .md de texto livre de docs/devops e docs/security (sem `---` no topo, a regra de PASTAS_LIVRES do forge-check) sai da conta de pareceres e é listado; em docs/reviews e docs/qa o .md sem frontmatter e, em qualquer pasta, o parecer com `---` sem fechamento seguem reprovando (E14.714, E14.725)
+- forge-check brief selar: a etapa do pedido citada no Entregar com o mesmo texto e a linha K-252 do brief gerar deixam de ser lidas como destino de escrita; só a cópia fiel sai da conferência, nunca uma linha pelo formato, e o achado e a sonda seguem isentos só quando relidos do parecer na volta (BRIEF-SONDA-ESCRITA-FALSA, v048 E14.726).
+- forge-testes --vermelho: o teste novo que cai na base por exceção em tempo de execução dá `prova (exceção)`; só o erro de carga (import, sintaxe) e o do módulo ou do setup seguem sem veredito (v048 E14.701)
+
 ## [0.48.3] - 2026-11-30
 ### Adicionado
 - forge-abrir-pr: com --brief ARQUIVO, lista os arquivos do diff fora da linha arquivos: do brief selado e sai 1 sem chamar o gh; o brief sem selo do pedido (fora de docs/briefs/ ou mudado depois do selo) é falta; a renomeação conta a origem e o destino; não acusa testes tests/test_*.py, specs tests/mutantes/<pedido>.json e <pedido>-<n>.json, o fragmento, pareceres .md direto na pasta de parecer nem derivados regerados (v048 E14.232, E14.332)

@@ -1,2 +1,0 @@
-### Alterado
-- Quando a cópia literal da sonda ou do achado do parecer (PAR-P1) esbarra numa trava do selo do brief, a ordem cita o trecho pelo lugar no parecer (arquivo, commit: e S<n> ou A<n>) sem reescrever o texto do revisor, e as três revisões conferem na revalidação que a volta o cumpre; texto em R-BRIEF e na skill briefs-e-conferencia, protegido por invariante (decisão do dono de 30/11 06:56, B; v048 E14.699).
