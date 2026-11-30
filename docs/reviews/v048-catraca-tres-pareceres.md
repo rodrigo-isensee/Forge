@@ -3,11 +3,22 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-catraca-tres-pareceres
-commit: 0852ebdf22ddfd7da68d61bafb67b8d2797c3307
+commit: e8ebfbc1d23a84ab16b0cafd0fabca303e48aebd
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
+## Revalidação (E14.745, volta 1, head e8ebfbc1)
+Delta lido: `forge-check parecer delta docs/reviews/v048-catraca-tres-pareceres.md`, intervalo 0852ebdf..e8ebfbc1. No domínio: `changelog.d/`, `docs/adr/0008`, `tests/catraca.py`, as duas specs de mutantes e `tests/test_catraca.py`.
+- A1 do review (dependabot): resolvido. A exceção sai do modo `pareceres` (`tests/catraca.py:2322`) e fica só no `regras` (sem rótulo). `Dependabot.test_so_troca_de_sha_passa` espera rc 3 no `pareceres`. O M11 morre.
+- A2 do review (`riscos-aceitos` duplicado): resolvido. `ja_ditos` tira toda linha `: parecer:` (`tests/catraca.py:2229`). O teste volta a `len == 1`. O M10 morre.
+- A1 da segurança (S1): `exige_tres = base_ref not in BASES_DE_PROMOCAO` (`tests/catraca.py:2201`) cobre a develop, outra base e a base vazia. O literal é preso a `PROMOCOES` pelo teste S1. O QA do `cmd_pr` só sai na main, que o degrau já barra fora da promoção. O M9 morre.
+- A2 do QA: a asserção explícita substitui o desempacotamento. Os testes que trocam `melhoria/outra` por `homolog` ou `main` continuam guardando o sentido antigo na base de promoção, e nenhum afrouxa.
+- Emenda da ADR 0008: ela é necessária. A nota "Dependabot" dizia "passa sem rótulo e sem parecer", o que contradiria o código. Ela também está certa: mantém o "sem rótulo", cita a decisão do dono (09:12, "sem exceção") e diz o alcance real (fora da promoção, em qualquer base). Bate com o docstring da catraca e com o changelog. O `.github/dependabot.yml` aponta para a develop, então o PR do dependabot passa a esperar os três pareceres, como a decisão pede.
+- Verificações no head: as classes Pareceres, ParecerReprovadoBarraSempre, Dependabot e EsperaNaoEVermelho (89 testes) dão OK. `bin/forge-mutante` na spec `-2` mata M9, M10 e M11. CI do head verde, fora `bateria (espera parecer)` e `catraca (espera rótulo)`.
+
+Aprovado no head e8ebfbc1. O A3 segue para ideias, e o rótulo `afrouxa-regra` continua exigido para o merge.
+
 # Review: v048 (E14.745, PR 1057, E14.727)
 
 ## Achados
@@ -23,5 +34,5 @@ Testes protegidos que mudam de sentido: nenhum afrouxa a regra. `test_pr_que_nao
 `EsperaNaoEVermelho.pareceres` passou a base padrão para `melhoria/outra`: rodei a classe com a base develop (sonda local) e as 5 diferenças são só de texto da mensagem; nenhum rc caiu de 1 para 3 ou 0, e os quatro casos `_na_develop` novos fixam os rc da develop.
 
 Mutantes M1 a M8 mortos no head (M5 morre por IndexError do `gatilhos_de_seguranca[0]`, o que prova a guarda); `--cobertura --base cb885d9a` sem condição descoberta, a isenta justificada. O `exigir_os_tres` troca o global de uma instância nova do módulo (cada `forge_check()` carrega a sua) e só o `cmd_pr` o lê no caminho da catraca. `tests/catraca.py` é PROTEGIDO: o rótulo `afrouxa-regra` do dono continua exigido para o merge; o conteúdo, por esta leitura, aperta a regra. Suíte do item: as classes Pareceres, ParecerReprovadoBarraSempre e EsperaNaoEVermelho (84 testes) rodadas no `commit:`.
-- ci: 0852ebdf22ddfd7da68d61bafb67b8d2797c3307 verde
-- suíte: 0852ebdf22ddfd7da68d61bafb67b8d2797c3307 rc=0 módulos=test_catraca
+- ci: e8ebfbc1d23a84ab16b0cafd0fabca303e48aebd verde
+- suíte: e8ebfbc1d23a84ab16b0cafd0fabca303e48aebd rc=0 módulos=test_catraca
