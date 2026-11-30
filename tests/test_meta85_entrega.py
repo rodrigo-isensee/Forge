@@ -22,7 +22,14 @@ class ProvasDaEntrega(Repositorio):
         return caminho
 
     def verde(self, nome):
-        return self.log(nome, f"head={self.head()}\nOK\nrc=0\n")
+        return self.log(nome, f"head={self.head()}\nRan 3 tests\nOK\nrc=0\n")
+
+    def mutacao(self, pedido="p-certo", rev=None):
+        rev = self.head()[:12] if rev is None else rev
+        return self.log("m.log", f"head={self.head()}\nforge-mutante: pedido={pedido} rev={rev} spec=abc\nM1 · morreu\nrc=0\n")
+
+    def com_spec(self, pedido="p-certo"):
+        self.commitar({"src/app.py": "x = 1\n", "tests/mutantes/p-certo.json": '{"pedido": "%s", "mutantes": []}\n' % pedido})
 
     def entregar(self, *provas, etapa="codigo"):
         return self.check("entrega", self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
@@ -91,6 +98,65 @@ class ProvasDaEntrega(Repositorio):
         rc, saida = self.entregar("--mutantes", grande, "--pronto", self.verde("p.log"))
         self.assertEqual(rc, 1, saida)
         self.assertIn("(--mutantes <log>: log maior que o teto)", saida)
+
+    def test_mutacao_do_pedido_e_do_head_certos_passa(self):  # E14.728
+        self.com_spec()
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 0, saida)
+
+    def test_mutacao_de_outro_pedido_com_head_colado_reprova(self):  # E14.728: o caso do PR 1051
+        self.com_spec()
+        rc, saida = self.entregar("--mutantes", self.mutacao(pedido="outro-pedido"), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("a linha do forge-mutante é de outro pedido (pedido=outro-pedido", saida)
+
+    def test_mutacao_de_outro_rev_reprova(self):  # E14.728
+        self.com_spec()
+        rc, saida = self.entregar("--mutantes", self.mutacao(rev="968a3c9d0000"), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("a linha do forge-mutante é de outro head (rev=968a3c9d0000)", saida)
+
+    def test_spec_no_diff_sem_a_linha_do_mutante_reprova(self):  # E14.728
+        self.com_spec()
+        rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a linha `forge-mutante: pedido= rev=` da spec do diff (p-certo)", saida)
+
+    def test_linha_do_mutante_sem_spec_no_diff_reprova(self):  # E14.728: a spec de outro PR não prova este
+        self.commitar({"src/app.py": "x = 1\n"})
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("a linha do forge-mutante é de outro pedido (pedido=p-certo", saida)
+
+    def test_spec_ilegivel_nao_conta(self):  # E14.728
+        self.commitar({"src/app.py": "x = 1\n", "tests/mutantes/p-certo.json": "{nao e json"})
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("de outro pedido", saida)
+
+    def test_spec_que_nao_e_objeto_nao_conta(self):  # E14.728
+        self.commitar({"src/app.py": "x = 1\n", "tests/mutantes/p-certo.json": '["p-certo"]\n'})
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("de outro pedido", saida)
+
+    def test_pronto_sem_testes_rodados_reprova(self):  # E14.728
+        self.commitar({"src/app.py": "x = 1\n"})
+        rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", self.log("p.log", f"head={self.head()}\nOK\nrc=0\n"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("(--pronto <log>: nenhum teste rodado no log", saida)
+
+    def test_pronto_que_diz_suite_nao_roda_reprova(self):  # E14.728
+        self.commitar({"src/app.py": "x = 1\n"})
+        leve = self.log("p.log", f"head={self.head()}\npre-push: envio leve: sem testes locais; a bateria roda no CI\nRan 3 tests\nrc=0\n")
+        rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", leve)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("(--pronto <log>: a suíte não rodou", saida)
+
+    def test_pronto_com_passed_do_pytest_passa(self):  # E14.728
+        self.commitar({"src/app.py": "x = 1\n"})
+        rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", self.log("p.log", f"head={self.head()}\n=== 4 passed in 0.1s ===\nrc=0\n"))
+        self.assertEqual(rc, 0, saida)
 
     def test_sem_codigo_no_escopo_nao_cobra(self):
         self.commitar({"docs/guia.md": "# guia\n", "tests/test_app.py": "x = 1\n"})
