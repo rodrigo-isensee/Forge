@@ -241,12 +241,13 @@ if _pasta:
 # do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "SELO-EJ34-SONDA".
 # F5-TAMANHO-PELA-FERRAMENTA (v048 E14.531 e E14.576, a conta do H1 no `gh pr create` do clone do Forge, hook `parecer`):
 # os casos do corpus com `gh pr create` no clone do Forge passam a contar as linhas (o `for-each-ref`, a leitura dos
-# filtros do `git diff` e o `--numstat`). Subprocessos 4609 -> 4677 (+68; o teto, de 4631 a 4677) e interpretador
-# 6094490 -> 6123367 (+28877, a diferença entre a develop em 89c8f592 e o head com ela mesclada, na máquina do autor;
-# total sobre 5897219: +52888 passos, 0,897%). Acima de 0,5%: PENDE a autorização do dono, pedida pelo Jarvis na volta 1
-# do #1035; sem ela, o item não entra na develop. Prova em tests/provas/v0479-corpus-custo.md, "F5-TAMANHO-PELA-FERRAMENTA".
+# filtros do `git diff` e o `--numstat`). Medido na máquina do autor com a develop em 89c8f592 (que ali dá 4607 e
+# 6094490, a medida de antes) e com o head mesclado a ela: subprocessos 4607 -> 4675 (+68; o teto, de 4631 a 4675) e
+# interpretador 6094490 -> 6123587 (+29097, 0,493%; total sobre 5897219: +53108 passos, 0,901%). Acima de 0,5%: PENDE a
+# autorização do dono, pedida pelo Jarvis na volta 1 do #1035; sem ela, o item não entra na develop. Prova em
+# tests/provas/v0479-corpus-custo.md, "F5-TAMANHO-PELA-FERRAMENTA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4677, "interpretador": 6123367}
+                    "execucoes": 557, "subprocessos": 4675, "interpretador": 6123587}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

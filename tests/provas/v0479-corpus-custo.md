@@ -343,16 +343,17 @@ O hook `parecer`, no clone do Forge, passa a contar as linhas de código do `gh 
 leitura dos filtros do primeiro `git diff` do processo e o `git diff --numstat`. A volta 1 trocou os quatro
 `rev-parse --verify` da 1.ª rodada por um `for-each-ref` só (a 1.ª rodada, 6782dcb1, mediu 4723 subprocessos e 6151803
 passos no CI, run 46304868439, parte 4/5).
-- máquina do autor (Python 3.12, tmp a 4 níveis; as contagens do interpretador abaixo já sem os 920 passos dos 2 níveis
-  a mais), `env -i PATH=/usr/bin:/bin python3 -m unittest
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
   tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, cada árvore num clone local, teto posto
   em 1 só para ler a contagem:
-  - a develop em 89c8f592: `{'execucoes': 557, 'subprocessos': 4609, 'sono': 0, 'interpretador': 6102614, 'ambiente': 256}`
-  - o head 68393296 com a develop em 89c8f592 mesclada: `{'execucoes': 557, 'subprocessos': 4677, 'sono': 0,
-    'interpretador': 6131491, 'ambiente': 256}`
-- diferença: +68 subprocessos e +28877 passos. Nesta máquina a develop sozinha já mede acima do teto do arquivo
-  (6094490), e o CI dela está verde (run 46319251210): o teto novo soma a diferença ao teto de antes, 6094490 + 28877
-- medida nova: subprocessos 4677 (o medido; o teto de antes, 4631, tinha folga de 22) e interpretador 6123367 (+28877,
-  0,490% sobre 5897219); total sobre 5897219: +24011 + 28877 = +52888 passos (0,897%)
+  - a develop em 89c8f592: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6094490, 'ambiente': 256}`
+    (a medida de antes, igual)
+  - o head 68393296 com a develop em 89c8f592 mesclada: `{'execucoes': 557, 'subprocessos': 4675, 'sono': 0,
+    'interpretador': 6123587, 'ambiente': 256}` (os commits seguintes da volta só mudam testes e esta prova)
+- diferença: +68 subprocessos e +29097 passos. Com `env -i` (tmp a 4 níveis) as duas árvores dão outros números
+  (4609 e 4677; 6103534 e 6132411), mas a mesma ordem de diferença (+68 e +28877): o teto vale do ambiente acima, que
+  reproduz a medida de antes
+- medida nova: subprocessos 4675 (o medido; o teto de antes, 4631, tinha folga de 24) e interpretador 6123587 (+29097,
+  0,493% sobre 5897219); total sobre 5897219: +24011 + 29097 = +53108 passos (0,901%)
 - acima de 0,5% no total: PENDE a autorização do dono, pedida pelo Jarvis no relatório da volta 1 do #1035; sem ela o
   item não entra na develop, e a alternativa é tirar a conta do rascunho (o F5.2 fica só com a catraca do F5.3)
