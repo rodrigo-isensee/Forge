@@ -22,7 +22,9 @@ Situação dos achados da rodada anterior:
 - A4 (recomendado) docs/protecao-de-branch.md:31 · O check run verde `catraca (espera rótulo)` (e `bateria (espera parecer)`) ao lado do status amarelo contraria o "nunca verde" da ordem do dono de 29/11 21:05; o limite está documentado, aceitá-lo cabe ao dono (R-DECISAO)
 
 ## Ferramentas citadas
-- ci: d0db1568e1c1005457dfa4ff4b5d9846574fd56e verde. Os runs CI 46342282668, Catraca 46342282697, Obsoletas 46342282684 e Espera 46342282742 saíram `completed success`. Suíte 1/5 a 5/5, passos, verificações longas, python 3.14, instalação, árvore e catraca (conferência) ficaram em pass. No head, os status `bateria (espera parecer)` (pending às 02:57:26Z, depois do agregador) e `catraca (espera rótulo)` (pending às 02:40:48Z) são o amarelo do desenho. Por eles o `gh pr checks 1041` sai 8 (ver A2).
+- ci: d0db1568e1c1005457dfa4ff4b5d9846574fd56e verde
+- suíte: d0db1568e1c1005457dfa4ff4b5d9846574fd56e rc=0 módulos=test_espera_amarela,test_textos_ci_custo
+- runs do head: os runs CI 46342282668, Catraca 46342282697, Obsoletas 46342282684 e Espera 46342282742 saíram `completed success`. Suíte 1/5 a 5/5, passos, verificações longas, python 3.14, instalação, árvore e catraca (conferência) ficaram em pass. No head, os status `bateria (espera parecer)` (pending às 02:57:26Z, depois do agregador) e `catraca (espera rótulo)` (pending às 02:40:48Z) são o amarelo do desenho. Por eles o `gh pr checks 1041` sai 8 (ver A2).
 - testes do arquivo mudado e o de custo: `python3 -m unittest tests.test_espera_amarela tests.test_textos_ci_custo` deu 22 testes OK.
 - mutantes: `bin/forge-mutante --processos 1 tests/mutantes/v048-espera-amarela.json` matou E1 a E9. `--cobertura --base 0567d10f30a5618e521bff5e313b927ad75f13b8` saiu 0.
 - catraca local (`tests/catraca.py --base 09792e28a0000c994ecedd9788c933d5090367d3`) pede o rótulo `afrouxa-regra` do dono pela mudança em `.github/workflows/espera.yml` (R-CONFORMIDADE). O rótulo é do dono, e este parecer não o dispensa.
