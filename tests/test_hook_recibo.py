@@ -170,6 +170,7 @@ class HookRecibo(unittest.TestCase):
     def test_sem_mensagem_final_cala(self):
         self.assertCala(self.rodar(None, [dono(), agente()]))
         self.assertCala(self.rodar("  \n", [dono(), agente()]))
+        self.assertCala(self.rodar(None, [dono(), agente(), texto("  \n")]))  # sem o campo, a do transcrito em branco
 
     def test_outro_evento_cala(self):
         self.assertCala(self.rodar(EM_INGLES, [dono(), agente()], hook_event_name="SubagentStop"))
@@ -181,6 +182,8 @@ class HookRecibo(unittest.TestCase):
     def test_registro_torto_no_transcrito_e_pulado(self):
         registros = [dono(), resultado(SAIDA_DO_CONTADOR), ["lista"], "texto"]
         self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+        r = self.rodar(f"0.48.5: 7 de 20 · para fazer: 1\n\n{CORPO}", registros)
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")  # o torto não derruba a conferência
 
 
 if __name__ == "__main__":
