@@ -377,5 +377,13 @@ passos no CI, run 46304868439, parte 4/5).
   árvore mesclada `{'execucoes': 557, 'subprocessos': 4675, 'sono': 0, 'interpretador': 6128868, 'ambiente': 256}`: a
   mesma diferença (+68 e +29097); medida nova sobre a de antes (6099786): interpretador 6128883; total sobre 5897219:
   +29307 + 29097 = +58404 passos (0,990%)
-- acima de 0,5% no total: PENDE a autorização do dono, pedida pelo Jarvis no relatório da volta 1 do #1035; sem ela o
-  item não entra na develop, e a alternativa é tirar a conta do rascunho (o F5.2 fica só com a catraca do F5.3)
+- pergunta ao dono de 29/11 23:59 (autorizar o teto novo, +0,9%); DECISÃO DO DONO de 30/11 06:56: "não aceito os
+  0,9%. O meu limite é 0,5%. O autor faz a trava sair na hora em qualquer comando que não seja gh pr create, e só
+  nesse caso faz o trabalho todo; meça de novo. Se mesmo assim não couber, me traga o número."
+- medida de novo, por caso (E14.584, volta 2): cada caso do corpus rodado sozinho com o contador, na develop em
+  b8a052cd e no head 4a9bbf09 mesclado a ela, mesma máquina: 556 casos; 536 dão a mesma contagem nas duas árvores (a
+  trava já sai na hora fora do `gh pr create`: o F5 só roda dentro do `pull_request`, que só o create alcança); os
+  +29097 passos e +68 subprocessos estão todos nos 20 casos com `gh pr create` (1214 ou 1215 passos e 3 subprocessos
+  por create; 2418 e 5 nos quatro FD15a/b/g/h). A guarda do HEAD solto (A7 do review) não acrescenta chamada nem laço
+- número para o dono: F5 sozinho +29097 passos (0,493% sobre 5897219); total acumulado +58404 (0,990%). Acima do
+  limite de 0,5% no total: o item não entra na develop sem nova decisão do dono
