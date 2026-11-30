@@ -183,7 +183,9 @@ class Pareceres(Promover):
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_parecer_com_frontmatter_sem_valor_para(self):
+    def test_parecer_sem_frontmatter_ou_sem_valor_para(self):
+        """Com frontmatter e sem o valor de `parecer`, para. O .md sem frontmatter deixou de ser parecer (E14.714): o
+        caso está em test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta."""
         self.pronta()
         self.avancar(docs__security__d5b_md=PARECER.format(p="d5b", v="aprovado").replace("parecer: aprovado\n", ""))
         r = self.roda("--dry-run")
