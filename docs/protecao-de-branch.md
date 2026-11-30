@@ -79,6 +79,65 @@ Sem bypass, a `develop` vermelha não se conserta empurrando nem mesclando por f
 4. No Forge, o `bin/forge-fechar` passa a conferir o conserto (BP2 I1 e I4); até lá o `tech-lead` confere à mão. O dono espera a bateria como em qualquer PR: o custo é o tempo de uma rodada.
 5. Se a `develop` ficar vermelha por mais de 4 h, em dois episódios, sem saída por esse caminho, o dono decide de novo sobre o bypass (`R-DECISAO`); antes disso o time não propõe atalho.
 
+## Develop: proibir apagar e reescrever o histórico (RULESET-DEVELOP-APAGAR-REESCREVER, v048 E14.792)
+Estado lido por leitura (GET) em 30/11: o ruleset `checks-obrigatorios-develop-main` (id 26701749, alvos `develop` e `main`, `bypass_actors` vazio) tem **só** `required_status_checks` (`bateria`, `bateria (python 3.14)` e `catraca`, os três com `integration_id` 15368). Não tem `deletion` nem `non_fast_forward`: nada no servidor impede apagar a `develop` nem reescrever o histórico dela por force push. O ruleset `merge-commit-homolog-main` (id 25432260, alvos `homolog` e `main`) tem os dois. Este passo iguala a `develop` à `homolog` e à `main` nesse ponto. **Só o dono aplica** (`R-CONFORMIDADE`); o time não chama a API de escrita.
+
+Antes de aplicar: o `PUT` do ruleset **substitui a lista inteira de regras**. Regra que ficar fora some. Por isso o corpo abaixo repete o `required_status_checks` atual, com os três checks e o `integration_id` de cada um, e acrescenta as duas regras novas. Releia o estado (passo 1 da linha de comando) e, se a lista de checks tiver mudado desde 30/11, use a lida, não a deste texto.
+
+### Pela tela
+1. Repositório > Settings > Rules > Rulesets > `checks-obrigatorios-develop-main`.
+2. Em Rules, marque **Restrict deletions** e **Block force pushes**. Não toque em **Require status checks to pass**: os três checks e a fonte GitHub Actions ficam como estão.
+3. Deixe **Enforcement status: Active** e a **Bypass list vazia**. Salve (Save changes).
+
+### Pela linha de comando
+1. Leia o estado atual e guarde uma cópia (serve de reversão):
+
+```
+gh api repos/<dono>/<repo>/rulesets/26701749 > ruleset-26701749-antes.json
+```
+
+2. Escreva o corpo em `ruleset-26701749-novo.json` (só os campos que o PUT aceita; `id`, datas e `_links` ficam de fora):
+
+```
+{
+  "name": "checks-obrigatorios-develop-main",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {"ref_name": {"include": ["refs/heads/develop", "refs/heads/main"], "exclude": []}},
+  "rules": [
+    {"type": "required_status_checks", "parameters": {
+      "strict_required_status_checks_policy": false,
+      "do_not_enforce_on_create": false,
+      "required_status_checks": [
+        {"context": "bateria", "integration_id": 15368},
+        {"context": "bateria (python 3.14)", "integration_id": 15368},
+        {"context": "catraca", "integration_id": 15368}
+      ]}},
+    {"type": "deletion"},
+    {"type": "non_fast_forward"}
+  ]
+}
+```
+
+3. Aplique:
+
+```
+gh api -X PUT repos/<dono>/<repo>/rulesets/26701749 --input ruleset-26701749-novo.json
+```
+
+### Conferência (só leitura)
+`gh api repos/<dono>/<repo>/rules/branches/develop` tem de listar, para o `ruleset_id` 26701749, os tipos `required_status_checks` (com os três checks), `deletion` e `non_fast_forward`. Depois, `gh api repos/<dono>/<repo>/rulesets/26701749` tem de trazer `bypass_actors: []` e `enforcement: active`. Repita a leitura de `rules/branches/main`: o ruleset também alcança a `main`, que já tinha as duas regras pelo outro; nada muda lá. Anote a data e o resultado no histórico do pedido.
+
+### Reversão
+Reaplique a cópia do passo 1, sem os campos de leitura (`id`, `node_id`, `created_at`, `updated_at`, `current_user_can_bypass`, `source`, `source_type`, `_links`), salva como `ruleset-26701749-antes-limpo.json`:
+
+```
+gh api -X PUT repos/<dono>/<repo>/rulesets/26701749 --input ruleset-26701749-antes-limpo.json
+```
+
+Pela tela: desmarque **Restrict deletions** e **Block force pushes** e salve. Efeito a conhecer antes: com `non_fast_forward`, o force push na `develop` é recusado também para o dono e o bot (a bypass list é vazia); erro no histórico da `develop` se conserta por PR de reversão, não por reescrita.
+
 ## Limites
 - Repositório privado no plano gratuito: veja "Antes de começar".
 - Sem "branch atualizada com a base" (passo 8), o servidor não barra o PR testado sobre uma `develop` velha. Quem barra é a fila da `R-FLUXO` (decisão D1 do dono para a BP2, 20/11: sem mudar endereço nem ruleset). Até a I4 entrar no `bin/forge-fechar`, ela é à mão, pelo `tech-lead` (`skills/trabalho-em-paralelo/ritmo-e-corte.md`): hoje o passo 6a só para no conflito e não retesta sobre a base que andou; merge sem essa conferência não passa pela fila, e a quebra sem conflito só aparece no CI de `push` da `develop`. Reabre quando o Forge for para uma organização: lá, a fila nativa do GitHub (BP9).
