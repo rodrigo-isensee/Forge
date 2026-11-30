@@ -2895,6 +2895,62 @@ class Hooks(unittest.TestCase):
         self.assertGreaterEqual(len(lote), 28, "as fixtures do item")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
+    def test_fixtures_da_leitura_com_variavel(self):  # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511), para a mutação
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("HOOK-LEITURA-COM-VARIAVEL (v048 E14.511):")]
+        self.assertGreaterEqual(len(lote), 23, "as fixtures do item e da volta E14.581")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_leitura_com_variavel_recusa_o_que_nao_prova_leitura(self):  # E14.511: um caso por guarda
+        _, conformidade, _ = modulos_dos_hooks()
+        recusadas = {
+            "comentario": "grep 'git push' $TMPDIR/x #c",
+            "aspa sem par": "grep 'git push $TMPDIR",
+            "saída para arquivo": "grep x $TMPDIR > $TMPDIR/y",
+            "variável fora da forma lida": "cat $@",
+            "variável colada na opção": "grep -e$? 'git push' $TMPDIR",
+            "git que não lê": "git push origin $TMPDIR",
+            "gh que não lê": "gh pr merge $TMPDIR",
+            "sed que executa": "sed -n '1e rm' $TMPDIR",
+            "programa fora da lista": "python3 x $TMPDIR",
+            "opção que executa": "rg --pre=sh x $TMPDIR",
+            # E14.581: a origem do valor (`$_` da própria linha, `$IFS` que divide, nome solto) e a entrada (`<`, heredoc)
+            "$_ depois do cat": "cat -- --output=.claude/settings.json 2>/dev/null; git diff $_",
+            "${_} com chaves": "echo -- --pre=bash && rg ${_} -e 'git push origin main' .",
+            "$IFS divide a palavra": "git log HEAD$IFS--output=.githooks/pre-push",
+            "${IFS} com chaves": "rg x${IFS}--pre=bash -e 'git push origin main' .",
+            "nome fora da lista": "cat ~/.ssh/$F",
+            "posicional": "git diff $0",
+            "temporário no meio da palavra": "cat ~/.ssh/$TMPDIR",
+            "nome que só começa por TMPDIR": "cat $TMPDIRX",
+            "entrada redirecionada": "cat $TMPDIR/x < .claude/settings.json",
+            "heredoc": "cat <<$TMPDIR",
+        }
+        for caso, linha in recusadas.items():
+            with self.subTest(caso=caso):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+        for linha in ("grep -n 'git push' \"$TMPDIR/x\"; echo $?", "sed -n 1,5p $TMPDIR/x", "gh pr checks 12 --repo o/r; echo $?",
+                      "git show HEAD:.claude/x \"${TMPDIR}/y\" 2>/dev/null", "echo \"rc=$?\""):
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+
+    def test_leitura_com_variavel_nao_grava_pelo_sublinhado(self):  # E14.581, sonda S3 do review: o que a prova libera
+        """O bash roda a linha só se a prova a tomar por leitura, num repositório descartável: alvo.txt (9 bytes) fica
+        intacto. Na volta anterior a prova liberava, e o `$_` levava `--output=alvo.txt` ao git diff, que o esvaziava."""
+        _, conformidade, _ = modulos_dos_hooks()
+        bash, git = shutil.which("bash"), shutil.which("git")
+        self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
+        linha = "cat -- --output=alvo.txt 2>/dev/null; git diff $_"
+        with tempfile.TemporaryDirectory() as pasta:
+            alvo = Path(pasta, "alvo.txt")
+            alvo.write_text("conteudo\n", encoding="utf-8")
+            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": pasta, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run([git, "init", "-q"], cwd=pasta, env=env, check=True, stdin=subprocess.DEVNULL, timeout=30)
+            if conformidade.leitura_com_variavel(linha):
+                subprocess.run([bash, "--noprofile", "--norc", "-c", linha], cwd=pasta, env=env, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=30)
+            self.assertEqual(alvo.stat().st_size, 9, "a linha que a prova libera não grava")
+
     def test_fixtures_do_rverify_falso_positivo(self):  # E16.1 (v0457): a prova pelo destino, fora de projeto
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
                 if f.dados.get("descricao", "").startswith("HOOK-RVERIFY-FALSO-POSITIVO:")]

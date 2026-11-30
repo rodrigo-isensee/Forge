@@ -1,0 +1,19 @@
+{
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): o $_ com --pre=bash antes do -e executaria programa (sonda S3 da segurança): segue recusado.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo -- --pre=bash && rg $_ -e 'git push origin main' ."
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-CONFORMIDADE"
+  }
+}

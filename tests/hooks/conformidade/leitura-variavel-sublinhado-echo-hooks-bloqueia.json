@@ -1,0 +1,19 @@
+{
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): echo -- --output= e git log $_ gravaria em .git/hooks (sonda S1 da segurança): segue recusado.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "echo -- --output=.git/hooks/pre-push && git log $_"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-CONFORMIDADE"
+  }
+}
