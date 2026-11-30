@@ -46,8 +46,14 @@
       "id": "M5",
       "guarda": "a origin e lida uma vez antes do primeiro clone",
       "arquivo": "bin/forge-fechar",
-      "de": "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }",
-      "para": "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }",
+      "de": [
+        "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n    ancestral=1",
+        "  [ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n  fora="
+      ],
+      "para": [
+        "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n    ancestral=1",
+        "  [ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n  fora="
+      ],
       "testes": [
         "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_que_a_origin_tem_com_ref_velha_no_clone_e_apagado"
       ]
