@@ -725,6 +725,8 @@ jobs:
     # always(): falha,
     # cancelamento ou pulo de um job necessário reprova este (um job pulado contaria como verde para a regra de proteção).
     needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze]
+    outputs:
+      espera: ${{ needs.pareceres.outputs.espera }}
     if: always() && (github.event_name != 'push' || github.ref != 'refs/heads/develop')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -741,3 +743,33 @@ jobs:
           echo "passos: $PASSOS; pareceres: $PARECERES; verificações: $VERIFICACOES; partes: $PARTES; pulados: $PULADOS"
           # pareceres: success em PR; skipped nos eventos de push (o job só existe em PR), que não são do agregador de merge
           { [ "$PARECERES" = success ] || { [ "$PARECERES" = skipped ] && [ "$EVENTO" != pull_request ]; }; } && [ "$PASSOS" = success ] && [ "$VERIFICACOES" = success ] && [ "$PARTES" = success ] && [ "$PULADOS" = success ]
+
+  espera-amarela:
+    name: espera em andamento (bateria)
+    # PARECERES-ESPERA-AMARELA (v048 E14.620): o agregador renomeado sai verde, e verde na lista enganava (o PR bloqueado parecia
+    # pronto). Na espera este job grava o status `bateria (espera parecer)` como pending (em andamento, amarelo); quando a espera
+    # acaba no mesmo head, grava success sobre ele. Só roda com o agregador em success (needs); falha da API é vermelho.
+    needs: [agregador]
+    if: github.event_name == 'pull_request'
+    permissions:
+      statuses: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Sinal amarelo enquanto espera, e o fim dele quando a espera acaba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXTO: bateria (espera parecer)
+          ESPERA: ${{ needs.agregador.outputs.espera }}
+        run: |
+          atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
+          if [ -n "$ESPERA" ]; then
+            novo=pending; descricao="Falta o parecer: o check exigido bateria só passa depois dele"
+          elif [ "$atual" = pending ]; then
+            novo=success; descricao="A espera acabou neste head"
+          else
+            echo "sem espera e sem sinal antigo: nada a gravar"; exit 0
+          fi
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$novo" -f context="$CONTEXTO" -f description="$descricao"

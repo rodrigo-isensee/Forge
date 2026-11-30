@@ -189,5 +189,72 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.assertIn("tests.test_forge.Neutralidade", passo)
 
 
+CATRACA = (RAIZ / ".github" / "workflows" / "catraca.yml").read_text(encoding="utf-8")
+# PARECERES-ESPERA-AMARELA (v048 E14.620): o gh falso devolve o último status do contexto (GET) e anota cada POST
+GH_STATUS = ('#!/bin/sh\ncase "$*" in\n  *"commits/"*) [ "$LEITURA" = falha ] && exit 1; echo "$ATUAL" ;;\n'
+             '  *"statuses/"*) echo "$*" >> "$FALSO_LOG" ;;\n  *) exit 1 ;;\nesac\n')
+
+
+def job_espera(texto):
+    """O texto do job `espera-amarela` (se não existe, a asserção de quem chama reprova)."""
+    return texto.split("\n  espera-amarela:\n", 1)[1] if "\n  espera-amarela:\n" in texto else ""
+
+
+class EsperaEmAndamentoNaoVerde(unittest.TestCase):
+    """A espera de parecer ou de rótulo não pode aparecer verde na lista: o job grava um status pending (amarelo) com o nome da
+    espera; sem espera e com o pending antigo no head, grava success sobre ele; sem os dois, não grava nada; API fora, vermelho."""
+
+    CASOS = {"ci.yml": (CI, "bateria (espera parecer)", "[agregador]", "needs.agregador.outputs.espera"),
+             "catraca.yml": (CATRACA, "catraca (espera rótulo)", "[conferencia, catraca]", "needs.conferencia.outputs.espera")}
+
+    def roda(self, texto, espera, atual, leitura="ok"):
+        job = job_espera(texto)
+        self.assertTrue(job, "sem o job espera-amarela")
+        corpo = job.split("        run: |\n", 1)[1]
+        run = "\n".join(l[10:] for l in corpo.splitlines() if l.startswith("          ") or not l.strip()) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / "gh").write_text(GH_STATUS, encoding="utf-8")
+            (pasta / "gh").chmod(0o755)
+            env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "HEAD_SHA": "a" * 40, "CONTEXTO": "ctx", "ESPERA": espera,
+                   "ATUAL": atual, "LEITURA": leitura, "FALSO_LOG": str(pasta / "posts")}
+            r = subprocess.run(["bash", "--noprofile", "--norc", "-e", "-c", run], env=env, capture_output=True, text=True, timeout=30)
+            posts = (pasta / "posts").read_text(encoding="utf-8").splitlines() if (pasta / "posts").exists() else []
+            return r.returncode, posts
+
+    def test_espera_grava_pending_e_o_fim_da_espera_grava_success(self):
+        for arquivo, (texto, _, _, _) in self.CASOS.items():
+            with self.subTest(arquivo):
+                for atual in ("nenhum", "pending", "success"):
+                    rc, posts = self.roda(texto, " (espera)", atual)
+                    self.assertEqual((rc, len(posts)), (0, 1), (atual, posts))
+                    self.assertIn("state=pending", posts[0])
+                    self.assertIn("statuses/" + "a" * 40, posts[0])
+                    self.assertIn("context=ctx", posts[0])
+                rc, posts = self.roda(texto, "", "pending")
+                self.assertEqual((rc, len(posts)), (0, 1))
+                self.assertIn("state=success", posts[0])
+                for atual in ("nenhum", "success", "failure"):  # sem espera e sem pending antigo: nada a gravar
+                    self.assertEqual(self.roda(texto, "", atual), (0, []))
+
+    def test_api_que_nao_le_o_status_e_vermelho_e_nao_grava(self):
+        for arquivo, (texto, _, _, _) in self.CASOS.items():
+            with self.subTest(arquivo):
+                self.assertEqual(self.roda(texto, " (espera)", "pending", leitura="falha"), (1, []))
+
+    def test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write(self):
+        for arquivo, (texto, contexto, needs, saida) in self.CASOS.items():
+            with self.subTest(arquivo):
+                job = job_espera(texto)  # o último job do arquivo
+                self.assertTrue(job, "sem o job espera-amarela")
+                self.assertIn(f"    needs: {needs}\n", job)
+                self.assertIn("    if: github.event_name == 'pull_request'\n", job)
+                self.assertIn("    permissions:\n      statuses: write\n    runs-on:", job)
+                self.assertIn(f"          CONTEXTO: {contexto}\n", job)
+                self.assertIn("          ESPERA: ${{ " + saida + " }}\n", job)
+                self.assertNotIn("continue-on-error", job)
+        self.assertIn("    outputs:\n      espera: ${{ needs.pareceres.outputs.espera }}\n", CI)  # o agregador repassa a saída
+
+
 if __name__ == "__main__":
     unittest.main()

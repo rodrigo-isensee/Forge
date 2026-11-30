@@ -83,3 +83,32 @@ jobs:
         run: |
           echo "conferência: $CONFERENCIA"
           [ "$CONFERENCIA" = success ]
+
+  espera-amarela:
+    name: espera em andamento (catraca)
+    # PARECERES-ESPERA-AMARELA (v048 E14.620): igual ao de ci.yml; o status `catraca (espera rótulo)` fica pending (amarelo) enquanto
+    # falta o rótulo `afrouxa-regra` e vira success quando a espera acaba no mesmo head. Só o status, `statuses: write`.
+    needs: [conferencia, catraca]
+    if: github.event_name == 'pull_request'
+    permissions:
+      statuses: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Sinal amarelo enquanto espera, e o fim dele quando a espera acaba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONTEXTO: catraca (espera rótulo)
+          ESPERA: ${{ needs.conferencia.outputs.espera }}
+        run: |
+          atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
+          if [ -n "$ESPERA" ]; then
+            novo=pending; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele"
+          elif [ "$atual" = pending ]; then
+            novo=success; descricao="A espera acabou neste head"
+          else
+            echo "sem espera e sem sinal antigo: nada a gravar"; exit 0
+          fi
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$novo" -f context="$CONTEXTO" -f description="$descricao"
