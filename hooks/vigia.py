@@ -633,8 +633,9 @@ def cartoes_livres(texto):
 
 
 def depende_do_dono(celulas, responsavel):
-    """Marca de dependência na Obs. (última coluna) ou Responsável `usuário` (posição achada no cabeçalho)."""
-    if any(marca in _normal(celulas[-1]) for marca in MARCAS_DE_DEPENDENCIA):
+    """Marca de dependência na Obs. (última coluna), palavra inteira e não negada como em `_varredura` ("esperado" não é
+    "espera"; "não depende de" não conta), ou Responsável `usuário` (posição achada no cabeçalho)."""
+    if any(achado[2] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):
         return True
     dono = celulas[responsavel] if responsavel is not None and responsavel < len(celulas) else ""
     return _normal(dono) == RESPONSAVEL_DONO
@@ -715,6 +716,7 @@ def _varredura(marcas):
 
 _MARCA_ATIVA = _varredura(MARCAS_DE_DEPENDENCIA + MARCAS_DE_MESCLADO)  # vale para o #n logo antes dela
 _MARCA_ENCERRADA = _varredura(MARCAS_DE_MESCLADO)
+_MARCA_DE_DEPENDENCIA = _varredura(MARCAS_DE_DEPENDENCIA)  # o cartão livre (`depende_do_dono`)
 _ENTREGUE_PELO = re.compile(r"(?<!\bnão )\b(?:entregue|resolvido) pelo #(\d{1,7})\b")  # vale para o #n logo depois
 _TRECHO_DO_QUADRO = re.compile(r"[|;·]")
 

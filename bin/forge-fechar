@@ -310,13 +310,17 @@ repetir() {
 # `git ls-remote` casa pelo fim do nome (refs/heads/a/refs/heads/<branch> também sai): só vale a linha com a coluna 2 igual ao nome inteiro.
 # O prefixo (com_teto 10) roda na frente do git. A coluna 1 tem de ser um sha hexadecimal (40 ou 64 caracteres); linha que casa o nome com outra
 # coisa na coluna 1 é leitura que falhou (rc 1), nunca um valor que segue para os passos seguintes. `remoto_exato --pontas` (origem_atual,
-# LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/* e refs/tags/*, sem as descascadas (^{}).
+# LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/*, refs/tags/* e refs/pull/*/head (o PR guarda
+# o head da branch apagada), sem as descascadas (^{}).
+# `remoto_exato --nomes` (limpar_antigos), pela mesma chamada, o nome de cada refs/heads/* do origin.
 remoto_exato() {
-  local nome="refs/heads/$1" saida_remota; shift
+  local nome="refs/heads/$1" saida_remota nomes=0; shift
   [ "$nome" != "refs/heads/--pontas" ] || nome="refs/*"
+  [ "$nome" != "refs/heads/--nomes" ] || nome="refs/*" nomes=1
   saida_remota="$("$@" git ls-remote origin "$nome")" || return 1
+  [ "$nomes" = 0 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
   if [ "$nome" = "refs/*" ]; then
-    printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads|tags)\// && $2 !~ /\^\{\}$/ { print $1 }'
+    printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads\/|tags\/|pull\/[^\/]+\/head$)/ && $2 !~ /\^\{\}$/ { print $1 }'
     return 0
   fi
   printf '%s\n' "$saida_remota" | awk -v r="$nome" '$2 == r { if ((length($1) == 40 || length($1) == 64) && $1 ~ /^[0-9a-f]+$/) print $1; else ruim = 1; exit } END { exit ruim }'
@@ -710,7 +714,7 @@ buscar_de() {
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
 # comando que apaga. LIMPAR-CLONE-NAO-LISTADO (v0478 E132.6): o commit que as refs remotas do clone não cobrem (elas podem estar velhas, E128.2)
 # vale como "na origem" se as pontas lidas agora da origin (ls-remote) o alcançam; a busca é desta cópia, só por leitura (buscar_de), e o clone
-# não roda fetch (o .git/config dele poria comando no fetch). A ref remota de uma branch já apagada no origin ainda conta como "na origem". O git
+# não roda fetch (o .git/config dele poria comando no fetch). A ref remota velha (branch apagada no origin) não conta como "na origem". O git
 # do clone roda sem fsmonitor e sem trava opcional (o .git/config dele é gravável no sandbox; como o forge-adotar, C-46-2). Define `copia_st`
 # (`nenhum`: nenhum clone da branch) e acrescenta a `pend_cmds`.
 origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das refs do clone fica fora da origem) e busca o que falta delas e dos mesclados
@@ -723,8 +727,23 @@ origem_atual() {  # define `pontas` (vazio se a leitura falha: o commit fora das
 # url_normal <url> (FECHAR-LIMPAR-URL-GIT, v0478 E166.1): a URL sem a barra final e depois sem o `.git` final, para `x`, `x/`, `x.git` e `x.git/`
 # casarem (o clone feito com outro formato da mesma origin não fica de fora da limpeza).
 url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
+# preso_na_copia: 0 (fica) se o clone de "${g[@]}" tem worktree ligada (o rm levaria o repositório dela), mudança, arquivo novo, stash ou
+# commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
+# heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
+# branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
+# (só do clone) faz o rev-list falhar: fica. Usa `g`, `pontas` e `lida` de quem chama (limpar_clones, limpar_antigos).
+preso_na_copia() {
+  local fora
+  [ "$lida" = 1 ] || { origem_atual; lida=1; }
+  fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
+  [ "$fora" = erro ] || fora="$fora$("${g[@]}" for-each-ref --format=' %(objectname)' refs/remotes 2>/dev/null || echo ' erro')"
+  # shellcheck disable=SC2086  # uma ponta por palavra
+  [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
+  [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
+    || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] || [ -n "$fora" ]
+}
 limpar_clones() {
-  local d url_aqui url_dela sha_dela comum fora h ancestral pontas="" lida=0
+  local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
   local -a g
   copia_st=""
   url_aqui="$(git remote get-url origin 2>/dev/null || true)"
@@ -747,18 +766,9 @@ git -C $(printf '%q' "$d") remote -v"
     fi
     sha_dela="$("${g[@]}" rev-parse -q --verify HEAD || true)"
     [ "$lida" = 1 ] || { origem_atual; lida=1; }
-    # LIMPAR-CLONE-PARECER (v0481 E14.1): só as tags arquivo/* (da origin, apagadas lá) ficam fora da conta; outra tag local, o stash e a nota
-    # contam (a tag que a origin ainda tem já sai pelas pontas)
-    fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
-    # o que as pontas de agora e os heads mesclados não alcançam (o commit da branch já mesclada por squash, com a ref remota dela apagada,
-    # é ancestral do head mesclado); commit que esta cópia não lê (só do clone) faz o rev-list falhar: fica
-    # shellcheck disable=SC2086  # uma ponta por palavra
-    [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
     ancestral=1
     for h in $merged_heads; do git merge-base --is-ancestor "$sha_dela" "$h" 2>/dev/null && ancestral=0; done
-    if [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-      || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] \
-      || [ -n "$fora" ] || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
+    if preso_na_copia || { [ "$ancestral" = 1 ] && ! sha_confere "$sha_dela"; }; then
       echo "aviso: o clone $d da branch $ref tem trabalho fora da origem ou worktree ligada (mudança, stash, commit não enviado ou não mesclado); não o apaguei." >&2
       copia_st=pendente
       pend_cmds="$pend_cmds
@@ -774,6 +784,36 @@ git -C $(printf '%q' "$d") status --short --branch"
 rm -rf -- $(printf '%q' "$d")"
     fi
   done
+}
+# limpar_antigos (LIMPEZA-MP6-NAO-DEU-CONTA, v048 E14.691): a faxina de 29/11 (docs/melhoria/faxina-wt-2911.tsv) apagou 1761 entradas de
+# ~/.forge-contrib/wt que o limpar_clones (só a branch do item) não vê: 1458 logs soltos, 215 clones de branch apagada no origin, 52 de branch
+# mesclada e 19 destacados. Aqui sai a entrada sem nada mudado há 2 dias (o dono aberto mexe nela; a busca que falha conta como mexida): a
+# solta (sem `.git` em nível algum: log, sonda, cache; do link sai só o link; `.git` quebrado fica) sempre; o clone (`.git` pasta, mesmo origin, outra branch) só solto pelo
+# preso_na_copia e com a branch apagada no origin (ls-remote lido agora) ou o head mesclado (sha_confere; o destacado, só este). Worktree
+# (`.git` arquivo) e o repositório que roda ficam. Só registra: o que fica não é pendência do item.
+limpar_antigos() {
+  local d out heads="" br sha url_aqui comum pontas="" lida=0 soltos=0 clones=0
+  local -a g
+  url_aqui="$(git remote get-url origin 2>/dev/null || true)"
+  comum="$(cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+  heads="$(remoto_exato --nomes com_teto 10 2>/dev/null)" || heads=""
+  while IFS= read -r -d '' d; do
+    if ! out="$(find "$d" -mmin -2880 -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
+    if [ ! -e "$d/.git" ]; then  # a solta com repositório dentro (`.git` em qualquer nível, o link quebrado também) fica
+      if ! out="$(find "$d" -name .git -print -quit 2>/dev/null)" || [ -n "$out" ]; then continue; fi
+      if rm -rf -- "$d"; then soltos=$((soltos + 1)); fi
+      continue
+    fi
+    if [ ! -d "$d/.git" ] || [ "$(cd "$d/.git" && pwd -P)" = "$comum" ] || [ -z "$url_aqui" ] || [ -z "$heads" ]; then continue; fi
+    g=(git --no-optional-locks -c core.fsmonitor= -C "$d")
+    [ "$(url_normal "$("${g[@]}" remote get-url origin 2>/dev/null || true)")" = "$(url_normal "$url_aqui")" ] || continue
+    br="$("${g[@]}" symbolic-ref -q HEAD 2>/dev/null || true)"
+    sha="$("${g[@]}" rev-parse -q --verify HEAD 2>/dev/null)" || continue
+    [ "$br" != "refs/heads/$ref" ] || continue  # a da branch do item é do limpar_clones
+    if [ -n "$br" ] && ! grep -qxF -- "$br" <<<"$heads"; then :; elif ! sha_confere "$sha"; then continue; fi
+    if ! preso_na_copia && rm -rf -- "$d"; then clones=$((clones + 1)); fi
+  done < <(find "${HOME:-}/.forge-contrib/wt/" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+  [ "$soltos$clones" = 00 ] || echo "registro: faxina de wt: apaguei $soltos soltas e $clones clones sem nada mudado há 2 dias (LIMPEZA-MP6-NAO-DEU-CONTA)"
 }
 # copia_propria <pasta> (FORGE-FECHAR-CLONE-LIMPAR): a cópia principal deste repositório está na branch $ref (`git worktree list` a dá como árvore
 # de $ref, mas ela é a principal): não sai daqui. Branch e cópia ficam pendentes; com commit sem merge, só a leitura (leitura_sem_merge); sem ele,
@@ -914,6 +954,7 @@ git branch -D $(printf '%q' "$ref")"
   # O campo do config vai no fim do estado da branch, a última coisa da linha `limpeza:` (só existe quando o passo acima o definiu).
   [ -z "${cfg_campo:-}" ] || br_st="$br_st$cfg_campo"
   limpar_clones
+  limpar_antigos
   if [ -n "$propria" ]; then
     copia_propria "$propria"
     rem_st=pendente  # o push daqui tiraria a origin/$ref do clone, e o limpar_clones da outra cópia o veria com commit fora da origem

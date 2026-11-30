@@ -1,5 +1,5 @@
 {
-  "descricao": "TM-25: teste de banco de outra sessão ativo; o Stryker da lista da stack espera (um por vez).",
+  "descricao": "TM-25: teste de banco de outra sessão ativo; o Stryker da lista da stack espera a vez e, no teto, segue sem ela (E14.588).",
   "estado": {
     "pesado.json": {
       "pid": "{pid_outro}",
@@ -17,8 +17,15 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "R-TETO"
+    "codigo": 0,
+    "aviso": "R-TETO: aviso: segue sem a vez",
+    "estado": {
+      "pesado.json": {
+        "ausente": [
+          "toolu_9"
+        ]
+      }
+    }
   },
   "env": {
     "FORGE_PESADO_ESPERA_S": "0"
