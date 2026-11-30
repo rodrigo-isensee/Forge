@@ -17,7 +17,7 @@ Gatilhos: controle do Forge (a catraca, modo pareceres do check exigido `bateria
 - A1 (bloqueante) tests/catraca.py:2198 · a regra dos três vale só com base_ref develop; o mesmo head num PR irmão para outra base (ou o PR aberto em outra base e depois redirecionado à develop, ci.yml:25 sem `edited`) deixa o check `bateria` verde no sha e o merge na develop passa sem os três (S1)
 
 ## Sondas
-- S1 · catraca.py --modo pareceres --base 0852ebdf --head <um commit qualquer sobre o 0852ebdf que só toca agents/jarvis.md, sem parecer> --ramo=melhoria/sonda-x, com --base-ref develop e com --base-ref melhoria/lixo · espera: rc 3 nas duas (mesmo head, sem parecer) · obtido: develop rc 3, melhoria/lixo rc 0
+- S1 · catraca.py --modo pareceres --base 0852ebdf --head <commit sobre o 0852ebdf só em agents/jarvis.md> --ramo=melhoria/sonda-x, com --base-ref develop e com --base-ref melhoria/lixo · espera: rc 3 nas duas (mesmo head, sem parecer) · obtido: develop rc 3, melhoria/lixo rc 0
 
 ## Detalhe dos achados
 Diff lido inteiro (`git diff cb885d9a...0852ebdf`, 4 arquivos): `tests/catraca.py:2178-2233`, os testes e mutantes da catraca e o fragmento do changelog.
