@@ -1,6 +1,13 @@
 {
   "pedido": "v048-agente-encerra",
   "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "hooks/agentes.py",
+      "trecho": "a[\"id\"] not in fora",
+      "motivo": "a condição segue igual, agora à esquerda do `and` do histórico perdido; o M9 da v047-h2-autor-fica-2 ainda a muta e o teste dele a pega"
+    }
+  ],
   "mutantes": [
     {
       "id": "M1",
