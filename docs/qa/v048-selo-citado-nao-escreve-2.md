@@ -19,7 +19,7 @@ data: 2026-11-30
 CI do head (`gh pr checks 1054`): suíte 3.12 partes 1 a 5, bateria 3.14, verificações longas, instalação, passos, pareceres e árvore já provada: pass. Fora o que PARECER-LE-O-CI exclui (`catraca`, `bateria`): a `catraca (conferência)` falha por R-CONTRIB (PR sem "Projeto de origem" e "Como medir"), texto do PR, não código (A1).
 
 ## Achados
-- A1 (recomendado) PR 1054:0 · o corpo do PR não tem as seções "Projeto de origem" e "Como medir" (R-CONTRIB); a `catraca (conferência)` falhou por isso. O tech-lead completa o corpo antes do merge; o rótulo `afrouxa-regra` segue com o dono.
+- A1 (recomendado) bin/forge-check:9338 · o corpo do PR 1054 não tem as seções Projeto de origem e Como medir (R-CONTRIB); a catraca (conferência) falhou por isso. O tech-lead completa o corpo antes do merge; o rótulo afrouxa-regra segue com o dono.
 
 ## Critério → teste → resultado
 | Critério (E14.726) | Teste | Fronteira protegida | Resultado |
