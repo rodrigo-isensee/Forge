@@ -4262,8 +4262,9 @@ class Workflows(unittest.TestCase):
         # das 5 partes 15 min (medida de 2:30 a 5:00, a proposta ci-rapido), o teto de pulados 5 min e o agregador de prova
         # ("checagem rápida", SP4) 5 min; no PR: cobertura 45 min; o job prévio da árvore (M2) 5 min; cada parte da suíte (3.12) 20 min;
         # instalação no 3.14 15 min; o teto de pulados (T3, 0.43.2) 5 min; o agregador da bateria 5 min; passos da bateria 20 min;
-        # pareceres (v047 E1.18, J9) 5 min; verificações longas (shellcheck, Provas, e2e; #493) 20 min; o agregador do PR 5 min.
-        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "5", "20", "15", "5", "5", "20", "5", "20", "5"])
+        # pareceres (v047 E1.18, J9) 5 min; verificações longas (shellcheck, Provas, e2e; #493) 20 min; o agregador do PR 5 min.; a espera amarela
+        # (v048 E14.620) 5 min.
+        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "5", "20", "15", "5", "5", "20", "5", "20", "5", "5"])
 
     def test_gate_do_ci_nao_deixa_codigo_escapar_nem_forjar_o_verde(self):
         """Review independente: renomeação, testes de pareceres, check forjado, cancelamento e promoção."""

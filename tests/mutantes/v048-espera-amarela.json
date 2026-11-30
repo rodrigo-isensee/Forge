@@ -132,6 +132,16 @@
    "testes": [
     "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
    ]
+  },
+  {
+   "id": "E8-local",
+   "guarda": "o ci-local não roda o job que grava status no GitHub",
+   "arquivo": "scripts/ci-local",
+   "de": "if job[\"id\"] == \"espera-amarela\":",
+   "para": "if job[\"id\"] == \"espera-amarelaX\":",
+   "testes": [
+    "tests.test_ci_local.ExpressoesTest.test_job_espera_amarela_nao_roda_local_nem_conta_como_obrigatorio"
+   ]
   }
  ]
 }
