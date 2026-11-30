@@ -59,6 +59,11 @@ class StatusAgentes(unittest.TestCase):
                      "autores": [{"id": AUTOR, "desde": self.agora - 7200, "escrita": ["melhoria/y"]}]})
         self.assertEqual(self.rodar(), ["agentes: 0 vivos, 0 parados"])
 
+    def test_reserva_sem_id_tipo_branch_nem_descricao(self):
+        """A reserva ainda sem SubagentStart: os campos ausentes têm o texto de sobra, nunca `None`."""
+        self.gravar({"agentes": [{"id": None, "desde": self.agora - 30}]})
+        self.assertEqual(self.rodar(), ["agentes: 1 vivos, 0 parados", "agente vivo: reserva · ? · sem branch · há 0 min"])
+
     def test_lapide_sem_id_fica_fora(self):
         self.gravar({"agentes": [], "lapides": [{"id": None, "desde": self.agora - 60, "branches": ["melhoria/z"]}]})
         self.assertEqual(self.rodar(), ["agentes: 0 vivos, 0 parados"])

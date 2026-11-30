@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-status-agentes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "vivo sem branches: `sem branch`",
+      "arquivo": "bin/forge-status",
+      "de": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"sem branch\"",
+      "para": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"\"",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "reserva sem id: `reserva`, nunca None",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('id') or 'reserva'}",
+      "para": "{a.get('id')}",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "sem tipo: `?`",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('tipo') or '?'}",
+      "para": "{a.get('tipo')}",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem descrição: vazio, nunca None",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('descricao') or ''}",
+      "para": "{a.get('descricao')}",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a lápide (sem `escrita`) mostra as `branches`",
+      "arquivo": "bin/forge-status",
+      "de": "agentes.textos(a.get(\"escrita\") or a.get(\"branches\"))",
+      "para": "agentes.textos(a.get(\"escrita\"))",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_vivos_e_parados_do_registro"
+      ]
+    }
+  ]
+}
