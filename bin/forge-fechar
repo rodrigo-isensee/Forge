@@ -735,8 +735,8 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 preso_na_copia() {
   local fora
   [ "$lida" = 1 ] || { origem_atual; lida=1; }
-  fora="$({ "${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes \
-    && "${g[@]}" for-each-ref --format='%(objectname)' refs/remotes; } 2>/dev/null || echo erro)"
+  fora="$("${g[@]}" rev-list --exclude='refs/tags/arquivo/*' --all --not --remotes 2>/dev/null || echo erro)"
+  [ "$fora" = erro ] || fora="$fora$("${g[@]}" for-each-ref --format=' %(objectname)' refs/remotes 2>/dev/null || echo ' erro')"
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \

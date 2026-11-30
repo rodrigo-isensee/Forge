@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "preso_na_copia: a ponta das refs remotas do clone (velhas: branch apagada no origin) entra na conta contra as pontas de agora",
       "arquivo": "bin/forge-fechar",
-      "de": "    && \"${g[@]}\" for-each-ref --format='%(objectname)' refs/remotes; } 2>/dev/null",
-      "para": "    && :; } 2>/dev/null",
+      "de": " || fora=\"$fora$(\"${g[@]}\" for-each-ref --format=",
+      "para": " || fora=\"$fora$(: for-each-ref --format=",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_de_branch_enviada_e_apagada_sem_merge_fica"
       ]
