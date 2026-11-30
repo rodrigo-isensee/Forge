@@ -1,3 +1,17 @@
+---
+tipo: qa
+contrato: 1
+pedido: v048
+branch: melhoria/v048-fixtures-libera-velhas
+commit: da669d7c6da96d70f2f44f2fd784dd0fdb521f9c
+parecer: aprovado
+escopo: completo
+bugs_criticos: 0
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 0
+data: 2026-11-30
+---
 # Fixtures libera das branches antigas contra a develop (v048 E14.313)
 
 Base: develop `9d1f3bdd37c5` (o `origin/develop` da cópia nova; o brief citava 62d6f42f). Fixtures copiadas de
@@ -33,17 +47,15 @@ Recomendação: **cartão** (as 5: edição da cópia do modelo em `templates/pr
 | destino-prova-laco-de-leitura-em-caminho-absoluto-libera | barra | `R-VERIFY: a prova da suíte só é gravada pelo pre-push e pela suíte` |
 | destino-rverify-leitura-que-cita-a-prova-libera | barra | `R-VERIFY: a prova da suíte só é gravada pelo pre-push e pela suíte` |
 
-Recomendação: **cartão** (6 barram: os 4 de `$TMPDIR`/`${` e os 2 de leitura que cita a prova da suíte).
+Recomendação do levantamento, substituída pela decisão em `docs/engineering/v048-fixtures-libera-velhas.md`: **cartão** (6 barram: os 4 de `$TMPDIR`/`${` e os 2 de leitura que cita a prova da suíte).
 Confirmação ao vivo: nesta sessão, chamadas de Bash com `$W`/`$b` e heredoc que cita `.forge/config.json` foram
 recusadas pelo mesmo hook.
 
 ## Como se mantém
-`tests/test_fixtures_libera_velhas.py` fixa o resultado de hoje (tabela `HOJE`: libera ou o trecho do stderr de quem
-barra). Quando a develop passar a liberar uma delas, o teste cai e a tabela e este relatório se refazem; a branch cuja
-tabela só tiver `None` pode ser apagada.
+Substituída pela decisão técnica em `docs/engineering/v048-fixtures-libera-velhas.md`: as fixtures que barram foram
+apagadas e o teste `tests/test_fixtures_libera_velhas.py` roda só as 4 legítimas, exigindo que liberem. A tabela `HOJE`
+e o arquivo de mutantes da versão anterior deste levantamento não existem mais; este PR não muda guarda.
 
 ## Provas
-- Vermelho (`bin/forge-testes --vermelho origin/develop --modulos test_fixtures_libera_velhas`): as duas provas
-  falham na base sem as fixtures (`prova (asserção)=2`).
-- Mutantes (`bin/forge-mutante tests/mutantes/v048-fixtures-libera-velhas.json`): M1 (não modelada), M2 (`.githooks/`),
-  M3 (`.forge/config.json`), M4 (curinga na prova): todos morreram.
+As tabelas acima são o levantamento de E14.313, anterior à decisão. As provas do teste que fica estão no documento de
+decisão e no CI do PR.

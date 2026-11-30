@@ -1,7 +1,7 @@
 """E14.313 e E14.800 (v048): as fixtures `libera` da branch antiga `melhoria/mp1311-conformidade-destino` que são caso
 legítimo (o laço da skill esperar-estado, o mutante com sed, o commit em heredoc com apóstrofo e com push) contra o hook
 `conformidade` da develop: cada uma libera (código 0, stderr vazio). As obsoletas foram apagadas; a decisão por fixture
-está em docs/qa/fixtures-libera-velhas.md. Cópias em tests/hooks_velhas/<branch>/conformidade/, rodadas pela mesma
+está em docs/engineering/v048-fixtures-libera-velhas.md. Cópias em tests/hooks_velhas/<branch>/conformidade/, rodadas pela mesma
 máquina do tests/test_hooks.py."""
 import sys
 import unittest
