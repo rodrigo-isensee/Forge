@@ -38,6 +38,9 @@ F4 (v0481 E34.6): com agente rodando ou não, conta também os PRs sem agente da
 HOOK-TIME-PARADO-DESATUALIZADO (v048 E14.445): o PR que o quadro marca como à espera ou mesclado fica fora (a marca
 vale só para o seu PR, inteira e sem negação; nas colunas encerradas, só a de mesclado).
 O aviso de agente terminado chega ao Jarvis como turno, que acaba neste mesmo `Stop`; o `SubagentStop` não bloqueia (prenderia o agente).
+JARVIS-SO-COORDENA (v048 E14.831): no `Stop` da sessão do Jarvis, o trecho do turno (o mesmo do `entrada-sem-registro`)
+conta as leituras (Read, Grep, Glob) e os comandos (Bash); acima de um dos tetos, o aviso `teto-do-turno` (só contagens,
+nunca bloqueio) diz que o diagnóstico vira tarefa delegada.
 """
 import hashlib
 import json
@@ -71,7 +74,7 @@ _DESCARTE = re.compile(r"(?<![^\s;&|(])(?:\d*|&)>>?[ \t]*/dev/null(?=[\s;&|)]|$)
 PODADOS = {".git", "node_modules"}  # nunca se desce neles
 # Gravidade: só o contorno acusa (violação); arquivo em vigor mudado pode ser o usuário ou o `forge-upgrade` (mudança).
 GRAVIDADE = {"contorno": (0, "violação(ões)"), "versao-sumiu": (0, "violação(ões)"), "erro-hook": (1, "aviso(s)"), "em-vigor": (2, "mudança(s)"), "git": (2, "mudança(s)"),
-            "entrada-sem-registro": (1, "aviso(s)")}
+            "entrada-sem-registro": (1, "aviso(s)"), "teto-do-turno": (1, "aviso(s)")}
 FERRAMENTAS_DE_ARQUIVO = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 # F10: lista do dono sem registro. O texto do aviso é fixo (nada do que o dono escreveu vai à saída).
 TEXTO_SEM_REGISTRO = "a lista do turno não foi gravada em docs/pedidos/"
@@ -386,6 +389,38 @@ def entradas_sem_registro(linhas):
     return pendentes
 
 
+# JARVIS-SO-COORDENA: o Jarvis coordena; ler e investigar em série é trabalho de um agente do time.
+FERRAMENTAS_DE_LEITURA = {"Read", "Grep", "Glob"}
+TETO_DE_LEITURAS = 15
+TETO_DE_COMANDOS = 15
+
+
+def uso_do_turno(linhas):
+    """(leituras, comandos) das chamadas de ferramenta do trecho da transcrição."""
+    leituras = comandos = 0
+    for linha in linhas:
+        try:
+            registro = json.loads(linha)
+        except ValueError:
+            continue
+        mensagem = registro.get("message") if isinstance(registro, dict) else None
+        blocos = mensagem.get("content") if isinstance(mensagem, dict) else None
+        for bloco in blocos if isinstance(blocos, list) else []:
+            if isinstance(bloco, dict) and bloco.get("type") == "tool_use":
+                leituras += bloco.get("name") in FERRAMENTAS_DE_LEITURA
+                comandos += bloco.get("name") == "Bash"
+    return leituras, comandos
+
+
+def teto_do_turno(linhas):
+    """[("teto-do-turno", texto)] se o turno passou de um dos tetos; senão []. O texto leva só as contagens."""
+    leituras, comandos = uso_do_turno(linhas)
+    if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:
+        return []
+    return [("teto-do-turno", f"{leituras} leituras e {comandos} comandos no turno (teto {TETO_DE_LEITURAS} e "
+                              f"{TETO_DE_COMANDOS}); diagnóstico vira tarefa delegada")]
+
+
 # Estado e coleta --------------------------------------------------------------------------------
 def carregar(hook):
     estado = ler_json(hook.run() / "vigia.json", {})
@@ -497,6 +532,8 @@ def verificar(hook, raiz):
                 if id_ not in estado["listas"]:
                     estado["listas"] = (estado["listas"] + [id_])[-LIMITE_IDS:]
                     achados.append(("entrada-sem-registro", f"{TEXTO_SEM_REGISTRO} (itens={itens}, mensagem={id_})"))
+            if sessao_do_jarvis(hook):
+                achados += teto_do_turno(linhas)
         novas = achados
         gravar_json(hook.run() / "vigia.json", estado)
         if medidas:
