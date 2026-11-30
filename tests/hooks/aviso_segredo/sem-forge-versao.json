@@ -1,0 +1,14 @@
+{
+  "descricao": "BP10-HIGIENE-SEGREDO (E14.835): pasta sem .forge/versao nem manifesto do Forge: o aviso_segredo cala, mesmo com forma de chave na mensagem (a de exemplo da documentação da AWS), e não cria .forge/run.",
+  "forge": false,
+  "entrada": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "prompt": "use a chave AKIAIOSFODNN7EXAMPLE no teste (forge:exemplo: a de exemplo da documentação da AWS)"
+  },
+  "esperado": {
+    "codigo": 0,
+    "sem_run": true
+  }
+}
