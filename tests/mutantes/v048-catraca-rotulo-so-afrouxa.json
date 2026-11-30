@@ -57,7 +57,7 @@
       "id": "RSA6",
       "guarda": "a dispensa vale só com o parecer de segurança que não afrouxa",
       "arquivo": "tests/catraca.py",
-      "de": "if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):",
+      "de": "if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo() if callable(ramo) else ramo):",
       "para": "if any(a in DIA_A_DIA for a in mudados):",
       "testes": [
         "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_dia_a_dia_sem_parecer_ou_sem_ramo_pede_o_rotulo"

@@ -1,11 +1,14 @@
 """CATRACA-ROTULO-SO-AFROUXA (v048 E14.700, DECISÃO DO DONO 30/11 07:04): as ferramentas de controle do dia a dia
 (`DIA_A_DIA`) dispensam o rótulo `afrouxa-regra` com o parecer de segurança aprovado e `afrouxa: não`, conferido pelo
 forge-check; o núcleo de PROTEGIDOS e o afrouxamento real seguem pedindo o rótulo."""
+import contextlib
+import io
 import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_catraca import Repo, catraca  # noqa: E402
@@ -112,6 +115,23 @@ class RotuloSoAfrouxa(unittest.TestCase):
             with self.subTest(extra=extra):
                 r = subprocess.run(base + extra, capture_output=True, text=True, env=env, timeout=120)
                 self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+
+    def regras_com_ramo_da_api(self):
+        """Roda o modo regras sem `--ramo`, com a branch do PR lida pela API (falsa); devolve (rc, chamadas à API)."""
+        argv = ["--raiz", str(self.repo.dir), "--base", "base", "--modo", "regras"]
+        with mock.patch.object(catraca, "ramo_do_pr", return_value=RAMO) as api, \
+                mock.patch.object(catraca, "listar_valores_para_conferir"), contextlib.redirect_stdout(io.StringIO()):
+            return catraca.main(argv), api.call_count
+
+    def test_branch_do_pr_lida_da_api_so_com_mudanca_no_dia_a_dia(self):
+        """Sem `--ramo`, a branch do PR vem da API, e só quando a dispensa pode valer (no CI, nenhuma chamada a mais)."""
+        self.muda("hooks/conformidade.py")
+        self.parecer()
+        self.assertEqual(self.regras_com_ramo_da_api(), (0, 1))
+        self.setUp()
+        self.muda("tests/neutralidade.py")
+        self.parecer()
+        self.assertEqual(self.regras_com_ramo_da_api(), (1, 0))
 
     def test_dia_a_dia_fora_de_monotonicas(self):
         """Item novo em DIA_A_DIA dispensa o rótulo: nunca é acréscimo inerte (S2)."""

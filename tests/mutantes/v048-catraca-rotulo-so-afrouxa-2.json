@@ -6,10 +6,20 @@
       "id": "RSA9",
       "guarda": "a linha de comando passa a branch do --ramo à regra dos protegidos",
       "arquivo": "tests/catraca.py",
-      "de": "violacoes_das_regras(raiz, a.base, a.head, a.ramo or (\"\" if a.eventos else ramo_do_pr()))",
-      "para": "violacoes_das_regras(raiz, a.base, a.head, (\"\" if a.eventos else ramo_do_pr()))",
+      "de": "violacoes_das_regras(raiz, a.base, a.head, a.ramo or (\"\" if a.eventos else ramo_do_pr))",
+      "para": "violacoes_das_regras(raiz, a.base, a.head, (\"\" if a.eventos else ramo_do_pr))",
       "testes": [
         "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_linha_de_comando_usa_o_ramo"
+      ]
+    },
+    {
+      "id": "RSA10",
+      "guarda": "a branch do PR passada como função é lida só na hora da dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo() if callable(ramo) else ramo)",
+      "para": "seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo)",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_branch_do_pr_lida_da_api_so_com_mudanca_no_dia_a_dia"
       ]
     }
   ]

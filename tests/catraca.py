@@ -1249,10 +1249,11 @@ def seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):
 
 
 def regra_protegidos(raiz, b, h, ramo=""):
+    """`ramo`: a branch do PR, ou a função que a lê (a API só é chamada com mudança em DIA_A_DIA)."""
     if not existe(raiz, b, "tests/catraca.py"):  # introdução da própria catraca; erro do git levanta (não é "ausente")
         return []
     mudados = [a for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]
-    if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):
+    if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo() if callable(ramo) else ramo):
         mudados = [a for a in mudados if a not in DIA_A_DIA]
     return [msg_protegido(a) for a in mudados]
 
@@ -2348,7 +2349,7 @@ def _main(a):
         (viol, so_espera), titulo = pareceres_e_espera(raiz, a.base, a.head, a.ramo, a.base_ref,
                                                        os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
     else:
-        viol, titulo = violacoes_das_regras(raiz, a.base, a.head, a.ramo or ("" if a.eventos else ramo_do_pr())), "catraca"
+        viol, titulo = violacoes_das_regras(raiz, a.base, a.head, a.ramo or ("" if a.eventos else ramo_do_pr)), "catraca"
         listar_valores_para_conferir(raiz, a.base, a.head)
         if viol:
             if a.eventos:
