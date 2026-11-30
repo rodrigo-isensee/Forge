@@ -5,6 +5,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 ## [Não publicado]
 
 ## [0.48.4] - 2026-11-30
+### Adicionado
+- Guia neutro de identidade separada para agentes (BP9): docs/identidade-agentes.md e nota em templates/projeto
 ### Alterado
 - Skill qa-testing (E2E): teste de banco ou de navegador que não rodou (pulado, sem serviço, sem navegador) não aprova; o parecer cita comando e saída ou devolve o item como pendente. O discovery da ux-design já pedia dado real ou amostra anonimizada antes de painel simulado (#832) (BP12, E14.755).
 - Catraca: o modo pareceres (job bateria (pareceres)) exige review, QA e segurança aprovados no head em todo PR fora da promoção (a develop e qualquer outra base, porque o check `bateria` vale pelo sha), com ou sem arquivo sensível e sem a exceção do dependabot (ADR 0008, emenda); o parecer ausente ou desatualizado segue espera amarela (E14.727, decisão do dono após o #1046).
