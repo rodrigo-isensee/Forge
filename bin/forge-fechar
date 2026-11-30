@@ -1846,7 +1846,9 @@ if [ "$seco" = 1 ]; then
   passo 1 "$check pr $pedido --ref refs/heads/$ref --base $base"
   passo "1c" "python3 -I $promover --conferir-ref $sha_dry (a árvore que entra na $alvo é promovível; rc diferente de 0, prazo de 300 s ou script ausente param; o passo real antes busca a origin/homolog)"
   # FECHAR-DRY-RUN-1C (v0478): o --conferir-ref roda de verdade (só leitura), contra a origin/homolog local, sem busca (o --dry-run não fala com o servidor).
-  homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null || echo ausente)"
+  # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
+  homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
+    || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
   conferir_1c "$sha_dry" "
 --dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
@@ -1942,7 +1944,7 @@ if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (re
   # dela e terminaria com código 3 e um --limpar de outra cópia. Diz antes do passo 1 de onde rodar; de outra cópia, o limpar_clones a apaga.
   # Com --sem-limpar o passo 7 não roda e o motivo não vale: segue.
   if [ "$(cd "$arvore_lock" && pwd -P)/.git" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] && [ "$sem_limpar" = 0 ]; then
-    die "parou antes do passo 1: a cópia $arvore_lock está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
+    die "parou antes do passo 1: a cópia $arvore_lock está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
   fi
 fi
 
