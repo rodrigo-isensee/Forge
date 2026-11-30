@@ -237,6 +237,9 @@ class AmbienteFechar:
         self.git("commit", "-q", "-m", "feat: b")
         self.git("push", "-q", "origin", "melhoria/x")
         self.git("switch", "-q", "develop")
+        # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): como num clone real, a origin/homolog local existe (o servidor daqui não a tem: a busca
+        # do 1c falha e avisa); quem testa a ausência a apaga (homolog_no_servidor, sem_homolog_local).
+        self.git("update-ref", "refs/remotes/origin/homolog", "develop")
         (self.estado / "checks").write_text("bateria\tpass\t1m\turl\nbateria (python 3.14)\tpass\t1m\turl\ncatraca\tpass\t5s\turl\n")
 
     def tearDown(self):
@@ -249,6 +252,10 @@ class AmbienteFechar:
 
     def chamadas(self):
         return self.registro.read_text().splitlines()
+
+    def sem_homolog_local(self):
+        """O clone que nunca buscou a homolog: apaga a origin/homolog que o setUp criou."""
+        self.git("update-ref", "-d", "refs/remotes/origin/homolog")
 
 
 class Fechar(AmbienteFechar, unittest.TestCase):
@@ -332,13 +339,18 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         env = {k: v for k, v in self.env.items() if k not in ("FORGE_FECHAR_TESTE", "FORGE_CHECK", "FORGE_GH",
                                                               "FORGE_FECHAR_INTERVALO", "FORGE_FECHAR_PAUSA")}
         env.update(PATH=f"{caminho}:{env['PATH']}", FORGE_PROMOVER=promover_falso(self.tmp / "falso.py", "falso", rc=0))
-        # FECHAR-NUNCA-AUTO: fora do modo de teste a cópia tem de ser a da origin/develop; o servidor recebe este bin/forge-fechar
+        # FECHAR-NUNCA-AUTO: fora do modo de teste a cópia tem de ser a da origin/develop; o servidor recebe este bin/forge-fechar e,
+        # pela FECHAR-RODA-A-COPIA-CONFERIDA (v048 E14.510), o promover da fábrica, que só roda se igual ao da develop conferida
+        fabrica = self.fabrica_copiada()
+        do_cwd = (self.proj / "scripts" / "promover-homolog.py").read_bytes()
+        (self.proj / "scripts" / "promover-homolog.py").write_bytes((fabrica.parent.parent / "scripts" / "promover-homolog.py").read_bytes())
         (self.proj / "bin").mkdir()
         shutil.copy(SCRIPT, self.proj / "bin" / "forge-fechar")
-        self.git("add", "bin/forge-fechar")
+        self.git("add", "bin/forge-fechar", "scripts/promover-homolog.py")
         self.git("commit", "-q", "-m", "chore: fechar")
         self.git("push", "-q", "origin", "develop")
-        r = subprocess.run(["bash", str(self.fabrica_copiada()), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
+        (self.proj / "scripts" / "promover-homolog.py").write_bytes(do_cwd)
+        r = subprocess.run(["bash", str(fabrica), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=env,
                            capture_output=True, text=True, timeout=60)
         self.assertIn("FORGE_PROMOVER só valem com FORGE_FECHAR_TESTE=1", r.stderr)
         self.assert_parou_no_1c(r)
@@ -365,13 +377,26 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         self.assertFalse([c for c in self.chamadas() if c.startswith(("gh ", "forge-check "))])
 
     def test_1c_no_dry_run_que_recusa_para_com_1_e_diz_a_homolog_lida(self):
+        local = self.git("rev-parse", "develop")
+        self.git("update-ref", "refs/remotes/origin/homolog", local)
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", PROMOVER_RC="1", PROMOVER_SAIDA="versão 0.47.6 já na homolog")
         self.assert_parou_no_1c(r)
         self.assertIn("versão 0.47.6 já na homolog", r.stderr)
-        self.assertIn("--dry-run: conferido contra a origin/homolog local (ausente), sem busca; se ela estiver velha, rode git fetch "
+        self.assertIn(f"--dry-run: conferido contra a origin/homolog local ({local[:12]}), sem busca; se ela estiver velha, rode git fetch "
                       "origin homolog e repita", r.stderr)
         self.assertNotIn("[2] ", r.stdout)
         self.assertTrue(self.log_de(r).read_text().splitlines()[-1].endswith(" fim: código 1"))
+
+    # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, para antes do --conferir-ref, com o fetch que resolve
+    def test_1c_no_dry_run_sem_origin_homolog_para_com_mensagem_clara_sem_rodar_o_promover(self):
+        self.sem_homolog_local()
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no "
+                      "servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)", r.stderr)
+        self.assertFalse((self.estado / "promover").exists())
+        self.assertNotIn("1c: promovível", r.stdout)
+        self.assertNotIn("[2] ", r.stdout)
 
     # FECHAR-DRYRUN-SEM-BRANCH (v0481 E14.32): o 1c que não roda nunca sai com 0
     def test_1c_no_dry_run_sem_a_branch_local_cria_da_origin_sem_rastreio_e_roda(self):
@@ -488,6 +513,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         self.assertEqual(self.homolog_local(), local)
 
     def test_1c_busca_da_homolog_que_falha_avisa_e_o_promover_decide(self):
+        self.sem_homolog_local()
         for rc in ("1", "0"):  # o 1 primeiro: o 0 mescla e limpa a branch
             with self.subTest(rc=rc):
                 self.registro.write_text("")

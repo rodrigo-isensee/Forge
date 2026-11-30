@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HOOK-PROPRIA-COPIA-M1",
+      "guarda": "só o subagente (agent_id) passa pela guarda da própria cópia; a sessão principal grava na raiz",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"):",
+      "para": "if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M6",
+      "guarda": "o NotebookEdit decide pelo notebook_path (o Write e o Edit, pelo file_path)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvo = entrada.get(\"file_path\") or entrada.get(\"notebook_path\") or \"\"",
+      "para": "alvo = entrada.get(\"file_path\") or \"\"",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M2",
+      "guarda": "o motivo achado recusa o Write, Edit e NotebookEdit do subagente (S1 e S4)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if fora:\n                bloquear(\"R-CONFORMIDADE\", f\"{fora}: subagente",
+      "para": "            if False:\n                bloquear(\"R-CONFORMIDADE\", f\"{fora}: subagente",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M3",
+      "guarda": "só a pasta de wt/ com .git é cópia; a pasta de saída sem .git segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if copia and os.path.lexists(os.path.join(alvo[:copia.end()], \".git\")):",
+      "para": "if copia:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M4",
+      "guarda": "a cópia é do agente só com o -<papel> dele no fim do nome (S4: a de outro agente recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M5",
+      "guarda": "a raiz da sessão fora de uma cópia recusa, pelo caminho real (S1 e o `..`)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if (alvo + os.sep).startswith(topo) else None",
+      "para": "if False else None",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M7",
+      "guarda": "o -<papel> vale só no fim do nome, com o sufixo numerado (S1: o papel no meio, vindo da branch, recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "para": "if papel and re.search(rf\"-{re.escape(papel)}(?:-|$)\", copia.group(1)):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    },
+    {
+      "id": "HOOK-PROPRIA-COPIA-M8",
+      "guarda": "papel vazio (agent_type vazio ou só forge:) não tem cópia (S2: a cópia v1--2 recusa)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if papel and re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "para": "if re.search(rf\"-{re.escape(papel)}(?:-[0-9]+)?$\", copia.group(1)):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PropriaCopia.test_fixtures_propria_copia"
+      ]
+    }
+  ]
+}

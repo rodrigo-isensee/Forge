@@ -41,6 +41,7 @@ Para cada critério de aceite da especificação, pelo menos um cenário. A tabe
 - Cada teste cria e limpa os próprios dados, sem depender de ordem.
 - Navegador padrão no desenvolvimento; os demais no CI.
 - **Rodada de mais de 10 min (suíte ou E2E):** grave o JSON de cada caso ao terminar, em `relatorios/<rodada>/` no projeto, nunca em `/tmp`, que some; acrescente `relatorios/` ao `.gitignore` antes da rodada. Exemplo: `<executor-e2e> <caso> --reporter json > relatorios/<rodada>/<caso>.json`.
+- **Teste que não rodou não aprova:** teste de banco ou de navegador que não executou (pulado, sem serviço no ar, sem navegador) vale como não rodado, nunca como aprovado; o parecer cita o comando e a saída, ou devolve o item como pendente.
 
 ## Acessibilidade
 - Verificação automática em todas as telas dos fluxos principais, com as tags WCAG 2.2 AA.

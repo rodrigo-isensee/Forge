@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-entrega-escopo-spec-n",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a spec -N só com a <slug>.json declarada",
+      "arquivo": "bin/forge-check",
+      "de": "if (m := re.fullmatch(SPEC_N, nome)) and f\"{m.group(1)}.json\" in itens:",
+      "para": "if (m := re.fullmatch(SPEC_N, nome)):",
+      "testes": [
+        "tests.test_forge_check_entrega.PelaConferencia.test_spec_n_de_outro_slug_segue_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem raiz e head, nada além da spec -N",
+      "arquivo": "bin/forge-check",
+      "de": "    if raiz is None or head is None:\n        return None",
+      "para": "    if False:\n        return None",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_sem_raiz_e_head_so_vale_a_spec_n"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o fragmento só na branch de marca com o CHANGELOG.md declarado",
+      "arquivo": "bin/forge-check",
+      "de": "if slug.startswith(\"marca-\") and \"CHANGELOG.md\" in itens and",
+      "para": "if True and",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_fragmento_apagado_fora_da_marca_ou_sem_changelog_segue_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o fragmento só se ausente no head",
+      "arquivo": "bin/forge-check",
+      "de": "if cod == 0 and not saida else None",
+      "para": "if cod == 0 else None",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_fragmento_apagado_pela_marca_conta_com_o_changelog_declarado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só caso de hook vira caso do teste",
+      "arquivo": "bin/forge-check",
+      "de": "    if m := re.fullmatch(CASO_DE_HOOK, nome):",
+      "para": "    if m := re.fullmatch(r\"tests/hooks/([\\w.-]+)/.+\", nome):",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_caso_de_teste_que_le_todas_as_pastas"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o caso só com o teste declarado que lê a pasta",
+      "arquivo": "bin/forge-check",
+      "de": "if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):",
+      "para": "if cod == 0:",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_caso_de_teste_que_nao_le_a_pasta_ou_nao_declarado_segue_fora"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "só o teste declarado tests/test_*.py lê a pasta dos casos",
+      "arquivo": "bin/forge-check",
+      "de": "for teste in (t for t in itens if re.fullmatch(r\"tests/test_\\w+\\.py\", t)):",
+      "para": "for teste in (t for t in itens if True):",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_caso_de_teste_que_nao_le_a_pasta_ou_nao_declarado_segue_fora"
+      ]
+    }
+  ]
+}

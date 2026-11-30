@@ -593,6 +593,26 @@ class ContadorDeTrabalhoDoCorpus(unittest.TestCase):
         self.assertEqual((trabalho["execucoes"], trabalho["subprocessos"]), (2, 4))
         self.assertAlmostEqual(trabalho["sono"], 0.02)
 
+    def test_posix_spawn_do_subprocess_conta_um_subprocesso_e_o_direto_segue_contado(self):
+        """E14.513 (diário vermelho no 3.14): o `subprocess.run` do 3.13+ abre o filho por `os.posix_spawn` também com
+        `close_fds`, e a auditoria dá `subprocess.Popen` e `os.posix_spawn` para um filho só. Aqui o mesmo caminho vem do
+        `close_fds=False` (que já usa `posix_spawn` no 3.12): conta um subprocesso, e o `os.posix_spawn` chamado direto
+        pelo código medido segue contado. O próprio código confere que os dois `posix_spawn` aconteceram."""
+        verdadeiro = shutil.which("true", path="/usr/bin:/bin")
+        with tempfile.TemporaryDirectory(prefix="forge-contador-") as tmp:
+            contador = ContadorDeTrabalho(tmp)
+            env = {"PATH": "/usr/bin:/bin", **contador.ambiente()}  # sem `-I`, como no teste acima
+            codigo = ("import os, subprocess, sys\nvistos = []\n"
+                      "sys.addaudithook(lambda e, a: vistos.append(e) if e == 'os.posix_spawn' else None)\n"
+                      f"subprocess.run([{verdadeiro!r}], close_fds=False, check=True)\n"
+                      f"os.waitpid(os.posix_spawn({verdadeiro!r}, ['true'], dict(os.environ)), 0)\n"
+                      "print(len(vistos))\n")
+            feito = subprocess.run([sys.executable, "-c", codigo], env=env, cwd=tmp, check=True, timeout=60,
+                                   stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            trabalho = contador.ler()
+        self.assertEqual(feito.stdout.strip(), "2")  # os dois filhos saíram por `os.posix_spawn`
+        self.assertEqual((trabalho["execucoes"], trabalho["subprocessos"]), (1, 2))
+
     def passos_do_interpretador(self, voltas, codigo_contado=True):
         """Os passos contados de um script com `voltas` voltas de laço, cada uma com uma chamada a uma função dele e um
         `if` com `else` (um salto para a frente), com a pasta do script como o código do hook, ou não."""

@@ -84,6 +84,7 @@ import argparse
 import ast
 import functools
 import importlib.util
+import io
 import json
 import os
 import re
@@ -93,6 +94,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tokenize
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -163,10 +165,10 @@ FORGE_CHECK = ("test_anotar", "test_comando_pronto", "test_promocao_por_marca", 
                "test_conf_escopo", "test_conferencia_registrar", "test_decisao_aprovacao", "test_decisao_aprovacao_raiz", "test_erros_no_brief", "test_hook_ansi_c", "test_citacao_p2", "test_fechar_check_da_arvore",
                "test_entrega_git_falha", "test_estado_da_branch", "test_etapa_do_brief", "test_forge", "test_guarda_conferente", "test_guarda_git", "test_hooks", "test_hook_erro_libera", "test_estado_ilegivel", "test_hooks_parecer_pasta",
                "test_isencoes", "test_medida_cpu", "test_medidas_m14b", "test_forge_medidas", "test_mensagem_conferente", "test_pedido_fora", "test_portao_diff_proprio", "test_sobreposicao_quadro",
-               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
+               "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_forge_abrir_pr", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
                "test_decisoes", "test_ordens", "test_fila_ocupacao", "test_proximo", "test_comportamento", "test_conferente_estavel", "test_historico_hora", "test_reval_delta", "test_revisor_wt", "test_governanca", "test_selo_e_entrega",
                "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_brief_volta_selada", "test_git_rede_config", "test_git_neutro", "test_criterios",
-               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
+               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
 # `tests/apoio_volta_unica.py`) quebra quando o test_hooks muda o lote; pedir tests/test_hooks.py pelo caminho os roda junto.
 REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git_comum", "test_hooks_fila27", "test_hooks_parecer_repo",
@@ -251,7 +253,7 @@ MAPA = [
     (r"stacks/.*", CONTEUDO + ("test_hooks", "test_adotar", "test_stack_python") + VOLTA_UNICA),
     (r"(dev/)?\.claude-plugin/.*", PUBLICADO + ("test_hooks", "test_stack_python") + VOLTA_UNICA),
     (r"templates/projeto/docs/(reviews|qa|security|devops)/_modelo\.md", PUBLICADO + ("test_volta_por_delta", "test_modelos_parecer_avisos_2", "test_textos_034")),  # o teste gera parecer do modelo
-    (r"templates/projeto/\.githooks/pre-push", PUBLICADO + ("test_prepush_so_docs", "test_caminhos_extra_pre_push", "test_prepush_refs")),
+    (r"templates/projeto/\.githooks/pre-push", PUBLICADO + ("test_prepush_so_docs", "test_caminhos_extra_pre_push", "test_prepush_refs", "test_pre_push_trava")),  # v048 E14.630: ModeloFalhaFechada roda o modelo
     (r"templates/projeto/\.githooks/pre-push\.local", PUBLICADO + ("test_prepush_k152",)),  # v0478 E81.1: o teste gera e roda o pre-push.local
     (r"templates/projeto/\.forge/config\.json", PUBLICADO + ("test_ritmo",)),  # v0457 E3.9: test_ritmo lê o modelo do config
     (r"templates/projeto/(docs/devops/pos-release\.(md|passos)|scripts/pos-release)", PUBLICADO + ("test_pos_release",)),  # v047 E2.394: o teste lê os três
@@ -265,6 +267,7 @@ MAPA = [
     (r"agents/tech-lead\.md", CONTEUDO + ("test_esperar_estado",)),
     (r"skills/(briefs-e-conferencia|fluxo-do-pedido|trabalho-em-paralelo|qa-testing)/.*", CONTEUDO + ("test_comando_pronto",)),  # v0478 E66.1 e E96.1: o teste lê as cinco
     (r"skills/(produto-criterios|observabilidade-incidentes|explicar-para-o-leigo|modo-iniciante)/.*|agents/(jarvis|devops-engineer)\.md", CONTEUDO + ("test_skills_v0442",)),
+    (r"docs/devops/prepush-falha-fechada\.md", CONTEUDO + ("test_pre_push_trava",)),  # v048 E14.630: o teste aplica o diff da proposta
     (r"docs/devops/pp1-pre-push\.patch", CONTEUDO + ("test_pre_push_patch",)),  # v047 E2.567: o teste aplica o patch
     (r"docs/engineering/v0479-sandbox-controle\.patch", CONTEUDO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste aplica o patch
     (r"docs/propostas/k152-pre-push\.md", CONTEUDO + ("test_prepush_k152",)),  # v0478 E81.1: o teste aplica o diff da proposta
@@ -327,6 +330,8 @@ SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
 HOOK = re.compile(r"hooks/([a-z_][a-z0-9_]*)\.py")
+# o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
+SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
 IMPORTA = re.compile(r"(?<![\w.])(?:from\s+([A-Za-z_][\w.]*)\s+import\b|import\s+([A-Za-z_][\w.]*(?:\s+as\s+\w+)?"
                      r"(?:\s*,\s*[A-Za-z_][\w.]*(?:\s+as\s+\w+)?)*))")
@@ -438,11 +443,37 @@ def modulos_do_teste(caminho, raiz=Path(".")):
 
 
 def cita_o_nome(modulo, texto):
-    """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto ou entre
-    aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa). O test_x.py fica com o
+    """Quem roda o módulo pelo nome (`python -m unittest test_x.Classe`, `"test_x"`): o nome seguido de ponto e
+    identificador ou entre aspas, palavra inteira (test_x não casa com test_xy nem com o_test_x; tests.test_x casa), só
+    no código (E14.506: o ponto final de frase em comentário ou docstring não conta). O test_x.py fica com o
     citam_o_caminho."""
     nome = re.escape(modulo)
-    return re.search(rf"(?<!\w){nome}\.(?!py\b)|[\"']{nome}[\"']", texto) is not None
+    padrao = re.compile(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']")
+    # o so_codigo só troca caracteres por espaço, então não cria casamento: tokeniza só o texto que já casa cru (custo)
+    return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None
+
+
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por módulo do diff
+def so_codigo(texto):
+    """O texto com comentários e docstrings trocados por espaço (E14.506); o que o tokenize não lê volta inteiro."""
+    linhas = io.StringIO(texto).readlines()  # como o tokenize as conta, só no \n
+    inicio = [0]
+    for linha in linhas:
+        inicio.append(inicio[-1] + len(linha))
+    try:
+        fichas = [t for t in tokenize.generate_tokens(io.StringIO(texto).readline) if t.type != tokenize.NL]
+    except (tokenize.TokenError, SyntaxError):
+        return texto
+    tipos = [tokenize.NEWLINE, *(t.type for t in fichas), tokenize.NEWLINE]  # o vizinho de cada ficha, com as bordas
+    trechos = []
+    for i, ficha in enumerate(fichas):
+        antes, depois = tipos[i], tipos[i + 2]
+        docstring = ficha.type == tokenize.STRING and antes in SEPARAM_INSTRUCAO and depois in SEPARAM_INSTRUCAO
+        if ficha.type == tokenize.COMMENT or docstring:
+            trechos.append((inicio[ficha.start[0] - 1] + ficha.start[1], inicio[ficha.end[0] - 1] + ficha.end[1]))
+    for de, ate in reversed(trechos):
+        texto = texto[:de] + re.sub(r"\S", " ", texto[de:ate]) + texto[ate:]
+    return texto
 
 
 def importados(texto):
@@ -763,10 +794,11 @@ def anotar(modo, modulos, segundos, codigo):
 # --- `--vermelho`: a prova de que o teste derruba o defeito -------------------------------------------------------
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
-PROVA = ("prova (asserção)", "prova (API ausente)")
+PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
+ERROS_DE_CARGA = {"SyntaxError", "IndentationError", "TabError", "ModuleNotFoundError", "ImportError"}
 
 
 def ambiente_da_copia():
@@ -884,7 +916,13 @@ def classificar(h, b, mudou, removidos):
                                             and (b["nome"] or "").split(".")[-1] in removidos)
         # arquivo que o próprio diff cria e o `setUpClass` ou o `setUpModule` abriu na base: o mesmo caso, só o alvo muda
         api = api or (b["tipo"] == "FileNotFoundError" and Path(str(b["nome"])).stem in removidos)
-        return PROVA[1] if api else "sem veredito"  # erro do próprio módulo de teste não é vermelho
+        if api:
+            return PROVA[1]
+        # VERMELHO-ERRO-NA-BASE (E14.701): o próprio teste, igual nas duas cópias, cai na base por exceção em tempo de
+        # execução (não de carga: import, sintaxe; nem herdada do módulo ou do setup): a produção do diff o derruba
+        if b.get("id") == h.get("id") and b["tipo"] not in ERROS_DE_CARGA:
+            return PROVA[2]
+        return "sem veredito"  # erro de carga ou do setup: não é vermelho
     if b is not None and b["res"] == "ok":
         return "regressão"
     if b is not None and b["res"] == "falha" and not mudou:

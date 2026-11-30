@@ -80,7 +80,8 @@ class CopiaCerta(Ambiente):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn(f"parou antes do passo 1: a cópia {self.proj.resolve()} está na branch melhoria/x", r.stderr)
-        self.assertIn("bin/forge-copia clone <pasta> --base origin/develop", r.stderr)
+        # FECHAR-SUGERE-COPIA-CERTA (v048 E14.702): o comando sugerido é o que o forge-copia aceita (clone D2, sem --branch)
+        self.assertIn('bin/forge-copia clone <pasta> --origem "$(git remote get-url origin)" --d2 --base origin/develop', r.stderr)
         self.assertEqual(self.chamadas(), [])
 
     def test_copia_principal_na_branch_com_sem_limpar_segue(self):

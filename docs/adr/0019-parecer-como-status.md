@@ -95,6 +95,9 @@ O mecanismo novo é o status do commit, com o comentário e o agregado. O que ex
 ## Critério de reversão
 Um status de parecer forjado aceito pela leitura (status com `creator` fora da lista aceito pelo `forge-check pr`), ou um parecer perdido (comentário sumido com o PR já mesclado sem a linha `Parecer:` no squash): o Forge volta ao parecer commitado na branch (ADR 0004 e seção 3 da ADR 0008 no texto anterior a esta emenda), com o caminho de arquivo que o `pr` lê até o G2.8.
 
+## Atualização (2026-11-29, E14.447 do v048)
+Nota datada (2026-11-29, E14.447 do v048): pela DECISÃO DO DONO de 2026-11-29 09:05, gravada no pedido v048 e na nota de 29/11 da ADR 0012, a `develop` deixa de ser mesclada por squash e passa a receber merge commit; o método de cada base vale por `R-FLUXO`. Onde esta ADR cita `gh pr merge <branch> --squash` (seção 1, item 3), o "commit de squash" (seção 4) e o squash das Consequências e do Critério de reversão, leia o merge commit que o `forge-fechar` faz hoje; as linhas `Parecer:` vão no corpo desse commit. O texto acima fica como registro da proposta de 24/11. Critério de reversão: o da nota de 29/11 da ADR 0012.
+
 ## Leituras
 | Data | Medida | Veredito (manter, ajustar, reverter) |
 |---|---|---|

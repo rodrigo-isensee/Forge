@@ -1,0 +1,19 @@
+{
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): a saída para um arquivo pela variável é escrita: segue recusada.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "grep 'git push' $TMPDIR/x > $TMPDIR/y"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-CONFORMIDADE"
+  }
+}

@@ -8518,3 +8518,21 @@ class RodarUmModuloComIsolamento(unittest.TestCase):
         r = self.rodar("python3 -I -m unittest tests.test_x")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("No module named 'tests'", r.stderr)
+
+
+class NotaSquashNaDevelop(unittest.TestCase):
+    """v048 E14.447 (ADR-SQUASH-RESTANTES): as ADRs e os docs que ainda afirmam squash na develop trazem a nota datada
+    da decisão do dono de 29/11 (merge commit na develop e na homolog), com R-FLUXO pelo ID, sem reescrever o texto antigo."""
+
+    ARQUIVOS = ("docs/adr/0008-governanca-de-contribuicoes.md", "docs/adr/0019-parecer-como-status.md",
+                "docs/governanca.md", "docs/melhoria-continua.md")
+
+    def test_cada_doc_traz_a_nota_datada_de_29_11(self):
+        self.assertEqual(len(self.ARQUIVOS), 4)
+        for rel in self.ARQUIVOS:
+            with self.subTest(arquivo=rel):
+                notas = [linha for linha in (RAIZ / rel).read_text(encoding="utf-8").splitlines()
+                         if "Nota datada (2026-11-29" in linha]
+                self.assertEqual(len(notas), 1, rel)
+                for trecho in ("DECISÃO DO DONO de 2026-11-29 09:05", "`R-FLUXO`", "merge commit", "squash"):
+                    self.assertIn(trecho, notas[0], rel)
