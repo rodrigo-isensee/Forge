@@ -4,7 +4,7 @@ contrato: 1
 pedido: v048
 branch: melhoria/v048-mutante-m5-troca-unica
 commit: 45fd575ddfd90a0bb418c73337eafe5c8e5520fd
-parecer: reprovado
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
@@ -24,8 +24,16 @@ Escopo lido: `git diff f8e02d1d..45fd575d` (Base-sha do brief): `tests/mutantes/
 7. Testes: os dois testes citados existem e são de comportamento por subprocesso (`tests/test_fechar_limpar_clone.py:48`, `tests/test_forge_fechar.py:368`).
 9. Commit: um, `fix(mutantes)`, coerente.
 
+## Revalidação
+Delta lido: `forge-check parecer delta docs/reviews/v048-mutante-m5-troca-unica.md`, intervalo `45fd575d..f1c11762`: "delta: nenhum arquivo do domínio mudou" (só os pareceres de QA c46bb60f, review e6bc95db e segurança f1c11762).
+
+- A1 resolvido: o corpo do PR 1056 (editado com `gh pr edit`, sem commit) tem `## Projeto de origem` (o Forge, promoção da 0.48.3, E14.730, A1 e S1 do review da leva) e `## Como medir` (8 de 8 mortos com o forge-mutante do head e da main; catraca da main sem traceback). `catraca (conferência)` e `catraca` verdes no run 46430641399.
+- ci: 45fd575ddfd90a0bb418c73337eafe5c8e5520fd verde via f1c11762e09d7679b4df97e13651f422ec160ed5 (run 46430597622: suíte 1/5 a 5/5, instalação, bateria python 3.14, passos e verificações longas verdes; fora `bateria (pareceres)` e `bateria`).
+
 ## Achados
 - A1 (bloqueante) .github/pull_request_template.md:1 · O corpo do PR 1056 não tem `## Projeto de origem` nem `## Como medir` preenchidos (R-CONTRIB): `catraca (conferência)` vermelho no run 46429706772. Corrigir só o corpo (`gh pr edit 1056 --body-file`), sem commit; o run seguinte confere.
 
 ## Parecer
-Reprovado só pelo A1 (texto do PR, catraca vermelha) e pelo CI ainda não verde. A spec está certa: lida pelo `forge-mutante` e pela catraca da main sem traceback, e os dois mutantes novos morrem, cada um com o seu teste. Na volta, com o corpo corrigido e o CI do head todo verde, a revalidação é só o delta.
+1.ª rodada: reprovado só pelo A1 (texto do PR, catraca vermelha) e pelo CI ainda não verde. A spec está certa: lida pelo `forge-mutante` e pela catraca da main sem traceback, e os dois mutantes novos morrem, cada um com o seu teste.
+
+Revalidação: aprovado. O A1 foi corrigido no corpo do PR, a spec não mudou desde a 1.ª rodada e o CI do head está verde.
