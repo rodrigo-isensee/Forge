@@ -3,12 +3,30 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fixtures-libera-velhas
-commit: 80190aeee31b5eb144144b6e4eaf14c81dac133a
+commit: e8efda30e90efb928afad01b0d1237423f7940a9
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
-# Review: v048 (E14.807, PR 1067, 1ª rodada no head 80190aee)
+# Review: v048 (E14.824, PR 1067, revalidação da volta 1 no head e8efda30)
+
+## Revalidação (E14.824, head e8efda30)
+- delta lido: `forge-check parecer delta docs/reviews/v048-fixtures-libera-velhas.md`, intervalo 80190aee..e8efda30; no domínio só `tests/test_fixtures_libera_velhas.py` (docstring). Fora do domínio, li o diff de `docs/qa/fixtures-libera-velhas.md`, alvo do A1 e do A3.
+- ci: e8efda30e90efb928afad01b0d1237423f7940a9 verde
+- `gh pr checks 1067` no e8efda30: suíte 1/5 a 5/5, passos, python 3.14, verificações longas, instalação, teto de pulados, árvore já provada e catraca (conferência) `pass`; só `bateria (pareceres)` e `bateria` falham à espera dos pareceres.
+- A1 resolvido: o levantamento ganhou frontmatter (`tipo: qa`, ADR 0004); `forge-check docs --base develop` no e8efda30: `docs: ok`.
+- A2 resolvido: a docstring aponta `docs/engineering/v048-fixtures-libera-velhas.md`; `python3 -m unittest tests.test_fixtures_libera_velhas`: `Ran 1 test ... OK`.
+- A3 resolvido: "Como se mantém" e "Provas" dizem que o trecho foi substituído pelo documento de decisão; a tabela `HOJE` e o arquivo de mutantes não aparecem mais como vigentes.
+- Mutantes: nenhum; o delta não toca guarda.
+- Mas a correção do A1 abre o A4: com `tipo: qa`, o levantamento passa a ser lido como um segundo parecer de QA do mesmo pedido e branch. `forge-check pr v048 --previo --base develop` (rc=1): `qa: pareceres divergentes do mesmo pedido e branch (docs/qa/fixtures-libera-velhas.md, docs/qa/v048-fixtures-libera-velhas.md); o portão mantém um arquivo só`. O frontmatter dele diz até `parecer: aprovado` no `commit: da669d7c`, head que o QA não aprovou.
+
+## Achados
+- A4 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o frontmatter `tipo: qa` faz do levantamento um 2º parecer de QA do pedido e branch; `forge-check pr --previo` recusa (pareceres divergentes, R-QA) e o merge fica barrado. Corrigir: levar o texto para docs/engineering/ (junto da decisão) ou apagá-lo, sem frontmatter de parecer.
+
+## Sondas
+- S1 · `forge-check pr v048 --previo --base develop` no e8efda30 + este parecer · espera: rc=0 · obtido: rc=1, `qa: pareceres divergentes do mesmo pedido e branch (docs/qa/fixtures-libera-velhas.md, docs/qa/v048-fixtures-libera-velhas.md)`
+
+## 1ª rodada (E14.807, head 80190aee)
 
 Escopo lido: `git diff ed37f103..80190aee` (Base-sha do brief): `bin/forge-testes`, `tests/test_fixtures_libera_velhas.py`, as 4 fixtures em `tests/hooks_velhas/mp1311-conformidade-destino/conformidade/`, `docs/engineering/v048-fixtures-libera-velhas.md`, `docs/qa/fixtures-libera-velhas.md` (levantamento do QA, E14.313), `changelog.d/v048-fixtures-libera-velhas.md`. Etapa de origem E14.800 (TRAVA-MODELO-FIXTURES e MP1311-FALSOS-POSITIVOS).
 
@@ -30,10 +48,12 @@ Escopo lido: `git diff ed37f103..80190aee` (Base-sha do brief): `bin/forge-teste
 - Trava que lê grafia não ganha volta: as 6 do mp1311 que barram saem e a linha MP1311-GRAFIA-TMPDIR-PROVA está em `docs/kanban/ideias.md` da pasta de controle (linha 155).
 - O teste afirma o mínimo (`minimo(..., len(nomes))`) e a lista exata da pasta, e exige `esperado == {"codigo": 0}` de cada fixture; executa todas (`executar_em_lote == len`). Checklist 11 coberto.
 
-## Achados
+## Achados da 1ª rodada (resolvidos no e8efda30)
 - A1 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · levantamento novo sem frontmatter: `forge-check docs --base develop` falha no 80190aee, "sem frontmatter no topo" (ADR 0004, R-REVIEW); é o A1 do QA. Corrigir: frontmatter válido ou mover o texto para fora de docs/qa/.
 - A2 (recomendado) tests/test_fixtures_libera_velhas.py:4 · a docstring diz que a decisão por fixture está em docs/qa/fixtures-libera-velhas.md; ela está em docs/engineering/v048-fixtures-libera-velhas.md (R-REVIEW, legibilidade). Troque o caminho.
 - A3 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (l. 45-49) descrevem a tabela HOJE e o arquivo de mutantes que o PR apagou, e as recomendações dizem "cartão"; o QA marca o trecho como substituído pelo documento de decisão (R-REVIEW).
 
 ## Parecer
-Reprovado pelo A1. O código está certo e faz o que a E14.800 pede: decisão por fixture registrada, as obsoletas saem com a justificativa provada (sonda refeita com controle), as legítimas ficam com teste que falha se voltarem a barrar. Mas o documento novo em docs/qa/ quebra o `forge-check docs`, pré-voo do PR. O A2 e o A3 são de texto; cabem na mesma correção (o A3 é o A2 do QA). Na volta, leio só o delta.
+Reprovado no e8efda30 pelo A4. A1, A2 e A3 estão resolvidos pela volta 1 (E14.818) e o CI do head é verde fora dos portões de parecer, mas o frontmatter que resolveu o A1 faz o levantamento contar como parecer de QA e o `forge-check pr` barra o merge. O código não muda; na volta, leio só o delta.
+
+Na 1ª rodada: reprovado pelo A1. O código está certo e faz o que a E14.800 pede: decisão por fixture registrada, as obsoletas saem com a justificativa provada (sonda refeita com controle), as legítimas ficam com teste que falha se voltarem a barrar. Mas o documento novo em docs/qa/ quebra o `forge-check docs`, pré-voo do PR. O A2 e o A3 são de texto; cabem na mesma correção (o A3 é o A2 do QA). Na volta, leio só o delta.
