@@ -30,6 +30,7 @@ import types
 import unicodedata
 import urllib.parse
 from functools import lru_cache
+from itertools import repeat
 from pathlib import Path
 
 import parecer
@@ -4193,19 +4194,21 @@ def com_trecho(rid, o_que, corrigir, palavras):
 
 def entrada_valida(e):
     """Forma de uma entrada de `caminhos`: sem ela o hook cairia em KeyError/TypeError e liberaria (saída 0). Sem função
-    por campo: roda para cada entrada em toda chamada do hook (custo do corpus, CORPUS-CUSTO-CONTADOR)."""
+    por campo: roda para cada entrada em toda chamada do hook (custo do corpus, CORPUS-CUSTO-CONTADOR). Os itens se
+    conferem pelo `map` (CUSTO-HOOK-REDUZIR): o mesmo `isinstance`, chamado de C, sem um passo por item."""
     if not isinstance(e, dict):
         return False
     caminho, motivo, quem = e.get("caminho"), e.get("motivo"), e.get("quem")
     return (isinstance(caminho, str) and caminho != ""
             and isinstance(motivo, str) and motivo != ""
-            and isinstance(quem, list) and all(isinstance(q, str) for q in quem)
+            and isinstance(quem, list) and all(map(isinstance, quem, repeat(str)))
             and isinstance(e.get("so_forge", False), bool)
             and ("branch" not in e or isinstance(e["branch"], str) and e["branch"] != ""))
 
 
 def lista_de_textos(v):
-    return isinstance(v, list) and all(isinstance(t, str) for t in v)
+    """Lista só de textos; o `map` como em `entrada_valida` (CUSTO-HOOK-REDUZIR)."""
+    return isinstance(v, list) and all(map(isinstance, v, repeat(str)))
 
 
 def pacote_valido(cfg):
@@ -4234,12 +4237,12 @@ def politica_valida(pol):
     if not isinstance(pol, dict):
         return False
     papeis, acoes, pacotes, caminhos = (pol.get(k) for k in ("papeis", "acoes", "pacotes", "caminhos"))
-    return (isinstance(papeis, dict) and all(lista_de_textos(t) for t in papeis.values())
+    return (isinstance(papeis, dict) and all(map(lista_de_textos, papeis.values()))
             and texto(pol.get("sem_agent_type")) and texto(pol.get("papel_padrao"))
-            and isinstance(acoes, dict) and ACOES <= acoes.keys() and all(lista_de_textos(q) for q in acoes.values())
-            and isinstance(pacotes, dict) and all(pacote_valido(c) for c in pacotes.values())
+            and isinstance(acoes, dict) and ACOES <= acoes.keys() and all(map(lista_de_textos, acoes.values()))
+            and isinstance(pacotes, dict) and all(map(pacote_valido, pacotes.values()))
             and lista_de_textos(pol.get("flags_congeladas"))
-            and isinstance(caminhos, list) and all(entrada_valida(e) for e in caminhos)
+            and isinstance(caminhos, list) and all(map(entrada_valida, caminhos))
             and leitura_valida(pol.get("so_leitura")) and escrita_valida(pol.get("escrita_permitida")))
 
 
