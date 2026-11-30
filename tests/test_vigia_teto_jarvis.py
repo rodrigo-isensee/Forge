@@ -81,7 +81,8 @@ class TetoDoTurno(unittest.TestCase):
     def test_so_a_chamada_conta_e_nao_o_resultado(self):
         resultados = [json.dumps({"type": "user", "message": {"content": [
             {"type": "tool_result", "tool_use_id": f"Read{n}", "name": "Read", "content": "x"}]}}) for n in range(30)]
-        self.assertEqual(self.turno(chamadas(Read=15) + resultados + ["{quebrada"]), [])
+        fora_da_forma = ["{quebrada", "[]", '{"message": "x"}', '{"message": {"content": null}}']
+        self.assertEqual(self.turno(chamadas(Read=15) + resultados + fora_da_forma), [])
 
     def test_outra_sessao_nao_avisa(self):
         self.assertEqual(self.turno(chamadas(Read=30, Bash=30), agente="forge:developer"), [])

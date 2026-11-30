@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-vigia-teto-jarvis",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E14.831: comando é só o Bash",
+      "arquivo": "hooks/vigia.py",
+      "de": "comandos += bloco.get(\"name\") == \"Bash\"",
+      "para": "comandos += True",
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"
+      ]
+    }
+  ]
+}

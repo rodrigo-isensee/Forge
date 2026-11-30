@@ -8,7 +8,9 @@
       "arquivo": "hooks/vigia.py",
       "de": "            if sessao_do_jarvis(hook):\n                achados += teto_do_turno(linhas)",
       "para": "            if True:\n                achados += teto_do_turno(linhas)",
-      "testes": ["tests.test_vigia_teto_jarvis.TetoDoTurno.test_outra_sessao_nao_avisa"]
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_outra_sessao_nao_avisa"
+      ]
     },
     {
       "id": "M2",
@@ -16,7 +18,9 @@
       "arquivo": "hooks/vigia.py",
       "de": "if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:",
       "para": "if leituras <= TETO_DE_LEITURAS or comandos <= TETO_DE_COMANDOS:",
-      "testes": ["tests.test_vigia_teto_jarvis.TetoDoTurno.test_leituras_acima_do_teto_avisam_com_as_contagens"]
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_leituras_acima_do_teto_avisam_com_as_contagens"
+      ]
     },
     {
       "id": "M3",
@@ -24,7 +28,9 @@
       "arquivo": "hooks/vigia.py",
       "de": "if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:",
       "para": "if leituras < TETO_DE_LEITURAS and comandos < TETO_DE_COMANDOS:",
-      "testes": ["tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"]
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"
+      ]
     },
     {
       "id": "M4",
@@ -32,7 +38,49 @@
       "arquivo": "hooks/vigia.py",
       "de": "if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras +=",
       "para": "if isinstance(bloco, dict):\n                leituras +=",
-      "testes": ["tests.test_vigia_teto_jarvis.TetoDoTurno.test_so_a_chamada_conta_e_nao_o_resultado"]
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_so_a_chamada_conta_e_nao_o_resultado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.831: registro que não é objeto não conta",
+      "arquivo": "hooks/vigia.py",
+      "de": "mensagem = registro.get(\"message\") if isinstance(registro, dict) else None\n        blocos = mensagem.get(\"content\") if isinstance(mensagem, dict) else None\n        for bloco in blocos if isinstance(blocos, list) else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "para": "mensagem = registro.get(\"message\") if True else None\n        blocos = mensagem.get(\"content\") if isinstance(mensagem, dict) else None\n        for bloco in blocos if isinstance(blocos, list) else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_so_a_chamada_conta_e_nao_o_resultado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.831: mensagem que não é objeto não conta",
+      "arquivo": "hooks/vigia.py",
+      "de": "blocos = mensagem.get(\"content\") if isinstance(mensagem, dict) else None\n        for bloco in blocos if isinstance(blocos, list) else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "para": "blocos = mensagem.get(\"content\") if True else None\n        for bloco in blocos if isinstance(blocos, list) else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_so_a_chamada_conta_e_nao_o_resultado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.831: conteúdo que não é lista não conta",
+      "arquivo": "hooks/vigia.py",
+      "de": "for bloco in blocos if isinstance(blocos, list) else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "para": "for bloco in blocos if True else []:\n            if isinstance(bloco, dict) and bloco.get(\"type\") == \"tool_use\":\n                leituras",
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_so_a_chamada_conta_e_nao_o_resultado"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.831: leitura é só Read, Grep e Glob",
+      "arquivo": "hooks/vigia.py",
+      "de": "leituras += bloco.get(\"name\") in FERRAMENTAS_DE_LEITURA",
+      "para": "leituras += True",
+      "testes": [
+        "tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"
+      ]
     }
   ]
 }
