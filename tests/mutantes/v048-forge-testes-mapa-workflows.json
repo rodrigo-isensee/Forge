@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.789: o workflow sem leitor achado cai na suíte completa (falha fechada)",
       "arquivo": "bin/forge-testes",
-      "de": "for m in LEEM_OS_JOBS if m in textos}) if lidos else None",
-      "para": "for m in LEEM_OS_JOBS if m in textos}) or None",
+      "de": "for m in LEEM_OS_JOBS if m in textos})) if lidos else None",
+      "para": "for m in LEEM_OS_JOBS if m in textos})) or None",
       "testes": ["tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"]
     },
     {
