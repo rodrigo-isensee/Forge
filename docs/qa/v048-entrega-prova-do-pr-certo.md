@@ -3,47 +3,36 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-prova-do-pr-certo
-commit: 5c1bbefe471e288e22209167c90f116ace5bd35b
-parecer: reprovado
-escopo: completo
+commit: 42dc130ef100df5ed4624b03f88b24b85619942d
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
-bugs_medios: 1
+bugs_medios: 0
 bugs_baixos: 0
 data: 2026-11-30
 ---
-# QA: v048 entrega confere que a prova é do PR certo (E14.728, PR 1063, classe C, E14.771, 1ª rodada)
+# QA: v048 entrega confere que a prova é do PR certo (E14.728, PR 1063, classe C, E14.779, revalidação da volta 1)
 
-Escopo `c7616aea..5c1bbefe`: `bin/forge-check` (`provas_da_entrega`, `motivo_da_prova`, `motivo_da_mutacao`, `motivo_do_pronto`, `pedidos_das_specs`), `tests/test_meta85_entrega.py` (+11 testes), duas specs de mutante, fragmento do changelog. Plano lido da especificação do E14.728 (a prova de mutação é do pedido e do head certos; o pronto rodou testes), sem partir do código do autor.
+Delta `5c1bbefe..42dc130e` (a 1ª rodada avaliou 5c1bbefe): `bin/forge-check` (`specs_da_branch`, `motivo_da_mutacao`), `tests/test_meta85_entrega.py`, specs de mutante, `pronto.md` de python e node-react. 1ª rodada: reprovado (A1 bloqueante, A2 recomendado).
 
-- ci: 5c1bbefe471e288e22209167c90f116ace5bd35b verde
-- Nota do ci: no head, as 5 partes da suíte, bateria (passos, python 3.14, verificações longas), instalação e catraca (conferência) passaram; o único check não verde é "espera em andamento (CI)", job de espera cancelado pelo run do descendente 305a4419 (commit só do parecer de segurança); "bateria (pareceres)" falha no descendente por falta de parecer aprovado, fora do head testado.
+- ci: pendente na leitura (`gh pr checks 1063`: bateria passos, python 3.14, verificações longas, pareceres, instalação e a parte 5/5 verdes; partes 1 a 4 da suíte e "espera em andamento (CI)" em andamento). Sem `ci: <sha40> verde` ainda; o merge exige o CI do head todo verde.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:3755 · Na volta (--desde) pedidos_das_specs lê só as specs do delta: com a spec do pedido commitada antes da conferida, o log legítimo reprova (de outro pedido) e o log sem a linha forge-mutante passa só com head=. Ler as specs de base-sha..head; testes nos dois sentidos.
-- A2 (recomendado) bin/forge-check:3836 · Uma linha de qualquer spec do diff com o mesmo pedido basta: rodada parcial (--ids) ou de outra spec do mesmo pedido passa. Conferir spec=<sha256> da linha contra os blobs das specs da branch e recusar "só os ids:".
-
-## Critério → teste → resultado
-| Obrigação | Teste | Fronteira protegida | Resultado |
+## Revalidação dos achados
+| Achado | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Log de mutação de outro pedido com head= colado reprova (caso do PR 1051) | `test_mutacao_de_outro_pedido_com_head_colado_reprova`, `test_linha_do_mutante_sem_spec_no_diff_reprova` | pedido fora das specs do diff | passou |
-| Log de outro head (rev) reprova | `test_mutacao_de_outro_rev_reprova` | rev diferente de head[:12] | passou |
-| Spec no diff exige a linha do forge-mutante | `test_spec_no_diff_sem_a_linha_do_mutante_reprova` | linha ausente | passou |
-| Spec ilegível ou que não é objeto não dá pedido | `test_spec_ilegivel_nao_conta`, `test_spec_que_nao_e_objeto_nao_conta` | JSON inválido, lista | passou |
-| Pronto sem testes rodados ou com "suíte não roda" reprova | `test_pronto_sem_testes_rodados_reprova`, `test_pronto_que_diz_suite_nao_roda_reprova` | Ran 0, envio leve | passou |
-| Caminho feliz (pedido e head certos; N passed do pytest) | `test_mutacao_do_pedido_e_do_head_certos_passa`, `test_pronto_com_passed_do_pytest_passa` | n/a | passou |
-| Volta com --desde: prova do pedido cuja spec veio antes da conferida | sonda própria S1/S2 (abaixo; sem teste no PR) | spec fora do delta | FALHOU (A1) |
+| A1: volta lê as specs de `base_sha...head` | `test_volta_le_as_specs_da_branch_inteira` (S1), `test_volta_sem_a_linha_do_mutante_reprova` (S2) | spec fora do delta do `--desde` | resolvido |
+| A2: `spec=<sha256>` conferido contra os blobs | `test_outra_spec_do_mesmo_pedido_sem_rodada_reprova`, `test_so_a_spec_alheia_tocada_reprova`, `test_spec_rodada_em_outra_versao_reprova`, `test_todas_as_specs_da_branch_rodadas_em_duas_linhas_passam` | spec sem rodada, versão antiga, spec alheia, duas chamadas | resolvido |
+| A2: `só os ids:` recusado | `test_rodada_parcial_por_ids_reprova` | rodada parcial | resolvido |
+
+O `spec=` do log vem de `bin/forge-mutante:1041` (sha256 dos bytes da spec) e o forge-check hasheia os mesmos bytes do blob no head: o formato casa. S1 e S2 agora são testes do PR. A frase nova dos `pronto.md` (python e node-react) é igual nas duas stacks e descreve o que a ferramenta exige.
 
 ## Execução
-- `python3 -m unittest tests.test_meta85_entrega` · Ran 22 tests, OK.
-- Vermelho antes do verde: `bin/forge-testes --vermelho origin/develop --modulos test_meta85_entrega` · revertidos à base: bin/forge-check e o fragmento; contagem: prova (asserção)=8 (os 8 testes novos que reprovam), não prova (passa na base)=14 (os 3 positivos novos, por desenho, e os 11 anteriores). Nenhum cai no HEAD.
-- `bin/forge-mutante tests/mutantes/v048-entrega-prova-do-pr-certo.json` · rev=5c1bbefe471e; EP-M1 a EP-M8 morreu.
-- `bin/forge-mutante tests/mutantes/v0479-meta85-forge-check.json` (specs de pedidos diferentes não rodam juntas) · M1 a M8 morreu.
-- `bin/forge-mutante --cobertura --base c7616aea…`: as 8 condições novas cobertas; só a linha "spec editada" do M4 de outro pedido (v0479): justificado, pois só acompanha a nova assinatura (opcao, pedidos), o trecho de tem de existir no arquivo, e o M4 segue morrendo. Nenhum afrouxamento.
-- Sonda S1/S2 (arnês de `test_meta85_entrega` com `gravar_pedido([c1])`: spec p-certo e código em c1, depois só código; `entrega --desde c1`): S1 log legítimo (pedido=p-certo rev=head12) rc=1, "a linha do forge-mutante é de outro pedido (pedido=p-certo, fora das specs do diff)"; S2 log só com head= e rc=0, rc=0 sem pendente. Reproduz o A1 da segurança.
-
-## Bugs
-- BUG-1 (média, dono: tech-lead): o A1, no mesmo ponto; contorno: editar o log, o que a ferramenta passa a ensinar. Sem arquivo em `docs/qa/bugs/`, o achado A1 é o registro.
+- `python3 -m unittest tests.test_meta85_entrega` · Ran 29 tests, OK.
+- `bin/forge-testes --vermelho 13842607 --modulos test_meta85_entrega` · prova (asserção)=6 (os dois da volta e quatro da A2 que reprovam), não prova=23 (positivos e anteriores, por desenho); nenhum cai no HEAD.
+- `bin/forge-mutante tests/mutantes/v048-entrega-prova-do-pr-certo.json tests/mutantes/v048-entrega-prova-do-pr-certo-2.json --processos 3` · rev=42dc130ef100; EP-M1 a EP-M8 e EP2-M1 a EP2-M4 morreu.
+- `bin/forge-mutante tests/mutantes/v0479-meta85-forge-check.json` · M5 a M8 morreu na saída vista (M1 a M4 cortados da saída; M4 só teve o argumento renomeado).
+- `bin/forge-mutante --cobertura --base 5c1bbefe…`: condições novas (3837, 3839, 3847) cobertas por EP-M4, EP2-M2, EP2-M3 e EP2-M4; "spec editada" só nas duas specs que acompanham a renomeação `pedidos` para `specs`, sem afrouxamento. Isenção do `or ()` (3783) aceita: o mesmo diff já rodou em `linhas_de_entrega` e a falha do git reprova lá (`falhas`); nenhum teste provoca falha só na 2.ª leitura.
 
 ## Não coberto
-Acessibilidade e E2E: n/a (controle de linha de comando). Forja deliberada (reescrever pedido=, rev= e Ran n tests à mão): fora do alcance, a defesa é o revisor rodar a mutação no head.
+Acessibilidade e E2E: n/a (controle de linha de comando). Forja deliberada do log: fora do alcance, a defesa é o revisor rodar a mutação no head.
