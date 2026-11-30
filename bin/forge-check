@@ -3767,7 +3767,7 @@ TETO_DA_PROVA = 8 * 1024 * 1024
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
 # E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou
-LINHA_DO_MUTANTE = re.compile(r"^forge-mutante: pedido=(\S+) rev=(\S+)")
+LINHA_DO_MUTANTE = re.compile(r"^forge-mutante: pedido=(\S+) rev=(\S+)", re.M)
 TESTES_RODADOS = re.compile(r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b")
 SUITE_NAO_RODOU = re.compile(r"suíte não roda|sem testes locais|nenhum teste afetado")
 PASTA_DAS_SPECS = "tests/mutantes/"
@@ -3826,7 +3826,7 @@ def motivo_da_prova(log, head, opcao="mutantes", pedidos=frozenset()):
 def motivo_da_mutacao(linhas, head, pedidos):
     """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec do diff; com spec no
     diff, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido)."""
-    achadas = [m.groups() for m in map(LINHA_DO_MUTANTE.match, linhas) if m]
+    achadas = LINHA_DO_MUTANTE.findall("\n".join(linhas))
     if pedidos and not achadas:
         return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
     for pedido, rev in achadas:
