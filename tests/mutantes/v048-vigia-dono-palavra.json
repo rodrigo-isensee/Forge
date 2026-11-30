@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-vigia-dono-palavra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VIGIA-DEPENDE-DONO-PALAVRA: a marca negada não faz o cartão depender do dono",
+      "arquivo": "hooks/vigia.py",
+      "de": "if any(achado[2] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):",
+      "para": "if any(achado[0] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):",
+      "testes": [
+        "tests.test_vigia.DependeDoDonoPalavra.test_marca_negada_nao_conta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "VIGIA-DEPENDE-DONO-PALAVRA: pedaço de palavra não é marca (o casamento por substring de antes)",
+      "arquivo": "hooks/vigia.py",
+      "de": "if any(achado[2] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):",
+      "para": "if any(marca in _normal(celulas[-1]) for marca in MARCAS_DE_DEPENDENCIA):",
+      "testes": [
+        "tests.test_vigia.DependeDoDonoPalavra.test_pedaco_de_palavra_nao_e_marca"
+      ]
+    }
+  ]
+}
