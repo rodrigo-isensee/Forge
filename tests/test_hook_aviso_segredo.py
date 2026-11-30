@@ -125,14 +125,19 @@ class HookAvisoSegredo(unittest.TestCase):
 
         def falha(texto):
             raise ValueError(texto)
-        with mock.patch.object(m, "achados", falha), self.assertRaises(RuntimeError) as erro:
+        with mock.patch.object(m, "achados", falha), self.assertRaises(Exception) as erro:
             m.principal(HookFalso(mensagem))
+        self.assertNotIn(mensagem.split()[1], str(erro.exception), "o valor da chave nunca vai ao erros.log")
         self.assertEqual(str(erro.exception), "achados: ValueError")
         self.assertTrue(erro.exception.__suppress_context__, "o traceback não traz o erro com o texto")
 
     def test_prompt_que_nao_e_texto_nao_busca(self):
         """Sem a guarda, o `achados` falharia com o número e o erro interno iria ao erros.log."""
-        self.assertIsNone(modulo().principal(HookFalso(12345)))
+        try:
+            saida = modulo().principal(HookFalso(12345))
+        except Exception as erro:  # noqa: BLE001 - o ramo de falha vira asserção, não erro do teste
+            saida = erro
+        self.assertIsNone(saida, "prompt que não é texto cala sem erro interno")
 
     def test_corpus_que_avisa(self):
         achados = modulo().achados
