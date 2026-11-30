@@ -4,7 +4,7 @@ contrato: 1
 pedido: v048
 branch: melhoria/v048-fixtures-libera-velhas
 commit: 80190aeee31b5eb144144b6e4eaf14c81dac133a
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
 bugs_altos: 0
@@ -19,11 +19,12 @@ data: 2026-11-30
 - Clone próprio de revisão, no head. O diff do PR não muda guarda (`bin/forge-testes` só soma o módulo às listas), então não há mutante declarado.
 
 ## Achados
-- A1 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (tabela HOJE, mutantes M1-M4) descrevem o teste e o JSON de mutantes que o PR apagou; o doc de decisão a declara substituída, mas o levantamento do QA segue com texto falso. Alinhar depois do merge (R-DOCS).
-- A2 (recomendado) tests/test_fixtures_libera_velhas.py:4 · o docstring manda para docs/qa/fixtures-libera-velhas.md pela decisão por fixture; ela está em docs/engineering/v048-fixtures-libera-velhas.md.
+- A1 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o doc entra no PR sem frontmatter e `forge-check docs --base develop` sai com erro "sem frontmatter no topo (ADR-0004)": o pré-voo do PR cai (R-DOCS). Corrigir: frontmatter `tipo: qa` válido, ou mover o levantamento para fora de docs/qa/.
+- A2 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (tabela HOJE, mutantes M1-M4) descrevem o teste e o JSON de mutantes que o PR apagou; o doc de decisão a declara substituída, mas o levantamento segue com texto falso. Alinhar na mesma correção do A1.
+- A3 (recomendado) tests/test_fixtures_libera_velhas.py:4 · o docstring manda para docs/qa/fixtures-libera-velhas.md pela decisão por fixture; ela está em docs/engineering/v048-fixtures-libera-velhas.md.
 
 ## Sobre a seção "Como se mantém" do QA (pergunta do brief)
-Não é bloqueante. É texto desatualizado em doc de levantamento, sem efeito no comportamento nem em requisito: o doc de decisão (`docs/engineering/`) diz de forma explícita que a seção de lá fica substituída pela dele. Vira cartão (A1) para o QA alinhar o levantamento depois do merge.
+Não é bloqueante por si (A2, recomendado). É texto desatualizado em doc de levantamento, sem efeito no comportamento nem em requisito: o doc de decisão (`docs/engineering/`) diz de forma explícita que a seção de lá fica substituída pela dele. O que bloqueia é o frontmatter ausente do mesmo arquivo (A1); ao corrigi-lo, alinhar o texto junto.
 
 ## Critério → teste → resultado
 Sem UX; critérios do pedido (E14.800): só as 4 legítimas ficam e liberam; as obsoletas saem; o módulo entra nas listas do `forge-testes`.
