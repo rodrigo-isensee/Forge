@@ -3,49 +3,41 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-f5-tamanho-hook
-commit: 6782dcb196911c524900f498fcdbdedb26872d57
+commit: d253cb46327ee7d9ea2f9f5e1c1a6cce85a4faa5
 parecer: reprovado
 revisor: forge:tech-lead
-data: 2026-11-29
+data: 2026-11-30
 ---
-# Review: v048 E14.546, PR #1035 (F5 tamanho pela ferramenta, parte do hook), 1ª rodada
+# Review: v048 E14.679, PR #1035 (F5 tamanho pela ferramenta, parte do hook), volta 1
 
-Escopo: `7c7c6929...6782dcb1`, um commit (`feat(hooks): gh pr create no Forge recusado acima de 150 linhas de código, com o corte sugerido (v048 E14.531)`): `hooks/parecer.py` (+49 −4), `tests/test_hook_parecer_tamanho.py`, 13 fixtures `tests/hooks/parecer/tamanho-*`, `tests/mutantes/v048-f5-tamanho-hook.json` e `-2.json` (M1 a M14), `docs/hooks-fixtures.md` e o fragmento em `changelog.d/`. Desenho: `docs/arquitetura/f5-tamanho-pela-ferramenta.md`, F5.2.
+Escopo: só o delta da volta 1, `8d2544a2...d253cb46`, em seis commits do autor (E14.576). Mudaram `hooks/parecer.py` (+95 −20), `bin/forge_tamanho.py` (+12, `recusa_curta`), `bin/forge-testes` (mapa de testes), `tests/apoio_volta_unica.py` (teto do corpus), a prova em `tests/provas/v0479-corpus-custo.md`, 9 fixtures novas `tamanho-*`, as specs `v048-f5-tamanho-hook{,-2,-3,-4,-5}.json` e o fragmento. Revalidação (H3): li só `forge-check parecer delta docs/reviews/v048-f5-tamanho-hook.md`, com intervalo `6782dcb1..d253cb46` e 27 arquivos no domínio. Bloqueantes novos fora do delta viram cartão.
+
+## Delta lido: os achados da 1ª rodada
+- A1 (base e corpo repetidos) **resolvido**. `opcoes_do_create` (`hooks/parecer.py:330`) lê as opções como o pflag: fica com a última, pula o valor de outra opção, entende o grupo de curtas e para no `--`. `--base`, `--head` e `--body-file` repetidas recusam (`:1037`), e a conta usa a última. Uma sonda com `analisar` confirma: `--base homolog --base develop` dá base `develop` com repetidas `('--base',)`, e `--title -B --base develop` dá base `develop` sem repetida. Fixtures `tamanho-base-repetida-151`, `tamanho-body-file-repetido-151` e `tamanho-repetida-150`.
+- A2 (recusa cortada em 200) **resolvido**. `recusa_curta` reserva o espaço do comando `forge-check pr <pedido> --previo` e da exceção "no --body-file" e só corta o trecho dos PRs. Sondas: 151 linhas dão 187 caracteres; 99999 linhas com nomes de 80 caracteres dão exatamente 200 com o `R-REVIEW: `, e os dois ficam inteiros. Teste `RecusaCurta`.
+- A3 (custo do corpus) **resolvido no código, pendente com o dono**. Os quatro `rev-parse` viraram um só `for-each-ref`. O teto novo, de 4675 subprocessos e 6123587 passos, bate com o que o CI mediu no run 46325628148 (a8f64b7e): 4675, e 6124047 na profundidade 3 do tmp, que dá 6123587 na profundidade 2. O total sobre 5897219 fica em +0,901%, acima do 0,5% que o time decide. **Isso vai ao dono e não reprova aqui por si**: sem a autorização dele, o item não entra na develop. O número muda depois do merge da develop (A6).
+- A4 (FIFO) **resolvido**. Agora há um escritor aberto e o motivo escrito no FIFO. O teste afirma o retorno vazio e que o MOTIVO segue no FIFO sem ter sido lido (`tests/test_hook_parecer_tamanho.py:91`), e roda sem skip.
+- A5 (head local antes do remoto) **resolvido**. Entra primeiro `origin/<head>`, depois o local (`hooks/parecer.py:1011` e as linhas seguintes). Fixture `tamanho-remoto-a-frente-151`.
+- Pedido da segurança: `gh pr new`, o alias, entra no `PREFILTRO`, no `CRITICO` e no `analisar`. `--body`, `--fill`, `--template`, `--editor` e `--web` tiram a exceção. Testes em `LeituraDoCreate`.
 
 ## Como foi verificado
-- ci: `gh pr checks 1035` no run 46304868439 (headSha 6782dcb1). Bateria, catraca e instalação passaram. `suíte (python 3.12, parte 4/5)` falhou em `test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks` (A3). A falha é determinística (contagem de subprocessos e de passos), não de infraestrutura; sem rerun.
-- `python3 -m unittest tests.test_hook_parecer_tamanho` (ambiente limpo, `env -i`): 7 testes, OK.
-- As 135 fixtures dos hooks que citam `pr create` (as do corpus de hoje e as 13 novas), pela máquina do `tests/test_hooks.py`: OK. A fixture antiga `forge-clone-pr-create-head-ausente-bloqueia.json` não foi editada no diff; continua verde porque a recusa nova ("branch `<x>` não existe localmente, sem o tamanho…") contém o trecho que ela espera. Nenhuma fixture existente mudou.
-- `bin/forge-mutante` das duas specs, 1 processo: M1 a M14 morreram (M10 por erro do teste, ver A4). `bin/forge-mutante --cobertura --base 7c7c6929`: as 13 linhas de guarda do diff cobertas, rc=0.
-- Sondas com o hook real (fixture derivada de `tamanho-rascunho-151-bloqueia.json`, mesmo repositório, só o comando trocado) e com `parecer.analisar` e `_comum.mensagem` direto.
-
-## O que está certo
-- Um comportamento só (recusa na abertura), 53 linhas de código, abaixo do teto do H1.
-- A conta não é copiada: o hook chama `forge_check().tamanho_na_abertura` (F5.1, na develop), que usa `contagens_do_intervalo`, `e_codigo`, `linhas_de_codigo`, `corte_do_intervalo` e `recusa_de_abertura`.
-- A conferência roda antes do retorno do rascunho, só no clone do Forge e só com base `develop` (sem `--base` conta como develop); develop ou head ausente recusa (falha fechada, ADR 0009 seção 7).
-- `corpo_do_arquivo` segue a seção 6 do desenho: caminho literal, `-` recusado, `realpath` dentro da cópia, `O_NOFOLLOW`, `fstat` de arquivo comum, teto de 64 KiB lido com `+1`. A ameaça de corrida entre o `realpath` e o `open` fica com o parecer de segurança.
-- Uma guarda, um mutante, um teste de comportamento do ramo de falha; teste por subprocesso no corpus.
+- ci: d253cb46327ee7d9ea2f9f5e1c1a6cce85a4faa5 sem run. `gh pr checks 1035` respondeu "no checks reported" (rc=1), e `gh run list --commit d253cb46` voltou vazio. O PR está `mergeable: CONFLICTING` (`mergeStateStatus: DIRTY`) contra a develop, e o `pull_request` não dispara com conflito (A6). O último CI, em a8f64b7e (run 46325628148), falhou na suíte parte 4/5 em `test_forge_mutante...fora_as_pendentes` (G18 e E14306-M1, corrigidos por d253cb46) e no corpus (teto, corrigido por ce541063).
+- Ordem do dono de 29/11 às 20:51: no computador rodei só a catraca, o teste de custo e os testes do arquivo mudado.
+  - `python3 tests/catraca.py --base 7c7c6929`: rc=1, com as duas linhas R-CONFORMIDADE de `bin/forge_tamanho.py` e `hooks/parecer.py` (código de controle; esperam o rótulo do dono depois do último push). Nenhuma outra regra.
+  - `python3 -m unittest test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks` (em `tests/`): OK, 40 s.
+  - `env -i ... python3 -m unittest test_hook_parecer_tamanho` (em `tests/`): 13 testes, OK.
+- `bin/forge-mutante --processos 1` das cinco specs: 32 mutantes, os 32 morreram, rc=0. `--cobertura --base 6782dcb1`: todas as guardas do delta cobertas, rc=0. `--conferir --base 7c7c6929`: o trecho de cada spec está no lugar.
+- Tamanho: o delta soma cerca de 110 linhas de código, e o item todo fica abaixo do teto do H1, com um comportamento só (a recusa na abertura).
 
 ## Achados
-- A1 (bloqueante) hooks/parecer.py:534 · Opção repetida engana a recusa: o hook lê o 1º `--base`, o gh usa o último. `gh pr create --draft --base homolog --base develop` com 151 linhas passa (S1) e abre na develop. Idem `--body-file a --body-file b`. Corrigir: recusar `--base`, `--head` e `--body-file` repetidos, com fixture.
-- A2 (bloqueante) hooks/parecer.py:972 · Requisito do desenho (seção 3) não cumprido: a recusa tem ~300 caracteres e o `mensagem` a corta em 200 (S2); somem o comando do corte inteiro e a exceção. Ela diz "no corpo do PR", mas só `--body-file` vale. Corrigir: texto até 200 que caiba os dois, com fixture.
-- A3 (bloqueante) tests/apoio_volta_unica.py:188 · CI vermelho no head: `test_corpus_nos_dois_hooks` (suíte parte 4/5, run 46304868439) dá 4723 subprocessos contra o teto de 4631 e 6152263 passos contra 6094950 (+0,94%, acima do 0,5% que o time decide). Reduza o custo ou meça de novo e peça a autorização do dono.
-- A4 (recomendado) tests/test_hook_parecer_tamanho.py:71 · M10 (`if comum` -> `if True`) só morre porque o `os.read` da pasta levanta erro, não por uma afirmação: o teste não prova "não lê". Use um FIFO com escritor aberto e o motivo escrito nele, e afirme o retorno vazio.
-- A5 (recomendado) hooks/parecer.py:964 · O head local vem antes de `origin/<head>`: branch local atrasada em relação ao remoto conta menos que o PR que o gh abre (recusa menos). Preferir o mais novo ou o remoto quando existir; hoje só a catraca do F5.3 segura.
-
-## Sondas
-- S1 · fixture tamanho-rascunho-151 com o comando `gh pr create --draft --base homolog --base develop --title t --body x` no hook real · espera: código 2 com "linhas de código acima do teto" · obtido: código 0, stderr vazio (controle com um só `--base develop`: código 2)
-- S2 · `_comum.mensagem("R-REVIEW", recusa_de_abertura(151, corte de bin/a.py 150 e bin/b.py 1, ""))` · espera: o comando `forge-check pr <pedido> --previo` e a exceção na linha · obtido: corte em 200 caracteres em "(os testes de cada parte vão junto dela)…", sem os dois
-
-## Verificação
-- ci: 6782dcb196911c524900f498fcdbdedb26872d57 vermelho
+- A6 (bloqueante) tests/apoio_volta_unica.py:250 · PR em conflito com a develop (bin/forge-testes, tests/apoio_volta_unica.py, prova do corpus): sem CI no head d253cb46. A develop subiu o interpretador a 6099786 (E14.511). Mesclar origin/develop, medir o corpus de novo, atualizar a prova e o pedido ao dono.
+- A7 (recomendado) hooks/parecer.py:1011 · Com HEAD solto e sem `--head`, `atual` vem vazio e a recusa diz "branch `` não existe localmente". Falha fechada, mas o texto não diz o que fazer: "HEAD solto, passe --head <branch>".
 
 ## Parecer
-Reprovado, por três bloqueantes.
+Reprovado só pelo A6. Os cinco achados da 1ª rodada foram resolvidos no código, com teste, fixture e mutante. O que impede a aprovação é o CI do head, que não existe enquanto o PR está em conflito, e sem CI verde o review não aprova.
 
-- **A1** (`hooks/parecer.py:534` e `:960`). Problema: o `opcao` devolve a primeira ocorrência, e o `gh` (pflag) fica com a última. Com isso, a guarda nova (`nome_da_branch(base or "develop") != "develop"`) decide sobre uma base que não é a do PR, e o tamanho deixa de ser conferido com uma forma trivial do comando. O desenho pede, na seção 9 (AR-10, AR-11), que as formas do gh que o hook não lê recusem. A catraca do F5.3 ainda não está na develop, então hoje nada segura esse caminho. Sugestão: no `pr create`, `--base/-B`, `--head/-H` e `--body-file/-F` repetidos recusam com `R-REVIEW`. Uma fixture `tamanho-base-repetida-bloqueia` e um mutante na guarda nova. Severidade: bloqueia (controle contornado, sonda S1).
-- **A2** (`hooks/parecer.py:972`). Problema: `recusa_de_abertura` (F5.1) monta uma linha de cerca de 300 caracteres. O hook a passa inteira ao `bloquear`, que a corta em `LIMITE_MENSAGEM` (200). No caso mais simples do corpus já se perdem "o corte inteiro: forge-check pr <pedido> --previo" e a forma da exceção. A seção 3 do desenho exige a linha de até ~200 caracteres com os dois PRs e esse comando. Além disso, "no corpo do PR" leva o agente ao `--body`, que este hook recusa, e isso custa mais uma volta. Sugestão: o hook monta a própria linha, ou passa a parte fixa como `cauda`. A linha deve trazer o corte em uma ou duas unidades, o comando e "`teto: excedido, <n> linhas, <motivo>` no --body-file". A fixture deve afirmar o comando e o `--body-file`. Severidade: bloqueia (requisito do desenho, sonda S2).
-- **A3** (CI, `tests/apoio_volta_unica.py`, CORPUS-CUSTO-CONTADOR). Problema: com o diff, o corpus dos hooks chega a 4723 subprocessos, 92 a mais que os 4631 do teto, e o interpretador a +57313 passos (0,94%). O teto não tem folga, e o time só decide aumentos até 0,5% no total; acima disso, quem decide é o dono. Sugestão: baixar o custo. As 13 fixtures abrem um repositório cada e rodam o `numstat` da conta. Os casos de corpo (stdin, `--body`, link, fora da cópia) já têm teste direto em `CorpoDoArquivo` e podem sair do corpus. Se ainda passar do teto, faça medida nova, com a prova em `tests/provas/v0479-corpus-custo.md`, e peça a autorização do dono pelo Jarvis. Severidade: bloqueia (CI vermelho no head).
-- A4 e A5 são recomendados e viram cartão depois do merge.
+- **A6.** Problema: a develop avançou (#1036, E14.511 e E14.513) nos três arquivos que este delta mexe, e o GitHub não roda o `pull_request` num PR em conflito. O merge também muda a base da medida do corpus, de 6094490 para 6099786 passos, então o +0,901% que vai ao dono deixa de valer: passa a ser cerca de +0,99% sobre 5897219, a confirmar na medida nova. Sugestão: `git merge origin/develop` na branch, resolver os três arquivos, medir o corpus de novo no mesmo ambiente da prova, regravar `MEDIDA_DO_CORPUS` e a seção F5 da prova, e mandar o número novo ao dono pelo Jarvis. Depois, um push só, com o CI verde. Como o conflito resolvido muda o patch, quem revalida é quem o `forge-check pr v048` apontar. Severidade: bloqueia (sem CI verde no head).
+- **Custo do corpus:** +0,901% no total, acima dos 0,5% do time. Fica registrado aqui para o dono decidir às 8h; não reprova por si.
+- A7 é recomendado e vira cartão depois do merge.
 
-Commits: um commit, Conventional Commits em português, com a etapa; tamanho dentro do H1. Itens do Entregar do brief do autor: `hooks/parecer.py`, testes, fixtures e specs presentes no commit; nenhum item sem commit.
+Commits: seis, em Conventional Commits em português, com a etapa, e cada um com uma mudança coerente. Itens do Entregar do brief do autor (E14.576): os achados da 1ª rodada, o CI vermelho (custo e mapa de testes) e os mutantes no nó de cada condição têm commit; nenhum item sem commit.
