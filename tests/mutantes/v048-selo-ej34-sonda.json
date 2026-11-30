@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-selo-ej34-sonda",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: o EJ 34 não lê o texto do achado copiado de parecer conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    corpo = [sem_entrada_de_sonda(sem_texto_de_achado(l, sondas), sondas) for linhas in secoes.values()",
+      "para": "    corpo = [sem_entrada_de_sonda(l, sondas) for linhas in secoes.values()",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: o EJ 34 não lê a entrada da sonda copiada de parecer conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    corpo = [sem_entrada_de_sonda(sem_texto_de_achado(l, sondas), sondas) for linhas in secoes.values()",
+      "para": "    corpo = [sem_texto_de_achado(l, sondas) for linhas in secoes.values()",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: as sondas conferidas chegam à trava EJ 34",
+      "arquivo": "bin/forge-check",
+      "de": "    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)\n",
+      "para": "    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: só a sonda cujo texto bate com a do parecer fica isenta",
+      "arquivo": "bin/forge-check",
+      "de": "    return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in sondas else linha\n\n\ndef sem_texto_de_achado",
+      "para": "    return linha[:m.start(4)] + linha[m.end(4):] if m else linha\n\n\ndef sem_texto_de_achado",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sonda_ou_achado_com_texto_alterado_segue_recusado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: só o achado cujo texto bate com o do parecer fica isento",
+      "arquivo": "bin/forge-check",
+      "de": "    return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha\n",
+      "para": "    return linha[:m.start(4)] + linha[m.end(4):] if m else linha\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sonda_ou_achado_com_texto_alterado_segue_recusado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: sem `Volta-de:` nenhuma sonda isenta o EJ 34",
+      "arquivo": "bin/forge-check",
+      "de": "    sha_ref = sha_do_commit(raiz, ref) if VOLTA_DE.search(texto) else None\n",
+      "para": "    sha_ref = sha_do_commit(raiz, ref)\n",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sem_ref_ou_sem_volta_de_segue_recusado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "SELO-EJ34-SONDA-FALSO-POSITIVO: sem --ref (sha nenhum) nenhuma sonda isenta o EJ 34",
+      "arquivo": "bin/forge-check",
+      "de": "    if not sha_ref:\n        return set()\n    pareceres, _, erro = pareceres_da_ref(",
+      "para": "    if False:\n        return set()\n    pareceres, _, erro = pareceres_da_ref(",
+      "testes": [
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sem_ref_ou_sem_volta_de_segue_recusado"
+      ]
+    }
+  ]
+}

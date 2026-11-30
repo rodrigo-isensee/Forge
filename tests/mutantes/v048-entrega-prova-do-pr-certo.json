@@ -1,0 +1,87 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EP-M1",
+      "guarda": "E14.728: só a spec de mutante do diff (tests/mutantes/*.json) dá o pedido aceito",
+      "arquivo": "bin/forge-check",
+      "de": "        if nome.startswith(PASTA_DAS_SPECS) and nome.endswith(\".json\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_mutacao_do_pedido_e_do_head_certos_passa"
+      ]
+    },
+    {
+      "id": "EP-M2",
+      "guarda": "E14.728: spec que não é objeto com `pedido` texto não conta",
+      "arquivo": "bin/forge-check",
+      "de": "            if isinstance(dados, dict) and isinstance(dados.get(\"pedido\"), str):",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_que_nao_e_objeto_nao_conta"
+      ]
+    },
+    {
+      "id": "EP-M3",
+      "guarda": "E14.728: o log da mutação passa pela conferência da mutação, o do pronto pela do pronto",
+      "arquivo": "bin/forge-check",
+      "de": "if opcao == \"mutantes\" else motivo_do_pronto(linhas)",
+      "para": "if opcao != \"mutantes\" else motivo_do_pronto(linhas)",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_mutacao_do_pedido_e_do_head_certos_passa"
+      ]
+    },
+    {
+      "id": "EP-M4",
+      "guarda": "E14.728: com spec no diff, o log da mutação tem a linha do forge-mutante",
+      "arquivo": "bin/forge-check",
+      "de": "    if specs and not achadas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_no_diff_sem_a_linha_do_mutante_reprova"
+      ]
+    },
+    {
+      "id": "EP-M5",
+      "guarda": "E14.728: o rev da linha do forge-mutante é o head entregue",
+      "arquivo": "bin/forge-check",
+      "de": "        if rev != head[:12]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_mutacao_de_outro_rev_reprova"
+      ]
+    },
+    {
+      "id": "EP-M6",
+      "guarda": "E14.728: o pedido da linha do forge-mutante é de uma spec do diff (o caso do PR 1051)",
+      "arquivo": "bin/forge-check",
+      "de": "        if pedido not in pedidos:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_mutacao_de_outro_pedido_com_head_colado_reprova",
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_linha_do_mutante_sem_spec_no_diff_reprova"
+      ]
+    },
+    {
+      "id": "EP-M7",
+      "guarda": "E14.728: pronto cujo log diz que a suíte não rodou reprova",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(re.search(SUITE_NAO_RODOU, linha) for linha in linhas):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_pronto_que_diz_suite_nao_roda_reprova"
+      ]
+    },
+    {
+      "id": "EP-M8",
+      "guarda": "E14.728: pronto sem linha de testes rodados reprova",
+      "arquivo": "bin/forge-check",
+      "de": "    if not any(re.search(TESTES_RODADOS, linha) for linha in linhas):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_pronto_sem_testes_rodados_reprova"
+      ]
+    }
+  ]
+}

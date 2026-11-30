@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-fechar-pr-main-rotulos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PR-MAIN-CITA-ROTULOS: a leitura dos itens com o rótulo que falha avisa e põe 'não li' no corpo; a que lê segue",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || { echo \"aviso: não li os itens com o rótulo afrouxa-regra",
+      "para": "    && { echo \"aviso: não li os itens com o rótulo afrouxa-regra",
+      "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
+    },
+    {
+      "id": "M2",
+      "guarda": "PR-MAIN-CITA-ROTULOS: só entra o item cujo merge commit está na origin/homolog",
+      "arquivo": "bin/forge-fechar",
+      "de": "  git merge-base --is-ancestor \"$1\" refs/remotes/origin/homolog 2>/dev/null || rc=$?",
+      "para": "  true || rc=$?",
+      "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
+    },
+    {
+      "id": "M3",
+      "guarda": "PR-MAIN-CITA-ROTULOS: o item já na origin/main (versão anterior) fica fora",
+      "arquivo": "bin/forge-fechar",
+      "de": "  git merge-base --is-ancestor \"$1\" refs/remotes/origin/main 2>/dev/null || rc=$?",
+      "para": "  false || rc=1",
+      "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
+    },
+    {
+      "id": "M4",
+      "guarda": "PR-MAIN-CITA-ROTULOS: a busca filtra pelo rótulo afrouxa-regra",
+      "arquivo": "bin/forge-fechar",
+      "de": "--state merged --label afrouxa-regra --limit 500",
+      "para": "--state merged --limit 500",
+      "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
+    },
+    {
+      "id": "M5",
+      "guarda": "PR-MAIN-CITA-ROTULOS: sem item, o corpo diz 'nenhum'",
+      "arquivo": "bin/forge-fechar",
+      "de": "afrouxa-regra:${achados:- nenhum}.",
+      "para": "afrouxa-regra:${achados}.",
+      "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]
+    }
+  ]
+}

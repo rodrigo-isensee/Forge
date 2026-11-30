@@ -1,0 +1,97 @@
+{
+  "pedido": "v048-pareceres-espera-amarela",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E1",
+      "guarda": "E14.491: o `commit:` fora do formato não chega ao git (nem como opção) e não é espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not fc.COMMIT.match(commit):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_commit_do_parecer_fora_do_formato_nao_chega_ao_git"
+      ]
+    },
+    {
+      "id": "E2",
+      "guarda": "E14.491: o git que não resolve o `commit:` ou o head é defeito, não espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod or cod_h:  # o `commit:` igual ao head",
+      "para": "    if False:  # o `commit:` igual ao head",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_volta_do_autor_com_git_que_falha_e_defeito"
+      ]
+    },
+    {
+      "id": "E3",
+      "guarda": "E14.491: o `commit:` fora da história do head (ou o merge-base que falha) é defeito, não espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if git(raiz, \"merge-base\", \"--is-ancestor\", sha, topo)[0]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_de_commit_fora_da_branch_sai_1",
+        "tests.test_catraca.EsperaNaoEVermelho.test_volta_do_autor_com_git_que_falha_e_defeito"
+      ]
+    },
+    {
+      "id": "E4",
+      "guarda": "E14.491: o `git log` que falha ao listar os commits do autor é defeito, não espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod:  # o log que falha não prova a volta",
+      "para": "    if False:  # o log que falha não prova a volta",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_volta_do_autor_com_git_que_falha_e_defeito"
+      ]
+    },
+    {
+      "id": "E5",
+      "guarda": "E14.491: só parecer depois do `commit:` (o reprovado do head) segue defeito; só arquivo fora dos livres é volta",
+      "arquivo": "tests/catraca.py",
+      "de": "    return any(fc.desatualiza(n, livres) and n in mudados for n in",
+      "para": "    return any(n in mudados for n in",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1",
+        "tests.test_catraca.EsperaNaoEVermelho.test_parecer_reprovado_e_defeito_sai_1"
+      ]
+    },
+    {
+      "id": "E6",
+      "guarda": "E14.491: o reprovado de antes com volta fora do domínio do tipo (teste, para a segurança) é espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    return any(fc.desatualiza(n, livres) and n in mudados for n in",
+      "para": "    return False and any(fc.desatualiza(n, livres) and n in mudados for n in",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_seguranca_reprovada_com_volta_so_em_teste_e_review_ausente_sai_3",
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_volta_so_em_documentacao_sai_3",
+        "tests.test_catraca.EsperaNaoEVermelho.test_review_desatualizado_e_seguranca_reprovada_de_antes_sai_3"
+      ]
+    },
+    {
+      "id": "E7",
+      "guarda": "E14.491: o nome vazio do fim da saída -z do git não conta como arquivo de código da volta",
+      "arquivo": "tests/catraca.py",
+      "de": "for x in saida.split(\"\\0\")) if n)",
+      "para": "for x in saida.split(\"\\0\")) if True)",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1"
+      ]
+    },
+    {
+      "id": "E8",
+      "guarda": "E14.544: o `git diff` do delta líquido que falha é defeito, não espera",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod:  # o diff que falha não prova a volta",
+      "para": "    if False:  # o diff que falha não prova a volta",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_volta_do_autor_com_diff_que_falha_e_defeito"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "\"mudou depois do parecer\" in veredito[1]",
+      "motivo": "E14.491: a condição sai inteira; a espera do reprovado passa a ser a volta_do_autor (commit: e git), coberta por E1 a E7 e pelo M2/M5/M9 da spec do E14.2"
+    }
+  ]
+}

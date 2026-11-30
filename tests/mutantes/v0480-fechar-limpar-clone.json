@@ -44,12 +44,22 @@
     },
     {
       "id": "M5",
-      "guarda": "a origin e lida uma vez antes do primeiro clone",
+      "guarda": "a origin e lida uma vez antes do primeiro clone (limpar_clones, antes do ancestral)",
       "arquivo": "bin/forge-fechar",
-      "de": "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }",
-      "para": "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }",
+      "de": "[ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n    ancestral=1",
+      "para": "[ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n    ancestral=1",
       "testes": [
-        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_commit_que_a_origin_tem_com_ref_velha_no_clone_e_apagado"
+        "tests.test_fechar_limpar_clone.LimparCloneNaoListado.test_head_mesclado_que_esta_copia_nao_le_e_buscado_e_o_clone_ancestral_sai"
+      ]
+    },
+    {
+      "id": "M5-2",
+      "guarda": "a origin e lida uma vez antes do primeiro clone (preso_na_copia, chamado pelo limpar_antigos)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n  fora=",
+      "para": "  [ \"$lida\" = 0 ] || { origem_atual; lida=1; }\n  fora=",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
       ]
     },
     {

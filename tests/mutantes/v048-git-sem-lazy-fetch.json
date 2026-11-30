@@ -1,0 +1,106 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a leitura do blob ausente com a variavel que funciona e o git que a ignora (rc 1)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "cat-file -p \"$blob\" >/dev/null 2>&1; then rm -rf \"$d\"; return 1; fi",
+      "para": "cat-file -p \"$blob\" >/dev/null 2>&1; then rm -rf \"$d\"; return 0; fi",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_ignora_a_variavel_e_recusado_com_o_que_atualizar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "repositorio de prova que nao monta (git init) nao vira aprovacao e diz o passo",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "then passo=\"git init\"",
+      "para": "then :",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_clone_parcial_que_nao_sai_nao_conta_como_respeito"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a preparacao recusa o git que ignora a variavel (rc 1 da prova)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "git_respeita_no_lazy_fetch || rc_lazy=$?",
+      "para": "git_respeita_no_lazy_fetch || rc_lazy=0",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_ignora_a_variavel_e_recusado_com_o_que_atualizar"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a leitura de prova roda com GIT_NO_LAZY_FETCH ligada",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if GIT_NO_LAZY_FETCH=1 \"${g[@]}\"",
+      "para": "if \"${g[@]}\"",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_respeita_a_variavel_segue"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "mktemp que falha devolve 2 (nao segue a prova)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "sem pasta temporária gravável).\" >&2; return 2; }",
+      "para": "sem pasta temporária gravável).\" >&2; }",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_mktemp_que_falha_e_erro_de_montagem"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem git o passo e pulado (if tem git)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if tem git; then\n  rc_lazy=0",
+      "para": "if true; then\n  rc_lazy=0",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_sem_git_o_passo_e_pulado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "erro de montagem da prova recusa a preparacao (exit 1 do else)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "  else\n    exit 1\n  fi\nfi",
+      "para": "  else\n    :\n  fi\nfi",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_commit_que_falha_e_erro_de_montagem_com_o_passo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o exit 1 da recusa do git que ignora a variavel",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "ou o PPA git-core/ppa).\" >&2\n    exit 1",
+      "para": "ou o PPA git-core/ppa).\" >&2\n    :",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_git_que_ignora_a_variavel_e_recusado_com_o_que_atualizar"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "controle positivo: sem a variavel a leitura tem de funcionar",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if ! \"${g[@]}\" -C \"$d/c\" cat-file",
+      "para": "if false && \"${g[@]}\" -C \"$d/c\" cat-file",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_sem_controle_positivo_a_falha_nao_aprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a prova ignora a config global e de sistema do usuario",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git",
+      "para": "env git",
+      "testes": [
+        "tests.test_preparar_estacao.GitSemLazyFetch.test_config_global_do_usuario_nao_entra_na_prova"
+      ]
+    }
+  ]
+}

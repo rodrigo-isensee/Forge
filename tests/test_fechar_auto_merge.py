@@ -1,5 +1,5 @@
 """FECHAR-SEM-AUTO-MERGE (decisão do dono de 21/11: merge automático proibido em qualquer PR): o passo 6 e o P6 do `bin/forge-fechar`
-mesclam direto, preso ao head (`gh pr merge <branch> --squash|--merge --match-head-commit <sha>`), só depois de todo check-run obrigatório
+mesclam direto, preso ao head (`gh pr merge <branch> --merge --match-head-commit <sha>`), só depois de todo check-run obrigatório
 do head verde (a catraca incluída): falha terminada para; pendente espera e relê logo antes do merge. O `--armar` recusa, com o porquê e o
 comando certo, sem nada feito. O `gh` falso de `test_fechar` recusa (código 65) e registra todo `gh pr merge` com `--auto`, então qualquer
 teste do forge-fechar que caia num merge automático fica vermelho.
@@ -31,7 +31,7 @@ class SemAutoMerge(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("Entrega p1 fechada em develop.", r.stdout)
-        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --squash --match-head-commit {sha}"])
+        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
         self.assert_sem_auto()
         # o merge vem depois da última leitura dos check-runs do head (a conferência logo antes)
         chamadas = self.chamadas()
@@ -58,7 +58,7 @@ class SemAutoMerge(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertEqual(len(self.leituras_dos_check_runs()), 3)
         self.assertIn(f"check-runs do head {sha[:12]}: espero catraca (in_progress/-)", r.stdout)
-        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --squash --match-head-commit {sha}"])
+        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {sha}"])
         self.assert_sem_auto()
 
     def test_check_run_pendente_no_fim_do_prazo_para_sem_merge(self):
@@ -89,7 +89,7 @@ class SemAutoMerge(unittest.TestCase):
     def test_dry_run_mostra_o_merge_direto(self):
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
-        self.assertIn("pr merge melhoria/x --squash --match-head-commit <head conferido> (merge direto, nunca automático", r.stdout)
+        self.assertIn("pr merge melhoria/x --merge --match-head-commit <head conferido> (merge direto, nunca automático", r.stdout)
         self.assertIn("check-runs obrigatórios do head verdes", r.stdout)
         self.assertNotIn("--auto", r.stdout)
 

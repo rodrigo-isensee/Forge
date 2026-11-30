@@ -9,7 +9,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | Arquivo | O que faz |
 | --- | --- |
 | `forge` | despachante de subcomandos. `forge <sub> [args]` executa `bin/forge-<sub>`. |
-| `forge-abrir-pr` | abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 e PR2). |
+| `forge-abrir-pr` | abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3). |
 | `forge-adotar` | traz um projeto que já existe para o Forge, sem quebrar nada (ADR 0015, item 4; fase E, L46). |
 | `forge-atualizar` | atualiza o Forge do projeto com ponto de retorno (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge-changelog` | changelog por fragmentos (ADR 0006), para PRs paralelos não conflitarem no CHANGELOG.md. Só biblioteca padrão. |
@@ -94,6 +94,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | --- | --- |
 | `arvore-testada.py` | a árvore deste checkout já passou pela suíte na develop? (EST-M7, decisões do dono 7a e 29). Só biblioteca padrão. |
 | `ci-local` | ci-local: roda localmente a bateria do CI sobre um PR e, com --publicar, grava o resultado como commit status `ci-local`. |
+| `ci-reaproveita.py` | CI-SEM-REPETIR (v048 E14.373): filtros da resposta da API do GitHub que o passo `arvore` do ci.yml usa para decidir se a suíte |
 | `cobertura.py` | coletor de cobertura por linha (piso de cobertura, versao-048 E3). Só biblioteca padrão. |
 | `conferir-promocao.py` | Forge DV-3(b), uso `conferir-promocao.py --ref REF`: a ponta da homolog e da main é merge commit sem conteúdo próprio |
 | `conferir-release.py` | Release exige versão nova e changelog fechado (mesma checagem para o PR para a main e para a homolog). |

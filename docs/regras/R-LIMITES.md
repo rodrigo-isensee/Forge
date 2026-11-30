@@ -1,20 +1,20 @@
 ---
 id: R-LIMITES
 titulo: Limites do time - main, hooks, custo, contribuição e cópias
-verificada_por: cada trecho abaixo diz a sua (hooks, permissões, catraca do CI, revisão); invariantes em tests/config.json
+verificada_por: cada trecho abaixo diz a sua; invariantes em tests/config.json
 ---
 # R-LIMITES: Limites do time
 
-Propósito: texto único de cinco regras de limite (AV5, 2026-11-10); os outros arquivos citam o ID do trecho. Público: todo o time.
+Propósito: texto único de cinco regras de limite; os outros arquivos citam o ID do trecho. Público: todo o time.
 
 Revisar em: 2027-01-07
-Medida: 28 pontos de recusa no código e 0 cópias; a de cada trecho vem nele
+Medida: 28 pontos de recusa no código e 0 cópias
 
 ## R-MAIN: A main é do usuário
 
 verificada_por: hook `.githooks/pre-push` do Forge e do modelo de projeto (teste HookPrePush); `permissions` do modelo de projeto; invariantes em `tests/config.json`
 
-Medida: 6 pontos de recusa `barrar("R-MAIN"` em `hooks/conformidade.py` mais o `pre-push` (a main protegida não custa nada no caminho feliz)
+Medida: 6 pontos de recusa `barrar("R-MAIN"` em `hooks/conformidade.py` mais o `pre-push`
 
 - A **`main` é do usuário**: nenhum agente faz commit, merge, rebase, reset, cherry-pick ou push nela, nem com `--force` (`R-VERIFY`), no Forge e em cada projeto.
 - Toda mudança chega por PR: a `main` do Forge e a de cada projeto só mudam com o PR validado e mesclado pelo usuário. O `tech-lead` abre o PR; mesclar é do usuário.
@@ -27,7 +27,7 @@ Medida: 6 pontos de recusa `barrar("R-MAIN"` em `hooks/conformidade.py` mais o `
 
 verificada_por: `permissions.deny` do modelo de projeto (`templates/projeto/.claude/settings.json`); invariantes em `tests/config.json`
 
-Medida: 9 pontos de recusa `barrar("R-VERIFY"` em `hooks/conformidade.py` (vale por permissão negada, sem custo de processo)
+Medida: 9 pontos de recusa `barrar("R-VERIFY"` em `hooks/conformidade.py`
 
 - Nunca `--no-verify` nem `--force`: hooks e checagens não se contornam. O `--no-verify` é proibido em qualquer comando git; `--force` (e `-f`, `--force-with-lease`) em qualquer push, em qualquer branch.
 - Não desative nem troque o caminho dos hooks (`core.hooksPath`).
@@ -49,10 +49,10 @@ verificada_por: hooks `parecer` e `conformidade`, rulesets e catraca do CI (ADR 
 
 Medida: 11 pontos de recusa `barrar("R-CONTRIB"` em `hooks/conformidade.py` e 2 `msg("R-CONTRIB"` em `tests/catraca.py`
 
-- **Projeto nunca mexe no Forge, só sugere** (diretriz 36 do dono, 2026-11-17). A sessão de outro projeto não cria branch, não commita, não envia, não abre PR, não comenta nem rotula no repositório do Forge, nem escreve em `~/.forge-contrib/`. A melhoria vista no projeto vira só sugestão anonimizada, guardada com `forge sugerir --guardar`; vira issue só depois que o dono confirma, no terminal dele. Quem implementa é sempre a sessão do Forge (triagem, PR e merge na `develop`); na `main`, o usuário.
+- **Projeto nunca mexe no Forge, só sugere**: a sessão de outro projeto não cria branch, não commita, não envia, não abre PR, não comenta nem rotula no repositório do Forge, nem escreve em `~/.forge-contrib/`. A melhoria vista no projeto vira só sugestão anonimizada, guardada com `forge sugerir --guardar`; vira issue só depois que o dono confirma, no terminal dele. Quem implementa é sempre a sessão do Forge (triagem, PR e merge na `develop`); na `main`, o usuário.
 - **Nenhum portão tem exceção, nem para o dono:** os portões da classe da entrega, os checks e os rótulos valem para todos os autores.
-- **O rótulo `afrouxa-regra` é só do dono do Forge.** O agente só o aplica, e só cria ou renomeia um rótulo com esse nome, com a conta dona do repositório e decisão do dono registrada; fora disso, aplicar ou delegar esse rótulo a um agente é **proibido**. O rótulo vale para o conteúdo dos arquivos protegidos que o dono viu: push sem arquivo protegido não o derruba.
-- **O `tech-lead` abre e mescla o PR**, não o Jarvis (FILA-22, hook `conformidade`). **Checklist de merge:** na `develop` e na `homolog`, só com todos os checks verdes (`gh pr checks`), pareceres válidos (`forge-check pr`) e, se a catraca pedir, o rótulo do dono; na `main`, nunca (`R-MAIN`).
+- **O rótulo `afrouxa-regra` na `main` é só do dono do Forge.** O agente só o aplica, e só cria ou renomeia um rótulo com esse nome, com a conta dona do repositório e decisão do dono registrada. Fora disso, aplicar ou delegar esse rótulo a um agente é **proibido**, e o PR da `main` lista toda regra afrouxada. Na `develop` e na `homolog`, o time o aplica e renova com as três revisões aprovadas no head, só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA (`conferencia-da-entrega.md`). O rótulo vale para os arquivos protegidos vistos: push sem arquivo protegido não o derruba.
+- **O `tech-lead` abre e mescla o PR**, não o Jarvis (FILA-22, hook `conformidade`). **Checklist de merge:** na `develop` e na `homolog`, só com todos os checks verdes (`gh pr checks`), pareceres válidos (`forge-check pr`) e, se a catraca pedir, o rótulo; na `main`, nunca (`R-MAIN`).
 - **O hook `conformidade` barra branch, commit, envio e PR no Forge vindos de sessão de projeto** e todo `gh` no Forge que não só lê (formas em `skills/contribuir-com-o-forge/formas-recusadas.md`). Decide pela raiz da sessão e, na dúvida sobre o alvo, falha fechado; a recusa diz a forma aceita. A sessão do Forge não é afetada.
 
 ## R-COPIA: Não copiar agentes e skills para o projeto

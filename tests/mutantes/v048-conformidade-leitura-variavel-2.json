@@ -1,0 +1,69 @@
+{
+  "pedido": "v048-conformidade-leitura-variavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "opção que executa recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if not opcoes_sem_exec(argumentos) or any(re.match(r\"[\\[*?]\", a) or \"{\" in a for a in argumentos):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a linha crítica só de leitura com variável libera",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and achado[0] == \"$\" and leitura_com_variavel(comando):",
+      "para": "and achado[0] == \"$\" and False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "só a lista fechada de nomes entra (E14.581: sem $_, $IFS, posicional nem nome solto)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "VARIAVEL_LIDA = re.compile(r\"\\$\\?|^\\$(?:TMPDIR\\b|\\{TMPDIR\\})\")",
+      "para": "VARIAVEL_LIDA = re.compile(r\"\\$(?:\\?|\\w+|\\{\\w+\\})\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel",
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_nao_grava_pelo_sublinhado"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o temporário só no início da palavra (E14.581)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "VARIAVEL_LIDA = re.compile(r\"\\$\\?|^\\$(?:TMPDIR\\b|\\{TMPDIR\\})\")",
+      "para": "VARIAVEL_LIDA = re.compile(r\"\\$\\?|\\$(?:TMPDIR\\b|\\{TMPDIR\\})\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o nome é TMPDIR inteiro, não o prefixo (E14.581)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "VARIAVEL_LIDA = re.compile(r\"\\$\\?|^\\$(?:TMPDIR\\b|\\{TMPDIR\\})\")",
+      "para": "VARIAVEL_LIDA = re.compile(r\"\\$\\?|^\\$(?:TMPDIR|\\{TMPDIR\\})\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "entrada e heredoc (<) recusam (E14.581)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if re.search(r\"[`\\n#<]\", linha):",
+      "para": "if re.search(r\"[`\\n#]\", linha):",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
+        "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"
+      ]
+    }
+  ]
+}

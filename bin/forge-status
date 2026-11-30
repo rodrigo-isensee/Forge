@@ -126,7 +126,7 @@ def maquina():
     from _comum import ler_projetos_ativos
     from agentes import USO_DA_MAQUINA, medir, nucleos, teto_adaptativo
     from forge_disco import LIMIAR_DISCO, uso_do_disco
-    from pesado import pid_vivo, vagas, vez_viva
+    from pesado import pid_vivo, vez_viva
     agora, pasta = time.time(), _maquina.caminho_da_pasta()
     lidos = []
     for nome in (_maquina.ATIVOS, USO_DA_MAQUINA, "pesado.json"):
@@ -147,7 +147,7 @@ def maquina():
     pesadas = sum(vez_viva(t, agora) for t in vezes.values())
     return projetos(vivas, usos, teto, agora) + [
         f"máquina: {nproc or '?'} núcleos · carga {carga if carga is not None else '?'} · {memoria} · disco "
-        f"{uso_do_disco(Path.home())}% (recusa cópia nova acima de {LIMIAR_DISCO}%) · tarefas pesadas {pesadas} de {vagas()}"
+        f"{uso_do_disco(Path.home())}% (recusa cópia nova acima de {LIMIAR_DISCO}%) · tarefas pesadas {pesadas} (admissão pela carga)"
         f" · teto {teto} agentes", f"máquina: {escape}"]
 
 

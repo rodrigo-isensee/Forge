@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge import ambiente_limpo, git  # noqa: E402
-from test_volta_por_delta import Repositorio, SHA_FALSO, carregar_forge_check  # noqa: E402
+from test_volta_por_delta import Repositorio, SHA_FALSO, carregar_forge_check, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 
@@ -302,6 +302,7 @@ class VoltaComABaseDoDono(Repositorio):
         anterior.write_bytes((self.FIXTURES / "volta-anterior.md").read_bytes())  # G1.1: o anterior traz a `Branch:`
 
     def gerar(self, *extra):
+        selar(self.pedido, self.fora / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-1.md")  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
         return self.check("brief", "gerar", "--pedido", "pedido-sintetico", "--destino", "forge:dev-exemplo", "--volta",
                           "docs/briefs/pedido-sintetico-dev-exemplo-1.md", "--ref", "melhoria/x", *extra)
 

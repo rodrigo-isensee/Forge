@@ -163,6 +163,10 @@ class VoltaRetomadaEAceiteEmParalelo(unittest.TestCase):
         passo6 = next(l for l in ler(JARVIS).splitlines() if l.startswith("6. **QA**"))
         self.assertIn("brief único ao autor, retomado por `SendMessage`; sem o id, instância nova", passo6)
 
+    def test_o_recomendado_de_seguranca_nao_exploravel_so_pega_carona(self):  # decisão do dono 28/11 11:47 C (v0481)
+        passo6 = next(l for l in ler(JARVIS).splitlines() if l.startswith("6. **QA**"))
+        self.assertIn("o de segurança volta (o não explorável pelo revisor sem outra volta vira cartão)", passo6)
+
     def test_o_tech_lead_e_retomado_e_recebe_o_aceite_sem_altera_lo(self):
         texto = ler("agents/tech-lead.md")
         self.assertIn("**Na volta** você é retomado por `SendMessage`", texto)

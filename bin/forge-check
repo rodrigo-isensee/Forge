@@ -180,7 +180,6 @@ import fcntl
 import fnmatch
 import functools
 import hashlib
-import io
 import json
 import os
 import re
@@ -3753,7 +3752,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
-        linhas += provas_da_entrega(head, etapa, arquivos, provas)
+        linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha))
     if briefs:
         linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho) + sondas_no_corpus(raiz, head, briefs) + linhas
     saida += [(f"intervalo: {de}..{head}", False)] + linhas
@@ -3767,16 +3766,40 @@ TETO_DA_PROVA = 8 * 1024 * 1024
 # o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
+# E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
+# Texto, compilado só no uso: os hooks carregam este módulo, e o `re.compile` aqui pesa no teto do corpus (CORPUS-CUSTO-CONTADOR)
+LINHA_DO_MUTANTE = r"(?m)^forge-mutante: pedido=(\S+) rev=(\S+)(.*)$"
+HASH_DA_SPEC = r"\bspec=([0-9a-f]{64})\b"  # E14.773: o sha256 de cada spec rodada, na linha do forge-mutante
+RODADA_PARCIAL = r"(?m)^só os ids: "  # E14.773: o `--ids` roda só parte da spec
+TESTES_RODADOS = r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b"
+SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
+PASTA_DAS_SPECS = "tests/mutantes/"
 
 
-def provas_da_entrega(head, etapa, arquivos, logs):
+def specs_da_branch(raiz, head, base_sha):
+    """E14.728: {sha256 do blob no head: (pedido, caminho)} de cada spec de mutante (`tests/mutantes/*.json`) mudada na branch; a apagada
+    ou ilegível fica fora. E14.773: a branch inteira (`base_sha...head`), nunca o delta do `--desde`: na volta a spec não some."""
+    specs = {}
+    for nome in arquivos_da_entrega(raiz, head, base_sha) or ():  # o git que falha aqui já reprovou o diff da entrega (`falhas`)
+        if nome.startswith(PASTA_DAS_SPECS) and nome.endswith(".json"):
+            bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1]
+            try:  # a spec apagada no head sai vazia do git, e o vazio não é JSON
+                dados = json.loads(bruto)
+            except ValueError:
+                dados = {}
+            if isinstance(dados, dict) and isinstance(dados.get("pedido"), str):
+                specs[hashlib.sha256(bruto).hexdigest()] = (dados["pedido"], nome)
+    return specs
+
+
+def provas_da_entrega(head, etapa, arquivos, logs, specs):
     """META85-ENTREGA-COM-MUTANTES: na etapa codigo com código no escopo (`e_codigo`, a regra do T1), a mutação e o pronto da stack
     (`stacks/<nome>/pronto.md`) provados por log do autor; sem prova válida, `pendente:` que reprova antes do parecer. Lista de (linha, reprova)."""
     if etapa != "codigo" or not any(e_codigo(n) for n in arquivos):
         return []
     linhas = []
     for (opcao, nome), log in zip(PROVAS_DA_ENTREGA, logs):
-        motivo = motivo_da_prova(log, head)
+        motivo = motivo_da_prova(log, head, opcao, specs)
         if motivo:
             linhas.append((f"pendente: entrega de código sem a prova de {nome} (--{opcao} <log>: {motivo}); rode o comando de {nome} da "
                            "stack (stacks/<nome>/pronto.md) com o log `head=<sha40>` na 1.ª linha e `rc=0` na última", True))
@@ -3785,8 +3808,9 @@ def provas_da_entrega(head, etapa, arquivos, logs):
     return linhas
 
 
-def motivo_da_prova(log, head):
-    """None se o log tem `head=<head>` na 1.ª linha não vazia e `rc=0` na última; senão o motivo (o forge-check só lê, nunca roda)."""
+def motivo_da_prova(log, head, opcao, specs):
+    """None se o log tem `head=<head>` na 1.ª linha não vazia, `rc=0` na última e o conteúdo da `opcao` (E14.728: a mutação do pedido e
+    do head certos, o pronto com testes rodados); senão o motivo (o forge-check só lê, nunca roda)."""
     if not log:
         return "sem log"
     try:
@@ -3801,6 +3825,36 @@ def motivo_da_prova(log, head):
         return "a 1.ª linha não é o head entregue (head=<sha40>)"
     if linhas[-1] != "rc=0":
         return "a última linha não é rc=0"
+    return motivo_da_mutacao(linhas, head, specs) if opcao == "mutantes" else motivo_do_pronto(linhas)
+
+
+def motivo_da_mutacao(linhas, head, specs):
+    """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec da branch; com spec na
+    branch, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido).
+    E14.773: cada spec da branch rodada inteira no head (o `spec=<sha256>` do blob dela numa linha; sem `só os ids:`)."""
+    texto = "\n".join(linhas)
+    achadas, pedidos = re.findall(LINHA_DO_MUTANTE, texto), {pedido for pedido, _ in specs.values()}
+    if specs and not achadas:
+        return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
+    if re.search(RODADA_PARCIAL, texto):
+        return "rodada parcial (`só os ids:`): a prova é a spec inteira"
+    for pedido, rev, _ in achadas:
+        if rev != head[:12]:
+            return f"a linha do forge-mutante é de outro head (rev={caminho_impresso(rev)[:40]})"
+        if pedido not in pedidos:
+            return f"a linha do forge-mutante é de outro pedido (pedido={caminho_impresso(pedido)[:80]}, fora das specs do diff)"
+    rodadas = set(re.findall(HASH_DA_SPEC, " ".join(resto for _, _, resto in achadas)))
+    if faltam := sorted(nome for sha, (_, nome) in specs.items() if sha not in rodadas):
+        return f"sem a rodada da spec no head (spec=<sha256> de {caminho_impresso(', '.join(faltam))[:120]})"
+    return None
+
+
+def motivo_do_pronto(linhas):
+    """E14.728: o pronto rodou testes (`Ran <n> tests` ou `<n> passed`) e nenhuma linha diz que a suíte não rodou."""
+    if any(re.search(SUITE_NAO_RODOU, linha) for linha in linhas):
+        return "a suíte não rodou (o log diz que não roda)"
+    if not any(re.search(TESTES_RODADOS, linha) for linha in linhas):
+        return "nenhum teste rodado no log (`Ran <n> tests` ou `<n> passed`)"
     return None
 
 
@@ -4382,6 +4436,7 @@ CABECALHO_ACHADOS = re.compile(r"^##\s+Achados\s*$")
 SONDA = re.compile(r"^- (S\d+) · (.+?) · espera: (.+?) · obtido: (.+?)\s*$")  # PAR-P1: a sonda que provou o bloqueante
 CABECALHO_SONDAS = re.compile(r"^##\s+Sondas\s*$")
 SONDA_NO_ENTREGAR = re.compile(r"^- \(sonda (review|qa|revisao-seguranca|revisao-devops) ([0-9a-f]{7}) (S\d+)\) grave no corpus da branch: (.+?) · espera: ")  # C-6
+ACHADO_NO_ENTREGAR = r"^- \((review|qa|revisao-seguranca|revisao-devops) ([0-9a-f]{7}) (A\d+)\) (.+?)\s*$"  # BRIEF-ACHADO-ESCRITA-FALSA; compilado só na chamada (o corpus dos hooks carrega o módulo)
 MINIMO_DA_SONDA = 8  # C-3: entrada mais curta casa em qualquer lugar; nunca dá ok sozinha
 TETO_DO_ACHADO = 300
 SECOES_COPIADAS = ("Objetivo", "Relatório")  # byte a byte do brief anterior; o Fora do escopo e as decisões saem do pedido (0.43.1, C2)
@@ -4886,12 +4941,22 @@ def inicio_da_volta(raiz, base, inicio, head):
     return saida.split("\n")[0].strip() if cod == 0 and saida else inicio
 
 
-def voltas_da_branch(pasta, branch, anterior, proprio=None):
-    """G1.1: (voltas do item, sucessores do anterior) pelos briefs de `pasta` com `Volta-de:`: as voltas contam os da mesma `Branch:`
-    (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido) fica fora."""
+def selado(selos, arquivo, conteudo):
+    """BRIEF-VOLTA-CONTA-SEM-SELO: o brief tem a linha `brief selado` no Histórico (`selos`, de `selos_do_pedido`) com o sha256 dele."""
+    return (Path(arquivo).name, hashlib.sha256(conteudo).hexdigest()) in {(Path(rel).name, sha) for rel, sha in selos}
+
+
+def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
+    """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
+    `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
+    fica fora, e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta). Conta o nome entre os selos, bata o
+    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior."""
     voltas = sucessores = 0
-    for arq in sorted(Path(pasta).glob("*.md")):  # só o começo: `Volta-de:` e `Branch:` moram no cabeçalho (milhares de briefs)
-        with open(arq, "rb") if arq.is_file() and arq.resolve() != proprio else io.BytesIO() as f:
+    nomes = {Path(rel).name for rel, _ in selos}
+    for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
+        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
+            continue
+        with open(arq, "rb") as f:
             texto = f.read(4096).decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
@@ -4931,7 +4996,11 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # G1.1: a do anterior, nunca o --branch
     if motivo := branch_do_anterior_diferente(do_item, branch):  # G1.1 (segurança A2, S7 e S8)
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} {motivo}"]
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo)
+    selos = selos_do_pedido(pedido_txt)
+    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não serve de anterior
+        return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} não é brief selado do pedido (sem a linha `brief selado` com o "
+                         "sha256 dele no Histórico); Corrigir: gere a partir do último brief selado da branch"]
+    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
     if sucessores:  # G1.1: a volta sai do último brief do item
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} já tem volta; Corrigir: gere a partir do último brief da branch"]
     n = max(numero_da_volta(blocos_literais(anterior)), voltas) + 1
@@ -5064,7 +5133,22 @@ def sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, arquivos):
     if not sha_ref:
         return set()
     pareceres, _, erro = pareceres_da_ref(raiz, texto, pedido_txt, pedido_id, ref, sha_ref, arquivos)
-    return set() if erro else sondas_do_pedido(pareceres, pedido_id)
+    return set() if erro else sondas_do_pedido(pareceres, pedido_id) | achados_do_pedido(pareceres, pedido_id) | esperas_do_pedido(pareceres, pedido_id)
+
+
+def esperas_do_pedido(pareceres, pedido_id):
+    """SELO-SHA-SONDA: (tipo, id, entrada, espera) das sondas deste pedido e sem problema, a linha inteira que o gerar copia; só a
+    citação a lê (as outras checagens leem as triplas)."""
+    return {(p["tipo"], s["id"], s["entrada"], s["espera"]) for p in pareceres if p["campos"].get("pedido") == pedido_id and not p["problemas"]
+            for s in p["sondas"]}
+
+
+def achados_do_pedido(pareceres, pedido_id):
+    """BRIEF-ACHADO-ESCRITA-FALSA: (tipo, id, texto) de cada achado dos pareceres deste pedido e sem problema, como a linha
+    `- (<tipo> <sha7> A<n>) <texto> [<arquivo>:<linha>]` que o `brief gerar --volta` copia (o sha é o `commit` do parecer, de
+    `marca_do_achado`, e não entra na comparação); o de outro pedido não entra."""
+    return {(p["tipo"], a["id"], texto_do_achado(a))
+            for p in pareceres if p["campos"].get("pedido") == pedido_id and not p["problemas"] for a in p["achados"]}
 
 
 def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=None, proprio=None):
@@ -5083,7 +5167,10 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
         return [(f"volta: anterior ilegível {nome_seguro(m.group(1))}", True)]
     if hashlib.sha256(conteudo).hexdigest() != m.group(2):
         return [("volta: anterior diferente (sha256)", True)]
-    saida = []
+    saida, selos = [], selos_do_pedido(pedido_txt)
+    if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o anterior nunca selado não serve, como no gerar
+        saida.append((f"volta: o anterior {nome_seguro(m.group(1))} não é brief selado do pedido (sem a linha `brief selado` com o "
+                      "sha256 dele no Histórico); Corrigir: aponte o Volta-de: para o último brief selado da branch", True))
     novos, antigos = blocos_literais(texto), blocos_literais(anterior)
     for nome in SECOES_COPIADAS:  # 0.43.1: o Fora do escopo sai do pedido (a conferência do corte o cobra), não do anterior
         if bloco_sem_final(novos.get(nome, [])) != bloco_sem_final(antigos.get(nome, [])):
@@ -5094,7 +5181,7 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
     if motivo := branch_do_anterior_diferente(do_item, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))):
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} {motivo}", True))
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio)
+    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
     if sucessores:
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} já tem volta; Corrigir: gere a partir do último brief da branch", True))
     real = max(n, n_anterior + 1, voltas + 1)  # R-QA: a contagem do item, mesmo com a numeração contornada
@@ -9283,10 +9370,38 @@ def sem_entrada_de_sonda(linha, sondas):
     return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in sondas else linha
 
 
+def sem_texto_de_achado(linha, conferidos):
+    """BRIEF-ACHADO-ESCRITA-FALSA: a linha de achado cuja (tipo, id, texto) está em `conferidos` (relidos do parecer deste pedido
+    na --ref) sem o texto (o caminho citado nele é a superfície do achado, não arquivo a gravar); a marca segue. Outra linha, intacta.
+    SELO-ESCRITA-RECOMENDADO: o texto seguido da decisão do recomendado (` · entra ...`) também sai; a decisão segue conferida."""
+    m = re.match(ACHADO_NO_ENTREGAR, linha)
+    texto, _, decisao = m.group(4).rpartition(" · ") if m else ("", "", "")
+    if texto and (m.group(1), m.group(3), texto) in conferidos:
+        return f"{linha[:m.start(4)]} · {decisao}"
+    return linha[:m.start(4)] + linha[m.end(4):] if m and (m.group(1), m.group(3), m.group(4)) in conferidos else linha
+
+
+def sem_citacao_conferida(linha, conferidos):
+    """SELO-SHA-SONDA: a linha de sonda com entrada e espera iguais às do parecer (`esperas_do_pedido`) fica só com a marca, e a de
+    achado sem o texto (`sem_texto_de_achado`): o sha citado ali é do parecer, não a conferir; a marca segue conferida."""
+    m = SONDA_NO_ENTREGAR.match(linha)
+    if m and (m.group(1), m.group(3), m.group(4), linha[m.end():].rstrip("\n")) in conferidos:
+        return linha[:m.start(4)]
+    return sem_texto_de_achado(linha, conferidos)
+
+
+def linhas_citadas(etapas):
+    """BRIEF-SONDA-ESCRITA-FALSA (v048 E14.726): as linhas que o `brief gerar` escreve no Entregar só citando: a etapa do pedido
+    com o mesmo texto (`- "<texto>" (<id>)`) e a K-252. Só a cópia fiel sai da escrita, nunca uma linha pelo formato."""
+    return {LINHA_DO_GITHOOKS} | {f'- "{sem_controle(texto)}" ({id_})' for id_, (_, texto) in etapas.items()}
+
+
 def caminhos_do_entregar(secoes, sondas=frozenset()):
     """VV-3: cada palavra com `/` dentro de crases no `## Entregar` e cada item da linha `- arquivos:` (0.43.1), na ordem e sem
-    repetir. Fora a entrada das linhas de sonda em `sondas` (`sondas_conferidas`, brief de volta conferido contra a --ref)."""
-    entregar = secoes.get("Entregar", [])
+    repetir. Fora o texto citado conferido em `sondas`: a linha inteira igual a uma de `linhas_citadas`, a entrada das linhas de
+    sonda e o texto das de achado relidos do parecer (`sondas_conferidas`, brief de volta conferido contra a --ref)."""
+    secoes = {"Entregar": [linha for linha in secoes.get("Entregar", []) if linha.rstrip("\n") not in sondas]}  # E14.726: a cópia fiel
+    entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get("Entregar", [])]
     texto = "\n".join(sem_entrada_de_sonda(linha, sondas) for linha in entregar)
     crases = [p for t in re.findall(r"`([^`\n]+)`", texto) for p in t.split() if "/" in p]
     declarados = [item_do_entregar(t) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha)) for t in re.split(r"[,\s]+", m.group(1))]
@@ -9361,6 +9476,7 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
         saida.append(("forma: ok", False))
     saida += conferir_corte(secoes, pedido, destino, grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)))
     saida += conferir_pedido_contraditorio(secoes, pedido)
+    sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
         saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
     if cobradas is not None:
@@ -9439,7 +9555,7 @@ def linhas_da_fonte(raiz, fonte):
     return None, "fora da raiz, ausente ou grande demais"
 
 
-def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=None):
+def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=None, sondas=frozenset()):
     """P3: (a) todo `(E<n>[.<m>])` do Entregar e do Fora do escopo existe no pedido; (b) trecho entre aspas com fonte explícita,
     `"<trecho>" (<arquivo>:<n>[-<m>])` ou `"<trecho>" (R-<ID>)`, existe literalmente nela (espaços normalizados, reticências cortam);
     (c) `tipo:` e `--etapa` do vocabulário fechado. Offline, só leitura. Lista de (linha, reprova)."""
@@ -9470,7 +9586,7 @@ def conferir_citacoes(raiz, texto, secoes, pedido, copias=frozenset(), proprio=N
                 parecido = difflib.get_close_matches(valor, sorted(valores), n=1, cutoff=0.5)
                 dica = f" (use {parecido[0]})" if parecido else ""
                 saida.append((f"vocabulário: {nome} \"{sem_controle(valor)[:40]}\" não existe{dica}", True))
-    return saida + citacoes_da_p2(raiz, texto, secoes, copias, proprio)
+    return saida + citacoes_da_p2(raiz, texto, secoes, copias, proprio, sondas)
 
 
 CAMINHO_NO_PQ = re.compile(r"(?<![\w./~$-])([\w.-]+(?:/[\w.@+-]+)+)(?![\w.@+/-]*[*?\[{])")  # com curinga não é cobrado
@@ -9588,11 +9704,12 @@ def pqs_sem_definicao(secoes):
     return [(f"citação: PQ-{n} citado fora do Pronto quando não existe nele", True) for n in sorted(citados - definidos, key=int)]
 
 
-def citacoes_da_p2(raiz, texto, secoes, copias=frozenset(), proprio=None):
+def citacoes_da_p2(raiz, texto, secoes, copias=frozenset(), proprio=None, sondas=frozenset()):
     """ACELERA-P2: sha, registro, caminho do `Ler` e `PQ-n` citados no brief existem; offline, só leitura do disco e do git. O sha
-    é lido em todo o corpo, o `Pronto quando` e as linhas de decisão do dono também; o registro, fora do `Pronto quando`."""
+    é lido em todo o corpo, o `Pronto quando` e as linhas de decisão do dono também; o registro, fora do `Pronto quando`. O sha
+    citado na sonda ou no achado copiado de parecer conferido (`sondas`) não é lido (SELO-SHA-SONDA)."""
     corpo = [l for nome, linhas in secoes.items() if nome != "Pronto quando" for l in linhas]
-    return (shas_fora_da_base(raiz, texto, [l for linhas in secoes.values() for l in linhas], copias)
+    return (shas_fora_da_base(raiz, texto, [sem_citacao_conferida(l, sondas) for linhas in secoes.values() for l in linhas], copias)
             + registros_ausentes(raiz, corpo, proprio) + caminhos_ausentes_do_ler(raiz, texto, secoes.get("Ler", []), proprio) + pqs_sem_definicao(secoes))
 
 
@@ -9643,8 +9760,9 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief, pedido_id)
+    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()
     linhas = conferir_brief(texto, pedido_txt, destino, brief.name, pedido_id, conteudo, caminho if destino else None, bytes_anterior, cobradas,
-                            raiz=raiz, sondas=sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set())
+                            raiz=raiz, sondas=sondas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))
@@ -9653,9 +9771,9 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += aviso_de_review_proprio(raiz, texto, ler_pedido_brief(pedido_txt))
     linhas += linha_do_comando_pr(texto)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
-    linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id)
+    linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
-    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
+    linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres
         linhas += conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, pareceres, cobradas, Path(brief).resolve())
     elif numero_da_volta(blocos_literais(texto)):  # G1.1: a volta sem `Volta-de:` fugiria da contagem
@@ -9683,19 +9801,21 @@ def nome_de_worktree_da_branch(nome, curto):
     return any(p == b or (len(p) >= 3 and b.startswith(p)) for p in re.split(r"[-_.]", nome) if p for b in da_branch)
 
 
-def travas_dos_evals(texto, secoes, pedido_id):
+def travas_dos_evals(texto, secoes, pedido_id, sondas=frozenset()):
     """0.43.3 (time-aprende): erros de forma do catálogo que voltaram depois da prevenção em texto, cada um com o caso em
     tests/evals/test_regressao_forma.py. Reprovam: `Branch:` com o prefixo duplicado (EJ 1/100); worktree em
     `~/.forge-contrib/wt/` de outra branch (EJ 34); `commit:` do parecer tirado de `rev-parse HEAD` (EJ 84); recomendado
     condicional no Entregar ("só se couber"), sem decisão (EJ 89); pasta em /tmp no Entregar sem o id do pedido no nome, comum
     aos agentes em paralelo (EJ 88); e, no `Pronto quando`, pasta em /tmp que o resto do brief não cria (EJ 96) ou arquivo solto
-    em /tmp sem o id do pedido no nome, que outro agente sobrescreve (EJ 101). Modelo do `mktemp` (`XXXXXX`) é sempre único."""
+    em /tmp sem o id do pedido no nome, que outro agente sobrescreve (EJ 101). Modelo do `mktemp` (`XXXXXX`) é sempre único.
+    SELO-EJ34-SONDA-FALSO-POSITIVO: o EJ 34 não lê a entrada da sonda nem o texto do achado em `sondas` (copiados de parecer
+    conferido do pedido na --ref, como na escrita): o caminho citado ali é exemplo do parecer, não worktree a usar."""
     saida = []
     branch = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))
     if branch and len(partes := branch.split("/")) > 2 and partes[0] == partes[1]:
         saida.append((f"branch: prefixo duplicado em {nome_seguro(sem_controle(branch))} (EJ 1/100)", True))
     curto = branch.split("/", 1)[1] if branch and "/" in branch else None
-    corpo = [l for nome, linhas in secoes.items() for l in linhas if not NAO_TOCAR.search(l)]
+    corpo = [sem_entrada_de_sonda(sem_texto_de_achado(l, sondas), sondas) for linhas in secoes.values() for l in linhas if not NAO_TOCAR.search(l)]
     citadas = [curto] + BRANCH_CITADA_NO_BRIEF.findall(texto) if curto else []  # revisão de várias branches cita cada worktree
     for nome in dict.fromkeys(m.group(1).strip(".") for l in corpo for m in WORKTREE_CITADA.finditer(l)):
         if citadas and nome and not any(nome_de_worktree_da_branch(nome, b) for b in citadas):
@@ -10894,13 +11014,13 @@ def brief_selado_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa):
     return next(briefs_selados_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa), None)
 
 
-def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief):
+def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None):
     """E23.17 (b): o escopo declarado da etapa codigo numa branch com volta: o do brief mais recente unido ao de cada brief selado anterior
     de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. ([arquivos], função)."""
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     anteriores = [(a, t) for a, t, s in briefs_selados_da_entrega(raiz, caminho, texto, branch, "codigo")
                   if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)]
-    declarados = [escopo_declarado(t, branch) for t in [brief] + [t for _, t in anteriores]]
+    declarados = [escopo_declarado(t, branch, raiz, head) for t in [brief] + [t for _, t in anteriores]]
     return [a for a, _ in anteriores], lambda nome: next((r for d in declarados if (r := d(nome))), None)
 
 
@@ -10910,10 +11030,10 @@ def item_do_entregar(t):
     return re.sub(r"[`'\".;]+$", "", t.lstrip("`'\""))
 
 
-def escopo_declarado(texto, branch):
+def escopo_declarado(texto, branch, raiz=None, head=None):
     """P2 (0.43.1): função nome -> rótulo (ou None) do escopo que o brief selado declara: os itens da linha `- arquivos:` do Entregar
     (caminho exato, `pasta/` ou glob); sem ela, os caminhos citados no Entregar. Sempre valem os módulos `tests.test_x` dos PQ (o teste
-    que prova) e o fragmento `changelog.d/<slug da branch>.md`."""
+    que prova) e o fragmento `changelog.d/<slug da branch>.md`. Com `raiz` e `head`, também os realinhados (`realinhado_do_declarado`)."""
     secoes = secoes_por(texto, CABECALHO_BRIEF)
     entregar = secoes.get("Entregar", [])
     linhas = [m.group(1) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha))]
@@ -10931,8 +11051,72 @@ def escopo_declarado(texto, branch):
             if nome == item or (item.endswith("/") and nome.startswith(item)) \
                     or (any(c in item for c in "*?[") and fnmatch.fnmatchcase(nome, item)):
                 return item
-        return None
+        return realinhado_do_declarado(raiz, head, slug, itens, nome)
     return casa
+
+
+SPEC_N = r"(tests/mutantes/[\w.-]+)-\d+\.json"  # em texto: compilados no uso, sem custo na carga do módulo pelos hooks
+CASO_DE_HOOK = r"tests/hooks/([\w.-]+)/[^/]+\.json"
+
+
+def realinhado_do_declarado(raiz, head, slug, itens, nome):
+    """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): o rótulo do arquivo que o declarado cobre sem citá-lo, ou None: a spec `<slug>-N.json` da
+    regra dos 8 mutantes com `<slug>.json` declarado; na branch de marca (`slug` `marca-<versão>`) com o `CHANGELOG.md` declarado, o fragmento `changelog.d/*.md`
+    ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta."""
+    if (m := re.fullmatch(SPEC_N, nome)) and f"{m.group(1)}.json" in itens:
+        return f"{m.group(1)}.json (spec -N)"
+    if raiz is None or head is None:
+        return None
+    if slug.startswith("marca-") and "CHANGELOG.md" in itens and re.fullmatch(r"changelog\.d/[^/]+\.md", nome):
+        cod, saida = git(raiz, "ls-tree", head, "--", nome)
+        return "CHANGELOG.md (fragmento apagado pela marca)" if cod == 0 and not saida else None
+    if m := re.fullmatch(CASO_DE_HOOK, nome):
+        for teste in (t for t in itens if re.fullmatch(r"tests/test_\w+\.py", t)):
+            cod, fonte = git(raiz, "show", f"{head}:{teste}")
+            if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):
+                return f"{teste} (caso do teste declarado)"
+    return None
+
+
+def le_a_pasta_de_casos(fonte, pasta):
+    """O teste `fonte` lê `tests/hooks/<pasta>/` numa expressão de caminho da árvore sintática (A1 da segurança, PR 1032; comentário,
+    docstring e string de dado não contam): a âncora (`Path(__file__)` com um só `.parent` / `"hooks"`, `X / "tests" / "hooks"`,
+    `X / "tests/hooks"` ou o nome atribuído a uma delas) seguida de `/ "<pasta>…"` ou `.glob("<pasta>/…")` (todas: `.glob("*/*.json")`),
+    ou `X / "tests/hooks/<pasta>/…"`. Fonte que não compila não lê."""
+    try:
+        arvore = ast.parse(fonte)
+    except (SyntaxError, ValueError):
+        return False
+    texto = lambda n: n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None  # noqa: E731
+    barra = lambda n: isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)  # noqa: E731
+
+    def do_arquivo(n):  # Path(__file__) ou Path(__file__).resolve()
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "resolve":
+            n = n.func.value
+        return isinstance(n, ast.Call) and [getattr(a, "id", None) for a in n.args] == ["__file__"]
+
+    nomes = set()
+
+    def ancora(n):
+        if isinstance(n, ast.Name):
+            return n.id in nomes
+        if not barra(n):
+            return False
+        if texto(n.right) in ("tests/hooks", "tests/hooks/"):
+            return True
+        return texto(n.right) == "hooks" and ((isinstance(n.left, ast.Attribute) and n.left.attr == "parent" and do_arquivo(n.left.value))
+                                             or (barra(n.left) and texto(n.left.right) == "tests"))
+    for _ in range(3):  # o nome atribuído a outro nome-âncora
+        nomes |= {n.targets[0].id for n in ast.walk(arvore) if isinstance(n, ast.Assign) and len(n.targets) == 1
+                  and isinstance(n.targets[0], ast.Name) and ancora(n.value)}
+    da_pasta = lambda s: s is not None and (s == pasta or s.startswith(f"{pasta}/"))  # noqa: E731
+    for n in ast.walk(arvore):
+        if barra(n) and ((ancora(n.left) and da_pasta(texto(n.right))) or (texto(n.right) or "").startswith(f"tests/hooks/{pasta}/")):
+            return True
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("glob", "rglob") and ancora(n.func.value) \
+                and n.args and (texto(n.args[0]) == "*/*.json" or da_pasta(texto(n.args[0]))):
+            return True
+    return False
 
 
 def prova_do_arquivo(raiz, head, comando):
@@ -11197,9 +11381,9 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     valido = desde_valido(raiz, texto, head, base_sha, base_ref)[0]
     valido = desde_do_parecer_aprovado(raiz, caminho, texto, branch, head, base_sha, base_ref, valido) or valido  # E16.1
     desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)
-    declarado = escopo_declarado(brief, branch)
+    declarado = escopo_declarado(brief, branch, raiz, head)
     if etapa == "codigo":  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
-        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief)
+        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head)
         for anterior in anteriores:
             print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
     rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras)
@@ -11789,8 +11973,8 @@ def main():
     en.add_argument("--etapa", required=True, choices=ETAPAS_DE_CODIGO + ETAPAS_DE_BRANCH_INTEIRA + (ATO_GITHUB,),
                     help="etapa conferida; `--desde` vale em todas as etapas (C1)")
     en.add_argument("--brief", action="append", default=[], help="entregas paralelas conferidas juntas: um brief (em docs/briefs/) por entrega, de mesma Branch, Base, Base-sha e pedido; repita a opção; sem ela, a saída é a de sempre")
-    en.add_argument("--mutantes", help="forma antiga, etapa codigo com código: o log da mutação da stack (`head=<sha40>` na 1.ª linha, `rc=0` na última; META85)")
-    en.add_argument("--pronto", help="forma antiga, etapa codigo com código: o log do comando de pronto, na mesma forma do --mutantes (META85)")
+    en.add_argument("--mutantes", help="forma antiga, etapa codigo com código: o log da mutação da stack (`head=<sha40>` na 1.ª linha, `rc=0` na última; META85); com spec em tests/mutantes/ no diff, a linha `forge-mutante: pedido= rev=` dela e do head (E14.728)")
+    en.add_argument("--pronto", help="forma antiga, etapa codigo com código: o log do comando de pronto, na mesma forma do --mutantes (META85), com testes rodados (`Ran <n> tests` ou `<n> passed`, E14.728)")
     en.add_argument("--desde", help="sha40 da última entrega conferida (linha `conferida <sha40>` do Histórico do pedido); o escopo passa a ser só o que veio depois")
     tr = sub.add_parser("transcricao", help="anonimiza e verifica sessões gravadas (ADR 0007)")
     tsub = tr.add_subparsers(dest="acao", required=True)

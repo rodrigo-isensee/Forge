@@ -467,7 +467,10 @@
       "vira só sugestão anonimizada, guardada com",
       "vira issue só depois que o dono confirma",
       "Quem implementa é sempre a sessão do Forge",
-      "O rótulo `afrouxa-regra` é só do dono do Forge",
+      "O rótulo `afrouxa-regra` na `main` é só do dono do Forge",
+      "e o PR da `main` lista toda regra afrouxada",
+      "o time o aplica e renova com as três revisões aprovadas no head",
+      "só depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA",
       "só cria ou renomeia um rótulo com esse nome",
       "aplicar ou delegar esse rótulo a um agente é \\*\\*proibido\\*\\*",
       "barra branch, commit, envio e PR no Forge vindos de sessão de projeto",
@@ -759,7 +762,8 @@
       "hook `agentes` recusa a delegação sem selo",
       "docs/briefs/",
       "\\*\\*por referência\\*\\*",
-      "até 10\\.000 caracteres"
+      "até 10\\.000 caracteres",
+      "Trecho do parecer que o selo barra vai \\*\\*pelo lugar\\*\\*; as três revisões conferem"
     ],
     "docs/regras/R-CONFORMIDADE.md": [
       "\\*\\*Nenhum agente desliga, enfraquece ou dribla um controle\\*\\*",
@@ -772,7 +776,14 @@
       "o Jarvis a escreve direto, sem brief e sem agente, preenchendo o modelo `\\.github/pull_request_template\\.md`",
       "Abrir e mesclar o PR seguem com o `tech-lead`",
       "o Jarvis só o aplica de novo com decisão do dono registrada que cite o head novo do PR \\(sha\\)",
-      "sem ela, não renova e pergunta ao dono"
+      "sem ela, não renova e pergunta ao dono",
+      "e na `develop` e na `homolog` até o merge do cartão ROTULO-PELO-TIME-FERRAMENTA, o Jarvis só o aplica de novo",
+      "só vale depois do merge do cartão ROTULO-PELO-TIME-FERRAMENTA na `develop`",
+      "a catraca do PR da `main` não herda o rótulo do time",
+      "na primeira aplicação e em cada renovação, o time só aplica o rótulo com review, QA e segurança aprovados no head atual",
+      "com `commit:` igual ao head, mesmo quando a classe do PR não pede segurança",
+      "`forge-check pr <pedido>` aprovado nesse head, com a saída registrada no Histórico do pedido antes de aplicar",
+      "sem isso, não aplica nem renova"
     ],
     "skills/briefs-e-conferencia/autor-ate-o-merge.md": [
       "\\*\\*O autor fica com o item até o merge:\\*\\*",
@@ -782,6 +793,8 @@
       "\\*\\*Agente novo apenas se o autor travou:\\*\\*",
       "\\*\\*Uma volta por rodada:\\*\\* os bloqueantes dos três portões \\(review, segurança e QA\\) no mesmo head viram um brief único",
       "pare o agente novo e retome o autor por `SendMessage`, salvo se ele travou",
+      "a ordem cita o trecho pelo lugar no parecer \\(arquivo, `commit:` e `S<n>` ou `A<n>`\\), sem reescrever o texto do revisor",
+      "as três revisões \\(review, QA e segurança\\) conferem na revalidação que a volta cumpre o trecho citado",
       "`forge-check brief gerar --pedido <p> --volta <brief anterior> --ref <branch> --parecer <arquivo>\\.\\.\\.`",
       "Recomendação não entra",
       "salvo a de segurança, que entra por `--incluir <parecer>:A<n>` e é corrigida antes do merge"

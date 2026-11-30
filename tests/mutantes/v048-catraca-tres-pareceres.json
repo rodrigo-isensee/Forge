@@ -1,0 +1,94 @@
+{
+  "pedido": "v048-catraca-tres-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.727: toda base fora da promoção exige os três pareceres",
+      "arquivo": "tests/catraca.py",
+      "de": "    exige_tres = base_ref not in BASES_DE_PROMOCAO  # E14.727",
+      "para": "    exige_tres = False  # E14.727",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.727: fora da promoção todo arquivo do diff conta, não só os SENSIVEIS",
+      "arquivo": "tests/catraca.py",
+      "de": "if exige_tres or a.startswith(SENSIVEIS)]",
+      "para": "if a.startswith(SENSIVEIS)]",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra",
+        "tests.test_catraca.EsperaNaoEVermelho.test_sem_parecer_e_sem_arquivo_sensivel_sai_3_na_develop"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.727: fora da promoção o cmd_pr exige os três, além da classe",
+      "arquivo": "tests/catraca.py",
+      "de": "exigir_os_tres(forge_check()) if exige_tres else",
+      "para": "exigir_os_tres(forge_check()) if False else",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.727: os três tipos entram nos exigidos",
+      "arquivo": "tests/catraca.py",
+      "de": "if t in {*tipos, *TRES_PARECERES}]",
+      "para": "if t in {*tipos}]",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.727: o de segurança sem gatilho tem o motivo da develop (o cmd_pr lê gatilhos[0])",
+      "arquivo": "tests/catraca.py",
+      "de": "gatilhos or [GATILHO_DA_DEVELOP]",
+      "para": "gatilhos",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_seguranca_ausente_sem_gatilho_diz_o_motivo_da_develop"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.727: o QA do cmd_pr só sai na main",
+      "arquivo": "tests/catraca.py",
+      "de": "        if base_ref == \"main\":",
+      "para": "        if base_ref != \"homolog\":",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_toca_hooks_sem_qa_barra_na_develop_e_na_homolog"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.727: a linha fora da promoção diz os três pareceres exigidos",
+      "arquivo": "tests/catraca.py",
+      "de": "\"review, QA e segurança\" if exige_tres else",
+      "para": "\"review, QA e segurança\" if False else",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.727: a linha fora da promoção diz o motivo da decisão do dono",
+      "arquivo": "tests/catraca.py",
+      "de": "aprovados no head (E14.727)\" if exige_tres",
+      "para": "aprovados no head (E14.727)\" if False",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "a.startswith(SENSIVEIS)",
+      "motivo": "a condição da base segue inteira como operando da nova (`exige_tres or a.startswith(SENSIVEIS)`), provada pelo M2 e pelos testes na base de promoção (EsperaNaoEVermelho, base main)"
+    }
+  ]
+}

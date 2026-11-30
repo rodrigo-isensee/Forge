@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-reinicio-sem-envio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "REINICIO-SEM-ENVIO: a abertura sem sessão aberta confere o trabalho não enviado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  if ! sessao_aberta; then recusar_se_nao_enviado; fi\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_abrir_com_trabalho_nao_enviado_no_clone_da_branch"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "REINICIO-SEM-ENVIO: pasta que sumiu (worktree prunable) não conta",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    [ -d \"$d\" ] || continue\n",
+      "para": "    [ -n \"$d\" ] || continue\n",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_worktree_que_sumiu_nao_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "REINICIO-SEM-ENVIO: um commit fora do remoto já recusa",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "[ \"$fora\" -gt 0 ]; then",
+      "para": "[ \"$fora\" -gt 1 ]; then",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "REINICIO-SEM-ENVIO: mudança rastreada recusa",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "    if [ -n \"$sujo\" ]; then",
+      "para": "    if [ -n \"\" ]; then",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_so_com_commit_fora_ou_so_com_sujeira_no_forge"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "REINICIO-SEM-ENVIO: achou trabalho não enviado, sai 1 sem abrir",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "  if [ \"$achou\" = 1 ]; then",
+      "para": "  if [ \"$achou\" = 2 ]; then",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_recusa_abrir_com_trabalho_nao_enviado_no_clone_da_branch"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "REINICIO-SEM-ENVIO: só registros com menos de 24 h entram",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "and agora - a[\"desde\"] < 86400 for b",
+      "para": "and agora - a[\"desde\"] < 10**12 for b",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_abre_quando_o_registro_passou_de_24_h"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "REINICIO-SEM-ENVIO: só a worktree de branch registrada entra",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "elif linha.startswith(\"branch refs/heads/\") and linha[18:] in branches:",
+      "para": "elif linha.startswith(\"branch refs/heads/\"):",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_worktree_da_branch_registrada_conta_e_a_de_outra_nao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "REINICIO-SEM-ENVIO: o clone entra só se está na branch registrada",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "\"symbolic-ref\", \"--short\", \"HEAD\").strip() == b:",
+      "para": "\"symbolic-ref\", \"--short\", \"HEAD\").strip() != \"\":",
+      "testes": [
+        "tests.test_forge.JarvisForgeVigente.test_abre_quando_o_clone_esta_em_outra_branch"
+      ]
+    }
+  ]
+}

@@ -219,6 +219,9 @@ Sim, por ordem do dono: o rótulo `afrouxa-regra` no Forge deixa de esperar o do
 ### Critério de reversão da emenda
 Um PR da `main` mesclado com regra afrouxada fora da lista de R3, ou uma concessão `rotulo-pelo-time` ativa fora do repositório do Forge: R1 sai e o rótulo volta ao dono. O dono retira a qualquer hora com `R-<Id>`.
 
+### Atualização de 29/11 (decisão do dono, opção A)
+A decisão do dono de 29/11 restringe R1 e não muda a parte da `main`. Na `develop` e na `homolog`, o time aplica e renova o rótulo só com review, QA e segurança aprovados no head atual (`R-CONTRIB` em `docs/regras/R-LIMITES.md`; detalhe em `skills/briefs-e-conferencia/conferencia-da-entrega.md`). Na `main`, o rótulo segue só do dono e o PR da `main` lista toda regra afrouxada. O efeito de R1 passa a esperar o merge do cartão ROTULO-PELO-TIME-FERRAMENTA na `develop`, que traz R3 e a conferência pela ferramenta: o hook `conformidade` lê a base, o head e os pareceres do head antes de aplicar o rótulo, e a catraca do PR da `main` não herda o rótulo do time e confere a lista. Até esse merge, o rótulo segue com o dono, item a item. A concessão `rotulo-pelo-time` sozinha não basta.
+
 ### Leituras (emenda ROTULO-PELO-TIME)
 | Data | Medida | Veredito (manter, ajustar, reverter) |
 |---|---|---|

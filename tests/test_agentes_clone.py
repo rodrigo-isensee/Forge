@@ -209,19 +209,18 @@ class EstadoDoCloneInerte(ClonePronto):
     def pesado(self, onde, agente, uso, evento="PreToolUse"):
         entrada = {"hook_event_name": evento, "session_id": "s", "cwd": str(onde), "tool_name": "Bash", "agent_id": agente,
                    "tool_use_id": uso, "tool_input": {"command": self.SUITE}}
-        return rodar_hook("pesado", entrada, onde, self.proc(4), {"FORGE_PESADO_ESPERA_S": "0"})  # 0.44.2: sem espera na fila, recusa na hora
+        return rodar_hook("pesado", entrada, onde, self.proc(4), {"FORGE_PESADO_ESPERA_S": "0"})  # sem espera na fila: segue na hora sem a vez (E14.588)
 
-    def test_suite_de_outro_agente_no_clone_e_na_worktree_bloqueia(self):
+    def test_suite_de_outro_agente_no_clone_e_na_worktree_bloqueia(self):  # E14.588: hoje espera e segue sem a vez
         self.assertEqual(self.pesado(self.clone, "a1", "u1").returncode, 0)
         self.assertTrue((self.comum / "pesado.json").is_file(), "o estado do pesado vai para o diretório comum")
         self.assertEqual(stat.S_IMODE(self.comum.stat().st_mode), 0o700)
         self.assertEqual((self.comum / ".gitignore").read_text(encoding="utf-8"), "*\n")
         r = self.pesado(self.wt, "a2", "u2")
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("R-TETO", r.stderr)
-        recusas = (self.comum / "recusas.log").read_text(encoding="utf-8").splitlines()  # RN-6 (0.43.3): a recusa do pesado também
-        self.assertEqual(len(recusas), 1, recusas)
-        self.assertRegex(recusas[0], r" pesado R-TETO mem_gb=- nproc=- ativos=- motivo=pesado$")
+        self.assertEqual(r.returncode, 0, r.stderr)  # E14.588 (dono, opção 1b): espera e segue, nunca recusa
+        self.assertIn("R-TETO: aviso: segue sem a vez", r.stderr)
+        self.assertFalse((self.comum / "recusas.log").exists(), "sem recusa, nada no recusas.log")
+        self.assertIn('"u1"', (self.comum / "pesado.json").read_text(encoding="utf-8"), "a vez fica com quem a tinha")
         self.assertEqual(self.pesado(self.clone, "a1", "u1", "PostToolUse").returncode, 0)
         self.assertEqual(self.pesado(self.wt, "a2", "u3").returncode, 0)
         self.assertTrue((self.clone / ".forge").is_file(), "`.forge` do clone continua sendo o arquivo")

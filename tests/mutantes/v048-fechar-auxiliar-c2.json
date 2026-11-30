@@ -1,0 +1,48 @@
+{
+  "pedido": "v048-fechar-auxiliar-c2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-RODA-A-COPIA-CONFERIDA: bytes do auxiliar com blob diferente do da develop conferida não rodam",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if esperado and blob != esperado:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliarConferido.test_catraca_diferente_da_develop_nao_roda",
+        "tests.test_forge_fechar.AuxiliarConferido.test_promover_diferente_da_develop_para_o_1c",
+        "tests.test_forge_fechar.LimparComCopiaConferida.test_forge_copia_diferente_da_develop_nao_apaga"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-RODA-A-COPIA-CONFERIDA: sem develop conferida (FORGE_FECHAR_COPIA_LIVRE dos testes) não há esperado",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -n \"$develop_conferida\" ] || return 0",
+      "para": "  [ -n \"$develop_conferida\" ] || true",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliaresPeloLink.test_catraca_sai_da_arvore_real"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-RODA-A-COPIA-CONFERIDA: caminho ausente na develop conferida recusa (não vira conferência dispensada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "$1\" 2>/dev/null || echo ausente",
+      "para": "$1\" 2>/dev/null || echo",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliarConferido.test_catraca_ausente_na_develop_nao_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-RODA-A-COPIA-CONFERIDA: só o promover falso dos testes (FORGE_PROMOVER) dispensa a conferência do promover-homolog",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$promover_teste\" ] || blob_promover=",
+      "para": "[ -n \"x\" ] || blob_promover=",
+      "testes": [
+        "tests.test_forge_fechar.AuxiliarConferido.test_promover_diferente_da_develop_para_o_1c"
+      ]
+    }
+  ]
+}

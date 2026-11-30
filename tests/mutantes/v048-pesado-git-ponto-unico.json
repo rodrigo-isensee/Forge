@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-pesado-git-ponto-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GIT-FORA-DO-PONTO-UNICO: falha do git devolve vazio, não a saída dele",
+      "arquivo": "hooks/pesado.py",
+      "de": "return saida if codigo == 0 else",
+      "para": "return saida if True else",
+      "testes": [
+        "tests.test_hooks_pesado.BranchDe.test_falha_do_git_devolve_vazio"
+      ]
+    }
+  ]
+}

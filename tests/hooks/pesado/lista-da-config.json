@@ -1,5 +1,5 @@
 {
-  "descricao": "pesados do .forge/config.json substituem os padrões.",
+  "descricao": "pesados da config do projeto substituem os padrões (o da lista espera a vez e segue com o aviso).",
   "config": {
     "pesados": [
       "pnpm build"
@@ -22,8 +22,15 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "R-TETO"
+    "codigo": 0,
+    "aviso": "R-TETO: aviso: segue sem a vez",
+    "estado": {
+      "pesado.json": {
+        "ausente": [
+          "toolu_9"
+        ]
+      }
+    }
   },
   "env": {
     "FORGE_PESADO_ESPERA_S": "0"

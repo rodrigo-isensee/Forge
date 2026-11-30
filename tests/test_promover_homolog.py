@@ -184,11 +184,51 @@ class Pareceres(Promover):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_parecer_sem_frontmatter_ou_sem_valor_para(self):
+        """Com frontmatter e sem o valor de `parecer`, para. O .md sem frontmatter deixou de ser parecer (E14.714): o
+        caso está em test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta."""
         self.pronta()
-        self.avancar(docs__security__d5b_md="# sem frontmatter\n")
+        self.avancar(docs__security__d5b_md=PARECER.format(p="d5b", v="aprovado").replace("parecer: aprovado\n", ""))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("docs/security/d5b.md", r.stdout + r.stderr)
+        self.assertIn("docs/security/d5b.md: parecer ''", r.stderr)
+
+    def test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta(self):
+        """E14.714: relatório de docs/devops (como ci-tempos.md) não barra (PASTAS_LIVRES do forge-check); o parecer
+        reprovado ao lado barra."""
+        self.pronta()
+        self.avancar(docs__devops__tempos_md="# Tempos do CI\n")
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/devops/tempos.md", r.stdout)
+        self.avancar(docs__qa__x_md=PARECER.format(p="x", v="reprovado"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("docs/qa/x.md: parecer 'reprovado'", r.stderr)
+        self.assertNotIn("tempos", r.stderr)
+
+    def test_sem_frontmatter_fora_da_regra_livre_segue_parando(self):
+        """E14.725 (A1 e A2 do review e da segurança do PR 1052): só o .md de docs/devops ou docs/security que não começa
+        com `---` é documento livre; nas pastas de review e QA e com o `---` sem fechamento, para (sondas S1 a S4)."""
+        sem_fechamento = PARECER.format(p="s", v="reprovado").replace("---\n# R\n", "# R\n")
+        casos = {
+            "docs/qa/s.md": "# QA reprovado\nparecer: reprovado\n",
+            "docs/reviews/s.md": "# Review reprovado\nparecer: reprovado\n",
+            "docs/reviews/f.md": sem_fechamento,
+            "docs/security/f.md": sem_fechamento.replace("tipo: review", "tipo: revisao-seguranca"),
+            "docs/devops/f.md": sem_fechamento.replace("tipo: review", "tipo: revisao-devops"),
+            "docs/reviews/bom.md": "\ufeff" + PARECER.format(p="s", v="reprovado"),
+            "docs/reviews/branco.md": "\n" + PARECER.format(p="s", v="reprovado"),
+        }
+        self.pronta()
+        for rel, texto in casos.items():
+            with self.subTest(rel):
+                self.escrever(rel, texto)
+                self.avancar()
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"{rel}: sem frontmatter", r.stderr)
+                (self.proj / rel).unlink()
+                self.avancar()
 
     def test_modelo_com_sublinhado_e_ignorado_e_parecer_antigo_nao_conta(self):
         self.escrever("docs/reviews/velho.md", PARECER.format(p="velho", v="reprovado"))

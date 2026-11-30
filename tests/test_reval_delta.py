@@ -114,7 +114,8 @@ class Validade(Repositorio):
 # C-2 com o adendo da volta 1 (modelo de ameaças da 0.37): cada citação de um caminho de TEXTO por código, agente ou
 # skill, conferida uma a uma pelo security-engineer como não normativa. Chave (arquivo, caminho), valor (linhas, motivo).
 # Mudar esta lista é diff em tests/ (codigo), com review e com o parecer de segurança.
-_NOME = {"bin/forge-check": 1, "scripts/suite-paralela.py": 1, "bin/forge-novo-projeto": 2, "tests/test_catraca.py": 1,
+_NOME = {"bin/forge-check": 1, "scripts/suite-paralela.py": 1, "bin/forge-novo-projeto": 2,
+         "tests/test_catraca.py": 2,  # v048 E14.544: o README.md sintético da volta só de texto do reprovado
          "tests/test_changelog.py": 1, "tests/test_ci_local.py": 7, "tests/test_estado_da_branch.py": 1, "tests/test_etapa_do_brief.py": 1,
          "tests/test_hooks.py": 2, "tests/test_isencoes.py": 5, "tests/test_pre_push_parecer.py": 1, "tests/test_prepush_so_docs.py": 2,
          "tests/test_salvar_desfazer.py": 3, "tests/test_suite_reuso.py": 1, "tests/e2e-instalacao.sh": 1,

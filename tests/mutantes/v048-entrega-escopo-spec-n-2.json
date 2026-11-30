@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-entrega-escopo-spec-n",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o git que falha não isenta o fragmento (A2 do review)",
+      "arquivo": "bin/forge-check",
+      "de": "if cod == 0 and not saida else None",
+      "para": "if not saida else None",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_git_que_falha_nao_isenta_o_fragmento"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): fonte que não compila não lê",
+      "arquivo": "bin/forge-check",
+      "de": "    except (SyntaxError, ValueError):\n        return False",
+      "para": "    except (SyntaxError, ValueError):\n        return True",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): Path(__file__).resolve() vale como Path(__file__)",
+      "arquivo": "bin/forge-check",
+      "de": "n.func.attr == \"resolve\":",
+      "para": "n.func.attr == \"resolvex\":",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_le_a_pasta_de_casos"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só Path(__file__), não outra chamada",
+      "arquivo": "bin/forge-check",
+      "de": "return isinstance(n, ast.Call) and [getattr(a, \"id\", None) for a in n.args] == [\"__file__\"]",
+      "para": "return isinstance(n, ast.Call)",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): nome só se atribuído a uma âncora",
+      "arquivo": "bin/forge-check",
+      "de": "        if isinstance(n, ast.Name):\n            return n.id in nomes",
+      "para": "        if isinstance(n, ast.Name):\n            return True",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): chamada não é âncora",
+      "arquivo": "bin/forge-check",
+      "de": "        if not barra(n):\n            return False",
+      "para": "        if not barra(n):\n            return True",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): hooks/ da raiz não é âncora",
+      "arquivo": "bin/forge-check",
+      "de": "if texto(n.right) in (\"tests/hooks\", \"tests/hooks/\"):",
+      "para": "if texto(n.right) in (\"tests/hooks\", \"tests/hooks/\", \"hooks\"):",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): um só .parent de __file__",
+      "arquivo": "bin/forge-check",
+      "de": "n.left.attr == \"parent\" and do_arquivo(n.left.value))",
+      "para": "n.left.attr == \"parent\")",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    }
+  ]
+}
