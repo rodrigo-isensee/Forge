@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.856 ler sem seguir link",
+      "arquivo": "bin/forge_erros.py",
+      "de": "os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK",
+      "para": "os.O_RDONLY | os.O_NONBLOCK",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_pedido_como_link_vira_motivo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.856 ler só arquivo regular",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if not stat.S_ISREG(os.fstat(descritor).st_mode):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_ler_recusa_pasta_e_arquivo_acima_do_teto"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.856 ler até o teto",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if len(dados) <= teto else None",
+      "para": "if len(dados) <= teto + 1 else None",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_ler_recusa_pasta_e_arquivo_acima_do_teto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.856 data inválida vira None",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    except ValueError:\n        return None",
+      "para": "    except TypeError:\n        return None",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.856 pedido _modelo fica fora",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if not a.name.startswith(\"_\")):",
+      "para": "if True):",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.856 pedido ilegível vira motivo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (texto := ler(arq)) is None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_pedido_como_link_vira_motivo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.856 só o Histórico conta",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if secao != \"## Histórico\" or not d or",
+      "para": "if not d or",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.856 só linha com marca de erro conta",
+      "arquivo": "bin/forge_erros.py",
+      "de": "or not MARCA_DE_ERRO.search(linha) or",
+      "para": "or",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam"
+      ]
+    }
+  ]
+}

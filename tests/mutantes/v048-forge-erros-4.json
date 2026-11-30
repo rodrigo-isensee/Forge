@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "E14.856 consertos só para Pronto",
+      "arquivo": "bin/forge_erros.py",
+      "de": "\\|[^|]*\\|\\s*Pronto\\s*\\|",
+      "para": "\\|[^|]*\\|[^|]*\\|",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_consertos_so_dos_cartoes_erro_movidos_para_pronto"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "E14.856 outra não conta como repetido",
+      "arquivo": "bin/forge_erros.py",
+      "de": "contam = [e for e in erros if e[\"classe\"] in CLASSES and e[\"classe\"] != \"outra\"]",
+      "para": "contam = [e for e in erros if e[\"classe\"] in CLASSES]",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_sem_classe_ou_outra_nao_contam"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "E14.856 conserto sem hora fica fora",
+      "arquivo": "bin/forge_erros.py",
+      "de": "for c, q in consertos_ if q]",
+      "para": "for c, q in consertos_]",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_conserto_entre_eles_zera_a_contagem_e_vem_antes_na_mesma_hora"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "E14.856 conserto zera a contagem",
+      "arquivo": "bin/forge_erros.py",
+      "de": "conta.get(classe, 0) + 1 if e_erro else 0",
+      "para": "conta.get(classe, 0) + 1 if e_erro else conta.get(classe, 0)",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_conserto_entre_eles_zera_a_contagem_e_vem_antes_na_mesma_hora"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "E14.856 repetido a partir da 2ª",
+      "arquivo": "bin/forge_erros.py",
+      "de": "conta[classe] >= LIMIAR_DO_REPETIDO:",
+      "para": "conta[classe] >= 3:",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_tres_da_mesma_classe_dao_dois_repetidos"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "E14.856 repetido não é a 1ª",
+      "arquivo": "bin/forge_erros.py",
+      "de": "conta[classe] >= LIMIAR_DO_REPETIDO:",
+      "para": "conta[classe] >= 1:",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_tres_da_mesma_classe_dao_dois_repetidos"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "E14.856 versão fora da forma não chega ao anterior",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    ant = anterior(raiz, versao) if r else None",
+      "para": "    ant = anterior(raiz, versao)",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "E14.856 sem anterior a linha sai",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if ant else (True, [], [])",
+      "para": "if ant else (None, [], [])",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    }
+  ]
+}

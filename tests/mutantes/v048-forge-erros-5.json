@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E14.856 leitura que falha devolve None (pedido)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if r is None or ra is None or motivos:",
+      "para": "    if r is None or ra is None:",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E14.856 leitura que falha devolve None (anterior)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if r is None or ra is None or motivos:",
+      "para": "    if r is None or motivos:",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E14.856 classe antiga vem das retros",
+      "arquivo": "bin/forge_erros.py",
+      "de": "classe=e[\"classe\"] or tabela.get(e[\"chave\"])",
+      "para": "classe=e[\"classe\"]",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    }
+  ]
+}
