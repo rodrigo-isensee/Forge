@@ -6,7 +6,7 @@ Conferido na `develop` de 29/11 (`31ddb406`), com `git log --grep`, `gh pr list 
 |---|---|---|---|
 | 1/4 | AFETADOS-LOCAIS | Em parte. A metade AFETADOS-FORGE-TESTES (o `--afetados` virava a suíte inteira quando o diff tocava `bin/forge-testes`) entrou: acima de 1.000 testes, o `--afetados` roda só a catraca, o teste de custo e os testes do arquivo mudado. Faltava o plano padrão (`--listar`, o sem opção e o `forge-mutante`), que mandava a suíte inteira sempre que o diff trazia um módulo de teste. A lista dos rápidos levada ao `forge-check pronto` continua pendente. | #960 (`9e1df7c5`, E9.1 e E9.2); este PR para o plano padrão |
 | 2/4 | VERMELHO-POR-CLASSE | Pendente: `--vermelho` recusa `-k` e o `--modulos` só aceita módulo. A parte juntada VERMELHO-TESTS-EVALS (módulo de pacote) entrou. | #970 (`4222d7ee`) para a parte juntada |
-| 3/4 | VERMELHO-ERRO-NA-BASE | Feito (30/11, E14.701): o teste que cai na base por exceção em tempo de execução no próprio teste é `prova (exceção)`; o erro de carga (import, sintaxe) e o do módulo ou do setup seguem `sem veredito`. | branch `melhoria/v048-vermelho-erro-na-base` |
+| 3/4 | VERMELHO-ERRO-NA-BASE | Pendente: `classificar` dá `sem veredito` ao erro em tempo de execução na base que não é de API (`ERROS_DE_API`, `ModuleNotFoundError` ou `FileNotFoundError` do diff). | código da develop |
 | 4/4 | FORGE-TESTES-MAPA-WORKFLOWS | Pendente: `.github/workflows/ci.yml` dá `suíte completa (... sem mapa)` no `--listar`. | código da develop |
 
 ## Os relatos de 29/11 (`--listar` com módulo sem mapa)
