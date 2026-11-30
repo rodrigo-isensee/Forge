@@ -19,7 +19,7 @@
       "de": "    if hook.campo(\"hook_event_name\") != \"UserPromptSubmit\" or not isinstance(prompt, str):",
       "para": "    if hook.campo(\"hook_event_name\") != \"UserPromptSubmit\":",
       "testes": [
-        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_prompt_que_nao_e_texto_cala_sem_erro"
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_prompt_que_nao_e_texto_nao_busca"
       ]
     },
     {

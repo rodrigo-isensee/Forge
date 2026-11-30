@@ -12,15 +12,12 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOKS = RAIZ / "hooks"
 LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2], run_name='__main__')"
-# Erro interno na busca cuja mensagem traz o texto lido: o `re.compile` do hook devolve formas que falham com ele.
-LANCADOR_ERRO = ("import re, runpy, sys; sys.path.insert(0, sys.argv[1]); import _comum\n"
-                 "class Forma:\n    def search(self, texto):\n        raise ValueError(texto)\n"
-                 "re.compile = lambda *a, **k: Forma()\nrunpy.run_path(sys.argv[2], run_name='__main__')")
 CORPO = "Ab1" * 20  # 60 caracteres alfanuméricos, cortados no tamanho de cada forma
 
 AVISA = {  # (mensagem, tipo esperado no aviso)
@@ -55,6 +52,21 @@ def modulo():
     return aviso_segredo
 
 
+class HookFalso:
+    """O `Hook` do `_comum` no que o `principal` lê: evento, mensagem e projeto do Forge."""
+    def __init__(self, prompt):
+        self.dados = {"hook_event_name": "UserPromptSubmit", "prompt": prompt}
+
+    def campo(self, nome):
+        return self.dados.get(nome)
+
+    def cwd(self):
+        return "."
+
+    def projeto(self, inicio, clone_do_forge=False):
+        return inicio
+
+
 class HookAvisoSegredo(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="forge-aviso-segredo-"))
@@ -65,15 +77,16 @@ class HookAvisoSegredo(unittest.TestCase):
         (self.projeto / ".forge" / "versao").write_text("0.0.0\n", encoding="utf-8")
         (self.tmp / "home").mkdir()
 
-    def rodar(self, prompt, evento="UserPromptSubmit", cwd=None, lancador=LANCADOR):
+    def rodar(self, prompt, evento="UserPromptSubmit", cwd=None):
         entrada = {"hook_event_name": evento, "session_id": "s1", "cwd": str(cwd or self.projeto), "prompt": prompt}
         ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"}
-        return subprocess.run([sys.executable, "-I", "-c", lancador, str(HOOKS), str(HOOKS / "aviso_segredo.py")],
+        return subprocess.run([sys.executable, "-I", "-c", LANCADOR, str(HOOKS), str(HOOKS / "aviso_segredo.py")],
                               input=json.dumps(entrada), capture_output=True, text=True, env=ambiente,
                               cwd=cwd or self.projeto, timeout=60)
 
     def assertAvisa(self, r, tipo, valor):
         self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertNotEqual(r.stdout, "", "a forma de chave na mensagem avisa")
         saida = json.loads(r.stdout)
         self.assertEqual(list(saida), ["systemMessage"], "só ao usuário, nunca decision nem additionalContext (ADR 0003)")
         self.assertTrue(saida["systemMessage"].startswith("Forge aviso_segredo: "))
@@ -106,13 +119,20 @@ class HookAvisoSegredo(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
 
     def test_erro_interno_nao_grava_o_valor_no_erros_log(self):
+        """O `executar` grava no erros.log o texto do erro: o erro da busca sobe só com o tipo, nunca com a mensagem."""
+        m = modulo()
         mensagem, _ = AVISA["github"]
-        r = self.rodar(mensagem, lancador=LANCADOR_ERRO)
-        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
-        logs = [p.read_text(encoding="utf-8") for p in self.projeto.rglob("erros.log")]
-        self.assertEqual(len(logs), 1, "o erro interno fica numa linha do erros.log")
-        self.assertIn("aviso_segredo RuntimeError: achados: ValueError", logs[0])
-        self.assertNotIn(mensagem.split()[1], logs[0], "o valor da chave nunca vai ao erros.log")
+
+        def falha(texto):
+            raise ValueError(texto)
+        with mock.patch.object(m, "achados", falha), self.assertRaises(RuntimeError) as erro:
+            m.principal(HookFalso(mensagem))
+        self.assertEqual(str(erro.exception), "achados: ValueError")
+        self.assertTrue(erro.exception.__suppress_context__, "o traceback não traz o erro com o texto")
+
+    def test_prompt_que_nao_e_texto_nao_busca(self):
+        """Sem a guarda, o `achados` falharia com o número e o erro interno iria ao erros.log."""
+        self.assertIsNone(modulo().principal(HookFalso(12345)))
 
     def test_corpus_que_avisa(self):
         achados = modulo().achados
