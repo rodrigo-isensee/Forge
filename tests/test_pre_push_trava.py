@@ -929,7 +929,7 @@ class ModeloFalhaFechada(unittest.TestCase):
             (fake / "dirname").chmod(0o755)
 
             def git(*args):
-                return subprocess.run(["git", *args], cwd=raiz, env=amb, capture_output=True, text=True, check=True).stdout.strip()
+                return subprocess.run(["git", *args], cwd=raiz, env=sem_manutencao(amb), capture_output=True, text=True, check=True).stdout.strip()
             git("init", "-q", "-b", "base")
             (raiz / "a.py").write_text("x = 1\n")
             git("add", "-A")
