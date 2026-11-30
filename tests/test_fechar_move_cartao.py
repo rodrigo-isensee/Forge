@@ -123,6 +123,67 @@ class Teste(unittest.TestCase):
         self.assertIn(f"cartão K-1: depois do merge, forge-check movimento K-1 --de Em andamento --para Pronto --raiz {self.quadro}", r.stdout)
         self.assertEqual(self.movimentos(), [])
 
+    AGUARDANDO = "Aguardando sua validação"  # QUADRO-ATUALIZADO-PELO-MERGE: o outro destino do cartão juntado
+
+    def test_cartao_para_aguardando_move_o_cartao_para_la_depois_do_merge(self):
+        self.com_historico("2026-11-01T10:00:00-03:00 | K-1 | Em andamento | Code review | —")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao", "K-1", "--cartao-para", self.AGUARDANDO)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        esperado = (f"forge-check movimento K-1 --de Code review --para {self.AGUARDANDO} --motivo mesclado em develop: PR #7, merge 0123456"
+                    f" --raiz {self.quadro}")
+        self.assertEqual(self.movimentos(), [esperado])
+        chamadas = self.chamadas()
+        self.assertLess(chamadas.index(next(c for c in chamadas if c.startswith("gh pr merge"))), chamadas.index(esperado))
+        self.assertIn(f"cartão K-1: Code review -> {self.AGUARDANDO} (mesclado em develop", r.stdout)
+
+    def test_cartao_do_corpo_segue_o_destino_dado(self):
+        self.com_corpo("Cartão: K-1")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao-para", self.AGUARDANDO)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.movimentos()), 1)
+        self.assertIn(f" movimento K-1 --de Em andamento --para {self.AGUARDANDO} --motivo ", self.movimentos()[0])
+
+    def ja_em(self, coluna):  # um fechamento por teste: o primeiro apaga a branch
+        self.com_historico(f"2026-11-01T10:00:00-03:00 | K-1 | Code review | {coluna} | —")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao", "K-1", "--cartao-para", self.AGUARDANDO)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.movimentos(), [])
+        self.assertIn(f"cartão K-1: já em {coluna}; nada gravado", r.stdout)
+
+    def test_cartao_ja_no_destino_nao_grava(self):
+        self.ja_em(self.AGUARDANDO)
+
+    def test_cartao_ja_em_pronto_nao_volta_para_aguardando(self):
+        self.ja_em("Pronto")
+
+    def test_movimento_para_aguardando_que_falha_imprime_o_destino(self):
+        (self.estado / "mov_falha").write_text("1")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao", "K-1", "--cartao-para", self.AGUARDANDO)
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertIn(f"aviso: não movi o cartão K-1 para {self.AGUARDANDO}; rode: forge-check movimento K-1 --de Em\\ andamento"
+                      " --para Aguardando\\ sua\\ validação --motivo", r.stderr)
+
+    def test_cartao_para_fora_da_lista_para_antes_do_passo_1(self):
+        for destino in ("Em andamento", "", "pronto"):
+            with self.subTest(destino=destino):
+                self.registro.write_text("")
+                r = self.fechar("p1", "--ref", "melhoria/x", "--cartao", "K-1", "--cartao-para", destino)
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("--cartao-para aceita Pronto ou Aguardando sua validação", r.stderr)
+                self.assertEqual(self.chamadas(), [])
+
+    def test_cartao_para_sem_valor_para_antes_do_passo_1(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--cartao-para")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("--cartao-para pede a coluna de destino do cartão", r.stderr)
+        self.assertEqual(self.chamadas(), [])
+
+    def test_dry_run_descreve_o_destino_dado(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", "--cartao", "K-1", "--cartao-para", self.AGUARDANDO)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("forge-check movimento K-1 --de Em andamento --para Aguardando\\ sua\\ validação --raiz", r.stdout)
+        self.assertEqual(self.movimentos(), [])
+
     def com_corpo(self, *linhas):  # o `gh pr view --json title,body` falso devolve o título e o corpo (AE2)
         (self.estado / "texto").write_text("feat: x\n" + "".join(f"{l}\n" for l in linhas))
 
