@@ -245,20 +245,8 @@ if _pasta:
 # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511, a prova de leitura da linha crítica com variável no hook `conformidade`):
 # 6094490 -> 6099786 (+5296, medido sobre a develop em ec7f8cf3; total sobre 5897219: +29307 passos, 0,497%).
 # Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
-# F5-TAMANHO-PELA-FERRAMENTA (v048 E14.531 e E14.576, a conta do H1 no `gh pr create` do clone do Forge, hook `parecer`):
-# os casos do corpus com `gh pr create` no clone do Forge passam a contar as linhas (o `for-each-ref`, a leitura dos
-# filtros do `git diff` e o `--numstat`). Medido na máquina do autor com a develop em 89c8f592 (que ali dá 4607 e
-# 6094490, a medida de antes) e com o head mesclado a ela: subprocessos 4607 -> 4675 (+68; o teto, de 4631 a 4675) e
-# interpretador +29097 (0,493%); com a develop em b8a052cd mesclada (E14.584), 6099786 -> 6128883 (a mesma diferença;
-# total sobre 5897219: +58404 passos, 0,990%). Pergunta ao dono de 29/11 23:59 (autorizar +0,9%); DECISÃO DO DONO de
-# 30/11 06:56: "não aceito os 0,9%. O meu limite é 0,5%. O autor faz a trava sair na hora em qualquer comando que não
-# seja gh pr create, e só nesse caso faz o trabalho todo; meça de novo. Se mesmo assim não couber, me traga o número."
-# Medida de novo por caso (E14.584): os 536 casos sem `gh pr create` dão a mesma contagem da develop (a trava já sai
-# neles); os +29097 passos e +68 subprocessos estão todos nos 20 casos com `gh pr create`. F5 sozinho 0,493%, total
-# 0,990%: acima do limite do dono, o número volta a ele e o item não entra na develop sem nova decisão. Prova em
-# tests/provas/v0479-corpus-custo.md, "F5-TAMANHO-PELA-FERRAMENTA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4675, "interpretador": 6128883}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6099786}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

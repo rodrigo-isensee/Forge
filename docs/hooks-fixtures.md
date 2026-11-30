@@ -242,7 +242,6 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `sem-*`
 - `subst-*`
 - `switch-*`
-- `tamanho-*`
 - `texto-*`
 - `v0454-*`
 - `v0455-*`

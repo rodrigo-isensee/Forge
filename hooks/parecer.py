@@ -32,7 +32,6 @@ import functools
 import json
 import os
 import re
-import stat
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -47,7 +46,7 @@ from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_TETO, INTEGRACAO, OPACO, 
 from _gh_api import expande, textos_do_gh_api  # GH-API-LEITURA-UNICA: a palavra que o bash expande e a leitura do gh api
 
 MERGE = r"merge(?!-base\b)"  # `git merge-base` só lê o grafo (HK3-PARECER, E2): não é merge
-PREFILTRO = re.compile(rf"\bgh\b.*\bpr\b.*\b(create|new|{MERGE}|ready)\b|\bgh\b.*\bapi\b|\bgit\b.*\b({MERGE}|pull)\b", re.S)
+PREFILTRO = re.compile(rf"\bgh\b.*\bpr\b.*\b(create|{MERGE}|ready)\b|\bgh\b.*\bapi\b|\bgit\b.*\b({MERGE}|pull)\b", re.S)
 class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a interface de um regex (`.search`)
     """A linha com `gh pr merge` como palavras de um comando ganha o prazo `PRAZO_DO_MERGE_S` (v0455; com a máquina carregada,
     o `forge-check pr` passa dele, e o resultado gravado do mesmo head decide antes: E2.117). A menção em comentário, string ou corpo de heredoc não ganha (A1 da segurança da 0.45.5).
@@ -64,7 +63,7 @@ class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a i
             if any(tuple(valores[i:i + 3]) == ("gh", "pr", "merge") for i in range(len(valores))):
                 return True
         return None
-CRITICO = re.compile(rf"\bpr\b.*\b(create|new|{MERGE}|ready)\b|\bapi\b|\b({MERGE}|pull)\b", re.S)
+CRITICO = re.compile(rf"\bpr\b.*\b(create|{MERGE}|ready)\b|\bapi\b|\b({MERGE}|pull)\b", re.S)
 # A palavra crítica só no texto (HK3-PARECER, E2). `sed -n <N,Mp> <arquivos>` só imprime: vale `cat <arquivos>` (só números,
 # sem metacaractere: a troca não muda o que o bash lê). `sh -c` cujo texto só usa estes programas não roda merge, pull nem gh pr.
 SED_LE = re.compile(r"(?<![^\s;&|(])sed -n (['\"]?)\d+(?:,\d+)?p\1((?: +[\w./~@:+%,][\w./~@:+%,=-]*)*)(?=[ \t]*(?:[;&|)\n]|$))")
@@ -86,9 +85,6 @@ CREATE_COM_VALOR = {"-a", "--assignee", "-B", "--base", "-b", "--body", "-F", "-
                     "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-t", "--title", "-T",
                     "--template", "-R", "--repo", "--recover"}
 READY_COM_VALOR = {"-R", "--repo"}
-# F5 (E14.576): as opções do `gh pr create` que o hook lê (`opcoes_do_create`) e as que dão ao PR outro corpo que o `--body-file`
-CREATE_LIDAS = {"--base": "base", "-B": "base", "--head": "head", "-H": "head", "--body-file": "corpo", "-F": "corpo"}
-OUTRO_CORPO = {"--body", "-b", "--fill", "-f", "--fill-first", "--fill-verbose", "--template", "-T", "--editor", "-e", "--web", "-w"}
 VERDADE = {"1", "t", "true"}  # o que o `gh` aceita como verdadeiro em `--draft=<valor>`
 MERGE_PR_COM_VALOR = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "-A", "--author-email",
                       "--match-head-commit", "-R", "--repo"}
@@ -152,7 +148,6 @@ BASES = ("develop", "origin/develop", "main", "origin/main", "master", "origin/m
 # PR-HOOK-PRAZO: o prazo vencido do `gh pr create`, `gh pr ready` ou `gh pr merge` sem o resultado gravado diz o comando que o
 # grava (cabe nos 200 caracteres)
 CONTORNO_DO_PRAZO = "rode antes forge-check pr"
-TETO_DO_CORPO = 64 * 1024  # F5 (E14.531): o `--body-file` que o hook lê para a exceção do H1
 # `gravado` do `verificar`: o `gh pr create` exige o resultado gravado; `gh pr ready` e `gh pr merge` o usam como atalho (E2.117)
 EXIGE, ATALHO = "exige", "atalho"
 
@@ -325,40 +320,6 @@ def opcao(args, longa, curta):
         if not curta.startswith("--") and a.startswith(curta) and len(a) > len(curta):
             return a[len(curta):].removeprefix("=")  # `-XDELETE`, `-X=DELETE`
     return None
-
-
-def opcoes_do_create(args):
-    """F5 (E14.576): {"base"|"head"|"corpo"|"outro": [valores]} do `gh pr create` lidos como o gh (pflag): pula o valor de cada
-    opção de `CREATE_COM_VALOR` (`--title -B` dá o `-B` ao título), lê `--x v`, `--x=v`, `-Xv`, `-X=v` e o grupo de curtas
-    (`-dB develop`) e para no `--`. Repetida, o gh fica com a última e o hook recusa (`pull_request`)."""
-    lidas, j = {}, 0
-    while j < len(args) and args[j] != "--":
-        a, j = args[j], j + 1
-        if a.startswith("--"):
-            nome, igual, valor = a.partition("=")
-            if not igual and nome in CREATE_COM_VALOR:
-                valor, j = (args[j] if j < len(args) else None), j + 1
-            pares = [(nome, valor)]
-        elif a.startswith("-") and len(a) > 1:
-            pares = []
-            for k in range(1, len(a)):
-                curta = "-" + a[k]
-                if curta not in CREATE_COM_VALOR:
-                    pares.append((curta, None))
-                    continue
-                if a[k + 1:]:
-                    pares.append((curta, a[k + 1:].removeprefix("=")))
-                else:
-                    pares.append((curta, args[j] if j < len(args) else None))
-                    j += 1
-                break
-        else:
-            continue
-        for nome, valor in pares:
-            chave = CREATE_LIDAS.get(nome) or ("outro" if nome in OUTRO_CORPO else None)
-            if chave:
-                lidas.setdefault(chave, []).append(valor)
-    return lidas
 
 
 def posicionais(args, com_valor):
@@ -540,7 +501,7 @@ def ordem_do_gh(toks):
 
 
 def analisar(toks):
-    """('cd', dir) | ('pr', None, base, head, rascunho, repo, body_file, repetidas) | ('prmerge', repo, alvo) | ('prready', alvo, desfaz, repo)
+    """('cd', dir) | ('pr', None, base, head, rascunho, repo) | ('prmerge', repo, alvo) | ('prready', alvo, desfaz, repo)
     | ('api', args)
     | ('merge', dir, [(branch, [refs candidatas])]) | ('branch', dir, nome) | None."""
     sem = sem_atribuicoes(toks)
@@ -567,12 +528,9 @@ def analisar(toks):
         args = toks[j + 1:]
         repo = repo_pr or opcao(args, "--repo", "-R") or next((a.split("=", 1)[1] for a in atribuicoes
                                                                if a.startswith("GH_REPO=")), None)
-        if toks[j: j + 1] in (["create"], ["new"]):  # `gh pr new` é alias do create (A1 da segurança, E14.576)
-            lidas = opcoes_do_create(args)
-            ultima = {k: v[-1] for k, v in lidas.items()}
-            return ("pr", None, ultima.get("base"), ultima.get("head"), bandeira(args, CREATE_COM_VALOR, {"--draft", "-d"}), repo,
-                    None if "outro" in lidas else ultima.get("corpo"),
-                    tuple(op for k, op in (("base", "--base"), ("corpo", "--body-file"), ("head", "--head")) if len(lidas.get(k, ())) > 1))
+        if toks[j: j + 1] == ["create"]:
+            return ("pr", None, opcao(args, "--base", "-B"), opcao(args, "--head", "-H"),
+                    bandeira(args, CREATE_COM_VALOR, {"--draft", "-d"}), repo)
         if toks[j: j + 1] == ["ready"]:
             alvo = (posicionais(args, READY_COM_VALOR) or [None])[0]
             return ("prready", alvo, bandeira(args, READY_COM_VALOR, {"--undo"}), repo or repo_da_url(alvo))
@@ -972,72 +930,11 @@ def verificar(hook, raiz, branch, ref, base, dica="", gravado=None):
         bloquear("R-REVIEW", f"{dica}{motivo}")
 
 
-def corpo_do_arquivo(raiz, pasta, caminho):
-    """F5 (E14.531): o texto do `--body-file <caminho literal>`, só para a exceção do H1, ou "" (não libera): `-` (stdin), caminho
-    com expansão, link simbólico, fora da cópia, o que não é arquivo comum e o acima de `TETO_DO_CORPO`."""
-    if not caminho or caminho == "-" or any(c in caminho for c in "$`*?[{~<>"):
-        return ""
-    alvo = Path(pasta or raiz) / caminho
-    if not Path(os.path.realpath(alvo)).is_relative_to(os.path.realpath(raiz)):
-        return ""
-    try:
-        fd = os.open(alvo, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0))  # o link simbólico falha aqui
-    except OSError:
-        return ""
-    try:
-        comum = stat.S_ISREG(os.fstat(fd).st_mode)
-        dados = os.read(fd, TETO_DO_CORPO + 1) if comum else b""
-    finally:
-        os.close(fd)
-    return dados.decode("utf-8", "replace") if len(dados) <= TETO_DO_CORPO else ""
-
-
-def refs_do_clone(raiz):
-    """F5 (E14.576): os refs locais e os de `origin` e a branch atual, num `git for-each-ref` só (custo do corpus)."""
-    _, saida = git(raiz, "for-each-ref", "--format=%(HEAD)/%(refname)", "refs/heads/", "refs/remotes/origin/")  # falha: saída vazia
-    pares = [linha.strip().split("/", 1) for linha in saida.splitlines()]  # o `git` apara o espaço da 1.ª linha
-    return {ref for _, ref in pares}, next((ref[11:] for marca, ref in pares if marca == "*"), "")
-
-
-def tamanho_na_abertura(raiz, pasta, base, head, corpo_em):
-    """F5-TAMANHO-PELA-FERRAMENTA (E14.531, ordem do dono 26/11): no clone do Forge, o `gh pr create` para a `develop` (com ou sem
-    `--draft`; sem `--base`, também) passa pela conta do H1 do `forge-check` contra a `origin/develop` local e o head que o gh abre (o
-    `origin/<head>` quando existe, A5 do review): acima do teto e sem a exceção `teto: excedido` no `--body-file`, recusa com o corte
-    sugerido em uma linha. A develop ou o head que não existe localmente (e o HEAD solto sem `--head`) recusa (falha fechada, ADR 0009
-    seção 7)."""
-    if nome_da_branch(base or "develop") != "develop":
-        return
-    refs, atual = refs_do_clone(raiz)
-    nome = nome_da_branch(head) if head else atual
-    if not nome:  # A7 do review (E14.584): o HEAD solto sem `--head` diz o que fazer
-        bloquear("R-REVIEW", "HEAD solto, sem a branch a conferir (F5, H1). Corrigir: passe --head <branch>")
-    de = next((r for r, ref in (("origin/develop", "refs/remotes/origin/develop"), ("develop", "refs/heads/develop")) if ref in refs),
-              None)
-    ate = next((r for r, ref in ((f"origin/{nome}", f"refs/remotes/origin/{nome}"), (nome, f"refs/heads/{nome}")) if ref in refs),
-               None)
-    if not de:
-        bloquear("R-REVIEW", "develop não existe localmente, sem o tamanho a conferir (F5, H1). Corrigir: git fetch origin develop")
-    if not ate:
-        bloquear("R-REVIEW", f"branch `{nome}` não existe localmente, sem o tamanho a conferir (F5, H1). Corrigir: git fetch origin")
-    fc = forge_check()
-    numstat = fc.contagens_do_intervalo(raiz, de, ate, tres_pontos=True, estrito=True)
-    if numstat is None:
-        bloquear("R-REVIEW", f"tamanho não conferido: o git não leu o diff {de}...{ate} (F5, H1). Corrigir: git fetch origin develop")
-    tamanho = fc.modulo_do_bin("forge_tamanho")
-    total = tamanho.linhas_de_codigo(numstat, fc.e_codigo)
-    if tamanho.recusa_de_abertura(total, None, corpo_do_arquivo(raiz, pasta, corpo_em)):
-        bloquear("R-REVIEW", tamanho.recusa_curta(total, fc.corte_do_intervalo(raiz, de, ate, numstat)))
-
-
-def pull_request(hook, pasta, base, head, rascunho, corpo_em=None, repetidas=()):
+def pull_request(hook, pasta, base, head, rascunho):
     raiz = hook.projeto(pasta, clone_do_forge=True)
     if not raiz:
         return
     forge = e_clone_do_forge(raiz)
-    if forge:
-        tamanho_na_abertura(raiz, pasta, base, head, corpo_em)  # F5 (E14.531): antes do retorno do rascunho
-    if forge and repetidas:  # o gh fica com a última, e a conta acima também; a recusa tira a dúvida (A1 do review, E14.576)
-        bloquear("R-REVIEW", f"gh pr create com {', '.join(repetidas)} repetida (F5). Corrigir: cada uma uma vez só")
     if forge and rascunho:
         return  # no Forge, o PR nasce em rascunho e só sai dele com o parecer (`gh pr ready`)
     atual = git(raiz, "branch", "--show-current")[1]
@@ -1552,8 +1449,7 @@ def conferir(hook, partes, pasta, branches, ambiente=SEM_AMBIENTE, acompanhado=F
         elif parte[0] == "cd":
             pasta = (depois_do_cd(pasta, sem[1:], mexidas) if sem[1:] else resolver("~", mexidas, pasta)) if solto else None
         elif parte[0] == "pr":
-            pull_request(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[5], mexidas), *gh_na), parte[2], parte[3], parte[4],
-                         parte[6], parte[7])
+            pull_request(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[5], mexidas), *gh_na), parte[2], parte[3], parte[4])
         elif parte[0] == "prready":
             pronto_de_pr(hook, pasta_do_gh(hook, raiz_gh, repo_indicado(parte[3], mexidas), *gh_na), parte[1], parte[2])
         elif parte[0] == "prmerge":

@@ -105,18 +105,6 @@ def recusa_de_abertura(total, corte, corpo):
             f"`teto: excedido, {total} linhas, <motivo>` no corpo do PR")
 
 
-def recusa_curta(total, corte, maximo=190):
-    """A recusa do hook `parecer` na abertura (F5.2, A2 do review de E14.576) em até `maximo` caracteres (a linha do hook tem 200 com
-    o `R-REVIEW: `): os dois primeiros PRs do `corte` por arquivo, cortados com `…` no espaço que sobra, e, sempre inteiros, o comando
-    do corte inteiro e a exceção do H1 no `--body-file`, a única forma que o hook lê."""
-    inicio = f"{total} linhas de código acima do teto de {TETO_DE_LINHAS_DE_CODIGO} (H1). Corte: "
-    fim = f" (inteiro: forge-check pr <pedido> --previo). Ou `teto: excedido, {total} linhas, <motivo>` no --body-file"
-    prs = "; ".join(f"PR {i}: " + ", ".join(sem_controle(nome) for nome, _ in partes)
-                    for i, (_, partes) in enumerate((corte or [])[:2], 1))
-    folga = maximo - len(inicio) - len(fim)
-    return inicio + (prs if len(prs) <= folga else prs[: max(folga - 1, 0)] + "…") + fim
-
-
 def aviso_de_etapas(quantas):
     """O aviso do `brief gerar` para o pedido com mais de `TETO_DE_ETAPAS` etapas, ou None."""
     if quantas <= TETO_DE_ETAPAS:
