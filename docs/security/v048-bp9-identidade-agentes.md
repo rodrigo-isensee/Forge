@@ -3,33 +3,28 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-bp9-identidade-agentes
-commit: d673dd8a08dba27924d04b13b55a68f667dff8f2
+commit: 0d935a5bbe4c3711048511c2b8628d94fefb8297
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-30
 ---
-# Review de segurança: v048 (E14.761, PR 1059, guia de identidade dos agentes)
+# Review de segurança: v048 (E14.761, PR 1059, guia de identidade dos agentes), volta 1
 
-Escopo lido: diff `c7616aea...d673dd8a` inteiro (3 arquivos, 54 linhas, só texto): `docs/identidade-agentes.md`, `templates/projeto/docs/engineering/identidade-agentes.md`, `changelog.d/v048-bp9-identidade-agentes.md`. Conferido contra `docs/propostas/bp9-identidade-agentes.md` e `docs/token-dos-agentes.md`.
+Delta lido: `forge-check parecer delta` em `d673dd8a..0d935a5b` (nenhum arquivo do domínio; só `docs/identidade-agentes.md`, lido inteiro). A 1ª rodada fica no git (`86327d62`).
 
-Gatilhos: credenciais (token dos agentes), proteção de branch e rulesets (só texto, nenhuma mudança efetiva).
+Gatilhos: credenciais (token dos agentes), proteção de branch e rulesets (só texto).
 
 ## Resultado
-O guia é neutro (nenhum nome de projeto, pessoa ou stack; `R-NEUTRO`), não pede credencial ao agente nem a exibe, não afrouxa proteção: mantém sem administração, sem `workflow` por padrão, sem "sem expiração", ruleset e lista de exceção com o dono (`R-CONFORMIDADE`) e o custo de plano pago como decisão do dono (`R-CUSTO`). O que diz sobre token (escopos de A, B e C, validade de 1 hora do App, fine-grained fora de repositório de conta pessoal onde o robô é colaborador) e sobre proteção (Write e Maintain fora da Bypass list; privado em plano gratuito sem proteção) está certo. Quatro imprecisões de texto, nenhuma explorável: recomendações abaixo, a corrigir antes do merge.
+Nenhum passo do delta deixa o dono sem credencial ou com proteção menor: o valor antigo vai ao gerenciador de senhas antes da troca e só é revogado depois da conferência (passos 4 e 6); a opção C sai do caminho até existir o gerador (valem A ou B), sem passo que dependa dele; a conferência do ruleset passa a incluir o App fora da Bypass list.
+
+Achados anteriores: A1 parcial (guia corrigido em `docs/identidade-agentes.md:22`; `templates/projeto/docs/engineering/identidade-agentes.md:5` não mudou). A2 resolvido (`docs/identidade-agentes.md:31`). A3 resolvido (`:14`). A4 resolvido (`:34`).
 
 ## Achados
-- A1 (recomendado) docs/identidade-agentes.md:36 · "fora do alcance do agente" vale para a chave do App, não para o token: o token fica no ambiente do processo do agente por construção. Dizer que a contenção do token é escopo, validade curta e leitura de arquivos negada, sem prometer que o agente não o alcança.
-- A2 (recomendado) docs/identidade-agentes.md:44 · na opção C o passo 5 não confere: token de instalação de App não tem usuário (`gh api user` responde 403) e o repositório pode não trazer `.permissions`. Dar a conferência própria da C (ex.: `gh api installation/repositories` lista só este repositório).
-- A3 (recomendado) docs/identidade-agentes.md:28 · "até 90 dias" na coluna Validade lê como limite do GitHub; no token classic é escolha da fábrica (o GitHub aceita data livre e "sem expiração"). Escrever "90 dias (escolha; nunca sem expiração)".
-- A4 (recomendado) docs/identidade-agentes.md:47 · autor por `GIT_AUTHOR_*` é autodeclarado e não prova quem fez; a separação confiável é o ator do envio e do PR no GitHub (a identidade do token). Uma frase basta para o dono não tomar o `git log` como auditoria.
-
-## Sondas
+- A1 (recomendado) templates/projeto/docs/engineering/identidade-agentes.md:5 · ainda diz que o token fica "fora do alcance do agente"; o guia já corrigiu (docs/identidade-agentes.md:22). Alinhar o resumo: a chave do App fica fora do alcance; o token se contém por escopo, validade curta e leitura negada.
 
 ## Detalhe dos achados
-- A1 · evidência `docs/identidade-agentes.md:36` e `templates/projeto/docs/engineering/identidade-agentes.md:5` ("guardado fora do repositório e fora do alcance do agente"); o desenho (`docs/propostas/bp9-identidade-agentes.md:15`) põe o token no `env` da sessão. Caminho: nenhum ataque novo; risco é o dono superestimar a barreira e relaxar escopo ou validade. Severidade baixa. Correção: uma frase nos dois arquivos. Esforço P. Dono: autor do PR.
-- A2 · evidência `docs/identidade-agentes.md:44`. Caminho: nenhum; a conferência falha ou fica inconclusiva e o dono pode desistir da opção mais estreita ou aceitar sem conferir. Severidade baixa. Correção: passo 5 com um item para A e B (`gh api user`) e outro para C. Esforço P. Dono: autor do PR.
-- A3 · evidência `docs/identidade-agentes.md:28` contra `docs/token-dos-agentes.md:50` (lá é escolha do dono). Severidade informativa. Correção: texto da célula. Esforço P. Dono: autor do PR.
-- A4 · evidência `docs/identidade-agentes.md:47`. Caminho: qualquer um com escrita escolhe o autor do commit; o histórico do git separa por convenção, não por prova. Severidade baixa. Correção: uma frase. Esforço P. Dono: autor do PR.
+- A1 · a volta tocou só o guia; o detalhe da 1ª rodada pedia os dois arquivos. Caminho: nenhum ataque; o dono do projeto lê só o resumo e superestima a barreira. Severidade baixa. Correção: uma frase na linha 5. Esforço P. Dono: autor do PR.
+- Cartão (fora do delta, G1.2): a mesma linha 5 diz "token curto e só deste repositório", o que não vale para a opção A (token classic `repo` alcança todo repositório a que o robô tem acesso, `docs/identidade-agentes.md:14`). Sugestão: "com o menor escopo que a opção permite". Severidade baixa, sem caminho de ataque.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura estática do diff e comparação com os documentos citados; varredor de segredos ausente no PATH (lacuna); o diff não traz valor de credencial, conferido à mão. CI do head citado no relatório da etapa.
+Nenhum risco aceito. Leitura estática do delta; varredor de segredos ausente no PATH (lacuna); o delta não traz valor de credencial, conferido à mão. CI do head citado no relatório da etapa.
