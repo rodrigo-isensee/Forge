@@ -183,12 +183,25 @@ class Pareceres(Promover):
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_parecer_sem_frontmatter_ou_sem_valor_para(self):
+    def test_parecer_com_frontmatter_sem_valor_para(self):
         self.pronta()
-        self.avancar(docs__security__d5b_md="# sem frontmatter\n")
+        self.avancar(docs__security__d5b_md=PARECER.format(p="d5b", v="aprovado").replace("parecer: aprovado\n", ""))
         r = self.roda("--dry-run")
         self.assertEqual(r.returncode, 1)
-        self.assertIn("docs/security/d5b.md", r.stdout + r.stderr)
+        self.assertIn("docs/security/d5b.md: parecer ''", r.stderr)
+
+    def test_documento_sem_frontmatter_nao_e_parecer_e_sai_da_conta(self):
+        """E14.714: relatório da pasta (como docs/devops/ci-tempos.md) não barra; o parecer reprovado ao lado barra."""
+        self.pronta()
+        self.avancar(docs__devops__tempos_md="# Tempos do CI\n")
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/devops/tempos.md", r.stdout)
+        self.avancar(docs__qa__x_md=PARECER.format(p="x", v="reprovado"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("docs/qa/x.md: parecer 'reprovado'", r.stderr)
+        self.assertNotIn("tempos", r.stderr)
 
     def test_modelo_com_sublinhado_e_ignorado_e_parecer_antigo_nao_conta(self):
         self.escrever("docs/reviews/velho.md", PARECER.format(p="velho", v="reprovado"))
