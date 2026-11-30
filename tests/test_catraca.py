@@ -2713,6 +2713,7 @@ class Pareceres(Base):
     def test_s1_mesmo_head_sem_parecer_barra_em_toda_base_fora_da_promocao(self):
         """A1 da segurança do #1057 (S1): o `bateria` vale pelo sha; o mesmo head num PR para outra base (ou com a base editada
         depois) não pode sair verde sem os três, ou o merge na develop passa sem eles."""
+        self.assertEqual(set(catraca.BASES_DE_PROMOCAO), {linha[1] for linha in catraca.PROMOCOES})  # o literal segue a fonte
         self.repo.escreve("agents/jarvis.md", "x\n")
         for base_ref in ("develop", "melhoria/lixo", ""):
             with self.subTest(base_ref=base_ref):

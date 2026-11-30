@@ -2178,7 +2178,7 @@ def _violacoes_de_pareceres(raiz, base, head, ramo, base_ref):
 TRES_PARECERES = ("review", "qa", "revisao-seguranca")  # E14.727 (decisão do dono, #1046): todo PR para a develop, sem exceção
 # A1 da segurança do #1057: o check `bateria` vale pelo sha, e o mesmo head num PR para outra base (ou com a base editada depois)
 # o deixaria verde sem os três; por isso a regra vale em toda base que não recebe promoção, não só na develop.
-BASES_DE_PROMOCAO = frozenset(linha[1] for linha in PROMOCOES)
+BASES_DE_PROMOCAO = ("homolog", "main")  # as bases de PROMOCOES (literal: sem passo a mais no corpus dos hooks, que carrega este módulo)
 GATILHO_DA_DEVELOP = "todo PR fora da promoção exige os três pareceres (E14.727)"
 
 
