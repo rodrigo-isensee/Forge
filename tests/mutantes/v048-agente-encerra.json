@@ -37,7 +37,7 @@
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só a linha de selo marca o selo",
       "arquivo": "hooks/agentes.py",
       "de": "        if (m := SELO_NO_HISTORICO.match(linha)):\n",
-      "para": "        if (m := SELO_NO_HISTORICO.match(linha)) and False:\n",
+      "para": "        if (m := SELO_NO_HISTORICO.match(\"\")):\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
       ]
