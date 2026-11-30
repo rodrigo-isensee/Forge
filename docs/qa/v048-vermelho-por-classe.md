@@ -14,7 +14,7 @@ data: 2026-11-30
 ---
 # QA: v048 forge-testes --vermelho aceita a classe (E14.750 / E14.775, PR 1061)
 
-- ci: df7800f0b4d4bf69638cf61e9fbe76d0dfa3f0fd verde (gh pr checks 1061: tudo pass, fora `bateria (espera parecer)` pendente, que é o agregador do parecer)
+- ci: df7800f0b4d4bf69638cf61e9fbe76d0dfa3f0fd verde
 - Clone próprio de revisão (`~/.forge-contrib/wt/qa-1061-e14775`), detached no head; sem uso da cópia do autor.
 
 ## Critério → teste → resultado
