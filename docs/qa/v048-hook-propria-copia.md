@@ -19,7 +19,7 @@ data: 2026-11-30
 Escopo: delta ac091284..038916f8 (`docs/hooks.md`, `changelog.d/v048-hook-propria-copia.md`), lido contra `fora_da_propria_copia` em `hooks/conformidade.py:4977` e o gancho em `principal` (linha 4950). Não há parecer anterior deste pedido na branch nem em outra ref (`git log --all -- docs/qa/v048-hook-propria-copia.md` vazio): não há achado anterior a revalidar; esta é a 1ª rodada do QA.
 
 ## Achados
-- A1 (bloqueante) docs/hooks.md:71 · O texto diz que a pasta de saída de `wt/` sem `.git` e a pasta de controle "seguem com as outras regras", mas o código recusa ("raiz da sessão") tudo sob a raiz fora de cópia com `.git`: `<raiz>/.forge/wt/saida/x` e `<raiz>/.forge/run/x` recusam; só a saída fora da raiz (`~/.forge-contrib/wt/`) libera.
+- A1 (bloqueante) docs/hooks.md:71 · O texto diz que a saída de `wt/` sem `.git` e a pasta de controle seguem outras regras, mas o código recusa tudo sob a raiz fora de cópia com `.git`: `<raiz>/.forge/wt/saida/x` e `<raiz>/.forge/run/x` recusam; só fora da raiz (`~/.forge-contrib/wt/`) libera.
 - A2 (recomendado) docs/hooks.md:71 · O guia cita `docs/security/hook-propria-copia-sandbox.md`, que não existe na branch nem na develop (o código e a fixture citam o mesmo caminho); referência solta.
 
 ## Critério → teste → resultado
