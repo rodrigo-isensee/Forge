@@ -3788,7 +3788,7 @@ def pedidos_das_specs(raiz, head, arquivos):
     return pedidos
 
 
-def provas_da_entrega(head, etapa, arquivos, logs, pedidos=frozenset()):
+def provas_da_entrega(head, etapa, arquivos, logs, pedidos=()):
     """META85-ENTREGA-COM-MUTANTES: na etapa codigo com código no escopo (`e_codigo`, a regra do T1), a mutação e o pronto da stack
     (`stacks/<nome>/pronto.md`) provados por log do autor; sem prova válida, `pendente:` que reprova antes do parecer. Lista de (linha, reprova)."""
     if etapa != "codigo" or not any(e_codigo(n) for n in arquivos):
@@ -3804,7 +3804,7 @@ def provas_da_entrega(head, etapa, arquivos, logs, pedidos=frozenset()):
     return linhas
 
 
-def motivo_da_prova(log, head, opcao="mutantes", pedidos=frozenset()):
+def motivo_da_prova(log, head, opcao="mutantes", pedidos=()):
     """None se o log tem `head=<head>` na 1.ª linha não vazia, `rc=0` na última e o conteúdo da `opcao` (E14.728: a mutação do pedido e
     do head certos, o pronto com testes rodados); senão o motivo (o forge-check só lê, nunca roda)."""
     if not log:
