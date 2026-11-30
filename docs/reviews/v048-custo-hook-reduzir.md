@@ -13,7 +13,8 @@ data: 2026-11-30
 1.ª rodada, sobre a develop em f5c014d93ca8cad2915dd23519ca4afa7ed57804.
 
 ## CI e verificadores
-- ci: 4d2e0d41d28370c5c086be4afe3547e8395dfb62 verde (`gh pr checks 1071`: as 5 partes da suíte, instalação, python 3.14, verificações longas, passos, teto de pulados e catraca (conferência) em pass; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo)
+- ci: 4d2e0d41d28370c5c086be4afe3547e8395dfb62 verde
+- lido em `gh pr checks 1071`: as 5 partes da suíte, instalação, python 3.14, verificações longas, passos, teto de pulados e catraca (conferência) em pass; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo
 - mutantes declarados, rodados no head 4d2e0d41 (`bin/forge-mutante`): os 6 de `tests/mutantes/v048-custo-hook-reduzir.json` morrem (hooks/conformidade.py:4204, 4211, 4240, 4242, 4243, 4245), e o da guarda de `quem` atualizado em `tests/mutantes/v0480-ordens-guarda-2.json` também morre (hooks/conformidade.py:4204)
 - a medida nova do corpus (5943555) é o teto do teste do corpus; a suíte do CI verde no head a confirma, sem rerrodar
 
