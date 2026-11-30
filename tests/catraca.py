@@ -1835,7 +1835,13 @@ def prova_do_squash(raiz, pull, n, s, m, base, head, motivos=None):
     return True
 
 
-def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, head=None, motivos=None):
+def falha_da_api(motivos, falhas, texto, consulta):
+    """A API que não respondeu não é "sem rótulo": a consulta vai para `falhas` (vermelho, não espera; E14.752) e o texto para `motivos`."""
+    sem(falhas, consulta)
+    return sem(motivos, texto)
+
+
+def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, head=None, motivos=None, falhas=None):
     """(S, M, squash) do PR `n`: mesclado no `ramo` do próprio repositório (base e head), com `merge_commit_sha` M em base..head,
     último evento do rótulo `labeled` pelo dono (sem app) e S, o head no instante do rótulo (`commit_do_rotulo`), presente
     no git local e ancestral de M. Sem isso, e só se M for squash (`prova_do_squash`), S pode vir de `refs/pull/<n>/head`.
@@ -1843,20 +1849,20 @@ def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, h
     try:
         pull = fonte.pull(n)
         if not isinstance(pull, dict):
-            return sem(motivos, "a API não devolveu o PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu o PR", f"o PR candidato #{n}")
         if not pull.get("merged_at") or pull.get("merge_commit_sha") not in intervalo:
             return sem(motivos, "não foi mesclado ou o merge não está em base..head")
         if (pull.get("base") or {}).get("ref") != ramo or _repo_de(pull.get("base")) != fonte.repo or _repo_de(pull.get("head")) != fonte.repo:
             return sem(motivos, f"não é PR do próprio repositório para a `{ramo}`")
         eventos = fonte.eventos(n)
         if not isinstance(eventos, list):
-            return sem(motivos, "a API não devolveu os eventos do PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu os eventos do PR", f"os eventos do #{n}")
         ultimo = rotulo_do_dono(eventos, dono)
         if not ultimo or ultimo.get("performed_via_github_app"):
             return sem(motivos, f"o último evento do rótulo `{ROTULO}` não é `labeled` pelo dono")
         execucoes = fonte.execucoes(n, pull)
         if not isinstance(execucoes, list):
-            return sem(motivos, "a API não devolveu as execuções do Actions do PR")
+            return falha_da_api(motivos, falhas, "a API não devolveu as execuções do Actions do PR", f"as execuções do #{n}")
         inicio, fim, ramo_pr = instante(pull["created_at"]), instante(pull["merged_at"]), pull["head"]["ref"]
         # O `pull_requests` das execuções de PR fechado vem vazio: valem as da branch dele, do próprio repositório, na vida do PR.
         do_pr = [{**e, "pull_requests": [{"number": n}]} for e in execucoes
@@ -1878,11 +1884,12 @@ def sha_rotulado_do_mesclado(raiz, fonte, n, ramo, dono, intervalo, base=None, h
     return s, m, True
 
 
-def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None):
+def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None, falhas=None):
     """Números dos PRs mesclados que cobrem todas as violações, ou None. Só em promoção e só violações "mudança em <arquivo>":
     cada uma fica coberta se o arquivo tem em `head` o mesmo blob e modo que no head rotulado S de um PR candidato e a mesma
     violação existia em S sobre o merge-base dele com o primeiro pai do merge (o rótulo cobriu aquele arquivo). Sem
-    transitividade: o PR candidato precisa do próprio rótulo do dono. Na promoção, o motivo de não liberar vai para `motivos`."""
+    transitividade: o PR candidato precisa do próprio rótulo do dono. Na promoção, o motivo de não liberar vai para `motivos`
+    e a consulta da API que não respondeu, para `falhas` (E14.752)."""
     if fonte is None or not dono:
         return None
     arquivos = [arquivo_da_violacao(v) for v in viol]
@@ -1899,7 +1906,7 @@ def liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos=None):
         sem(motivos, "nenhum commit de base..head que toca esses arquivos cita um PR (#n)")
     for n in numeros:
         do_pr = []
-        sm = sha_rotulado_do_mesclado(raiz, fonte, n, pr["head"]["ref"], dono, intervalo, base, head, do_pr)
+        sm = sha_rotulado_do_mesclado(raiz, fonte, n, pr["head"]["ref"], dono, intervalo, base, head, do_pr, falhas)
         if not sm:
             sem(motivos, f"#{n}: {'; '.join(do_pr)}")
             continue
@@ -1923,7 +1930,7 @@ def liberado_por_pr_mesclado_ou_none(raiz, base, head, viol, fonte, dono, falhas
     que não libera, imprime o motivo de cada PR candidato (antes a conferência voltava calada)."""
     motivos = []
     try:
-        prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos)
+        prs = liberado_por_pr_mesclado(raiz, base, head, viol, fonte, dono, motivos, falhas)
     except FALHAS_DO_GIT as e:
         aviso(f"o git não terminou ({type(e).__name__})")
         if falhas is not None:  # E47.6: o git que não terminou não vale como "falta o rótulo"
