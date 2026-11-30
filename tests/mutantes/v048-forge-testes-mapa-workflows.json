@@ -67,7 +67,7 @@
       "guarda": "E14.819: o leitor de job ausente do repositório não entra no plano (446)",
       "arquivo": "bin/forge-testes",
       "de": "for m in LEEM_OS_JOBS if m in textos}",
-      "para": "for m in LEEM_OS_JOBS}",
+      "para": "for m in LEEM_OS_JOBS if True}",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
       ]
@@ -90,6 +90,16 @@
       "para": "tuple(sorted(lidos |",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem",
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.819: só o leitor achado pelo nome libera o plano dirigido; o varredor sozinho cai na completa (449)",
+      "arquivo": "bin/forge-testes",
+      "de": "if lidos else None",
+      "para": "if varrem else None",
+      "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
       ]
     }
