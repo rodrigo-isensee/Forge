@@ -31,6 +31,26 @@
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
       ]
+    },
+    {
+      "id": "M20",
+      "guarda": "remoto_exato --nomes le todas as branches do origin (nao a ref literal --nomes)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$nome\" != \"refs/heads/--nomes\" ] || nome=",
+      "para": "  [ \"$nome\" != \"refs/heads/--nada\" ] || nome=",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "remoto_exato --nomes devolve nomes, nao shas (a branch viva nao passa por apagada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$nomes\" = 0 ] || {",
+      "para": "  [ \"$nomes\" = \"$nomes\" ] || {",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_viva_nao_mesclada_fica"
+      ]
     }
   ]
 }
