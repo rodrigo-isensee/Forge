@@ -195,6 +195,9 @@ class LinhaDoPrMain(Base):
         self.retro("1.2.0", "2026-11-03 00:00 a 2026-11-30 23:59")
         (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")
         self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (None, ["docs/retrospectivas/erros-1.1.0.md: a 1ª linha não é `Autor: forge:agile-coach`"]))
+        self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.0.0.md").write_text("sem autor\n", encoding="utf-8")
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (None, ["docs/retrospectivas/erros-1.0.0.md: a 1ª linha não é `Autor: forge:agile-coach`"]))
 
 
 class Catalogo(unittest.TestCase):

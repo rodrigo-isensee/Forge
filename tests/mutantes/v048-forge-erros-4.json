@@ -27,7 +27,7 @@
       "guarda": "E14.856 conserto sem hora fica fora",
       "arquivo": "bin/forge_erros.py",
       "de": "for c, q in consertos_ if q]",
-      "para": "for c, q in consertos_]",
+      "para": "for c, q in consertos_ if c]",
       "testes": [
         "tests.test_forge_erros.Repetidos.test_conserto_entre_eles_zera_a_contagem_e_vem_antes_na_mesma_hora"
       ]
@@ -37,7 +37,7 @@
       "guarda": "E14.856 conserto zera a contagem",
       "arquivo": "bin/forge_erros.py",
       "de": "conta.get(classe, 0) + 1 if e_erro else 0",
-      "para": "conta.get(classe, 0) + 1 if e_erro else conta.get(classe, 0)",
+      "para": "conta.get(classe, 0) + 1 if True else 0",
       "testes": [
         "tests.test_forge_erros.Repetidos.test_conserto_entre_eles_zera_a_contagem_e_vem_antes_na_mesma_hora"
       ]
@@ -67,7 +67,7 @@
       "guarda": "E14.856 versão fora da forma não chega ao anterior",
       "arquivo": "bin/forge_erros.py",
       "de": "    ant = anterior(raiz, versao) if r else None",
-      "para": "    ant = anterior(raiz, versao)",
+      "para": "    ant = anterior(raiz, versao) if True else None",
       "testes": [
         "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
       ]
@@ -77,7 +77,7 @@
       "guarda": "E14.856 sem anterior a linha sai",
       "arquivo": "bin/forge_erros.py",
       "de": "if ant else (True, [], [])",
-      "para": "if ant else (None, [], [])",
+      "para": "if True else (True, [], [])",
       "testes": [
         "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
       ]
