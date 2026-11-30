@@ -1,0 +1,88 @@
+{
+  "pedido": "v048-aviso-segredo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "aviso_segredo: só o UserPromptSubmit avisa",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    if hook.campo(\"hook_event_name\") != \"UserPromptSubmit\" or not isinstance(prompt, str):",
+      "para": "    if not isinstance(prompt, str):",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_outro_evento_cala"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "aviso_segredo: prompt que não é texto cala sem erro",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    if hook.campo(\"hook_event_name\") != \"UserPromptSubmit\" or not isinstance(prompt, str):",
+      "para": "    if hook.campo(\"hook_event_name\") != \"UserPromptSubmit\":",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_prompt_que_nao_e_texto_cala_sem_erro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "aviso_segredo: fora de projeto do Forge e do clone do Forge, silêncio",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    if hook.projeto(hook.cwd(), clone_do_forge=True) is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_fora_de_projeto_do_forge_cala"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "aviso_segredo: avisa só com chave achada",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    if tipos:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_hash_de_commit_cala",
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_corpus_que_cala"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "aviso_segredo: lê só o TETO_DA_LEITURA do início (tamanho da entrada)",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    trecho = texto[:TETO_DA_LEITURA]",
+      "para": "    trecho = texto",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_chave_depois_do_teto_da_leitura_nao_e_lida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "aviso_segredo: token do GitHub pede o tamanho todo (regex)",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    (\"token do GitHub\", re.compile(r\"\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\")),",
+      "para": "    (\"token do GitHub\", re.compile(r\"\\b(?:gh[pousr]_[A-Za-z0-9]{3,}|github_pat_[A-Za-z0-9_]{22,})\")),",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_corpus_que_cala"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "aviso_segredo: sk- não casa dentro de palavra (regex)",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    (\"chave de API (sk-)\", re.compile(r\"(?<![\\w-])sk-(?:[A-Za-z0-9]+-)*[A-Za-z0-9_-]{20,}\")),",
+      "para": "    (\"chave de API (sk-)\", re.compile(r\"sk-(?:[A-Za-z0-9]+-)*[A-Za-z0-9_-]{20,}\")),",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_corpus_que_cala"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "aviso_segredo: só o tipo cuja forma casa entra no aviso",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "    return [tipo for tipo, forma in PADROES if forma.search(trecho)]",
+      "para": "    return [tipo for tipo, forma in PADROES if not forma.search(trecho)]",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_corpus_que_cala",
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_corpus_que_avisa"
+      ]
+    }
+  ]
+}

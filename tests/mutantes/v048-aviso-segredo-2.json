@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-aviso-segredo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "aviso_segredo: roda o executar quando chamado como script",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_chave_github_avisa_com_o_tipo_e_sem_o_valor"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "aviso_segredo: erro interno vai ao erros.log só com o tipo, sem o texto da mensagem",
+      "arquivo": "hooks/aviso_segredo.py",
+      "de": "        raise RuntimeError(f\"achados: {type(erro).__name__}\") from None",
+      "para": "        raise",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_erro_interno_nao_grava_o_valor_no_erros_log"
+      ]
+    }
+  ]
+}
