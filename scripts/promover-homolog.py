@@ -118,16 +118,18 @@ def conferir_pareceres(ref, base):
     nomes = git("diff", "--name-only", "--no-renames", "--diff-filter=AM", base, ref, "--", *PASTAS_DE_PARECER).stdout.split("\n")
     arquivos = [n for n in nomes if n.endswith(".md") and not Path(n).name.startswith("_")
                 and str(Path(n).parent) in PASTAS_DE_PARECER]
-    problemas = []
+    problemas, outros = [], []
     for arquivo in sorted(arquivos):
         campos = frontmatter(mostrar(ref, arquivo) or "")
-        if campos is None:
-            problemas.append(f"{arquivo}: sem frontmatter")
+        if campos is None:  # sem frontmatter não é parecer (ADR 0004): relatório ou guia da pasta (E14.714)
+            outros.append(arquivo)
         elif campos.get("parecer") != "aprovado":
             problemas.append(f"{arquivo}: parecer '{campos.get('parecer', '')}' (esperado aprovado)")
     if problemas:
         parar("pareceres não aprovados na ref:\n  " + "\n  ".join(problemas))
-    print(f"pareceres: {len(arquivos)} arquivo(s) da promoção, todos aprovados")
+    print(f"pareceres: {len(arquivos) - len(outros)} arquivo(s) da promoção, todos aprovados")
+    if outros:
+        print(f"pareceres: {len(outros)} documento(s) sem frontmatter, fora da conta: {', '.join(outros)}")
 
 
 def conferir_versao(ref, base):
