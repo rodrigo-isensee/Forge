@@ -26,4 +26,5 @@ Mudança só de texto: uma linha em `skills/qa-testing/SKILL.md` (seção E2E) e
 ## Cenários e resultado real
 - A linha manda citar comando e saída ou devolver como pendente, coerente com "O parecer de QA registra o comando e a falha observada".
 - Escopo do diff: 2 arquivos, 3 linhas inseridas, nenhuma removida; nenhuma regra afrouxada.
-- O CI do head estava com 3 checks pendentes (suíte partes 1/5 e 4/5, espera em andamento) quando o parecer foi escrito; a aprovação vale com o CI do head todo verde (PQ-2).
+- ci: db66fffe0a4eb37c7a4c562efab60893e30ff19f verde via d7ecf44b459f12a9458ea2c84e06072e0206436b
+- Checks do head db66fffe: suíte 1/5 a 5/5, teto de pulados, instalação, catraca, árvore já provada: success; só "espera em andamento (CI)" cancelled, por concorrência do run do commit do parecer (G3.7).
