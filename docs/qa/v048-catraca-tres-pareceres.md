@@ -19,7 +19,7 @@ Classe C, sem UX. Domínio: `tests/catraca.py` (`_pareceres_e_espera`, `exigir_o
 - ci: 0852ebdf22ddfd7da68d61bafb67b8d2797c3307 verde
 
 ## Achados
-- A1 (bloqueante) PR #1057:1 · o corpo do PR não tem as seções "Projeto de origem" e "Como medir" (R-CONTRIB): `catraca (conferência)` falha no head (run 46429298076), logo `gh pr checks 1057` sai ≠ 0. Preencher o corpo; o rótulo `afrouxa-regra` é do dono (ADR 0008)
+- A1 (bloqueante) .github/pull_request_template.md:1 · o corpo do PR 1057 não tem as seções Projeto de origem e Como medir (R-CONTRIB): o check catraca (conferência) falha no head (run 46429298076) e gh pr checks sai ≠ 0. Preencher o corpo; o rótulo afrouxa-regra é do dono (ADR 0008)
 - A2 (bloqueante) tests/test_catraca.py:2951 · `forge-testes --vermelho` sai rc=2 (sem veredito) em `test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado`: H=ok, B=erro e não classificado como prova. Sem veredito não vale como vermelho (R-QA); o autor reroda e mostra o motivo ou ajusta o teste
 
 ## Critério → teste → resultado
