@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "E14.789: os leitores dos nomes de job entram em todo workflow mapeado",
       "arquivo": "bin/forge-testes",
-      "de": "tuple(sorted(lidos | {m for m in LEEM_OS_JOBS if m in textos}))",
-      "para": "tuple(sorted(lidos))",
+      "de": "lidos | varrem | {m for m in LEEM_OS_JOBS if m in textos}",
+      "para": "lidos | varrem",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem"
       ]
