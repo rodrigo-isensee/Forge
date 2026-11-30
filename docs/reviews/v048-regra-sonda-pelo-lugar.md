@@ -12,7 +12,9 @@ data: 2026-11-30
 
 Revisor: tech-lead, não o autor. Diff lido por inteiro (`b8a052cd..ef1fefb7`, 4 arquivos: `docs/regras/R-BRIEF.md`, `skills/briefs-e-conferencia/autor-ate-o-merge.md`, `tests/config.json`, `changelog.d/v048-regra-sonda-pelo-lugar.md`).
 
-- ci: ef1fefb748b2917d71194891b20741dcd513a3f9 verde (runs CI 46401029171, Catraca 46401029176, Espera 46401029417 e Obsoletas 46401029247 do `Revisar-sha`, todos `completed success`)
+- ci: ef1fefb748b2917d71194891b20741dcd513a3f9 verde
+
+Runs do `Revisar-sha`: CI 46401029171, Catraca 46401029176, Espera 46401029417 e Obsoletas 46401029247, todos `completed success`.
 
 ## Checagens
 - Escopo (E14.699, DECISÃO DO DONO de 30/11 06:56, B): a regra entra em `R-BRIEF` (linha 14), no ponto da skill `briefs-e-conferencia` que trata da volta e da cópia literal dos pareceres (`autor-ate-o-merge.md:11`, PAR-P1) e fica presa por três invariantes novos em `tests/config.json`. Nem mais, nem menos: o texto limita o desvio ao caso em que a cópia esbarra numa trava do selo e mantém o literal fora dele.
