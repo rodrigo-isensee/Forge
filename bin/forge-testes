@@ -794,10 +794,11 @@ def anotar(modo, modulos, segundos, codigo):
 # --- `--vermelho`: a prova de que o teste derruba o defeito -------------------------------------------------------
 # Cada cópia é um clone local em $TMPDIR com `.git` próprio (os testes do Forge rodam `git ls-files` na raiz), feito do
 # commit e nunca da árvore de trabalho. O executor por teste é `executar`, chamado pelo caminho absoluto deste script.
-PROVA = ("prova (asserção)", "prova (API ausente)")
+PROVA = ("prova (asserção)", "prova (API ausente)", "prova (exceção)")
 ENTREGA = "falha da entrega (regressão ou sem veredito)"
 HERDADA = "não prova (herdada da base)"  # teste que já existia: a falha de carga ou de setup da base não é dele
 ERROS_DE_API = {"ImportError", "AttributeError", "NameError"}
+ERROS_DE_CARGA = {"SyntaxError", "IndentationError", "TabError", "ModuleNotFoundError", "ImportError"}
 
 
 def ambiente_da_copia():
@@ -915,7 +916,13 @@ def classificar(h, b, mudou, removidos):
                                             and (b["nome"] or "").split(".")[-1] in removidos)
         # arquivo que o próprio diff cria e o `setUpClass` ou o `setUpModule` abriu na base: o mesmo caso, só o alvo muda
         api = api or (b["tipo"] == "FileNotFoundError" and Path(str(b["nome"])).stem in removidos)
-        return PROVA[1] if api else "sem veredito"  # erro do próprio módulo de teste não é vermelho
+        if api:
+            return PROVA[1]
+        # VERMELHO-ERRO-NA-BASE (E14.701): o próprio teste, igual nas duas cópias, cai na base por exceção em tempo de
+        # execução (não de carga: import, sintaxe; nem herdada do módulo ou do setup): a produção do diff o derruba
+        if b.get("id") == h.get("id") and b["tipo"] not in ERROS_DE_CARGA:
+            return PROVA[2]
+        return "sem veredito"  # erro de carga ou do setup: não é vermelho
     if b is not None and b["res"] == "ok":
         return "regressão"
     if b is not None and b["res"] == "falha" and not mudou:
