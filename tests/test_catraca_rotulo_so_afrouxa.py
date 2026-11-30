@@ -1,6 +1,8 @@
 """CATRACA-ROTULO-SO-AFROUXA (v048 E14.700, DECISÃO DO DONO 30/11 07:04): as ferramentas de controle do dia a dia
 (`DIA_A_DIA`) dispensam o rótulo `afrouxa-regra` com o parecer de segurança aprovado e `afrouxa: não`, conferido pelo
 forge-check; o núcleo de PROTEGIDOS e o afrouxamento real seguem pedindo o rótulo."""
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -99,6 +101,17 @@ class RotuloSoAfrouxa(unittest.TestCase):
         self.parecer()
         self.assertEqual(self.protegidos(), [])
         self.assertTrue(catraca.violacoes_das_regras(self.repo.dir, "base", "HEAD", RAMO))
+
+    def test_linha_de_comando_usa_o_ramo(self):
+        """O modo regras passa o `--ramo` à regra; sem ele e sem token, a branch fica desconhecida e o rótulo segue pedido."""
+        self.muda("hooks/conformidade.py")
+        self.parecer()
+        env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
+        base = [sys.executable, "-I", str(Path(catraca.__file__)), "--raiz", str(self.repo.dir), "--base", "base", "--modo", "regras"]
+        for extra, rc in ((["--ramo", RAMO], 0), ([], 1)):
+            with self.subTest(extra=extra):
+                r = subprocess.run(base + extra, capture_output=True, text=True, env=env, timeout=120)
+                self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
 
     def test_dia_a_dia_fora_de_monotonicas(self):
         """Item novo em DIA_A_DIA dispensa o rótulo: nunca é acréscimo inerte (S2)."""

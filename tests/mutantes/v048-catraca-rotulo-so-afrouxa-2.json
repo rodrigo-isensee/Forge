@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-catraca-rotulo-so-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSA9",
+      "guarda": "a linha de comando passa a branch do --ramo à regra dos protegidos",
+      "arquivo": "tests/catraca.py",
+      "de": "violacoes_das_regras(raiz, a.base, a.head, a.ramo or (\"\" if a.eventos else ramo_do_pr()))",
+      "para": "violacoes_das_regras(raiz, a.base, a.head, (\"\" if a.eventos else ramo_do_pr()))",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_linha_de_comando_usa_o_ramo"
+      ]
+    }
+  ]
+}
