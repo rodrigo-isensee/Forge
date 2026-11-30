@@ -136,6 +136,8 @@ class Encerra(unittest.TestCase):
         self.historico(self.selo(), f"- 2026-11-30 21:00: entrega conferida {self.entrega}")
         outro = {**self.registro, "briefs": [{"caminho": BRIEF, "sha256": "0" * 64}]}
         self.assertEqual(self.encerrar(outro), ([outro], []))
+        (self.raiz / BRIEF).write_bytes((self.raiz / BRIEF).read_bytes() + b"Mudado depois da reserva.\n")
+        self.assertEqual(self.encerrar(), ([self.registro], []))  # o selo e a reserva são do brief de antes
 
     def test_registro_sem_id_ou_sem_escrita_fica(self):
         self.historico(self.selo(), f"- 2026-11-30 21:00: entrega conferida {self.entrega}")
