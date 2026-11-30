@@ -1,6 +1,7 @@
-"""PARECERES-ESPERA-AMARELA (v048 E14.620, B1 do parecer de desenho E14.651): o espera.yml grava o status `pending` (amarelo) com o nome
-da espera enquanto o agregador renomeado sai verde, e `success` quando a espera acaba. O script do job roda de verdade com um `gh`
-falso no PATH; a fixação de 9 itens prende o que o job, o único com `statuses: write`, pode gravar (o ci.yml e o catraca.yml, que
+"""PARECERES-ESPERA-AMARELA (v048 E14.620, B2 do parecer de desenho E14.651): o espera.yml, disparado por pull_request do próprio
+repositório, espera por polling o run de CI ou de Catraca do mesmo head e grava o status `pending` (amarelo) com o nome da espera
+enquanto o agregador renomeado sai verde, e `success` quando a espera acaba. O script do job roda de verdade com um `gh` e um `sleep`
+falsos no PATH; a fixação de 9 itens prende o que o job, o único com `statuses: write`, pode gravar (o ci.yml e o catraca.yml, que
 rodam o código do PR, seguem sem nenhuma escrita)."""
 import re
 import subprocess
@@ -23,7 +24,9 @@ CATRACA_ESPERA = "catraca (espera rótulo)"
 GH = ('#!/bin/sh\necho "$*" >> "$FALSO_LOG"\ncase "$*" in\n'
       '  *"-f state="*) exit 0 ;;\n'
       '  *"/jobs"*) [ "$FALHA" = jobs ] && exit 1; printf "%s" "$JOBS" ;;\n'
-      '  *"/statuses"*) [ "$FALHA" = status ] && exit 1; echo "$ATUAL" ;;\n  *) exit 1 ;;\nesac\n')
+      '  *"/statuses"*) [ "$FALHA" = status ] && exit 1; echo "$ATUAL" ;;\n'
+      '  *"actions/runs?"*) [ "$FALHA" = runs ] && exit 1; if [ -f "$FALSO_LOG.dormiu" ]; then printf "77 completed failure"; else printf "%s" "$RUNS"; fi ;;\n  *) exit 1 ;;\nesac\n')
+SLEEP = '#!/bin/sh\necho dormiu >> "$FALSO_LOG"\ntouch "$FALSO_LOG.dormiu"\n'
 
 
 def sem_comentarios(texto):
@@ -36,55 +39,74 @@ def script():
 
 
 class EsperaRoda(unittest.TestCase):
-    def roda(self, fluxo, conclusao, jobs, atual="nenhum", falha=""):
+    def roda(self, fluxo, run, jobs, atual="nenhum", falha="", teto="0"):
+        """`run` é a linha que o jq do gh devolve ("id status conclusao"; vazia = nenhum run ainda); o teto é 0: no máximo uma volta."""
         with tempfile.TemporaryDirectory() as tmp:
             pasta = Path(tmp)
-            (pasta / "gh").write_text(GH, encoding="utf-8")
-            (pasta / "gh").chmod(0o755)
+            for nome, corpo in (("gh", GH), ("sleep", SLEEP)):
+                (pasta / nome).write_text(corpo, encoding="utf-8")
+                (pasta / nome).chmod(0o755)
             log = pasta / "chamadas"
-            env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "RUN_ID": "77", "HEAD_SHA": SHA, "FLUXO": fluxo,
-                   "CONCLUSAO": conclusao, "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log)}
+            env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "HEAD_SHA": SHA, "FLUXO": fluxo, "RUNS": run, "TETO": teto,
+                   "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log)}
             r = subprocess.run(["bash", "--noprofile", "--norc", "-c", script()], env=env, capture_output=True, text=True, timeout=30)
             chamadas = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             return r.returncode, [c for c in chamadas if "-f state=" in c], chamadas
 
-    def test_espera_grava_pending_com_o_nome_da_espera_em_qualquer_estado_antigo(self):
+    def test_espera_grava_pending_assim_que_o_job_de_espera_passa_mesmo_com_o_run_em_andamento(self):
         for fluxo, contexto, exato in (("CI", BATERIA, "bateria"), ("Catraca", CATRACA_ESPERA, "catraca")):
             for atual in ("nenhum", "pending", "success"):
-                with self.subTest(fluxo=fluxo, atual=atual):
-                    rc, posts, _ = self.roda(fluxo, "success", ["lint", contexto], atual)
-                    self.assertEqual((rc, len(posts)), (0, 1), posts)
-                    self.assertIn("state=pending", posts[0])
-                    self.assertIn(f"context={contexto}", posts[0])
-                    self.assertNotIn(f"context={exato} -f", posts[0])
-                    self.assertIn("statuses/" + SHA, posts[0])
+                for run in ("77 in_progress -", "77 completed success"):
+                    with self.subTest(fluxo=fluxo, atual=atual, run=run):
+                        rc, posts, _ = self.roda(fluxo, run, ["lint", contexto], atual)
+                        self.assertEqual((rc, len(posts)), (0, 1), posts)
+                        self.assertIn("state=pending", posts[0])
+                        self.assertIn(f"context={contexto}", posts[0])
+                        self.assertNotIn(f"context={exato} -f", posts[0])
+                        self.assertIn("statuses/" + SHA, posts[0])
 
     def test_fim_da_espera_so_vira_success_sobre_o_pending_antigo_com_o_agregador_exato_verde(self):
         for fluxo, contexto, exato in (("CI", BATERIA, "bateria"), ("Catraca", CATRACA_ESPERA, "catraca")):
             with self.subTest(fluxo=fluxo):
-                rc, posts, _ = self.roda(fluxo, "success", ["lint", exato], "pending")
+                rc, posts, _ = self.roda(fluxo, "77 completed success", ["lint", exato], "pending")
                 self.assertEqual((rc, len(posts)), (0, 1))
                 self.assertIn("state=success", posts[0])
                 self.assertIn(f"context={contexto}", posts[0])
                 for atual in ("nenhum", "success", "failure"):  # sem pending antigo: nada a gravar
-                    self.assertEqual(self.roda(fluxo, "success", ["lint", exato], atual)[:2], (0, []))
+                    self.assertEqual(self.roda(fluxo, "77 completed success", ["lint", exato], atual)[:2], (0, []))
                 # o agregador exato não passou neste run (outro job qualquer): o pending antigo não se apaga
-                self.assertEqual(self.roda(fluxo, "success", ["lint", exato + " (python 3.14)"], "pending")[:2], (0, []))
+                self.assertEqual(self.roda(fluxo, "77 completed success", ["lint", exato + " (python 3.14)"], "pending")[:2], (0, []))
 
-    def test_run_que_nao_terminou_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal(self):
-        for conclusao in ("failure", "cancelled", "skipped", "timed_out", ""):
+    def test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal(self):
+        for conclusao in ("failure", "cancelled", "skipped", "timed_out", "-"):
             with self.subTest(conclusao=conclusao):
-                self.assertEqual(self.roda("CI", conclusao, [BATERIA, "bateria"], "pending"), (0, [], []))
-        self.assertEqual(self.roda("Release", "success", [BATERIA, "bateria"], "pending"), (0, [], []))
+                rc, posts, _ = self.roda("CI", f"77 completed {conclusao}", ["bateria"], "pending")
+                self.assertEqual((rc, posts), (0, []))
+        self.assertEqual(self.roda("Release", "77 completed success", [BATERIA, "bateria"], "pending"), (0, [], []))
 
-    def test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava(self):
-        for falha in ("jobs", "status"):
+    def test_run_ainda_sem_espera_ou_inexistente_espera_por_polling_e_no_teto_nao_grava(self):
+        for run in ("", "77 queued -", "77 in_progress -"):
+            with self.subTest(run=run):
+                rc, posts, chamadas = self.roda("CI", run, ["lint"], "pending")
+                self.assertEqual((rc, posts), (0, []))
+                self.assertNotIn("dormiu", chamadas)  # teto 0: sai antes de dormir
+        # com teto folgado o laço dorme e volta a perguntar (o gh falso devolve o run terminado depois do primeiro sono)
+        rc, posts, chamadas = self.roda("CI", "77 in_progress -", ["lint"], "pending", teto="1000")
+        self.assertEqual((rc, posts), (0, []))
+        self.assertIn("dormiu", chamadas)
+        self.assertEqual(sum("actions/runs?" in c for c in chamadas), 2)
+
+    def test_api_que_nao_le_runs_jobs_ou_status_e_vermelho_e_nao_grava(self):
+        for falha, run in (("runs", "77 completed success"), ("jobs", "77 completed success"), ("status", "77 completed success")):
             with self.subTest(falha=falha):
-                rc, posts, _ = self.roda("CI", "success", [BATERIA], "pending", falha=falha)
+                rc, posts, _ = self.roda("CI", run, ["lint"], "pending", falha=falha)
                 self.assertEqual((rc, posts), (1, []))
 
-    def test_a_consulta_dos_jobs_so_conta_os_verdes_deste_run(self):
-        _, _, chamadas = self.roda("CI", "success", [BATERIA])
+    def test_a_consulta_pega_os_runs_de_pr_do_head_e_os_jobs_so_contam_os_verdes_deste_run(self):
+        _, _, chamadas = self.roda("CI", "77 completed success", [BATERIA])
+        runs = next(c for c in chamadas if "actions/runs?" in c)
+        self.assertIn(f"head_sha={SHA}", runs)
+        self.assertIn("event=pull_request", runs)
         consulta = next(c for c in chamadas if "/jobs" in c)
         self.assertIn("repos/o/r/actions/runs/77/jobs", consulta)
         self.assertIn('select(.conclusion == "success")', consulta)
@@ -130,18 +152,20 @@ class FixacaoDoWorkflowDeEspera(unittest.TestCase):
         self.assertIn('-f state="$novo"', self.run)
 
     def test_6_o_sha_alvo_e_so_o_head_do_evento(self):
-        self.assertIn("          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}\n", self.yml)
+        self.assertIn("          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n", self.yml)
         self.assertEqual(re.findall(r"statuses/(\S+?)\"", self.run), ["$HEAD_SHA"])
         self.assertEqual(self.run.count("-f state="), 1)  # um POST só
 
-    def test_7_so_pr_do_proprio_repositorio(self):
-        self.assertIn("    if: github.event.workflow_run.event == 'pull_request' && "
-                      "github.event.workflow_run.head_repository.full_name == github.repository\n", self.yml)
-        self.assertIn("    workflows: [CI, Catraca]\n    types: [completed]\n", self.yml)
+    def test_7_so_pr_do_proprio_repositorio_e_de_gente(self):
+        self.assertIn("    if: github.event.pull_request.head.repo.full_name == github.repository && "
+                      "github.actor != 'dependabot[bot]'\n", self.yml)
+        self.assertRegex(self.yml, r"(?m)^on:\n  pull_request:\n    types: \[opened, synchronize, reopened\]\n")
+        self.assertNotRegex(self.yml, r"workflow_run\b")
+        self.assertEqual(re.findall(r"(?m)^        fluxo: (.*)$", self.yml), ["[CI, Catraca]"])
 
     def test_8_sem_continue_on_error_e_com_timeout(self):
         self.assertNotIn("continue-on-error", self.yml)
-        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", self.yml), ["5"])
+        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", self.yml), ["45"])
 
     def test_9_ci_e_catraca_seguem_sem_nenhuma_escrita_e_os_nomes_batem_com_o_gatilho(self):
         for nome, texto in (("ci.yml", CI), ("catraca.yml", CATRACA)):
