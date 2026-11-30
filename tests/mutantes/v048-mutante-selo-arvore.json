@@ -1,0 +1,58 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.839: árvore do head diferente sem o job selo não prova (roda tudo)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if selo:\n        selos = ",
+      "para": "    if False:\n        selos = ",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira",
+        "tests.test_arvore_testada.ProvaDoPr.test_qualquer_falta_da_prova_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.839: o selo de outra árvore não prova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "campo(selos[0], \"name\", str) == NOME_DO_SELO + selo",
+      "para": "campo(selos[0], \"name\", str) != \"\"",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.839: selos duplicados no mesmo run não provam",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "len(selos) == 1 and",
+      "para": "len(selos) >= 1 and",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.839: o selo não afrouxa a base fora do head quando a árvore do head é igual",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if not selo and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_casos_de_abuso_do_parecer_de_seguranca_a1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.839: o selo do PR não entra no needs de agregador nenhum (o check exigido não muda)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze]\n",
+      "para": "    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze, selo-arvore]\n",
+      "testes": [
+        "tests.test_ci_local.MatrizNeedsEAgregadorTest.test_leitor_entende_matriz_e_needs_do_ci_real",
+        "tests.test_suite_partes.FiacaoDoCI.test_e14_839_selo_da_arvore_testada_no_pr_nao_toca_o_check_exigido"
+      ]
+    }
+  ]
+}

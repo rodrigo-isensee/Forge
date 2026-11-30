@@ -700,6 +700,25 @@ class FiacaoDoCI(unittest.TestCase):
         efetivo = "\n".join(l for l in self.texto.replace(bloco, "").splitlines() if not l.lstrip().startswith("#"))
         self.assertNotIn("--do-pr", efetivo)  # só o arvore-envio chama o modo do PR
 
+    def test_e14_839_selo_da_arvore_testada_no_pr_nao_toca_o_check_exigido(self):
+        """E14.839: o PR publica no nome de um job a árvore do merge de teste (que o push na develop compara com a do commit). O
+        job é só do PR para a develop, sem permissão, sem checkout e fora do `needs` de qualquer agregador: o
+        check exigido não muda nem some, e o selo ausente só desliga o reaproveitamento."""
+        bloco = self.job("selo-arvore")
+        self.assertIn("name: árvore testada ${{ needs.arvore.outputs.testada }}", bloco)
+        self.assertIn("needs: [arvore]", bloco)
+        self.assertIn("github.event_name == 'pull_request' && github.base_ref == 'develop'", bloco)
+        self.assertIn("permissions: {}", bloco)
+        self.assertNotIn("uses:", bloco)  # sem checkout nem ação de terceiro
+        self.assertNotIn("secrets.", bloco)
+        self.assertIn("timeout-minutes: 5", bloco)
+        arvore = self.job("arvore")
+        self.assertIn("testada: ${{ steps.testada.outputs.testada }}", arvore)
+        self.assertIn("git rev-parse 'HEAD^{tree}'", arvore)
+        for nome, outro in self.jobs.items():
+            if nome != "selo-arvore":
+                self.assertNotRegex(outro, r"(?m)^    needs: .*selo-arvore", nome)  # nenhum check exigido espera o selo
+
     def test_pernas_da_develop_publicam_os_pulados_e_o_download_so_le_o_run_corrente(self):  # S5, A4
         for versao in ("doze",):
             with self.subTest(versao):

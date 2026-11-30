@@ -347,6 +347,39 @@ class ProvaDoPr(unittest.TestCase):
                                 jobs={velho: [self.job(run_id=velho, conclusion="failure")], self.RUN: [self.job()]})
         self.assertTrue(ok, motivo)
 
+    def selo(self, arvore=None, **mudar):
+        return self.job(name=f"árvore testada {arvore or self.ARV}", **mudar)
+
+    def test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste(self):
+        """E14.839: a develop andou depois do último envio do PR (árvore do head difere da do merge, base fora do head), mas o run do
+        PR testou o merge de teste e o job `árvore testada <árvore>` do mesmo run diz que foi a árvore do commit: reaproveita."""
+        ok, motivo = self.prova(arvore_do_head="9" * 40, status="diverged", status_da_base="diverged",
+                                jobs=[self.job(), self.selo()])
+        self.assertTrue(ok, motivo)
+        self.assertIn("árvore selada", motivo)
+
+    def test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira(self):
+        """Árvore diferente roda tudo: sem selo, selo de outra árvore, vermelho, duplicado, de outro run ou com bateria vermelha."""
+        outro = self.RUN + 1
+        casos = {"sem selo": [self.job()],
+                 "selo de outra árvore": [self.job(), self.selo("8" * 40)],
+                 "selo vermelho": [self.job(), self.selo(conclusion="failure")],
+                 "dois selos": [self.job(), self.selo(), self.selo("8" * 40)],
+                 "selo de outro run": [self.job(), self.selo(run_id=outro)],
+                 "selo de outro head": [self.job(), self.selo(head_sha="8" * 40)],
+                 "selo de tentativa anterior": [self.job(), self.selo(run_attempt=2)],
+                 "bateria vermelha com selo": [self.job(conclusion="failure"), self.selo()],
+                 "selo sem bateria": [self.selo()]}
+        for nome, jobs in casos.items():
+            with self.subTest(nome):
+                self.assertFalse(self.prova(arvore_do_head="9" * 40, jobs=jobs)[0], nome)
+
+    def test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual(self):
+        """Com a árvore do head igual à do commit o selo é dispensável e a base ou a develop anterior fora do head ainda reprovam."""
+        self.assertTrue(self.prova(jobs=[self.job()])[0])
+        self.assertFalse(self.prova(status_da_base="diverged", jobs=[self.job(), self.selo()])[0])
+        self.assertFalse(self.prova(status="diverged", jobs=[self.job(), self.selo()])[0])
+
     def test_qualquer_falta_da_prova_roda_a_suite_inteira(self):
         casos = {"árvore do head diferente": dict(arvore_do_head="9" * 40),
                  "develop anterior fora do head": dict(status="diverged"),
