@@ -3,63 +3,46 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-espera-amarela
-commit: aab24476de613c249982fb2522b02d38b628890f
-parecer: reprovado
+commit: c1d832145dc6742423fe70f1ae4c0c89baf6fd7c
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR 1041, desenho da espera amarela, E14.651)
+# Review de segurança: v048 (PR 1041, espera amarela pela B2, E14.666)
 
-Parecer de desenho, só leitura. A ordem do dono (29/11 21:05) diz que a espera de parecer ou de rótulo fica em andamento, nunca verde nem vermelha. O head põe `statuses: write` no `ci.yml` e no `catraca.yml`. As guardas `tests/test_ci_nao_cancela_parecer.py:50` e `tests/test_falhas_no_resumo.py:240` reprovam o `ci.yml` (CI do head: partes 3/5 e 5/5 vermelhas).
+Revalidação por delta do parecer de desenho (E14.651, commit `aab24476`, no git). Delta lido com `forge-check parecer delta`, de `aab24476` até `c1d83214`. No domínio: `.github/workflows/espera.yml` (novo), `ci.yml`, `catraca.yml`, `scripts/ci-local`, `docs/protecao-de-branch.md` e `tests/test_catraca.py`. Também li, fora do domínio, `tests/test_espera_amarela.py`, que é o teste de fixação pedido. A B2 foi aplicada com os 9 itens, e os três achados anteriores estão resolvidos.
 
 ## Gatilhos
 Gatilhos: permissões de workflow do CI, token de escrita, portão de merge (checks exigidos `bateria` e `catraca`).
 
 ## Achados
-- A1 (bloqueante) .github/workflows/ci.yml:755 · statuses: write no ci.yml, que roda o código do PR: quebra as guardas sem escrita (test_ci_nao_cancela_parecer.py:50, test_falhas_no_resumo.py:240). Correção: tirar o job do ci.yml para um workflow próprio, com teste de fixação (opção B abaixo)
-- A2 (recomendado) .github/workflows/catraca.yml:94 · statuses: write ao lado da conferência, que faz checkout do PR, sem teste que limite a escrita do catraca.yml. Mover para o mesmo workflow próprio de A1 e estender a guarda sem escrita ao catraca.yml
-- A3 (recomendado) .github/workflows/ci.yml:753 · sem guarda de fork: em PR de fork o token é só leitura, o POST do status dá 403 e a espera vira vermelho, contra a ordem do dono. Exigir que o repositório do head seja o próprio, como em obsoletas.yml
 
 ## Sondas
 
 ## Detalhe dos achados
 
-### Por que statuses: write pesa aqui
-Um status gravado com o `GITHUB_TOKEN` sai com o autor `github-actions[bot]`. Prova: `gh api repos/.../commits/aab24476.../statuses` devolve `catraca (espera rótulo) pending github-actions[bot]`. O ruleset fixa a fonte dos checks exigidos em GitHub Actions (`docs/protecao-de-branch.md:22`). Essa fixação barra o token de outra pessoa, mas não o token do próprio Actions. Por isso, um job com `statuses: write` que grave o contexto `bateria` ou `catraca` com `success` satisfaz o portão de merge. As duas guardas sem escrita funcionam como armadilha: qualquer escrita que apareça no workflow que roda a suíte deixa um teste vermelho. Tirar as duas asserções (a proposta recusada) remove essa armadilha do `ci.yml` inteiro. Isso afrouxa controle e cabe só ao dono (`R-CONFORMIDADE`, `R-DECISAO`).
+### Achados anteriores
+- **A1 (bloqueante): resolvido.** O job saiu do `ci.yml` (diff `ci.yml:744-775` removido, e o `outputs.espera` do agregador também). `grep write` no `ci.yml` e no `catraca.yml` só acha o comentário `ci.yml:34`. As guardas de origem seguem intactas e a suíte do head passou (partes 1 a 5 verdes).
+- **A2 (recomendado): resolvido.** O job saiu do `catraca.yml`. A guarda sem escrita foi estendida ao `catraca.yml` em `tests/test_espera_amarela.py:170-173`.
+- **A3 (recomendado): resolvido.** `espera.yml:26` exige o head no próprio repositório e exclui o Dependabot. A fixação está em `tests/test_espera_amarela.py:159-161`.
 
-Não sondei a forja (postura passiva). A conclusão sobre a fonte vem do autor do status medido acima e do aviso que o próprio `docs/protecao-de-branch.md:22` já registra.
+### Os 9 itens da fixação contra o head
+1. Uma escrita só, `statuses: write`, no job (`espera.yml:33-35`). O nível do workflow fica em `contents: read` (`:19-20`). O `actions: read` é leitura e serve à consulta dos runs. Teste: `test_1` (a regex também pega `write-all`).
+2. Nenhum `uses:`, checkout, artefato nem `pull_request_target`. Teste: `test_2`.
+3. Nenhum `${{` dentro do `run:`. A entrada chega só por env (`:38-42`), e os filtros do jq leem `env.FLUXO` e `env.CONTEXTO`, sem interpolar texto. Teste: `test_3`.
+4. O contexto é só um dos dois literais (`:46-47`), e o POST único usa `$CONTEXTO` (`:77`). Teste: `test_4`. Os statuses do head medidos são só `bateria (espera parecer)` e `catraca (espera rótulo)`, ambos `pending`, de `github-actions[bot]`, e nenhum com o contexto exato.
+5. O estado é só `pending` ou `success`. Teste: `test_5`.
+6. O sha alvo é só `github.event.pull_request.head.sha`. Teste: `test_6`.
+7. A guarda de repositório é `:26`. Teste: `test_7`.
+8. Não há `continue-on-error`. O `timeout-minutes: 45` fica acima do teto de 40 min do laço (`:50`). Teste: `test_8`.
+9. O `ci.yml` e o `catraca.yml` não têm escrita, e os nomes `CI` e `Catraca` batem com o filtro da consulta. Teste: `test_9`.
 
-### (a) Há desenho sem nenhuma permissão de escrita?
-Não encontrei um que entregue "em andamento" sem custo nem vermelho. Cada candidato e o motivo:
-- **O próprio agregador ficar em andamento.** Um job só fica amarelo enquanto roda. Segurá-lo prende um runner até o teto (360 min) e depois ele sai vermelho, o que fere a ordem. Não serve.
-- **Check sem escrita.** Criar ou mudar um check run pede `checks: write`, que também é escrita. Um job do Actions só termina como success, failure, cancelled ou skipped. Skipped é cinza, não em andamento, e um job pulado com o nome exigido passa no ruleset (`ci.yml:725-726`). Não serve.
-- **Ambiente com revisor obrigatório** (o job fica "Waiting", amarelo, sem runner nem token de escrita). O repositório é público, então não custa. Mas pede que o dono crie o ambiente nas configurações. Além disso, uma aprovação manual passaria a parecer portão, e a execução esquecida vence em 30 dias e fica vermelha. Não recomendo. Se o dono quiser essa linha, a decisão é dele.
-
-### (b) Workflow próprio com statuses: write: preserva ou contorna?
-Preserva o objetivo dos dois testes, desde que venha com teste de fixação. Sem ele, só contorna. O objetivo dos testes é que o workflow que roda a suíte, e com ela o código do PR, não tenha token de escrita, e que qualquer escrita nele fique vermelha. Não é "o repositório não tem escrita em lugar nenhum". O precedente é o `obsoletas.yml:6`, que tirou o `actions: write` do `ci.yml` pelo mesmo motivo. Ele é fixado por `test_ci_nao_cancela_parecer.py:51`, assim como o `diario.yml` (`test_suite_partes.py:761`) e o `release.yml` (`test_forge.py:1759`).
-
-Uma ressalva honesta: o token vale por job, então mudar de arquivo não muda o risco do token em si. O ganho real está na armadilha preservada e no teste que fixa o que o job novo pode gravar. As linhas 50 e 240 ficam intactas. O que o teste novo precisa fixar, por inteiro:
-1. exatamente uma permissão de escrita no arquivo novo, `statuses: write`, só no job, com o nível do workflow em `contents: read` ou `{}`;
-2. nenhum `actions/checkout`, nenhum artefato baixado, nenhum outro `uses:`;
-3. nenhum `${{` dentro do `run:` (entrada só por env);
-4. o contexto gravado é só um destes dois literais, `bateria (espera parecer)` ou `catraca (espera rótulo)`, e nunca `bateria` nem `catraca` exatos;
-5. o estado gravado é só `pending` ou `success`;
-6. o sha alvo é só o head do evento;
-7. guarda de repositório: head do próprio repositório (resolve A3);
-8. sem `continue-on-error` e com `timeout-minutes`;
-9. `ci.yml` e `catraca.yml` sem `write`: as linhas 50 e 240 seguem, e a mesma asserção é estendida ao `catraca.yml` (resolve A2).
-
-Como o arquivo novo é disparado muda a força da solução:
-- **B1, `workflow_run` dos workflows CI e Catraca (concluídos):** lê pela API, com `actions: read`, os nomes dos jobs da execução que disparou. Achou o agregador renomeado, grava `pending`; sem espera e com `pending` antigo, grava `success`. Roda sempre a versão da branch padrão: um PR não altera o job que tem o token, e o pior que um PR consegue, renomeando o próprio agregador, é amarelar ou esverdear um contexto que não é exigido. Não há polling. Limite: o GitHub só dispara `workflow_run` pelo arquivo da branch padrão (`main`), então o efeito só aparece depois do merge `homolog` → `main`, que é do dono.
-- **B2, `pull_request` (como obsoletas.yml):** vale já na `develop`. Como não herda o `needs` do CI, precisa esperar o agregador do head pela API (`checks: read`), por polling com teto. Estourar o teto deixa o job vermelho, e o token de escrita fica vivo durante a espera. Um PR pode editar o próprio arquivo, o mesmo risco de hoje para qualquer workflow: só o teste de fixação e o review barram.
-
-### (c) Recomendação
-Recomendo a **B1** (`workflow_run`, um arquivo só para as duas esperas, com o teste de fixação dos 9 itens). Se o efeito precisar aparecer antes de a versão chegar à `main`, a **B2** com os mesmos 9 itens também é aceitável. Nenhuma das duas afrouxa controle: o `ci.yml` segue sem escrita, as linhas 50 e 240 não mudam e a escrita nova fica presa por teste. O time segue sem esperar o dono. Tirar as asserções afrouxa e fica para o dono. O ambiente com revisor também é decisão dele, porque mexe nas configurações. Donos: `devops-engineer` escreve o workflow, o dono do PR o envia (o token do bot não tem o escopo `workflow`) e o `qa-engineer` escreve o teste de fixação.
-
-Fora do meu domínio, para o `tech-lead`: no head, o check run `catraca (espera rótulo)` segue verde na lista, ao lado do status amarelo de mesmo nome. Vale conferir se isso atende o "nunca verde" da ordem.
-
-Esforço: M (workflow novo, teste de fixação, remoção dos dois jobs).
+### Riscos residuais (sem achado, por proporcionalidade)
+- **Run de mesmo `head_sha` vindo de outro PR, inclusive de fork.** A consulta `:52` filtra por `head_sha` e `event=pull_request`, mas não pelo número do PR. Um fork que abra PR com o mesmo commit pode fazer o último run `CI` ser o dele. O máximo que ganha é amarelar ou esverdear um contexto de espera, que não é exigido. O check exigido de nome exato nunca é gravado. Fica como informativo.
+- **Token de escrita vivo durante o polling.** Medido: até 17 min no head. Isso já estava aceito na B2 do desenho, e o escopo é só `statuses`.
+- **PR que edita o próprio `espera.yml`.** O `pull_request` roda a versão do PR, o mesmo risco de qualquer workflow. O que barra é a fixação, o review e o fato de que o token do bot não tem o escopo `workflow`, então só o dono envia mudança em workflow.
+- **Falha da API.** O job sai vermelho por falha fechada (`:52`, `:55`, `:64`). É o check `espera em andamento (...)`, não o sinal de espera. Para o `tech-lead`, fora do meu domínio: conferir se isso atende o "nunca vermelha" da ordem. O limite do check run verde ao lado do status amarelo está documentado em `docs/protecao-de-branch.md:31`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usei leitura do diff, `gh pr checks 1041` e `gh api` de leitura dos statuses do head. Não usei `zizmor` nem `actionlint`, e não instalei nada.
-- ci: aab24476de613c249982fb2522b02d38b628890f vermelho (suíte partes 3/5 e 5/5, as guardas de A1)
+Nenhum risco aceito. Usei o diff, `forge-check parecer delta`, `python3 -m unittest tests.test_espera_amarela` (15 testes OK), `gh pr checks 1041` e `gh api` de leitura dos runs e dos statuses do head. `zizmor`, `actionlint` e `gitleaks` não estão no PATH (lacuna) e não instalei nada.
+- ci: c1d832145dc6742423fe70f1ae4c0c89baf6fd7c verde
