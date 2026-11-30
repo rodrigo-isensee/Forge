@@ -1,0 +1,56 @@
+name: Espera
+
+# PARECERES-ESPERA-AMARELA (v048 E14.620, B1 do parecer de desenho E14.651): o agregador renomeado ("bateria (espera parecer)",
+# "catraca (espera rótulo)") sai verde, e verde na lista enganava (o PR bloqueado parecia pronto). Este workflow grava, no head do PR,
+# o status de mesmo nome como `pending` (amarelo) enquanto a espera dura e `success` quando ela acaba. Fica fora do ci.yml e do
+# catraca.yml de proposito: o statuses: write nao divide arquivo com o codigo do PR (as guardas sem escrita nos dois seguem valendo;
+# tests/test_espera_amarela.py as estende ao catraca.yml). Dispara por workflow_run: roda sempre a versao da branch padrao (um PR nao
+# altera este arquivo antes do merge do dono) e por isso so tem efeito depois do merge homolog -> main. Nao e check exigido, nao entra
+# em agregador e nunca grava o contexto exato `bateria` nem `catraca`: o check exigido segue ausente e barrando.
+on:
+  workflow_run:
+    workflows: [CI, Catraca]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  espera-amarela:
+    name: espera em andamento
+    # So PR do proprio repositorio: em fork o token e so de leitura e o POST daria 403 (vermelho, contra a ordem do dono).
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read  # gh api dos jobs do run que disparou
+      statuses: write  # so o status de espera, nunca bateria nem catraca
+    steps:
+      - name: Sinal amarelo enquanto espera, e o fim dele quando a espera acaba
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          FLUXO: ${{ github.event.workflow_run.name }}
+          CONCLUSAO: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          case "$FLUXO" in
+            CI) export CONTEXTO="bateria (espera parecer)"; exato="bateria"; descricao="Falta o parecer: o check exigido bateria só passa depois dele" ;;
+            Catraca) export CONTEXTO="catraca (espera rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
+            *) echo "fluxo desconhecido: nada a gravar"; exit 0 ;;
+          esac
+          if [ "$CONCLUSAO" != success ]; then
+            echo "run $CONCLUSAO: o sinal de espera fica como está"; exit 0
+          fi
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
+          atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
+          if printf '%s\n' "$jobs" | grep -qxF "$CONTEXTO"; then
+            novo=pending
+          elif [ "$atual" = pending ] && printf '%s\n' "$jobs" | grep -qxF "$exato"; then
+            novo=success; descricao="A espera acabou neste head"
+          else
+            echo "sem espera e sem sinal antigo: nada a gravar"; exit 0
+          fi
+          gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$novo" -f context="$CONTEXTO" -f description="$descricao"

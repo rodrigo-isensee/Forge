@@ -454,8 +454,6 @@ def publicar_artefatos(job, ctx, tmp, tmp_job):
 def rodar_job(job, ctx, raiz, base_sha, tmp):
     nome = job["nome"]
     obrigatorio = job["id"] not in NAO_OBRIGATORIOS
-    if job["id"] == "espera-amarela":  # grava um commit status pending no GitHub (PARECERES-ESPERA-AMARELA); local não grava
-        return resultado(nome, PULADO, "sinal de espera do GitHub; não roda local", False)
     try:
         if not avaliar_se(job["se"], ctx):
             return resultado(nome, PULADO, f"não se aplica a este PR (if: {job['se']})", obrigatorio)

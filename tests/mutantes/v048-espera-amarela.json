@@ -2,145 +2,155 @@
  "pedido": "v048",
  "mutantes": [
   {
-   "id": "E1-ci",
-   "guarda": "o job só roda em pull_request",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "needs: [agregador]\n    if: github.event_name == 'pull_request'",
-   "para": "needs: [agregador]\n    if: github.event_name != 'pull_request'",
+   "id": "E1",
+   "guarda": "só PR do próprio repositório (fork não tem token de escrita)",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": " && github.event.workflow_run.head_repository.full_name == github.repository",
+   "para": "",
    "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_pr_do_proprio_repositorio"
    ]
   },
   {
-   "id": "E2-ci",
+   "id": "E2",
    "guarda": "a espera grava pending (amarelo), nunca success",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "novo=pending;",
-   "para": "novo=success;",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "novo=pending",
+   "para": "novo=success",
    "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
+    "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_com_o_nome_da_espera_em_qualquer_estado_antigo",
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_5_o_estado_gravado_so_e_pending_ou_success"
    ]
   },
   {
-   "id": "E3-ci",
+   "id": "E3",
    "guarda": "o fim da espera só limpa o pending antigo",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "elif [ \"$atual\" = pending ] &&",
+   "para": "elif [ \"$atual\" != nada ] &&",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_fim_da_espera_so_vira_success_sobre_o_pending_antigo_com_o_agregador_exato_verde"
+   ]
+  },
+  {
+   "id": "E4",
+   "guarda": "o success exige o agregador exato verde no run",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": " && printf '%s\\n' \"$jobs\" | grep -qxF \"$exato\"; then",
+   "para": "; then",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_fim_da_espera_so_vira_success_sobre_o_pending_antigo_com_o_agregador_exato_verde"
+   ]
+  },
+  {
+   "id": "E5",
+   "guarda": "run que não terminou verde não mexe no sinal",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "if [ \"$CONCLUSAO\" != success ]; then",
+   "para": "if [ \"$CONCLUSAO\" = nada ]; then",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_run_que_nao_terminou_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+   ]
+  },
+  {
+   "id": "E6",
+   "guarda": "API que não lê os jobs é vermelho (falha fechada)",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "leu os jobs do run; vermelho (falha fechada)\"; exit 1;",
+   "para": "leu os jobs do run; vermelho (falha fechada)\"; exit 0;",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava"
+   ]
+  },
+  {
+   "id": "E7",
+   "guarda": "API que não lê o status é vermelho (falha fechada)",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 1;",
+   "para": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 0;",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava"
+   ]
+  },
+  {
+   "id": "E8",
+   "guarda": "fluxo desconhecido não grava",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "*) echo \"fluxo desconhecido: nada a gravar\"; exit 0 ;;",
+   "para": "*) export CONTEXTO=\"bateria (espera parecer)\"; exato=\"bateria\"; descricao=\"x\" ;;",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_run_que_nao_terminou_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+   ]
+  },
+  {
+   "id": "E9",
+   "guarda": "uma só permissão de escrita, statuses",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "      statuses: write  # so",
+   "para": "      statuses: write\n      checks: write  # so",
+   "testes": [
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_1_uma_so_escrita_statuses_write_so_no_job_e_o_nivel_do_workflow_so_le"
+   ]
+  },
+  {
+   "id": "E10",
+   "guarda": "só os jobs verdes do run contam",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "select(.conclusion == \"success\")",
+   "para": "select(.conclusion != \"nada\")",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_a_consulta_dos_jobs_so_conta_os_verdes_deste_run"
+   ]
+  },
+  {
+   "id": "E11",
+   "guarda": "o sha alvo é o head do evento",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "HEAD_SHA: ${{ github.event.workflow_run.head_sha }}",
+   "para": "HEAD_SHA: ${{ github.sha }}",
+   "testes": [
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_6_o_sha_alvo_e_so_o_head_do_evento"
+   ]
+  },
+  {
+   "id": "E12",
+   "guarda": "o contexto nunca é o exato catraca",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "export CONTEXTO=\"catraca (espera rótulo)\"",
+   "para": "export CONTEXTO=\"catraca\"",
+   "testes": [
+    "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_com_o_nome_da_espera_em_qualquer_estado_antigo",
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_4_o_contexto_gravado_so_e_um_dos_dois_literais_e_nunca_o_exato"
+   ]
+  },
+  {
+   "id": "E13",
+   "guarda": "timeout no job",
+   "arquivo": ".github/workflows/espera.yml",
+   "de": "timeout-minutes: 5\n",
+   "para": "",
+   "testes": [
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_8_sem_continue_on_error_e_com_timeout"
+   ]
+  },
+  {
+   "id": "E14",
+   "guarda": "o ci.yml segue sem escrita",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "elif [ \"$atual\" = pending ]; then",
-   "para": "elif [ \"$atual\" != nada ]; then",
+   "de": "permissions:\n  contents: read\n",
+   "para": "permissions:\n  contents: read\n  statuses: write\n",
    "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_9_ci_e_catraca_seguem_sem_nenhuma_escrita_e_os_nomes_batem_com_o_gatilho"
    ]
   },
   {
-   "id": "E4-ci",
-   "guarda": "API que não lê o status é vermelho",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "(falha fechada)\"; exit 1; }\n          if",
-   "para": "(falha fechada)\"; exit 0; }\n          if",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_api_que_nao_le_o_status_e_vermelho_e_nao_grava"
-   ]
-  },
-  {
-   "id": "E5-ci",
-   "guarda": "o job tem só statuses: write",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "      statuses: write\n",
-   "para": "      statuses: write\n      contents: write\n",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
-   ]
-  },
-  {
-   "id": "E6-ci",
-   "guarda": "a espera vem da saída certa",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "ESPERA: ${{ needs.agregador.outputs.espera }}",
-   "para": "ESPERA: ${{ '' }}",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write",
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
-   ]
-  },
-  {
-   "id": "E1-cat",
-   "guarda": "o job só roda em pull_request",
+   "id": "E15",
+   "guarda": "o catraca.yml segue sem escrita",
    "arquivo": ".github/workflows/catraca.yml",
-   "de": "needs: [conferencia, catraca]\n    if: github.event_name == 'pull_request'",
-   "para": "needs: [conferencia, catraca]\n    if: github.event_name != 'pull_request'",
+   "de": "    permissions: {}\n",
+   "para": "    permissions:\n      statuses: write\n",
    "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
-   ]
-  },
-  {
-   "id": "E2-cat",
-   "guarda": "a espera grava pending (amarelo), nunca success",
-   "arquivo": ".github/workflows/catraca.yml",
-   "de": "novo=pending;",
-   "para": "novo=success;",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
-   ]
-  },
-  {
-   "id": "E3-cat",
-   "guarda": "o fim da espera só limpa o pending antigo",
-   "arquivo": ".github/workflows/catraca.yml",
-   "de": "elif [ \"$atual\" = pending ]; then",
-   "para": "elif [ \"$atual\" != nada ]; then",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
-   ]
-  },
-  {
-   "id": "E4-cat",
-   "guarda": "API que não lê o status é vermelho",
-   "arquivo": ".github/workflows/catraca.yml",
-   "de": "(falha fechada)\"; exit 1; }\n          if",
-   "para": "(falha fechada)\"; exit 0; }\n          if",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_api_que_nao_le_o_status_e_vermelho_e_nao_grava"
-   ]
-  },
-  {
-   "id": "E5-cat",
-   "guarda": "o job tem só statuses: write",
-   "arquivo": ".github/workflows/catraca.yml",
-   "de": "      statuses: write\n",
-   "para": "      statuses: write\n      contents: write\n",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
-   ]
-  },
-  {
-   "id": "E6-cat",
-   "guarda": "a espera vem da saída certa",
-   "arquivo": ".github/workflows/catraca.yml",
-   "de": "ESPERA: ${{ needs.conferencia.outputs.espera }}",
-   "para": "ESPERA: ${{ '' }}",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write",
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_espera_grava_pending_e_o_fim_da_espera_grava_success"
-   ]
-  },
-  {
-   "id": "E7-ci",
-   "guarda": "o agregador repassa a saída de espera",
-   "arquivo": ".github/workflows/ci.yml",
-   "de": "    outputs:\n      espera: ${{ needs.pareceres.outputs.espera }}\n",
-   "para": "    outputs:\n      espera: ''\n",
-   "testes": [
-    "tests.test_ci_workflow.EsperaEmAndamentoNaoVerde.test_o_job_so_roda_em_pr_depois_do_agregador_e_so_tem_statuses_write"
-   ]
-  },
-  {
-   "id": "E8-local",
-   "guarda": "o ci-local não roda o job que grava status no GitHub",
-   "arquivo": "scripts/ci-local",
-   "de": "if job[\"id\"] == \"espera-amarela\":",
-   "para": "if job[\"id\"] == \"espera-amarelaX\":",
-   "testes": [
-    "tests.test_ci_local.ExpressoesTest.test_job_espera_amarela_nao_roda_local_nem_conta_como_obrigatorio"
+    "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_9_ci_e_catraca_seguem_sem_nenhuma_escrita_e_os_nomes_batem_com_o_gatilho"
    ]
   }
  ]

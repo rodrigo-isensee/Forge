@@ -255,17 +255,6 @@ class ExpressoesTest(unittest.TestCase):
             self.assertIn("suporte", r["motivo"])
             self.assertFalse(marca.exists())
 
-    def test_job_espera_amarela_nao_roda_local_nem_conta_como_obrigatorio(self):
-        """PARECERES-ESPERA-AMARELA: o job grava status no GitHub; local fica pulado, não obrigatório, sem rodar o passo."""
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            marca = Path(d) / "executou"
-            job = {"id": "espera-amarela", "nome": "espera", "se": "", "passos": [
-                {"nome": "p", "se": "", "env": {}, "run": f"touch {marca}\n"}]}
-            r = ci.rodar_job(job, self.ctx, Path(d), "b" * 40, Path(d))
-            self.assertEqual((r["estado"], r["obrigatorio"], r["ausente"]), (ci.PULADO, False, False))
-            self.assertFalse(marca.exists())
-
     def test_if_literal_com_aspa_dobrada_e_precedencia(self):
         ctx = {**self.ctx, "github.head_ref": "it's"}
         self.assertTrue(ci.avaliar_se("github.head_ref == 'it''s'", ctx))
