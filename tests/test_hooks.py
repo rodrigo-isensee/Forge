@@ -5174,7 +5174,7 @@ class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b
     """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
     e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
 
-    def rodar(self, kanban=None, espera=1):
+    def rodar(self, kanban=None, espera=1, producao=False):
         tmp = Path(tempfile.mkdtemp(prefix="forge-pesado-segue-"))
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         outro = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])
@@ -5185,8 +5185,8 @@ class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b
             (raiz / "KANBAN.md").write_text(kanban, encoding="utf-8")
         trava = next(p for p in (raiz / ".forge" / "run", raiz / ".git" / "forge" / "run") if (p / "pesado.json").exists())
         inicio = time.monotonic()
-        r = subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, capture_output=True, text=True,
-                           env=dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S=str(espera)), timeout=60)
+        r = subprocess.run(lancador("pesado", producao=producao), input=json.dumps(entrada), cwd=raiz, capture_output=True,
+                           text=True, env=dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S=str(espera)), timeout=60)
         return r, time.monotonic() - inicio, (trava / "pesado.json").read_text(encoding="utf-8")
 
     def test_espera_o_teto_e_segue_sem_a_vez(self):
@@ -5204,10 +5204,11 @@ class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b
         self.assertIn("R-TETO: aviso: segue sem a vez", r.stderr)
 
     def test_espera_alem_do_prazo_comum_sem_vigia_que_recuse(self):
-        """Sem o vigia de prazo (que recusava em PRAZO_DA_DECISAO_S mais a sessão), a espera passa dele e segue."""
+        """Sem o vigia de prazo (que recusava em PRAZO_DA_DECISAO_S mais a sessão), a espera passa dele e segue; o prazo
+        é o de produção (`lancador(producao=True)`), não o largo dos testes."""
         _comum, _, _ = modulos_dos_hooks()
         espera = int(_comum.PRAZO_DA_DECISAO_S + 2 * _comum.PRAZO_DA_SESSAO_S) + 1
-        r, demora, _ = self.rodar(espera=espera)
+        r, demora, _ = self.rodar(espera=espera, producao=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreaterEqual(demora, espera)
         self.assertIn(f"R-TETO: aviso: segue sem a vez após {espera} s", r.stderr)
