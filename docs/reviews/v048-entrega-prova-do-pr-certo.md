@@ -3,29 +3,24 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-prova-do-pr-certo
-commit: 5c1bbefe471e288e22209167c90f116ace5bd35b
-parecer: reprovado
+commit: 42dc130ef100df5ed4624b03f88b24b85619942d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
-# Review: v048 (#1063, entrega confere que a prova é do PR certo, E14.728, 1ª rodada, E14.770)
+# Review: v048 (#1063, entrega confere que a prova é do PR certo, revalidação da volta 1, E14.778)
 
-Primeira rodada completa no head 5c1bbefe, diff `c7616aea..5c1bbefe`: 5 commits e 5 arquivos (`bin/forge-check` +58 -10, `tests/test_meta85_entrega.py` +68, as specs `tests/mutantes/v048-entrega-prova-do-pr-certo.json` (nova) e `v0479-meta85-forge-check.json` (M4), e o fragmento do changelog).
+Revalidação (H3): li só o delta da volta 1, `13842607..42dc130e`. São 4 commits (d140a0cf, 6b075f9c, 1fde7f7e, 42dc130e) e o domínio do `forge-check parecer delta` tem 8 arquivos: `bin/forge-check` +30 -19, os dois `pronto.md` das stacks, as três specs de mutante, `tests/test_meta85_entrega.py` e o fragmento do changelog. Quem revisa é outra instância do mesmo papel; a 1ª rodada foi reprovada (A1).
 
-## Conferido
-- Escopo (E14.728): o caso do PR 1051 fica coberto na 1.ª entrega. Um log de mutação de outro pedido, ou de outro rev, com `head=` colado agora reprova, e o pronto sem teste rodado também (`test_mutacao_de_outro_pedido_com_head_colado_reprova`, `test_pronto_que_diz_suite_nao_roda_reprova`). O formato que se confere é o que o `bin/forge-mutante:1042` imprime (`pedido=<spec[0]> rev=<sha[:12]>`).
-- M4 da `v0479-meta85-forge-check.json`: a mudança só acompanha a nova assinatura de `motivo_da_prova`. O teste e a guarda são os mesmos, e o motivo está no commit 71890b7a e no PR. Justificado.
-- Guardas: 8 linhas e 8 mutantes declarados (EP-M1 a EP-M8), cada um com teste do ramo de falha. Rodei `bin/forge-mutante tests/mutantes/v048-entrega-prova-do-pr-certo.json` no head 5c1bbefe e os 8 morreram. Testes do item: `test_meta85_entrega`, Ran 22 tests, OK.
-- Tamanho (H1): cerca de 50 linhas de código, um comportamento. Commits em Conventional Commits, em português e com a etapa. O fragmento bate com a branch.
-- `bin/forge-check` é protegido: o rótulo `afrouxa-regra` fica com o dono depois das três revisões (R-CONFORMIDADE). A mudança só aperta.
-- ci: 5c1bbefe471e288e22209167c90f116ace5bd35b verde
-
-## Achados
-- A1 (bloqueante) bin/forge-check:3755 · Na volta, `pedidos_das_specs` lê o escopo cortado pelo `--desde`: a spec commitada antes da conferida some e o log legítimo do forge-mutante reprova como "de outro pedido" (S1). O PQ de volta (5094) junta `--desde` e `--mutantes`. Ler as specs de base-sha..head.
-- A2 (recomendado) stacks/python/pronto.md:36 · A "Prova da entrega" das stacks (python:36, node-react:38) ainda descreve só `head=` e `rc=0`. Falta dizer que o pronto precisa mostrar testes rodados e que a mutação precisa da linha `forge-mutante: pedido= rev=` quando há spec no diff, para o projeto saber o que a entrega passou a cobrar.
-
-## Sondas
-- S1 · arnês de test_meta85_entrega: spec p-certo e código em c1 (conferida), depois só código; `entrega --desde c1 --mutantes` com `forge-mutante: pedido=p-certo rev=<head12>` · espera: rc=0 · obtido: rc=1, "a linha do forge-mutante é de outro pedido (pedido=p-certo, fora das specs do diff)"
+## Delta lido
+- A1 da 1ª rodada (resolvido) · `bin/forge-check:3755`: `provas_da_entrega` agora recebe `specs_da_branch(raiz, head, base_sha)`, que lê `base_sha...head` e não o delta do `--desde`. As sondas S1 (da review e da segurança) e S2 (da segurança) viraram os testes `test_volta_le_as_specs_da_branch_inteira` (log certo na volta, rc=0) e `test_volta_sem_a_linha_do_mutante_reprova` (sem a linha, rc=1). O EP2-M1 troca `base_sha` por `de` e morre.
+- A2 da segurança (`spec=<sha256>`, coberto) · `bin/forge-check:3839-3848`: cada spec da branch precisa aparecer no log pelo sha256 do blob no head. É o mesmo hash que `bin/forge-mutante:1041` imprime, calculado sobre os bytes do arquivo. O `só os ids:` (`bin/forge-mutante:1156`, começo de linha) reprova. Os testes cobrem quatro casos: spec antiga, outra spec do mesmo pedido, só a spec alheia rodada e duas linhas de pedidos diferentes passando.
+- Isenção do `or ()` · `bin/forge-check:3783`: procede. A 1.ª leitura (`arquivos_da_entrega(raiz, head, base_sha, valido)`, linha 3630) roda o mesmo `git diff base...head` antes de cortar pelo `--desde`. Se esse git falha, a entrega já reprova por `falhas` ("diff da entrega"). Na 2.ª leitura, a falha só aconteceria isolada, e nenhum teste consegue provocar isso.
+- Stacks (A2 da 1ª rodada, resolvido) · `stacks/python/pronto.md:36` e `stacks/node-react/pronto.md:38`: a frase nova diz que o pronto precisa mostrar testes rodados e que a mutação precisa da linha `forge-mutante: pedido= rev=` com o `spec=<sha256>` de cada spec da branch, rodada inteira. Bate com o código.
+- M4 da `v0479-meta85-forge-check.json` e EP-M4: só acompanham o nome novo (`pedidos` passou a `specs`); guarda e teste continuam os mesmos.
+- Guardas do delta: 4 linhas mudadas e 4 mutantes declarados em `v048-entrega-prova-do-pr-certo-2.json` (EP2-M1 a EP2-M4). Eu mesmo rodei `bin/forge-mutante tests/mutantes/v048-entrega-prova-do-pr-certo-2.json` no 42dc130e: os 4 morreram. `python3 -m unittest tests.test_meta85_entrega`: 29 testes, OK.
+- Tamanho (H1): o delta tem cerca de 30 linhas de código e um comportamento. Os commits seguem Conventional Commits em português e citam a etapa, e o fragmento ganhou a entrada da volta.
+- ci: 42dc130ef100df5ed4624b03f88b24b85619942d verde
 
 ## Parecer
-Reprovado por A1. A conferência nova funciona na 1.ª entrega, mas quebra na volta, que é justamente quando o PQ do autor sai com `--desde` (`bin/forge-check:5094`). Na volta, o autor que roda a mutação de verdade é barrado. O parecer de segurança (A1 dele) chegou ao mesmo defeito por outro caminho: apagar a linha do log passa a valer. Correção sugerida: em `linhas_de_entrega`, chamar `pedidos_das_specs` com os arquivos de `base_sha..head` (a branch inteira) e não com o delta, e incluir um teste com `--desde` nos dois sentidos: o log certo passa e o log sem a linha reprova. A2 vira cartão depois do merge.
+Aprovado. O A1 está corrigido e provado por teste nos dois sentidos. O `spec=<sha256>` e a recusa da rodada parcial apertam a prova sem quebrar o log real do `forge-mutante`, que, no mesmo head, imprime a linha no formato conferido. O A2 da 1ª rodada foi resolvido nesta volta e não vira cartão.
