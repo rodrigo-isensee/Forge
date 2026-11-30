@@ -13,7 +13,7 @@ data: 2026-11-30
 Escopo lido: `git diff f8e02d1d..45fd575d` (Base-sha do brief): `tests/mutantes/v0480-fechar-limpar-clone.json` (M5 em lista vira M5 e M5-2 de troca única) e `changelog.d/v048-mutante-m5-troca-unica.md`. Item da etapa E14.730. Sem código de produção no diff (H1: 0 linhas).
 
 ## Verificação
-- ci: não verde. No descendente c46bb60f (só `docs/qa/`), `catraca (conferência)` e `catraca` vermelhos (run 46429706772, R-CONTRIB no texto do PR) e a suíte 1/5 a 5/5 pendente; o run do 45fd575d (46428800652) segue `in_progress`. Sem CI verde, não aprova.
+- CI na 1.ª rodada: não verde. No descendente c46bb60f (só `docs/qa/`), `catraca (conferência)` e `catraca` vermelhos (run 46429706772, R-CONTRIB no texto do PR) e a suíte 1/5 a 5/5 pendente; o run do 45fd575d (46428800652) segue `in_progress`. Sem CI verde, não aprova.
 - Mutantes, com o `bin/forge-mutante` da `origin/main` (24d716b5) sobre a spec do head: `M5 · morreu · bin/forge-fechar:768` e `M5-2 · morreu · bin/forge-fechar:737`, rc=0. Com o da branch, a spec inteira: 8 de 8 mortos (M1 a M6, M5-2, M13), rc=0.
 - Leitura da spec pela main: `--conferir --base f8e02d1d` rc=0 ("o trecho de cada spec do diff está no lugar"); `--cobertura` e `--conferir --todas` sem traceback no base e no head.
 - Catraca da main (`tests/catraca.py --modo regras --base origin/main`), a mesma conta da promoção: no head do base f8e02d1d, `AttributeError: 'list' object has no attribute 'encode'` em `bin/forge-mutante:615` (reproduz o defeito); no 45fd575d, sem traceback.
@@ -28,7 +28,8 @@ Escopo lido: `git diff f8e02d1d..45fd575d` (Base-sha do brief): `tests/mutantes/
 Delta lido: `forge-check parecer delta docs/reviews/v048-mutante-m5-troca-unica.md`, intervalo `45fd575d..f1c11762`: "delta: nenhum arquivo do domínio mudou" (só os pareceres de QA c46bb60f, review e6bc95db e segurança f1c11762).
 
 - A1 resolvido: o corpo do PR 1056 (editado com `gh pr edit`, sem commit) tem `## Projeto de origem` (o Forge, promoção da 0.48.3, E14.730, A1 e S1 do review da leva) e `## Como medir` (8 de 8 mortos com o forge-mutante do head e da main; catraca da main sem traceback). `catraca (conferência)` e `catraca` verdes no run 46430641399.
-- ci: 45fd575ddfd90a0bb418c73337eafe5c8e5520fd verde via f1c11762e09d7679b4df97e13651f422ec160ed5 (run 46430597622: suíte 1/5 a 5/5, instalação, bateria python 3.14, passos e verificações longas verdes; fora `bateria (pareceres)` e `bateria`).
+- ci: 45fd575ddfd90a0bb418c73337eafe5c8e5520fd verde via f1c11762e09d7679b4df97e13651f422ec160ed5
+- Run 46430597622 no f1c11762: suíte 1/5 a 5/5, instalação, bateria python 3.14, passos e verificações longas verdes; fora `bateria (pareceres)` e `bateria`, que esperam o parecer.
 
 ## Achados
 - A1 (bloqueante) .github/pull_request_template.md:1 · O corpo do PR 1056 não tem `## Projeto de origem` nem `## Como medir` preenchidos (R-CONTRIB): `catraca (conferência)` vermelho no run 46429706772. Corrigir só o corpo (`gh pr edit 1056 --body-file`), sem commit; o run seguinte confere.
