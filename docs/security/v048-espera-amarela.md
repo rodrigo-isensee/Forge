@@ -3,36 +3,27 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-espera-amarela
-commit: 0567d10f30a5618e521bff5e313b927ad75f13b8
+commit: d0db1568e1c1005457dfa4ff4b5d9846574fd56e
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR 1041, espera amarela, volta 4, E14.673)
+# Review de segurança: v048 (PR 1041, espera amarela, volta 5, E14.677)
 
-Revalidação por delta do parecer anterior (E14.666, commit `c1d83214`, no git). O `forge-check parecer delta` dá o intervalo `c1d83214..0567d10f`. De `c1d83214` a `3eba0ce4` só entram pareceres em `docs/`. O código está em `0567d10f`. No domínio, só `.github/workflows/espera.yml`. Fora do domínio, também li `tests/test_espera_amarela.py`, que é a fixação. A pergunta era se os eventos `labeled`, `unlabeled` e `edited` no gatilho e o filtro por `created_at` abrem caminho novo. Não abrem.
+Revalidação por delta do parecer anterior (E14.673, commit `0567d10f`, no git). O `forge-check parecer delta` dá o intervalo `0567d10f..d0db1568`. No domínio, só `.github/workflows/espera.yml` (o grupo de concorrência, `:18-21`). Fora do domínio, também li a fixação nova em `tests/test_espera_amarela.py:181-186` e a entrada do mutante em `tests/mutantes/v048-espera-amarela.json`. A pergunta era se o grupo por classe de evento resolve o A1 sem abrir caminho novo. Resolve, e não abre.
 
 Gatilhos: permissões de workflow do CI, token de escrita, portão de merge (checks exigidos `bateria` e `catraca`).
 
-## Achados
-- A1 (recomendado) .github/workflows/espera.yml:19 · O grupo `espera-<PR>` com cancel-in-progress agora junta os eventos de head e os de rótulo/edição: um `edited` ou `labeled` durante o CI cancela a perna CI do run de `synchronize`, e a nova sai sem esperar (:57). O amarelo de `bateria (espera parecer)` some naquele head
+## Achados anteriores
+- A1 (recomendado, volta 4): **resolvido** em `espera.yml:21`. O grupo é `espera-<PR>-rotulo` para `labeled`, `unlabeled` e `edited`, e `espera-<PR>-head` para `opened`, `synchronize` e `reopened`. Um rótulo ou uma edição durante o CI não cancela mais a perna CI do run de head. É a correção mínima pedida. Fica presa por `test_7b_o_grupo_de_concorrencia_separa_rotulo_e_edicao_do_head` e pelo mutante que tira o sufixo de classe (`tests/mutantes/v048-espera-amarela.json`, guarda "rótulo e edição não cancelam a espera do CI do mesmo head").
 
-## Detalhe dos achados
-
-### A1 (recomendado): o cancelamento entre classes de evento apaga o amarelo do CI
-- **Evidência:** o grupo de concorrência `espera.yml:18-20` usa só o número do PR. A perna CI sai sem esperar nos eventos novos (`:57`). A perna CI do `synchronize` só grava o `pending` quando o agregador `bateria (espera parecer)` do CI termina (`:64-66`). Antes disso ela fica no polling, durante todo o CI.
-- **Caminho:** o autor do PR, ou o agente que edita o corpo, ou quem põe ou tira um rótulo, faz isso enquanto o CI do head roda. O run de `synchronize` é cancelado e o novo run não espera o CI. Com isso o status `bateria (espera parecer)` não é gravado naquele head. Não há ganho de ataque: o check exigido `bateria` segue ausente e barrando, e nada fica verde nem vermelho. Por isso a severidade é baixa e o achado é recomendado. O que se perde é o sinal que a ordem do dono de 29/11 21:05 pede.
-- **Correção mínima:** separar o grupo por classe de evento, por exemplo `group: espera-${{ github.event.pull_request.number }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'evento' || 'head' }}`. O run de rótulo que ficar para trás grava só no `HEAD_SHA` do próprio evento (`:44`), então não suja o head novo. Um teste de fixação deve prender o grupo. Esforço P.
-- **Dono:** `devops-engineer` escreve, e o dono envia (workflow). O `tech-lead` confere o efeito funcional.
-
-### O delta contra os 9 itens da fixação
-- **Gatilho (item 7):** os tipos novos ficam no `pull_request`, nunca no `pull_request_target`. A guarda `espera.yml:29` vale para todo tipo: em PR de fork, rótulo ou edição pulam o job, e o token nem chega a ser emitido. Teste: `test_7`, com a regex dos 6 tipos.
-- **Injeção (item 3):** `ACAO` e `ATUALIZADO` chegam só por `env:` (`:46-47`). O jq lê `env.DESDE` como string e não interpola nada. O `edited` traz título, corpo e base escritos pelo autor, mas o script não lê nenhum deles. Continua sem `${{` dentro do `run:` (`test_3`).
-- **Filtro `created_at >= updated_at` (`:60`):** é uma comparação de strings ISO-8601 em UTC. Com `DESDE` vazio, a condição vale sempre, e os eventos de head ficam como antes (último caso do teste novo). Se nenhum run passar no filtro, o laço chega ao teto e não grava nada (`:80-81`), e o amarelo fica. A falha é para o lado seguro do "nunca verde". O `success` continua exigindo `pending` atual mais o job de nome exato `catraca` em success no run (`:72-73`). O filtro só restringe quais runs contam, nunca amplia.
-- **Escrita (itens 1, 4, 5, 6):** nada mudou. É `statuses: write` só no job (`:36-38`), com os dois contextos literais, `pending` ou `success`, e o sha do evento. Com mais tipos de evento há mais runs com token vivo, mas o escopo é o mesmo, já aceito na B2.
-- **Dependabot:** num rótulo posto por gente num PR do Dependabot, o `github.actor` é a pessoa, então o job roda com o token de escrita. Sem checkout e sem `uses:`, o que roda é o `espera.yml` da ref do PR. Essa é a mesma condição do risco residual "PR que edita o próprio `espera.yml`", já registrado. Não é achado.
-- **Achados anteriores:** não havia achado aberto no parecer `c1d83214`. Os riscos residuais dele seguem como estavam.
+## O delta contra o modelo de ameaças
+- **Injeção:** a expressão do grupo usa só `github.event.pull_request.number` e `github.event.action`. Os dois vêm do GitHub, não do autor: o número é inteiro e a ação é um valor fechado entre os 6 tipos do gatilho. O grupo de concorrência não é contexto de shell. Nenhum `${{` entrou no `run:` (`test_3`).
+- **Escrita:** nada mudou nas permissões (`:24-25` e `:38-40`), nos dois contextos literais, nos estados `pending` ou `success` nem no `HEAD_SHA` do evento (`:46`, `:87`).
+- **Runs em paralelo no mesmo PR:** agora até dois runs (um por classe) podem ter o token vivo ao mesmo tempo. O escopo é o mesmo, já aceito na B2. A perna CI do run de rótulo sai sem gravar (`:59`). As duas pernas Catraca gravam no mesmo contexto. Se o run de head gravar `pending` depois do `success` do run de rótulo, o sinal volta a amarelo. Isso é efeito funcional para o `tech-lead`, e fica do lado seguro da ordem do dono (nunca verde nem vermelho). O `success` segue exigindo o `pending` atual e o job `catraca` em success (`:74-75`).
+- **Run de rótulo que fica para trás num envio novo:** ele não é mais cancelado pelo `synchronize` (o grupo é outro), mas grava só no `HEAD_SHA` do próprio evento, o head antigo. Não suja o head novo nem o check exigido.
+- **Obsoletas:** `obsoletas.yml:49` cancela só runs do `ci.yml`, então não interfere no grupo novo.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usei `forge-check parecer delta`, `git diff 3eba0ce4 0567d10f`, `python3 -m unittest tests.test_espera_amarela` (16 testes OK, inclusive o novo `test_rotulo_e_edicao_...`, em `tests/test_espera_amarela.py:114-127`), `gh pr checks 1041` e `gh api` de leitura dos runs do head. `zizmor`, `actionlint` e `gitleaks` não estão no PATH (lacuna); não instalei nada.
-- ci: 0567d10f30a5618e521bff5e313b927ad75f13b8 verde (todos os jobs dos runs de CI, Catraca e Espera do head em pass; só os dois status de espera seguem pending, o amarelo esperado até o parecer e o rótulo; por isso o gh pr checks 1041 sai 8, o A2 do review)
+Nenhum risco aceito. Os riscos residuais dos pareceres anteriores seguem como estavam. Usei `forge-check parecer delta`, `git diff 0567d10f d0db1568`, `python3 -m unittest tests.test_espera_amarela` (17 testes OK, com o `test_7b` novo), `gh pr checks 1041` e `gh api` de leitura dos runs do head. `zizmor`, `actionlint` e `gitleaks` não estão no PATH (lacuna); não instalei nada.
+- ci: d0db1568e1c1005457dfa4ff4b5d9846574fd56e verde (runs de CI 46342282668, Catraca 46342282697 e Espera 46342282742 do head concluídos em success, todos os jobs em pass; só os status `bateria (espera parecer)` e `catraca (espera rótulo)` seguem pending, o amarelo esperado até o parecer e o rótulo; o `bateria (espera parecer)` gravado às 02:57 UTC pela perna CI do run de head confirma o efeito do grupo novo)
