@@ -31,7 +31,7 @@ Escopo lido: `git diff ed37f103..80190aee` (Base-sha do brief): `bin/forge-teste
 - O teste afirma o mínimo (`minimo(..., len(nomes))`) e a lista exata da pasta, e exige `esperado == {"codigo": 0}` de cada fixture; executa todas (`executar_em_lote == len`). Checklist 11 coberto.
 
 ## Achados
-- A1 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o PR adiciona o levantamento sem frontmatter; `forge-check docs --base develop` sai com erro "sem frontmatter no topo (ADR-0004)" no 80190aee (ADR 0004, R-REVIEW). Defeito provado, o mesmo do A1 do QA. Corrigir: frontmatter válido ou mover o texto para fora de docs/qa/ (o hook barra o tech-lead em docs/qa/).
+- A1 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · levantamento novo sem frontmatter: `forge-check docs --base develop` falha no 80190aee, "sem frontmatter no topo" (ADR 0004, R-REVIEW); é o A1 do QA. Corrigir: frontmatter válido ou mover o texto para fora de docs/qa/.
 - A2 (recomendado) tests/test_fixtures_libera_velhas.py:4 · a docstring diz que a decisão por fixture está em docs/qa/fixtures-libera-velhas.md; ela está em docs/engineering/v048-fixtures-libera-velhas.md (R-REVIEW, legibilidade). Troque o caminho.
 - A3 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (l. 45-49) descrevem a tabela HOJE e o arquivo de mutantes que o PR apagou, e as recomendações dizem "cartão"; o QA marca o trecho como substituído pelo documento de decisão (R-REVIEW).
 
