@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fixtures-libera-velhas
-commit: 80190aeee31b5eb144144b6e4eaf14c81dac133a
-parecer: reprovado
-escopo: completo
+commit: e8efda30e90efb928afad01b0d1237423f7940a9
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,17 +14,16 @@ data: 2026-11-30
 ---
 # QA: v048 fixtures libera velhas (E14.808, PR 1067)
 
-- ci: 80190aeee31b5eb144144b6e4eaf14c81dac133a verde
+- ci: e8efda30e90efb928afad01b0d1237423f7940a9 verde
 - `gh pr checks 1067` no head: suíte partes 1 a 5, instalação, verificações longas, pareceres, passos, teto de pulados, `catraca` e `catraca (conferência)` concluídos e verdes; só `bateria (espera parecer)` pendente, que espera este parecer.
 - Clone próprio de revisão, no head. O diff do PR não muda guarda (`bin/forge-testes` só soma o módulo às listas), então não há mutante declarado.
 
-## Achados
-- A1 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o doc entra no PR sem frontmatter e `forge-check docs --base develop` sai com erro "sem frontmatter no topo (ADR-0004)": o pré-voo do PR cai (R-DOCS). Corrigir: frontmatter `tipo: qa` válido, ou mover o levantamento para fora de docs/qa/.
-- A2 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (tabela HOJE, mutantes M1-M4) descrevem o teste e o JSON de mutantes que o PR apagou; o doc de decisão a declara substituída, mas o levantamento segue com texto falso. Alinhar na mesma correção do A1.
-- A3 (recomendado) tests/test_fixtures_libera_velhas.py:4 · o docstring manda para docs/qa/fixtures-libera-velhas.md pela decisão por fixture; ela está em docs/engineering/v048-fixtures-libera-velhas.md.
-
-## Sobre a seção "Como se mantém" do QA (pergunta do brief)
-Não é bloqueante por si (A2, recomendado). É texto desatualizado em doc de levantamento, sem efeito no comportamento nem em requisito: o doc de decisão (`docs/engineering/`) diz de forma explícita que a seção de lá fica substituída pela dele. O que bloqueia é o frontmatter ausente do mesmo arquivo (A1); ao corrigi-lo, alinhar o texto junto.
+## Revalidação delta da volta 1 (E14.825, head e8efda30)
+- `forge-check parecer delta`: no domínio do QA só o docstring de `tests/test_fixtures_libera_velhas.py` (aponta `docs/engineering/v048-fixtures-libera-velhas.md`, que existe): A3 resolvido.
+- A1 resolvido: `docs/qa/fixtures-libera-velhas.md` com frontmatter `tipo: qa`; `forge-check docs --base develop` sai `docs: ok`.
+- A2 resolvido: "Como se mantém" e "Provas" do levantamento agora dizem que a decisão substitui o texto e que o teste e a tabela `HOJE` não existem mais.
+- CI: `gh pr checks 1067` no head e8efda30: suíte partes 1 a 5, instalação, verificações longas, passos, `catraca` e `catraca (conferência)` verdes; `bateria` e `bateria (pareceres)` esperam os pareceres.
+- Local: `bin/forge-testes tests/test_fixtures_libera_velhas.py` · `Ran 1 tests ... OK`; as 4 fixtures legítimas seguem na pasta. Sem guarda mudada, sem mutante.
 
 ## Critério → teste → resultado
 Sem UX; critérios do pedido (E14.800): só as 4 legítimas ficam e liberam; as obsoletas saem; o módulo entra nas listas do `forge-testes`.
