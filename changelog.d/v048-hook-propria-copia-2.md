@@ -1,0 +1,2 @@
+### Corrigido
+- `docs/hooks.md` descreve a guarda HOOK-PROPRIA-COPIA do hook `conformidade` (o subagente grava pelo Write e pelo Edit só na própria cópia, pelo nome `<branch>-<papel>`) com o alcance do código: sob a raiz da sessão só a cópia própria libera, e o Bash do subagente grava na raiz e na cópia alheia (limite declarado). Reabre pequeno o texto do PR 1044, com as correções do review, do QA e da segurança (v048 E14.729).
