@@ -153,12 +153,15 @@ class ProvasDaEntrega(Repositorio):
         self.assertIn("de outro pedido", saida)
 
     def test_volta_le_as_specs_da_branch_inteira(self):  # E14.773 (review S1, segurança S1)
+        """Review S1: arnês de test_meta85_entrega: spec p-certo e código em c1 (conferida), depois só código; `entrega --desde c1 --mutantes` com `forge-mutante: pedido=p-certo rev=<head12>`.
+        Segurança S1: volta: spec p-certo e código no commit conferido c1, depois só código; `entrega --desde c1 --mutantes` com `forge-mutante: pedido=p-certo rev=<head12>`."""
         c1 = self.volta()
         rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"), "--desde", c1)
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"prova: mutação verde no head {self.head()[:7]}", saida)
 
     def test_volta_sem_a_linha_do_mutante_reprova(self):  # E14.773 (segurança S2)
+        """Segurança S2: mesma volta de S1, `--mutantes` com só `head=<head>` e `rc=0` (linha do forge-mutante apagada)."""
         c1 = self.volta()
         rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", self.verde("p.log"), "--desde", c1)
         self.assertEqual(rc, 1, saida)
