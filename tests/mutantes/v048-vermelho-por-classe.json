@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_marca_herdada_o_teste_que_a_base_ja_tinha"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "VERMELHO-POR-CLASSE: o módulo mudado do diff vale pelo arquivo, não pelo nome com a classe (falha da entrega)",
+      "arquivo": "bin/forge-testes",
+      "de": "classificar(h, b, arquivo in modificados, removidos)",
+      "para": "classificar(h, b, modulo in modificados, removidos)",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada"
+      ]
     }
   ]
 }

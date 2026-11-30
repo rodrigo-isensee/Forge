@@ -1396,6 +1396,17 @@ class Vermelho(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("módulo sem arquivo em tests/: test_semmodulo.T", r.stderr)
 
+    def test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada(self):  # VERMELHO-POR-CLASSE
+        """Teste que cai no HEAD e na base, em módulo que o diff mudou, é falha da entrega (e não dívida pré-existente)."""
+        quebrado = "\n\nclass V(unittest.TestCase):\n    def test_v(self):\n        self.assertEqual(1, 2)\n"
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado)
+        self.salvar("quebrado")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado + "# mudou\n")
+        self.salvar("muda")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.V")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.V.test_v · H=falha · B=falha · falha da entrega", r.stdout)
+
     def test_vermelho_por_classe_aceita_modulo_de_pacote(self):  # VERMELHO-POR-CLASSE, VERMELHO-TESTS-EVALS
         self.com_teste_em_pacote()
         r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_novo.T")
