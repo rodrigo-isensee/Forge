@@ -34,6 +34,6 @@ CI no c817c683 (`gh pr checks 1053`): a suíte 3.12 (partes 1 a 5), a bateria (p
 - delta lido: `forge-check parecer delta` deu o intervalo `c817c683..6606959d` e "nenhum arquivo do domínio mudou"; o commit seguinte (`80767bdd`) só grava `docs/security/v048-hook-propria-copia-2.md`. Critério: o mesmo da 1ª rodada, sem `critério mudou:`.
 - A1 fechado: o corpo do PR 1053, editado com `gh pr edit`, traz `## Projeto de origem` e `## Como medir`; `catraca (conferência)` e `catraca` estão verdes no head `80767bdd`.
 - CI no head `80767bdd` (`gh pr checks 1053`): suíte 3.12 partes 1 a 5, bateria (passos, python 3.14, verificações longas), instalação, teto de pulados, árvore já provada, catraca e catraca (conferência) verdes. Vermelhos só `bateria (pareceres)` e `bateria`, pelo R-REVIEW sobre este parecer ainda reprovado (log do job 141904102121).
-- ci: 80767bdd2447b8c29e940bafbf73e42a16c631f6 verde
+- ci: c817c683a5283956bc226dbead74a593714c79a6 verde via 80767bdd2447b8c29e940bafbf73e42a16c631f6
 
 Veredito: aprovado no c817c683 (código), sem achado novo.
