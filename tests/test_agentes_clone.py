@@ -211,7 +211,7 @@ class EstadoDoCloneInerte(ClonePronto):
                    "tool_use_id": uso, "tool_input": {"command": self.SUITE}}
         return rodar_hook("pesado", entrada, onde, self.proc(4), {"FORGE_PESADO_ESPERA_S": "0"})  # sem espera na fila: segue na hora sem a vez (E14.588)
 
-    def test_suite_de_outro_agente_no_clone_e_na_worktree_segue_sem_a_vez(self):
+    def test_suite_de_outro_agente_no_clone_e_na_worktree_bloqueia(self):  # E14.588: hoje espera e segue sem a vez
         self.assertEqual(self.pesado(self.clone, "a1", "u1").returncode, 0)
         self.assertTrue((self.comum / "pesado.json").is_file(), "o estado do pesado vai para o diretório comum")
         self.assertEqual(stat.S_IMODE(self.comum.stat().st_mode), 0o700)

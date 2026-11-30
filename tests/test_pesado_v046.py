@@ -210,7 +210,8 @@ class ProcessoOrfao(unittest.TestCase):
         erro = io.StringIO()
         with mock.patch.object(pesado, "pid_da_sessao", side_effect=[4242] + [1] * 50), \
                 mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "1", "FORGE_MAQUINA": str(pasta / "maquina")}), contextlib.redirect_stderr(erro):
-            pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
+            volta = pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", "bin/forge-testes --completa", "toolu_1")
+        self.assertIsNone(volta, "E14.588: volta sem sair do processo (sem recusa)")
         self.assertEqual(erro.getvalue(), "", "E14.588: a sessão que acabou só sai da fila, sem recusa nem aviso")
         self.assertFalse((pasta / "pesado.json").exists(), "a vez não foi pega")
         self.assertEqual(list((pasta / "maquina" / "pesado.fila").iterdir()), [], "a senha saiu da fila (MP4: a da máquina)")

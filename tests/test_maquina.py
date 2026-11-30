@@ -244,11 +244,15 @@ class FilaPesada(Maquina):
         self.assertEqual(self.vez_de(r), "admitido", r.stderr)
 
     def test_com_vaga_e_a_frente_parada_nao_entra_na_fila(self):
-        """Review A2: no caminho rápido, Y pega a vaga sem entrar na fila."""
+        """Review A2: no caminho rápido, Y pega a vaga sem entrar na fila; o cartão em "Aguardando o dono" não muda nada
+        (E14.588: a recusa dele saiu)."""
         self.gravar("pesado.json", dict([self.vez("x")]))
         self.senha("x")
-        r = self.pedir(self.projeto("y"), "b", nucleos=12)
+        y = self.projeto("y")
+        (y / "KANBAN.md").write_text("## Aguardando o dono\n| develop |\n", encoding="utf-8")
+        r = self.pedir(y, "b", nucleos=12)
         self.assertEqual(self.vez_de(r), "admitido", r.stderr)
+        self.assertIn(str(y), json.dumps(self.ler_vezes()), "Y pegou a vez na máquina")
 
     def test_senha_a_frente_que_pode_andar_segura_quem_vem_atras(self):
         self.senha("z")  # z sem vez na máquina: a senha dele anda primeiro
