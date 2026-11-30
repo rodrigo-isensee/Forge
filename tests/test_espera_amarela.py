@@ -178,6 +178,13 @@ class FixacaoDoWorkflowDeEspera(unittest.TestCase):
         self.assertNotRegex(self.yml, r"workflow_run\b")
         self.assertEqual(re.findall(r"(?m)^        fluxo: (.*)$", self.yml), ["[CI, Catraca]"])
 
+    def test_7b_o_grupo_de_concorrencia_separa_rotulo_e_edicao_do_head(self):
+        grupo = re.search(r"(?m)^concurrency:\n  group: (.*)\n  cancel-in-progress: true\n", self.yml)
+        self.assertIsNotNone(grupo)
+        self.assertIn("github.event.pull_request.number", grupo.group(1))
+        self.assertIn("""contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'rotulo' || 'head'""",
+                      grupo.group(1))
+
     def test_8_sem_continue_on_error_e_com_timeout(self):
         self.assertNotIn("continue-on-error", self.yml)
         self.assertEqual(re.findall(r"timeout-minutes: (\d+)", self.yml), ["45"])

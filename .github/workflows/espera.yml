@@ -15,8 +15,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
+# O grupo separa a classe do evento: rotulo e edicao (labeled, unlabeled, edited) nao cancelam a espera do CI do head
+# (opened, synchronize, reopened), que senao nunca gravaria o amarelo nem o fim dele.
 concurrency:
-  group: espera-${{ github.event.pull_request.number }}
+  group: espera-${{ github.event.pull_request.number }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'rotulo' || 'head' }}
   cancel-in-progress: true
 
 permissions:

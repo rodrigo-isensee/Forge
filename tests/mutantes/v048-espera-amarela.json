@@ -81,6 +81,16 @@
       "testes": [
         "tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
       ]
+    },
+    {
+      "id": "E9",
+      "guarda": "rótulo e edição não cancelam a espera do CI do mesmo head (grupo de concorrência por classe do evento)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "-${{ contains(fromJSON('[\"labeled\",\"unlabeled\",\"edited\"]'), github.event.action) && 'rotulo' || 'head' }}\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7b_o_grupo_de_concorrencia_separa_rotulo_e_edicao_do_head"
+      ]
     }
   ]
 }
