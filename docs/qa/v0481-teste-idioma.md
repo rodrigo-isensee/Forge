@@ -14,7 +14,7 @@ data: 2026-11-30
 ---
 # QA: teste da trava do pre-push com idioma fixo (E14.814, PR 1069)
 
-- ci: 1d8ab18625f91b5d44c6b913686cc4d20ff6c2d6 verde (`gh pr checks 1069`: suíte 1/5 a 5/5, catraca, instalação, teto de pulados, verificações longas, passos e pareceres pass; head do PR = Revisar-sha)
+- ci: 1d8ab18625f91b5d44c6b913686cc4d20ff6c2d6 verde
 
 ## Escopo
 Diff contra a base: `tests/test_pre_push_trava.py` (+3 linhas: `AMBIENTE.update(LANG="C.UTF-8", LC_ALL="C.UTF-8")`) e fragmento de changelog. Nenhum código de produção, nenhuma regra nova: é correção de ambiente de teste, sem `CA-n` novo.
