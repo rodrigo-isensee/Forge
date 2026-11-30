@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: a sessão do registro vale antes da do evento",
       "arquivo": "hooks/agentes.py",
-      "de": "        sessao = {\"sessao\": registro[\"sessao\"]} if isinstance(registro.get(\"sessao\"), str) else sessao_do_evento(hook)\n",
-      "para": "        sessao = sessao_do_evento(hook)\n",
+      "de": "registro[\"sessao\"]} if isinstance(registro.get(\"sessao\"), str) else",
+      "para": "registro[\"sessao\"]} if False else",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
       ]
@@ -26,10 +26,60 @@
       "id": "M19",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: sem `extra`, o autor fica como antes",
       "arquivo": "hooks/agentes.py",
-      "de": "\"escrita\": sorted(escrita), **(extra or {})}]",
-      "para": "\"escrita\": sorted(escrita), **extra}]",
+      "de": "**(extra or {})}]",
+      "para": "**(extra and {})}]",
       "testes": [
         "tests.test_hooks_agentes_autor.Autores.test_novo_autor_tira_so_o_anterior_da_mesma_branch"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief que não é arquivo não se lê",
+      "arquivo": "hooks/agentes.py",
+      "de": "ler_brief(hook, str(real)) if real.is_file() else None",
+      "para": "ler_brief(hook, str(real)) if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sem `Pedido:` não acha pedido",
+      "arquivo": "hooks/agentes.py",
+      "de": "Path(pedido or \"\")",
+      "para": "Path(pedido and \"\")",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: cada pedido lido uma vez na chamada",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if caminho not in pedidos:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: pedido inexistente não se abre",
+      "arquivo": "hooks/agentes.py",
+      "de": "ler_pedido(caminho) if caminho.is_file() else None",
+      "para": "ler_pedido(caminho) if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: pedido ilegível vale texto vazio",
+      "arquivo": "hooks/agentes.py",
+      "de": "conferidas_depois_do_selo(pedidos[caminho] or \"\"",
+      "para": "conferidas_depois_do_selo(pedidos[caminho] and \"\"",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
       ]
     }
   ]

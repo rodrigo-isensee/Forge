@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: pedido acima do limite não se lê",
       "arquivo": "hooks/agentes.py",
-      "de": "    return dados.decode(\"utf-8\") if len(dados) <= LIMITE_DO_PEDIDO else None\n",
-      "para": "    return dados.decode(\"utf-8\")\n",
+      "de": "if len(dados) <= LIMITE_DO_PEDIDO else None",
+      "para": "if True else None",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_pedido_fora_do_limite_ou_nao_regular_nao_le"
       ]

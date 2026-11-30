@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: sem session_id em texto, nada de sessão no autor",
       "arquivo": "hooks/agentes.py",
-      "de": "    return {\"sessao\": sessao} if isinstance(sessao, str) and sessao else {}\n",
-      "para": "    return {\"sessao\": sessao}\n",
+      "de": "{\"sessao\": sessao} if isinstance(sessao, str) and sessao else {}",
+      "para": "{\"sessao\": sessao} if True else {}",
       "testes": [
         "tests.test_agente_encerra.SessaoDoAutor.test_sem_session_id_nada_grava"
       ]
@@ -37,7 +37,7 @@
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só a linha de selo marca o selo",
       "arquivo": "hooks/agentes.py",
       "de": "        if (m := SELO_NO_HISTORICO.match(linha)):\n",
-      "para": "        if False:\n",
+      "para": "        if (m := SELO_NO_HISTORICO.match(linha)) and False:\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
       ]

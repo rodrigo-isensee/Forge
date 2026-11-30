@@ -165,11 +165,13 @@ class Encerra(unittest.TestCase):
         self.assertEqual(self.encerrar(registro)[0], [])
 
     def test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro(self):
-        """Brief sumido, cabeçalho sem `Base:` e branch inexistente: o agente segue ativo e nada vai ao erros.log."""
+        """Brief sumido, cabeçalho sem `Base:`, pedido inexistente e branch inexistente: o agente segue ativo e nada vai ao
+        erros.log."""
         self.historico(self.selo(), f"- 2026-11-30 21:00: entrega conferida {self.entrega}")
         sem_base = b"Pedido: p1\nBranch: melhoria/a\n"
+        sem_pedido = b"Pedido: p9\nBranch: melhoria/a   Base: develop\n"
         sem_branch = b"Pedido: p1\nBranch: melhoria/nao-existe   Base: develop\n"
-        for nome, dados in (("sumido", None), ("sem base", sem_base), ("sem branch", sem_branch)):
+        for nome, dados in (("sumido", None), ("sem base", sem_base), ("sem pedido", sem_pedido), ("sem branch", sem_branch)):
             with self.subTest(nome):
                 (self.raiz / BRIEF).unlink(missing_ok=True)
                 if dados is not None:
