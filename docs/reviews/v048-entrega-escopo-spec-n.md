@@ -3,24 +3,22 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-escopo-spec-n
-commit: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611
+commit: 0951497d9cc7c3d5f3b4497b493e586d7ca8784f
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-29
 ---
-# Review: v048 (ENTREGA-ESCOPO-SPEC-N, PR 1032, volta 1, E14.570)
+# Review: v048 (ENTREGA-ESCOPO-SPEC-N, PR 1032, volta 2, E14.603)
 
-Revisor: tech-lead, não o autor. Revalidação pelo delta: li só a saída de `forge-check parecer delta docs/reviews/v048-entrega-escopo-spec-n.md`, intervalo `04fd5508..0f1092fa`, com `bin/forge-check`, `bin/forge-testes`, `tests/mutantes/v048-entrega-escopo-spec-n.json`, `tests/mutantes/v048-entrega-escopo-spec-n-2.json` e `tests/test_forge_check_entrega.py`.
+Revisor: tech-lead, não o autor. Revalidação pelo delta: li só a saída de `forge-check parecer delta docs/reviews/v048-entrega-escopo-spec-n.md`, intervalo `0f1092fa..0951497d`. O código do delta está no commit 0951497d (de cf5543f9 até 0951497d): `bin/forge-check`, `tests/test_forge_check_entrega.py` e as specs `tests/mutantes/v048-entrega-escopo-spec-n{,-2,-3,-4}.json`.
 
-- ci: 0f1092fa81f6ac9ccf9685edf39b3b8f86e1c611 verde
+- ci: 0951497d9cc7c3d5f3b4497b493e586d7ca8784f verde
 
 ## Parecer
-Aprovado. O A1 e o A2 da 1ª rodada (`commit` 04fd5508) estão resolvidos.
+Aprovado. Meu parecer anterior (0f1092fa) não tinha bloqueante. Esta volta resolve, do lado do código, o A1 da segurança e do QA: o texto `tests/hooks` num comentário ou numa string não isenta mais o caso de hook.
 
-- **A1 (custo do corpus):** `SPEC_N` e `CASO_DE_HOOK` passam a ser texto e são compilados só no uso (`re.fullmatch`). Por isso, carregar o módulo não compila mais nada. O teto não foi remedido. `test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks` passa à mão no head, e as cinco partes da suíte do CI passam no run 46308387560.
-- **A2 (git que falha):** o teste `test_git_que_falha_nao_isenta_o_fragmento` usa um head de 40 zeros, e o `ls-tree` sai com 128 e saída vazia. O mutante M9 vai na spec `-2` e morre.
-- **A1 da segurança:** quem dá o parecer dele é a segurança. Do lado do código, `le_a_pasta_de_casos` agora só aceita um teste que aponta para `tests/hooks`. As três formas recusadas (a chave do manifesto, `hooks/` da raiz e `parent.parent`) estão em `test_hooks_que_nao_e_a_pasta_dos_casos_segue_fora`, e o M10 morre. Conferi a regex: com `.resolve().parent.parent`, o segundo `.parent` impede o casamento, porque ela exige `/` logo depois do primeiro.
-- **Vermelho por asserção:** `declarado` afirma que `escopo_declarado` recebe o `head` (`inspect.signature`) antes de chamá-lo. Assim, contra a base, o teste falha por asserção, não por `TypeError`.
-- **Mapa do forge-testes:** muda só a linha que acrescenta `test_forge_check_entrega` à tupla `FORGE_CHECK`, como pede a exceção delegada pelo dono.
-- Os mutantes M1, M5 e M7 foram realinhados ao texto novo, e M1 a M10 morrem (`bin/forge-mutante`, 1 processo). Como na 1ª rodada, o M2 morre por erro, e isso basta.
-- O delta acrescenta umas 6 linhas líquidas em `bin/forge-check` e fica dentro do teto H1.
+- **`le_a_pasta_de_casos` pela árvore sintática:** a regex sobre o texto deu lugar ao `ast`. Só conta uma expressão de caminho: uma âncora (`Path(__file__)` com um só `.parent` / `"hooks"`, `X / "tests" / "hooks"`, `X / "tests/hooks"` ou um nome atribuído a uma delas) seguida de `/ "<pasta>…"` ou de `.glob`. Comentário, docstring e string de dado ficam de fora, e fonte que não compila não lê. A pasta é comparada exata ou com `/` depois, por isso `parecer-velho` não casa com `parecer`.
+- **Testes:** `SO_TEXTO` cobre 16 formas de "só texto", com o S7 da segurança. `test_s4_a_s6` grava os testes reais citados nas sondas S4 a S6 e confere que eles não isentam. O controle `test_o_teste_real_que_le_segue_isento` confere que `test_hooks.py` (todas as pastas) e `test_pesado_fila.py` (só `pesado`) seguem isentos. `tests.test_forge_check_entrega` passa à mão no head: 14 testes OK.
+- **Guardas e mutantes:** o M7 saiu junto com a regex que ele mutava. Cada guarda nova tem um mutante, do M11 ao M27, nas specs `-2` (8), `-3` (8) e `-4` (3), sem passar de 8 por arquivo. `bin/forge-mutante` rodou nas quatro specs, 1 processo: os 26 mutantes declarados morrem (M1 a M27, sem o M7). O M24 morre por erro, e isso basta.
+- **Tamanho (H1):** o item soma 71 linhas a mais e 7 a menos em `bin/forge-check` contra a base 5beee0a5, mais 1 linha em `bin/forge-testes`. Fica dentro do teto.
+- **CI:** no PR 1032, todos os checks do head 0951497d estão verdes, com as cinco partes da suíte e a instalação.
