@@ -3766,10 +3766,11 @@ TETO_DA_PROVA = 8 * 1024 * 1024
 # o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
-# E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou
-LINHA_DO_MUTANTE = re.compile(r"^forge-mutante: pedido=(\S+) rev=(\S+)", re.M)
-TESTES_RODADOS = re.compile(r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b")
-SUITE_NAO_RODOU = re.compile(r"suíte não roda|sem testes locais|nenhum teste afetado")
+# E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
+# Texto, compilado só no uso: os hooks carregam este módulo, e o `re.compile` aqui pesa no teto do corpus (CORPUS-CUSTO-CONTADOR)
+LINHA_DO_MUTANTE = r"(?m)^forge-mutante: pedido=(\S+) rev=(\S+)"
+TESTES_RODADOS = r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b"
+SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
 PASTA_DAS_SPECS = "tests/mutantes/"
 
 
@@ -3826,7 +3827,7 @@ def motivo_da_prova(log, head, opcao="mutantes", pedidos=frozenset()):
 def motivo_da_mutacao(linhas, head, pedidos):
     """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec do diff; com spec no
     diff, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido)."""
-    achadas = LINHA_DO_MUTANTE.findall("\n".join(linhas))
+    achadas = re.findall(LINHA_DO_MUTANTE, "\n".join(linhas))
     if pedidos and not achadas:
         return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
     for pedido, rev in achadas:
@@ -3839,9 +3840,9 @@ def motivo_da_mutacao(linhas, head, pedidos):
 
 def motivo_do_pronto(linhas):
     """E14.728: o pronto rodou testes (`Ran <n> tests` ou `<n> passed`) e nenhuma linha diz que a suíte não rodou."""
-    if any(SUITE_NAO_RODOU.search(linha) for linha in linhas):
+    if any(re.search(SUITE_NAO_RODOU, linha) for linha in linhas):
         return "a suíte não rodou (o log diz que não roda)"
-    if not any(TESTES_RODADOS.search(linha) for linha in linhas):
+    if not any(re.search(TESTES_RODADOS, linha) for linha in linhas):
         return "nenhum teste rodado no log (`Ran <n> tests` ou `<n> passed`)"
     return None
 

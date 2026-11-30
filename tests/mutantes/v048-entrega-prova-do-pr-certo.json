@@ -67,7 +67,7 @@
       "id": "EP-M7",
       "guarda": "E14.728: pronto cujo log diz que a suíte não rodou reprova",
       "arquivo": "bin/forge-check",
-      "de": "    if any(SUITE_NAO_RODOU.search(linha) for linha in linhas):",
+      "de": "    if any(re.search(SUITE_NAO_RODOU, linha) for linha in linhas):",
       "para": "    if False:",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_pronto_que_diz_suite_nao_roda_reprova"
@@ -77,7 +77,7 @@
       "id": "EP-M8",
       "guarda": "E14.728: pronto sem linha de testes rodados reprova",
       "arquivo": "bin/forge-check",
-      "de": "    if not any(TESTES_RODADOS.search(linha) for linha in linhas):",
+      "de": "    if not any(re.search(TESTES_RODADOS, linha) for linha in linhas):",
       "para": "    if False:",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_pronto_sem_testes_rodados_reprova"
