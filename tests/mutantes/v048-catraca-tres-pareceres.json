@@ -1,0 +1,67 @@
+{
+  "pedido": "v048-catraca-tres-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.727: a base develop é a que exige os três pareceres",
+      "arquivo": "tests/catraca.py",
+      "de": "    na_develop = base_ref == \"develop\"  # E14.727",
+      "para": "    na_develop = False  # E14.727",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.727: na develop todo arquivo do diff conta, não só os SENSIVEIS",
+      "arquivo": "tests/catraca.py",
+      "de": "if na_develop or a.startswith(SENSIVEIS)]",
+      "para": "if a.startswith(SENSIVEIS)]",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra",
+        "tests.test_catraca.EsperaNaoEVermelho.test_sem_parecer_e_sem_arquivo_sensivel_sai_3_na_develop"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.727: na develop o cmd_pr exige os três, além da classe",
+      "arquivo": "tests/catraca.py",
+      "de": "    fc = exigir_os_tres(forge_check()) if na_develop else forge_check()",
+      "para": "    fc = forge_check()",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.727: os três tipos entram nos exigidos",
+      "arquivo": "tests/catraca.py",
+      "de": "if t in {*tipos, *TRES_PARECERES}]",
+      "para": "if t in {*tipos}]",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.727: o de segurança sem gatilho tem o motivo da develop (o cmd_pr lê gatilhos[0])",
+      "arquivo": "tests/catraca.py",
+      "de": "gatilhos or [GATILHO_DA_DEVELOP]",
+      "para": "gatilhos",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_seguranca_ausente_sem_gatilho_diz_o_motivo_da_develop"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.727: o QA do cmd_pr não sai na develop",
+      "arquivo": "tests/catraca.py",
+      "de": "        if base_ref not in (\"homolog\", \"develop\"):",
+      "para": "        if base_ref != \"homolog\":",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_toca_hooks_sem_qa_barra_na_develop_e_na_homolog"
+      ]
+    }
+  ]
+}

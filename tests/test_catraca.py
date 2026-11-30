@@ -2683,18 +2683,59 @@ class Pareceres(Base):
         self.repo.commit()
         commit = commit or self.repo.git("rev-parse", "--short", "HEAD").strip()
         pasta = {"review": "reviews", "revisao-seguranca": "security"}.get(tipo, "qa")
-        extra = "qa: forge:qa-engineer" if tipo == "qa" else "revisor: forge:tech-lead"
+        extra = ("qa: forge:qa-engineer\nescopo: completo\nbugs_criticos: 0\nbugs_altos: 0\nbugs_medios: 0\nbugs_baixos: 0" if tipo == "qa"
+                 else "revisor: forge:tech-lead")  # E14.727: o QA exigido na develop passa pela forma do `cmd_pr`
         self.repo.escreve(f"docs/{pasta}/{pedido}.md",
                           f"---\ntipo: {tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {ramo}\ncommit: {commit}\n"
                           f"parecer: {parecer}\n{extra}\ndata: 2026-01-01\n---\n# parecer\n")
+
+    def tres(self, pedido="ped", commit=None, sem=()):
+        """E14.727: review, QA e segurança aprovados sobre o commit do código (AQ-5: nunca o commit só de parecer)."""
+        self.repo.commit()
+        commit = commit or self.repo.git("rev-parse", "--short", "HEAD").strip()
+        for tipo in (t for t in catraca.TRES_PARECERES if t not in sem):
+            self.parecer(tipo, pedido=pedido, commit=commit)
+        return commit
 
     def roda(self, base_ref="develop"):
         self.repo.commit()
         return catraca.violacoes_de_pareceres(self.repo.dir, "base", "HEAD", "pr", base_ref)
 
-    def test_pr_que_nao_toca_codigo_sensivel_passa(self):
+    # E14.727 (decisão do dono, #1046): todo PR para a develop exige os três pareceres, com ou sem arquivo sensível
+    def test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra(self):
         self.repo.escreve("docs/x.md", "x\n")
+        achadas = self.roda()
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertRegex(achadas[0], r"^R-REVIEW: PR toca docs/x\.md \(e outros 0\) sem parecer aprovado de review, QA e segurança")
+        self.assertEqual(self.roda("melhoria/outra"), [])  # fora da develop, a regra de antes: sem sensível, só o reprovado barra
+
+    def test_pr_para_a_develop_sem_arquivo_sensivel_e_so_espera(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.repo.commit()
+        viol, so_espera = catraca._pareceres_e_espera(self.repo.dir, "base", "HEAD", "pr", "develop")
+        self.assertEqual(len(viol), 1, viol)
+        self.assertTrue(so_espera)  # E1: o ausente segue espera amarela, não vermelho
+
+    def test_pr_para_a_develop_sem_arquivo_sensivel_com_os_tres_aprovados_passa(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.tres()
         self.assertEqual(self.roda(), [])
+
+    def test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres(self):
+        for falta in catraca.TRES_PARECERES:
+            with self.subTest(falta=falta):
+                self.setUp()
+                self.repo.escreve("docs/x.md", "x\n")
+                self.tres(sem=(falta,))
+                achadas = self.roda()
+                self.assertEqual(len(achadas), 1, achadas)
+                self.assertIn(f"{falta}: sem parecer para o pedido `ped`", achadas[0])
+
+    def test_seguranca_ausente_sem_gatilho_diz_o_motivo_da_develop(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.tres(sem=("revisao-seguranca",))
+        (achada,) = self.roda()
+        self.assertIn(f"({catraca.GATILHO_DA_DEVELOP})", achada)
 
     def test_toca_hooks_sem_parecer_barra(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
@@ -2702,12 +2743,22 @@ class Pareceres(Base):
         self.assertEqual(len(achadas), 1)
         self.assertTrue(achadas[0].startswith("R-REVIEW:"))
 
-    def test_toca_hooks_com_review_aprovado_passa_na_develop_e_exige_qa_na_homolog(self):
+    def test_toca_hooks_sem_qa_barra_na_develop_e_na_homolog(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
-        self.parecer("review")
-        self.parecer("revisao-seguranca", commit=self.repo.git("rev-parse", "--short", "HEAD").strip())  # P5: classe C; AQ-5: o sha do código
+        self.tres(sem=("qa",))
+        for base_ref in ("develop", "homolog"):
+            with self.subTest(base_ref=base_ref):
+                achadas = self.roda(base_ref)
+                self.assertEqual(len(achadas), 1, achadas)
+                self.assertIn("qa: sem parecer", achadas[0])
+
+    def test_toca_hooks_com_os_tres_aprovados_passa_na_develop_e_fora_dela_basta_o_review(self):
+        self.repo.escreve("hooks/novo.py", "x = 1\n")
+        self.tres()
         self.assertEqual(self.roda("develop"), [])
-        self.assertEqual(len(self.roda("homolog")), 1)
+        self.repo.git("rm", "-q", "docs/qa/ped.md")
+        self.assertEqual(len(self.roda("develop")), 1)
+        self.assertEqual(self.roda("melhoria/outra"), [])  # base de outra branch: o QA segue fora (só a develop mudou)
 
     def test_promocao_fica_fora_do_job(self):
         """Review 2: develop -> homolog e homolog -> main não exigem parecer novo (foi exigido na entrada na develop)."""
@@ -2740,18 +2791,16 @@ class Pareceres(Base):
             with self.subTest(aprovado=aprovado):
                 self.setUp()
                 self.repo.escreve("hooks/novo.py", "x = 1\n")
-                self.parecer("review", pedido=reprovado, parecer="reprovado")
-                self.parecer("review", pedido=aprovado)
+                sha = self.tres(pedido=aprovado)  # E14.727: o aprovado com os três, sem linha que tire o reprovado do detalhe
+                self.parecer("review", pedido=reprovado, parecer="reprovado", commit=sha)
                 achadas = self.roda()
                 self.assertEqual(len(achadas), 1)
                 self.assertIn(f"docs/reviews/{reprovado}.md", achadas[0])
 
     def test_dois_pedidos_aprovados_passam(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
-        self.parecer("review", pedido="a")
-        self.parecer("review", pedido="b")
-        self.parecer("revisao-seguranca", pedido="a")  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
-        self.parecer("revisao-seguranca", pedido="b")
+        sha = self.tres(pedido="a")  # E14.727: os três em todo PR para a develop
+        self.tres(pedido="b", commit=sha)
         self.assertEqual(self.roda(), [])
 
     # --- O parecer sobrevive a merge da base e a commit de parecer (diff efetivo, ADR 0004 item 3) ---
@@ -2770,8 +2819,7 @@ class Pareceres(Base):
 
     def test_merge_da_base_depois_do_parecer_mantem_o_parecer(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
-        self.parecer("review")
-        self.parecer("revisao-seguranca", commit=self.repo.git("rev-parse", "--short", "HEAD").strip())  # P5: classe C; AQ-5: o sha do código
+        self.tres()  # E14.727: os três na develop; AQ-5: o sha do código
         self.mescla_base()
         self.assertEqual(self.roda_sobre_develop(), [])
 
@@ -2821,6 +2869,11 @@ class ParecerReprovadoBarraSempre(Base):
                           f"---\ntipo: {tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {ramo}\ncommit: {commit}\n"
                           f"parecer: {parecer}\n{extra}\ndata: {data}\n---\n# parecer\n")
 
+    def aprovados(self, *tipos, commit=None):
+        """E14.727: os outros dos três pareceres, aprovados sobre o mesmo commit do código (sem commitar antes)."""
+        for tipo in tipos:
+            self.parecer(tipo, commita=False, commit=commit)
+
     def roda(self, base_ref="develop", ramo="pr"):
         self.repo.commit()
         return catraca.violacoes_de_pareceres(self.repo.dir, "base", "HEAD", ramo, base_ref)
@@ -2846,12 +2899,13 @@ class ParecerReprovadoBarraSempre(Base):
         self.parecer("qa", commita=False)
         self.parecer("revisao-seguranca", "reprovado", commita=False)
         achadas = self.roda()
-        self.assertEqual(len(achadas), 1, achadas)
-        self.assertRegex(achadas[0], r"^R-SEGURANCA: .+docs/security/ped\.md")
+        self.assertEqual(len(achadas), 1, achadas)  # E14.727: na develop o de segurança é exigido, e o reprovado vem do `cmd_pr`
+        self.assertIn("docs/security/ped.md: parecer: o último parecer não é aprovado (R-SEGURANCA)", achadas[0])
 
     def test_devops_reprovado_barra_mesmo_sem_infra_no_diff(self):
         self.repo.escreve("docs/x.md", "x\n")  # P5 (0.43.1): scripts/ virou classe C (pede segurança); o diff sem infra é o de documentação
         self.parecer("review")
+        self.aprovados("qa", "revisao-seguranca")  # E14.727: os três aprovados; só o devops reprova
         self.parecer("revisao-devops", "reprovado", commita=False)
         achadas = self.roda()
         self.assertEqual(len(achadas), 1, achadas)
@@ -2863,8 +2917,8 @@ class ParecerReprovadoBarraSempre(Base):
         self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
         self.parecer("qa", "reprovado", commita=False)
         achadas = self.roda("develop")
-        self.assertEqual(len(achadas), 1, achadas)
-        self.assertRegex(achadas[0], r"^R-QA: .+docs/qa/ped\.md")
+        self.assertEqual(len(achadas), 1, achadas)  # E14.727: o QA é exigido na develop e o reprovado vem do `cmd_pr`
+        self.assertIn("docs/qa/ped.md: parecer: o último parecer não é aprovado (R-QA)", achadas[0])
 
     def test_valor_fora_do_contrato_barra(self):
         self.repo.escreve("docs/x.md", "x\n")
@@ -2874,11 +2928,13 @@ class ParecerReprovadoBarraSempre(Base):
     def test_riscos_aceitos_so_passa_com_o_aceite_do_usuario(self):
         self.repo.escreve("docs/x.md", "x\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", "riscos-aceitos", commit="abc1234", commita=False)
+        self.aprovados("qa")  # E14.727: os três na develop, e o `commit:` do de segurança é o do código (o `cmd_pr` o confere)
+        codigo = self.repo.git("rev-parse", "--short", "HEAD").strip()
+        self.parecer("revisao-seguranca", "riscos-aceitos", commit=codigo, commita=False)
         achadas = self.roda()
-        self.assertEqual(len(achadas), 1, achadas)
-        self.assertIn("docs/security/ped.md", achadas[0])
-        self.repo.escreve("docs/security/aceites/ped.md", "---\npedido: ped\naceite: sim\ncommit: abc1234\n---\n")
+        self.assertTrue(achadas, achadas)  # E14.727: o `cmd_pr` e a lista dos que não aprovam dizem o mesmo arquivo
+        self.assertTrue(all("docs/security/ped.md" in a for a in achadas), achadas)
+        self.repo.escreve("docs/security/aceites/ped.md", f"---\npedido: ped\naceite: sim\ncommit: {codigo}\n---\n")
         self.assertEqual(self.roda(), [])
 
     def test_sensivel_com_review_reprovado_continua_com_uma_violacao_so(self):
@@ -2888,29 +2944,37 @@ class ParecerReprovadoBarraSempre(Base):
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("docs/reviews/ped.md", achadas[0])
 
-    def test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado(self):
+    def test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado_fora_da_develop(self):
+        """Fora da develop (sem arquivo sensível) vale o mais novo; na develop, o `cmd_pr` (E14.727) recusa os dois arquivos
+        divergentes do mesmo tipo, pedido e branch (FC-PR-PARECER-FORJADO), como o `forge-check pr`."""
         self.repo.escreve("docs/x.md", "x\n")
         self.parecer("review", "reprovado", arquivo="ped-v1", data="2026-01-01")
         self.parecer("review", "aprovado", arquivo="ped-v2", data="2026-01-02", commita=False)
-        self.assertEqual(self.roda(), [])
+        self.aprovados("qa", "revisao-seguranca")
+        self.assertEqual(self.roda("melhoria/outra"), [])
+        (achada,) = self.roda()
+        self.assertIn("pareceres divergentes", achada)
 
     def test_nao_regressao_parecer_regravado_no_mesmo_arquivo(self):
         self.repo.escreve("docs/x.md", "x\n")
         self.parecer("review", "reprovado")
+        codigo = self.repo.git("rev-parse", "--short", "HEAD").strip()
         self.repo.commit()
-        self.parecer("review", "aprovado", commita=False)
+        self.parecer("review", "aprovado", commita=False, commit=codigo)  # AQ-5: o sha do código, não o commit só de parecer
+        self.aprovados("qa", "revisao-seguranca", commit=codigo)  # E14.727: os três na develop
         self.assertEqual(self.roda(), [])
 
     def test_nao_regressao_parecer_de_outra_branch_nao_barra(self):
         self.repo.escreve("docs/x.md", "x\n")
-        self.parecer("review", "reprovado", ramo="outra")
+        self.parecer("review", "reprovado", ramo="outra", arquivo="ped-outra")
+        self.aprovados(*catraca.TRES_PARECERES)  # E14.727: os três da branch do PR; o reprovado de outra branch não conta
         self.assertEqual(self.roda(), [])
 
     def test_e11_parecer_da_branch_do_pr_vence_o_de_outra_branch_no_desempate(self):
         """Caso do #437: mesmo pedido e data; o parecer de outra branch (sha sumido no squash) vence por caminho, e o da branch vale."""
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
+        self.aprovados("revisao-seguranca", "qa")  # P5 (0.43.1): hooks/ é classe C; E14.727: os três na develop
         self.parecer("review", ramo="outra", arquivo="zz-outra", commit="deadbee", commita=False)
         self.assertEqual(self.roda(), [])
 
@@ -2934,7 +2998,7 @@ class ParecerReprovadoBarraSempre(Base):
         """A1: parecer aprovado com `branch: pr` cobre o PR do próprio repositório, mas não o de um fork com o mesmo nome de branch."""
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
+        self.aprovados("revisao-seguranca", "qa")  # P5 (0.43.1): hooks/ é classe C; E14.727: os três na develop
         self.assertEqual(self.roda(), [])
         for head in ("fulano/Forge", ""):  # fork e head.repo nulo (fork apagado)
             with self.subTest(head=head):
@@ -2954,7 +3018,7 @@ class ParecerReprovadoBarraSempre(Base):
     def test_em_ci_sem_base_repo_falha_fechado_e_fora_do_ci_libera(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
+        self.aprovados("revisao-seguranca", "qa")  # P5 (0.43.1): hooks/ é classe C; E14.727: os três na develop
         self.repo.commit()
         with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
             for head in ("", "dono/Forge"):
@@ -2976,7 +3040,7 @@ class ParecerReprovadoBarraSempre(Base):
     def test_mesmo_repositorio_ou_sem_env_nao_muda_o_resultado(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
+        self.aprovados("revisao-seguranca", "qa")  # P5 (0.43.1): hooks/ é classe C; E14.727: os três na develop
         self.repo.commit()
         for head, base in (("dono/Forge", "dono/Forge"), ("", "")):
             with self.subTest(head=head):
@@ -2985,7 +3049,7 @@ class ParecerReprovadoBarraSempre(Base):
     def test_cli_le_o_repositorio_do_head_por_env_e_recusa_o_fork(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.parecer("review")
-        self.parecer("revisao-seguranca", commita=False)  # P5 (0.43.1): hooks/ é classe C, que pede também o de segurança
+        self.aprovados("revisao-seguranca", "qa")  # P5 (0.43.1): hooks/ é classe C; E14.727: os três na develop
         self.repo.commit()
         env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "HEAD_REPO", "BASE_REPO")}
         argv = ["python3", str(AQUI / "catraca.py"), "--modo", "pareceres", "--raiz", str(self.repo.dir), "--base", "base",
@@ -3003,10 +3067,12 @@ class ParecerReprovadoBarraSempre(Base):
             with self.subTest(ramo=ramo):
                 self.assertEqual(catraca.violacoes_de_pareceres(self.repo.dir, "base", "HEAD", ramo, base_ref), [])
 
-    def test_nao_regressao_sem_parecer_e_sem_arquivo_sensivel_passa(self):
-        """A exigência de parecer não cresce: só o reprovado que já existe barra."""
+    def test_sem_parecer_e_sem_arquivo_sensivel_barra_na_develop_e_passa_fora_dela(self):
+        """E14.727 (decisão do dono, #1046): na develop a exigência cresce para os três pareceres em todo PR; fora dela (base de
+        outra branch), sem arquivo sensível, só o reprovado que já existe barra, como antes."""
         self.repo.escreve("docs/x.md", "x\n")
-        self.assertEqual(self.roda(), [])
+        self.assertEqual(len(self.roda()), 1)
+        self.assertEqual(self.roda("melhoria/outra"), [])
 
 
 def execucao(sha, quando, numero=7, evento="pull_request"):
@@ -4659,8 +4725,43 @@ class EsperaNaoEVermelho(Base):
         env = {**{k: v for k, v in os.environ.items() if k not in fora}, **ambiente_de_git(), "PR_TITULO": titulo}
         return subprocess.run(argv, capture_output=True, text=True, env=env, timeout=120)
 
-    def pareceres(self):
-        return self.cli("--modo", "pareceres", "--ramo", "pr", "--base-ref", "develop")
+    def pareceres(self, base_ref="melhoria/outra"):
+        """E14.727: a base padrão fica fora da develop, onde valem a porta dos SENSIVEIS e o QA fora do `cmd_pr` que estes casos
+        (e os mutantes deles) guardam; a develop, que exige os três em todo PR, tem os casos `_na_develop` logo abaixo."""
+        return self.cli("--modo", "pareceres", "--ramo", "pr", "--base-ref", base_ref)
+
+    # E14.727 (decisão do dono, #1046): na develop, sem arquivo sensível, o ausente segue espera e o reprovado segue defeito (E1)
+    def test_sem_parecer_e_sem_arquivo_sensivel_sai_3_na_develop(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        r = self.pareceres("develop")
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn("sem parecer aprovado de review, QA e segurança", r.stdout)
+        self.assertIn(catraca.SO_ESPERA_PARECER, r.stdout)
+        self.assertEqual(self.pareceres().returncode, 0)  # fora da develop, a regra de antes
+
+    def test_qa_e_seguranca_ausentes_sem_arquivo_sensivel_sai_3_na_develop(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.parecer("review")
+        r = self.pareceres("develop")
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn("qa: sem parecer", r.stdout)
+        self.assertIn("revisao-seguranca: sem parecer", r.stdout)
+
+    def test_reprovado_sem_arquivo_sensivel_sai_1_na_develop(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.parecer("review", "reprovado")
+        r = self.pareceres("develop")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("ped.md: parecer: o último parecer não é aprovado (R-REVIEW)", r.stdout)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_os_tres_aprovados_sem_arquivo_sensivel_sai_0_na_develop(self):
+        self.repo.escreve("docs/x.md", "x\n")
+        self.parecer("review")
+        self.parecer("qa", commita=False)
+        self.parecer("revisao-seguranca", commita=False)
+        r = self.pareceres("develop")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_so_falta_o_parecer_sai_3_e_diz_espera(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")

@@ -2175,12 +2175,29 @@ def _violacoes_de_pareceres(raiz, base, head, ramo, base_ref):
     return _pareceres_e_espera(raiz, base, head, ramo, base_ref)[0]
 
 
+TRES_PARECERES = ("review", "qa", "revisao-seguranca")  # E14.727 (decisão do dono, #1046): todo PR para a develop, sem exceção
+GATILHO_DA_DEVELOP = "todo PR para a develop exige os três pareceres (E14.727)"
+
+
+def exigir_os_tres(fc):
+    """E14.727: nesta instância do `forge_check()` (cada chamada carrega a sua), o `cmd_pr` exige review, QA e segurança além do que
+    a classe e os gatilhos pedem; as linhas de ausente, desatualizado e reprovado são as dele. O bin/forge-check fica como está."""
+    da_classe = fc.exigidos_do_pr
+
+    def exigidos(*args, **kwargs):
+        tipos, gatilhos = da_classe(*args, **kwargs)
+        return [t for t in fc.ORDEM_DOS_PARECERES if t in {*tipos, *TRES_PARECERES}], gatilhos or [GATILHO_DA_DEVELOP]
+    fc.exigidos_do_pr = exigidos
+    return fc
+
+
 def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
     if promocao_aceita(raiz, ramo, base_ref, head):
         return [], False
     b = base_efetiva(raiz, base, head)
-    tocados = [a for a in alterados(raiz, b, head) if a.startswith(SENSIVEIS)]
-    fc = forge_check()
+    na_develop = base_ref == "develop"  # E14.727 (#1046): na develop todo arquivo do diff conta, com ou sem caminho sensível
+    tocados = [a for a in alterados(raiz, b, head) if na_develop or a.startswith(SENSIVEIS)]
+    fc = exigir_os_tres(forge_check()) if na_develop else forge_check()
     pedidos = fc.pedidos_da_branch(Path(raiz), ramo, head)
     velhos = set()
     nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo, velhos, b)
@@ -2189,19 +2206,20 @@ def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
     achados = []
     for ped in pedidos:  # todos os pedidos da branch passam: um aprovado não cobre o reprovado de outro
         linhas = [l for l in fc.cmd_pr(Path(raiz), ped, head, base, ramo) if l.strip()]  # E11: o parecer é o da branch do PR
-        if base_ref != "homolog":  # o QA só é exigido na entrada da homolog
+        if base_ref not in ("homolog", "develop"):  # o QA é exigido na entrada da homolog e da develop (E14.727)
             linhas = [l for l in linhas if not l.startswith("docs/qa") and "(R-QA)" not in l]
         achados += linhas
     if pedidos and not achados:
         return nao_aprovam, so_velhos(nao_aprovam, velhos)
-    exige = "review e QA" if base_ref == "homolog" else "review"
+    exige = "review, QA e segurança" if na_develop else "review e QA" if base_ref == "homolog" else "review"
     detalhe = f" ({'; '.join(achados[:2])})" if achados else ""
     caminhos = caminhos_de_pareceres(fc, raiz, head) if achados else set()
     so_espera = all(linha_de_espera(l, caminhos, velhos) for l in achados)  # ausente ou de commit anterior; o resto é defeito
     if so_espera:
         detalhe += f" ({SO_ESPERA_PARECER})"
     sem_parecer = [msg("R-REVIEW", f"PR toca {tocados[0]} (e outros {len(tocados) - 1}) sem parecer aprovado de {exige}{detalhe}",
-                       "código que muda o comportamento dos agentes precisa de revisão antes de entrar",
+                       "todo PR para a develop entra com review, QA e segurança aprovados no head (E14.727)" if na_develop
+                       else "código que muda o comportamento dos agentes precisa de revisão antes de entrar",
                        f"peça o parecer e confira com `bin/forge-check pr <pedido>` (parecer com `branch: {ramo}`)",
                        "docs/regras/R-REVIEW.md")]
     # o parecer de tipo exigido que não aprova já está dito no `detalhe`: só entra o que o `cmd_pr` não lê (tipo não exigido, QA na develop)
