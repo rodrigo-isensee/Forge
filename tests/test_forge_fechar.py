@@ -373,6 +373,43 @@ class LimparAntigos(unittest.TestCase):
         self.rodar(d)
         self.assertFalse(d.exists())
 
+    def enviado_e_apagado(self, pr=False):  # melhoria/y com commit enviado; a branch some do origin sem merge (a ref remota do clone fica)
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "enviado e apagado", cwd=d)
+        self.git("push", "-q", "origin", "melhoria/y", cwd=d)
+        if pr:  # o PR guarda o head da branch apagada (refs/pull/<n>/head, pontas do origin)
+            self.git("push", "-q", "origin", "melhoria/y:refs/pull/7/head", cwd=d)
+        self.git("fetch", "-q", "origin", "melhoria/y")  # esta cópia lê o commit: a conta vai até as pontas, sem parar no rev-list que falha
+        self.git("push", "-q", "origin", "--delete", "melhoria/y")
+        self.assertTrue(self.git("rev-parse", "-q", "--verify", "refs/remotes/origin/melhoria/y", cwd=d))
+        return d
+
+    def test_clone_de_branch_enviada_e_apagada_sem_merge_fica(self):  # S1 do review df2d1b6: o commit só existe no clone
+        d = self.enviado_e_apagado()
+        r = self.rodar(d)
+        self.assertTrue(d.is_dir(), r.stdout)
+
+    def test_clone_de_branch_apagada_com_pr_sai(self):  # o refs/pull/7/head do origin ainda guarda o commit
+        d = self.enviado_e_apagado(pr=True)
+        r = self.rodar(d)
+        self.assertFalse(d.exists(), r.stdout + r.stderr)
+
+    def test_solta_com_clone_dentro_fica(self):  # A1 do QA df2d1b6: o clone aninhado com commit não enviado
+        d = self.velho(branch="melhoria/y", nova=True)
+        self.git("commit", "-q", "--allow-empty", "-m", "local", cwd=d)
+        pasta = self.wt("pasta-solta")
+        pasta.mkdir()
+        d.rename(pasta / "repo")
+        r = self.rodar(pasta)
+        self.assertTrue((pasta / "repo" / ".git").is_dir(), r.stdout)
+
+    def test_worktree_antiga_fica(self):  # A2 do review df2d1b6: o `.git` arquivo não é clone (o rm levaria o registro da worktree)
+        d = self.wt("wt-velha")
+        d.parent.mkdir(parents=True)
+        self.git("worktree", "add", "-q", "-b", "melhoria/q", str(d), "develop")
+        r = self.rodar(d)
+        self.assertTrue((d / ".git").is_file(), r.stdout)
+
     def test_clone_sem_commit_no_head_fica(self):
         d = self.velho()
         self.git("switch", "-q", "--orphan", "orfa", cwd=d)

@@ -79,7 +79,7 @@
       "id": "M8",
       "guarda": "sem a lista das branches do origin nenhum clone sai; com ela, a apagada sai",
       "arquivo": "bin/forge-fechar",
-      "de": "  heads=\"$(remoto_exato --nomes 2>/dev/null)\" || heads=\"\"",
+      "de": "  heads=\"$(remoto_exato --nomes com_teto 10 2>/dev/null)\" || heads=\"\"",
       "para": "  heads=\"\"",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"

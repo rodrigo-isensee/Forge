@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "limpar_antigos: entrada com algo mudado nos ultimos 2 dias fica (dono aberto)",
       "arquivo": "bin/forge-fechar",
-      "de": " || [ -n \"$out\" ]; then continue; fi",
-      "para": " || [ -n \"\" ]; then continue; fi",
+      "de": " -mmin -2880 -print -quit 2>/dev/null)\" || [ -n \"$out\" ]; then continue; fi",
+      "para": " -mmin -2880 -print -quit 2>/dev/null)\" || [ -n \"\" ]; then continue; fi",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_solta_antiga_sai_e_a_mexida_fica",
         "tests.test_forge_fechar.LimparAntigos.test_clone_recente_de_branch_apagada_fica"
@@ -15,12 +15,12 @@
     },
     {
       "id": "M10",
-      "guarda": "limpar_antigos: pasta com .git quebrado nao e solta",
+      "guarda": "limpar_antigos: a entrada com .git no topo nao e solta (o clone segue para as guardas dele)",
       "arquivo": "bin/forge-fechar",
-      "de": "    if [ ! -e \"$d/.git\" ] && [ ! -L \"$d/.git\" ]; then",
-      "para": "    if [ ! -e \"$d/.git\" ] && [ 1 ]; then",
+      "de": "    if [ ! -e \"$d/.git\" ]; then",
+      "para": "    if [ 1 ]; then",
       "testes": [
-        "tests.test_forge_fechar.LimparAntigos.test_git_quebrado_nao_e_solta"
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"
       ]
     },
     {

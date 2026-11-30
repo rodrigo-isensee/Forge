@@ -51,6 +51,37 @@
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_viva_nao_mesclada_fica"
       ]
+    },
+    {
+      "id": "M22",
+      "guarda": "preso_na_copia: a ponta das refs remotas do clone (velhas: branch apagada no origin) entra na conta contra as pontas de agora",
+      "arquivo": "bin/forge-fechar",
+      "de": "    && \"${g[@]}\" for-each-ref --format='%(objectname)' refs/remotes; } 2>/dev/null",
+      "para": "    && :; } 2>/dev/null",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_de_branch_enviada_e_apagada_sem_merge_fica"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "as pontas do origin incluem refs/pull/*/head (o PR guarda o head da branch apagada)",
+      "arquivo": "bin/forge-fechar",
+      "de": "/^refs\\/(heads\\/|tags\\/|pull\\/[^\\/]+\\/head$)/",
+      "para": "/^refs\\/(heads\\/|tags\\/)/",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_de_branch_apagada_com_pr_sai"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "limpar_antigos: a solta com repositorio dentro (.git em qualquer nivel) fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"$out\" ]; then continue; fi",
+      "para": "      if ! out=\"$(find \"$d\" -name .git -print -quit 2>/dev/null)\" || [ -n \"\" ]; then continue; fi",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_solta_com_clone_dentro_fica",
+        "tests.test_forge_fechar.LimparAntigos.test_git_quebrado_nao_e_solta"
+      ]
     }
   ]
 }
