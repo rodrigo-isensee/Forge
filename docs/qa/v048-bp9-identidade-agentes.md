@@ -15,7 +15,7 @@ data: 2026-11-30
 # QA: v048 BP9 guia de identidade dos agentes (E14.760, PR 1059)
 
 Só texto: 3 arquivos (guia, nota do template, fragmento de changelog). Sem código, sem teste novo, sem mutante.
-- ci: 0d935a5bbe4c3711048511c2b8628d94fefb8297 verde (run CI 46468274826, Catraca, Espera e Obsoletas concluídos com sucesso; bateria e suíte partes 1 a 5 inclusas).
+- ci: 0d935a5bbe4c3711048511c2b8628d94fefb8297 verde via 7db465e6edde6c4bc496d98b809bed1616de51cf (descendente só em docs/qa, docs/reviews e docs/security, gh pr checks 1059 todo verde; o run próprio do commit também: run CI 46468274826, Catraca, Espera e Obsoletas concluídos com sucesso; bateria e suíte partes 1 a 5 inclusas).
 
 ## Revalidação (volta 1, d673dd8a..0d935a5b, só docs/identidade-agentes.md)
 - Delta lido por forge-check parecer delta: remete a docs/token-dos-agentes.md (existe), marca a opção C como dependente de gerador inexistente (até lá, A ou B), diz que o token fica no ambiente do agente e a contenção é escopo mínimo, validade curta e leitura negada, e que GIT_AUTHOR_* não prova autoria (D4 pendente com o dono, existe no desenho).
