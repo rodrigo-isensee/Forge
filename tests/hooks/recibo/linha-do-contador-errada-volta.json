@@ -1,0 +1,20 @@
+{
+  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854): a fala abre com um número que não é o do forge-contador da rodada: volta uma vez com a linha certa.",
+  "arquivos": {
+    "t.jsonl": [
+      "{\"type\": \"user\", \"message\": {\"content\": \"como estamos?\"}}",
+      "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": \"0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\\nbacklog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4\"}]}}"
+    ]
+  },
+  "entrada": {
+    "hook_event_name": "Stop",
+    "session_id": "s1",
+    "agent_type": "forge:jarvis",
+    "transcript_path": "{raiz}/t.jsonl",
+    "last_assistant_message": "0.48.5: 7 de 20 · para fazer: 58\n\nTerminei a conferência e não ficou nada pendente; o quadro está em dia."
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: 59"
+  }
+}

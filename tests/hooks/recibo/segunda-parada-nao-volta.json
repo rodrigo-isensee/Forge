@@ -1,0 +1,19 @@
+{
+  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854): com stop_hook_active a fala já voltou uma vez: silêncio, mesmo sem a linha.",
+  "arquivos": {
+    "t.jsonl": [
+      "{\"type\": \"user\", \"message\": {\"content\": \"como estamos?\"}}"
+    ]
+  },
+  "entrada": {
+    "hook_event_name": "Stop",
+    "session_id": "s1",
+    "agent_type": "forge:jarvis",
+    "transcript_path": "{raiz}/t.jsonl",
+    "last_assistant_message": "Terminei a conferência e não ficou nada pendente.",
+    "stop_hook_active": true
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

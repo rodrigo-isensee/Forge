@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-recibo-contador-hook",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "registro fora da forma é pulado",
+      "arquivo": "hooks/recibo.py",
+      "de": "        if not isinstance(registro, dict):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a rodada para na última fala do dono",
+      "arquivo": "hooks/recibo.py",
+      "de": "        if (texto_do_dono(registro) or \"\").strip():",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_contador_de_antes_da_fala_do_dono_nao_vale"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "resultado em lista de blocos é lido",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if isinstance(conteudo, list):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_saida_do_contador_em_lista_de_blocos_tambem_vale"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só a saída com o quadro monta a linha",
+      "arquivo": "hooks/recibo.py",
+      "de": "            if versoes and backlogs:",
+      "para": "            if versoes:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_contador_sem_quadro_nao_vale"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "quadro sem a coluna conta zero",
+      "arquivo": "hooks/recibo.py",
+      "de": "if pronto else 0}",
+      "para": "if pronto else 1}",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_quadro_sem_pronto_para_fazer_conta_zero"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "mensagem final vazia cala",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if not isinstance(final, str) or not final.strip():",
+      "para": "    if not isinstance(final, str):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_sem_mensagem_final_cala"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "texto da rodada conta como recibo",
+      "arquivo": "hooks/recibo.py",
+      "de": "            if isinstance(bloco.get(\"text\"), str):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_agente_depois_do_recibo_cala"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "agente depois do recibo passa",
+      "arquivo": "hooks/recibo.py",
+      "de": "            elif bloco.get(\"name\") in AGENTES and not recibo and not motivos:",
+      "para": "            elif bloco.get(\"name\") in AGENTES and not motivos:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_agente_depois_do_recibo_cala"
+      ]
+    }
+  ]
+}

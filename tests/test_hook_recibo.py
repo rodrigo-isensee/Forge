@@ -1,0 +1,187 @@
+"""RECIBO-CONTADOR-PELO-HOOK (v048 E14.854): o hook `recibo` no Stop do Jarvis devolve a fala ao dono uma vez (saída 2,
+uma linha no stderr) quando um agente é acionado sem recibo antes, quando a fala não abre com a linha montada da saída do
+`forge-contador --quadro` da rodada, ou quando a rodada fala em outro idioma que o do dono. Cada guarda tem o seu caso de
+falha e o de passagem. O hook roda em subprocesso com ambiente limpo e Python `-I` (o lançador põe hooks/ no caminho, como
+o `python3 -s -E` do hooks.json faz pelo diretório do script). Mutantes: tests/mutantes/v048-recibo-contador-hook*.json."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+HOOKS = RAIZ / "hooks"
+LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2], run_name='__main__')"
+
+LINHA = "0.48.5: 7 de 20 · para fazer: 59"
+SAIDA_DO_CONTADOR = ("0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\n"
+                     "backlog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4")
+CORPO = "Terminei a conferência e não ficou nada pendente; o quadro está em dia e já pode ver."
+EM_INGLES = "I finished the review and it is ready; you can check the branch now, that was the plan."
+
+
+def dono(texto="como estamos?"):
+    return {"type": "user", "message": {"content": texto}}
+
+
+def resultado(texto, em_lista=False):
+    conteudo = [{"type": "text", "text": texto}] if em_lista else texto
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": conteudo}]}}
+
+
+def texto(t):
+    return {"type": "assistant", "message": {"content": [{"type": "text", "text": t}]}}
+
+
+def agente(nome="Agent"):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "a1", "name": nome, "input": {}}]}}
+
+
+class HookRecibo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-recibo-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.projeto = self.tmp / "proj"
+        (self.projeto / ".git").mkdir(parents=True)
+        (self.projeto / ".forge").mkdir()
+        (self.projeto / ".forge" / "versao").write_text("0.0.0\n", encoding="utf-8")
+        (self.tmp / "home").mkdir()
+
+    def rodar(self, mensagem, registros=(), agente_da_sessao="forge:jarvis", **extra):
+        transcrito = self.tmp / "t.jsonl"
+        transcrito.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in registros), encoding="utf-8")
+        entrada = {"hook_event_name": "Stop", "session_id": "s1", "cwd": str(self.projeto),
+                   "transcript_path": str(transcrito), **extra}
+        if agente_da_sessao is not None:
+            entrada["agent_type"] = agente_da_sessao
+        if mensagem is not None:
+            entrada["last_assistant_message"] = mensagem
+        ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"}
+        return subprocess.run([sys.executable, "-I", "-c", LANCADOR, str(HOOKS), str(HOOKS / "recibo.py")],
+                              input=json.dumps(entrada), capture_output=True, text=True, env=ambiente,
+                              cwd=self.projeto, timeout=60)
+
+    def assertVolta(self, r, *trechos):
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertTrue(r.stderr.startswith("R-CONFORMIDADE: fala ao dono fora das ordens: "), r.stderr)
+        self.assertEqual(r.stderr.count("\n"), 1, "uma linha só (ADR 0003, item 1)")
+        for trecho in trechos:
+            self.assertIn(trecho, r.stderr)
+
+    def assertCala(self, r):
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+        self.assertFalse((self.projeto / ".forge" / "run" / "erros.log").exists(), "o silêncio não é erro interno")
+
+    # linha do contador
+    def test_linha_igual_a_do_contador_da_rodada_cala(self):
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", [dono(), resultado(SAIDA_DO_CONTADOR)]))
+
+    def test_saida_do_contador_em_lista_de_blocos_tambem_vale(self):
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", [dono(), resultado(SAIDA_DO_CONTADOR, em_lista=True)]))
+
+    def test_numero_diferente_do_contador_volta_com_a_linha_certa(self):
+        r = self.rodar(f"0.48.5: 7 de 20 · para fazer: 58\n\n{CORPO}", [dono(), resultado(SAIDA_DO_CONTADOR)])
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
+
+    def test_linha_fora_do_comeco_volta(self):
+        r = self.rodar(f"{CORPO}\n{LINHA}", [dono(), resultado(SAIDA_DO_CONTADOR)])
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
+
+    def test_sem_o_contador_na_rodada_volta_pedindo_a_ferramenta(self):
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", [dono()]), "rode forge-contador --quadro")
+
+    def test_contador_de_antes_da_fala_do_dono_nao_vale(self):
+        r = self.rodar(f"{LINHA}\n\n{CORPO}", [resultado(SAIDA_DO_CONTADOR), dono()])
+        self.assertVolta(r, "rode forge-contador --quadro")
+
+    def test_contador_sem_quadro_nao_vale(self):
+        r = self.rodar(f"{LINHA}\n\n{CORPO}", [dono(), resultado(SAIDA_DO_CONTADOR.split("\n")[0])])
+        self.assertVolta(r, "rode forge-contador --quadro")
+
+    def test_quadro_sem_pronto_para_fazer_conta_zero(self):
+        saida = "0.48.5: 7 de 20\nbacklog: 3 abertos (Em andamento 3) · versões que faltam: 1"
+        self.assertCala(self.rodar(f"0.48.5: 7 de 20 · para fazer: 0\n\n{CORPO}", [dono(), resultado(saida)]))
+
+    def test_vale_a_ultima_saida_do_contador_da_rodada(self):
+        velha = SAIDA_DO_CONTADOR.replace("Pronto para fazer 59", "Pronto para fazer 60")
+        registros = [dono(), resultado(velha), resultado(SAIDA_DO_CONTADOR)]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    # recibo antes do agente
+    def test_agente_depois_do_recibo_cala(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), texto(f"{LINHA}\nEntendi; passei ao tech-lead."), agente()]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_agente_sem_recibo_antes_volta(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), agente("Task"), texto(f"{LINHA}\nEntendi; passei ao time.")]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre com a linha do contador)")
+
+    def test_texto_sem_a_linha_antes_do_agente_nao_e_recibo(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), texto("Vou passar ao time agora."), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre com a linha do contador)")
+
+    def test_recibo_de_antes_da_fala_do_dono_nao_vale(self):
+        registros = [texto(f"{LINHA}\nEntendi."), dono("sim"), resultado(SAIDA_DO_CONTADOR), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_outra_ferramenta_sem_recibo_cala(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), agente("Bash")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_dois_agentes_sem_recibo_dao_um_motivo_so(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), agente(), agente()]
+        r = self.rodar(f"{LINHA}\n\n{CORPO}", registros)
+        self.assertVolta(r)
+        self.assertEqual(r.stderr.count("recibo ("), 1)
+
+    # idioma
+    def test_fala_em_ingles_volta_pedindo_portugues(self):
+        r = self.rodar(f"{LINHA}\n\n{EM_INGLES}", [dono(), resultado(SAIDA_DO_CONTADOR)])
+        self.assertVolta(r, "escreva em português")
+
+    def test_nota_em_ingles_na_rodada_volta(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), texto(EM_INGLES)]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "escreva em português")
+
+    def test_dono_em_ingles_aceita_ingles(self):
+        (self.projeto / ".forge" / "config.json").write_text('{"idioma_do_dono": "en"}', encoding="utf-8")
+        self.assertCala(self.rodar(f"{LINHA}\n\n{EM_INGLES}", [dono(), resultado(SAIDA_DO_CONTADOR)]))
+
+    def test_idioma_do_dono_fora_da_lista_nao_mede(self):
+        (self.projeto / ".forge" / "config.json").write_text('{"idioma_do_dono": "fr"}', encoding="utf-8")
+        self.assertCala(self.rodar(f"{LINHA}\n\n{EM_INGLES}", [dono(), resultado(SAIDA_DO_CONTADOR)]))
+
+    def test_tres_motivos_numa_linha_com_o_do_contador_primeiro(self):
+        r = self.rodar(EM_INGLES, [dono(), resultado(SAIDA_DO_CONTADOR), agente()])
+        self.assertVolta(r)
+        self.assertLess(r.stderr.index("abra com"), r.stderr.index("recibo ("))
+        self.assertLess(r.stderr.index("recibo ("), r.stderr.index("escreva em"))
+
+    # quando cala
+    def test_segunda_parada_nao_volta_de_novo(self):
+        self.assertCala(self.rodar(EM_INGLES, [dono(), agente()], stop_hook_active=True))
+
+    def test_fora_da_sessao_do_jarvis_cala(self):
+        self.assertCala(self.rodar(EM_INGLES, [dono(), agente()], agente_da_sessao="forge:tech-lead"))
+
+    def test_sem_mensagem_final_cala(self):
+        self.assertCala(self.rodar(None, [dono(), agente()]))
+        self.assertCala(self.rodar("  \n", [dono(), agente()]))
+
+    def test_outro_evento_cala(self):
+        self.assertCala(self.rodar(EM_INGLES, [dono(), agente()], hook_event_name="SubagentStop"))
+
+    def test_fora_de_projeto_do_forge_cala(self):
+        (self.projeto / ".forge" / "versao").unlink()
+        self.assertCala(self.rodar(EM_INGLES, [dono(), agente()]))
+
+    def test_registro_torto_no_transcrito_e_pulado(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), ["lista"], "texto"]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+
+if __name__ == "__main__":
+    unittest.main()
