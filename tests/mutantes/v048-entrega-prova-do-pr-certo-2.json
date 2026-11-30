@@ -45,5 +45,12 @@
         "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_le_as_specs_da_branch_inteira"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "arquivos_da_entrega(raiz, head, base_sha) or ()",
+      "motivo": "o mesmo diff base_sha...head já roda antes em linhas_de_entrega e, se o git falha, a entrega reprova por `falhas` (diff da entrega); o `or ()` só evita a exceção numa falha que nenhum teste consegue provocar só na 2.ª leitura"
+    }
   ]
 }
