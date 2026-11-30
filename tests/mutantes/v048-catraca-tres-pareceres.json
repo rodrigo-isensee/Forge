@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "E14.727: na develop o cmd_pr exige os três, além da classe",
       "arquivo": "tests/catraca.py",
-      "de": "    fc = exigir_os_tres(forge_check()) if na_develop else forge_check()",
-      "para": "    fc = forge_check()",
+      "de": "exigir_os_tres(forge_check()) if na_develop else",
+      "para": "exigir_os_tres(forge_check()) if False else",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
       ]
@@ -61,6 +61,26 @@
       "para": "        if base_ref != \"homolog\":",
       "testes": [
         "tests.test_catraca.Pareceres.test_toca_hooks_sem_qa_barra_na_develop_e_na_homolog"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.727: a linha da develop diz os três pareceres exigidos",
+      "arquivo": "tests/catraca.py",
+      "de": "\"review, QA e segurança\" if na_develop else",
+      "para": "\"review, QA e segurança\" if False else",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.727: a linha da develop diz o motivo da decisão do dono",
+      "arquivo": "tests/catraca.py",
+      "de": "aprovados no head (E14.727)\" if na_develop",
+      "para": "aprovados no head (E14.727)\" if False",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
       ]
     }
   ]

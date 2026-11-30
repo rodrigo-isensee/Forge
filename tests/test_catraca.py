@@ -2707,6 +2707,7 @@ class Pareceres(Base):
         achadas = self.roda()
         self.assertEqual(len(achadas), 1, achadas)
         self.assertRegex(achadas[0], r"^R-REVIEW: PR toca docs/x\.md \(e outros 0\) sem parecer aprovado de review, QA e segurança")
+        self.assertIn("Por quê: todo PR para a develop entra com review, QA e segurança aprovados no head (E14.727).", achadas[0])
         self.assertEqual(self.roda("melhoria/outra"), [])  # fora da develop, a regra de antes: sem sensível, só o reprovado barra
 
     def test_pr_para_a_develop_sem_arquivo_sensivel_e_so_espera(self):
