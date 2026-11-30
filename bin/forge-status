@@ -3,6 +3,13 @@
 
 Uso: forge-status [--raiz DIR] [--max N]
      forge-status --maquina
+     forge-status --agentes [--raiz DIR]
+  --agentes (AGENTE-ENCERRA-NA-ENTREGA, v048 E14.832): os agentes vivos e os parados do registro de agentes (`agentes.json`
+  do hook `agentes`, o mesmo arquivo e os mesmos filtros: `vigentes`, `autores_vigentes` e `lapides_vigentes`, com o
+  `expiracao_horas` do projeto). Primeiro `agentes: <v> vivos, <p> parados`, depois `agente vivo: <id ou reserva> · <tipo> ·
+  <branches> · há <m> min · <descrição>` e `agente parado: <id> · <retomável|liberado> · <branches> · há <m> min`; o parado é o
+  autor gravado no SubagentStop (retomável por SendMessage) ou a lápide do liberado como morto, fora dos vivos. A baixa pela
+  notificação do transcript fica com o hook. Registro ilegível ou fora de projeto: uma linha `agentes:` com o motivo; sai com 0.
   --maquina (MP2, MP8): a visão da máquina para o dono, do registro que os hooks gravam (`hooks/_maquina.py`; só a sessão viva
   conta). Uma linha por projeto ativo, `<projeto> · <pasta> · Forge <versão> · agentes <uso> de <parte> (peso <p>) · decisões
   pendentes <n> · <k> sessões · batimento há <m> min`: o uso e o peso de `agentes.json` (MP3), a parte como o hook a calcula (com
@@ -151,13 +158,50 @@ def maquina():
         f" · teto {teto} agentes", f"máquina: {escape}"]
 
 
+def idade(desde, agora):
+    return f"há {max(0, int((agora - desde) // 60))} min"
+
+
+def agentes_do_registro(pasta, agora):
+    """AGENTE-ENCERRA-NA-ENTREGA (a): as linhas dos agentes vivos e parados do registro de agentes (`hooks/agentes.py`)."""
+    sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "hooks")]
+    import agentes
+    hook = agentes.Hook("agentes")
+    raiz = hook.projeto(Path(pasta).resolve(), clone_do_forge=True)
+    if raiz is None:
+        return ["agentes: fora de um projeto do Forge"]
+    try:
+        estado, expira = agentes.ler_estado(agentes.arquivo_de_estado(raiz)), hook.expira_s()
+        vivos = agentes.vigentes(estado["agentes"], agora, expira)
+        parados = {a["id"]: (a, "retomável") for a in agentes.autores_vigentes(estado, agora, expira)}
+        parados.update((l["id"], (l, "liberado")) for l in agentes.lapides_vigentes(estado, agora, expira)
+                       if isinstance(l.get("id"), str))
+    except (agentes.EstadoIlegivel, OSError, TypeError, ValueError) as erro:  # sem diretório comum: TypeError
+        return [sem_controle(f"agentes: registro ilegível ({erro})")[:300]]
+    ids_vivos = {a.get("id") for a in vivos}
+    parados = [par for aid, par in sorted(parados.items()) if aid not in ids_vivos]
+    saida = [f"agentes: {len(vivos)} vivos, {len(parados)} parados"]
+    for a in sorted(vivos, key=lambda a: a["desde"]):
+        branches = ", ".join(agentes.textos(a.get("branches"))) or "sem branch"
+        saida.append(f"agente vivo: {a.get('id') or 'reserva'} · {a.get('tipo') or '?'} · {branches} · "
+                     f"{idade(a['desde'], agora)} · {a.get('descricao') or ''}")
+    for a, como in parados:
+        branches = ", ".join(agentes.textos(a.get("escrita") or a.get("branches"))) or "sem branch"
+        saida.append(f"agente parado: {a['id']} · {como} · {branches} · {idade(a['desde'], agora)}")
+    return [sem_controle(linha).rstrip(" ·")[:300] for linha in saida]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="forge-status", description="uma linha por pedido em curso, para a statusLine")
     ap.add_argument("--raiz", default=".")
     ap.add_argument("--max", type=int, default=3)
     ap.add_argument("--maquina", action="store_true",
                     help="visão da máquina: projetos ativos, agentes, carga, memória, disco, versão e decisões pendentes")
+    ap.add_argument("--agentes", action="store_true", help="os agentes vivos e os parados, lidos do registro de agentes")
     a = ap.parse_args(argv)
+    if a.agentes:
+        print("\n".join(agentes_do_registro(a.raiz, time.time())))
+        return 0
     if a.maquina:
         print("\n".join(maquina()))
         return 0

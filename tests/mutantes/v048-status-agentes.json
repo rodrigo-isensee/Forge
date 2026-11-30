@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-status-agentes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "fora de projeto vira linha `agentes: fora`, sem ler registro",
+      "arquivo": "bin/forge-status",
+      "de": "    if raiz is None:\n        return [\"agentes: fora",
+      "para": "    if False:\n        return [\"agentes: fora",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_fora_de_projeto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "registro ilegível vira linha e sai com 0",
+      "arquivo": "bin/forge-status",
+      "de": "    except (agentes.EstadoIlegivel, OSError, TypeError, ValueError) as erro:",
+      "para": "    except (OSError,) as erro:",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_registro_ilegivel_vira_linha_e_sai_com_zero"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "lápide sem id de texto fica fora",
+      "arquivo": "bin/forge-status",
+      "de": "                       if isinstance(l.get(\"id\"), str))",
+      "para": "                       if True)",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_lapide_sem_id_fica_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o parado que voltou a rodar só conta como vivo",
+      "arquivo": "bin/forge-status",
+      "de": "if aid not in ids_vivos]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_vivos_e_parados_do_registro"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "--agentes desvia para o registro de agentes",
+      "arquivo": "bin/forge-status",
+      "de": "    if a.agentes:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_vivos_e_parados_do_registro"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o prazo do projeto (expiracao_horas) vale para vivos e parados",
+      "arquivo": "bin/forge-status",
+      "de": "agentes.arquivo_de_estado(raiz)), hook.expira_s()",
+      "para": "agentes.arquivo_de_estado(raiz)), 10 ** 9",
+      "testes": [
+        "tests.test_forge_status_agentes.StatusAgentes.test_vencidos_pelo_prazo_do_projeto_ficam_fora"
+      ]
+    }
+  ]
+}
