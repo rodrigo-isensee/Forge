@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-entrega-escopo-spec-n",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só a barra de caminho junta âncora e pasta",
+      "arquivo": "bin/forge-check",
+      "de": "barra = lambda n: isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div)",
+      "para": "barra = lambda n: isinstance(n, ast.BinOp)",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): o nome é âncora pelo que lhe foi atribuído",
+      "arquivo": "bin/forge-check",
+      "de": "        if isinstance(n, ast.Name):\n            return n.id in nomes",
+      "para": "        if isinstance(n, ast.Starred):\n            return n.id in nomes",
+      "testes": [
+        "tests.test_forge_check_entrega.Realinhados.test_le_a_pasta_de_casos"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o teste lê tests/hooks/<pasta>/ numa expressão de caminho (A1 da segurança, volta 2): só a barra de caminho forma a âncora",
+      "arquivo": "bin/forge-check",
+      "de": "        if not barra(n):\n            return False",
+      "para": "        if not isinstance(n, ast.BinOp):\n            return False",
+      "testes": [
+        "tests.test_forge_check_entrega.SoTextoNaoLe.test_s7_comentario_e_outras_formas_de_texto"
+      ]
+    }
+  ]
+}
