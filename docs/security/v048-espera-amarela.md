@@ -3,46 +3,36 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-espera-amarela
-commit: c1d832145dc6742423fe70f1ae4c0c89baf6fd7c
+commit: 0567d10f30a5618e521bff5e313b927ad75f13b8
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (PR 1041, espera amarela pela B2, E14.666)
+# Review de segurança: v048 (PR 1041, espera amarela, volta 4, E14.673)
 
-Revalidação por delta do parecer de desenho (E14.651, commit `aab24476`, no git). Delta lido com `forge-check parecer delta`, de `aab24476` até `c1d83214`. No domínio: `.github/workflows/espera.yml` (novo), `ci.yml`, `catraca.yml`, `scripts/ci-local`, `docs/protecao-de-branch.md` e `tests/test_catraca.py`. Também li, fora do domínio, `tests/test_espera_amarela.py`, que é o teste de fixação pedido. A B2 foi aplicada com os 9 itens, e os três achados anteriores estão resolvidos.
+Revalidação por delta do parecer anterior (E14.666, commit `c1d83214`, no git). O `forge-check parecer delta` dá o intervalo `c1d83214..0567d10f`. De `c1d83214` a `3eba0ce4` só entram pareceres em `docs/`. O código está em `0567d10f`. No domínio, só `.github/workflows/espera.yml`. Fora do domínio, também li `tests/test_espera_amarela.py`, que é a fixação. A pergunta era se os eventos `labeled`, `unlabeled` e `edited` no gatilho e o filtro por `created_at` abrem caminho novo. Não abrem.
 
-## Gatilhos
 Gatilhos: permissões de workflow do CI, token de escrita, portão de merge (checks exigidos `bateria` e `catraca`).
 
 ## Achados
-
-## Sondas
+- A1 (recomendado) .github/workflows/espera.yml:19 · O grupo `espera-<PR>` com cancel-in-progress agora junta os eventos de head e os de rótulo/edição: um `edited` ou `labeled` durante o CI cancela a perna CI do run de `synchronize`, e a nova sai sem esperar (:57). O amarelo de `bateria (espera parecer)` some naquele head
 
 ## Detalhe dos achados
 
-### Achados anteriores
-- **A1 (bloqueante): resolvido.** O job saiu do `ci.yml` (diff `ci.yml:744-775` removido, e o `outputs.espera` do agregador também). `grep write` no `ci.yml` e no `catraca.yml` só acha o comentário `ci.yml:34`. As guardas de origem seguem intactas e a suíte do head passou (partes 1 a 5 verdes).
-- **A2 (recomendado): resolvido.** O job saiu do `catraca.yml`. A guarda sem escrita foi estendida ao `catraca.yml` em `tests/test_espera_amarela.py:170-173`.
-- **A3 (recomendado): resolvido.** `espera.yml:26` exige o head no próprio repositório e exclui o Dependabot. A fixação está em `tests/test_espera_amarela.py:159-161`.
+### A1 (recomendado): o cancelamento entre classes de evento apaga o amarelo do CI
+- **Evidência:** o grupo de concorrência `espera.yml:18-20` usa só o número do PR. A perna CI sai sem esperar nos eventos novos (`:57`). A perna CI do `synchronize` só grava o `pending` quando o agregador `bateria (espera parecer)` do CI termina (`:64-66`). Antes disso ela fica no polling, durante todo o CI.
+- **Caminho:** o autor do PR, ou o agente que edita o corpo, ou quem põe ou tira um rótulo, faz isso enquanto o CI do head roda. O run de `synchronize` é cancelado e o novo run não espera o CI. Com isso o status `bateria (espera parecer)` não é gravado naquele head. Não há ganho de ataque: o check exigido `bateria` segue ausente e barrando, e nada fica verde nem vermelho. Por isso a severidade é baixa e o achado é recomendado. O que se perde é o sinal que a ordem do dono de 29/11 21:05 pede.
+- **Correção mínima:** separar o grupo por classe de evento, por exemplo `group: espera-${{ github.event.pull_request.number }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'evento' || 'head' }}`. O run de rótulo que ficar para trás grava só no `HEAD_SHA` do próprio evento (`:44`), então não suja o head novo. Um teste de fixação deve prender o grupo. Esforço P.
+- **Dono:** `devops-engineer` escreve, e o dono envia (workflow). O `tech-lead` confere o efeito funcional.
 
-### Os 9 itens da fixação contra o head
-1. Uma escrita só, `statuses: write`, no job (`espera.yml:33-35`). O nível do workflow fica em `contents: read` (`:19-20`). O `actions: read` é leitura e serve à consulta dos runs. Teste: `test_1` (a regex também pega `write-all`).
-2. Nenhum `uses:`, checkout, artefato nem `pull_request_target`. Teste: `test_2`.
-3. Nenhum `${{` dentro do `run:`. A entrada chega só por env (`:38-42`), e os filtros do jq leem `env.FLUXO` e `env.CONTEXTO`, sem interpolar texto. Teste: `test_3`.
-4. O contexto é só um dos dois literais (`:46-47`), e o POST único usa `$CONTEXTO` (`:77`). Teste: `test_4`. Os statuses do head medidos são só `bateria (espera parecer)` e `catraca (espera rótulo)`, ambos `pending`, de `github-actions[bot]`, e nenhum com o contexto exato.
-5. O estado é só `pending` ou `success`. Teste: `test_5`.
-6. O sha alvo é só `github.event.pull_request.head.sha`. Teste: `test_6`.
-7. A guarda de repositório é `:26`. Teste: `test_7`.
-8. Não há `continue-on-error`. O `timeout-minutes: 45` fica acima do teto de 40 min do laço (`:50`). Teste: `test_8`.
-9. O `ci.yml` e o `catraca.yml` não têm escrita, e os nomes `CI` e `Catraca` batem com o filtro da consulta. Teste: `test_9`.
-
-### Riscos residuais (sem achado, por proporcionalidade)
-- **Run de mesmo `head_sha` vindo de outro PR, inclusive de fork.** A consulta `:52` filtra por `head_sha` e `event=pull_request`, mas não pelo número do PR. Um fork que abra PR com o mesmo commit pode fazer o último run `CI` ser o dele. O máximo que ganha é amarelar ou esverdear um contexto de espera, que não é exigido. O check exigido de nome exato nunca é gravado. Fica como informativo.
-- **Token de escrita vivo durante o polling.** Medido: até 17 min no head. Isso já estava aceito na B2 do desenho, e o escopo é só `statuses`.
-- **PR que edita o próprio `espera.yml`.** O `pull_request` roda a versão do PR, o mesmo risco de qualquer workflow. O que barra é a fixação, o review e o fato de que o token do bot não tem o escopo `workflow`, então só o dono envia mudança em workflow.
-- **Falha da API.** O job sai vermelho por falha fechada (`:52`, `:55`, `:64`). É o check `espera em andamento (...)`, não o sinal de espera. Para o `tech-lead`, fora do meu domínio: conferir se isso atende o "nunca vermelha" da ordem. O limite do check run verde ao lado do status amarelo está documentado em `docs/protecao-de-branch.md:31`.
+### O delta contra os 9 itens da fixação
+- **Gatilho (item 7):** os tipos novos ficam no `pull_request`, nunca no `pull_request_target`. A guarda `espera.yml:29` vale para todo tipo: em PR de fork, rótulo ou edição pulam o job, e o token nem chega a ser emitido. Teste: `test_7`, com a regex dos 6 tipos.
+- **Injeção (item 3):** `ACAO` e `ATUALIZADO` chegam só por `env:` (`:46-47`). O jq lê `env.DESDE` como string e não interpola nada. O `edited` traz título, corpo e base escritos pelo autor, mas o script não lê nenhum deles. Continua sem `${{` dentro do `run:` (`test_3`).
+- **Filtro `created_at >= updated_at` (`:60`):** é uma comparação de strings ISO-8601 em UTC. Com `DESDE` vazio, a condição vale sempre, e os eventos de head ficam como antes (último caso do teste novo). Se nenhum run passar no filtro, o laço chega ao teto e não grava nada (`:80-81`), e o amarelo fica. A falha é para o lado seguro do "nunca verde". O `success` continua exigindo `pending` atual mais o job de nome exato `catraca` em success no run (`:72-73`). O filtro só restringe quais runs contam, nunca amplia.
+- **Escrita (itens 1, 4, 5, 6):** nada mudou. É `statuses: write` só no job (`:36-38`), com os dois contextos literais, `pending` ou `success`, e o sha do evento. Com mais tipos de evento há mais runs com token vivo, mas o escopo é o mesmo, já aceito na B2.
+- **Dependabot:** num rótulo posto por gente num PR do Dependabot, o `github.actor` é a pessoa, então o job roda com o token de escrita. Sem checkout e sem `uses:`, o que roda é o `espera.yml` da ref do PR. Essa é a mesma condição do risco residual "PR que edita o próprio `espera.yml`", já registrado. Não é achado.
+- **Achados anteriores:** não havia achado aberto no parecer `c1d83214`. Os riscos residuais dele seguem como estavam.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usei o diff, `forge-check parecer delta`, `python3 -m unittest tests.test_espera_amarela` (15 testes OK), `gh pr checks 1041` e `gh api` de leitura dos runs e dos statuses do head. `zizmor`, `actionlint` e `gitleaks` não estão no PATH (lacuna) e não instalei nada.
-- ci: c1d832145dc6742423fe70f1ae4c0c89baf6fd7c verde
+Nenhum risco aceito. Usei `forge-check parecer delta`, `git diff 3eba0ce4 0567d10f`, `python3 -m unittest tests.test_espera_amarela` (16 testes OK, inclusive o novo `test_rotulo_e_edicao_...`, em `tests/test_espera_amarela.py:114-127`), `gh pr checks 1041` e `gh api` de leitura dos runs do head. `zizmor`, `actionlint` e `gitleaks` não estão no PATH (lacuna); não instalei nada.
+- ci: 0567d10f30a5618e521bff5e313b927ad75f13b8 verde (todos os jobs dos runs de CI, Catraca e Espera do head em pass; só os dois status de espera seguem pending, o amarelo esperado até o parecer e o rótulo; por isso o gh pr checks 1041 sai 8, o A2 do review)
