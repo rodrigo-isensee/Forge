@@ -1,2 +1,0 @@
-### Corrigido
-- catraca (modo pareceres): o check exigido bateria fica pendente (amarelo) enquanto falta parecer ou o parecer reprovado é de um commit anterior já respondido por commit do autor (decidido pelo campo commit e pelo git, fora do domínio do tipo e da classe do arquivo); vermelho só com reprovado do head (ou só parecer depois dele), commit fora da história do head, falha do git ou defeito (PARECERES-ESPERA-AMARELA, v048 E14.491)
