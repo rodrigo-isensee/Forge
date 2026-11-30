@@ -1,6 +1,7 @@
 """META85-ENTREGA-COM-MUTANTES (v0478 E34.1): na etapa codigo com código no escopo, o `forge-check entrega` (forma antiga, o PQ do
 autor) só passa com os logs da mutação (`--mutantes`) e do pronto (`--pronto`) da stack: `head=<sha40>` do head entregue na 1.ª
 linha e `rc=0` na última. Sem código no escopo, ou fora da etapa codigo, nada muda."""
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ class ProvasDaEntrega(Repositorio):
     def setUp(self):
         super().setUp()
         self.gravar_pedido()
+        self.specs = []  # E14.773: o texto de cada spec commitada, cujo sha256 a linha do forge-mutante traz
 
     def log(self, nome, texto):
         caminho = self.tmp / nome
@@ -24,12 +26,22 @@ class ProvasDaEntrega(Repositorio):
     def verde(self, nome):
         return self.log(nome, f"head={self.head()}\nRan 3 tests\nOK\nrc=0\n")
 
-    def mutacao(self, pedido="p-certo", rev=None):
+    def mutacao(self, pedido="p-certo", rev=None, specs=None, antes=""):
         rev = self.head()[:12] if rev is None else rev
-        return self.log("m.log", f"head={self.head()}\nforge-mutante: pedido={pedido} rev={rev} spec=abc\nM1 · morreu\nrc=0\n")
+        hashes = " ".join(f"spec={hashlib.sha256(t.encode()).hexdigest()}" for t in (self.specs if specs is None else specs))
+        return self.log("m.log", f"head={self.head()}\n{antes}forge-mutante: pedido={pedido} rev={rev} {hashes}\nM1 · morreu\nrc=0\n")
 
-    def com_spec(self, pedido="p-certo"):
-        self.commitar({"src/app.py": "x = 1\n", "tests/mutantes/p-certo.json": '{"pedido": "%s", "mutantes": []}\n' % pedido})
+    def com_spec(self, pedido="p-certo", nome="p-certo"):
+        texto = '{"pedido": "%s", "mutantes": [], "nome": "%s"}\n' % (pedido, nome)
+        self.specs.append(texto)
+        return self.commitar({"src/app.py": f"x = {len(self.specs)}\n", f"tests/mutantes/{nome}.json": texto})
+
+    def volta(self):
+        """E14.773: a spec e o código na entrega conferida c1; a volta só muda código."""
+        c1 = self.com_spec()
+        self.gravar_pedido([c1])
+        self.commitar({"src/app.py": "x = 2\n"})
+        return c1
 
     def entregar(self, *provas, etapa="codigo"):
         return self.check("entrega", self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
@@ -139,6 +151,56 @@ class ProvasDaEntrega(Repositorio):
         rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
         self.assertEqual(rc, 1, saida)
         self.assertIn("de outro pedido", saida)
+
+    def test_volta_le_as_specs_da_branch_inteira(self):  # E14.773 (review S1, segurança S1)
+        c1 = self.volta()
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"), "--desde", c1)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"prova: mutação verde no head {self.head()[:7]}", saida)
+
+    def test_volta_sem_a_linha_do_mutante_reprova(self):  # E14.773 (segurança S2)
+        c1 = self.volta()
+        rc, saida = self.entregar("--mutantes", self.verde("m.log"), "--pronto", self.verde("p.log"), "--desde", c1)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a linha `forge-mutante: pedido= rev=` da spec do diff (p-certo)", saida)
+
+    def test_rodada_parcial_por_ids_reprova(self):  # E14.773 (segurança A2)
+        self.com_spec()
+        rc, saida = self.entregar("--mutantes", self.mutacao(antes="só os ids: M1\n"), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("(--mutantes <log>: rodada parcial (`só os ids:`)", saida)
+
+    def test_outra_spec_do_mesmo_pedido_sem_rodada_reprova(self):  # E14.773 (segurança A2)
+        self.com_spec()
+        self.com_spec(nome="p-certo-2")
+        rc, saida = self.entregar("--mutantes", self.mutacao(specs=self.specs[:1]), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a rodada da spec no head (spec=<sha256> de tests/mutantes/p-certo-2.json)", saida)
+
+    def test_so_a_spec_alheia_tocada_reprova(self):  # E14.773 (segurança A2): a rodada só da spec de outro pedido não prova a do pedido
+        self.com_spec()
+        self.com_spec(pedido="alheio", nome="alheia")
+        rc, saida = self.entregar("--mutantes", self.mutacao(pedido="alheio", specs=self.specs[1:]), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a rodada da spec no head (spec=<sha256> de tests/mutantes/p-certo.json)", saida)
+
+    def test_spec_rodada_em_outra_versao_reprova(self):  # E14.773: o sha256 é o do blob no head, não o de uma versão anterior
+        self.com_spec()
+        antiga = self.specs[0]
+        self.specs[0] = antiga.replace("}", ', "versao": 2}')
+        self.commitar({"tests/mutantes/p-certo.json": self.specs[0]})
+        rc, saida = self.entregar("--mutantes", self.mutacao(specs=[antiga]), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a rodada da spec no head (spec=<sha256> de tests/mutantes/p-certo.json)", saida)
+
+    def test_todas_as_specs_da_branch_rodadas_em_duas_linhas_passam(self):  # E14.773: specs de pedidos diferentes rodam em chamadas separadas
+        self.com_spec()
+        self.com_spec(pedido="alheio", nome="alheia")
+        duas = self.mutacao(pedido="alheio", specs=self.specs[1:]).read_text(encoding="utf-8")
+        primeira = f"forge-mutante: pedido=p-certo rev={self.head()[:12]} spec={hashlib.sha256(self.specs[0].encode()).hexdigest()}\n"
+        log = self.log("m2.log", duas.replace("rc=0\n", primeira + "M1 · morreu\nrc=0\n"))
+        rc, saida = self.entregar("--mutantes", log, "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 0, saida)
 
     def test_pronto_sem_testes_rodados_reprova(self):  # E14.728
         self.commitar({"src/app.py": "x = 1\n"})

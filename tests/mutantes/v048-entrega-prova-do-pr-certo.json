@@ -36,7 +36,7 @@
       "id": "EP-M4",
       "guarda": "E14.728: com spec no diff, o log da mutação tem a linha do forge-mutante",
       "arquivo": "bin/forge-check",
-      "de": "    if pedidos and not achadas:",
+      "de": "    if specs and not achadas:",
       "para": "    if False:",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_no_diff_sem_a_linha_do_mutante_reprova"

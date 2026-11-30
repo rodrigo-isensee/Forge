@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "entrega: prova inválida reprova (mutante: nunca reprova)",
       "arquivo": "bin/forge-check",
-      "de": "motivo = motivo_da_prova(log, head, opcao, pedidos)\n        if motivo:",
-      "para": "motivo = motivo_da_prova(log, head, opcao, pedidos)\n        if False:",
+      "de": "motivo = motivo_da_prova(log, head, opcao, specs)\n        if motivo:",
+      "para": "motivo = motivo_da_prova(log, head, opcao, specs)\n        if False:",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_codigo_sem_provas_reprova_as_duas"
       ]

@@ -1,0 +1,49 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EP2-M1",
+      "guarda": "E14.773 (A1): as specs vêm da branch inteira (base_sha...head), não do delta do --desde",
+      "arquivo": "bin/forge-check",
+      "de": "specs_da_branch(raiz, head, base_sha))",
+      "para": "specs_da_branch(raiz, head, de))",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_le_as_specs_da_branch_inteira",
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_sem_a_linha_do_mutante_reprova"
+      ]
+    },
+    {
+      "id": "EP2-M2",
+      "guarda": "E14.773 (A2): a rodada parcial (`só os ids:`) não prova a spec",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(RODADA_PARCIAL, texto):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_rodada_parcial_por_ids_reprova"
+      ]
+    },
+    {
+      "id": "EP2-M3",
+      "guarda": "E14.773 (A2): spec da branch sem o seu spec=<sha256> no log reprova",
+      "arquivo": "bin/forge-check",
+      "de": "    if faltam := sorted(",
+      "para": "    if False and sorted(",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_outra_spec_do_mesmo_pedido_sem_rodada_reprova",
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_so_a_spec_alheia_tocada_reprova"
+      ]
+    },
+    {
+      "id": "EP2-M4",
+      "guarda": "E14.773 (A2): falta a spec cujo sha256 do blob no head não está no log",
+      "arquivo": "bin/forge-check",
+      "de": "if sha not in rodadas)",
+      "para": "if sha in rodadas)",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_rodada_em_outra_versao_reprova",
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_le_as_specs_da_branch_inteira"
+      ]
+    }
+  ]
+}
