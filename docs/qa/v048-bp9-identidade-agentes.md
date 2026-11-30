@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-bp9-identidade-agentes
-commit: d673dd8a08dba27924d04b13b55a68f667dff8f2
+commit: 0d935a5bbe4c3711048511c2b8628d94fefb8297
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -15,7 +15,12 @@ data: 2026-11-30
 # QA: v048 BP9 guia de identidade dos agentes (E14.760, PR 1059)
 
 Só texto: 3 arquivos (guia, nota do template, fragmento de changelog). Sem código, sem teste novo, sem mutante.
-- ci: pendente no momento da leitura (suíte partes 1 a 5 e espera do CI em `pending`); o veredito vale com o CI do head todo verde (PQ-2).
+- ci: 0d935a5bbe4c3711048511c2b8628d94fefb8297 verde (run CI 46468274826, Catraca, Espera e Obsoletas concluídos com sucesso; bateria e suíte partes 1 a 5 inclusas).
+
+## Revalidação (volta 1, d673dd8a..0d935a5b, só docs/identidade-agentes.md)
+- Delta lido por forge-check parecer delta: remete a docs/token-dos-agentes.md (existe), marca a opção C como dependente de gerador inexistente (até lá, A ou B), diz que o token fica no ambiente do agente e a contenção é escopo mínimo, validade curta e leitura negada, e que GIT_AUTHOR_* não prova autoria (D4 pendente com o dono, existe no desenho).
+- R-NEUTRO: sem termo de projeto. Não pede credencial nem afrouxa proteção: reforça o Bypass (App incluso), valor antigo no gerenciador de senhas, workflow só sob pedido. Fato da C: gh api installation/repositories é o endpoint do token de instalação; gh api user dá 403. Correto.
+- Sem achado novo. Parecer mantido: aprovado.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
