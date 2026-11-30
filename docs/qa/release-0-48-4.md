@@ -34,4 +34,4 @@ Marca da 0.48.4 (PR 1062) e leva inteira contra a main (`origin/main..4ba27e65`:
 - Segurança, review e devops têm pareceres próprios.
 
 ## Achados
-- A1 (recomendado) docs/qa/ · o PR 1050 entrou na develop sem parecer de QA gravado; este parecer cobre o controle por mutação, mas o arquivo próprio do pedido v048-vermelho-erro-na-base segue ausente. Vira cartão depois do merge.
+- A1 (recomendado) docs/qa/release-0-48-4.md:24 · o PR 1050 entrou na develop sem parecer de QA gravado; este parecer cobre o controle por mutação, mas o arquivo próprio do pedido v048-vermelho-erro-na-base segue ausente. Vira cartão depois do merge.
