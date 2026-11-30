@@ -1,5 +1,5 @@
 {
-  "descricao": "Outra tarefa pesada com PID vivo: bloqueia.",
+  "descricao": "Outra tarefa pesada com PID vivo: espera a vez e, no teto, segue sem ela com o aviso (E14.588, dono 29/11, opção 1b).",
   "estado": {
     "pesado.json": {
       "pid": "{pid_outro}",
@@ -17,8 +17,15 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "de outra sessão ou agente há 2 min"
+    "codigo": 0,
+    "aviso": "de outra sessão ou agente há 2 min",
+    "estado": {
+      "pesado.json": {
+        "ausente": [
+          "toolu_9"
+        ]
+      }
+    }
   },
   "env": {
     "FORGE_PESADO_ESPERA_S": "0"

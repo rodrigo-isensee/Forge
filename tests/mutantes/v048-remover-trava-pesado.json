@@ -1,0 +1,48 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.588: a sessão que acabou só sai da fila, sem pegar a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if pid_da_sessao() != dono:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_pesado_v046.ProcessoOrfao.test_sessao_que_acabou_sai_da_fila_sem_pegar_a_vez"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.588: o teto vencido segue com o aviso, sem a recusa",
+      "arquivo": "hooks/pesado.py",
+      "de": "        print(aviso, file=sys.stderr)",
+      "para": "        sys.exit(2)",
+      "testes": [
+        "tests.test_hooks.PesadoEsperaESegue.test_espera_o_teto_e_segue_sem_a_vez"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.588: o pesado sem vigia de prazo que recuse",
+      "arquivo": "hooks/pesado.py",
+      "de": "    executar(\"pesado\", principal, clone_do_forge=True)",
+      "para": "    executar(\"pesado\", principal, clone_do_forge=True, regra_do_prazo=\"R-TETO\")",
+      "testes": [
+        "tests.test_hooks.PesadoEsperaESegue.test_espera_alem_do_prazo_comum_sem_vigia_que_recuse"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "aguardando_o_dono(raiz, branch)",
+      "motivo": "E14.588 (dono, opção 1b): a recusa do cartão em Aguardando o dono saiu com a função inteira; não há guarda a mutar"
+    },
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "bool(branch) and re.search(",
+      "motivo": "E14.588 (dono, opção 1b): a recusa do cartão em Aguardando o dono saiu com a função inteira; não há guarda a mutar"
+    }
+  ]
+}

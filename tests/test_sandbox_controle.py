@@ -215,8 +215,9 @@ class ControleVazio(unittest.TestCase):
         self.vazio_0444("pesado.json")
         self.assertEqual(self.pesado("a1", "u1").returncode, 0)
         r = self.pesado("a2", "u2")
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("R-TETO", r.stderr)
+        self.assertEqual(r.returncode, 0, r.stderr)  # E14.588: segue sem a vez, e a trava do primeiro fica
+        self.assertIn("segue sem a vez", r.stderr)
+        self.assertIn('"u1"', (self.run_dir / "pesado.json").read_text(encoding="utf-8"))
 
     def test_a_soltura_grava_null_e_nao_apaga_o_pesado_json(self):
         self.assertEqual(self.pesado("a1", "u1").returncode, 0)
