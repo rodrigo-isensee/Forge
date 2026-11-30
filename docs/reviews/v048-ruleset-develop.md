@@ -3,30 +3,31 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ruleset-develop
-commit: 8b25e2598df682aee5e5438625fe2c22ac826e2f
-parecer: reprovado
+commit: d1821aaf37695a73b0a349d266aa42ac4ec09f9a
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
-# Review: v048 (E14.795, passos do dono para proteger a develop)
+# Review: v048 (E14.803, revalidação da volta 1 do ruleset da develop)
 
-Escopo: diff `f5c014d9..8b25e259` (`docs/protecao-de-branch.md` +59, `changelog.d/v048-ruleset-develop.md` +2). Só documento, nada aplicado no GitHub pelo time (confere: o diff não traz script nem chamada de escrita).
+Escopo: só o delta `11728e47..d1821aaf` (`docs/protecao-de-branch.md` -59/+6, `changelog.d/v048-ruleset-develop.md` 1 linha, `tests/test_protecao_develop_ruleset.py` novo, 30 linhas), lido com `forge-check parecer delta` (revalida: sim). Nada fora do delta foi relido.
 
-## Achados
-- A1 (bloqueante) docs/protecao-de-branch.md:83 · Premissa falsa: o GET de rules/branches/develop em 30/11 traz non_fast_forward e deletion do ruleset 28232670 (ativo desde 27/11, bypass vazio); a develop já está protegida, e o E14.756 mandava conferir isso antes. Registrar o estado lido e retirar o passo.
-- A2 (bloqueante) docs/protecao-de-branch.md:130 · A conferência por leitura não prova o passo: rules/branches/develop já lista deletion e non_fast_forward (ruleset 28232670), e a reversão (linha 139) diz desfazer a proteção, mas a 28232670 segue valendo. Cai junto com o A1.
-- A3 (recomendado) docs/protecao-de-branch.md:86 · O PUT no 26701749 também alcança a main (alvo duplo); se um passo assim voltar, dizer na tela e na linha de comando que a mudança vale para as duas branches, não só pela nota da conferência.
+## Delta lido
+- A1 (bloqueante, linha 83 antiga): resolvido. A seção virou registro do estado lido (linhas 82 a 87): `rules/branches/develop` com `required_status_checks` do 26701749 e `deletion` e `non_fast_forward` do 28232670; sem passo do dono.
+- A2 (bloqueante, linhas 130 e 139 antigas): resolvido. Conferência do PUT e reversão retiradas; a linha 87 diz que desligar o 28232670 é decisão do dono (`R-CONFORMIDADE`).
+- A3 (recomendado): virou nota na linha 86 ("mexer no 26701749 atingiria também a `main` (alvo duplo)"). Basta, já que não há mais passo de escrita.
+- Changelog: o fragmento acompanha a nova descrição.
+- Teste novo: `tests/test_protecao_develop_ruleset.py` prende os seis identificadores da seção e a ausência de `-X PUT`. É teste de texto sobre documento, o que cabe aqui (diff sem guarda de código). As sondas S1 e S2 da segurança ficam como comentário (GET manual, sem rede no teste), o que está certo para `R-CUSTO` e o CI.
+
+Estado real conferido só por GET em 30/11 (sem escrita):
+- `rulesets`: 26701749 `checks-obrigatorios-develop-main` active; 28232670 `develop-sem-envio-forcado-nem-apagar` active; 25432260 `merge-commit-homolog-main` active; 27992073 `tags-v-imutaveis` active (tag); 24947028 `mainRuleset` disabled.
+- 26701749: alvos develop e main, `required_status_checks`, bypass vazio. 28232670: alvo develop, `non_fast_forward` e `deletion`, bypass vazio, criado em 27/11. 25432260: homolog e main. 27992073: `refs/tags/v*`.
+- `rules/branches/develop`: 26701749 `required_status_checks`; 28232670 `non_fast_forward` e `deletion`. Bate com as linhas 84 a 86.
+
+Testes à mão: `python3 tests/test_protecao_develop_ruleset.py` OK (2 testes); junto de `test_modelos_projeto` e `test_textos_034`, 36 OK. Mutantes de leitura: trocar `28232670` por `28232671` e apagar "Não há PUT a fazer" no documento fazem o teste falhar (restaurado depois).
 
 ## Parecer
-Reprovado. Conferi por leitura (GET, sem escrita) os rulesets do repositório em 30/11:
+Aprovado no delta. Os três achados da rodada anterior estão resolvidos.
 
-- `26701749` `checks-obrigatorios-develop-main`: só `required_status_checks` com `bateria`, `bateria (python 3.14)` e `catraca`, `integration_id` 15368, `bypass_actors: []`. O documento acerta neste ponto, e o corpo do PUT repete a lista inteira de checks sem perder nenhum.
-- `25432260` `merge-commit-homolog-main`: `pull_request`, `required_status_checks`, `non_fast_forward`, `deletion`. Bate com o texto.
-- `28232670` `develop-sem-envio-forcado-nem-apagar` (criado em 2026-11-27, `enforcement: active`, alvo `refs/heads/develop`, `bypass_actors: []`): `non_fast_forward` e `deletion`. O documento não cita este ruleset.
-- `gh api repos/<dono>/<repo>/rules/branches/develop` devolve `required_status_checks` (26701749), `non_fast_forward` (28232670) e `deletion` (28232670).
-
-Por isso a frase central da seção (linha 83, "nada no servidor impede apagar a `develop` nem reescrever o histórico") é falsa, e o passo do dono que vem dela é redundante. Aplicar o passo não faz mal (as regras ficariam duplicadas), mas o documento ensina um estado errado, e a conferência e a reversão descritas não distinguem o efeito do passo do que já existe. O pedido já apontava o 28232670 na etapa E14.756 ("conferir primeiro, só lendo o GitHub").
-
-Sugestão ao autor (devops-engineer): trocar a seção por um registro curto do estado lido, citando o ruleset 28232670 como a proteção da `develop` contra apagar e reescrever, com a leitura de conferência (`rules/branches/develop` com os dois tipos vindos do 28232670), e retirar o PUT e a reversão. O fragmento do changelog acompanha a nova descrição.
-
-CI: sem PR aberto para a branch; a suíte inteira fica para o CI do PR, e este parecer não afirma CI verde. Diff só de documentação; nenhum mutante cabe (sem guarda mudada).
+- suíte: d1821aaf37695a73b0a349d266aa42ac4ec09f9a rc=0 módulos=test_protecao_develop_ruleset,test_modelos_projeto,test_textos_034,test_doutor_protecao_gh,test_qa_doutor_f8
+- CI: sem PR aberto para a branch; o CI só roda no PR e este parecer não afirma CI verde. O autor abre o PR em rascunho; o merge espera o CI do head verde.
