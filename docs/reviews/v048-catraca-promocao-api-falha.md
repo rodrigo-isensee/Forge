@@ -27,5 +27,5 @@ Aprovado. Não há bloqueante: o comportamento pedido está certo no head (`Rotu
 - A2: o requisito está certo, mas nenhum teste o prende. Sonda S1: dois commits "(#9)" sobre `tests/catraca.py` que voltam ao blob do #10, sem o #9 em `pulls`, com `[afrouxa-regra` no título. No head, rc 0 e "PR mesclado #10"; com o mutante, rc 1 e a classe segue OK. Sonda S2, a mesma sem o rótulo no #10: rc 1 com "o PR candidato #9 não respondeu". O `security-engineer` chegou aos mesmos dois pontos por conta própria.
 - Observação de processo, sem achado: o rótulo `afrouxa-regra` foi posto às 17:13Z, antes dos três pareceres. Ele vale pelo conteúdo (os commits depois dele são só pareceres), mas quem mescla confere os três pareceres aprovados (`forge-check classe`) antes do merge.
 
-Verificadores: `bin/forge-mutante --processos 1` com a spec matou CPAF1 a CPAF5. `bin/forge-mutante --cobertura --base c7616aea` deu rc 0. Sem shell no diff.
-- ci: 2adb607a1c204d99e9eace0b90316731cddd9f1a verde (run CI 46469046900 success; Catraca 46470860783 success)
+Verificadores: `bin/forge-mutante --processos 1` com a spec matou CPAF1 a CPAF5. `bin/forge-mutante --cobertura --base c7616aea` deu rc 0. Sem shell no diff. CI no sha revisado: run CI 46469046900 e Catraca 46470860783, os dois com success.
+- ci: 2adb607a1c204d99e9eace0b90316731cddd9f1a verde
