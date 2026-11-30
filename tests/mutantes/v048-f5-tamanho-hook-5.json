@@ -22,6 +22,16 @@
         "tests.test_hook_parecer_tamanho.LeituraDoCreate.test_ultima_ocorrencia_e_repetidas",
         "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_corpus_tamanho_libera_e_bloqueia"
       ]
+    },
+    {
+      "id": "M33",
+      "guarda": "F5: o HEAD solto sem --head recusa com o que fazer (A7 do review)",
+      "arquivo": "hooks/parecer.py",
+      "de": "    if not nome:  # A7 do review (E14.584): o HEAD solto sem `--head` diz o que fazer",
+      "para": "    if False:  # A7 do review (E14.584): o HEAD solto sem `--head` diz o que fazer",
+      "testes": [
+        "tests.test_hook_parecer_tamanho.TamanhoNaAbertura.test_head_solto_sem_head_recusa_e_diz_o_que_fazer"
+      ]
     }
   ]
 }

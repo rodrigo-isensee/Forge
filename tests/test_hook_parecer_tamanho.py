@@ -50,6 +50,20 @@ class TamanhoNaAbertura(unittest.TestCase):
         self.assertEqual(saida.exception.code, 2)
         self.assertIn("develop não existe localmente", erro.getvalue())
 
+    def test_head_solto_sem_head_recusa_e_diz_o_que_fazer(self):
+        """A7 do review (E14.584): o HEAD solto e sem `--head` recusa dizendo para passar o `--head`."""
+        raiz = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, raiz)
+        git("init", "-q", "-b", "develop", cwd=raiz)
+        git("-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "base", cwd=raiz)
+        git("switch", "-q", "--detach", cwd=raiz)
+        erro = io.StringIO()
+        with contextlib.redirect_stderr(erro), self.assertRaises(SystemExit) as saida:
+            parecer.tamanho_na_abertura(raiz, raiz, "develop", None, None)
+        self.assertEqual(saida.exception.code, 2)
+        self.assertIn("HEAD solto", erro.getvalue())
+        self.assertIn("passe --head <branch>", erro.getvalue())
+
     def test_git_que_nao_le_o_diff_recusa(self):
         """Falha fechada (E14.576): a develop e o head existem, mas sem base comum (branch órfã) o `git diff a...b` falha e recusa."""
         raiz = tempfile.mkdtemp()

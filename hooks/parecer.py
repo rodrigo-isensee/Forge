@@ -1009,6 +1009,8 @@ def tamanho_na_abertura(raiz, pasta, base, head, corpo_em):
         return
     refs, atual = refs_do_clone(raiz)
     nome = nome_da_branch(head) if head else atual
+    if not nome:  # A7 do review (E14.584): o HEAD solto sem `--head` diz o que fazer
+        bloquear("R-REVIEW", "HEAD solto, sem a branch a conferir (F5, H1). Corrigir: passe --head <branch>")
     de = next((r for r, ref in (("origin/develop", "refs/remotes/origin/develop"), ("develop", "refs/heads/develop")) if ref in refs),
               None)
     ate = next((r for r, ref in ((f"origin/{nome}", f"refs/remotes/origin/{nome}"), (nome, f"refs/heads/{nome}")) if ref in refs),
