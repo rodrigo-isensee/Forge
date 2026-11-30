@@ -167,10 +167,32 @@ class Mapa(unittest.TestCase):
         self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
 
     def test_caminho_sem_mapa_cai_na_completa(self):
-        for caminho in ("coisa-nova/x.py", ".github/workflows/ci.yml", ".githooks/pre-push", "LICENSE",
+        for caminho in ("coisa-nova/x.py", ".githooks/pre-push", "LICENSE",
                         "tests/catraca.py", "tests/fixtures/a.txt", "bin/forge-inexistente"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano("bin/forge-sugerir", caminho)[0], "completo")
+
+    def test_workflow_roda_so_os_testes_que_o_leem(self):  # E14.789 (FORGE-TESTES-MAPA-WORKFLOWS)
+        for caminho in (".github/workflows/ci.yml", ".github/workflows/catraca.yml"):
+            with self.subTest(caminho):
+                modo, modulos = self.plano(caminho)
+                self.assertEqual(modo, "dirigido")
+                self.assertLessEqual({"test_pre_envio_brief", "test_modelos_projeto"}, set(modulos))
+                self.assertLess(len(modulos), 80)  # não é a suíte inteira
+        self.assertIn("test_ci_workflow", self.plano(".github/workflows/ci.yml")[1])  # quem cita o arquivo
+        self.assertNotIn("test_ci_workflow", self.plano(".github/workflows/diario.yml")[1])  # só quem cita o arquivo
+
+    def test_workflow_novo_sem_leitor_cai_na_completa(self):  # E14.789: falha fechada
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "tests").mkdir()
+            (Path(t) / "tests" / "test_pre_envio_brief.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_modelos_projeto.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_um.py").write_text("x = '.github/workflows/lido.yml .github/workflows/lido.txt'\n", encoding="utf-8")
+            self.assertEqual(self.f.planejar([".github/workflows/novo.yml"], Path(t)),
+                             ("completo", [".github/workflows/novo.yml sem mapa"]))
+            self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
+                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um"]))
+            self.assertEqual(self.f.planejar([".github/workflows/lido.txt"], Path(t))[0], "completo")  # só .yml/.yaml
 
     def test_config_e_o_proprio_mapa_caem_na_completa(self):
         for caminho in ("tests/config.json", "bin/forge-testes"):
