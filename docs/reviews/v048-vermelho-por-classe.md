@@ -14,7 +14,7 @@ data: 2026-11-30
 - A1 (recomendado) skills/qa-testing/comandos.md:30 · a forma pronta do vermelho cita só `--modulos test_x`; falta a linha `--modulos test_x.Classe` para módulo grande que estoura o prazo, que é o motivo do item. Uma frase, num cartão.
 
 ## Verificação
-- ci: df7800f0b4d4bf69638cf61e9fbe76d0dfa3f0fd verde (run CI do commit success: suíte 5/5, baterias e instalação)
+- ci: df7800f0b4d4bf69638cf61e9fbe76d0dfa3f0fd verde
 - Escopo: 3 commits (34c38b85 feat, 8b477b20 e df7800f0 test), Conventional Commits em português; o diff contra o Base-sha toca bin/forge-testes, o teste, três specs de mutantes e o fragmento do changelog. Depois do head revisado, só 5649e43e (parecer de segurança) e a3b850bd (parecer de QA).
 - Local: `python3 -m unittest -k vermelho_por_classe -k modulos_do_diff_primeiro -k modulo_de_pacote tests.test_testes_tocados`: 10 testes OK.
 - Mutantes (1 processo, uma chamada por spec): v048-vermelho-por-classe M1 (l. 149), M2 (l. 1018), M3 (l. 1071), M4 (l. 1064), M5 (l. 1067) morreram; v0478-selecao-testes M6 (l. 1048) e vermelho-tests-evals M1 (l. 149), specs alinhadas ao texto novo, morreram. `--cobertura --base c7616aea`: rc 0, toda guarda mudada coberta.
