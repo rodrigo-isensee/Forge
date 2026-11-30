@@ -6,8 +6,8 @@
       "id": "E14306-M1",
       "guarda": "o -- encerra a leitura das opções",
       "arquivo": "hooks/parecer.py",
-      "de": "while j < len(args) and args[j] != \"--\":",
-      "para": "while j < len(args):",
+      "de": "while j < len(args) and args[j] != \"--\":\n        a = args[j]",
+      "para": "while j < len(args):\n        a = args[j]",
       "testes": [
         "tests.test_hook_parecer.SoMergeCommit.test_valor_de_opcao_e_depois_do_traco_duplo_nao_sao_metodo"
       ]

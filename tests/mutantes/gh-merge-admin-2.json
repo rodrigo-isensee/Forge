@@ -66,7 +66,7 @@
       "id": "G18",
       "guarda": "o create depois do -R continua sendo lido",
       "arquivo": "hooks/parecer.py",
-      "de": "if toks[j: j + 1] == [\"create\"]:",
+      "de": "if toks[j: j + 1] in ([\"create\"], [\"new\"]):",
       "para": "if False:",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_gh_merge_admin"
