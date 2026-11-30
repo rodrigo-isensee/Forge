@@ -245,8 +245,11 @@ if _pasta:
 # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511, a prova de leitura da linha crítica com variável no hook `conformidade`):
 # 6094490 -> 6099786 (+5296, medido sobre a develop em ec7f8cf3; total sobre 5897219: +29307 passos, 0,497%).
 # Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
+# CATRACA-ROTULO-SO-AFROUXA (v048 E14.700, as definições novas de tests/catraca.py, carregado pelo forge-check do hook):
+# 6099786 -> 6099867 (+81, medido sobre a develop em ac091284; total sobre 5897219: +29388 passos, 0,498%).
+# Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "CATRACA-ROTULO-SO-AFROUXA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6099786}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 6099867}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

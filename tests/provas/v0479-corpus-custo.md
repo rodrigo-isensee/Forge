@@ -352,3 +352,16 @@ carregamento, e a prova roda nas linhas do corpus com variável e marcador crít
 - medida nova: 6099786 (+5296, 0,090% sobre 5897219); total sobre 5897219: +24011 + 5296 = +29307 passos (0,497%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631; sobram 179 passos até 0,5%
+
+## CATRACA-ROTULO-SO-AFROUXA (v048 E14.700, a branch melhoria/v048-catraca-rotulo-so-afrouxa sobre a develop em ac091284)
+
+O `tests/catraca.py` ganha `DIA_A_DIA`, `AFROUXA` e duas funções (a dispensa do rótulo pelo parecer de segurança); o
+módulo, carregado pelo `forge-check` que o hook `parecer` chama, soma as definições novas em cada carregamento. Os
+subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, log sem edição:
+  - o head com o `tests/catraca.py` da base (11dc79f3): verde na medida 6099786
+  - o head da branch:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6099867, 'ambiente': 256}`
+- no CI (run 46408465722, parte 4/5), com um nível a mais do tmp: `6100327 interpretador, acima do teto de 6100246`
+  (+81, o mesmo acréscimo)
