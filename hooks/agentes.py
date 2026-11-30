@@ -62,6 +62,9 @@ da máquina dividido pelos pesos (`peso` em .forge/config.json, padrão 1); a va
 achou a máquina cheia tem a próxima, antes de um disparo novo de quem está acima da parte (sem interromper agente). O uso de cada
 projeto fica em `~/.forge/maquina/agentes.json`, pela pasta da cópia principal (`_maquina.identidade`, a mesma do registro); projeto
 que fecha ou para de bater sai da conta na hora. Registro ilegível recusa e nomeia o arquivo, que o usuário pode apagar.
+AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente de escrita cuja entrega foi conferida passa a parado
+(`encerrar_conferidos`: sai dos ativos e vai a `autores` com o id, a sessão e a conferida); o aviso de retomada pede o mesmo agente
+pelo histórico na volta, e cala com o autor de outra sessão (o histórico se perdeu: agente novo com a mesma tarefa).
 """
 import hashlib
 import json
@@ -715,9 +718,10 @@ def autores_vigentes(estado, agora, expira_s):
     return [a for a in validos if agora - a["desde"] < expira_s]
 
 
-def guardar_autores(autores, parados, agora):
+def guardar_autores(autores, parados, agora, extra=None):
     """H2: cada agente de escrita parado vira o autor das branches dele (a retomada, sem `escrita` própria, herda as do
-    registro anterior do mesmo id); o autor anterior perde só essas branches e sai quando não sobra nenhuma."""
+    registro anterior do mesmo id); o autor anterior perde só essas branches e sai quando não sobra nenhuma. `extra`
+    (AGENTE-ENCERRA-NA-ENTREGA): a `sessao` do histórico e a `conferida` que o encerrou, gravadas no autor."""
     for r in parados:
         escrita = set(textos(escritas_do_registro(r)))
         escrita |= {b for a in autores if a["id"] == r.get("id") for b in textos(a.get("escrita"))}
@@ -728,22 +732,30 @@ def guardar_autores(autores, parados, agora):
             sobra = [b for b in textos(a.get("escrita")) if b not in escrita]
             if sobra:
                 restantes.append({**a, "escrita": sobra})
-        autores = restantes + [{"id": r["id"], "desde": agora, "escrita": sorted(escrita)}]
+        autores = restantes + [{"id": r["id"], "desde": agora, "escrita": sorted(escrita), **(extra or {})}]
     return autores[-AUTORES_MAX:]
 
 
-def autores_retomaveis(autores, agentes, lapides, escrita):
-    """H2: `branch: id` de cada autor de uma das branches de `escrita` que pode ser retomado: sem lápide e fora dos ativos."""
+def historico_perdido(autor, sessao):
+    """AGENTE-ENCERRA-NA-ENTREGA: o autor gravado noutra sessão (a sessão reiniciou) não tem o histórico nesta; sem a sessão de um
+    dos lados, vale o histórico (o aviso de sempre)."""
+    gravada = autor.get("sessao")
+    return isinstance(sessao, str) and bool(sessao) and isinstance(gravada, str) and gravada != sessao
+
+
+def autores_retomaveis(autores, agentes, lapides, escrita, sessao=None):
+    """H2: `branch: id` de cada autor de uma das branches de `escrita` que pode ser retomado: sem lápide, fora dos ativos e com o
+    histórico nesta sessão (`historico_perdido`: o agente novo com a mesma tarefa é o caminho)."""
     fora = {i for i in [l.get("id") for l in lapides] + [a.get("id") for a in agentes] if isinstance(i, str)}
     return [f"{sem_controle(b)[:CORTE_DO_NOME]}: {a['id']}" for a in autores if a["id"] not in fora
-            for b in sorted(escrita & set(textos(a.get("escrita"))))]
+            and not historico_perdido(a, sessao) for b in sorted(escrita & set(textos(a.get("escrita"))))]
 
 
 def aviso_de_autor(retomaveis):
     """H2 (R-TETO, só aviso): o texto que pede retomar o autor em vez de lançar agente novo, ou None."""
     if retomaveis:
-        return mensagem("R-TETO", f"aviso: autor retomável ({'; '.join(retomaveis)}): retome-o por `SendMessage` (to: <id>), "
-                                  "não com agente novo (relê tudo); novo só se ele travou. O disparo segue.")
+        return mensagem("R-TETO", f"aviso: autor retomável ({'; '.join(retomaveis)}): retome-o por `SendMessage` (to: <id>) "
+                                  "na volta (revisão, testes, conflito); novo só se o histórico se perdeu. O disparo segue.")
     return None
 
 
@@ -780,6 +792,105 @@ def reservar_retomada(hook, agentes, autores, agora):
     recusar_branch_ocupada(hook, agentes, escrita)
     agentes.append({"id": alvo, "tipo": RETOMADA, "descricao": "", "desde": agora, "branches": escrita, "escrita": escrita,
                     **da_sessao(hook)})
+
+
+# AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, decisão do dono 1c de 30/11): o agente encerra quando a entrega é conferida, sem
+# tarefa ou vigia em segundo plano. A linha `entrega conferida <sha40>` do `## Histórico`, depois do selo do brief do registro e com o
+# commit só da `Branch:` dele (fora da `Base:`), passa o agente a parado: sai dos ativos (a vaga volta à fila) e entra em `autores`
+# com o id, a sessão e a conferida, para a retomada pelo histórico. As formas são as do forge-check (BRIEF_SELADO, ENTREGA_CONFERIDA).
+SELO_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: brief selado (docs/briefs/[A-Za-z0-9][A-Za-z0-9._-]*\.md) ([0-9a-f]{64})\s*$")
+CONFERIDA_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: entrega conferida ([0-9a-f]{40})\b")
+REF_SEGURA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,150}")
+LIMITE_DO_PEDIDO = 4 * 1024 * 1024  # o TETO_DO_PEDIDO_NO_SELO do forge-check
+
+
+def sessao_do_evento(hook):
+    """A `sessao` do evento para o autor, ou {} sem session_id em texto."""
+    sessao = hook.campo("session_id")
+    return {"sessao": sessao} if isinstance(sessao, str) and sessao else {}
+
+
+def conferidas_depois_do_selo(texto, briefs):
+    """Os sha40 das linhas `entrega conferida` do pedido depois do selo de um dos `briefs` ({(caminho, sha256)}), em ordem."""
+    saida, selado = [], False
+    for linha in texto.splitlines():
+        if (m := SELO_NO_HISTORICO.match(linha)):
+            selado = selado or (m.group(1), m.group(2)) in briefs
+        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)):
+            saida.append(m.group(1))
+    return saida
+
+
+def campo_do_brief(cabecalho, nome):
+    """O valor do campo `nome:` do cabeçalho do brief, se for ref segura (sem `..`); senão None."""
+    m = re.search(rf"\b{nome}:\s*(\S+)", cabecalho)
+    return m.group(1) if m and REF_SEGURA.fullmatch(m.group(1)) and ".." not in m.group(1) else None
+
+
+def ler_pedido(caminho):
+    """Texto do pedido: arquivo regular, sem seguir link, até LIMITE_DO_PEDIDO; senão None."""
+    descritor = os.open(caminho, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(descritor, "rb") as arquivo:
+        if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
+            return None
+        dados = arquivo.read(LIMITE_DO_PEDIDO + 1)
+    return dados.decode("utf-8") if len(dados) <= LIMITE_DO_PEDIDO else None
+
+
+def candidata_do_registro(hook, registro, pedidos):
+    """(conferidas depois do selo, branch, base) do brief do registro, só pelos textos; None sem candidata. Vale só o brief que ainda
+    tem o sha256 gravado na reserva. `pedidos` guarda o texto de cada pedido lido nesta chamada (um pedido, uma leitura)."""
+    for b in briefs_validos(registro):
+        for pasta in raizes_de_brief(hook):
+            real = pasta.parent.parent / b["caminho"]
+            dados = ler_brief(hook, str(real)) if real.is_file() else None
+            if dados is None or hashlib.sha256(dados).hexdigest() != b["sha256"]:
+                continue
+            cabecalho = dados.decode("utf-8").split("\n## ", 1)[0]
+            pedido, branch, base = (campo_do_brief(cabecalho, n) for n in ("Pedido", "Branch", "Base"))
+            nome = Path(pedido or "").name.removesuffix(".md")
+            if not (nome and branch and base):
+                continue
+            caminho = pasta.parent.parent / "docs" / "pedidos" / f"{nome}.md"
+            if caminho not in pedidos:
+                pedidos[caminho] = ler_pedido(caminho) if caminho.is_file() else None
+            shas = conferidas_depois_do_selo(pedidos[caminho] or "", {(b["caminho"], b["sha256"])})
+            if shas:
+                return shas, branch, base
+    return None
+
+
+def so_da_branch(fc, raiz, branch, base):
+    """Os commits da `branch` (local ou do origin) fora da `base`: a conferida de outro item que a base trouxe não conta."""
+    head = fc.sha_do_commit(raiz, f"refs/heads/{branch}") or fc.sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
+    if not head:
+        return set()
+    fora = [f"^{r}" for r in (f"refs/heads/{base}", f"refs/remotes/origin/{base}") if fc.sha_do_commit(raiz, r)]
+    return set(fc.git(raiz, "rev-list", head, *fora)[1].split())  # o rev-list que falha sai vazio: nada encerra
+
+
+def encerrar_conferidos(hook, agentes, autores, agora):
+    """(agentes, autores) depois de passar a parado cada agente de escrita iniciado cuja entrega foi conferida. O forge-check e o git
+    só rodam com a candidata no texto; o erro num registro o mantém ativo (o prazo e as outras provas seguem)."""
+    encerrados, pedidos = [], {}
+    for registro in agentes:
+        if not registro.get("id") or registro.get("tipo") == RETOMADA or not escritas_do_registro(registro):
+            continue
+        try:
+            achado = candidata_do_registro(hook, registro, pedidos)
+            if achado:
+                shas, branch, base = achado
+                commits = so_da_branch(forge_check(), hook.raiz, branch, base)
+                sha = next((s for s in shas if s in commits), None)
+                if sha:
+                    encerrados.append((registro, sha))
+        except Exception as erro:  # noqa: BLE001 - sem prova, o agente segue ativo
+            hook.registrar_erro(erro)
+    for registro, sha in encerrados:
+        sessao = {"sessao": registro["sessao"]} if isinstance(registro.get("sessao"), str) else sessao_do_evento(hook)
+        autores = guardar_autores(autores, [registro], agora, {"conferida": sha, **sessao})
+        registrar_liberacao(hook, registro["id"], "parado", f"entrega-conferida-{sha[:12]}")
+    return [a for a in agentes if not any(a is r for r, _ in encerrados)], autores
 
 
 def pasta_de_estado_do_clone(raiz):
@@ -1467,6 +1578,7 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             entrada = hook.campo("tool_input")
             interrompidos = fechar_por_retomada(interrompidos, entrada.get("to") if isinstance(entrada, dict) else None)
         elif evento == "PreToolUse":
+            agentes, autores = encerrar_conferidos(hook, agentes, autores, agora)  # AGENTE-ENCERRA-NA-ENTREGA: antes do teto
             pendente = lancar(hook, agentes, agora, lidos)
             interrompidos = fechar_por_relancamento(interrompidos, agentes[-1])  # só chega aqui com a reserva feita
         elif evento == "SubagentStart":
@@ -1475,7 +1587,7 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             aid = hook.campo("agent_id")
             uso = uso_do_agente(hook, aid) if aid else None  # RESERVA-NAO-CAI-NO-FIM: cai a reserva que este agente gravou
             parados = [a for a in agentes if aid and e_do_agente(a, aid, uso)]
-            autores = guardar_autores(autores, parados, agora)
+            autores = guardar_autores(autores, parados, agora, sessao_do_evento(hook))
             agentes = [a for a in agentes if not any(a is p for p in parados)]
         gravar_json(arquivo, {"agentes": agentes, "lapides": lapides, "autores": autores, "interrompidos": interrompidos})
         registrar_vencidos(hook, vencidos)  # BP3-S3: depois do estado gravado
@@ -1485,7 +1597,8 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             hook.registrar_erro(erro)
     if pendente:  # H2: depois de gravar a reserva; o aviso só informa
         vencido, escrita = pendente
-        avisar([aviso_de_brief_vencido(vencido), aviso_de_autor(autores_retomaveis(autores, agentes, lapides, escrita))])
+        avisar([aviso_de_brief_vencido(vencido), aviso_de_autor(autores_retomaveis(autores, agentes, lapides, escrita,
+                                                                               hook.campo("session_id")))])
 
 
 # VIGIA-AGENTES-PESADO (decisão do dono, 24/11): o vigia de prazo do `_comum` recusa o disparo e a retomada que não decidem

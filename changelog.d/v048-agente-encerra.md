@@ -1,0 +1,2 @@
+### Alterado
+- Hook `agentes`: o agente de escrita cuja entrega foi conferida passa a parado no próximo disparo (sai dos ativos e libera a vaga; fica em `autores` com o id, a sessão e a conferida); o aviso de retomada pede o mesmo agente pelo histórico na volta de revisão, testes ou conflito e cala com o autor de outra sessão, em que o histórico se perdeu (AGENTE-ENCERRA-NA-ENTREGA, decisão do dono 1c, E14.849).
