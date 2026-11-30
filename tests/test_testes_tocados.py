@@ -1366,6 +1366,63 @@ class Vermelho(unittest.TestCase):
         self.assertEqual(len(revertidos), 1, r.stdout + r.stderr)
         self.assertNotIn("tests/evals/test_novo.py", revertidos[0])
 
+    def com_duas_classes(self):
+        """Base com as classes T e U em tests/test_lib.py; o diff corrige `lib.py` e acrescenta a classe N, nova."""
+        base = self.BASE_TESTE + self.metodo("test_dois", "self.assertTrue(True)") + "\n\nclass U(unittest.TestCase):\n    def test_u(self):\n        self.assertEqual(lib.dobro(0), 0)\n"
+        self.gravar("tests/test_lib.py", base)
+        self.salvar("duas")
+        self.corrigir_lib()
+        self.gravar("tests/test_lib.py", base.replace("lib.dobro(0), 0", "lib.dobro(2), 4")
+                    + "\n\nclass N(unittest.TestCase):\n    def test_n(self):\n        self.assertEqual(lib.dobro(3), 6)\n")
+        self.salvar("corrige")
+
+    def test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela(self):  # VERMELHO-POR-CLASSE
+        """`test_lib.T` e `tests.test_lib.U` rodam só aquela classe; `test_lib.N` (nova no diff) prova pela asserção."""
+        self.com_duas_classes()
+        for forma, ident, classe in (("test_lib.T", "T.test_um", "prova (asserção)"),
+                                     ("tests.test_lib.U", "U.test_u", "prova (asserção)"),
+                                     ("test_lib.N", "N.test_n", "prova (asserção)")):
+            with self.subTest(forma):
+                r = self.rodar("--vermelho", "HEAD~1", "--modulos", forma)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(f"tests.test_lib.{ident} · ", r.stdout)
+                self.assertIn(classe, r.stdout)
+                # só os testes da classe pedida; os que passam na base aparecem porque o módulo está no diff
+                self.assertEqual(r.stdout.count(" · H="), 2 if forma == "test_lib.T" else 1, r.stdout)
+                self.assertEqual(self.modulos_do_vermelho(r)[0], [forma.removeprefix("tests.")])
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.Inexistente")
+        self.assertNotEqual(r.returncode, 0, r.stdout)  # classe que nem o HEAD tem: sem teste, sem prova
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_semmodulo.T")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("módulo sem arquivo em tests/: test_semmodulo.T", r.stderr)
+
+    def test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada(self):  # VERMELHO-POR-CLASSE
+        """Teste que cai no HEAD e na base, em módulo que o diff mudou, é falha da entrega (e não dívida pré-existente)."""
+        quebrado = "\n\nclass V(unittest.TestCase):\n    def test_v(self):\n        self.assertEqual(1, 2)\n"
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado)
+        self.salvar("quebrado")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado + "# mudou\n")
+        self.salvar("muda")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.V")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.V.test_v · H=falha · B=falha · falha da entrega", r.stdout)
+
+    def test_vermelho_por_classe_aceita_modulo_de_pacote(self):  # VERMELHO-POR-CLASSE, VERMELHO-TESTS-EVALS
+        self.com_teste_em_pacote()
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_novo.T")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tests.evals.test_novo.T.test_um · H=ok · B=falha · prova (asserção)", r.stdout)
+
+    def test_vermelho_por_classe_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-POR-CLASSE
+        self.gravar("tests/test_novo.py", "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+                    "    @classmethod\n    def setUpClass(cls):\n        cls.v = lib.ALVO\n\n"
+                    "    def test_um(self):\n        self.assertTrue(self.v)\n")
+        self.salvar("modulo")
+        self.gravar("lib.py", self.LIB + "ALVO = 1\n")
+        self.salvar("alvo")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_novo.T")
+        self.assertIn("tests.test_novo.T.test_um · H=ok · B=erro · não prova (herdada da base)", r.stdout, r.stdout + r.stderr)
+
     def test_vermelho_de_modulo_de_pacote_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-TESTS-EVALS
         self.gravar("tests/evals/__init__.py", "")
         self.gravar("tests/evals/test_novo.py", "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
