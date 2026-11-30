@@ -1,0 +1,78 @@
+{
+  "pedido": "v048-fechar-rotulos-128",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: o codigo 1 do merge-base da homolog e fora da versao, nao 'nao li'",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rc\" != 1 ] || return 1",
+      "para": "[ \"$rc\" != 9 ] || return 1",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: o 128 do merge-base da homolog vai ao 'nao li', sem sumir",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rc\" = 0 ] || return 2",
+      "para": "[ \"$rc\" = 0 ] || return 1",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: codigo fora de 0 e 1 no merge-base da main vai ao 'nao li'",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) return 2 ;; esac",
+      "para": "*) return 1 ;; esac",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: o 0 do merge-base da main e ja na main, fora da versao",
+      "arquivo": "bin/forge-fechar",
+      "de": "case $rc in 0) return 1",
+      "para": "case $rc in 0) return 0",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: a linha vazia da lista nao vira item",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$n\" ] || continue",
+      "para": "[ -n \"x\" ] || continue",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: o item nao lido entra no 'nao li'",
+      "arquivo": "bin/forge-fechar",
+      "de": "2) nao_li=\"$nao_li #$n\"",
+      "para": "9) nao_li=\"$nao_li #$n\"",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra",
+        "tests.test_fechar_corte.Corte.test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-ROTULOS-MERGE-BASE-128: com item nao lido, o corpo e o aviso citam o 'nao li'",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -z \"$nao_li\" ]",
+      "para": "if [ -z \"\" ]",
+      "testes": [
+        "tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra",
+        "tests.test_fechar_corte.Corte.test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li"
+      ]
+    }
+  ]
+}

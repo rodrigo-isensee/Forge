@@ -148,10 +148,13 @@ if _pasta:
             os.write(fd, (linha + "\\n").encode())
         finally:
             os.close(fd)
+    _biblioteca = os.path.dirname(os.__file__) + os.sep
     def _contar(evento, argumentos):
+        # O `subprocess` do 3.13+ abre o filho por `os.posix_spawn` também com `close_fds` e já contou o `Popen`.
+        if evento == "os.posix_spawn" and sys._getframe(1).f_code.co_filename.startswith(_biblioteca):
+            return
         if evento in ("subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "os.fork", "os.forkpty"):
             _anotar("subprocesso")
-    _biblioteca = os.path.dirname(os.__file__) + os.sep
     def _sono(segundos):  # o evento `time.sleep` da auditoria só existe do Python 3.13 em diante
         if not sys._getframe(1).f_code.co_filename.startswith(_biblioteca):  # a espera do `subprocess` não é do hook
             _anotar(f"sono {float(segundos)!r}")
@@ -239,15 +242,19 @@ if _pasta:
 # SELO-EJ34-SONDA (v048 E14.418, as linhas de achado e de sonda conferidas nas checagens do selo do bin/forge-check):
 # 6092831 -> 6094490 (+1659, medido sobre a develop em 87b03dc7; total sobre 5897219: +24011 passos, 0,407%). Decisão
 # do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "SELO-EJ34-SONDA".
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.511, a prova de leitura da linha crítica com variável no hook `conformidade`):
+# 6094490 -> 6099786 (+5296, medido sobre a develop em ec7f8cf3; total sobre 5897219: +29307 passos, 0,497%).
+# Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
 # F5-TAMANHO-PELA-FERRAMENTA (v048 E14.531 e E14.576, a conta do H1 no `gh pr create` do clone do Forge, hook `parecer`):
 # os casos do corpus com `gh pr create` no clone do Forge passam a contar as linhas (o `for-each-ref`, a leitura dos
 # filtros do `git diff` e o `--numstat`). Medido na máquina do autor com a develop em 89c8f592 (que ali dá 4607 e
 # 6094490, a medida de antes) e com o head mesclado a ela: subprocessos 4607 -> 4675 (+68; o teto, de 4631 a 4675) e
-# interpretador 6094490 -> 6123587 (+29097, 0,493%; total sobre 5897219: +53108 passos, 0,901%). Acima de 0,5%: PENDE a
+# interpretador +29097 (0,493%); com a develop em b8a052cd mesclada (E14.584), 6099786 -> 6128883 (a mesma diferença;
+# total sobre 5897219: +58404 passos, 0,990%). Acima de 0,5%: PENDE a
 # autorização do dono, pedida pelo Jarvis na volta 1 do #1035; sem ela, o item não entra na develop. Prova em
 # tests/provas/v0479-corpus-custo.md, "F5-TAMANHO-PELA-FERRAMENTA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4675, "interpretador": 6123587}
+                    "execucoes": 557, "subprocessos": 4675, "interpretador": 6128883}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

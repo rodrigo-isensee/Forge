@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-metricas-tetos-retro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "MEDIDA-TETOS-RETRO: uso sem --desde <ref> sai 2",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if len(args) != 2 or args[0] != \"--desde\" or args[1].startswith(\"-\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_uso_errado_sai_2"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "MEDIDA-TETOS-RETRO: ref inválida sai 2",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if git(\"rev-parse\", \"--verify\", \"--quiet\", f\"{args[1]}^{{commit}}\").returncode != 0:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_ref_invalida_sai_2"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "MEDIDA-TETOS-RETRO: JSON ilegível não derruba",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    except ValueError:\n        return {}",
+      "para": "    except ZeroDivisionError:\n        return {}",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_json_ilegivel_ou_valor_nao_inteiro_nao_derruba"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "MEDIDA-TETOS-RETRO: JSON que não é objeto não derruba",
+      "arquivo": "bin/forge-ritmo",
+      "de": "return valor if isinstance(valor, dict) else {}",
+      "para": "return valor if True else {}",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_json_ilegivel_ou_valor_nao_inteiro_nao_derruba"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "MEDIDA-TETOS-RETRO: config.json lê limite_linhas, o orçamento lê os tetos",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if caminho == FONTES_DE_TETOS[0]:",
+      "para": "if caminho != FONTES_DE_TETOS[0]:",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_sem_motivo_sai_1_com_o_commit"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "MEDIDA-TETOS-RETRO: só número inteiro é teto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if isinstance(v, int) and not isinstance(v, bool)}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_json_ilegivel_ou_valor_nao_inteiro_nao_derruba"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "MEDIDA-TETOS-RETRO: teto que desce ou nasce não conta",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if k not in depois or depois[k] > v]",
+      "para": "if k not in depois or depois[k] != v]",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_teto_que_desce_ou_nasce_nao_conta"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "MEDIDA-TETOS-RETRO: teto removido conta",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if k not in depois or depois[k] > v]",
+      "para": "if k in depois and depois[k] > v]",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_removido_conta_como_afrouxado"
+      ]
+    }
+  ]
+}

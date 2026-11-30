@@ -336,6 +336,23 @@ definições novas em cada carregamento. Os subprocessos não mudam.
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631
 
+## HOOK-LEITURA-COM-VARIAVEL (v048 E14.511, a branch melhoria/v048-conformidade-leitura-variavel sobre a develop em ec7f8cf3)
+
+O hook `conformidade` passa a provar, na linha crítica cuja construção não modelada é uma variável (`$X`, `${X}`), que
+ela só lê (`leitura_com_variavel`): o módulo, carregado pelos dois hooks do corpus, soma as definições novas em cada
+carregamento, e a prova roda nas linhas do corpus com variável e marcador crítico. Os subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, teto do interpretador posto em 1 só
+  para ler a contagem, log sem edição:
+  - a develop em ec7f8cf3 (worktree destacada):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6094490, 'ambiente': 256}`
+  - o head da branch sobre a develop em ec7f8cf3:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6099786, 'ambiente': 256}`, em 556 casos
+- no CI, com um nível a mais do tmp, esperado 6100246 (+460)
+- medida nova: 6099786 (+5296, 0,090% sobre 5897219); total sobre 5897219: +24011 + 5296 = +29307 passos (0,497%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631; sobram 179 passos até 0,5%
+
 ## F5-TAMANHO-PELA-FERRAMENTA (v048 E14.531 e E14.576, o #1035 com a develop em 89c8f592)
 
 O hook `parecer`, no clone do Forge, passa a contar as linhas de código do `gh pr create` (com ou sem `--draft`) para a
@@ -355,5 +372,10 @@ passos no CI, run 46304868439, parte 4/5).
   reproduz a medida de antes
 - medida nova: subprocessos 4675 (o medido; o teto de antes, 4631, tinha folga de 24) e interpretador 6123587 (+29097,
   0,493% sobre 5897219); total sobre 5897219: +24011 + 29097 = +53108 passos (0,901%)
+- com a develop em b8a052cd mesclada (E14.584, depois do HOOK-LEITURA-COM-VARIAVEL), mesma máquina e mesmo teste: a
+  develop dá `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6099771, 'ambiente': 256}` e a
+  árvore mesclada `{'execucoes': 557, 'subprocessos': 4675, 'sono': 0, 'interpretador': 6128868, 'ambiente': 256}`: a
+  mesma diferença (+68 e +29097); medida nova sobre a de antes (6099786): interpretador 6128883; total sobre 5897219:
+  +29307 + 29097 = +58404 passos (0,990%)
 - acima de 0,5% no total: PENDE a autorização do dono, pedida pelo Jarvis no relatório da volta 1 do #1035; sem ela o
   item não entra na develop, e a alternativa é tirar a conta do rascunho (o F5.2 fica só com a catraca do F5.3)

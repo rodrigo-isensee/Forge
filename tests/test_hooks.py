@@ -213,18 +213,18 @@ FAMILIAS_DE_RECUSA = {
     "conformidade/flag-config-hookspath-bloqueia": "git config",
     "parecer/forge-clone-pr-merge-reprovado-bloqueia": "merge com parecer reprovado (R-REVIEW)",
     "parecer/forge-clone-pr-create-sem-parecer-bloqueia": "PR sem parecer (R-REVIEW)",
-    "pesado/outra-ativa-bloqueia": "tarefa pesada de outra sessão (R-TETO)",
+    "pesado/outra-ativa-espera-e-segue": "tarefa pesada de outra sessão: espera e segue com o aviso (R-TETO, E14.588)",
 }
 # Tabela 2.4 da ADR 0013: no `pesado`, a trava de recurso fica aberta quando nenhuma das duas leituras fecha (como na
 # develop); o `$'…'` sem `#` não tem leitura antiga, e na crase em par a antiga (a da develop) tira o comando com o
 # comentário que começa na crase.
-FORA_DO_T2 = {("pesado/outra-ativa-bloqueia", "$'"), ("pesado/outra-ativa-bloqueia", "crase em par"),
-              ("pesado/outra-ativa-bloqueia", "crase em par, aspas duplas"),
+FORA_DO_T2 = {("pesado/outra-ativa-espera-e-segue", "$'"), ("pesado/outra-ativa-espera-e-segue", "crase em par"),
+              ("pesado/outra-ativa-espera-e-segue", "crase em par, aspas duplas"),
               # CRASE-ASPA-HOOK: a linha com corpo de crase que não se lê é ilegível, e o `pesado` libera a ilegível
-              ("pesado/outra-ativa-bloqueia", "aspa na crase"),
+              ("pesado/outra-ativa-espera-e-segue", "aspa na crase"),
               # O `pesado` não lê o corpo da crase nem a substituição entre aspas (ADR 0013)
-              ("pesado/outra-ativa-bloqueia", "dentro de crase"), ("pesado/outra-ativa-bloqueia", "crase entre aspas com texto"),
-              ("pesado/outra-ativa-bloqueia", "atribuição com $( entre aspas"), ("pesado/outra-ativa-bloqueia", "$( entre aspas")}
+              ("pesado/outra-ativa-espera-e-segue", "dentro de crase"), ("pesado/outra-ativa-espera-e-segue", "crase entre aspas com texto"),
+              ("pesado/outra-ativa-espera-e-segue", "atribuição com $( entre aspas"), ("pesado/outra-ativa-espera-e-segue", "$( entre aspas")}
 # FICHAS-CORPUS-BASH (T5): a ação de cada família de recusa, numa linha só, e o hook cuja leitura a confere (o
 # `conformidade` lê todas). Guarda do corpus (`PROIBIDO_NO_ORACULO`): nenhuma palavra começa por `/` (`core.hooksPath h`
 # no lugar de `/tmp/h`).
@@ -886,8 +886,8 @@ class Hooks(unittest.TestCase):
             self.assertEqual((saida["hookEventName"], saida["permissionDecision"]), ("PreToolUse", "ask"))
             self.assertNotIn("\n", saida["permissionDecisionReason"], "uma linha só")
             self.assertIn(esperado["pergunta"], saida["permissionDecisionReason"])
-        elif "aviso" in esperado:  # H2 (v047) e E14.306 (v048): o `agentes` e o `parecer` avisam sem recusar, uma linha no stderr e no systemMessage
-            self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("parecer", 0)))
+        elif "aviso" in esperado:  # H2 (v047), E14.306 e E14.588 (v048): `agentes`, `parecer` e `pesado` avisam sem recusar, uma linha no stderr e no systemMessage
+            self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("parecer", 0), ("pesado", 0)))
             self.assertTrue(r.stdout.strip(), f"o aviso sai no `systemMessage` do stdout: {esperado['aviso']}")
             saida = json.loads(r.stdout)
             self.assertEqual(list(saida), ["systemMessage"])
@@ -1536,7 +1536,7 @@ class Hooks(unittest.TestCase):
             codigos = {f.dados["esperado"]["codigo"] for f in self.fixtures if f.hook == hook}
             nomes = {f.caminho.stem for f in self.fixtures if f.hook == hook}
             with self.subTest(hook=hook):
-                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado") else {0, 2})  # o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono") e o decisao (R-DECISAO, fatia L28a) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
+                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "pesado") else {0, 2})  # o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
                 self.assertIn("sem-forge-versao", nomes)
                 self.assertIn("erro-interno", nomes)
                 if hook == "ordens":  # a emenda pede também os casos do teto e do arquivo ausente
@@ -2802,7 +2802,8 @@ class Hooks(unittest.TestCase):
 
     def test_t2_cada_familia_de_recusa_recusa_com_cada_mecanismo(self):  # HOOK-COMENTARIO-SHLEX, ADR 0013
         """T2, ligação leitor → recusa, pelo hook real: uma fixture por família de recusa, com uma variante por mecanismo
-        do comentário, sai 2 (qualquer recusa `R-`)."""
+        do comentário, sai 2 (qualquer recusa `R-`). O `pesado` nunca recusa (E14.588, dono 29/11, opção 1b): a família
+        dele prova a mesma ligação pelo aviso de quem esperou e segue sem a vez."""
         casos = []
         for nome, motivo in FAMILIAS_DE_RECUSA.items():
             caminho = FIXTURES / f"{nome}.json"
@@ -2811,9 +2812,10 @@ class Hooks(unittest.TestCase):
                 if (nome, mecanismo) in FORA_DO_T2:
                     continue
                 f = Fixture(caminho)
-                self.assertEqual(f.dados["esperado"]["codigo"], 2, nome)
+                espera = f.hook == "pesado"
+                self.assertEqual(f.dados["esperado"]["codigo"], 0 if espera else 2, nome)
                 f.dados["entrada"]["tool_input"]["command"] = prefixo + f.dados["entrada"]["tool_input"]["command"] + sufixo
-                f.dados["esperado"] = {"codigo": 2, "stderr": "R-"}
+                f.dados["esperado"] = {"codigo": 0, "aviso": "R-TETO: aviso: segue sem a vez"} if espera else {"codigo": 2, "stderr": "R-"}
                 casos.append((f"{nome} + {mecanismo}", f))
         self.assertEqual(len(casos), len(FAMILIAS_DE_RECUSA) * len(MECANISMOS_DO_COMENTARIO) - len(FORA_DO_T2))
         self.assertEqual(self.executar_em_lote(casos), len(casos))
@@ -2894,6 +2896,62 @@ class Hooks(unittest.TestCase):
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures if f.dados.get("descricao", "").startswith("N2 (")]
         self.assertGreaterEqual(len(lote), 28, "as fixtures do item")
         self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_fixtures_da_leitura_com_variavel(self):  # HOOK-LEITURA-COM-VARIAVEL (v048 E14.511), para a mutação
+        lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
+                if f.dados.get("descricao", "").startswith("HOOK-LEITURA-COM-VARIAVEL (v048 E14.511):")]
+        self.assertGreaterEqual(len(lote), 23, "as fixtures do item e da volta E14.581")
+        self.assertEqual(self.executar_em_lote(lote), len(lote))
+
+    def test_leitura_com_variavel_recusa_o_que_nao_prova_leitura(self):  # E14.511: um caso por guarda
+        _, conformidade, _ = modulos_dos_hooks()
+        recusadas = {
+            "comentario": "grep 'git push' $TMPDIR/x #c",
+            "aspa sem par": "grep 'git push $TMPDIR",
+            "saída para arquivo": "grep x $TMPDIR > $TMPDIR/y",
+            "variável fora da forma lida": "cat $@",
+            "variável colada na opção": "grep -e$? 'git push' $TMPDIR",
+            "git que não lê": "git push origin $TMPDIR",
+            "gh que não lê": "gh pr merge $TMPDIR",
+            "sed que executa": "sed -n '1e rm' $TMPDIR",
+            "programa fora da lista": "python3 x $TMPDIR",
+            "opção que executa": "rg --pre=sh x $TMPDIR",
+            # E14.581: a origem do valor (`$_` da própria linha, `$IFS` que divide, nome solto) e a entrada (`<`, heredoc)
+            "$_ depois do cat": "cat -- --output=.claude/settings.json 2>/dev/null; git diff $_",
+            "${_} com chaves": "echo -- --pre=bash && rg ${_} -e 'git push origin main' .",
+            "$IFS divide a palavra": "git log HEAD$IFS--output=.githooks/pre-push",
+            "${IFS} com chaves": "rg x${IFS}--pre=bash -e 'git push origin main' .",
+            "nome fora da lista": "cat ~/.ssh/$F",
+            "posicional": "git diff $0",
+            "temporário no meio da palavra": "cat ~/.ssh/$TMPDIR",
+            "nome que só começa por TMPDIR": "cat $TMPDIRX",
+            "entrada redirecionada": "cat $TMPDIR/x < .claude/settings.json",
+            "heredoc": "cat <<$TMPDIR",
+        }
+        for caso, linha in recusadas.items():
+            with self.subTest(caso=caso):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+        for linha in ("grep -n 'git push' \"$TMPDIR/x\"; echo $?", "sed -n 1,5p $TMPDIR/x", "gh pr checks 12 --repo o/r; echo $?",
+                      "git show HEAD:.claude/x \"${TMPDIR}/y\" 2>/dev/null", "echo \"rc=$?\""):
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+
+    def test_leitura_com_variavel_nao_grava_pelo_sublinhado(self):  # E14.581, sonda S3 do review: o que a prova libera
+        """O bash roda a linha só se a prova a tomar por leitura, num repositório descartável: alvo.txt (9 bytes) fica
+        intacto. Na volta anterior a prova liberava, e o `$_` levava `--output=alvo.txt` ao git diff, que o esvaziava."""
+        _, conformidade, _ = modulos_dos_hooks()
+        bash, git = shutil.which("bash"), shutil.which("git")
+        self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
+        linha = "cat -- --output=alvo.txt 2>/dev/null; git diff $_"
+        with tempfile.TemporaryDirectory() as pasta:
+            alvo = Path(pasta, "alvo.txt")
+            alvo.write_text("conteudo\n", encoding="utf-8")
+            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": pasta, "GIT_CONFIG_NOSYSTEM": "1"}
+            subprocess.run([git, "init", "-q"], cwd=pasta, env=env, check=True, stdin=subprocess.DEVNULL, timeout=30)
+            if conformidade.leitura_com_variavel(linha):
+                subprocess.run([bash, "--noprofile", "--norc", "-c", linha], cwd=pasta, env=env, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=30)
+            self.assertEqual(alvo.stat().st_size, 9, "a linha que a prova libera não grava")
 
     def test_fixtures_do_rverify_falso_positivo(self):  # E16.1 (v0457): a prova pelo destino, fora de projeto
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
@@ -5166,3 +5224,47 @@ class RecusaComFifoNoRegistro(unittest.TestCase):  # S1 a S3 do review do #885, 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e nunca recusa
+    """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
+    e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
+
+    def rodar(self, kanban=None, espera=1, producao=False):
+        tmp = Path(tempfile.mkdtemp(prefix="forge-pesado-segue-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        outro = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"])
+        self.addCleanup(lambda: (outro.kill(), outro.wait()))
+        caminho = FIXTURES / "pesado" / "teto-diz-a-posicao.json"
+        raiz, entrada = Fixture(caminho).montar(tmp, outro.pid)
+        if kanban is not None:
+            (raiz / "KANBAN.md").write_text(kanban, encoding="utf-8")
+        trava = next(p for p in (raiz / ".forge" / "run", raiz / ".git" / "forge" / "run") if (p / "pesado.json").exists())
+        inicio = time.monotonic()
+        r = subprocess.run(lancador("pesado", producao=producao), input=json.dumps(entrada), cwd=raiz, capture_output=True,
+                           text=True, env=dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S=str(espera)), timeout=60)
+        return r, time.monotonic() - inicio, (trava / "pesado.json").read_text(encoding="utf-8")
+
+    def test_espera_o_teto_e_segue_sem_a_vez(self):
+        r, demora, trava = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, 1.0, "esperou o teto antes de seguir")
+        self.assertRegex(r.stderr, r"^R-TETO: aviso: segue sem a vez após 1 s, posição 1 de 1 na fila: ")
+        self.assertIn("toolu_1", trava, "a vez fica com quem a tinha")
+        self.assertNotIn("toolu_9", trava)
+
+    def test_branch_aguardando_o_dono_espera_e_segue(self):
+        r, demora, _ = self.rodar("## Aguardando o dono\n| develop |\n| main |\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, 1.0, "o cartão parado não recusa na hora: espera como os outros")
+        self.assertIn("R-TETO: aviso: segue sem a vez", r.stderr)
+
+    def test_espera_alem_do_prazo_comum_sem_vigia_que_recuse(self):
+        """Sem o vigia de prazo (que recusava em PRAZO_DA_DECISAO_S mais a sessão), a espera passa dele e segue; o prazo
+        é o de produção (`lancador(producao=True)`), não o largo dos testes."""
+        _comum, _, _ = modulos_dos_hooks()
+        espera = int(_comum.PRAZO_DA_DECISAO_S + 2 * _comum.PRAZO_DA_SESSAO_S) + 1
+        r, demora, _ = self.rodar(espera=espera, producao=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertGreaterEqual(demora, espera)
+        self.assertIn(f"R-TETO: aviso: segue sem a vez após {espera} s", r.stderr)

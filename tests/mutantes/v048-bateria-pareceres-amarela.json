@@ -14,10 +14,10 @@
     },
     {
       "id": "M2",
-      "guarda": "E14.2: o reprovado sobre o código de agora, de commit inexistente ou só de parecer segue defeito (só `desatualizado ... mudou depois do parecer` entra em velhos)",
+      "guarda": "E14.2 (E14.491): o reprovado sobre o código de agora, de commit inexistente ou só de parecer segue defeito (só a volta do autor entra em velhos)",
       "arquivo": "tests/catraca.py",
-      "de": "                if veredito and veredito[1].startswith(\"desatualizado:\") and \"mudou depois do parecer\" in veredito[1]:",
-      "para": "                if True:",
+      "de": "            if velhos is not None and valor == \"reprovado\" and volta_do_autor(raiz, fc, ped, campos.get(\"commit\") or \"\", head, base):",
+      "para": "            if velhos is not None and valor == \"reprovado\":",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_do_codigo_de_agora_segue_1",
         "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_de_commit_inexistente_sai_1",
@@ -38,8 +38,8 @@
       "id": "M5",
       "guarda": "E14.2 volta 1: só o reprovado vira espera (riscos-aceitos sem aceite é defeito)",
       "arquivo": "tests/catraca.py",
-      "de": "            if velhos is not None and valor == \"reprovado\":",
-      "para": "            if velhos is not None:",
+      "de": "            if velhos is not None and valor == \"reprovado\" and volta_do_autor(raiz, fc, ped, campos.get(\"commit\") or \"\", head, base):",
+      "para": "            if velhos is not None and volta_do_autor(raiz, fc, ped, campos.get(\"commit\") or \"\", head, base):",
       "testes": [
         "tests.test_catraca.EsperaNaoEVermelho.test_riscos_aceitos_sem_aceite_sem_arquivo_sensivel_sai_1"
       ]
@@ -76,12 +76,13 @@
     },
     {
       "id": "M9",
-      "guarda": "E14.2 volta 2: `desatualizado: não comparei` (a comparação com a base falhou) segue defeito; só `mudou depois do parecer` é espera",
+      "guarda": "E14.2 volta 2 (E14.491): o commit trazido pelo merge da base não é volta do autor; o reprovado segue defeito",
       "arquivo": "tests/catraca.py",
-      "de": " and \"mudou depois do parecer\" in veredito[1]:",
-      "para": ":",
+      "de": ", f\"{sha}..{topo}\", f\"^{base}\")",
+      "para": ", f\"{sha}..{topo}\")",
       "testes": [
-        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera"
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_base_trazida_e_comparacao_que_falha_nao_e_espera",
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_so_merge_da_base_depois_sai_1"
       ]
     }
   ]

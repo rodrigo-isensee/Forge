@@ -1054,6 +1054,45 @@ def so_leitura(linha):
     return True
 
 
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): a linha crítica só de leitura com `$?` ou com `$TMPDIR`/`${TMPDIR}` no início
+# da palavra não esconde ação: nenhum comando dela escreve, roda programa nem atribui. Lista fechada (E14.581): `$_` traz
+# a última palavra do comando anterior, `$IFS` divide a palavra e o nome solto esconde o caminho; só o código de saída e
+# o temporário do ambiente, que a linha não define, entram.
+VARIAVEL_LIDA = re.compile(r"\$\?|^\$(?:TMPDIR\b|\{TMPDIR\})")
+SED_SO_IMPRIME = re.compile(r"\d+(?:,(?:\d+|\$))?p")  # `sed -n 1,5p`: sem `e`, `w` nem `r`
+GH_PR_SO_LE = {"pr checks", "pr view", "pr diff"}
+
+
+def leitura_com_variavel(linha):
+    """A linha só lê, como em `so_leitura`, com a variável da lista fechada (`VARIAVEL_LIDA`) e fora de opção: todo
+    comando é leitor sem execução, `git log|show|diff`, `gh pr checks|view|diff`, `echo` ou `sed -n <linhas>p`, e a
+    saída vai só para /dev/null. Atribuição, `for`, `read` e `export` não são leitor; `$(`, crase, `${X:=v}`, `#`, `<`
+    (entrada e heredoc, que o leitor não devolve) e várias linhas recusam."""
+    if re.search(r"[`\n#<]", linha):
+        return False
+    lida = leituras(linha)
+    if lida.ilegivel or len(lida.partes) != 1 or not lida.partes[0]:
+        return False
+    for palavras, destinos, sub in lida.partes[0]:
+        if sub or not palavras or any(d != "/dev/null" for d in destinos):
+            return False
+        palavras_sem = [VARIAVEL_LIDA.sub("", p) for p in palavras]
+        if any("$" in s or s != p and p[0] in "-+" for s, p in zip(palavras_sem, palavras)):
+            return False  # a variável no valor de uma opção (`--output=$F`) pode gravar
+        prog, argumentos = palavras[0], palavras_sem[1:]
+        if prog == "git" and argumentos and argumentos[0] in GIT_LEITURA:
+            argumentos = argumentos[1:]
+        elif prog == "gh" and " ".join(argumentos[:2]) in GH_PR_SO_LE:
+            continue
+        elif prog == "sed" and argumentos[:1] == ["-n"] and SED_SO_IMPRIME.fullmatch((palavras + ["", ""])[2]):
+            argumentos = argumentos[2:]
+        elif prog not in LEITORES_SEM_EXEC and prog != "echo":
+            return False
+        if not opcoes_sem_exec(argumentos) or any(re.match(r"[\[*?]", a) or "{" in a for a in argumentos):
+            return False
+    return True
+
+
 def guardar_exato(linha):
     """A linha inteira é `forge sugerir --guardar <um texto entre aspas>` (ou `forge-sugerir`, `bin/forge-sugerir`): sem
     encadeamento, variável, substituição, redirecionamento nem nada antes ou depois."""
@@ -2338,6 +2377,8 @@ class Guarda:
         # ADR 0011, item 2: linha com marcador crítico e construção não modelada recusa; a recusa vem depois das
         # checagens da linha, para que a regra mais específica (R-MAIN, R-VERIFY...) fale primeiro.
         achado = None if self.leitura or not self.critico(comando) else construcao_nao_modelada(comando)
+        if achado and achado[0] == "$" and leitura_com_variavel(comando):  # HOOK-LEITURA-COM-VARIAVEL (E14.511)
+            achado = None
         original = comando
         if nivel == 0 and self.h.raiz and self.raiz_e_projeto() and CITA_A_MARCA.search(comando):
             self.barrar("R-CONFORMIDADE", "a linha cita a marca da sessão (.git/forge) ou a função que grava nela: só o usuário mexe nela",

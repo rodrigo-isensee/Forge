@@ -52,16 +52,6 @@
       "testes": [
         "tests.test_hooks_volta_propriedades.VigiaAgentesPesado.test_fixtures_do_vigia_agentes_pesado"
       ]
-    },
-    {
-      "id": "M5",
-      "guarda": "VIGIA-AGENTES-PESADO: no pesado, a sessão no clone do Forge é vigiada",
-      "arquivo": "hooks/pesado.py",
-      "de": "executar(\"pesado\", principal, clone_do_forge=True,",
-      "para": "executar(\"pesado\", principal, clone_do_forge=False,",
-      "testes": [
-        "tests.test_hooks_volta_propriedades.VigiaAgentesPesado.test_fixtures_do_vigia_agentes_pesado"
-      ]
     }
   ]
 }

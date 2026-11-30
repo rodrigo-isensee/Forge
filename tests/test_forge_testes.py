@@ -61,6 +61,31 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
         self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz),
                          ("dirigido", ["test_a", "test_h", "test_i", "test_j"]))
 
+    def test_ponto_final_de_frase_e_comentario_e_docstring_nao_contam(self):  # E14.506: test_hooks no plano do test_pesos_teto
+        raiz = self.brinquedo({
+            "tests/test_a.py": "x = 1\n",
+            "tests/test_l.py": 'def f():\n    """Abaixo do limite\n    do test_a."""\n    """Roda o test_a.Classe."""\n',
+            "tests/test_m.py": "x = 1  # roda test_a.Classe e 'test_a'\n# fim do test_a.\n",
+            "tests/test_n.py": 'MSG = "o limite do test_a."\n',
+            "tests/test_s.py": '# linha de comentário\n"""Roda o test_a.Classe."""\n',
+            "tests/test_o.py": '"tests.test_a.C".split()\n', "tests/test_p.py": '"""Doc."""\nCMD = ["test_a.C"]  # x\n',
+            "tests/test_d.py": "y = 2\n"})
+        self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz), ("dirigido", ["test_a", "test_o", "test_p"]))
+
+    def test_texto_que_o_tokenize_nao_le_conta_inteiro(self):  # E14.506: a fixture quebrada não some do plano
+        raiz = self.brinquedo({"tests/test_a.py": "x = 1\n", "tests/test_q.py": 'X = "test_a.C"\ny = (\n',
+                               "tests/test_r.py": 'def f():\n    X = "test_a.C"\n  y\n', "tests/test_d.py": "y = 2\n"})
+        self.assertEqual(self.f.planejar(["tests/test_a.py"], raiz), ("dirigido", ["test_a", "test_q", "test_r"]))
+
+    def test_texto_que_nao_cita_o_nome_nem_e_tokenizado(self):  # A1 do review: o plano não tokeniza o que não casa cru
+        lidos = []
+        original = self.f.so_codigo
+        self.f.so_codigo = lambda texto: lidos.append(texto) or original(texto)
+        self.addCleanup(setattr, self.f, "so_codigo", original)
+        self.assertFalse(self.f.cita_o_nome("test_a", "x = 1  # nada aqui\n"))
+        self.assertTrue(self.f.cita_o_nome("test_a", 'CMD = ["test_a.C"]\n'))
+        self.assertEqual(lidos, ['CMD = ["test_a.C"]\n'])
+
     def test_apagado_segue_na_suite_completa(self):
         raiz = self.brinquedo({"tests/test_d.py": "y = 2\n"})
         self.assertEqual(self.f.planejar(["tests/test_sumiu.py"], raiz), ("completo", ["tests/test_sumiu.py sem mapa"]))

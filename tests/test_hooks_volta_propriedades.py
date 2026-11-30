@@ -290,9 +290,10 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
 
 
 class VigiaAgentesPesado(unittest.TestCase):
-    """VIGIA-AGENTES-PESADO (E172.3, decisão do dono de 24/11): o `agentes` e o `pesado` também recusam quando o vigia de
-    prazo vence, sem marcador crítico, no PreToolUse (no projeto e no clone do Forge), e só registram nos outros eventos.
-    Os casos são as fixtures cuja descrição abre com o cartão; o prazo vencido é forçado no processo do hook (`forcar`)."""
+    """VIGIA-AGENTES-PESADO (E172.3, decisão do dono de 24/11): o `agentes` também recusa quando o vigia de prazo vence,
+    sem marcador crítico, no PreToolUse (no projeto e no clone do Forge), e só registra nos outros eventos. Os casos são
+    as fixtures cuja descrição abre com o cartão; o prazo vencido é forçado no processo do hook (`forcar`). O `pesado`
+    saiu do vigia (E14.588, dono 29/11, opção 1b): ele nunca recusa, e o teto da espera fica abaixo do timeout."""
     executar_em_lote = test_hooks.Hooks.executar_em_lote
     executar_fixture = test_hooks.Hooks.executar_fixture
     _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
@@ -301,8 +302,8 @@ class VigiaAgentesPesado(unittest.TestCase):
     def test_fixtures_do_vigia_agentes_pesado(self):
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in map(test_hooks.Fixture, sorted(test_hooks.FIXTURES.glob("*/*.json")))
                 if f.dados.get("descricao", "").startswith("VIGIA-AGENTES-PESADO")]
-        self.assertGreaterEqual(len(lote), 6, "as fixtures do vigia nos dois hooks")
-        self.assertEqual({f.hook for _, f in lote}, {"agentes", "pesado"})
+        self.assertGreaterEqual(len(lote), 3, "as fixtures do vigia no hook agentes")
+        self.assertEqual({f.hook for _, f in lote}, {"agentes"})
         self.assertEqual(self.executar_em_lote(lote), len(lote))
 
     def test_prazo_do_hook_pelo_relogio_falso(self):
@@ -310,7 +311,6 @@ class VigiaAgentesPesado(unittest.TestCase):
         perto do prazo libera; o que chega nele recusa com R-TETO e o prazo do hook no texto; a saída desarma."""
         _comum, _, _ = modulos_dos_hooks()
         import agentes
-        import pesado
         raiz = Path(tempfile.mkdtemp(prefix="forge-vigia-ap-"))
         self.addCleanup(shutil.rmtree, raiz, ignore_errors=True)
         subprocess.run(["git", "init", "-q", "-b", "develop", str(raiz)], check=True, stdin=subprocess.DEVNULL,
@@ -318,7 +318,7 @@ class VigiaAgentesPesado(unittest.TestCase):
         (raiz / ".forge").mkdir()
         (raiz / ".forge" / "versao").write_text("0.0.0\n", encoding="utf-8")
         ambiente = {k: v for k, v in os.environ.items() if k != "FORGE_GUARDA_ABERTA"}
-        for modulo in (agentes, pesado):
+        for modulo in (agentes,):
             prazo = modulo.PRAZO_DO_HOOK_S
             for passo, codigo in ((prazo - 0.1, 0), (prazo, 2)):
                 with self.subTest(hook=modulo.__name__, passo=passo):
@@ -336,19 +336,21 @@ class VigiaAgentesPesado(unittest.TestCase):
                         self.assertRegex(erro.getvalue(), f"^R-TETO: o hook não decidiu em {prazo:g} s ")
 
     def test_prazo_de_cada_hook_abaixo_do_timeout_do_hooks_json(self):
-        """O prazo do vigia de cada hook passa do prazo comum (e, no `pesado`, da espera na fila) e fica abaixo do menor
-        `timeout` do PreToolUse dele no hooks.json, com folga de 2 s: senão o Claude Code mata o hook e libera a ação."""
+        """O prazo do vigia do `agentes` passa do prazo comum e fica abaixo do menor `timeout` do PreToolUse dele no
+        hooks.json, com folga de 2 s: senão o Claude Code mata o hook e libera a ação. O `pesado` não arma o vigia
+        (E14.588): o teto da espera na fila fica abaixo do timeout, para a tarefa seguir pelo hook, com o aviso."""
         _comum, _, _ = modulos_dos_hooks()
         import agentes
         import pesado
         d = json.loads((test_hooks.HOOKS / "hooks.json").read_text(encoding="utf-8"))
-        for modulo, piso in ((agentes, _comum.PRAZO_DA_DECISAO_S), (pesado, pesado.ESPERA_S)):
+        for modulo, piso, prazo in ((agentes, _comum.PRAZO_DA_DECISAO_S, agentes.PRAZO_DO_HOOK_S), (pesado, 0, pesado.ESPERA_S)):
             limites = [h["timeout"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"]
                        if any(a.endswith(f"/hooks/{modulo.__name__}.py") for a in h.get("args", []))]
             with self.subTest(hook=modulo.__name__):
                 self.assertTrue(limites, f"o {modulo.__name__}.py no PreToolUse do hooks.json")
-                self.assertGreater(modulo.PRAZO_DO_HOOK_S, piso)
-                self.assertLessEqual(modulo.PRAZO_DO_HOOK_S, min(limites) - 2)
+                self.assertGreater(prazo, piso)
+                self.assertLessEqual(prazo, min(limites) - 2)
+        self.assertFalse(hasattr(pesado, "PRAZO_DO_HOOK_S"), "o pesado sem vigia de prazo: ele nunca recusa")
 
 
 if __name__ == "__main__":

@@ -214,6 +214,13 @@ class FilaPesada(Maquina):
         (proc / "meminfo").write_text(f"MemTotal: {32 * self.GB_KB} kB\nMemAvailable: {int(gb * self.GB_KB)} kB\n", encoding="utf-8")
         self.env.update(FORGE_PROC=str(proc), FORGE_NPROC="12")
 
+    @staticmethod
+    def vez_de(r):
+        """E14.588 (dono, opção 1b): o hook nunca recusa; `esperou` é a espera vencida que segue sem a vez, com o aviso."""
+        if r.returncode != 0:
+            return f"rc={r.returncode}: {r.stderr}"
+        return "esperou" if "R-TETO: aviso: segue sem a vez" in r.stderr else "admitido"
+
     def pedir(self, raiz, agente, evento="PreToolUse", uso="toolu_1", nucleos=None):
         return self.hook("pesado", raiz, nucleos, hook_event_name=evento, tool_name="Bash", tool_use_id=uso, agent_id=agente,
                          tool_input={"command": "npx playwright test"})
@@ -234,23 +241,23 @@ class FilaPesada(Maquina):
         self.gravar("pesado.json", dict([self.vez("x")]))
         self.senha("x")
         r = self.pedir(self.projeto("y"), "b", nucleos=12)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.vez_de(r), "admitido", r.stderr)
 
     def test_com_vaga_e_a_frente_parada_nao_entra_na_fila(self):
-        """Review A2: no caminho rápido, Y pega a vaga sem entrar na fila (o cartão em "Aguardando o dono" só vale na espera)."""
+        """Review A2: no caminho rápido, Y pega a vaga sem entrar na fila; o cartão em "Aguardando o dono" não muda nada
+        (E14.588: a recusa dele saiu)."""
         self.gravar("pesado.json", dict([self.vez("x")]))
         self.senha("x")
         y = self.projeto("y")
         (y / "KANBAN.md").write_text("## Aguardando o dono\n| develop |\n", encoding="utf-8")
-        subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "c"], cwd=y, env=self.env, check=True, capture_output=True)
-        self.assertTrue(pesado.aguardando_o_dono(y, pesado.branch_de(y)), "na espera, o cartão recusaria")
         r = self.pedir(y, "b", nucleos=12)
-        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.vez_de(r), "admitido", r.stderr)
+        self.assertIn(str(y), json.dumps(self.ler_vezes()), "Y pegou a vez na máquina")
 
     def test_senha_a_frente_que_pode_andar_segura_quem_vem_atras(self):
         self.senha("z")  # z sem vez na máquina: a senha dele anda primeiro
         r = self.pedir(self.projeto("y"), "b", nucleos=12)
-        self.assertEqual(r.returncode, 2)
+        self.assertEqual(self.vez_de(r), "esperou")
         self.assertIn("senha à frente na fila da máquina", r.stderr)
         self.assertNotIn("apague .forge/run/pesado.json", r.stderr, "review A3: a trava do projeto não é a causa")
 
@@ -281,38 +288,38 @@ class FilaPesada(Maquina):
         self.medida(40.0, 32.0)
         self.gravar("pesado.json", dict([self.vez("x"), self.vez("z")]))
         r = self.pedir(self.projeto("y"), "b", nucleos=12)
-        self.assertEqual(r.returncode, 2)
+        self.assertEqual(self.vez_de(r), "esperou")
         self.assertIn("máquina sem folga: carga ou memória no limite, ou admissão há menos de 0 s, com x, z (~/.forge/maquina/pesado.json)", r.stderr)
 
     def test_carga_baixa_admite_com_duas_vezes_vivas_que_a_vaga_fixa_recusava(self):
         """O7 PR2: carga 2,0 em 12 núcleos com 2 vezes vivas admite (antes, `maquina_cheia` recusava pelas 2 vagas)."""
         self.medida(2.0, 32.0)
         self.gravar("pesado.json", dict([self.vez("x"), self.vez("z")]))
-        self.assertEqual(self.pedir(self.projeto("y"), "b", nucleos=12).returncode, 0)
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y"), "b", nucleos=12)), "admitido")
 
     def test_carga_no_limite_ou_memoria_abaixo_do_piso_configurado_espera(self):
         self.gravar("pesado.json", dict([self.vez("x")]))
         self.medida(9.0, 32.0)  # 9/12 = 0,75
-        self.assertEqual(self.pedir(self.projeto("y"), "b").returncode, 2)
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y"), "b")), "esperou")
         self.medida(1.0, 7.5)  # 6 GB livres bastam com o piso padrão de 2 GB
-        self.assertEqual(self.pedir(self.projeto("y2"), "b").returncode, 0)
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y2"), "b")), "admitido")
         piso = self.projeto("y3")
         (piso / ".forge" / "config.json").write_text(json.dumps({"pesados": ["npx playwright test"], "piso_memoria_gb": 4}), encoding="utf-8")
         r = self.pedir(piso, "b")  # piso 4 + folga 4 = 8 GB; há 7,5
-        self.assertEqual(r.returncode, 2, "o piso configurado vale, não o padrão")
+        self.assertEqual(self.vez_de(r), "esperou", "o piso configurado vale, não o padrão")
 
     def test_admissao_recente_segura_a_seguinte_pelo_intervalo(self):
         self.env["FORGE_PESADO_INTERVALO_S"] = "15"
         self.gravar("pesado.json", dict([self.vez("x")]))
-        self.assertEqual(self.pedir(self.projeto("y"), "b").returncode, 2, "x foi admitido agora: a carga ainda não assentou")
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y"), "b")), "esperou", "x foi admitido agora: a carga ainda não assentou")
         self.gravar("pesado.json", dict([self.vez("x", time.time() - 16)]))
-        self.assertEqual(self.pedir(self.projeto("y2"), "b").returncode, 0)
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y2"), "b")), "admitido")
 
     def test_vez_com_desde_no_futuro_nao_ocupa(self):
         """Segurança A2 (sonda S2): a vez forjada com `desde` adiante nunca venceria."""
         self.medida(40.0, 32.0)  # só a vez que não conta deixa passar
         self.gravar("pesado.json", dict([self.vez("x", time.time() + 9e6), self.vez("z", time.time() + 9e6)]))
-        self.assertEqual(self.pedir(self.projeto("y"), "b", nucleos=12).returncode, 0)
+        self.assertEqual(self.vez_de(self.pedir(self.projeto("y"), "b", nucleos=12)), "admitido")
 
     def test_folga_le_o_estado_da_maquina_uma_vez_so(self):
         """QA e segurança A1 (sonda S1): a vez solta entre duas leituras (o Post de outro projeto, fora da trava no teto) não dá
@@ -332,14 +339,14 @@ class FilaPesada(Maquina):
     def test_bateria_de_outro_projeto_espera_a_vaga_da_maquina(self):
         self.medida(40.0, 32.0)
         cheios = [self.projeto("p0")]
-        self.assertEqual(self.pedir(cheios[0], "a0").returncode, 0, "sem vez viva a máquina admite")
+        self.assertEqual(self.vez_de(self.pedir(cheios[0], "a0")), "admitido", "sem vez viva a máquina admite")
         outro = self.projeto("outro")
         r = self.pedir(outro, "b", uso="toolu_2")
-        self.assertEqual(r.returncode, 2, "a máquina está cheia: espera na fila e recusa no teto")
-        self.assertIn("fila: posição 1 de 1", r.stderr)
-        self.assertEqual(self.pedir(cheios[0], "a0", "PostToolUse").returncode, 0)
+        self.assertEqual(self.vez_de(r), "esperou", "a máquina está cheia: espera na fila e segue no teto")
+        self.assertIn("posição 1 de 1 na fila", r.stderr)
+        self.assertEqual(self.vez_de(self.pedir(cheios[0], "a0", "PostToolUse")), "admitido")
         self.assertNotIn(str(cheios[0]), json.dumps(self.ler_vezes()), "o Post solta a vaga da máquina")
-        self.assertEqual(self.pedir(outro, "b", uso="toolu_2").returncode, 0, "a vez solta passa à próxima")
+        self.assertEqual(self.vez_de(self.pedir(outro, "b", uso="toolu_2")), "admitido", "a vez solta passa à próxima")
 
     def test_a_propria_vez_nao_toma_vaga(self):
         alfa, agora = self.projeto("alfa"), time.time()
@@ -347,7 +354,7 @@ class FilaPesada(Maquina):
         vezes = {}
         vezes[str(alfa / ".forge" / "run")] = {"pid": os.getpid(), "agente": "outro", "desde": agora, "tool_use_id": "t"}
         self.gravar("pesado.json", vezes)
-        self.assertEqual(self.pedir(alfa, "a").returncode, 0, "a vez do próprio projeto não conta contra ele")
+        self.assertEqual(self.vez_de(self.pedir(alfa, "a")), "admitido", "a vez do próprio projeto não conta contra ele")
 
     def ler_vezes(self):
         return json.loads((self.tmp / "maquina" / "pesado.json").read_text(encoding="utf-8"))

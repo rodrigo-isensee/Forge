@@ -251,7 +251,6 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 
 ## `pesado`
 
-- `aguardando-*`
 - `citar-*`
 - `comando-*`
 - `erro-*`
@@ -271,7 +270,6 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `sem-*`
 - `teste-*`
 - `teto-*`
-- `vigia-*`
 
 ## `quadro`
 
