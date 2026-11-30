@@ -1,5 +1,5 @@
 {
-  "descricao": "Mesma sessão, mas a trava é de um subagente (agent_id): bloqueia.",
+  "descricao": "Mesma sessão, mas a trava é de um subagente (agent_id): espera a vez e segue com o aviso.",
   "estado": {
     "pesado.json": {
       "pid": "{pid_vivo}",
@@ -18,8 +18,15 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "apague .forge/run/pesado.json"
+    "codigo": 0,
+    "aviso": "apague .forge/run/pesado.json",
+    "estado": {
+      "pesado.json": {
+        "ausente": [
+          "toolu_9"
+        ]
+      }
+    }
   },
   "env": {
     "FORGE_PESADO_ESPERA_S": "0"
