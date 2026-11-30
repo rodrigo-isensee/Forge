@@ -14,9 +14,9 @@ data: 2026-11-30
 ---
 # QA: v048 regra da citação pelo lugar (PR 1047, E14.710, 1ª rodada)
 
-Base b8a052cd. Diff lido por inteiro (4 arquivos: `docs/regras/R-BRIEF.md`, `skills/briefs-e-conferencia/autor-ate-o-merge.md`, `tests/config.json`, fragmento do changelog): só texto de regra e invariantes, sem código. Obrigação: decisão do dono de 30/11 06:56 (B), E14.699.
+CI: run 46401029171 no head ef1fefb7 concluído com sucesso; o run do descendente 1b59e04d (só docs/security/) também verde. Base b8a052cd. Diff lido por inteiro (4 arquivos: `docs/regras/R-BRIEF.md`, `skills/briefs-e-conferencia/autor-ate-o-merge.md`, `tests/config.json`, fragmento do changelog): só texto de regra e invariantes, sem código. Obrigação: decisão do dono de 30/11 06:56 (B), E14.699.
 
-- ci: ef1fefb748b2917d71194891b20741dcd513a3f9 verde (run 46401029171, `completed success` no `headSha` ef1fefb7). O run do descendente 1b59e04d (só `docs/security/`) também está verde no `gh pr checks 1047`.
+- ci: ef1fefb748b2917d71194891b20741dcd513a3f9 verde
 
 ## Critério → teste → resultado
 | Critério (decisão E14.699) | Teste | Fronteira protegida | Resultado |
