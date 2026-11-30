@@ -2,7 +2,7 @@
 """Forge: teste dirigido durante a iteração do autor (TA-3). Só biblioteca padrão.
 
 Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO ...] [CAMINHO ...]
-     forge-testes --vermelho [BASE] [--modulos M[,M...]] [--prazo SEGUNDOS]   (M: test_<nome>, tests.test_<nome>, evals.test_<nome> ou tests/evals/test_<nome>.py)
+     forge-testes --vermelho [BASE] [--modulos M[,M...]] [--prazo SEGUNDOS]   (M: test_<nome>[.Classe], tests.test_<nome>, evals.test_<nome> ou tests/evals/test_<nome>.py)
      forge-testes --texto
      forge-testes --registros [--base REF]
      forge-testes --regerar [--base REF]
@@ -145,7 +145,9 @@ RAMO_BUSCAVEL = re.compile(r"[A-Za-z0-9._/-]+")  # o ramo de `--base` que vai ao
 # `tests/config.json` fica no HEAD porque guarda os invariantes que provam o texto (a saída lista os mantidos).
 TESTE_DO_DIFF = re.compile(r"tests/((?:[a-z0-9_]+/)*test_[a-z0-9_]+\.py|config\.json|(fixtures|hooks|transcricoes|migracoes|mutantes)/.+)")
 # `test_x`, ou `evals.test_x` de um pacote de tests/; `tests.` é o prefixo do `unittest`, cortado antes (`(?!tests\.)`)
-NOME_DE_MODULO = re.compile(r"(?!tests\.)(?:[a-z0-9_]+\.)*test_[a-z0-9_]+")
+# VERMELHO-POR-CLASSE: `.Classe` no fim restringe a prova a uma classe do módulo (o módulo grande não estoura o prazo)
+NOME_DE_MODULO = re.compile(r"(?!tests\.)(?:[a-z0-9_]+\.)*test_[a-z0-9_]+(?:\.[A-Z][A-Za-z0-9_]*)?")
+CLASSE_NO_FIM = re.compile(r"\.[A-Z][A-Za-z0-9_]*$")
 
 # Mapa caminho -> módulos de teste. Primeira regra que casa vence; o caminho vira a união dos módulos.
 # Cada regra é (expressão regular sobre o caminho relativo à raiz, módulos em tests/). Prefira ser largo
@@ -1013,7 +1015,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
     todos = sorted(n for n in map(nome_do_modulo, (p.relative_to(raiz).as_posix() for p in (raiz / "tests").rglob("test_*.py"))) if n)
     if modulos_pedidos is not None:
         modulos, restrito = modulos_pedidos, " (restrito por --modulos)"
-        ausentes = [m for m in modulos if m not in todos]
+        ausentes = [m for m in modulos if CLASSE_NO_FIM.sub("", m) not in todos]
         if ausentes:
             print(f"forge-testes --vermelho: módulo sem arquivo em tests/: {', '.join(ausentes)}", file=sys.stderr)
             return 2
@@ -1043,7 +1045,7 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
         progresso(f"{len(modulos)} módulos em duas cópias, em série; prazo de {prazo} s por módulo e cópia "
                   f"(teto {2 * len(modulos) * prazo} s)")
         # VERMELHO-COM-PROGRESSO (v0478 E18.1): os módulos de teste do diff, os que provam, rodam primeiro
-        for numero, modulo in enumerate(sorted(modulos, key=lambda m: (m not in modificados, m)), 1):
+        for numero, modulo in enumerate(sorted(modulos, key=lambda m: (CLASSE_NO_FIM.sub("", m) not in modificados, m)), 1):
             lados, segundos = {}, {}
             for lado, copia in (("H", cabeca_dir), ("B", base_dir)):
                 registro = trabalho / f"{lado}-{modulo}.jsonl"
@@ -1058,14 +1060,15 @@ def vermelho(base_pedida, modulos_pedidos, prazo):
                 contagem["sem veredito"] = contagem.get("sem veredito", 0) + 1
                 sem_veredito = True
                 continue
-            existiam = testes_da_base(ancora, modulo)
+            arquivo = CLASSE_NO_FIM.sub("", modulo)  # `evals.test_x.Classe` -> `evals.test_x`
+            existiam = testes_da_base(ancora, arquivo)
             for ident in sorted(lados["H"]):
                 h, b = lados["H"][ident], da_base(lados["B"], ident, existiam)
-                classe = classificar(h, b, modulo in modificados, removidos)
+                classe = classificar(h, b, arquivo in modificados, removidos)
                 contagem[classe] = contagem.get(classe, 0) + 1
                 sem_veredito |= classe == "sem veredito"
                 falhou |= h["res"] in ("falha", "erro")
-                if classe != "não prova (passa na base)" or modulo in modificados:
+                if classe != "não prova (passa na base)" or arquivo in modificados:
                     linhas.append(f"{ident} · H={h['res']} · B={(b or {}).get('res', '-')} · {classe}")
         depois = estado_da_arvore()
     except (RuntimeError, OSError) as erro:
@@ -1357,7 +1360,7 @@ def main(argv=None):
         # VERMELHO-TESTS-EVALS: o caminho do arquivo (tests/evals/test_x.py) e o módulo de pacote (evals.test_x) valem também.
         modulos_pedidos = [nome_do_modulo(m) or m.removeprefix("tests.") for m in args.modulos.split(",")]
         if not all(NOME_DE_MODULO.fullmatch(m) for m in modulos_pedidos):
-            p.error("--modulos: nomes de módulo de teste (test_<nome> ou tests.test_<nome>; pacote: evals.test_<nome> ou tests/evals/test_<nome>.py) separados por vírgula")
+            p.error("--modulos: nomes de módulo de teste (test_<nome> ou tests.test_<nome>, com .Classe se quiser; pacote: evals.test_<nome> ou tests/evals/test_<nome>.py) separados por vírgula")
 
     if args.caminhos and (args.completa or args.vermelho is not None):
         p.error("caminhos não combinam com --completa nem com --vermelho")
