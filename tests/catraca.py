@@ -1213,10 +1213,48 @@ def arquivo_da_violacao(v):
     return a if msg_protegido(a) == v else None
 
 
-def regra_protegidos(raiz, b, h):
+# CATRACA-ROTULO-SO-AFROUXA (v048 E14.700, DECISÃO DO DONO 30/11 07:04): as ferramentas de controle do dia a dia dispensam o
+# rótulo com o parecer de segurança `afrouxa: não`; o resto de PROTEGIDOS é o núcleo e pede o rótulo sempre. Fora de MONOTONICAS:
+# item novo aqui afrouxa, e só entra com o rótulo (esta lista vive em tests/catraca.py, que é núcleo).
+DIA_A_DIA = ("hooks/conformidade.py", "bin/forge_tamanho.py")
+AFROUXA = re.compile(r"^afrouxa:[ \t]*(.*?)[ \t]*$", re.M)
+
+
+def ultimo_parecer_de_seguranca(fc, raiz, ped, h, ramo):
+    """(data, caminho, campos, erros, texto) do último parecer de segurança do pedido `ped` com `branch: <ramo>` em `h`; None sem ele."""
+    achados = []
+    for rel, texto in fc.documentos(Path(raiz), "revisao-seguranca", h):
+        campos, erros = fc.validar_documento(rel, texto)
+        if campos and campos.get("pedido") == ped and campos.get("branch") == ramo:
+            achados.append((campos.get("data", ""), rel, campos, erros, texto))
+    return max(achados, key=lambda d: d[:2], default=None)
+
+
+def seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):
+    """True só se cada pedido da branch `ramo` tem como último parecer de segurança dela um `aprovado` sem erro de forma, com
+    `commit:` em dia conferido pelo forge-check ao lado deste script (no CI, o da base: `veredito_do_parecer`), e uma linha
+    `afrouxa:` só, com `não`. Sem pedido ou sem parecer: False (falha fechada, o rótulo segue pedido)."""
+    fc = forge_check()
+    pedidos = fc.pedidos_da_branch(Path(raiz), ramo, h)
+    for ped in pedidos:
+        ultimo = ultimo_parecer_de_seguranca(fc, raiz, ped, h, ramo)
+        if ultimo is None:
+            return False
+        _, _, campos, erros, texto = ultimo
+        if erros or campos.get("parecer") != "aprovado" or AFROUXA.findall(texto) != ["não"]:
+            return False
+        if fc.veredito_do_parecer(Path(raiz), ped, campos, "revisao-seguranca", h, b, ()):
+            return False
+    return bool(pedidos)
+
+
+def regra_protegidos(raiz, b, h, ramo=""):
     if not existe(raiz, b, "tests/catraca.py"):  # introdução da própria catraca; erro do git levanta (não é "ausente")
         return []
-    return [msg_protegido(a) for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]
+    mudados = [a for a in alterados(raiz, b, h) if a.startswith(PROTEGIDOS) and not acrescimo_inerte(raiz, b, h, a)]
+    if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):
+        mudados = [a for a in mudados if a not in DIA_A_DIA]
+    return [msg_protegido(a) for a in mudados]
 
 
 PRAGMA_DE_FERRAMENTA = re.compile(rb"noqa|type:\s*ignore|pragma|nosec|pylint|shellcheck|fmt:|flake8", re.I)  # comentário que desliga uma checagem
@@ -1327,14 +1365,14 @@ def regra_arquivos_de_regras(raiz, b, h, cfg_base):
     return v
 
 
-def violacoes_das_regras(raiz, base, head="HEAD"):
+def violacoes_das_regras(raiz, base, head="HEAD", ramo=""):
     try:
-        return _violacoes_das_regras(raiz, base, head)
+        return _violacoes_das_regras(raiz, base, head, ramo)
     except FALHAS_DO_GIT as e:
         return [violacao_de_git(e)]
 
 
-def _violacoes_das_regras(raiz, base, head):
+def _violacoes_das_regras(raiz, base, head, ramo=""):
     b = base_efetiva(raiz, base, head)
     cb, ch = json_de(raiz, b, "tests/config.json"), json_de(raiz, head, "tests/config.json")
     permitido = (ch or {}).get("custo_permitido", {})
@@ -1343,7 +1381,7 @@ def _violacoes_das_regras(raiz, base, head):
             + regra_testes_afrouxados(raiz, b, head, commit_aprovado(raiz, b, head))
             + regra_testes_no_ci(raiz, b, head, cb, ch) + regra_teto_pulados(cb, ch) + regra_guardas_dos_hooks(raiz, b, head)
             + regra_politica(raiz, b, head)
-            + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head))
+            + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head, ramo) + regra_compilados(raiz, b, head))
 
 
 # --- Rótulo do dono ----------------------------------------------------------------------------------------
@@ -2310,7 +2348,7 @@ def _main(a):
         (viol, so_espera), titulo = pareceres_e_espera(raiz, a.base, a.head, a.ramo, a.base_ref,
                                                        os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
     else:
-        viol, titulo = violacoes_das_regras(raiz, a.base, a.head), "catraca"
+        viol, titulo = violacoes_das_regras(raiz, a.base, a.head, a.ramo or ("" if a.eventos else ramo_do_pr())), "catraca"
         listar_valores_para_conferir(raiz, a.base, a.head)
         if viol:
             if a.eventos:

@@ -1,0 +1,2 @@
+### Alterado
+- catraca em duas camadas (DECISÃO DO DONO 30/11 07:04; afrouxa a trava do rótulo): mudança em hooks/conformidade.py ou bin/forge_tamanho.py passa sem o rótulo afrouxa-regra quando o último parecer de segurança aprovado da branch, em dia com o head pelo forge-check da base, traz a linha afrouxa: não; o núcleo (workflows, rulesets, catraca, neutralidade, hooks/parecer.py, hooks/_comum.py, autorização, bin/forge-check) segue pedindo o rótulo, e o afrouxamento pelo efeito (teste que some ou perde asserção) também (v048 E14.700)

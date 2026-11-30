@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-catraca-rotulo-so-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RSA1",
+      "guarda": "só conta o parecer de segurança da branch do PR",
+      "arquivo": "tests/catraca.py",
+      "de": "if campos and campos.get(\"pedido\") == ped and campos.get(\"branch\") == ramo:",
+      "para": "if campos and campos.get(\"pedido\") == ped:",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_parecer_de_seguranca_de_outra_branch_nao_vale"
+      ]
+    },
+    {
+      "id": "RSA2",
+      "guarda": "pedido sem parecer de segurança da branch não dispensa o rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "        if ultimo is None:\n            return False\n        _, _, campos, erros, texto = ultimo",
+      "para": "        if ultimo is None:\n            continue\n        _, _, campos, erros, texto = ultimo",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_parecer_de_seguranca_de_outra_branch_nao_vale"
+      ]
+    },
+    {
+      "id": "RSA3",
+      "guarda": "só o aprovado sem erro de forma e com uma linha `afrouxa: não` dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "if erros or campos.get(\"parecer\") != \"aprovado\" or AFROUXA.findall(texto) != [\"não\"]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_parecer_que_afrouxa_ou_sem_a_linha_pede_o_rotulo",
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_parecer_reprovado_ou_de_forma_invalida_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "RSA4",
+      "guarda": "parecer de commit desatualizado não dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "        if fc.veredito_do_parecer(Path(raiz), ped, campos, \"revisao-seguranca\", h, b, ()):\n            return False",
+      "para": "        if False:\n            return False",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_codigo_mudado_depois_do_parecer_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "RSA5",
+      "guarda": "sem pedido da branch, nada dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "    return bool(pedidos)",
+      "para": "    return True",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_dia_a_dia_sem_parecer_ou_sem_ramo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "RSA6",
+      "guarda": "a dispensa vale só com o parecer de segurança que não afrouxa",
+      "arquivo": "tests/catraca.py",
+      "de": "if any(a in DIA_A_DIA for a in mudados) and seguranca_diz_que_nao_afrouxa(raiz, b, h, ramo):",
+      "para": "if any(a in DIA_A_DIA for a in mudados):",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_dia_a_dia_sem_parecer_ou_sem_ramo_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "RSA7",
+      "guarda": "a dispensa tira só as ferramentas do dia a dia, nunca o núcleo",
+      "arquivo": "tests/catraca.py",
+      "de": "        mudados = [a for a in mudados if a not in DIA_A_DIA]",
+      "para": "        mudados = []",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_nucleo_pede_o_rotulo_mesmo_com_o_parecer"
+      ]
+    },
+    {
+      "id": "RSA8",
+      "guarda": "vale o último parecer de segurança, pela data",
+      "arquivo": "tests/catraca.py",
+      "de": "return max(achados, key=lambda d: d[:2], default=None)",
+      "para": "return min(achados, key=lambda d: d[:2], default=None)",
+      "testes": [
+        "tests.test_catraca_rotulo_so_afrouxa.RotuloSoAfrouxa.test_vale_so_o_ultimo_parecer_de_seguranca"
+      ]
+    }
+  ]
+}
