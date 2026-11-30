@@ -16,6 +16,7 @@ data: 2026-11-30
 
 Delta `5c1bbefe..42dc130e` (a 1ª rodada avaliou 5c1bbefe): `bin/forge-check` (`specs_da_branch`, `motivo_da_mutacao`), `tests/test_meta85_entrega.py`, specs de mutante, `pronto.md` de python e node-react. 1ª rodada: reprovado (A1 bloqueante, A2 recomendado).
 
+- suíte: 42dc130ef100df5ed4624b03f88b24b85619942d rc=0 módulos=test_meta85_entrega
 - ci: pendente na leitura (`gh pr checks 1063`: bateria passos, python 3.14, verificações longas, pareceres, instalação e a parte 5/5 verdes; partes 1 a 4 da suíte e "espera em andamento (CI)" em andamento). Sem `ci: <sha40> verde` ainda; o merge exige o CI do head todo verde.
 
 ## Revalidação dos achados
