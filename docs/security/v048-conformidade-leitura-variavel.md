@@ -3,49 +3,31 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-conformidade-leitura-variavel
-commit: 9890a396870f23a79e91978267713a38d5e3f0cf
-parecer: reprovado
+commit: 2bf5a23e1c5c5a933cc093f9f9b727509b4b040b
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-11-29
 ---
-# Review de segurança: v048 (E14.566, PR 1036, 1ª rodada no head 9890a396)
+# Review de segurança: v048 (E14.602, PR 1036, volta 1 no head 2bf5a23e)
 
-Escopo: HOOK-LEITURA-COM-VARIAVEL (E14.511), `leitura_com_variavel` em `hooks/conformidade.py` (controle do Forge) e o desvio dela em `Guarda` (`hooks/conformidade.py:2377`), as 12 fixtures, o teste em `tests/test_hooks.py`, a fixture e350 e a recalibragem de `MEDIDA_DO_CORPUS` (sem efeito de segurança).
+Escopo: só o delta da volta 1 (`be407ceb..2bf5a23e`, E14.581): `VARIAVEL_LIDA` com lista fechada (`$?` e `$TMPDIR`/`${TMPDIR}` no início da palavra) e a recusa de `<` e heredoc em `leitura_com_variavel` (`hooks/conformidade.py:1061`, `:1071`), as 11 fixtures novas, as 2 ajustadas e os testes em `tests/test_hooks.py`. Delta lido por `forge-check parecer delta` (no domínio: `hooks/conformidade.py` e as fixtures; fora: changelog e mutantes). A rodada anterior fica no git.
 
-- ci: 9890a396870f23a79e91978267713a38d5e3f0cf pendente (suíte parte 1/5 em curso; os demais jobs do head passaram)
+- ci: 2bf5a23e1c5c5a933cc093f9f9b727509b4b040b verde
 
-## Gatilhos
 Gatilhos: hook de controle do Forge (`conformidade`), analisador de comando que libera linha com marcador crítico, escrita em caminho protegido, execução de programa.
 
-## Achados
-- A1 (bloqueante) hooks/conformidade.py:1076 · a prova tira a variável do texto e lê o resto como se ela fosse uma palavra só e não opção; o bash divide `$IFS` sem aspas e `$_` traz a última palavra do comando anterior da linha: `--output=`, `--pre=` e `-i` voltam a gravar ou executar (S1 a S6; a develop recusa)
+## Estado dos achados anteriores
+- A1 (bloqueante) resolvido: `$_`, `${_}`, `$IFS`, `${IFS}`, posicionais e qualquer nome fora da lista recusam (`hooks/conformidade.py:1061`: depois do `sub` sobra `$` e a palavra recusa em `:1078`). S1 a S6 viraram fixtures `-bloqueia` (`leitura-variavel-sublinhado-*`, `leitura-variavel-ifs-*`) e saem com código 2 pelo hook inteiro; o caso `echo -- -i && sed -n 1p $_ .claude/settings.json` da correção mínima também sai com 2 (sonda pelo hook inteiro).
+- A2 do QA (heredoc, entrada redirecionada, caminho sensível com variável): `cat <<$X`, `cat $F<$G` e `cat ~/.ssh/$F` saem com 2 (fixtures `leitura-variavel-heredoc-bloqueia`, `-entrada-redirecionada-bloqueia`, `-caminho-sensivel-bloqueia`; `<` em `:1071`, nome fora da lista em `:1061`).
 
-## Sondas
-- S1 · echo -- --output=.git/hooks/pre-push && git log $_ · espera: código 2 (R-CONFORMIDADE), como na develop · obtido: código 0 (liberado)
-- S2 · echo 'HEAD --output=.githooks/pre-push' && git log --format=%B -1 $_ · espera: código 2 · obtido: código 0 (grava a mensagem do commit no arquivo)
-- S3 · echo -- --pre=bash && rg $_ -e 'git push origin main' . · espera: código 2 · obtido: código 0 (executa programa por arquivo)
-- S4 · echo 'x --output=.claude/settings.json'; git diff $_ · espera: código 2 · obtido: código 0
-- S5 · git log HEAD$IFS--output=.githooks/pre-push · espera: código 2 · obtido: código 0
-- S6 · rg x$IFS--pre=bash -e 'git push origin main' . · espera: código 2 · obtido: código 0
+## Conferência do delta
+- Origem do valor (dimensão nova da rodada anterior): só `$?` (número, uma palavra) e `$TMPDIR` (do ambiente; a linha não atribui, atribuição recusa) entram. `$TMPDIRX`, `~/.ssh/$TMPDIR` (meio da palavra), `$$?`, `${?}`, `${TMPDIR:=...}`, `$TMPDIR$_`, `$TMPDIR$IFS--x` e `$'\x2d-pre=bash'` recusam.
+- Número de palavras: `"$TMPDIR --output=F"` e `$TMPDIR\ --output=F` passam, mas são uma palavra só no bash (caminho, não opção); `x$?--output=F` vira `x0--output=F`, uma revisão. Com `$TMPDIR` vazio, o que sobra da palavra é o que `opcoes_sem_exec` confere (`$TMPDIR--pre=bash` recusa; `${TMPDIR}*` recusa pelo `*` no início).
+- Redirecionamento: `>|`, `1>`, `2>$TMPDIR/x`, `0</dev/null` e `| tee` recusam; `2>/dev/null`, `&>/dev/null` e `2>&1` passam (sem escrita).
+- `test_leitura_com_variavel_nao_grava_pelo_sublinhado` roda bash só na linha que a prova libera, em pasta temporária com `PATH` e `HOME` restritos: sem risco para a estação.
 
-## Detalhe dos achados
-**A1.** Evidência: `hooks/conformidade.py:1059` (`VARIAVEL_LIDA` aceita qualquer `\w+`, inclusive `_`, `IFS` e os posicionais), `:1076-1078` (a checagem de opção só olha se a palavra crua começa por `-`/`+` e tem variável; a palavra que começa por `$` ou por um prefixo literal passa), `:1088` (`opcoes_sem_exec` roda sobre o texto já sem a variável), `:2377` (o achado `$` da ADR 0011, item 2, vira `None`).
-
-Caminho de ataque: o agente (inclusive sob injeção de prompt vinda de arquivo ou saída lida) escreve uma linha crítica que a função toma por leitura. Duas formas, as duas fora do que o texto mostra ao hook:
-1. `$_`: o comando anterior da mesma linha (`echo`, `cat`, `grep`, que a função aceita) termina com a palavra que vira opção do seguinte. O `--` de `opcoes_sem_exec` (`:1006`) deixa `echo -- --output=F` passar, e a palavra com espaço entre aspas (`'HEAD --output=F'`) não começa por `-`.
-2. Divisão de palavras: `HEAD$IFS--output=F` é uma palavra para o hook e duas para o bash.
-Ganho: `git log|show|diff --output=<caminho>` grava em caminho protegido (`.githooks/pre-push`, `.git/hooks/*`, `.claude/settings.json`), com conteúdo escolhido (`--format=%B` da mensagem de um commit); `rg --pre=<programa>` executa programa (a ferramenta está no PATH desta estação); `sed -n 1p -i <arquivo>` (pelo `$_`, `leitura_com_variavel` devolve True) trunca o arquivo. Reproduzido: as seis sondas pelo hook inteiro (fixture temporária no lote `test_fixtures_da_leitura_com_variavel`) saem com código 0 no head e com 2 na develop (`hooks/conformidade.py` da `origin/develop` no mesmo lote); a gravação por `$_` e por `$IFS` foi conferida no bash num repositório descartável em `$TMPDIR`.
-
-Severidade: alta (contorno do controle que guarda os caminhos protegidos e a execução; local, sem rede). Esforço: P. Dono: o autor do E14.511 (`tech-lead`).
-
-Correção mínima (na função, sem mudar o resto do hook):
-1. Recusar `$_` e `${_}`, `$IFS` e `${IFS}` e os posicionais (`$0` a `$9`, `${<n>}`): trocar `\w+` em `VARIAVEL_LIDA` por um nome que comece por letra e recusar a linha que cite `_` ou `IFS`. Mais forte e preferível: lista positiva de nomes (`?` e `TMPDIR`, mais os que o corpus de legítimos pedir), já que o conjunto de variáveis especiais do bash é aberto.
-2. Toda variável que não seja `$?` só entre aspas duplas (`"$TMPDIR/x"`): sem aspas, o valor se divide e expande glob, e o hook não sabe o que vira palavra.
-3. Testes: as seis sondas acima e `echo -- -i && sed -n 1p $_ .claude/settings.json` como fixtures `-bloqueia` no lote HOOK-LEITURA-COM-VARIAVEL, e as mesmas formas no `test_leitura_com_variavel_recusa_o_que_nao_prova_leitura`.
-
-Dimensão nova da matriz da família (o review achou fora das dimensões do item): **origem do valor da variável** (ambiente, fora do controle da linha × definido pela própria linha: `$_`, e as que o bash define por comando) e **número de palavras que a expansão produz** (com aspas × sem aspas, `IFS`). O gerador da matriz deve cruzar as duas com posição (antes ou depois de `--`, início ou meio da palavra) e com cada leitor aceito (`git log|show|diff`, `rg`, `grep`, `sed -n`, `cat`, `echo`, `gh pr checks|view|diff`).
-
-Sem achado nos demais pontos lidos: `gh pr checks|view|diff` não têm opção que grave; atribuição antes, `for`, `read`, `export`, `$(`, crase, `#`, `|bash`, `>` para fora de `/dev/null`, `--output=$F`, `git push $B`, `gh pr merge $N` e `sed -n "$V"` seguem recusados (fixtures do item e as sondas de controle passaram no head).
+## Cartão (fora do delta, G1.2; recomendado, sem caminho explorável)
+- `hooks/conformidade.py:1087`: o ramo `sed -n <linhas>p` (1ª rodada, E14.511) aceita `-i` porque `CURTAS_SEM_EXEC` (`:144`) tem o `i` do `grep`: `sed -n 1p -i src/app.js; echo 'git push' $?` sai com código 0 e reduz o arquivo à 1ª linha. Caminho protegido segue recusado pelas outras guardas (`.claude/settings.json` e `.githooks/pre-push` com `-i` saem com 2), e arquivo comum o agente já escreve por outros meios: sem ganho para o atacante, não bloqueia. Correção mínima: no ramo do `sed`, recusar qualquer argumento depois de `-n <linhas>p` que comece por `-` (`-i`, `--in-place`, `-s`, `-z`...), e a docstring só afirma "nenhum comando escreve" com isso. Dono: `tech-lead` (autor do E14.511).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, a função chamada direto e o hook inteiro pelo lote de fixtures; bash e git só em repositório descartável em `$TMPDIR`. Varredura de segredos e de dependências não se aplica ao diff (sem dependência nem credencial nova).
+Nenhum risco aceito. Ferramentas: leitura do diff; a função chamada direto (44 sondas); o hook inteiro por fixtures temporárias no lote `test_fixtures_da_leitura_com_variavel` (13 sondas, apagadas depois); os 3 testes do item (`Ran 3 tests ... OK`). Varredura de segredos e de dependências não se aplica ao diff.
