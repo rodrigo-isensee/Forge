@@ -4,7 +4,7 @@ contrato: 1
 pedido: v048
 branch: melhoria/v048-fixtures-libera-velhas
 commit: e8efda30e90efb928afad01b0d1237423f7940a9
-parecer: aprovado
+parecer: reprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -24,6 +24,9 @@ data: 2026-11-30
 - A2 resolvido: "Como se mantém" e "Provas" do levantamento agora dizem que a decisão substitui o texto e que o teste e a tabela `HOJE` não existem mais.
 - CI: `gh pr checks 1067` no head e8efda30: suíte partes 1 a 5, instalação, verificações longas, passos, `catraca` e `catraca (conferência)` verdes; `bateria` e `bateria (pareceres)` esperam os pareceres.
 - Local: `bin/forge-testes tests/test_fixtures_libera_velhas.py` · `Ran 1 tests ... OK`; as 4 fixtures legítimas seguem na pasta. Sem guarda mudada, sem mutante.
+
+## Achados
+- A4 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o frontmatter `tipo: qa` com `pedido: v048` e `branch:` do A1 faz o portão tratar o levantamento como parecer de QA: `forge-check pr v048 --previo` sai rc=1 com "pareceres divergentes do mesmo pedido e branch (docs/qa/fixtures-libera-velhas.md, docs/qa/v048-fixtures-libera-velhas.md)" (R-QA). Corrigir: tipo que não seja parecer (ADR 0004) ou mover o levantamento para fora de docs/qa/, mantendo `forge-check docs` ok.
 
 ## Critério → teste → resultado
 Sem UX; critérios do pedido (E14.800): só as 4 legítimas ficam e liberam; as obsoletas saem; o módulo entra nas listas do `forge-testes`.
