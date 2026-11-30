@@ -1,5 +1,5 @@
 {
-  "descricao": "Orkastery 5: ocupado, espera na fila até o teto e recusa dizendo a posição.",
+  "descricao": "Orkastery 5 e E14.588: ocupado, espera na fila até o teto e segue sem a vez, com o aviso que diz a posição.",
   "env": {
     "FORGE_PESADO_ESPERA_S": "1"
   },
@@ -20,8 +20,8 @@
     }
   },
   "esperado": {
-    "codigo": 2,
-    "stderr": "posição 1 de 1",
+    "codigo": 0,
+    "aviso": "R-TETO: aviso: segue sem a vez após 1 s, posição 1 de 1 na fila",
     "estado": {
       "pesado.json": {
         "contem": [

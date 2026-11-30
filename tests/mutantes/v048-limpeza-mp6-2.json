@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-limpeza-mp6-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "limpar_antigos: entrada com algo mudado nos ultimos 2 dias fica (dono aberto)",
+      "arquivo": "bin/forge-fechar",
+      "de": " -mmin -2880 -print -quit 2>/dev/null)\" || [ -n \"$out\" ]; then continue; fi",
+      "para": " -mmin -2880 -print -quit 2>/dev/null)\" || [ -n \"\" ]; then continue; fi",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_solta_antiga_sai_e_a_mexida_fica",
+        "tests.test_forge_fechar.LimparAntigos.test_clone_recente_de_branch_apagada_fica"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "limpar_antigos: a entrada com .git no topo nao e solta (o clone segue para as guardas dele)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ ! -e \"$d/.git\" ]; then",
+      "para": "    if [ 1 ]; then",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "limpar_antigos: conta a solta apagada",
+      "arquivo": "bin/forge-fechar",
+      "de": "      if rm -rf -- \"$d\"; then soltos=$((soltos + 1)); fi",
+      "para": "      if rm -rf -- \"$d\"; then :; fi",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_solta_antiga_sai_e_a_mexida_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "limpar_antigos: sem a lista das branches do origin o clone fica",
+      "arquivo": "bin/forge-fechar",
+      "de": " || [ -z \"$url_aqui\" ] || [ -z \"$heads\" ]; then continue; fi",
+      "para": " || [ -z \"$url_aqui\" ] || [ -n \"$heads\" ]; then continue; fi",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "limpar_antigos: clone de outro origin fica",
+      "arquivo": "bin/forge-fechar",
+      "de": ")\")\" = \"$(url_normal \"$url_aqui\")\" ] || continue",
+      "para": ")\")\" != \"$(url_normal \"$url_aqui\")\" ] || continue",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_outro_origin_fica"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "limpar_antigos: clone sem commit no HEAD fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "    sha=\"$(\"${g[@]}\" rev-parse -q --verify HEAD 2>/dev/null)\" || continue",
+      "para": "    sha=\"$(\"${g[@]}\" rev-parse -q --verify HEAD 2>/dev/null)\" || :",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_sem_commit_no_head_fica"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "limpar_antigos: o clone da branch do item e do limpar_clones",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ \"$br\" != \"refs/heads/$ref\" ] || continue",
+      "para": "    [ \"$br\" != \"refs/heads/nenhuma\" ] || continue",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_da_branch_do_item_e_do_limpar_clones"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "limpar_antigos: branch viva no origin so sai mesclada",
+      "arquivo": "bin/forge-fechar",
+      "de": "elif ! sha_confere \"$sha\"; then continue; fi",
+      "para": "elif false; then continue; fi",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_viva_nao_mesclada_fica"
+      ]
+    }
+  ]
+}
