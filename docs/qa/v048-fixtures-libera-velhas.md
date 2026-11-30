@@ -26,7 +26,7 @@ data: 2026-11-30
 - Local: `bin/forge-testes tests/test_fixtures_libera_velhas.py` · `Ran 1 tests ... OK`; as 4 fixtures legítimas seguem na pasta. Sem guarda mudada, sem mutante.
 
 ## Achados
-- A4 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o frontmatter `tipo: qa` com `pedido: v048` e `branch:` do A1 faz o portão tratar o levantamento como parecer de QA: `forge-check pr v048 --previo` sai rc=1 com "pareceres divergentes do mesmo pedido e branch (docs/qa/fixtures-libera-velhas.md, docs/qa/v048-fixtures-libera-velhas.md)" (R-QA). Corrigir: tipo que não seja parecer (ADR 0004) ou mover o levantamento para fora de docs/qa/, mantendo `forge-check docs` ok.
+- A4 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o frontmatter tipo qa com pedido e branch do A1 faz o portão ler o levantamento como 2º parecer de QA: forge-check pr v048 --previo sai rc=1 (pareceres divergentes, R-QA). Usar tipo que não seja parecer ou mover o doc para fora de docs/qa/.
 
 ## Critério → teste → resultado
 Sem UX; critérios do pedido (E14.800): só as 4 legítimas ficam e liberam; as obsoletas saem; o módulo entra nas listas do `forge-testes`.
