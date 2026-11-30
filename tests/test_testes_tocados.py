@@ -1118,10 +1118,22 @@ class ClassificacaoDoVermelho(unittest.TestCase):
         self.assertEqual(self.classe(("ok",), ("erro", "ModuleNotFoundError", "pacote.apoio"), removidos=["apoio"]),
                          "prova (API ausente)")
 
-    def test_erro_do_proprio_modulo_de_teste_e_sem_veredito_e_nunca_vermelho(self):  # CA-4
-        for b in (("erro", "ModuleNotFoundError", "nao_existe"), ("erro", "SyntaxError"), ("erro", "ValueError")):
+    def test_erro_de_carga_na_base_e_sem_veredito_e_nunca_vermelho(self):  # CA-4 e VERMELHO-ERRO-NA-BASE
+        for b in (("erro", "ModuleNotFoundError", "nao_existe"), ("erro", "SyntaxError"), ("erro", "IndentationError")):
             with self.subTest(b):
                 self.assertEqual(self.classe(("ok",), b, removidos=["apoio"]), "sem veredito")
+
+    def test_excecao_do_proprio_teste_na_base_e_prova(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        for tipo in ("ValueError", "KeyError", "TypeError", "OSError"):
+            with self.subTest(tipo):
+                self.assertEqual(self.classe(("ok",), ("erro", tipo)), "prova (exceção)")
+
+    def test_excecao_herdada_do_modulo_ou_do_setup_segue_sem_veredito(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        for chave in ("tests.m", "setUpClass (tests.m.T)", "setUpModule (tests.m)"):
+            with self.subTest(chave):
+                erro = {"id": chave, "res": "erro", "tipo": "ValueError", "nome": None}
+                b = self.f.da_base({chave: erro}, "tests.m.T.t")
+                self.assertEqual(self.f.classificar({"id": "tests.m.T.t", "res": "ok"}, b, False, set()), "sem veredito")
 
     def test_passa_nos_dois_nao_prova(self):
         self.assertEqual(self.classe(("ok",), ("ok",)), "não prova (passa na base)")
@@ -1169,7 +1181,9 @@ class ClassificacaoDoVermelho(unittest.TestCase):
     def test_arquivo_que_o_diff_cria_e_o_setup_nao_achou_na_base_e_api_ausente(self):  # A3 do review
         erro = ("erro", "FileNotFoundError", "novo.txt")
         self.assertEqual(self.classe(("ok",), erro, removidos=["novo"]), "prova (API ausente)")
-        self.assertEqual(self.classe(("ok",), erro, removidos=["outro"]), "sem veredito")
+        do_setup = {"id": "setUpClass (tests.m.T)", "res": "erro", "tipo": "FileNotFoundError", "nome": "novo.txt"}
+        b = self.f.da_base({do_setup["id"]: do_setup}, "tests.m.T.t")
+        self.assertEqual(self.f.classificar({"id": "tests.m.T.t", "res": "ok"}, b, False, {"outro"}), "sem veredito")
 
 
 class Vermelho(unittest.TestCase):
@@ -1415,6 +1429,30 @@ class Vermelho(unittest.TestCase):
         r = self.vermelho()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("B=erro · prova (API ausente)", r.stdout)
+
+    def test_teste_novo_que_cai_na_base_por_excecao_e_prova(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        self.gravar("lib.py", self.LIB + "\n\ndef ler(t):\n    return int(t)\n")
+        self.salvar("ler sem guarda")
+        git(self.dir, "branch", "-q", "-f", "develop", "HEAD")
+        self.gravar("lib.py", self.LIB + "\n\ndef ler(t):\n    return int(t) if t.isdigit() else None\n")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + self.metodo("test_ler", "self.assertIsNone(lib.ler('x'))"))
+        self.salvar("guarda")
+        r = self.vermelho()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.T.test_ler · H=ok · B=erro · prova (exceção)", r.stdout)
+        self.assertNotIn("sem veredito", r.stdout)
+
+    def test_teste_novo_que_nao_carrega_na_base_segue_sem_veredito(self):  # VERMELHO-ERRO-NA-BASE (E14.701)
+        self.gravar("apoio.py", "VALOR = (\n")  # sintaxe quebrada na base: o import do teste é erro de carga
+        self.salvar("apoio quebrado")
+        git(self.dir, "branch", "-q", "-f", "develop", "HEAD")
+        self.gravar("apoio.py", "VALOR = 1\n")
+        self.gravar("tests/test_apoio.py", "import unittest\n\n\nclass T(unittest.TestCase):\n"
+                    "    def test_um(self):\n        import apoio\n        self.assertEqual(apoio.VALOR, 1)\n")
+        self.salvar("apoio")
+        r = self.vermelho()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("tests.test_apoio.T.test_um · H=ok · B=erro · sem veredito", r.stdout)
 
     def test_arquivo_de_apoio_de_tests_e_producao_e_volta_a_base(self):  # CA-3
         self.gravar("tests/apoio.py", "VALOR = 1\n")
