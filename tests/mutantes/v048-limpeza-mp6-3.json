@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-limpeza-mp6-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "limpar_antigos: o clone preso (sujo) fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if ! preso_na_copia && rm -rf -- \"$d\"; then",
+      "para": "    if rm -rf -- \"$d\"; then",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_sujo_fica"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "limpar_antigos: registra o que apagou",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$soltos$clones\" = 00 ] || echo",
+      "para": "  [ 1 = 1 ] || echo",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_solta_antiga_sai_e_a_mexida_fica"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "limpar_antigos: branch apagada no origin sai sem estar mesclada",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ -n \"$br\" ] && ! grep -qxF -- \"$br\" <<<\"$heads\"; then :; elif",
+      "para": "    if false; then :; elif",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
+      ]
+    }
+  ]
+}

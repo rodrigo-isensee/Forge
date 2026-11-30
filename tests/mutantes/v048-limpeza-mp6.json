@@ -1,0 +1,89 @@
+{
+  "pedido": "v048-limpeza-mp6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "preso_na_copia le as pontas da origin antes de decidir (sem elas o commit enviado por outra copia prende o clone)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$lida\" = 1 ] || { origem_atual; lida=1; }\n  fora=",
+      "para": "  [ \"$lida\" = 1 ] || :\n  fora=",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "preso_na_copia: o commit fora das refs do clone passa pelas pontas de agora",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -z \"$fora\" ] || [ \"$fora\" = erro ] || fora=",
+      "para": "  [ -n \"$fora\" ] || [ \"$fora\" = erro ] || fora=",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_commit_enviado_por_outra_copia_sai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "preso_na_copia: clone com worktree ligada fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "grep -c '^worktree ' || true)\" != 1 ] \\\n    || [ -n",
+      "para": "grep -c '^worktree ' || true)\" = 99 ] \\\n    || [ -n",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_clone_com_worktree_ligada_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "preso_na_copia: clone com mudanca ou arquivo novo fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || [ -n \"$(\"${g[@]}\" status --porcelain 2>/dev/null || echo erro)\" ] || [ -n \"$fora\" ]",
+      "para": "    || [ -n \"\" ] || [ -n \"$fora\" ]",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_sujo_fica",
+        "tests.test_forge_fechar.LimparClones.test_arquivo_novo_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "preso_na_copia: clone com commit fora da origem fica",
+      "arquivo": "bin/forge-fechar",
+      "de": "echo erro)\" ] || [ -n \"$fora\" ]\n}",
+      "para": "echo erro)\" ] || [ -n \"\" ]\n}",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_com_commit_nao_enviado_fica",
+        "tests.test_forge_fechar.LimparClones.test_commit_nao_enviado_em_outra_branch_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "limpar_clones pergunta ao preso_na_copia antes de apagar",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if preso_na_copia || {",
+      "para": "    if false || {",
+      "testes": [
+        "tests.test_forge_fechar.LimparClones.test_arquivo_novo_fica"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o passo 7 roda a faxina das entradas antigas de wt",
+      "arquivo": "bin/forge-fechar",
+      "de": "  limpar_clones\n  limpar_antigos\n",
+      "para": "  limpar_clones\n  :\n",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai",
+        "tests.test_forge_fechar.LimparAntigos.test_solta_antiga_sai_e_a_mexida_fica"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem a lista das branches do origin nenhum clone sai; com ela, a apagada sai",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if out=\"$(git ls-remote origin 'refs/heads/*' 2>/dev/null)\"; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_apagada_sai"
+      ]
+    }
+  ]
+}
