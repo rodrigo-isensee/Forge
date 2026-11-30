@@ -9,7 +9,7 @@
       "de": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id and not p[\"problemas\"] for s",
       "para": "for p in pareceres if not p[\"problemas\"] for s",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_de_outro_pedido_segue_barrada"
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_de_outro_pedido_e_recusada_pela_volta"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id and not p[\"problemas\"] for s",
       "para": "for p in pareceres if p[\"campos\"].get(\"pedido\") == pedido_id for s",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_com_problema_segue_barrada"
+        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_com_problema_e_recusada_pela_volta"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "    if not sha_ref:\n        return set()\n    pareceres, _, erro",
       "para": "    if False:\n        return set()\n    pareceres, _, erro",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_ref_ilegivel_ou_parecer_fora_da_ref_segue_barrada"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sem_ref_ou_sem_volta_de_segue_recusado"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "return set() if erro else sondas_do_pedido(pareceres, pedido_id)",
       "para": "return set() if False else sondas_do_pedido(pareceres, pedido_id)",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_ref_ilegivel_ou_parecer_fora_da_ref_segue_barrada"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_parecer_fora_da_ref_segue_recusado"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()\n",
       "para": "    sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if not destino else set()\n",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_volta_com_a_sonda_do_parecer_nao_barra_a_escrita"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "pareceres, erro = (None, erro) if erro else pareceres_da_volta(raiz, pedido_id, sha_ref, arquivos, fora)\n    return pareceres, fora, erro",
       "para": "pareceres, erro = (None, erro) if not erro else pareceres_da_volta(raiz, pedido_id, sha_ref, arquivos, fora)\n    return pareceres, fora, erro",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_volta_com_a_sonda_do_parecer_nao_barra_a_escrita"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
       ]
     }
   ]

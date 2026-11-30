@@ -9335,25 +9335,40 @@ def sem_citacao_conferida(linha, conferidos):
     return sem_texto_de_achado(linha, conferidos)
 
 
-def caminhos_do_entregar(secoes, sondas=frozenset()):
+ETAPA_NO_ENTREGAR = re.compile(r'^- ".*" \(E[\d.]+\)\s*$')  # a etapa do pedido que o `brief gerar` cita no Entregar
+ACHADO_CITADO = re.compile(r"^- \((?:incluído )?(?:review|qa|revisao-seguranca|revisao-devops) [0-9a-f]{7} A\d+(?: de [^)\s]+)?\) ")
+DECISAO_DO_ACHADO = re.compile(r"\[[^\[\]\s]+:\d+\] · (.*)$")  # a decisão do recomendado, depois do `[arquivo:linha]` do parecer
+
+
+def sem_texto_citado(linha):
+    """BRIEF-SONDA-ESCRITA-FALSA (decisão do dono 29/11 20:11): o texto que o brief só cita não é destino de escrita: a etapa do
+    pedido, a linha K-252 que o `brief gerar` escreve, a sonda e o achado copiados do parecer (conferidos ou não; a volta confere a
+    cópia). Do achado fica só a decisão do recomendado, escrita pelo Jarvis. Outra linha, intacta."""
+    if linha.rstrip("\n") == LINHA_DO_GITHOOKS or SONDA_NO_ENTREGAR.match(linha) or ETAPA_NO_ENTREGAR.match(linha):
+        return ""
+    if ACHADO_CITADO.match(linha):
+        return decisao.group(1) if (decisao := DECISAO_DO_ACHADO.search(linha.rstrip("\n"))) else ""
+    return linha
+
+
+def caminhos_do_entregar(secoes):
     """VV-3: cada palavra com `/` dentro de crases no `## Entregar` e cada item da linha `- arquivos:` (0.43.1), na ordem e sem
-    repetir. Fora a entrada das linhas de sonda e o texto das de achado em `sondas` (`sondas_conferidas`, brief de volta conferido
-    contra a --ref)."""
-    entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get("Entregar", [])]
-    texto = "\n".join(sem_entrada_de_sonda(linha, sondas) for linha in entregar)
+    repetir. Fora o texto citado (`sem_texto_citado`): a escrita conta só no que o Entregar manda e nos arquivos declarados."""
+    entregar = [sem_texto_citado(linha) for linha in secoes.get("Entregar", [])]
+    texto = "\n".join(entregar)
     crases = [p for t in re.findall(r"`([^`\n]+)`", texto) for p in t.split() if "/" in p]
     declarados = [item_do_entregar(t) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha)) for t in re.split(r"[,\s]+", m.group(1))]
     return list(dict.fromkeys(crases + [t for t in declarados if "/" in t and PREENCHER not in t]))
 
 
-def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
+def conferir_escrita(secoes, destino, raiz, ramo):
     """VV-3: uma linha `escrita: ok|barrada|não conferida|não verificável` por caminho do Entregar, pela resposta do hook
     `conformidade` (`escrita_barrada`, sem copiar regra) para o destino, na raiz do pedido e no `ramo`. `barrada` e `não conferida`
     reprovam (hook ilegível ou erro nunca vira `ok`); a linha nunca é `aviso:`. Caractere de `conformidade.INVISIVEIS` no caminho
     dá `barrada`; com `$ * ? [ <`, a pasta fixa antes da marca, se já barrada, dá `barrada`; os `não verificável` saem contados numa
     linha; acima de `TETO_DE_CAMINHOS`, o excedente não é conferido e reprova. O brief que manda escrever onde o hook do papel destino
     barra sai reprovado antes do trabalho (o `brief selar` não sela)."""
-    caminhos = caminhos_do_entregar(secoes, sondas)
+    caminhos = caminhos_do_entregar(secoes)
     if not caminhos:
         return []
     sys.path.insert(0, str(PLUGIN / "hooks"))
@@ -9389,7 +9404,7 @@ def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
 
 
 def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_id="", conteudo=b"", caminho=None, anterior=None, cobradas=None,
-                   raiz=None, sondas=frozenset()):
+                   raiz=None):
     """Linhas de saída do `forge-check brief`: lista de (linha, reprova). Mesmo texto, mesma saída."""
     secoes = secoes_por(texto, CABECALHO_BRIEF)
     pedido = ler_pedido_brief(pedido_txt)
@@ -9415,7 +9430,7 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
     saida += conferir_corte(secoes, pedido, destino, grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)))
     saida += conferir_pedido_contraditorio(secoes, pedido)
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
-        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
+        saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "")
     if cobradas is not None:
         referencia = referencia_do_brief(secoes)  # P4 (0.43.1): a referência ao bloco substitui a cópia; o brief antigo segue cobrado
         cabecalho = cabecalho_do_brief(texto)
@@ -9699,7 +9714,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     cobradas = decisoes_cobradas(raiz, caminho_pedido, pedido_txt, brief, pedido_id)
     sondas = sondas_conferidas(raiz, texto, pedido_txt, pedido_id, ref, pareceres) if destino else set()
     linhas = conferir_brief(texto, pedido_txt, destino, brief.name, pedido_id, conteudo, caminho if destino else None, bytes_anterior, cobradas,
-                            raiz=raiz, sondas=sondas)
+                            raiz=raiz)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))

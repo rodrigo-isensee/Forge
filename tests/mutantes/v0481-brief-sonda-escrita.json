@@ -9,17 +9,7 @@
       "de": "if m and (m.group(1), m.group(3), m.group(4)) in sondas else linha",
       "para": "if None else linha",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_volta_com_a_sonda_do_parecer_nao_barra_a_escrita"
-      ]
-    },
-    {
-      "id": "M2",
-      "guarda": "o Entregar passa linha a linha pela isencao da sonda",
-      "arquivo": "bin/forge-check",
-      "de": "\"\\n\".join(sem_entrada_de_sonda(linha, sondas) for linha in entregar)",
-      "para": "\"\\n\".join(entregar)",
-      "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_volta_com_a_sonda_do_parecer_nao_barra_a_escrita"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_volta_com_a_sonda_e_o_achado_do_parecer_sela"
       ]
     },
     {
@@ -29,8 +19,7 @@
       "de": "if m and (m.group(1), m.group(3), m.group(4)) in sondas else linha",
       "para": "if m else linha",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada",
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sonda_de_parecer_de_outro_pedido_segue_barrada"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sonda_ou_achado_com_texto_alterado_segue_recusado"
       ]
     },
     {
@@ -40,7 +29,7 @@
       "de": "sha_ref = sha_do_commit(raiz, ref) if VOLTA_DE.search(texto) else None",
       "para": "sha_ref = sha_do_commit(raiz, ref) if True else None",
       "testes": [
-        "tests.test_brief_sonda_escrita.SondaComCaminhoDeHook.test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada"
+        "tests.test_brief_ej34_sonda.SondaComWorktreeDeExemplo.test_sem_ref_ou_sem_volta_de_segue_recusado"
       ]
     },
     {

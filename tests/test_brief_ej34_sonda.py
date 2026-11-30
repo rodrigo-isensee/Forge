@@ -57,6 +57,32 @@ class SondaComWorktreeDeExemplo(vv2.BriefDeVolta):
             with self.subTest(nome):
                 self.recusado(texto, ref=ref)
 
+    def test_parecer_fora_da_ref_segue_recusado(self):  # erro de leitura da --ref: nenhuma citação conferida
+        self.recusado(self.texto, "--parecer", "docs/security/nao-existe.md")
+
+
+class AchadoSemSonda(vv2.BriefDeVolta):  # o achado sozinho: o parecer de outro pedido ou com problema não o isenta do EJ 34
+    recusado = SondaComWorktreeDeExemplo.recusado
+
+    def setUp(self):
+        super().setUp()
+        self.corpo = SEGURANCA.split("\n\n## Sondas")[0] + "\n"
+        self.commitar({"docs/security/s1.md": self.corpo.replace("SHA7", self.c1[:7])}, "parecer de segurança")
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        self.texto = self.preenchido(saida)
+
+    def test_volta_com_o_achado_do_parecer_nao_cai_no_ej34(self):
+        self.assertNotIn("EJ 34", self.conferir(self.texto)[1])
+
+    def test_achado_de_parecer_de_outro_pedido_ou_com_problema_segue_recusado(self):
+        casos = {"outro pedido": ("docs/security/outro.md", self.corpo.replace("pedido: pedido-sintetico", "pedido: outro-pedido")),
+                 "com problema": ("docs/security/s1.md", self.corpo + "- A9 fora do formato\n")}
+        for nome, (rel, corpo) in casos.items():
+            with self.subTest(nome):
+                self.commitar({rel: corpo.replace("SHA7", self.c1[:7])}, nome)
+                self.recusado(self.texto, *(("--parecer", rel) if rel.endswith("outro.md") else ()))
+
 
 A2_1003 = ("`--brief` lê qualquer caminho, sem exigir `docs/briefs` nem conferir o selo (`selo_do_brief` do forge-check): o autor passa "
            "um brief próprio com `arquivos: *` e a guarda aprova. Prender ao diretório dos briefs ou ao selo.")  # A2 da segurança, PR 1003
@@ -90,12 +116,13 @@ class RecomendadoComCaminhoDeBriefs(vv2.BriefDeVolta):  # SELO-ESCRITA-RECOMENDA
         self.assertEqual(rc, 0, saida)
         self.assertNotIn(BARRADA_BRIEFS, saida)
 
-    def test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado(self):
-        casos = {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "decisão": self.linha + " em `docs/briefs`",
-                 "sem o separador": self.linha.replace(ENTRA, " entra")}
-        for nome, para in casos.items():
+    def test_recomendado_com_caminho_na_decisao_segue_barrado(self):
+        self.barrado(self.texto.replace(self.linha, self.linha + " em `docs/briefs`"))
+
+    def test_recomendado_com_texto_alterado_ou_sem_separador_nao_barra(self):  # BRIEF-SONDA-ESCRITA-FALSA: citado, conferido ou não
+        for nome, para in {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "sem o separador": self.linha.replace(ENTRA, " entra")}.items():
             with self.subTest(nome):
-                self.barrado(self.texto.replace(self.linha, para))
+                self.assertNotIn(BARRADA_BRIEFS, self.conferir(self.texto.replace(self.linha, para))[1])
 
     def test_caminho_fora_da_linha_do_achado_segue_barrado(self):
         self.barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `docs/briefs`"))
@@ -157,6 +184,7 @@ class SondaComShaDeOutroPr(vv2.BriefDeVolta):  # SELO-SHA-SONDA: a sonda S1 do p
 
 for _nome in [n for n in dir(vv2.BriefDeVolta) if n.startswith("test_")]:  # os testes herdados já rodam no módulo deles
     setattr(SondaComWorktreeDeExemplo, _nome, None)
+    setattr(AchadoSemSonda, _nome, None)
     setattr(RecomendadoComCaminhoDeBriefs, _nome, None)
     setattr(SondaComShaDeOutroPr, _nome, None)
 

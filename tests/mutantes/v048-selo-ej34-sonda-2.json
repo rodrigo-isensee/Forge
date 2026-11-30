@@ -9,7 +9,7 @@
       "de": "    if texto and (m.group(1), m.group(3), texto) in conferidos:\n",
       "para": "    if False:\n",
       "testes": [
-        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_volta_com_o_recomendado_decidido_nao_barra_a_escrita"
+        "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_sha_no_achado_conferido_nao_e_lido_e_o_alterado_segue_lido"
       ]
     },
     {
@@ -29,7 +29,6 @@
       "de": "    if texto and (m.group(1), m.group(3), texto) in conferidos:\n",
       "para": "    if texto:\n",
       "testes": [
-        "tests.test_brief_ej34_sonda.RecomendadoComCaminhoDeBriefs.test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado",
         "tests.test_brief_ej34_sonda.SondaComShaDeOutroPr.test_sha_no_achado_conferido_nao_e_lido_e_o_alterado_segue_lido"
       ]
     },

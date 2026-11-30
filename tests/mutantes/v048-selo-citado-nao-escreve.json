@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-selo-citado-nao-escreve",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA: a linha K-252 que o brief gerar escreve não é destino de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if linha.rstrip(\"\\n\") == LINHA_DO_GITHOOKS or SONDA_NO_ENTREGAR.match(linha) or ETAPA_NO_ENTREGAR.match(linha):\n",
+      "para": "    if SONDA_NO_ENTREGAR.match(linha) or ETAPA_NO_ENTREGAR.match(linha):\n",
+      "testes": [
+        "tests.test_selo_e_entrega.TextoCitadoNaoEscreve.test_k252_gerado_pelo_brief_gerar_nao_barra_o_selo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA: a sonda copiada do parecer, conferida ou não, não é destino de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if linha.rstrip(\"\\n\") == LINHA_DO_GITHOOKS or SONDA_NO_ENTREGAR.match(linha) or ETAPA_NO_ENTREGAR.match(linha):\n",
+      "para": "    if linha.rstrip(\"\\n\") == LINHA_DO_GITHOOKS or ETAPA_NO_ENTREGAR.match(linha):\n",
+      "testes": [
+        "tests.test_selo_e_entrega.TextoCitadoNaoEscreve.test_so_o_texto_citado_sai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA: a etapa citada do pedido não é destino de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if linha.rstrip(\"\\n\") == LINHA_DO_GITHOOKS or SONDA_NO_ENTREGAR.match(linha) or ETAPA_NO_ENTREGAR.match(linha):\n",
+      "para": "    if linha.rstrip(\"\\n\") == LINHA_DO_GITHOOKS or SONDA_NO_ENTREGAR.match(linha):\n",
+      "testes": [
+        "tests.test_selo_e_entrega.TextoCitadoNaoEscreve.test_so_o_texto_citado_sai"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA: o texto do achado copiado do parecer não é destino de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    if ACHADO_CITADO.match(linha):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_selo_e_entrega.TextoCitadoNaoEscreve.test_so_o_texto_citado_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA: a decisão do recomendado, escrita pelo Jarvis, segue conferida",
+      "arquivo": "bin/forge-check",
+      "de": "        return decisao.group(1) if (decisao := DECISAO_DO_ACHADO.search(linha.rstrip(\"\\n\"))) else \"\"\n",
+      "para": "        return decisao.group(1) if (decisao := None) else \"\"\n",
+      "testes": [
+        "tests.test_selo_e_entrega.TextoCitadoNaoEscreve.test_ordem_comum_arquivos_e_decisao_do_recomendado_seguem_barrados"
+      ]
+    }
+  ]
+}

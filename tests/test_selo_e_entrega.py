@@ -273,6 +273,49 @@ class Selar(Repositorio):
         self.assertFalse((arq.parent / "exemplo-node-backend-2.md").exists())
 
 
+# BRIEF-SONDA-ESCRITA-FALSA (v048 E14.650): as linhas reais dos briefs v048-tech-lead-412 (sonda S2 de review e A1 de review do PR
+# 1036) e v048-devops-engineer-39 (a linha K-252 que o `brief gerar` escreve); citadas, nunca destino de escrita.
+SONDA_412 = ("- (sonda review SHA7 S2) grave no corpus da branch: conformidade, forge:tech-lead, "
+             "`cat -- --pre=sh 2>/dev/null; rg x .claude/settings.json $_` · espera: código 2 (como na develop)")
+ACHADO_412 = ("- (review SHA7 A1) `VARIAVEL_LIDA` aceita `$_`: `cat -- --output=.claude/settings.json 2>/dev/null; git diff $_` "
+              "passa a prova e o hook libera a escrita no caminho protegido (S1, S3). [hooks/conformidade.py:1059]")
+
+
+class TextoCitadoNaoEscreve(Repositorio):
+    def selar_com(self, linhas):
+        linhas = linhas.replace("SHA7", self.base[:7])
+        self.brief(decisoes=lambda t: t.replace("- a função f em bin/app (E1.1)\n", "- a função f em bin/app (E1.1)\n" + linhas))
+        return self.selar()
+
+    def test_k252_gerado_pelo_brief_gerar_nao_barra_o_selo(self):  # o caso do brief v048-devops-engineer-39
+        self.gravar("docs/pedidos/exemplo.md", PEDIDO.replace("implementação do recurso X.", "implementação do recurso X em .githooks/pre-push:274."))
+        rc, saida = self.selar_com("")
+        self.assertIn(fc.LINHA_DO_GITHOOKS, (self.proj / "docs/briefs/exemplo-node-backend-1.md").read_text(encoding="utf-8"))
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn('escrita: barrada ".githooks/"', saida)
+
+    def test_sonda_e_achado_citados_sem_volta_nao_barram_o_selo(self):  # o caso do brief v048-tech-lead-412, sem --ref
+        rc, saida = self.selar_com(f"{SONDA_412}\n{ACHADO_412}\n")
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("escrita: barrada", saida)
+
+    def test_ordem_comum_arquivos_e_decisao_do_recomendado_seguem_barrados(self):
+        casos = {".claude/settings.json": "- grave `.claude/settings.json` (E1.1)", "docs/reviews/d.md": f"{ACHADO_412} · entra em `docs/reviews/d.md`",
+                 ".git/hooks/pre-push": fc.LINHA_DO_GITHOOKS.replace("`.githooks/`", "`.git/hooks/pre-push`")}
+        rc, saida = self.selar_com("".join(f"{linha}\n" for linha in casos.values()))
+        self.assertEqual(rc, 1, saida)
+        for caminho in casos:
+            self.assertIn(f'escrita: barrada "{caminho}"', saida)
+
+    def test_so_o_texto_citado_sai(self):
+        linhas = ['- "faixa `docs/reviews/e.md`" (E14.650)', SONDA_412, ACHADO_412, fc.LINHA_DO_GITHOOKS,
+                  "- (incluído qa be407ce A2 de docs/qa/p.md) `~/.ssh/x` [hooks/conformidade.py:1] · entra `bin/app`",
+                  "- arquivos: bin/app, `.claude/settings.json`"]
+        linhas = [linha.replace("SHA7", "be407ce") for linha in linhas]
+        self.assertEqual(fc.caminhos_do_entregar({"Entregar": linhas}), ["bin/app", ".claude/settings.json"])
+        self.assertEqual(fc.sem_texto_citado(linhas[2].replace("[hooks/conformidade.py:1059]", "")), "")  # achado sem posição
+
+
 class Entrega(Repositorio):
     def selado(self, **kw):
         self.brief(**kw)
