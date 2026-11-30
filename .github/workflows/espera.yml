@@ -6,11 +6,14 @@ name: Espera
 # catraca.yml de proposito: o statuses: write nao divide arquivo com o codigo do PR (as guardas sem escrita nos dois seguem valendo;
 # tests/test_espera_amarela.py as estende ao catraca.yml). Dispara por pull_request do proprio repositorio, sem checkout, e espera por
 # polling o run de CI ou de Catraca do mesmo head (repositorio publico: minutos de Actions sem custo, R-CUSTO); vale ja na develop.
+# Os mesmos tipos do catraca.yml: com o rotulo do dono (ou a edicao do corpo) a Catraca reroda no mesmo head e o pending de
+# "catraca (espera rotulo)" precisa virar success; nesses tipos so o run de Catraca nascido do evento (created_at >= updated_at do PR)
+# conta, e o CI, que nao reroda, nao tem o que esperar.
 # Nao e check exigido, nao entra em agregador e nunca grava o contexto exato `bateria` nem `catraca`: o check exigido segue ausente e
 # barrando. Estourar o teto de espera nao grava nada (o sinal fica como esta).
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
 
 concurrency:
   group: espera-${{ github.event.pull_request.number }}
@@ -40,6 +43,8 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           FLUXO: ${{ matrix.fluxo }}
+          ACAO: ${{ github.event.action }}
+          ATUALIZADO: ${{ github.event.pull_request.updated_at }}
         run: |
           set -euo pipefail
           case "$FLUXO" in
@@ -47,9 +52,12 @@ jobs:
             Catraca) export CONTEXTO="catraca (espera rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
             *) echo "fluxo desconhecido: nada a gravar"; exit 0 ;;
           esac
+          export DESDE=""
+          case "${ACAO:-}" in labeled|unlabeled|edited) DESDE="${ATUALIZADO:-}" ;; esac
+          if [ "$FLUXO" = CI ] && [ -n "$DESDE" ]; then echo "rótulo ou edição não reroda o CI: nada a esperar"; exit 0; fi
           limite=$((SECONDS + ${TETO:-2400}))
           while :; do
-            linha=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name == env.FLUXO)] | sort_by(.created_at) | last | select(. != null) | "\(.id) \(.status) \(.conclusion // "-")"') || { echo "a API não leu os runs do head; vermelho (falha fechada)"; exit 1; }
+            linha=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name == env.FLUXO and .created_at >= (env.DESDE // ""))] | sort_by(.created_at) | last | select(. != null) | "\(.id) \(.status) \(.conclusion // "-")"') || { echo "a API não leu os runs do head; vermelho (falha fechada)"; exit 1; }
             if [ -n "$linha" ]; then
               read -r run_id estado conclusao <<< "$linha"
               jobs=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }

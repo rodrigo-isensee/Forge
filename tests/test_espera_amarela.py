@@ -39,7 +39,7 @@ def script():
 
 
 class EsperaRoda(unittest.TestCase):
-    def roda(self, fluxo, run, jobs, atual="nenhum", falha="", teto="0"):
+    def roda(self, fluxo, run, jobs, atual="nenhum", falha="", teto="0", extra=None):
         """`run` é a linha que o jq do gh devolve ("id status conclusao"; vazia = nenhum run ainda); o teto é 0: no máximo uma volta."""
         with tempfile.TemporaryDirectory() as tmp:
             pasta = Path(tmp)
@@ -48,7 +48,7 @@ class EsperaRoda(unittest.TestCase):
                 (pasta / nome).chmod(0o755)
             log = pasta / "chamadas"
             env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "HEAD_SHA": SHA, "FLUXO": fluxo, "RUNS": run, "TETO": teto,
-                   "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log)}
+                   "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log), **(extra or {})}
             r = subprocess.run(["bash", "--noprofile", "--norc", "-c", script()], env=env, capture_output=True, text=True, timeout=30)
             chamadas = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             return r.returncode, [c for c in chamadas if "-f state=" in c], chamadas
@@ -111,6 +111,21 @@ class EsperaRoda(unittest.TestCase):
         self.assertIn("repos/o/r/actions/runs/77/jobs", consulta)
         self.assertIn('select(.conclusion == "success")', consulta)
 
+    def test_rotulo_e_edicao_so_esperam_o_run_de_catraca_nascido_do_evento_e_o_ci_nao_espera(self):
+        for acao in ("labeled", "unlabeled", "edited"):
+            extra = {"ACAO": acao, "ATUALIZADO": "2026-11-29T10:00:00Z"}
+            with self.subTest(acao=acao):
+                rc, posts, chamadas = self.roda("CI", "77 completed success", ["bateria"], "pending", extra=extra)
+                self.assertEqual((rc, posts, chamadas), (0, [], []))
+                rc, posts, chamadas = self.roda("Catraca", "77 completed success", ["lint", "catraca"], "pending", extra=extra)
+                self.assertEqual((rc, len(posts)), (0, 1))
+                self.assertIn("state=success", posts[0])
+                runs = next(c for c in chamadas if "actions/runs?" in c)
+                self.assertIn("created_at >= (env.DESDE", runs)
+        # fora desses eventos o CI segue esperando e nenhum run e descartado pela data
+        rc, posts, chamadas = self.roda("CI", "77 completed success", [BATERIA], extra={"ACAO": "synchronize", "ATUALIZADO": "2026-11-29T10:00:00Z"})
+        self.assertEqual((rc, len(posts)), (0, 1))
+
 
 class FixacaoDoWorkflowDeEspera(unittest.TestCase):
     """Os 9 itens do parecer de desenho (docs/security/v048-espera-amarela.md): o que o job com token de escrita pode gravar."""
@@ -159,7 +174,7 @@ class FixacaoDoWorkflowDeEspera(unittest.TestCase):
     def test_7_so_pr_do_proprio_repositorio_e_de_gente(self):
         self.assertIn("    if: github.event.pull_request.head.repo.full_name == github.repository && "
                       "github.actor != 'dependabot[bot]'\n", self.yml)
-        self.assertRegex(self.yml, r"(?m)^on:\n  pull_request:\n    types: \[opened, synchronize, reopened\]\n")
+        self.assertRegex(self.yml, r"(?m)^on:\n  pull_request:\n    types: \[opened, synchronize, reopened, labeled, unlabeled, edited\]\n")
         self.assertNotRegex(self.yml, r"workflow_run\b")
         self.assertEqual(re.findall(r"(?m)^        fluxo: (.*)$", self.yml), ["[CI, Catraca]"])
 
