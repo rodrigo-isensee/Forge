@@ -1,5 +1,6 @@
 """`bin/forge-testes` (TA-3): teste dirigido na iteração do autor; filtro do pre-push (EST-M8), nunca portão de CI."""
 import ast
+import functools
 import importlib.machinery
 import importlib.util
 import json
@@ -892,6 +893,10 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.f = carregar()
+        # E14.783: um plano por caminho relia e reanalisava tests/ inteiro (a parte 1/5 do CI passou do teto de 15 min);
+        # a árvore não muda durante a classe, e os dois são funções puras dela: a cópia carregada aqui guarda o resultado
+        cls.f.textos_dos_testes = functools.lru_cache(maxsize=None)(cls.f.textos_dos_testes)
+        cls.f.importados = functools.lru_cache(maxsize=None)(cls.f.importados)
         cls.testes = sorted(p.stem for p in (RAIZ / "tests").glob("test_*.py"))
         cls.planos = {}
 
