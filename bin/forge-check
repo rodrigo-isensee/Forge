@@ -9335,10 +9335,17 @@ def sem_citacao_conferida(linha, conferidos):
     return sem_texto_de_achado(linha, conferidos)
 
 
+def linhas_citadas(etapas):
+    """BRIEF-SONDA-ESCRITA-FALSA (v048 E14.726): as linhas que o `brief gerar` escreve no Entregar só citando: a etapa do pedido
+    com o mesmo texto (`- "<texto>" (<id>)`) e a K-252. Só a cópia fiel sai da escrita, nunca uma linha pelo formato."""
+    return {LINHA_DO_GITHOOKS} | {f'- "{sem_controle(texto)}" ({id_})' for id_, (_, texto) in etapas.items()}
+
+
 def caminhos_do_entregar(secoes, sondas=frozenset()):
     """VV-3: cada palavra com `/` dentro de crases no `## Entregar` e cada item da linha `- arquivos:` (0.43.1), na ordem e sem
-    repetir. Fora a entrada das linhas de sonda e o texto das de achado em `sondas` (`sondas_conferidas`, brief de volta conferido
-    contra a --ref)."""
+    repetir. Fora o texto citado conferido em `sondas`: a linha inteira igual a uma de `linhas_citadas`, a entrada das linhas de
+    sonda e o texto das de achado relidos do parecer (`sondas_conferidas`, brief de volta conferido contra a --ref)."""
+    secoes = {"Entregar": [linha for linha in secoes.get("Entregar", []) if linha.rstrip("\n") not in sondas]}  # E14.726: a cópia fiel
     entregar = [sem_texto_de_achado(linha, sondas) for linha in secoes.get("Entregar", [])]
     texto = "\n".join(sem_entrada_de_sonda(linha, sondas) for linha in entregar)
     crases = [p for t in re.findall(r"`([^`\n]+)`", texto) for p in t.split() if "/" in p]
@@ -9414,6 +9421,7 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
         saida.append(("forma: ok", False))
     saida += conferir_corte(secoes, pedido, destino, grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)))
     saida += conferir_pedido_contraditorio(secoes, pedido)
+    sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
         saida += conferir_escrita(secoes, destino, raiz, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) or "", sondas)
     if cobradas is not None:

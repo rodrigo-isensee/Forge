@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-selo-citado-nao-escreve-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA (E14.726): a linha igual a uma citada sai da conferência de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "[linha for linha in secoes.get(\"Entregar\", []) if linha.rstrip(\"\\n\") not in sondas]",
+      "para": "[linha for linha in secoes.get(\"Entregar\", []) if True]",
+      "testes": [
+        "tests.test_brief_sonda_escrita.TextoCitadoNaoEscreve.test_etapa_com_o_texto_do_pedido_nao_barra_o_selo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA (E14.726): nunca uma linha pelo formato, só a cópia fiel",
+      "arquivo": "bin/forge-check",
+      "de": "[linha for linha in secoes.get(\"Entregar\", []) if linha.rstrip(\"\\n\") not in sondas]",
+      "para": "[linha for linha in secoes.get(\"Entregar\", []) if not linha.startswith('- \"')]",
+      "testes": [
+        "tests.test_brief_sonda_escrita.TextoCitadoNaoEscreve.test_linha_com_o_formato_e_outro_texto_segue_barrada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA (E14.726): a K-252 do brief gerar é citada",
+      "arquivo": "bin/forge-check",
+      "de": "    return {LINHA_DO_GITHOOKS} | {f'- \"{sem_controle(texto)}\" ({id_})'",
+      "para": "    return set() | {f'- \"{sem_controle(texto)}\" ({id_})'",
+      "testes": [
+        "tests.test_brief_sonda_escrita.TextoCitadoNaoEscreve.test_k252_gerado_pelo_brief_gerar_nao_barra_o_selo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA (E14.726): a etapa do pedido com o mesmo texto é citada",
+      "arquivo": "bin/forge-check",
+      "de": "    return {LINHA_DO_GITHOOKS} | {f'- \"{sem_controle(texto)}\" ({id_})'",
+      "para": "    return {LINHA_DO_GITHOOKS} | {f'- \"{sem_controle(texto)}\"'",
+      "testes": [
+        "tests.test_brief_sonda_escrita.TextoCitadoNaoEscreve.test_etapa_com_o_texto_do_pedido_nao_barra_o_selo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-SONDA-ESCRITA-FALSA (E14.726): as linhas citadas chegam à conferência de escrita",
+      "arquivo": "bin/forge-check",
+      "de": "    sondas = set(sondas) | linhas_citadas(pedido[\"etapas\"])",
+      "para": "    sondas = set(sondas)",
+      "testes": [
+        "tests.test_brief_sonda_escrita.TextoCitadoNaoEscreve.test_k252_gerado_pelo_brief_gerar_nao_barra_o_selo"
+      ]
+    }
+  ]
+}
