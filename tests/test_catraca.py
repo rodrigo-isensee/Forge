@@ -2514,7 +2514,7 @@ class LinhaDeComando(Base):
 
 
 class Dependabot(Base):
-    """Review 7: PR do dependabot que só troca SHA de ação passa sem rótulo e sem parecer; qualquer outra coisa, não."""
+    """Review 7: PR do dependabot que só troca SHA de ação passa sem rótulo (E14.727: sem parecer, não); qualquer outra coisa, não."""
     SHA1, SHA2 = "a" * 40, "b" * 40
 
     def workflow(self, sha, versao, extra=""):
@@ -2536,10 +2536,10 @@ class Dependabot(Base):
         return subprocess.run(args, capture_output=True, text=True, env=env).returncode
 
     def test_so_troca_de_sha_passa(self):
-        for modo in ("regras", "pareceres"):
-            with self.subTest(modo):
-                self.setUp()
-                self.assertEqual(self.prepara(self.workflow(self.SHA2, "v5"), modo=modo), 0)
+        """E14.727 (decisão do dono, "sem exceção"): passa sem rótulo, mas os três pareceres seguem exigidos (espera, rc 3)."""
+        self.assertEqual(self.prepara(self.workflow(self.SHA2, "v5"), modo="regras"), 0)
+        self.setUp()
+        self.assertEqual(self.prepara(self.workflow(self.SHA2, "v5"), modo="pareceres"), catraca.ESPERA)
 
     def test_outro_autor_com_o_mesmo_diff_barra(self):
         self.assertEqual(self.prepara(self.workflow(self.SHA2, "v5"), autor="alguem"), 1)
@@ -2707,8 +2707,18 @@ class Pareceres(Base):
         achadas = self.roda()
         self.assertEqual(len(achadas), 1, achadas)
         self.assertRegex(achadas[0], r"^R-REVIEW: PR toca docs/x\.md \(e outros 0\) sem parecer aprovado de review, QA e segurança")
-        self.assertIn("Por quê: todo PR para a develop entra com review, QA e segurança aprovados no head (E14.727).", achadas[0])
-        self.assertEqual(self.roda("melhoria/outra"), [])  # fora da develop, a regra de antes: sem sensível, só o reprovado barra
+        self.assertIn("Por quê: todo PR fora da promoção entra com review, QA e segurança aprovados no head (E14.727).", achadas[0])
+        self.assertEqual(self.roda("homolog"), [])  # na base de promoção, a regra de antes: sem sensível, só o reprovado barra
+
+    def test_s1_mesmo_head_sem_parecer_barra_em_toda_base_fora_da_promocao(self):
+        """A1 da segurança do #1057 (S1): o `bateria` vale pelo sha; o mesmo head num PR para outra base (ou com a base editada
+        depois) não pode sair verde sem os três, ou o merge na develop passa sem eles."""
+        self.repo.escreve("agents/jarvis.md", "x\n")
+        for base_ref in ("develop", "melhoria/lixo", ""):
+            with self.subTest(base_ref=base_ref):
+                achadas = self.roda(base_ref)
+                self.assertEqual(len(achadas), 1, achadas)
+                self.assertIn("sem parecer aprovado de review, QA e segurança", achadas[0])
 
     def test_pr_para_a_develop_sem_arquivo_sensivel_e_so_espera(self):
         self.repo.escreve("docs/x.md", "x\n")
@@ -2736,8 +2746,9 @@ class Pareceres(Base):
     def test_seguranca_ausente_sem_gatilho_diz_o_motivo_da_develop(self):
         self.repo.escreve("docs/x.md", "x\n")
         self.tres(sem=("revisao-seguranca",))
-        (achada,) = self.roda()
-        self.assertIn(f"({catraca.GATILHO_DA_DEVELOP})", achada)
+        achadas = self.roda()
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"({catraca.GATILHO_DA_DEVELOP})", achadas[0])
 
     def test_toca_hooks_sem_parecer_barra(self):
         self.repo.escreve("hooks/novo.py", "x = 1\n")
@@ -2762,7 +2773,8 @@ class Pareceres(Base):
         self.repo.git("rm", "-q", "docs/qa/ped.md")
         self.assertEqual(len(self.roda("develop")), 1)
         self.assertEqual(len(self.roda("homolog")), 1)
-        self.assertEqual(self.roda("melhoria/outra"), [])  # base de outra branch: o QA segue fora (só a develop mudou)
+        self.assertEqual(len(self.roda("melhoria/outra")), 1)  # A1 da segurança: outra base também exige os três
+        self.assertEqual(self.roda("main"), [])  # fora da promoção na main, a regra de antes (o degrau barra esse PR)
 
     def test_promocao_fica_fora_do_job(self):
         """Review 2: develop -> homolog e homolog -> main não exigem parecer novo (foi exigido na entrada na develop)."""
@@ -2936,8 +2948,8 @@ class ParecerReprovadoBarraSempre(Base):
         codigo = self.repo.git("rev-parse", "--short", "HEAD").strip()
         self.parecer("revisao-seguranca", "riscos-aceitos", commit=codigo, commita=False)
         achadas = self.roda()
-        self.assertTrue(achadas, achadas)  # E14.727: o `cmd_pr` e a lista dos que não aprovam dizem o mesmo arquivo
-        self.assertTrue(all("docs/security/ped.md" in a for a in achadas), achadas)
+        self.assertEqual(len(achadas), 1, achadas)  # A2 do review: o `riscos-aceitos` dito pelo `cmd_pr` não sai de novo
+        self.assertIn("docs/security/ped.md", achadas[0])
         self.repo.escreve("docs/security/aceites/ped.md", f"---\npedido: ped\naceite: sim\ncommit: {codigo}\n---\n")
         self.assertEqual(self.roda(), [])
 
@@ -2949,15 +2961,16 @@ class ParecerReprovadoBarraSempre(Base):
         self.assertIn("docs/reviews/ped.md", achadas[0])
 
     def test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado(self):
-        """Fora da develop (sem arquivo sensível) vale o mais novo; na develop, o `cmd_pr` (E14.727) recusa os dois arquivos
+        """Na base de promoção (sem arquivo sensível) vale o mais novo; fora dela, o `cmd_pr` (E14.727) recusa os dois arquivos
         divergentes do mesmo tipo, pedido e branch (FC-PR-PARECER-FORJADO), como o `forge-check pr`."""
         self.repo.escreve("docs/x.md", "x\n")
         self.parecer("review", "reprovado", arquivo="ped-v1", data="2026-01-01")
         self.parecer("review", "aprovado", arquivo="ped-v2", data="2026-01-02", commita=False)
         self.aprovados("qa", "revisao-seguranca")
-        self.assertEqual(self.roda("melhoria/outra"), [])
-        (achada,) = self.roda()
-        self.assertIn("pareceres divergentes", achada)
+        self.assertEqual(self.roda("homolog"), [])
+        achadas = self.roda()
+        self.assertEqual(len(achadas), 1, achadas)  # A2 do QA: asserção, não desempacotamento (sem veredito na base)
+        self.assertIn("pareceres divergentes", achadas[0])
 
     def test_nao_regressao_parecer_regravado_no_mesmo_arquivo(self):
         self.repo.escreve("docs/x.md", "x\n")
@@ -3072,11 +3085,11 @@ class ParecerReprovadoBarraSempre(Base):
                 self.assertEqual(catraca.violacoes_de_pareceres(self.repo.dir, "base", "HEAD", ramo, base_ref), [])
 
     def test_nao_regressao_sem_parecer_e_sem_arquivo_sensivel_passa(self):
-        """E14.727 (decisão do dono, #1046): na develop a exigência cresce para os três pareceres em todo PR; fora dela (base de
-        outra branch), sem arquivo sensível, só o reprovado que já existe barra, como antes."""
+        """E14.727 (decisão do dono, #1046): fora da promoção a exigência cresce para os três pareceres em todo PR; na base de
+        promoção (homolog), sem arquivo sensível, só o reprovado que já existe barra, como antes."""
         self.repo.escreve("docs/x.md", "x\n")
         self.assertEqual(len(self.roda()), 1)
-        self.assertEqual(self.roda("melhoria/outra"), [])
+        self.assertEqual(self.roda("homolog"), [])
 
 
 def execucao(sha, quando, numero=7, evento="pull_request"):
@@ -4729,9 +4742,9 @@ class EsperaNaoEVermelho(Base):
         env = {**{k: v for k, v in os.environ.items() if k not in fora}, **ambiente_de_git(), "PR_TITULO": titulo}
         return subprocess.run(argv, capture_output=True, text=True, env=env, timeout=120)
 
-    def pareceres(self, base_ref="melhoria/outra"):
-        """E14.727: a base padrão fica fora da develop, onde valem a porta dos SENSIVEIS e o QA fora do `cmd_pr` que estes casos
-        (e os mutantes deles) guardam; a develop, que exige os três em todo PR, tem os casos `_na_develop` logo abaixo."""
+    def pareceres(self, base_ref="main"):
+        """E14.727: a base padrão é a main (base de promoção), onde valem a porta dos SENSIVEIS e o QA fora do `cmd_pr` que estes
+        casos (e os mutantes deles) guardam; fora da promoção, que exige os três em todo PR, há os casos `_na_develop` abaixo."""
         return self.cli("--modo", "pareceres", "--ramo", "pr", "--base-ref", base_ref)
 
     # E14.727 (decisão do dono, #1046): na develop, sem arquivo sensível, o ausente segue espera e o reprovado segue defeito (E1)
@@ -4741,7 +4754,8 @@ class EsperaNaoEVermelho(Base):
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
         self.assertIn("sem parecer aprovado de review, QA e segurança", r.stdout)
         self.assertIn(catraca.SO_ESPERA_PARECER, r.stdout)
-        self.assertEqual(self.pareceres().returncode, 0)  # fora da develop, a regra de antes
+        self.assertEqual(self.pareceres("melhoria/lixo").returncode, catraca.ESPERA)  # S1: o mesmo head em outra base também
+        self.assertEqual(self.pareceres().returncode, 0)  # na base de promoção, a regra de antes
 
     def test_qa_e_seguranca_ausentes_sem_arquivo_sensivel_sai_3_na_develop(self):
         self.repo.escreve("docs/x.md", "x\n")

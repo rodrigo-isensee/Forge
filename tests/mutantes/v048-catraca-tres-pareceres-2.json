@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-catraca-tres-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "A1 da segurança do #1057 (S1): a regra dos três não vale só na develop",
+      "arquivo": "tests/catraca.py",
+      "de": "exige_tres = base_ref not in BASES_DE_PROMOCAO",
+      "para": "exige_tres = base_ref == \"develop\"",
+      "testes": [
+        "tests.test_catraca.Pareceres.test_s1_mesmo_head_sem_parecer_barra_em_toda_base_fora_da_promocao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "A2 do review: toda linha `: parecer:` do cmd_pr tira o mesmo arquivo da lista dos que não aprovam",
+      "arquivo": "tests/catraca.py",
+      "de": "for l in achados if \": parecer:\" in l]",
+      "para": "for l in achados if \": parecer: o último\" in l]",
+      "testes": [
+        "tests.test_catraca.ParecerReprovadoBarraSempre.test_riscos_aceitos_so_passa_com_o_aceite_do_usuario"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "A1 do review (E14.727, sem exceção): a exceção do dependabot não vale no modo pareceres",
+      "arquivo": "tests/catraca.py",
+      "de": "if a.modo == \"regras\" and a.autor == DEPENDABOT",
+      "para": "if a.modo in (\"regras\", \"pareceres\") and a.autor == DEPENDABOT",
+      "testes": [
+        "tests.test_catraca.Dependabot.test_so_troca_de_sha_passa"
+      ]
+    }
+  ]
+}

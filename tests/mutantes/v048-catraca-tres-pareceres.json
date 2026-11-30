@@ -4,19 +4,19 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E14.727: a base develop é a que exige os três pareceres",
+      "guarda": "E14.727: toda base fora da promoção exige os três pareceres",
       "arquivo": "tests/catraca.py",
-      "de": "    na_develop = base_ref == \"develop\"  # E14.727",
-      "para": "    na_develop = False  # E14.727",
+      "de": "    exige_tres = base_ref not in BASES_DE_PROMOCAO  # E14.727",
+      "para": "    exige_tres = False  # E14.727",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
       ]
     },
     {
       "id": "M2",
-      "guarda": "E14.727: na develop todo arquivo do diff conta, não só os SENSIVEIS",
+      "guarda": "E14.727: fora da promoção todo arquivo do diff conta, não só os SENSIVEIS",
       "arquivo": "tests/catraca.py",
-      "de": "if na_develop or a.startswith(SENSIVEIS)]",
+      "de": "if exige_tres or a.startswith(SENSIVEIS)]",
       "para": "if a.startswith(SENSIVEIS)]",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra",
@@ -25,9 +25,9 @@
     },
     {
       "id": "M3",
-      "guarda": "E14.727: na develop o cmd_pr exige os três, além da classe",
+      "guarda": "E14.727: fora da promoção o cmd_pr exige os três, além da classe",
       "arquivo": "tests/catraca.py",
-      "de": "exigir_os_tres(forge_check()) if na_develop else",
+      "de": "exigir_os_tres(forge_check()) if exige_tres else",
       "para": "exigir_os_tres(forge_check()) if False else",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_exige_cada_um_dos_tres"
@@ -55,9 +55,9 @@
     },
     {
       "id": "M6",
-      "guarda": "E14.727: o QA do cmd_pr não sai na develop",
+      "guarda": "E14.727: o QA do cmd_pr só sai na main",
       "arquivo": "tests/catraca.py",
-      "de": "        if base_ref not in (\"homolog\", \"develop\"):",
+      "de": "        if base_ref == \"main\":",
       "para": "        if base_ref != \"homolog\":",
       "testes": [
         "tests.test_catraca.Pareceres.test_toca_hooks_sem_qa_barra_na_develop_e_na_homolog"
@@ -65,9 +65,9 @@
     },
     {
       "id": "M7",
-      "guarda": "E14.727: a linha da develop diz os três pareceres exigidos",
+      "guarda": "E14.727: a linha fora da promoção diz os três pareceres exigidos",
       "arquivo": "tests/catraca.py",
-      "de": "\"review, QA e segurança\" if na_develop else",
+      "de": "\"review, QA e segurança\" if exige_tres else",
       "para": "\"review, QA e segurança\" if False else",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
@@ -75,9 +75,9 @@
     },
     {
       "id": "M8",
-      "guarda": "E14.727: a linha da develop diz o motivo da decisão do dono",
+      "guarda": "E14.727: a linha fora da promoção diz o motivo da decisão do dono",
       "arquivo": "tests/catraca.py",
-      "de": "aprovados no head (E14.727)\" if na_develop",
+      "de": "aprovados no head (E14.727)\" if exige_tres",
       "para": "aprovados no head (E14.727)\" if False",
       "testes": [
         "tests.test_catraca.Pareceres.test_pr_para_a_develop_sem_arquivo_sensivel_e_sem_parecer_barra"
@@ -88,7 +88,7 @@
     {
       "arquivo": "tests/catraca.py",
       "trecho": "a.startswith(SENSIVEIS)",
-      "motivo": "a condição da base segue inteira como operando da nova (`na_develop or a.startswith(SENSIVEIS)`), provada pelo M2 e pelos testes fora da develop (EsperaNaoEVermelho, base melhoria/outra)"
+      "motivo": "a condição da base segue inteira como operando da nova (`exige_tres or a.startswith(SENSIVEIS)`), provada pelo M2 e pelos testes na base de promoção (EsperaNaoEVermelho, base main)"
     }
   ]
 }
