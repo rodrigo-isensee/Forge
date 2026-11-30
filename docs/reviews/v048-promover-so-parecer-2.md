@@ -29,4 +29,7 @@ Review independente do PR #1055 (rascunho) no head 5b07a138. A base é cb885d9a.
 ## Parecer
 Aprovado no 5b07a138. A porta 1c agora tira da conta apenas o que o `forge-check` já trata como documento livre. Todo o resto continua parando, e cada metade da condição nova tem um mutante que morre. O A1 é recomendado: vem de antes deste diff e não devolve o PR.
 
-- ci: 5b07a138b2752630f77bbc349a29bac4edbaa06a verde via 8eff3f44a667f66aa950e86cebd1b0752bbee658 (o run do head foi cancelado pelos commits de parecer da segurança e do QA; só `bateria (espera parecer)` pendente, à espera deste parecer)
+O run do head foi cancelado pelos commits de parecer da segurança e do QA; no descendente, só `bateria (espera parecer)` estava pendente, à espera deste parecer.
+
+- ci: 5b07a138b2752630f77bbc349a29bac4edbaa06a verde via 8eff3f44a667f66aa950e86cebd1b0752bbee658
+- suíte: 5b07a138b2752630f77bbc349a29bac4edbaa06a rc=0 módulos=test_promover_homolog
