@@ -21,6 +21,16 @@
       "testes": [
         "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_erro_interno_nao_grava_o_valor_no_erros_log"
       ]
+    },
+    {
+      "id": "M11",
+      "guarda": "aviso_segredo registrado no UserPromptSubmit do hooks.json",
+      "arquivo": "hooks/hooks.json",
+      "de": "\"${CLAUDE_PLUGIN_ROOT}/hooks/aviso_segredo.py\"",
+      "para": "\"${CLAUDE_PLUGIN_ROOT}/hooks/estado.py\"",
+      "testes": [
+        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_hooks_json_registra_no_userpromptsubmit"
+      ]
     }
   ]
 }
