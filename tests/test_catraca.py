@@ -2717,7 +2717,8 @@ class Pareceres(Base):
         self.assertEqual(len(viol), 1, viol)
         self.assertTrue(so_espera)  # E1: o ausente segue espera amarela, não vermelho
 
-    def test_pr_para_a_develop_sem_arquivo_sensivel_com_os_tres_aprovados_passa(self):
+    def test_pr_que_nao_toca_codigo_sensivel_passa(self):
+        """E14.727: passa com os três aprovados (sem eles, barra: `..._e_sem_parecer_barra` acima)."""
         self.repo.escreve("docs/x.md", "x\n")
         self.tres()
         self.assertEqual(self.roda(), [])
@@ -2753,12 +2754,14 @@ class Pareceres(Base):
                 self.assertEqual(len(achadas), 1, achadas)
                 self.assertIn("qa: sem parecer", achadas[0])
 
-    def test_toca_hooks_com_os_tres_aprovados_passa_na_develop_e_fora_dela_basta_o_review(self):
+    def test_toca_hooks_com_review_aprovado_passa_na_develop_e_exige_qa_na_homolog(self):
+        """E14.727: na develop o review passa junto do QA e da segurança; sem o QA, barra na develop e na homolog."""
         self.repo.escreve("hooks/novo.py", "x = 1\n")
         self.tres()
         self.assertEqual(self.roda("develop"), [])
         self.repo.git("rm", "-q", "docs/qa/ped.md")
         self.assertEqual(len(self.roda("develop")), 1)
+        self.assertEqual(len(self.roda("homolog")), 1)
         self.assertEqual(self.roda("melhoria/outra"), [])  # base de outra branch: o QA segue fora (só a develop mudou)
 
     def test_promocao_fica_fora_do_job(self):
@@ -2945,7 +2948,7 @@ class ParecerReprovadoBarraSempre(Base):
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn("docs/reviews/ped.md", achadas[0])
 
-    def test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado_fora_da_develop(self):
+    def test_nao_regressao_parecer_mais_novo_aprovado_substitui_o_reprovado(self):
         """Fora da develop (sem arquivo sensível) vale o mais novo; na develop, o `cmd_pr` (E14.727) recusa os dois arquivos
         divergentes do mesmo tipo, pedido e branch (FC-PR-PARECER-FORJADO), como o `forge-check pr`."""
         self.repo.escreve("docs/x.md", "x\n")
@@ -3068,7 +3071,7 @@ class ParecerReprovadoBarraSempre(Base):
             with self.subTest(ramo=ramo):
                 self.assertEqual(catraca.violacoes_de_pareceres(self.repo.dir, "base", "HEAD", ramo, base_ref), [])
 
-    def test_sem_parecer_e_sem_arquivo_sensivel_barra_na_develop_e_passa_fora_dela(self):
+    def test_nao_regressao_sem_parecer_e_sem_arquivo_sensivel_passa(self):
         """E14.727 (decisão do dono, #1046): na develop a exigência cresce para os três pareceres em todo PR; fora dela (base de
         outra branch), sem arquivo sensível, só o reprovado que já existe barra, como antes."""
         self.repo.escreve("docs/x.md", "x\n")
