@@ -43,11 +43,6 @@
       "arquivo": "hooks/pesado.py",
       "trecho": "bool(branch) and re.search(",
       "motivo": "E14.588 (dono, opção 1b): a recusa do cartão em Aguardando o dono saiu com a função inteira; não há guarda a mutar"
-    },
-    {
-      "arquivo": "hooks/pesado.py",
-      "trecho": "achada.group(1) if achada else \"\"",
-      "motivo": "E14.588 (dono, opção 1b): a recusa do cartão em Aguardando o dono saiu com a função inteira; não há guarda a mutar"
     }
   ]
 }
