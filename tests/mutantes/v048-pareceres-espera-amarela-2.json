@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-pareceres-espera-amarela",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E9",
+      "guarda": "E14.544: o commit de código desfeito pelo revert (fora do delta líquido até o head) não é volta do autor",
+      "arquivo": "tests/catraca.py",
+      "de": "    return any(fc.desatualiza(n, livres) and n in mudados for n in",
+      "para": "    return any(fc.desatualiza(n, livres) for n in",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_reprovado_com_commit_e_o_revert_dele_sai_1"
+      ]
+    }
+  ]
+}

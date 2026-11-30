@@ -1,0 +1,37 @@
+{
+  "pedido": "v048-vermelho-erro-na-base",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "classificar: erro de API na base segue prova (API ausente), antes da exceção",
+      "arquivo": "bin/forge-testes",
+      "de": "        if api:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_testes_tocados.ClassificacaoDoVermelho.test_api_ausente_e_prova"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "classificar: só a entrada do próprio teste vale como exceção (a do módulo ou do setup, não)",
+      "arquivo": "bin/forge-testes",
+      "de": "        if b.get(\"id\") == h.get(\"id\") and b[\"tipo\"] not in ERROS_DE_CARGA:",
+      "para": "        if b[\"tipo\"] not in ERROS_DE_CARGA:",
+      "testes": [
+        "tests.test_testes_tocados.ClassificacaoDoVermelho.test_excecao_herdada_do_modulo_ou_do_setup_segue_sem_veredito"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "classificar: erro de carga (import, sintaxe) do próprio teste segue sem veredito",
+      "arquivo": "bin/forge-testes",
+      "de": "        if b.get(\"id\") == h.get(\"id\") and b[\"tipo\"] not in ERROS_DE_CARGA:",
+      "para": "        if b.get(\"id\") == h.get(\"id\"):",
+      "testes": [
+        "tests.test_testes_tocados.ClassificacaoDoVermelho.test_erro_de_carga_na_base_e_sem_veredito_e_nunca_vermelho",
+        "tests.test_testes_tocados.Vermelho.test_teste_novo_que_nao_carrega_na_base_segue_sem_veredito"
+      ]
+    }
+  ]
+}

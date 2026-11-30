@@ -1,0 +1,33 @@
+{
+  "descricao": "Outra tarefa pesada com PID vivo: espera a vez e, no teto, segue sem ela com o aviso (E14.588, dono 29/11, opção 1b).",
+  "estado": {
+    "pesado.json": {
+      "pid": "{pid_outro}",
+      "comando": "npx playwright test",
+      "desde": "{agora-120}",
+      "tool_use_id": "toolu_1"
+    }
+  },
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_9",
+    "tool_input": {
+      "command": "docker compose up -d"
+    }
+  },
+  "esperado": {
+    "codigo": 0,
+    "aviso": "de outra sessão ou agente há 2 min",
+    "estado": {
+      "pesado.json": {
+        "ausente": [
+          "toolu_9"
+        ]
+      }
+    }
+  },
+  "env": {
+    "FORGE_PESADO_ESPERA_S": "0"
+  }
+}

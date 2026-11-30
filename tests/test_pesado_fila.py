@@ -1,5 +1,5 @@
 """Orkastery 5 (0.44.2): o hook `pesado` espera a vez numa fila flock em vez de bloquear na hora; a versão em curso (a menor)
-passa na frente; cartão em "Aguardando o dono" recusa; o teto vencido recusa com a posição (fixtures em tests/hooks/pesado)."""
+passa na frente; o teto vencido segue sem a vez, com um aviso que diz a posição (E14.588; fixtures em tests/hooks/pesado)."""
 import fcntl
 import json
 import os
@@ -36,14 +36,6 @@ class Fila(unittest.TestCase):
         f1.close()
         f2.close()
 
-    def test_aguardando_o_dono_so_na_secao(self):
-        import tempfile
-        raiz = Path(tempfile.mkdtemp(prefix="forge-kanban-"))
-        (raiz / "KANBAN.md").write_text("## Fazendo\n| melhoria/v0450 |\n## Aguardando o dono\n| melhoria/v0442 |\n", encoding="utf-8")
-        self.assertTrue(pesado.aguardando_o_dono(raiz, "melhoria/v0442"))
-        self.assertFalse(pesado.aguardando_o_dono(raiz, "melhoria/v0450"))
-        self.assertFalse(pesado.aguardando_o_dono(raiz, "melhoria/v044"), "nome inteiro, não prefixo")
-
     def test_quem_esta_na_fila_tem_a_vez_mesmo_livre(self):
         import tempfile
         tmp = Path(tempfile.mkdtemp(prefix="forge-pesado-fila-"))
@@ -55,7 +47,8 @@ class Fila(unittest.TestCase):
         _, preso = pesado.entrar_na_fila(Path(env["FORGE_MAQUINA"]) / "pesado.fila", 0)  # MP4: a fila é da máquina
         self.addCleanup(preso.close)
         r = subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 2, "livre, mas outro está na fila na frente")
+        self.assertEqual(r.returncode, 0, "livre, mas outro está na fila na frente: espera o teto e segue (E14.588)")
+        self.assertIn("segue sem a vez", r.stderr)
         self.assertIn("posição 2 de 2", r.stderr)
 
     def test_espera_a_vez_e_pega_quando_solta(self):
@@ -97,7 +90,8 @@ class TravaDeVinteMinutos(unittest.TestCase):
 
     def test_pid_vivo_ha_mais_de_10_min_segue_ocupado_e_vai_para_a_fila(self):
         r, trava = self.rodar(700)
-        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(r.returncode, 0, r.stderr)  # E14.588: espera o teto e segue sem a vez
+        self.assertIn("segue sem a vez", r.stderr)
         self.assertIn("há 11 min", r.stderr)
         self.assertIn("posição 1 de 1", r.stderr)
         self.assertNotIn("toolu_9", trava)

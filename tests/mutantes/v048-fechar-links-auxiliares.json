@@ -38,8 +38,8 @@
       "id": "M4",
       "guarda": "FECHAR-LINKS-DOS-AUXILIARES: o forge-copia do --limpar sai da raiz do arquivo real",
       "arquivo": "bin/forge-fechar",
-      "de": "python3 -I \"$raiz_do_script/bin/forge-copia\" limpar",
-      "para": "python3 -I \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)/forge-copia\" limpar",
+      "de": "python3 -I -c \"$RODAR_CONFERIDO\" \"$raiz_do_script/bin/forge-copia\" \"$blob_copia\" limpar",
+      "para": "python3 -I -c \"$RODAR_CONFERIDO\" \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)/forge-copia\" \"$blob_copia\" limpar",
       "testes": [
         "tests.test_forge_fechar.LimparPeloLink.test_forge_copia_sai_da_arvore_real"
       ]

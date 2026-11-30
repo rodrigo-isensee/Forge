@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-metricas-tetos-retro-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "MEDIDA-TETOS-RETRO: afrouxa-regra no assunto é o motivo",
+      "arquivo": "bin/forge-ritmo",
+      "de": "motivo = MARCA_DE_MOTIVO in assunto.lower()",
+      "para": "motivo = MARCA_DE_MOTIVO in assunto",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_com_afrouxa_regra_no_assunto_sai_0"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "MEDIDA-TETOS-RETRO: sem-motivo sai 1",
+      "arquivo": "bin/forge-ritmo",
+      "de": "return 1 if sem_motivo else 0",
+      "para": "return 1 if subiram else 0",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_com_afrouxa_regra_no_assunto_sai_0"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "MEDIDA-TETOS-RETRO: subcomando tetos despachado",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if args[:1] == [\"tetos\"]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_ref_invalida_sai_2"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "MEDIDA-TETOS-RETRO: teto só no alvo fica fora",
+      "arquivo": "bin/forge-ritmo",
+      "de": "objeto(objeto(ag).get(\"teto\"))",
+      "para": "objeto(objeto(ag).get(\"alvo\"))",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_orcamento_conta_teto_do_agente_e_do_nucleo_e_ignora_o_alvo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "MEDIDA-TETOS-RETRO: teto removido aparece como removido",
+      "arquivo": "bin/forge-ritmo",
+      "de": "final = \"removido\" if para is None else para",
+      "para": "final = \"removido\" if False else para",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_removido_conta_como_afrouxado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "MEDIDA-TETOS-RETRO: a etiqueta diz motivo ou sem-motivo",
+      "arquivo": "bin/forge-ritmo",
+      "de": "etiqueta = f\"motivo={MARCA_DE_MOTIVO}\" if motivo else \"sem-motivo\"",
+      "para": "etiqueta = f\"motivo={MARCA_DE_MOTIVO}\" if not motivo else \"sem-motivo\"",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_com_afrouxa_regra_no_assunto_sai_0"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "MEDIDA-TETOS-RETRO: só o commit sem motivo conta em sem-motivo",
+      "arquivo": "bin/forge-ritmo",
+      "de": "sem_motivo += not motivo",
+      "para": "sem_motivo += 1",
+      "testes": [
+        "tests.test_ritmo.Tetos.test_limite_que_sobe_com_afrouxa_regra_no_assunto_sai_0"
+      ]
+    }
+  ]
+}

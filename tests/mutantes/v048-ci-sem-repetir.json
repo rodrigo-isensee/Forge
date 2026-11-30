@@ -1,0 +1,147 @@
+{
+ "pedido": "v048",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "só PR reaproveita o envio anterior",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "&& [ \"$EVENTO\" = pull_request ] && [ \"$BASE_REF\"",
+   "para": "&& true && [ \"$BASE_REF\"",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "só base develop reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$BASE_REF\" = develop ] && [ \"$ACAO\" = synchronize ] \\",
+   "para": "true && [ \"$ACAO\" = synchronize ] \\",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "só o evento synchronize reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$ACAO\" = synchronize ] \\",
+   "para": "true \\",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "head de fork não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ]",
+   "para": "true && [ -n \"$ANTES\" ]",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "head anterior fora do clone não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && git cat-file -e \"$ANTES^{commit}\" 2>/dev/null; then",
+   "para": "[ \"$HEAD_REPO\" = \"$REPO\" ] && [ -n \"$ANTES\" ] && true; then",
+   "equivalente": "sem o git cat-file, o git diff do commit ausente falha e a falha fechada (|| so_parecer=false) já deixa a prova falsa: mesmo resultado observável",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_cada_guarda_do_envio_derruba_a_prova"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "parecer de modelo (_) roda a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "/[^_/][^/]*\\.md$",
+   "para": "/[^/]*\\.md$",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "ameaças, aceites e subpastas rodam a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "/[^_/][^/]*\\.md$",
+   "para": "/.*\\.md$",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M8",
+   "guarda": "parecer citado em tests/ (pelo caminho ou só pelo nome) roda a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": " || grep -rqF -- \"${f##*/}\" tests/; then",
+   "para": "; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M9",
+   "guarda": "pedido não é parecer",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "(reviews|qa|security|devops)/",
+   "para": "(reviews|qa|security|devops|pedidos)/",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M10",
+   "guarda": "só .md é parecer",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "[^/]*\\.md$",
+   "para": "[^/]*$",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_qualquer_outro_caminho_roda_a_suite_inteira"
+   ]
+  },
+  {
+   "id": "M11",
+   "guarda": "sem run anterior numérico não reaproveita",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if [[ \"$run\" =~ ^[0-9]+$ ]]; then",
+   "para": "if true; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M12",
+   "guarda": "a base gravada pelo run anterior tem de bater",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 6 ]; then",
+   "para": "if [ \"$verdes\" = 6 ]; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M13",
+   "guarda": "só as 5 partes e o teto de pulados verdes provam a suíte",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 6 ]; then",
+   "para": "if [ \"$base\" = 1 ]; then",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
+   ]
+  },
+  {
+   "id": "M14",
+   "guarda": "a consulta pede os runs do head anterior",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "runs?head_sha=$ANTES&event",
+   "para": "runs?head_sha=$HEAD_SHA&event",
+   "testes": [
+    "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_so_parecer_de_classe_reaproveita_e_a_consulta_confere"
+   ]
+  }
+ ]
+}

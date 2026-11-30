@@ -1,0 +1,18 @@
+{
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): cat com variável no pipe para grep, saída em /dev/null: libera.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat \"$TMPDIR/x\" | grep 'gh pr merge' > /dev/null; echo $?"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

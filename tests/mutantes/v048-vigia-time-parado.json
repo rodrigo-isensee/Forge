@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-vigia-time-parado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o PR que o quadro dispensa sai da parte PR sem agente",
+      "arquivo": "hooks/vigia.py",
+      "de": "if pr[0] not in dispensados]",
+      "para": "if pr[0] in dispensados]",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: na coluna encerrada, a marca de espera não dispensa (review A3)",
+      "arquivo": "hooks/vigia.py",
+      "de": "marca_do_trecho = _MARCA_ENCERRADA if encerrada else _MARCA_ATIVA",
+      "para": "marca_do_trecho = _MARCA_ENCERRADA if False else _MARCA_ATIVA",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: a marca vale só no trecho entre ; e · da célula que cita o PR",
+      "arquivo": "hooks/vigia.py",
+      "de": "_TRECHO_DO_QUADRO = re.compile(r\"[|;·]\")",
+      "para": "_TRECHO_DO_QUADRO = re.compile(r\"[|]\")",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_marca_em_outro_trecho_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: sem quadro, nenhum PR é dispensado (o texto vazio, não None)",
+      "arquivo": "hooks/vigia.py",
+      "de": "(texto or \"\").splitlines()",
+      "para": "(texto).splitlines()",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_sem_quadro_nada_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: a marca dispensa só o último #n antes dela (segurança A1, A3)",
+      "arquivo": "hooks/vigia.py",
+      "de": "ultimo = int(achado[1])",
+      "para": "ultimo = ultimo or int(achado[1])",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca negada (não, nao, nunca até duas palavras antes) não dispensa (review A5, QA A1, segurança A4)",
+      "arquivo": "hooks/vigia.py",
+      "de": "return re.compile(r\"\\b(?:não|nao|nunca)",
+      "para": "return re.compile(r\"\\b(?:XXX)",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_mesclado_negado_nao_dispensa",
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_negacao_ate_duas_palavras_antes_e_sem_acento_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca é palavra inteira: esperado não é espera (review A1, segurança A2)",
+      "arquivo": "hooks/vigia.py",
+      "de": "+ r\")\\b\")",
+      "para": "+ r\")\")",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_dentro_de_outra_palavra_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: entregue pelo vale só para o #n logo depois",
+      "arquivo": "hooks/vigia.py",
+      "de": "(?:entregue|resolvido) pelo #(",
+      "para": "(?:entregue|resolvido) pelo.*?#(",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_entregue_pelo_vale_so_para_o_pr_logo_depois"
+      ]
+    }
+  ]
+}

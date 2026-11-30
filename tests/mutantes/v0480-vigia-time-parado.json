@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "VIGIA-TIME-PARADO: marca de dependência na Obs. tira o cartão",
       "arquivo": "hooks/vigia.py",
-      "de": "if any(marca in _normal(celulas[-1]) for marca in MARCAS_DE_DEPENDENCIA):",
+      "de": "if any(achado[2] for achado in _MARCA_DE_DEPENDENCIA.finditer(_normal(celulas[-1]))):",
       "para": "if False:",
       "testes": [
         "tests.test_vigia_parado.TimeParado.test_so_cartoes_dependentes_cala"

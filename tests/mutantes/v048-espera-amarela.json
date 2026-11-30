@@ -1,0 +1,96 @@
+{
+  "pedido": "v048",
+  "mutantes": [
+    {
+      "id": "E1",
+      "guarda": "só PR do próprio repositório (fork não tem token de escrita)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "github.event.pull_request.head.repo.full_name == github.repository && ",
+      "para": "",
+      "testes": [
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_pr_do_proprio_repositorio_e_de_gente"
+      ]
+    },
+    {
+      "id": "E2",
+      "guarda": "a espera grava pending (amarelo), nunca success",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "novo=pending",
+      "para": "novo=success",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_assim_que_o_job_de_espera_passa_mesmo_com_o_run_em_andamento",
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_5_o_estado_gravado_so_e_pending_ou_success"
+      ]
+    },
+    {
+      "id": "E3",
+      "guarda": "o fim da espera só limpa o pending antigo",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "if [ \"$atual\" = pending ] &&",
+      "para": "if [ \"$atual\" != nada ] &&",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_fim_da_espera_so_vira_success_sobre_o_pending_antigo_com_o_agregador_exato_verde"
+      ]
+    },
+    {
+      "id": "E4",
+      "guarda": "o success exige o agregador exato verde no run",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": " && printf '%s\\n' \"$jobs\" | grep -qxF \"$exato\"; then",
+      "para": "; then",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_fim_da_espera_so_vira_success_sobre_o_pending_antigo_com_o_agregador_exato_verde"
+      ]
+    },
+    {
+      "id": "E5",
+      "guarda": "run que não terminou verde não mexe no sinal",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "if [ \"$conclusao\" != success ]; then",
+      "para": "if [ \"$conclusao\" = nada ]; then",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+      ]
+    },
+    {
+      "id": "E6",
+      "guarda": "API que não lê os jobs é vermelho (falha fechada)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "leu os jobs do run; vermelho (falha fechada)\"; exit 1;",
+      "para": "leu os jobs do run; vermelho (falha fechada)\"; exit 0;",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_runs_jobs_ou_status_e_vermelho_e_nao_grava"
+      ]
+    },
+    {
+      "id": "E7",
+      "guarda": "API que não lê o status é vermelho (falha fechada)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 1;",
+      "para": "leu o sinal de espera do head; vermelho (falha fechada)\"; exit 0;",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_api_que_nao_le_runs_jobs_ou_status_e_vermelho_e_nao_grava"
+      ]
+    },
+    {
+      "id": "E8",
+      "guarda": "fluxo desconhecido não grava",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "*) echo \"fluxo desconhecido: nada a gravar\"; exit 0 ;;",
+      "para": "*) export CONTEXTO=\"bateria (espera parecer)\"; exato=\"bateria\"; descricao=\"x\" ;;",
+      "testes": [
+        "tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"
+      ]
+    },
+    {
+      "id": "E9",
+      "guarda": "rótulo e edição não cancelam a espera do CI do mesmo head (grupo de concorrência por classe do evento)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "-${{ contains(fromJSON('[\"labeled\",\"unlabeled\",\"edited\"]'), github.event.action) && 'rotulo' || 'head' }}\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7b_o_grupo_de_concorrencia_separa_rotulo_e_edicao_do_head"
+      ]
+    }
+  ]
+}

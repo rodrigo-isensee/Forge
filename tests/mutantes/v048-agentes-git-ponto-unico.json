@@ -1,0 +1,27 @@
+{
+  "pedido": "v048-agentes-git-ponto-unico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GIT-FORA-DO-PONTO-UNICO: o cat-file do lote roda sem transporte (o objeto ausente do clone parcial não roda o uploadpack da pasta)",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not k.startswith(\"GIT_\")} | self.fc.GIT_SEM_TRANSPORTE",
+      "para": "if not k.startswith(\"GIT_\")}",
+      "testes": [
+        "tests.test_hook_agentes_git.LoteSemTransporte.test_objeto_ausente_no_clone_parcial_nao_roda_o_uploadpack_da_pasta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "GIT-FORA-DO-PONTO-UNICO: o cat-file do lote roda com GIT_NEUTRO (a receita do ponto único do git)",
+      "arquivo": "hooks/agentes.py",
+      "de": "*self.fc.GIT_NEUTRO, \"cat-file\",",
+      "para": "\"cat-file\",",
+      "equivalente": "para cat-file --batch-check as três opções de GIT_NEUTRO não mudam nada observável: o comando não lê o índice (core.fsmonitor não roda), não dispara hook (core.hooksPath) nem imprime log (log.showSignature); a opção fica pela receita única, e os testes do lote passarem com ela fora confirmam a equivalência (aceita pelo QA no A1)",
+      "testes": [
+        "tests.test_hook_agentes_git"
+      ]
+    }
+  ]
+}

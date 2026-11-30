@@ -1,0 +1,12 @@
+{
+  "pedido": "v048-catraca-modulos-controle",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "MODULOS-DE-CONTROLE: bin/forge_autorizacao.py é protegido", "arquivo": "tests/catraca.py",
+     "de": "\"bin/forge_autorizacao.py\", \"bin/forge_tamanho.py\",", "para": "\"bin/forge_tamanho.py\",",
+     "testes": ["tests.test_catraca.PoliticaDeConformidade.test_modulos_do_resultado_e_da_autorizacao_do_forge_check_sao_protegidos"]},
+    {"id": "M2", "guarda": "MODULOS-DE-CONTROLE: bin/forge_tamanho.py é protegido", "arquivo": "tests/catraca.py",
+     "de": "\"bin/forge_autorizacao.py\", \"bin/forge_tamanho.py\",", "para": "\"bin/forge_autorizacao.py\",",
+     "testes": ["tests.test_catraca.PoliticaDeConformidade.test_modulos_do_resultado_e_da_autorizacao_do_forge_check_sao_protegidos"]}
+  ]
+}

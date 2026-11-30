@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-vigia-time-parado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o cabeçalho de coluna muda a coluna corrente",
+      "arquivo": "hooks/vigia.py",
+      "de": "if linha[:3] == \"## \":  # o título da coluna",
+      "para": "if False:  # o título da coluna",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: não sela não é marca do PR (review A2)",
+      "arquivo": "hooks/vigia.py",
+      "de": "MARCAS_DE_MESCLADO = (\"mesclado\", \"mesclou\")",
+      "para": "MARCAS_DE_MESCLADO = (\"mesclado\", \"mesclou\", \"não sela\")",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o quadro lido no Stop é o que dispensa (review A4)",
+      "arquivo": "hooks/vigia.py",
+      "de": "if quadro is None else quadro)",
+      "para": "if False else quadro)",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_mesclado_e_a_espera_ficam_fora"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o Stop passa o quadro lido uma vez aos PRs (review A4)",
+      "arquivo": "hooks/vigia.py",
+      "de": "calado(hook, prs_parados, hook, raiz, vivos, agora, quadro)",
+      "para": "calado(hook, prs_parados, hook, raiz, vivos, agora, \"\")",
+      "testes": [
+        "tests.test_hook_vigia.AvisoUmaLeitura.test_pr_dispensado_pelo_quadro_lido_no_stop"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: só as colunas Pronto e Fechado sem entrega são encerradas",
+      "arquivo": "hooks/vigia.py",
+      "de": "encerrada = _normal(linha[3:]) in COLUNAS_ENCERRADAS",
+      "para": "encerrada = _normal(linha[3:]) not in COLUNAS_ENCERRADAS",
+      "testes": [
+        "tests.test_hook_vigia.PrDispensadoPeloQuadro.test_espera_em_coluna_encerrada_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: marca sem #n antes no trecho não dispensa nada",
+      "arquivo": "hooks/vigia.py",
+      "de": "elif achado[2] and ultimo is not None:",
+      "para": "elif achado[2]:",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_sem_pr_antes_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "HOOK-TIME-PARADO-DESATUALIZADO: o #n visto no trecho é o que a marca seguinte dispensa (segurança A3)",
+      "arquivo": "hooks/vigia.py",
+      "de": "if achado[1]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_vigia.MarcaDoProprioPr.test_marca_vale_para_o_pr_logo_antes"
+      ]
+    }
+  ]
+}

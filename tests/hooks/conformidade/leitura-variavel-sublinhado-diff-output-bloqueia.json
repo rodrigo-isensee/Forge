@@ -1,0 +1,19 @@
+{
+  "descricao": "HOOK-LEITURA-COM-VARIAVEL (v048 E14.511): o $_ traz a última palavra do cat (--output=), e o git diff gravaria no caminho protegido (sonda S1 do review): segue recusado.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "cat -- --output=.claude/settings.json 2>/dev/null; git diff $_"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-CONFORMIDADE"
+  }
+}

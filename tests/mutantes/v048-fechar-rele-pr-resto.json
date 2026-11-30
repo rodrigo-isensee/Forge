@@ -1,0 +1,22 @@
+{
+  "pedido": "v048-fechar-rele-pr-resto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RR1",
+      "guarda": "o --dry-run sem a origin/homolog local para antes do --conferir-ref, com o fetch que resolve",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || die \"parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)\"",
+      "para": "    || true",
+      "testes": ["tests.test_fechar.Fechar.test_1c_no_dry_run_sem_origin_homolog_para_com_mensagem_clara_sem_rodar_o_promover"]
+    },
+    {
+      "id": "RR2",
+      "guarda": "a parada da cópia principal na branch sugere o clone D2 que o forge-copia aceita",
+      "arquivo": "bin/forge-fechar",
+      "de": "bin/forge-copia clone <pasta> --origem \\\"\\$(git remote get-url origin)\\\" --d2 --base origin/develop)",
+      "para": "bin/forge-copia clone <pasta> --base origin/develop)",
+      "testes": ["tests.test_fechar_ci_topo.CopiaCerta.test_copia_principal_na_branch_para_antes_do_passo_1"]
+    }
+  ]
+}

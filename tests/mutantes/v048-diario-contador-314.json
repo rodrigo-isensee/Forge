@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-diario-contador-314",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "D1",
+      "guarda": "o os.posix_spawn chamado pela biblioteca padrão não conta de novo o filho do subprocess",
+      "arquivo": "tests/apoio_volta_unica.py",
+      "de": "if evento == \"os.posix_spawn\" and sys._getframe(1).f_code.co_filename.startswith(_biblioteca):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hooks_volta_corpus.ContadorDeTrabalhoDoCorpus.test_posix_spawn_do_subprocess_conta_um_subprocesso_e_o_direto_segue_contado"
+      ]
+    },
+    {
+      "id": "D2",
+      "guarda": "o os.posix_spawn chamado direto pelo código medido segue contado",
+      "arquivo": "tests/apoio_volta_unica.py",
+      "de": "if evento == \"os.posix_spawn\" and sys._getframe(1).f_code.co_filename.startswith(_biblioteca):",
+      "para": "if evento == \"os.posix_spawn\":",
+      "testes": [
+        "tests.test_hooks_volta_corpus.ContadorDeTrabalhoDoCorpus.test_posix_spawn_do_subprocess_conta_um_subprocesso_e_o_direto_segue_contado"
+      ]
+    }
+  ]
+}

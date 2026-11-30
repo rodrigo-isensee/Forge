@@ -194,5 +194,28 @@ class PapelAposReinicio(unittest.TestCase):
         self.assertEqual(set(lembrados.values()), {"forge:jarvis"})
 
 
+class DependeDoDonoPalavra(unittest.TestCase):
+    """VIGIA-DEPENDE-DONO-PALAVRA (v048 E14.592): a marca da Obs. é palavra inteira e não vale negada, como em
+    `_varredura` (o defeito A2 da segurança no PR 1024); o cartão sem marca válida conta como livre."""
+
+    def depende(self, obs):
+        return vigia.depende_do_dono(["X-1", "cartão", obs], None)
+
+    def test_pedaco_de_palavra_nao_e_marca(self):
+        for obs in ("resultado esperado no CI", "independe de Y", "desbloqueado ontem", "depois dos testes"):
+            with self.subTest(obs=obs):
+                self.assertFalse(self.depende(obs))
+
+    def test_marca_negada_nao_conta(self):
+        for obs in ("não depende de ninguém", "nao espera", "nunca bloqueado", "não-bloqueado", "não mais espera"):
+            with self.subTest(obs=obs):
+                self.assertFalse(self.depende(obs))
+
+    def test_marca_inteira_conta_mesmo_depois_de_uma_negada(self):
+        for obs in ("Espera a release", "BLOQUEADO por X", "depende de Y", "não espera; bloqueado por X"):
+            with self.subTest(obs=obs):
+                self.assertTrue(self.depende(obs))
+
+
 if __name__ == "__main__":
     unittest.main()
