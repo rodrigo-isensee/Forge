@@ -249,8 +249,13 @@ if _pasta:
 # 6099786 -> 5943555 (-156231 no teto; medido na máquina do autor sobre a develop em f5c014d9, que dá 6099771: -156216
 # passos, -2,56%; total sobre 5897219: +29307 - 156231 = -126924 passos, -2,152%). Corte, sem decisão do dono; prova em
 # tests/provas/v0479-corpus-custo.md, "CUSTO-HOOK-REDUZIR".
+# ENTREGA-VOLTA-PARECER-SUPERADO (v048 E14.1029, PR 1099 volta 3, o reprovado escondido conferido pelo `pr` no hook
+# `parecer`, com as duas reduções: o grep das 4 pastas de uma vez e a parada quando nada cita o veredito): subprocessos
+# 4631 -> 6047 (+1416), interpretador 5943555 -> 6718820 (+775265, 13,04%; medido sobre a develop em e71f97ba, que dá 4607 e
+# 5939131; total sobre 5897219: -126924 + 775265 = +648341 passos, 10,99%). DECISÃO DO DONO de 01/12 às 17:26, acima de
+# 0,5%; prova em tests/provas/v0479-corpus-custo.md, "ENTREGA-VOLTA-PARECER-SUPERADO".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 5943555}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6718820}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

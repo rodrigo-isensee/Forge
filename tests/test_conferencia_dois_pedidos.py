@@ -907,6 +907,41 @@ class ReprovadoEscondido(ComRegistro, PareceresDaBranch):
                                else git(raiz, *a, **k)):
             self.assertEqual(self.escondidos(), [("docs/devops", "git")])
 
+    # Custo (decisão do dono de 01/12, PR 1099 volta 3): sem versão que cite o veredito e a branch, nada mais se lê.
+    def chamadas_do_git(self, funcao):
+        git, chamadas = fc.git, []
+
+        def registra(raiz, *a, **k):
+            chamadas.append(a[0])
+            return git(raiz, *a, **k)
+        with mock.patch.object(fc, "git", registra), mock.patch.object(fc, "RAIZES_DE_BRIEF", ()):
+            return funcao(), chamadas
+
+    def aprovado_sem_reprovado(self):
+        self.devops_chamado(parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+
+    def test_escondidos_sem_versao_que_cite_para_no_grep(self):
+        self.aprovado_sem_reprovado()
+        registros = fc.autorias(self.proj)
+        self.assertEqual(self.chamadas_do_git(lambda: self.escondidos(registros=registros)), ([], ["rev-list", "grep"]))
+
+    def test_pr_sem_versao_que_cite_le_as_4_pastas_num_grep_so(self):
+        self.aprovado_sem_reprovado()
+        registros = fc.autorias(self.proj)
+        with mock.patch.object(fc, "etapas_dos_briefs_da_branch", side_effect=AssertionError("leu os briefs")):
+            self.assertEqual(self.chamadas_do_git(lambda: fc.reprovados_escondidos_do_pr(
+                self.proj, "exemplo", "HEAD", "develop", "melhoria/x", registros)), ([], ["merge-base", "rev-list", "grep"]))
+
+    def test_merge_base_que_falha_sem_reprovado_conta_como_escondido(self):
+        """O merge-base que falha (com a saída certa: só a guarda do código reprova) não chega ao grep que pararia cedo."""
+        self.aprovado_sem_reprovado()
+        git = fc.git
+        falho = lambda raiz, *a, **k: (128, git(raiz, *a, **k)[1]) if a[:1] == ("merge-base",) and "--is-ancestor" not in a \
+            else git(raiz, *a, **k)  # noqa: E731
+        with mock.patch.object(fc, "git", falho):
+            self.assertTrue(any("escondido (git)" in linha for linha in self.pr()), self.pr())
+
 
 class ReprovadoNaBase(ComRegistro, PareceresDaBranch):
     """C9 e C5 (variante do `checkout`): a versão do parecer da branch que já está na árvore do Base-sha (a branch retomada depois de

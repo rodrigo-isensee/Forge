@@ -2288,6 +2288,8 @@ def reprovados_escondidos_do_pr(raiz, pedido, ref, base, branch, registros):
     """PR 1099, volta 3 (C5 a C9): o reprovado de todo tipo, exigido ou não, que o laço do `pr` não vê (apagado, fora do nome que o
     `documentos` lê, sob um parecer que não o supera, ou de outro pedido da branch), desde o merge-base com a base do PR."""
     cod, de = git(raiz, "merge-base", base, ref)
+    if not cod and versoes_que_citam(raiz, de, ref, branch, *(f"{PASTA_E_REGRA[t][0]}/" for t in ORDEM_DOS_PARECERES))[0] == 1:
+        return []  # custo (decisão do dono, 01/12): as 4 pastas num grep só; sem versão que cite, nem os briefs se leem
     aceitos = {pedido, branch_da_convencao(raiz, branch), *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
     return [f"{caminho_impresso(rel)}: parecer reprovado de {PAPEL_DO_PARECER[tipo]} escondido ({sha[:7]}): apagado, fora do nome que o "
             f"pr lê ou sob um parecer que não o supera ({PASTA_E_REGRA[tipo][1]})" for tipo in ORDEM_DOS_PARECERES
@@ -3531,6 +3533,15 @@ def supera_o_reprovado(raiz, registros, head, nome, novo, tipo, reprovado):
     return not (cod_log or antes)
 
 
+def versoes_que_citam(raiz, base_sha, head, branch, *pastas):
+    """(código do `git grep`, saída): as versões `<commit>:<caminho>` das `pastas` (na árvore do `base_sha` ou de um commit de
+    `base_sha..head` que toca uma delas) que citam o veredito `reprovado` e a `branch`, do commit mais novo ao `base_sha`. O código 1
+    é "nenhuma"; o `rev-list` que falha dá 2 (falha fechada)."""
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", *pastas)
+    return (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
+                                   "--", *pastas)
+
+
 def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros, vistos=None):
     """PR 1099, volta 3 (segurança, caminhos C1 a C9): [(caminho, sha)] das versões de parecer reprovado da pasta do portão do `tipo`
     (na árvore do `base_sha` ou de um commit de `base_sha..head` que toca a pasta; subpastas e todos os nomes), com `branch:` igual e
@@ -3539,9 +3550,9 @@ def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros
     revisor que reescreve o próprio reprovado, com o mesmo `commit:`, não o esconde). Sem `registros` (o CI), a autoria não se confere
     (caminho C10, decisão do dono). O git que falha conta como escondido (falha fechada)."""
     pasta = PASTA_E_REGRA[tipo][0]
-    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", f"{pasta}/")
-    cod_grep, citam = (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(),
-                                                base_sha, "--", f"{pasta}/")  # só quem cita o veredito e a branch, do mais novo ao Base-sha
+    cod_grep, citam = versoes_que_citam(raiz, base_sha, head, branch, f"{pasta}/")
+    if cod_grep == 1:
+        return []  # custo (decisão do dono, 01/12): nenhuma versão cita o veredito e a branch, nada a ler
     versoes = citam.splitlines()
     cod_blob, blobs = git(raiz, "rev-parse", *versoes)  # sem versão, o rev-parse sem argumento sai 0 e vazio
     if cod_grep > 1 or cod_blob:
