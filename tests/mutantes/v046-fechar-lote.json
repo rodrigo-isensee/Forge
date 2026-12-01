@@ -26,7 +26,7 @@
       "id": "C3",
       "guarda": "cartão já em Pronto não grava de novo",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$de\" = Pronto ]; then",
+      "de": "if [ \"$de\" = Pronto ] || [ \"$de\" = \"$para_cartao\" ]; then",
       "para": "if false; then",
       "testes": [
         "tests.test_fechar_move_cartao.Teste.test_cartao_ja_em_pronto_nao_grava_de_novo"
