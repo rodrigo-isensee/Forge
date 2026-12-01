@@ -1,0 +1,25 @@
+{
+  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854, review A1, sonda S2): o texto em inglês foi de um turno anterior, que já voltou; o aviso de agente abre turno novo e a fala certa em português passa.",
+  "arquivos": {
+    "t.jsonl": [
+      "{\"type\": \"user\", \"message\": {\"content\": \"como estamos?\"}}",
+      "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"id\": \"t1\", \"name\": \"Bash\", \"input\": {\"command\": \"bin/forge-contador --quadro\"}}]}}",
+      "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": \"0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\\nbacklog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4\"}]}}",
+      "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"I finished the review and it is ready; you can check the branch now, that was the plan.\"}]}}",
+      "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"0.48.5: 7 de 20 · para fazer: 59\\n\\nTerminei a conferência e não ficou nada pendente; o quadro está em dia.\"}]}}",
+      "{\"type\": \"user\", \"promptSource\": \"system\", \"origin\": {\"kind\": \"task-notification\"}, \"message\": {\"content\": \"<task-notification>\\n<task-id>a0123456789abcdef</task-id>\\n<status>completed</status>\"}}",
+      "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"id\": \"t2\", \"name\": \"Bash\", \"input\": {\"command\": \"bin/forge-contador --quadro\"}}]}}",
+      "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t2\", \"content\": \"0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\\nbacklog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4\"}]}}"
+    ]
+  },
+  "entrada": {
+    "hook_event_name": "Stop",
+    "session_id": "s1",
+    "agent_type": "forge:jarvis",
+    "transcript_path": "{raiz}/t.jsonl",
+    "last_assistant_message": "0.48.5: 7 de 20 · para fazer: 59\n\nTerminei a conferência e não ficou nada pendente; o quadro está em dia."
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

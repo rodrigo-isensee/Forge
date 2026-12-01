@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-recibo-contador-hook",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "sem saída do contador a fala pede a ferramenta",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if esperada is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_sem_o_contador_na_rodada_volta_pedindo_a_ferramenta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "primeira linha diferente da do contador volta",
+      "arquivo": "hooks/recibo.py",
+      "de": "    elif final.strip().split(\"\\n\", 1)[0].strip() != esperada:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_numero_diferente_do_contador_volta_com_a_linha_certa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "idioma do dono fora da lista não mede",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if dono and any(idioma_da_mensagem(fora_de_codigo_e_citacao(t)) not in (None, dono) for t in textos):",
+      "para": "    if any(idioma_da_mensagem(fora_de_codigo_e_citacao(t)) not in (None, dono) for t in textos):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_idioma_do_dono_fora_da_lista_nao_mede"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a fala volta uma vez só",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if hook.campo(\"hook_event_name\") != \"Stop\" or hook.campo(\"stop_hook_active\") is True:",
+      "para": "    if hook.campo(\"hook_event_name\") != \"Stop\":",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_segunda_parada_nao_volta_de_novo"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "só a sessão do Jarvis",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if raiz is None or not sessao_do_jarvis(hook):",
+      "para": "    if raiz is None:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_fora_da_sessao_do_jarvis_cala"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "com motivo a fala volta",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if motivos:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_numero_diferente_do_contador_volta_com_a_linha_certa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "acima do teto as ordens não são cortadas",
+      "arquivo": "hooks/ordens.py",
+      "de": "    return linhas, AVISO_DO_TETO.format(",
+      "para": "    return linhas[:TETO_LINHAS], AVISO_DO_TETO.format(",
+      "testes": [
+        "tests.test_hooks.OrdensEmVigor.test_acima_do_teto_corta_e_avisa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o recibo vale até o agente, mesmo com nota no meio",
+      "arquivo": "hooks/recibo.py",
+      "de": "recibo = recibo or bool(LINHA.match(",
+      "para": "recibo = bool(LINHA.match(",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_recibo_vale_ate_o_agente_mesmo_com_nota_no_meio"
+      ]
+    }
+  ]
+}

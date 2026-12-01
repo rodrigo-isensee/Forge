@@ -1,0 +1,2 @@
+### Corrigido
+- Hook `recibo` no Stop do Jarvis: a fala ao dono volta uma vez quando um agente é acionado sem recibo antes no mesmo turno, quando não abre com a linha `<versão>: N de 20 · para fazer: N` montada da saída do Bash da rodada que chama o `forge-contador --quadro`, ou quando o turno sai fora do idioma do dono (o aviso de agente abre turno novo, e a falha de um turno que já voltou não volta de novo); o hook `ordens` deixa de cortar acima do teto: injeta todas as linhas com o aviso alto logo depois da linha fixa (RECIBO-CONTADOR-PELO-HOOK, E14.854).
