@@ -130,12 +130,16 @@ GAWK_LONGAS = ("assign", "bignum", "characters-as-bytes", "copyright", "debug", 
 SED_ESCREVE = re.compile(r"(?=[wW]\s*(\S+))")  # lookahead: acha também o `w` dentro do nome/arquivo de outro `w` (`s/aw/b/w x`, `;w x`)
 ESCRITA_NO_TEXTO = re.compile(  # só escrita de arquivo: `.replace(` de texto e `list.append(` não contam
     r"\.write\w*\(|writeFile|appendFile|unlink|\bos\.(remove|rename|replace)|shutil\.|rmtree|truncate|symlink|"
-    r"\blink(Sync)?\(|link_to\(|"
+    r"\blink(Sync)?\s*\(|\blink\s+([\"'$]|q[qw]?\W)|link_to\(|"  # A3 da segurança no #1124: `link "a", "b"` sem parêntese
     r"rmSync|rmdir|copyFile|renameSync|cpSync|chmod|WriteStream|\w*open\w*\([^)]*[\"'][wa][bt+]?[\"']|>|"
     r"file_put_contents|\bf(write|puts)\b|File\.(delete|rename)|FileUtils|inplace|system\(|mkfifo|mknod", re.I)
 TODOS_OS_ARGUMENTOS = {"rm", "mv", "tee", "truncate", "shred", "unlink", "rmdir", "touch"}
 ARQUIVO_ESPECIAL = {"mkfifo", "mknod"}  # E7.23: o FIFO ou o nó no .git prende o git e os hooks (`especial_no_git`)
 SO_DESTINO = {"cp", "ln", "link", "install", "rsync"}  # `link`: o link físico, como o `ln`
+# A1 da segurança no #1124: opção de link do cp, `-l`/`-s` (também juntas a outras letras) ou `--link`/`--symbolic-link`
+# por qualquer prefixo que o getopt_long do cp aceita sem ambiguidade (`--l`, `--lin`, `--sy`, `--sym`)
+# (escrita por extenso: montá-la num laço custaria passos em cada chamada do hook, no teto do corpus)
+LINK_DO_CP = re.compile(r"-[^-]*[ls]\w*|--l(i(n(k)?)?)?|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?")
 LEITORES = {"cat", "head", "tail", "less", "more", "bat", "nl", "tac", "source", ".", "grep", "egrep", "rg", "xxd",
             "od", "strings", "base64"}
 # F6: leitor sem execução (sem `source`/`.`, pagers e `xxd`, que executam ou gravam por argumento) e as opções que não executam
@@ -2193,6 +2197,40 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"link com caminho protegido ({motivo}): o link dá outro nome ao arquivo",
                         "copie o conteúdo sem link (cp sem -l nem -s) ou peça ao dono do caminho (R-DECISAO)")
 
+    def rsync_link_dest(self, args, pasta, destino):
+        """A2 da segurança no #1124: a pasta do `--link-dest` dá ao destino links físicos dos arquivos iguais dela; relativa,
+        o rsync a lê a partir do destino. Recusa a que cai no `.git` pela pasta atual ou pelo destino, e a que o hook não
+        resolve (variável, substituição, crase): falha fechada."""
+        valores = [a.split("=", 1)[1] for a in args if a.startswith("--link-dest=")]
+        valores += [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--link-dest"]
+        base = self.resolver(self.expandir(destino, pasta), pasta) if destino else pasta
+        for valor in valores:
+            texto = self.expandir(valor, pasta)
+            pastas = (self.resolver(texto, pasta), self.resolver(texto, base))
+            if "$" in texto or "`" in texto or cita_o_dir_do_git(valor) or any(".git" in p.parts for p in pastas):
+                self.barrar("R-CONFORMIDADE", f"link com caminho protegido (rsync --link-dest no .git ou opaco: {valor}): o "
+                            "link dá outro nome ao arquivo", "copie sem --link-dest ou peça ao dono do caminho (R-DECISAO)")
+
+    def pasta_do_cd(self, pasta, alvo):
+        """A1 do QA no #1124: o `cd` pelo `git rev-parse` (direto ou pela variável da linha) vai ao `.git` de verdade, para o
+        caminho relativo depois dele ser conferido; o `cd` opaco cujo valor cita o diretório do git conta como o `.git`."""
+        texto = self.expandir(alvo, pasta)
+        if "$" in texto and self.fim_do_opaco(texto, pasta) and any(map(cita_o_dir_do_git, self.textos_do_valor(alvo)[1])):
+            return Path(os.path.realpath(self.h.raiz)) / ".git"
+        return self.caminho(pasta, texto)
+
+    def pasta_do_lancador(self, palavras, comando, pasta):
+        """A pasta onde roda o comando atrás de `env -C x`, `env --chdir[=]x` ou `sudo -D x` (A1 do QA no #1124: a mesma
+        troca de pasta do `cd`, pelo `pasta_do_cd`); sem ela, `pasta`. Só as palavras antes do comando contam."""
+        fim = max(len(palavras) - len(comando), 0)  # `env -S` divide o texto: o comando não é o fim das palavras
+        lancador, valor = "", None
+        for a, seguinte in zip(palavras[:fim], palavras[1:fim] + [""]):
+            lancador = Path(a).name if Path(a).name in ("env", "sudo") else lancador
+            if a == "--chdir" or a == {"env": "-C", "sudo": "-D"}.get(lancador):
+                valor = seguinte
+            valor = a.split("=", 1)[1] if a.startswith("--chdir=") else valor
+        return self.pasta_do_cd(pasta, valor) if valor else pasta
+
     def origens_do_rev_parse(self, args, caminhos, pasta, generico):
         """Volta 3 (A1 da E20.29, v046): os índices em `caminhos` das origens de link que vêm de `git rev-parse` (direto ou
         pela variável da linha). Ler do `.git` para fora era livre na develop (a substituição era opaca) e segue livre só da
@@ -2606,12 +2644,16 @@ class Guarda:
             self.ilegivel(" ".join(palavras), pasta)
             return pasta
         ambiente, recusado = dict(self.ambiente), self.lancador_recusado
-        depois = self.leitura_do_segmento(palavras, *leituras_do_lancador[0], pasta, ramos, nivel)
+        # `env -C x ln …` roda em x; a linha segue em `pasta`
+        primeira = leituras_do_lancador[0][0]  # sem lançador, a leitura é a linha e o atalho poupa o custo do corpus
+        pasta_do_env = self.pasta_do_lancador(palavras, primeira, pasta) if palavras[:1] != primeira[:1] else pasta
+        depois = self.leitura_do_segmento(palavras, *leituras_do_lancador[0], pasta_do_env, ramos, nivel)
+        depois = pasta if pasta_do_env is not pasta else depois
         for comando, lancadas in leituras_do_lancador[1:]:
             ambiente_fiel, recusado_fiel = self.ambiente, self.lancador_recusado
             self.ambiente, self.lancador_recusado = dict(ambiente), recusado
             try:
-                self.leitura_do_segmento(palavras, comando, lancadas, pasta, dict(ramos), nivel)
+                self.leitura_do_segmento(palavras, comando, lancadas, pasta_do_env, dict(ramos), nivel)
             finally:  # o ambiente da leitura a mais se descarta; a recusa do lançador (no fim da linha) só soma
                 # volta 3 (A3 da E20.29): menos a variável do `.git` (`L -w X d=$(git rev-parse --git-dir)`), que segue
                 # na linha como no corpo sozinho: falha fechada, a leitura que a define ganha da que não define
@@ -2670,11 +2712,9 @@ class Guarda:
         if parecer.expande(palavras[0]) and parecer.gh_de_merge_ou_api(args):
             self.barrar("R-MAIN", "programa por expansão com pr merge ou api: o hook não sabe se é o gh",
                         "chame `gh` pelo nome, sem expansão")  # GH-MERGE-ADMIN, C-1 e C-3: falha fechado
-        if prog == "pushd":  # como o `cd`: o destino é o primeiro argumento que não é opção
+        if prog == "pushd" or parte and parte[0] == "cd":  # o destino é o primeiro argumento que não é opção (`cd -P x`)
             alvo = next((a for a in args if not a.startswith("-")), None)
-            return self.caminho(pasta, alvo) if alvo else pasta
-        if parte and parte[0] == "cd":
-            return self.caminho(pasta, parte[1]) if parte[1] else Path.home()
+            return self.pasta_do_cd(pasta, alvo) if alvo else pasta  # sem pasta (`cd`, `cd -`), o hook não a sabe
         if parte and parte[0] == "branch" and not por_applet:  # A8: nem busybox nem toybox têm applet git
             raiz = raiz_do_projeto(pasta / parte[1] if parte[1] else pasta)
             if raiz:
@@ -2732,7 +2772,7 @@ class Guarda:
                 self.especial_no_git(a, pasta)
                 self.checar_escrita(a, pasta)
         elif prog in SO_DESTINO:
-            if prog == "ln" or any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):  # S8 (C-3)
+            if prog == "ln" or any(map(LINK_DO_CP.fullmatch, args)):  # S8 (C-3)
                 for a in args:  # o link aponta a prova: a origem também conta, pelo nome literal e pelo resolvido
                     nomes = Path(a).name, self.resolver(self.expandir(a, pasta), pasta).name
                     self.curinga_na_prova(nomes[0], self.pastas_do_curinga(a, pasta))
@@ -2744,8 +2784,10 @@ class Guarda:
             if alvo:
                 self.checar_escrita(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
-            if prog in ("ln", "link") or prog == "cp" and any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):
+            if prog in ("ln", "link") or prog == "cp" and any(map(LINK_DO_CP.fullmatch, args)):
                 self.link_em_protegido(args, pasta)
+            if prog == "rsync":
+                self.rsync_link_dest(args, pasta, alvo)
         elif prog == "dd":
             for a in args:
                 if a.startswith("of="):

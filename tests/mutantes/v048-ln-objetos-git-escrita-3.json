@@ -1,0 +1,103 @@
+{
+  "pedido": "v048-ln-objetos-git-escrita",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest= colado conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for a in args if a.startswith(\"--link-dest=\")]",
+      "para": "for a in args if False]",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest com a pasta na palavra seguinte conta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for i, a in enumerate(args[:-1]) if a == \"--link-dest\"]",
+      "para": "for i, a in enumerate(args[:-1]) if False]",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest relativo se lê também a partir do destino",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.resolver(self.expandir(destino, pasta), pasta) if destino else pasta",
+      "para": "self.resolver(self.expandir(destino, pasta), pasta) if False else pasta",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o lançador env ou sudo dá o sentido da opção de pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "lancador = Path(a).name if Path(a).name in (\"env\", \"sudo\") else lancador",
+      "para": "lancador = Path(a).name if False else lancador",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --chdir= colado troca a pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "valor = a.split(\"=\", 1)[1] if a.startswith(\"--chdir=\") else valor",
+      "para": "valor = a.split(\"=\", 1)[1] if False else valor",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: sem opção de pasta, a pasta segue",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return self.pasta_do_cd(pasta, valor) if valor else pasta",
+      "para": "return self.pasta_do_cd(pasta, valor) if True else pasta",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd e o pushd com pasta vão a ela",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            return self.pasta_do_cd(pasta, alvo) if alvo else pasta  # sem pasta",
+      "para": "            return self.pasta_do_cd(pasta, alvo) if False else pasta  # sem pasta",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o prefixo de opção longa do cp também vale para a prova da suíte (S8)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if prog == \"ln\" or any(map(LINK_DO_CP.fullmatch, args)):  # S8 (C-3)",
+      "para": "if prog == \"ln\":  # S8 (C-3)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_cp_com_prefixo_da_opcao_longa_recusa"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "parte and parte[0] == \"cd\"",
+      "motivo": "a condição do cd juntou-se à do pushd (`prog == \"pushd\" or parte and parte[0] == \"cd\"`), coberta pelo M14"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "parte[1]",
+      "motivo": "o cd lê a pasta pelo primeiro argumento que não é opção (`cd -P x`), no `alvo` coberto pelo M23"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "palavras[:1] != primeira[:1]",
+      "motivo": "atalho de custo do corpus: sem lançador, `pasta_do_lancador` devolve a mesma pasta; o mutante seria equivalente"
+    }
+  ]
+}

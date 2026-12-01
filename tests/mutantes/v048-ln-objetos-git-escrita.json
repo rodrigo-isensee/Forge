@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "LN-OBJETOS-GIT-ESCRITA: os.link e Path.hardlink_to no texto do python -c são escrita",
       "arquivo": "hooks/conformidade.py",
-      "de": "    r\"\\blink(Sync)?\\(|link_to\\(|\"\n",
+      "de": "\\blink(Sync)?\\s*\\(|\\blink\\s+([\\\"'$]|q[qw]?\\W)|link_to\\(|",
       "para": "",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_pelo_python_recusa"
@@ -40,6 +40,46 @@
       "para": "            if prog == \"ln\" or prog == \"cp\" and any(",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_pelo_comando_link_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o prefixo de --link no cp é opção de link",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|--l(i(n(k)?)?)?|",
+      "para": "|--link|",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_cp_com_prefixo_da_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o prefixo de --symbolic-link no cp é opção de link",
+      "arquivo": "hooks/conformidade.py",
+      "de": "|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?\")",
+      "para": "|--symbolic-link\")",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_cp_com_prefixo_da_opcao_longa_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o rsync passa pela regra do --link-dest",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if prog == \"rsync\":\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: link sem parêntese no texto do interpretador é escrita",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\\blink(Sync)?\\s*\\(|\\blink\\s+([\\\"'$]|q[qw]?\\W)|",
+      "para": "\\blink(Sync)?\\(|",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_sem_parentese_no_interpretador_recusa"
       ]
     }
   ]
