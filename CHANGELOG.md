@@ -29,6 +29,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check entrega: o status de commit `bateria (espera parecer)`, pendente por desenho até o parecer, deixa de barrar a conferência da entrega pelo CI do PR (G3-ENTREGA-PELO-CI); o merge segue exigindo todos os checks verdes (v048 E14.827).
 - forge-check: a conferência da entrega pelo CI ignora também o status `catraca (espera rótulo)` (o merge segue exigindo todos), e o `brief gerar --volta` recusa a branch sem `entrega conferida` no pedido (v048 E14.875).
 - teste da trava do pre-push mede o texto da trava com idioma fixo (C.UTF-8), sem cair quando a máquina não tem o LANG do ambiente (v0481 E40.1)
+- Hook `recibo` no Stop do Jarvis: a fala ao dono volta uma vez quando um agente é acionado sem recibo antes no mesmo turno, quando não abre com a linha `<versão>: N de 20 · para fazer: N` montada da saída do Bash da rodada que chama o `forge-contador --quadro`, ou quando o turno sai fora do idioma do dono (o aviso de agente abre turno novo, e a falha de um turno que já voltou não volta de novo); o hook `ordens` deixa de cortar acima do teto: injeta todas as linhas com o aviso alto logo depois da linha fixa (RECIBO-CONTADOR-PELO-HOOK, E14.854).
 
 ## [0.48.4] - 2026-11-30
 ### Adicionado
