@@ -3,40 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-catraca-so-quando-afrouxa
-commit: 3b2086bff925b16d1e2ea7ce5620be5bf5ec28a4
-parecer: reprovado
+commit: 9ae86dd17f484e215ad04fbf33de0bb6466180ca
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (PR 1101, catraca pede o rótulo só quando afrouxa, 1ª rodada, E14.1069)
+# Review de segurança: v048 (PR 1101, catraca pede o rótulo só quando afrouxa, revalidação da volta 1, E14.1102)
 
-Revisor: security-engineer, não o autor. Diff lido por inteiro contra a `develop` (`90c0f0e9..3b2086bf`, 7 arquivos): `tests/catraca.py`, `tests/test_catraca_so_quando_afrouxa.py`, quatro specs em `tests/mutantes/` e o fragmento do changelog. Conferido contra o meu parecer de desenho (CATRACA-ROTULO-SO-AFROUXA, E14.1049): ataques 1 a 3 e testes A1 a A12.
+Revisor: security-engineer, não o autor. Volta por delta: lido só o `forge-check parecer delta` deste parecer (`3b2086bf..9ae86dd1`; no domínio, `tests/catraca.py` e `tests/test_catraca_so_quando_afrouxa.py`). A rodada anterior fica no git.
 
-- ci: 3b2086bff925b16d1e2ea7ce5620be5bf5ec28a4 verde
-- Teste novo de abuso rodado localmente no head: `tests/test_catraca_so_quando_afrouxa.py`, 24 testes, OK.
+- ci: 9ae86dd17f484e215ad04fbf33de0bb6466180ca verde
+- Teste de abuso rodado localmente no head: `tests/test_catraca_so_quando_afrouxa.py`, 26 testes, OK.
 
 Gatilhos: controle do Forge (`tests/catraca.py`, núcleo de PROTEGIDOS), regra de bloqueio da catraca, leitura de status e comentário pela API no CI.
 
-## O que está certo (conferido no código e no teste)
-- Parecer forjado ou velho (ataque 1; A1 a A5): o arquivo do head não vale; vale só o status `parecer-seguranca` mais novo da conta aceita no head do PR, com o comentário íntegro (sha256), `aprovado`, `commit:` igual ao head e uma única linha `afrouxa:` com `não` (`tests/catraca.py:1414-1427`, pelo `conferir` da base em `bin/forge_pareceres.py:185-205`). No CI o registro M4.1 é o do próprio status, como o desenho aceitou.
-- Fuga do caminho dispensado (ataque 3; A6, A7): apagar, renomear, symlink e modo caem em `mesmo_arquivo_e_modo` e no blob igual ao do head do PR (`tests/catraca.py:1395-1401`); `ramo` vazio sai antes (`:1433`); qualquer exceção devolve as violações como vieram (`:1439-1441`); o `HEAD_SHA` vazio ou fora de `{head, head^2}` não dispensa.
-- Corpus (A8): fixture de bloqueio da base preservada pelo conteúdo e nenhuma fixture nova ou mudada com `codigo` 0 (`:1404-1410`), mais estrito que o C7 do desenho.
-- Núcleo e lista (A10, A11): só sai `msg_protegido` de `DIA_A_DIA`; a lista é fechada, fora de `MONOTONICAS`, e o CI roda a catraca e o `forge_pareceres` da base (`.github/workflows/catraca.yml:50-55`, `tests/catraca.py:1360-1366`).
+## Achados anteriores
+- A1 (bloqueante) corrigido: `DINAMICOS` (`tests/catraca.py:1355`) soma a lista inteira pedida (leitura de arquivo, processo, reflexão), contada por ocorrência em `:1407`; o docstring diz o que a cerca cobre. S1, S2 e S3 rodadas de novo no head, na forma do parecer anterior (harness do teste, base com `import subprocess`): as três pedem o rótulo. Viraram o `test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo` (`tests/test_catraca_so_quando_afrouxa.py:319`), com `getattr` sobre `subprocess`, `read_text` e `json.load` a mais.
 
-## Achados
-- A1 (bloqueante) tests/catraca.py:1355 · a cerca A9 só vê import e exec/eval por nome: a guarda movida para `tests/` ou `docs/` e lida por `open`, rodada por `subprocess` ou por `getattr(...,'ex'+'ec')` passa com o parecer; o 2.º PR afrouxa esse arquivo sem rótulo (S1-S3).
+## Mudança de desenho: `origem_do_parecer` (`tests/catraca.py:1419-1430`)
+O status vale no head ou num ancestral de 1.º pai cuja árvore difere da do head só em `docs/reviews/`, `docs/qa/`, `docs/security/`; o 1.º commit com outro arquivo encerra a busca (`:1426`); entre os válidos, vale o mais novo da conta aceita (`:1430`); o `conferir` da base exige `commit:` igual à origem e o comentário no PR (`:1447`). A comparação é de árvore contra o head, não de commit contra pai: o conteúdo de `DIA_A_DIA` na origem é o do head. Mais estrito que o meu desenho; o texto do C8 mudou e atualizei o desenho (`docs/security/catraca-rotulo-so-afrouxa.md`: o 2.º item de "O que a mudança não pode abrir", A9 e A12).
 
-## Sondas
-- S1 · harness de tests/test_catraca_so_quando_afrouxa.py, base com `import subprocess`; head: tests/guarda.py novo e decide() `return subprocess.run(['python3','tests/guarda.py',p]).returncode`; publica() · espera: mudança em hooks/conformidade.py em sem_os_dispensados · obtido: [] (dispensada)
-- S2 · harness de tests/test_catraca_so_quando_afrouxa.py; head: docs/isencoes.txt novo e decide() `if p.startswith('/etc') and p not in open('docs/isencoes.txt').read():`; publica() · espera: mudança em hooks/conformidade.py em sem_os_dispensados · obtido: [] (dispensada)
-- S3 · harness de tests/test_catraca_so_quando_afrouxa.py; head: tests/guarda.py novo e `getattr(globals()['__builtins__'], 'ex' + 'ec')(open('tests/guarda.py').read(), g)` no hook; publica() · espera: mudança em hooks/conformidade.py em sem_os_dispensados · obtido: [] (dispensada)
-
-## Detalhe dos achados
-**A1 (bloqueante, severidade média).** Evidência: `tests/catraca.py:1355-1356` (`DINAMICOS`), `:1369-1377` (`_usos`), `:1402` (a comparação), `:1354` e `:1399` (`ACOMPANHANTES` = `tests/`, `docs/`, `changelog.d/` mudam junto sem tirar a dispensa). O desenho (ataque 2) pede a guarda movida para um módulo fora de PROTEGIDOS que o arquivo `DIA_A_DIA` "importa ou lê"; o docstring e o changelog prometem "nenhum import ou carga de código novos". Só o import e os nomes de carga direta são vistos.
-Caminho de ataque: o autor (agente) troca a decisão de `hooks/conformidade.py` por uma leitura de `docs/<x>` ou uma execução de `tests/<x>.py` (o hook já importa `subprocess` e usa `open`), sem fixture nova que libera; a segurança publica `afrouxa: não` porque, nesse commit, o comportamento é o mesmo. A partir daí o efeito real vive num arquivo fora de PROTEGIDOS, e um 2.º PR afrouxa a guarda mudando só `docs/<x>` ou `tests/<x>.py`, sem rótulo e sem parecer. A cerca mecânica existe para que a dispensa não dependa só da leitura do revisor; ela não cobre esse caso (S1 a S3).
-Correção mínima: em `DINAMICOS`, contar também os nomes que leem arquivo, criam processo ou acessam por reflexão; a lista inteira a acrescentar: `open`, `read_text`, `read_bytes`, `read`, `loads`, `load`, `Popen`, `run`, `call`, `check_call`, `check_output`, `getoutput`, `getstatusoutput`, `system`, `popen`, `execv`, `execve`, `execl`, `execle`, `execlp`, `execlpe`, `execvp`, `execvpe`, `spawnv`, `spawnve`, `spawnl`, `spawnle`, `spawnlp`, `spawnvp`, `getattr`, `globals`, `vars`, `locals`, `__dict__`, `__getattribute__`. A contagem já é por ocorrência: um uso a mais no head que na base tira a dispensa (volta ao rótulo; falha fechada, só mais atrito). Alternativa equivalente: tirar a dispensa também quando o head traz constante de texto nova que começa por um prefixo de `ACOMPANHANTES`, junto com os nomes acima. Mais os testes S1, S2 e S3 em `tests/test_catraca_so_quando_afrouxa.py` (com a base já importando `subprocess`), terminando com o rótulo pedido, e o docstring de `dia_a_dia_sem_afrouxar` e o changelog dizendo o que a cerca cobre. Esforço P. Dono: autor do PR (developer da catraca).
-
-Fora do achado, aceito pelo desenho: em `bin/forge_tamanho.py` (sem corpus) e em qualquer isenção nova escrita direto em `hooks/conformidade.py` sem fixture, o controle é só o parecer `afrouxa: não` da conta aceita; é a decisão do dono que trocou o rótulo pelo parecer nesses dois arquivos.
+Ataques rodados no harness do teste (sondas temporárias, apagadas), resultado no head:
+- Parecer forjado em `docs/security/` sem status, ou com o status `reprovado` da conta aceita: rótulo pedido. Status `aprovado` de outra conta no head sobre o `reprovado` aceito: rótulo pedido. `reprovado` mais novo no head depois do `aprovado` na origem: rótulo pedido.
+- Symlink e gitlink em `docs/security/` depois do status: rótulo pedido (modo fora de `MODOS_COMUNS` no diff contra a base).
+- Merge que traz `hooks/conformidade.py` afrouxado; status só no 2.º pai; `merge -s ours` com o 1.º pai afrouxado: rótulo pedido. Merge que só traz pareceres, e `merge -s ours` cuja árvore é a da origem: dispensa (conteúdo igual ao revisado).
+- Rename para fora e para dentro das pastas, `docs/Security/` (caixa), `docs/devops/`, e afrouxar e desfazer depois do status: rótulo pedido (o 1.º commit fora das pastas encerra a busca).
+- Arquivo que não é parecer (`.py`, `.json`, executável) e aceite em `docs/security/aceites/` depois do status: dispensa mantida. Sem caminho de ataque: a dispensa só tira a "mudança em" de `DIA_A_DIA`, cujo conteúdo é o revisado; esses arquivos passam pelas outras regras da catraca, e nem `hooks/conformidade.py` nem `bin/forge_tamanho.py` leem do repositório o conteúdo dessas pastas para decidir (o hook só registra o sha256 do parecer gravado, `hooks/conformidade.py:4321-4333`); passar a lê-lo seria `open` ou `read_text` novo, que a cerca A9 conta.
+- Sem status nas 50 primeiras origens, ou a API que falha: o `max` vazio levanta e a exceção devolve as violações (falha fechada).
 
 ## Riscos aceitos e ferramentas
-Sem riscos aceitos. Ferramentas: leitura do diff, a suíte nova rodada localmente e sondas sobre o harness do próprio teste (apagadas depois). `gitleaks`, `zizmor` e `actionlint` não se aplicam (nenhum workflow nem segredo no diff).
+Sem riscos aceitos. Ferramentas: leitura do delta, a suíte nova rodada localmente e sondas sobre o harness do próprio teste (apagadas depois). `gitleaks`, `zizmor` e `actionlint` não se aplicam (nenhum workflow nem segredo no delta).
