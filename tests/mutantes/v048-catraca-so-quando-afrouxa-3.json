@@ -50,7 +50,7 @@
       "de": "    if not ok:\n        return viol",
       "para": "    if False:\n        return viol",
       "testes": [
-        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a1_parecer_so_no_arquivo_do_head_nao_vale"
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a5_reprovado_ou_riscos_aceitos_nao_vale"
       ]
     },
     {
