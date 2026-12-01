@@ -1,0 +1,88 @@
+{
+  "pedido": "v048-decisao-busca-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "decisão sem hora não bloqueia (não há como citá-la)",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if d[0][1] and ref in d[3]), None)",
+      "para": "if ref in d[3]), None)",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_decisao_sem_hora_nao_bloqueia"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "outro pedido avisa só com o mesmo tipo",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if d[2] == tipo and d[3] & novas]",
+      "para": "if d[3] & novas]",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_outro_pedido_so_avisa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "pergunta aberta avisa só com o mesmo tipo",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if _tipo(c) == tipo and refs(c, cartoes) & novas]",
+      "para": "if refs(c, cartoes) & novas]",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_pergunta_aberta_repetida_so_avisa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "termos só contam sem ref comum",
+      "arquivo": "bin/forge_dono.py",
+      "de": "for i, c, _, r in decisoes if not r & novas]",
+      "para": "for i, c, _, r in decisoes if True]",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_ref_comum_com_tipo_diferente_passa_calado"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "quadro por link simbólico não é lido",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if not quadro.is_symlink() and quadro.is_file():\n            cartoes",
+      "para": "if quadro.is_file():\n            cartoes",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_cartao_fora_do_quadro_e_id_de_regra_nao_sao_ref"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "outro pedido por link simbólico não é lido",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if outro != arq and not outro.is_symlink():",
+      "para": "if outro != arq:",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_outro_pedido_so_avisa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a decisão lê o tipo da pergunta que ela fecha",
+      "arquivo": "bin/forge_dono.py",
+      "de": "            if fechada := _respondida(abertas, instante, corpo, instantes):",
+      "para": "            if fechada := None:",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia",
+        "tests.test_forge_dono.PerguntasAbertas.test_respondida_sai_e_decisao_anterior_nao_responde"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o tipo vem do `tipo=` gravado",
+      "arquivo": "bin/forge_dono.py",
+      "de": "    return achado and achado.group(1)",
+      "para": "    return None",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia"
+      ]
+    }
+  ],
+  "isentas": []
+}
