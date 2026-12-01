@@ -6,8 +6,8 @@
       "id": "M25",
       "guarda": "só registro user abre turno",
       "arquivo": "hooks/recibo.py",
-      "de": "    mensagem = registro.get(\"message\") if registro.get(\"type\") == \"user\" else None",
-      "para": "    mensagem = registro.get(\"message\")",
+      "de": "if registro.get(\"type\") == \"user\" else",
+      "para": "if True else",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_agente_sem_recibo_antes_volta"
       ]
