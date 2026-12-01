@@ -268,13 +268,15 @@
       "Na abertura de cada pedido, confira com o time se ele cabe num lote",
       "não contradiz o teste de bloqueante",
       "sem passar pelo teste de bloqueante",
-      "Ordem ampla não confirma:\\*\\* diante de"
+      "Ordem ampla não confirma:\\*\\* diante de",
+      "As três revisões \\(review, QA, segurança\\) começam aí, lendo desenho e critérios antes do código; vale o parecer do head final"
     ],
     "skills/briefs-e-conferencia/SKILL.md": [
       "ao autor da branch, retomado por `SendMessage` até o merge \\(H2; comando e detalhe em `autor-ate-o-merge\\.md` nesta skill\\)",
       "forge-check brief selar --arquivo <brief> --pedido <p>",
       "forge-check brief gerar",
-      "Nunca escreva essa linha à mão"
+      "Nunca escreva essa linha à mão",
+      "a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo"
     ],
     "skills/trabalho-em-paralelo/SKILL.md": [
       "bin/forge-check sobreposicao",
@@ -574,7 +576,8 @@
       "sem ler o código",
       "testes dos casos de abuso do modelo de ameaças",
       "forge-mutante",
-      "quem escreve o teste-oráculo `tests/test_oraculo_<pedido>\\.py` na 1ª rodada, antes da construção, é você"
+      "quem escreve o teste-oráculo `tests/test_oraculo_<pedido>\\.py` na 1ª rodada, antes da construção, é você",
+      "a 1\\.ª rodada testa o diff da entrega e roda os testes de regra que ele alcança"
     ],
     "skills/qa-testing/SKILL.md": [
       "forge-testes --vermelho",
@@ -969,7 +972,8 @@
     },
     "agents/qa-engineer.md": {
       "suíte inteira roda só no CI": {"regra": "R-QA", "porque": "sem o texto, review, segurança e QA voltam a rodar a suíte inteira na máquina e a fila local cresce sem ganho; ela roda uma vez no CI do PR"},
-      "quem escreve o teste-oráculo `tests/test_oraculo_<pedido>\\.py` na 1ª rodada, antes da construção, é você": {"regra": "R-QA", "porque": "sem o texto, o pedido de guarda sem gatilho de segurança fica sem quem escreva o oráculo antes da construção (EXT-1)"}
+      "quem escreve o teste-oráculo `tests/test_oraculo_<pedido>\\.py` na 1ª rodada, antes da construção, é você": {"regra": "R-QA", "porque": "sem o texto, o pedido de guarda sem gatilho de segurança fica sem quem escreva o oráculo antes da construção (EXT-1)"},
+      "a 1\\.ª rodada testa o diff da entrega e roda os testes de regra que ele alcança": {"regra": "R-QA", "porque": "sem o texto, o QA volta a percorrer a entrega inteira a cada rodada e a entrega pequena dobra de tempo (ordem do dono de 30/11)"}
     },
     "skills/cyber-security/SKILL.md": {
       "suíte inteira roda só no CI": {"regra": "R-QA", "porque": "sem o texto, review, segurança e QA voltam a rodar a suíte inteira na máquina e a fila local cresce sem ganho; ela roda uma vez no CI do PR"}

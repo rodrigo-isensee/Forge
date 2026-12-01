@@ -1,0 +1,24 @@
+{
+  "descricao": "v048 S1 (segurança 0754852): a security-engineer não edita o brief; entrega os ataques e o Jarvis os põe antes do selo.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Edit",
+    "tool_input": {
+      "file_path": "{tmp}/home/.forge-contrib/docs/briefs/p1-tech-lead-1.md",
+      "old_string": "x",
+      "new_string": "y"
+    },
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9",
+    "agent_type": "forge:security-engineer"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "é do jarvis"
+  },
+  "env": {
+    "HOME": "{tmp}/home"
+  }
+}
