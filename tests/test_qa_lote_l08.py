@@ -303,7 +303,7 @@ class QaA9Promocao(Promover):
 
     def test_promocao_real_passa_sem_pedido_de_release_e_sem_conferida(self):
         self.pronta()
-        self.assertFalse((self.tmp / ".forge-contrib").exists())  # HOME sem pedido algum
+        self.assertFalse((self.tmp / ".forge-contrib" / "docs" / "pedidos").exists())  # HOME sem pedido algum (só a retro dos erros)
         for args in (("--dry-run",), ()):
             with self.subTest(args):
                 r = self.roda(*args)
