@@ -14,7 +14,7 @@
       "id": "M2",
       "guarda": "E14.1151: dispara pelo fim do run, não junto com o PR",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "  workflow_run:\n    workflows: [CI, Catraca]\n    types: [completed]",
+      "de": "  workflow_run:  # zizmor: ignore[dangerous-triggers] job so le a API, filtro de origem e de evento (ver acima)\n    workflows: [CI, Catraca]\n    types: [completed]",
       "para": "  pull_request:\n    types: [opened, synchronize]",
       "testes": ["tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_workflow_run_de_ci_ou_catraca_de_pr_do_proprio_repositorio_e_de_gente"]
     },

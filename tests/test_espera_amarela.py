@@ -162,7 +162,7 @@ class FixacaoDoWorkflowDeEspera(unittest.TestCase):
         self.assertIn("    if: github.event.workflow_run.event == 'pull_request' && "
                       "github.event.workflow_run.head_repository.full_name == github.repository && "
                       "github.actor != 'dependabot[bot]'\n", self.yml)
-        self.assertRegex(self.yml, r"(?m)^on:\n  workflow_run:\n    workflows: \[CI, Catraca\]\n    types: \[completed\]\n")
+        self.assertRegex(self.yml, r"(?m)^on:\n  workflow_run:  # zizmor: ignore\[dangerous-triggers\] [^\n]*\n    workflows: \[CI, Catraca\]\n    types: \[completed\]\n")
         self.assertNotRegex(self.yml, r"(?m)^\s+pull_request:")  # sem disparo junto com o PR: o job só nasce com o run concluído
 
     def test_7b_o_grupo_de_concorrencia_e_por_head_e_fluxo_e_nao_cancela(self):
@@ -170,6 +170,14 @@ class FixacaoDoWorkflowDeEspera(unittest.TestCase):
         self.assertIsNotNone(grupo)
         self.assertIn("github.event.workflow_run.head_sha", grupo.group(1))
         self.assertIn("github.event.workflow_run.name", grupo.group(1))
+
+    def test_7c_o_gatilho_endurecido_traz_a_supressao_do_zizmor_so_nessa_linha_e_com_justificativa(self):
+        """O zizmor reprova workflow_run (dangerous-triggers); a supressão é por linha, só no gatilho, e o job não tem checkout."""
+        supressoes = re.findall(r"(?m)^.*zizmor: ignore.*$", ESPERA)
+        self.assertEqual(len(supressoes), 1, supressoes)
+        self.assertRegex(supressoes[0], r"^  workflow_run:  # zizmor: ignore\[dangerous-triggers\] \S+")
+        self.assertNotRegex(self.yml, r"(?m)^\s+(-\s+)?uses:")
+        self.assertIn("actions: read", self.yml)
 
     def test_8_sem_continue_on_error_e_com_timeout(self):
         self.assertNotIn("continue-on-error", self.yml)

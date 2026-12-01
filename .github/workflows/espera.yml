@@ -13,8 +13,11 @@ name: Espera
 # segue ausente e barrando (nenhum veredito muda). Sem checkout, so PR do proprio repositorio (repositorio publico, sem custo, R-CUSTO).
 # Nao e check exigido, nao entra em agregador e nunca grava o contexto exato `bateria` nem `catraca`: o check exigido segue ausente e
 # barrando.
+# zizmor dangerous-triggers: o workflow_run e o unico jeito de disparar pelo fim do run sem prender maquina. Endurecido: sem checkout nem
+# codigo do PR; o job so le a API (actions: read) e grava um status; o `if` exige event == pull_request e repositorio de origem igual ao
+# deste; nenhum dado do evento entra em `run:` sem passar por `env:`. A supressao abaixo e por linha, so deste gatilho.
 on:
-  workflow_run:
+  workflow_run:  # zizmor: ignore[dangerous-triggers] job so le a API, filtro de origem e de evento (ver acima)
     workflows: [CI, Catraca]
     types: [completed]
 
