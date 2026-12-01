@@ -5,6 +5,7 @@ Só repositórios temporários: nenhum teste lê ou apaga o `.git` real."""
 import importlib.machinery
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
-from test_forge import ambiente_limpo  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / "hooks" / "conformidade.py"
@@ -32,10 +33,17 @@ def carregar_doutor():
 
 
 class Repositorio(unittest.TestCase):
+    def ambiente_limpo(self):
+        """Sem GIT_*, FORGE_* nem a raiz da sessão que roda os testes; git sem config global nem de sistema."""
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_")) and k != "CLAUDE_PROJECT_DIR"}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, FORGE_MAQUINA=tempfile.mkdtemp(prefix="forge-maquina-"))
+        self.addCleanup(shutil.rmtree, env["FORGE_MAQUINA"], ignore_errors=True)
+        return sem_manutencao(env)
+
     def setUp(self):
         self.raiz = Path(tempfile.mkdtemp(prefix="forge-objetos-vazios-"))
         self.addCleanup(shutil.rmtree, self.raiz, ignore_errors=True)
-        subprocess.run(["git", "-C", str(self.raiz), "init", "-q", "-b", "develop"], env=ambiente_limpo(), check=True,
+        subprocess.run(["git", "-C", str(self.raiz), "init", "-q", "-b", "develop"], env=self.ambiente_limpo(), check=True,
                        capture_output=True)
         (self.raiz / ".forge").mkdir()
         (self.raiz / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
@@ -52,7 +60,7 @@ class AgenteBarrado(Repositorio):
         entrada = {"tool_name": "Bash", "tool_input": {"command": comando}, "agent_type": papel,
                    "hook_event_name": "PreToolUse", "tool_use_id": "toolu_9"}
         return subprocess.run([sys.executable, "-I", "-c", LANCADOR, str(HOOK.parent), str(HOOK)], input=json.dumps(entrada),
-                              cwd=self.raiz, env=ambiente_limpo(), capture_output=True, text=True, timeout=120)
+                              cwd=self.raiz, env=self.ambiente_limpo(), capture_output=True, text=True, timeout=120)
 
     def test_apagar_objeto_vazio_segue_barrado_e_aponta_o_doutor(self):
         for comando in ("find .git/objects -type f -empty -delete", f"rm .git/objects/{NOME[:2]}/{NOME[2:]}"):
