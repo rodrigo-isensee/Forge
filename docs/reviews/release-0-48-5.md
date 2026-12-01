@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
+commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
@@ -13,9 +13,9 @@ data: 2026-12-01
 Esta é a primeira rodada, no head 0eca60a5 do PR #1091. Trabalhei numa cópia de revisão própria (`~/.forge-contrib/wt/v048-marca-0485-tech-lead-3`). O código da marca vai até 0b152119, que é o `Revisar-sha` do brief. De 0b152119 a 0eca60a5 só entram os três pareceres da marca no pedido v048 (`docs/reviews/`, `docs/qa/` e `docs/security/v048-marca-0485.md`). Revisei a marca, que é o diff `origin/develop...0b152119` com merge-base 89723c6b, e a leva `origin/main..0eca60a5`: 21 PRs desde a marca da 0.48.4 e a própria marca. A leva soma 178 arquivos, com 7.294 inserções e 452 remoções.
 
 ## CI
-- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
+- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
 
-Os runs CI 46585578169 e Catraca 46587559465 rodaram com headSha 0eca60a5 e deram `success`. Passaram a suíte 1/5 a 5/5, a bateria (passos, verificações longas, python 3.14, pareceres), a instalação de ponta a ponta (python 3.14), o teto de pulados, a árvore já provada na develop e a catraca (conferência). O único check pendente é `espera em andamento (Catraca)`, o job que vigia a catraca, que não testa nada. Não rerrodei a suíte.
+Na revalidação (E2.9), os runs CI 46594907465 e Catraca 46596562148 rodaram com headSha 8a78d8d0 e deram `success`, incluindo a suíte 1/5 a 5/5 e a instalação de ponta a ponta. O único check pendente é `bateria (espera parecer)`, que espera os pareceres. Na 1.ª rodada, os runs CI 46585578169 e Catraca 46587559465 rodaram com headSha 0eca60a5 e deram `success`. Passaram a suíte 1/5 a 5/5, a bateria (passos, verificações longas, python 3.14, pareceres), a instalação de ponta a ponta (python 3.14), o teto de pulados, a árvore já provada na develop e a catraca (conferência). O único check pendente é `espera em andamento (Catraca)`, o job que vigia a catraca, que não testa nada. Não rerrodei a suíte.
 
 ## Marca
 - **Versão:** `.claude-plugin/plugin.json` e `dev/.claude-plugin/plugin.json` passam de 0.48.4 para 0.48.5, uma subida de patch da série de releases. A main está em 0.48.4. O CHANGELOG abre `## [0.48.5] - 2026-12-01` sobre `## [0.48.4]`, e o diff do CHANGELOG contra a main não remove linha nenhuma.
@@ -46,10 +46,12 @@ Cruzei `gh pr list --label afrouxa-regra` com os 21 merges da leva. São exatame
 
 A marca #1091 não afrouxa nada.
 
+## Revalidação pelo delta (E2.9)
+Li só `forge-check parecer delta docs/reviews/release-0-48-5.md`, no intervalo 0b152119..8a78d8d0 e sem o que veio da develop. No domínio do parecer, só o `CHANGELOG.md` muda. A seção 0.48.5 ganha 4 linhas, uma para cada fragmento de #1087, #1088, #1089 e #1090, e não perde nenhuma. Os quatro PRs foram revisados um a um e estão `MERGED` na develop, sem o rótulo `afrouxa-regra`. Contra 0b152119, `docs/regras/` não muda e `tests/config.json` só ganha 4 invariantes, sem tirar nenhum. A seção 0.48.5 passa a ter 26 entradas. `changelog.d/` fica só com o `README.md`, e `bin/forge-changelog conferir-release` dá `ok`. O A1 da 1.ª rodada está resolvido: os três PRs agora entram na 0.48.5. A tabela de regras afrouxadas não muda e continua com 8 PRs.
+
 ## Achados
-- A1 (recomendado) CHANGELOG.md:7 · Os PRs #1088, #1087 e #1090 entraram na develop depois do head e ficam fora da 0.48.5, ao contrário do que o "Riscos" do #1091 promete (anexar). Nenhum tem afrouxa-regra. Promova à homolog o commit da marca e registre no PR da main que eles vão à 0.48.6.
 - A2 (recomendado) .claude/CLAUDE.md:15 · Dos 8 PRs com o rótulo afrouxa-regra, 6 (#1060, #1063, #1070, #1071, #1072, #1076) não trazem o destaque no título que o CLAUDE.md pede. É a mesma classe do A2 da release-0.48.4. Leve ao PR da main a tabela acima, com a coluna Título.
 - A3 (recomendado) docs/regras/R-DECISAO.md:14 · O #1084 (Dono acima do projeto) e o #1074 (R-REVIEW:14, aprovado segue sozinho) mudam o texto de regras com ID sem o rótulo afrouxa-regra. Os invariantes só crescem e a segurança aprovou. Cite os dois no PR da main, fora da tabela.
 
 ## Parecer
-Aprovado. As duas versões batem, e os 21 fragmentos foram juntados ao CHANGELOG (22 entradas) sem perda e apagados. A leva contra a main tem os 21 itens esperados, cada um com os três pareceres aprovados. A lista de regras afrouxadas confere com os rótulos aplicados pelo dono. O CI do head 0eca60a5 está verde, com a instalação de ponta a ponta incluída. Os três achados são recomendados e não bloqueiam a promoção (`R-REVIEW`).
+Aprovado. As duas versões batem, e os 21 fragmentos foram juntados ao CHANGELOG (22 entradas) sem perda e apagados. A leva contra a main tem os 21 itens esperados, cada um com os três pareceres aprovados. A lista de regras afrouxadas confere com os rótulos aplicados pelo dono. O CI do head 0eca60a5 está verde, com a instalação de ponta a ponta incluída. Na revalidação, a 0.48.5 recebe os quatro PRs que estavam na develop (26 entradas), sem nenhuma regra afrouxada nova, e o CI de 8a78d8d0 está verde. Os dois achados restantes são recomendados e não bloqueiam a promoção (`R-REVIEW`).
