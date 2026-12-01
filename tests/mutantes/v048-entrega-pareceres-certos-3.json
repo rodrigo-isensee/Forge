@@ -16,19 +16,20 @@
       "id": "EPC-M18",
       "guarda": "volta 1 (segurança A1): o git que falha no histórico do parecer conta como reprovado (falha fechada)",
       "arquivo": "bin/forge-check",
-      "de": "    if cod:\n        return True\n    for sha in shas.split():\n        cod, texto = git(raiz, \"show\", f\"{sha}:{nome}\")",
-      "para": "    if False:\n        return True\n    for sha in shas.split():\n        cod, texto = git(raiz, \"show\", f\"{sha}:{nome}\")",
+      "de": "    if cod:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", \"reprovado\"",
+      "para": "    if False:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", \"reprovado\"",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_git_que_falha_conta_como_reprovado"
       ]
     },
     {
       "id": "EPC-M19",
-      "guarda": "volta 1 (segurança A1): uma versão reprovada do arquivo na branch é reprovado na branch",
+      "guarda": "volta 2 (segurança A3): uma versão reprovada de qualquer parecer da pasta na branch é reprovado na branch",
       "arquivo": "bin/forge-check",
-      "de": "if not cod and (ler_frontmatter(texto)[0] or {}).get(\"parecer\") == \"reprovado\":",
-      "para": "if False:",
+      "de": "if cod or (fm.get(\"branch\") == branch and fm.get(\"pedido\") in aceitos and fm.get(\"parecer\") == \"reprovado\"):",
+      "para": "if cod:",
       "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora",
         "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_sob_aprovado_de_outro_brief_segue_fora"
       ]
     },

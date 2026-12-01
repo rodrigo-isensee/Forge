@@ -355,10 +355,52 @@ class ParecerForaDaClasse(PareceresDaBranch):
         self.gravar_parecer("docs/devops", "revisao-devops", parecer="aprovado")
         self.assert_devops_fora()
 
+    def test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora(self):
+        """Sonda S6 (segurança A3, volta 2): o reprovado do devops em x.md (brief 1); o brief 2 do devops selado com o Revisar-sha no
+        head; o autor apaga o x.md e grava z.md aprovado com o commit do brief 2. O reprovado_na_branch lê a pasta, não só o nome."""
+        self.devops_chamado()
+        head = self.git("rev-parse", "HEAD")
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.devops_chamado(revisar=head, parecer="aprovado", nome="z")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "docs/devops/z.md"', saida.splitlines())
+
+    def reprovado(self, de=None, head="HEAD", aceitos=("exemplo",), branch="melhoria/x"):
+        return fc.reprovado_na_branch(self.proj, de or self.base, head, "revisao-devops", branch, set(aceitos))
+
     def test_git_que_falha_conta_como_reprovado(self):
         self.devops_chamado(parecer="aprovado")
-        self.assertFalse(fc.reprovado_na_branch(self.proj, self.base, "HEAD", "docs/devops/x.md"))
-        self.assertTrue(fc.reprovado_na_branch(self.proj, "f" * 40, "HEAD", "docs/devops/x.md"))
+        self.assertFalse(self.reprovado())
+        self.assertTrue(self.reprovado(de="f" * 40))
+
+    def test_git_grep_ou_show_que_falha_conta_como_reprovado(self):
+        """Volta 2: o `git grep` (código acima de 1) ou o `git show` de uma versão que falha conta como reprovado."""
+        self.devops_chamado()
+        git = fc.git
+        for comando in ("grep", "show"):
+            with self.subTest(comando=comando), mock.patch.object(
+                    fc, "git", lambda raiz, *a, c=comando, **k: (128, "") if a[0] == c else git(raiz, *a, **k)):
+                self.assertTrue(self.reprovado(aceitos=("outro",)))
+
+    def test_intervalo_sem_parecer_nao_e_reprovado(self):
+        """Volta 2: sem commit na pasta em `de..head`, nada é reprovado, nem o reprovado commitado antes de `de`."""
+        self.devops_chamado()
+        self.assertFalse(self.reprovado(de="HEAD"))
+
+    def test_texto_sem_frontmatter_que_cita_reprovado_nao_conta(self):
+        """Volta 2: o arquivo da pasta sem frontmatter que cita a palavra não é parecer (nem derruba a leitura)."""
+        self.gravar("docs/devops/nota.md", "o parecer foi reprovado\n")
+        self.git("add", "docs/devops/nota.md")
+        self.commit("docs: nota")
+        self.assertFalse(self.reprovado())
+
+    def test_reprovado_de_outra_branch_ou_de_outro_pedido_nao_conta(self):
+        """Volta 2: o reprovado da pasta só conta com `branch:` igual e `pedido:` aceito."""
+        self.devops_chamado()
+        self.assertTrue(self.reprovado())
+        self.assertFalse(self.reprovado(branch="melhoria/y"))
+        self.assertFalse(self.reprovado(aceitos=("outro",)))
 
     def test_portao_nao_chamado_segue_fora(self):
         for papel, commit in ((None, "e" * 40), ("tech-lead", "f" * 40)):  # sem brief nenhum; com brief só de outro papel

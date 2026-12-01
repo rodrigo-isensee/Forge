@@ -3461,15 +3461,22 @@ def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
                                            lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
 
 
-def reprovado_na_branch(raiz, base_sha, head, nome):
-    """Volta 1 (segurança A1): alguma versão de `nome` commitada em `base_sha..head` (`--full-history`, como o `veredito_trocado`) tem
-    `parecer: reprovado`; pega o reprovado trocado por aprovado com outro `commit:`. O git que falha conta como reprovado (falha fechada)."""
-    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", nome)
+def reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos):
+    """Volta 1 (segurança A1): alguma versão de parecer da pasta do portão do `tipo` (com as subpastas; volta 2, segurança A3: não só o
+    mesmo nome, que o autor apagaria para gravar o aprovado em outro) commitada em `base_sha..head` (`--full-history`, como o
+    `veredito_trocado`), com `branch:` igual e `pedido:` em `aceitos`, tem `parecer: reprovado`; pega o reprovado trocado por aprovado
+    com outro `commit:`. O git que falha conta como reprovado (falha fechada)."""
+    pasta = f"{PASTA_E_REGRA[tipo][0]}/"
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", pasta)
     if cod:
         return True
-    for sha in shas.split():
-        cod, texto = git(raiz, "show", f"{sha}:{nome}")
-        if not cod and (ler_frontmatter(texto)[0] or {}).get("parecer") == "reprovado":  # o commit que apaga o arquivo não tem versão
+    cod, citam = git(raiz, "grep", "-l", "-F", "-e", "reprovado", *shas.split(), "--", pasta)  # só lê quem cita o veredito
+    if cod > 1:
+        return True
+    for versao in citam.splitlines():
+        cod, texto = git(raiz, "show", versao)
+        fm = ler_frontmatter(texto)[0] or {}
+        if cod or (fm.get("branch") == branch and fm.get("pedido") in aceitos and fm.get("parecer") == "reprovado"):
             return True
     return False
 
@@ -3479,7 +3486,7 @@ def parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, pedidos, ex
     C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` o slug ou um de `pedidos` [(id, caminho, texto)], não pesa em portão
     nenhum e não é escopo do autor, se o `commit:` é o `Revisar-sha:` de um brief selado do portão do `tipo` de um desses pedidos para a
     branch (o portão foi chamado; o frontmatter é texto do autor, e o selo é registro do Jarvis) e (volta 1, segurança A1) o veredito não
-    mudou: nem o `veredito_trocado` desde o Base-sha, nem um reprovado do arquivo na branch sob o aprovado do head."""
+    mudou: nem o `veredito_trocado` desde o Base-sha, nem um reprovado da pasta na branch sob o aprovado do head."""
     fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
         return False
@@ -3489,7 +3496,8 @@ def parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, pedidos, ex
         return False
     if veredito_trocado(raiz, base_sha, head, nome, fm["commit"], fm["parecer"], branch, tipo):
         return False
-    return fm["parecer"] == "reprovado" or not reprovado_na_branch(raiz, base_sha, head, nome)
+    return fm["parecer"] == "reprovado" or not reprovado_na_branch(raiz, base_sha, head, tipo, branch,
+                                                                   {slug, *(p for p, _, _ in pedidos)})
 
 
 PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-PEDIDOS: o frontmatter que o brief do portão manda gravar
