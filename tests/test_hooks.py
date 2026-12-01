@@ -1809,12 +1809,21 @@ class Hooks(unittest.TestCase):
                        "motivo vazio": {"caminho": ".github/", "quem": [], "motivo": ""},
                        "quem com item não texto": {"caminho": ".github/", "quem": [7], "motivo": "m"},
                        "branch vazia": {"caminho": ".github/", "quem": [], "motivo": "m", "branch": ""}}
-        for nome, entrada in malformadas.items():
+        politicas = {nome: dict(base, caminhos=[entrada, *base["caminhos"]]) for nome, entrada in malformadas.items()}
+        # CUSTO-HOOK-REDUZIR: um item não texto em cada lista que `politica_valida` confere pelo `map`
+        # (mutantes em tests/mutantes/v048-custo-hook-reduzir.json)
+        papel, acao, gerenciador = next(iter(base["papeis"])), next(iter(base["acoes"])), next(iter(base["pacotes"]))
+        politicas |= {"papel com item não texto": dict(base, papeis={**base["papeis"], papel: [7]}),
+                      "ação com item não texto": dict(base, acoes={**base["acoes"], acao: [7]}),
+                      "pacote com item não texto": dict(base, pacotes={
+                          **base["pacotes"], gerenciador: {**base["pacotes"][gerenciador], "adicionam": [7]}}),
+                      "flags congeladas com item não texto": dict(base, flags_congeladas=[7])}
+        self.assertEqual(len(politicas), 14)
+        for nome, politica in politicas.items():
             with self.subTest(nome):
                 tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
                 self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
                 shutil.copytree(HOOKS, tmp / "plugin" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
-                politica = dict(base, caminhos=[entrada, *base["caminhos"]])
                 (tmp / "plugin" / "hooks" / "conformidade.json").write_text(json.dumps(politica), encoding="utf-8")
                 raiz = tmp / "proj"
                 (raiz / ".forge").mkdir(parents=True)

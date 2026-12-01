@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-abrir-pr-cartao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "cartão fora da forma é erro de uso, sem gh",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if ruins:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_cartao_fora_da_forma_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o ID que casa a forma inteira passa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if not CARTAO.fullmatch(c)]",
+      "para": "if not CARTAO.match(c)]",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_cartao_fora_da_forma_sai_2_sem_gh"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a linha que o corpo já traz não se repete",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if f\"Cartão: {c}\" not in tem]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_com_corpo_a_linha_entra_no_fim_so_se_falta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "sem cartão novo, o corpo dado segue igual",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "+ \"\\n\" if novas else corpo",
+      "para": "+ \"\\n\" if True else corpo",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_sem_cartao_o_corpo_dado_segue_igual"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "com --corpo, os cartões entram no corpo conferido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        corpo = com_cartoes(corpo, a.cartao)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_com_corpo_a_linha_entra_no_fim_so_se_falta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pelo modelo, o mesmo cartão dado duas vezes sai uma linha só",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for c in dict.fromkeys(cartoes) if",
+      "para": "for c in cartoes if",
+      "testes": [
+        "tests.test_forge_abrir_pr.CartaoNoCorpo.test_pelo_modelo_o_que_muda_traz_a_linha_do_cartao_sem_repetir"
+      ]
+    }
+  ]
+}

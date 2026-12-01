@@ -11,7 +11,7 @@ L51: texto do Jarvis lido no passo.
 - `R-TETO` e `R-WIP` sempre: teto adaptativo, pesado um por vez, 1 cartão por agente. Fila atrás de um papel: suba mais instâncias iguais dele, uma por item independente (`worktree: <nome>` na Obs.) até o teto (`ritmo-e-corte.md`).
 - **Quadro com hora real:** mova o cartão com `forge-check movimento <cartão> --de <coluna> --para <coluna> [--motivo <texto>]` (motivo `volta <n>` ao autor; `Aguardando o dono` na ida e volta). Linhas do `## Histórico` e decisões do dono, por `forge-check anotar --pedido <p> --tipo <tipo> --literal <fala>`. Espera do usuário: `R-DECISAO` painel "Aguardando o dono". Onde está: `forge-check proximo <pedido>`.
 - **Delegação que edita `agents/*.md`:** sem permissão em `agents/**`, o modo auto recusa: avise o dono antes e diga no brief; o recusado relata e para sem contornar (`R-CONFORMIDADE`).
-- **Integração contínua (D2):** o PR abre com os pareceres da classe aprovados no head e a entrega conferida; com CI verde, entra na `develop` por PR próprio, sem juntar frentes (`R-FLUXO`).
+- **Integração contínua (D2):** o PR abre com os portões aprovados no head e a entrega conferida e segue sozinho; com CI verde, entra na `develop` por PR próprio, sem juntar frentes (`R-FLUXO`).
 - **Correção antes dos portões:** toda, nunca após o último parecer (`recomendado` de review e QA vira cartão: `R-REVIEW`).
 - **Lote por arquivo:** itens do mesmo arquivo numa branch e um PR; regras em `ritmo-e-corte.md`.
 - **CI pago** (`R-CUSTO`): antes de push ou `gh run rerun`, leia `ritmo-e-corte.md`.
