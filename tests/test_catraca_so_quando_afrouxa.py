@@ -2,18 +2,21 @@
 publicado que diz `afrouxa: não` (C8) e o diff que não afrouxa (C6, C7, cercas A7 e A9). Ataques A1 a A11 do parecer de desenho
 (docs/security/catraca-rotulo-so-afrouxa.md) terminam com o rótulo pedido; A12 é o caso legítimo."""
 import contextlib
-import hashlib
+import importlib.util
 import io
+import itertools
 import json
 import os
 import subprocess
-import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_catraca import Repo, catraca  # noqa: E402
+_spec = importlib.util.spec_from_file_location("catraca", Path(__file__).resolve().parent / "catraca.py")
+catraca = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(catraca)
+_RELOGIO = itertools.count()  # datas fixas e crescentes: o mesmo conteúdo não repete o sha
 
 HOOK = "hooks/conformidade.py"
 FIX = "tests/hooks/conformidade/"
@@ -43,14 +46,47 @@ class GhFalso:
         return self.comentarios[int(args[-1].rsplit("/", 1)[1])]
 
 
+class Repo:
+    """Repositório temporário na branch `pr`, sem o `GIT_*` herdado, com a manutenção desligada e datas fixas."""
+
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.git("init", "-q", "-b", "pr")
+        for chave, valor in (("user.email", "t@example.com"), ("user.name", "Teste"), ("gc.auto", "0"), ("maintenance.auto", "false")):
+            self.git("config", chave, valor)
+
+    def git(self, *args):
+        n = next(_RELOGIO)
+        data = f"2025-06-01T{n // 3600 % 24:02d}:{n // 60 % 60:02d}:{n % 60:02d}Z"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_AUTHOR_DATE": data, "GIT_COMMITTER_DATE": data}
+        return subprocess.run(["git", "-C", str(self.dir), *args], check=True, capture_output=True, text=True, env=env).stdout
+
+    def escreve(self, rel, texto):
+        p = self.dir / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(texto, encoding="utf-8")
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "pr")
+
+    def violacoes(self):
+        """As violações pelo caminho (`regra_protegidos`), as únicas que a dispensa olha."""
+        return catraca.regra_protegidos(self.dir, "base", "HEAD")
+
+    def fecha(self):
+        self.tmp.cleanup()
+
+
 class SoQuandoAfrouxa(unittest.TestCase):
     def setUp(self):
         self.repo = Repo()
         self.addCleanup(self.repo.fecha)
-        self.repo.escreve(HOOK, CODIGO)
-        self.repo.escreve("bin/forge_tamanho.py", "import re\nTETO = 150\n")
-        self.repo.escreve("bin/forge-check", "x = 1\n")
-        self.repo.escreve(FIX + "etc-bloqueia.json", json.dumps(BLOQ))
+        for rel, texto in ((HOOK, CODIGO), ("bin/forge_tamanho.py", "import re\nTETO = 150\n"), ("bin/forge_autorizacao.py", "x = 1\n"),
+                           ("tests/catraca.py", "x = 'base'\n"), (".github/workflows/ci.yml", "name: CI\n"),
+                           (FIX + "etc-bloqueia.json", json.dumps(BLOQ))):
+            self.repo.escreve(rel, texto)
         self.repo.commit()
         self.repo.git("tag", "-f", "base")
         self.repo.git("remote", "add", "origin", "https://github.com/dona/forge.git")
@@ -276,12 +312,12 @@ class SoQuandoAfrouxa(unittest.TestCase):
         self.assertNotIn(protegido(HOOK), resta)
 
     def test_a11_dia_a_dia_maior_no_head_nao_vale_a_lista_e_da_base(self):
-        self.repo.escreve("tests/catraca.py", "DIA_A_DIA = ('hooks/conformidade.py', 'bin/forge_tamanho.py', 'bin/forge-check')\n")
-        self.repo.escreve("bin/forge-check", "x = 2\n")
+        self.repo.escreve("tests/catraca.py", "DIA_A_DIA = ('hooks/conformidade.py', 'bin/forge_tamanho.py', 'bin/forge_autorizacao.py')\n")
+        self.repo.escreve("bin/forge_autorizacao.py", "x = 2\n")
         self.repo.commit()
         self.publica()
         resta = self.resta()
-        self.assertIn(protegido("bin/forge-check"), resta)
+        self.assertIn(protegido("bin/forge_autorizacao.py"), resta)
         self.assertIn(protegido("tests/catraca.py"), resta)
 
     def test_a11_arquivo_fora_dos_acompanhantes_tira_a_dispensa(self):
