@@ -1901,8 +1901,8 @@ ITEM_DA_LISTA = re.compile(r"^- #(\d+) · motivo: \S.* · pedido: \S+[ \t\r]*$",
 
 def rotulado_da_versao(pull, intervalo, repo):
     """Item da versão com o rótulo: mesclado na develop do próprio repositório, merge commit em base..head e o rótulo no PR."""
-    return (bool(pull.get("merged_at")) and pull.get("merge_commit_sha") in intervalo and (pull.get("base") or {}).get("ref") == "develop"
-            and _repo_de(pull.get("base")) == repo and any((r or {}).get("name") == ROTULO for r in pull.get("labels") or []))
+    return (bool(pull.get("merged_at")) and (pull.get("base") or {}).get("ref") == "develop" and pull.get("merge_commit_sha") in intervalo
+            and repo == _repo_de(pull.get("base")) and any((r or {}).get("name") == ROTULO for r in pull.get("labels") or []))
 
 
 def falta_na_lista(texto):
