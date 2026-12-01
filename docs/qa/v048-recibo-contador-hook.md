@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-recibo-contador-hook
-commit: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173
-parecer: reprovado
+commit: c499f5491ab45aed00a4f4796a3b055014645125
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -14,7 +14,7 @@ data: 2026-12-01
 ---
 # QA: v048 recibo-contador-hook (PR 1082, E14.892)
 
-- ci: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 verde
+- ci: c499f5491ab45aed00a4f4796a3b055014645125 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -40,5 +40,10 @@ Domínio: `hooks/recibo.py`, `tests/test_hook_recibo.py`, 2 fixtures novas e 2 a
 - Mutantes: `bin/forge-mutante tests/mutantes/v048-recibo-contador-hook-4.json --processos 4 --base 01d4ac16` deu `base=01d4ac16452269134b8af312a8882e7595a9e5bd mb=01d4ac16452269134b8af312a8882e7595a9e5bd rev=8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173`; M25 a M32 todos `morreu`.
 - Cobertura: `bin/forge-mutante --cobertura --base 01d4ac16` lista `sem mutante · hooks/recibo.py:91 · r.get('type') == 'assistant'`. Sonda minha (`for r in turno if True`, classe `HookRecibo` inteira): `sobreviveu`; a troca de `turno` por `registros` morre (M28).
 
-## Achados
-- A1 (bloqueante) hooks/recibo.py:91 · linha de guarda mudada sem mutante (`for r in turno if r.get("type") == "assistant"`): trocar o filtro por `True` sobrevive aos 35 testes. Falta teste com registro `user` meta com texto em inglês no turno (deve calar) e o mutante M33 dele na spec -4.
+
+## Revalidação delta (volta 2, 8371f3b7..c499f549)
+- A1 (registro user meta com texto em inglês no turno deve calar) corrigido: test_texto_em_ingles_de_registro_user_meta_no_turno_cala e mutante M33 (hooks/recibo.py:91, filtro type assistant trocado por True).
+- python3 -m unittest tests.test_hook_recibo: 36 testes, OK.
+- bin/forge-mutante tests/mutantes/v048-recibo-contador-hook-4.json --base 8371f3b7: base=8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 mb=8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 rev=c499f5491ab45aed00a4f4796a3b055014645125; M25 a M33 morreram (M33 em hooks/recibo.py:91). Nenhum sobrevivente.
+- Vermelho: o commit é só de teste e a base já tinha o código; forge-testes --vermelho 8371f3b7 --modulos test_hook_recibo sai "nenhum teste prova a mudança" (passa na base, esperado). A prova de que o teste falha é o mutante M33.
+- Resultado: A1 fechado; sem achado aberto.
