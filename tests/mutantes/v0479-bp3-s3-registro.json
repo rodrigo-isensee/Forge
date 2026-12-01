@@ -116,8 +116,8 @@
       "id": "M12",
       "guarda": "S3: teto de interrompidos",
       "arquivo": "hooks/agentes.py",
-      "de": "caidos_da_sessao(estado.get(\"agentes\", []), agora, hook.expira_s()))[-INTERROMPIDOS_MAX:]",
-      "para": "caidos_da_sessao(estado.get(\"agentes\", []), agora, hook.expira_s()))",
+      "de": "interrompidos = (interrompidos + caidos)[-INTERROMPIDOS_MAX:]",
+      "para": "interrompidos = interrompidos + caidos",
       "testes": [
         "tests.test_agentes_interrompidos.Interrupcao.test_teto_de_interrompidos"
       ]
