@@ -168,6 +168,104 @@ class Higiene(unittest.TestCase):
             self.assertNotIn("${{", corpo)
 
 
+def condicao(passo):
+    """O `if:` do passo de nome `passo`."""
+    m = re.search(r"- name: %s\n        if: (.+)\n" % re.escape(passo), ler())
+    assert m, passo
+    return m.group(1)
+
+
+def avaliar(expressao, contexto):
+    """Avalia o `if:` como o Actions, no subconjunto que o modelo usa (`a == b` e `a != b` unidos por `&&`);
+    caminho ausente do contexto vale ''. Forma fora do subconjunto falha o teste, em vez de passar calada."""
+    def valor(t):
+        return t[1:-1] if t.startswith("'") else contexto.get(t, "")
+    resultado = True
+    for termo in expressao.split("&&"):
+        m = re.fullmatch(r"\s*(\S+) (==|!=) (\S+)\s*", termo)
+        assert m, termo
+        a, b = valor(m.group(1)), valor(m.group(3))
+        resultado = resultado and ((a == b) if m.group(2) == "==" else (a != b))
+    return resultado
+
+
+PR_PROPRIO = {"github.event_name": "pull_request", "vars.PREVIEW_PASTA": "dist", "github.repository": "dono/app",
+              "github.event.pull_request.head.repo.full_name": "dono/app"}
+
+
+class Preview(unittest.TestCase):
+    """BP15 P4 (v048 E14.1160, R-CUSTO): preview como artefato, desligado por padrão, só em PR do próprio repositório."""
+
+    def roda(self, **muda):
+        contexto = {**PR_PROPRIO, **muda}
+        teto = avaliar(condicao("Preview cabe no teto"), contexto)
+        contexto["steps.teto.outcome"] = "success" if teto else "skipped"
+        envio = avaliar(condicao("Preview"), contexto)
+        self.assertEqual(teto, envio, "o envio roda se, e só se, o teto rodou")
+        return envio
+
+    def test_pr_do_proprio_repositorio_com_a_variavel_roda(self):
+        self.assertTrue(self.roda())
+
+    def test_pr_de_fork_nao_roda(self):
+        self.assertFalse(self.roda(**{"github.event.pull_request.head.repo.full_name": "outro/app"}))
+
+    def test_sem_a_variavel_nada_roda(self):
+        self.assertFalse(self.roda(**{"vars.PREVIEW_PASTA": ""}))
+        contexto = dict(PR_PROPRIO)
+        del contexto["vars.PREVIEW_PASTA"]
+        self.assertFalse(avaliar(condicao("Preview cabe no teto"), contexto))
+
+    def test_push_nao_roda(self):
+        self.assertFalse(self.roda(**{"github.event_name": "push", "github.event.pull_request.head.repo.full_name": ""}))
+
+    def medir(self, mb, limite):
+        with tempfile.TemporaryDirectory() as d:
+            pasta = Path(d) / "dist"
+            if mb is not None:
+                pasta.mkdir()
+                (pasta / "a.bin").write_bytes(b"x" * (mb * 1024 * 1024))
+            env = ambiente_limpo(PASTA=str(pasta), LIMITE_MB=limite)
+            # o Actions roda `run:` com `bash -e {0}`
+            return subprocess.run(["bash", "-e", "-c", script("Preview cabe no teto")], cwd=d, env=env,
+                                  capture_output=True, text=True)
+
+    def test_pasta_acima_do_teto_falha_e_diz_o_tamanho(self):
+        r = self.medir(3, "1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertRegex(r.stdout, r"tem \d+ MB, acima do teto de 1 MB")
+
+    def test_pasta_dentro_do_teto_passa(self):
+        self.assertEqual(self.medir(1, "100").returncode, 0)
+
+    def test_teto_que_nao_e_numero_falha(self):
+        for limite in ("", "cem", "1e9", "-1"):
+            r = self.medir(1, limite)
+            self.assertNotEqual(r.returncode, 0, limite)
+            self.assertIn("não é um número de MB", r.stdout)
+
+    def test_pasta_ausente_falha_e_diz_qual(self):
+        r = self.medir(None, "100")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("não encontrada", r.stdout)
+
+    def test_teto_e_pasta_vem_por_env_com_padrao_de_100(self):
+        texto = ler()
+        self.assertIn("          PASTA: ${{ vars.PREVIEW_PASTA }}\n", texto)
+        self.assertIn("          LIMITE_MB: ${{ vars.PREVIEW_LIMITE_MB || '100' }}\n", texto)
+
+    def test_envio_com_retencao_de_ate_3_dias_e_sem_pasta_vazia(self):
+        bloco = ler().split("      - name: Preview\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertIn("uses: actions/upload-artifact@", bloco)
+        self.assertLessEqual(int(re.search(r"retention-days: (\d+)\n", bloco).group(1)), 3)
+        self.assertIn("if-no-files-found: error\n", bloco)
+
+    def test_job_suite_sem_segredo(self):
+        suite = ler().split("\n  suite:\n", 1)[1].split("\n  ci:\n", 1)[0]
+        self.assertIn("Preview cabe no teto", suite)
+        self.assertNotIn("secrets", suite)
+
+
 class Entrega(unittest.TestCase):
     def test_forge_init_copia_o_modelo_com_o_comando_da_stack(self):
         with tempfile.TemporaryDirectory() as d:
