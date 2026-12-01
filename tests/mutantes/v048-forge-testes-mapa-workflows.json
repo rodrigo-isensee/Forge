@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.789: o workflow sem leitor achado cai na suíte completa (falha fechada)",
       "arquivo": "bin/forge-testes",
-      "de": "for m in LEEM_OS_JOBS if m in textos})) if lidos else None",
-      "para": "for m in LEEM_OS_JOBS if m in textos})) or None",
+      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos})) if lidos else None",
+      "para": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos})) or None",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
       ]
@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "E14.789: os leitores dos nomes de job entram em todo workflow mapeado",
       "arquivo": "bin/forge-testes",
-      "de": "lidos | varrem | {m for m in LEEM_OS_JOBS if m in textos}",
+      "de": "lidos | varrem | {m for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
       "para": "lidos | varrem",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "E14.819: o leitor de job ausente do repositório não entra no plano (446)",
       "arquivo": "bin/forge-testes",
-      "de": "for m in LEEM_OS_JOBS if m in textos}",
-      "para": "for m in LEEM_OS_JOBS if True}",
+      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if True}",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
       ]
@@ -107,8 +107,8 @@
       "id": "M11",
       "guarda": "E14.924: o teste que valida o YAML por script entra no plano de todo workflow mapeado (LEEM_POR_SCRIPT)",
       "arquivo": "bin/forge-testes",
-      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
-      "para": "for m in LEEM_OS_JOBS if m in textos}",
+      "de": "LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "LEEM_OS_JOBS if m in textos}",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem",
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
