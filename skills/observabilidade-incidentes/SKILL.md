@@ -8,19 +8,22 @@ description: Logs, métricas, alertas e roteiro de incidente do projeto. Mantida
 Dono: o `devops-engineer`. Documente no projeto. Sem dado pessoal nem segredo em log, métrica ou alerta.
 
 ## Logs
-- Uma linha por evento, estruturada (campos nomeados), com nível, hora, identificador da requisição e resultado.
-- Registre o que decide a investigação: entrada rejeitada, chamada externa que falhou, mudança de estado. Nunca senha, token, documento ou corpo inteiro de requisição.
+- Uma linha estruturada por evento (campos nomeados): nível, hora, id da requisição e resultado.
+- Registre o que decide a investigação: entrada rejeitada, chamada externa falha, mudança de estado; nunca senha, token, documento ou corpo de requisição.
 
 ## Métricas e alertas
-- Comece por quatro sinais: taxa de erro, latência, tráfego e saturação (CPU, memória, disco, fila).
-- Alerta só para o que pede ação humana agora; cada alerta tem o que significa, o impacto e o primeiro passo. Alerta ignorado duas vezes vira ajuste ou sai.
-- Verificação de saúde simples (`/saude` ou equivalente) usada pelo ambiente e pelo deploy.
+- Quatro sinais: erro, latência, tráfego e saturação (CPU, memória, disco, fila).
+- Alerta só para o que pede ação humana agora, com significado, impacto e primeiro passo. Ignorado duas vezes, vira ajuste ou sai.
+- Saúde simples (`/saude` ou equivalente), usada pelo ambiente e pelo deploy.
+
+## Uso do produto
+- `evento=uso` sem id da requisição nem hora (só o dia), com os campos permitidos de `docs/devops/uso.md`.
 
 ## Roteiro de incidente
 1. **Detectar e declarar:** quem viu abre o registro com hora e sintoma.
 2. **Conter:** reverter a última entrega (`ci-cd`, `rollback.passos`) antes da causa.
 3. **Comunicar:** o Jarvis avisa a pessoa em linguagem simples: o que está afetado e quando volta.
 4. **Corrigir e confirmar** pelo mesmo sinal que alertou.
-5. **Registrar em até 2 dias** na retrospectiva: linha do tempo, causa, o que faltou para detectar antes e uma ação com responsável. Sem culpa de pessoa.
+5. **Registrar em até 2 dias** na retrospectiva: linha do tempo, causa, o que faltou para detectar antes e uma ação com dono. Sem culpa de pessoa.
 
-Segurança (vazamento, acesso indevido) entra também no `security-engineer`; custo novo de ferramenta de monitoramento passa pelo `R-CUSTO`.
+Vazamento ou acesso indevido vai também ao `security-engineer`; monitoramento pago passa pelo `R-CUSTO`.
