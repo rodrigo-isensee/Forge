@@ -3,34 +3,28 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-bp15-p4-preview
-commit: 61a0d8eb9821d65a1c4aff12e2db7a2a36313805
+commit: abc46418dfee53e73b219c2d15ff881614dcc7af
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (BP15 P4, preview por PR no modelo de CI dos projetos, PR 1115, 1ª rodada, E14.1179)
+# Review: v048 (BP15 P4, preview por PR no modelo de CI dos projetos, PR 1115, revalidação da volta 1, E14.1188)
 
-Diff lido: `e38e7371..61a0d8eb` (1 commit): `templates/projeto/.github/workflows/ci.yml` (2 passos no fim do job `suite`), `skills/ci-cd/SKILL.md` ("Ambientes e releases" e "Simulação de merge"), `tests/test_modelo_ci.py` (classe `Preview`, 12 casos), `tests/mutantes/v048-bp15-p4-preview.json` (M1 a M7) e `changelog.d/v048-bp15-p4-preview.md`. Contra a linha P4 do desenho `docs/arquitetura/bp15-entrega-de-produto.md:99`.
+Revalidação (H3, `R-REVIEW`): li só o delta de `forge-check parecer delta docs/reviews/v048-bp15-p4-preview.md`, intervalo `61a0d8eb..abc46418`, domínio código e testes: `templates/projeto/.github/workflows/ci.yml` (o `du` do teto e o comentário), `tests/test_modelo_ci.py` (5 casos novos na classe `Preview`), `tests/mutantes/v048-bp15-p4-preview-2.json` (4 mutantes) e `changelog.d/v048-bp15-p4-preview.md`. A 1.ª rodada (head 61a0d8eb, aprovada) fica como estava.
 
 ## Verificação
-- ci: 61a0d8eb9821d65a1c4aff12e2db7a2a36313805 verde
-- `gh pr checks 1115` no head 61a0d8eb: suíte 1/10 a 10/10, instalação, bateria (passos, verificações longas, python 3.14, pareceres), catraca e catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera do parecer.
-- `python3 -m unittest tests.test_modelo_ci`: 30 testes, OK.
-- `bin/forge-mutante tests/mutantes/v048-bp15-p4-preview.json`: M1 e M2 (`ci.yml:76`), M3 (`:91`), M4 (`:82`), M5 (`:83`), M6 (`:85`) e M7 (`:96`) morreram.
-- `bin/forge-mutante --cobertura --base e38e7371`: rc 0, com `não coberto: templates/projeto/.github/workflows/ci.yml` (a ferramenta não extrai guardas de YAML); conferi à mão: as guardas do diff (`if:` das linhas 76 e 91, `case` da 82, `||` da 83, `if` da 85, retenção da 96) têm um mutante cada, e cada uma tem teste de comportamento do ramo de falha (os `if:` avaliados por contexto, o script do teto rodado com `bash -e`).
-- Tamanho (H1): 26 linhas de código no `ci.yml`, um comportamento; dentro do teto.
+- ci: abc46418dfee53e73b219c2d15ff881614dcc7af verde
+- `gh pr checks 1115` no head abc46418: suíte 1/10 a 10/10, instalação, bateria (passos, verificações longas, python 3.14, pareceres), catraca e catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera do parecer.
+- `python3 -m unittest tests.test_modelo_ci`: 35 testes, OK (30 da 1.ª rodada e 5 novos).
+- `bin/forge-mutante tests/mutantes/v048-bp15-p4-preview-2.json`: os 4 morreram (sem `-L` e sem `--apparent-size` em `ci.yml:84`, sem a cláusula do evento em `ci.yml:77`, sem o `--` em `ci.yml:84`); os 7 de `tests/mutantes/v048-bp15-p4-preview.json` seguem todos mortos nas linhas novas.
+- `bin/forge-mutante --cobertura --base 61a0d8eb`: rc 0, `não coberto: templates/projeto/.github/workflows/ci.yml` (a ferramenta não extrai guarda de YAML, como na 1.ª rodada); conferi à mão: a única linha de guarda mudada é o `du ... || { ...; exit 1; }` da 84, com 3 mutantes sobre ela (link, tamanho aparente, `--`), e o quarto fecha a cláusula do evento na 77.
 
-## Contra o desenho (P4)
-- As três condições no `if:` do teto (evento `pull_request`, `vars.PREVIEW_PASTA` preenchida, `head.repo.full_name == github.repository`); o envio só roda com `steps.teto.outcome == 'success'`, então herda as três.
-- `retention-days: 2` (teste: até 3); teto e pasta por `env:`, nada de `${{ }}` em `run:` (o teste `Higiene` já existente cobre `run:`); job `suite` sem `secrets` (teste novo); `pull_request_target` já barrado por `tests/test_modelo_ci.py:154`.
-- `actions/upload-artifact` fixado pelo mesmo SHA (v7.0.2) usado no CI do próprio Forge.
-- Casos de abuso da seção 4: fork (teste `test_pr_de_fork_nao_roda`), `$(...)` em branch ou título (nada do evento entra em `run:`), pasta enorme (teto antes do upload), `secrets.` no job (teste falha).
-
-## Enxugamento da skill (nenhuma regra saiu)
-O autor encurtou 4 trechos, não 3: `skills/ci-cd/SKILL.md:43` (redação da linha de release, mesmo conteúdo), `:47` (tirou o parêntese "listar, conferir, editar"; o ponteiro para `R-FLUXO` fica), `:54` (frase de abertura da simulação, mesma instrução) e `:59` (tirou o exemplo de clone sem refs remotas; a proibição e a conferência por `git rev-parse refs/remotes/origin/<base>` ficam). Nenhum trecho de `invariantes` em `tests/config.json` sumiu (conferi cada string do arquivo contra a versão da base) e nenhum teste ou regra procura os trechos removidos (`grep` em `tests/`, `docs/regras/`, `skills/`, `agents/`).
-
-## Achados
-- A1 (recomendado) templates/projeto/.github/workflows/ci.yml:83 · `du -sm` não segue link simbólico e o upload-artifact segue: link na pasta do build para arquivo grande passa no teto (sonda: 5 MB por link, `du -sm`=0, `du -smL`=5). Sem gatilho novo (quem abre PR do próprio repo já edita o ci.yml); trocar por `du -smL`.
+## O delta
+- A1 da 1.ª rodada resolvido: `du -sLm --apparent-size -- "$PASTA"` (`ci.yml:84`) segue link, dentro da pasta (`test_link_dentro_da_pasta_conta_o_apontado`) e na própria pasta, arquivo ou diretório (`test_pasta_que_e_link_conta_o_apontado`), e conta o tamanho aparente, então arquivo esparso de 500 MB passa a contar 500 (`test_arquivo_esparso_conta_o_tamanho_aparente`). Os testes rodam o script real do passo com `bash -e` e ambiente limpo, ramo de falha por comportamento.
+- `--apparent-size` é do `du` do GNU; o job roda em `ubuntu-latest` (`ci.yml:60`), então vale. Sonda à parte: link em ciclo (`dist/up -> ..`) não trava nem falha o `du -L` (rc 0), que detecta o ciclo.
+- `test_push_nao_roda_nem_com_o_repositorio_igual` isola a cláusula do evento (o contexto `PR_PROPRIO` mantém o repositório igual), e o mutante que tira essa cláusula (`ci.yml:77`) morre por ele: ela sozinha barra o push.
+- `test_pasta_com_nome_de_opcao_e_medida` mostra o `--` protegendo pasta que começa com `-`; o mutante que tira o `--` (`ci.yml:84`) morre.
+- Tamanho (H1): 1 linha de código mudada no `ci.yml` (mais 1 de comentário); dentro do teto. O fragmento do changelog acompanha (11 mutantes, link e tamanho aparente).
 
 ## Parecer
-Aprovado. Faz o que a linha P4 pede, desligado por padrão (`R-CUSTO`), sem job novo, sem segredo e sem `pull_request_target`; as guardas têm mutante e teste do ramo de falha; o enxugamento da skill não tirou regra. A1 é recomendado: o teto pode ser contornado por link simbólico, mas só por quem já tem escrita no repositório e poderia mudar o próprio workflow no PR (o `pull_request` roda o `ci.yml` da branch), então não abre ataque novo; vira cartão depois do merge, e a segurança pode querer citá-lo no parecer dela.
+Aprovado. O delta corrige o A1 da 1.ª rodada (o teto agora mede o que o envio manda: segue link e conta o tamanho aparente), cada linha de guarda mudada tem mutante morto e teste do ramo de falha, e o CI do head está verde. Nada bloqueia nem fica recomendado neste delta.
