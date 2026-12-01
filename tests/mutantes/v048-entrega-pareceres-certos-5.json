@@ -1,0 +1,88 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M27",
+      "guarda": "supera: só o parecer do mesmo tipo, branch e pedido supera o reprovado",
+      "arquivo": "bin/forge-check",
+      "de": "if (fm.get(\"tipo\"), fm.get(\"branch\"), fm.get(\"pedido\")) != (tipo, fm_r.get(\"branch\"), fm_r.get(\"pedido\")):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_superado_so_com_mesmo_pedido_tipo_e_branch"
+      ]
+    },
+    {
+      "id": "EPC-M28",
+      "guarda": "supera: só o commit: em forma de sha (o `HEAD` do autor descende de tudo pelo git)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (COMMIT.match(commit) and COMMIT.match(antigo)) or not e_ancestral(raiz, antigo, commit):",
+      "para": "    if not e_ancestral(raiz, antigo, commit):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_commit_que_nao_e_sha_nao_supera"
+      ]
+    },
+    {
+      "id": "EPC-M29",
+      "guarda": "supera: o commit: anterior ao do reprovado não supera",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (COMMIT.match(commit) and COMMIT.match(antigo)) or not e_ancestral(raiz, antigo, commit):",
+      "para": "    if not (COMMIT.match(commit) and COMMIT.match(antigo)):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_aprovado_do_revisor_que_nao_descende_do_reprovado_nao_o_supera"
+      ]
+    },
+    {
+      "id": "EPC-M30",
+      "guarda": "supera: com registro, a ordem do registro de autoria decide (o replay de ramo lateral, que a história não tem)",
+      "arquivo": "bin/forge-check",
+      "de": "    if registros is not None:\n        papel = PAPEL_DO_PARECER[tipo]",
+      "para": "    if False:\n        papel = PAPEL_DO_PARECER[tipo]",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_replay_de_aprovado_de_ramo_lateral"
+      ]
+    },
+    {
+      "id": "EPC-M31",
+      "guarda": "supera: com registro, o texto do head registrado depois do reprovado (C7)",
+      "arquivo": "bin/forge-check",
+      "de": "        return ultimo_registro(registros, texto, papel, rel) > ultimo_registro(registros, texto_r, papel)",
+      "para": "        return ultimo_registro(registros, texto, papel, rel) > -1",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_replay_do_aprovado_antigo_no_mesmo_commit",
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_s11_replay_sem_m2"
+      ]
+    },
+    {
+      "id": "EPC-M32",
+      "guarda": "supera: com registro, só com a autoria do papel",
+      "arquivo": "bin/forge-check",
+      "de": "        return ultimo_registro(registros, texto, papel, rel) > ultimo_registro(registros, texto_r, papel)",
+      "para": "        return True",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c1_s8_reprovado_do_par_release_apagado_sob_aprovado_do_par",
+        "tests.test_conferencia_dois_pedidos.ReprovadoNaBase.test_c9_reprovado_no_base_sha_regravado_como_aprovado"
+      ]
+    },
+    {
+      "id": "EPC-M33",
+      "guarda": "supera: a autoria vale só no caminho gravado",
+      "arquivo": "bin/forge-check",
+      "de": " and caminho in (None, r.get(\"caminho\"))), default=-1)",
+      "para": "), default=-1)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_autoria_vale_so_no_caminho_gravado"
+      ]
+    },
+    {
+      "id": "EPC-M34",
+      "guarda": "supera: sem registro, o rev-parse do parecer do head que falha não supera",
+      "arquivo": "bin/forge-check",
+      "de": "    cod_log, antes = (1, \"\") if cod else git(raiz, \"log\"",
+      "para": "    cod_log, antes = (1, \"\") if False else git(raiz, \"log\"",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_rev_parse_do_parecer_do_head_que_falha_nao_supera"
+      ]
+    }
+  ]
+}

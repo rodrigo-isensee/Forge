@@ -2280,7 +2280,19 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 motivo += f"; o que mudou no domínio: forge-check parecer delta {caminho_impresso(rel)}"
             if motivo:
                 saida.append(f"{caminho_impresso(rel)}: commit: {motivo} ({rid})")
-    return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos)
+    return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos, registros) + (
+        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else [])
+
+
+def reprovados_escondidos_do_pr(raiz, pedido, ref, base, branch, registros):
+    """PR 1099, volta 3 (C5 a C9): o reprovado de todo tipo, exigido ou não, que o laço do `pr` não vê (apagado, fora do nome que o
+    `documentos` lê, sob um parecer que não o supera, ou de outro pedido da branch), desde o merge-base com a base do PR."""
+    cod, de = git(raiz, "merge-base", base, ref)
+    aceitos = {pedido, branch_da_convencao(raiz, branch), *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
+    return [f"{caminho_impresso(rel)}: parecer reprovado de {PAPEL_DO_PARECER[tipo]} escondido ({sha[:7]}): apagado, fora do nome que o "
+            f"pr lê ou sob um parecer que não o supera ({PASTA_E_REGRA[tipo][1]})" for tipo in ORDEM_DOS_PARECERES
+            for rel, sha in ([(PASTA_E_REGRA[tipo][0], "git")] if cod else
+                             reprovados_escondidos(raiz, de, ref, tipo, branch, aceitos, registros, {pedido}))]
 
 
 def pareceres_publicados(raiz, pedido, branch, ref):
@@ -2458,10 +2470,11 @@ def pareceres_divergentes(achados, vigente):
             "o portão mantém um arquivo só: apague o que não emitiu ou peça o parecer de novo")
 
 
-def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos):
+def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos, registros=None):
     """P5: o parecer de um tipo que a classe não exige (o QA numa entrega T, o devops sem infraestrutura) não conta como ausente, mas o
     último dele, se existe e não aprova, reprova como na catraca (`pareceres_que_nao_aprovam`): dispensar não é ignorar um reprovado.
-    Numa branch de trabalho, só os pareceres dela."""
+    Numa branch de trabalho, só os pareceres dela. PR 1099, volta 3 (C8): com `registros`, o último que aprova exige a autoria do papel,
+    como no tipo exigido."""
     saida = []
     for tipo in (t for t in ORDEM_DOS_PARECERES if t not in exigidos):
         _pasta, rid = PASTA_E_REGRA[tipo]
@@ -2469,14 +2482,20 @@ def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos):
         for rel, texto in documentos(raiz, tipo, ref):
             campos, _ = validar_documento(rel, texto)
             if campos is not None and campos.get("pedido") == pedido and (branch is None or campos.get("branch") == branch):
-                achados.append((campos.get("data", ""), rel, campos))
+                achados.append((campos.get("data", ""), rel, campos, texto))
         if not achados:
             continue
-        _, rel, campos = sorted(achados, key=lambda a: a[:2])[-1]
+        _, rel, campos, texto = sorted(achados, key=lambda a: a[:2])[-1]
         if divergentes := pareceres_divergentes(achados, campos):  # FC-PR-PARECER-FORJADO: o aprovado forjado não esconde o reprovado
             saida.append(f"{_pasta}: {tipo}: {divergentes} ({rid})")
             continue
-        valor = campos.get("parecer")
+        valor, papel = campos.get("parecer"), PAPEL_DO_PARECER[tipo]
+        if registros is not None and valor != "reprovado" and not any(
+                r.get("caminho") == rel and r.get("sha256") == hashlib.sha256(texto.strip().encode()).hexdigest() and r.get("papel") == papel
+                for r in registros):
+            saida.append(f"{caminho_impresso(rel)}: autoria: sem registro de que o papel `{papel}` gravou esta versão; o tipo não é "
+                         f"exigido pela classe, mas o parecer que aprova sem autoria não vale (C8) ({rid})")
+            continue
         if valor == "aprovado" or (valor == "riscos-aceitos" and aceite_do_usuario(raiz, pedido, campos.get("commit"), ref)):
             continue
         saida.append(f"{caminho_impresso(rel)}: parecer: o último parecer não é aprovado; o tipo não é exigido pela classe, mas o "
@@ -3354,8 +3373,10 @@ def trazido_por_merge(raiz, de, head, nome):
                                       for pais in map(str.split, merges.splitlines()))  # pais = [merge, primeiro pai, segundo pai]
 
 
-def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
-    """E2: o rótulo do anexo implícito de `nome` (o que o conferente já aceitava por regra), só por acréscimo; None se não é anexo."""
+def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros=None):
+    """E2: o rótulo do anexo implícito de `nome` (o que o conferente já aceitava por regra), só por acréscimo; None se não é anexo.
+    PR 1099, volta 3 (C4): o parecer trazido por merge vale só sem registro de autoria; com ele, decide o ramo da autoria do papel,
+    que vem antes (o frontmatter e o merge de ramo lateral são do autor)."""
     if removidas != "0" or not slug:
         return None
     if nome == f"changelog.d/{slug}.md":
@@ -3363,7 +3384,7 @@ def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
     cod, texto = git(raiz, "show", f"{head}:{nome}")
     fm = ler_frontmatter(texto)[0] or {"tipo": None}
     valido = fm.get("tipo") == tipo and fm.get("parecer") in ("aprovado", "reprovado") and fm.get("branch") == f"melhoria/{slug}"  # A3
-    if tipo and not cod and valido and fm.get("pedido") == slug and trazido_por_merge(raiz, de, head, nome):
+    if tipo and registros is None and not cod and valido and fm.get("pedido") == slug and trazido_por_merge(raiz, de, head, nome):
         return "parecer da própria branch trazido por merge"
     return None
 
@@ -3479,6 +3500,66 @@ def reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos):
         if cod or (fm.get("branch") == branch and fm.get("pedido") in aceitos and fm.get("parecer") == "reprovado"):
             return True
     return False
+
+
+def ultimo_registro(registros, texto, papel, caminho=None):
+    """O índice do último registro de autoria do `papel` para o `texto` (no `caminho`, se dado); -1 sem nenhum."""
+    hash_ = hashlib.sha256(texto.strip().encode()).hexdigest()
+    return max((i for i, r in enumerate(registros) if (r.get("sha256"), r.get("papel")) == (hash_, papel)
+                and caminho in (None, r.get("caminho"))), default=-1)
+
+
+def supera_o_reprovado(raiz, registros, head, rel, novo, tipo, reprovado):
+    """O parecer `rel` do head (`novo`: frontmatter e texto) supera o `reprovado` (frontmatter, texto e o commit em que foi lido):
+    mesmo `tipo:`, `branch:` e `pedido:`; o `commit:` igual ao dele ou descendente (o revisor que vira o veredito sobre o mesmo
+    código, AQ-5); e o texto do head gravado depois do reprovado. Com `registros` (só acrescenta), o registro do papel para o texto do
+    head vem depois do do reprovado; sem eles (o CI, C10), o texto do head não aparece na história até o reprovado. O replay do
+    aprovado antigo (C7) não supera; o git que falha não supera."""
+    (fm, texto), (fm_r, texto_r, visto_em) = novo, reprovado
+    if (fm.get("tipo"), fm.get("branch"), fm.get("pedido")) != (tipo, fm_r.get("branch"), fm_r.get("pedido")):
+        return False
+    commit, antigo = str(fm.get("commit")), str(fm_r.get("commit"))
+    if not (COMMIT.match(commit) and COMMIT.match(antigo)) or not e_ancestral(raiz, antigo, commit):
+        return False
+    if registros is not None:
+        papel = PAPEL_DO_PARECER[tipo]
+        return ultimo_registro(registros, texto, papel, rel) > ultimo_registro(registros, texto_r, papel)
+    cod, blob = git(raiz, "rev-parse", f"{head}:{rel}")
+    cod_log, antes = (1, "") if cod else git(raiz, "log", "-1", "--format=%H", f"--find-object={blob}", visto_em)
+    return not (cod_log or antes)
+
+
+def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros, vistos=None):
+    """PR 1099, volta 3 (segurança, caminhos C1 a C9): [(caminho, sha)] das versões de parecer reprovado da pasta do portão do `tipo`
+    (na árvore do `base_sha` ou de um commit de `base_sha..head` que toca a pasta; subpastas e todos os nomes), com `branch:` igual e
+    `pedido:` em `aceitos`, que o `pr` deixou de ver sem que outro parecer as superasse (`supera_o_reprovado`). À vista: o `pedido:`
+    está em `vistos` (sem ele, `aceitos`) e o head tem, num nome que o `documentos` lê, um reprovado do mesmo `branch:` e `pedido:` (o
+    revisor que reescreve o próprio reprovado, com o mesmo `commit:`, não o esconde). Sem `registros` (o CI), a autoria não se confere
+    (caminho C10, decisão do dono). O git que falha conta como escondido (falha fechada)."""
+    pasta = PASTA_E_REGRA[tipo][0]
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", f"{pasta}/")
+    cod_grep, citam = (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(),
+                                                base_sha, "--", f"{pasta}/")  # só quem cita o veredito e a branch, do mais novo ao Base-sha
+    versoes = citam.splitlines()
+    cod_blob, blobs = git(raiz, "rev-parse", *versoes)  # sem versão, o rev-parse sem argumento sai 0 e vazio
+    if cod_grep > 1 or cod_blob:
+        return [(pasta, "git")]
+    unicas = {}  # a mesma versão em vários commits é lida uma vez, no commit mais novo que a tem
+    for versao, blob in zip(versoes, blobs.split()):
+        unicas.setdefault((versao.partition(":")[2], blob), versao)
+    no_head, escondidos = {rel: (ler_frontmatter(texto)[0] or {}, texto) for rel, texto in documentos(raiz, tipo, head)}, []
+    for versao in unicas.values():
+        sha, _, rel = versao.partition(":")
+        cod, texto = git(raiz, "show", versao)
+        fm = ler_frontmatter(texto)[0] or {}
+        if not cod and (fm.get("parecer") != "reprovado" or fm.get("branch") != branch or fm.get("pedido") not in aceitos):
+            continue
+        if fm.get("pedido") in (vistos or aceitos) and any(
+                (f.get("parecer"), f.get("branch"), f.get("pedido")) == ("reprovado", branch, fm["pedido"]) for f, _ in no_head.values()):
+            continue  # um reprovado do mesmo pedido segue à vista do `pr`
+        if not any(supera_o_reprovado(raiz, registros, head, r, n, tipo, (fm, texto, sha)) for r, n in no_head.items()):
+            escondidos.append((rel, sha))
+    return escondidos
 
 
 def parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, pedidos, exigidos):
@@ -3781,6 +3862,10 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         linhas.append((vazio, True) if etapa == "codigo" else ("escopo: sem commit (nada a conferir)", False))
     reconhecidos = functools.cache(lambda: [(pedido_id, caminho, texto), *pedidos_que_se_reconhecem(raiz, pedido_id, branch)])
     exigidos = functools.cache(lambda: exigidos_do_pr(raiz, pedido_id, head, base_ref)[0])  # ENTREGA-PARECER-FORA-DA-CLASSE
+    if etapa in ETAPAS_DE_CODIGO:  # PR 1099, volta 3 (C1 a C9): uma vez por tipo, fora da lista do diff (C5)
+        aceitos = {slug, pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
+        linhas += [(f"escopo: fora (parecer reprovado de {PAPEL_DO_PARECER[t]} escondido: {nome_seguro(rel)} {sha[:7]})", True)
+                   for t in ORDEM_DOS_PARECERES for rel, sha in reprovados_escondidos(raiz, base_sha, head, t, branch, aceitos, registros)]
     for nome in arquivos:
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
@@ -3807,7 +3892,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
                 linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
         elif revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO) and nome != "tests/config.json":  # E1: a branch inteira, com os pareceres aprovados no head; A1: o aceite e o config nunca são anexo
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
-        elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
+        elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):
             linhas.append((f"escopo: ok (anexo implícito: {rotulo}) {mostrado}", False))
         elif ancorado:
             linhas.append((f"escopo: ok (anexo do portão: parecer de {PAPEL_DO_PARECER[tipo]} da própria branch) {mostrado}", False))

@@ -71,7 +71,8 @@
       "de": "    if veredito_trocado(raiz, base_sha, head, nome, fm[\"commit\"], fm[\"parecer\"], branch, tipo):\n        return False\n    return fm[\"parecer\"]",
       "para": "    if False:\n        return False\n    return fm[\"parecer\"]",
       "testes": [
-        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_em_outro_arquivo_da_pasta_segue_fora"
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_em_outro_arquivo_da_pasta_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ReprovadoNaBase.test_c9_veredito_trocado_pega_o_reprovado_no_base_sha"
       ]
     },
     {

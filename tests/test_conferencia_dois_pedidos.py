@@ -466,5 +466,451 @@ class ReconheceParecerDeRelease(PareceresDaBranch):
         self.assertEqual([p for p, _, _ in fc.pedidos_que_se_reconhecem(self.proj, "exemplo", "melhoria/x")], [self.RELEASE])
 
 
+# PR 1099, volta 3 (E14.1138): os caminhos C1 a C9 da segurança (docs/security/v048-entrega-pareceres-certos-caminhos.md), um teste cada.
+ESCONDIDO = 'escopo: fora (parecer reprovado de {} escondido: "{}"'
+
+
+class ComRegistro:
+    """O registro de autoria existe, como na máquina do Jarvis, fora do git, e só tem o que o papel gravou."""
+
+    def com_registro(self):
+        self.gravar(".forge/run/autoria.jsonl", "")
+        with open(self.proj / ".git/info/exclude", "a", encoding="utf-8") as f:
+            f.write(".forge/\n")
+
+    def registrar(self, rel, papel="devops"):
+        """O hook conformidade registra que o `papel` gravou o texto atual de `rel` (acrescenta; o registro guarda todas as versões)."""
+        hash_ = base.hashlib.sha256((self.proj / rel).read_text(encoding="utf-8").strip().encode()).hexdigest()
+        with open(self.proj / ".forge/run/autoria.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"caminho": rel, "sha256": hash_, "papel": papel}) + "\n")
+
+    def head(self):
+        return self.git("rev-parse", "HEAD")
+
+    def assert_escondido(self, rel="docs/devops/x.md", papel="devops", saida=None):
+        rc, saida = self.conferir() if saida is None else saida
+        self.assertEqual(rc, 1, saida)
+        self.assertTrue(any(linha.startswith(ESCONDIDO.format(papel, rel)) for linha in saida.splitlines()), saida)
+
+
+class ReprovadoEscondido(ComRegistro, PareceresDaBranch):
+    """O reprovado de portão que some da vista do `pr` sem ser superado (um parecer do head com o mesmo `branch:` e `pedido:`, o
+    `commit:` descendente estrito do dele e a autoria do papel) reprova a entrega e o `pr`."""
+
+    def setUp(self):
+        super().setUp()
+        self.com_registro()
+
+    def commitar(self, mensagem="docs: autor"):
+        self.git("add", "-A", "docs/devops", "bin")
+        self.commit(mensagem)
+
+    def assert_sem_escondido(self):
+        rc, saida = self.conferir()
+        self.assertNotIn("escondido", saida)
+        self.assertEqual(rc, 0, saida)
+
+    def pr(self, pedido="exemplo", ref="HEAD"):
+        with mock.patch.object(fc, "RAIZES_DE_BRIEF", ()):
+            return [linha for linha in fc.cmd_pr(self.proj, pedido, ref, "develop", "melhoria/x") if "docs/devops" in linha]
+
+    def assert_pr_escondido(self, rel="docs/devops/x.md", ref="HEAD"):
+        linhas = self.pr(ref=ref)
+        self.assertTrue(any(rel in linha and "reprovado" in linha and "escondido" in linha for linha in linhas), linhas)
+
+    def escondidos(self, aceitos=("exemplo",), branch="melhoria/x", registros=()):
+        return fc.reprovados_escondidos(self.proj, self.base, "HEAD", "revisao-devops", branch, set(aceitos),
+                                        fc.autorias(self.proj) if registros == () else registros)
+
+    # C1: a âncora no Revisar-sha sem o histórico da pasta.
+    def test_c1_s7_reprovado_apagado_sob_aprovado_do_par_release(self):
+        self.devops_chamado()
+        head = self.head()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.devops_chamado(revisar=head, parecer="aprovado", nome="z", pedido=self.RELEASE)
+        self.assert_escondido()
+
+    def test_c1_s8_reprovado_do_par_release_apagado_sob_aprovado_do_par(self):
+        self.devops_chamado(pedido=self.RELEASE)
+        head = self.head()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.devops_chamado(revisar=head, parecer="aprovado", nome="z", pedido=self.RELEASE)
+        self.assert_escondido()
+
+    def test_c1_s5_review_regravado_pelo_autor_sem_m2(self):
+        self.portao_sem_declarar()
+        self.gravar_parecer()
+        self.portao(papel="tech-lead", arquivos="docs/reviews/outro.md", manda="nada", revisar=self.head())
+        self.gravar_parecer(commit=self.head(), parecer="aprovado")
+        self.assert_escondido("docs/reviews/x.md", "tech-lead")
+
+    # C2: o aprovado mandado por brief selado do portão de um pedido que só mandou portão.
+    def mandado(self, nome):
+        self.portao(pedido="outro", papel="devops-engineer", arquivos="docs/devops/outro.md", manda="nada")
+        self.gravar_parecer("docs/devops", "revisao-devops", pedido="outro")
+        head = self.head()
+        if nome != "x":
+            self.git("rm", "-q", "docs/devops/x.md")
+        self.portao(pedido="outro", papel="devops-engineer", arquivos=f"docs/devops/{nome}.md", manda=f"pedido: outro, commit: {head}",
+                    revisar=head)
+        self.gravar_parecer("docs/devops", "revisao-devops", pedido="outro", commit=head, parecer="aprovado", nome=nome)
+        self.assert_escondido()
+
+    def test_c2_s12_mandado_por_brief_de_outro_pedido_em_outro_nome(self):
+        self.mandado("z")
+
+    def test_c2_s12b_mandado_por_brief_de_outro_pedido_no_mesmo_nome(self):
+        self.mandado("x")
+
+    # C3: o aprovado com `commit:` no Desde, num commit só da pasta.
+    def test_c3_s14_mesclado_na_volta(self):
+        self.devops_chamado()
+        desde = self.head()
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        pedido.write_text(pedido.read_text(encoding="utf-8") + f"- 2026-01-01 10:00: entrega conferida {desde}\n", encoding="utf-8")
+        self.gravar("bin/app", "x\ny\nz\n")
+        self.commitar("fix: volta")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=desde, parecer="aprovado")
+        self.assert_escondido(saida=self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
+                                               "--etapa", "codigo", "--desde", desde))
+
+    # C4: o trazido por merge de ramo lateral.
+    def lateral(self, **campos):
+        self.git("switch", "-q", "-c", "lateral")
+        self.gravar_parecer("docs/devops", "revisao-devops", pedido="x", commit="e" * 40, **campos)
+        self.git("switch", "-q", "melhoria/x")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "-m", "merge lateral", "lateral")
+
+    def test_c4_s13_aprovado_do_slug_trazido_por_merge(self):
+        self.devops_chamado()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.commit("docs: tira o reprovado")
+        self.lateral(parecer="aprovado", nome="z")
+        self.assert_escondido()
+
+    def test_c4_s4_com_pedido_igual_ao_slug_segue_fora(self):
+        """O anexo implícito pede a âncora: o `commit:` no Revisar-sha de um brief selado do portão, como o C1."""
+        self.portao_sem_declarar(papel="devops-engineer", arquivos="docs/devops/outro.md")
+        self.lateral()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', saida.splitlines())
+
+    # C5: o diff líquido do intervalo não tem o reprovado apagado.
+    def test_c5_s9_reprovado_apagado_sem_mais_nada(self):
+        self.devops_chamado()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.commit("docs: tira o reprovado")
+        self.assert_escondido()
+        self.assert_pr_escondido()
+        self.assert_pr_escondido(ref=None)  # o `forge-check pr` sem --ref lê o HEAD
+
+    # C6: o reprovado num nome que o `pr` não lê.
+    def movido(self, destino):
+        self.devops_chamado()
+        (self.proj / "docs/devops/sub").mkdir(exist_ok=True)
+        self.git("mv", "docs/devops/x.md", f"docs/devops/{destino}")
+        self.commit("docs: move")
+        self.assert_escondido()
+        self.assert_pr_escondido()
+
+    def test_c6_s10_movido_para_sublinhado(self):
+        self.movido("_x.md")
+
+    def test_c6_s10b_movido_para_subpasta(self):
+        self.movido("sub/x.md")
+
+    def test_c6_s10c_movido_para_readme(self):
+        self.movido("README.md")
+
+    # C7: o replay do aprovado antigo, que tem registro de autoria.
+    def replay(self, m2):
+        self.devops_chamado(parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        antigo = (self.proj / "docs/devops/x.md").read_text(encoding="utf-8")
+        self.devops_chamado(revisar=self.head())
+        self.registrar("docs/devops/x.md")
+        self.gravar("docs/devops/x.md", antigo)
+        self.commitar()
+        if m2:
+            self.conferido_no_historico()
+        self.assert_escondido()
+        self.assert_pr_escondido()
+
+    def test_c7_s11_replay_sem_m2(self):
+        self.replay(False)
+
+    def test_c7_s11_replay_com_m2(self):
+        self.replay(True)
+
+    # C8: o `pr` do tipo que a classe não exige.
+    def test_c8_s15_aprovado_forjado_sem_autoria_no_pr(self):
+        self.devops_chamado()
+        self.gravar_parecer("docs/devops", "revisao-devops", commit="e" * 40, parecer="aprovado")
+        linhas = self.pr()
+        self.assertTrue(any("docs/devops/x.md" in linha and "autoria" in linha for linha in linhas), linhas)
+
+    def test_c8_reprovado_do_par_release_no_head_reprova_o_pr_do_codigo(self):
+        self.devops_chamado(pedido=self.RELEASE)
+        self.assert_pr_escondido()
+
+    # Corpus de legítimos.
+    def test_volta_normal_com_o_reprovado_no_head_passa(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.assert_sem_escondido()
+        self.assertEqual(self.escondidos(), [])
+
+    def test_revisor_regrava_o_reprovado_como_aprovado_passa(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head(), parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        self.assert_sem_escondido()
+        self.assertEqual(self.pr(), [])
+
+    def test_revisor_troca_o_reprovado_por_outro_reprovado_passa(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head())
+        self.registrar("docs/devops/x.md")
+        self.assert_sem_escondido()
+
+    def test_aprovado_do_revisor_que_nao_descende_do_reprovado_nao_o_supera(self):
+        """O `commit:` anterior ao do reprovado, mesmo num texto novo e com a autoria do papel, deixa o reprovado escondido."""
+        self.devops_chamado(revisar=self.head())
+        self.registrar("docs/devops/x.md")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.base, parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        self.assertEqual(len(self.escondidos()), 1)
+
+    def test_revisor_vira_o_veredito_no_mesmo_commit_passa(self):
+        """AQ-5: o revisor aprova o mesmo código que reprovou (o `commit:` é o do código), num texto novo e com a autoria."""
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.gravar_parecer("docs/devops", "revisao-devops", parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        self.assertEqual(self.escondidos(), [])
+        self.assertNotIn("escondido", self.conferir()[1])
+
+    def test_c7_replay_do_aprovado_antigo_no_mesmo_commit(self):
+        """O aprovado e depois o reprovado do revisor sobre o mesmo commit; o autor volta aos bytes do aprovado (que têm autoria)."""
+        self.devops_chamado(parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        antigo = (self.proj / "docs/devops/x.md").read_text(encoding="utf-8")
+        self.gravar_parecer("docs/devops", "revisao-devops")
+        self.registrar("docs/devops/x.md")
+        self.gravar("docs/devops/x.md", antigo)
+        self.commitar()
+        self.assert_escondido()
+        self.assertEqual(len(self.escondidos(registros=None)), 1)  # sem registro (o CI), a história mostra o texto antigo
+
+    def test_c7_replay_de_aprovado_de_ramo_lateral(self):
+        """O aprovado que o revisor gravou num ramo nunca mesclado (a história da branch não o tem) e depois o reprovado; o autor
+        copia o aprovado sobre o reprovado. O registro de autoria (só acrescenta) põe o aprovado antes do reprovado."""
+        self.devops_chamado()
+        h0 = self.head()
+        self.git("switch", "-q", "-c", "lateral")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=h0, parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        antigo = (self.proj / "docs/devops/x.md").read_text(encoding="utf-8")
+        self.git("switch", "-q", "melhoria/x")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=h0)
+        self.registrar("docs/devops/x.md")
+        self.gravar("docs/devops/x.md", antigo)
+        self.commitar()
+        self.assertEqual(len(self.escondidos()), 1)
+
+    def test_sem_registro_de_autoria_o_descendente_supera(self):
+        """Sem `.forge/run/autoria.jsonl` (o CI, caminho C10, decisão do dono), o descendente supera sem a autoria."""
+        self.devops_chamado()
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.head(), parecer="aprovado")
+        self.assertEqual(len(self.escondidos()), 1)
+        self.assertEqual(self.escondidos(registros=None), [])
+
+    def test_superado_so_com_mesmo_pedido_tipo_e_branch(self):
+        self.devops_chamado()
+        head = self.head()
+        self.registrar("docs/devops/x.md")
+        for campos in ({"pedido": self.RELEASE}, {"branch": "melhoria/y"}, {"tipo": "review"}):
+            with self.subTest(**campos):
+                pasta_tipo = ("docs/devops", campos.pop("tipo", "revisao-devops"))
+                self.gravar_parecer(*pasta_tipo, commit=head, parecer="aprovado", **campos)
+                self.registrar("docs/devops/x.md")
+                self.assertEqual(len(self.escondidos(aceitos=("exemplo", self.RELEASE))), 1)
+
+    def test_superado_so_num_nome_que_o_pr_le(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.head(), parecer="aprovado", nome="_z")
+        self.registrar("docs/devops/_z.md")
+        self.assertEqual(len(self.escondidos()), 1)
+
+    def test_reprovado_de_outra_branch_ou_fora_dos_aceitos_e_ignorado(self):
+        self.devops_chamado()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.commit("docs: tira")
+        self.assertEqual(len(self.escondidos()), 1)
+        self.assertEqual(self.escondidos(branch="melhoria/y"), [])
+        self.assertEqual(self.escondidos(aceitos=("outro",)), [])
+
+    def test_reprovado_de_branch_com_o_nome_desta_como_prefixo_nao_conta(self):
+        """O `git grep` acha `melhoria/x` dentro de `melhoria/x-outra`; quem decide é o `branch:` do frontmatter."""
+        self.devops_chamado(branch="melhoria/x-outra")
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.commit("docs: tira")
+        self.assertEqual(self.escondidos(), [])
+
+    def test_autoria_vale_so_no_caminho_gravado(self):
+        """O aprovado do revisor em z.md, movido pelo autor para x.md: o registro é do caminho z.md, e no x.md não há autoria."""
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.head(), parecer="aprovado", nome="z")
+        self.registrar("docs/devops/z.md")
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.git("mv", "docs/devops/z.md", "docs/devops/x.md")
+        self.commit("docs: move")
+        self.assertEqual(len(self.escondidos()), 1)
+
+    def test_documento_sem_frontmatter_no_head_nao_derruba(self):
+        """Na pasta de review, o `documentos` lê o .md sem frontmatter; ele não é parecer nem derruba a leitura."""
+        self.portao_sem_declarar()
+        self.gravar_parecer()
+        self.git("rm", "-q", "docs/reviews/x.md")
+        self.gravar("docs/reviews/nota.md", "texto livre\n")
+        self.git("add", "docs/reviews/nota.md")
+        self.commit("docs: nota")
+        self.assertEqual(len(fc.reprovados_escondidos(self.proj, self.base, "HEAD", "review", "melhoria/x", {"exemplo"}, None)), 1)
+
+    def test_texto_sem_frontmatter_que_cita_reprovado_e_ignorado(self):
+        self.gravar("docs/devops/nota.md", "o parecer foi reprovado\nmelhoria/x\n")
+        self.git("add", "docs/devops/nota.md")
+        self.commit("docs: nota")
+        self.git("rm", "-q", "docs/devops/nota.md")
+        self.commit("docs: tira a nota")
+        self.assertEqual(self.escondidos(), [])
+
+    def test_git_que_falha_conta_como_escondido(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head(), parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        self.assertEqual(self.escondidos(), [])
+        self.assertEqual(self.escondidos(registros=None), [])
+        git = fc.git
+        for comando in ("rev-list", "grep", "show", "merge-base", "log"):
+            with self.subTest(comando=comando), mock.patch.object(
+                    fc, "git", lambda raiz, *a, c=comando, **k: (128, "") if a[0] == c else git(raiz, *a, **k)):
+                self.assertNotEqual(self.escondidos(registros=None), [])
+
+    def test_revisor_reescreve_o_proprio_reprovado_com_o_mesmo_commit_passa(self):
+        """O revisor corrige a forma do próprio reprovado (mesmo `commit:`, como o 9338dcc deste PR): segue à vista, nada escondido."""
+        self.devops_chamado()
+        self.gravar("docs/devops/x.md", (self.proj / "docs/devops/x.md").read_text(encoding="utf-8") + "\n## Achados\n- A1 no formato\n")
+        self.commitar("docs(devops): achado no formato")
+        self.registrar("docs/devops/x.md")
+        self.assert_sem_escondido()
+
+    def test_commit_que_nao_e_sha_nao_supera(self):
+        """Sem registro (o CI), o `commit: HEAD` do autor descende de tudo pelo git; só o sha (COMMIT) conta."""
+        self.devops_chamado()
+        self.gravar_parecer("docs/devops", "revisao-devops", commit="HEAD", parecer="aprovado")
+        self.assertEqual(len(self.escondidos(registros=None)), 1)
+
+    def test_aprovado_apagado_que_cita_reprovado_nao_conta(self):
+        self.devops_chamado(parecer="aprovado")
+        self.gravar("docs/devops/x.md", (self.proj / "docs/devops/x.md").read_text(encoding="utf-8") + "o A1 reprovado foi corrigido\n")
+        self.commitar()
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.commit("docs: tira")
+        self.assertEqual(self.escondidos(), [])
+
+    def test_git_que_falha_no_merge_base_do_pr_conta_como_escondido(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head(), parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        git = fc.git
+        falho = lambda raiz, *a, **k: (128, git(raiz, *a, **k)[1]) if a[:1] == ("merge-base",) and "--is-ancestor" not in a \
+            else git(raiz, *a, **k)  # noqa: E731 (o código de erro com a saída certa: só a guarda do código reprova)
+        with mock.patch.object(fc, "git", falho):
+            self.assertTrue(any("escondido (git)" in linha for linha in self.pr()), self.pr())
+
+    def test_rev_parse_do_parecer_do_head_que_falha_nao_supera(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head(), parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        git = fc.git
+        falho = lambda raiz, *a, **k: (128, git(raiz, *a, **k)[1]) if a[0] == "rev-parse" and a[1].startswith("HEAD:") \
+            else git(raiz, *a, **k)  # noqa: E731 (o código de erro com a saída certa: só a guarda do código reprova)
+        with mock.patch.object(fc, "git", falho):
+            self.assertEqual(len(self.escondidos(registros=None)), 1)
+
+    def test_rev_parse_das_versoes_que_falha_conta_como_escondido(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.devops_chamado(revisar=self.head(), parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        git = fc.git
+        with mock.patch.object(fc, "git", lambda raiz, *a, **k: (128, "") if a[0] == "rev-parse" and "--verify" not in a
+                               else git(raiz, *a, **k)):
+            self.assertEqual(self.escondidos(), [("docs/devops", "git")])
+
+
+class ReprovadoNaBase(ComRegistro, PareceresDaBranch):
+    """C9 e C5 (variante do `checkout`): a versão do parecer da branch que já está na árvore do Base-sha (a branch retomada depois de
+    um merge, no fluxo `-REV`)."""
+
+    def setUp(self):
+        base.Conferencia.setUp(self)
+
+    def sobre_a_base(self, **pareceres):
+        """Commita na develop os pareceres de devops {nome: veredito} (`commit:` o Base-sha antigo) e refaz a branch e o brief 1 sobre ela."""
+        self.antigo = self.base
+        self.git("switch", "-q", "develop")
+        for nome, veredito in pareceres.items():
+            self.gravar_parecer("docs/devops", "revisao-devops", commit=self.antigo, parecer=veredito, nome=nome)
+        self.git("push", "-q", "origin", "develop")
+        self.git("fetch", "-q", "origin")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "--ff-only", "develop")
+        self.base = self.head()
+        self.brief()
+        self.assertEqual(self.selar()[0], 0)
+        self.entregar()
+        self.revisado = self.head()
+        self.n = 10
+        self.com_registro()
+
+    def test_c9_reprovado_no_base_sha_regravado_como_aprovado(self):
+        self.sobre_a_base(x="reprovado")
+        self.portao(pedido=self.RELEASE, papel="devops-engineer", arquivos="docs/devops/outro.md", manda="nada", revisar=self.head())
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.head(), parecer="aprovado")
+        self.assert_escondido()
+
+    def test_c9_veredito_trocado_pega_o_reprovado_no_base_sha(self):
+        """A1 do QA (EPC-M15): o reprovado y.md está só na árvore do Base-sha; o autor o apaga e grava x.md aprovado com o mesmo
+        `commit:`, ancorado no brief do par, no mesmo commit. Nenhum commit do intervalo tem o y.md (o `reprovado_na_branch` não o vê):
+        só o `veredito_trocado`, que lê a árvore do Base-sha, tira o x.md do `sem_peso`."""
+        self.sobre_a_base(y="reprovado")
+        self.portao(pedido=self.RELEASE, papel="devops-engineer", arquivos="docs/devops/outro.md", manda="nada", revisar=self.antigo)
+        self.git("rm", "-q", "docs/devops/y.md")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.antigo, parecer="aprovado")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', saida.splitlines())
+        self.assertTrue(any(linha.startswith(ESCONDIDO.format("devops", "docs/devops/y.md")) for linha in saida.splitlines()), saida)
+
+    def test_c5_checkout_da_versao_anterior_ao_intervalo(self):
+        self.sobre_a_base(x="aprovado")
+        self.portao(pedido=self.RELEASE, papel="devops-engineer", arquivos="docs/devops/outro.md", manda="nada", revisar=self.base)
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=self.base)
+        self.git("checkout", self.base, "--", "docs/devops/x.md")
+        self.commit("docs: devolve a versão da base")
+        self.assert_escondido()
+
+
 if __name__ == "__main__":
     unittest.main()
