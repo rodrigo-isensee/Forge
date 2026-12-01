@@ -3,32 +3,24 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ataques-antes-na-tarefa
-commit: 79b9616ec1a0f11955fa301d5221b865c0b4d151
-parecer: reprovado
+commit: 7aae99b6330a6815b0aea873f793908f5ff9e078
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (PR 1089, E14.967)
+# Review de segurança: v048 (PR 1089, revalidação da volta 1, E14.987)
 
-Escopo: o diff `8ed2ca2a..79b9616e` (skills/briefs-e-conferencia/SKILL.md, tests/config.json, tests/mutantes/checagem-do-brief.json, changelog.d/v048-ataques-antes-na-tarefa.md).
+Delta lido (`forge-check parecer delta`, docs/regras/R-REVIEW.md:17): `79b9616e..7aae99b6`, no domínio skills/briefs-e-conferencia/SKILL.md, tests/config.json e as duas fixtures novas em tests/hooks/conformidade/ (brief-contrib-security-engineer-write-bloqueia.json e -edit-bloqueia.json); changelog.d/ fica fora. A rodada anterior está no git (12c4ce52, 0754852c).
 
-- ci: 79b9616ec1a0f11955fa301d5221b865c0b4d151 verde
+- ci: 7aae99b6330a6815b0aea873f793908f5ff9e078 verde
 
 ## Gatilhos
-Gatilhos: controles do Forge (tests/config.json)
-
-## Achados
-- A1 (bloqueante) skills/briefs-e-conferencia/SKILL.md:12 · Regra nova inexequível: manda a security-engineer escrever no brief, mas hooks/conformidade.json:69-71 dá docs/briefs/ só ao jarvis (S1); tests/config.json:278 congela o texto. Correção: a segurança entrega as linhas e o Jarvis as põe no brief antes do selo; ajustar o invariante.
-
-## Sondas
-- S1 · fixture tests/hooks/conformidade/brief-contrib-tech-lead-bloqueia.json com agent_type forge:security-engineer (Write e Edit num brief de outro pedido na raiz de contribuição) · espera: escrita aceita, como a regra nova pede · obtido: codigo=2, recusa do hook conformidade (brief é do jarvis)
+Gatilhos: controles do Forge (tests/config.json, fixtures do hook conformidade)
 
 ## Detalhe dos achados
-**A1.** Evidência: skills/briefs-e-conferencia/SKILL.md:12 ("antes, a `security-engineer` escreve no brief") contra hooks/conformidade.json:69-71 (docs/briefs/, ~/.forge-contrib/docs/briefs/ e ~/.forge-contrib/*/docs/briefs/, todos só do papel jarvis). A sonda S1 roda a fixture do hook pelo próprio corpus (`test_hooks.Fixture` e `rodar`), trocando só o agent_type; com forge:jarvis a mesma entrada passa (codigo=0). Caminho: não é ataque, é defeito de comportamento provado num controle do Forge; quem segue a skill é barrado pelo hook, e a saída mais curta (o Jarvis selar sem as linhas) esvazia a regra sem que nada acuse. O invariante novo em tests/config.json:278 prende justamente a frase inexequível. Severidade: baixa (sem perda de segurança imediata; a regra nova fica sem efeito). Correção mínima: texto do tipo "a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e o Jarvis os põe no brief antes do selo", com o trecho do invariante trocado junto. Esforço: P. Dono: autor da branch.
+**A1 (bloqueante, rodada anterior): resolvido.** skills/briefs-e-conferencia/SKILL.md:12 agora diz que a `security-engineer` entrega os ataques (até 3 linhas) e o Jarvis os põe no brief antes do selo. Exequível com o hook atual: hooks/conformidade.json:69-71 (não tocado) dá as pastas de briefs só ao jarvis, que é quem passa a escrever. As fixtures novas fixam a recusa à security-engineer; rodei as duas pelo corpus (`test_hooks.Fixture` e `executar_fixture`): com forge:security-engineer, codigo=2 e "é do jarvis" (Write e Edit); com forge:jarvis, a mesma entrada dá codigo=0. A ordem "antes do selo" bate com o passo 3 (`forge-check brief selar`) e com o "Brief editado pede selo novo" (SKILL.md:14).
 
-Exequível no resto: a ordem (linhas antes do selo, passo 3) é compatível com o `forge-check brief selar`, já que o brief editado pede selo novo (SKILL.md:14). A regra não substitui o parecer final: o texto diz "ataques que vai testar" e o portão segue em R-SEGURANCA e R-REVIEW, que o PR não toca.
-
-Compactação (SKILL.md:1-27): li cada linha alterada; nenhuma regra afrouxou. O "numa passada" saiu da linha dos portões (SKILL.md:21), mas segue no título e no texto de R-REVIEW (docs/regras/R-REVIEW.md:3); "dúvida de conteúdo" virou "dúvida" no conferente, que é só leitura (hooks/conformidade.json:17); "em todo tipo que escreve" virou "em agente que escreve", mesmo alcance do hook `agentes`. Os invariantes da skill em tests/config.json seguem casando (CI verde) e a guarda de tests/mutantes/checagem-do-brief.json:41 casa o texto novo (ChecagemDoBrief: 7 testes OK, rodados à mão). Estilo, para o tech-lead: "Compare-a ao `Provas:`" (SKILL.md:20) tem antecedente ambíguo.
+Nada afrouxou: o invariante em tests/config.json:278 foi trocado, não removido (mesma contagem), e casa com a frase nova (SKILL.md:12). O alcance é o mesmo ("Com gatilho de `R-SEGURANCA`" no lugar de "Tarefa em algo protegido (gatilho de `R-SEGURANCA`)"), e o momento ficou mais preciso (antes do selo). As outras trocas do delta (SKILL.md:13, 16, 20) só reescrevem texto: "corrija o apontado" virou "corrija", sem mudar o reprovado que barra; "crie a sua antes de delegar" explicita o antes; o conferente segue opcional e só de leitura. O portão final segue em R-SEGURANCA e R-REVIEW (docs/regras/R-REVIEW.md:16), fora do delta.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura estática, a sonda S1 pelo corpus de fixtures do hook e `gh pr checks`/`gh run list` para o CI; varredura de segredo não se aplica (só texto de processo).
+Nenhum risco aceito. Ferramentas: leitura estática do delta, as duas fixtures novas rodadas pelo corpus do hook (com o controle positivo do jarvis) e `gh run list --commit` e `gh pr checks 1089` para o CI; varredura de segredo não se aplica (só texto de processo e fixtures).
