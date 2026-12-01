@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-espera-nao-segura-maquina",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1151: o job não dorme (nenhum laço de espera)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "          if printf '%s\\n' \"$jobs\" | grep -qxF \"$CONTEXTO\"; then\n            novo=pending",
+      "para": "          sleep 20\n          if printf '%s\\n' \"$jobs\" | grep -qxF \"$CONTEXTO\"; then\n            novo=pending",
+      "testes": ["tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1151: dispara pelo fim do run, não junto com o PR",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "  workflow_run:\n    workflows: [CI, Catraca]\n    types: [completed]",
+      "para": "  pull_request:\n    types: [opened, synchronize]",
+      "testes": ["tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_workflow_run_de_ci_ou_catraca_de_pr_do_proprio_repositorio_e_de_gente"]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.1151: teto curto de um passe, não os 45 minutos da espera",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "    timeout-minutes: 5\n",
+      "para": "    timeout-minutes: 45\n",
+      "testes": ["tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1151: sem matriz de pernas (uma máquina por run concluído)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "    timeout-minutes: 5\n",
+      "para": "    timeout-minutes: 5\n    strategy:\n      matrix:\n        fluxo: [CI, Catraca]\n",
+      "testes": ["tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"]
+    },
+    {
+      "id": "M5",
+      "guarda": "mesmo veredito: run que não terminou verde não mexe no sinal",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "          elif [ \"$CONCLUSAO\" != success ]; then",
+      "para": "          elif false; then",
+      "testes": ["tests.test_espera_amarela.EsperaRoda.test_run_que_terminou_sem_ser_verde_ou_fluxo_desconhecido_nao_mexe_no_sinal"]
+    }
+  ]
+}
