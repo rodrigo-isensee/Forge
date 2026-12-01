@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-refila-por-tempo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "M2-REFILA-POR-TEMPO: só o agente iniciado (id de agente) vira interrompido por tempo",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not (isinstance(a, dict) and isinstance(a.get(\"id\"), str) and ID_DE_AGENTE.fullmatch(a[\"id\"])):",
+      "para": "if not isinstance(a, dict):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_sem_brief_ou_sem_id_de_agente_nao_vira"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "M2-REFILA-POR-TEMPO: o registro dentro do prazo não vira interrompido por tempo",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not caiu_em_finito(a.get(\"desde\")) or dentro_do_prazo(a, agora, expira_s):",
+      "para": "if not caiu_em_finito(a.get(\"desde\")):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_dentro_do_prazo_com_sessao_viva_fica_nos_agentes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "M2-REFILA-POR-TEMPO: `desde` não finito não vira interrompido",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not caiu_em_finito(a.get(\"desde\")) or dentro_do_prazo(a, agora, expira_s):",
+      "para": "if dentro_do_prazo(a, agora, expira_s):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_desde_nao_finito_nao_vira"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "M2-REFILA-POR-TEMPO: sem briefs o registro sai como sempre",
+      "arquivo": "hooks/agentes.py",
+      "de": "if caminhos_dos_briefs(a) and not parado(a):",
+      "para": "if not parado(a):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_sem_brief_ou_sem_id_de_agente_nao_vira"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "M2-REFILA-POR-TEMPO: o agente com notificação terminal acabou e não vira interrompido",
+      "arquivo": "hooks/agentes.py",
+      "de": "if caminhos_dos_briefs(a) and not parado(a):",
+      "para": "if caminhos_dos_briefs(a):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_agente_com_notificacao_terminal_nao_vira"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "M2-REFILA-POR-TEMPO: o erro num registro deixa só ele fora",
+      "arquivo": "hooks/agentes.py",
+      "de": "        except Exception:  # noqa: BLE001 - sem prova, nada vira interrompido; o registro sai como sempre\n            pass",
+      "para": "        except Exception:  # noqa: BLE001 - sem prova, nada vira interrompido; o registro sai como sempre\n            return saida",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_erro_num_registro_deixa_so_ele_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "M2-REFILA-POR-TEMPO: o fim do agente fecha o interrompido do mesmo id",
+      "arquivo": "hooks/agentes.py",
+      "de": "            interrompidos = fechar_por_retomada(interrompidos, aid)  # M2-REFILA-POR-TEMPO",
+      "para": "            pass  # M2-REFILA-POR-TEMPO",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.CaiuPorTempo.test_fim_do_agente_fecha_o_interrompido_do_mesmo_id"
+      ]
+    }
+  ]
+}
