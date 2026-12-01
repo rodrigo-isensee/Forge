@@ -394,9 +394,15 @@ da pasta no head.
     `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6718820, 'ambiente': 256}`, em 556 casos
 - as reduções tiram 384 subprocessos e 228096 passos; o que sobra vem dos casos do corpus que têm parecer reprovado
   da branch na história (o grep acha, e a leitura por tipo segue)
-- no CI, com um nível a mais do tmp, esperado 6719280 (+460)
-- medida nova: subprocessos 4631 -> 6047 (+1416); interpretador 5943555 -> 6718820 (+775265 no teto, 13,04%); total
-  sobre 5897219: -126924 + 775265 = +648341 passos (10,99%)
+- no CI, com um nível a mais do tmp, esperado 6719280 (+460); o CI do head ebcb1767 (run 46743466868, suíte Python 3.12,
+  parte 3/10) contou 6719472, 652 acima da medida local (6718820), não 460: 192 passos além do nível do tmp. Hipótese
+  da diferença (não confirmada): o CI percorre uma história do git diferente da cópia local no `git grep` do `pr`
+  sobre as 4 pastas de parecer. A medida de referência é a do CI: `MEDIDA_DO_CORPUS["interpretador"]` = 6719012 (o
+  CI menos os 460 de um nível do tmp)
+- DECISÃO DO TIME de 01/12 às 18:07 (docs/pedidos/v048.md): calibrar pelo CI, +192 passos (0,003%) sobre o aceito
+  pelo dono, dentro da alçada do time (até +0,5%)
+- medida nova: subprocessos 4631 -> 6047 (+1416); interpretador 5943555 -> 6719012 (+775457 no teto, 13,05%); total
+  sobre 5897219: -126924 + 775457 = +648533 passos (11,00%)
 - tempo em segundos, cronometrado por um invólucro temporário (fora do commit) no `hooks/parecer.py`, no mesmo teste do
   corpus (com o contador ligado e 4 processos em paralelo; carga da máquina de 11 em 12 núcleos), 96 execuções da
   checagem (`verificar`, que chama o `forge-check pr`) em 272 execuções do hook:
