@@ -3,33 +3,31 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-recibo-contador-hook
-commit: 01d4ac16452269134b8af312a8882e7595a9e5bd
-parecer: reprovado
+commit: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-11-30
+data: 2026-12-01
 ---
-# Review: v048 (E14.891, PR 1082, 1ª rodada)
+# Review: v048 (E14.939, PR 1082, volta 1)
 
-Diff contra a `develop` (merge-base 7cc653a3b1b7, igual ao Base-sha): `hooks/recibo.py` novo, `hooks/ordens.py` sem corte, `hooks/hooks.json`, mapa do `bin/forge-testes`, derivados, fixtures e testes.
+Revalidação delta (H3): li só `forge-check parecer delta docs/reviews/v048-recibo-contador-hook.md`, intervalo 01d4ac16..8371f3b7, domínio código e testes: `hooks/recibo.py`, `tests/test_hook_recibo.py`, `tests/mutantes/v048-recibo-contador-hook-4.json`, as fixtures `tests/hooks/recibo/` (duas novas `turno-*`, duas com a chamada do Bash), `docs/hooks-fixtures.md` e o fragmento do changelog.
 
 ## Achados
-- A1 (bloqueante) hooks/recibo.py:41 · a rodada só para na fala digitada do dono; o aviso de agente terminado abre turno novo (stop_hook_active falso) e a falha velha (agente sem recibo, texto em inglês) devolve a fala certa de novo, a cada turno até o dono escrever (S1, S2); medir recibo e idioma só no turno do Stop
-- A2 (recomendado) hooks/ordens_teto.py:20 · a mensagem de recusa ("o hook ordens cortaria o fim") e a emenda "ordens em vigor" da ADR 0003 item 3 ainda descrevem o corte; pendência declarada no PR, vira cartão de documentação
-- A3 (recomendado) tests/test_hooks.py:4576 · o nome test_acima_do_teto_corta_e_avisa afirma o contrário do que o teste prova; renomear num item que possa trocar o nome pela catraca
+- A2 (recomendado) hooks/ordens_teto.py:20 · fora do delta, segue da 1ª rodada: a recusa e a emenda "ordens em vigor" da ADR 0003 item 3 ainda descrevem o corte; vira cartão de documentação depois do merge
+- A3 (recomendado) tests/test_hooks.py:4576 · fora do delta, segue da 1ª rodada: o nome test_acima_do_teto_corta_e_avisa afirma o contrário do que o teste prova; vira cartão depois do merge
 
 ## Sondas
-- S1 · transcrito [dono, Agent sem recibo, saída do contador, fala com a linha, <task-notification>, saída do contador] e final com a linha certa · espera: saída 0 (a falha é de outro turno, já voltou) · obtido: saída 2, "recibo (texto que abre com a linha do contador) antes de acionar o agente"
-- S2 · transcrito [dono, saída do contador, texto em inglês, fala com a linha, <task-notification>, saída do contador] e final certa em português · espera: saída 0 · obtido: saída 2, "escreva em português"
+- S1 · transcrito [dono, Agent sem recibo, Bash do contador, fala com a linha, <task-notification> com a forma real (isSidechain falso, origin task-notification), Bash do contador] e final com a linha certa · espera: saída 0 · obtido: saída 0, stderr vazio
+- S2 · transcrito [dono, Bash do contador, texto em inglês, fala com a linha, <task-notification>, Bash do contador] e final certa em português · espera: saída 0 · obtido: saída 0, stderr vazio
+- S3 · controle [dono, Agent sem recibo, Bash do contador] no mesmo turno · espera: saída 2 · obtido: saída 2, "recibo (texto que abre com a linha do contador) antes de acionar o agente"
 
 ## Verificação
-- ci: 01d4ac16452269134b8af312a8882e7595a9e5bd verde
-- `gh pr checks 1082` no head 01d4ac16: suíte 1/5 a 5/5, catraca (conferência), instalação, passos, verificações longas, python 3.14, teto de pulados e árvore já provada verdes; `bateria (espera parecer)` pendente só pelo parecer.
-- Testes do diff, rodados aqui: `tests.test_hook_recibo` (27, OK), `tests.test_hook_ordens_teto` (23, OK), `tests.test_hooks -k Ordens -k recibo -k hooks_json` (30, OK).
-- Mutantes: `bin/forge-mutante --processos 1 --base 7cc653a3 ...` nas 3 specs: M1 a M24 morreram, rc=0; `--cobertura --base`: toda guarda do diff coberta (o `hooks/hooks.json` é configuração).
-- Tamanho (H1): cerca de 138 linhas de código (recibo.py 109, ordens.py 15, hooks.json 12, forge-testes 2), dentro do teto.
-- Regex conferida contra a saída real do `forge-contador --quadro` (`0.48.5: 9 de 20` e `backlog: 63 abertos (Pronto para fazer 50 · ...)`): casa.
+- ci: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 verde
+- `gh pr checks 1082` no head 8371f3b7: suíte 1/5 a 5/5, instalação, passos, verificações longas, python 3.14, teto de pulados, árvore já provada, catraca (conferência) e pareceres verdes; `bateria (espera parecer)` pendente só pelo parecer.
+- Forma real do aviso conferida num transcrito local: registro `user` com `content` texto, `origin.kind` task-notification e `isSidechain` falso; o `abre_turno` o aceita (a marca `is*` só exclui com valor verdadeiro).
+- Testes do diff, rodados aqui: `tests.test_hook_recibo` e `tests.test_hook_ordens_teto` (58, OK); `tests.test_hooks -k recibo -k Ordens -k hooks_json` (30, OK).
+- Mutantes: `bin/forge-mutante --processos 1 --base 01d4ac16` na spec `-4`: M25 a M32 morreram, rc=0; spec `-3` de novo (a linha 91 mudou de alvo): M17 a M24 morreram, rc=0. `--cobertura --base 7cc653a3`: toda guarda coberta, fora `hooks/hooks.json` (configuração); com `--base 01d4ac16` a ferramenta marca a linha 91 sem mutante só por ler a spec nova, e o M23 da `-3` a cobre e morre.
+- Tamanho (H1): `hooks/` e `bin/` somam 142 linhas acrescentadas contra a base, com docstring e linhas vazias; dentro do teto.
 
 ## Parecer
-Reprovado por A1. O `hooks/recibo.py` mede recibo e idioma em todos os textos desde a última fala digitada do dono (`rodada`, linhas 31 a 44), mas o Stop dispara a cada turno do Jarvis, e o turno aberto por `<task-notification>` (que o `texto_do_dono` descarta, com razão) não fecha a rodada. Resultado provado nas sondas S1 e S2: uma falha antiga, que já voltou uma vez, devolve de novo a fala seguinte, que está certa e não tem como corrigir o passado; isso se repete em todo turno até o dono escrever, contra a ordem "a fala que falhar volta uma vez" (E14.854) e com custo de um turno por aviso de agente. Sugestão: para os critérios 1 (recibo antes do agente) e 3 (idioma), contar só os registros do turno corrente (desde o último registro `user` que não é `tool_result`, dono ou aviso); a linha do contador pode seguir procurando a saída na rodada inteira. Teste novo com S1 e S2 como casos, e mutante da guarda nova.
-
-O resto está correto: o `ordens.py` deixa de cortar e põe o aviso logo depois da linha fixa; o `recibo` só fala pelo stderr, cala no `stop_hook_active`, não executa nada (ADR 0003, item 2) e trata registro torto. A2 e A3 não bloqueiam e viram cartão depois do merge.
+Aprovado. A1 resolvido: o `falhas` mede recibo e idioma só no turno do Stop (`turno`, linha 90, desde o último registro que `abre_turno`: `user` de texto sem marca `is*` nem `tool_result`), e o aviso de agente abre turno sem fechar a rodada, então a falha de um turno que já voltou não volta de novo (S1, S2). A linha do contador segue lida na rodada inteira, agora só do resultado cujo `tool_use_id` é de um Bash do assistente que chama `forge-contador --quadro`. Cada guarda nova tem mutante declarado e teste do ramo de falha (meta no meio do turno, resultado do agente, Bash sem o contador, outra ferramenta, chamada vinda de registro `user`). A2 e A3 não bloqueiam.
