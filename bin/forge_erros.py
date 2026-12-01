@@ -1,10 +1,14 @@
-"""Forge: erros pela ferramenta, P1 (E14.856; docs/arquitetura/erros-pela-ferramenta.md, regras 1 e 4), só leitura e sem rede.
-O texto lido (pedidos, retros, quadro) é entrada não confiável e dele só saem chave, data e classe. Chamadores: P3, P4, P6 e P7."""
+"""Forge: erros pela ferramenta (docs/arquitetura/erros-pela-ferramenta.md), sem rede: P1 (E14.856), regras 1 e 4; P2 (E14.1057), 2 e 3.
+Só o `ao_anotar` grava (o quadro, sob a trava dele). O texto lido é entrada não confiável: dele só saem chave, data, classe e ID."""
 import datetime
 import hashlib
+import importlib.machinery
+import importlib.util
 import os
 import re
 import stat
+import subprocess
+import tempfile
 from pathlib import Path
 
 # As classes do `CLASSES_DE_FALHA` do bin/forge-check, na mesma ordem; no P6 o catálogo inteiro vem para cá e o forge-check o importa.
@@ -21,6 +25,11 @@ LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
 FORA_DO_NOME = re.compile(r"[^\w.-]")  # o nome do pedido na chave e no motivo: o que a LINHA_DA_RETRO lê de volta, sem controle
+FORA_DO_CAMINHO = re.compile(r"[^\w./-]")  # o caminho do diff no motivo: sem controle nem espaço
+DESTINO_DO_CARTAO, FECHADAS, TETO_DAS_ARMADILHAS = "Pronto para fazer", ("pronto", "fechado sem entrega"), 5  # regra 3: 5 na sessão
+CARTAO_DE_ERRO = re.compile(r"ERRO-([A-Z]+)-(\d+)")
+MARCA_DO_CONSERTO = re.compile(r"conserta: (ERRO-[A-Z]+-\d+)")  # o comentário do teste que conserta o cartão
+LINHA_DO_CONSERTO = re.compile(r"(?:- )?conserto: (ERRO-[A-Z]+-\d+) · teste: (\S+) · base: ([0-9a-f]{40}) falha · head: passa")
 CONSERTO = re.compile(r"\|\s*(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})[^|]*\|\s*ERRO-([A-Z]+)-\d+\s*\|[^|]*\|\s*Pronto\s*\|")
 
 
@@ -148,3 +157,140 @@ def linha_do_pr_main(raiz, versao):
     antes = f"versão anterior {ant}: {sum(e['chave'] in rep for e in dentro_ant)} repetidos" if ant else "versão anterior: sem retro de erros"
     return (f"Erros da versão {versao}: {len(dentro)} anotados, {sum(e['chave'] in rep for e in dentro)} repetidos "
             f"(2ª em diante do mesmo tipo sem conserto); {antes}."), []
+
+
+def _forge_check():
+    """O bin/forge-check vizinho como módulo (trava, leitura e linha do quadro, catálogo), carregado só por quem o usa."""
+    carregador = importlib.machinery.SourceFileLoader("forge_check_erros", str(Path(__file__).resolve().parent / "forge-check"))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    return modulo
+
+
+def _git(raiz, *args):
+    """O `git` na `raiz`, sem as variáveis GIT_* de quem chama (as de um hook do git apontariam para outro repositório)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, env=env, timeout=60)  # bytes: CR fica dentro da linha
+    return subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode(errors="replace"), r.stderr)  # sem a tradução do modo texto
+
+
+def erros_abertos(fc, texto):
+    """[(ID, classe)] dos cartões `ERRO-<CLASSE>-<n>` do quadro fora de Pronto e de "Fechado sem entrega", na ordem do quadro."""
+    saida, secao = [], None
+    for linha in texto.split("\n"):
+        secao = fc._sem_acento(fc.nome_da_secao(linha[3:])) if linha.startswith("## ") else secao
+        if secao not in FECHADAS and (c := fc.celulas_de_cartao(linha)) and (m := CARTAO_DE_ERRO.fullmatch(c[0])):
+            saida.append((c[0], m.group(1).lower()))
+    return saida
+
+
+def _trocar_o_quadro(raiz, texto):
+    """Grava o KANBAN.md por temporário na mesma pasta e `os.replace`, como o `mover_no_quadro` do forge-check."""
+    tmp_fd, tmp = tempfile.mkstemp(dir=raiz, prefix=".KANBAN.")
+    try:
+        with os.fdopen(tmp_fd, "w", encoding="utf-8") as f:
+            f.write(texto)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, raiz / "KANBAN.md")
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def ao_anotar(raiz, pedido, classe):
+    """Regra 2: na LIMIAR_DO_REPETIDO-ésima anotação da `classe` desde o último conserto dela e sem cartão dela aberto, põe o cartão
+    `ERRO-<CLASSE>-<n>` (n: o maior já usado mais 1) na 1ª linha de "Pronto para fazer" e o registra no historico.md, sob a trava
+    do quadro. O título só tem classe, contagem, data e catálogo (nada do texto do pedido). Devolve (ID ou None, aviso ou None)."""
+    if classe not in CLASSES:
+        return None, None
+    ultimo = max((q for c, q in consertos(raiz) if c == classe and q), default=None)
+    desde = sorted(e["quando"] for e in erros_dos_pedidos(raiz)[0] if e["classe"] == classe and (ultimo is None or e["quando"] >= ultimo))
+    if len(desde) < LIMIAR_DO_REPETIDO:
+        return None, None
+    fc, raiz, hist, intacto = _forge_check(), Path(raiz), Path(raiz, "docs", "kanban", "historico.md"), "quadro intacto"
+    try:
+        fd = fc.travar_o_quadro(raiz)
+        try:
+            atual, erro = fc._ler_regular(raiz / "KANBAN.md", estrito=True)
+            if erro or hist.is_symlink():
+                return None, f"{'KANBAN.md ' + erro if erro else 'docs/kanban/historico.md é link simbólico'}; quadro intacto"
+            if any(c == classe for _, c in erros_abertos(fc, atual)):
+                return None, None
+            usados = CARTAO_DE_ERRO.findall(fc.chave_do_cartao(atual + (ler(hist, TETO_DO_HISTORICO) or "")).upper())  # casa como o linha_movida
+            cartao = f"ERRO-{classe.upper()}-{1 + max((int(n) for c, n in usados if c == classe.upper()), default=0)}"
+            hora = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+            titulo = re.sub(r"[;=|·]", ",", f"Erro repetido: {classe} ({len(desde)} anotações desde {desde[0]:%Y-%m-%d}), evita: "
+                                               f"{fc.CLASSES_DE_FALHA[classe]}")[:fc.TETOS_DO_MOVIMENTO["titulo"]].strip()
+            atributos = {"titulo": titulo, **({"pedido": pedido} if fc.PEDIDO_DO_ATRIBUTO.fullmatch(pedido or "") else {})}
+            obs = f"ao_anotar: {len(desde)} anotações de {classe} desde o último conserto"
+            texto, aviso = fc.linha_movida(atual, cartao, DESTINO_DO_CARTAO, hora, obs, atributos)
+            if texto is None:
+                return None, aviso
+            linhas = texto.split("\n")
+            i = next(k for k, l in enumerate(linhas) if (c := fc.celulas_de_cartao(l)) and c[0] == cartao)
+            nova, topo = linhas.pop(i), i
+            while fc.celulas_de_cartao(linhas[topo - 1]):  # sobe até a 1ª linha de cartão da tabela de destino
+                topo -= 1
+            linhas.insert(topo, nova)
+            _trocar_o_quadro(raiz, "\n".join(linhas))
+            marca, intacto = fc.MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={v}" for k, v in atributos.items()), f"{cartao} no quadro, fora do historico.md"
+            fc.acrescentar_ao_arquivo(hist, f"| {hora} | {cartao} | — | {DESTINO_DO_CARTAO} | {obs}{marca} |\n",
+                                      "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
+        finally:
+            os.close(fd)
+    except OSError as e:
+        return None, f"{fc.caminho_impresso(e.filename or 'KANBAN.md')}: {fc.sem_controle(e.strerror or str(e))}; {intacto}"
+    return cartao, None
+
+
+def armadilhas(raiz, repo, teto=TETO_DAS_ARMADILHAS):
+    """Regra 3: até `teto` linhas `ID · evita: <catálogo>` dos cartões de erro abertos do KANBAN.md da `raiz`, sem os que têm a marca
+    `conserta: <ID>` na origin/develop do `repo` (um `git grep`, sem rede). Nada do título nem da Obs. sai daqui (injeção).
+    Quadro ilegível ou git que falha: []."""
+    texto, fc = ler(Path(raiz, "KANBAN.md")), _forge_check()
+    try:
+        r = _git(repo, "grep", "--text", "-h", "-o", "-E", "-e", r"conserta: ERRO-[A-Z]+-[0-9]+", "origin/develop", "--")
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if texto is None or r.returncode not in (0, 1):  # rc 1: nenhuma marca
+        return []
+    abertos = [(i, c) for i, c in erros_abertos(fc, texto) if c in CLASSES and c != "outra"]
+    consertados = set(MARCA_DO_CONSERTO.findall(r.stdout))
+    return [f"{i} · evita: {fc.CLASSES_DE_FALHA[c]}" for i, c in abertos if i not in consertados][:teto]
+
+
+def conserto_sem_vermelho(raiz, base, ref, parecer_qa, quadro=None):
+    """Regra 2: os motivos (vazia passa) do diff merge-base(`base`, `ref`)..`ref` do repositório `raiz` que acrescenta a marca
+    `conserta: ERRO-<CLASSE>-<n>`. Cada marca pede o cartão no KANBAN.md ou no historico.md do `quadro` (padrão: `raiz`) e, no
+    `parecer_qa`, a linha `conserto: <ID> · teste: <arquivo da marca> · base: <merge-base> falha · head: passa`. Git que falha recusa."""
+    try:  # base e ref depois do --end-of-options: valor que começa com `-` não vira opção do git
+        if (mb := _git(raiz, "merge-base", "--end-of-options", base, ref)).returncode:
+            return [f"conserto: git merge-base saiu com {mb.returncode}; recuso"]
+        mb = mb.stdout.strip()
+        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "--src-prefix=a/", "--dst-prefix=b/")
+        if (diff := _git(raiz, "diff", *opcoes, "--end-of-options", mb, ref, "--")).returncode:
+            return [f"conserto: git diff saiu com {diff.returncode}; recuso"]
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"conserto: git não rodou ({type(e).__name__}); recuso"]
+    marcas, arquivo, cabecalho = [], None, False
+    for linha in diff.stdout.split("\n"):  # só a quebra do git: splitlines partiria a linha `+` em FF, U+2028 ou U+0085
+        if linha.startswith("diff --git "):
+            cabecalho = True
+        elif cabecalho and linha.startswith("+++ "):
+            arquivo = linha[6:] if linha.startswith("+++ b/") else linha[4:]  # nome citado pelo git não casa a linha do QA: recusa
+        elif linha.startswith("@@"):
+            cabecalho = False
+        elif linha.startswith("+"):
+            marcas += [(m, arquivo) for m in MARCA_DO_CONSERTO.findall(linha)]
+    q = Path(quadro or raiz)
+    existem = {m.group(0) for t in (ler(q / "KANBAN.md"), ler(q / "docs" / "kanban" / "historico.md", TETO_DO_HISTORICO))
+               for m in CARTAO_DE_ERRO.finditer(t or "")}
+    qa = {m.groups() for l in (ler(parecer_qa or "") or "").splitlines() if (m := LINHA_DO_CONSERTO.fullmatch(l.strip()))}
+    motivos = []
+    for cartao, arq in dict.fromkeys(marcas):
+        if cartao not in existem:
+            motivos.append(f"conserto: {FORA_DO_CAMINHO.sub("?", arq)} marca {cartao}, que não existe no quadro; recuso")
+        elif (cartao, arq, mb) not in qa:
+            motivos.append(f"conserto: falta no parecer de QA `conserto: {cartao} · teste: {FORA_DO_CAMINHO.sub("?", arq)} · base: {mb} "
+                           f"falha · head: passa`; recuso")
+    return motivos

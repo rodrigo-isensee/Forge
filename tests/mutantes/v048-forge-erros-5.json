@@ -36,8 +36,8 @@
       "id": "M36",
       "guarda": "E14.856 só a seção ## conta",
       "arquivo": "bin/forge_erros.py",
-      "de": "if linha.startswith(\"## \") else secao",
-      "para": "if linha.startswith(\"### \") else secao",
+      "de": "secao = linha.strip() if linha.startswith(\"## \") else secao",
+      "para": "secao = linha.strip() if linha.startswith(\"### \") else secao",
       "testes": [
         "tests.test_forge_erros.LeituraDosErros.test_linha_no_formato_tem_classe_e_a_antiga_fica_sem"
       ]
