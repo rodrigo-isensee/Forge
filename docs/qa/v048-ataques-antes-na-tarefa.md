@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ataques-antes-na-tarefa
-commit: 79b9616ec1a0f11955fa301d5221b865c0b4d151
+commit: 7aae99b6330a6815b0aea873f793908f5ff9e078
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,7 +16,7 @@ data: 2026-12-01
 
 Escopo: só o diff contra a develop (`skills/briefs-e-conferencia/SKILL.md`, `tests/config.json`, `tests/mutantes/checagem-do-brief.json`, fragmento de changelog). Sem especificação de UX: as obrigações são as três do brief (invariante, M5, nenhuma regra some).
 
-- ci: 79b9616ec1a0f11955fa301d5221b865c0b4d151 verde
+- ci: 7aae99b6330a6815b0aea873f793908f5ff9e078 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -36,3 +36,10 @@ M5 · morreu · skills/briefs-e-conferencia/SKILL.md:12
 ```
 Vermelho do invariante: o trecho novo não existe na SKILL da develop (0 ocorrências) e, retirado da SKILL atual, o padrão não casa; logo `RegrasInviolaveis` cairia sem a frase.
 CI do head lido de `gh pr checks 1089`: tudo verde fora `bateria (espera parecer)`, que espera o parecer.
+
+## Volta 1 (delta 79b9616..7aae99b: frase da skill, invariante, duas fixtures de conformidade)
+| Ponto | Resultado |
+|---|---|
+| O invariante prende a frase nova | `tests.test_forge.RegrasInviolaveis`: 3 testes, OK. O padrão novo ("a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo") casa 1 vez na SKILL; a redação velha ("escreve os ataques") tem 0 ocorrências. passou |
+| As fixtures passam e cairiam se o hook aceitasse a escrita | `brief-contrib-security-engineer-write-bloqueia` e `-edit-bloqueia`: `executar_em_lote` verifica 2 de 2 (codigo 2, "é do jarvis"). Contra-teste: com `seguranca` (papel do hook) acrescentado ao `quem` das 3 entradas de docs/briefs em `hooks/conformidade.json`, as duas caem com `AssertionError: 0 != 2`; arquivo restaurado, cópia limpa. passou |
+| M5 segue morto | `bin/forge-mutante tests/mutantes/checagem-do-brief.json`: M1 a M5 morreram, M5 em `skills/briefs-e-conferencia/SKILL.md:12` (rev=7aae99b6330a). passou |
