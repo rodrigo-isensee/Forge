@@ -3461,13 +3461,17 @@ def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
                                            lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
 
 
-def parecer_sem_peso(raiz, head, nome, tipo, branch, ids, exigidos):
+def parecer_sem_peso(raiz, head, nome, tipo, branch, slug, pedidos, exigidos):
     """ENTREGA-PARECER-FORA-DA-CLASSE: o parecer de um portão que a classe da entrega não exige (`exigidos()`, a classe que falha vale
-    C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` em `ids`: não pesa em portão nenhum e não é escopo do autor."""
+    C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` o slug ou um de `pedidos` [(id, caminho, texto)], não pesa em portão
+    nenhum e não é escopo do autor, se um desses pedidos selou brief do portão do `tipo` para a branch (o portão foi chamado; o
+    frontmatter é texto do autor, e o selo é registro do Jarvis)."""
     fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
         return False
-    return fm.get("pedido") in ids and tipo not in exigidos()
+    if fm.get("pedido") not in {slug, *(p for p, _, _ in pedidos)} or tipo in exigidos():
+        return False
+    return any(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)
 
 
 PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-PEDIDOS: o frontmatter que o brief do portão manda gravar
@@ -3759,7 +3763,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
         ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
-        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, head, nome, tipo, branch, {slug, *(p for p, _, _ in reconhecidos())}, exigidos)
+        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, head, nome, tipo, branch, slug, reconhecidos(), exigidos)
         # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2
         if shas and tipo not in (None, "qa") and not (ancorado or sem_peso) and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))

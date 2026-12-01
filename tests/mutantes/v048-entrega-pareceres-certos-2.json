@@ -4,12 +4,12 @@
   "mutantes": [
     {
       "id": "EPC-M9",
-      "guarda": "o parecer de portão só é anexo nas etapas de código (MP1311)",
+      "guarda": "o parecer de portão só sai do escopo nas etapas de código (MP1311)",
       "arquivo": "bin/forge-check",
       "de": "        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
       "para": "        de_portao = tipo and not com_controle(nome)",
       "testes": [
-        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo"
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
       ]
     },
     {
@@ -19,18 +19,18 @@
       "de": "\"codigo\" in etapas if do_release else RELEASE_DO_PEDIDO.fullmatch(outro))",
       "para": "\"codigo\" in etapas if do_release else True)",
       "testes": [
-        "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_parecer_de_outro_pedido_de_codigo_segue_fora",
-        "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_entrega_da_release_reconhece_so_o_pedido_com_codigo_na_branch"
+        "tests.test_conferencia_dois_pedidos.ReconheceParecerDeRelease.test_parecer_de_outro_pedido_de_codigo_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ReconheceParecerDeRelease.test_entrega_da_release_reconhece_so_o_pedido_com_codigo_na_branch"
       ]
     },
     {
       "id": "EPC-M11",
       "guarda": "o arquivo sem frontmatter não é parecer sem peso (fica fora, sem exceção)",
       "arquivo": "bin/forge-check",
-      "de": "[0] or {}\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
-      "para": "[0]\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
+      "de": "[0] or {}\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    if fm.get(\"pedido\") not in {slug,",
+      "para": "[0]\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    if fm.get(\"pedido\") not in {slug,",
       "testes": [
-        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_sem_frontmatter_segue_fora"
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_parecer_sem_frontmatter_segue_fora"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "de": "        ancorado = de_portao and parecer_ancorado(",
       "para": "        ancorado = bool(tipo) and parecer_ancorado(",
       "testes": [
-        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo"
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
       ]
     },
     {
@@ -50,7 +50,17 @@
       "de": "        sem_peso = de_portao and not ancorado and parecer_sem_peso(",
       "para": "        sem_peso = bool(tipo) and not ancorado and parecer_sem_peso(",
       "testes": [
-        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo"
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
+      ]
+    },
+    {
+      "id": "EPC-M14",
+      "guarda": "o parecer sem peso exige o portão do tipo chamado por brief selado de um pedido do par (registro do Jarvis)",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)",
+      "para": "    return True",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_portao_nao_chamado_segue_fora"
       ]
     }
   ]
