@@ -16,8 +16,8 @@
       "id": "PA-M2",
       "guarda": "só a DECISÃO DO DONO fecha pergunta (ORDEM DO DONO não)",
       "arquivo": "bin/forge_dono.py",
-      "de": "        elif frase == FRASE_DA_DECISAO and (fechada :=",
-      "para": "        elif (fechada :=",
+      "de": "        elif frase == FRASE_DA_DECISAO:\n            if fechada",
+      "para": "        elif True:\n            if fechada",
       "testes": [
         "tests.test_forge_dono.PerguntasAbertas.test_decisao_sobre_outro_assunto_nao_fecha_a_pergunta",
         "tests.test_forge_dono.PerguntasAbertas.test_respondida_sai_e_decisao_anterior_nao_responde"

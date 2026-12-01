@@ -867,7 +867,7 @@ class TextoQueMandaUsarAFerramenta(unittest.TestCase):
         linhas = self.textos["agents/qa-engineer.md"].splitlines()
         vermelho = [i for i, l in enumerate(linhas) if "forge-testes --vermelho" in l]
         mutante_ = [i for i, l in enumerate(linhas) if "bin/forge-mutante" in l]
-        passo5 = next(i for i, l in enumerate(linhas) if l.startswith("5. Para cada defeito"))
+        passo5 = next(i for i, l in enumerate(linhas) if l.startswith("5. "))  # o passo 5, pelo número: a redação dele muda
         self.assertEqual(len(mutante_), 1, "a linha do forge-mutante falta ou se repete")
         mutante_ = mutante_[0]
         if vermelho:  # sem a linha do `--vermelho` (item 34 revertido), não há com o que colar

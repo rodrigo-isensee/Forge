@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-fechar-destino-cartao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "cartao ja no destino dado nao grava de novo",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$de\" = Pronto ] || [ \"$de\" = \"$para_cartao\" ]; then",
+      "para": "if [ \"$de\" = Pronto ]; then",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_cartao_ja_no_destino_nao_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "cartao ja em Pronto nao volta para Aguardando sua validacao",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$de\" = Pronto ] || [ \"$de\" = \"$para_cartao\" ]; then",
+      "para": "if [ \"$de\" = \"$para_cartao\" ]; then",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_cartao_ja_em_pronto_nao_volta_para_aguardando"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "--cartao-para fora da lista para antes do passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"--cartao-para aceita Pronto",
+      "para": "*) : \"--cartao-para aceita Pronto",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_cartao_para_fora_da_lista_para_antes_do_passo_1"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "--cartao-para sem valor e erro de uso",
+      "arquivo": "bin/forge-fechar",
+      "de": "shift 2 || die \"--cartao-para pede a coluna de destino do cartão\"",
+      "para": "shift 2 || die \"--cartao-para\"",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_cartao_para_sem_valor_para_antes_do_passo_1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o movimento vai ao destino dado, nao sempre a Pronto",
+      "arquivo": "bin/forge-fechar",
+      "de": "--de \"$de\" --para \"$para_cartao\" --motivo",
+      "para": "--de \"$de\" --para Pronto --motivo",
+      "testes": [
+        "tests.test_fechar_move_cartao.Teste.test_cartao_para_aguardando_move_o_cartao_para_la_depois_do_merge"
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 # Forge: fecha uma entrega na branch de integração com os passos mecânicos do integrador (TA-5, R-FLUXO, R-CONTRIB).
 # Uso: forge-fechar <pedido> --ref <branch> [--base origin/develop] [--titulo T] [--origem T] [--muda T]
 #                  [--medir RUN|ARQUIVO] [--espera SEGUNDOS] [--esperar-rotulo] [--limpar] [--sem-limpar] [--dry-run]
-#                  [--cartao ID ...] [--quadro PASTA] [--principal PASTA]
+#                  [--cartao ID ...] [--cartao-para COLUNA] [--quadro PASTA] [--principal PASTA]
 # Roda em ordem e para no primeiro erro: (1) forge-check pr; (1c) a árvore do sha conferido (base andou sem conflito: a do merge com ela) é promovível (scripts/promover-homolog.py
 # --conferir-ref, do diretório deste script; rc diferente de 0, prazo de 300 s ou script ausente param); (2) git ls-remote do head; (3) abre o PR (ou reusa o aberto, também o rascunho do autor, um só e com o head conferido);
 # (2b) se a base andou desde o ponto de partida: com conflito real (`git merge-tree --write-tree`) ou falha de leitura, para e devolve ao agente; sem
@@ -53,6 +53,8 @@
 # o movimento que falha vira pendência (código 3) com o comando. ID fora de [A-Za-z0-9._-] ou quadro sem KANBAN.md param antes do passo 1.
 # AE2: na develop, cada linha `Cartão: <ID>` do corpo do PR (lido no passo 5) soma-se aos --cartao; ID fora da forma ou quadro sem
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
+# --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
+# validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
 # --principal PASTA (FECHAR-BUSCA-PARECERES-CITADOS): antes do passo 1, os commits de `parecer conferido` do pedido que esta cópia não lê
 # vêm da origin pelo sha40 e depois desta cópia git (só leitura, sem ref nova); os que faltam em todas saem num aviso. Valor vazio e
 # --principal com --promover, --lote ou --limpar (que não buscam pareceres) são erro de uso.
@@ -105,6 +107,55 @@
 set -euo pipefail
 
 die() { echo "forge-fechar: $*" >&2; exit 1; }
+# GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
+# script roda fora do sandbox em cópias cujo .git/config o agente grava. A config vai pelo ambiente (GIT_CONFIG_COUNT, escopo de linha de
+# comando, depois das chaves herdadas), sem mudar o argv. Em todo git: sem fsmonitor. Leitura e plumbing (caminho neutro): também sem ganchos,
+# sem `log.showSignature` e, fora dos subcomandos que não passam conteúdo por filtro, sem filtros (`filter.*`: vazio) e com os drivers de
+# merge em `false` (conflito), como o GIT_NEUTRO do forge-check. Fora do envio e da rede (fetch, ls-remote): sem busca preguiçosa nem
+# transporte (GIT_NO_LAZY_FETCH, do git 2.44, e GIT_ALLOW_PROTOCOL=none), para o promisor da config da cópia não rodar o `uploadpack` dela.
+# Envio (caminho de envio: push, commit e merge): os ganchos ficam ATIVOS (o pre-push e o commit-msg rodam, R-VERIFY). Config ilegível na
+# leitura dos filtros: o git não roda (128).
+readonly GIT_FILTRO_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$'
+# git_ambiente <argumentos do git>: define `git_amb` (VAR=valor, para o `env`) com a config do caminho do subcomando.
+git_ambiente() {
+  local a=("$@") i=0 sub="" n="${GIT_CONFIG_COUNT:-0}" chaves=() k
+  while [ "$i" -lt "${#a[@]}" ]; do
+    case "${a[i]}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) sub="${a[i]}"; break ;; esac
+  done
+  git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n=")
+  n=$((n + 1))
+  case "$sub" in
+    push|commit|merge) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;  # caminho de envio: ganchos ativos
+  esac
+  case "$sub" in fetch|ls-remote) ;; *) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=none") ;; esac
+  git_amb+=("GIT_CONFIG_KEY_$n=core.hooksPath" "GIT_CONFIG_VALUE_$n=/dev/null"
+            "GIT_CONFIG_KEY_$((n + 1))=log.showSignature" "GIT_CONFIG_VALUE_$((n + 1))=false")
+  n=$((n + 2))
+  case "$sub" in
+    rev-parse|rev-list|merge-base|cat-file|show|branch|log|ls-tree|for-each-ref|config|symbolic-ref|remote|ls-remote|fetch|\
+check-ref-format|show-ref|update-ref|ls-files|diff-tree|name-rev) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;
+  esac
+  # caminho neutro com filtro possível: as chaves de filtro e de driver de merge vistas com as mesmas opções globais (o -C da chamada)
+  mapfile -d '' -t chaves < <(r=0; env "${git_amb[@]}" "GIT_CONFIG_COUNT=$n" git "${a[@]:0:i}" config -z --name-only \
+    --get-regexp "$GIT_FILTRO_RE" 2>/dev/null || r=$?; printf 'rc=%s\0' "$r")  # o set -e vale na subshell: o rc vai no fim
+  case "${chaves[${#chaves[@]}-1]}" in rc=0|rc=1) ;; *) echo "forge-fechar: não li a config de filtros do git; o git $sub não rodou" >&2; return 1 ;; esac
+  unset 'chaves[${#chaves[@]}-1]'
+  for k in ${chaves[@]+"${chaves[@]}"}; do
+    case "$k" in merge.*) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=false") ;;
+      *) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=") ;; esac
+    n=$((n + 1))
+  done
+  git_amb+=("GIT_CONFIG_COUNT=$n")
+}
+# git_teto <segundos ou vazio> <argumentos do git>: o git com a config do caminho; com segundos, pelo com_teto (o timeout não vê a função git).
+git_teto() {
+  local t="$1" git_amb=(); shift
+  git_ambiente "$@" || return 128
+  if [ -z "$t" ]; then env "${git_amb[@]}" git "$@"; else com_teto "$t" env "${git_amb[@]}" git "$@"; fi
+}
+git() { git_teto "" "$@"; }
+# O contador herdado entra na aritmética do bash, que rodaria o `$(...)` de um valor qualquer: só número curto.
+[[ "${GIT_CONFIG_COUNT:-0}" =~ ^[0-9]{1,3}$ ]] || die "GIT_CONFIG_COUNT do ambiente fora da forma (número de até 3 dígitos); nada foi feito"
 # passo <n> <texto>: imprime o passo, fecha o relógio do anterior e, fora do --dry-run, abre o seu (FF-2, SP6): a linha `subida: <n> <início> <fim>` vai
 # só ao log, pela gravar_linha (mascarada); a do 6 leva `MERGED <merge7> <head7>`; o `fim` fecha o último com `rc <código>`.
 passo() {
@@ -130,7 +181,7 @@ estado_lido=0
 laco=0 corte=0 agora_teste="" lote=0 item_de_lote=0 promover_sha="" espera_ci=3600 ci_falhou=0 ci_st="" ci_ruins="" ja_mesclado=1 posicionais=()  # lote, promoção pela marca e espera do CI da develop
 sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem vazios (nada herdado do ambiente)
 args_originais=("$@")  # H4: o recomeço da cadeia depois do merge da base (passo 2b) roda o mesmo comando com `--trazida`
-cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0  # FECHAR-MOVE-CARTAO
+cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para_cartao=Pronto  # FECHAR-MOVE-CARTAO
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -145,6 +196,7 @@ while [ $# -gt 0 ]; do
     --esperar-rotulo) esperar=1; shift ;;
     --armar) die "--armar recusado: o merge automático é proibido pelo dono (FECHAR-SEM-AUTO-MERGE, decisão de 21/11); o forge-fechar espera os checks obrigatórios verdes e mescla direto, preso ao head. Rode sem ele: forge-fechar <pedido> --ref <branch>" ;;
     --cartao) cartoes+=("${2-}"); shift 2 || die "--cartao pede o ID do cartão" ;;
+    --cartao-para) para_cartao="${2-}"; shift 2 || die "--cartao-para pede a coluna de destino do cartão" ;;
     --quadro) quadro="${2-}"; shift 2 || die "--quadro pede a pasta do KANBAN.md" ;;
     --principal) copia_principal="${2-}"; shift 2 || die "--principal pede a pasta de uma cópia git"
       [ -n "$copia_principal" ] || die "--principal pede a pasta de uma cópia git (recebi o valor vazio)" ;;
@@ -237,6 +289,8 @@ faixa() {
 for c in "${cartoes[@]}"; do
   [[ "$c" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || die "--cartao fora da forma (letras, números, ponto, _ e -; até 80): $c"
 done
+case $para_cartao in Pronto | "Aguardando sua validação") ;; *) die "--cartao-para aceita Pronto ou Aguardando sua validação (recebi: $para_cartao)" ;; esac
+para_q="${para_cartao// /\\ }"  # o destino no comando impresso; da lista acima, só os espaços pedem escape (o %q daria $'...' no acento)
 if [ "${#cartoes[@]}" -gt 0 ] && [ ! -f "$quadro/KANBAN.md" ]; then die "--cartao pede o quadro: não há KANBAN.md em $quadro (use --quadro)"; fi
 faixa --espera "$espera" 0 7200 5
 espera="$faixa_valor"
@@ -294,6 +348,7 @@ ler() {
 # com_teto <segundos> <comando...>: roda o comando com limite de tempo quando há `timeout` (sem ele, roda sem limite); o `exec` do teste fica no processo.
 com_teto() {
   local t="$1"; shift
+  if [ "${1-}" = git ]; then shift; git_teto "$t" "$@"; return; fi
   if command -v timeout >/dev/null 2>&1; then timeout "$t" "$@"; else "$@"; fi
 }
 # repetir <comando...>: operação idempotente que só devolve status (push --delete); até 3 tentativas, com pausa.
@@ -731,7 +786,9 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
 # heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
-# (só do clone) faz o rev-list falhar: fica. Usa `g`, `pontas` e `lida` de quem chama (limpar_clones, limpar_antigos).
+# (só do clone) faz o rev-list falhar: fica. Submódulo (gitlink no índice ou `.git/modules`): fica, porque o `status` não entra nele (o git
+# filho do submódulo leria os filtros da config dele, SEG-GIT-FORA-DO-SANDBOX). Usa `g`, `d`, `pontas` e `lida` de quem chama (limpar_clones,
+# limpar_antigos).
 preso_na_copia() {
   local fora
   [ "$lida" = 1 ] || { origem_atual; lida=1; }
@@ -740,7 +797,8 @@ preso_na_copia() {
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-    || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] || [ -n "$fora" ]
+    || [ -n "$("${g[@]}" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)" ] || [ -n "$fora" ] \
+    || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
   local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
@@ -1051,8 +1109,8 @@ coluna_do_cartao() {
     "$quadro/KANBAN.md" 2>/dev/null || true)"
   printf '%s' "${col:-—}"
 }
-# mover_cartoes: só depois do merge provado; cada --cartao vai a Pronto pelo `forge-check movimento` (a hora real, o custo e a forma do
-# histórico ficam com ele). Já em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
+# mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
+# histórico ficam com ele). Já no destino ou em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
 # cartoes_do_corpo <texto> (AE2): soma aos --cartao, sem repetir, os IDs das linhas `Cartão: <ID>` do corpo (o texto sem a 1ª linha,
 # o título). Fora da forma (aviso sem caractere de controle), sem KANBAN.md no quadro ou cartão sem coluna (`—`: digitação, exemplo
 # colado; só o --cartao dado cria cartão): aviso, sem parar (o merge já está feito ou a caminho).
@@ -1074,11 +1132,11 @@ mover_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    if [ "$de" = Pronto ]; then echo "cartão $id: já em Pronto; nada gravado"; continue; fi
-    if "$check" movimento "$id" --de "$de" --para Pronto --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
-      echo "cartão $id: $de -> Pronto ($motivo_cartao)"
+    if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; continue; fi
+    if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
+      echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
     else
-      echo "aviso: não movi o cartão $id para Pronto; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para Pronto --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
+      echo "aviso: não movi o cartão $id para $para_cartao; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para $para_q --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
       cartao_pend=1
     fi
   done
@@ -1750,7 +1808,7 @@ corte_da_versao() {
   if [ "$v_dev" != "$v_hom" ]; then
     [ "$(printf '%s\n%s\n' "$v_hom" "$v_dev" | sort -V | tail -n 1)" = "$v_dev" ] || die "parou no passo V1: a homolog ($v_hom) está à frente da develop ($v_dev); confira à mão (nada foi feito)"
     if [ -n "$pr_main" ]; then echo "corte: a marca da $v_dev espera o dono mesclar o PR #$pr_main da main (R-MAIN); nada a promover agora."; return 0; fi
-    marca="$(git log -1 --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
+    marca="$(git log -1 --no-textconv --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
     [ -n "$marca" ] || die "parou no passo V2: não achei o commit da marca da $v_dev na develop (nada foi promovido)"
     passo V2 "promoção da marca $marca ($v_dev) para a homolog: forge-fechar release-$v_dev --promover $marca"
     if [ "$seco" = 1 ]; then echo "  rodaria: forge-fechar release-$v_dev --promover $marca --espera $espera --espera-ci $espera_ci"; return 0; fi
@@ -1826,7 +1884,7 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
   echo "forge-fechar --limpar --dry-run: nada será executado."
-  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para Pronto --raiz $quadro"; done
+  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): git worktree remove <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
@@ -1860,7 +1918,7 @@ if [ "$seco" = 1 ]; then
   passo "6a" "git ls-remote origin refs/heads/$alvo (a base que o passo 2b leu? se andou durante os checks: com conflito no git merge-tree --write-tree para sem mesclar; sem conflito segue, sem trazer a base (E8); base local velha: busca a base uma vez, só leitura, e confere o merge com ela)"
   [ "$item_de_lote" = 1 ] || passo "6b" "$gh run list --branch $alvo --event push --commit <topo da $alvo>: verde antes do merge (pendente espera até ${espera_ci}s; vermelho para)"
   passo 6 "check-runs obrigatórios do head verdes (${CHECKS_EXIGIDOS[*]} e os do ruleset ou da proteção de $alvo; e todo outro check-run do head, FECHAR-NUNCA-AUTO; skipped não conta; falha para; pendente espera até o fim do --espera do passo 4); relê o PR e a base de $alvo; $gh pr merge $ref $metodo --match-head-commit <head conferido> (merge direto, nunca automático; base $alvo; recusa base main; PR em rascunho vira pronto; PR já MERGED não repete o merge)"
-  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para Pronto --raiz $quadro"; done
+  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"

@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-agente-encerra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: a branch local, senão a do origin",
+      "arquivo": "hooks/agentes.py",
+      "de": "fc.sha_do_commit(raiz, f\"refs/heads/{branch}\") or fc.sha_do_commit",
+      "para": "fc.sha_do_commit(raiz, f\"refs/heads/{branch}\") and fc.sha_do_commit",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só a ref da base que existe entra no rev-list",
+      "arquivo": "hooks/agentes.py",
+      "de": "refs/remotes/origin/{base}\") if fc.sha_do_commit(raiz, r)]",
+      "para": "refs/remotes/origin/{base}\") if True]",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só a conferida que é commit da branch encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "for s in shas if s in commits)",
+      "para": "for s in shas if s not in commits)",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_de_commit_da_base_nao_encerra"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só o encerrado sai dos ativos",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not any(a is r for r, _ in encerrados)]",
+      "para": "if any(a is r for r, _ in encerrados)]",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_conferida_o_agente_segue_ativo"
+      ]
+    }
+  ]
+}

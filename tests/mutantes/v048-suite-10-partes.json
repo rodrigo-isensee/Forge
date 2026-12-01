@@ -1,0 +1,67 @@
+{
+ "pedido": "v048",
+ "executor": "unittest",
+ "mutantes": [
+  {
+   "id": "M1",
+   "guarda": "a matriz do PR tem as 10 partes",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]",
+   "para": "    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        parte: [1, 2, 3, 4, 5]",
+   "testes": [
+    "tests.test_suite_partes.FiacaoDoCI"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "o PR divide a suíte em 10 partes",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "--parte \"$PARTE/10\" 2>&1 | tee \"$RUNNER_TEMP/suite.log\"\n      - name: Falhas no resumo (teste, módulo, linha e erro de cada falha)\n        if: ${{ !cancelled() && needs.arvore.outputs.provada != 'true' }}",
+   "para": "--parte \"$PARTE/5\" 2>&1 | tee \"$RUNNER_TEMP/suite.log\"\n      - name: Falhas no resumo (teste, módulo, linha e erro de cada falha)\n        if: ${{ !cancelled() && needs.arvore.outputs.provada != 'true' }}",
+   "testes": [
+    "tests.test_suite_partes.FiacaoDoCI"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "o teto soma os pulados das 10 partes",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "          pattern: pulados-doze-*\n          merge-multiple: true\n          path: ${{ runner.temp }}/pulados\n      - name: Teto de pulados na soma das partes (T3)\n        if: needs.arvore.outputs.provada != 'true'\n        run: python3 scripts/suite-partes.py --somar-pulados 10",
+   "para": "          pattern: pulados-doze-*\n          merge-multiple: true\n          path: ${{ runner.temp }}/pulados\n      - name: Teto de pulados na soma das partes (T3)\n        if: needs.arvore.outputs.provada != 'true'\n        run: python3 scripts/suite-partes.py --somar-pulados 5",
+   "testes": [
+    "tests.test_suite_partes.FiacaoDoCI"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "o reaproveitamento exige as 10 partes e o teto",
+   "arquivo": ".github/workflows/ci.yml",
+   "de": "\"$verdes\" = 11 ",
+   "para": "\"$verdes\" = 6 ",
+   "testes": [
+    "tests.test_suite_partes.FiacaoDoCI",
+    "tests.test_ci_workflow"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "o leitor do reaproveitamento conta as 10 partes",
+   "arquivo": "scripts/ci-reaproveita.py",
+   "de": "parte ([1-9]|10)/10",
+   "para": "parte [1-5]/10",
+   "testes": [
+    "tests.test_suite_partes.FiacaoDoCI"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "a conferência da entrega exige as 10 partes do CI",
+   "arquivo": "bin/forge-check",
+   "de": "\"CI/suíte (python 3.12, parte 9/10)\", \"CI/suíte (python 3.12, parte 10/10)\")",
+   "para": "\"CI/suíte (python 3.12, parte 9/10)\")",
+   "testes": [
+    "tests.test_forge_pronto.ProvaDoCi.test_os_jobs_do_agregador_sao_os_needs_do_job_bateria_do_ci"
+   ]
+  }
+ ]
+}

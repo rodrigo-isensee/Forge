@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-entrega-ignora-espera-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.875: o status `catraca (espera rótulo)` fica fora da conferência da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"bateria (espera parecer)\", \"catraca (espera rótulo)\")",
+      "para": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"bateria (espera parecer)\")",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_status_de_espera_do_rotulo_pendente_nao_barra_a_entrega"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.875: o gerar --volta recusa sem entrega conferida da branch",
+      "arquivo": "bin/forge-check",
+      "de": "    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.875: a conferida que já está na base não é da branch",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
+      "para": "    return any(e_ancestral(raiz, c, ref) for c in entregas_conferidas(pedido_txt))",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.875: a conferida de outra branch (fora da ref) não é da branch",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
+      "para": "    return any(not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"
+      ]
+    }
+  ]
+}

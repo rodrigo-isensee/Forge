@@ -1536,25 +1536,26 @@ class Hooks(unittest.TestCase):
             codigos = {f.dados["esperado"]["codigo"] for f in self.fixtures if f.hook == hook}
             nomes = {f.caminho.stem for f in self.fixtures if f.hook == hook}
             with self.subTest(hook=hook):
-                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "pesado") else {0, 2})  # o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
+                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "pesado", "aviso_segredo") else {0, 2})  # o aviso_segredo (BP10, item 21: só systemMessage), o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
                 self.assertIn("sem-forge-versao", nomes)
                 self.assertIn("erro-interno", nomes)
                 if hook == "ordens":  # a emenda pede também os casos do teto e do arquivo ausente
-                    self.assertLessEqual({"teto-linhas-corta-e-avisa", "teto-caracteres-corta-e-avisa",
+                    self.assertLessEqual({"teto-linhas-avisa-sem-cortar", "teto-caracteres-avisa-sem-cortar",
                                           "arquivo-ausente-silencio"}, nomes)
 
     def test_hooks_json(self):
         d = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
         no_prompt = {h["args"][-1].rsplit("/", 1)[-1] for g in d["hooks"].get("UserPromptSubmit", []) for h in g["hooks"]}
-        self.assertEqual(no_prompt, {"ordens.py", "estado.py"},
-                         "no UserPromptSubmit só o ordens e o estado injetam contexto (emendas \"ordens em vigor\" e \"estado na pergunta do dono\" da ADR 0003)")
+        self.assertEqual(no_prompt, {"ordens.py", "estado.py", "aviso_segredo.py"},
+                         "no UserPromptSubmit só o ordens e o estado injetam contexto (emendas \"ordens em vigor\" e \"estado na pergunta do dono\" da ADR 0003); o aviso_segredo (BP10, item 21) só avisa o usuário (systemMessage)")
         self.assertNotIn("additionalContext", (HOOKS / "vigia.py").read_text(encoding="utf-8").replace(
             "nunca `additionalContext`", ""), "o vigia só avisa o usuário (systemMessage)")
         for evento in ("SessionStart", "Stop"):  # SessionStart: o stdout vira contexto do modelo (ADR 0003, item 1)
             comandos = {h["args"][-1].rsplit("/", 1)[-1] for g in d["hooks"].get(evento, []) for h in g["hooks"]}
-            permitidos = {"vigia.py", "doutor.py", "_maquina.py"} | ({"ambiente.py", "ordens.py"} if evento == "SessionStart" else set()) | ({"meta.py", "decisao.py"} if evento == "Stop" else set())  # 0.44.2: S4/S6, sem stdout; E172.15: o decisao só com systemMessage
-            self.assertLessEqual(comandos, permitidos, f"só o vigia e o doutor (sem stdout no SessionStart), o ambiente (exceção da emenda da ADR 0003, E2.54), o ordens (emenda \"ordens em vigor\" da ADR 0003) e, no Stop, o meta e o decisao (só aviso ao usuário, R-DECISAO; ADR 0003, item 1) ficam em {evento}")
+            permitidos = {"vigia.py", "doutor.py", "_maquina.py"} | ({"ambiente.py", "ordens.py"} if evento == "SessionStart" else set()) | ({"meta.py", "decisao.py", "recibo.py"} if evento == "Stop" else set())  # 0.44.2: S4/S6, sem stdout; E172.15: o decisao só com systemMessage; E14.854: o recibo só pelo stderr
+            self.assertLessEqual(comandos, permitidos, f"só o vigia e o doutor (sem stdout no SessionStart), o ambiente (exceção da emenda da ADR 0003, E2.54), o ordens (emenda \"ordens em vigor\" da ADR 0003) e, no Stop, o meta, o decisao (só aviso ao usuário, R-DECISAO; ADR 0003, item 1) e o recibo (saída 2, uma vez) ficam em {evento}")
         self.assertNotIn("print(", (HOOKS / "meta.py").read_text(encoding="utf-8"), "o meta não escreve no stdout: recusa só pelo stderr")
+        self.assertNotIn("print(", (HOOKS / "recibo.py").read_text(encoding="utf-8"), "o recibo não escreve no stdout: volta só pelo stderr")
         decisao = (HOOKS / "decisao.py").read_text(encoding="utf-8").replace("nunca `additionalContext` nem `decision`", "")
         for chave in ("additionalContext", "decision"):  # o decisao só avisa o usuário (systemMessage): nem contexto nem bloqueio
             self.assertNotIn(chave, decisao, f"o decisao não devolve {chave} (ADR 0003, item 1)")
@@ -4572,11 +4573,13 @@ class OrdensEmVigor(unittest.TestCase):
         uma = ["y" * 2000]
         self.assertEqual(self.ordens.no_teto(uma), (uma, None))
 
-    def test_acima_do_teto_corta_e_avisa(self):
-        self.assertEqual(self.ordens.no_teto(["x"] * 16), (["x"] * 15, "ordens cortadas no teto: 16 linhas, 31 caracteres"))
-        self.assertEqual(self.ordens.no_teto(["y" * 2001]), (["y" * 2000], "ordens cortadas no teto: 1 linhas, 2001 caracteres"))
+    def test_acima_do_teto_corta_e_avisa(self):  # E14.854: o nome é o de antes; agora avisa alto e não corta mais
+        aviso = "ATENÇÃO: ordens acima do teto: {} linhas e {} caracteres (teto: 15 linhas e 2000 caracteres); " \
+                "nenhuma foi cortada; encurte o arquivo agora"
+        self.assertEqual(self.ordens.no_teto(["x"] * 16), (["x"] * 16, aviso.format(16, 31)))
+        self.assertEqual(self.ordens.no_teto(["y" * 2001]), (["y" * 2001], aviso.format(1, 2001)))
         self.assertEqual(self.ordens.no_teto(["y" * 1000, "z" * 1000]),
-                         (["y" * 1000, "z" * 999], "ordens cortadas no teto: 2 linhas, 2001 caracteres"))
+                         (["y" * 1000, "z" * 1000], aviso.format(2, 2001)))
 
     def test_idioma_do_dono_pela_config_e_sem_ela_portugues(self):  # D6 (c), v0478 E174.5
         config = self.base / ".forge" / "config.json"
