@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a
+commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-01
 ---
 # QA: release-0.48.5
 
-- ci: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a verde
+- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
 
 Marca da 0.48.5 (PR 1091) e leva inteira contra a main (`origin/main..0eca60a5`: 179 arquivos; a main está na 0.48.4). Passada única, sem rerrodar a bateria (R-QA, PARECER-LE-O-CI). Desde o `0b152119` do parecer anterior (`docs/qa/v048-marca-0485.md`) o head só ganhou pareceres em `docs/`.
 
