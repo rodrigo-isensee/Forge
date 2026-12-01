@@ -1,0 +1,18 @@
+{
+  "descricao": "HOOK-ERRO-LIBERA (E14.854): erro ao conferir a fala: o recibo sai 0, não volta a fala e registra em erros.log.",
+  "forcar": {
+    "onde": "falhas",
+    "como": "erro"
+  },
+  "entrada": {
+    "hook_event_name": "Stop",
+    "session_id": "s1",
+    "agent_type": "forge:jarvis",
+    "transcript_path": "{raiz}/t.jsonl",
+    "last_assistant_message": "Terminei a conferência e não ficou nada pendente."
+  },
+  "esperado": {
+    "codigo": 0,
+    "erros_log": "recibo RuntimeError"
+  }
+}
