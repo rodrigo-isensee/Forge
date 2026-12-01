@@ -1,0 +1,16 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OV-M9",
+      "guarda": "o conserto sem volta só roda com o s do dono na pergunta própria",
+      "arquivo": "bin/forge-doutor",
+      "de": "        if sim(input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \")):",
+      "para": "        if input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \") or True:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_no_terminal_sem_o_s_do_dono_nada_se_apaga"
+      ]
+    }
+  ]
+}

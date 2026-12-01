@@ -339,9 +339,8 @@ def conferir_objetos_vazios(raiz):
     vazios = objetos_vazios(raiz)
     if not vazios:
         return []
-    um = len(vazios) == 1
-    texto = (f"O .git tem {len(vazios)} {'objeto vazio' if um else 'objetos vazios'} (costuma vir de desligamento ou reinício "
-             "no meio de uma escrita), e o git falha ao ler o que depende dele.")
+    texto = (f"O .git tem objetos vazios ({len(vazios)}; costuma vir de desligamento ou reinício no meio de uma escrita), "
+             "e o git falha ao ler o que depende deles.")
     if dentro_do_claude():
         return [Problema(texto + " Para consertar, rode `forge doutor` no seu terminal, fora do Claude, e responda s.")]
 

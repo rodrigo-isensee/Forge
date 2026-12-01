@@ -33,6 +33,16 @@
       ]
     },
     {
+      "id": "OV-M8",
+      "guarda": "só as pastas de dois dígitos hexadecimais guardam objeto solto",
+      "arquivo": "bin/forge-doutor",
+      "de": "            if re.fullmatch(r\"[0-9a-f]{2}\", pasta.name) and pasta.is_dir(follow_symlinks=False):",
+      "para": "            if pasta.is_dir(follow_symlinks=False):",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_fora_do_claude_o_conserto_pede_o_s_proprio_e_apaga_so_o_objeto_vazio"
+      ]
+    },
+    {
       "id": "OV-M4",
       "guarda": "só o objeto de 0 byte entra na lista",
       "arquivo": "bin/forge-doutor",
@@ -56,8 +66,8 @@
       "id": "OV-M6",
       "guarda": "sem objeto vazio, silêncio",
       "arquivo": "bin/forge-doutor",
-      "de": "    if not vazios:\n        return []\n    um =",
-      "para": "    if False:\n        return []\n    um =",
+      "de": "    if not vazios:\n        return []\n    texto =",
+      "para": "    if False:\n        return []\n    texto =",
       "testes": [
         "tests.test_doutor_objetos_vazios.Doutor.test_sem_objeto_vazio_silencio"
       ]

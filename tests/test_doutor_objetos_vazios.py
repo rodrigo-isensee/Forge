@@ -77,6 +77,8 @@ class Doutor(Repositorio):
         self.cheio.write_bytes(b"x")
         self.alheio = self.raiz / ".git" / "objects" / NOME[:2] / "nao-e-objeto"
         self.alheio.write_bytes(b"")
+        self.no_pack = self.raiz / ".git" / "objects" / "pack" / ("e" * 38)
+        self.no_pack.write_bytes(b"")
 
     def problemas(self, dentro):
         with unittest.mock.patch.object(self.d, "dentro_do_claude", return_value=dentro):
@@ -85,7 +87,7 @@ class Doutor(Repositorio):
     def test_dentro_do_claude_so_avisa_sem_conserto(self):
         [p] = self.problemas(dentro=True)
         self.assertIsNone(p.conserto)
-        self.assertIn("1 objeto vazio", p.texto)
+        self.assertIn("objetos vazios (1;", p.texto)
         self.assertIn("fora do Claude", p.texto)
         self.assertTrue(self.vazio.exists())
 
@@ -98,7 +100,37 @@ class Doutor(Repositorio):
         self.assertFalse(self.vazio.exists())
         self.assertTrue(self.cheio.exists())
         self.assertTrue(self.alheio.exists())
+        self.assertTrue(self.no_pack.exists())
         self.assertEqual(self.problemas(dentro=False), [])
+
+    def rodar_no_terminal(self, resposta):
+        """O `forge doutor` num terminal fora do Claude: `resposta` só para a pergunta dos objetos vazios, "n" nas outras."""
+        perguntas = []
+
+        def responder(pergunta):
+            perguntas.append(pergunta)
+            return resposta if "objetos vazios" in pergunta else "n"
+        for rede in ("conferir_gh", "conferir_relogio", "conferir_cache", "conferir_protecao_github"):  # sem rede
+            self.enterContext(unittest.mock.patch.object(self.d, rede, return_value=[]))
+        with unittest.mock.patch.object(self.d, "dentro_do_claude", return_value=False), \
+                unittest.mock.patch.object(sys, "argv", ["forge-doutor", str(self.raiz)]), \
+                unittest.mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                unittest.mock.patch.object(sys.stdout, "isatty", return_value=True), \
+                unittest.mock.patch("builtins.input", side_effect=responder), \
+                unittest.mock.patch("builtins.print"):
+            self.d.main()
+        return perguntas
+
+    def test_no_terminal_sem_o_s_do_dono_nada_se_apaga(self):
+        for resposta in ("n", "", "sim, mas não"):
+            with self.subTest(resposta=resposta):
+                perguntas = self.rodar_no_terminal(resposta)
+                self.assertTrue(any("objetos vazios" in p for p in perguntas), perguntas)
+                self.assertTrue(self.vazio.exists())
+
+    def test_no_terminal_com_o_s_do_dono_apaga(self):
+        self.rodar_no_terminal("s")
+        self.assertFalse(self.vazio.exists())
 
     def test_objeto_que_ganhou_conteudo_depois_da_lista_fica(self):
         [p] = self.problemas(dentro=False)
@@ -117,7 +149,7 @@ class Doutor(Repositorio):
     def test_diagnostico_rapido_do_hook_avisa(self):
         with unittest.mock.patch.object(self.d, "dentro_do_claude", return_value=True):
             textos = [p.texto for p in self.d.diagnosticar(self.raiz, rapido=True)]
-        self.assertTrue(any("objeto vazio" in t for t in textos), textos)
+        self.assertTrue(any("objetos vazios" in t for t in textos), textos)
 
 
 if __name__ == "__main__":
