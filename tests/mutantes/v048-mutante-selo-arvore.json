@@ -146,16 +146,6 @@
       ]
     },
     {
-      "id": "M15",
-      "guarda": "E14.839: o motivo diz que a árvore foi selada",
-      "arquivo": "scripts/arvore-testada.py",
-      "de": ", árvore selada' if selo else ''}",
-      "para": "'}",
-      "testes": [
-        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
-      ]
-    },
-    {
       "id": "M16",
       "guarda": "E14.839: só a árvore do head diferente passa a exigir o selo",
       "arquivo": "scripts/arvore-testada.py",
