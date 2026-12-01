@@ -208,6 +208,11 @@ class HookRecibo(unittest.TestCase):
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), meta]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
 
+    def test_texto_em_ingles_de_registro_user_meta_no_turno_cala(self):
+        meta = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": EM_INGLES}]}}
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), meta]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
     def test_resultado_do_agente_nao_abre_turno(self):
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), resultado("pronto", em_lista=True, id_="a1")]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")

@@ -81,6 +81,16 @@
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_bash_sem_o_contador_ou_outra_ferramenta_com_ele_nao_vale"
       ]
+    },
+    {
+      "id": "M33",
+      "guarda": "só o texto do assistente entra no recibo e no idioma",
+      "arquivo": "hooks/recibo.py",
+      "de": "for r in turno if r.get(\"type\") == \"assistant\")",
+      "para": "for r in turno if True)",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_texto_em_ingles_de_registro_user_meta_no_turno_cala"
+      ]
     }
   ]
 }
