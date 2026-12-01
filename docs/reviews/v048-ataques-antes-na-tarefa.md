@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ataques-antes-na-tarefa
-commit: 79b9616ec1a0f11955fa301d5221b865c0b4d151
+commit: 7aae99b6330a6815b0aea873f793908f5ff9e078
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
@@ -13,9 +13,9 @@ data: 2026-12-01
 1ª rodada, só o diff contra a develop (Base-sha 8ed2ca2afb63c0611727d28ab539a8709751161b): `skills/briefs-e-conferencia/SKILL.md`, `tests/config.json`, `tests/mutantes/checagem-do-brief.json` e o fragmento `changelog.d/v048-ataques-antes-na-tarefa.md`.
 
 ## CI
-- ci: 79b9616ec1a0f11955fa301d5221b865c0b4d151 verde
+- ci: 7aae99b6330a6815b0aea873f793908f5ff9e078 verde
 
-`gh pr checks 1089` no head: suíte 1/5 a 5/5, bateria (passos, verificações longas, python 3.14), instalação, teto de pulados, catraca (conferência) e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera dos pareceres.
+`gh pr checks 1089` no head 7aae99b6: suíte 1/5 a 5/5, bateria (passos, verificações longas, python 3.14), instalação, teto de pulados, catraca (conferência) e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera dos pareceres.
 
 ## O que mudou
 - Item 2 de "Antes de delegar": tarefa em algo protegido (gatilho de `R-SEGURANCA`) leva no brief, escritos antes pela `security-engineer`, até 3 linhas com os ataques que ela vai testar. Faz o que o item pede, nem mais nem menos.
@@ -37,7 +37,14 @@ Lido palavra a palavra (`git diff --word-diff`). Cada corte é sinônimo ou redu
 - `python3 -m unittest tests.test_forge -k invariant`: 2 testes (regra e porquê do invariante, legado só encolhe), OK.
 - `bin/forge-mutante tests/mutantes/checagem-do-brief.json --ids M5 --processos 1`: `M5 · morreu · skills/briefs-e-conferencia/SKILL.md:12`.
 
-## Achados
-- A1 (recomendado) skills/briefs-e-conferencia/SKILL.md:12 · "crie a sua antes (senão o brief oferece...)" perdeu o complemento "de delegar"; o título da seção cobre, mas lido isolado o "antes" fica solto. Se sobrar caractere numa próxima edição, devolver "antes de delegar".
+## Revalidação da volta 1 (7aae99b6)
+Delta lido: `forge-check parecer delta docs/reviews/v048-ataques-antes-na-tarefa.md`, intervalo 79b9616e..7aae99b6; no domínio: `changelog.d/v048-ataques-antes-na-tarefa.md`, `skills/briefs-e-conferencia/SKILL.md`, `tests/config.json` e as fixtures `tests/hooks/conformidade/brief-contrib-security-engineer-edit-bloqueia.json` e `-write-bloqueia.json`.
+- Item 2: a `security-engineer` entrega os ataques (até 3 linhas) e o Jarvis os põe no brief antes do selo. Coerente com `hooks/conformidade.json:69-71`, que reserva `docs/briefs/` ao jarvis; o texto anterior mandava a segurança escrever onde o hook recusa (A1 da segurança).
+- Invariante trocado para a frase nova; o teste de invariantes acha o texto na fonte.
+- A1 deste parecer aplicado: "crie a sua antes de delegar" voltou.
+- Fixtures novas: Edit e Write da `forge:security-engineer` em `~/.forge-contrib/docs/briefs/` esperam código 2 e "é do jarvis"; fixam a regra já existente do hook (nenhuma guarda de código mudou, sem mutante novo devido).
+- Compactação: "Compare-a ao" virou "Compare a saída ao" (mais claro), "corrija o apontado" virou "corrija", "chame-o só com" virou "só para"; sem perda de regra. 423 → 427 palavras, 2781 → 2782 bytes; o orçamento de instrução passa no CI verde.
+- Changelog alinhado ao texto novo.
+- À mão: `python3 -m unittest tests.test_forge -k invariant` OK (2); `tests.test_modelos_projeto.ChecagemDoBrief` OK (7); `bin/forge-mutante tests/mutantes/checagem-do-brief.json --ids M5 --processos 1`: `M5 · morreu · skills/briefs-e-conferencia/SKILL.md:12`. As fixtures de hook rodam no `Hooks.test_fixtures` do CI, verde no head.
 
 ## Sondas
