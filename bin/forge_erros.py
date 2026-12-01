@@ -7,7 +7,7 @@ import re
 import stat
 from pathlib import Path
 
-# As classes do `CLASSES_DE_FALHA` do bin/forge-check, na mesma ordem (o teste confere); o texto "evita" de cada uma vem para cá no P6.
+# As classes do `CLASSES_DE_FALHA` do bin/forge-check, na mesma ordem; no P6 o catálogo inteiro vem para cá e o forge-check o importa.
 CLASSES = ("decisao", "etapa", "escopo", "prova", "base", "forma", "citacao", "implementacao", "ambiente", "hora", "consentimento",
            "estado", "outra")
 AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")

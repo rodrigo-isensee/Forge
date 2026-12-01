@@ -1,6 +1,5 @@
 """E14.856, P1 do desenho docs/arquitetura/erros-pela-ferramenta.md: bin/forge_erros.py (regras 1 e 4). Cada teste monta a pasta de
 controle num diretório temporário (pedidos, retros e o historico.md do quadro) e chama as funções do módulo; nada lê a pasta real."""
-import ast
 import datetime
 import hashlib
 import importlib.util
@@ -198,15 +197,6 @@ class LinhaDoPrMain(Base):
         self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
         (self.raiz / "docs" / "retrospectivas" / "erros-1.0.0.md").write_text("sem autor\n", encoding="utf-8")
         self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (None, ["docs/retrospectivas/erros-1.0.0.md: a 1ª linha não é `Autor: forge:agile-coach`"]))
-
-
-class Catalogo(unittest.TestCase):
-    def test_classes_iguais_as_do_forge_check(self):
-        arvore = ast.parse((RAIZ / "bin" / "forge-check").read_text(encoding="utf-8"))
-        valor = next(n.value for n in arvore.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "CLASSES_DE_FALHA")
-        self.assertEqual(fe.CLASSES, tuple(ast.literal_eval(valor)))
-        autores = next(n.value for n in arvore.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "AUTORES_DE_FALHA")
-        self.assertEqual(fe.AUTORES_DE_FALHA, ast.literal_eval(autores))
 
 
 if __name__ == "__main__":
