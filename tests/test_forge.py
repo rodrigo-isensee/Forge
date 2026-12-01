@@ -1504,7 +1504,7 @@ class PreEnvioDoModelo(unittest.TestCase):
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "lint vermelho precisa barrar o envio")
         self.assertIn("pronto rápido reprovou", r.stderr)
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check src/p.py"])
         git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)  # só docs: o pronto rápido não roda
         self.commit("docs/nota.md", "nota\n", "docs")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
@@ -1540,7 +1540,7 @@ class PreEnvioDoModelo(unittest.TestCase):
                     self.commit(texto_junto, "- texto\n", "texto junto")  # misto: texto e código no mesmo envio
                 r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
                 self.assertNotEqual(r.returncode, 0, "o envio com código precisa rodar o pronto rápido")
-                self.assertEqual(chamadas, ["ruff check ."])
+                self.assertEqual(chamadas, ["ruff check src/p.py"])
                 git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)
 
     def test_envio_que_apaga_codigo_roda_o_pronto_rapido(self):
@@ -1568,7 +1568,7 @@ class PreEnvioDoModelo(unittest.TestCase):
         self.commit("src/d.py", "y = 2\n", "mexe no codigo depois da junção")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "código mexido depois da junção precisa rodar o pronto rápido")
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check src/d.py"])
 
     def test_atualizacao_nao_sobrescreve_o_pre_push_local_do_projeto(self):
         self.projeto_existente()
