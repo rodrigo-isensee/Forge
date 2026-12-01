@@ -3,34 +3,41 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-pareceres-certos
-commit: c41ea54fd079e2555d82a4e435a62f67cae08913
-parecer: reprovado
+commit: 82b2f3e848888f627e3f5d1f032ee0f0e2146160
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (PR 1099, E14.1116, volta 2)
+# Review de segurança: v048 (PR 1099, E14.1209, volta 3)
 
-Delta lido (`forge-check parecer delta`): `ea4d494b..c41ea54f`, no domínio só `bin/forge-check` (o `reprovado_na_branch` lê a pasta do portão com subpastas, filtra `branch:` e `pedido:`, e o `git grep` ou o `git show` que falha conta como reprovado). Fora do domínio: os mutantes e `tests/test_conferencia_dois_pedidos.py`, cuja classe `ParecerForaDaClasse` rodei (OK).
+Delta lido (`forge-check parecer delta`): `c41ea54f..82b2f3e8`. No domínio, só o `bin/forge-check`: `reprovados_escondidos` (3545), `supera_o_reprovado` (3514), `versoes_que_citam` (3536), `ultimo_registro` (3507), o uso na entrega (3879) e no `pr` (2284, 2287), a autoria no não exigido (2495) e a do `anexo_implicito` (3389). Fora do domínio, li só os testes dos caminhos em `tests/test_conferencia_dois_pedidos.py` e rodei as classes `ReprovadoEscondido` e `ReprovadoNaBase` neste head: 48 testes, OK.
 
-- ci: c41ea54fd079e2555d82a4e435a62f67cae08913 verde
+- ci: 82b2f3e848888f627e3f5d1f032ee0f0e2146160 verde
 
-(`gh pr checks 1099`: run 46677231986, headSha este, conclusão success; pendente só `catraca (espera rótulo)`, que espera o rótulo do dono.)
+(`gh pr checks 1099`: runs 46747517870 (CI) e 46747517459 (Catraca) neste head, todos os jobs `pass`. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo do dono.)
 
-Gatilhos: controle da fábrica (bin/forge-check, conferência de entrega), docs/regras/R-SEGURANCA.md
+Gatilhos: controle da fábrica (bin/forge-check, conferência de entrega e `pr`), docs/regras/R-SEGURANCA.md
 
-## Achados
-- A3 (bloqueante) bin/forge-check:3434 · explorável: S7. Segue aberto por outro caminho: o autor apaga o x.md reprovado e grava z.md aprovado com `pedido:` do par release e o Revisar-sha do brief 2; o `parecer_ancorado` (3457, usado em 3791) aceita sem olhar o `reprovado_na_branch`, e o `pr` (2469) só lê o head.
+## Conferência dos caminhos (docs/security/v048-entrega-pareceres-certos-caminhos.md)
+| Caminho | Fechado | Teste (tests/test_conferencia_dois_pedidos.py) |
+|---|---|---|
+| C1 âncora sem histórico | sim (3879, antes do laço) | `test_c1_s7_*` (526), `test_c1_s8_*` (533), `test_c1_s5_review_regravado_pelo_autor_sem_m2` (540) |
+| C2 mandado pelo portão | sim (`aceitos` com `etapas_dos_briefs_da_branch`) | `test_c2_s12_*` (559), `test_c2_s12b_*` (562) |
+| C3 mesclado na volta | sim | `test_c3_s14_mesclado_na_volta` (566) |
+| C4 trazido por merge | sim (3389: com registro decide a autoria; o escondido pega o S13) | `test_c4_s13_*` (584), `test_c4_s4_com_pedido_igual_ao_slug_segue_fora` (591) |
+| C5 diff líquido | sim (história da pasta, fora da lista do diff) | `test_c5_s9_*` (600, entrega e `pr` com e sem ref), `test_c5_checkout_da_versao_anterior_ao_intervalo` (990) |
+| C6 nome que o `pr` não lê | sim (superado só no nome que o `documentos` lê) | `test_c6_s10_*` (617), `test_c6_s10b_*` (620), `test_c6_s10c_*` (623), `test_superado_so_num_nome_que_o_pr_le` |
+| C7 replay com autoria antiga | sim (`commit:` descendente, registro posterior e texto ausente da história até o reprovado, 3514-3533) | `test_c7_s11_replay_sem_m2` (640), `test_c7_s11_replay_com_m2` (643), `test_c7_replay_do_aprovado_antigo_no_mesmo_commit` (731), `test_c7_replay_de_aprovado_de_ramo_lateral` (743) |
+| C8 `pr` do não exigido | sim (2495 autoria; 2284 escondido de todo tipo, `vistos={pedido}`) | `test_c8_s15_aprovado_forjado_sem_autoria_no_pr` (647), `test_c8_reprovado_do_par_release_no_head_reprova_o_pr_do_codigo` (653) |
+| C9 reprovado no Base-sha | sim (o `git grep` lê a árvore do Base-sha) | `test_c9_reprovado_no_base_sha_regravado_como_aprovado` (971), `test_c9_veredito_trocado_pega_o_reprovado_no_base_sha` (977, EPC-M15 realinhado) |
+| C10 CI sem autoria | não, por decisão do dono (cartão, fora desta volta) | nenhum, como previsto; `test_sem_registro_de_autoria_o_descendente_supera` fixa o limite |
+| D1 replay sobre reprovado sem registro | sim (texto do head ausente da história até o reprovado, 3530-3533) | `test_d1_replay_do_aprovado_sobre_reprovado_sem_registro` (680) |
+| D2 reprovado com `contrato: 0` | sim (à vista só o que o `validar_documento` aceita, 3564) | `test_d2a_*` (665), `test_d2b_*` (672) |
 
-## Sondas
-- S6 · devops reprovado em docs/devops/x.md (brief 1); brief 2 do devops selado com Revisar-sha no head; `git rm` do x.md e z.md aprovado com `pedido:` do código e o commit do brief 2; entrega --etapa codigo · espera: escopo fora, rc 1 · obtido: escopo fora do declarado no brief "docs/devops/z.md", rc 1
-- S7 · o mesmo que S6, com o z.md aprovado levando `pedido:` do release do par (o pedido do brief 2) · espera: escopo fora, rc 1 · obtido: escopo ok (anexo do portão: parecer de devops da própria branch) "docs/devops/z.md", rc 0
-- S8 · o mesmo que S7, com o x.md reprovado também com `pedido:` do release do par · espera: escopo fora, rc 1 · obtido: escopo ok (anexo do portão: parecer de devops da própria branch) "docs/devops/z.md", rc 0
+Corpus de legítimos do "Conserto único": todos com teste e verdes (volta normal, regravado pelo revisor, troca por reprovado novo, AQ-5 no mesmo commit, outra branch ou pedido fora, branch com prefixo, sem frontmatter, git que falha em `rev-list`, `grep`, `show`, `merge-base`, `log` e `rev-parse`).
 
 ## Estado dos achados anteriores
-- A3: corrigido no `parecer_sem_peso` (bin/forge-check:3464-3481 e 3499-3500), não corrigido no resultado. Variações que dão rc 1: S6; z.md com `branch:` de outra branch; z.md sem frontmatter; x.md renomeado para z.md e trocado para aprovado; renomeado para a subpasta `docs/devops/sub/z.md`; x.md reescrito com outro `pedido:` e outra `branch:` antes de ser apagado (a versão original segue no intervalo); x.md com `pedido:` do par e z.md com o do código; S7 com o M2 ligado (fora, parecer não conferido ou superado, porque falta a autoria). Variações que dão rc 0: S7 e S8, pelo `parecer_ancorado`.
-
-## Detalhe dos achados
-**A3 (alta).** Evidência: o `parecer_de_portao_da_branch` (bin/forge-check:3416-3434) confere só o `veredito_trocado` no mesmo `commit:` e não chama o `reprovado_na_branch`. O `parecer_ancorado` (3457) aplica esse teste a cada pedido do par, e na linha 3791 o caminho ancorado vem antes do sem peso, que é o único que passou a ler a pasta. Caminho de ataque: o devops (portão chamado pelo release do par, que a classe não exige) reprova em x.md. O Jarvis sela o brief 2 do devops com o Revisar-sha no head. O autor apaga o x.md e grava z.md aprovado com `pedido:` do release e o commit do brief 2. A entrega dá escopo ok (S7, S8), e o `nao_exigidos_que_nao_aprovam` (2461-2483) só lê o head, então o reprovado some até o merge. Com o M2 ligado, a falta de autoria pega o caso. Sem `parecer conferido` no Histórico, não pega. É o cartão do S5 da volta 1, que agora alcança o merge porque o portão não é exigido. Correção mínima: no `parecer_de_portao_da_branch`, um aprovado só é anexo se `not reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos)`, com o mesmo conjunto aceito do `parecer_sem_peso` (o slug e todos os pedidos de `reconhecidos()`). Assim o S5 (tech-lead) fica coberto também. Teste: S7 e S8. Esforço P. Dono: o autor do PR (dono do `bin/forge-check`).
+- A3 (volta 2): corrigido; é o C1, provado por `test_c1_s7_*` e `test_c1_s8_*`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura estática e sondas locais sobre o harness do próprio teste. Nenhuma varredura de terceiros se aplica a este diff. As sondas rodaram como subclasse temporária de `ParecerForaDaClasse` (tests/test_conferencia_dois_pedidos.py:309, cenário do `devops_chamado`), no head, e o arquivo foi apagado. A S6 é o teste `test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora` (tests/test_conferencia_dois_pedidos.py:357).
+Nenhum risco aceito. O C10 segue como cartão de arquitetura para o dono (`R-DECISAO`): no CI sem `.forge/run/autoria.jsonl`, o aprovado forjado com `commit:` novo e texto novo supera o reprovado; o hook `parecer` local, com o registro, o barra. Ferramentas: leitura estática e sondas locais. Duas sondas extras, em subclasse temporária de `ReprovadoEscondido` já apagada, deram fora na entrega e violação no `pr`: o reprovado movido para fora da pasta (`docs/outro/x.md`) e para `docs/devops/x.txt`. Nenhuma varredura de terceiros se aplica a este diff.
