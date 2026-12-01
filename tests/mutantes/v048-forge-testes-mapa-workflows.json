@@ -102,6 +102,17 @@
       "testes": [
         "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
       ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.924: o teste que valida o YAML por script entra no plano de todo workflow mapeado (LEEM_POR_SCRIPT)",
+      "arquivo": "bin/forge-testes",
+      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "for m in LEEM_OS_JOBS if m in textos}",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem",
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
     }
   ]
 }

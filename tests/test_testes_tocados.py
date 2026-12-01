@@ -185,26 +185,29 @@ class Mapa(unittest.TestCase):
         self.assertLessEqual({"test_changelog", "test_ci_local", "test_forge", "test_forge_pareceres", "test_suite_partes"},
                              set(self.plano(".github/workflows/ci.yml")[1]))
         self.assertNotIn("test_ci_workflow", self.plano(".github/workflows/diario.yml")[1])  # só quem cita o arquivo
+        # E14.924: quem valida o workflow por script (sem citar a pasta) entra no plano de todo workflow
+        self.assertIn("test_validar_yaml_workflow", self.plano(".github/workflows/ci.yml")[1])
 
     def test_workflow_novo_sem_leitor_cai_na_completa(self):  # E14.789: falha fechada
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "tests").mkdir()
             (Path(t) / "tests" / "test_pre_envio_brief.py").write_text("x = 1\n", encoding="utf-8")
             (Path(t) / "tests" / "test_modelos_projeto.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_validar_yaml_workflow.py").write_text("x = 1\n", encoding="utf-8")  # E14.924: leitor por script
             (Path(t) / "tests" / "test_um.py").write_text("x = '.github/workflows/lido.yml .github/workflows/lido.txt'\n", encoding="utf-8")
             self.assertEqual(self.f.planejar([".github/workflows/novo.yml"], Path(t)),
                              ("completo", [".github/workflows/novo.yml sem mapa"]))
             self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
-                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um"]))
+                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um", "test_validar_yaml_workflow"]))
             self.assertEqual(self.f.planejar([".github/workflows/lido.txt"], Path(t))[0], "completo")  # só .yml/.yaml
             # E14.819: o leitor por varredura (sem citar o nome) entra; o que só varre outra pasta, não
             (Path(t) / "tests" / "test_varre.py").write_text("for p in W.glob('*.yml'): pass  # workflows\n", encoding="utf-8")
             (Path(t) / "tests" / "test_outra.py").write_text("for p in D.glob('*.md'): pass\n", encoding="utf-8")
             self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
-                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um", "test_varre"]))
+                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um", "test_validar_yaml_workflow", "test_varre"]))
             (Path(t) / "tests" / "test_modelos_projeto.py").unlink()  # LEEM_OS_JOBS ausente do repositório não entra no plano
             self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
-                             ("dirigido", ["test_pre_envio_brief", "test_um", "test_varre"]))
+                             ("dirigido", ["test_pre_envio_brief", "test_um", "test_validar_yaml_workflow", "test_varre"]))
             (Path(t) / "tests" / "test_um.py").unlink()  # só o varredor: nenhum leitor do nome, completa (falha fechada)
             self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t))[0], "completo")
 
