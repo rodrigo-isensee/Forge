@@ -482,6 +482,6 @@ class ProvaDoCi(unittest.TestCase):
             nome = jobs[job]["name"]
             if nome in fc.CHECKS_FORA_DA_LINHA_DO_CI:
                 continue
-            esperados |= {f"CI/{nome.replace('${{ matrix.parte }}', str(n))}" for n in range(1, 6)} if "matrix.parte" in nome else {f"CI/{nome}"}
+            esperados |= {f"CI/{nome.replace('${{ matrix.parte }}', str(n))}" for n in range(1, 11)} if "matrix.parte" in nome else {f"CI/{nome}"}
         self.assertGreaterEqual(len(esperados), 8)
         self.assertEqual(set(fc.JOBS_DO_AGREGADOR), esperados)
