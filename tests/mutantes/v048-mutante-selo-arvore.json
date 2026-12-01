@@ -154,6 +154,27 @@
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E14.839: só a árvore do head diferente passa a exigir o selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "arvore if selada else None",
+      "para": "arvore if not selada else None",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
+        "tests.test_arvore_testada.ProvaDoPr.test_pr_mesclado_com_a_mesma_arvore_e_o_run_do_pr_verde_prova"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E14.839: o motivo só diz selada quando houve selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if selo else ''}",
+      "para": "if not selo else ''}",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
     }
   ]
 }
