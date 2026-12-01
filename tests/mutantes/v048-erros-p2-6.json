@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
       ]
+    },
+    {
+      "id": "M42",
+      "guarda": "E14.1057 conserto: a linha `+` do diff só quebra no \\n do git (FF, U+2028, U+0085 ficam dentro)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "for linha in diff.stdout.split(\"\\n\"):",
+      "para": "for linha in diff.stdout.splitlines():",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "E14.1057 git lido em bytes: o CR solto não vira quebra de linha",
+      "arquivo": "bin/forge_erros.py",
+      "de": "r.stdout.decode(errors=\"replace\")",
+      "para": "r.stdout.decode(errors=\"replace\").replace(\"\\r\", \"\\n\")",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa"
+      ]
     }
   ]
 }

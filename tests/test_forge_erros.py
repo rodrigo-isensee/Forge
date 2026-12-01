@@ -527,6 +527,14 @@ class ConsertoSemVermelho(ComQuadro):
         self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
         self.assertEqual(self.conferir(), self.falta("tests/evals/t.py"))
 
+    def test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa(self):
+        """Sonda S2 da segurança (b8f6e0c): para o git, `x = 1<sep># conserta: ...` é uma linha `+` só; o portão não a parte."""
+        for n, sep in enumerate(("\r", "\f", " ", "\u0085")):
+            with self.subTest(sep=repr(sep)):
+                self.commit(self.git, f"tests/evals/s{n}.py", f"x = 1{sep}# {MARCA}ERRO-ESTADO-1\n")
+                self.assertEqual(self.conferir(), self.falta(f"tests/evals/s{n}.py"))
+                git(self.git, "rm", "-q", f"tests/evals/s{n}.py")
+
     def test_git_que_falha_recusa(self):
         self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
         self.assertEqual(fe.conserto_sem_vermelho(self.git, "develop", "--output=x", None, quadro=self.raiz),

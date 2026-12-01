@@ -170,7 +170,8 @@ def _forge_check():
 def _git(raiz, *args):
     """O `git` na `raiz`, sem as variáveis GIT_* de quem chama (as de um hook do git apontariam para outro repositório)."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    return subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, text=True, errors="replace", env=env, timeout=60)
+    r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, env=env, timeout=60)  # bytes: CR fica dentro da linha
+    return subprocess.CompletedProcess(r.args, r.returncode, r.stdout.decode(errors="replace"), r.stderr)  # sem a tradução do modo texto
 
 
 def erros_abertos(fc, texto):
@@ -272,7 +273,7 @@ def conserto_sem_vermelho(raiz, base, ref, parecer_qa, quadro=None):
     except (OSError, subprocess.SubprocessError) as e:
         return [f"conserto: git não rodou ({type(e).__name__}); recuso"]
     marcas, arquivo, cabecalho = [], None, False
-    for linha in diff.stdout.splitlines():
+    for linha in diff.stdout.split("\n"):  # só a quebra do git: splitlines partiria a linha `+` em FF, U+2028 ou U+0085
         if linha.startswith("diff --git "):
             cabecalho = True
         elif cabecalho and linha.startswith("+++ "):
