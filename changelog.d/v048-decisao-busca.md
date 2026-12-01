@@ -1,2 +1,0 @@
-### Adicionado
-- forge-check anotar --tipo pergunta: antes de gravar, busca nas decisões do dono gravadas e recusa (nada gravado) quando a decisão vigente do pedido tem a mesma ref exata (`#N`, `PR N`, etapa `E<n>.<m>`, cartão do KANBAN.md) e o mesmo tipo, salvo se a pergunta citar "decisão de HH:MM"; o caso parecido (outro pedido, pergunta ainda aberta, 3 termos iguais a uma decisão ou a uma ordem em vigor) só avisa (DECISAO-BUSCA-ANTES-DE-PERGUNTAR, E14.990).
