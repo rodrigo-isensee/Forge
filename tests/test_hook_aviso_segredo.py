@@ -139,12 +139,6 @@ class HookAvisoSegredo(unittest.TestCase):
             saida = erro
         self.assertIsNone(saida, "prompt que não é texto cala sem erro interno")
 
-    def test_hooks_json_registra_no_userpromptsubmit(self):
-        d = json.loads((HOOKS / "hooks.json").read_text(encoding="utf-8"))
-        registros = [(evento, h["args"][-1].rsplit("/", 1)[-1], h["timeout"]) for evento, grupos in d["hooks"].items()
-                     for g in grupos for h in g["hooks"] if h["args"][-1].endswith("/aviso_segredo.py")]
-        self.assertEqual(registros, [("UserPromptSubmit", "aviso_segredo.py", 10)])
-
     def test_corpus_que_avisa(self):
         achados = modulo().achados
         for nome, (mensagem, tipo) in AVISA.items():

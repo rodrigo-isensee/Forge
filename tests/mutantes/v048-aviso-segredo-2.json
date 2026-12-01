@@ -29,7 +29,7 @@
       "de": "\"${CLAUDE_PLUGIN_ROOT}/hooks/aviso_segredo.py\"",
       "para": "\"${CLAUDE_PLUGIN_ROOT}/hooks/estado.py\"",
       "testes": [
-        "tests.test_hook_aviso_segredo.HookAvisoSegredo.test_hooks_json_registra_no_userpromptsubmit"
+        "tests.test_hooks.Hooks.test_hooks_json"
       ]
     }
   ]
