@@ -1,0 +1,8 @@
+# Desenho do dono: a fonte da verdade da tela
+
+Lido quando o usuário traz o desenho de uma tela (esboço, imagem, mockup ou protótipo próprio). Quem aplica: o `ux-designer` registra e compara; quem implementa a tela entrega a casca e a captura; o `tech-lead` confere a comparação no review.
+
+1. **Fonte da verdade.** O desenho do usuário vale mais que o protótipo da descoberta, o componente existente e a preferência de quem implementa: regiões, hierarquia, ordem, rótulos e textos seguem o desenho. Divergência necessária (acessibilidade WCAG 2.2 AA, restrição técnica, dado que não existe) não se resolve calada: vira pergunta ao usuário (`R-DECISAO`), com o trecho do desenho e a proposta; até a resposta, vale o desenho.
+2. **Registro.** O desenho entra em `docs/ux/<demanda>/desenho-do-dono/` como veio, com a data e a frase do usuário que o entregou; a `especificacao.md` o cita tela a tela, e o protótipo, se houver, parte dele.
+3. **Casca primeiro.** A primeira parte de cada tela é a casca: regiões, navegação, posições e textos do desenho, com dados de exemplo, sem regra de negócio nem integração. Lógica e dados reais entram nas partes seguintes, sobre a casca já conferida.
+4. **Comparação lado a lado antes do merge da primeira parte de tela.** Captura da tela implementada ao lado do desenho, na mesma largura, em `docs/ux/<demanda>/comparacao/<tela>.md`, com uma linha por diferença: região, o que o desenho mostra, o que a tela mostra e o estado (`corrigida` ou `aceita pelo usuário`, com a frase e a data). Sem a comparação, ou com diferença em aberto, a parte não entra: é achado bloqueante no parecer de interface. As partes seguintes comparam só a região que mudaram.

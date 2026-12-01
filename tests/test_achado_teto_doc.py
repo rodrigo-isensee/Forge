@@ -128,5 +128,37 @@ class RecomendadoNaoExploravel(unittest.TestCase):
                         self.assertNotIn(frase, texto)
 
 
+# APROVADO-SEGUE-RECOMENDADO-SEPARADO (v048 E14.833, ordem do dono de 30/11 19:46): o item com os pareceres aprovados segue
+# sozinho para a junção, sem esperar o dono, e o `recomendado` de review e de QA vira cartão na lista de ideias, fora do pedido
+# do dono. A regra mora em `docs/regras/R-REVIEW.md` (também invariante em tests/config.json) e chega aos textos que decidem a
+# junção e o destino do recomendado: o Jarvis, o tech-lead, o QA e a skill do trabalho em paralelo.
+IDEIAS = "o `recomendado` vira cartão depois do merge, nas ideias"
+
+
+def linha(rel, comeco):
+    return next(l for l in ler(rel).splitlines() if l.lstrip().startswith(comeco))
+
+
+class AprovadoSegueRecomendadoSeparado(unittest.TestCase):
+    def test_a_regra_traz_o_aprovado_sozinho_e_o_recomendado_nas_ideias(self):
+        regra = ler("docs/regras/R-REVIEW.md")
+        self.assertIn("(`R-QA`); aprovado segue sozinho para a junção.", linha("docs/regras/R-REVIEW.md", "- **Uma passada:**"))
+        self.assertIn("a de segurança é corrigida antes. O cartão vai às ideias, fora do pedido do dono.", regra)
+
+    def test_o_tech_lead_e_o_qa_mandam_o_recomendado_as_ideias(self):
+        for rel in ("agents/tech-lead.md", "agents/qa-engineer.md"):
+            with self.subTest(arquivo=rel):
+                self.assertIn(IDEIAS, linha(rel, "**Achados:**"))
+
+    def test_quem_integra_deixa_o_aprovado_seguir_sozinho(self):
+        casos = {("agents/jarvis.md", "8. **Integração:**"): "o item segue sozinho: o `tech-lead` o integra na `develop`",
+                 ("agents/tech-lead.md", "5. **Integrar"): "o item segue sozinho para a `develop`",
+                 ("skills/trabalho-em-paralelo/SKILL.md", "- **Integração contínua (D2):**"): "a entrega conferida e segue sozinho;"}
+        self.assertEqual(len(casos), 3)
+        for (rel, comeco), frase in casos.items():
+            with self.subTest(arquivo=rel):
+                self.assertIn(frase, linha(rel, comeco))
+
+
 if __name__ == "__main__":
     unittest.main()

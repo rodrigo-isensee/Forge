@@ -20,7 +20,7 @@ Estrutura em `docs/ux/<demanda>/`:
 Regras:
 - Diverge antes de convergir: nunca uma única alternativa.
 - Hipótese não validada fica marcada como tal até o usuário confirmar.
-- **A validação do usuário no protótipo é o ponto de compromisso** do quadro Kanban: só então a demanda passa para "Pronto para fazer".
+- Desenho do dono, fonte da verdade da tela: `${CLAUDE_PLUGIN_ROOT}/skills/ux-design/desenho-do-dono.md` (casca e lado a lado).
 - Trabalho técnico sem impacto de interface não passa pelo upstream de UX.
 
 ## Formato da especificação (`docs/ux/<demanda>/especificacao.md`)
