@@ -11207,7 +11207,7 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # A1 da segurança do #923 (v0481 E28.6): com o agregador `bateria` fora, os jobs que só ele junta (needs do job `agregador` do
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
-                     *(f"CI/suíte (python 3.12, parte {n}/5)" for n in range(1, 6)))
+                     *(f"CI/suíte (python 3.12, parte {n}/10)" for n in range(1, 11)))
 
 
 def prova_do_ci(raiz, branch, head):

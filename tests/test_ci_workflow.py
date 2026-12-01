@@ -1,5 +1,5 @@
 """CI-SEM-REPETIR (v048 E14.373): o passo `arvore` do ci.yml reaproveita a suíte verde do envio anterior do PR só quando todo caminho
-mudado é parecer, o run anterior gravou a base testada e tem as 6 partes verdes. O `run` do passo é extraído do ci.yml e executado de
+mudado é parecer, o run anterior gravou a base testada e tem as 11 jobs da suíte verdes. O `run` do passo é extraído do ci.yml e executado de
 verdade num repositório descartável, com um `gh` falso que confere a consulta e devolve o JSON que a API devolveria (os filtros são de
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import json
@@ -22,7 +22,7 @@ BASE = "b" * 40
 CI_YML = ".github/workflows/ci.yml"
 RUN = {"id": 4242, "path": CI_YML, "status": "completed", "head_repository": {"full_name": "o/r"}}
 ARTEFATOS = {"artifacts": [{"name": f"base-{BASE}-1", "expired": False}]}
-JOBS = [{"name": f"suíte (python 3.12, parte {n}/5)", "conclusion": "success"} for n in range(1, 6)] + [
+JOBS = [{"name": f"suíte (python 3.12, parte {n}/10)", "conclusion": "success"} for n in range(1, 11)] + [
     {"name": "teto de pulados (python 3.12)", "conclusion": "success"}, {"name": "outro", "conclusion": "success"}]
 # o gh falso só responde a consulta exata (head do envio anterior, evento, run) e devolve o JSON que a API daria
 GH_FALSO = ('#!/bin/sh\necho "$2" >> "$FALSO_LOG"\ncase "$2" in\n'

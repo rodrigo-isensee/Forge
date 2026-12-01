@@ -4,12 +4,12 @@ do envio anterior vale. Lê o JSON no stdin e imprime uma linha; qualquer dúvid
   run <repo>          id do último run concluído do ci.yml, do mesmo repositório (vazio se nenhum)
   base <base-sha>     `1` se o run tem o artefato `base-<base-sha>-<tentativa>` não expirado (a base que ele mesmo gravou; a API dá a base
                       atual do PR, não a do run); vazio se não
-  verdes              quantos dos 6 jobs da suíte (5 partes e teto de pulados) terminaram em success"""
+  verdes              quantos dos 11 jobs da suíte (10 partes e teto de pulados) terminaram em success"""
 import json
 import re
 import sys
 
-JOBS = re.compile(r"^suíte \(python 3\.12, parte [1-5]/5\)$|^teto de pulados \(python 3\.12\)$")
+JOBS = re.compile(r"^suíte \(python 3\.12, parte ([1-9]|10)/10\)$|^teto de pulados \(python 3\.12\)$")
 
 
 def run_anterior(dados, repo):
