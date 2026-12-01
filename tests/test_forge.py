@@ -8537,3 +8537,20 @@ class NotaSquashNaDevelop(unittest.TestCase):
                 self.assertEqual(len(notas), 1, rel)
                 for trecho in ("DECISÃO DO DONO de 2026-11-29 09:05", "`R-FLUXO`", "merge commit", "squash"):
                     self.assertIn(trecho, notas[0], rel)
+
+
+class AbrirPrApontadoNaSkill(unittest.TestCase):
+    """O2-ABRIR-PR-UNICO, PR5 (v048 E14.1002): a skill de briefs aponta o bin/forge-abrir-pr como o caminho de abrir o PR,
+    e cada opção citada lá existe no `--help` real do comando."""
+
+    def test_a_skill_aponta_o_comando_com_opcoes_que_ele_aceita(self):
+        skill = (RAIZ / "skills" / "briefs-e-conferencia" / "SKILL.md").read_text(encoding="utf-8")
+        achou = re.search(r"PR em rascunho: `forge-abrir-pr ([^`]+)`", skill)
+        self.assertIsNotNone(achou, "a skill não aponta o forge-abrir-pr")
+        opcoes = re.findall(r"--[a-z-]+", achou.group(1))
+        self.assertGreaterEqual(len(opcoes), 2, achou.group(0))
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-abrir-pr"), "--help"], capture_output=True,
+                           text=True, env={"PATH": os.defpath, "LANG": "C.UTF-8"}, cwd=RAIZ, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for opcao in opcoes:
+            self.assertIn(opcao, r.stdout, f"{opcao} citado na skill e ausente do forge-abrir-pr --help")
