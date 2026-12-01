@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_testes_tocados.Regerar.test_lista_fechada_vem_da_copia_da_ferramenta_nao_do_cwd"
       ]
+    },
+    {
+      "id": "G6",
+      "guarda": "sem fonte tocada, a saída diz nada a regerar",
+      "arquivo": "bin/forge-testes",
+      "de": "feitos = GERADOR_UNICO if tocou else \"nada a regerar\"",
+      "para": "feitos = GERADOR_UNICO if True else \"nada a regerar\"",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
+      ]
     }
   ]
 }

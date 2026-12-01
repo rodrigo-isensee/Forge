@@ -2406,14 +2406,18 @@ class Regerar(unittest.TestCase):
     def test_tests_hooks_tocado_regera_os_dois_indices(self):
         """O índice das fixtures (fonte: tests/hooks/) entra pelo gerador único, na lista fechada."""
         self.escrever("scripts/indice-fixtures.py", "import pathlib\npathlib.Path('docs/hooks-fixtures.md').write_text('f')\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "gerador das fixtures")
+        base = self.git("rev-parse", "HEAD").strip()  # o diff toca só tests/hooks/, nunca scripts/
         (self.dir / "tests" / "hooks" / "h").mkdir(parents=True)
         self.escrever("tests/hooks/h/caso.json", "{}")
-        r = self.rodar()
+        self.git("add", "-A")
+        self.git("commit", "-qm", "caso")
+        r = self.rodar(base=base)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("forge-testes: regerar rc=0 (scripts/gerar-derivados.py)", r.stdout)
         self.assertEqual(self.ler("docs/hooks-fixtures.md"), "f")
-        self.assertEqual(self.mudados(), ["docs/hooks-fixtures.md", "docs/indice-forge.md", "scripts/indice-fixtures.py",
-                                          "tests/hooks/h/caso.json"])
+        self.assertEqual(self.mudados(), ["docs/hooks-fixtures.md", "docs/indice-forge.md"])
 
     def test_lista_fechada_vem_da_copia_da_ferramenta_nao_do_cwd(self):
         """O gerador único do cwd que se diz dono de tests/config.json e o escreve sai 2: a lista é a da cópia."""
