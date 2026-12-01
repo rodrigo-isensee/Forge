@@ -275,7 +275,7 @@
       "forge-check brief selar --arquivo <brief> --pedido <p>",
       "forge-check brief gerar",
       "Nunca escreva essa linha à mão",
-      "antes, a `security-engineer` escreve no brief os ataques que vai testar, até 3 linhas"
+      "a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo"
     ],
     "skills/trabalho-em-paralelo/SKILL.md": [
       "bin/forge-check sobreposicao",
