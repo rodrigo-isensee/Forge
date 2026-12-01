@@ -36,7 +36,7 @@
       "id": "G23",
       "guarda": "volta 3 (A1): a origem livre só escapa da regra genérica `.git/`; `.git/config` segue barrando",
       "arquivo": "hooks/conformidade.py",
-      "de": "if x and not (i in livres and x[1] == generico)), None)",
+      "de": "if x and not (i in livres and x[1] in generico)), None)",
       "para": "if x and not (i in livres)), None)",
       "testes": [
         "tests.test_hook_git_comum.HookGitComum.test_fixtures_gitcomum"
@@ -46,8 +46,8 @@
       "id": "G24",
       "guarda": "volta 3 (A1): só os índices das origens livres escapam; os outros alvos seguem barrando",
       "arquivo": "hooks/conformidade.py",
-      "de": "if x and not (i in livres and x[1] == generico)), None)",
-      "para": "if x and not (True and x[1] == generico)), None)",
+      "de": "if x and not (i in livres and x[1] in generico)), None)",
+      "para": "if x and not (True and x[1] in generico)), None)",
       "testes": [
         "tests.test_hook_git_comum.HookGitComum.test_fixtures_gitcomum"
       ]

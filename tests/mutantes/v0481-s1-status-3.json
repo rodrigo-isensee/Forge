@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "S1a: --raiz-pedidos explícita vence a busca das raízes",
       "arquivo": "bin/forge-check",
-      "de": "        pedidos = Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else next(",
-      "para": "        pedidos = Path(a.raiz_pedidos).resolve() if False else next(",
+      "de": "    if a.raiz_pedidos:\n        return Path(a.raiz_pedidos).resolve()",
+      "para": "    if False:\n        return Path(a.raiz_pedidos).resolve()",
       "testes": [
         "tests.test_forge_status_estado.PeloForgeCheck.test_raiz_pedidos_explicita_vence_a_da_raiz"
       ]
@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "S1a: sem a opção, vale a primeira raiz que tem docs/pedidos",
       "arquivo": "bin/forge-check",
-      "de": "            (r for r in raizes_de_pedidos(raiz) if (Path(r) / \"docs\" / \"pedidos\").is_dir()), raiz)",
-      "para": "            (r for r in raizes_de_pedidos(raiz) if True), raiz)",
+      "de": "    return next((r for r in raizes_de_pedidos(raiz) if (Path(r) / \"docs\" / \"pedidos\").is_dir()), raiz)",
+      "para": "    return next((r for r in raizes_de_pedidos(raiz) if True), raiz)",
       "testes": [
         "tests.test_forge_status_estado.PeloForgeCheck.test_sem_rede_rc_0_e_decisoes_da_raiz_com_docs_pedidos"
       ]

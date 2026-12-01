@@ -9,6 +9,7 @@ import re
 import unicodedata
 
 TETO_DE_LINHAS_DE_CODIGO = 150
+LINHAS_SEM_CONTAGEM = TETO_DE_LINHAS_DE_CODIGO + 1  # o arquivo de código sem contagem no `--numstat` sozinho passa do teto
 TETO_DE_ETAPAS = 50
 MARGEM_DO_BRIEF = 0.8  # avisa (e o `brief gerar` arquiva as etapas fechadas) a partir de 80% do teto, antes de o selar recusar
 LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linhas, [ \t]*\S", re.M)
@@ -20,12 +21,17 @@ IDENTIFICADOR_DO_CONTEXTO = re.compile(r"[ \t]*(?:(?:async|def|class)[ \t]+)*([\
 
 
 def linhas_de_codigo(contagens, e_codigo):
-    """Acrescentadas mais removidas dos arquivos de código de `contagens` ({arquivo: (mais, menos)} do `--numstat`); o binário (`-`)
-    não tem linha e não conta."""
+    """Acrescentadas mais removidas dos arquivos de código de `contagens` ({arquivo: (mais, menos)} do `--numstat`). O arquivo de
+    código sem contagem (`-`: binário, ou texto marcado `-diff` no `.gitattributes`, TAMANHO-NUMSTAT-BINARIO, E14.1135) vale
+    `LINHAS_SEM_CONTAGEM`, acima do teto: o item só passa com a exceção do H1 (falha fechada, ADR 0009 seção 7)."""
     total = 0
     for nome, (mais, menos) in contagens.items():
-        if e_codigo(nome) and mais.isdigit() and menos.isdigit():
+        if not e_codigo(nome):
+            continue
+        if mais.isdigit() and menos.isdigit():
             total += int(mais) + int(menos)
+        else:
+            total += LINHAS_SEM_CONTAGEM
     return total
 
 

@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E14.856 a anterior é menor que a própria versão",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if v < tuple(map(int, versao.split(\".\")))]",
+      "para": "if v <= tuple(map(int, versao.split(\".\")))]",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E14.856 retro da versão que não vale recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if isinstance(r := retro(raiz, versao), str):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_ausente_como_link_ou_versao_fora_da_forma_recusa"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E14.856 retro anterior que não vale recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if isinstance(ra, str):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_anterior_e_a_maior_versao_menor_e_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E14.856 janela começa depois do fim da anterior",
+      "arquivo": "bin/forge_erros.py",
+      "de": "lambda q: ra[\"fim\"] < q",
+      "para": "lambda q: ra[\"fim\"] <= q",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_janela_comeca_depois_do_fim_da_anterior"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E14.856 primeira retro vale do início inclusive",
+      "arquivo": "bin/forge_erros.py",
+      "de": "lambda q: r[\"inicio\"] <= q",
+      "para": "lambda q: r[\"inicio\"] < q",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_primeira_retro_vale_do_inicio_declarado_inclusive"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E14.856 fim da janela inclusive",
+      "arquivo": "bin/forge_erros.py",
+      "de": "and e[\"quando\"] <= r[\"fim\"]]",
+      "para": "and e[\"quando\"] < r[\"fim\"]]",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_primeira_retro_vale_do_inicio_declarado_inclusive"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E14.856 erro sem linha na retro recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (classe := r[\"classes\"].get(erro[\"chave\"])) not in CLASSES:",
+      "para": "if (classe := r[\"classes\"].get(erro[\"chave\"])) is None:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_classe_fora_do_catalogo_na_retro_recusa"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E14.856 erro da janela fora da retro recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (classe := r[\"classes\"].get(erro[\"chave\"])) not in CLASSES:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_erro_da_janela_fora_da_retro_recusa"
+      ]
+    }
+  ]
+}

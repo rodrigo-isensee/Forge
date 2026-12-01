@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M33",
+      "guarda": "E14.856 leitura que falha devolve None (pedido)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if r is None or ra is None or motivos:",
+      "para": "    if r is None or ra is None:",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E14.856 leitura que falha devolve None (anterior)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if r is None or ra is None or motivos:",
+      "para": "    if r is None or motivos:",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_leitura_que_falha_devolve_none_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E14.856 classe antiga vem das retros",
+      "arquivo": "bin/forge_erros.py",
+      "de": "classe=e[\"classe\"] or tabela.get(e[\"chave\"])",
+      "para": "classe=e[\"classe\"]",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "E14.856 só a seção ## conta",
+      "arquivo": "bin/forge_erros.py",
+      "de": "secao = linha.strip() if linha.startswith(\"## \") else secao",
+      "para": "secao = linha.strip() if linha.startswith(\"### \") else secao",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_linha_no_formato_tem_classe_e_a_antiga_fica_sem"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E14.856 linha antiga fica sem classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "m.group(2) if valida else None",
+      "para": "m.group(2) if True else None",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_linha_no_formato_tem_classe_e_a_antiga_fica_sem"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "E14.856 linhas da tabela da retro",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (m := LINHA_DA_RETRO.match(l.strip()))}}",
+      "para": "if (m := LINHA_DA_RETRO.match(l.strip()[1:]))}}",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_completa_passa"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "E14.856 sem versão menor não há anterior",
+      "arquivo": "bin/forge_erros.py",
+      "de": "menores[-1])) if menores else None",
+      "para": "menores[-1])) if True else None",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_anterior_e_a_maior_versao_menor_e_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "E14.856 erros lidos quando não vêm",
+      "arquivo": "bin/forge_erros.py",
+      "de": "erros_dos_pedidos(raiz) if erros is None else",
+      "para": "erros_dos_pedidos(raiz) if erros is not None else",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_completa_passa"
+      ]
+    }
+  ]
+}

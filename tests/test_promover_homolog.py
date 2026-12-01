@@ -39,6 +39,8 @@ CHANGELOG = "# Changelog\n\n## [Não publicado]\n{np}\n## [{v}] - 2026-10-22\n- 
 MERGE = "gh pr " + "merge"  # montado: o texto do comando não aparece solto no arquivo
 AUTO = "--" + "auto"  # PROMOVER-SEM-AUTO-MERGE: o merge automático é proibido em qualquer PR (decisão do dono)
 # os obrigatórios de CHECKS_EXIGIDOS do bin/forge-fechar, todos em pass
+RETRO = "Autor: forge:agile-coach\nJanela: 2026-01-01 00:00 a 2026-01-02 00:00\n\n| chave | classe | autor | repetido | cartão |\n"
+ERRO_NA_JANELA = "# P\n\n## Histórico\n- 2026-01-01 12:00: ERRO-JARVIS: estado: abri sem reproduzir. Prevenção: reproduzir antes.\n"
 VERDES = (("bateria", "pass"), ("bateria (python 3.14)", "pass"), ("catraca", "pass"))
 
 
@@ -76,6 +78,9 @@ class Promover(unittest.TestCase):
         self.git("push", "-q", "origin", "develop:homolog", "develop:main")
         self.git("fetch", "-q", "origin")
         (self.estado / "checks").write_text(checks(*VERDES))
+        self.retro = self.tmp / ".forge-contrib" / "docs" / "retrospectivas" / "erros-0.2.0.md"  # HOME é o tmp
+        self.retro.parent.mkdir(parents=True)
+        self.retro.write_text(RETRO, encoding="utf-8")  # a retro dos erros da 0.2.0, sem erro na janela (regra 1)
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -469,6 +474,74 @@ class ContraMain(Promover):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("não conta (devops e segurança", r.stdout)
         self.assertIn("docs/devops: revisao-devops: sem parecer", r.stdout)
+
+
+class RetroDosErros(Promover):
+    """E14.1058 (regra 1 dos erros): a release só passa com a retro dos erros da versão completa em ~/.forge-contrib."""
+
+    def pedido_com_erro(self):
+        pedido = self.tmp / ".forge-contrib" / "docs" / "pedidos" / "p.md"
+        pedido.parent.mkdir(parents=True)
+        pedido.write_text(ERRO_NA_JANELA, encoding="utf-8")
+
+    def test_retro_completa_passa_e_diz(self):
+        self.pronta()
+        for args in (("--dry-run",), ("--conferir-ref", self.git("rev-parse", "HEAD"))):
+            r = self.roda(*args)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("retro dos erros: 0.2.0", r.stdout)
+
+    def test_sem_retro_a_release_para_antes_do_pr(self):
+        self.pronta()
+        self.retro.unlink()
+        for args in ((), ("--conferir-ref", self.git("rev-parse", "HEAD"))):
+            r = self.roda(*args)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("erros-0.2.0.md: ausente", r.stderr)
+        self.assertEqual(self.gh_chamadas(), [])
+
+    def test_erro_da_janela_fora_da_retro_para(self):
+        self.pronta()
+        self.pedido_com_erro()
+        for args in (("--dry-run",), ("--conferir-ref", self.git("rev-parse", "HEAD"))):
+            r = self.roda(*args)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("incompleta", r.stderr)
+            self.assertIn("p@2026-01-01 12:00#", r.stderr)
+            self.assertIn("fora da retro", r.stderr)
+
+    def test_sem_versao_nova_nao_pede_retro(self):
+        self.retro.unlink()
+        self.pedido_com_erro()
+        self.avancar(docs__reviews__d5b_md=PARECER.format(p="d5b", v="aprovado"))
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("retro dos erros", r.stdout + r.stderr)
+
+
+class RetroDosErrosFalha(unittest.TestCase):
+    """E14.1058: módulo dos erros ausente ou que cai: a promoção para (falha fechada)."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("promover_homolog", SCRIPT)
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.tmp = Path(tempfile.mkdtemp(prefix="promover-erros-"))
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def para(self, modulo):
+        erro = io.StringIO()
+        with mock.patch.object(self.mod, "FORGE_ERROS", modulo), redirect_stdout(io.StringIO()), redirect_stderr(erro), \
+                self.assertRaises(SystemExit) as saida:
+            self.mod.conferir_retro_de_erros("0.2.0")
+        self.assertEqual(saida.exception.code, 1)
+        return erro.getvalue()
+
+    def test_modulo_ausente_ou_que_cai_para(self):
+        self.assertIn("não conferida", self.para(self.tmp / "ausente.py"))
+        caindo = self.tmp / "caindo.py"
+        caindo.write_text("def falta_na_retro(raiz, versao):\n    raise RuntimeError('caiu')\n", encoding="utf-8")
+        self.assertIn("RuntimeError('caiu')", self.para(caindo))
 
 
 class ContraMainFalha(unittest.TestCase):

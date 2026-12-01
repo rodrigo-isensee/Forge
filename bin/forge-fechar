@@ -107,6 +107,55 @@
 set -euo pipefail
 
 die() { echo "forge-fechar: $*" >&2; exit 1; }
+# GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
+# script roda fora do sandbox em cópias cujo .git/config o agente grava. A config vai pelo ambiente (GIT_CONFIG_COUNT, escopo de linha de
+# comando, depois das chaves herdadas), sem mudar o argv. Em todo git: sem fsmonitor. Leitura e plumbing (caminho neutro): também sem ganchos,
+# sem `log.showSignature` e, fora dos subcomandos que não passam conteúdo por filtro, sem filtros (`filter.*`: vazio) e com os drivers de
+# merge em `false` (conflito), como o GIT_NEUTRO do forge-check. Fora do envio e da rede (fetch, ls-remote): sem busca preguiçosa nem
+# transporte (GIT_NO_LAZY_FETCH, do git 2.44, e GIT_ALLOW_PROTOCOL=none), para o promisor da config da cópia não rodar o `uploadpack` dela.
+# Envio (caminho de envio: push, commit e merge): os ganchos ficam ATIVOS (o pre-push e o commit-msg rodam, R-VERIFY). Config ilegível na
+# leitura dos filtros: o git não roda (128).
+readonly GIT_FILTRO_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$'
+# git_ambiente <argumentos do git>: define `git_amb` (VAR=valor, para o `env`) com a config do caminho do subcomando.
+git_ambiente() {
+  local a=("$@") i=0 sub="" n="${GIT_CONFIG_COUNT:-0}" chaves=() k
+  while [ "$i" -lt "${#a[@]}" ]; do
+    case "${a[i]}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) sub="${a[i]}"; break ;; esac
+  done
+  git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n=")
+  n=$((n + 1))
+  case "$sub" in
+    push|commit|merge) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;  # caminho de envio: ganchos ativos
+  esac
+  case "$sub" in fetch|ls-remote) ;; *) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=none") ;; esac
+  git_amb+=("GIT_CONFIG_KEY_$n=core.hooksPath" "GIT_CONFIG_VALUE_$n=/dev/null"
+            "GIT_CONFIG_KEY_$((n + 1))=log.showSignature" "GIT_CONFIG_VALUE_$((n + 1))=false")
+  n=$((n + 2))
+  case "$sub" in
+    rev-parse|rev-list|merge-base|cat-file|show|branch|log|ls-tree|for-each-ref|config|symbolic-ref|remote|ls-remote|fetch|\
+check-ref-format|show-ref|update-ref|ls-files|diff-tree|name-rev) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;
+  esac
+  # caminho neutro com filtro possível: as chaves de filtro e de driver de merge vistas com as mesmas opções globais (o -C da chamada)
+  mapfile -d '' -t chaves < <(r=0; env "${git_amb[@]}" "GIT_CONFIG_COUNT=$n" git "${a[@]:0:i}" config -z --name-only \
+    --get-regexp "$GIT_FILTRO_RE" 2>/dev/null || r=$?; printf 'rc=%s\0' "$r")  # o set -e vale na subshell: o rc vai no fim
+  case "${chaves[${#chaves[@]}-1]}" in rc=0|rc=1) ;; *) echo "forge-fechar: não li a config de filtros do git; o git $sub não rodou" >&2; return 1 ;; esac
+  unset 'chaves[${#chaves[@]}-1]'
+  for k in ${chaves[@]+"${chaves[@]}"}; do
+    case "$k" in merge.*) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=false") ;;
+      *) git_amb+=("GIT_CONFIG_KEY_$n=$k" "GIT_CONFIG_VALUE_$n=") ;; esac
+    n=$((n + 1))
+  done
+  git_amb+=("GIT_CONFIG_COUNT=$n")
+}
+# git_teto <segundos ou vazio> <argumentos do git>: o git com a config do caminho; com segundos, pelo com_teto (o timeout não vê a função git).
+git_teto() {
+  local t="$1" git_amb=(); shift
+  git_ambiente "$@" || return 128
+  if [ -z "$t" ]; then env "${git_amb[@]}" git "$@"; else com_teto "$t" env "${git_amb[@]}" git "$@"; fi
+}
+git() { git_teto "" "$@"; }
+# O contador herdado entra na aritmética do bash, que rodaria o `$(...)` de um valor qualquer: só número curto.
+[[ "${GIT_CONFIG_COUNT:-0}" =~ ^[0-9]{1,3}$ ]] || die "GIT_CONFIG_COUNT do ambiente fora da forma (número de até 3 dígitos); nada foi feito"
 # passo <n> <texto>: imprime o passo, fecha o relógio do anterior e, fora do --dry-run, abre o seu (FF-2, SP6): a linha `subida: <n> <início> <fim>` vai
 # só ao log, pela gravar_linha (mascarada); a do 6 leva `MERGED <merge7> <head7>`; o `fim` fecha o último com `rc <código>`.
 passo() {
@@ -299,6 +348,7 @@ ler() {
 # com_teto <segundos> <comando...>: roda o comando com limite de tempo quando há `timeout` (sem ele, roda sem limite); o `exec` do teste fica no processo.
 com_teto() {
   local t="$1"; shift
+  if [ "${1-}" = git ]; then shift; git_teto "$t" "$@"; return; fi
   if command -v timeout >/dev/null 2>&1; then timeout "$t" "$@"; else "$@"; fi
 }
 # repetir <comando...>: operação idempotente que só devolve status (push --delete); até 3 tentativas, com pausa.
@@ -318,12 +368,15 @@ repetir() {
 # LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/*, refs/tags/* e refs/pull/*/head (o PR guarda
 # o head da branch apagada), sem as descascadas (^{}).
 # `remoto_exato --nomes` (limpar_antigos), pela mesma chamada, o nome de cada refs/heads/* do origin.
+# `remoto_exato --prs` (buscar_pelos_prs), pela mesma chamada, `<sha> <ref>` de cada refs/pull/<n>/head do origin.
 remoto_exato() {
   local nome="refs/heads/$1" saida_remota nomes=0; shift
   [ "$nome" != "refs/heads/--pontas" ] || nome="refs/*"
   [ "$nome" != "refs/heads/--nomes" ] || nome="refs/*" nomes=1
+  [ "$nome" != "refs/heads/--prs" ] || nome="refs/pull/*/head" nomes=2
   saida_remota="$("$@" git ls-remote origin "$nome")" || return 1
-  [ "$nomes" = 0 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
+  [ "$nomes" != 1 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
+  [ "$nomes" != 2 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $1, $2 }'; return 0; }
   if [ "$nome" = "refs/*" ]; then
     printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads\/|tags\/|pull\/[^\/]+\/head$)/ && $2 !~ /\^\{\}$/ { print $1 }'
     return 0
@@ -714,6 +767,27 @@ buscar_de() {
   buscar_de "$fonte" "${@:1:meio}"
   buscar_de "$fonte" "${@:meio+1}"
 }
+# ENTREGA-RECONHECE-PARECER-DE-RELEASE (v048 E14.1080; juntas PARECER-CONFERIDO-SQUASH e CORTE-PARECER-PRE-SQUASH): o head de um PR
+# mesclado por squash some das branches, e o `git fetch` comum não o traz; o origin o guarda em refs/pull/<n>/head.
+# commits_dos_pareceres <sha>: o `commit:` do frontmatter de cada parecer do pedido na árvore do sha (docs/{reviews,qa,security,devops}/
+# <pedido>.md; o da release-<versão> aponta o head pré-squash do PR da marca). buscar_pelos_prs <sha>...: os refs/pull/<n>/head do origin
+# (ls-remote) cujo sha é um dos dados vêm num fetch só, por leitura (sem ref nova nem FETCH_HEAD); falha só avisa, e o resto segue pelo sha40.
+commits_dos_pareceres() {
+  local pasta
+  for pasta in reviews qa security devops; do
+    git show "$1:docs/$pasta/$pedido.md" 2>/dev/null | awk 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { exit } { print }' \
+      | sed -nE 's/^commit:[[:space:]]*"?([0-9a-f]{40})"?[[:space:]]*$/\1/p' || true
+  done
+}
+buscar_pelos_prs() {
+  local refs
+  [ "$#" -gt 0 ] || return 0
+  refs="$(remoto_exato --prs | awk 'NR == FNR { q[$1]; next } $1 in q { print $2 }' <(printf '%s\n' "$@") -)" || { echo "aviso: não li os refs/pull/*/head do origin; busco os pareceres pelo sha40." >&2; return 0; }
+  [ -n "$refs" ] || return 0
+  # shellcheck disable=SC2086  # um ref por palavra (refs/pull/<n>/head, sem branco)
+  git fetch -q --no-tags --no-write-fetch-head --no-auto-maintenance origin $refs >/dev/null 2>&1 \
+    || echo "aviso: não busquei do origin ${refs//$'\n'/ }; busco os pareceres pelo sha40." >&2
+}
 # limpar_clones (MP6): as cópias que são clones (o `.git` delas é pasta, não arquivo de worktree) em ~/.forge-contrib/wt, na branch $ref e com o
 # mesmo origin, saem só limpas (sem mudança, arquivo novo nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
@@ -736,7 +810,9 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
 # heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
-# (só do clone) faz o rev-list falhar: fica. Usa `g`, `pontas` e `lida` de quem chama (limpar_clones, limpar_antigos).
+# (só do clone) faz o rev-list falhar: fica. Submódulo (gitlink no índice ou `.git/modules`): fica, porque o `status` não entra nele (o git
+# filho do submódulo leria os filtros da config dele, SEG-GIT-FORA-DO-SANDBOX). Usa `g`, `d`, `pontas` e `lida` de quem chama (limpar_clones,
+# limpar_antigos).
 preso_na_copia() {
   local fora
   [ "$lida" = 1 ] || { origem_atual; lida=1; }
@@ -745,7 +821,8 @@ preso_na_copia() {
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-    || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] || [ -n "$fora" ]
+    || [ -n "$("${g[@]}" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)" ] || [ -n "$fora" ] \
+    || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
   local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
@@ -1535,7 +1612,7 @@ sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)' "$catraca" 
 # promocao/<versão> preso a ele. Cada passo é "se já feito, retoma" (ramo no mesmo sha, PR aberto ou MERGED), para a espera rodar em segundo
 # plano e voltar depois de uma queda com o mesmo comando. Não volta: sai com 0, 3 (ramo de promoção não apagado) ou 1.
 promover_marca() {
-  local sha="$promover_sha" dev versao ramo r lista ab_base="" ab_head="" url corpo_p
+  local sha="$promover_sha" dev versao ramo r lista ab_base="" ab_head="" url corpo_p falta=()
   alvo=homolog
   passo P1 "commit da marca na develop do servidor"
   dev="$(remoto_exato develop)" || die "parou no passo P1: não consegui ler a develop no servidor (nada foi promovido)"
@@ -1548,6 +1625,10 @@ promover_marca() {
   par_de_promocao "promocao/$versao" homolog || die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
   echo "marca $sha, versão $versao; a develop tem $(git rev-list --count "$sha..$dev") commit(s) depois dela, que ficam para a versão seguinte."
   passo P2 "a marca é promovível: $promover --conferir-ref $sha"
+  mapfile -t falta < <(commits_dos_pareceres "$sha" | sort -u | faltam)
+  buscar_pelos_prs "${falta[@]}"
+  mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
+  buscar_de origin "${falta[@]}"
   promovivel "$sha"
   passo P3 "CI do push na develop no commit da marca (a prova da develop, reaproveitada)"
   esperar_ci develop "$sha" "$espera_ci"
@@ -1755,7 +1836,7 @@ corte_da_versao() {
   if [ "$v_dev" != "$v_hom" ]; then
     [ "$(printf '%s\n%s\n' "$v_hom" "$v_dev" | sort -V | tail -n 1)" = "$v_dev" ] || die "parou no passo V1: a homolog ($v_hom) está à frente da develop ($v_dev); confira à mão (nada foi feito)"
     if [ -n "$pr_main" ]; then echo "corte: a marca da $v_dev espera o dono mesclar o PR #$pr_main da main (R-MAIN); nada a promover agora."; return 0; fi
-    marca="$(git log -1 --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
+    marca="$(git log -1 --no-textconv --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
     [ -n "$marca" ] || die "parou no passo V2: não achei o commit da marca da $v_dev na develop (nada foi promovido)"
     passo V2 "promoção da marca $marca ($v_dev) para a homolog: forge-fechar release-$v_dev --promover $marca"
     if [ "$seco" = 1 ]; then echo "  rodaria: forge-fechar release-$v_dev --promover $marca --espera $espera --espera-ci $espera_ci"; return 0; fi
@@ -1964,12 +2045,14 @@ buscar_pareceres_citados() {
       || die "parou antes do passo 1: --principal pede a pasta de uma cópia git (nada foi aberto nem buscado)"
     fontes+=("$copia_principal")
   fi
-  for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
+  mapfile -t falta < <({ for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
     [ -f "$d/docs/pedidos/$pedido.md" ] || continue
-    mapfile -t falta < <(awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
-      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p' | sort -u | faltam)
+    awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
+      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
     break
-  done
+  done; commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
+  buscar_pelos_prs "${falta[@]}"
+  mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   for fonte in "${fontes[@]}"; do
     buscar_de "$fonte" "${falta[@]}"
     mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)

@@ -276,7 +276,8 @@
       "forge-check brief selar --arquivo <brief> --pedido <p>",
       "forge-check brief gerar",
       "Nunca escreva essa linha à mão",
-      "a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo"
+      "a `security-engineer` entrega os ataques que vai testar, até 3 linhas, e você os põe no brief antes do selo",
+      "PR em rascunho: o `tech-lead` o abre após o push: `forge-abrir-pr <p> --titulo <t> --secoes <arq> --brief <brief>`"
     ],
     "skills/trabalho-em-paralelo/SKILL.md": [
       "bin/forge-check sobreposicao",
@@ -537,7 +538,7 @@
     ],
     "docs/regras/README.md": [
       "sem folga no teto, a fila espera",
-      "respeitando o `R-TETO` inteiro: o teto de agentes, as worktrees \\(uma por instância, com disco livre\\), as tarefas pesadas uma por vez",
+      "respeitando o `R-TETO` inteiro: o teto de agentes, as worktrees \\(uma por instância, com disco livre\\), as tarefas pesadas pela carga e memória",
       "são no máximo o teto de agentes de `R-TETO`",
       "cresce na proporção \\*\\*teto ÷ 3, arredondado para baixo\\*\\*",
       "`worktree: <nome>`",

@@ -6,7 +6,7 @@
       "id": "G9",
       "guarda": "o derivado da lista fechada não conta como escrita de fora",
       "arquivo": "bin/forge-testes",
-      "de": "if Path(c) not in DERIVADOS)",
+      "de": "if Path(c) not in lista)",
       "para": "if True)",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_bin_tocado_regera_so_o_indice"
@@ -56,8 +56,8 @@
       "id": "G14",
       "guarda": "sem tarefa, o resumo diz nada a regerar",
       "arquivo": "bin/forge-testes",
-      "de": "for nome, _, _ in tarefas) or \"nada a regerar\"",
-      "para": "for nome, _, _ in tarefas) and \"nada a regerar\"",
+      "de": "GERADOR_UNICO if tocou else \"nada a regerar\"",
+      "para": "GERADOR_UNICO if tocou else \"outra coisa\"",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
       ]

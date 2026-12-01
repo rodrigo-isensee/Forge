@@ -1,0 +1,77 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "preview so em PR do proprio repositorio: PR de fork nao sobe artefato (condicao de fork)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": " && github.event.pull_request.head.repo.full_name == github.repository",
+      "para": "",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_pr_de_fork_nao_roda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem a variavel PREVIEW_PASTA nenhum passo de preview roda (R-CUSTO)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "vars.PREVIEW_PASTA != '' && ",
+      "para": "",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_sem_a_variavel_nada_roda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o envio roda so quando o passo do teto rodou e passou",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "if: steps.teto.outcome == 'success'",
+      "para": "if: github.event_name == 'pull_request'",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_pr_de_fork_nao_roda",
+        "tests.test_modelo_ci.Preview.test_sem_a_variavel_nada_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "teto que nao e numero inteiro de MB falha, em vez de desligar a comparacao",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "''|*[!0-9]*)",
+      "para": "__nunca__)",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_teto_que_nao_e_numero_falha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pasta ausente falha dizendo qual",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": " || { echo \"preview: pasta '$PASTA' não encontrada\"; exit 1; }",
+      "para": "",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_pasta_ausente_falha_e_diz_qual"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pasta acima do teto falha antes do upload",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "if [ \"$mb\" -gt \"$LIMITE_MB\" ]; then",
+      "para": "if [ \"$mb\" -gt 999999 ]; then",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_pasta_acima_do_teto_falha_e_diz_o_tamanho"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "retencao do artefato de ate 3 dias (R-CUSTO)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "retention-days: 2",
+      "para": "retention-days: 30",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_envio_com_retencao_de_ate_3_dias_e_sem_pasta_vazia"
+      ]
+    }
+  ]
+}

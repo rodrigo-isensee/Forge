@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M49",
+      "guarda": "E14.856 repetidos da versão contados",
+      "arquivo": "bin/forge_erros.py",
+      "de": "sum(e['chave'] in rep for e in dentro)}",
+      "para": "sum(e['chave'] in set() for e in dentro)}",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    }
+  ]
+}

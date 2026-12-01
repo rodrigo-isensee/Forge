@@ -10,7 +10,8 @@ avisado e pulado. Os testes continuam iguais: o script só tira o esquecimento. 
 `--conferir`, tudo em dia); 1 = gerador vermelho ou, no `--conferir`, derivado desatualizado; 2 = uso errado. Gerador que
 quebra com exceção (traceback na saída) é gerador vermelho nos dois modos, com o gerador e a exceção numa linha, nunca
 "desatualizado": o conserto é no gerador, não regerar.
-Ficam fora, e o script diz por quê: os pesos da suíte e o mapa de testes (`FORA`). Só biblioteca padrão.
+O regerador do envio (`--regerar`) chama este script quando o diff toca a fonte de um derivado, e a lista fechada
+dele é a de `GERADORES`. Ficam fora, e o script diz por quê: os pesos da suíte e o mapa de testes (`FORA`). Só biblioteca padrão.
 """
 import os
 import subprocess
