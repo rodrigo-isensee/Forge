@@ -115,6 +115,11 @@ class HookRecibo(unittest.TestCase):
         registros = [dono(), resultado(SAIDA_DO_CONTADOR), texto(f"{LINHA}\nEntendi; passei ao tech-lead."), agente()]
         self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
 
+    def test_recibo_vale_ate_o_agente_mesmo_com_nota_no_meio(self):
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), texto(f"{LINHA}\nEntendi; passei ao tech-lead."),
+                     texto("Lendo o quadro antes de passar."), agente()]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
     def test_agente_sem_recibo_antes_volta(self):
         registros = [dono(), resultado(SAIDA_DO_CONTADOR), agente("Task"), texto(f"{LINHA}\nEntendi; passei ao time.")]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre com a linha do contador)")
@@ -180,7 +185,12 @@ class HookRecibo(unittest.TestCase):
         self.assertCala(self.rodar(EM_INGLES, [dono(), agente()]))
 
     def test_registro_torto_no_transcrito_e_pulado(self):
-        registros = [dono(), resultado(SAIDA_DO_CONTADOR), ["lista"], "texto"]
+        tortos = [["lista"], "texto", {"type": "assistant", "message": "torto"},
+                  {"type": "assistant", "message": {"content": None}},
+                  {"type": "assistant", "message": {"content": ["solto", {"type": "text", "text": 1}]}},
+                  {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2"}]}},
+                  resultado(["solto", {"type": "text", "text": None}])]
+        registros = [dono(), resultado(SAIDA_DO_CONTADOR), *tortos]
         self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
         r = self.rodar(f"0.48.5: 7 de 20 · para fazer: 1\n\n{CORPO}", registros)
         self.assertVolta(r, f"abra com a linha do contador: {LINHA}")  # o torto não derruba a conferência

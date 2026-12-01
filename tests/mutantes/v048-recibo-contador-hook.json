@@ -47,7 +47,7 @@
       "guarda": "quadro sem a coluna conta zero",
       "arquivo": "hooks/recibo.py",
       "de": "if pronto else 0}",
-      "para": "if pronto else 1}",
+      "para": "if not pronto else 0}",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_quadro_sem_pronto_para_fazer_conta_zero"
       ]

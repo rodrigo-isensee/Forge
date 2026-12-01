@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_hooks.OrdensEmVigor.test_acima_do_teto_avisa_alto_sem_cortar"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "o recibo vale até o agente, mesmo com nota no meio",
+      "arquivo": "hooks/recibo.py",
+      "de": "recibo = recibo or bool(LINHA.match(",
+      "para": "recibo = bool(LINHA.match(",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_recibo_vale_ate_o_agente_mesmo_com_nota_no_meio"
+      ]
     }
   ]
 }
