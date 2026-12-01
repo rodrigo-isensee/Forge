@@ -3,30 +3,26 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-catraca-so-quando-afrouxa
-commit: 3b2086bff925b16d1e2ea7ce5620be5bf5ec28a4
-parecer: reprovado
+commit: 9ae86dd17f484e215ad04fbf33de0bb6466180ca
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (#1101, CATRACA-ROTULO-SO-AFROUXA, 1ª rodada, E14.1067)
+# Review: v048 (#1101, CATRACA-ROTULO-SO-AFROUXA, revalidação da volta 1, E14.1100)
 
-Diff lido: `90c0f0e9..3b2086bf` (7 arquivos: `tests/catraca.py` +102, o teste novo, quatro listas de mutantes e o fragmento do changelog). Desenho conferido: `docs/security/catraca-rotulo-so-afrouxa.md` (C6 a C8, A1 a A12).
+Delta lido (H3): `forge-check parecer delta docs/reviews/v048-catraca-so-quando-afrouxa.md`, intervalo `3b2086bf..9ae86dd1`, no domínio: `tests/catraca.py`, `tests/test_catraca_so_quando_afrouxa.py`, `tests/mutantes/v048-catraca-so-quando-afrouxa-3.json`, `tests/mutantes/v048-catraca-so-quando-afrouxa-5.json` (nova) e o fragmento do changelog. Nada fora do delta foi relido.
 
-- ci: 3b2086bff925b16d1e2ea7ce5620be5bf5ec28a4 verde
+- ci: 9ae86dd17f484e215ad04fbf33de0bb6466180ca verde
 
-Rodado à mão: `tests.test_catraca_so_quando_afrouxa` (24 testes, OK) e `bin/forge-mutante` nas quatro listas (29 mortos de 29, rc=0). Tamanho (H1): 102 linhas de código, dentro do teto.
+Rodado à mão: `tests.test_catraca_so_quando_afrouxa` (26 testes, OK) e `bin/forge-mutante` nas listas `-3` e `-5` (6 de 6 e 6 de 6 mortos, rc=0).
+
+## Conferência dos achados da 1ª rodada
+- A1 (resolvido): `origem_do_parecer` (tests/catraca.py:1419) percorre o 1.º pai a partir do head e aceita o status mais novo da conta aceita enquanto o diff `c..head` fica só em `PARECERES`; o primeiro commit com outro arquivo encerra a busca. `conferir` recebe `headRefOid` = origem e o registro usa a origem. A sonda S1 virou `test_a12_parecer_commitado_depois_do_status_mantem_a_dispensa` (e o status reprovado mais novo derruba); `test_a6` prova que commit em `docs/notas.md` depois do status pede o rótulo. Mutantes CSA30 a CSA32 mortos. Sem status ou com `rev-list` vazio, o `max([])` levanta e o chamador pede o rótulo (falha fechada).
+- A3 (resolvido): DINAMICOS soma leitura (`open`, `read_text`, `load`), processo (`run`, `Popen`, `system`, `exec*`, `spawn*`) e reflexão (`getattr`, `globals`, `vars`, `__dict__`); `test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo` cobre as sondas S1 a S3 da segurança e as do QA com a base já importando `subprocess`, `json` e `Path`. Mutantes CSA33 a CSA35 mortos.
+- A2 (recomendado, sem mudança neste delta): segue para cartão do devops-engineer depois do merge.
 
 ## Achados
-- A1 (bloqueante) tests/catraca.py:1420 · a dispensa exige status e `commit:` no head exato do PR, mas o modelo do parecer manda `commit:` = Revisar-sha e os três portões commitam os pareceres depois: no fluxo normal a dispensa nunca vale (S1). O desenho só derruba por commit posterior em arquivo DIA_A_DIA.
-- A2 (recomendado) tests/catraca.py:1437 · a dispensa depende de o job `conferencia` ler statuses (sem `statuses: read`) e de a Catraca rodar de novo depois do status publicado (catraca.yml não dispara por status): sem prova de ponta a ponta, cartão ao devops-engineer.
-- A3 (recomendado) tests/catraca.py:1355 · a cerca A9 só vê import e nomes de DINAMICOS: `subprocess.run([sys.executable, "tests/x.py"])` ou `globals()["__builtins__"]["exec"]` levam a guarda para fora sem tirar a dispensa; vale caso de abuso e parecer da segurança.
-
-## Sondas
-- S1 · teste do PR: `endurece()`, `publica()` no head X, commit de `docs/security/v1.md` (head Z), `headRefOid` = Z, `sem_os_dispensados` · espera: dispensa (só docs depois do parecer) · obtido: `mudança em hooks/conformidade.py` segue (dispensa False)
+- A4 (recomendado) tests/catraca.py:1358 · a lista de processo e reflexão ainda deixa passar `os.posix_spawn`/`posix_spawnp` (o hook já importa `os`) e `f.__globals__["__builtins__"]` (subscrito, não nome): `_usos` devolve vazio para os dois (sonda local); cartão para a segurança decidir se a cerca A9 os inclui.
 
 ## Parecer
-Reprovado por A1. O código cumpre C6, C7 e C8 e falha fechado em todos os ataques A1 a A12 (testes e mutantes conferidos), mas o requisito do pedido (a mudança que não afrouxa passa sem o rótulo com o parecer da segurança) não se cumpre no fluxo do Forge: o parecer publicado aponta o Revisar-sha e os commits de parecer em `docs/` movem o head, e `pr_aberto`/`conferir` exigem o head exato. O teste `test_a6_head_do_pr_que_nao_e_o_conferido_nem_o_segundo_pai_nao_vale` fixa justamente esse comportamento.
-
-Sugestão para A1: aceitar o status no commit `X` publicado (com `commit: X`) quando `X` é ancestral do head do PR e o diff `X..head` fica só em `docs/reviews/`, `docs/qa/`, `docs/security/` (o domínio do G3.7), sem tocar DIA_A_DIA, como o `vigentes` de `bin/forge_pareceres.py` já faz por herança; o teste citado passa a provar o caso que derruba (commit posterior em DIA_A_DIA ou fora dessas pastas). A mudança de desenho volta ao parecer da segurança.
-
-A2 e A3 não bloqueiam: falham fechado (o rótulo segue pedido) e viram cartão depois do merge.
+Aprovado. A1 resolvido como sugerido (herança pelo domínio do G3.7, como o `vigentes`), com teste do caso que mantém e do que derruba; A3 resolvido com caso de abuso por classe. A4 é defesa em profundidade numa lista de negação que só pesa com um parecer de segurança `afrouxa: não` errado; vira cartão depois do merge.
