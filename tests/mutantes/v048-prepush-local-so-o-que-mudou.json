@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "pronto rápido: sem merge-base confere o repositório inteiro (árvore vazia), nunca menos",
       "arquivo": "stacks/python/pronto.md",
-      "de": " || git hash-object -t tree /dev/null)",
-      "para": ")",
+      "de": "&& ruff check $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD",
+      "para": "&& ruff check $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null)\" HEAD",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "pronto rápido: apagado desde o merge-base (lista vazia) confere o projeto inteiro",
       "arquivo": "stacks/python/pronto.md",
-      "de": "--diff-filter=D ",
-      "para": "--diff-filter=d ",
+      "de": "--diff-filter=D \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD -- \"*.py\")\" ] && ruff check .",
+      "para": "--diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD -- \"*.py\")\" ] && ruff check .",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_so_apagou_arquivo_confere_o_projeto_inteiro"
       ]
