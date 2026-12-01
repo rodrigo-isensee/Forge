@@ -8,10 +8,14 @@ import itertools
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("catraca", Path(__file__).resolve().parent / "catraca.py")
 catraca = importlib.util.module_from_spec(_spec)
@@ -53,13 +57,14 @@ class Repo:
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.git("init", "-q", "-b", "pr")
-        for chave, valor in (("user.email", "t@example.com"), ("user.name", "Teste"), ("gc.auto", "0"), ("maintenance.auto", "false")):
+        for chave, valor in (("user.email", "t@example.com"), ("user.name", "Teste")):
             self.git("config", chave, valor)
 
     def git(self, *args):
         n = next(_RELOGIO)
         data = f"2025-06-01T{n // 3600 % 24:02d}:{n // 60 % 60:02d}:{n % 60:02d}Z"
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_AUTHOR_DATE": data, "GIT_COMMITTER_DATE": data}
+        env = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+        env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = data
         return subprocess.run(["git", "-C", str(self.dir), *args], check=True, capture_output=True, text=True, env=env).stdout
 
     def escreve(self, rel, texto):
