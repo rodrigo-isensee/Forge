@@ -56,8 +56,8 @@
       "id": "AE-M6",
       "guarda": "o job bateria tem de ser da tentativa mais recente",
       "arquivo": "scripts/arvore-testada.py",
-      "de": "\"head_sha\": cabeca, \"run_id\": run_id, \"run_attempt\": tentativa}\n    if len(com_nome)",
-      "para": "\"head_sha\": cabeca, \"run_id\": run_id}\n    if len(com_nome)",
+      "de": "\"head_sha\": cabeca, \"run_id\": run_id, \"run_attempt\": tentativa}\n    if selo:",
+      "para": "\"head_sha\": cabeca, \"run_id\": run_id}\n    if selo:",
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_casos_de_abuso_do_parecer_de_seguranca_a1"
       ]
