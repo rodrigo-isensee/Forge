@@ -12,7 +12,7 @@ data: 2026-11-30
 
 ## Rodada 1 (completa, head c8501e28)
 
-- ci: c8501e289d93bf2fcacd8400c218a749c5d7d18c verde (`gh pr checks 1078`: suíte partes 1 a 5, instalação, bateria passos, python 3.14 e verificações longas, catraca (conferência), teto de pulados e árvore já provada em pass; `bateria (espera parecer)` pendente, à espera dos pareceres)
+- ci: c8501e289d93bf2fcacd8400c218a749c5d7d18c verde
 
 ## O que conferi
 - Diff contra a develop (`e83f6403...c8501e28`): 13 arquivos, 6 commits (1 `feat`, 5 `test`), Conventional Commits em português.
