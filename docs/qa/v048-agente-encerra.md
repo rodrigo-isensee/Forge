@@ -40,3 +40,6 @@ Delta `ddc32651..fcff0eb5` no domínio do QA: `hooks/agentes.py` (conferida só 
 - Cobertura (`bin/forge-mutante --cobertura --base 7cc653a3...`): toda condição mudada (`desde`, `base_sha`, `etapa`, hora da linha, cópia do brief) tem mutante declarado; só `agentes.py:738` isenta, como na 1ª rodada.
 - Mutantes (`bin/forge-mutante --base ddc326518f78... --processos 4` nas 5 specs v048): `base=ddc326518f78c4a6ef16e6547b540499cb7bb0f5`, M1 a M35 todos `morreu` (M16 e M19 por erro do teste com o controle verde); nenhum sobrevivente.
 - Cenários do delta: conferida de antes do registro (ou do mesmo minuto) não encerra; brief de parecer não encerra; sem `Base-sha:` fica ativo; a conferida é achada na cópia do brief quando a raiz não tem a branch; cópia fora da pasta de cópias ou inexistente vale a raiz e nada encerra; reabertura com o mesmo brief segue ativa; dois registros na mesma branch, só o da entrega sai.
+
+## Confirmação de delta zero (E14.946, head fcff0eb5)
+O diff de fcff0eb59fc8 até o head da branch só toca docs/qa, docs/reviews e docs/security: código e testes são os aprovados na volta 1. Mesmo veredito, sem nova análise; gh pr checks 1077 com suíte 1 a 5 de 5, bateria e catraca verdes.
