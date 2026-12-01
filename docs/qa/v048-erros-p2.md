@@ -3,41 +3,37 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-erros-p2
-commit: 6832664e624870159f694ec48dae93de79d4346b
+commit: a9e9a98c21b8caa900430eb78698f69e8374f66f
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-01
 ---
-# QA: v048 erros pela ferramenta, P2 (PR 1102, E14.1076)
+# QA: v048 erros pela ferramenta, P2 (PR 1102, E14.1104, volta 1)
 
-- ci: 6832664e624870159f694ec48dae93de79d4346b verde
+- ci: a9e9a98c21b8caa900430eb78698f69e8374f66f verde
 
-Plano nascido de `docs/arquitetura/erros-pela-ferramenta.md` (seções 4, 5 e 7): `ao_anotar`, `armadilhas`, `conserto_sem_vermelho` em `bin/forge_erros.py`. Escopo: só o diff contra a develop (13 arquivos). Regra `R-QA`.
+Revalidação do delta `6832664e..a9e9a98c` (domínio do QA: `bin/forge_erros.py`, `tests/test_forge_erros.py`, specs de mutantes). Plano e tabela critério → teste da 1ª rodada (head `6832664e`) seguem válidos: 8 critérios, todos com teste; o delta só acrescenta obrigações dos achados do review (A1, A3) e da segurança (A1). Regra `R-QA`.
 
-## Critério → teste → resultado
-| Critério (desenho) | Teste | Fronteira protegida | Resultado |
+## Critério → teste → resultado (só o delta)
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| 1 anotação não cria cartão | CartaoNoTopo.test_uma_anotacao_nao_cria_cartao | limiar 2 (logo abaixo) | passou |
-| 2 anotações criam `ERRO-<C>-1` no topo de "Pronto para fazer", sem texto do pedido | test_duas_anotacoes_criam_o_cartao_na_primeira_linha_sem_texto_do_pedido | limiar; topo da tabela; injeção | passou |
-| 3ª não duplica | test_terceira_nao_duplica | cartão aberto | passou |
-| Depois do conserto, mais 2 abrem o nº seguinte | test_depois_do_conserto_mais_duas_abrem_o_proximo_numero | zera contagem | passou |
-| `outra`, sem classe, fora do catálogo não contam | test_outra_sem_classe_e_fora_do_catalogo_nao_contam | catálogo | passou |
-| Quadro ou histórico simbólico, sem seção, trava, troca falha: nada grava | 4 testes de CartaoNoTopo | erros de E/S, atomicidade | passou |
-| Armadilhas: 7 abertos mostram 5, sem Pronto/fechado/consertado na develop; git falho devolve [] | Armadilhas (2 testes) | teto 5; git falho; quadro ausente | passou |
-| Conserto: sem marca passa; marca sem linha do QA recusa, com linha passa; cartão inexistente recusa; marca tirada não conta; git falho recusa | ConsertoSemVermelho (5 testes) | cabeçalho falso, merge-base | passou |
-
-Fora do diff deste PR (P5/P6): exibição no hook e chamada no `cmd_pr`, sem teste aqui.
+| Review A1: ID em minúsculas ou com ligadura conta como usado (numeração casa como o `linha_movida`) | CartaoNoTopo.test_id_em_minusculas_ou_com_ligadura_conta_como_usado | casefold/ligadura; StopIteration | passou |
+| Review A3: troca do quadro falha, histórico intacto; histórico falha depois da troca, o aviso nomeia o cartão | test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro (reforçado) e test_historico_que_falha_depois_da_troca_avisa_o_cartao_no_quadro | ordem quadro/histórico; atomicidade | passou |
+| Segurança A1: marca em arquivo com NUL conta nas armadilhas | Armadilhas.test_marca_em_arquivo_binario_na_develop_conta | binário (`--text`) | passou |
+| Segurança A1: marca em arquivo `-diff` ou com NUL não some do diff do conserto | ConsertoSemVermelho.test_marca_em_arquivo_binario_pelo_atributo_ou_pelo_nul_recusa | atributo do próprio PR; NUL | passou |
+| Segurança A1: textconv do repositório não esconde a marca | ConsertoSemVermelho.test_textconv_do_repositorio_nao_esconde_a_marca | filtro externo | passou |
 
 ## Cenários e resultado real
-- Unitários locais: `python3 -m unittest tests.test_forge_erros tests.evals.test_erros_por_papel` → 61 testes, OK (3 expectedFailure do padrão da casa).
-- Vermelho antes do verde: `bin/forge-testes --vermelho origin/develop --modulos test_forge_erros` → `vermelho: base=df18e74d4170 head=6832664e6248 módulos=test_forge_erros`; os 17 testes novos `H=ok · B=erro · prova (API ausente)`; contagem `não prova (passa na base)=26; prova (API ausente)=17`; saída 0, nenhum cai no HEAD.
-- Cobertura dos mutantes: `bin/forge-mutante --cobertura --base origin/develop` → 34 condições mudadas, todas com mutante declarado, nenhuma sem mutante.
-- Mutação: `bin/forge-mutante tests/mutantes/v048-erros-p2.json … v048-erros-p2-6.json --processos 3` (6 specs, M1 a M41) → todos `morreu`, rc=0, nenhum sobrevivente, nenhum sem veredito.
-- CI: `gh pr checks 1102` no head `6832664e…` (run 46663563483): suíte 1 a 10/10, python 3.14, instalação, verificações longas, passos, pareceres, teto de pulados e catraca verdes; só `bateria (espera parecer)` pendente, que espera este parecer.
+- Unitários locais (head `a9e9a98c`): `python3 -m unittest tests.test_forge_erros tests.evals.test_erros_por_papel` → 66 testes, OK (3 expectedFailure do padrão da casa).
+- Vermelho antes do verde (log `/root/.forge-contrib/wt/vermelho-v048-erros-p2-qa2.log`): `bin/forge-testes --vermelho 6832664e624870159f694ec48dae93de79d4346b --modulos test_forge_erros` → `vermelho: base=6832664e6248 head=a9e9a98c21b8 módulos=test_forge_erros`; `contagem: não prova (passa na base)=42; prova (asserção)=5; prova (exceção)=1`; saída 0, nenhum cai no HEAD. Provam: os 5 testes novos acima e o `test_troca_que_falha...` reforçado (H=ok, B=falha ou erro).
+- Cobertura (log `cobertura-v048-erros-p2-qa2.log`): `bin/forge-mutante --cobertura --base origin/develop` → rc=0, nenhuma condição sem mutante declarado.
+- Mutação (log `mutantes-v048-erros-p2-qa2.log`): `bin/forge-mutante` nas 6 specs `tests/mutantes/v048-erros-p2*.json` com `--processos 3 --base 6832664e624870159f694ec48dae93de79d4346b` → `base=6832664e… mb=6832664e… rev=a9e9a98c…`; 46 `morreu` (M1 a M46), 0 sobrevivente, 0 sem veredito, rc=0. Ajustados M5, M18 e M20 (trecho `de` atualizado ao diff) e novos M42 a M46 mortos (M42 por erro do teste, com controle verde).
+- CI: `gh pr checks 1102` no head `a9e9a98c…` (runs 46672968024 e 46673159321, ambos com headSha igual ao Revisar-sha): suíte 1 a 10/10, python 3.14, instalação, passos, pareceres, verificações longas, teto de pulados e catraca verdes; só `bateria (espera parecer)` pendente, que espera este parecer. O head da branch avançou depois só com parecer de segurança (`e2133b58`, docs/security).
 
 ## Notas
-- Sem bug aberto. Teste novo do QA: nenhum (o diff já cobre cada obrigação).
+- Sem bug aberto. Teste novo do QA: nenhum (o delta já cobre cada obrigação).
+- `forge-check proximo --etapa E14.1104` recusa a etapa de 4 dígitos (defeito conhecido), sem efeito no parecer.
