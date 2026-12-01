@@ -701,23 +701,18 @@ class FiacaoDoCI(unittest.TestCase):
         self.assertNotIn("--do-pr", efetivo)  # só o arvore-envio chama o modo do PR
 
     def test_e14_839_selo_da_arvore_testada_no_pr_nao_toca_o_check_exigido(self):
-        """E14.839: o PR publica no nome de um job a árvore do merge de teste (que o push na develop compara com a do commit). O
-        job é só do PR para a develop, sem permissão, sem checkout e fora do `needs` de qualquer agregador: o
-        check exigido não muda nem some, e o selo ausente só desliga o reaproveitamento."""
-        bloco = self.job("selo-arvore")
-        self.assertIn("name: árvore testada ${{ needs.arvore.outputs.testada }}", bloco)
-        self.assertIn("needs: [arvore]", bloco)
-        self.assertIn("github.event_name == 'pull_request' && github.base_ref == 'develop'", bloco)
-        self.assertIn("permissions: {}", bloco)
-        self.assertNotIn("uses:", bloco)  # sem checkout nem ação de terceiro
-        self.assertNotIn("secrets.", bloco)
-        self.assertIn("timeout-minutes: 5", bloco)
+        """E14.839: o PR publica no nome do último passo do job `arvore` a árvore do merge de teste (que o push na develop compara
+        com a do commit). É um passo, não um job (teto de jobs do ci.yml): só no PR para a develop, sem job novo nem `needs`: o check
+        exigido não muda nem some, e o selo ausente só desliga o reaproveitamento."""
         arvore = self.job("arvore")
-        self.assertIn("testada: ${{ steps.testada.outputs.testada }}", arvore)
+        self.assertIn("      - name: árvore testada ${{ steps.testada.outputs.testada }}\n", arvore)
         self.assertIn("git rev-parse 'HEAD^{tree}'", arvore)
-        for nome, outro in self.jobs.items():
-            if nome != "selo-arvore":
-                self.assertNotRegex(outro, r"(?m)^    needs: .*selo-arvore", nome)  # nenhum check exigido espera o selo
+        passo = arvore[arvore.index("      - name: árvore testada ${{"):]
+        self.assertIn("if: github.event_name == 'pull_request' && github.base_ref == 'develop'", passo)
+        self.assertNotIn("uses:", passo)  # só um echo: sem ação de terceiro
+        self.assertNotIn("secrets.", passo)
+        self.assertEqual(passo.count("\n      - name:"), 0, "o selo é o último passo: só passa se os anteriores passaram")
+        self.assertNotIn("selo-arvore", self.texto.replace("# ", ""), "o selo não é job")
 
     def test_pernas_da_develop_publicam_os_pulados_e_o_download_so_le_o_run_corrente(self):  # S5, A4
         for versao in ("doze",):

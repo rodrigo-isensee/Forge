@@ -244,13 +244,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       provada: ${{ steps.arvore.outputs.provada }}
-      testada: ${{ steps.testada.outputs.testada }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Árvore do merge de teste que este run testa (E14.839; o job selo-arvore a publica no nome)
+      - name: Árvore do merge de teste que este run testa (E14.839; o passo final a publica no nome dele)
         id: testada
         if: github.event_name == 'pull_request'
         run: echo "testada=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
@@ -310,22 +309,14 @@ jobs:
           name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/base/base
           retention-days: 7
-
-  selo-arvore:
-    # E14.839: o nome deste job leva a árvore do merge de teste (github.sha) que o run testa. O push na develop lê o nome pela API
-    # (scripts/arvore-testada.py --do-pr): árvore do merge igual à selada aqui e job `bateria` verde no mesmo run, a suíte não roda de
-    # novo; árvore diferente (a develop andou depois do último envio do PR), roda inteira. Fora do `needs` do agregador de propósito: o
-    # check exigido não muda; selo ausente só desliga o reaproveitamento (falha fechada). Sem checkout, sem token, sem permissão.
-    name: árvore testada ${{ needs.arvore.outputs.testada }}
-    needs: [arvore]
-    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
-    permissions: {}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - name: Selo
+      - name: árvore testada ${{ steps.testada.outputs.testada }}
+        # E14.839: o selo é o nome deste último passo (a API de jobs lista o nome já resolvido). O push na develop o lê em
+        # scripts/arvore-testada.py --do-pr: árvore do merge igual à selada aqui e job `bateria` verde no mesmo run, a suíte não roda de
+        # novo; outra árvore (a develop andou depois do último envio), roda inteira. Passo de um job que já existe (teto de jobs); o
+        # job fica fora do `needs` do agregador de nome do check exigido; selo ausente só desliga o reaproveitamento (falha fechada).
+        if: github.event_name == 'pull_request' && github.base_ref == 'develop'
         env:
-          TESTADA: ${{ needs.arvore.outputs.testada }}
+          TESTADA: ${{ steps.testada.outputs.testada }}
         run: echo "árvore testada por este run (merge de teste) $TESTADA" >> "$GITHUB_STEP_SUMMARY"
 
   partes-doze:
