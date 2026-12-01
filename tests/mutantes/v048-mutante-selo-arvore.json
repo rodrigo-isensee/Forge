@@ -1,0 +1,170 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.839: árvore do head diferente sem o selo não prova (roda tudo)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if selo:\n        donos = ",
+      "para": "    if False:\n        donos = ",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira",
+        "tests.test_arvore_testada.ProvaDoPr.test_qualquer_falta_da_prova_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.839: o selo de outra árvore não prova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "campo(selos[0], \"name\", str) == NOME_DO_SELO + selo",
+      "para": "campo(selos[0], \"name\", str) != \"\"",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.839: dois passos de selo no mesmo job não provam",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "len(selos) == 1 and",
+      "para": "len(selos) >= 1 and",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.839: o selo não afrouxa a base fora do head quando a árvore do head é igual",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "    if not selo and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "para": "    if False and campo(ler(f\"repos/{repo}/compare/{base}...{cabeca}\")",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_casos_de_abuso_do_parecer_de_seguranca_a1",
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.839: o passo do selo tem de estar em success (pulado ou vermelho não sela)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "and campo(selos[0], \"conclusion\", str) == \"success\"",
+      "para": "and campo(selos[0], \"conclusion\", str) != \"\"",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.839: dois jobs do selo no run não provam",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "len(donos) == 1 and all(",
+      "para": "len(donos) >= 1 and all(",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.839: só o job `árvore já provada na develop` carrega o selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "campo(j, \"name\", str) == JOB_DO_SELO]",
+      "para": "campo(j, \"name\", str) in (JOB_DO_SELO, \"outro job\")]",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.839: o job do selo é do mesmo run, head e tentativa da bateria",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "all(campo(donos[0], k, type(v)) == v for k, v in do_job.items())",
+      "para": "True",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E14.839: a árvore do head diferente da do commit é a que pede o selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "\"tree.sha\", str) != arvore\n",
+      "para": "\"tree.sha\", str) == arvore\n",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.839: com a árvore do head igual a develop anterior fora do head ainda reprova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if not selada and campo(",
+      "para": "if False and campo(",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_o_selo_nao_afrouxa_o_caminho_da_arvore_igual"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.839: o selo só vale quando a árvore do head difere (passa a árvore do commit à prova do run)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "arvore if selada else None",
+      "para": "None",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E14.839: run sem o job do selo não prova (e não quebra)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if donos else []",
+      "para": "if True else []",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E14.839: job do selo com `steps` nulo não prova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "\"steps\", list) or []",
+      "para": "\"steps\", list)",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E14.839: só o passo `árvore testada` conta como selo (os outros passos do job não)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": ".startswith(NOME_DO_SELO)]",
+      "para": ".startswith(\"\")]",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E14.839: só a árvore do head diferente passa a exigir o selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "arvore if selada else None",
+      "para": "arvore if not selada else None",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste",
+        "tests.test_arvore_testada.ProvaDoPr.test_pr_mesclado_com_a_mesma_arvore_e_o_run_do_pr_verde_prova"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E14.839: o motivo só diz selada quando houve selo",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if selo else ''}",
+      "para": "if not selo else ''}",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
+    }
+  ]
+}

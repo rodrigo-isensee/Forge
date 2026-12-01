@@ -6,7 +6,8 @@ name: CI
 # check exigido: "bateria" junta as partes e os passos; "bateria (python 3.14)" junta a instalação e a fumaça no 3.14 (SUITE-NO-CI,
 # decisão do dono de 2026-11-08: a suíte inteira roda uma vez, no CI; a suíte no 3.14 e os mutantes rodam por dia, no diario.yml).
 # Push na develop: o job "arvore-envio" (F6) pergunta a scripts/arvore-testada.py --do-pr se o PR mesclado já provou a árvore
-# (run do ci.yml do PR com o job "bateria" verde, A1 da segurança do #929); sem prova, a mesma suíte inteira em 5 partes no 3.12
+# (run do ci.yml do PR com o job "bateria" verde, A1 da segurança do #929; E14.839: a árvore do commit é a do head ou a que o job
+# "árvore testada <árvore>" do run do PR selou, a do merge de teste, quando a develop andou depois do último envio); sem prova, a mesma suíte inteira em 5 partes no 3.12
 # (jobs "suíte (push na develop, python 3.12, parte K/5)", um teto de pulados em job próprio e o agregador "rapida", de nome
 # fixo, que só passa com a prova do PR (partes e teto pulados) ou com as 5 partes e o teto verdes; o mecanismo é o do
 # scripts/suite-paralela.py, com o mesmo preparo do PR) e é a prova da develop. Cada parte verde grava o
@@ -248,6 +249,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Árvore do merge de teste que este run testa (E14.839; o passo final a publica no nome dele)
+        id: testada
+        if: github.event_name == 'pull_request'
+        run: echo "testada=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -304,6 +309,15 @@ jobs:
           name: base-${{ github.event.pull_request.base.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/base/base
           retention-days: 7
+      - name: árvore testada ${{ steps.testada.outputs.testada }}
+        # E14.839: o selo é o nome deste último passo (a API de jobs lista o nome já resolvido). O push na develop o lê em
+        # scripts/arvore-testada.py --do-pr: árvore do merge igual à selada aqui e job `bateria` verde no mesmo run, a suíte não roda de
+        # novo; outra árvore (a develop andou depois do último envio), roda inteira. Passo de um job que já existe (teto de jobs); o
+        # job fica fora do `needs` do agregador de nome do check exigido; selo ausente só desliga o reaproveitamento (falha fechada).
+        if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+        env:
+          TESTADA: ${{ steps.testada.outputs.testada }}
+        run: echo "árvore testada por este run (merge de teste) $TESTADA" >> "$GITHUB_STEP_SUMMARY"
 
   partes-doze:
     name: suíte (python 3.12, parte ${{ matrix.parte }}/5)
