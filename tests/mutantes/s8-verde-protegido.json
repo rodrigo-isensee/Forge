@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "conformidade.py:1080 (C-3): ln, cp -l e cp -s conferem também a origem",
       "arquivo": "hooks/conformidade.py",
-      "de": "if prog == \"ln\" or any(re.fullmatch(",
-      "para": "if prog == \"--\" and any(re.fullmatch(",
+      "de": "if prog == \"ln\" or any(map(LINK_DO_CP.fullmatch",
+      "para": "if prog == \"--\" and any(map(LINK_DO_CP.fullmatch",
       "testes": [
         "tests.test_conformidade_verde.ProvaDaSuite.test_escrita_na_prova_recusa"
       ]
