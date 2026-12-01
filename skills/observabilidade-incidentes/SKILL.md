@@ -18,7 +18,7 @@ Dono: o `devops-engineer`. Documente no projeto. Sem dado pessoal nem segredo em
 
 ## Roteiro de incidente
 1. **Detectar e declarar:** quem viu abre o registro com hora e sintoma.
-2. **Conter:** reverter a última entrega (rollback, `ci-cd`) vem antes de achar a causa.
+2. **Conter:** reverter a última entrega (`ci-cd`, `rollback.passos`) antes da causa.
 3. **Comunicar:** o Jarvis avisa a pessoa em linguagem simples: o que está afetado e quando volta.
 4. **Corrigir e confirmar** pelo mesmo sinal que alertou.
 5. **Registrar em até 2 dias** na retrospectiva: linha do tempo, causa, o que faltou para detectar antes e uma ação com responsável. Sem culpa de pessoa.

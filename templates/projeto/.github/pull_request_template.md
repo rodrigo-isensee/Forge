@@ -14,7 +14,7 @@
 <!-- Um link por parecer que o `forge-check pr` cobra para a classe da entrega: code review (docs/reviews/), QA (docs/qa/) e segurança (docs/security/) quando a classe pede. -->
 
 ## Riscos e pendências
-<!-- O que pode quebrar, o que ficou para depois (com cartão). "Nenhum" se não houver. -->
+<!-- O que pode quebrar, o que ficou para depois (com cartão) e como desfazer esta entrega; migração com volta escrita ou "sem migração". "Nenhum" se não houver. -->
 
 ## Sem teste
 <!-- Só quando o `forge-check pr` dá `sem teste:`: por que o código mudou sem teste mudado ou novo; o review confere. Sem o aviso, apague a seção. -->

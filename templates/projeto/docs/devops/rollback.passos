@@ -1,0 +1,14 @@
+# Passos do rollback deste projeto, lidos por scripts/pos-release (modelo; o devops-engineer preenche).
+# Mesmo formato de docs/devops/pos-release.passos (as chaves estão explicadas lá); a explicação fica em rollback.md.
+# Rollback reimplanta o MESMO artefato da tag anterior (skill ci-cd, "Imutável e promovido"); não constrói de novo.
+# O alvo vem sempre de fora, explícito (sem valor de reserva). Exemplo, com valores inventados:
+#   alvo-variavel: ALVO_ROLLBACK
+#   padrao: valor-padrao-do-env-example
+#   ensaio-aceita: https://host-de-ensaio/descartavel-*
+#   real-aceita: https://host-real/producao
+#   passo: ler a tag anterior :: ./scripts/tag-anterior.sh
+#   passo: reimplantar o artefato dessa tag :: ./scripts/reimplantar.sh
+#   passo: conferir a saúde :: ./scripts/saude.sh
+#   passo: rodar o smoke test :: ./scripts/smoke.sh
+#   passo: registrar versão e hora :: ./scripts/registrar-versao.sh
+# Enquanto não houver passos, o script recusa rodar (nada é feito).
