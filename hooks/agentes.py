@@ -795,11 +795,15 @@ def reservar_retomada(hook, agentes, autores, agora):
 
 
 # AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, decisão do dono 1c de 30/11): o agente encerra quando a entrega é conferida, sem
-# tarefa ou vigia em segundo plano. A linha `entrega conferida <sha40>` do `## Histórico`, depois do selo do brief do registro e com o
-# commit só da `Branch:` dele (fora da `Base:`), passa o agente a parado: sai dos ativos (a vaga volta à fila) e entra em `autores`
-# com o id, a sessão e a conferida, para a retomada pelo histórico. As formas são as do forge-check (BRIEF_SELADO, ENTREGA_CONFERIDA).
+# tarefa ou vigia em segundo plano. A linha `entrega conferida <sha40>` do `## Histórico`, depois do selo do brief do registro e do
+# início dele, com o commit só da `Branch:` dele (fora do `Base-sha:` e da `Base:`, lidos na cópia que o brief nomeia), passa o agente
+# a parado: sai dos ativos (a vaga volta à fila) e entra em `autores` com o id, a sessão e a conferida, para a retomada pelo histórico.
+# O brief de parecer (`Etapa:` de ETAPAS_DE_PARECER) não encerra: a conferida é da entrega. As formas são as do forge-check.
 SELO_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: brief selado (docs/briefs/[A-Za-z0-9][A-Za-z0-9._-]*\.md) ([0-9a-f]{64})\s*$")
 CONFERIDA_NO_HISTORICO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: entrega conferida ([0-9a-f]{40})\b")
+HORA_DA_LINHA = re.compile(r"^-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):")
+COPIA_DO_BRIEF = re.compile(r"cópia só sua[^`\n]*`(/[^`\n]+)`")
+ETAPAS_DE_PARECER = ("review", "seguranca", "qa")  # as do forge-check
 REF_SEGURA = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,150}")
 LIMITE_DO_PEDIDO = 4 * 1024 * 1024  # o TETO_DO_PEDIDO_NO_SELO do forge-check
 
@@ -810,15 +814,30 @@ def sessao_do_evento(hook):
     return {"sessao": sessao} if isinstance(sessao, str) and sessao else {}
 
 
-def conferidas_depois_do_selo(texto, briefs):
-    """Os sha40 das linhas `entrega conferida` do pedido depois do selo de um dos `briefs` ({(caminho, sha256)}), em ordem."""
+def conferidas_depois_do_selo(texto, briefs, desde):
+    """Os sha40 das linhas `entrega conferida` do pedido depois do selo de um dos `briefs` ({(caminho, sha256)}) e com a hora (local,
+    ao minuto) a partir de `desde`, o início do registro: a conferida de antes (ou do mesmo minuto) é de outra instância."""
     saida, selado = [], False
     for linha in texto.splitlines():
         if (m := SELO_NO_HISTORICO.match(linha)):
             selado = selado or (m.group(1), m.group(2)) in briefs
-        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)):
+        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)) and hora_da_linha(linha) >= desde:
             saida.append(m.group(1))
     return saida
+
+
+def hora_da_linha(linha):
+    """O instante (epoch) do começo do minuto `- <data> <hora>:` da linha do histórico, na hora local em que o forge-check a grava."""
+    return time.mktime(time.strptime(HORA_DA_LINHA.match(linha).group(1), "%Y-%m-%d %H:%M"))
+
+
+def copia_do_brief(hook, texto):
+    """A cópia do agente que o brief nomeia (`cópia só sua ... <pasta>` entre crases), se fica direto numa pasta de cópias (caminho
+    real: ~/.forge-contrib/wt ou <raiz>/.forge/wt); senão a raiz da sessão, que pode não ter a branch (então nada encerra)."""
+    m = COPIA_DO_BRIEF.search(texto)
+    real = Path(os.path.realpath(m.group(1))) if m else None
+    pastas = {Path(os.path.realpath(p)) for p in (Path.home() / ".forge-contrib" / "wt", hook.raiz / ".forge" / "wt")}
+    return real if real and real.parent in pastas and real.is_dir() else hook.raiz
 
 
 def campo_do_brief(cabecalho, nome):
@@ -838,34 +857,41 @@ def ler_pedido(caminho):
 
 
 def candidata_do_registro(hook, registro, pedidos):
-    """(conferidas depois do selo, branch, base) do brief do registro, só pelos textos; None sem candidata. Vale só o brief que ainda
-    tem o sha256 gravado na reserva. `pedidos` guarda o texto de cada pedido lido nesta chamada (um pedido, uma leitura)."""
+    """(conferidas depois do selo e do início, branch, base, base_sha, cópia) do brief do registro, só pelos textos; None sem
+    candidata. Vale só o brief de entrega que ainda tem o sha256 gravado na reserva. `pedidos` guarda o texto de cada pedido lido nesta
+    chamada (um pedido, uma leitura)."""
+    desde = registro.get("desde")
+    if not isinstance(desde, (int, float)):
+        return None
     for b in briefs_validos(registro):
         for pasta in raizes_de_brief(hook):
             real = pasta.parent.parent / b["caminho"]
             dados = ler_brief(hook, str(real)) if real.is_file() else None
             if dados is None or hashlib.sha256(dados).hexdigest() != b["sha256"]:
                 continue
-            cabecalho = dados.decode("utf-8").split("\n## ", 1)[0]
-            pedido, branch, base = (campo_do_brief(cabecalho, n) for n in ("Pedido", "Branch", "Base"))
+            texto = dados.decode("utf-8")
+            cabecalho = texto.split("\n## ", 1)[0]
+            pedido, branch, base, etapa = (campo_do_brief(cabecalho, n) for n in ("Pedido", "Branch", "Base", "Etapa"))
+            base_sha = re.search(r"\bBase-sha:\s*([0-9a-f]{40})\b", cabecalho)
             nome = Path(pedido or "").name.removesuffix(".md")
-            if not (nome and branch and base):
+            if not (nome and branch and base and base_sha) or etapa in ETAPAS_DE_PARECER:
                 continue
             caminho = pasta.parent.parent / "docs" / "pedidos" / f"{nome}.md"
             if caminho not in pedidos:
                 pedidos[caminho] = ler_pedido(caminho) if caminho.is_file() else None
-            shas = conferidas_depois_do_selo(pedidos[caminho] or "", {(b["caminho"], b["sha256"])})
+            shas = conferidas_depois_do_selo(pedidos[caminho] or "", {(b["caminho"], b["sha256"])}, desde)
             if shas:
-                return shas, branch, base
+                return shas, branch, base, base_sha.group(1), copia_do_brief(hook, texto)
     return None
 
 
-def so_da_branch(fc, raiz, branch, base):
-    """Os commits da `branch` (local ou do origin) fora da `base`: a conferida de outro item que a base trouxe não conta."""
+def so_da_branch(fc, raiz, branch, base, base_sha):
+    """Os commits da `branch` (local ou do origin) fora do `base_sha` e da `base`: a conferida de outro item que a base trouxe não
+    conta. O `base_sha` sempre entra: sem ele na `raiz`, o rev-list falha e sai vazio (sem a base, traria o histórico inteiro)."""
     head = fc.sha_do_commit(raiz, f"refs/heads/{branch}") or fc.sha_do_commit(raiz, f"refs/remotes/origin/{branch}")
     if not head:
         return set()
-    fora = [f"^{r}" for r in (f"refs/heads/{base}", f"refs/remotes/origin/{base}") if fc.sha_do_commit(raiz, r)]
+    fora = [f"^{base_sha}"] + [f"^{r}" for r in (f"refs/heads/{base}", f"refs/remotes/origin/{base}") if fc.sha_do_commit(raiz, r)]
     return set(fc.git(raiz, "rev-list", head, *fora)[1].split())  # o rev-list que falha sai vazio: nada encerra
 
 
@@ -879,8 +905,8 @@ def encerrar_conferidos(hook, agentes, autores, agora):
         try:
             achado = candidata_do_registro(hook, registro, pedidos)
             if achado:
-                shas, branch, base = achado
-                commits = so_da_branch(forge_check(), hook.raiz, branch, base)
+                shas, branch, base, base_sha, copia = achado
+                commits = so_da_branch(forge_check(), copia, branch, base, base_sha)
                 sha = next((s for s in shas if s in commits), None)
                 if sha:
                     encerrados.append((registro, sha))
