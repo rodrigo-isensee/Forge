@@ -14,7 +14,7 @@ Importado pelo `bin/forge-check` só quando um destes roda:
 - `pausa --gravar --retoma-em H --onde T` e `pausa --retomar [--esperar]` (X1): onde parou na pausa por limite de uso (Q1), em
   .forge/pausa.json, e a retomada quando a cota renova. Não contorna limite nem troca de conta: só espera o horário dado.
 - `cmd_abertas` (diretriz 29, v047 E1.135): as perguntas abertas ao dono de todos os pedidos e do painel `Aguardando o dono` do
-  KANBAN.md, por peso; só leitura. O registro no forge-check (`decisoes --abertas`) vem depois, em outra entrega.
+  KANBAN.md, por peso; só leitura. No forge-check: `decisoes --abertas` (a lista, M2-CAIXA-DECISOES) e o `status` (a contagem).
 - `busca_antes_de_perguntar` (v048 E14.990): o `anotar --tipo pergunta` busca nas decisões gravadas e recusa a pergunta que a
   decisão vigente do pedido já responde (mesma ref exata e mesmo tipo, sem citá-la); o caso parecido só avisa.
 """

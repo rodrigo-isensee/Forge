@@ -1089,5 +1089,46 @@ class BuscaAntesDePerguntar(BaseCamadas):  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v
         self.bloqueada("#1046 de novo")  # o que se leu ainda bloqueia
 
 
+class CaixaDeDecisoes(unittest.TestCase):  # M2-CAIXA-DECISOES (v048 E14.1030): `forge-check decisoes --abertas`, de ponta a ponta
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-caixa-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        contrib = self.tmp / "home" / ".forge-contrib"  # o --raiz-pedidos só vale dentro dela ou da raiz
+        self.proj, self.ctl = self.tmp / "proj", contrib / "controle"
+        (self.proj / "docs" / "pedidos").mkdir(parents=True)  # o pedido do projeto não entra quando o --raiz-pedidos é dado
+        (self.proj / "docs" / "pedidos" / "p.md").write_text('PERGUNTA AO DONO (2026-11-01 10:00): → "do projeto?"\n', encoding="utf-8")
+        (self.ctl / "docs" / "pedidos").mkdir(parents=True)
+
+    def pedido(self, *linhas):
+        (self.ctl / "docs" / "pedidos" / "a.md").write_text("# p\n\n## Decisões\n" + "\n".join(linhas) + "\n", encoding="utf-8")
+
+    def rodar(self, pedidos):
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"}
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), "decisoes", "--abertas",
+                            "--raiz-pedidos", str(pedidos)], capture_output=True, text=True, env=env, timeout=120)
+        return r.returncode, r.stdout.splitlines()
+
+    def test_lista_as_abertas_do_raiz_pedidos_por_peso(self):
+        self.pedido('PERGUNTA AO DONO (2026-11-03 10:00): → "renomeia o cartão?"',
+                    'PERGUNTA AO DONO (2026-11-04 10:00): → "apaga a branch velha? irreversível"',
+                    'PERGUNTA AO DONO (2026-11-02 10:00): → "pode A?"', "DECISÃO DO DONO (2026-11-02 11:00): pode")
+        rc, linhas = self.rodar(self.ctl)
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual(linhas, ["aberta: irreversível | a | 2026-11-04 10:00 | apaga a branch velha? irreversível | recomendada: —",
+                                  "aberta: outro | a | 2026-11-03 10:00 | renomeia o cartão? | recomendada: —", "abertas: total=2"])
+
+    def test_sem_pendencia_uma_linha(self):
+        self.pedido('PERGUNTA AO DONO (2026-11-02 10:00): → "pode A?"', "DECISÃO DO DONO (2026-11-02 11:00): pode")
+        self.assertEqual(self.rodar(self.ctl), (0, ["Não há decisão sua pendente"]))
+
+    def test_pasta_de_pedidos_por_link_sai_com_rc_1(self):
+        ligada = self.ctl.parent / "ligada"
+        ligada.mkdir()
+        (ligada / "docs").symlink_to(self.ctl / "docs")
+        rc, linhas = self.rodar(ligada)
+        self.assertEqual(rc, 1, linhas)
+        self.assertIn("link simbólico", linhas[0])
+
+
 if __name__ == "__main__":
     unittest.main()

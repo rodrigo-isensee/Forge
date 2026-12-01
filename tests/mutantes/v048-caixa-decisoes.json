@@ -1,0 +1,30 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "decisoes --abertas imprime a caixa unica das decisoes do dono em aberto (M2-CAIXA-DECISOES)",
+      "arquivo": "bin/forge-check",
+      "de": "if a.cmd == \"decisoes\" and a.abertas:",
+      "para": "if False:",
+      "testes": ["tests.test_forge_dono.CaixaDeDecisoes.test_lista_as_abertas_do_raiz_pedidos_por_peso"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --raiz-pedidos dado vence a raiz do projeto na leitura dos pedidos",
+      "arquivo": "bin/forge-check",
+      "de": "    if a.raiz_pedidos:\n        return Path(a.raiz_pedidos).resolve()",
+      "para": "    if False:\n        return Path(a.raiz_pedidos).resolve()",
+      "testes": ["tests.test_forge_dono.CaixaDeDecisoes.test_lista_as_abertas_do_raiz_pedidos_por_peso"]
+    },
+    {
+      "id": "M3",
+      "guarda": "pasta de pedidos por link simbolico sai com o rc 1 do cmd_abertas",
+      "arquivo": "bin/forge-check",
+      "de": "        print(\"\\n\".join(sem_controle(linha) for linha in linhas))\n        return rc",
+      "para": "        print(\"\\n\".join(sem_controle(linha) for linha in linhas))\n        return 0",
+      "testes": ["tests.test_forge_dono.CaixaDeDecisoes.test_pasta_de_pedidos_por_link_sai_com_rc_1"]
+    }
+  ]
+}
