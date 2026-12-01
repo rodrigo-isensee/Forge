@@ -22,10 +22,10 @@ data: 2026-11-30
 - Sem mecanismo duplicado: nenhuma outra branch ou PR aberto com o mesmo hook (`git ls-remote`, `gh pr list`).
 - Testes afetados, rodados no head: `tests.test_hook_aviso_segredo`, `tests.test_hooks.Hooks.test_hooks_json`, `tests.test_doutor.HookDoutor`: 29 testes OK.
 - Mutantes: `bin/forge-mutante --processos 1` nas duas specs: M1 a M11 morreram. `--cobertura --base e83f6403`: as linhas de guarda 32, 37, 39, 45 e 49 cobertas; `hooks/hooks.json` sai "não coberto" na cobertura de guardas, mas o registro tem o M11 declarado e morto pelo `test_hooks_json`.
-- Custo das regex (sonda no teto de 100 mil caracteres, entradas adversas: `sk-` com segmentos, `sk-` repetido, `github_pat_` repetido, `-----BEGIN` com palavras, só hífens): de 5 a 39 ms, sem retrocesso catastrófico.
+- Custo das regex (sonda no teto de 100 mil caracteres, entradas adversas: o prefixo de chave da OpenAI com segmentos e repetido, o prefixo de token fino do GitHub repetido, `-----BEGIN` com palavras, só hífens): de 5 a 39 ms, sem retrocesso catastrófico.
 
 ## Achados
-- A1 (recomendado) hooks/aviso_segredo.py:22 · a forma `sk-` casa slug com hífens: `achados("veja sk-melhoria-de-processo")` devolve `chave de API (sk-)` (reproduzido). Só aviso falso, sem bloqueio; exigir ao menos um dígito ou um trecho final sem hífen de 20+ caracteres reduziria o ruído. Cartão depois do merge.
+- A1 (recomendado) hooks/aviso_segredo.py:22 · o prefixo de chave da OpenAI seguido de palavras com hífen dá aviso de chave de API (reproduzido). Só aviso falso, sem bloqueio; exigir ao menos um dígito ou um trecho final sem hífen de 20+ caracteres reduziria o ruído. Cartão depois do merge.
 - A2 (recomendado) tests/test_hook_aviso_segredo.py:4 · a docstring diz que nenhuma forma de chave fica no repositório, mas `tests/hooks/aviso_segredo/erro-interno.json:11` e `sem-forge-versao.json:8` trazem a chave de exemplo pública da AWS (marcada `forge:exemplo`); alinhar o texto à exceção.
 
 ## Sondas
