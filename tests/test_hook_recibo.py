@@ -253,8 +253,8 @@ class HookRecibo(unittest.TestCase):
         tortos = [["lista"], "texto", {"type": "assistant", "message": "torto"},
                   {"type": "assistant", "message": {"content": None}},
                   {"type": "assistant", "message": {"content": ["solto", {"type": "text", "text": 1}]}},
-                  {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2"}]}},
-                  resultado(["solto", {"type": "text", "text": None}]), {"type": "user", "message": "torto"},
+                  {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "c1"}]}},
+                  resultado(["solto", {"type": "text", "text": None}], id_="c1"), {"type": "user", "message": "torto"},
                   chamada("Bash", ["torto"], "c7"), chamada("Bash", {"command": 7}, "c8")]
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), *tortos]
         self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
