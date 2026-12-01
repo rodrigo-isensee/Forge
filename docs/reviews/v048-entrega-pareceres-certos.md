@@ -3,33 +3,34 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-pareceres-certos
-commit: c1aa1f0b52a1dd1a51951c7e073f41c23fd7fa9b
+commit: ea4d494bfbe024eeb3363c2ee4859be2b726acc8
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
 # Review: v048
 
-Review da 1.ª rodada do PR 1099 (E14.1052), só o diff contra a `develop` (Base-sha e71f97ba..c1aa1f0b): `bin/forge-check` (+50/-3 em `linhas_de_entrega` e três funções novas), 13 testes novos em `tests/test_conferencia_dois_pedidos.py`, 14 mutantes novos em `tests/mutantes/v048-entrega-pareceres-certos{,-2}.json`, 6 mutantes antigos realinhados e o fragmento `changelog.d/v048-entrega-pareceres-certos.md`. Tamanho dentro do H1 (53 linhas de código, um comportamento: o que a conferência reconhece como parecer).
+Review do PR 1099 (E14.1052; revalidação da volta 1, E14.1063), só o diff contra a `develop` (Base-sha e71f97ba..ea4d494b): `bin/forge-check` (`linhas_de_entrega`, `parecer_ancorado`, `parecer_sem_peso`, `reprovado_na_branch`), testes em `tests/test_conferencia_dois_pedidos.py`, mutantes em `tests/mutantes/v048-entrega-pareceres-certos{,-2,-3}.json`, mutantes antigos realinhados e o fragmento `changelog.d/v048-entrega-pareceres-certos.md`.
 
 ## Achados
-- A1 (recomendado) bin/forge-check:3474 · `parecer_sem_peso` ancora só no brief selado do portão, sem conferir o `commit:` do parecer contra o `Revisar-sha:` desse brief nem o `veredito_trocado`; como o portão não pesa, não bloqueia, mas exigir o mesmo `commit:` fecharia o parecer forjado sob um portão já chamado.
+- A2 (recomendado) bin/forge-check:3492 · `reprovado_na_branch` recusa também a volta legítima de um portão não exigido (reprovado em X, novo brief selado, aprovado em Y): sem registro de autoria vira "fora do declarado"; `test_reprovado_sob_aprovado_de_outro_brief_segue_fora` modela esse fluxo. Falha fechada; vira cartão.
+
+## Revalidação (volta 1)
+Delta lido: `forge-check parecer delta docs/reviews/v048-entrega-pareceres-certos.md`, intervalo c1aa1f0b..ea4d494b; no domínio `bin/forge-check`, `tests/test_conferencia_dois_pedidos.py`, `tests/mutantes/v048-entrega-pareceres-certos{,-2,-3}.json` e `tests/mutantes/revisor-wt-e6a-3.json`.
+
+- **A1 resolvido.** `parecer_sem_peso` (bin/forge-check:3488) exige o `commit:` na união dos `revisados_selados` do portão do `tipo` dos pedidos do par; `commit:` ausente ou fora cai fechado. Soma o `veredito_trocado` desde o Base-sha (3490) e, para o aprovado, o `reprovado_na_branch` (3492, `--full-history`; o git que falha conta como reprovado). Testes: `test_parecer_sem_ancora_trazido_por_merge_segue_fora`, `test_reprovado_trocado_por_aprovado_segue_fora`, `test_reprovado_em_outro_arquivo_da_pasta_segue_fora`, `test_portao_nao_chamado_segue_fora`, `test_git_que_falha_conta_como_reprovado`.
+- **Isenção do M2 só com autoria** (3787): `isento = (ancorado or sem_peso) and autoria_do_parecer(...)`; `test_parecer_ancorado_sem_autoria_do_papel_segue_superado` prova o ramo de falha (sonda S3 da segurança).
+- **"Portão não exigido" estreito demais?** Em um caso, sim (A2). A âncora no `commit:` não estreita o fluxo normal, porque o revisor grava o `Revisar-sha:` do brief dele. O `reprovado_na_branch`, porém, recusa a volta legítima do mesmo portão (reprovado num brief, aprovado no brief novo) quando falta o registro de autoria do papel: o arquivo não cai no `elif autoria_do_parecer` e termina em "fora do declarado". Pelo frontmatter, esse caso e o forjado são iguais, os dois com brief selado; só a autoria os separa. O erro é para o lado fechado (barra a entrega, não deixa passar parecer) e o portão não pesa na classe, por isso fica recomendado. Sugestão para o cartão: aceitar o aprovado cujo `commit:` é o `Revisar-sha:` do brief selado mais recente do portão, com o reprovado num anterior, ou documentar que a volta de portão não exigido pede a autoria.
+- **Mutantes.** EPC-M14 a M21 novos; EPC-M5 e e6a-3 M14/M15 realinhados para a linha `isento`, com o mesmo sentido; nenhum afrouxa.
 
 ## Parecer
-Aprovado. As duas perguntas do brief:
+Aprovado. As conclusões da 1.ª rodada seguem: nada aceita parecer de outra branch (`branch:` igual e selo por `revisados_selados` com a branch) e nada afrouxa sem âncora (o `sem_peso` agora exige o `commit:` no Revisar-sha selado, e a isenção do M2 exige a autoria).
 
-- **Nada aceita parecer de outra branch.** `parecer_ancorado` só repassa ao `parecer_de_portao_da_branch` de antes, que exige `branch:` igual e o `commit:` entre os `Revisar-sha:` de `revisados_selados(..., branch, p, t)`; `parecer_sem_peso` confere `fm["branch"] != branch` (EPC-M2) e o selo pela mesma `revisados_selados` com a branch; `pedidos_que_se_reconhecem` só junta pedidos de `etapas_dos_briefs_da_branch(raiz, branch)`, isto é, com brief cuja `Branch:` é a conferida. Testes: `test_parecer_da_release_de_outra_branch_segue_fora` e `test_parecer_de_outra_branch_ou_de_outro_pedido_segue_fora`.
-- **Nada afrouxa sem âncora.** O M2 só deixa passar `ancorado or sem_peso`; os dois exigem brief selado do portão (registro do Jarvis), não frontmatter do autor. `ancorado` mantém o `veredito_trocado` desde o Base-sha. `sem_peso` cai fechado: portão exigido pela classe (e a classe que falha vale C) segue fora (EPC-M4, `test_parecer_de_portao_exigido_segue_fora`), portão não chamado segue fora (`test_portao_nao_chamado_segue_fora`), sem frontmatter segue fora. O par release e código não abre o caso de dois pedidos de código (`test_parecer_de_outro_pedido_de_codigo_segue_fora`), que fica no CONFERENCIA-DOIS-PEDIDOS. Fora da etapa de código, `de_portao` é falso e nada muda (`test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso`).
-- **Mutantes realinhados.** Os 6 trocam só `de`/`para` para a linha nova com o mesmo sentido (etapa, `shas`, `qa`, `base_sha`→`de`, `continue`→`return True`), com a mesma lista de testes; nenhum afrouxa.
-- **Legibilidade.** `de_portao`, `ancorado` e `sem_peso` calculados uma vez antes da cadeia de `elif` deixam o M2 e o anexo do portão lendo o mesmo valor; `functools.cache` evita reler briefs e a classe por arquivo.
+Rodei (no head ea4d494b, cópia própria):
+- `python3 -m unittest tests.test_conferencia_dois_pedidos`: "Ran 39 tests in 59.496s · OK".
+- `bin/forge-mutante --processos 1 --base c1aa1f0b... tests/mutantes/v048-entrega-pareceres-certos.json ...-2.json ...-3.json`: 21 "morreu" (EPC-M1 a EPC-M21), rc 0; `tests/mutantes/revisor-wt-e6a-3.json`: M14 e M15 "morreu".
+- `bin/forge-mutante --cobertura --base c1aa1f0b...`: toda linha de guarda mudada "coberta" (3490, 3492, 3784, 3787, 3788).
 
-Rodei (no head c1aa1f0b, cópia própria):
-- `python3 -m unittest tests.test_conferencia_dois_pedidos`: "Ran 32 tests in 44.582s · OK".
-- `bin/forge-mutante --processos 1 --base e71f97ba... tests/mutantes/v048-entrega-pareceres-certos.json tests/mutantes/v048-entrega-pareceres-certos-2.json`: EPC-M1 a EPC-M14 "morreu", rc 0.
-- `bin/forge-mutante --cobertura --base e71f97ba...`: toda linha mudada "coberta"; a condição do `elif` antigo "isenta" com o motivo (foi para `de_portao`/`ancorado`); rc 0. `--conferir`: "o trecho de cada spec do diff está no lugar".
+CI (`gh pr checks 1099`, head ea4d494b, run 46659141936): verdes as 10 partes da suíte (3.12), `teto de pulados (python 3.12)`, `bateria (python 3.14)`, `bateria (passos)`, `bateria (verificações longas)`, `bateria (pareceres)`, `instalação (python 3.14)`, `árvore já provada na develop` e `catraca (conferência)`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, fora do G3.
 
-CI (`gh pr checks 1099`, head c1aa1f0b, runs 46644263702 e 46644263693):
-- Verdes: as 10 partes da suíte (3.12), `teto de pulados (python 3.12)`, `bateria (python 3.14)`, `bateria (passos)`, `bateria (verificações longas)`, `bateria (espera parecer)`, `instalação (python 3.14)` e `árvore já provada na develop`; os de push na develop vêm pulados.
-- Vermelhos que esperam o rótulo e ficam fora do G3: `catraca (conferência)` (R-CONFORMIDADE: mudança em `bin/forge-check`; o log diz que a API não respondeu e vale como sem rótulo) e `catraca`, que a agrega.
-
-- ci: c1aa1f0b52a1dd1a51951c7e073f41c23fd7fa9b verde
+- ci: ea4d494bfbe024eeb3363c2ee4859be2b726acc8 verde
