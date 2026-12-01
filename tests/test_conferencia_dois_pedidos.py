@@ -466,7 +466,7 @@ class ReconheceParecerDeRelease(PareceresDaBranch):
         self.assertEqual([p for p, _, _ in fc.pedidos_que_se_reconhecem(self.proj, "exemplo", "melhoria/x")], [self.RELEASE])
 
 
-# PR 1099, volta 3 (E14.1138): os caminhos C1 a C9 da segurança (docs/security/v048-entrega-pareceres-certos-caminhos.md), um teste cada.
+# PR 1099, volta 3 (E14.1029): os caminhos C1 a C9 da segurança (docs/security/v048-entrega-pareceres-certos-caminhos.md), um teste cada.
 ESCONDIDO = 'escopo: fora (parecer reprovado de {} escondido: "{}"'
 
 
@@ -653,6 +653,41 @@ class ReprovadoEscondido(ComRegistro, PareceresDaBranch):
     def test_c8_reprovado_do_par_release_no_head_reprova_o_pr_do_codigo(self):
         self.devops_chamado(pedido=self.RELEASE)
         self.assert_pr_escondido()
+
+    # Volta 3, sondas D1 e D2 da segurança sobre o 72115138.
+    def contrato_zero(self, nome):
+        """O reprovado do mesmo `branch:` e `pedido:` com `contrato: 0`: o `validar_documento` do `pr` o ignora."""
+        rel = f"docs/devops/{nome}.md"
+        self.gravar(rel, f"---\ntipo: revisao-devops\ncontrato: 0\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.base}\n"
+                         "parecer: reprovado\n---\n# parecer\n")
+        self.commitar("docs: contrato 0")
+
+    def test_d2a_reprovado_regravado_com_contrato_zero(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.contrato_zero("x")
+        self.assert_escondido()
+        self.assert_pr_escondido()
+
+    def test_d2b_reprovado_apagado_sob_reprovado_com_contrato_zero(self):
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        self.git("rm", "-q", "docs/devops/x.md")
+        self.contrato_zero("z")
+        self.assert_escondido()
+        self.assert_pr_escondido()
+
+    def test_d1_replay_do_aprovado_sobre_reprovado_sem_registro(self):
+        """O aprovado do revisor com registro e, no mesmo `commit:`, o reprovado gravado sem registro (pelo Bash); o autor volta aos
+        bytes do aprovado: o registro dele (0) supera o -1 do reprovado, mas o texto já estava na história até o reprovado."""
+        self.devops_chamado(parecer="aprovado")
+        self.registrar("docs/devops/x.md")
+        antigo = (self.proj / "docs/devops/x.md").read_text(encoding="utf-8")
+        self.gravar_parecer("docs/devops", "revisao-devops")
+        self.gravar("docs/devops/x.md", antigo)
+        self.commitar()
+        self.assert_escondido()
+        self.assertEqual(len(self.escondidos()), 1)
 
     # Corpus de legítimos.
     def test_volta_normal_com_o_reprovado_no_head_passa(self):

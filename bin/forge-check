@@ -3512,9 +3512,10 @@ def ultimo_registro(registros, texto, papel, caminho=None):
 def supera_o_reprovado(raiz, registros, head, rel, novo, tipo, reprovado):
     """O parecer `rel` do head (`novo`: frontmatter e texto) supera o `reprovado` (frontmatter, texto e o commit em que foi lido):
     mesmo `tipo:`, `branch:` e `pedido:`; o `commit:` igual ao dele ou descendente (o revisor que vira o veredito sobre o mesmo
-    código, AQ-5); e o texto do head gravado depois do reprovado. Com `registros` (só acrescenta), o registro do papel para o texto do
-    head vem depois do do reprovado; sem eles (o CI, C10), o texto do head não aparece na história até o reprovado. O replay do
-    aprovado antigo (C7) não supera; o git que falha não supera."""
+    código, AQ-5); e o texto do head gravado depois do reprovado: o texto do head não aparece na história até o reprovado (com ou sem
+    registro; sem ele, o CI, C10, só isso) e, com `registros` (só acrescenta), o registro do papel para o texto do head vem depois do do
+    reprovado (volta 3, D1: o reprovado sem registro, gravado pelo Bash, não basta para o replay). O replay do aprovado antigo (C7)
+    não supera; o git que falha não supera."""
     (fm, texto), (fm_r, texto_r, visto_em) = novo, reprovado
     if (fm.get("tipo"), fm.get("branch"), fm.get("pedido")) != (tipo, fm_r.get("branch"), fm_r.get("pedido")):
         return False
@@ -3523,7 +3524,8 @@ def supera_o_reprovado(raiz, registros, head, rel, novo, tipo, reprovado):
         return False
     if registros is not None:
         papel = PAPEL_DO_PARECER[tipo]
-        return ultimo_registro(registros, texto, papel, rel) > ultimo_registro(registros, texto_r, papel)
+        if ultimo_registro(registros, texto, papel, rel) <= ultimo_registro(registros, texto_r, papel):
+            return False
     cod, blob = git(raiz, "rev-parse", f"{head}:{rel}")
     cod_log, antes = (1, "") if cod else git(raiz, "log", "-1", "--format=%H", f"--find-object={blob}", visto_em)
     return not (cod_log or antes)
@@ -3547,7 +3549,8 @@ def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros
     unicas = {}  # a mesma versão em vários commits é lida uma vez, no commit mais novo que a tem
     for versao, blob in zip(versoes, blobs.split()):
         unicas.setdefault((versao.partition(":")[2], blob), versao)
-    no_head, escondidos = {rel: (ler_frontmatter(texto)[0] or {}, texto) for rel, texto in documentos(raiz, tipo, head)}, []
+    no_head, escondidos = {rel: (c, texto) for rel, texto in documentos(raiz, tipo, head)
+                           if (c := validar_documento(rel, texto)[0]) is not None}, []  # D2: o que o `pr` lê (sem o `contrato: 0`)
     for versao in unicas.values():
         sha, _, rel = versao.partition(":")
         cod, texto = git(raiz, "show", versao)
