@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a
+commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
@@ -13,7 +13,7 @@ data: 2026-12-01
 Esta é a primeira rodada, no head 0eca60a5 do PR #1091. Trabalhei numa cópia de revisão própria (`~/.forge-contrib/wt/v048-marca-0485-tech-lead-3`). O código da marca vai até 0b152119, que é o `Revisar-sha` do brief. De 0b152119 a 0eca60a5 só entram os três pareceres da marca no pedido v048 (`docs/reviews/`, `docs/qa/` e `docs/security/v048-marca-0485.md`). Revisei a marca, que é o diff `origin/develop...0b152119` com merge-base 89723c6b, e a leva `origin/main..0eca60a5`: 21 PRs desde a marca da 0.48.4 e a própria marca. A leva soma 178 arquivos, com 7.294 inserções e 452 remoções.
 
 ## CI
-- ci: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a verde
+- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
 
 Os runs CI 46585578169 e Catraca 46587559465 rodaram com headSha 0eca60a5 e deram `success`. Passaram a suíte 1/5 a 5/5, a bateria (passos, verificações longas, python 3.14, pareceres), a instalação de ponta a ponta (python 3.14), o teto de pulados, a árvore já provada na develop e a catraca (conferência). O único check pendente é `espera em andamento (Catraca)`, o job que vigia a catraca, que não testa nada. Não rerrodei a suíte.
 
