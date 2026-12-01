@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "E14.831: acima de um dos dois tetos já avisa",
       "arquivo": "hooks/vigia.py",
-      "de": "if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:",
-      "para": "if leituras <= TETO_DE_LEITURAS or comandos <= TETO_DE_COMANDOS:",
+      "de": "if leituras <= TETO_DE_LEITURAS and do_bash <= TETO_DE_COMANDOS:",
+      "para": "if leituras <= TETO_DE_LEITURAS or do_bash <= TETO_DE_COMANDOS:",
       "testes": [
         "tests.test_vigia_teto_jarvis.TetoDoTurno.test_leituras_acima_do_teto_avisam_com_as_contagens"
       ]
@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "E14.831: no teto ainda não avisa",
       "arquivo": "hooks/vigia.py",
-      "de": "if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:",
+      "de": "if leituras <= TETO_DE_LEITURAS and do_bash <= TETO_DE_COMANDOS:",
       "para": "if leituras < TETO_DE_LEITURAS and comandos < TETO_DE_COMANDOS:",
       "testes": [
         "tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"

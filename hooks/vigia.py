@@ -397,7 +397,7 @@ TETO_DE_COMANDOS = 15
 
 def uso_do_turno(linhas):
     """(leituras, comandos) das chamadas de ferramenta do trecho da transcrição."""
-    leituras = comandos = 0
+    leituras = do_bash = 0
     for linha in linhas:
         try:
             registro = json.loads(linha)
@@ -408,16 +408,16 @@ def uso_do_turno(linhas):
         for bloco in blocos if isinstance(blocos, list) else []:
             if isinstance(bloco, dict) and bloco.get("type") == "tool_use":
                 leituras += bloco.get("name") in FERRAMENTAS_DE_LEITURA
-                comandos += bloco.get("name") == "Bash"
-    return leituras, comandos
+                do_bash += bloco.get("name") == "Bash"
+    return leituras, do_bash
 
 
 def teto_do_turno(linhas):
     """[("teto-do-turno", texto)] se o turno passou de um dos tetos; senão []. O texto leva só as contagens."""
-    leituras, comandos = uso_do_turno(linhas)
-    if leituras <= TETO_DE_LEITURAS and comandos <= TETO_DE_COMANDOS:
+    leituras, do_bash = uso_do_turno(linhas)
+    if leituras <= TETO_DE_LEITURAS and do_bash <= TETO_DE_COMANDOS:
         return []
-    return [("teto-do-turno", f"{leituras} leituras e {comandos} comandos no turno (teto {TETO_DE_LEITURAS} e "
+    return [("teto-do-turno", f"{leituras} leituras e {do_bash} comandos no turno (teto {TETO_DE_LEITURAS} e "
                               f"{TETO_DE_COMANDOS}); diagnóstico vira tarefa delegada")]
 
 
