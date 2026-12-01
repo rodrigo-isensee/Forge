@@ -724,6 +724,15 @@ class RegrasComId(unittest.TestCase):
 MAQUINAS = tempfile.TemporaryDirectory(prefix="forge-maquinas-")
 
 
+def pasta_fora_do_clone():
+    """TMP-FORA-DO-CLONE: a pasta temporária do sistema, nunca dentro do clone. Sem TMPDIR gravável, o `tempfile`
+    recua para a pasta corrente (a raiz, quando a suíte roda dela) e as pastas soltas aparecem no `git status`."""
+    base = Path(tempfile.gettempdir()).resolve()
+    if base == RAIZ or RAIZ in base.parents:
+        raise RuntimeError(f"pasta temporária dentro do clone ({base}): defina TMPDIR fora dele")
+    return str(base)
+
+
 def ambiente_limpo():
     """Ambiente sem as variáveis GIT_* herdadas (um hook do git exporta GIT_DIR e afins) e sem config
     global/de sistema: o git dos testes só enxerga o repositório temporário em que roda. Sem `CLAUDE_PROJECT_DIR`
@@ -3621,7 +3630,7 @@ class ForgeCheck(unittest.TestCase):
           "data: 2026-10-12\n{extra}")
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="forge-check-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-check-", dir=pasta_fora_do_clone()))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         copiar_modelo("forge-check", self.tmp, ForgeCheck._montar)  # S-SUITE-RAPIDA: o mesmo repositório, montado uma vez
 
@@ -3659,6 +3668,7 @@ class ForgeCheck(unittest.TestCase):
         if args[:1] == ("kanban",):
             proc = self.tmp.parent / (self.tmp.name + "-proc")
             proc.mkdir(exist_ok=True)
+            self.addCleanup(shutil.rmtree, proc, ignore_errors=True)
             (proc / "loadavg").write_text("0.10 0.10 0.10 1/100 1\n", encoding="utf-8")
             (proc / "meminfo").write_text("MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\n", encoding="utf-8")
             env.update(FORGE_NPROC=str(nproc), FORGE_PROC=str(proc))
@@ -3670,6 +3680,25 @@ class ForgeCheck(unittest.TestCase):
         r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *args],
                            env=env, capture_output=True, text=True)
         return r.returncode, r.stdout
+
+    def test_pastas_do_teste_fora_do_clone_e_apagadas_no_fim(self):
+        """TMP-FORA-DO-CLONE: a cópia, o -proc e o -casa nascem fora do clone e somem com os cleanups."""
+        self.check("kanban")
+        self.check("pr", "p1")
+        pastas = [self.tmp.parent / (self.tmp.name + fim) for fim in ("", "-proc", "-casa")]
+        for pasta in pastas:
+            self.assertTrue(pasta.is_dir(), pasta)
+            self.assertNotIn(RAIZ, pasta.resolve().parents)
+        self.doCleanups()
+        self.assertEqual([p for p in pastas if p.exists()], [])
+
+    def test_pasta_temporaria_dentro_do_clone_e_recusada(self):
+        for dentro in (RAIZ, RAIZ / "tests"):
+            with self.subTest(dentro=dentro), mock.patch.object(tempfile, "tempdir", str(dentro)):
+                with self.assertRaisesRegex(RuntimeError, "dentro do clone"):
+                    pasta_fora_do_clone()
+        with mock.patch.object(tempfile, "tempdir", str(self.tmp)):
+            self.assertEqual(pasta_fora_do_clone(), str(self.tmp.resolve()))
 
     def test_docs_validos_e_ignorados(self):
         self.pareceres(self.head())
