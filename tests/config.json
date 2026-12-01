@@ -505,7 +505,9 @@
       "commit fora do domínio não o invalida",
       "Rigor por classe \\(`forge-check classe`\\)",
       "Estilo, nome, estrutura e preferência são sugestão",
-      "a de review e QA vira cartão depois do merge; a de segurança é corrigida antes"
+      "a de review e QA vira cartão depois do merge; a de segurança é corrigida antes",
+      "O cartão vai às ideias, fora do pedido do dono",
+      "aprovado segue sozinho para a junção"
     ],
     "docs/regras/R-FLUXO.md": [
       "Fila de integração na `develop`",

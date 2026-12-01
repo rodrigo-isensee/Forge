@@ -56,7 +56,7 @@
       "id": "M35",
       "guarda": "CONFORMIDADE: quem com item que não é texto invalida a política (E123.19)",
       "arquivo": "hooks/conformidade.py",
-      "de": "            and isinstance(quem, list) and all(isinstance(q, str) for q in quem)\n",
+      "de": "            and isinstance(quem, list) and all(map(isinstance, quem, repeat(str)))\n",
       "para": "            and isinstance(quem, list)\n",
       "testes": [
         "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"

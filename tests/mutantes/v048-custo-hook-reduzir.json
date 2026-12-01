@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-custo-hook-reduzir",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONFORMIDADE: quem com item que não é texto invalida a política, pelo map (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and isinstance(quem, list) and all(map(isinstance, quem, repeat(str)))\n",
+      "para": "and isinstance(quem, list)\n",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONFORMIDADE: lista_de_textos recusa item que não é texto, pelo map (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return isinstance(v, list) and all(map(isinstance, v, repeat(str)))",
+      "para": "return isinstance(v, list)",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CONFORMIDADE: papel com item que não é texto invalida a política (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return (isinstance(papeis, dict) and all(map(lista_de_textos, papeis.values()))",
+      "para": "return (isinstance(papeis, dict) and True",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CONFORMIDADE: ação com item que não é texto invalida a política (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and ACOES <= acoes.keys() and all(map(lista_de_textos, acoes.values()))",
+      "para": "and ACOES <= acoes.keys() and True",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CONFORMIDADE: pacote malformado invalida a política (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and isinstance(pacotes, dict) and all(map(pacote_valido, pacotes.values()))",
+      "para": "and isinstance(pacotes, dict) and True",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "CONFORMIDADE: entrada de caminhos malformada invalida a política (CUSTO-HOOK-REDUZIR)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and isinstance(caminhos, list) and all(map(entrada_valida, caminhos))",
+      "para": "and isinstance(caminhos, list) and True",
+      "testes": [
+        "tests.test_hooks.Hooks.test_politica_de_conformidade_malformada_bloqueia"
+      ]
+    }
+  ]
+}
