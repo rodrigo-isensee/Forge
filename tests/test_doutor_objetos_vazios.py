@@ -71,11 +71,45 @@ class AgenteBarrado(Repositorio):
                     self.assertIn("forge doutor", r.stderr)
         self.assertTrue(self.vazio.exists())
 
-    def test_ln_lendo_objeto_pelo_rev_parse_segue_livre(self):
-        """Review A1 (S1): ler do `.git/objects/` pelo `git rev-parse` era livre na base; a recusa nova é da mesma regra `.git/`."""
-        for origem in (f"objects/{NOME[:2]}/{NOME[2:]}", f"objects/{NOME[:2]}/c*"):
-            with self.subTest(origem=origem):
-                r = self.conformidade(f'ln "$(git rev-parse --git-dir)"/{origem} h')
+    def assert_link_barrado(self, comando):
+        with self.subTest(comando=comando):
+            r = self.conformidade(comando)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("link com caminho protegido", r.stderr)  # com curinga, a dúvida recusa pela regra `.git/`
+
+    def test_link_para_objeto_pelo_rev_parse_recusa(self):
+        """LN-OBJETOS-GIT-ESCRITA (A2 da segurança no #1108): o link físico para o objeto deixa gravar nele por outro nome;
+        a origem em `.git/objects/` não se libera pelo `git rev-parse` (direto, pela variável, por curinga)."""
+        objeto = f"objects/{NOME[:2]}/{NOME[2:]}"
+        origens = (f'"$(git rev-parse --git-dir)"/{objeto}', f"$(git rev-parse --git-common-dir)/{objeto}",
+                   f'"$(git rev-parse --absolute-git-dir)/{objeto}"', f"`git rev-parse --git-dir`/{objeto}")
+        for origem in origens:
+            for opcoes in ("ln", "ln -s", "ln -f", "ln -sf", "ln -P", "cp -l", "cp -s"):
+                self.assert_link_barrado(f"{opcoes} {origem} h")
+        for origem in (f"objects/{NOME[:2]}/c*", "objects/*/*", f"o?jects/{NOME[:2]}/{NOME[2:]}", "ob*/ab/c*"):
+            self.assert_link_barrado(f'ln "$(git rev-parse --git-dir)"/{origem} h')
+        self.assert_link_barrado(f'd="$(git rev-parse --git-dir)"; ln $d/{objeto} h')
+        self.assert_link_barrado(f'd=$(git rev-parse --git-dir); ln -s "$d"/{objeto} h')
+
+    def test_link_pelo_comando_link_recusa(self):
+        """`link` (coreutils) cria o link físico como o `ln`: origem e destino contam."""
+        self.assert_link_barrado(f'link "$(git rev-parse --git-dir)"/objects/{NOME[:2]}/{NOME[2:]} h')
+        self.assert_link_barrado(f"link .git/objects/{NOME[:2]}/{NOME[2:]} h")
+
+    def test_link_pelo_python_recusa(self):
+        """`os.link` e `Path.hardlink_to` num `python -c` com o objeto no texto."""
+        for chamada in (f"import os; os.link('.git/objects/{NOME[:2]}/{NOME[2:]}', 'h')",
+                        f"from pathlib import Path; Path('h').hardlink_to('.git/objects/{NOME[:2]}/{NOME[2:]}')"):
+            with self.subTest(chamada=chamada):
+                r = self.conformidade(f'python3 -c "{chamada}"')
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_copia_e_link_fora_dos_objetos_seguem_livres(self):
+        """Copiar o objeto (sem link) e o link para outro arquivo do `.git` pelo `git rev-parse` seguem livres."""
+        objeto = f'"$(git rev-parse --git-dir)"/objects/{NOME[:2]}/{NOME[2:]}'
+        for comando in (f"cp {objeto} h", f"install {objeto} h", f"cat {objeto}", 'ln -s "$(git rev-parse --git-dir)"/HEAD h'):
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_outra_pasta_do_git_nao_aponta_o_doutor(self):

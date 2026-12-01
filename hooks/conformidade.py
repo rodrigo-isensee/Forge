@@ -130,11 +130,12 @@ GAWK_LONGAS = ("assign", "bignum", "characters-as-bytes", "copyright", "debug", 
 SED_ESCREVE = re.compile(r"(?=[wW]\s*(\S+))")  # lookahead: acha também o `w` dentro do nome/arquivo de outro `w` (`s/aw/b/w x`, `;w x`)
 ESCRITA_NO_TEXTO = re.compile(  # só escrita de arquivo: `.replace(` de texto e `list.append(` não contam
     r"\.write\w*\(|writeFile|appendFile|unlink|\bos\.(remove|rename|replace)|shutil\.|rmtree|truncate|symlink|"
+    r"\blink(Sync)?\(|link_to\(|"
     r"rmSync|rmdir|copyFile|renameSync|cpSync|chmod|WriteStream|\w*open\w*\([^)]*[\"'][wa][bt+]?[\"']|>|"
     r"file_put_contents|\bf(write|puts)\b|File\.(delete|rename)|FileUtils|inplace|system\(|mkfifo|mknod", re.I)
 TODOS_OS_ARGUMENTOS = {"rm", "mv", "tee", "truncate", "shred", "unlink", "rmdir", "touch"}
 ARQUIVO_ESPECIAL = {"mkfifo", "mknod"}  # E7.23: o FIFO ou o nó no .git prende o git e os hooks (`especial_no_git`)
-SO_DESTINO = {"cp", "ln", "install", "rsync"}
+SO_DESTINO = {"cp", "ln", "link", "install", "rsync"}  # `link`: o link físico, como o `ln`
 LEITORES = {"cat", "head", "tail", "less", "more", "bat", "nl", "tac", "source", ".", "grep", "egrep", "rg", "xxd",
             "od", "strings", "base64"}
 # F6: leitor sem execução (sem `source`/`.`, pagers e `xxd`, que executam ou gravam por argumento) e as opções que não executam
@@ -2174,9 +2175,9 @@ class Guarda:
                     if not a.startswith("-") or a.startswith("--target-directory=")]
         alvos = [self.resolver(self.expandir(a, pasta), pasta) for a in caminhos]
         alvos += [d / Path(a).name for d in alvos if d.is_dir() for a in caminhos]
-        # a regra `.git/` recusa com o texto dela ou, em `.git/objects/`, com o OBJETO_DO_GIT: as duas são a mesma regra
-        generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),
-                    OBJETO_DO_GIT)
+        # LN-OBJETOS-GIT-ESCRITA: só a regra `.git/` genérica se libera; a origem em `.git/objects/` (OBJETO_DO_GIT) não,
+        # porque o link físico dá ao objeto um nome em que se grava (A2 da segurança no #1108)
+        generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),)
         papel, self.papel = self.papel, "-"  # nenhum papel: vale o caminho protegido para qualquer um
         try:
             livres = self.origens_do_rev_parse(args, caminhos, pasta, generico)  # os derivados acima nunca entram
@@ -2743,7 +2744,7 @@ class Guarda:
             if alvo:
                 self.checar_escrita(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
-            if prog == "ln" or prog == "cp" and any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):
+            if prog in ("ln", "link") or prog == "cp" and any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):
                 self.link_em_protegido(args, pasta)
         elif prog == "dd":
             for a in args:
