@@ -1706,6 +1706,7 @@ def execucoes_do_pr():
 
 # --- Rótulo já posto num PR mesclado (S-16) ----------------------------------------------------------------
 LIMITE_CANDIDATOS = 20  # PRs consultados por execução: tempo dentro do timeout de 10 min da catraca
+LIMITE_DA_LEVA = 100  # PRs citados lidos na lista dos rotulados e na da main (a 0.48.6 citou 22); acima, incompleta
 TETO_PAGINAS = 3  # páginas de 100 por consulta; além disso, falha fechada
 MODOS_COMUNS = ("100644", "100755")  # arquivo comum; link simbólico (120000) e submódulo (160000) nunca contam como o mesmo conteúdo
 NUMERO_DE_PR = re.compile(r"#(\d+)\b")
@@ -1870,7 +1871,7 @@ def linha_do_rotulado(n, do_pr, eventos_do_pr, dono):
 def rotulados_da_leva(raiz, base, head, fonte, dono):
     """Linhas `rotulados: ...` dos PRs da leva com o rótulo `afrouxa-regra` (C-4 a C-6). Candidatos: os `#n` dos assuntos de todos
     os commits de primeiro pai de base..ponta (`ponta_promovida`), sem filtro por arquivo (T-3), do mais novo ao mais antigo, até
-    LIMITE_CANDIDATOS. A lista que não pôde ser completa diz `incompleta (<motivo>)`: nunca some calada (C-5)."""
+    LIMITE_DA_LEVA. A lista que não pôde ser completa diz `incompleta (<motivo>)`: nunca some calada (C-5)."""
     linhas = ["rotulados: a catraca confere só o rótulo do dono; a decisão é a que o autor declarou no corpo do PR"]
     cod, saida = git(raiz, "log", "--first-parent", "--format=%H%x1f%s", f"{base}..{ponta_promovida(raiz, base, head)}")
     pr = getattr(fonte, "pr_atual", lambda: None)()  # sem fonte (None), sem PR atual
@@ -1882,16 +1883,77 @@ def rotulados_da_leva(raiz, base, head, fonte, dono):
     numeros = list(dict.fromkeys(n for _, assunto in commits for n in NUMERO_DE_PR.findall(assunto)))
     sem_numero = [sha[:7] for sha, assunto in commits if not NUMERO_DE_PR.search(assunto)]
     linhas.append(f"rotulados: commits de primeiro pai sem #n em base..head: {len(sem_numero)} {' '.join(sem_numero[:MOSTRADOS_SEM_NUMERO])}".rstrip())
-    if len(numeros) > LIMITE_CANDIDATOS:
-        linhas.append(f"rotulados: incompleta (limite): {len(numeros)} PRs citados, consultados os {LIMITE_CANDIDATOS} mais novos")
+    if len(numeros) > LIMITE_DA_LEVA:
+        linhas.append(f"rotulados: incompleta (limite): {len(numeros)} PRs citados, consultados os {LIMITE_DA_LEVA} mais novos")
     intervalo, ramo = {sha for sha, _ in commits}, (pr.get("head") or {}).get("ref")
-    for n in numeros[:LIMITE_CANDIDATOS]:
+    for n in numeros[:LIMITE_DA_LEVA]:
         do_pr = fonte.pull(n)
         if not isinstance(do_pr, dict):
             linhas.append(f"rotulados: incompleta (a API não devolveu o #{n})")
         elif da_leva(do_pr, intervalo, ramo, fonte.repo):
             linhas += linha_do_rotulado(n, do_pr, fonte.eventos(n), dono)
     return linhas
+
+
+# --- Lista da main (FORGE-ROTULO-PELO-TIME R3, ADR 0018): muda o rc, falha fechada ----------------------------------------
+ITEM_DA_LISTA = re.compile(r"^- #(\d+) · motivo: \S.* · pedido: \S+[ \t\r]*$", re.M)  # a linha de `item_da_lista` (bin/forge-fechar)
+
+
+def rotulado_da_versao(pull, intervalo, repo):
+    """Item da versão com o rótulo: mesclado na develop do próprio repositório, merge commit em base..head e o rótulo no PR."""
+    return (bool(pull.get("merged_at")) and pull.get("merge_commit_sha") in intervalo and (pull.get("base") or {}).get("ref") == "develop"
+            and _repo_de(pull.get("base")) == repo and any((r or {}).get("name") == ROTULO for r in pull.get("labels") or []))
+
+
+def falta_na_lista(texto):
+    return msg("R-CONTRIB", f"lista da main: {texto}", "o PR da main lista toda regra afrouxada da versão, com o motivo e o pedido de origem",
+               "refaça a lista no corpo (`bin/forge-fechar --corte`) ou escreva a linha `- #<n> · motivo: <motivo> · pedido: <pedido>`",
+               "docs/adr/0018-autorizacao-do-dono-gravada.md, Emenda ROTULO-PELO-TIME")
+
+
+def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
+    """Violações do PR para a main cujo corpo não traz, numa linha ITEM_DA_LISTA, cada PR citado em base..head (todos os commits)
+    que `rotulado_da_versao`. A leitura que falha (git, PR da API, mais de LIMITE_DA_LEVA citados) é violação: falha fechada."""
+    cod, saida = git(raiz, "log", "--format=%H%x1f%s", f"{base}..{head}")
+    if cod or not isinstance(pr, dict) or not fonte.repo:
+        return [falta_na_lista("incompleta (não li o git, o PR atual ou o repositório)")]
+    commits = [linha.partition("\x1f")[::2] for linha in saida.splitlines()]
+    citados = list(dict.fromkeys(n for _, assunto in commits for n in NUMERO_DE_PR.findall(assunto)))
+    if len(citados) > LIMITE_DA_LEVA:
+        return [falta_na_lista(f"incompleta (limite): {len(citados)} PRs citados em base..head, acima de {LIMITE_DA_LEVA}")]
+    intervalo, listados = {sha for sha, _ in commits}, set(ITEM_DA_LISTA.findall(pr.get("body") or ""))
+    faltas = []
+    for n in citados:
+        do_pr = fonte.pull(n)
+        if not isinstance(do_pr, dict):
+            faltas.append(falta_na_lista(f"incompleta (a API não devolveu o #{n})"))
+        elif rotulado_da_versao(do_pr, intervalo, fonte.repo) and n not in listados:
+            faltas.append(falta_na_lista(f"#{n} tem o rótulo `{ROTULO}` e falta na lista do corpo"))
+    return faltas
+
+
+def conferir_lista_da_main(a, rc):
+    """No PR para a main (a base do PR da fonte ou, com a API sem resposta, o GITHUB_BASE_REF do Actions), as faltas da lista viram
+    rc 1. Sem a fonte (sem token: local e testes), sem base e nada a conferir; a exceção na conferência é falta (falha fechada)."""
+    fonte = pr = None
+    try:
+        fonte = fonte_json(a) if a.mesclados else (None if a.eventos else fonte_do_github())
+        pr = fonte.pr_atual() if fonte is not None else None
+    except Exception:  # o PR atual sem resposta (a lista dos rotulados já o diz): a base vem do Actions
+        pr = None
+    base_ref = ((pr.get("base") or {}).get("ref") if isinstance(pr, dict)
+                else os.environ.get("GITHUB_BASE_REF") if isinstance(fonte, FonteGithub) else None)
+    if base_ref != "main":
+        return rc
+    try:
+        faltas = faltas_da_lista_da_main(Path(a.raiz).resolve(), a.base, a.head, pr, fonte)
+    except Exception as e:  # qualquer uma: a lista da main não fica sem conferir
+        faltas = [falta_na_lista(f"incompleta ({type(e).__name__})")]
+    for f in faltas:
+        print(f)
+    if faltas:
+        resumo("lista da main", faltas)
+    return 1 if faltas else rc
 
 
 REF_BUSCADA = "refs/catraca/pull/{}"  # namespace só da catraca: o fetch nunca escreve em branch, remoto ou tag (M1)
@@ -2421,6 +2483,7 @@ def main(argv=None):
         rc = 1
     if a.modo == "regras":  # depois do rc, em todos os caminhos (C-1)
         mostrar_rotulados(a, lambda: fonte_json(a) if a.mesclados else (None if a.eventos else fonte_do_github()))
+        rc = conferir_lista_da_main(a, rc)
     return rc
 
 

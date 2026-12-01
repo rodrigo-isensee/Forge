@@ -4630,13 +4630,21 @@ class RotuladosDaLeva(Base):
         self.assertEqual([l for l in self.lista() if "#3" in l], [f"rotulados: #{n} · rótulo não é do dono" for n in (32, 31, 30)])
 
     def test_limite_de_candidatos_diz_incompleta(self):
-        for n in range(100, 100 + catraca.LIMITE_CANDIDATOS):
+        for n in range(100, 100 + catraca.LIMITE_DA_LEVA):
             self.mescla(n)
         self.assertFalse([l for l in self.lista() if "incompleta" in l])
         self.mescla(500)
         linhas = self.lista()
         self.assertTrue([l for l in linhas if l.startswith("rotulados: incompleta (limite)")], linhas)
         self.assertNotIn("rotulados: #100 · rótulo do dono · sem linha de decisão no corpo", linhas)  # o mais antigo fica de fora
+
+    def test_leva_com_22_citados_lista_todos(self):  # FORGE-ROTULO-PELO-TIME: a promoção da 0.48.6 parou em 20 de 22
+        for n in range(100, 122):
+            self.mescla(n)
+        linhas = self.lista()
+        self.assertFalse([l for l in linhas if "incompleta" in l], linhas)
+        self.assertEqual(len([l for l in linhas if "· rótulo do dono ·" in l]), 22, linhas)
+        self.assertIn("rotulados: #100 · rótulo do dono · sem linha de decisão no corpo", linhas)  # o mais antigo também
 
     def test_commits_sem_numero_sao_contados_com_o_sha7(self):
         shas = [self.mescla(n, assunto="push direto") for n in (40, 41)]
@@ -4752,6 +4760,101 @@ class RotuladosDaLeva(Base):
         self.assertIn("rotulados: incompleta (RuntimeError)", saida)
         self.assertNotIn("tok-s3", saida + resumo)
         self.assertEqual((rede.call_args.args[0].get_method(), rede.call_args.args[0].full_url), ("GET", "https://api.github.com/repos/o/r/pulls/7"))
+
+
+class ListaDaMain(Base):
+    """FORGE-ROTULO-PELO-TIME R3 (ADR 0018): o corpo do PR para a main lista cada PR da versão com o rótulo, com motivo e pedido;
+    falta na lista ou leitura que falha deixa a catraca vermelha (falha fechada)."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo.git("checkout", "-q", "develop")
+        self.pulls = {}
+
+    def mescla(self, n, rotulos=(catraca.ROTULO,), **pull):
+        self.repo.git("commit", "-q", "--allow-empty", "-m", f"Merge pull request #{n} from o/x{n}")
+        sha = self.repo.git("rev-parse", "HEAD").strip()
+        self.pulls[str(n)] = {"merged_at": "2026-01-02T10:30:00Z", "merge_commit_sha": sha, "base": lado("develop"), "head": lado(f"x{n}"),
+                              "labels": [{"name": r} for r in rotulos], **pull}
+
+    @staticmethod
+    def corpo(*ns, fim="\n"):
+        return "Versão 0.9.1.\n\nItens da versão com o rótulo afrouxa-regra: x.\n" + "".join(
+            f"- #{n} · motivo: ordem do dono · pedido: v048{fim}" for n in ns)
+
+    def roda(self, corpo, base="main", extra=None, env=None):
+        arq = self.repo.dir.parent / f"{self.repo.dir.name}-main.json"
+        arq.write_text(json.dumps({"repo": REPO_GH, "pr": {"head": lado("homolog"), "base": lado(base), "body": corpo},
+                                   "pulls": self.pulls}), encoding="utf-8")
+        self.addCleanup(arq.unlink, missing_ok=True)
+        limpo = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_") and k not in ("PR_NUMBER", "BASE_REF")}
+        argv = ["--raiz", str(self.repo.dir), "--base", "base", "--head", "develop", *(extra if extra is not None else ("--mesclados", str(arq)))]
+        with mock.patch.dict(os.environ, {**limpo, **(env or {})}, clear=True), contextlib.redirect_stdout(io.StringIO()) as saida:
+            rc = catraca.main(argv)
+        return rc, saida.getvalue()
+
+    def test_lista_completa_passa_e_a_incompleta_barra(self):
+        self.mescla(10)
+        self.mescla(11, rotulos=("outro",))
+        self.mescla(12)
+        self.assertEqual(self.roda(self.corpo(10, 12))[0], 0)
+        self.assertEqual(self.roda(self.corpo(10, 12, fim="\r\n"))[0], 0)  # corpo editado no navegador
+        for corpo in (self.corpo(10), self.corpo(10) + "- #12 · motivo:  · pedido: v048\n",
+                      self.corpo(10) + "- #12 · preencha à mão o motivo e o pedido de origem\n", self.corpo(10) + "- #12 · motivo: x\n"):
+            with self.subTest(corpo=corpo):
+                rc, saida = self.roda(corpo)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("R-CONTRIB: lista da main: #12 tem o rótulo `afrouxa-regra` e falta na lista do corpo", saida)
+                self.assertNotIn("#10 tem", saida)
+
+    def test_mais_de_20_rotulados_todos_conferidos(self):
+        for n in range(100, 122):
+            self.mescla(n)
+        self.assertEqual(self.roda(self.corpo(*range(100, 122)))[0], 0)
+        rc, saida = self.roda(self.corpo(*range(101, 122)))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: #100 tem o rótulo", saida)  # o mais antigo, além dos 20 mais novos
+
+    def test_fora_da_versao_ou_da_develop_nao_entra(self):
+        self.mescla(20, merge_commit_sha="0" * 40)
+        self.mescla(21, base=lado("homolog"))
+        self.mescla(22, base=lado("develop", "f/r"))
+        self.mescla(23, merged_at=None)
+        self.mescla(24, rotulos=("afrouxa-regra-nao",))
+        self.assertEqual(self.roda(self.corpo())[0], 0)
+
+    def test_fora_da_main_ou_sem_fonte_nada_confere(self):
+        self.mescla(30)
+        self.assertEqual(self.roda(self.corpo(), base="homolog")[0], 0)
+        self.assertEqual(self.roda(self.corpo(), extra=(), env={"GITHUB_BASE_REF": "main"})[0], 0)  # sem token: local e testes
+
+    def test_leitura_que_falha_barra(self):
+        self.mescla(40)
+        self.mescla(41)
+        del self.pulls["40"]
+        rc, saida = self.roda(self.corpo(40, 41))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: incompleta (a API não devolveu o #40)", saida)
+        with mock.patch.object(catraca, "LIMITE_DA_LEVA", 1):
+            rc, saida = self.roda(self.corpo(41))
+        self.assertIn("lista da main: incompleta (limite): 2 PRs citados em base..head, acima de 1", saida)
+        self.assertEqual(rc, 1)
+        rc, saida = self.roda(self.corpo(41), extra=("--base", "nao-existe", "--mesclados", str(self.repo.dir.parent / f"{self.repo.dir.name}-main.json")))
+        self.assertIn("lista da main: incompleta (não li o git, o PR atual ou o repositório)", saida)
+        self.assertEqual(rc, 1)
+        with mock.patch.object(catraca.FonteJson, "pull", side_effect=KeyError("41")):
+            rc, saida = self.roda(self.corpo(41))
+        self.assertIn("lista da main: incompleta (KeyError)", saida)
+        self.assertEqual(rc, 1)
+
+    def test_api_sem_o_pr_atual_decide_pela_base_do_actions(self):
+        self.mescla(50)
+        fonte = catraca.FonteGithub("t", REPO_GH, "7")
+        with mock.patch.object(catraca, "fonte_do_github", return_value=fonte), mock.patch.object(catraca.FonteGithub, "pull", return_value=None):
+            rc, saida = self.roda(self.corpo(50), extra=(), env={"GITHUB_BASE_REF": "main"})
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("lista da main: incompleta (não li o git, o PR atual ou o repositório)", saida)
+            self.assertEqual(self.roda(self.corpo(50), extra=(), env={"GITHUB_BASE_REF": "develop"})[0], 0)
 
 
 class EsperaNaoEVermelho(Base):
