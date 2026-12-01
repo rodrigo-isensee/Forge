@@ -1112,6 +1112,9 @@ SUBCOMANDOS_DE_ATUALIZACAO = {"atualizar", "voltar-versao", "sugerir"}
 ENVOLVEDORES = {"env", "script", "nohup", "sudo", "command", "exec", "time", "timeout", "setsid", "stdbuf", "unbuffer", "xargs",
                 "nice", "ionice", "busybox", "expect", "socat"}
 SUGESTAO = "se deveria valer, registre como sugestão ao Forge"
+# GIT-OBJETOS-VAZIOS-APOS-REINICIO: a recusa de objeto do `.git` diz o reparo, que só o dono faz (o agente segue barrado).
+OBJETO_DO_GIT = ("objeto do .git: só os comandos do git o alteram; o objeto vazio (desligamento no meio de uma escrita) o "
+                 "dono conserta rodando `forge doutor` no terminal dele, fora do Claude, e respondendo s")
 PERGUNTAS = {
     "descartar": "Isso descarta as mudanças ainda não salvas e não dá para recuperá-las. Prefira 'forge desfazer'. Confirma?",
     "limpar": "Isso apaga os arquivos novos ainda não salvos, sem volta. Confirma?",
@@ -1909,7 +1912,7 @@ class Guarda:
                             f"crie uma branch {e['branch']}*")
                 continue
             if not e["quem"]:
-                return ("R-CONFORMIDADE", f"{e['motivo']}: {c}",
+                return ("R-CONFORMIDADE", OBJETO_DO_GIT if c == ".git/" and "/.git/objects/" in posix + "/" else f"{e['motivo']}: {c}",
                         f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao")
             return ("R-CONFORMIDADE", f"{e['motivo']}: {c} (papel: {self.papel})",
                     f"peça a {'/'.join(e['quem'])}")

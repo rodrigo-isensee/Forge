@@ -4,7 +4,7 @@ Uso: forge doutor [--rapido] [-v] [DIRETORIO]
   --rapido  só o que é local e instantâneo (sem `gh`, sem rede); nunca conserta nem pergunta (é o que o hook e o atalho usam)
   -v        diz também que está tudo em ordem (sem ele, tudo bem = silêncio)
 No modo completo também confere o relógio deste computador contra o `Date` do GitHub (só avisa; nunca acerta o relógio).
-Confere: Python mínimo (3.12), plugin instalado e versão, `.forge/versao` (na branch atrás da origin/develop, o cherry-pick do commit da versão), proteção do git, `gh` logado com os escopos repo e workflow (modo completo), identidade do git,
+Confere: Python mínimo (3.12), plugin instalado e versão, `.forge/versao` (na branch atrás da origin/develop, o cherry-pick do commit da versão), proteção do git, objeto vazio no `.git` (o conserto só no terminal do dono, fora do Claude, com um "s" próprio), `gh` logado com os escopos repo e workflow (modo completo), identidade do git,
 `.claude/settings.json` com o Jarvis, sandbox, sinais de login por token (R-CUSTO; só o nome, nunca o valor) e as branches develop e homolog. Fora de um projeto do Forge, não diz nada.
 Conserta sozinho só o que é seguro (idempotente, restaurável a partir do modelo do Forge, com cópia de segurança), num
 terminal e depois de um "s". O resto vira uma frase dizendo o que fazer. Nunca envia nada ao GitHub (só lê: o modo completo confere a proteção das branches), nem mescla; só apaga, com o seu "s" e fora do Claude,
@@ -27,11 +27,15 @@ JARVIS = "forge:jarvis"
 PYTHON_MINIMO = (3, 12)  # o menor Python que o CI prova (`ci.yml`, `release.yml`) e o README declara
 
 
+AVISO_DO_CACHE = "Não tem volta (o cache se refaz reinstalando ou atualizando); a versão em uso fica."
+
+
 class Problema:
     """Uma coisa fora do lugar: `texto` em linguagem simples e, se houver, `conserto` = (o que faz, função segura)."""
 
-    def __init__(self, texto, conserto=None, sem_volta=False):
+    def __init__(self, texto, conserto=None, sem_volta=False, aviso=AVISO_DO_CACHE):
         self.texto, self.conserto, self.sem_volta = texto, conserto, sem_volta  # sem_volta: pergunta própria, nunca no "s" geral
+        self.aviso = aviso  # o que a pergunta própria do sem_volta diz antes do [s/N]
 
 
 LIMITE_GIT = 15  # segundos por comando; o hook usa um valor menor
@@ -290,6 +294,65 @@ def conferir_cache():
     return [Problema(texto, ("apagar as versões antigas do cache", limpar), sem_volta=True)]
 
 
+OBJETO_SOLTO = re.compile(r"[0-9a-f]{38}|[0-9a-f]{62}")  # o resto do nome do objeto solto (SHA-1 ou SHA-256)
+
+
+def dentro_do_claude():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import forge_versoes
+    return forge_versoes.dentro_do_claude()
+
+
+def objetos_vazios(raiz):
+    """Os objetos soltos de 0 byte do `.git` comum (arquivo regular, sem link); o git que não responde: nenhum."""
+    codigo, saida = rodar(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], raiz)
+    if codigo != 0:
+        return []
+    vazios = []
+    try:
+        for pasta in os.scandir(Path(saida.splitlines()[0]) / "objects"):
+            if re.fullmatch(r"[0-9a-f]{2}", pasta.name) and pasta.is_dir(follow_symlinks=False):
+                vazios += [Path(o.path) for o in os.scandir(pasta.path)
+                           if OBJETO_SOLTO.fullmatch(o.name)
+                           and o.is_file(follow_symlinks=False)
+                           and o.stat(follow_symlinks=False).st_size == 0]
+    except (OSError, IndexError):
+        return vazios
+    return vazios
+
+
+def apagar_se_vazio(caminho):
+    """Apaga o `caminho` só se ele ainda é arquivo regular de 0 byte (relido na hora: o que ganhou conteúdo fica)."""
+    try:
+        info = os.lstat(caminho)
+        if stat.S_ISREG(info.st_mode) and info.st_size == 0:
+            os.unlink(caminho)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def conferir_objetos_vazios(raiz):
+    """GIT-OBJETOS-VAZIOS-APOS-REINICIO: objeto solto vazio no `.git` (desligamento ou reinício no meio de uma escrita). Dentro
+    do Claude (o hook e os agentes) só avisa; o conserto só existe fora dele, num terminal, com o "s" próprio do dono."""
+    vazios = objetos_vazios(raiz)
+    if not vazios:
+        return []
+    um = len(vazios) == 1
+    texto = (f"O .git tem {len(vazios)} {'objeto vazio' if um else 'objetos vazios'} (costuma vir de desligamento ou reinício "
+             "no meio de uma escrita), e o git falha ao ler o que depende dele.")
+    if dentro_do_claude():
+        return [Problema(texto + " Para consertar, rode `forge doutor` no seu terminal, fora do Claude, e responda s.")]
+
+    def apagar():
+        feitos = sum(map(apagar_se_vazio, vazios))
+        return (f"apaguei {feitos} de {len(vazios)} do .git; agora rode `git fetch origin` e `git fsck` (se o fsck ainda "
+                "acusar falta, clone de novo)")
+    return [Problema(texto, ("apagar os objetos vazios do .git", apagar), sem_volta=True,
+                     aviso="O objeto vazio não guarda nada; depois, `git fetch origin` traz de volta o que faltar.")]
+
+
 def conferir_identidade(config_git):
     faltam = [(chave, rotulo, comando) for chave, rotulo, comando in (
         ("user.name", "nome", 'git config --global user.name "Seu Nome"'),
@@ -472,7 +535,7 @@ def diagnosticar(raiz, rapido=True):
         config_git[chave.lower()] = valor
     problemas = conferir_python() + conferir_plugin(raiz) + conferir_versao(raiz) + conferir_sessao()
     if codigo is not None:  # sem a configuração do git, proteção e identidade não se conferem
-        problemas += conferir_protecao_do_git(raiz, config_git)
+        problemas += conferir_protecao_do_git(raiz, config_git) + conferir_objetos_vazios(raiz)
     if not rapido:
         problemas += conferir_gh(raiz)
         problemas += conferir_relogio()
@@ -529,7 +592,7 @@ def main():
             print(f"Consertei: {p.conserto[1]()}.")
         mexeu = True
     for p in sem_volta:  # cada um com a sua pergunta: apagar não tem volta
-        if sim(input(f"Posso {p.conserto[0]}? Não tem volta (o cache se refaz reinstalando ou atualizando); a versão em uso fica. [s/N] ")):
+        if sim(input(f"Posso {p.conserto[0]}? {p.aviso} [s/N] ")):
             print(f"Feito: {p.conserto[1]()}.")
             mexeu = True
     if not mexeu:
