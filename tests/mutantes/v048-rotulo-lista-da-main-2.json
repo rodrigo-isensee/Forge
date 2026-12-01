@@ -33,11 +33,13 @@
   "isentas": [
     {"arquivo": "tests/catraca.py", "trecho": "pr.get(\"body\") or \"\"",
      "motivo": "equivalente: sem o `or` o corpo nulo levanta TypeError no findall, que a conferência converte em falta (rc 1), o mesmo que a lista vazia com rotulado"},
-    {"arquivo": "tests/catraca.py", "trecho": "fonte.pr_atual() if fonte is not None else None",
+    {"arquivo": "tests/catraca.py", "trecho": "fonte is not None",
      "motivo": "equivalente: sem a guarda, None.pr_atual levanta AttributeError, capturado; pr fica None, a fonte não é FonteGithub e nada se confere, como com a guarda"},
-    {"arquivo": "tests/catraca.py", "trecho": "fonte = fonte_json(a) if a.mesclados else (None if a.eventos else fonte_do_github())",
-     "motivo": "a mesma escolha de fonte de mostrar_rotulados (copiada): --mesclados e --eventos são só de teste; o ramo da API é provado por test_api_sem_o_pr_atual_decide_pela_base_do_actions"},
-    {"arquivo": "tests/catraca.py", "trecho": "((pr.get(\"base\") or {}).get(\"ref\")",
+    {"arquivo": "tests/catraca.py", "trecho": "a.mesclados",
+     "motivo": "a mesma escolha de fonte de mostrar_rotulados (copiada): --mesclados é só de teste e todos os testes da ListaDaMain passam por ele"},
+    {"arquivo": "tests/catraca.py", "trecho": "a.eventos",
+     "motivo": "a mesma escolha de fonte de mostrar_rotulados (copiada): --eventos é só de teste e deixa a fonte em None, o mesmo que sem token"},
+    {"arquivo": "tests/catraca.py", "trecho": "pr.get(\"base\") or {}",
      "motivo": "o PR da API sempre traz base; o {} só evita AttributeError num PR sem base, que cai em None e não confere, sem teste que o distinga"}
   ]
 }
