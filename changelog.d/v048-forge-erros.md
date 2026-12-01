@@ -1,0 +1,2 @@
+### Adicionado
+- Módulo `bin/forge_erros.py` (P1 do aprendizado com os erros pela ferramenta, E14.856): lê as linhas de erro do `## Histórico` dos pedidos com a chave estável, a janela da retro de erros de cada versão, o que falta na retro para a promoção (regra 1), os erros repetidos desde o último conserto e a linha do PR da main contra a versão anterior (regra 4). Só leitura, sem rede; os chamadores vêm nos PRs seguintes.
