@@ -2,7 +2,7 @@
 """Forge: abre o PR da branch atual em rascunho, só depois das conferências locais (O2-ABRIR-PR-UNICO, PR1 a PR3).
 
 Uso: forge-abrir-pr <pedido> (--corpo ARQUIVO | [--secoes ARQUIVO] [--secao TÍTULO=TEXTO]...) --titulo T [--etapa E]
-     [--base develop] [--brief ARQUIVO]
+     [--base develop] [--brief ARQUIVO] [--cartao ID]...
 Sem --corpo, o corpo sai de `.github/pull_request_template.md` sem os comentários: cada `## Título` recebe o texto dado
 (as seções `## ` do arquivo de --secoes; o --secao, repetível, vale por cima); `O que muda` ganha o pedido, a etapa e
 os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto de origem`, `Situação observada` ou
@@ -19,7 +19,10 @@ do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief:
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
 `docs/security` e `docs/devops` nem os derivados de `GERADORES` (`scripts/gerar-derivados.py`). O brief sem selo do pedido
 (`selo_do_brief` do `forge-check`: fora de `docs/briefs/` ou mudado depois do selo) é falta. O diff sai com `--no-renames`
-(a renomeação lista a origem e o destino). Reversão: apagar este arquivo.
+(a renomeação lista a origem e o destino). Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
+a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
+no fim, se o corpo ainda não a tem. ID fora de [A-Za-z0-9._-] (até 80, a forma do `forge-fechar`) é erro de uso (2), sem gh.
+Reversão: apagar este arquivo.
 """
 import argparse
 import contextlib
@@ -37,6 +40,7 @@ PEDIDO = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 MODELO = ".github/pull_request_template.md"
 EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
 CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
+CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `cartoes_do_corpo` do forge-fechar aceita
 
 
 def carregar(nome, caminho):
@@ -96,9 +100,21 @@ def ler_secoes(a):
     return {t: x for t, x in dadas.items() if x}  # seção vazia conta como não dada
 
 
+def linhas_de_cartao(cartoes, corpo=""):
+    """As linhas `Cartão: <ID>` de cada --cartao, sem repetir e sem as que o corpo já traz."""
+    tem = {ln.strip() for ln in corpo.splitlines()}
+    return [f"Cartão: {c}" for c in dict.fromkeys(cartoes) if f"Cartão: {c}" not in tem]
+
+
+def com_cartoes(corpo, cartoes):
+    novas = linhas_de_cartao(cartoes, corpo)
+    return corpo.rstrip("\n") + "\n\n" + "\n".join(novas) + "\n" if novas else corpo
+
+
 def montar_corpo(modelo, a, nomes, dadas):
     etapa = f" · etapa {a.etapa}" if a.etapa else ""
-    auto = {"O que muda": f"Pedido: {a.pedido}{etapa}\n\n" + "\n".join(f"- `{n}`" for n in nomes.splitlines())}
+    cabeca = "\n".join([f"Pedido: {a.pedido}{etapa}"] + linhas_de_cartao(a.cartao))
+    auto = {"O que muda": f"{cabeca}\n\n" + "\n".join(f"- `{n}`" for n in nomes.splitlines())}
     blocos = []
     for titulo, texto in partes(re.sub(r"<!--.*?-->", "", modelo, flags=re.S)):
         if titulo in dadas or titulo in auto:
@@ -119,6 +135,7 @@ def argumentos(argv):
     ap.add_argument("--titulo", required=True)
     ap.add_argument("--base", default="develop")
     ap.add_argument("--brief", help="brief selado: o diff tem de caber na linha `arquivos:` dele")
+    ap.add_argument("--cartao", action="append", default=[], help="ID do cartão do quadro: linha `Cartão: ID` no corpo (repetível)")
     a = ap.parse_args(argv)
     if a.corpo == "-":
         ap.error("--corpo - não vale: o corpo conferido sai de um arquivo")
@@ -126,6 +143,9 @@ def argumentos(argv):
         ap.error("--corpo não se junta a --secoes nem a --secao: o corpo pronto não passa pelo modelo")
     if not PEDIDO.fullmatch(a.pedido):
         ap.error(f"pedido inválido: {a.pedido!r}")
+    ruins = [c for c in a.cartao if not CARTAO.fullmatch(c)]
+    if ruins:
+        ap.error(f"cartão fora da forma [A-Za-z0-9._-]: {ruins!r}")
     return a
 
 
@@ -168,6 +188,8 @@ def main(argv=None):
             print(f"forge-abrir-pr: não li o modelo {MODELO}: {type(erro).__name__}", file=sys.stderr)
             return 2
         corpo = montar_corpo(modelo, a, nomes, dadas)
+    else:
+        corpo = com_cartoes(corpo, a.cartao)
     os.environ.pop("GITHUB_TOKEN", None)
     catraca = carregar("catraca", AQUI.parent / "tests" / "catraca.py")
     faltas += conferir_mutantes(raiz, mb)
