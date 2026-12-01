@@ -3,18 +3,18 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-recibo-contador-hook
-commit: 01d4ac16452269134b8af312a8882e7595a9e5bd
-parecer: aprovado
-escopo: completo
+commit: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-11-30
+data: 2026-12-01
 ---
 # QA: v048 recibo-contador-hook (PR 1082, E14.892)
 
-- ci: 01d4ac16452269134b8af312a8882e7595a9e5bd verde
+- ci: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -31,3 +31,14 @@ data: 2026-11-30
 - Mutantes (3 specs, 24 mutantes, `--processos 4`): M1 a M24 todos `morreu`, nenhum sobrevivente, nenhum sem veredito. `--cobertura --base 7cc653a3b1b7`: toda condição mudada tem mutante declarado.
 - Ponto levantado pelo autor (silêncio provado pelo erros.log fica frouxo sob mutação): não se confirma. `assertCala` exige saída 0, stdout e stderr vazios e ausência do erros.log; o harness das fixtures em `tests/test_hooks.py` (ramo `elif` do erros.log) falha com qualquer erro interno não declarado. Um mutante que quebre o hook num caminho de silêncio cai nos dois.
 - CI: `gh pr checks 1082` verde no head, fora `bateria (espera parecer)`, que aguarda este parecer.
+
+## Revalidação delta (volta 1, 01d4ac16..8371f3b7)
+Domínio: `hooks/recibo.py`, `tests/test_hook_recibo.py`, 2 fixtures novas e 2 ajustadas, spec `tests/mutantes/v048-recibo-contador-hook-4.json` (M25 a M32), `docs/hooks-fixtures.md`, changelog.
+- Critérios novos: turno do Stop (A1 do review, sondas S1/S2) e fonte da linha só do Bash que chama `forge-contador --quadro` (A1 da segurança); cobertos por `test_s1_*`, `test_s2_*`, `test_turno_aberto_pelo_aviso_e_medido`, `test_contador_de_outro_turno_da_rodada_vale`, `test_registro_meta_*`, `test_resultado_do_agente_*`, `test_quadro_lido_de_outra_ferramenta_*`, `test_bash_sem_o_contador_*` e as fixtures `turno-*`: passaram.
+- Vermelho: `bin/forge-testes --vermelho 01d4ac16 --modulos test_hook_recibo`, saída 0, `contagem: não prova (passa na base)=30; prova (asserção)=5` (provam `test_s1_*`, `test_s2_*`, `test_turno_aberto_pelo_aviso_e_medido` e `test_quadro_lido_de_outra_ferramenta_*`; nenhum cai no HEAD).
+- Local: `python3 -m unittest tests.test_hook_recibo`, 35 testes OK.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-recibo-contador-hook-4.json --processos 4 --base 01d4ac16` deu `base=01d4ac16452269134b8af312a8882e7595a9e5bd mb=01d4ac16452269134b8af312a8882e7595a9e5bd rev=8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173`; M25 a M32 todos `morreu`.
+- Cobertura: `bin/forge-mutante --cobertura --base 01d4ac16` lista `sem mutante · hooks/recibo.py:91 · r.get('type') == 'assistant'`. Sonda minha (`for r in turno if True`, classe `HookRecibo` inteira): `sobreviveu`; a troca de `turno` por `registros` morre (M28).
+
+## Achados
+- A1 (bloqueante) hooks/recibo.py:91 · linha de guarda mudada sem mutante (`for r in turno if r.get("type") == "assistant"`): trocar o filtro por `True` sobrevive aos 35 testes. Falta teste com registro `user` meta com texto em inglês no turno (deve calar) e o mutante M33 dele na spec -4.
