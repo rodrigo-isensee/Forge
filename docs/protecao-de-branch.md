@@ -79,6 +79,13 @@ Sem bypass, a `develop` vermelha não se conserta empurrando nem mesclando por f
 4. No Forge, o `bin/forge-fechar` passa a conferir o conserto (BP2 I1 e I4); até lá o `tech-lead` confere à mão. O dono espera a bateria como em qualquer PR: o custo é o tempo de uma rodada.
 5. Se a `develop` ficar vermelha por mais de 4 h, em dois episódios, sem saída por esse caminho, o dono decide de novo sobre o bypass (`R-DECISAO`); antes disso o time não propõe atalho.
 
+## Develop: apagar e reescrever o histórico já são proibidos (v048 E14.792)
+Estado lido só por GET em 30/11 (`rulesets` e `rules/branches/develop`): nada a aplicar.
+- `rules/branches/develop` lista `required_status_checks` do ruleset 26701749 (`checks-obrigatorios-develop-main`, alvos `develop` e `main`, `bypass_actors` vazio) e `deletion` e `non_fast_forward` do ruleset 28232670 (`develop-sem-envio-forcado-nem-apagar`, ativo desde 27/11, `bypass_actors` vazio).
+- O 25432260 (`merge-commit-homolog-main`, ativo) cobre `homolog` e `main`; o 27992073 (`tags-v-imutaveis`) é de tags; o 24947028 (`mainRuleset`) está `disabled`.
+- Só o 26701749 e o 28232670 tocam a `develop`. Não há PUT a fazer; mexer no 26701749 atingiria também a `main` (alvo duplo).
+- Desligar o 28232670 reabre apagar e reescrever a `develop`: decisão do dono (`R-CONFORMIDADE`). Com ele ativo, force push é recusado também para o dono; erro no histórico se conserta por PR de reversão.
+
 ## Limites
 - Repositório privado no plano gratuito: veja "Antes de começar".
 - Sem "branch atualizada com a base" (passo 8), o servidor não barra o PR testado sobre uma `develop` velha. Quem barra é a fila da `R-FLUXO` (decisão D1 do dono para a BP2, 20/11: sem mudar endereço nem ruleset). Até a I4 entrar no `bin/forge-fechar`, ela é à mão, pelo `tech-lead` (`skills/trabalho-em-paralelo/ritmo-e-corte.md`): hoje o passo 6a só para no conflito e não retesta sobre a base que andou; merge sem essa conferência não passa pela fila, e a quebra sem conflito só aparece no CI de `push` da `develop`. Reabre quando o Forge for para uma organização: lá, a fila nativa do GitHub (BP9).

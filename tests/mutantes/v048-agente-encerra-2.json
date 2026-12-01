@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-agente-encerra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: pedido acima do limite não se lê",
+      "arquivo": "hooks/agentes.py",
+      "de": "if len(dados) <= LIMITE_DO_PEDIDO else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_pedido_fora_do_limite_ou_nao_regular_nao_le"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sumido ou mudado depois da reserva não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if dados is None or hashlib.sha256(dados).hexdigest() != b[\"sha256\"]:\n",
+      "para": "            if dados is None:\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_brief_mudado_depois_da_reserva_nao_encerra"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sem Pedido, Branch ou Base não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if not (nome and branch and base and base_sha) or etapa in ETAPAS_DE_PARECER:\n",
+      "para": "            if etapa in ETAPAS_DE_PARECER:\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sem conferida não esconde o seguinte do registro",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if shas:\n                return shas, branch, base, base_sha.group(1), copia_do_brief(hook, texto)\n",
+      "para": "            if True:\n                return shas, branch, base, base_sha.group(1), copia_do_brief(hook, texto)\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_segundo_brief_do_registro_com_a_conferida_encerra"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: branch inexistente não roda o rev-list",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not head:\n        return set()\n    fora = ",
+      "para": "    if False:\n        return set()\n    fora = ",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só o agente de escrita iniciado (id, fora da retomada) encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if not registro.get(\"id\") or registro.get(\"tipo\") == RETOMADA or not escritas_do_registro(registro):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_registro_sem_id_ou_sem_escrita_fica"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: sem candidata, nem forge-check nem git; a conferida fora da branch não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if achado:\n                shas, branch, base, base_sha, copia = achado\n",
+      "para": "            if True:\n                shas, branch, base, base_sha, copia = achado\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_conferida_o_agente_segue_ativo"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: a conferida que não é commit só da branch não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "                if sha:\n                    encerrados.append((registro, sha))\n",
+      "para": "                if True:\n                    encerrados.append((registro, sha))\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_de_commit_da_base_nao_encerra"
+      ]
+    }
+  ]
+}

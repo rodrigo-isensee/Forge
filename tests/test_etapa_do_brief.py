@@ -985,6 +985,7 @@ class PqDoExecutor(eb.Repo):
         arq.write_text(arq.read_text(encoding="utf-8").replace("Branch: melhoria/x ", "Branch: melhoria/x;rm ", 1), encoding="utf-8")
         eb.selar(self.repo / "docs" / "pedidos" / "exemplo.md", arq)  # selado com o conteúdo novo (BRIEF-VOLTA-CONTA-SEM-SELO)
         self.pareceres(self.c1, p="reprovado", corpo="## Achados\n- A1 (bloqueante) src/app.py:1 · o valor está errado\n")
+        eb.conferida(self.repo / "docs" / "pedidos" / "exemplo.md", eb.git("rev-parse", "HEAD", cwd=self.repo))  # E14.875: conferida da branch (o pedido mora no repo: a do head)
         _, saida, erro = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:dev-exemplo",
                                     "--volta", "docs/briefs/exemplo-dev-exemplo-1.md", "--ref", "melhoria/x", "--branch", "melhoria/x;rm")
         self.sem_pq("branch fora da forma (melhoria/x;rm)", saida, erro)
@@ -1000,6 +1001,7 @@ class PqDoExecutor(eb.Repo):
     def test_volta_traz_o_pq_da_entrega(self):
         eb.Volta.anterior(self)
         self.pareceres(self.c1, p="reprovado", corpo="## Achados\n- A1 (bloqueante) src/app.py:1 · o valor está errado\n")
+        eb.conferida(self.repo / "docs" / "pedidos" / "exemplo.md", eb.git("rev-parse", "HEAD", cwd=self.repo))  # E14.875: conferida da branch (o pedido mora no repo: a do head)
         rc, saida, erro = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:dev-exemplo",
                                      "--volta", "docs/briefs/exemplo-dev-exemplo-1.md", "--ref", "melhoria/x")
         self.assertEqual(rc, 0, saida + erro)

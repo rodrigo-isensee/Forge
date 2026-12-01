@@ -283,6 +283,7 @@ class PedidoForaDoClone(Repositorio):
 class VoltaComABaseDoDono(Repositorio):
     """`brief gerar --volta` propõe o `--desde` da linha mais recente do pedido, a do dono também, lida com `--raiz-pedidos`."""
     FIXTURES = Path(__file__).resolve().parent / "fixtures" / "brief"
+    CONFERIDA = "- 2026-10-23 15:50: entrega conferida {}\n"  # E14.875: a volta parte de uma entrega conferida da branch
 
     def setUp(self):
         super().setUp()
@@ -297,7 +298,8 @@ class VoltaComABaseDoDono(Repositorio):
                        "## Achados\n- A1 (bloqueante) src/app.txt:3 · perde o erro de domínio\n"}, "parecer")
         pedido = (self.FIXTURES / "pedido.md").read_text(encoding="utf-8")
         self.pedido = self.fora / "docs" / "pedidos" / "pedido-sintetico.md"
-        self.pedido.write_text(pedido + f"\n## Histórico\n- 2026-10-23 15:56: base do delta fixada pelo dono {self.c1}\n", encoding="utf-8")
+        self.pedido.write_text(pedido + "\n## Histórico\n" + self.CONFERIDA.format(self.c1)
+                               + f"- 2026-10-23 15:56: base do delta fixada pelo dono {self.c1}\n", encoding="utf-8")
         anterior = self.fora / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-1.md"
         anterior.write_bytes((self.FIXTURES / "volta-anterior.md").read_bytes())  # G1.1: o anterior traz a `Branch:`
 
@@ -318,22 +320,23 @@ class VoltaComABaseDoDono(Repositorio):
         self.assertEqual(rc, 0, saida)
         self.assertIn("base: fixada pelo dono (linha do Histórico)", saida)
 
-    def historico(self, sha):
+    def historico(self, sha, conferida=True):
         texto = self.pedido.read_text(encoding="utf-8").split("\n## Histórico\n")[0]
-        self.pedido.write_text(texto + f"\n## Histórico\n- 2026-10-23 15:56: base do delta fixada pelo dono {sha}\n", encoding="utf-8")
+        self.pedido.write_text(texto + "\n## Histórico\n" + (self.CONFERIDA.format(self.c1) if conferida else "")
+                               + f"- 2026-10-23 15:56: base do delta fixada pelo dono {sha}\n", encoding="utf-8")
 
     def entrega_fora(self, desde):
         return self.check("entrega", "pedido-sintetico", "--raiz-pedidos", self.fora, "--branch", "melhoria/x", "--base",
                           "develop", "--base-sha", self.base, "--etapa", "codigo", "--desde", desde)[0]
 
-    def test_base_que_o_entrega_recusa_volta_ao_base_sha_no_gerar(self):  # P-N6 com o E12: a base que não vale não é proposta
+    def test_base_que_o_entrega_recusa_volta_a_conferida_no_gerar(self):  # P-N6 com o E12: a base que não vale não é proposta
         ref = self.head("melhoria/x")
         self.historico(ref)  # a base do dono igual à ref zeraria o delta
         rc, saida = self.gerar("--raiz-pedidos", self.fora)
         self.assertEqual(rc, 0, saida)
-        self.assertIn(f"--etapa codigo --desde {self.base}` · espera: rc=0", saida)  # sem base da própria branch, o Base-sha
+        self.assertIn(f"--etapa codigo --desde {self.c1}` · espera: rc=0", saida)  # a conferida da própria branch (E14.875)
         self.assertEqual(self.entrega_fora(ref), 1)  # a mesma regra do entrega
-        self.assertEqual(self.entrega_fora(self.base), 0)
+        self.assertEqual(self.entrega_fora(self.c1), 0)
 
     def test_base_que_o_entrega_recusa_para_o_gerar_sem_brief(self):  # P-N6: a recusa sai na hora, com o motivo
         self.commitar({"docs/pedidos/x.md": "x\n"}, "a entrega mexe em docs/pedidos/ depois da base do dono")
@@ -343,12 +346,13 @@ class VoltaComABaseDoDono(Repositorio):
         self.assertIn("nada gerado (P-N6)", saida)
         self.assertNotIn("## Entregar", saida)
 
-    def test_base_do_dono_no_base_sha_passa_como_no_entrega(self):  # P-N6: o Base-sha vale pelo `desde_e_a_base`
-        self.historico(self.base)
+    def test_base_do_dono_no_base_sha_sem_conferida_nao_gera_volta(self):  # E14.875: a base do dono não é entrega conferida
+        self.historico(self.base, conferida=False)
         rc, saida = self.gerar("--raiz-pedidos", self.fora)
-        self.assertEqual(rc, 0, saida)
-        self.assertIn(f"--etapa codigo --desde {self.base}` · espera: rc=0", saida)
-        self.assertEqual(self.entrega_fora(self.base), 0)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch", saida)
+        self.assertNotIn("## Entregar", saida)
+        self.assertEqual(self.entrega_fora(self.base), 0)  # o entrega segue aceitando o Base-sha (P-N6)
 
     def test_base_gravada_na_propria_entrega_recusa_como_no_entrega(self):  # P-N6: a guarda `pedido_na_entrega` (A1)
         self.commitar({"docs/pedidos/outro.md": "x\n"}, "mexe em docs/pedidos/ depois da base do dono")

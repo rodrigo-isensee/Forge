@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-status-agentes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "vivo sem branches: `sem branch`",
+      "arquivo": "bin/forge-status",
+      "de": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"sem branch\"",
+      "para": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"\"",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "reserva sem id: `reserva`, nunca None",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('id') or 'reserva'}",
+      "para": "{a.get('id')}",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "sem tipo: `?`",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('tipo') or '?'}",
+      "para": "{a.get('tipo')}",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem descrição: vazio, nunca None",
+      "arquivo": "bin/forge-status",
+      "de": "{a.get('descricao') or ''}",
+      "para": "{a.get('descricao')}",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a lápide (sem `escrita`) mostra as `branches`",
+      "arquivo": "bin/forge-status",
+      "de": "agentes.textos(a.get(\"escrita\") or a.get(\"branches\"))",
+      "para": "agentes.textos(a.get(\"escrita\"))",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_vivos_e_parados_do_registro"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "vivo com `desde` não finito (inf, nan, inteiro enorme) é registro ilegível, como no hook",
+      "arquivo": "bin/forge-status",
+      "de": "        if not all(agentes.caiu_em_finito(a[\"desde\"]) for a in vivos):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_vivo_com_desde_nao_finito_ou_id_lista_vira_linha_e_sai_com_zero"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "as linhas se montam dentro do try: id lista (TypeError) vira registro ilegível",
+      "arquivo": "bin/forge-status",
+      "de": "        ids_vivos = {a.get(\"id\") for a in vivos}",
+      "para": "        ids_vivos = {str(a.get(\"id\")) for a in vivos}",
+      "testes": [
+        "tests.test_forge_status.StatusAgentes.test_vivo_com_desde_nao_finito_ou_id_lista_vira_linha_e_sai_com_zero"
+      ]
+    }
+  ]
+}

@@ -3752,7 +3752,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
-        linhas += provas_da_entrega(head, etapa, arquivos, provas)
+        linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha))
     if briefs:
         linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho) + sondas_no_corpus(raiz, head, briefs) + linhas
     saida += [(f"intervalo: {de}..{head}", False)] + linhas
@@ -3766,16 +3766,40 @@ TETO_DA_PROVA = 8 * 1024 * 1024
 # o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
+# E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
+# Texto, compilado só no uso: os hooks carregam este módulo, e o `re.compile` aqui pesa no teto do corpus (CORPUS-CUSTO-CONTADOR)
+LINHA_DO_MUTANTE = r"(?m)^forge-mutante: pedido=(\S+) rev=(\S+)(.*)$"
+HASH_DA_SPEC = r"\bspec=([0-9a-f]{64})\b"  # E14.773: o sha256 de cada spec rodada, na linha do forge-mutante
+RODADA_PARCIAL = r"(?m)^só os ids: "  # E14.773: o `--ids` roda só parte da spec
+TESTES_RODADOS = r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b"
+SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
+PASTA_DAS_SPECS = "tests/mutantes/"
 
 
-def provas_da_entrega(head, etapa, arquivos, logs):
+def specs_da_branch(raiz, head, base_sha):
+    """E14.728: {sha256 do blob no head: (pedido, caminho)} de cada spec de mutante (`tests/mutantes/*.json`) mudada na branch; a apagada
+    ou ilegível fica fora. E14.773: a branch inteira (`base_sha...head`), nunca o delta do `--desde`: na volta a spec não some."""
+    specs = {}
+    for nome in arquivos_da_entrega(raiz, head, base_sha) or ():  # o git que falha aqui já reprovou o diff da entrega (`falhas`)
+        if nome.startswith(PASTA_DAS_SPECS) and nome.endswith(".json"):
+            bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1]
+            try:  # a spec apagada no head sai vazia do git, e o vazio não é JSON
+                dados = json.loads(bruto)
+            except ValueError:
+                dados = {}
+            if isinstance(dados, dict) and isinstance(dados.get("pedido"), str):
+                specs[hashlib.sha256(bruto).hexdigest()] = (dados["pedido"], nome)
+    return specs
+
+
+def provas_da_entrega(head, etapa, arquivos, logs, specs):
     """META85-ENTREGA-COM-MUTANTES: na etapa codigo com código no escopo (`e_codigo`, a regra do T1), a mutação e o pronto da stack
     (`stacks/<nome>/pronto.md`) provados por log do autor; sem prova válida, `pendente:` que reprova antes do parecer. Lista de (linha, reprova)."""
     if etapa != "codigo" or not any(e_codigo(n) for n in arquivos):
         return []
     linhas = []
     for (opcao, nome), log in zip(PROVAS_DA_ENTREGA, logs):
-        motivo = motivo_da_prova(log, head)
+        motivo = motivo_da_prova(log, head, opcao, specs)
         if motivo:
             linhas.append((f"pendente: entrega de código sem a prova de {nome} (--{opcao} <log>: {motivo}); rode o comando de {nome} da "
                            "stack (stacks/<nome>/pronto.md) com o log `head=<sha40>` na 1.ª linha e `rc=0` na última", True))
@@ -3784,8 +3808,9 @@ def provas_da_entrega(head, etapa, arquivos, logs):
     return linhas
 
 
-def motivo_da_prova(log, head):
-    """None se o log tem `head=<head>` na 1.ª linha não vazia e `rc=0` na última; senão o motivo (o forge-check só lê, nunca roda)."""
+def motivo_da_prova(log, head, opcao, specs):
+    """None se o log tem `head=<head>` na 1.ª linha não vazia, `rc=0` na última e o conteúdo da `opcao` (E14.728: a mutação do pedido e
+    do head certos, o pronto com testes rodados); senão o motivo (o forge-check só lê, nunca roda)."""
     if not log:
         return "sem log"
     try:
@@ -3800,6 +3825,36 @@ def motivo_da_prova(log, head):
         return "a 1.ª linha não é o head entregue (head=<sha40>)"
     if linhas[-1] != "rc=0":
         return "a última linha não é rc=0"
+    return motivo_da_mutacao(linhas, head, specs) if opcao == "mutantes" else motivo_do_pronto(linhas)
+
+
+def motivo_da_mutacao(linhas, head, specs):
+    """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec da branch; com spec na
+    branch, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido).
+    E14.773: cada spec da branch rodada inteira no head (o `spec=<sha256>` do blob dela numa linha; sem `só os ids:`)."""
+    texto = "\n".join(linhas)
+    achadas, pedidos = re.findall(LINHA_DO_MUTANTE, texto), {pedido for pedido, _ in specs.values()}
+    if specs and not achadas:
+        return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
+    if re.search(RODADA_PARCIAL, texto):
+        return "rodada parcial (`só os ids:`): a prova é a spec inteira"
+    for pedido, rev, _ in achadas:
+        if rev != head[:12]:
+            return f"a linha do forge-mutante é de outro head (rev={caminho_impresso(rev)[:40]})"
+        if pedido not in pedidos:
+            return f"a linha do forge-mutante é de outro pedido (pedido={caminho_impresso(pedido)[:80]}, fora das specs do diff)"
+    rodadas = set(re.findall(HASH_DA_SPEC, " ".join(resto for _, _, resto in achadas)))
+    if faltam := sorted(nome for sha, (_, nome) in specs.items() if sha not in rodadas):
+        return f"sem a rodada da spec no head (spec=<sha256> de {caminho_impresso(', '.join(faltam))[:120]})"
+    return None
+
+
+def motivo_do_pronto(linhas):
+    """E14.728: o pronto rodou testes (`Ran <n> tests` ou `<n> passed`) e nenhuma linha diz que a suíte não rodou."""
+    if any(re.search(SUITE_NAO_RODOU, linha) for linha in linhas):
+        return "a suíte não rodou (o log diz que não roda)"
+    if not any(re.search(TESTES_RODADOS, linha) for linha in linhas):
+        return "nenhum teste rodado no log (`Ran <n> tests` ou `<n> passed`)"
     return None
 
 
@@ -4775,6 +4830,11 @@ def acrescentar(linhas, novas):
     return corpo + [n + "\n" for n in novas] + ["\n"]
 
 
+def conferida_da_branch(raiz, pedido_txt, ref, base_sha, base_ref):
+    """E14.875: alguma `entrega conferida <sha40>` do `## Histórico` é da branch: ancestral da `ref` e fora da base (`ja_na_base`)."""
+    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))
+
+
 def recusa_do_desde(raiz, pedido_txt, ref, base_sha, base):
     """P-N6: o motivo de o `gerar --volta` não propor como `--desde` a última base do `## Histórico` (`conferida` ou a do dono),
     pela regra única do `entrega` (`veredito_do_desde`), para a recusa não virar pergunta ao dono; None se ela vale."""
@@ -4982,6 +5042,10 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         sha_base = sha_anterior  # P5: o Base-sha do brief anterior vale enquanto for ancestral da entrega
     else:
         sha_base = base_sha_real(raiz, a.base, branch) or sha_anterior or PREENCHER
+    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+        return None, 1, [f"brief gerar --volta: recusado: nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch "
+                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha); a volta copia o escopo como já "
+                         "conferido; Corrigir: confira a entrega antes (`forge-check entrega --pedido`) e gere de novo; nada gerado"]
     if recusa := recusa_do_desde(raiz, pedido_txt, ref, sha_base, a.base):
         return None, 1, [recusa]
     saida.append(f"Branch: {branch}   Base: {a.base}   Base-sha: {sha_base}\n")
@@ -5980,7 +6044,8 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     `contexto`, a paráfrase, fica fora delas. Nenhuma linha existente muda. (linhas, rc). 0.45.7 (`forge_dono`): a pergunta com
     recomendação de corte leva a origem (E6); a decisão leva `--confere` (E8) e, em códigos, a marca `revertida=` e a `origem=` (E7).
     AE4.1: a ordem leva `--cartao <ID|E<n>>` (`recusa_do_apontador`) e grava `· cartão: <ID>` no fim da linha. D5 (v0480): a
-    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto."""
+    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto. E14.990
+    (v048): a pergunta passa por `busca_antes_de_perguntar`: a decisão vigente com a mesma ref e o mesmo tipo recusa; o parecido avisa."""
     dono = modulo_do_dono()
     for nome, valor in (("--literal", literal), ("--contexto", contexto)):
         motivo = recusa_do_campo(valor, nome) or (dono and tipo != "historico" and dono.recusa_da_forja(valor))
@@ -6012,6 +6077,9 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
         recusa = dono.recusa_da_pergunta(tipo_pergunta, literal)
     if tipo == "pergunta" and not recusa and (motivos := dono.recusa_de_corte(dono.opcoes_da_pergunta(literal))):
         recusa = "; ".join(motivos) + " (E6)"
+    busca = []  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990): a decisão vigente com a mesma ref e o mesmo tipo recusa
+    if tipo == "pergunta" and not recusa:
+        recusa, busca = dono.busca_antes_de_perguntar(raiz, arq, texto, f"{contexto} {literal}", tipo_pergunta)
     if tipo == "ordem":
         recusa = recusa_do_apontador(raiz_do_pedido(raiz, arq), id_do_pedido(arq.name), texto, cartao)
     if recusa:
@@ -6048,7 +6116,7 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
-    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
+    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *busca, *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
 
 
 def avisos_da_retomada(raiz, retomada, pedido_id, pedido_txt):
@@ -11151,8 +11219,18 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # os `CHECKS_FORA_DA_LINHA_DO_CI` não contam, como no parecer. Sem PR no head, sem check, pendente, vermelho ou sem rede: não cumpre.
 # A1 da segurança do #923 (v0481 E28.6): com o agregador `bateria` fora, os jobs que só ele junta (needs do job `agregador` do
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
+# Literal e não gerador: a forge-check é importada por hook, e cada volta de laço no import entra no custo do corpus (CORPUS-CUSTO-CONTADOR).
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
-                     *(f"CI/suíte (python 3.12, parte {n}/5)" for n in range(1, 6)))
+                     "CI/suíte (python 3.12, parte 1/10)", "CI/suíte (python 3.12, parte 2/10)",
+                     "CI/suíte (python 3.12, parte 3/10)", "CI/suíte (python 3.12, parte 4/10)",
+                     "CI/suíte (python 3.12, parte 5/10)", "CI/suíte (python 3.12, parte 6/10)",
+                     "CI/suíte (python 3.12, parte 7/10)", "CI/suíte (python 3.12, parte 8/10)",
+                     "CI/suíte (python 3.12, parte 9/10)", "CI/suíte (python 3.12, parte 10/10)")
+# E14.827 (v048, PR 1070): o status de commit `bateria (espera parecer)` (.github/workflows/espera.yml) fica pendente por desenho até
+# o parecer, que só vem depois da entrega conferida; na entrega não conta, como os `CHECKS_FORA_DA_LINHA_DO_CI`. O merge segue
+# exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
+# depois das revisões.
+FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)", "catraca (espera rótulo)")
 
 
 def prova_do_ci(raiz, branch, head):
@@ -11174,7 +11252,7 @@ def prova_do_ci(raiz, branch, head):
     if modulo_do_bin("forge_pronto").TITULO_DO_BRIEF.search(titulo):
         return [(f"pendente: o título do PR #{numero} é a linha da etapa do brief ({sem_controle(titulo.strip())[:80]}); use o título "
                  "do Entregar, em Conventional Commits (PR-TITULO-DO-BRIEF)", True)]
-    lidos, ruins = checks_ruins(raiz, pr, fora=CHECKS_FORA_DA_LINHA_DO_CI, mais=JOBS_DO_AGREGADOR)
+    lidos, ruins = checks_ruins(raiz, pr, fora=FORA_DA_ENTREGA, mais=JOBS_DO_AGREGADOR)
     if lidos is None or (no_pr()[0] or {}).get("headRefOid") != head:
         return [(f"pendente: checks do PR #{numero} no head {head[:12]} não lidos (gh pr checks ou head mudado); CI do GitHub não "
                  "verificável (G3-ENTREGA-PELO-CI)", True)]
@@ -11918,8 +11996,8 @@ def main():
     en.add_argument("--etapa", required=True, choices=ETAPAS_DE_CODIGO + ETAPAS_DE_BRANCH_INTEIRA + (ATO_GITHUB,),
                     help="etapa conferida; `--desde` vale em todas as etapas (C1)")
     en.add_argument("--brief", action="append", default=[], help="entregas paralelas conferidas juntas: um brief (em docs/briefs/) por entrega, de mesma Branch, Base, Base-sha e pedido; repita a opção; sem ela, a saída é a de sempre")
-    en.add_argument("--mutantes", help="forma antiga, etapa codigo com código: o log da mutação da stack (`head=<sha40>` na 1.ª linha, `rc=0` na última; META85)")
-    en.add_argument("--pronto", help="forma antiga, etapa codigo com código: o log do comando de pronto, na mesma forma do --mutantes (META85)")
+    en.add_argument("--mutantes", help="forma antiga, etapa codigo com código: o log da mutação da stack (`head=<sha40>` na 1.ª linha, `rc=0` na última; META85); com spec em tests/mutantes/ no diff, a linha `forge-mutante: pedido= rev=` dela e do head (E14.728)")
+    en.add_argument("--pronto", help="forma antiga, etapa codigo com código: o log do comando de pronto, na mesma forma do --mutantes (META85), com testes rodados (`Ran <n> tests` ou `<n> passed`, E14.728)")
     en.add_argument("--desde", help="sha40 da última entrega conferida (linha `conferida <sha40>` do Histórico do pedido); o escopo passa a ser só o que veio depois")
     tr = sub.add_parser("transcricao", help="anonimiza e verifica sessões gravadas (ADR 0007)")
     tsub = tr.add_subparsers(dest="acao", required=True)

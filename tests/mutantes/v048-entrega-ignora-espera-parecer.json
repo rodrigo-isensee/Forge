@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-entrega-ignora-espera-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.827: o status `bateria (espera parecer)` fica fora da conferência da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"bateria (espera parecer)\", \"catraca (espera rótulo)\")",
+      "para": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"catraca (espera rótulo)\")",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_status_de_espera_do_parecer_pendente_nao_barra_a_entrega"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.827: a prova_do_ci passa a lista da entrega ao checks_ruins",
+      "arquivo": "bin/forge-check",
+      "de": "fora=FORA_DA_ENTREGA, mais=JOBS_DO_AGREGADOR)",
+      "para": "fora=CHECKS_FORA_DA_LINHA_DO_CI, mais=JOBS_DO_AGREGADOR)",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_status_de_espera_do_parecer_pendente_nao_barra_a_entrega"
+      ]
+    }
+  ]
+}

@@ -94,7 +94,7 @@ class VigiarCi(unittest.TestCase):
     def rollup_real_em_espera(self, *extra):
         """O rollup do PR com os nomes reais dos jobs do ci.yml e do catraca.yml, sem parecer nem rótulo."""
         nomes = ["cancela runs obsoletos do PR", "bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)",
-                 "suíte (python 3.12, parte 1/5)", "catraca (conferência)"]
+                 "suíte (python 3.12, parte 1/10)", "catraca (conferência)"]
         nomes += [base + sufixo for base, sufixo in agregadores_dos_workflows().items()]
         return pr(*[run(n) for n in nomes], *extra, exigidos=False)
 
