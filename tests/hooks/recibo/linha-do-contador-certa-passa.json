@@ -1,8 +1,9 @@
 {
-  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854): a fala abre com a linha montada da saída do forge-contador da rodada, em português: o Stop passa.",
+  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854): a fala abre com a linha montada da saída do Bash da rodada que chama o forge-contador, em português: o Stop passa.",
   "arquivos": {
     "t.jsonl": [
       "{\"type\": \"user\", \"message\": {\"content\": \"como estamos?\"}}",
+      "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"id\": \"t1\", \"name\": \"Bash\", \"input\": {\"command\": \"bin/forge-contador --quadro\"}}]}}",
       "{\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"t1\", \"content\": \"0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\\nbacklog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4\"}]}}"
     ]
   },

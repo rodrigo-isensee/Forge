@@ -286,6 +286,7 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `linha-*`
 - `segunda-*`
 - `sem-*`
+- `turno-*`
 
 ## `salvar`
 

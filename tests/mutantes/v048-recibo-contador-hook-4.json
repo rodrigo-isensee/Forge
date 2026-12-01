@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-recibo-contador-hook",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "só registro user abre turno",
+      "arquivo": "hooks/recibo.py",
+      "de": "    mensagem = registro.get(\"message\") if registro.get(\"type\") == \"user\" else None",
+      "para": "    mensagem = registro.get(\"message\")",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_agente_sem_recibo_antes_volta"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "registro com marca is* não abre turno",
+      "arquivo": "hooks/recibo.py",
+      "de": "    if not isinstance(mensagem, dict) or any(MARCA.match(chave) and valor for chave, valor in registro.items()):",
+      "para": "    if not isinstance(mensagem, dict):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_meta_no_meio_do_turno_nao_abre_turno"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o aviso de agente (texto puro) abre turno",
+      "arquivo": "hooks/recibo.py",
+      "de": "    return isinstance(mensagem.get(\"content\"), str) or blocos(registro, \"text\") and not blocos(registro, \"tool_result\")",
+      "para": "    return blocos(registro, \"text\") and not blocos(registro, \"tool_result\")",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_s1_agente_sem_recibo_de_outro_turno_nao_volta_de_novo"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "recibo e idioma medem só o turno do Stop",
+      "arquivo": "hooks/recibo.py",
+      "de": "    turno = registros[max((i + 1 for i, r in enumerate(registros) if abre_turno(r)), default=0):]",
+      "para": "    turno = registros",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_s2_ingles_de_outro_turno_nao_volta_de_novo"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "só o Bash conta como chamada do contador",
+      "arquivo": "hooks/recibo.py",
+      "de": "                if b.get(\"name\") == \"Bash\" and isinstance(b.get(\"input\"), dict)",
+      "para": "                if isinstance(b.get(\"input\"), dict)",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_bash_sem_o_contador_ou_outra_ferramenta_com_ele_nao_vale"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "só o comando que chama forge-contador --quadro",
+      "arquivo": "hooks/recibo.py",
+      "de": "                and CONTADOR.search(str(b[\"input\"].get(\"command\")))}",
+      "para": "                }",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_bash_sem_o_contador_ou_outra_ferramenta_com_ele_nao_vale"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "só o resultado da chamada do contador dita a linha",
+      "arquivo": "hooks/recibo.py",
+      "de": "if b.get(\"tool_use_id\") in chamadas):",
+      "para": "):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_quadro_lido_de_outra_ferramenta_nao_muda_a_linha"
+      ]
+    }
+  ]
+}

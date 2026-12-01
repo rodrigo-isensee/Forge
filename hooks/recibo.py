@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Forge: recibo (RECIBO-CONTADOR-PELO-HOOK, v048 E14.854) - a fala do Jarvis ao dono que fere as ordens volta uma vez.
 
-Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`, como o `decisao`), lida a rodada desde a última fala digitada
-pelo dono (o transcrito, pelo filtro `texto_do_dono` do `vigia`) e a mensagem final (`mensagem_ao_dono` do `meta`):
-1. agente acionado (Agent ou Task) sem antes um texto da rodada que abra com a linha do contador (o recibo);
-2. mensagem final que não abre com `<versão>: N de T · para fazer: P` igual à saída do `forge-contador --quadro` lida
-   nos resultados de ferramenta da rodada (`<versão>: N de T` e o "Pronto para fazer" do `backlog:`); sem essa saída na
-   rodada, a linha não é da ferramenta na hora e a fala volta pedindo o contador;
-3. texto da rodada ou mensagem final em outro idioma que o do dono (`idioma_da_mensagem` e `idioma_do_dono` do `meta`).
-Com falha: saída 2 e uma linha no stderr com os motivos (ADR 0003, item 1; o Stop não para e a fala é refeita). Com
-`stop_hook_active` verdadeiro, silêncio: a fala volta uma vez só. Só disco, sem git, sem rede, sem executar nada (item 2).
-Fora de projeto do Forge, fora da sessão do Jarvis ou sem mensagem final: silêncio. Erro interno: saída 0 e uma linha no
-erros.log (o `executar`). Lê só TETO_DA_LEITURA caracteres de cada texto. Só biblioteca padrão."""
+Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`): lidos a rodada desde a última fala digitada pelo dono
+(`texto_do_dono`), o turno deste Stop (o aviso de agente abre turno, não rodada) e a fala final, ela volta com:
+1. agente (Agent ou Task) acionado sem antes um texto do turno que abra com a linha do contador (o recibo);
+2. fala final que não abre com `<versão>: N de T · para fazer: P` da saída do Bash da rodada que chama o
+   `forge-contador --quadro` (a versão e o "Pronto para fazer" do `backlog:`); sem ela, a volta pede o contador;
+3. texto do turno ou fala final em outro idioma que o do dono (`idioma_da_mensagem` e `idioma_do_dono` do `meta`).
+Falha: saída 2, uma linha no stderr (ADR 0003, item 1). Silêncio com `stop_hook_active`, fora do Forge ou do Jarvis,
+sem fala final ou em erro interno (linha no erros.log, `executar`). Só disco, sem git, rede nem execução (item 2)."""
 import json
 import re
 
@@ -26,6 +23,8 @@ LINHA = re.compile(r"\d+\.\d+\.\d+: \d+ de \d+ · para fazer: \d+")
 DO_CONTADOR = re.compile(r"^(\d+\.\d+\.\d+): (\d+) de (\d+)(?: \(.*\))?$", re.M)
 BACKLOG = re.compile(r"^backlog: \d+ abertos \(([^)]*)\)", re.M)
 PRONTO = re.compile(r"(?:^| · )Pronto para fazer (\d+)(?= · |$)")
+CONTADOR = re.compile(r"\bforge-contador\b[^;&|\n]*\s--quadro\b")
+MARCA = re.compile(r"is[A-Z]")
 
 
 def rodada(transcrito):
@@ -51,6 +50,14 @@ def blocos(registro, *tipos):
     return [b for b in conteudo if isinstance(b, dict) and b.get("type") in tipos] if isinstance(conteudo, list) else []
 
 
+def abre_turno(registro):
+    """`user` de texto sem marca `is*` (meta, resumo) nem resultado de ferramenta: fala do dono ou aviso de agente."""
+    mensagem = registro.get("message") if registro.get("type") == "user" else None
+    if not isinstance(mensagem, dict) or any(MARCA.match(chave) and valor for chave, valor in registro.items()):
+        return False
+    return isinstance(mensagem.get("content"), str) or blocos(registro, "text") and not blocos(registro, "tool_result")
+
+
 def texto_do_resultado(bloco):
     conteudo = bloco.get("content")
     if isinstance(conteudo, list):
@@ -59,10 +66,14 @@ def texto_do_resultado(bloco):
 
 
 def linha_do_contador(registros):
-    """A linha que a fala deve abrir, montada da última saída do `forge-contador --quadro` na rodada; None sem ela."""
+    """A linha que a fala deve abrir, da última saída do Bash da rodada que chama `forge-contador --quadro`; ou None."""
+    chamadas = {b.get("id") for r in registros if r.get("type") == "assistant" for b in blocos(r, "tool_use")
+                if b.get("name") == "Bash" and isinstance(b.get("input"), dict)
+                and CONTADOR.search(str(b["input"].get("command")))}
     esperada = None
     for registro in (r for r in registros if r.get("type") == "user"):
-        for texto in map(texto_do_resultado, blocos(registro, "tool_result")):
+        for bloco in (b for b in blocos(registro, "tool_result") if b.get("tool_use_id") in chamadas):
+            texto = texto_do_resultado(bloco)
             versoes, backlogs = DO_CONTADOR.findall(texto), BACKLOG.findall(texto)
             if versoes and backlogs:
                 pronto = PRONTO.search(backlogs[-1])
@@ -76,7 +87,8 @@ def falhas(hook, raiz):
     if not isinstance(final, str) or not final.strip():
         return []
     registros, textos, recibo, motivos = rodada(hook.campo("transcript_path")), [final[:TETO_DA_LEITURA]], False, []
-    for registro in (r for r in registros if r.get("type") == "assistant"):
+    turno = registros[max((i + 1 for i, r in enumerate(registros) if abre_turno(r)), default=0):]
+    for registro in (r for r in turno if r.get("type") == "assistant"):
         for bloco in blocos(registro, "text", "tool_use"):
             if isinstance(bloco.get("text"), str):
                 textos.append(bloco["text"][:TETO_DA_LEITURA])
