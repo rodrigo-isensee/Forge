@@ -37,7 +37,18 @@ def selar(pedido, brief, rel=None, sha=None):
     if not Path(brief).is_file():  # o anterior que não existe: a recusa é do forge-check
         return
     rel = rel or f"docs/briefs/{Path(brief).name}"
-    linha = f"- 2026-10-19 16:10: brief selado {rel} {sha or hashlib.sha256(Path(brief).read_bytes()).hexdigest()}\n"
+    no_historico(pedido, f"- 2026-10-19 16:10: brief selado {rel} {sha or hashlib.sha256(Path(brief).read_bytes()).hexdigest()}\n")
+
+
+def conferida(pedido, sha):
+    """E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA): a volta parte de uma entrega conferida da branch; grava a do `sha` se o `## Histórico`
+    não tem nenhuma `entrega conferida` (o teste que grava a sua, de outra branch ou nenhuma, decide sozinho)."""
+    if "entrega conferida " not in Path(pedido).read_text(encoding="utf-8"):
+        no_historico(pedido, f"- 2026-10-19 16:05: entrega conferida {sha}\n")
+
+
+def no_historico(pedido, linha):
+    """Grava `linha` no fim do `## Histórico` do `pedido` (cria a seção), uma vez."""
     texto = Path(pedido).read_text(encoding="utf-8")
     if linha in texto:
         return
@@ -871,6 +882,7 @@ class BriefDeVolta(Repositorio):
 
     def gerar(self, *extra, ref="melhoria/x", volta=None, pedido=None):
         selar(pedido or self.pedido, self.repo / (volta or self.rel_anterior))  # BRIEF-VOLTA-CONTA-SEM-SELO: a volta parte de um selado
+        conferida(pedido or self.pedido, self.c1)  # E14.875: e de uma entrega conferida da branch
         args = ["brief", "gerar", "--pedido", pedido or self.pedido, "--destino", "forge:dev-exemplo",
                 "--volta", volta or self.rel_anterior, *extra]
         if ref:
@@ -912,7 +924,7 @@ class BriefDeVolta(Repositorio):
         self.assertRegex(entregar, r"\(review \w{7} A2\) nome pouco claro \[src/app.txt:7\] · PREENCHER: entra ou corta")
         self.assertIn("esta volta só corrige os achados abaixo (E1, E1.1, E2)", saida)  # o escopo original e a etapa seguem cobertos no corte por IDs
         self.assertRegex(saida.split("## Decisões e restrições")[1], r"\n- decisões: pedido pedido-sintetico até [0-9a-f]{64} \(2 linhas")  # P4
-        self.assertIn(f"- PQ-4 (cmd, do autor): `forge-check entrega pedido-sintetico --branch melhoria/x --base develop --base-sha {self.base} --mutantes ${{TMPDIR:-/tmp}}/forge-mutantes.log --pronto ${{TMPDIR:-/tmp}}/forge-pronto.log --etapa codigo --desde PREENCHER` · espera: rc=0", saida)
+        self.assertIn(f"- PQ-4 (cmd, do autor): `forge-check entrega pedido-sintetico --branch melhoria/x --base develop --base-sha {self.base} --mutantes ${{TMPDIR:-/tmp}}/forge-mutantes.log --pronto ${{TMPDIR:-/tmp}}/forge-pronto.log --etapa codigo --desde {self.c1}` · espera: rc=0", saida)  # E14.875: a volta parte da conferida
         self.assertIn("- PQ-1 (sha): `git log -1 --format=%h` da branch", saida)  # os PQs do anterior continuam
         self.assertIn(f"- PQ-5 (cmd, do autor): `bin/forge-mutante --cobertura --base {self.base}` · espera: rc=0", saida)
 

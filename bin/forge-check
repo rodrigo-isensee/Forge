@@ -4830,6 +4830,11 @@ def acrescentar(linhas, novas):
     return corpo + [n + "\n" for n in novas] + ["\n"]
 
 
+def conferida_da_branch(raiz, pedido_txt, ref, base_sha, base_ref):
+    """E14.875: alguma `entrega conferida <sha40>` do `## Histórico` é da branch: ancestral da `ref` e fora da base (`ja_na_base`)."""
+    return any(e_ancestral(raiz, c, ref) and not ja_na_base(raiz, c, base_sha, base_ref) for c in entregas_conferidas(pedido_txt))
+
+
 def recusa_do_desde(raiz, pedido_txt, ref, base_sha, base):
     """P-N6: o motivo de o `gerar --volta` não propor como `--desde` a última base do `## Histórico` (`conferida` ou a do dono),
     pela regra única do `entrega` (`veredito_do_desde`), para a recusa não virar pergunta ao dono; None se ela vale."""
@@ -5037,6 +5042,10 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         sha_base = sha_anterior  # P5: o Base-sha do brief anterior vale enquanto for ancestral da entrega
     else:
         sha_base = base_sha_real(raiz, a.base, branch) or sha_anterior or PREENCHER
+    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+        return None, 1, [f"brief gerar --volta: recusado: nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch "
+                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha); a volta copia o escopo como já "
+                         "conferido; Corrigir: confira a entrega antes (`forge-check entrega --pedido`) e gere de novo; nada gerado"]
     if recusa := recusa_do_desde(raiz, pedido_txt, ref, sha_base, a.base):
         return None, 1, [recusa]
     saida.append(f"Branch: {branch}   Base: {a.base}   Base-sha: {sha_base}\n")
@@ -11210,8 +11219,9 @@ JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)"
                      *(f"CI/suíte (python 3.12, parte {n}/5)" for n in range(1, 6)))
 # E14.827 (v048, PR 1070): o status de commit `bateria (espera parecer)` (.github/workflows/espera.yml) fica pendente por desenho até
 # o parecer, que só vem depois da entrega conferida; na entrega não conta, como os `CHECKS_FORA_DA_LINHA_DO_CI`. O merge segue
-# exigindo todos os checks do head (`checks_do_head`).
-FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)")
+# exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
+# depois das revisões.
+FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)", "catraca (espera rótulo)")
 
 
 def prova_do_ci(raiz, branch, head):
