@@ -72,5 +72,9 @@
         "tests.test_atualizar_tropecos.MarketplacePresa.test_presa_no_settings_do_projeto_para_antes_de_mexer"
       ]
     }
+  ],
+  "isentas": [
+    {"arquivo": "bin/forge-atualizar", "trecho": "git(projeto, \"status\", \"--porcelain\")[1]",
+     "motivo": "a guarda da árvore suja não saiu: passou a ler a lista de mudancas_nao_salvas e mora em `if nao_salvas:`, coberta pelo AT-M3"}
   ]
 }
