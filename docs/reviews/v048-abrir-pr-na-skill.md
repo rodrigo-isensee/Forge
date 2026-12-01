@@ -3,32 +3,26 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-abrir-pr-na-skill
-commit: 085cbf0e0c8e4ec0c8ed07963ea5e3511e5aca51
-parecer: reprovado
+commit: 9b4db9fe1fa7b156c5427ea9f97995c0b43d93f2
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (E14.1006, PR 1094, a skill de briefs aponta o forge-abrir-pr)
+# Review: v048 (E14.1084, PR 1094, a skill de briefs aponta o forge-abrir-pr; revalidação da volta 1)
 
-Diff lido contra a `develop` (Base-sha 139e8663e17ed955b9e8cc41a4e7627e88de3cb7): `skills/briefs-e-conferencia/SKILL.md`, `tests/config.json`, `tests/test_forge.py` e o fragmento `changelog.d/v048-abrir-pr-na-skill.md`. Um commit (085cbf0e), Conventional Commits em português, dentro do teto H1 (só documentação e teste).
+Revalidação (H3): li só o delta de `forge-check parecer delta docs/reviews/v048-abrir-pr-na-skill.md`, intervalo 085cbf0e0c8e4ec0c8ed07963ea5e3511e5aca51..9b4db9fe1fa7b156c5427ea9f97995c0b43d93f2, no domínio: `changelog.d/v048-abrir-pr-na-skill.md`, `skills/briefs-e-conferencia/SKILL.md`, `tests/config.json`, `tests/test_forge.py`. Commits da volta: ef46d45b e 9b4db9fe, Conventional Commits em português; só documentação e teste, dentro do teto H1.
 
-## Achados
-- A1 (bloqueante) skills/briefs-e-conferencia/SKILL.md:12 · A forma apontada, `forge-abrir-pr <p> --secoes <arq> --brief <brief>`, omite `--titulo`, que o comando exige: rodada como escrita, sai com erro do argparse (S1). Inclua `--titulo <t>` e faça o teste conferir as opções obrigatórias do `usage:` do --help.
-- A2 (recomendado) skills/briefs-e-conferencia/SKILL.md:12 · O ponteiro do PR em rascunho caiu no passo 2 de "Antes de delegar", que trata do texto do brief; quem abre o PR é o autor ou o tech-lead (R-LIMITES). Diga quem roda e quando, ou mova para a seção da entrega.
-
-## Sondas
-- S1 · `python3 -I bin/forge-abrir-pr v048 --secoes x --brief y` · espera: o comando aceita a forma da skill · obtido: `forge-abrir-pr: error: the following arguments are required: --titulo`
-
-## Nenhuma regra sumiu
-- "Brief editado pede selo novo" saiu da skill, mas a regra segue no texto único `docs/regras/R-BRIEF.md:13` e na própria skill, linha 14, pelo hook `agentes` que "recusa brief sem selo ou com outro hash": brief editado tem outro hash. Nada perdido.
-- As outras três reescritas ("rode de novo" → "repita"; "Compare a saída ao `Provas:`… divergência volta" → "Divergência com o `Provas:`… volta"; "Depois, `forge-check classe`" → sem "Depois", na ordem da lista) mantêm o sentido.
-- Os invariantes de `skills/briefs-e-conferencia/SKILL.md` em `tests/config.json` continuam na skill (o de `autor-ate-o-merge` é regex e não foi tocado); `test_forge.RegrasInviolaveis` passa. Saldo de caracteres: 2782 → 2781.
+## Bloqueantes da 1.ª rodada
+- A1 resolvido: `skills/briefs-e-conferencia/SKILL.md:22` aponta `forge-abrir-pr <p> --titulo <t> --secoes <arq> --brief <brief>`; o invariante em `tests/config.json` acompanha. O teste novo `test_a_skill_cita_toda_opcao_obrigatoria_do_usage` lê o `usage:` do `--help` real, tira o que está entre colchetes e exige cada opção obrigatória na skill; `test_sonda_do_review_a_forma_sem_titulo_falha` repete a sonda S1 (saída 2, `--titulo` no erro).
+- A2 (recomendado) atendido na mesma volta: o ponteiro saiu de "Antes de delegar" para "Ao receber a entrega" e diz quem roda (o `tech-lead`) e quando (após o push); o teste confere `pr_criar` = `tech-lead` em `hooks/conformidade.json` e que a linha não voltou à seção do brief.
+- Reescritas de saldo de caracteres ("senão" → "ou", "Ele vai" → "Vai", o parêntese de `envio-de-parecer.md` tirado): sem perda de regra; o detalhe segue no arquivo apontado.
 
 ## Verificação
-- Checks: o `gh pr checks 1094` no 085cbf0e tem tudo `pass` fora `bateria (espera parecer)`, que aguarda o parecer.
-- Teste novo `test_forge.AbrirPrApontadoNaSkill` verde; mutantes à mão: tirar o ponteiro da skill deixa vermelhos o teste novo e `RegrasInviolaveis` (2 falhas); trocar `--secoes` por `--sekoes` dá "--sekoes citado na skill e ausente do forge-abrir-pr --help". O teste é de comportamento (roda o `--help` real, `-I`, ambiente limpo).
+- Testes do diff: `python3 -m unittest tests.test_forge.AbrirPrApontadoNaSkill tests.test_forge.RegrasInviolaveis` → `Ran 7 tests`, `OK`.
+- Mutantes à mão: tirar ` --titulo <t>` da skill deixa 2 vermelhos (`test_a_skill_aponta_o_comando_com_opcoes_que_ele_aceita`, `test_a_skill_cita_toda_opcao_obrigatoria_do_usage`: "--titulo é obrigatória e falta na skill"); trocar "o `tech-lead` o abre" por "o Jarvis o abre" deixa vermelho `test_sonda_da_seguranca_quem_roda_e_o_tech_lead`. Testes de comportamento (rodam o `--help` real com `-I` e ambiente limpo).
+- Checks: `gh pr checks 1094` no 9b4db9fe com tudo `pass` fora `bateria (espera parecer)`, que aguarda o parecer.
 
 ## Parecer
-Reprovado por A1: a skill aponta uma chamada que falha sempre (falta o `--titulo` obrigatório), e o teste novo não pega isso porque confere só as opções citadas, não as exigidas. Corrigir na skill e no teste; A2 é recomendado e vira cartão se não entrar na volta.
+Aprovado: A1 corrigido na skill e coberto pelo teste das opções obrigatórias; A2 atendido.
 
-- ci: 085cbf0e0c8e4ec0c8ed07963ea5e3511e5aca51 verde
+- ci: 9b4db9fe1fa7b156c5427ea9f97995c0b43d93f2 verde
