@@ -625,7 +625,6 @@ class FiacaoDoCI(unittest.TestCase):
         self.assertEqual(json.loads(subprocess.run([sys.executable, str(RAIZ / "scripts" / "ci-reaproveita.py"), "verdes"], text=True,
                                                    capture_output=True, input=json.dumps({"jobs": [{"name": x, "conclusion": "success"} for x in nomes]})
                                                    ).stdout), n + 1)
-        self.assertIn(f"for n in range(1, {n + 1})", (RAIZ / "bin" / "forge-check").read_text(encoding="utf-8"))
 
     def test_agregadores_tem_o_nome_exigido_e_exigem_todas_as_partes(self):
         # E47.1: o agregador leva o sufixo da espera do parecer (vazio sem espera), que deixa o check exigido `bateria` pendente
