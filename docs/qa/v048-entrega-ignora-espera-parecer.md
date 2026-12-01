@@ -14,7 +14,7 @@ data: 2026-11-30
 ---
 # QA: v048 entrega ignora a espera de parecer (E14.827, PR 1076)
 
-- ci: b4e23a20b1a058d7c6a937a700c4515271032f3f verde (`gh pr checks 1076`: tudo pass ou skipping, fora `bateria (espera parecer)` pendente por desenho, `bateria` e `catraca (espera rótulo)`)
+- ci: b4e23a20b1a058d7c6a937a700c4515271032f3f verde
 
 ## Achados
 - A1 (recomendado) bin/forge-check:11214 · FORA_DA_ENTREGA filtra por nome, em qualquer workflow: um `bateria (espera parecer)` do CI que falhe (não só o status pendente) também some da entrega. O merge o pega (checks_do_head); filtrar por bucket pending do status sem workflow fecharia.
