@@ -537,7 +537,7 @@
     ],
     "docs/regras/README.md": [
       "sem folga no teto, a fila espera",
-      "respeitando o `R-TETO` inteiro: o teto de agentes, as worktrees \\(uma por instância, com disco livre\\), as tarefas pesadas na vez que a carga e a memória admitem \\(esperam, nunca falham\\)",
+      "respeitando o `R-TETO` inteiro: o teto de agentes, as worktrees \\(uma por instância, com disco livre\\), as tarefas pesadas pela carga e memória",
       "são no máximo o teto de agentes de `R-TETO`",
       "cresce na proporção \\*\\*teto ÷ 3, arredondado para baixo\\*\\*",
       "`worktree: <nome>`",
