@@ -1,0 +1,87 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M1",
+      "guarda": "da release, só o pedido com brief de codigo na branch faz par (ENTREGA-RECONHECE-PARECER-DE-RELEASE)",
+      "arquivo": "bin/forge-check",
+      "de": "not (\"codigo\" in etapas if do_release else RELEASE_DO_PEDIDO.fullmatch(outro))",
+      "para": "not (True if do_release else RELEASE_DO_PEDIDO.fullmatch(outro))",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_entrega_da_release_reconhece_so_o_pedido_com_codigo_na_branch"
+      ]
+    },
+    {
+      "id": "EPC-M2",
+      "guarda": "o parecer sem peso na classe é só o da própria branch (ENTREGA-PARECER-FORA-DA-CLASSE)",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
+      "para": "    if fm.get(\"tipo\") != tipo or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_de_outra_branch_ou_de_outro_pedido_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M3",
+      "guarda": "o parecer sem peso na classe é só o do pedido da entrega ou do par dele",
+      "arquivo": "bin/forge-check",
+      "de": "    return fm.get(\"pedido\") in ids and tipo not in exigidos()",
+      "para": "    return tipo not in exigidos()",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_de_outra_branch_ou_de_outro_pedido_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M4",
+      "guarda": "o parecer de portão que a classe exige segue escopo do autor",
+      "arquivo": "bin/forge-check",
+      "de": "    return fm.get(\"pedido\") in ids and tipo not in exigidos()",
+      "para": "    return fm.get(\"pedido\") in ids",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_classe_que_exige_o_portao_mantem_fora",
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_de_portao_exigido_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M5",
+      "guarda": "o parecer ancorado da branch não é o trazido do M2 (ENTREGA-VOLTA-PARECER-SUPERADO)",
+      "arquivo": "bin/forge-check",
+      "de": "and not (ancorado or sem_peso) and (nome not in ultimos",
+      "para": "and not sem_peso and (nome not in ultimos",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_parecer_ancorado_na_volta_nao_e_superado"
+      ]
+    },
+    {
+      "id": "EPC-M6",
+      "guarda": "o parecer ancorado num brief selado do portão de um pedido do par é anexo",
+      "arquivo": "bin/forge-check",
+      "de": "        elif ancorado:\n",
+      "para": "        elif False:\n",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_parecer_da_release_ancorado_vale_na_entrega_do_codigo"
+      ]
+    },
+    {
+      "id": "EPC-M7",
+      "guarda": "o parecer de portão que a classe não exige não é escopo do autor",
+      "arquivo": "bin/forge-check",
+      "de": "        elif sem_peso:\n",
+      "para": "        elif False:\n",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_de_portao_que_a_classe_nao_exige_nao_e_escopo"
+      ]
+    },
+    {
+      "id": "EPC-M8",
+      "guarda": "basta um pedido do par ancorar o parecer",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, p, slug,",
+      "para": "    return all(parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, p, slug,",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_parecer_da_release_ancorado_vale_na_entrega_do_codigo"
+      ]
+    }
+  ]
+}

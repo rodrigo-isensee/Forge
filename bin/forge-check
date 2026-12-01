@@ -3434,6 +3434,42 @@ def parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, pedido
     return not veredito_trocado(raiz, base_sha, head, nome, fm["commit"], fm["parecer"], branch, tipo)
 
 
+RELEASE_DO_PEDIDO = re.compile(r"release-\d+\.\d+\.\d+")
+
+
+def pedidos_que_se_reconhecem(raiz, pedido_id, branch):
+    """ENTREGA-RECONHECE-PARECER-DE-RELEASE: [(id, caminho, texto)] dos pedidos que fazem par com o da entrega na mesma `branch`: do
+    pedido do código, os `release-<versão>` com brief nela; do `release-<versão>`, os pedidos com brief de `Etapa: codigo` nela. Outro
+    par (dois pedidos de código) fica com o CONFERENCIA-DOIS-PEDIDOS; o pedido ilegível fica de fora."""
+    do_release = bool(RELEASE_DO_PEDIDO.fullmatch(pedido_id))
+    pares = []
+    for outro, etapas in sorted(etapas_dos_briefs_da_branch(raiz, branch).items()):
+        if outro == pedido_id or not ("codigo" in etapas if do_release else RELEASE_DO_PEDIDO.fullmatch(outro)):
+            continue
+        try:
+            caminho = caminho_do_pedido(raiz, outro)
+            pares.append((outro, caminho, caminho.read_text(encoding="utf-8")))
+        except (PedidoFora, OSError, UnicodeDecodeError):
+            continue
+    return pares
+
+
+def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
+    """O `parecer_de_portao_da_branch` por pedido de `pedidos` [(id, caminho, texto)]: o `pedido:` e o `commit:` do parecer são os de
+    um brief selado do portão desse pedido para a branch (ENTREGA-RECONHECE-PARECER-DE-RELEASE: o par release e código se reconhece)."""
+    return any(parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, p, slug,
+                                           lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
+
+
+def parecer_sem_peso(raiz, head, nome, tipo, branch, ids, exigidos):
+    """ENTREGA-PARECER-FORA-DA-CLASSE: o parecer de um portão que a classe da entrega não exige (`exigidos()`, a classe que falha vale
+    C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` em `ids`: não pesa em portão nenhum e não é escopo do autor."""
+    fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
+    if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
+        return False
+    return fm.get("pedido") in ids and tipo not in exigidos()
+
+
 PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-PEDIDOS: o frontmatter que o brief do portão manda gravar
 COMMIT_NO_ENTREGAR = re.compile(r"\bcommit:\s*`?([0-9a-f]{40})\b")
 
@@ -3713,13 +3749,19 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         vazio = ("pendente: a entrega é só a integração da base (o merge não traz trabalho próprio); todo item do \"Entregar\" está sem commit"
                  if dos_dois_pais else "pendente: intervalo vazio na etapa codigo (nenhum commit novo); todo item do \"Entregar\" está sem commit")
         linhas.append((vazio, True) if etapa == "codigo" else ("escopo: sem commit (nada a conferir)", False))
+    reconhecidos = functools.cache(lambda: [(pedido_id, caminho, texto), *pedidos_que_se_reconhecem(raiz, pedido_id, branch)])
+    exigidos = functools.cache(lambda: exigidos_do_pr(raiz, pedido_id, head, base_ref)[0])  # ENTREGA-PARECER-FORA-DA-CLASSE
     for nome in arquivos:
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
             tipo = None
         mostrado = nome_seguro(nome)
-        if shas and tipo not in (None, "qa") and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
+        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
+        ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
+        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, head, nome, tipo, branch, {slug, *(p for p, _, _ in reconhecidos())}, exigidos)
+        # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2
+        if shas and tipo not in (None, "qa") and not (ancorado or sem_peso) and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
             if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P
@@ -3735,8 +3777,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
         elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
             linhas.append((f"escopo: ok (anexo implícito: {rotulo}) {mostrado}", False))
-        elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_de_portao_da_branch(  # MP1311: em toda etapa de código
-                raiz, base_sha, head, nome, tipo, branch, pedido_id, slug, lambda t: revisados_selados(raiz, caminho, texto, branch, pedido_id, t)):
+        elif ancorado:
             linhas.append((f"escopo: ok (anexo do portão: parecer de {PAPEL_DO_PARECER[tipo]} da própria branch) {mostrado}", False))
         elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(
                 raiz, base_sha, head, nome, tipo, branch, pedido_id):
@@ -3747,6 +3788,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(  # E62.1
                 raiz, valido, head, nome, autores_da_volta(raiz, caminho, texto, branch, pedido_id), ultimos):
             linhas.append((f"escopo: ok (anexo do portão: registro de bug de qa commitado na volta só com docs/qa) {mostrado}", False))
+        elif sem_peso:
+            linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]} que a classe não exige: não é escopo do autor) {mostrado}", False))
         else:  # CONFERENCIA-PATCH-DO-DONO: o arquivo aplicado pelo dono, declarado no pedido, sai do escopo só com o commit dele
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
