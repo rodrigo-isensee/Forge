@@ -808,6 +808,20 @@ class ReprovadoEscondido(ComRegistro, PareceresDaBranch):
         self.commit("docs: move")
         self.assertEqual(len(self.escondidos()), 1)
 
+    def test_autoria_vale_so_no_caminho_gravado_fora_da_historia(self):
+        """Como o anterior, sem o z.md na história (o `--find-object` não o acha): o autor copia para x.md o aprovado que o revisor
+        gravou em z.md e nunca foi commitado; só o caminho do registro o deixa escondido."""
+        self.devops_chamado()
+        self.registrar("docs/devops/x.md")
+        aprovado = (f"---\ntipo: revisao-devops\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.head()}\n"
+                    "parecer: aprovado\n---\n# parecer\n")
+        self.gravar("docs/devops/z.md", aprovado)
+        self.registrar("docs/devops/z.md")
+        (self.proj / "docs/devops/z.md").unlink()
+        self.gravar("docs/devops/x.md", aprovado)
+        self.commitar()
+        self.assertEqual(len(self.escondidos()), 1)
+
     def test_documento_sem_frontmatter_no_head_nao_derruba(self):
         """Na pasta de review, o `documentos` lê o .md sem frontmatter; ele não é parecer nem derruba a leitura."""
         self.portao_sem_declarar()

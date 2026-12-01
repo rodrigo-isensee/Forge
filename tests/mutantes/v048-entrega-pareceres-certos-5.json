@@ -70,7 +70,7 @@
       "de": " and caminho in (None, r.get(\"caminho\"))), default=-1)",
       "para": "), default=-1)",
       "testes": [
-        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_autoria_vale_so_no_caminho_gravado"
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_autoria_vale_so_no_caminho_gravado_fora_da_historia"
       ]
     },
     {
