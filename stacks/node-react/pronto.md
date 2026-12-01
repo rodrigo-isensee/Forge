@@ -28,8 +28,8 @@ Ele precisa rodar, e falhar se algo falhar: lint (ESLint) e formatação (Pretti
 ## Entrega
 Como a stack preenche o modelo do projeto (skill `ci-cd`, `docs/engineering/feature-flags.md` e `docs/devops/uso.md`):
 - Preview: `PREVIEW_PASTA=web/dist`, a pasta que o build do Vite grava no `web/`.
-- Flag: lida na partida de `process.env` ou de um JSON versionado (`fs.readFileSync` e `JSON.parse` num `try`), que devolve o valor padrão se a leitura falhar; o SDK da OpenFeature é opcional e só com provedor local (em memória ou de arquivo).
-- Uso: `logger.info({ evento: "uso", funcao, resultado, duracao, versao, dia })` pelo pino, só com os campos permitidos; a OpenTelemetry é opcional, com exportador local, nunca hospedado por padrão.
+- Flag: lida na partida de `process.env` ou de um JSON versionado (`fs.readFileSync` e `JSON.parse` num `try`), que aceita só os valores esperados (`true` e `false` exatos, ou o tipo do padrão no JSON) e devolve o valor padrão, com aviso no log, para qualquer outro valor, chave ausente ou erro de leitura; o SDK da OpenFeature é opcional e só com provedor local (em memória ou de arquivo).
+- Uso: `uso.info({ evento: "uso", funcao, resultado, duracao, versao, dia })` num log próprio do pino, `pino({ base: null, timestamp: false })`, sem hora do envelope (só `dia`), sem pid nem máquina e nunca pelo logger filho da requisição (sem o id dela), só com os campos permitidos; a OpenTelemetry é opcional, com exportador local, nunca hospedado por padrão.
 
 ## Pirâmide de testes
 | Nível | Ferramenta | Quem escreve | Onde |
