@@ -4,6 +4,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.48.5] - 2026-12-01
+### Adicionado
+- forge-abrir-pr: `--cartao ID` (repetível) escreve a linha `Cartão: ID` no corpo do PR (pelo modelo, em `O que muda`; com `--corpo`, no fim se faltar), a forma que o `forge-fechar` lê para mover o cartão depois do merge; ID fora de `[A-Za-z0-9._-]` é erro de uso (QUADRO-ATUALIZADO-PELO-MERGE, E14.830).
+- Hook `aviso_segredo` (BP10, item 21): no `UserPromptSubmit`, avisa o usuário (`systemMessage`, só aviso, nunca bloqueia) quando a mensagem traz um segredo colado, com o tipo da chave e sem o valor, que não vai nem ao erros.log (v048 E14.835).
+- R-DECISAO: a decisão explícita do dono vale mais que regra do projeto (`praticas.md`, ADR), gravada no pedido como exceção com data, e nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`; redação compactada e a "Decisão óbvia" movida para `skills/falar-com-o-dono/pergunta-pendente.md` (diretriz 25), com saldo zero no núcleo (DECISAO-DONO-ACIMA-DA-REGRA-PROJETO, E14.917).
+- forge-fechar: `--cartao-para` leva o cartão juntado também a Aguardando sua validação (o padrão segue Pronto); cartão já no destino ou em Pronto não grava (QUADRO-ATUALIZADO-PELO-MERGE)
+- protecao-de-branch: registra que a develop ja proibe apagar e reescrever o historico (ruleset 28232670), sem passo para o dono (E14.792)
+- forge-status --agentes mostra os agentes vivos e os parados (autor retomável e liberado), lidos do registro de agentes com o prazo do projeto (v048 E14.832, AGENTE-ENCERRA-NA-ENTREGA a).
+- skill ux-design: o desenho do dono é a fonte da verdade da tela, casca primeiro e comparação lado a lado antes do merge da primeira parte de tela, num subarquivo lido sob demanda, sem crescer o que o ux-designer carrega (v048 E14.834)
+- Vigia: no Stop da sessão do Jarvis, conta as leituras (Read, Grep, Glob) e os comandos (Bash) do turno e, acima do teto de 15 de cada, avisa o dono que o diagnóstico vira tarefa delegada, sem bloquear (JARVIS-SO-COORDENA).
+### Alterado
+- Hook `agentes`: o agente de escrita cuja entrega foi conferida passa a parado no próximo disparo (sai dos ativos e libera a vaga; fica em `autores` com o id, a sessão e a conferida); o aviso de retomada pede o mesmo agente pelo histórico na volta de revisão, testes ou conflito e cala com o autor de outra sessão, em que o histórico se perdeu (AGENTE-ENCERRA-NA-ENTREGA, decisão do dono 1c, E14.849). A conferida vale só se gravada depois do início do registro e para brief de entrega (o de parecer não encerra); o commit é provado na cópia que o brief nomeia, fora do `Base-sha:` do brief.
+- CI: o push na develop reaproveita a bateria do PR também quando a develop andou depois do último envio do PR; o run do PR publica a árvore do merge de teste no nome do job `árvore testada <árvore>` e o push confere que é a do commit; árvore diferente roda a suíte inteira e o check exigido não muda (CI-REUSA-BATERIA, E14.839).
+- Hook conformidade: a validação da política confere as listas pelo `map`, sem um passo por item; o custo do corpus da volta única cai 2,56% (6099771 para 5943555 passos), com as mesmas decisões (CUSTO-HOOK-REDUZIR).
+- forge-check entrega: a prova de mutação tem de trazer a linha `forge-mutante: pedido= rev=` da spec do diff e do head entregue, e a de pronto tem de mostrar testes rodados (não aceita suíte que não rodou); um log de outro pedido com `head=` colado não passa mais (v048 E14.728)
+- forge-check entrega: na volta (`--desde`), as specs de mutante cobradas são as da branch inteira, não só as do delta; cada spec da branch tem de aparecer no log da mutação pelo `spec=<sha256>` do blob no head, e a rodada parcial (`só os ids:`) não vale como prova (v048 E14.773)
+- forge-testes --listar: o diff que toca .github/workflows/*.yml lista só os testes que leem o workflow: os que o citam, os que varrem a pasta, os dois dos nomes de job e o que o valida por script, não a suíte inteira; workflow novo sem leitor segue na completa (v048 E14.789)
+- Parecer aprovado segue sozinho para a junção, e o recomendado de review e QA vira cartão na lista de ideias, fora do pedido do dono (R-REVIEW; v048 E14.833).
+- forge-testes --vermelho aceita a classe no nome do módulo de --modulos (test_x.Classe, evals.test_x.Classe) e roda só ela, para não estourar o prazo em módulo grande (v048 E14.750)
+### Corrigido
+- Catraca: na promoção com `[afrouxa-regra` ou só arquivo protegido, o PR candidato, os eventos ou as execuções dele sem resposta da API deixam a regra vermelha e nomeiam a consulta, em vez de esperar o rótulo do dono (CATRACA-PROMOCAO-API-FALHA-ESPERA, E14.752).
+- Suíte em partes: a parte 1/5 do CI passava do teto de 15 min pelos pesos velhos da divisão (o `test_testes_tocados` pesava 73 s e levava 390 s); o mapa de varredura do `test_testes_tocados` guarda a leitura de `tests/` e os pesos de `tests/pesos-d4.json` saem dos tempos medidos no CI, com chaves de classe no `test_hooks`, `test_catraca` e `test_forge` (DEVELOP-PARTE1-TETO, E14.783).
+- forge-check entrega: o status de commit `bateria (espera parecer)`, pendente por desenho até o parecer, deixa de barrar a conferência da entrega pelo CI do PR (G3-ENTREGA-PELO-CI); o merge segue exigindo todos os checks verdes (v048 E14.827).
+- forge-check: a conferência da entrega pelo CI ignora também o status `catraca (espera rótulo)` (o merge segue exigindo todos), e o `brief gerar --volta` recusa a branch sem `entrega conferida` no pedido (v048 E14.875).
+- teste da trava do pre-push mede o texto da trava com idioma fixo (C.UTF-8), sem cair quando a máquina não tem o LANG do ambiente (v0481 E40.1)
+
 ## [0.48.4] - 2026-11-30
 ### Adicionado
 - Guia neutro de identidade separada para agentes (BP9): docs/identidade-agentes.md e nota em templates/projeto
