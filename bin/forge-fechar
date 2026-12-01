@@ -764,6 +764,28 @@ buscar_de() {
   buscar_de "$fonte" "${@:1:meio}"
   buscar_de "$fonte" "${@:meio+1}"
 }
+# ENTREGA-RECONHECE-PARECER-DE-RELEASE (v048 E14.1080; juntas PARECER-CONFERIDO-SQUASH e CORTE-PARECER-PRE-SQUASH): o head de um PR
+# mesclado por squash some das branches, e o `git fetch` comum não o traz; o origin o guarda em refs/pull/<n>/head.
+# commits_dos_pareceres <sha>: o `commit:` do frontmatter de cada parecer do pedido na árvore do sha (docs/{reviews,qa,security,devops}/
+# <pedido>.md; o da release-<versão> aponta o head pré-squash do PR da marca). buscar_pelos_prs <sha>...: os refs/pull/<n>/head do origin
+# (ls-remote) cujo sha é um dos dados vêm num fetch só, por leitura (sem ref nova nem FETCH_HEAD); falha só avisa, e o resto segue pelo sha40.
+commits_dos_pareceres() {
+  local pasta
+  for pasta in reviews qa security devops; do
+    git show "$1:docs/$pasta/$pedido.md" 2>/dev/null | awk 'NR == 1 { if ($0 != "---") exit; next } $0 == "---" { exit } { print }' \
+      | sed -nE 's/^commit:[[:space:]]*"?([0-9a-f]{40})"?[[:space:]]*$/\1/p' || true
+  done
+}
+buscar_pelos_prs() {
+  local refs
+  [ "$#" -gt 0 ] || return 0
+  refs="$(git ls-remote origin 'refs/pull/*/head' | awk 'NR == FNR { q[$1]; next } ($1 in q) && $2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $2 }' \
+    <(printf '%s\n' "$@") -)" || { echo "aviso: não li os refs/pull/*/head do origin; busco os pareceres pelo sha40." >&2; return 0; }
+  [ -n "$refs" ] || return 0
+  # shellcheck disable=SC2086  # um ref por palavra (refs/pull/<n>/head, sem branco)
+  git fetch -q --no-tags --no-write-fetch-head --no-auto-maintenance origin $refs >/dev/null 2>&1 \
+    || echo "aviso: não busquei do origin ${refs//$'\n'/ }; busco os pareceres pelo sha40." >&2
+}
 # limpar_clones (MP6): as cópias que são clones (o `.git` delas é pasta, não arquivo de worktree) em ~/.forge-contrib/wt, na branch $ref e com o
 # mesmo origin, saem só limpas (sem mudança, arquivo novo nem stash), sem worktree ligada (o rm levaria o repositório dela), sem commit fora das
 # refs do origin (`--all` sem `refs/tags/arquivo/*`: branch, tag, stash, nota) e com o sha mesclado ou um ancestral dele; as outras ficam pendentes, com leitura no lugar de
@@ -1588,7 +1610,7 @@ sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)' "$catraca" 
 # promocao/<versão> preso a ele. Cada passo é "se já feito, retoma" (ramo no mesmo sha, PR aberto ou MERGED), para a espera rodar em segundo
 # plano e voltar depois de uma queda com o mesmo comando. Não volta: sai com 0, 3 (ramo de promoção não apagado) ou 1.
 promover_marca() {
-  local sha="$promover_sha" dev versao ramo r lista ab_base="" ab_head="" url corpo_p
+  local sha="$promover_sha" dev versao ramo r lista ab_base="" ab_head="" url corpo_p falta=()
   alvo=homolog
   passo P1 "commit da marca na develop do servidor"
   dev="$(remoto_exato develop)" || die "parou no passo P1: não consegui ler a develop no servidor (nada foi promovido)"
@@ -1601,6 +1623,10 @@ promover_marca() {
   par_de_promocao "promocao/$versao" homolog || die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
   echo "marca $sha, versão $versao; a develop tem $(git rev-list --count "$sha..$dev") commit(s) depois dela, que ficam para a versão seguinte."
   passo P2 "a marca é promovível: $promover --conferir-ref $sha"
+  mapfile -t falta < <(commits_dos_pareceres "$sha" | sort -u | faltam)
+  buscar_pelos_prs "${falta[@]}"
+  mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
+  buscar_de origin "${falta[@]}"
   promovivel "$sha"
   passo P3 "CI do push na develop no commit da marca (a prova da develop, reaproveitada)"
   esperar_ci develop "$sha" "$espera_ci"
@@ -2017,12 +2043,14 @@ buscar_pareceres_citados() {
       || die "parou antes do passo 1: --principal pede a pasta de uma cópia git (nada foi aberto nem buscado)"
     fontes+=("$copia_principal")
   fi
-  for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
+  mapfile -t falta < <({ for d in "${HOME:-}/.forge-contrib" "$(git rev-parse --path-format=absolute --git-common-dir)/.."; do
     [ -f "$d/docs/pedidos/$pedido.md" ] || continue
-    mapfile -t falta < <(awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
-      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p' | sort -u | faltam)
+    awk '/^##+[[:space:]]/{h = ($0 ~ /^##+[[:space:]]+Histórico[[:space:]]*$/)} h' "$d/docs/pedidos/$pedido.md" \
+      | sed -nE 's/^[[:space:]]*-[[:space:]](.*[^[:alnum:]_])?parecer conferido ([0-9a-f]{40})([^[:alnum:]_].*)?$/\2/p'
     break
-  done
+  done; commits_dos_pareceres "$sha_conferido"; } | sort -u | faltam)
+  buscar_pelos_prs "${falta[@]}"
+  mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
   for fonte in "${fontes[@]}"; do
     buscar_de "$fonte" "${falta[@]}"
     mapfile -t falta < <(printf '%s\n' "${falta[@]}" | sed '/^$/d' | faltam)
