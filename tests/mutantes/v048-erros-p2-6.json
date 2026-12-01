@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M42",
+      "id": "M47",
       "guarda": "E14.1057 conserto: a linha `+` do diff só quebra no \\n do git (FF, U+2028, U+0085 ficam dentro)",
       "arquivo": "bin/forge_erros.py",
       "de": "for linha in diff.stdout.split(\"\\n\"):",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M43",
+      "id": "M48",
       "guarda": "E14.1057 git lido em bytes: o CR solto não vira quebra de linha",
       "arquivo": "bin/forge_erros.py",
       "de": "r.stdout.decode(errors=\"replace\")",
