@@ -368,12 +368,15 @@ repetir() {
 # LIMPAR-CLONE-NAO-LISTADO) lê pela mesma chamada as pontas do origin: o sha de cada refs/heads/*, refs/tags/* e refs/pull/*/head (o PR guarda
 # o head da branch apagada), sem as descascadas (^{}).
 # `remoto_exato --nomes` (limpar_antigos), pela mesma chamada, o nome de cada refs/heads/* do origin.
+# `remoto_exato --prs` (buscar_pelos_prs), pela mesma chamada, `<sha> <ref>` de cada refs/pull/<n>/head do origin.
 remoto_exato() {
   local nome="refs/heads/$1" saida_remota nomes=0; shift
   [ "$nome" != "refs/heads/--pontas" ] || nome="refs/*"
   [ "$nome" != "refs/heads/--nomes" ] || nome="refs/*" nomes=1
+  [ "$nome" != "refs/heads/--prs" ] || nome="refs/pull/*/head" nomes=2
   saida_remota="$("$@" git ls-remote origin "$nome")" || return 1
-  [ "$nomes" = 0 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
+  [ "$nomes" != 1 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/heads\// { print $2 }'; return 0; }
+  [ "$nomes" != 2 ] || { printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $1, $2 }'; return 0; }
   if [ "$nome" = "refs/*" ]; then
     printf '%s\n' "$saida_remota" | awk '$2 ~ /^refs\/(heads\/|tags\/|pull\/[^\/]+\/head$)/ && $2 !~ /\^\{\}$/ { print $1 }'
     return 0
@@ -779,8 +782,7 @@ commits_dos_pareceres() {
 buscar_pelos_prs() {
   local refs
   [ "$#" -gt 0 ] || return 0
-  refs="$(git ls-remote origin 'refs/pull/*/head' | awk 'NR == FNR { q[$1]; next } ($1 in q) && $2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $2 }' \
-    <(printf '%s\n' "$@") -)" || { echo "aviso: não li os refs/pull/*/head do origin; busco os pareceres pelo sha40." >&2; return 0; }
+  refs="$(remoto_exato --prs | awk 'NR == FNR { q[$1]; next } $1 in q { print $2 }' <(printf '%s\n' "$@") -)" || { echo "aviso: não li os refs/pull/*/head do origin; busco os pareceres pelo sha40." >&2; return 0; }
   [ -n "$refs" ] || return 0
   # shellcheck disable=SC2086  # um ref por palavra (refs/pull/<n>/head, sem branco)
   git fetch -q --no-tags --no-write-fetch-head --no-auto-maintenance origin $refs >/dev/null 2>&1 \
