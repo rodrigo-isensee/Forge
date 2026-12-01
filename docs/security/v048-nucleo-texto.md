@@ -12,7 +12,7 @@ data: 2026-11-30
 
 1ª rodada, diff `e83f6403...918027d2` (9 arquivos, +111/-13): texto de `R-REVIEW`, `agents/jarvis.md`, `agents/tech-lead.md`, `agents/qa-engineer.md`, `skills/trabalho-em-paralelo/SKILL.md`, duas invariantes novas em `tests/config.json`, teste e mutantes. Decisão do dono: APROVADO-SEGUE-RECOMENDADO-SEPARADO (pedido v048, E14.833).
 
-ci: `gh pr checks 1074` no head 918027d2: todos os jobs exigidos em `pass` (suíte 1/5 a 5/5, catraca, catraca (conferência), bateria (pareceres), bateria (verificações longas), instalação); só `bateria (espera parecer)` pendente, à espera dos pareceres.
+- ci: 918027d2e6ac3fae28ed53921961ec2eb127f2a6 verde
 
 ## Gatilhos
 Gatilhos: controles do Forge (`docs/regras/R-REVIEW.md`, `tests/config.json`)
