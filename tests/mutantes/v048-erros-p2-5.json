@@ -16,8 +16,8 @@
       "id": "M29",
       "guarda": "E14.1057 a seção do quadro muda só no título ##",
       "arquivo": "bin/forge_erros.py",
-      "de": "if linha.startswith(\"## \") else secao",
-      "para": "if True else secao",
+      "de": "fc.nome_da_secao(linha[3:])) if linha.startswith(\"## \") else secao",
+      "para": "fc.nome_da_secao(linha[3:])) if True else secao",
       "testes": [
         "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero"
       ]
