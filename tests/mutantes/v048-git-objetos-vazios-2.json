@@ -52,6 +52,16 @@
       "testes": [
         "tests.test_doutor_objetos_vazios.DentroDoClaude.test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada"
       ]
+    },
+    {
+      "id": "OV-M14",
+      "guarda": "tests/sem_claude_ancestral.py:63 o lançador dos testes corta o pid 1, acima do teste",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "lambda pid: (0, \"\") if pid in (ate, 1) else original(pid)",
+      "para": "lambda pid: (0, \"\") if pid == ate else original(pid)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_dos_testes_corta_o_pid_1"
+      ]
     }
   ]
 }

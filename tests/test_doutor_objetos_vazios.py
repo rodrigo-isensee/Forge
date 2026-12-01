@@ -194,6 +194,17 @@ class DentroDoClaude(unittest.TestCase):
             with self.subTest(init=init):  # o /proc do pai 5 não abre: a subida para nele
                 self.assertIs(self.dentro({5: (0, ""), 1: (0, init)}), esperado)
 
+    def test_lancador_dos_testes_corta_o_pid_1(self):
+        """O `sem_claude_ancestral` corta o pid 1 (o bwrap do sandbox, acima do teste) como corta o próprio teste."""
+        pasta = Path(tempfile.mkdtemp(prefix="forge-lancador-"))
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        (pasta / "forge_versoes.py").write_text("def _pai_e_nome(pid):\n    return 0, 'bwrap'\n", encoding="utf-8")
+        (pasta / "script.py").write_text("import forge_versoes\nprint(forge_versoes._pai_e_nome(1)[1] or 'cortado')\n",
+                                         encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "tests" / "sem_claude_ancestral.py"), "--ate", str(os.getpid()),
+                            str(pasta / "script.py")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "cortado", r.stderr)
+
     def test_pai_bwrap_conta_com_outro_pid_1(self):
         self.assertIs(self.dentro({5: (1, "bwrap"), 1: (0, "systemd")}), True)
         self.assertIs(self.dentro({5: (1, "bash"), 1: (0, "systemd")}), False)
