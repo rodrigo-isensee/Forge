@@ -3,14 +3,14 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-testes-mapa-workflows
-commit: 4d3ac7c97c07383f0cfbf4354b0e3466cfd9586f
+commit: 8a2d81c005aa224c11bdd519f11d7f99470bb88c
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-11-30
+data: 2026-12-01
 ---
 # QA: v048 (#1070, FORGE-TESTES-MAPA-WORKFLOWS, E14.789 e E14.819)
 
@@ -30,5 +30,12 @@ Revisado em cópia própria (`.../v048-forge-testes-mapa-workflows-qa-engineer-2
 - Revisão do mapa: `modulos_do_workflow` falha fechada com `None` quando nenhum teste cita o workflow, e o varredor sozinho não libera o plano dirigido (M10).
 - A suíte inteira não foi rodada aqui (G3): vale o CI.
 
+## Revalidação delta (volta 2, head 8a2d81c0)
+Só o domínio do QA mudou desde 4d3ac7c9: `bin/forge-testes` (`LEEM_POR_SCRIPT`, E14.924: `test_validar_yaml_workflow` entra no plano de todo workflow mapeado), `tests/test_testes_tocados.py`, a spec de mutantes (M1, M3 e M7 reescritos para a nova expressão; M11 novo) e o fragmento de changelog. Cópia própria `.../v048-forge-testes-mapa-workflows-qa-engineer-3`.
+- Critérios: os três da 1.ª rodada seguem passando; o plano de `ci.yml` agora afirma `test_validar_yaml_workflow` (leitor por script) e o caso de workflow novo ajusta as listas esperadas, mantendo a falha fechada quando só resta o varredor.
+- Vermelho, `bin/forge-testes --vermelho ed37f103e228d79a6f267921e9e665acf469b72d --modulos test_testes_tocados` (rc 0): `vermelho: base=ed37f103e228 head=8a2d81c005aa módulos=test_testes_tocados (restrito por --modulos)`; `Mapa.test_workflow_novo_sem_leitor_cai_na_completa · H=ok · B=falha · prova (asserção)`; `Mapa.test_workflow_roda_so_os_testes_que_o_leem · H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=210; prova (asserção)=2; pulado=1`; nenhum teste cai no head.
+- Mutantes, `bin/forge-mutante tests/mutantes/v048-forge-testes-mapa-workflows.json --processos 2` (e de novo com `--base 4d3ac7c97c07383f0cfbf4354b0e3466cfd9586f`, mesma saída), spec 8de2cb79, rev 8a2d81c005aa: M1 (450), M2 (434), M3 (450), M4 (448), M5 (383), M6 (445), M7 (450), M8 (449), M9 (450), M10 (450) e M11 (450), todos `morreu`; nenhum sobrevivente nem sem veredito. Esta versão da ferramenta não imprime linha `base=` com `--base` (só o cabeçalho `pedido=… rev=… spec=…`).
+- Lista contra o diff: a linha de guarda mudada é a 450 (retorno com `if lidos else None`), coberta por M1, M3, M7, M9, M10 e pelo M11 novo, que tira `LEEM_POR_SCRIPT` do plano e cai nos dois testes de workflow.
+
 ## CI
-- ci: 4d3ac7c97c07383f0cfbf4354b0e3466cfd9586f verde
+- ci: 8a2d81c005aa224c11bdd519f11d7f99470bb88c verde
