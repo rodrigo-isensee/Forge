@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-fechar-git-neutro-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M10",
+      "guarda": "SEG-GIT (A2 da segurança): fora do envio e da rede, sem busca preguiçosa nem transporte",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) git_amb+=(\"GIT_NO_LAZY_FETCH=1\" \"GIT_ALLOW_PROTOCOL=none\") ;;",
+      "para": "*) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.CloneDoAgente.test_uploadpack_do_promisor_do_clone_nao_roda"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "SEG-GIT (A1 da segurança): o status do clone não entra no submódulo",
+      "arquivo": "bin/forge-fechar",
+      "de": "status --porcelain --ignore-submodules=all 2>/dev/null",
+      "para": "status --porcelain 2>/dev/null",
+      "testes": [
+        "tests.test_fechar_git_neutro.CloneDoAgente.test_filtro_da_config_do_submodulo_nao_roda_e_o_clone_com_submodulo_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "SEG-GIT (A1 da segurança): clone com submódulo fica (o status não o vê)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || [ -e \"$d/.git/modules\" ] || [ -n \"$(\"${g[@]}\" ls-files --stage 2>/dev/null | awk '$1 == \"160000\"' || echo erro)\" ]\n",
+      "para": "    || false\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.CloneDoAgente.test_filtro_da_config_do_submodulo_nao_roda_e_o_clone_com_submodulo_fica"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "SEG-GIT (A2 do review): o commit fica com os ganchos ativos (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    push|commit|merge) git_amb+=",
+      "para": "    push|commit-x|merge) git_amb+=",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioComGanchos.test_commit_e_merge_do_corte_rodam_os_ganchos_da_copia"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "SEG-GIT (A2 do review): o merge fica com os ganchos ativos (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    push|commit|merge) git_amb+=",
+      "para": "    push|commit|merge-x) git_amb+=",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioComGanchos.test_commit_e_merge_do_corte_rodam_os_ganchos_da_copia"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "SEG-GIT (A1 do review): a busca da marca não roda o textconv da cópia",
+      "arquivo": "bin/forge-fechar",
+      "de": "git log -1 --no-textconv --format=%H",
+      "para": "git log -1 --format=%H",
+      "testes": [
+        "tests.test_fechar_git_neutro.EnvioComGanchos.test_textconv_da_copia_nao_roda_na_busca_da_marca"
+      ]
+    }
+  ]
+}

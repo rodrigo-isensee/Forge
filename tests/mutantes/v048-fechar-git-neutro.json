@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-fechar-git-neutro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SEG-GIT: o com_teto leva o git pela config do caminho (push --delete e ls-remote)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"${1-}\" = git ]; then shift; git_teto",
+      "para": "if [ \"${1-}\" = gitx ]; then shift; git_teto",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SEG-GIT: a leitura de filtros que falha nao roda o git",
+      "arquivo": "bin/forge-fechar",
+      "de": "  git_ambiente \"$@\" || return 128\n",
+      "para": "  git_ambiente \"$@\" || true\n",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_config_ilegivel_na_leitura_dos_filtros_o_git_nao_roda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SEG-GIT: sem teto, o git roda direto (com teto, pelo com_teto)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -z \"$t\" ]; then env",
+      "para": "if [ -n \"$t\" ]; then env",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "SEG-GIT: push, commit e merge ficam com os ganchos ativos (R-VERIFY)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    push|commit|merge) git_amb+=",
+      "para": "    push-x|commit|merge) git_amb+=",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor",
+        "tests.test_fechar_git_neutro.Teste.test_contador_herdado_valido_fica_e_vale_no_envio"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SEG-GIT: subcomando sem filtro nao le a config de filtros",
+      "arquivo": "bin/forge-fechar",
+      "de": "name-rev) git_amb+=(\"GIT_CONFIG_COUNT=$n\"); return 0 ;;",
+      "para": "name-rev) git_amb+=(\"GIT_CONFIG_COUNT=$n\") ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_config_ilegivel_na_leitura_dos_filtros_o_git_nao_roda"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "SEG-GIT: so rc 0 ou 1 da leitura de filtros segue",
+      "arquivo": "bin/forge-fechar",
+      "de": "in rc=0|rc=1) ;;",
+      "para": "in rc=*) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_config_ilegivel_na_leitura_dos_filtros_o_git_nao_roda"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "SEG-GIT: o rc da leitura de filtros vai no fim, mesmo com set -e",
+      "arquivo": "bin/forge-fechar",
+      "de": "2>/dev/null || r=$?; printf",
+      "para": "2>/dev/null || r=0; printf",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_config_ilegivel_na_leitura_dos_filtros_o_git_nao_roda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "SEG-GIT: GIT_CONFIG_COUNT herdado fora da forma para antes de todo git",
+      "arquivo": "bin/forge-fechar",
+      "de": "=~ ^[0-9]{1,3}$ ]] || die \"GIT_CONFIG_COUNT",
+      "para": "=~ ^[0-9]{1,3}$ ]] || : \"GIT_CONFIG_COUNT",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_contador_herdado_fora_da_forma_nao_e_avaliado"
+      ]
+    }
+  ]
+}
