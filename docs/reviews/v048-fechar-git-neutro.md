@@ -3,40 +3,33 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fechar-git-neutro
-commit: 7f1034d8e90a8ff446dd55b2f2a462eba3e0ce2e
-parecer: aprovado
+commit: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (E14.1011, PR 1095, 1ª rodada no head 7f1034d8)
+# Review: v048 (E14.1018, PR 1095, revalidação da volta 1 no head 7d33d981)
 
-Escopo lido: `git diff 139e8663..7f1034d8` (Base-sha do brief): `bin/forge-fechar`, `tests/test_fechar_git_neutro.py`, `tests/test_fechar.py` (1 linha), `tests/mutantes/v048-fechar-git-neutro.json` e `-2.json`, `changelog.d/v048-fechar-git-neutro.md`. Item da etapa E14.1001 (SEG-GIT-FORA-DO-SANDBOX, grupo D7).
+Delta lido: `forge-check parecer delta docs/reviews/v048-fechar-git-neutro.md`, intervalo `7f1034d8..7d33d981`: `bin/forge-fechar`, `tests/test_fechar_git_neutro.py`, `tests/test_fechar.py` (1 linha), `tests/mutantes/v048-fechar-git-neutro-3.json`. A 1ª rodada (head 7f1034d8, aprovada com A1 a A3 recomendados) fica como base; aqui, só o delta.
 
 ## Verificação
-- ci: 7f1034d8e90a8ff446dd55b2f2a462eba3e0ce2e verde
-- Fonte do CI: `gh pr checks 1095` no head 7f1034d8, run 46605513376: suíte 1/5 a 5/5, bateria (passos, verificações longas, python 3.14), instalação, teto de pulados e catraca (conferência) verdes; os pulados são só os jobs de push na develop.
-- Testes do diff, à mão: `python3 -m unittest tests.test_fechar_git_neutro` · 5 testes, OK; `tests.test_fechar.Fechar.test_lsremote_exato_um_ajudante_unico_le_a_branch_remota` · OK.
-- Mutantes declarados: `bin/forge-mutante --processos 1 --base 139e8663` nas duas specs · M1 a M9 morreram (o M4 morre por erro do teste declarado).
-- Cobertura das guardas: `bin/forge-mutante --cobertura --base 139e8663` · rc=0.
+- ci: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652 vermelho
+- Fonte do CI: `gh pr checks 1095`, run 46620869482: `suíte (python 3.12, parte 6/10)` falhou em `test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes` (ver A4); as outras partes da suíte, a instalação, as baterias de passos, verificações longas e python 3.14 e a catraca (conferência) verdes.
+- O mesmo teste, à mão no head: `FAILED (failures=1)`.
+- Testes do delta, à mão: `python3 -m unittest tests.test_fechar_git_neutro tests.test_fechar.Fechar.test_lsremote_exato_um_ajudante_unico_le_a_branch_remota` · 10 testes, OK.
+- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-fechar-git-neutro-3.json` · M10 a M15 morreram (rc=0).
 - shellcheck `bin/forge-fechar`: limpo.
-- Tamanho (H1): 47 linhas de código em `bin/forge-fechar`, um comportamento (config do git por caminho); dentro do teto.
 
-## Leitura (checklist)
-1. Escopo: todo `git` do script (também o `com_teto git ...` do `push --delete` e do `ls-remote`) passa pela função `git`, e a config vai pelo ambiente (`GIT_CONFIG_COUNT`, depois das chaves herdadas), sem mudar o argv. Leitura e plumbing rodam sem fsmonitor, ganchos e `log.showSignature`, com filtros zerados e drivers de merge em `false` fora da lista de subcomandos sem filtro, como o GIT_NEUTRO do forge-check. O push mantém os ganchos: o teste prova que o pre-push da cópia roda.
-2. Fora do brief, mas aceito:
-   - commit e merge com ganchos ativos. O `--corte` faz `git merge` e `git commit -a` (L1737, L1739, L1842). Zerar os ganchos aí equivaleria ao `--no-verify` que o `R-VERIFY` proíbe, então a extensão é a leitura certa da regra.
-   - a linha do `tests/test_fechar.py`. O teste conta a palavra `ls-remote` no texto da fonte, e o padrão do `case` novo a contaria como chamada. Sem o ajuste, a suíte fica vermelha.
-3. Legibilidade: a classificação por subcomando cabe numa função só. Os comentários citam `git_neutro` e `git_envio`, que não existem como funções, só como nomes de caminho (A3).
-4. Erros: config de filtros ilegível para antes do git (`return 128`, testado). `GIT_CONFIG_COUNT` herdado fora da forma para antes de qualquer git, e o teste prova que o `$(...)` do valor não roda.
-5. Segurança: veja A1. O envio continua executando o que a config da cópia manda (ganchos, filtros e drivers no merge e no commit). É o risco aceito do `R-VERIFY`, e o pre-push da mesma config já roda logo depois.
-7. Testes: comportamento por subprocesso, com git falso que registra a config recebida. O push só é coberto pelo teste do pre-push. Nenhum teste do diff exercita commit ou merge (A2).
-9. Commits: um commit `fix(fechar)` coerente.
+## Leitura do delta
+- A1 da 1ª rodada, resolvido: `git log -1 --no-textconv` na busca da marca (L1811), com teste que põe `diff.ev.textconv` na cópia e prova que a marca não nasce (M15).
+- A2 da 1ª rodada, resolvido: `EnvioComGanchos.test_commit_e_merge_do_corte_rodam_os_ganchos_da_copia` prova o commit-msg no commit e o post-merge no merge do `--corte`; M13 e M14 tiram `commit` e `merge` da lista e morrem.
+- A3 da 1ª rodada, resolvido: os comentários dizem "caminho neutro" e "caminho de envio"; `grep git_neutro\|git_envio bin/forge-fechar` não acha mais.
+- Submódulo (A1 da segurança): `status --ignore-submodules=all` e o clone com `.git/modules` ou gitlink `160000` no índice fica (L800-L801); teste com filtro na config do submódulo, M11 e M12. O `$d` lido em `preso_na_copia` existe nos dois chamadores (`local d` em `limpar_clones` e `limpar_antigos`).
+- Busca preguiçosa (A2 da segurança): `GIT_NO_LAZY_FETCH=1` e `GIT_ALLOW_PROTOCOL=none` fora de `fetch`, `ls-remote` e do caminho de envio (L130); teste com `uploadpack` de promisor, M10.
+- O ajuste em `tests/test_fechar.py` exclui o padrão `|ls-remote)` do `case` novo, mesmo motivo da 1ª rodada.
 
 ## Achados
-- A1 (recomendado) bin/forge-fechar:133 · `log` está na lista sem filtro, mas o `git log -G` (L1805, `--corte`) roda o `diff.<drv>.textconv` da config da cópia; o `GIT_FILTRO_RE` (L116) não zera `textconv`. Herdado do GIT_NEUTRO do forge-check. Cartão para a segurança: incluir `diff.*.textconv` ou `--no-textconv`.
-- A2 (recomendado) bin/forge-fechar:126 · O M4 só tira o `push`, e nenhum teste do diff passa por commit ou merge: tirar `commit` ou `merge` da lista ficaria verde. Sugestão: um teste do `--corte` que prove o pre-commit/commit-msg rodando.
-- A3 (recomendado) bin/forge-fechar:114 · Os comentários falam em `git_envio` e `git_neutro` como funções, e elas não existem (o caminho sai do `case` em `git_ambiente`). Sugestão: dizer "caminho de envio" e "caminho neutro".
+- A4 (bloqueante) bin/forge-fechar:800 · A linha do `status --porcelain` mudou e as specs antigas não: `tests/mutantes/v0474-mp6-disco-2.json:16` (M10) e `:26` (M12), `tests/mutantes/v048-limpeza-mp6.json:36` (M4) e `:47` (M5) têm o `de` fora da fonte. CI parte 6/10 vermelho. Alinhe as quatro no mesmo commit (AR-12).
 
 ## Parecer
-Aprovado. O pedido está implementado: um git único, leitura sem fsmonitor, ganchos nem filtros, e envio com os ganchos ativos, provado pelo pre-push. As guardas novas têm mutante que morre, e o CI do head 7f1034d8 está verde. As duas extensões fora do brief são justificadas, pelo `R-VERIFY` e pela suíte. Os três achados são recomendados e viram cartão depois do merge (`R-REVIEW`):
-- O A1 é uma lacuna anterior, herdada da especificação de paridade com o forge-check, e não uma regressão do diff. A sonda: `textconv` na config da cópia, `*.json diff=x` em `.git/info/attributes` e `git -c core.fsmonitor= -c log.showSignature=false log -1 -G'"version"' -- .claude-plugin/plugin.json`. O resultado foi o arquivo-marca criado, ou seja, o `textconv` rodou.
+Reprovado. Os três achados da 1ª rodada estão resolvidos e as guardas novas têm mutante que morre, mas o CI do head está vermelho por defeito do próprio delta: a mudança de L800 deixou quatro mutantes de specs anteriores com o `de` fora da fonte (A4, classe AR-12, 6.ª vez). Na volta, só A4: alinhar o `de` das quatro specs à linha nova e o CI verde no head.
