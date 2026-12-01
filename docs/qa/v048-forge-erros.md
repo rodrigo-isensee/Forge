@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-erros
-commit: 459cebee5fd11acffbd5edf09f209a25a2b134c6
+commit: d6287dd7fb13ac2656529a8c4c2e0441fec6a959
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -16,9 +16,14 @@ data: 2026-12-01
 
 Escopo: só o diff contra a develop (13 arquivos; `bin/forge_erros.py` novo, `tests/test_forge_erros.py` com 21 testes, 49 mutantes em 7 specs). Sem UX nem API; as obrigações são as regras 1 e 4 do desenho de erros pela ferramenta. Passada única (`R-QA`), no mesmo head do review e da segurança.
 
-- ci: 459cebee5fd11acffbd5edf09f209a25a2b134c6 verde
+- ci: d6287dd7fb13ac2656529a8c4c2e0441fec6a959 verde
 
 `gh pr checks 1075` no head 459cebee (headRefOid igual): bateria (pareceres, passos, verificações longas, espera parecer, python 3.14), suíte partes 1 a 10 de 10 (python 3.12), catraca (conferência), teto de pulados, instalação e árvore já provada na develop passaram; os `skipping` são jobs só do push na develop.
+
+Revalidação da volta 2 (head d6287dd7, delta: `bin/forge_erros.py`, `tests/test_forge_erros.py`, mutante M54): `janela()` recusa erro depois do fim da janela e até agora (A3 da segurança). Teste novo `test_erro_depois_do_fim_e_ate_agora_recusa` (sonda S3) e expectativa mudada em `test_primeira_retro_vale_do_inicio_declarado_inclusive` reconferidos.
+- Vermelho: com `bin/forge_erros.py` do commit 459cebee, os dois testes caem (`FAILED (failures=4)`, subtests incluídos); com a correção, `tests.test_forge_erros` dá `Ran 26 tests ... OK`.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-forge-erros-8.json --base 459cebee5fd11acffbd5edf09f209a25a2b134c6` deu `M54 · morreu · bin/forge_erros.py:106` (e M50 a M53 mortos).
+- CI: `gh pr checks 1075` no head d6287dd7 (headRefOid igual), suíte partes 1 a 10 de 10 verdes, demais verdes fora `bateria (espera parecer)` (pendente, espera o parecer).
 
 ## Achados
 - A1 (recomendado) bin/forge-testes:211 · `forge-testes --vermelho --modulos test_forge_erros` dá "sem veredito" quando o módulo sob teste nasce no PR (a base não tem bin/forge_erros.py): o carregamento cai na base e não registra B; a prova ficou manual e por mutantes.
