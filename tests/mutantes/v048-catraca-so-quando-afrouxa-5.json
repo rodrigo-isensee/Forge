@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-catraca-so-quando-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA30",
+      "guarda": "commit depois do status fora das pastas de parecer encerra a busca da origem",
+      "arquivo": "tests/catraca.py",
+      "de": "        if cod or not all(p.startswith(PARECERES) for p in nomes.split(\"\\0\") if p):\n            break",
+      "para": "        if False:\n            break",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a6_head_do_pr_que_nao_e_o_conferido_nem_o_segundo_pai_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA31",
+      "guarda": "entre os commits da origem vale o status mais novo",
+      "arquivo": "tests/catraca.py",
+      "de": "return max(achados, key=lambda a: a[0])[1:]",
+      "para": "return min(achados, key=lambda a: a[0])[1:]",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_parecer_commitado_depois_do_status_mantem_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA32",
+      "guarda": "a origem é o commit do status, não o head (o parecer commitado depois não derruba)",
+      "arquivo": "tests/catraca.py",
+      "de": "{(origem, contexto, d[2], int(u[5]))}",
+      "para": "{(sha, contexto, d[2], int(u[5]))}",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_parecer_commitado_depois_do_status_mantem_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA33",
+      "guarda": "nomes que leem arquivo contam como carga (A9)",
+      "arquivo": "tests/catraca.py",
+      "de": "| {\"open\", \"read_text\", \"read_bytes\", \"read\", \"loads\", \"load\"}",
+      "para": "| set()",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA34",
+      "guarda": "nomes que criam processo contam como carga (A9)",
+      "arquivo": "tests/catraca.py",
+      "de": "| {\"Popen\", \"run\",",
+      "para": "| {\"Popen\",",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA35",
+      "guarda": "nomes de reflexão contam como carga (A9)",
+      "arquivo": "tests/catraca.py",
+      "de": "| {\"getattr\", \"globals\", \"vars\", \"locals\", \"__dict__\", \"__getattribute__\"})",
+      "para": "| set())",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo"
+      ]
+    }
+  ]
+}
