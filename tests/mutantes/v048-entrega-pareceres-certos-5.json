@@ -46,8 +46,8 @@
       "id": "EPC-M31",
       "guarda": "supera: com registro, o texto do head registrado depois do reprovado (C7)",
       "arquivo": "bin/forge-check",
-      "de": "        if ultimo_registro(registros, texto, papel, rel) <= ultimo_registro(registros, texto_r, papel):",
-      "para": "        if ultimo_registro(registros, texto, papel, rel) <= -1:",
+      "de": "        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):",
+      "para": "        if ultimo_registro(registros, texto, papel, nome) <= -1:",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_replay_de_aprovado_de_ramo_lateral"
       ]
@@ -56,8 +56,8 @@
       "id": "EPC-M32",
       "guarda": "supera: com registro, só com a autoria do papel",
       "arquivo": "bin/forge-check",
-      "de": "        if ultimo_registro(registros, texto, papel, rel) <= ultimo_registro(registros, texto_r, papel):",
-      "para": "        if ultimo_registro(registros, texto, papel, rel) < ultimo_registro(registros, texto_r, papel):",
+      "de": "        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):",
+      "para": "        if ultimo_registro(registros, texto, papel, nome) < ultimo_registro(registros, texto_r, papel):",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c1_s8_reprovado_do_par_release_apagado_sob_aprovado_do_par",
         "tests.test_conferencia_dois_pedidos.ReprovadoNaBase.test_c9_reprovado_no_base_sha_regravado_como_aprovado"

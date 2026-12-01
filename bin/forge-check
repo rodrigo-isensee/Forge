@@ -3509,8 +3509,8 @@ def ultimo_registro(registros, texto, papel, caminho=None):
                 and caminho in (None, r.get("caminho"))), default=-1)
 
 
-def supera_o_reprovado(raiz, registros, head, rel, novo, tipo, reprovado):
-    """O parecer `rel` do head (`novo`: frontmatter e texto) supera o `reprovado` (frontmatter, texto e o commit em que foi lido):
+def supera_o_reprovado(raiz, registros, head, nome, novo, tipo, reprovado):
+    """O parecer `nome` do head (`novo`: frontmatter e texto) supera o `reprovado` (frontmatter, texto e o commit em que foi lido):
     mesmo `tipo:`, `branch:` e `pedido:`; o `commit:` igual ao dele ou descendente (o revisor que vira o veredito sobre o mesmo
     código, AQ-5); e o texto do head gravado depois do reprovado: o texto do head não aparece na história até o reprovado (com ou sem
     registro; sem ele, o CI, C10, só isso) e, com `registros` (só acrescenta), o registro do papel para o texto do head vem depois do do
@@ -3524,9 +3524,9 @@ def supera_o_reprovado(raiz, registros, head, rel, novo, tipo, reprovado):
         return False
     if registros is not None:
         papel = PAPEL_DO_PARECER[tipo]
-        if ultimo_registro(registros, texto, papel, rel) <= ultimo_registro(registros, texto_r, papel):
+        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):
             return False
-    cod, blob = git(raiz, "rev-parse", f"{head}:{rel}")
+    cod, blob = git(raiz, "rev-parse", f"{head}:{nome}")
     cod_log, antes = (1, "") if cod else git(raiz, "log", "-1", "--format=%H", f"--find-object={blob}", visto_em)
     return not (cod_log or antes)
 

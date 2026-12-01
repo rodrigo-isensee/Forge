@@ -67,8 +67,8 @@
       "id": "EPC-M57",
       "guarda": "supera: com registro, a história também confere o replay (D1: o reprovado sem registro)",
       "arquivo": "bin/forge-check",
-      "de": "        if ultimo_registro(registros, texto, papel, rel) <= ultimo_registro(registros, texto_r, papel):\n            return False",
-      "para": "        return ultimo_registro(registros, texto, papel, rel) > ultimo_registro(registros, texto_r, papel)",
+      "de": "        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):\n            return False",
+      "para": "        return ultimo_registro(registros, texto, papel, nome) > ultimo_registro(registros, texto_r, papel)",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_d1_replay_do_aprovado_sobre_reprovado_sem_registro"
       ]
