@@ -276,6 +276,14 @@ class PrePushLocalSoMudados(Base):
         rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
         self.assertEqual((rc, chamadas), (0, []), saida)
 
+    def test_so_apagou_arquivo_confere_o_projeto_inteiro(self):
+        self.base_na_origin()
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("apaga")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src", "ruff check .", "ruff format --check ."])
+
     def test_sem_merge_base_confere_o_repositorio_inteiro(self):
         rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
         self.assertEqual(rc, 0, saida)

@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "pronto rápido: sem merge-base confere o repositório inteiro (árvore vazia), nunca menos",
       "arquivo": "stacks/python/pronto.md",
-      "de": " || git hash-object -t tree /dev/null)\" HEAD -- \"src/*.py\")\" ] && mypy",
-      "para": ")\" HEAD -- \"src/*.py\")\" ] && mypy",
+      "de": " || git hash-object -t tree /dev/null)",
+      "para": ")",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
       ]
@@ -26,10 +26,30 @@
       "id": "M3",
       "guarda": "pronto rápido: lista vazia não roda a ferramenta (sem arquivo ela conferiria a pasta inteira)",
       "arquivo": "stacks/python/pronto.md",
-      "de": "\"src/*.py\")\" ] && mypy $(",
-      "para": "\"src/*.py\")\" ] || mypy $(",
+      "de": "] && ruff check $(",
+      "para": "] || ruff check $(",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_arquivo_mudado_nenhuma_ferramenta_roda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pronto rápido: envio que só apaga arquivo confere o projeto inteiro",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "] && ruff check .;",
+      "para": "] && true;",
+      "testes": [
+        "tests.test_forge.PreEnvioDoModelo.test_envio_que_apaga_codigo_roda_o_pronto_rapido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pronto rápido: apagado desde o merge-base (lista vazia) confere o projeto inteiro",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "--diff-filter=D ",
+      "para": "--diff-filter=d ",
+      "testes": [
+        "tests.test_prepush_k152.PrePushLocalSoMudados.test_so_apagou_arquivo_confere_o_projeto_inteiro"
       ]
     }
   ]
