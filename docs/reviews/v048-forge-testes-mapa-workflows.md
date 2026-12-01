@@ -3,37 +3,27 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-testes-mapa-workflows
-commit: 4d3ac7c97c07383f0cfbf4354b0e3466cfd9586f
-parecer: reprovado
+commit: 8a2d81c005aa224c11bdd519f11d7f99470bb88c
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-11-30
+data: 2026-12-01
 ---
-# Review: v048 (E14.914, PR 1070, 1ª rodada no head 4d3ac7c9)
+# Review: v048 (E14.929, PR 1070, volta 2 no head 8a2d81c0)
 
-Escopo lido: `git diff ed37f103..4d3ac7c9` (Base-sha do brief): `bin/forge-testes` (+19), `tests/test_testes_tocados.py`, `tests/mutantes/v048-forge-testes-mapa-workflows.json`, `changelog.d/v048-forge-testes-mapa-workflows.md`. Itens: E14.789 (FORGE-TESTES-MAPA-WORKFLOWS) e a volta E14.819.
+Revalidação delta (H3): li só `forge-check parecer delta docs/reviews/v048-forge-testes-mapa-workflows.md`, intervalo `4d3ac7c9..8a2d81c0`, no domínio `bin/forge-testes`, `changelog.d/v048-forge-testes-mapa-workflows.md`, `tests/mutantes/v048-forge-testes-mapa-workflows.json` e `tests/test_testes_tocados.py`. A 1.ª rodada (reprovada, commit 71005ce9, head 4d3ac7c9) segue valendo para o resto.
 
 ## Verificação
-- ci: 4d3ac7c97c07383f0cfbf4354b0e3466cfd9586f verde
-- Fonte do CI: `gh pr checks 1070` no head 4d3ac7c9: suíte 1/5 a 5/5, bateria (passos, python 3.14, verificações longas), instalação, catraca (conferência), teto de pulados e árvore já provada em `pass`; `bateria (espera parecer)` pendente pelo parecer.
-- Testes do diff, à mão: `python3 -m unittest test_testes_tocados.Mapa` (em `tests/`) · 20 testes, OK.
-- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-forge-testes-mapa-workflows.json` · os 10 mutantes do arquivo morreram (guardas em bin/forge-testes:383, 434, 444, 447, 448 e 449).
-- Cobertura das guardas: `bin/forge-mutante --cobertura --base ed37f103` · linhas 383, 444, 448 e 449 cobertas.
-- Tamanho (H1): 19 linhas de código, um comportamento; dentro do teto.
-- Conflito com os outros PRs que tocam `bin/forge-testes`: `git merge-tree --write-tree` do head com #1067 (405b018a), #1075 (3c689935) e #1082 (41077fcf) sai 0 nos três; os trechos deles ficam em `FORGE_CHECK`/`REAPROVEITAM_O_LOTE` (#1067) e em entradas do `MAPA` para `bin/forge_erros.py` (#1075) e `hooks/recibo.py` (#1082), sem casar `.github/workflows/`. Sem conflito textual nem de comportamento.
+- ci: 8a2d81c005aa224c11bdd519f11d7f99470bb88c verde
+- Fonte do CI: `gh pr checks 1070` e `gh run view 46566567381` (headSha 8a2d81c0, completed/success): suíte 1/5 a 5/5, bateria (passos, python 3.14, verificações longas), instalação, teto de pulados, árvore já provada, catraca (conferência) em `pass`.
+- Testes do diff, à mão: `python3 -m unittest tests.test_testes_tocados.Mapa` · 20 testes, OK.
+- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-forge-testes-mapa-workflows.json` · M1 a M11 morreram; o M11 (novo) tira `LEEM_POR_SCRIPT` da linha 450 e cai.
+- Cobertura: `bin/forge-mutante --cobertura --base 71005ce9` · `spec editada`, sem guarda descoberta.
+- Tamanho (H1): +2/-1 de código no delta; dentro do teto.
 
-## Leitura (checklist)
-1. Escopo: o pedido manda mapear para os testes que leem `.github/workflows/`. O mapa acha quem cita o nome, os dois de `LEEM_OS_JOBS` e quem varre a pasta no próprio módulo; deixa de fora quem a varre por um script (A1).
-2. Regras: fragmento em `changelog.d/`, `CHANGELOG.md` intocado; falha fechada para workflow sem leitor mantida (`if lidos else None`).
-3. Legibilidade: função curta, docstring diz as três fontes do plano.
-7. Testes: fixture em árvore temporária cobre leitor pelo nome, varredor, varredor de outra pasta, `LEEM_OS_JOBS` ausente e só-varredor; nenhum caso do leitor por script.
-9. Commits: feat, fix e test coerentes, mais o merge da `develop`.
-
-## Achados
-- A1 (bloqueante) bin/forge-testes:435 · test_validar_yaml_workflow (valida o YAML de todo workflow pelo scripts/validar-yaml-workflow.py:67, que varre a pasta) sai do plano de todo workflow; na base o diff ia à completa e o rodava. Some-o ao plano (ex.: ao lado de LEEM_OS_JOBS) com teste.
-- A2 (recomendado) changelog.d/v048-forge-testes-mapa-workflows.md:2 · o texto cita só os leitores pelo nome e os dois dos nomes de job; falta o varredor da pasta (E14.819) e, depois do A1, o leitor por script.
-
-## Sondas
-- S1 · bin/forge-testes --listar .github/workflows/ci.yml | grep -c validar_yaml · espera: 1 (o teste que valida o YAML dos workflows no plano) · obtido: 0 (plano dirigido sem test_validar_yaml_workflow)
+## Delta lido
+- A1 (resolvido): `bin/forge-testes:436` cria `LEEM_POR_SCRIPT = ("test_validar_yaml_workflow",)` e a linha 450 a soma a `LEEM_OS_JOBS`, mantendo o `if lidos else None` (falha fechada intacta). Docstring atualizada. Teste: `test_workflow_roda_so_os_testes_que_o_leem` afirma o módulo no plano de `ci.yml` no repositório real; a fixture de `test_workflow_novo_sem_leitor_cai_na_completa` ganhou o leitor por script e as listas esperadas (ordenadas) o incluem. Sonda S1 repetida: `bin/forge-testes --listar .github/workflows/ci.yml | grep -c validar_yaml` · obtido 1.
+- A2 (resolvido): `changelog.d/v048-forge-testes-mapa-workflows.md:2` cita agora os que citam o workflow, os que varrem a pasta, os dois dos nomes de job e o validador por script.
+- Mutantes M1, M3 e M7 tiveram o `de` atualizado para a linha nova, sem mudar o que trocam; M11 cobre a linha nova.
 
 ## Parecer
-Reprovado. A1: o pre-push com `FORGE_PREPUSH_SUITE=afetados` e a suíte do item (V2) usam este plano; um workflow com YAML quebrado (o caso do #929) passa local e só cai no CI, que gasta um run (`R-CUSTO`). Antes do PR, o diff de workflow ia à suíte completa e pegava. Sugestão: constante com os módulos que leem a pasta por script (hoje `test_validar_yaml_workflow`), somada como `LEEM_OS_JOBS`, com o caso no `test_workflow_roda_so_os_testes_que_o_leem` e mutante da nova linha. A2 vira cartão se não entrar na volta.
+Aprovado. A1 e A2 resolvidos no head 8a2d81c0, com teste, mutante e CI verde; nada novo no delta.
