@@ -408,5 +408,11 @@ da pasta no head.
   | branch, rodada 2 | 0,242 | 0,327 | 0,107 | 0,354 | 0,065 | 0,092 |
   | branch, rodada 3 | 0,258 | 0,381 | 0,114 | 0,463 | 0,071 | 0,144 |
 
+- DECISÃO DO DONO de 01/12 às 17:56 (docs/pedidos/v048.md): avisado do pico, o dono aceitou a medida nova e mandou
+  seguir: "PR 1099: seguir com a medida nova (+31% subprocessos, +13% passos; pico de 1,0003 s numa rodada sob carga
+  11/12)", com a fala dele "Ok, siga." O pico de 1,0003 s foi o hook inteiro numa rodada só (a rodada 1, com a máquina
+  a 11 em 12 núcleos); nas rodadas 2 e 3 o máximo ficou em 0,354 s e 0,463 s. A medida (`MEDIDA_DO_CORPUS` em 6047 e
+  6718820, +1416 subprocessos e +775265 passos) não muda.
+
 - vermelho antes do verde: o head 7d1f2383 com a medida antiga falha (6431 subprocessos acima do teto de 4631;
   6946916 passos acima de 5943555)
