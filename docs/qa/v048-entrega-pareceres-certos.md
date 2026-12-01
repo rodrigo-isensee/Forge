@@ -83,7 +83,7 @@ EPC-M15 · sobreviveu · bin/forge-check:3497
 Repeti só a spec `-2` e ele sobreviveu de novo (não é instabilidade). Na volta 1 o M15 morria.
 
 ## Achados
-- A1 (bloqueante) tests/mutantes/v048-entrega-pareceres-certos-2.json:EPC-M15 · o mutante que remove a chamada `veredito_trocado` em `parecer_sem_peso` (bin/forge-check:3497) sobrevive: a volta 2 fez o `reprovado_na_branch` cobrir sozinho o caso do teste test_reprovado_em_outro_arquivo_da_pasta_segue_fora. Falta caso que só o `veredito_trocado` pega (reprovado da pasta já no Base-sha, que o `reprovado_na_branch` de base..head não lê) ou equivalente justificado. Corrige: autor.
+- A1 (bloqueante) bin/forge-check:3497 · EPC-M15 (tira o veredito_trocado de parecer_sem_peso) sobrevive: o reprovado_na_branch da volta 2 cobre sozinho o teste que o matava. Falta teste só do veredito_trocado (reprovado da pasta já no Base-sha) ou equivalente justificado; autor corrige.
 
 ## Critério → teste → resultado (volta 2)
 | Obrigação | Teste | Fronteira protegida | Resultado |
