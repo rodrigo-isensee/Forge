@@ -64,9 +64,11 @@ class VoltaParecerSuperado(Base):
     def test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo(self):
         self.portao_sem_declarar()
         self.gravar_parecer()
+        self.gravar_parecer("docs/devops", "revisao-devops")
         self.selar_copia("exemplo-node-backend-2.md", {"Etapa: codigo": "Etapa: pr"}, selar=False)
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "pr", "--so-leitura")
-        self.assertIn('escopo: fora do declarado no brief "docs/reviews/x.md"', saida)
+        for nome in ("docs/reviews/x.md", "docs/devops/x.md"):
+            self.assertIn(f'escopo: fora do declarado no brief "{nome}"', saida)
         self.assertNotIn(ANCORADO, saida)
 
     def test_parecer_sem_ancora_segue_superado(self):
@@ -92,6 +94,12 @@ class ParecerForaDaClasse(Base):
             with self.subTest(**campos):
                 self.gravar_parecer("docs/devops", "revisao-devops", **campos)
                 self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', self.linhas())
+
+    def test_parecer_sem_frontmatter_segue_fora(self):
+        self.gravar("docs/devops/x.md", "# parecer sem frontmatter\n")
+        self.git("add", "docs/devops/x.md")
+        self.commit("docs: sem frontmatter")
+        self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', self.linhas())
 
     def test_classe_que_exige_o_portao_mantem_fora(self):
         self.gravar_parecer("docs/devops", "revisao-devops")

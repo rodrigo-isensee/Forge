@@ -22,6 +22,36 @@
         "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_parecer_de_outro_pedido_de_codigo_segue_fora",
         "tests.test_entrega_pareceres_certos.ReconheceParecerDeRelease.test_entrega_da_release_reconhece_so_o_pedido_com_codigo_na_branch"
       ]
+    },
+    {
+      "id": "EPC-M11",
+      "guarda": "o arquivo sem frontmatter não é parecer sem peso (fica fora, sem exceção)",
+      "arquivo": "bin/forge-check",
+      "de": "[0] or {}\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
+      "para": "[0]\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    return fm.get(\"pedido\") in ids",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.ParecerForaDaClasse.test_parecer_sem_frontmatter_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M12",
+      "guarda": "o parecer ancorado só é anexo nas etapas de código",
+      "arquivo": "bin/forge-check",
+      "de": "        ancorado = de_portao and parecer_ancorado(",
+      "para": "        ancorado = bool(tipo) and parecer_ancorado(",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo"
+      ]
+    },
+    {
+      "id": "EPC-M13",
+      "guarda": "o parecer sem peso na classe só sai do escopo nas etapas de código",
+      "arquivo": "bin/forge-check",
+      "de": "        sem_peso = de_portao and not ancorado and parecer_sem_peso(",
+      "para": "        sem_peso = bool(tipo) and not ancorado and parecer_sem_peso(",
+      "testes": [
+        "tests.test_entrega_pareceres_certos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_o_ancorado_nao_e_anexo"
+      ]
     }
   ]
 }
