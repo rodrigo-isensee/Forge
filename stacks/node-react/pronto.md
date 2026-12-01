@@ -25,6 +25,12 @@ Ele precisa rodar, e falhar se algo falhar: lint (ESLint) e formatação (Pretti
 - Tipos e schemas (zod) compartilhados entre front e back num pacote único; nada de tipo duplicado à mão.
 - Sem `console.log` esquecido; lint e formatação automáticos, e o CI falha se não passarem.
 
+## Entrega
+Como a stack preenche o modelo do projeto (skill `ci-cd`, `docs/engineering/feature-flags.md` e `docs/devops/uso.md`):
+- Preview: `PREVIEW_PASTA=web/dist`, a pasta que o build do Vite grava no `web/`.
+- Flag: lida na partida de `process.env` ou de um JSON versionado (`fs.readFileSync` e `JSON.parse` num `try`), que devolve o valor padrão se a leitura falhar; o SDK da OpenFeature é opcional e só com provedor local (em memória ou de arquivo).
+- Uso: `logger.info({ evento: "uso", funcao, resultado, duracao, versao, dia })` pelo pino, só com os campos permitidos; a OpenTelemetry é opcional, com exportador local, nunca hospedado por padrão.
+
 ## Pirâmide de testes
 | Nível | Ferramenta | Quem escreve | Onde |
 |---|---|---|---|
