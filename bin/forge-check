@@ -6044,7 +6044,8 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     `contexto`, a paráfrase, fica fora delas. Nenhuma linha existente muda. (linhas, rc). 0.45.7 (`forge_dono`): a pergunta com
     recomendação de corte leva a origem (E6); a decisão leva `--confere` (E8) e, em códigos, a marca `revertida=` e a `origem=` (E7).
     AE4.1: a ordem leva `--cartao <ID|E<n>>` (`recusa_do_apontador`) e grava `· cartão: <ID>` no fim da linha. D5 (v0480): a
-    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto."""
+    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto. E14.990
+    (v048): a pergunta passa por `busca_antes_de_perguntar`: a decisão vigente com a mesma ref e o mesmo tipo recusa; o parecido avisa."""
     dono = modulo_do_dono()
     for nome, valor in (("--literal", literal), ("--contexto", contexto)):
         motivo = recusa_do_campo(valor, nome) or (dono and tipo != "historico" and dono.recusa_da_forja(valor))
@@ -6076,6 +6077,9 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
         recusa = dono.recusa_da_pergunta(tipo_pergunta, literal)
     if tipo == "pergunta" and not recusa and (motivos := dono.recusa_de_corte(dono.opcoes_da_pergunta(literal))):
         recusa = "; ".join(motivos) + " (E6)"
+    busca = []  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990): a decisão vigente com a mesma ref e o mesmo tipo recusa
+    if tipo == "pergunta" and not recusa:
+        recusa, busca = dono.busca_antes_de_perguntar(raiz, arq, texto, f"{contexto} {literal}", tipo_pergunta)
     if tipo == "ordem":
         recusa = recusa_do_apontador(raiz_do_pedido(raiz, arq), id_do_pedido(arq.name), texto, cartao)
     if recusa:
@@ -6112,7 +6116,7 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
-    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
+    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *busca, *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
 
 
 def avisos_da_retomada(raiz, retomada, pedido_id, pedido_txt):
