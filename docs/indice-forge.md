@@ -44,6 +44,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge_disco.py` | o uso do disco e o limiar único da cópia de trabalho (MP6, v0474 E3.251). |
 | `forge_dono.py` | a conversa com o dono e entre sessões, gravada no disco (0.44.1). Só biblioteca padrão. |
 | `forge_dora.py` | DORA e vazão (0.45.7, TM-16): `forge-check dora`, só leitura, sem rede, só biblioteca padrão. |
+| `forge_erros.py` | erros pela ferramenta, P1 (E14.856; docs/arquitetura/erros-pela-ferramenta.md, regras 1 e 4). Só leitura, sem rede; o texto |
 | `forge_estado.py` | `forge-check status` (S1a, v0481 E20.1): o estado da fábrica lido na hora, para o Jarvis nunca afirmar estado de memória. |
 | `forge_fontes.py` | `forge-check fontes` (FILA-31 F6, 0.45.7 E5.1): compara o commit mais recente de cada fonte do registro local |
 | `forge_git.py` | ponto único do git de controle (GIT-CONTROLE-CONFIG-DA-COPIA, anexo E3.1, 3.1). Só biblioteca padrão. |
