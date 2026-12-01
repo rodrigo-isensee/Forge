@@ -1949,11 +1949,12 @@ def conferir_lista_da_main(a, rc):
         faltas = faltas_da_lista_da_main(Path(a.raiz).resolve(), a.base, a.head, pr, fonte)
     except Exception as e:  # qualquer uma: a lista da main não fica sem conferir
         faltas = [falta_na_lista(f"incompleta ({type(e).__name__})")]
+    if not faltas:
+        return rc
     for f in faltas:
         print(f)
-    if faltas:
-        resumo("lista da main", faltas)
-    return 1 if faltas else rc
+    resumo("lista da main", faltas)
+    return 1
 
 
 REF_BUSCADA = "refs/catraca/pull/{}"  # namespace só da catraca: o fetch nunca escreve em branch, remoto ou tag (M1)
