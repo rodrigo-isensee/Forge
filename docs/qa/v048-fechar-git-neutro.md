@@ -3,11 +3,11 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fechar-git-neutro
-commit: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652
-parecer: reprovado
+commit: 2fd598fe93530e614bc960ed76282456a5f3ea9e
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-01
@@ -16,7 +16,7 @@ data: 2026-12-01
 
 Só o diff contra a develop (bin/forge-fechar, tests/test_fechar_git_neutro.py, ajuste em tests/test_fechar.py, specs de mutantes).
 
-- ci: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652 vermelho (suíte parte 6/10 e bateria; ver A1)
+- ci: 2fd598fe93530e614bc960ed76282456a5f3ea9e verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -39,5 +39,7 @@ Só o diff contra a develop (bin/forge-fechar, tests/test_fechar_git_neutro.py, 
 - test_fechar: python3 -m unittest tests.test_fechar tests.test_fechar_git_neutro: 125 testes OK.
 - CI do head (run 46620869482): suíte parte 6/10 e bateria falham em test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes; reproduzido local (falha igual).
 
-## Achados
-- A1 (bloqueante) tests/mutantes/v0474-mp6-disco-2.json:19 · a linha do status --porcelain em bin/forge-fechar mudou (--ignore-submodules=all, mais condições) e as specs v0474-mp6-disco-2 (M10, M12) e v048-limpeza-mp6 (M4, M5) ficaram com o de fora da fonte; alinhe-as no commit que muda a linha. CI vermelho no head.
+## Revalidação da volta 2 (delta 7d33d981..2fd598fe, só specs de mutante)
+- A1 resolvido: as specs v0474-mp6-disco-2 (M10, M12) e v048-limpeza-mp6 (M4, M5) têm o `de` igual à linha nova do status em bin/forge-fechar.
+- Mutantes (bin/forge-mutante tests/mutantes/v0474-mp6-disco-2.json e tests/mutantes/v048-limpeza-mp6.json, --processos 4): M9 a M16 e M1 a M8 morreram, incluindo M10, M12, M4 e M5, sem sobrevivente.
+- CI do head (gh pr checks 1095): suíte partes 1/10 a 10/10 (incluindo 6/10), pareceres de passos, python 3.14, verificações longas, instalação e catraca (conferência) verdes; só `bateria` e `bateria (pareceres)` ficam fora da leitura (esperam os pareceres).
