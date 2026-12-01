@@ -3,15 +3,19 @@ some sem rastro: vai para `interrompidos` com o motivo `tempo`, como o de sessã
 para recolocar o item. Não entra o agente que acabou (notificação terminal), a reserva que nunca começou nem o registro sem brief;
 o `SubagentStop` do mesmo id fecha o item. É só registro: nenhum teste aqui libera ou recusa disparo a mais do que antes."""
 import os
+import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from test_agentes_interrompidos import AID, OUTRO, Base, agentes
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_agentes_interrompidos as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
+AID, OUTRO, agentes = base.AID, base.OUTRO, base.agentes
 VELHO = 3 * 3600  # acima do prazo padrão (2 h)
 
 
-class CaiuPorTempo(Base):
+class CaiuPorTempo(base.Base):
     def vencido(self, **campos):
         return self.registro(**{"desde": self.agora - VELHO, "pid": os.getpid(), **campos})
 
