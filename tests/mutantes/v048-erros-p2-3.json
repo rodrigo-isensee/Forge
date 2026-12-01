@@ -7,7 +7,7 @@
       "guarda": "E14.1057 armadilhas: o consertado na origin/develop some",
       "arquivo": "bin/forge_erros.py",
       "de": "for i, c in abertos if i not in consertados][:teto]",
-      "para": "for i, c in abertos][:teto]",
+      "para": "for i, c in abertos if True][:teto]",
       "testes": [
         "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
       ]

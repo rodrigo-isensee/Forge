@@ -338,11 +338,13 @@ class CartaoNoTopo(ComQuadro):
         self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
 
     def test_depois_do_conserto_mais_duas_abrem_o_proximo_numero(self):
-        """O cartão em Pronto não segura; o de "Fechado sem entrega" também não, e o número segue o maior já usado."""
+        """O cartão em Pronto não segura; o de "Fechado sem entrega" também não, e o número segue o maior já usado da classe. O
+        conserto de outra classe (ERRO-HORA-7) não zera a contagem nem entra na numeração."""
         self.quadro(pronto=(cartao("ERRO-ESTADO-1"),), fechado=(cartao("ERRO-ESTADO-2"),))
         (self.raiz / "docs" / "kanban" / "historico.md").write_text(
             "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n"
-            "| 2026-11-03T10:00:00-03:00 | ERRO-ESTADO-1 | Pronto para fazer | Pronto | conserto |\n", encoding="utf-8")
+            "| 2026-11-03T10:00:00-03:00 | ERRO-ESTADO-1 | Pronto para fazer | Pronto | conserto |\n"
+            "| 2026-11-04T12:00:00-03:00 | ERRO-HORA-7 | Pronto para fazer | Pronto | conserto |\n", encoding="utf-8")
         self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"), linha_de_erro("2026-11-04 10:00"))
         self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, None))
         self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"), linha_de_erro("2026-11-04 10:00"),
@@ -396,7 +398,7 @@ class CartaoNoTopo(ComQuadro):
     def test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro(self):
         antes = self.quadro()
         self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
-        with mock.patch.object(fe.os, "replace", side_effect=OSError(28, "sem espaço", "KANBAN.md")):
+        with mock.patch.object(fe.os, "replace", side_effect=OSError("sem espaço")):  # sem errno nem nome: o aviso dá os padrões
             self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "KANBAN.md: sem espaço; quadro intacto"))
         self.assertEqual(((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), list(self.raiz.glob(".KANBAN.*"))), (antes, []))
 
@@ -428,6 +430,8 @@ class Armadilhas(ComQuadro):
         with mock.patch.dict(os.environ, {"PATH": str(self.raiz / "docs")}):
             self.assertEqual(fe.armadilhas(self.raiz, self.git), [])
         self.assertEqual(len(fe.armadilhas(self.raiz, self.git)), 1)
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.raiz / "docs")}):  # o GIT_DIR de um hook do git não desvia o repo
+            self.assertEqual(len(fe.armadilhas(self.raiz, self.git)), 1)
 
 
 class ConsertoSemVermelho(ComQuadro):
@@ -460,7 +464,10 @@ class ConsertoSemVermelho(ComQuadro):
         self.assertEqual(self.conferir("sem a linha\n"), falta)
         self.assertEqual(self.conferir(self.linha(base="0" * 40)), falta)
         self.assertEqual(self.conferir(self.linha(teste="tests/outro.py")), falta)
+        self.assertEqual(self.conferir("nota: " + self.linha()), falta)
         self.assertEqual(self.conferir(self.linha()), [])
+        (self.git / "KANBAN.md").write_text((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(fe.conserto_sem_vermelho(self.git, "develop", "item", self.qa), [])  # sem `quadro`, o do repositório
 
     def test_marca_de_cartao_que_nao_existe_recusa_mesmo_em_linha_que_parece_cabecalho(self):
         self.commit(self.git, "tests/evals/t.py", f"++ {MARCA}ERRO-HORA-9\n")

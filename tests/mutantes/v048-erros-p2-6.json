@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M36",
+      "guarda": "E14.1057 erro sem strerror cita o texto do erro",
+      "arquivo": "bin/forge_erros.py",
+      "de": "fc.sem_controle(e.strerror or str(e))",
+      "para": "fc.sem_controle(e.strerror)",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "E14.1057 conserto: o caminho do diff sai sem o prefixo b/",
+      "arquivo": "bin/forge_erros.py",
+      "de": "arquivo = linha[6:] if linha.startswith(\"+++ b/\") else linha[4:]",
+      "para": "arquivo = linha[6:] if False else linha[4:]",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "E14.1057 conserto: sem quadro dado, o do repositório",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    q = Path(quadro or raiz)",
+      "para": "    q = Path(quadro)",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "E14.1057 conserto: historico.md ausente não quebra a leitura do quadro",
+      "arquivo": "bin/forge_erros.py",
+      "de": "CARTAO_DE_ERRO.finditer(t or \"\")",
+      "para": "CARTAO_DE_ERRO.finditer(t)",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "E14.1057 conserto: parecer de QA ausente vale como vazio",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(ler(parecer_qa or \"\") or \"\")",
+      "para": "(ler(parecer_qa or \"\"))",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    },
+    {
+      "id": "M41",
+      "guarda": "E14.1057 conserto: a linha do QA vale inteira, não como trecho",
+      "arquivo": "bin/forge_erros.py",
+      "de": "LINHA_DO_CONSERTO.fullmatch(l.strip())",
+      "para": "LINHA_DO_CONSERTO.search(l.strip())",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    }
+  ]
+}

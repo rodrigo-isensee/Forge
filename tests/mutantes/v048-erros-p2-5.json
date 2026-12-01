@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M28",
+      "guarda": "E14.1057 o git roda sem as variáveis GIT_* de quem chama",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if not k.startswith(\"GIT_\")}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_git_que_falha_ou_quadro_ausente_devolvem_vazio"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "E14.1057 a seção do quadro muda só no título ##",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if linha.startswith(\"## \") else secao",
+      "para": "if True else secao",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "E14.1057 só o conserto da mesma classe zera a contagem",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if c == classe and q), default=None)",
+      "para": "if q), default=None)",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "E14.1057 o aviso diz qual arquivo recusou (KANBAN.md ilegível)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "{'KANBAN.md ' + erro if erro else",
+      "para": "{'KANBAN.md ' + erro if False else",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_quadro_ou_historico_como_link_ficam_intactos"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "E14.1057 historico.md ausente não quebra a numeração",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(ler(hist, TETO_DO_HISTORICO) or \"\")",
+      "para": "(ler(hist, TETO_DO_HISTORICO))",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_duas_anotacoes_criam_o_cartao_na_primeira_linha_sem_texto_do_pedido"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "E14.1057 o número segue só os cartões da mesma classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "for c, n in usados if c == classe.upper()",
+      "para": "for c, n in usados if True",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "E14.1057 a linha que sobe ao topo é a do cartão novo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (c := fc.celulas_de_cartao(l)) and c[0] == cartao)",
+      "para": "if (c := fc.celulas_de_cartao(l)))",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_duas_anotacoes_criam_o_cartao_na_primeira_linha_sem_texto_do_pedido"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "E14.1057 erro sem nome de arquivo cita o KANBAN.md",
+      "arquivo": "bin/forge_erros.py",
+      "de": "fc.caminho_impresso(e.filename or 'KANBAN.md')",
+      "para": "fc.caminho_impresso(e.filename)",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro"
+      ]
+    }
+  ]
+}
