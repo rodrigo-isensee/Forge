@@ -3,22 +3,22 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-erros
-commit: 003a911d28efc1282b218f3ee8459250dc2e2d5f
+commit: 459cebee5fd11acffbd5edf09f209a25a2b134c6
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-11-30
+data: 2026-12-01
 ---
 # QA: v048, P1 do aprendizado com os erros (bin/forge_erros.py), 1ª rodada, E14.886
 
 Escopo: só o diff contra a develop (13 arquivos; `bin/forge_erros.py` novo, `tests/test_forge_erros.py` com 21 testes, 49 mutantes em 7 specs). Sem UX nem API; as obrigações são as regras 1 e 4 do desenho de erros pela ferramenta. Passada única (`R-QA`), no mesmo head do review e da segurança.
 
-- ci: 003a911d28efc1282b218f3ee8459250dc2e2d5f verde
+- ci: 459cebee5fd11acffbd5edf09f209a25a2b134c6 verde
 
-`gh pr checks 1075` no head 003a911d: catraca, bateria (pareceres, passos, verificações longas, espera parecer, python 3.14), suíte 1 a 5 (python 3.12), teto de pulados, instalação e árvore já provada na develop passaram; os `skipping` são jobs só do push na develop.
+`gh pr checks 1075` no head 459cebee (headRefOid igual): bateria (pareceres, passos, verificações longas, espera parecer, python 3.14), suíte partes 1 a 10 de 10 (python 3.12), catraca (conferência), teto de pulados, instalação e árvore já provada na develop passaram; os `skipping` são jobs só do push na develop.
 
 ## Achados
 - A1 (recomendado) bin/forge-testes:211 · `forge-testes --vermelho --modulos test_forge_erros` dá "sem veredito" quando o módulo sob teste nasce no PR (a base não tem bin/forge_erros.py): o carregamento cai na base e não registra B; a prova ficou manual e por mutantes.
@@ -41,3 +41,9 @@ Escopo: só o diff contra a develop (13 arquivos; `bin/forge_erros.py` novo, `te
 - Cobertura: `bin/forge-mutante --cobertura --base 7cc653a3...` listou só linhas `coberta`, nenhuma condição sem mutante (`base=7cc653a3... mb=7cc653a3... rev=003a911d...`).
 - Mutantes: `bin/forge-mutante --processos 4 tests/mutantes/v048-forge-erros.json tests/mutantes/v048-forge-erros-{2..7}.json` (49 mutantes, 7 specs): M1 a M49, todos `morreu`, nenhum sobrevivente nem sem veredito; saída 0. Os que morreram por `(erro)` têm o controle verde.
 - Abuso de entrada (atalho de arquivo, pasta no lugar de arquivo, teto de bytes, versão com `../`): coberto pelos testes acima.
+
+## Revalidação da volta (head 459cebee, base do delta 003a911d)
+Delta lido: bin/forge_erros.py (fim da janela no futuro recusa; LINHA_DA_RETRO com \w; FORA_DO_NOME saneia o nome do pedido na chave; anotação dupla deduplicada por chave), 4 testes novos em tests/test_forge_erros.py (relógio fe.agora fixo no setUp), mutantes M50 a M53 (v048-forge-erros-8.json) e M15 ajustado (v048-forge-erros-2.json). Os achados do review e da segurança desta volta estão fechados pelos testes abaixo; o A1 recomendado acima segue como cartão.
+- Vermelho: bin/forge-testes --vermelho 003a911d28efc1282b218f3ee8459250dc2e2d5f --modulos test_forge_erros saiu 0: vermelho: base=003a911d28ef head=459cebee5fd1 módulos=test_forge_erros, 25 testes H=ok · B=erro · prova (API ausente), incluindo os 4 novos (test_anotacao_dupla_conta_uma_vez, test_nome_do_pedido_com_controle_sai_saneado_na_chave, test_pedido_de_nome_acentuado_casa_com_a_retro, test_fim_da_janela_no_futuro_recusa_aqui_e_na_anterior). Ressalva: a falha na base vem de fe.agora ausente no setUp; o que prende cada comportamento é o mutante correspondente.
+- Mutantes: bin/forge-mutante tests/mutantes/v048-forge-erros-2.json tests/mutantes/v048-forge-erros-8.json --base 003a911d28efc1282b218f3ee8459250dc2e2d5f (base=003a911d... mb=003a911d... rev=459cebee5fd1): M9 a M16 e M50 a M53 morreu; nenhum sobrevivente nem sem veredito. M12, M14 e M15 morrem por (erro) com o controle verde.
+- Suíte: as 10 partes do CI verdes no head (lista acima). Nada rerodado localmente além dos cenários.
