@@ -195,8 +195,8 @@ def conferir_retro_de_erros(versao):
     except Exception as erro:  # noqa: BLE001 - qualquer falha da leitura é "não promovível"
         parar(f"retro dos erros da {versao} não conferida ({erro!r}); a promoção não passa")
     if faltas:
-        parar(f"retro dos erros da {versao} incompleta em {raiz} (o agile-coach a grava antes da promoção):\n  "
-              + "\n  ".join(faltas[:20]) + (f"\n  (+{len(faltas) - 20})" if len(faltas) > 20 else ""))
+        parar(f"retro dos erros da {versao} incompleta em {raiz}, {len(faltas)} motivo(s), os 20 primeiros abaixo "
+              "(o agile-coach a grava antes da promoção):\n  " + "\n  ".join(faltas[:20]))
     print(f"retro dos erros: {versao} com todo erro da janela classificado")
 
 
