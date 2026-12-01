@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-pareceres-certos
-commit: ea4d494bfbe024eeb3363c2ee4859be2b726acc8
-parecer: aprovado
-escopo: completo
+commit: c41ea54fd079e2555d82a4e435a62f67cae08913
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,7 @@ data: 2026-12-01
 ---
 # QA: v048 entrega reconhece os pareceres certos (E14.1053)
 
-- ci: ea4d494bfbe024eeb3363c2ee4859be2b726acc8 verde
+- ci: c41ea54fd079e2555d82a4e435a62f67cae08913 verde
 
 CI lido de `gh pr checks 1099` no head: tudo verde (suíte 1 a 10 de 10, bateria pareceres, passos, verificações longas, python 3.14, instalação, teto de pulados) fora `catraca` e `catraca (conferência)`, que ficam fora da regra (PARECER-LE-O-CI). A falha da conferência é "API do GitHub não respondeu por inteiro (RemoteDisconnected)" mais R-CONFORMIDADE por mudança em `bin/forge-check`; não é defeito de teste.
 
@@ -63,3 +63,32 @@ contagem: não prova (passa na base)=32; prova (API ausente)=1; prova (asserçã
 Provam: test_git_que_falha_conta_como_reprovado (API ausente), test_classe_que_exige_o_portao_mantem_fora (exceção), test_parecer_sem_ancora_trazido_por_merge_segue_fora, test_reprovado_em_outro_arquivo_da_pasta_segue_fora, test_reprovado_sob_aprovado_de_outro_brief_segue_fora, test_reprovado_trocado_por_aprovado_segue_fora, test_parecer_ancorado_sem_autoria_do_papel_segue_superado (asserção).
 
 Mutantes (`bin/forge-mutante --processos 4` nas três specs v048-entrega-pareceres-certos, -2 e -3): saída 0, `rev=ea4d494bfbe0`; EPC-M1 a EPC-M21 todos `morreu` (M5 refeito e M14 a M21 novos inclusos), nenhum sobrevivente. revisor-wt-e6a-3 M14 e M15 realinhados: `morreu` em bin/forge-check:3788.
+
+## Revalidação da volta 2 (head c41ea54f, delta sobre ea4d494b)
+CI do head c41ea54f lido de `gh pr checks 1099` (head do PR confirmado igual ao `Revisar-sha`): `suíte` 1 a 10 de 10, `bateria (pareceres)`, `bateria (passos)`, `bateria (python 3.14)`, `bateria (verificações longas)`, `instalação`, `teto de pulados` e `catraca (conferência)` verdes; a `catraca (espera rótulo)` espera o rótulo do dono (fora da regra, PARECER-LE-O-CI).
+
+Delta no domínio do QA: `reprovado_na_branch` passa a ler a pasta do portão (segurança A3), 5 testes novos e a spec `-4` (EPC-M23 a M26), mais o `-3` realinhado (M18, M19).
+
+Vermelho (`bin/forge-testes --vermelho ea4d494bfbe024eeb3363c2ee4859be2b726acc8 --modulos tests.test_conferencia_dois_pedidos`, log em `/root/.forge-contrib/wt/v048-entrega-pareceres-certos-qa-vermelho.log`):
+```
+vermelho: base=ea4d494bfbe0 head=c41ea54fd079 módulos=test_conferencia_dois_pedidos (restrito por --modulos)
+contagem: não prova (passa na base)=38; prova (asserção)=1; prova (exceção)=5
+```
+Provam os 6 testes novos: test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora (asserção, a sonda S6); test_git_grep_ou_show_que_falha_conta_como_reprovado, test_git_que_falha_conta_como_reprovado, test_intervalo_sem_parecer_nao_e_reprovado, test_texto_sem_frontmatter_que_cita_reprovado_nao_conta, test_reprovado_de_outra_branch_ou_de_outro_pedido_nao_conta (exceção: a assinatura nova da função).
+
+Mutantes (`bin/forge-mutante --processos 4 --base ea4d494bfbe024eeb3363c2ee4859be2b726acc8` nas specs v048-entrega-pareceres-certos, -2, -3 e -4; log em `/root/.forge-contrib/wt/v048-entrega-pareceres-certos-qa-mutantes.log`): `base=ea4d494b… rev=c41ea54fd079`; 24 dos 25 mutantes `morreu` (EPC-M23 a M26 novos, M18 e M19 realinhados; EPC-M26 por `(erro)` com o controle verde, vale morto). Sobrevivente:
+```
+EPC-M15 · sobreviveu · bin/forge-check:3497
+```
+Repeti só a spec `-2` e ele sobreviveu de novo (não é instabilidade). Na volta 1 o M15 morria.
+
+## Achados
+- A1 (bloqueante) tests/mutantes/v048-entrega-pareceres-certos-2.json:EPC-M15 · o mutante que remove a chamada `veredito_trocado` em `parecer_sem_peso` (bin/forge-check:3497) sobrevive: a volta 2 fez o `reprovado_na_branch` cobrir sozinho o caso do teste test_reprovado_em_outro_arquivo_da_pasta_segue_fora. Falta caso que só o `veredito_trocado` pega (reprovado da pasta já no Base-sha, que o `reprovado_na_branch` de base..head não lê) ou equivalente justificado. Corrige: autor.
+
+## Critério → teste → resultado (volta 2)
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| ENTREGA-PARECER-FORA-DA-CLASSE (A3: reprovado apagado e regravado em outro nome) | test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora | outro arquivo da pasta | cai na base, passa no head |
+| falha fechada do grep e do show | test_git_grep_ou_show_que_falha_conta_como_reprovado, test_git_que_falha_conta_como_reprovado | git que falha | cai na base, passa no head |
+| bordas da leitura da pasta | test_intervalo_sem_parecer_nao_e_reprovado, test_texto_sem_frontmatter_que_cita_reprovado_nao_conta, test_reprovado_de_outra_branch_ou_de_outro_pedido_nao_conta | intervalo vazio; sem frontmatter; branch/pedido | cai na base, passa no head |
+| guarda `veredito_trocado` em `parecer_sem_peso` | (nenhum) | reprovado já no Base-sha | sobrevive ao EPC-M15 |
