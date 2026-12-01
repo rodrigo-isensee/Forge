@@ -1112,6 +1112,9 @@ SUBCOMANDOS_DE_ATUALIZACAO = {"atualizar", "voltar-versao", "sugerir"}
 ENVOLVEDORES = {"env", "script", "nohup", "sudo", "command", "exec", "time", "timeout", "setsid", "stdbuf", "unbuffer", "xargs",
                 "nice", "ionice", "busybox", "expect", "socat"}
 SUGESTAO = "se deveria valer, registre como sugestão ao Forge"
+# GIT-OBJETOS-VAZIOS-APOS-REINICIO: a recusa de objeto do `.git` diz o reparo, que só o dono faz (o agente segue barrado).
+OBJETO_DO_GIT = ("objeto do .git: só os comandos do git o alteram; o objeto vazio (desligamento no meio de uma escrita) o "
+                 "dono conserta rodando `forge doutor` no terminal dele, fora do Claude, e respondendo s")
 PERGUNTAS = {
     "descartar": "Isso descarta as mudanças ainda não salvas e não dá para recuperá-las. Prefira 'forge desfazer'. Confirma?",
     "limpar": "Isso apaga os arquivos novos ainda não salvos, sem volta. Confirma?",
@@ -1909,7 +1912,7 @@ class Guarda:
                             f"crie uma branch {e['branch']}*")
                 continue
             if not e["quem"]:
-                return ("R-CONFORMIDADE", f"{e['motivo']}: {c}",
+                return ("R-CONFORMIDADE", OBJETO_DO_GIT if c == ".git/" and "/.git/objects/" in posix + "/" else f"{e['motivo']}: {c}",
                         f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao")
             return ("R-CONFORMIDADE", f"{e['motivo']}: {c} (papel: {self.papel})",
                     f"peça a {'/'.join(e['quem'])}")
@@ -2171,12 +2174,14 @@ class Guarda:
                     if not a.startswith("-") or a.startswith("--target-directory=")]
         alvos = [self.resolver(self.expandir(a, pasta), pasta) for a in caminhos]
         alvos += [d / Path(a).name for d in alvos if d.is_dir() for a in caminhos]
-        generico = next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None)
+        # a regra `.git/` recusa com o texto dela ou, em `.git/objects/`, com o OBJETO_DO_GIT: as duas são a mesma regra
+        generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),
+                    OBJETO_DO_GIT)
         papel, self.papel = self.papel, "-"  # nenhum papel: vale o caminho protegido para qualquer um
         try:
             livres = self.origens_do_rev_parse(args, caminhos, pasta, generico)  # os derivados acima nunca entram
             achado = next((x for i, x in enumerate(map(self.caminho_barrado, alvos))
-                           if x and not (i in livres and x[1] == generico)), None)
+                           if x and not (i in livres and x[1] in generico)), None)
         finally:
             self.papel = papel
         if not achado and any(self.fim_do_opaco(a, pasta) and any(map(cita_o_dir_do_git, self.textos_do_valor(a)[1]))
@@ -2221,7 +2226,7 @@ class Guarda:
             for k in range(1, len(partes) + 1):
                 for n in glob.glob(f"{glob.escape(base)}/{'/'.join(partes[:k])}"):
                     x = self.caminho_barrado(Path(os.path.normpath(git / os.path.relpath(n, base))))
-                    if x and x[1] != generico:
+                    if x and x[1] not in generico:
                         return False
         return True
 
