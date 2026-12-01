@@ -62,5 +62,22 @@
         "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "INDICE_DAS_PASTAS.fullmatch, alterados",
+      "motivo": "a fonte tocada passou a ser o tocou, sobre FONTES_DOS_DERIVADOS; coberta pelos mutantes G1 e G3"
+    },
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "link := link_no_caminho(destino)",
+      "motivo": "a recusa do link segue na compreensão nova, sobre a lista do gerador único; coberta pelo mutante G2"
+    },
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "nome for nome, _, _ in tarefas",
+      "motivo": "as tarefas saíram: a saída diz o gerador único ou nada a regerar pelo tocou; coberta pelo mutante G6"
+    }
   ]
 }
