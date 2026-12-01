@@ -109,10 +109,12 @@ set -euo pipefail
 die() { echo "forge-fechar: $*" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
 # script roda fora do sandbox em cópias cujo .git/config o agente grava. A config vai pelo ambiente (GIT_CONFIG_COUNT, escopo de linha de
-# comando, depois das chaves herdadas), sem mudar o argv. Em todo git: sem fsmonitor. Leitura e plumbing (git_neutro): também sem ganchos,
+# comando, depois das chaves herdadas), sem mudar o argv. Em todo git: sem fsmonitor. Leitura e plumbing (caminho neutro): também sem ganchos,
 # sem `log.showSignature` e, fora dos subcomandos que não passam conteúdo por filtro, sem filtros (`filter.*`: vazio) e com os drivers de
-# merge em `false` (conflito), como o GIT_NEUTRO do forge-check. Envio (git_envio: push, commit e merge): os ganchos ficam ATIVOS
-# (o pre-push e o commit-msg rodam, R-VERIFY). Config ilegível na leitura dos filtros: o git não roda (128).
+# merge em `false` (conflito), como o GIT_NEUTRO do forge-check. Fora do envio e da rede (fetch, ls-remote): sem busca preguiçosa nem
+# transporte (GIT_NO_LAZY_FETCH, do git 2.44, e GIT_ALLOW_PROTOCOL=none), para o promisor da config da cópia não rodar o `uploadpack` dela.
+# Envio (caminho de envio: push, commit e merge): os ganchos ficam ATIVOS (o pre-push e o commit-msg rodam, R-VERIFY). Config ilegível na
+# leitura dos filtros: o git não roda (128).
 readonly GIT_FILTRO_RE='^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$'
 # git_ambiente <argumentos do git>: define `git_amb` (VAR=valor, para o `env`) com a config do caminho do subcomando.
 git_ambiente() {
@@ -123,8 +125,9 @@ git_ambiente() {
   git_amb=("GIT_CONFIG_KEY_$n=core.fsmonitor" "GIT_CONFIG_VALUE_$n=")
   n=$((n + 1))
   case "$sub" in
-    push|commit|merge) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;  # git_envio: ganchos ativos
+    push|commit|merge) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;  # caminho de envio: ganchos ativos
   esac
+  case "$sub" in fetch|ls-remote) ;; *) git_amb+=("GIT_NO_LAZY_FETCH=1" "GIT_ALLOW_PROTOCOL=none") ;; esac
   git_amb+=("GIT_CONFIG_KEY_$n=core.hooksPath" "GIT_CONFIG_VALUE_$n=/dev/null"
             "GIT_CONFIG_KEY_$((n + 1))=log.showSignature" "GIT_CONFIG_VALUE_$((n + 1))=false")
   n=$((n + 2))
@@ -132,7 +135,7 @@ git_ambiente() {
     rev-parse|rev-list|merge-base|cat-file|show|branch|log|ls-tree|for-each-ref|config|symbolic-ref|remote|ls-remote|fetch|\
 check-ref-format|show-ref|update-ref|ls-files|diff-tree|name-rev) git_amb+=("GIT_CONFIG_COUNT=$n"); return 0 ;;
   esac
-  # git_neutro com filtro possível: as chaves de filtro e de driver de merge vistas com as mesmas opções globais (o -C da chamada)
+  # caminho neutro com filtro possível: as chaves de filtro e de driver de merge vistas com as mesmas opções globais (o -C da chamada)
   mapfile -d '' -t chaves < <(r=0; env "${git_amb[@]}" "GIT_CONFIG_COUNT=$n" git "${a[@]:0:i}" config -z --name-only \
     --get-regexp "$GIT_FILTRO_RE" 2>/dev/null || r=$?; printf 'rc=%s\0' "$r")  # o set -e vale na subshell: o rc vai no fim
   case "${chaves[${#chaves[@]}-1]}" in rc=0|rc=1) ;; *) echo "forge-fechar: não li a config de filtros do git; o git $sub não rodou" >&2; return 1 ;; esac
@@ -783,7 +786,9 @@ url_normal() { local u="${1%/}"; printf '%s' "${u%.git}"; }
 # commit (`--all` sem `refs/tags/arquivo/*`, LIMPAR-CLONE-PARECER: a tag arquivo/* é da origin, apagada lá) que as pontas lidas agora e os
 # heads mesclados não alcançam (o commit mesclado por squash é ancestral do head mesclado). As refs remotas do clone podem estar velhas (a
 # branch apagada no origin sem merge, v048 E14.691): a ponta delas entra na conta com o que elas não cobrem. Commit que esta cópia não lê
-# (só do clone) faz o rev-list falhar: fica. Usa `g`, `pontas` e `lida` de quem chama (limpar_clones, limpar_antigos).
+# (só do clone) faz o rev-list falhar: fica. Submódulo (gitlink no índice ou `.git/modules`): fica, porque o `status` não entra nele (o git
+# filho do submódulo leria os filtros da config dele, SEG-GIT-FORA-DO-SANDBOX). Usa `g`, `d`, `pontas` e `lida` de quem chama (limpar_clones,
+# limpar_antigos).
 preso_na_copia() {
   local fora
   [ "$lida" = 1 ] || { origem_atual; lida=1; }
@@ -792,7 +797,8 @@ preso_na_copia() {
   # shellcheck disable=SC2086  # uma ponta por palavra
   [ -z "$fora" ] || [ "$fora" = erro ] || fora="$({ printf '%s\n' $fora; printf '^%s\n' $pontas $merged_heads; } | git rev-list --stdin 2>/dev/null || echo erro)"
   [ "$("${g[@]}" worktree list --porcelain 2>/dev/null | grep -c '^worktree ' || true)" != 1 ] \
-    || [ -n "$("${g[@]}" status --porcelain 2>/dev/null || echo erro)" ] || [ -n "$fora" ]
+    || [ -n "$("${g[@]}" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)" ] || [ -n "$fora" ] \
+    || [ -e "$d/.git/modules" ] || [ -n "$("${g[@]}" ls-files --stage 2>/dev/null | awk '$1 == "160000"' || echo erro)" ]
 }
 limpar_clones() {
   local d url_aqui url_dela sha_dela comum h ancestral pontas="" lida=0
@@ -1802,7 +1808,7 @@ corte_da_versao() {
   if [ "$v_dev" != "$v_hom" ]; then
     [ "$(printf '%s\n%s\n' "$v_hom" "$v_dev" | sort -V | tail -n 1)" = "$v_dev" ] || die "parou no passo V1: a homolog ($v_hom) está à frente da develop ($v_dev); confira à mão (nada foi feito)"
     if [ -n "$pr_main" ]; then echo "corte: a marca da $v_dev espera o dono mesclar o PR #$pr_main da main (R-MAIN); nada a promover agora."; return 0; fi
-    marca="$(git log -1 --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
+    marca="$(git log -1 --no-textconv --format=%H -G'"version"' refs/remotes/origin/develop -- .claude-plugin/plugin.json)" || marca=""
     [ -n "$marca" ] || die "parou no passo V2: não achei o commit da marca da $v_dev na develop (nada foi promovido)"
     passo V2 "promoção da marca $marca ($v_dev) para a homolog: forge-fechar release-$v_dev --promover $marca"
     if [ "$seco" = 1 ]; then echo "  rodaria: forge-fechar release-$v_dev --promover $marca --espera $espera --espera-ci $espera_ci"; return 0; fi
