@@ -3,33 +3,32 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-forge-erros
-commit: 003a911d28efc1282b218f3ee8459250dc2e2d5f
-parecer: reprovado
+commit: 459cebee5fd11acffbd5edf09f209a25a2b134c6
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-11-30
+data: 2026-12-01
 ---
-# Review: v048 (forge-erros, P1 de erros-pela-ferramenta, PR 1075, 1ª rodada, E14.885)
+# Review: v048 (forge-erros, P1 de erros-pela-ferramenta, PR 1075, revalidação da volta, E14.1041)
 
-Diff revisado: `7cc653a3..003a911d` (5 commits; `bin/forge_erros.py` novo, 149 linhas; `bin/forge-testes` +1; teste, mutantes, índice, fragmento e `tests/test_reval_delta.py`).
+Delta lido: `forge-check parecer delta docs/reviews/v048-forge-erros.md`, intervalo `003a911d..459cebee`, sem o que veio da develop. O merge `c7b2d72c` entrou sem resolução manual (`git show --cc` vazio); `bin/forge-testes` e `docs/indice-forge.md` mudaram só pela develop, revisados nos próprios PRs. No domínio do item: `bin/forge_erros.py`, `tests/test_forge_erros.py`, `tests/mutantes/v048-forge-erros-2.json` (M15 reescrito) e `tests/mutantes/v048-forge-erros-8.json` (M50 a M53).
 
 ## Verificação
-- ci: 003a911d28efc1282b218f3ee8459250dc2e2d5f verde (`gh pr checks 1075`: suíte 1/5 a 5/5, instalação, bateria (passos), bateria (verificações longas), python 3.14, teto de pulados e árvore já provada em `pass`; os de push na develop em `skipping`).
-- `python3 -m unittest tests.test_forge_erros`: 21 testes, OK.
-- `bin/forge-mutante` nas 7 specs, `--processos 1`: 49 de 49 morreram.
-- `bin/forge-mutante --cobertura --base 7cc653a3`: rc 0, toda condição do diff com mutante declarado.
-- `bin/forge-check pr v048 --ref HEAD`: classe C (`bin/forge-testes`), sem linha `sem teste:` nem de tamanho; faltam só os pareceres e a conferência de entrega.
-- Tamanho (H1): 150 linhas de código (149 + 1), no teto; um comportamento (o leitor das regras 1 e 4).
-- Commits em Conventional Commits, em português, um por mudança.
+- ci: 459cebee5fd11acffbd5edf09f209a25a2b134c6 verde
+- `gh pr checks 1075` no head 459cebee: suíte 1/10 a 10/10, instalação, bateria (passos, verificações longas, python 3.14, pareceres), catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer.
+- `python3 -m unittest tests.test_forge_erros`: 25 testes, OK.
+- `bin/forge-mutante tests/mutantes/v048-forge-erros-8.json --processos 1`: M50 a M53 morreram; na `-2.json`, M14, M15 e M16 morreram.
+- `bin/forge-mutante --cobertura --base 003a911d`: rc 0; `bin/forge_erros.py:80` coberta por M15 e M50.
+- Tamanho (H1): `bin/forge_erros.py` segue com 149 linhas; um comportamento.
+- A f-string com aspas iguais aninhadas (`FORA_DO_NOME.sub("?", ...)`) exige Python 3.12, o mínimo do CI e da instalação.
 
-## Achados
-- A1 (bloqueante) bin/forge_erros.py:22 · A chave nasce de `arq.stem` (:62) sem restrição, mas `LINHA_DA_RETRO` só aceita `[A-Za-z0-9._-]` antes do `@`: pedido com acento (o forge-check aceita id `[\w.-]+`) nunca casa com a retro e `falta_na_retro` recusa para sempre (S1). Use o mesmo conjunto nos dois lados.
-- A2 (recomendado) bin/forge_erros.py:62 · Duas linhas idênticas no mesmo minuto (anotação dupla) dão a mesma chave, contam 2 anotados e as duas viram repetidas na `linha_do_pr_main` (sonda: 2 linhas iguais deram "3 anotados, 3 repetidos"). Dedupe por chave ou documente.
-- A3 (recomendado) docs/indice-forge.md:47 · A linha do índice, tirada da 1ª linha da docstring, termina em "o texto"; feche a frase na 1ª linha da docstring de `bin/forge_erros.py`.
+## Revalidação dos achados
+- A1 (bloqueante) resolvido: `LINHA_DA_RETRO` lê `[\w.-]+` antes do `@` e a chave nasce de `FORA_DO_NOME.sub("?", arq.stem)`, o mesmo conjunto; a sonda S1 virou `test_pedido_de_nome_acentuado_casa_com_a_retro` (M51), e o nome com caractere de controle sai com `?` na chave (M52).
+- A2 (recomendado) resolvido: `erros_dos_pedidos` deduplica por chave (`test_anotacao_dupla_conta_uma_vez`, M53).
+- A3 (recomendado) resolvido: a 1ª linha da docstring fecha a frase, e o índice a reproduz inteira.
+- O fim da janela no futuro (A1 da segurança) é recusado com relógio injetável (`agora`), fixado nos testes (M50); o mérito fica com o parecer de segurança.
 
 ## Sondas
-- S1 · pedido de teste de id acentuado (revisão) com um ERRO-JARVIS de 2026-11-10 10:00 e retro 1.0.0 com a chave `revisão@2026-11-10 10:00#e8863711` · espera: `falta_na_retro` = [] · obtido: ['erro revisão@2026-11-10 10:00#e8863711: fora da retro (1.0.0)']
+- S1 · pedido de teste de id acentuado (revisão) com um ERRO-JARVIS de 2026-11-10 10:00 e retro 1.0.0 com a chave `revisão@2026-11-10 10:00#e8863711` · espera: `falta_na_retro` = [] · obtido: [] (no head 459cebee, pelo teste que a reproduz)
 
 ## Parecer
-Reprovado por A1. O módulo segue o desenho (P1: chave, janela, `falta_na_retro`, `repetidos`, `linha_do_pr_main`), lê sem seguir link, com teto e só arquivo regular, e cada guarda tem mutante que morre. A1 é defeito provado: a ferramenta gera uma chave que ela mesma não consegue ler de volta, e no P4 isso vira recusa de promoção sem saída. A correção é de uma linha (o grupo antes do `@` em `LINHA_DA_RETRO` aceitar o que o `stem` pode ter, por exemplo `[^|\s@]+`, ou recusar com motivo o pedido de nome fora da forma), com teste de pedido de nome acentuado e um mutante. A2 e A3 viram cartão depois do merge.
-
-O parecer de segurança (`docs/security/v048-forge-erros.md`, reprovado) está no remoto; não o refaço. A volta pode juntar os dois achados.
+Aprovado. As correções são pequenas, cada guarda nova tem teste do ramo de falha e mutante que morre, e a chave volta a ser lida pelo mesmo conjunto que a gera.
