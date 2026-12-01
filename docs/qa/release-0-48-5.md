@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
+commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,7 @@ data: 2026-12-01
 ---
 # QA: release-0.48.5
 
-- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
+- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
 
 Marca da 0.48.5 (PR 1091) e leva inteira contra a main (`origin/main..0eca60a5`: 179 arquivos; a main está na 0.48.4). Passada única, sem rerrodar a bateria (R-QA, PARECER-LE-O-CI). Desde o `0b152119` do parecer anterior (`docs/qa/v048-marca-0485.md`) o head só ganhou pareceres em `docs/`.
 
@@ -30,3 +30,6 @@ Marca da 0.48.5 (PR 1091) e leva inteira contra a main (`origin/main..0eca60a5`:
 ## Cenários e resultado real
 - Não rerrodei a suíte; rodei só os testes de versão e changelog, que o diff da marca toca.
 - Revisão, segurança e devops têm pareceres próprios.
+
+## Revalidação (delta desde 0b152119, head 8a78d8d0)
+O delta no domínio do QA é só o CHANGELOG: a marca trouxe a develop com #1087, #1088, #1089 e #1090 e anexou os quatro fragmentos à 0.48.5. `bin/forge-changelog conferir-release`: ok (changelog.d/ sem fragmentos pendentes). `python3 -m unittest tests.test_changelog tests.test_bancada_versao`: 127 testes, OK. Nenhum desses PRs traz `afrouxa-regra`; o delta não afrouxa regra nova. O CI do head 8a78d8d0 está verde (`gh pr checks 1091`, fora `bateria (espera parecer)`, que aguarda os pareceres).
