@@ -1,0 +1,2 @@
+### Corrigido
+- forge-fechar: todo `git` do script passa por uma função única: leitura e plumbing rodam sem fsmonitor, sem ganchos, sem filtros e com os drivers de merge em `false` (como o GIT_NEUTRO do forge-check); push, commit e merge rodam só sem fsmonitor, com os ganchos ativos (o pre-push roda, R-VERIFY); a config vai pelo ambiente e vale também no `com_teto` (SEG-GIT-FORA-DO-SANDBOX, E14.1001).

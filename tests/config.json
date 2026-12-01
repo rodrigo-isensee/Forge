@@ -740,7 +740,8 @@
       "\\*\\*não é afrouxamento\\*\\*",
       "Regra nova só com medida",
       "\\*\\*Dono acima do projeto:\\*\\* decisão explícita do dono vale mais que regra do projeto \\(`praticas\\.md`, ADR\\), gravada no pedido como exceção com data",
-      "nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`"
+      "nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`",
+      "a que muda regra vira PR na hora"
     ],
     "docs/regras/R-PROVA.md": [
       "fora da lista branca da ferramenta",

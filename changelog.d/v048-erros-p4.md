@@ -1,0 +1,2 @@
+### Adicionado
+- `scripts/promover-homolog.py` (APRENDIZADO-ERROS-P4, v048 E14.1058): na promoção de uma versão nova, no passo 3 e no `--conferir-ref`, a retro dos erros da versão (`~/.forge-contrib/docs/retrospectivas/erros-<versão>.md`) precisa existir e cobrir todo erro da janela, pelo `falta_na_retro` do `bin/forge_erros.py` (regra 1 do desenho de erros pela ferramenta); sem ela, ou com o módulo ausente, a promoção para (falha fechada).

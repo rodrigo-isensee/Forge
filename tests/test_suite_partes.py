@@ -326,6 +326,18 @@ class DivisaoPorUnidade(unittest.TestCase):
         modulos_por_parte = [{plano[u][0] for u in p} for p in partes]
         self.assertGreater(sum("test_hooks" in m for m in modulos_por_parte), 1)
 
+    def test_dez_partes_dos_modulos_reais_equilibram_pelos_pesos_medidos(self):  # E14.840: de 5 para 10 partes
+        nomes = self.f.todos_os_modulos(self.sp)
+        partes, plano, erros = self.f.dividir_por_unidade(self.sp, nomes, 10)
+        self.assertEqual(erros, [])
+        self.assertEqual(len(partes), 10)
+        self.assertEqual(sorted(u for p in partes for u in p), sorted(plano), "cada unidade em uma parte só")
+        pesos = self.sp.ler_pesos()
+        cargas = [sum(pesos.get(u, 1.0) for u in p) for p in partes]
+        # pelo tempo e não pela contagem: a maior parte fica a menos de 5% da média (o maior bloco indivisível é bem menor que a média)
+        self.assertLess(max(cargas) / (sum(cargas) / 10), 1.05, cargas)
+        self.assertLess(max(pesos.get(u, 1.0) for u in plano), sum(cargas) / 10)
+
     def test_menos_unidades_que_partes_reprova(self):
         partes, plano, erros = self.f.dividir_por_unidade(self.sp, [], 5)
         self.assertEqual((partes, plano), ([], {}))
@@ -585,15 +597,34 @@ class FiacaoDoCI(unittest.TestCase):
     def nome(self, job):
         return self.casar(r"(?m)^    name: (.*)$", self.job(job)).group(1)
 
-    def test_partes_por_versao_rodam_o_script_em_cinco(self):  # CI-RAPIDO: 5 partes por unidade (eram 3 por módulo)
+    def test_partes_por_versao_rodam_o_script_em_cinco(self):  # CI-RAPIDO: 10 partes por unidade (E14.840; eram 5, e 3 por módulo)
         # F6 (v0481 E32.1): a suíte inteira roda uma vez, no 3.12; o 3.14 só tem instalação e fumaça no PR (diario.yml roda o resto)
         for job, versao in (("partes-doze", "3.12"), ("rapida-partes-doze", "3.12")):
             with self.subTest(job):
                 bloco = self.job(job)
-                self.assertIn("parte: [1, 2, 3, 4, 5]", bloco)
+                self.assertIn("parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]", bloco)
                 self.assertIn(f'python-version: "{versao}"', bloco)
-                self.assertIn('python3 scripts/suite-partes.py --parte "$PARTE/5"', bloco)
+                self.assertIn('python3 scripts/suite-partes.py --parte "$PARTE/10"', bloco)
                 self.assertIn("fail-fast: false", bloco)
+
+    def test_o_n_das_partes_e_um_so_em_todo_o_ci_e_nos_leitores_dele(self):  # E14.840: 10 partes, sem sobra do 5
+        """A matriz, o `--parte K/N`, o rótulo, a soma de pulados, o reaproveitamento (N partes e o teto) e a lista de checks que a
+        entrega exige dizem o mesmo N; divergir deixaria parte sem rodar com o agregador verde."""
+        n = 10
+        for job in ("partes-doze", "rapida-partes-doze"):
+            bloco = self.job(job)
+            self.assertEqual(self.casar(r"(?m)^        parte: \[(.*)\]$", bloco).group(1), ", ".join(map(str, range(1, n + 1))))
+            self.assertEqual(re.findall(r'--parte "\$PARTE/(\d+)"', bloco), [str(n)])
+            self.assertTrue(self.nome(job).endswith(f"parte ${{{{ matrix.parte }}}}/{n})"), self.nome(job))
+        self.assertEqual(re.findall(r"--somar-pulados (\d+) ", self.texto), [str(n)] * 2)
+        self.assertIn(f'"$verdes" = {n + 1} ', self.texto)  # as N partes e o teto de pulados
+        self.assertNotRegex(self.texto, r"parte [^\n]*/5\)")
+        leitor = (RAIZ / "scripts" / "ci-reaproveita.py").read_text(encoding="utf-8")
+        self.assertIn(r"parte ([1-9]|10)/10\)", leitor)
+        nomes = [f"suíte (python 3.12, parte {k}/{n})" for k in range(1, n + 1)] + ["teto de pulados (python 3.12)", "suíte (python 3.12, parte 1/5)"]
+        self.assertEqual(json.loads(subprocess.run([sys.executable, str(RAIZ / "scripts" / "ci-reaproveita.py"), "verdes"], text=True,
+                                                   capture_output=True, input=json.dumps({"jobs": [{"name": x, "conclusion": "success"} for x in nomes]})
+                                                   ).stdout), n + 1)
 
     def test_agregadores_tem_o_nome_exigido_e_exigem_todas_as_partes(self):
         # E47.1: o agregador leva o sufixo da espera do parecer (vazio sem espera), que deixa o check exigido `bateria` pendente
@@ -628,7 +659,7 @@ class FiacaoDoCI(unittest.TestCase):
                 self.assertRegex(soma, rf"(?m)^    needs: \[partes-{versao}, arvore\]$")
                 self.assertNotIn(f"needs.partes-{versao}.outputs", soma)  # M2: a saída de job em matriz fica com a última perna
                 self.assertIn(f"pattern: pulados-{versao}-*", soma)
-                self.assertIn('python3 scripts/suite-partes.py --somar-pulados 5 "$RUNNER_TEMP/pulados"', soma)
+                self.assertIn('python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"', soma)
                 self.assertIn("persist-credentials: false", soma)
 
     def test_a_suite_inteira_so_roda_pelas_partes(self):  # SP4 e CI-RAPIDO: a develop também roda em partes
@@ -654,7 +685,7 @@ class FiacaoDoCI(unittest.TestCase):
                                   if j != job else "github.event_name == 'push' && github.ref == 'refs/heads/develop'",
                                   self.job(j))
                 self.assertNotEqual(self.nome(perna), nomes[versao])  # o nome do agregador é só dele (len(com_nome) == 1)
-                self.assertIn("parte ${{ matrix.parte }}/5", self.nome(perna))
+                self.assertIn("parte ${{ matrix.parte }}/10", self.nome(perna))
 
     def test_agregador_da_develop_exige_as_cinco_pernas_e_o_teto_sem_rodar_codigo(self):  # CI-RAPIDO, S1 e A1
         for job, perna, teto in (("rapida", "rapida-partes-doze", "rapida-pulados-doze"),):
@@ -674,13 +705,13 @@ class FiacaoDoCI(unittest.TestCase):
                 self.assertNotIn("uses:", bloco)  # A1: o agregador só lê needs.*.result
                 self.assertNotIn("scripts/", "\n".join(l for l in bloco.splitlines() if not l.lstrip().startswith("#")))
                 self.assertIn("permissions:\n      contents: read", bloco)
-                self.assertRegex(self.job(teto), rf"(?m)^    needs: \[arvore-envio, {perna}\]$")  # o teto só roda com as 5 pernas verdes
-                self.assertIn('python3 scripts/suite-partes.py --somar-pulados 5 "$RUNNER_TEMP/pulados"', self.job(teto))
+                self.assertRegex(self.job(teto), rf"(?m)^    needs: \[arvore-envio, {perna}\]$")  # o teto só roda com as 10 pernas verdes
+                self.assertIn('python3 scripts/suite-partes.py --somar-pulados 10 "$RUNNER_TEMP/pulados"', self.job(teto))
                 self.assertIn("pattern: pulados-rapida-", self.job(teto))
 
     def test_f6_arvore_envio_so_le_a_prova_do_pr_e_as_pernas_da_develop_pulam_com_ela(self):
         """F6 (v0481 E32.9): o job da prova do PR roda só no push na develop, só com leitura, com o token num passo só e o script
-        da develop (python -I); com `provada=true`, as 5 pernas e o teto de pulados ficam pulados (o job inteiro, sem gastar
+        da develop (python -I); com `provada=true`, as 10 pernas e o teto de pulados ficam pulados (o job inteiro, sem gastar
         runner), e o agregador `rapida` (outro teste) aceita essa combinação; sem a prova, erro ou falha do job, elas rodam."""
         bloco = self.job("arvore-envio")
         self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/develop'\n", bloco)
@@ -739,7 +770,7 @@ class FiacaoDoCI(unittest.TestCase):
                     self.assertEqual(re.findall(r'--parte "\$PARTE/(\d+)"', self.job(matriz)), [str(n)])
                     self.assertEqual(re.findall(r"--somar-pulados (\d+) ", self.job(soma)), [str(n)])
                     self.assertIn(f"/{n})", self.nome(matriz))
-                    self.assertEqual(n, 5)
+                    self.assertEqual(n, 10)  # E14.840
 
     def test_f6_o_pr_roda_a_suite_uma_vez(self):
         """F6 (v0481 E32.1): sem job da suíte no 3.14 (nem no PR nem no envio); o e2e de instalação roda uma vez, no job da

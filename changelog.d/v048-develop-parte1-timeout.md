@@ -1,2 +1,0 @@
-### Corrigido
-- Suíte em partes: a parte 1/5 do CI passava do teto de 15 min pelos pesos velhos da divisão (o `test_testes_tocados` pesava 73 s e levava 390 s); o mapa de varredura do `test_testes_tocados` guarda a leitura de `tests/` e os pesos de `tests/pesos-d4.json` saem dos tempos medidos no CI, com chaves de classe no `test_hooks`, `test_catraca` e `test_forge` (DEVELOP-PARTE1-TETO, E14.783).

@@ -958,5 +958,177 @@ class SoApertaComSeguranca(unittest.TestCase):  # D5 (v0480, E173.3): o decisor 
         self.pergunta("condição não atendida: seguranca")
 
 
+PEDIDO_BUSCA = ("# p\n\n## Decisões do usuário (registro literal)\n"
+                "PERGUNTA AO DONO (2026-11-30 08:00): tipo=custo · #1046 → \"1a) manter a fila [recomendada] 1b) trocar a fila\"\n"
+                "DECISÃO DO DONO (2026-11-30 08:09): \"#1046: manter.\" · atributos: confere=seguro\n"
+                "PERGUNTA AO DONO (2026-11-30 08:24): tipo=contradicao · #1046 em CARTAO-UM, R-DECISAO → \"1a) A 1b) B\"\n"
+                "DECISÃO DO DONO (2026-11-30 09:12): \"#1046: A.\" · atributos: confere=seguro\n"
+                "PERGUNTA AO DONO (2026-11-30 09:30): tipo=custo · #3000 → \"1a) A 1b) B\"\n"
+                "ORDEM DO DONO (2026-11-30 09:40): \"segue\"\n"
+                "DECISÃO DO DONO (2026-11-30 10:00): \"publicar relatorio semanal ao cliente toda segunda\" · atributos: confere=mede\n"
+                "\n## Histórico\n- 2026-11-30 07:00: aberto\n")
+OPCOES_DA_BUSCA = "1a) manter o bloqueio [recomendada] [reversível] · 1b) tirar o bloqueio"
+
+
+class BuscaAntesDePerguntar(BaseCamadas):  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990): a decisão vigente já responde
+    def setUp(self):
+        super().setUp()
+        self.arq.write_text(PEDIDO_BUSCA, encoding="utf-8")
+
+    def perguntar(self, contexto, tipo="contradicao"):
+        return self.anotar("pergunta", OPCOES_DA_BUSCA, contexto, tipo_pergunta=tipo)
+
+    def bloqueada(self, contexto, tipo="contradicao"):
+        antes = self.sha()
+        linhas, rc = self.perguntar(contexto, tipo)
+        self.assertEqual((rc, self.sha()), (2, antes), linhas)
+        self.assertIn("nada gravado", linhas[0])
+        return linhas[0]
+
+    def passa(self, contexto, tipo="contradicao"):
+        linhas, rc = self.perguntar(contexto, tipo)
+        self.assertEqual(rc, 0, linhas)
+        self.assertTrue(linhas[0].startswith("anotado:"), linhas)
+        return [l for l in linhas if l.startswith("anotar: aviso:")]
+
+    def test_mesma_ref_mesmo_tipo_bloqueia(self):
+        saida = self.bloqueada("#1046 de novo")
+        self.assertIn("a decisão de 2026-11-30 09:12 já responde (#1046, tipo=contradicao)", saida)
+        self.assertIn('cite "decisão de 09:12"', saida)
+
+    def test_pr_escrito_por_extenso_casa(self):
+        for contexto in ("PR 1046 de novo", "pr#1046 de novo"):
+            with self.subTest(contexto=contexto):
+                self.assertIn("09:12", self.bloqueada(contexto))
+
+    def test_cartao_do_quadro_e_ref(self):
+        (self.tmp / "KANBAN.md").write_text("## A fazer\n| ID | cartão |\n|---|---|\n| CARTAO-UM | algo |\n", encoding="utf-8")
+        self.assertIn("(CARTAO-UM, tipo=contradicao)", self.bloqueada("o CARTAO-UM de novo"))
+
+    def test_cartao_fora_do_quadro_e_id_de_regra_nao_sao_ref(self):
+        self.assertEqual(self.passa("o CARTAO-UM de novo"), [])  # sem KANBAN.md, o ID não é cartão
+        fora = self.tmp / "fora.md"
+        fora.write_text("| CARTAO-UM | algo |\n", encoding="utf-8")
+        (self.tmp / "KANBAN.md").symlink_to(fora)
+        self.assertEqual(self.passa("o CARTAO-UM de novo"), [])  # quadro por link simbólico não é lido
+        (self.tmp / "KANBAN.md").unlink()
+        (self.tmp / "KANBAN.md").write_text("| ID | cartão |\n|---|---|\n| CARTAO-DOIS | algo |\n", encoding="utf-8")
+        self.assertEqual(self.passa("a R-DECISAO de novo"), [])
+
+    def test_tipo_diferente_passa(self):
+        self.passa("#1046 de novo", tipo="custo")  # a vigente de #1046 é a de 09:12, de tipo contradicao
+
+    def test_ref_diferente_passa(self):
+        self.arq.write_text(PEDIDO_BUSCA.split("DECISÃO DO DONO (2026-11-30 10:00)")[0] + "\n## Histórico\n", encoding="utf-8")
+        self.assertEqual(self.passa("#1047 de novo"), [])  # a última decisão (09:12, contradicao) é de #1046
+
+    def test_ref_comum_com_tipo_diferente_passa_calado(self):
+        self.arq.write_text(PEDIDO_BUSCA.replace('"publicar relatorio', '"#1046: publicar relatorio'), encoding="utf-8")
+        self.assertEqual(self.passa("#1046 publicar relatorio semanal cliente", tipo="custo"), [])  # nem aviso de termos
+
+    def test_etapa_com_ponto_e_ref(self):
+        self.arq.write_text(PEDIDO_BUSCA.replace("#1046 em CARTAO-UM", "E14.990 em CARTAO-UM"), encoding="utf-8")
+        self.assertIn("(E14.990, tipo=contradicao)", self.bloqueada("a e14.990 de novo"))
+
+    def test_citar_a_decisao_passa(self):
+        for contexto in ("#1046: revisa a decisão de 09:12", "#1046: revisa a decisão do dono de 2026-11-30 09h12"):
+            with self.subTest(contexto=contexto):
+                self.passa(contexto)
+
+    def test_decisao_vigente_e_a_ultima(self):
+        self.assertIn("09:12", self.bloqueada("#1046: revisa a decisão de 08:09"))
+        self.assertIn("09:12", self.bloqueada("#1046: revisa a decisão de 2026-11-29 09:12"))  # outro dia não cita
+
+    def test_decisao_sem_hora_nao_bloqueia(self):
+        sem_hora = (PEDIDO_BUSCA.replace("(2026-11-30 08:24)", "(2026-11-29 08:24)").replace("(2026-11-30 09:12)", "(2026-11-30)")
+                    .replace("DECISÃO DO DONO (2026-11-30 08:09): \"#1046: manter.\" · atributos: confere=seguro\n", ""))
+        self.arq.write_text(sem_hora, encoding="utf-8")  # a decisão de 2026-11-30, sem hora, fecha a pergunta contradicao de #1046
+        self.passa("#1046 de novo")  # sem hora não há como citá-la: não bloqueia
+
+    def test_sem_tipo_nunca_bloqueia(self):
+        texto = "# p\n\nDECISÃO DO DONO (2026-11-30 09:12): \"#1046: A.\"\n"
+        self.assertEqual(dono.decisao_que_responde(texto, "#1046 de novo", None), (None, []))
+        self.assertIsNotNone(dono.decisao_que_responde(texto.replace(': "#1046', ': tipo=x · "#1046'), "#1046", "x")[0])
+
+    def test_pergunta_aberta_repetida_so_avisa(self):
+        avisos = self.passa("#3000 de novo", tipo="custo")
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("a pergunta de 2026-11-30 09:30 sobre #3000, tipo=custo, segue aberta", avisos[0])
+        self.assertEqual(self.passa("#3000 de novo"), [])  # tipo diferente: nada
+
+    def test_termos_so_avisam(self):
+        avisos = self.passa("publicar o relatorio semanal ao cliente?")
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("a decisão de 2026-11-30 10:00 tem 4 termos da pergunta", avisos[0])
+        self.assertEqual(self.passa("publicar o relatorio mensal?"), [])  # 2 termos: abaixo do mínimo
+
+    def test_ordem_em_vigor_so_avisa(self):
+        (self.tmp / ".git").mkdir()
+        ordens = self.tmp / ".forge" / "ordens" / "ordens-em-vigor.md"
+        ordens.parent.mkdir(parents=True)
+        ordens.write_text("- revisar painel financeiro trimestral antes\n", encoding="utf-8")
+        avisos = self.passa("revisar o painel financeiro trimestral?")
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("a ordem em vigor tem 4 termos da pergunta", avisos[0])
+
+    def test_outro_pedido_so_avisa(self):
+        (self.arq.parent / "q.md").write_text("# q\n\nPERGUNTA AO DONO (2026-11-01 08:00): tipo=contradicao · #2000 → \"1a) A 1b) B\"\n"
+                                              "DECISÃO DO DONO (2026-11-01 08:30): \"A\"\n", encoding="utf-8")
+        avisos = self.passa("#2000 de novo")
+        self.assertEqual(len(avisos), 1, avisos)
+        self.assertIn("a decisão de 2026-11-01 08:30 do pedido q trata de #2000, tipo=contradicao", avisos[0])
+        self.assertEqual(self.passa("#2000 de novo", tipo="custo"), [])
+        (self.arq.parent / "q.md").rename(self.tmp / "q.md")
+        (self.arq.parent / "s.md").symlink_to(self.tmp / "q.md")
+        self.assertFalse([a for a in self.passa("#2000 de novo") if "do pedido" in a])  # pedido por link simbólico não é lido
+
+    def test_ilegivel_so_avisa_busca_parcial(self):
+        (self.arq.parent / "r.md").write_bytes(b"\xff\xfe nada")
+        avisos = self.passa("#1047 de novo")
+        self.assertEqual(avisos, ["anotar: aviso: r.md ilegível; busca parcial"])
+        self.bloqueada("#1046 de novo")  # o que se leu ainda bloqueia
+
+
+class CaixaDeDecisoes(unittest.TestCase):  # M2-CAIXA-DECISOES (v048 E14.1030): `forge-check decisoes --abertas`, de ponta a ponta
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-caixa-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        contrib = self.tmp / "home" / ".forge-contrib"  # o --raiz-pedidos só vale dentro dela ou da raiz
+        self.proj, self.ctl = self.tmp / "proj", contrib / "controle"
+        (self.proj / "docs" / "pedidos").mkdir(parents=True)  # o pedido do projeto não entra quando o --raiz-pedidos é dado
+        (self.proj / "docs" / "pedidos" / "p.md").write_text('PERGUNTA AO DONO (2026-11-01 10:00): → "do projeto?"\n', encoding="utf-8")
+        (self.ctl / "docs" / "pedidos").mkdir(parents=True)
+
+    def pedido(self, *linhas):
+        (self.ctl / "docs" / "pedidos" / "a.md").write_text("# p\n\n## Decisões\n" + "\n".join(linhas) + "\n", encoding="utf-8")
+
+    def rodar(self, pedidos):
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8"}
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), "decisoes", "--abertas",
+                            "--raiz-pedidos", str(pedidos)], capture_output=True, text=True, env=env, timeout=120)
+        return r.returncode, r.stdout.splitlines()
+
+    def test_lista_as_abertas_do_raiz_pedidos_por_peso(self):
+        self.pedido('PERGUNTA AO DONO (2026-11-03 10:00): → "renomeia o cartão?"',
+                    'PERGUNTA AO DONO (2026-11-04 10:00): → "apaga a branch velha? irreversível"',
+                    'PERGUNTA AO DONO (2026-11-02 10:00): → "pode A?"', "DECISÃO DO DONO (2026-11-02 11:00): pode")
+        rc, linhas = self.rodar(self.ctl)
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual(linhas, ["aberta: irreversível | a | 2026-11-04 10:00 | apaga a branch velha? irreversível | recomendada: —",
+                                  "aberta: outro | a | 2026-11-03 10:00 | renomeia o cartão? | recomendada: —", "abertas: total=2"])
+
+    def test_sem_pendencia_uma_linha(self):
+        self.pedido('PERGUNTA AO DONO (2026-11-02 10:00): → "pode A?"', "DECISÃO DO DONO (2026-11-02 11:00): pode")
+        self.assertEqual(self.rodar(self.ctl), (0, ["Não há decisão sua pendente"]))
+
+    def test_pasta_de_pedidos_por_link_sai_com_rc_1(self):
+        ligada = self.ctl.parent / "ligada"
+        ligada.mkdir()
+        (ligada / "docs").symlink_to(self.ctl / "docs")
+        rc, linhas = self.rodar(ligada)
+        self.assertEqual(rc, 1, linhas)
+        self.assertIn("link simbólico", linhas[0])
+
+
 if __name__ == "__main__":
     unittest.main()

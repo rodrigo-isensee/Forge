@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-fechar-git-neutro-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "SEG-GIT: o -C e o -c levam o valor junto (o subcomando e o que vem depois)",
+      "arquivo": "bin/forge-fechar",
+      "de": "-C|-c) i=$((i + 2)) ;;",
+      "para": "-C|-c) i=$((i + 1)) ;;",
+      "testes": [
+        "tests.test_fechar_git_neutro.Teste.test_pre_push_roda_no_envio_e_leitura_sem_gancho_nem_fsmonitor"
+      ]
+    }
+  ]
+}

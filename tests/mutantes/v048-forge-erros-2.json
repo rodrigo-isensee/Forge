@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E14.856 classe outra fica sem classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "and m.group(2) in CLASSES and m.group(2) != \"outra\"",
+      "para": "and m.group(2) in CLASSES",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_autor_ou_classe_fora_do_catalogo_e_outra_ficam_sem_classe"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.856 autor fora do catálogo fica sem classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "valida = m and m.group(1).lower() in AUTORES_DE_FALHA and",
+      "para": "valida = m and",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_autor_ou_classe_fora_do_catalogo_e_outra_ficam_sem_classe"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.856 versão só na forma n.n.n (caminho)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if not VERSAO.fullmatch(versao or \"\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_ausente_como_link_ou_versao_fora_da_forma_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E14.856 retro ilegível recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if (texto := ler(Path(raiz, nome))) is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_ausente_como_link_ou_versao_fora_da_forma_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E14.856 autor da retro é o agile-coach",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if linhas[0].strip() != AUTOR_DA_RETRO:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_autor_que_nao_e_o_agile_coach_recusa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E14.856 janela mal formada recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": ") if j else (None, None)",
+      "para": ") if True else (None, None)",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_janela_mal_formada_ou_invertida_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E14.856 janela invertida recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "fim is None or fim < inicio or fim > agora():",
+      "para": "fim is None or fim > agora():",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_janela_mal_formada_ou_invertida_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E14.856 versões só de erros-n.n.n.md",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (m := VERSAO.fullmatch(a.name[len(\"erros-\"):-len(\".md\")])))",
+      "para": "if (m := VERSAO.match(a.name[len(\"erros-\"):-len(\".md\")])))",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_anterior_e_a_maior_versao_menor_e_ilegivel_recusa"
+      ]
+    }
+  ]
+}

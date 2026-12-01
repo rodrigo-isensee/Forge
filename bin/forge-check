@@ -35,7 +35,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check sobreposicao [--base REF] [--ref BRANCH]
      forge-check movimento <cartão> --de COLUNA --para COLUNA [--motivo TEXTO]
      forge-check voltas [--pedido ID]
-     forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]]
+     forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
      forge-check proximo <pedido> [--item E<n>] [--etapa E<n>.<m>]
      forge-check esperas [--pedido ID [--kanban ARQUIVO]]
@@ -139,6 +139,9 @@ registro, silêncio; fonte inalcançável: sai com 3 (quem chama não grava o ca
 (`—` onde a linha não diz); a linha da frase fora de `(<data>): <texto>` sai `aviso:` e fica fora. Derivado e informativo: nenhum portão o lê, e o aceite continua a linha literal do pedido.
 Com `--sem-cartao` (DECISAO-SEM-CARTAO), cruza cada decisão (desde `--desde`) com os cartões do KANBAN.md e do histórico: `sem-cartao: <pedido>:<linha> | data | ID | decisão`,
 `sem-id:` para a decisão sem ID e, no fim, `decisoes: sem-cartao=N sem-id=M com-cartao=K encerradas=E`; rc sempre 0. Roda na retrospectiva e antes de cada release.
+Com `--abertas` (M2-CAIXA-DECISOES, diretriz 29), a caixa única das decisões do dono em aberto, por `forge_dono.cmd_abertas`:
+`aberta: <peso> | <pedido> | <hora> | <pergunta> | recomendada: <opção>`, por peso e da mais antiga, e `abertas: total=N`; sem nenhuma, a
+linha única `Não há decisão sua pendente`. Lê o `docs/pedidos/` de `--raiz-pedidos` (ou o achado como no `status`); rc 1 com pasta por link.
 `ordens` (AE4) faz o mesmo cruzamento com as linhas `ORDEM DO DONO`; a marca `· cartão: <ID|E<n>>` que o `anotar --tipo ordem --cartao` grava é o apontador, e a etapa do pedido vale.
 `transcricao` confere o comportamento de uma sessão gravada, sem IA e sem rede (ADR 0007); `custo` soma os tokens
 das transcrições locais do Claude Code (sem custo, R-CUSTO), com saída anonimizada.
@@ -2648,6 +2651,14 @@ def raizes_de_pedidos(raiz):
     if e_o_forge(principal):
         return (*RAIZES_DE_BRIEF, principal, Path(raiz))
     return (principal, Path(raiz), *RAIZES_DE_BRIEF)
+
+
+def raiz_dos_pedidos(raiz, a):
+    """A raiz cujo `docs/pedidos/` o `status` e o `decisoes --abertas` leem: o `--raiz-pedidos` dado ou a primeira de
+    `raizes_de_pedidos` que tem a pasta; sem nenhuma, a própria raiz."""
+    if a.raiz_pedidos:
+        return Path(a.raiz_pedidos).resolve()
+    return next((r for r in raizes_de_pedidos(raiz) if (Path(r) / "docs" / "pedidos").is_dir()), raiz)
 
 
 def arquivo_existe(caminho):
@@ -6044,7 +6055,8 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     `contexto`, a paráfrase, fica fora delas. Nenhuma linha existente muda. (linhas, rc). 0.45.7 (`forge_dono`): a pergunta com
     recomendação de corte leva a origem (E6); a decisão leva `--confere` (E8) e, em códigos, a marca `revertida=` e a `origem=` (E7).
     AE4.1: a ordem leva `--cartao <ID|E<n>>` (`recusa_do_apontador`) e grava `· cartão: <ID>` no fim da linha. D5 (v0480): a
-    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto."""
+    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto. E14.990
+    (v048): a pergunta passa por `busca_antes_de_perguntar`: a decisão vigente com a mesma ref e o mesmo tipo recusa; o parecido avisa."""
     dono = modulo_do_dono()
     for nome, valor in (("--literal", literal), ("--contexto", contexto)):
         motivo = recusa_do_campo(valor, nome) or (dono and tipo != "historico" and dono.recusa_da_forja(valor))
@@ -6076,6 +6088,9 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
         recusa = dono.recusa_da_pergunta(tipo_pergunta, literal)
     if tipo == "pergunta" and not recusa and (motivos := dono.recusa_de_corte(dono.opcoes_da_pergunta(literal))):
         recusa = "; ".join(motivos) + " (E6)"
+    busca = []  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990): a decisão vigente com a mesma ref e o mesmo tipo recusa
+    if tipo == "pergunta" and not recusa:
+        recusa, busca = dono.busca_antes_de_perguntar(raiz, arq, texto, f"{contexto} {literal}", tipo_pergunta)
     if tipo == "ordem":
         recusa = recusa_do_apontador(raiz_do_pedido(raiz, arq), id_do_pedido(arq.name), texto, cartao)
     if recusa:
@@ -6112,7 +6127,7 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
-    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
+    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *busca, *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
 
 
 def avisos_da_retomada(raiz, retomada, pedido_id, pedido_txt):
@@ -11215,8 +11230,13 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # os `CHECKS_FORA_DA_LINHA_DO_CI` não contam, como no parecer. Sem PR no head, sem check, pendente, vermelho ou sem rede: não cumpre.
 # A1 da segurança do #923 (v0481 E28.6): com o agregador `bateria` fora, os jobs que só ele junta (needs do job `agregador` do
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
+# Literal e não gerador: a forge-check é importada por hook, e cada volta de laço no import entra no custo do corpus (CORPUS-CUSTO-CONTADOR).
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
-                     *(f"CI/suíte (python 3.12, parte {n}/5)" for n in range(1, 6)))
+                     "CI/suíte (python 3.12, parte 1/10)", "CI/suíte (python 3.12, parte 2/10)",
+                     "CI/suíte (python 3.12, parte 3/10)", "CI/suíte (python 3.12, parte 4/10)",
+                     "CI/suíte (python 3.12, parte 5/10)", "CI/suíte (python 3.12, parte 6/10)",
+                     "CI/suíte (python 3.12, parte 7/10)", "CI/suíte (python 3.12, parte 8/10)",
+                     "CI/suíte (python 3.12, parte 9/10)", "CI/suíte (python 3.12, parte 10/10)")
 # E14.827 (v048, PR 1070): o status de commit `bateria (espera parecer)` (.github/workflows/espera.yml) fica pendente por desenho até
 # o parecer, que só vem depois da entrega conferida; na entrega não conta, como os `CHECKS_FORA_DA_LINHA_DO_CI`. O merge segue
 # exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
@@ -11794,6 +11814,9 @@ def main():
         de.add_argument(f"--{nome}", default="", help="com registrar/reverter/conferir (ver bin/forge_decisor.py)")
     de.add_argument("--sem-cartao", action="store_true", help="cruza cada decisão com os cartões do KANBAN.md e do histórico e lista as sem cartão (rc 0)")
     de.add_argument("--desde", type=datetime.date.fromisoformat, help="com --sem-cartao: só decisões desta data (AAAA-MM-DD) em diante")
+    de.add_argument("--abertas", action="store_true", help="a caixa única das decisões do dono em aberto: as PERGUNTA AO DONO sem "
+                    "resposta de todos os pedidos e o painel `Aguardando o dono` do KANBAN.md, por peso (irreversível, dinheiro, "
+                    "escopo) e da mais antiga; sem nenhuma, uma linha; só leitura (bin/forge_dono.py `cmd_abertas`)")
     od = sub.add_parser("ordens", parents=[comum], help="as linhas ORDEM DO DONO sem cartão: sem-cartao: e sem-id: (AE4); só leitura, rc 0")
     od.add_argument("--pedido", help="só este pedido (id de docs/pedidos/<id>.md); padrão: todos")
     od.add_argument("--desde", type=datetime.date.fromisoformat, help="só ordens desta data (AAAA-MM-DD) em diante")
@@ -12095,6 +12118,10 @@ def executar(a, raiz):
         if a.cmd == "metricas":
             aviso_de_squash_sem_parecer(raiz, a.develop)
         return rc
+    if a.cmd == "decisoes" and a.abertas:  # M2-CAIXA-DECISOES: a lista que o `status` só conta
+        linhas, rc = modulo_do_bin("forge_dono").cmd_abertas(raiz_dos_pedidos(raiz, a))
+        print("\n".join(sem_controle(linha) for linha in linhas))
+        return rc
     if a.cmd in ("pedido", "recado", "pausa") or (a.cmd == "decisoes" and a.resposta is not None):
         modulo = modulo_do_dono()
         if modulo is None:
@@ -12138,9 +12165,8 @@ def executar(a, raiz):
     if a.cmd == "onde":  # AE1.1: em bin/forge_onde.py
         return modulo_do_bin("forge_onde").executar(a, raiz, {"git": git, "gh_json": gh_json, "seguro": sem_controle})
     if a.cmd == "status":  # S1a (v0481 E20.1): em bin/forge_estado.py
-        pedidos = Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else next(
-            (r for r in raizes_de_pedidos(raiz) if (Path(r) / "docs" / "pedidos").is_dir()), raiz)
-        ctx = {"gh_json": gh_json, "seguro": sem_controle, "versao": versao_da_propria_copia, "plugin": PLUGIN, "pedidos": pedidos,
+        ctx = {"gh_json": gh_json, "seguro": sem_controle, "versao": versao_da_propria_copia, "plugin": PLUGIN,
+               "pedidos": raiz_dos_pedidos(raiz, a),
                "abertas": modulo_do_bin("forge_dono").cmd_abertas,
                "lista_de_prs": modulo_do_bin("forge_estado").vigia().lista_de_prs(raiz)}  # F4: a lista que o vigia lê
         return modulo_do_bin("forge_estado").executar(a, raiz, ctx)
