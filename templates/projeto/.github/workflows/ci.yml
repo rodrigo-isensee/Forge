@@ -71,7 +71,8 @@ jobs:
           {{COMANDO_PRONTO}}
       # Preview por PR (R-CUSTO, skill ci-cd): artefato desligado por padrão. Liga com a variável PREVIEW_PASTA do
       # repositório (a pasta que o build gera, stacks/<stack>/pronto.md); só em PR do próprio repositório, nunca de fork.
-      # O teto vem de PREVIEW_LIMITE_MB (padrão 100), sempre por env e nunca dentro de run.
+      # O teto vem de PREVIEW_LIMITE_MB (padrão 100), sempre por env e nunca dentro de run. O du segue link (-L) e mede o
+      # tamanho aparente, como o envio, que segue link e lê o arquivo esparso inteiro.
       - name: Preview cabe no teto
         if: github.event_name == 'pull_request' && vars.PREVIEW_PASTA != '' && github.event.pull_request.head.repo.full_name == github.repository
         id: teto
@@ -80,7 +81,7 @@ jobs:
           LIMITE_MB: ${{ vars.PREVIEW_LIMITE_MB || '100' }}
         run: |
           case "$LIMITE_MB" in ''|*[!0-9]*) echo "preview: PREVIEW_LIMITE_MB '$LIMITE_MB' não é um número de MB"; exit 1 ;; esac
-          mb=$(du -sm -- "$PASTA") || { echo "preview: pasta '$PASTA' não encontrada"; exit 1; }
+          mb=$(du -sLm --apparent-size -- "$PASTA") || { echo "preview: pasta '$PASTA' não encontrada"; exit 1; }
           mb=${mb%%[[:space:]]*}
           if [ "$mb" -gt "$LIMITE_MB" ]; then
             echo "preview: '$PASTA' tem $mb MB, acima do teto de $LIMITE_MB MB"

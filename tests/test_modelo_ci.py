@@ -219,6 +219,10 @@ class Preview(unittest.TestCase):
     def test_push_nao_roda(self):
         self.assertFalse(self.roda(**{"github.event_name": "push", "github.event.pull_request.head.repo.full_name": ""}))
 
+    def test_push_nao_roda_nem_com_o_repositorio_igual(self):
+        # QA A1: só a cláusula do evento barra o push aqui, sem a ajuda da cláusula de fork
+        self.assertFalse(self.roda(**{"github.event_name": "push"}))
+
     def medir(self, mb, limite):
         with tempfile.TemporaryDirectory() as d:
             pasta = Path(d) / "dist"
@@ -248,6 +252,55 @@ class Preview(unittest.TestCase):
         r = self.medir(None, "100")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("não encontrada", r.stdout)
+
+    def medir_montado(self, montar, pasta, limite):
+        """O passo do teto numa pasta temporária que `montar(raiz)` prepara, com PASTA relativa a ela."""
+        with tempfile.TemporaryDirectory() as d:
+            montar(Path(d))
+            return subprocess.run(["bash", "-e", "-c", script("Preview cabe no teto")], cwd=d,
+                                  env=ambiente_limpo(PASTA=pasta, LIMITE_MB=limite), capture_output=True, text=True)
+
+    def test_link_dentro_da_pasta_conta_o_apontado(self):
+        # Sonda S1 da segurança (0dabf78): passo "Preview cabe no teto" (ci.yml:82-89) com PASTA=dist, LIMITE_MB=1 e dist/x -> ../grande (5 MB)
+        def montar(raiz):
+            (raiz / "grande").write_bytes(b"x" * (5 * 1024 * 1024))
+            (raiz / "dist").mkdir()
+            (raiz / "dist" / "x").symlink_to("../grande")
+        r = self.medir_montado(montar, "dist", "1")
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("acima do teto", r.stdout)
+
+    def test_pasta_que_e_link_conta_o_apontado(self):
+        # Sonda S2 da segurança (0dabf78): o mesmo passo com PASTA=link, link -> grande (5 MB), LIMITE_MB=1
+        for diretorio in (False, True):
+            def montar(raiz, diretorio=diretorio):
+                alvo = raiz / "grande"
+                if diretorio:
+                    alvo.mkdir()
+                    alvo = alvo / "a.bin"
+                alvo.write_bytes(b"x" * (5 * 1024 * 1024))
+                (raiz / "link").symlink_to("grande")
+            r = self.medir_montado(montar, "link", "1")
+            self.assertNotEqual(r.returncode, 0, (diretorio, r.stdout))
+            self.assertIn("acima do teto", r.stdout)
+
+    def test_arquivo_esparso_conta_o_tamanho_aparente(self):
+        def montar(raiz):
+            (raiz / "dist").mkdir()
+            with open(raiz / "dist" / "esparso.bin", "wb") as f:
+                f.truncate(500 * 1024 * 1024)
+        r = self.medir_montado(montar, "dist", "1")
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("tem 500 MB, acima do teto", r.stdout)
+
+    def test_pasta_com_nome_de_opcao_e_medida(self):
+        # QA A2: sem o `--`, o `du` lê "-dist" como opção e o passo falha dizendo que a pasta não existe
+        def montar(raiz):
+            (raiz / "-dist").mkdir()
+            (raiz / "-dist" / "a.bin").write_bytes(b"x" * (2 * 1024 * 1024))
+        r = self.medir_montado(montar, "-dist", "100")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("'-dist' tem 2 MB (teto 100 MB)", r.stdout)
 
     def test_teto_e_pasta_vem_por_env_com_padrao_de_100(self):
         texto = ler()
