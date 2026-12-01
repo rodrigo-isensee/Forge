@@ -1,0 +1,89 @@
+{
+  "pedido": "v048-decisao-busca-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "o anotar da pergunta passa pela busca",
+      "arquivo": "bin/forge-check",
+      "de": "    if tipo == \"pergunta\" and not recusa:\n        recusa, busca",
+      "para": "    if False:\n        recusa, busca",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "só a DECISÃO DO DONO fecha pergunta e entra na busca",
+      "arquivo": "bin/forge_dono.py",
+      "de": "        elif frase == FRASE_DA_DECISAO:\n            if fechada",
+      "para": "        elif False:\n            if fechada",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia",
+        "tests.test_forge_dono.PerguntasAbertas.test_respondida_sai_e_decisao_anterior_nao_responde"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "a decisão leva o corpo da pergunta que fecha",
+      "arquivo": "bin/forge_dono.py",
+      "de": "decisoes.append((instante, corpo, fechada and fechada[1]))",
+      "para": "decisoes.append((instante, corpo, fechada and corpo))",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "`PR N` sem `#` vira `#N`",
+      "arquivo": "bin/forge_dono.py",
+      "de": "{f\"#{int(a or b)}\"",
+      "para": "{f\"#{int(a or 0)}\"",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_pr_escrito_por_extenso_casa"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "o tipo da decisão é o da pergunta que ela fecha",
+      "arquivo": "bin/forge_dono.py",
+      "de": "_tipo(p or corpo)",
+      "para": "_tipo(corpo)",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "as refs da pergunta fechada entram na chave da decisão",
+      "arquivo": "bin/forge_dono.py",
+      "de": "(p or \"\"), cartoes)",
+      "para": "(\"\" or \"\"), cartoes)",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_cartao_do_quadro_e_ref"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "citar com data de outro dia não cita",
+      "arquivo": "bin/forge_dono.py",
+      "de": "and dia in (\"\", instante[0])",
+      "para": "and True",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_decisao_vigente_e_a_ultima"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge_dono.py",
+      "trecho": "_hora(*instante) or \"data ausente\"",
+      "motivo": "só o texto do aviso para a fala sem data; não muda rc nem bloqueio"
+    },
+    {
+      "arquivo": "bin/forge_dono.py",
+      "trecho": "ordens.ler_ordens(caminho, base) or \"\"",
+      "motivo": "o None do arquivo ausente vira texto vazio; sem a troca, AttributeError em todo anotar de pergunta sem ordens (erro, não asserção), provado por toda a classe BuscaAntesDePerguntar"
+    }
+  ]
+}

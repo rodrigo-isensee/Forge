@@ -15,12 +15,15 @@ Importado pelo `bin/forge-check` só quando um destes roda:
   .forge/pausa.json, e a retomada quando a cota renova. Não contorna limite nem troca de conta: só espera o horário dado.
 - `cmd_abertas` (diretriz 29, v047 E1.135): as perguntas abertas ao dono de todos os pedidos e do painel `Aguardando o dono` do
   KANBAN.md, por peso; só leitura. O registro no forge-check (`decisoes --abertas`) vem depois, em outra entrega.
+- `busca_antes_de_perguntar` (v048 E14.990): o `anotar --tipo pergunta` busca nas decisões gravadas e recusa a pergunta que a
+  decisão vigente do pedido já responde (mesma ref exata e mesmo tipo, sem citá-la); o caso parecido só avisa.
 """
 import datetime
 import hashlib
 import json
 import os
 import re
+import sys
 import time
 import unicodedata
 from pathlib import Path
@@ -565,19 +568,27 @@ def _respondida(abertas, instante, corpo, instantes):
     return None
 
 
-def perguntas_do_pedido(nome, texto):
-    """As perguntas ao dono (`PERGUNTA AO DONO` e a forma antiga `PERGUNTA:`) do pedido sem `DECISÃO DO DONO` que as feche
-    (`_respondida`), em ordem de instante. Decisão sem hora no mesmo dia vale como anterior à pergunta com hora."""
+def _falas(texto):
+    """(abertas, decisões) do pedido, em ordem de instante: as perguntas ao dono (`PERGUNTA AO DONO` e a forma antiga
+    `PERGUNTA:`) sem `DECISÃO DO DONO` que as feche (`_respondida`) e cada decisão como (instante, corpo, corpo da pergunta que
+    ela fecha ou None). Decisão sem hora no mesmo dia vale como anterior à pergunta com hora."""
     registro = sorted((_registro(m) + (n,) for n, linha in enumerate(texto.split("\n"), 1) if (m := LINHA_DO_REGISTRO.match(linha))),
                       key=lambda r: (r[0], r[3]))
-    instantes, abertas = [r[0] for r in registro], []
+    instantes, abertas, decisoes = [r[0] for r in registro], [], []
     for instante, frase, corpo, _ in registro:
         if frase in ("PERGUNTA AO DONO", "PERGUNTA") and not (frase == "PERGUNTA" and RESPONDIDA_NA_LINHA.search(corpo)):
             abertas.append((instante, corpo))
-        elif frase == FRASE_DA_DECISAO and (fechada := _respondida(abertas, instante, corpo, instantes)):
-            abertas.remove(fechada)
+        elif frase == FRASE_DA_DECISAO:
+            if fechada := _respondida(abertas, instante, corpo, instantes):
+                abertas.remove(fechada)
+            decisoes.append((instante, corpo, fechada and fechada[1]))
+    return abertas, decisoes
+
+
+def perguntas_do_pedido(nome, texto):
+    """As perguntas ao dono do pedido ainda abertas (`_falas`)."""
     return [{"pedido": nome, "hora": _hora(*instante), "texto": corpo, "pergunta": re.sub(r'^.*?→\s*"(.+)"\s*$', r"\1", corpo)}
-            for instante, corpo in abertas]
+            for instante, corpo in _falas(texto)[0]]
 
 
 def pendencias_do_quadro(quadro):
@@ -632,6 +643,113 @@ def cmd_abertas(raiz):
     linhas = [f"aberta: {peso(p['texto'])[1]} | {_limpo(p['pedido'], 60)} | {p['hora'] or '—'} | "
               f"{_limpo(p['pergunta'], LARGURA_DA_PERGUNTA)} | recomendada: {recomendada(p['texto'])}" for p in abertas]
     return avisos + linhas + [f"abertas: total={len(abertas)}"], 0
+
+
+# ---- DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990, desenho do E14.836): a pergunta nova contra as decisões já gravadas ----
+
+REF_DE_PR = re.compile(r"#(\d{1,6})\b|\bpr\s*#?(\d{1,6})\b")  # sobre o texto sem acento e em minúsculas; vira `#N`
+REF_DE_ETAPA = re.compile(r"\be\d+\.\d+[a-z]?\b")  # E14.990; o `E6` solto é rótulo de código, não ref
+CARTAO = re.compile(r"(?<![\w-])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+(?![\w-])")  # o ID_DE_CARTAO do forge-check; só vale se está no quadro
+CARTAO_DO_QUADRO = re.compile(r"^\|\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\s*\|", re.M)
+TIPO_NO_CORPO = re.compile(r"^\s*tipo=([a-z-]+)")  # o `tipo=<t>` que o `anotar --tipo-pergunta` grava antes do contexto
+CITA_A_DECISAO = re.compile(r"decisao(?:\s+do\s+dono)?\s+de\s+(?:(\d{4}-\d{2}-\d{2})\s+)?(\d{2})[:h](\d{2})")  # sem acento
+TERMO = re.compile(r"[a-z]{5,}")
+VAZIAS = frozenset({"dono", "pergunta", "decisao", "recomendo", "sobre", "quando", "porque", "entre", "antes", "depois", "ainda",
+                    "sempre", "nunca", "outro", "outra", "mesmo", "mesma", "nesta", "neste", "desta", "deste", "essas", "esses"})
+TERMOS_EM_COMUM = 3  # sem ref comum, termos iguais a partir daqui só avisam
+AVISOS_DE_TERMOS = 3
+
+
+def _plano(texto):
+    return re.sub(r"[\x00-\x1f\x7f]", " ", _sem_acento(texto))
+
+
+def refs(texto, cartoes=frozenset()):
+    """As refs exatas do texto: `#N` (de `#N`, `PR N`, `PR#N`), a etapa `E<n>.<m>` e o ID de cartão que está no quadro."""
+    plano = _plano(texto)
+    achadas = {f"#{int(a or b)}" for a, b in REF_DE_PR.findall(plano)} | {e.upper() for e in REF_DE_ETAPA.findall(plano)}
+    return achadas | (set(CARTAO.findall(texto)) & set(cartoes))
+
+
+def _tipo(corpo):
+    """O `tipo=<t>` do começo do corpo, ou None (a pergunta de antes do D5; o peso nunca coincide com um TIPOS_DA_PERGUNTA)."""
+    achado = TIPO_NO_CORPO.match(_plano(corpo))
+    return achado and achado.group(1)
+
+
+def _termos(texto):
+    return set(TERMO.findall(_plano(texto))) - VAZIAS
+
+
+def _chaves(texto, cartoes):
+    """[(instante, corpo, tipo, refs)] das decisões do pedido: refs da decisão e da pergunta que ela fecha, tipo da pergunta."""
+    return [(instante, corpo.split(MARCA_DE_ATRIBUTOS)[0], _tipo(p or corpo), refs(corpo + " " + (p or ""), cartoes))
+            for instante, corpo, p in _falas(texto)[1]]
+
+
+def _quando(instante):
+    return _hora(*instante) or "data ausente"
+
+
+def _citada(texto, instante):
+    return any(tuple(h) == instante[1:] and dia in ("", instante[0]) for dia, *h in CITA_A_DECISAO.findall(_plano(texto)))
+
+
+def decisao_que_responde(pedido_txt, pergunta, tipo, cartoes=(), outros=(), ordens=()):
+    """(bloqueio ou None, [avisos]) da pergunta nova. Bloqueia se a decisão vigente (a mais recente do pedido, com hora) de uma
+    ref da pergunta tem o mesmo tipo e a pergunta não a cita (`decisão de HH:MM`). Só avisa: a mesma ref e tipo em decisão de
+    `outros` pedidos [(nome, texto)] ou numa pergunta aberta; sem ref comum, TERMOS_EM_COMUM termos iguais a uma decisão ou a
+    uma linha de `ordens`."""
+    novas, decisoes = refs(pergunta, cartoes), _chaves(pedido_txt, cartoes)
+    for ref in sorted(novas):
+        vigente = next((d for d in reversed(decisoes) if d[0][1] and ref in d[3]), None)
+        if tipo and vigente and vigente[2] == tipo and not _citada(pergunta, vigente[0]):
+            return (f"a decisão de {_hora(*vigente[0])} já responde ({ref}, tipo={tipo}): {_limpo(vigente[1], 120)}; para "
+                    f"revisá-la, cite \"decisão de {vigente[0][1]}:{vigente[0][2]}\" na pergunta"), []
+    avisos = [f"a decisão de {_quando(d[0])} do pedido {_limpo(nome, 60)} trata de {', '.join(sorted(d[3] & novas))}, "
+              f"tipo={tipo}" for nome, texto in outros for d in _chaves(texto, cartoes)[-1:] if d[2] == tipo and d[3] & novas]
+    avisos += [f"a pergunta de {_quando(i)} sobre {', '.join(sorted(refs(c, cartoes) & novas))}, tipo={tipo}, "
+               "segue aberta" for i, c in _falas(pedido_txt)[0] if _tipo(c) == tipo and refs(c, cartoes) & novas]
+    termos = _termos(pergunta)
+    parecidos = [(len(termos & _termos(c)), f"a decisão de {_quando(i)}", c) for i, c, _, r in decisoes if not r & novas]
+    parecidos += [(len(termos & _termos(linha)), "a ordem em vigor", linha) for linha in ordens]
+    parecidos = sorted((p for p in parecidos if p[0] >= TERMOS_EM_COMUM), key=lambda p: -p[0])[:AVISOS_DE_TERMOS]
+    return None, avisos + [f"{quem} tem {n} termos da pergunta: {_limpo(c, 120)}" for n, quem, c in parecidos]
+
+
+def _ordens(raiz):
+    """As linhas de ordens em vigor da sessão, pela leitura do hook `ordens` (fontes, teto, pasta própria); [] sem o arquivo."""
+    hooks = str(Path(__file__).resolve().parent.parent / "hooks")
+    sys.path.insert(0, hooks)
+    try:
+        import ordens
+    finally:
+        sys.path.remove(hooks)
+    return [linha for caminho, base, _ in ordens.fontes(raiz) for linha in ordens.escapadas(ordens.ler_ordens(caminho, base) or "")]
+
+
+def busca_antes_de_perguntar(raiz, arq, pedido_txt, pergunta, tipo):
+    """`decisao_que_responde` com o quadro e os outros pedidos da raiz do pedido `arq` e as ordens da sessão em `raiz`. O que não
+    se lê sai da busca com um aviso de busca parcial; nunca bloqueia por isso."""
+    avisos, cartoes, outros, ordens = [], set(), [], []
+    quadro = arq.parent.parent.parent / "KANBAN.md"
+    try:
+        if not quadro.is_symlink() and quadro.is_file():
+            cartoes = set(CARTAO_DO_QUADRO.findall(_ler_com_teto(quadro, "replace")))
+    except OSError:
+        avisos.append("KANBAN.md ilegível; busca parcial")
+    for outro in sorted(arq.parent.glob("*.md")):
+        try:
+            if outro != arq and not outro.is_symlink():
+                outros.append((outro.stem, _ler_com_teto(outro)))
+        except (OSError, UnicodeDecodeError):
+            avisos.append(f"{_limpo(outro.name, 60)} ilegível; busca parcial")
+    try:
+        ordens = _ordens(raiz)
+    except (OSError, ImportError):
+        avisos.append("ordens em vigor ilegíveis; busca parcial")
+    bloqueio, achados = decisao_que_responde(pedido_txt, pergunta, tipo, cartoes, outros, ordens)
+    return bloqueio, [f"anotar: aviso: {a}" for a in avisos + achados]
 
 
 def executar(a, raiz, ctx):

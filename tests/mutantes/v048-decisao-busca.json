@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-decisao-busca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a decisão vigente é a mais recente com a mesma ref (interseção de refs)",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if d[0][1] and ref in d[3]), None)",
+      "para": "if d[0][1]), None)",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_ref_diferente_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "bloqueia só com o mesmo tipo",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if tipo and vigente and vigente[2] == tipo and not",
+      "para": "if tipo and vigente and True and not",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_tipo_diferente_passa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a ref e o tipo iguais bloqueiam",
+      "arquivo": "bin/forge_dono.py",
+      "de": "        if tipo and vigente and vigente[2] == tipo and not _citada(pergunta, vigente[0]):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_mesma_ref_mesmo_tipo_bloqueia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a pergunta que cita a decisão vigente passa",
+      "arquivo": "bin/forge_dono.py",
+      "de": "vigente[2] == tipo and not _citada(pergunta, vigente[0]):",
+      "para": "vigente[2] == tipo:",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_citar_a_decisao_passa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pergunta sem tipo nunca bloqueia",
+      "arquivo": "bin/forge_dono.py",
+      "de": "        if tipo and vigente and",
+      "para": "        if vigente and",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_sem_tipo_nunca_bloqueia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o ID de cartão só é ref se está no quadro",
+      "arquivo": "bin/forge_dono.py",
+      "de": "achadas | (set(CARTAO.findall(texto)) & set(cartoes))",
+      "para": "achadas | set(CARTAO.findall(texto))",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_cartao_fora_do_quadro_e_id_de_regra_nao_sao_ref"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "termos só avisam a partir de TERMOS_EM_COMUM",
+      "arquivo": "bin/forge_dono.py",
+      "de": "if p[0] >= TERMOS_EM_COMUM)",
+      "para": "if p[0] >= 1)",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_termos_so_avisam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "`PR N` por extenso é ref",
+      "arquivo": "bin/forge_dono.py",
+      "de": "|\\bpr\\s*#?(\\d{1,6})\\b",
+      "para": "|\\bpr\\s+#(\\d{1,6})\\b",
+      "testes": [
+        "tests.test_forge_dono.BuscaAntesDePerguntar.test_pr_escrito_por_extenso_casa"
+      ]
+    }
+  ],
+  "isentas": []
+}
