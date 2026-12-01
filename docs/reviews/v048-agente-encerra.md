@@ -8,11 +8,13 @@ parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (AGENTE-ENCERRA-NA-ENTREGA, decisão do dono 1c, PR 1077, revalidação delta volta 1, E14.933)
+# Review: v048 (AGENTE-ENCERRA-NA-ENTREGA, decisão do dono 1c, PR 1077, revalidação delta volta 1, E14.933; confirmação de delta zero, E14.945)
 
 - ci: fcff0eb59fc835980779edd51a13d5be179724cb verde
 
 - delta lido: `forge-check parecer delta` deu o intervalo `ddc32651..fcff0eb5` e estes arquivos no domínio: `changelog.d/v048-agente-encerra.md`, `hooks/agentes.py`, `tests/mutantes/v048-agente-encerra.json`, `tests/mutantes/v048-agente-encerra-2.json`, `tests/mutantes/v048-agente-encerra-5.json` e `tests/test_agente_encerra.py`. O resto foi lido na 1ª rodada (b256052b). O critério é o mesmo, sem `critério mudou:`.
+
+- confirmação de delta zero (E14.945): `git diff --stat fcff0eb5 ee430a5b` só toca `docs/qa/`, `docs/reviews/` e `docs/security/`. O código revisado é o mesmo, e o veredito também. O CI do fcff0eb5 está verde (run 46564656787), e o do head ee430a5b também (`gh pr checks 1077`).
 
 ## Parecer
 Aprovado. A1 da 1ª rodada está resolvido. `so_da_branch` não roda mais na raiz da sessão. Ela roda na cópia que o brief nomeia (`copia_do_brief`, `hooks/agentes.py:835-840`). O caminho real só vale se ficar direto em `~/.forge-contrib/wt` ou em `<raiz>/.forge/wt` e for uma pasta. Fora disso, volta a valer a raiz, e nesse caso nada encerra, que é o comportamento seguro. Segui a sugestão da 1ª rodada, e o teste agora reproduz o ambiente real. Em `RaizSemBranch`, a raiz apaga a branch e o commit conferido fica só no clone. Esse teste encerra, e os casos de cópia fora da pasta e de cópia inexistente seguem ativos (M30, M35).
