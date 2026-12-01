@@ -9,7 +9,7 @@
       "de": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"sem branch\"",
       "para": "branches = \", \".join(agentes.textos(a.get(\"branches\"))) or \"\"",
       "testes": [
-        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "{a.get('id') or 'reserva'}",
       "para": "{a.get('id')}",
       "testes": [
-        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "{a.get('tipo') or '?'}",
       "para": "{a.get('tipo')}",
       "testes": [
-        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "{a.get('descricao') or ''}",
       "para": "{a.get('descricao')}",
       "testes": [
-        "tests.test_forge_status_agentes.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
+        "tests.test_forge_status.StatusAgentes.test_reserva_sem_id_tipo_branch_nem_descricao"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "agentes.textos(a.get(\"escrita\") or a.get(\"branches\"))",
       "para": "agentes.textos(a.get(\"escrita\"))",
       "testes": [
-        "tests.test_forge_status_agentes.StatusAgentes.test_vivos_e_parados_do_registro"
+        "tests.test_forge_status.StatusAgentes.test_vivos_e_parados_do_registro"
       ]
     }
   ]
