@@ -1490,12 +1490,12 @@ class PreEnvioDoModelo(unittest.TestCase):
         git("remote", "add", "origin", str(self.remoto), cwd=self.repo)
         r, chamadas = self.push("HEAD:feature/base")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(chamadas, ["ruff check .", "ruff format --check .", "mypy src"])
+        self.assertEqual(chamadas, [])  # E14.1071: sem arquivo .py, nenhuma ferramenta roda
         self.commit("src/p.py", "x = 1\n", "codigo")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "lint vermelho precisa barrar o envio")
         self.assertIn("pronto rápido reprovou", r.stderr)
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check src/p.py"])  # sem origin/develop, confere tudo
         git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)  # só docs: o pronto rápido não roda
         self.commit("docs/nota.md", "nota\n", "docs")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
@@ -1531,18 +1531,17 @@ class PreEnvioDoModelo(unittest.TestCase):
                     self.commit(texto_junto, "- texto\n", "texto junto")  # misto: texto e código no mesmo envio
                 r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
                 self.assertNotEqual(r.returncode, 0, "o envio com código precisa rodar o pronto rápido")
-                self.assertEqual(chamadas, ["ruff check ."])
+                self.assertEqual(chamadas, ["ruff check src/p.py"])
                 git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)
 
-    def test_envio_que_apaga_codigo_roda_o_pronto_rapido(self):
+    def test_envio_que_apaga_codigo_nao_tem_o_que_conferir(self):
         self.projeto_com_remoto()
         self.commit("src/p.py", "x = 1\n", "codigo")
         self.assertEqual(self.push("HEAD:feature/base")[0].returncode, 0)
         git("rm", "-q", "src/p.py", cwd=self.repo)
         git("commit", "-q", "-m", "apaga", cwd=self.repo)
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
-        self.assertNotEqual(r.returncode, 0, "apagar código também precisa rodar o pronto rápido")
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual((r.returncode, chamadas), (0, []), "arquivo apagado não tem o que conferir (E14.1071)")
 
     def test_juncao_com_a_develop_sem_codigo_novo_nao_roda_o_pronto_rapido(self):
         self.projeto_com_remoto()
@@ -1559,7 +1558,7 @@ class PreEnvioDoModelo(unittest.TestCase):
         self.commit("src/d.py", "y = 2\n", "mexe no codigo depois da junção")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "código mexido depois da junção precisa rodar o pronto rápido")
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check src/d.py"])
 
     def test_atualizacao_nao_sobrescreve_o_pre_push_local_do_projeto(self):
         self.projeto_existente()

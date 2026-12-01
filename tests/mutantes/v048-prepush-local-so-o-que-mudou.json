@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-prepush-local-so-o-que-mudou",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pronto rápido: arquivo apagado não entra na lista conferida",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "set -e; [ -n \"$(git diff --name-only --diff-filter=d ",
+      "para": "set -e; [ -n \"$(git diff --name-only ",
+      "testes": [
+        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pronto rápido: sem merge-base confere o repositório inteiro (árvore vazia), nunca menos",
+      "arquivo": "stacks/python/pronto.md",
+      "de": " || git hash-object -t tree /dev/null)\" HEAD -- \"src/*.py\")\" ] && mypy",
+      "para": ")\" HEAD -- \"src/*.py\")\" ] && mypy",
+      "testes": [
+        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pronto rápido: lista vazia não roda a ferramenta (sem arquivo ela conferiria a pasta inteira)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "\"src/*.py\")\" ] && mypy $(",
+      "para": "\"src/*.py\")\" ] || mypy $(",
+      "testes": [
+        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_sem_arquivo_mudado_nenhuma_ferramenta_roda"
+      ]
+    }
+  ]
+}
