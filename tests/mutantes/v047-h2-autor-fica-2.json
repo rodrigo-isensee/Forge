@@ -59,8 +59,8 @@
       "id": "M14",
       "guarda": "H2-AUTOR-FICA-ATE-O-MERGE: o disparo de escrita avisa o autor retomável",
       "arquivo": "hooks/agentes.py",
-      "de": "aviso_de_autor(retomaveis)",
-      "para": "None",
+      "de": "aviso_de_autor(retomaveis)])",
+      "para": "None])",
       "testes": [
         "tests.test_hooks_agentes_autor.PeloHook.test_fixtures_do_pedido"
       ]
