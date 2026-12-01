@@ -35,7 +35,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check sobreposicao [--base REF] [--ref BRANCH]
      forge-check movimento <cartão> --de COLUNA --para COLUNA [--motivo TEXTO]
      forge-check voltas [--pedido ID]
-     forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]]
+     forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
      forge-check proximo <pedido> [--item E<n>] [--etapa E<n>.<m>]
      forge-check esperas [--pedido ID [--kanban ARQUIVO]]
@@ -139,6 +139,9 @@ registro, silêncio; fonte inalcançável: sai com 3 (quem chama não grava o ca
 (`—` onde a linha não diz); a linha da frase fora de `(<data>): <texto>` sai `aviso:` e fica fora. Derivado e informativo: nenhum portão o lê, e o aceite continua a linha literal do pedido.
 Com `--sem-cartao` (DECISAO-SEM-CARTAO), cruza cada decisão (desde `--desde`) com os cartões do KANBAN.md e do histórico: `sem-cartao: <pedido>:<linha> | data | ID | decisão`,
 `sem-id:` para a decisão sem ID e, no fim, `decisoes: sem-cartao=N sem-id=M com-cartao=K encerradas=E`; rc sempre 0. Roda na retrospectiva e antes de cada release.
+Com `--abertas` (M2-CAIXA-DECISOES, diretriz 29), a caixa única das decisões do dono em aberto, por `forge_dono.cmd_abertas`:
+`aberta: <peso> | <pedido> | <hora> | <pergunta> | recomendada: <opção>`, por peso e da mais antiga, e `abertas: total=N`; sem nenhuma, a
+linha única `Não há decisão sua pendente`. Lê o `docs/pedidos/` de `--raiz-pedidos` (ou o achado como no `status`); rc 1 com pasta por link.
 `ordens` (AE4) faz o mesmo cruzamento com as linhas `ORDEM DO DONO`; a marca `· cartão: <ID|E<n>>` que o `anotar --tipo ordem --cartao` grava é o apontador, e a etapa do pedido vale.
 `transcricao` confere o comportamento de uma sessão gravada, sem IA e sem rede (ADR 0007); `custo` soma os tokens
 das transcrições locais do Claude Code (sem custo, R-CUSTO), com saída anonimizada.
@@ -2669,6 +2672,14 @@ def raizes_de_pedidos(raiz):
     if e_o_forge(principal):
         return (*RAIZES_DE_BRIEF, principal, Path(raiz))
     return (principal, Path(raiz), *RAIZES_DE_BRIEF)
+
+
+def raiz_dos_pedidos(raiz, a):
+    """A raiz cujo `docs/pedidos/` o `status` e o `decisoes --abertas` leem: o `--raiz-pedidos` dado ou a primeira de
+    `raizes_de_pedidos` que tem a pasta; sem nenhuma, a própria raiz."""
+    if a.raiz_pedidos:
+        return Path(a.raiz_pedidos).resolve()
+    return next((r for r in raizes_de_pedidos(raiz) if (Path(r) / "docs" / "pedidos").is_dir()), raiz)
 
 
 def arquivo_existe(caminho):
@@ -11977,6 +11988,9 @@ def main():
         de.add_argument(f"--{nome}", default="", help="com registrar/reverter/conferir (ver bin/forge_decisor.py)")
     de.add_argument("--sem-cartao", action="store_true", help="cruza cada decisão com os cartões do KANBAN.md e do histórico e lista as sem cartão (rc 0)")
     de.add_argument("--desde", type=datetime.date.fromisoformat, help="com --sem-cartao: só decisões desta data (AAAA-MM-DD) em diante")
+    de.add_argument("--abertas", action="store_true", help="a caixa única das decisões do dono em aberto: as PERGUNTA AO DONO sem "
+                    "resposta de todos os pedidos e o painel `Aguardando o dono` do KANBAN.md, por peso (irreversível, dinheiro, "
+                    "escopo) e da mais antiga; sem nenhuma, uma linha; só leitura (bin/forge_dono.py `cmd_abertas`)")
     od = sub.add_parser("ordens", parents=[comum], help="as linhas ORDEM DO DONO sem cartão: sem-cartao: e sem-id: (AE4); só leitura, rc 0")
     od.add_argument("--pedido", help="só este pedido (id de docs/pedidos/<id>.md); padrão: todos")
     od.add_argument("--desde", type=datetime.date.fromisoformat, help="só ordens desta data (AAAA-MM-DD) em diante")
@@ -12278,6 +12292,10 @@ def executar(a, raiz):
         if a.cmd == "metricas":
             aviso_de_squash_sem_parecer(raiz, a.develop)
         return rc
+    if a.cmd == "decisoes" and a.abertas:  # M2-CAIXA-DECISOES: a lista que o `status` só conta
+        linhas, rc = modulo_do_bin("forge_dono").cmd_abertas(raiz_dos_pedidos(raiz, a))
+        print("\n".join(sem_controle(linha) for linha in linhas))
+        return rc
     if a.cmd in ("pedido", "recado", "pausa") or (a.cmd == "decisoes" and a.resposta is not None):
         modulo = modulo_do_dono()
         if modulo is None:
@@ -12321,9 +12339,8 @@ def executar(a, raiz):
     if a.cmd == "onde":  # AE1.1: em bin/forge_onde.py
         return modulo_do_bin("forge_onde").executar(a, raiz, {"git": git, "gh_json": gh_json, "seguro": sem_controle})
     if a.cmd == "status":  # S1a (v0481 E20.1): em bin/forge_estado.py
-        pedidos = Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else next(
-            (r for r in raizes_de_pedidos(raiz) if (Path(r) / "docs" / "pedidos").is_dir()), raiz)
-        ctx = {"gh_json": gh_json, "seguro": sem_controle, "versao": versao_da_propria_copia, "plugin": PLUGIN, "pedidos": pedidos,
+        ctx = {"gh_json": gh_json, "seguro": sem_controle, "versao": versao_da_propria_copia, "plugin": PLUGIN,
+               "pedidos": raiz_dos_pedidos(raiz, a),
                "abertas": modulo_do_bin("forge_dono").cmd_abertas,
                "lista_de_prs": modulo_do_bin("forge_estado").vigia().lista_de_prs(raiz)}  # F4: a lista que o vigia lê
         return modulo_do_bin("forge_estado").executar(a, raiz, ctx)

@@ -26,8 +26,8 @@
       "id": "G3",
       "guarda": "o índice só se regera quando bin/, hooks/ ou scripts/ mudou",
       "arquivo": "bin/forge-testes",
-      "de": "if any(map(INDICE_DAS_PASTAS.fullmatch, alterados)) else []",
-      "para": "if True else []",
+      "de": "tocou = any(f.fullmatch(c) for f in FONTES_DOS_DERIVADOS for c in alterados)",
+      "para": "tocou = True",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_nada_tocado_nada_a_regerar"
       ]
@@ -56,8 +56,8 @@
       "id": "G6",
       "guarda": "gerador com saída diferente de 0 entra nos vermelhos",
       "arquivo": "bin/forge-testes",
-      "de": "env=env, stdin=subprocess.DEVNULL).returncode]",
-      "para": "env=env, stdin=subprocess.DEVNULL).returncode * 0]",
+      "de": "env=ambiente_da_copia(), stdin=subprocess.DEVNULL).returncode else []",
+      "para": "env=ambiente_da_copia(), stdin=subprocess.DEVNULL).returncode * 0 else []",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_gerador_vermelho_sai_1"
       ]

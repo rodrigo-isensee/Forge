@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-fechar-pareceres-release-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: remoto_exato --prs lê os refs/pull/*/head",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$nome\" != \"refs/heads/--prs\" ] ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_do_parecer_vem_do_refs_pull_sem_ref_nova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: remoto_exato --prs devolve sha e ref de cada PR",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$nomes\" != 2 ] ||",
+      "para": "true ||",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_do_parecer_vem_do_refs_pull_sem_ref_nova"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: o --nomes não toma o --prs",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$nomes\" != 1 ] ||",
+      "para": "[ \"$nomes\" = 0 ] ||",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_do_parecer_vem_do_refs_pull_sem_ref_nova"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OV-M1",
+      "guarda": "a recusa de objeto do .git aponta o reparo do dono só para objects/",
+      "arquivo": "hooks/conformidade.py",
+      "de": "OBJETO_DO_GIT if c == \".git/\" and \"/.git/objects/\" in posix + \"/\" else",
+      "para": "OBJETO_DO_GIT if c == \".git/\" else",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_outra_pasta_do_git_nao_aponta_o_doutor"
+      ]
+    },
+    {
+      "id": "OV-M2",
+      "guarda": "o git que falha não lista objeto nenhum",
+      "arquivo": "bin/forge-doutor",
+      "de": "    if codigo != 0:\n        return []\n    vazios = []",
+      "para": "    if False:\n        return []\n    vazios = []",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_git_que_falha_nao_lista_nada"
+      ]
+    },
+    {
+      "id": "OV-M3",
+      "guarda": "só o nome de objeto solto entra na lista",
+      "arquivo": "bin/forge-doutor",
+      "de": "                           if OBJETO_SOLTO.fullmatch(o.name)\n",
+      "para": "                           if True\n",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_fora_do_claude_o_conserto_pede_o_s_proprio_e_apaga_so_o_objeto_vazio"
+      ]
+    },
+    {
+      "id": "OV-M8",
+      "guarda": "só as pastas de dois dígitos hexadecimais guardam objeto solto",
+      "arquivo": "bin/forge-doutor",
+      "de": "            if re.fullmatch(r\"[0-9a-f]{2}\", pasta.name) and pasta.is_dir(follow_symlinks=False):",
+      "para": "            if pasta.is_dir(follow_symlinks=False):",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_fora_do_claude_o_conserto_pede_o_s_proprio_e_apaga_so_o_objeto_vazio"
+      ]
+    },
+    {
+      "id": "OV-M4",
+      "guarda": "só o objeto de 0 byte entra na lista",
+      "arquivo": "bin/forge-doutor",
+      "de": "and o.stat(follow_symlinks=False).st_size == 0]",
+      "para": "and o.stat(follow_symlinks=False).st_size >= 0]",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_fora_do_claude_o_conserto_pede_o_s_proprio_e_apaga_so_o_objeto_vazio"
+      ]
+    },
+    {
+      "id": "OV-M5",
+      "guarda": "o conserto apaga só o que ainda é arquivo regular vazio",
+      "arquivo": "bin/forge-doutor",
+      "de": "        if stat.S_ISREG(info.st_mode) and info.st_size == 0:",
+      "para": "        if stat.S_ISREG(info.st_mode):",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_objeto_que_ganhou_conteudo_depois_da_lista_fica"
+      ]
+    },
+    {
+      "id": "OV-M6",
+      "guarda": "sem objeto vazio, silêncio",
+      "arquivo": "bin/forge-doutor",
+      "de": "    if not vazios:\n        return []\n    texto =",
+      "para": "    if False:\n        return []\n    texto =",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_sem_objeto_vazio_silencio"
+      ]
+    },
+    {
+      "id": "OV-M7",
+      "guarda": "dentro do Claude (agente ou hook) não há conserto: só o dono, fora dele, com o s",
+      "arquivo": "bin/forge-doutor",
+      "de": "    if dentro_do_claude():\n        return [Problema(texto + \" Para consertar",
+      "para": "    if False:\n        return [Problema(texto + \" Para consertar",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_dentro_do_claude_so_avisa_sem_conserto"
+      ]
+    }
+  ]
+}

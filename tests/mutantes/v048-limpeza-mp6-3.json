@@ -46,7 +46,7 @@
       "id": "M21",
       "guarda": "remoto_exato --nomes devolve nomes, nao shas (a branch viva nao passa por apagada)",
       "arquivo": "bin/forge-fechar",
-      "de": "  [ \"$nomes\" = 0 ] || {",
+      "de": "  [ \"$nomes\" != 1 ] || {",
       "para": "  [ \"$nomes\" = \"$nomes\" ] || {",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_de_branch_viva_nao_mesclada_fica"

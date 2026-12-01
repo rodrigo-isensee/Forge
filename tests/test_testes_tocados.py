@@ -63,10 +63,10 @@ class Mapa(unittest.TestCase):
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
-                                 "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8"],  # v046 E22.1
+                                 "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8", "test_doutor_objetos_vazios"],  # v046 E22.1
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
-            "bin/forge": ["test_atualizar", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
+            "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
             "bin/forge-upgrade": ["test_atualizar", "test_doutor", "test_forge", "test_sempre_atual"],  # v0474: review A1
         }
         # v0478 (review A2): todo arquivo do primeiro nível de bin/, hooks/ e scripts/ leva também o teste do índice
@@ -2231,8 +2231,9 @@ MEDIDOR_FALSO = ("import json, os, pathlib, sys\n"
 
 
 class Regerar(unittest.TestCase):
-    """PR-VERDE B2 (v0478 E57.38): `--regerar` chama o gerador só do derivado cuja fonte o diff tocou, na lista fechada
-    (o índice do Forge; os pesos da suíte ficam fora, E19.1); não segue link e sai 2 se algo fora da lista mudou."""
+    """PR-VERDE B2 (v0478 E57.38; GERADOR-UNICO-JUNTAR-REGERAR): `--regerar` chama o gerador único (a cópia real de
+    `scripts/gerar-derivados.py`) quando o diff toca a fonte de um derivado, na lista fechada (os derivados do gerador
+    único; os pesos da suíte ficam fora, E19.1); não segue link e sai 2 se algo fora da lista mudou."""
 
     @classmethod
     def setUpClass(cls):
@@ -2251,6 +2252,7 @@ class Regerar(unittest.TestCase):
         self.git("init", "-q", "-b", "develop")
         self.escrever("scripts/indice-forge.py", INDICE_FALSO)
         self.escrever("scripts/suite-paralela.py", MEDIDOR_FALSO)
+        shutil.copy(RAIZ / "scripts" / "gerar-derivados.py", self.dir / "scripts" / "gerar-derivados.py")
         self.escrever("docs/indice-forge.md", "antigo\n")
         self.escrever("docs/regras/r.md", "regra\n")
         self.escrever("tests/config.json", "{}")
@@ -2288,7 +2290,7 @@ class Regerar(unittest.TestCase):
         self.escrever("bin/forge-x", "#!/bin/sh\n")
         r = self.rodar()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("forge-testes: regerar rc=0 (índice do Forge)", r.stdout)
+        self.assertIn("forge-testes: regerar rc=0 (scripts/gerar-derivados.py)", r.stdout)
         self.assertEqual(self.ler("docs/indice-forge.md"), "regerado\n")
         self.assertEqual(self.mudados(), ["bin/forge-x", "docs/indice-forge.md"])
 
@@ -2331,7 +2333,7 @@ class Regerar(unittest.TestCase):
         self.escrever("scripts/indice-forge.py", "import sys\nsys.exit(1)\n")
         r = self.rodar()
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("forge-testes: gerador vermelho: índice do Forge", r.stderr)
+        self.assertIn("forge-testes: gerador vermelho: scripts/gerar-derivados.py", r.stderr)
         self.assertIn("forge-testes: regerar rc=1", r.stdout)
 
     def test_escrita_fora_da_lista_fechada_sai_2(self):
@@ -2367,7 +2369,7 @@ class Regerar(unittest.TestCase):
                       "pathlib.Path('bin/__pycache__/x.pyc').write_bytes(b'x')\n")
         r = self.rodar()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("forge-testes: regerar rc=0 (índice do Forge)", r.stdout)
+        self.assertIn("forge-testes: regerar rc=0 (scripts/gerar-derivados.py)", r.stdout)
 
     def test_link_no_derivado_ou_na_pasta_recusa_sem_rodar_o_gerador(self):
         self.escrever("bin/forge-x", "#!/bin/sh\n")
@@ -2401,6 +2403,47 @@ class Regerar(unittest.TestCase):
         self.assertIn("forge-testes: regerar sem veredito depois dos geradores (git status", r.stderr)
         self.assertNotIn("regerar rc=", r.stdout)
 
+    def test_tests_hooks_tocado_regera_os_dois_indices(self):
+        """O índice das fixtures (fonte: tests/hooks/) entra pelo gerador único, na lista fechada."""
+        self.escrever("scripts/indice-fixtures.py", "import pathlib\npathlib.Path('docs/hooks-fixtures.md').write_text('f')\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "gerador das fixtures")
+        base = self.git("rev-parse", "HEAD").strip()  # o diff toca só tests/hooks/, nunca scripts/
+        (self.dir / "tests" / "hooks" / "h").mkdir(parents=True)
+        self.escrever("tests/hooks/h/caso.json", "{}")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "caso")
+        r = self.rodar(base=base)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("forge-testes: regerar rc=0 (scripts/gerar-derivados.py)", r.stdout)
+        self.assertEqual(self.ler("docs/hooks-fixtures.md"), "f")
+        self.assertEqual(self.mudados(), ["docs/hooks-fixtures.md", "docs/indice-forge.md"])
+
+    def test_lista_fechada_vem_da_copia_da_ferramenta_nao_do_cwd(self):
+        """O gerador único do cwd que se diz dono de tests/config.json e o escreve sai 2: a lista é a da cópia."""
+        alvo = self.dir / "scripts" / "gerar-derivados.py"
+        alvo.write_text(alvo.read_text(encoding="utf-8").replace(
+            "GERADORES = (  # (nome, gerador, derivado)",
+            "GERADORES = (  # (nome, gerador, derivado)\n    ('c', 'scripts/c.py', 'tests/config.json'),"), encoding="utf-8")
+        self.escrever("scripts/c.py", "import pathlib\npathlib.Path('tests/config.json').write_text('mexido')\n")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("forge-testes: regerar escreveu fora da lista fechada (tests/config.json)", r.stderr)
+
+    def test_link_sem_fonte_tocada_nao_recusa(self):
+        """Sem fonte tocada nada roda: o link no derivado não pesa (nada a regerar)."""
+        (self.dir / "docs" / "indice-forge.md").unlink()
+        (self.dir / "docs" / "indice-forge.md").symlink_to(self.dir / "docs" / "regras" / "r.md")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("forge-testes: regerar rc=0 (nada a regerar)", r.stdout)
+
+    def test_sem_o_gerador_unico_da_copia_a_lista_levanta_oserror(self):
+        f = carregar()
+        f.COPIA_DO_GERADOR = Path(self._t.name) / "ausente.py"
+        with self.assertRaises(OSError):
+            f.derivados()
+
     def test_regerar_so_combina_com_base(self):
         for extra in (["--registros"], ["--texto"], ["--listar"], ["--afetados"], ["--completa"], ["-k", "x"],
                       ["--vermelho"], ["--modulos", "test_x"], ["--prazo", "5"], ["bin/x"]):
@@ -2410,11 +2453,12 @@ class Regerar(unittest.TestCase):
                 self.assertIn("--regerar só combina com --base", r.stderr)
 
     def test_lista_fechada_sem_arquivo_de_controle_e_geradores_que_existem(self):
-        self.assertEqual([str(d) for d in self.f.DERIVADOS], ["docs/indice-forge.md"])  # E19.1: os pesos, só na marca
-        for derivado in self.f.DERIVADOS:
+        # E19.1: os pesos, só na marca
+        self.assertEqual([str(d) for d in self.f.derivados()], ["docs/indice-forge.md", "docs/hooks-fixtures.md"])
+        for derivado in self.f.derivados():
             self.assertNotEqual(str(derivado), "tests/config.json")
             self.assertFalse(str(derivado).startswith(("docs/regras/", "hooks/", ".githooks/", ".github/")))
-        self.assertTrue((RAIZ / self.f.GERA_O_INDICE[0]).is_file())
+        self.assertTrue((RAIZ / self.f.GERADOR_UNICO).is_file())
 
 
 class Versoes(unittest.TestCase):

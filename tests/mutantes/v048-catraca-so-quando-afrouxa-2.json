@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-catraca-so-quando-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA9",
+      "guarda": "os módulos importados entram na conta dos usos",
+      "arquivo": "tests/catraca.py",
+      "de": "        if isinstance(no, (ast.Import, ast.ImportFrom)):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_movida_para_modulo_fora_dos_protegidos_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA10",
+      "guarda": "os nomes que carregam código (exec e afins) entram na conta dos usos",
+      "arquivo": "tests/catraca.py",
+      "de": "getattr(no, \"attr\", None)) if n in DINAMICOS)",
+      "para": "getattr(no, \"attr\", None)) if n)",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_endurecer_com_fixture_nova_e_parecer_publicado_dispensa_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA11",
+      "guarda": "C6: fixture da base que sai ou muda tem de voltar pelo conteúdo",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not saem <= {_canonica(d) for d in chegam}:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a8_fixture_de_bloqueio_trocada_ou_libera_nova_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA12",
+      "guarda": "C7: fixture nova ou mudada que espera liberar tira a dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "        if any(d[\"esperado\"][\"codigo\"] == 0 for d in chegam):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a8_fixture_de_bloqueio_trocada_ou_libera_nova_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA13",
+      "guarda": "o texto lido é o mesmo que o status assina (sha256 da descrição)",
+      "arquivo": "tests/catraca.py",
+      "de": "    return (hashlib.sha256(corpo.encode()).hexdigest() == d[2] and f.get(\"afrouxa\")",
+      "para": "    return (True and f.get(\"afrouxa\")",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a4_texto_lido_diferente_do_conferido_ou_sem_pedido_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA14",
+      "guarda": "o frontmatter do parecer diz exatamente afrouxa: não",
+      "arquivo": "tests/catraca.py",
+      "de": "f.get(\"afrouxa\") == \"não\"",
+      "para": "True",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a4_linha_afrouxa_repetida_sem_acento_ou_em_bloco_de_codigo_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA15",
+      "guarda": "uma linha afrouxa só no texto do parecer",
+      "arquivo": "tests/catraca.py",
+      "de": "len(LINHA_AFROUXA.findall(corpo)) == 1",
+      "para": "True",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a4_linha_afrouxa_repetida_sem_acento_ou_em_bloco_de_codigo_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA16",
+      "guarda": "o parecer sem pedido não vale",
+      "arquivo": "tests/catraca.py",
+      "de": "and bool(f.get(\"pedido\"))",
+      "para": "and True",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a4_texto_lido_diferente_do_conferido_ou_sem_pedido_nao_vale"
+      ]
+    }
+  ]
+}

@@ -724,6 +724,15 @@ class RegrasComId(unittest.TestCase):
 MAQUINAS = tempfile.TemporaryDirectory(prefix="forge-maquinas-")
 
 
+def pasta_fora_do_clone():
+    """TMP-FORA-DO-CLONE: a pasta temporária do sistema, nunca dentro do clone. Sem TMPDIR gravável, o `tempfile`
+    recua para a pasta corrente (a raiz, quando a suíte roda dela) e as pastas soltas aparecem no `git status`."""
+    base = Path(tempfile.gettempdir()).resolve()
+    if base == RAIZ or RAIZ in base.parents:
+        raise RuntimeError(f"pasta temporária dentro do clone ({base}): defina TMPDIR fora dele")
+    return str(base)
+
+
 def ambiente_limpo():
     """Ambiente sem as variáveis GIT_* herdadas (um hook do git exporta GIT_DIR e afins) e sem config
     global/de sistema: o git dos testes só enxerga o repositório temporário em que roda. Sem `CLAUDE_PROJECT_DIR`
@@ -1495,7 +1504,7 @@ class PreEnvioDoModelo(unittest.TestCase):
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "lint vermelho precisa barrar o envio")
         self.assertIn("pronto rápido reprovou", r.stderr)
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check ./src/p.py"])
         git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)  # só docs: o pronto rápido não roda
         self.commit("docs/nota.md", "nota\n", "docs")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
@@ -1531,7 +1540,7 @@ class PreEnvioDoModelo(unittest.TestCase):
                     self.commit(texto_junto, "- texto\n", "texto junto")  # misto: texto e código no mesmo envio
                 r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
                 self.assertNotEqual(r.returncode, 0, "o envio com código precisa rodar o pronto rápido")
-                self.assertEqual(chamadas, ["ruff check ."])
+                self.assertEqual(chamadas, ["ruff check ./src/p.py"])
                 git("reset", "-q", "--hard", "origin/feature/base", cwd=self.repo)
 
     def test_envio_que_apaga_codigo_roda_o_pronto_rapido(self):
@@ -1559,7 +1568,7 @@ class PreEnvioDoModelo(unittest.TestCase):
         self.commit("src/d.py", "y = 2\n", "mexe no codigo depois da junção")
         r, chamadas = self.push("HEAD:feature/base", rc_do_ruff=1)
         self.assertNotEqual(r.returncode, 0, "código mexido depois da junção precisa rodar o pronto rápido")
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check ./src/d.py"])
 
     def test_atualizacao_nao_sobrescreve_o_pre_push_local_do_projeto(self):
         self.projeto_existente()
@@ -3621,7 +3630,7 @@ class ForgeCheck(unittest.TestCase):
           "data: 2026-10-12\n{extra}")
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="forge-check-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-check-", dir=pasta_fora_do_clone()))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         copiar_modelo("forge-check", self.tmp, ForgeCheck._montar)  # S-SUITE-RAPIDA: o mesmo repositório, montado uma vez
 
@@ -3659,6 +3668,7 @@ class ForgeCheck(unittest.TestCase):
         if args[:1] == ("kanban",):
             proc = self.tmp.parent / (self.tmp.name + "-proc")
             proc.mkdir(exist_ok=True)
+            self.addCleanup(shutil.rmtree, proc, ignore_errors=True)
             (proc / "loadavg").write_text("0.10 0.10 0.10 1/100 1\n", encoding="utf-8")
             (proc / "meminfo").write_text("MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\n", encoding="utf-8")
             env.update(FORGE_NPROC=str(nproc), FORGE_PROC=str(proc))
@@ -3670,6 +3680,25 @@ class ForgeCheck(unittest.TestCase):
         r = subprocess.run([*comando_do_forge_check(), "--raiz", str(self.tmp), *args],
                            env=env, capture_output=True, text=True)
         return r.returncode, r.stdout
+
+    def test_pastas_do_teste_fora_do_clone_e_apagadas_no_fim(self):
+        """TMP-FORA-DO-CLONE: a cópia, o -proc e o -casa nascem fora do clone e somem com os cleanups."""
+        self.check("kanban")
+        self.check("pr", "p1")
+        pastas = [self.tmp.parent / (self.tmp.name + fim) for fim in ("", "-proc", "-casa")]
+        for pasta in pastas:
+            self.assertTrue(pasta.is_dir(), pasta)
+            self.assertNotIn(RAIZ, pasta.resolve().parents)
+        self.doCleanups()
+        self.assertEqual([p for p in pastas if p.exists()], [])
+
+    def test_pasta_temporaria_dentro_do_clone_e_recusada(self):
+        for dentro in (RAIZ, RAIZ / "tests"):
+            with self.subTest(dentro=dentro), mock.patch.object(tempfile, "tempdir", str(dentro)):
+                with self.assertRaisesRegex(RuntimeError, "dentro do clone"):
+                    pasta_fora_do_clone()
+        with mock.patch.object(tempfile, "tempdir", str(self.tmp)):
+            self.assertEqual(pasta_fora_do_clone(), str(self.tmp.resolve()))
 
     def test_docs_validos_e_ignorados(self):
         self.pareceres(self.head())
@@ -8537,3 +8566,55 @@ class NotaSquashNaDevelop(unittest.TestCase):
                 self.assertEqual(len(notas), 1, rel)
                 for trecho in ("DECISÃO DO DONO de 2026-11-29 09:05", "`R-FLUXO`", "merge commit", "squash"):
                     self.assertIn(trecho, notas[0], rel)
+
+
+class AbrirPrApontadoNaSkill(unittest.TestCase):
+    """O2-ABRIR-PR-UNICO, PR5 (v048 E14.1002): a skill de briefs aponta o bin/forge-abrir-pr como o caminho de abrir o PR,
+    com quem o roda (o tech-lead, único papel de `pr_criar`), cada opção citada aceita pelo `--help` real e cada opção
+    obrigatória do `usage:` citada (volta 1: review A1 e S1, segurança A1 e S1)."""
+
+    # Sonda S1 do review 57b340a: a forma antiga, sem --titulo, sai com erro do argparse.
+    SONDA_REVIEW = "`python3 -I bin/forge-abrir-pr v048 --secoes x --brief y`"
+    # Sonda S1 da segurança 57b340a: o texto do Jarvis não manda o Jarvis rodar o que só o tech-lead pode.
+    SONDA_SEGURANCA = "fixture fila22-sessao-forge-jarvis-pr-create-bloqueia (papel jarvis) com `forge-abrir-pr v048 --titulo t`, seções e o brief selado do pedido"  # noqa: E501, literal único (PAR-P1)
+
+    def setUp(self):
+        self.skill = (RAIZ / "skills" / "briefs-e-conferencia" / "SKILL.md").read_text(encoding="utf-8")
+        self.linha = next((l for l in self.skill.splitlines() if "`forge-abrir-pr " in l), None)
+        self.assertIsNotNone(self.linha, "a skill não aponta o forge-abrir-pr")
+        self.comando = re.search(r"`forge-abrir-pr ([^`]+)`", self.linha).group(1)
+
+    def rodar(self, *args):
+        return subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-abrir-pr"), *args], capture_output=True,
+                              text=True, env={"PATH": os.defpath, "LANG": "C.UTF-8"}, cwd=RAIZ, timeout=60)
+
+    def test_a_skill_aponta_o_comando_com_opcoes_que_ele_aceita(self):
+        opcoes = re.findall(r"--[a-z-]+", self.comando)
+        self.assertGreaterEqual(len(opcoes), 3, self.comando)
+        r = self.rodar("--help")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for opcao in opcoes:
+            self.assertIn(opcao, r.stdout, f"{opcao} citado na skill e ausente do forge-abrir-pr --help")
+
+    def test_a_skill_cita_toda_opcao_obrigatoria_do_usage(self):
+        r = self.rodar("--help")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        usage = r.stdout.split("\n\n", 1)[0]
+        self.assertTrue(usage.startswith("usage:"), usage)
+        obrigatorias = re.findall(r"--[a-z-]+", re.sub(r"\[[^\]]*\]", "", usage))
+        self.assertIn("--titulo", obrigatorias, usage)
+        for opcao in obrigatorias:
+            self.assertIn(opcao, re.findall(r"--[a-z-]+", self.comando), f"{opcao} é obrigatória e falta na skill")
+
+    def test_sonda_do_review_a_forma_sem_titulo_falha(self):
+        r = self.rodar(*self.SONDA_REVIEW.strip("`").split()[3:])
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--titulo", r.stderr)
+
+    def test_sonda_da_seguranca_quem_roda_e_o_tech_lead(self):
+        self.assertIn("forge-abrir-pr v048 --titulo t", self.SONDA_SEGURANCA)
+        politica = json.loads((RAIZ / "hooks" / "conformidade.json").read_text(encoding="utf-8"))
+        self.assertEqual(politica["acoes"]["pr_criar"], ["tech-lead"])
+        self.assertIn("o `tech-lead` o abre", self.linha)
+        secao = self.skill.split(self.linha)[0].rsplit("\n## ", 1)[-1]
+        self.assertFalse(secao.startswith("Antes de delegar"), "o ponteiro do PR voltou ao texto do brief")
