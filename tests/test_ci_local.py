@@ -321,7 +321,7 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
         for nome in ("partes-doze", "rapida-partes-doze"):  # F6: a suíte inteira só no 3.12
             with self.subTest(job=nome):
                 (passo,) = [p for p in jobs[nome]["passos"] if p["nome"] == "Testes do Forge (parte)"]
-                self.assertIn('python3 scripts/suite-partes.py --parte "$PARTE/5"', passo["run"])
+                self.assertIn('python3 scripts/suite-partes.py --parte "$PARTE/10"', passo["run"])
         self.assertEqual([p for p in jobs["rapida"]["passos"] if "scripts/" in p["run"]], [])
         for nome in jobs:
             with self.subTest(job=nome):
@@ -983,7 +983,7 @@ class MatrizNeedsEAgregadorTest(unittest.TestCase):
     def test_leitor_entende_matriz_e_needs_do_ci_real(self):
         jobs = {j["id"]: j for j in self.jobs_reais()}
         for job in ("partes-doze", "rapida-partes-doze"):
-            self.assertEqual(jobs[job]["matriz"], {"parte": ["1", "2", "3", "4", "5"]})
+            self.assertEqual(jobs[job]["matriz"], {"parte": [str(k) for k in range(1, 11)]})
         self.assertEqual(jobs["rapida"]["needs"], ["arvore-envio", "rapida-partes-doze", "rapida-pulados-doze"])
         self.assertNotIn("rapida-quatorze", jobs)  # F6
         self.assertNotIn("partes-quatorze", jobs)
@@ -1025,7 +1025,7 @@ class MatrizNeedsEAgregadorTest(unittest.TestCase):
     def test_cada_perna_roda_uma_vez_e_a_igual_reaproveita(self):
         resultados, chamados = self.rodar_com(self.jobs_reais())
         partes = [c for c in chamados if c[1]]
-        self.assertEqual(partes, [(f"suíte (python 3.12, parte {k}/5)", str(k)) for k in (1, 2, 3, 4, 5)])
+        self.assertEqual(partes, [(f"suíte (python 3.12, parte {k}/10)", str(k)) for k in range(1, 11)])
         por_nome = {r["nome"]: r for r in resultados}
         self.assertFalse([n for n in por_nome if "python 3.14, parte" in n])  # F6: no 3.14 só a instalação e a fumaça
         self.assertEqual(ci.status(resultados)[0], "success")
@@ -1034,7 +1034,7 @@ class MatrizNeedsEAgregadorTest(unittest.TestCase):
         self.assertEqual(por_nome["checagem rápida (push na develop)"]["estado"], ci.PULADO)
 
     def test_agregador_reprova_com_uma_perna_vermelha(self):
-        resultados, _ = self.rodar_com(self.jobs_reais(), falha="suíte (python 3.12, parte 2/5)")
+        resultados, _ = self.rodar_com(self.jobs_reais(), falha="suíte (python 3.12, parte 2/10)")
         por_nome = {r["nome"]: r for r in resultados}
         # F6: a perna vermelha é do 3.12 e reprova só o agregador dele; o "bateria (python 3.14)" junta a instalação e a fumaça
         self.assertEqual((por_nome["bateria"]["estado"], por_nome["bateria (python 3.14)"]["estado"]), (ci.FALHOU, ci.OK))
@@ -1048,8 +1048,8 @@ class MatrizNeedsEAgregadorTest(unittest.TestCase):
         self.assertEqual([c for c in chamados if c[1]], [])
         por_nome = {r["nome"]: r for r in resultados}
         for versao in ("3.12",):
-            for k in (1, 2, 3, 4, 5):
-                nome = f"suíte (python {versao}, parte {k}/5)"
+            for k in range(1, 11):
+                nome = f"suíte (python {versao}, parte {k}/10)"
                 self.assertIn(nome, por_nome)
                 self.assertEqual(por_nome[nome]["estado"], ci.PULADO)
         self.assertEqual(por_nome["bateria (verificações longas)"]["estado"], ci.PULADO)  # A1: o vermelho barato pula o job longo

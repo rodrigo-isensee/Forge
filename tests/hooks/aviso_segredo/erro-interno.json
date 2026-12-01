@@ -1,0 +1,17 @@
+{
+  "descricao": "HOOK-ERRO-LIBERA (E14.835): erro ao procurar as chaves: o aviso_segredo sai 0, não avisa e registra em erros.log.",
+  "forcar": {
+    "onde": "achados",
+    "como": "erro"
+  },
+  "entrada": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "prompt": "use a chave AKIAIOSFODNN7EXAMPLE no teste (forge:exemplo: a de exemplo da documentação da AWS)"
+  },
+  "esperado": {
+    "codigo": 0,
+    "erros_log": "aviso_segredo RuntimeError"
+  }
+}

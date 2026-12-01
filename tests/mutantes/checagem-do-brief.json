@@ -38,7 +38,7 @@
       "id": "M5",
       "guarda": "a skill do brief manda ler a checagem-do-brief antes de selar o brief",
       "arquivo": "skills/briefs-e-conferencia/SKILL.md",
-      "de": " Leia a skill `checagem-do-brief` para o que a ferramenta não sabe (estado do remoto, credencial, efeito fora da worktree).",
+      "de": " Leia a skill `checagem-do-brief` para o que a ferramenta não sabe (remoto, credencial, efeito fora da worktree).",
       "para": "",
       "testes": ["tests.test_modelos_projeto.ChecagemDoBrief"]
     }

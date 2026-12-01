@@ -1,0 +1,15 @@
+{
+  "descricao": "RECIBO-CONTADOR-PELO-HOOK (E14.854): projeto sem .forge/versao: o recibo não age (nem cria .forge/run).",
+  "forge": false,
+  "entrada": {
+    "hook_event_name": "Stop",
+    "session_id": "s1",
+    "agent_type": "forge:jarvis",
+    "transcript_path": "{raiz}/t.jsonl",
+    "last_assistant_message": "Terminei a conferência e não ficou nada pendente."
+  },
+  "esperado": {
+    "codigo": 0,
+    "sem_run": true
+  }
+}

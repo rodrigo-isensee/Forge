@@ -1,0 +1,93 @@
+{
+  "pedido": "v048-agente-encerra",
+  "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "hooks/agentes.py",
+      "trecho": "a[\"id\"] not in fora",
+      "motivo": "a condição segue igual, agora à esquerda do `and` do histórico perdido; o M9 da v047-h2-autor-fica-2 ainda a muta e o teste dele a pega"
+    }
+  ],
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: o autor de outra sessão perdeu o histórico",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return isinstance(sessao, str) and bool(sessao) and isinstance(gravada, str) and gravada != sessao\n",
+      "para": "    return False\n",
+      "testes": [
+        "tests.test_agente_encerra.HistoricoPerdido.test_outra_sessao_sai_do_aviso_e_a_mesma_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: o autor sem histórico sai do aviso de retomada",
+      "arquivo": "hooks/agentes.py",
+      "de": "            and not historico_perdido(a, sessao) for b in",
+      "para": "            for b in",
+      "testes": [
+        "tests.test_agente_encerra.HistoricoPerdido.test_outra_sessao_sai_do_aviso_e_a_mesma_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: sem session_id em texto, nada de sessão no autor",
+      "arquivo": "hooks/agentes.py",
+      "de": "{\"sessao\": sessao} if isinstance(sessao, str) and sessao else {}",
+      "para": "{\"sessao\": sessao} if True else {}",
+      "testes": [
+        "tests.test_agente_encerra.SessaoDoAutor.test_sem_session_id_nada_grava"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: só a linha de selo marca o selo",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if (m := SELO_NO_HISTORICO.match(linha)):\n",
+      "para": "        if (m := SELO_NO_HISTORICO.match(\"\")):\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: o selo de outro brief não apaga o selo do registro",
+      "arquivo": "hooks/agentes.py",
+      "de": "            selado = selado or (m.group(1), m.group(2)) in briefs\n",
+      "para": "            selado = (m.group(1), m.group(2)) in briefs\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_selo_de_outro_brief_no_meio_nao_apaga_o_selo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: a conferida antes do selo não conta",
+      "arquivo": "hooks/agentes.py",
+      "de": "        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)) and hora_da_linha(linha) >= desde:\n",
+      "para": "        elif (m := CONFERIDA_NO_HISTORICO.match(linha)) and hora_da_linha(linha) >= desde:\n",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_antes_do_selo_nao_encerra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: campo do brief fora da forma (`..`) não vale",
+      "arquivo": "hooks/agentes.py",
+      "de": "if m and REF_SEGURA.fullmatch(m.group(1)) and \"..\" not in m.group(1) else None",
+      "para": "if m and REF_SEGURA.fullmatch(m.group(1)) else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_campo_fora_da_forma_nao_vale"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA: pedido que não é arquivo regular não se lê",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):\n            return None\n        dados = arquivo.read(LIMITE_DO_PEDIDO + 1)",
+      "para": "        if False:\n            return None\n        dados = arquivo.read(LIMITE_DO_PEDIDO + 1)",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_pedido_fora_do_limite_ou_nao_regular_nao_le"
+      ]
+    }
+  ]
+}

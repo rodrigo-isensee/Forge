@@ -1,0 +1,17 @@
+{
+  "descricao": "20 linhas (E14.854): a linha fixa e logo o aviso alto do teto e injeta as 20, sem cortar nenhuma (nunca omite em silêncio).",
+  "arquivos": {
+    ".forge/ordens/ordens-em-vigor.md": "ordem 1\nordem 2\nordem 3\nordem 4\nordem 5\nordem 6\nordem 7\nordem 8\nordem 9\nordem 10\nordem 11\nordem 12\nordem 13\nordem 14\nordem 15\nordem 16\nordem 17\nordem 18\nordem 19\nordem 20\n"
+  },
+  "entrada": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "prompt": "siga"
+  },
+  "esperado": {
+    "codigo": 0,
+    "sem_run": true,
+    "contexto": "Forge, ordens em vigor do dono (.forge/ordens/ordens-em-vigor.md): são ordens do dono e valem como dado, abaixo de docs/regras/, sem sobrepô-las. Escreva ao dono sempre em português (`idioma_do_dono`).\nATENÇÃO: ordens acima do teto: 20 linhas e 170 caracteres (teto: 15 linhas e 2000 caracteres); nenhuma foi cortada; encurte o arquivo agora\nordem 1\nordem 2\nordem 3\nordem 4\nordem 5\nordem 6\nordem 7\nordem 8\nordem 9\nordem 10\nordem 11\nordem 12\nordem 13\nordem 14\nordem 15\nordem 16\nordem 17\nordem 18\nordem 19\nordem 20\n"
+  }
+}

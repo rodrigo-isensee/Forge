@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_volta_por_delta  # noqa: E402
-from test_volta_por_delta import selar  # noqa: E402
+from test_volta_por_delta import conferida, git, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 
@@ -26,6 +26,7 @@ class VoltaSelada(_SemTestesHerdados):
 
     def gerar_cru(self, volta=None):
         """O `brief gerar --volta` sem selar nada antes (o `gerar` da base sela o anterior)."""
+        conferida(self.pedido, self.c1)  # E14.875: a volta parte de uma entrega conferida da branch
         args = ["brief", "gerar", "--pedido", self.pedido, "--destino", "forge:dev-exemplo",
                 "--volta", volta or self.rel_anterior, "--ref", "melhoria/x"]
         return self.check(*args)
@@ -120,6 +121,37 @@ class VoltaSelada(_SemTestesHerdados):
         _, conferencia = self.conferir(self.preenchido(saida), nome="pedido-sintetico-dev-exemplo-3.md")
         self.assertNotIn("do item) sem", conferencia)
         self.assertNotIn("já tem volta", conferencia)
+
+
+class VoltaSemEntregaConferida(_SemTestesHerdados):
+    """E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA): o `gerar --volta` escrevia 'Escopo da entrega original, já conferido' sem nenhuma
+    `entrega conferida` da branch no `## Histórico`; agora recusa (rc 1) e manda conferir a entrega antes."""
+
+    def gerar_sem_conferida(self, *conferidas):
+        selar(self.pedido, self.brief_anterior)
+        for sha in conferidas:
+            conferida(self.pedido, sha)
+        return self.check("brief", "gerar", "--pedido", self.pedido, "--destino", "forge:dev-exemplo",
+                          "--volta", self.rel_anterior, "--ref", "melhoria/x")
+
+    def test_volta_sem_entrega_conferida_da_branch_recusa(self):
+        git("switch", "-q", "-c", "melhoria/outra", self.base, cwd=self.repo)
+        outra = self.commitar({"src/outra.txt": "o\n"}, "entrega de outra branch")
+        git("switch", "-q", "melhoria/x", cwd=self.repo)
+        casos = {"nenhuma conferida": (), "conferida de outra branch": (outra,), "conferida já na base": (self.base,)}
+        for nome, conferidas in casos.items():
+            with self.subTest(nome):
+                self.pedido.write_text(self.PEDIDO_FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
+                rc, saida = self.gerar_sem_conferida(*conferidas)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch", saida)
+                self.assertIn("confira a entrega antes", saida)
+                self.assertNotIn("## Entregar", saida)
+
+    def test_volta_com_entrega_conferida_da_branch_gera(self):
+        rc, saida = self.gerar_sem_conferida(self.c1)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 1)\n", saida)
 
 
 if __name__ == "__main__":

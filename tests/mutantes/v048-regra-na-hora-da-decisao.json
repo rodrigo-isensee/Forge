@@ -1,0 +1,22 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "R-DECISAO: a decisão que muda regra vira PR (mutante: a frase sai)",
+      "arquivo": "docs/regras/R-DECISAO.md",
+      "de": "no mesmo turno; a que muda regra vira PR na hora;",
+      "para": "no mesmo turno;",
+      "testes": ["tests.test_regra_na_hora_da_decisao.RegraNaHoraDaDecisao.test_decisao_que_muda_regra_vira_pr_na_hora_em_que_e_gravada"]
+    },
+    {
+      "id": "M2",
+      "guarda": "R-DECISAO: o PR de regra sai na hora (mutante: espera a próxima rodada)",
+      "arquivo": "docs/regras/R-DECISAO.md",
+      "de": "a que muda regra vira PR na hora;",
+      "para": "a que muda regra vira PR na próxima rodada;",
+      "testes": ["tests.test_regra_na_hora_da_decisao.RegraNaHoraDaDecisao.test_decisao_que_muda_regra_vira_pr_na_hora_em_que_e_gravada"]
+    }
+  ]
+}

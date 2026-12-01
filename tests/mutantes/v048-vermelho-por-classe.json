@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-vermelho-por-classe",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "VERMELHO-POR-CLASSE: o nome de módulo aceita `.Classe` no fim",
+      "arquivo": "bin/forge-testes",
+      "de": "test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*)?\")",
+      "para": "test_[a-z0-9_]+\")",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "VERMELHO-POR-CLASSE: o arquivo do módulo existe em tests/ sem o sufixo da classe",
+      "arquivo": "bin/forge-testes",
+      "de": "ausentes = [m for m in modulos if CLASSE_NO_FIM.sub(\"\", m) not in todos]",
+      "para": "ausentes = [m for m in modulos if m not in todos]",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "VERMELHO-POR-CLASSE: o módulo do diff é o do arquivo, não o da classe (linhas que passam na base)",
+      "arquivo": "bin/forge-testes",
+      "de": "if classe != \"não prova (passa na base)\" or arquivo in modificados:",
+      "para": "if classe != \"não prova (passa na base)\" or modulo in modificados:",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "VERMELHO-POR-CLASSE: a base do módulo é lida pelo arquivo, não pelo nome com a classe (teste herdado)",
+      "arquivo": "bin/forge-testes",
+      "de": "existiam = testes_da_base(ancora, arquivo)",
+      "para": "existiam = testes_da_base(ancora, modulo)",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_marca_herdada_o_teste_que_a_base_ja_tinha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "VERMELHO-POR-CLASSE: o módulo mudado do diff vale pelo arquivo, não pelo nome com a classe (falha da entrega)",
+      "arquivo": "bin/forge-testes",
+      "de": "classificar(h, b, arquivo in modificados, removidos)",
+      "para": "classificar(h, b, modulo in modificados, removidos)",
+      "testes": [
+        "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada"
+      ]
+    }
+  ]
+}

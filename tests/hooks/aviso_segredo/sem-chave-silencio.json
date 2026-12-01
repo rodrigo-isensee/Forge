@@ -1,0 +1,12 @@
+{
+  "descricao": "BP10-HIGIENE-SEGREDO (E14.835): mensagem com hash de commit de 40 caracteres e a palavra token, sem forma de chave: silêncio.",
+  "entrada": {
+    "hook_event_name": "UserPromptSubmit",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "prompt": "o commit f5c014d93ca8cad2915dd23519ca4afa7ed57804 trocou o token de lugar"
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

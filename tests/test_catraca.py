@@ -3698,6 +3698,37 @@ class RotuloDePrMesclado(Base):
         self.execs = []
         self.pede()
 
+    def promocao_com_afrouxa(self, **troca):
+        """A promoção com `[afrouxa-regra` no título e eventos do PR atual sem o rótulo: o caminho que espera o rótulo do dono."""
+        dados = {"repo": REPO_GH, "pr": self.pr, "pulls": {"10": self.pull}, "eventos": {"10": self.eventos},
+                 "execucoes": {"10": self.execs}, **troca}
+        pasta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        (pasta / "mesclados.json").write_text(json.dumps(dados), encoding="utf-8")
+        (pasta / "eventos.json").write_text("[]", encoding="utf-8")
+        fora = ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "PR_NUMBER", "HEAD_REF", "HEAD_REPO", "BASE_REPO")
+        env = {**{k: v for k, v in ambiente_de_git().items() if k not in fora}, "PR_TITULO": "feat(x): y [afrouxa-regra: ADR 0003]"}
+        return subprocess.run([sys.executable, "-I", str(AQUI / "catraca.py"), "--raiz", str(self.repo.dir), "--base", "main",
+                               "--head", "homolog", "--mesclados", str(pasta / "mesclados.json"), "--eventos", str(pasta / "eventos.json")],
+                              capture_output=True, text=True, env=env)
+
+    def test_promocao_com_a_api_respondendo_e_sem_rotulo_espera(self):
+        """O controle do E14.752: tudo respondeu e o #10 não tem o rótulo do dono, então falta o rótulo (rc 3)."""
+        self.eventos = []
+        r = self.promocao_com_afrouxa()
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertNotIn("não respondeu", r.stdout)
+
+    def test_promocao_com_a_api_falhando_no_candidato_e_vermelho_nao_espera(self):
+        """CATRACA-PROMOCAO-API-FALHA-ESPERA (v048 E14.752): o PR candidato, os eventos ou as execuções dele sem resposta da
+        API não são "falta o rótulo": a catraca fica vermelha (rc 1) e diz qual consulta não respondeu."""
+        for chave, consulta in (("pulls", "o PR candidato #10"), ("eventos", "os eventos do #10"), ("execucoes", "as execuções do #10")):
+            with self.subTest(chave):
+                r = self.promocao_com_afrouxa(**{chave: {}})
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertNotIn("catraca: espera", r.stdout)
+                self.assertIn(f"mas {consulta} não respondeu: vermelho, não espera", r.stdout)
+
     def test_execucao_de_fork_de_outra_branch_ou_fora_da_vida_do_pr_nao_conta(self):
         for execs in ([corrida(self.s, "2026-01-02T09:00:00Z", repo="fork/r"), corrida(self.s, "2026-01-02T10:00:03Z", repo="fork/r")],
                       [corrida(self.s, "2026-01-02T09:00:00Z", ramo="outra"), corrida(self.s, "2026-01-02T10:00:03Z", ramo="outra")],

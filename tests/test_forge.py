@@ -345,7 +345,7 @@ class PrePushSoOsAfetados(unittest.TestCase):
     def test_readme_diz_baratas_antes_da_fila_afetados_e_suite_inteira_no_ci(self):  # SUITE-NO-CI (2026-11-08)
         readme = (RAIZ / "README.md").read_text(encoding="utf-8")
         trecho = readme.split("**Suíte do Forge:**", 1)[1].split("\n", 1)[0]
-        for esperado in ("a suíte inteira roda uma vez, no CI de todo PR", "5 partes paralelas por versão de Python",
+        for esperado in ("a suíte inteira roda uma vez, no CI de todo PR", "10 partes paralelas por versão de Python",
                          "`bateria` e `bateria (python 3.14)` são agregadores", "checagens baratas, em segundos e antes da fila",
                          "`bin/forge-testes --afetados`", "para qualquer branch e para várias refs",
                          "`hooks/_comum.py`, `bin/forge-check` e `.githooks/`", "fica para o CI, com aviso",
@@ -7216,8 +7216,9 @@ class BaseShaDoBrief(RepoComOrigem):
         anterior.parent.mkdir(parents=True, exist_ok=True)
         anterior.write_text(BRIEF.replace("Agente destino: forge:dev-exemplo\n", f"Agente destino: forge:dev-exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {'1' * 40}\n", 1), encoding="utf-8")
         (self.repo / ".git" / "info" / "exclude").write_text("docs/briefs/\n", encoding="utf-8")
-        from test_volta_por_delta import selar  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
+        from test_volta_por_delta import conferida, selar  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
         selar(self.pedido, anterior)
+        conferida(self.pedido, git("rev-parse", "melhoria/x", cwd=self.repo).stdout.strip())  # E14.875: e de uma entrega conferida da branch
         r = rodar_fc("brief", "gerar", "--pedido", str(self.pedido), "--destino", "forge:dev-exemplo", "--volta", f"docs/briefs/{ID}-dev-exemplo-1.md",
                      "--ref", "melhoria/x", "--parecer", "docs/reviews/p1.md", raiz=self.repo, home=self.home)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

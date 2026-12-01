@@ -1,5 +1,6 @@
 """`bin/forge-testes` (TA-3): teste dirigido na iteração do autor; filtro do pre-push (EST-M8), nunca portão de CI."""
 import ast
+import functools
 import importlib.machinery
 import importlib.util
 import json
@@ -167,10 +168,48 @@ class Mapa(unittest.TestCase):
         self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
 
     def test_caminho_sem_mapa_cai_na_completa(self):
-        for caminho in ("coisa-nova/x.py", ".github/workflows/ci.yml", ".githooks/pre-push", "LICENSE",
+        for caminho in ("coisa-nova/x.py", ".githooks/pre-push", "LICENSE",
                         "tests/catraca.py", "tests/fixtures/a.txt", "bin/forge-inexistente"):
             with self.subTest(caminho):
                 self.assertEqual(self.plano("bin/forge-sugerir", caminho)[0], "completo")
+
+    def test_workflow_roda_so_os_testes_que_o_leem(self):  # E14.789 (FORGE-TESTES-MAPA-WORKFLOWS)
+        for caminho in (".github/workflows/ci.yml", ".github/workflows/catraca.yml"):
+            with self.subTest(caminho):
+                modo, modulos = self.plano(caminho)
+                self.assertEqual(modo, "dirigido")
+                self.assertLessEqual({"test_pre_envio_brief", "test_modelos_projeto"}, set(modulos))
+                self.assertLess(len(modulos), 80)  # não é a suíte inteira
+        self.assertIn("test_ci_workflow", self.plano(".github/workflows/ci.yml")[1])  # quem cita o arquivo
+        # E14.819: quem varre .github/workflows sem citar o nome entra no plano de todo workflow mapeado
+        self.assertLessEqual({"test_changelog", "test_ci_local", "test_forge", "test_forge_pareceres", "test_suite_partes"},
+                             set(self.plano(".github/workflows/ci.yml")[1]))
+        self.assertNotIn("test_ci_workflow", self.plano(".github/workflows/diario.yml")[1])  # só quem cita o arquivo
+        # E14.924: quem valida o workflow por script (sem citar a pasta) entra no plano de todo workflow
+        self.assertIn("test_validar_yaml_workflow", self.plano(".github/workflows/ci.yml")[1])
+
+    def test_workflow_novo_sem_leitor_cai_na_completa(self):  # E14.789: falha fechada
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "tests").mkdir()
+            (Path(t) / "tests" / "test_pre_envio_brief.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_modelos_projeto.py").write_text("x = 1\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_validar_yaml_workflow.py").write_text("x = 1\n", encoding="utf-8")  # E14.924: leitor por script
+            (Path(t) / "tests" / "test_um.py").write_text("x = '.github/workflows/lido.yml .github/workflows/lido.txt'\n", encoding="utf-8")
+            self.assertEqual(self.f.planejar([".github/workflows/novo.yml"], Path(t)),
+                             ("completo", [".github/workflows/novo.yml sem mapa"]))
+            self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
+                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um", "test_validar_yaml_workflow"]))
+            self.assertEqual(self.f.planejar([".github/workflows/lido.txt"], Path(t))[0], "completo")  # só .yml/.yaml
+            # E14.819: o leitor por varredura (sem citar o nome) entra; o que só varre outra pasta, não
+            (Path(t) / "tests" / "test_varre.py").write_text("for p in W.glob('*.yml'): pass  # workflows\n", encoding="utf-8")
+            (Path(t) / "tests" / "test_outra.py").write_text("for p in D.glob('*.md'): pass\n", encoding="utf-8")
+            self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
+                             ("dirigido", ["test_modelos_projeto", "test_pre_envio_brief", "test_um", "test_validar_yaml_workflow", "test_varre"]))
+            (Path(t) / "tests" / "test_modelos_projeto.py").unlink()  # LEEM_OS_JOBS ausente do repositório não entra no plano
+            self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t)),
+                             ("dirigido", ["test_pre_envio_brief", "test_um", "test_validar_yaml_workflow", "test_varre"]))
+            (Path(t) / "tests" / "test_um.py").unlink()  # só o varredor: nenhum leitor do nome, completa (falha fechada)
+            self.assertEqual(self.f.planejar([".github/workflows/lido.yml"], Path(t))[0], "completo")
 
     def test_config_e_o_proprio_mapa_caem_na_completa(self):
         for caminho in ("tests/config.json", "bin/forge-testes"):
@@ -892,6 +931,10 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.f = carregar()
+        # E14.783: um plano por caminho relia e reanalisava tests/ inteiro (a parte 1/5 do CI passou do teto de 15 min);
+        # a árvore não muda durante a classe, e os dois são funções puras dela: a cópia carregada aqui guarda o resultado
+        cls.f.textos_dos_testes = functools.lru_cache(maxsize=None)(cls.f.textos_dos_testes)
+        cls.f.importados = functools.lru_cache(maxsize=None)(cls.f.importados)
         cls.testes = sorted(p.stem for p in (RAIZ / "tests").glob("test_*.py"))
         cls.planos = {}
 
@@ -1365,6 +1408,63 @@ class Vermelho(unittest.TestCase):
         revertidos = [l for l in r.stdout.splitlines() if l.startswith("revertidos à base:")]
         self.assertEqual(len(revertidos), 1, r.stdout + r.stderr)
         self.assertNotIn("tests/evals/test_novo.py", revertidos[0])
+
+    def com_duas_classes(self):
+        """Base com as classes T e U em tests/test_lib.py; o diff corrige `lib.py` e acrescenta a classe N, nova."""
+        base = self.BASE_TESTE + self.metodo("test_dois", "self.assertTrue(True)") + "\n\nclass U(unittest.TestCase):\n    def test_u(self):\n        self.assertEqual(lib.dobro(0), 0)\n"
+        self.gravar("tests/test_lib.py", base)
+        self.salvar("duas")
+        self.corrigir_lib()
+        self.gravar("tests/test_lib.py", base.replace("lib.dobro(0), 0", "lib.dobro(2), 4")
+                    + "\n\nclass N(unittest.TestCase):\n    def test_n(self):\n        self.assertEqual(lib.dobro(3), 6)\n")
+        self.salvar("corrige")
+
+    def test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela(self):  # VERMELHO-POR-CLASSE
+        """`test_lib.T` e `tests.test_lib.U` rodam só aquela classe; `test_lib.N` (nova no diff) prova pela asserção."""
+        self.com_duas_classes()
+        for forma, ident, classe in (("test_lib.T", "T.test_um", "prova (asserção)"),
+                                     ("tests.test_lib.U", "U.test_u", "prova (asserção)"),
+                                     ("test_lib.N", "N.test_n", "prova (asserção)")):
+            with self.subTest(forma):
+                r = self.rodar("--vermelho", "HEAD~1", "--modulos", forma)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(f"tests.test_lib.{ident} · ", r.stdout)
+                self.assertIn(classe, r.stdout)
+                # só os testes da classe pedida; os que passam na base aparecem porque o módulo está no diff
+                self.assertEqual(r.stdout.count(" · H="), 2 if forma == "test_lib.T" else 1, r.stdout)
+                self.assertEqual(self.modulos_do_vermelho(r)[0], [forma.removeprefix("tests.")])
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.Inexistente")
+        self.assertNotEqual(r.returncode, 0, r.stdout)  # classe que nem o HEAD tem: sem teste, sem prova
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_semmodulo.T")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("módulo sem arquivo em tests/: test_semmodulo.T", r.stderr)
+
+    def test_vermelho_por_classe_trata_a_classe_do_modulo_do_diff_como_mudada(self):  # VERMELHO-POR-CLASSE
+        """Teste que cai no HEAD e na base, em módulo que o diff mudou, é falha da entrega (e não dívida pré-existente)."""
+        quebrado = "\n\nclass V(unittest.TestCase):\n    def test_v(self):\n        self.assertEqual(1, 2)\n"
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado)
+        self.salvar("quebrado")
+        self.gravar("tests/test_lib.py", self.BASE_TESTE + quebrado + "# mudou\n")
+        self.salvar("muda")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_lib.V")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests.test_lib.V.test_v · H=falha · B=falha · falha da entrega", r.stdout)
+
+    def test_vermelho_por_classe_aceita_modulo_de_pacote(self):  # VERMELHO-POR-CLASSE, VERMELHO-TESTS-EVALS
+        self.com_teste_em_pacote()
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "evals.test_novo.T")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tests.evals.test_novo.T.test_um · H=ok · B=falha · prova (asserção)", r.stdout)
+
+    def test_vermelho_por_classe_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-POR-CLASSE
+        self.gravar("tests/test_novo.py", "import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+                    "    @classmethod\n    def setUpClass(cls):\n        cls.v = lib.ALVO\n\n"
+                    "    def test_um(self):\n        self.assertTrue(self.v)\n")
+        self.salvar("modulo")
+        self.gravar("lib.py", self.LIB + "ALVO = 1\n")
+        self.salvar("alvo")
+        r = self.rodar("--vermelho", "HEAD~1", "--modulos", "test_novo.T")
+        self.assertIn("tests.test_novo.T.test_um · H=ok · B=erro · não prova (herdada da base)", r.stdout, r.stdout + r.stderr)
 
     def test_vermelho_de_modulo_de_pacote_marca_herdada_o_teste_que_a_base_ja_tinha(self):  # VERMELHO-TESTS-EVALS
         self.gravar("tests/evals/__init__.py", "")

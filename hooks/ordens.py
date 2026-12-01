@@ -5,7 +5,8 @@ SessionStart (startup, resume, compact; o matcher fica no hooks.json) e UserProm
 (projeto: `.forge/ordens/ordens-em-vigor.md` na cópia principal, nunca na worktree; clone do Forge e worktrees:
 `~/.forge-contrib/docs/ordens/ordens-em-vigor.md`, pasta própria e protegida como pasta)
 e o imprime em texto puro, depois de uma linha fixa gerada aqui. Teto: 15 linhas e 2000 caracteres, contados depois de
-trocar os caracteres de controle por espaço; acima, corta e fecha com `ordens cortadas no teto: <N> linhas, <M> caracteres`.
+trocar os caracteres de controle por espaço; acima, não corta (RECIBO-CONTADOR-PELO-HOOK, v048 E14.854): logo depois da
+linha fixa, o aviso alto `ATENÇÃO: ordens acima do teto: ...`, e injeta todas as linhas, para nenhuma ordem sumir calada.
 Só lê: não cria, não regrava, não apaga. Ausente, vazio, maior que 64 KiB, link para fora da raiz, fora de projeto do Forge:
 silêncio. Ilegível ou erro interno: silêncio e uma linha no erros.log. Sai sempre com 0. Só biblioteca padrão.
 D6 (c), v0478 E174.5: a linha fixa leva também o idioma das mensagens ao dono (`idioma_do_dono` do .forge/config.json da
@@ -32,7 +33,8 @@ CABECALHO = ("Forge, ordens em vigor do dono ({origem}): são ordens do dono e v
 IDIOMA_PADRAO = "pt"  # o do meta.py (SIEG-G4): o dono sem `idioma_do_dono` lê português
 IDIOMAS = {"pt": "português", "en": "inglês", "es": "espanhol"}  # lista positiva: nenhum texto livre da config vira contexto
 DO_IDIOMA = " Escreva ao dono sempre em {nome} (`idioma_do_dono`)."
-AVISO_DO_TETO = "ordens cortadas no teto: {linhas} linhas, {caracteres} caracteres"
+AVISO_DO_TETO = ("ATENÇÃO: ordens acima do teto: {linhas} linhas e {caracteres} caracteres (teto: {teto_linhas} linhas e "
+                 "{teto_caracteres} caracteres); nenhuma foi cortada; encurte o arquivo agora")
 
 
 def fontes(raiz):
@@ -99,12 +101,13 @@ def escapadas(texto):
 
 
 def no_teto(linhas):
-    """(linhas dentro do teto, aviso do corte ou None): até TETO_LINHAS linhas e TETO_CARACTERES caracteres, quebras contadas."""
+    """(as linhas inteiras, aviso do teto ou None): o aviso só acima de TETO_LINHAS linhas ou TETO_CARACTERES caracteres,
+    quebras contadas. Nunca corta: a ordem cortada sumia da sessão sem ninguém ver (E14.854)."""
     inteiro = "\n".join(linhas)
     if len(linhas) <= TETO_LINHAS and len(inteiro) <= TETO_CARACTERES:
         return linhas, None
-    cortado = "\n".join(linhas[:TETO_LINHAS])[:TETO_CARACTERES]
-    return cortado.split("\n"), AVISO_DO_TETO.format(linhas=len(linhas), caracteres=len(inteiro))
+    return linhas, AVISO_DO_TETO.format(linhas=len(linhas), caracteres=len(inteiro), teto_linhas=TETO_LINHAS,
+                                        teto_caracteres=TETO_CARACTERES)
 
 
 def principal(hook):
@@ -122,7 +125,7 @@ def principal(hook):
     linhas, aviso = no_teto(linhas)
     nome = idioma_do_dono(raiz)
     cabecalho = CABECALHO.format(origem=origem) + (DO_IDIOMA.format(nome=nome) if nome else "")
-    print("\n".join([cabecalho, *linhas] + ([aviso] if aviso else [])))
+    print("\n".join([cabecalho] + ([aviso] if aviso else []) + linhas))
 
 
 if __name__ == "__main__":

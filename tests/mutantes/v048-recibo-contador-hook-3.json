@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-recibo-contador-hook",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "mensagem fora da forma não é lida",
+      "arquivo": "hooks/recibo.py",
+      "de": ".get(\"content\") if isinstance(mensagem, dict) else None",
+      "para": ".get(\"content\") if True else None",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "bloco fora da forma é pulado",
+      "arquivo": "hooks/recibo.py",
+      "de": "if isinstance(b, dict) and b.get(\"type\") in tipos]",
+      "para": "if b.get(\"type\") in tipos]",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "conteúdo que não é lista não tem blocos",
+      "arquivo": "hooks/recibo.py",
+      "de": "in tipos] if isinstance(conteudo, list) else []",
+      "para": "in tipos] if True else []",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "parte do resultado fora da forma é pulada",
+      "arquivo": "hooks/recibo.py",
+      "de": "if isinstance(c, dict) and isinstance(c.get(\"text\"), str))",
+      "para": "if isinstance(c.get(\"text\"), str))",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "resultado sem texto é vazio",
+      "arquivo": "hooks/recibo.py",
+      "de": "[:TETO_DA_LEITURA] if isinstance(conteudo, str) else \"\"",
+      "para": "[:TETO_DA_LEITURA] if True else \"\"",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_registro_torto_no_transcrito_e_pulado"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "só o resultado de ferramenta traz o contador",
+      "arquivo": "hooks/recibo.py",
+      "de": "if r.get(\"type\") == \"user\"):",
+      "para": "if r.get(\"type\") != \"user\"):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_linha_igual_a_do_contador_da_rodada_cala"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "só o texto do assistente conta como recibo",
+      "arquivo": "hooks/recibo.py",
+      "de": "if r.get(\"type\") == \"assistant\"):",
+      "para": "if r.get(\"type\") != \"assistant\"):",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_agente_sem_recibo_antes_volta"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "o hook roda como script",
+      "arquivo": "hooks/recibo.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_numero_diferente_do_contador_volta_com_a_linha_certa"
+      ]
+    }
+  ]
+}
