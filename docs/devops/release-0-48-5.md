@@ -3,14 +3,14 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a
+commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-01
 ---
 # Review de devops: release-0.48.5 (marca, PR 1091, e leva contra a main)
 
-- ci: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a verde
+- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
 
 ## Achados
 - A1 (recomendado) scripts/preparar-estacao.sh:1 · actionlint e zizmor ausentes na estação deste review (só shellcheck presente): o ci.yml alterado não passou por eles aqui. Conferir que o CI ou a estação os rodam.
