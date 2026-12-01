@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-gerador-unico-regerar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "G1",
+      "guarda": "tests/hooks/ é fonte de derivado (índice das fixtures)",
+      "arquivo": "bin/forge-testes",
+      "de": "FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS, re.compile(r\"tests/hooks/.+\"))",
+      "para": "FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS,)",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_tests_hooks_tocado_regera_os_dois_indices"
+      ]
+    },
+    {
+      "id": "G2",
+      "guarda": "sem fonte tocada, o link no derivado não pesa",
+      "arquivo": "bin/forge-testes",
+      "de": "for destino in lista if tocou and (link := link_no_caminho(destino))",
+      "para": "for destino in lista if (link := link_no_caminho(destino))",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_link_sem_fonte_tocada_nao_recusa"
+      ]
+    },
+    {
+      "id": "G3",
+      "guarda": "o gerador único só roda com fonte tocada",
+      "arquivo": "bin/forge-testes",
+      "de": "vermelhos = [GERADOR_UNICO] if tocou and subprocess.run(",
+      "para": "vermelhos = [GERADOR_UNICO] if subprocess.run(",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_pasta_funda_de_bin_nao_e_fonte_do_indice"
+      ]
+    },
+    {
+      "id": "G4",
+      "guarda": "todo derivado do gerador único está na lista fechada",
+      "arquivo": "bin/forge-testes",
+      "de": "fora = sorted(c for c in mudados if Path(c) not in lista)",
+      "para": "fora = sorted(c for c in mudados if Path(c) not in lista[:1])",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_tests_hooks_tocado_regera_os_dois_indices"
+      ]
+    },
+    {
+      "id": "G5",
+      "guarda": "a lista fechada vem da cópia da ferramenta, nunca do cwd",
+      "arquivo": "bin/forge-testes",
+      "de": "COPIA_DO_GERADOR = Path(__file__).resolve().parent.parent / GERADOR_UNICO",
+      "para": "COPIA_DO_GERADOR = Path(GERADOR_UNICO).resolve()",
+      "testes": [
+        "tests.test_testes_tocados.Regerar.test_lista_fechada_vem_da_copia_da_ferramenta_nao_do_cwd"
+      ]
+    }
+  ]
+}

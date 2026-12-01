@@ -32,9 +32,9 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 `origin/<ramo>` de REF antes (sem rede, aviso: o CI confere). Saída 0 = em dia, 1 = algum registro
                 desatualizado (uma linha `registro desatualizado:` por item), 2 = sem veredito (git); não combina com
                 nada além de --base
-  --regerar    o regerador (PR-VERDE B2), rodado pelo autor antes da entrega: busca a base como o --registros e chama os
-                geradores que já existem só para o derivado cuja fonte o diff tocou, numa lista fechada (`DERIVADOS`): o
-                índice do Forge (`scripts/indice-forge.py`, quando bin/, hooks/ ou scripts/ mudou); os pesos da suíte
+  --regerar    o regerador (PR-VERDE B2), rodado pelo autor antes da entrega: busca a base como o --registros e, quando o
+                diff toca a fonte de um derivado (bin/, hooks/, scripts/ ou tests/hooks/), chama o gerador único
+                (`scripts/gerar-derivados.py`), numa lista fechada (os derivados dele); os pesos da suíte
                 ficam fora (só a marca de versão os regera; escrevê-los aqui sai 2). Não segue link e nunca escreve arquivo de controle (a
                 escrita fora da lista, versionada, nova ou ignorada pelo git, sai 2; só o __pycache__ fica de fora); mostra
                 o diff para o autor commitar. Saída 0 = regerado ou nada a regerar, 1 = gerador vermelho, 2 = sem veredito,
@@ -1176,12 +1176,13 @@ def registros(base):
     return codigo
 
 
-# --- `--regerar` (PR-VERDE B2): chama os geradores que já existem só para o derivado cuja fonte o diff tocou. Lista fechada:
-# o índice do Forge (fonte: bin/, hooks/, scripts/); nunca arquivo de controle (tests/config.json, docs/regras/) nem os
-# pesos da suíte, que só a marca de versão regera (E19.1: o PR comum não edita tests/pesos-d4.json, sem conflito). O mapa deste script é código, sem gerador: o `--registros` o confere.
-INDICE_DO_FORGE = Path("docs/indice-forge.md")
-GERA_O_INDICE = ("scripts/indice-forge.py",)
-DERIVADOS = (INDICE_DO_FORGE,)
+# --- `--regerar` (PR-VERDE B2; GERADOR-UNICO-JUNTAR-REGERAR): quando o diff toca a fonte de um derivado, chama o gerador
+# único (`scripts/gerar-derivados.py` do cwd), que roda cada gerador que existe. Lista fechada: os derivados do gerador
+# único da cópia deste script (`GERADORES`), nunca a do cwd; nunca arquivo de controle (tests/config.json, docs/regras/) nem
+# os pesos da suíte, que só a marca de versão regera (E19.1). O mapa deste script é código, sem gerador: o `--registros` o confere.
+GERADOR_UNICO = "scripts/gerar-derivados.py"
+COPIA_DO_GERADOR = Path(__file__).resolve().parent.parent / GERADOR_UNICO
+FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS, re.compile(r"tests/hooks/.+"))  # índice do Forge; índice das fixtures
 LIMPO = "limpo"  # o caminho fora do `git status`
 SEM_BYTECODE = ":(exclude,glob)**/__pycache__/**"  # pathspec: o bytecode não entra na fotografia
 
@@ -1203,40 +1204,47 @@ def fotografia():
     return {n[3:]: Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None for n in nomes}
 
 
+def derivados():
+    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError."""
+    spec = importlib.util.spec_from_file_location("forge_gerar_derivados", COPIA_DO_GERADOR)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+
+
 def regerar(base):
     """`--regerar`: 0 regerado (ou nada a regerar), 1 gerador vermelho, 2 sem veredito ou escrita fora da lista fechada."""
     falha_da_busca = buscar_base(base)
     if falha_da_busca:
         print(f"forge-testes: aviso: {falha_da_busca}", file=sys.stderr)
     try:
-        alterados, antes = caminhos_alterados(base), fotografia()
+        alterados, lista, antes = caminhos_alterados(base), derivados(), fotografia()
     except (OSError, RuntimeError) as erro:
         print(f"forge-testes: regerar sem veredito ({erro})", file=sys.stderr)
         return 2
-    tarefas = [("índice do Forge", INDICE_DO_FORGE, GERA_O_INDICE)] if any(map(INDICE_DAS_PASTAS.fullmatch, alterados)) else []
-    links = sorted({str(link) for _, destino, _ in tarefas if (link := link_no_caminho(destino))})
+    tocou = any(f.fullmatch(c) for f in FONTES_DOS_DERIVADOS for c in alterados)
+    links = sorted({str(link) for destino in lista if tocou and (link := link_no_caminho(destino))})
     if links:
         print(f"forge-testes: regerar recusado: link simbólico em {', '.join(links)} (não sigo link)", file=sys.stderr)
         return 2
-    env = ambiente_da_copia()
-    vermelhos = [nome for nome, _, gerador in tarefas
-                 if subprocess.run([sys.executable, "-I", *gerador], env=env, stdin=subprocess.DEVNULL).returncode]
+    vermelhos = [GERADOR_UNICO] if tocou and subprocess.run(
+        [sys.executable, "-I", GERADOR_UNICO], env=ambiente_da_copia(), stdin=subprocess.DEVNULL).returncode else []
     try:
         depois = fotografia()
     except (RuntimeError, OSError) as erro:
         print(f"forge-testes: regerar sem veredito depois dos geradores ({erro})", file=sys.stderr)
         return 2
     mudados = (c for c in antes.keys() | depois.keys() if antes.get(c, LIMPO) != depois.get(c, LIMPO))
-    fora = sorted(c for c in mudados if Path(c) not in DERIVADOS)
+    fora = sorted(c for c in mudados if Path(c) not in lista)
     if fora:
         print(f"forge-testes: regerar escreveu fora da lista fechada ({', '.join(fora)}); desfaça e confira o gerador",
               file=sys.stderr)
         return 2
     for nome in vermelhos:
         print(f"forge-testes: gerador vermelho: {nome}", file=sys.stderr)
-    subprocess.run(["git", "--no-pager", "diff", "--stat", "--", *map(str, DERIVADOS)])
+    subprocess.run(["git", "--no-pager", "diff", "--stat", "--", *map(str, lista)])
     codigo = 1 if vermelhos else 0
-    feitos = ", ".join(nome for nome, _, _ in tarefas) or "nada a regerar"
+    feitos = GERADOR_UNICO if tocou else "nada a regerar"
     print(f"forge-testes: regerar rc={codigo} ({feitos}); confira com `git diff` e commite os derivados")
     return codigo
 
