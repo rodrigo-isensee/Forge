@@ -117,8 +117,8 @@
    "id": "M12",
    "guarda": "a base gravada pelo run anterior tem de bater",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 6 ]; then",
-   "para": "if [ \"$verdes\" = 6 ]; then",
+   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 11 ]; then",
+   "para": "if [ \"$verdes\" = 11 ]; then",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
    ]
@@ -127,7 +127,7 @@
    "id": "M13",
    "guarda": "só as 5 partes e o teto de pulados verdes provam a suíte",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 6 ]; then",
+   "de": "if [ \"$base\" = 1 ] && [ \"$verdes\" = 11 ]; then",
    "para": "if [ \"$base\" = 1 ]; then",
    "testes": [
     "tests.test_ci_workflow.ReaproveitaSoDeEnvioSoDeParecer.test_o_run_anterior_precisa_servir"
