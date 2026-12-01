@@ -36,8 +36,8 @@
       "id": "M44",
       "guarda": "E14.856 historico ausente não tem conserto",
       "arquivo": "bin/forge_erros.py",
-      "de": "TETO_DO_HISTORICO) or \"\"",
-      "para": "TETO_DO_HISTORICO) or None",
+      "de": "\"historico.md\"), TETO_DO_HISTORICO) or \"\"",
+      "para": "\"historico.md\"), TETO_DO_HISTORICO) or None",
       "testes": [
         "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
       ]

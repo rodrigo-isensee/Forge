@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E14.1057 pedido fora da forma não vira atributo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if fc.PEDIDO_DO_ATRIBUTO.fullmatch(pedido or \"\") else {}",
+      "para": "if True else {}",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_pedido_fora_da_forma_fica_sem_o_atributo"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.1057 quadro sem seção de destino nada grava",
+      "arquivo": "bin/forge_erros.py",
+      "de": "            if texto is None:",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_sem_secao_de_destino_nem_bloqueado_nada_grava"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.1057 o cartão novo vai à 1ª linha da tabela",
+      "arquivo": "bin/forge_erros.py",
+      "de": "            while fc.celulas_de_cartao(linhas[topo - 1]):",
+      "para": "            while False:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_duas_anotacoes_criam_o_cartao_na_primeira_linha_sem_texto_do_pedido"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E14.1057 erro de escrita ou trava vira aviso",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    except OSError as e:",
+      "para": "    except ZeroDivisionError as e:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_trava_que_nao_abre_devolve_o_aviso"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E14.1057 armadilhas: git que não roda devolve vazio",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    except (OSError, subprocess.SubprocessError):",
+      "para": "    except ZeroDivisionError:",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_git_que_falha_ou_quadro_ausente_devolvem_vazio"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E14.1057 armadilhas: quadro ausente devolve vazio",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if texto is None or r.returncode not in (0, 1):",
+      "para": "    if r.returncode not in (0, 1):",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_git_que_falha_ou_quadro_ausente_devolvem_vazio"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E14.1057 armadilhas: git que sai com erro devolve vazio",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if texto is None or r.returncode not in (0, 1):",
+      "para": "    if texto is None:",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_git_que_falha_ou_quadro_ausente_devolvem_vazio"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E14.1057 armadilhas: classe fora do catálogo ou outra não aparece",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if c in CLASSES and c != \"outra\"]",
+      "para": "if c in CLASSES]",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-pronto-falha-fechado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pronto rápido python: git diff que falha barra pelo set -e (falha fechado)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "set -e; git diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
+      "para": "set -e; ",
+      "testes": [
+        "tests.test_prepush_k152.ProntoFalhaFechado.test_git_diff_que_falha_barra_sem_rodar_ferramenta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pronto rápido python: a lista dada ao mypy leva ./ (nome com - não vira opção)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "HEAD --line-prefix=./ -- \"src/*.py\"",
+      "para": "HEAD -- \"src/*.py\"",
+      "testes": [
+        "tests.test_prepush_k152.ProntoFalhaFechado.test_nome_com_hifen_no_inicio_chega_como_caminho"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pronto rápido node-react: git diff que falha barra pelo set -e (falha fechado)",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "set -e; git diff --name-only \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD >/dev/null; ",
+      "para": "set -e; ",
+      "testes": [
+        "tests.test_prepush_k152.ProntoFalhaFechado.test_git_diff_que_falha_barra_sem_rodar_ferramenta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pronto rápido node-react: a lista dada ao prettier leva ./ (um arquivo --write não troca a conferência por escrita)",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "HEAD --line-prefix=./)",
+      "para": "HEAD)",
+      "testes": [
+        "tests.test_prepush_k152.ProntoFalhaFechado.test_nome_com_hifen_no_inicio_chega_como_caminho"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "pronto rápido node-react: lista vazia não roda o eslint",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "] && pnpm exec eslint $(",
+      "para": "] || pnpm exec eslint $(",
+      "testes": [
+        "tests.test_prepush_k152.PrePushLocalSoMudadosNode.test_sem_arquivo_mudado_so_os_tipos_rodam"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "pronto rápido node-react: envio que só apaga arquivo confere o projeto inteiro",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "] && pnpm exec eslint .;",
+      "para": "] && true;",
+      "testes": [
+        "tests.test_prepush_k152.PrePushLocalSoMudadosNode.test_so_apagou_arquivo_confere_o_projeto_inteiro"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "pronto rápido node-react: arquivo apagado não entra na lista do eslint",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "&& pnpm exec eslint $(git diff --name-only --diff-filter=d ",
+      "para": "&& pnpm exec eslint $(git diff --name-only ",
+      "testes": [
+        "tests.test_prepush_k152.PrePushLocalSoMudadosNode.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "pronto rápido node-react: sem merge-base o eslint confere o repositório inteiro (árvore vazia)",
+      "arquivo": "stacks/node-react/pronto.md",
+      "de": "&& pnpm exec eslint $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD",
+      "para": "&& pnpm exec eslint $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null)\" HEAD",
+      "testes": [
+        "tests.test_prepush_k152.PrePushLocalSoMudadosNode.test_sem_merge_base_confere_o_repositorio_inteiro"
+      ]
+    }
+  ]
+}
