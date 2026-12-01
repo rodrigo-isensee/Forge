@@ -3,12 +3,22 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fixtures-libera-velhas
-commit: e8efda30e90efb928afad01b0d1237423f7940a9
-parecer: reprovado
+commit: bf0937f94ab661cced295082396a0f889bf27c9d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-11-30
 ---
-# Review: v048 (E14.824, PR 1067, revalidação da volta 1 no head e8efda30)
+# Review: v048 (E14.837, PR 1067, revalidação da volta 2 no head bf0937f9)
+
+## Revalidação (E14.837, head bf0937f9)
+- delta lido: `forge-check parecer delta docs/reviews/v048-fixtures-libera-velhas.md`, intervalo e8efda30..bf0937f9; no domínio só `docs/engineering/v048-fixtures-libera-velhas.md`. Fora do domínio, conferi só a remoção de `docs/qa/fixtures-libera-velhas.md`, alvo do A4.
+- ci: bf0937f94ab661cced295082396a0f889bf27c9d verde
+- `gh run view 46533280672` (CI do bf0937f9, `completed success`): suíte 1/5 a 5/5, passos, python 3.14, verificações longas, instalação, teto de pulados e árvore já provada `success`; Catraca, Espera e Obsoletas do mesmo SHA `success`. O head do PR avançou para 5b4b7a88 só com pareceres de QA e segurança (docs/qa/, docs/security/).
+- A4 resolvido: `docs/qa/fixtures-libera-velhas.md` foi apagado e o levantamento foi para a seção "Levantamento do QA (E14.313)" do documento de decisão, sem frontmatter de parecer; nenhum arquivo fora dos pareceres cita mais o caminho velho. `forge-check pr v048 --previo --base develop` no bf0937f9 não acusa mais pareceres divergentes (só "o último parecer não é aprovado", que é este). `forge-check docs --base develop`: `docs: ok`.
+- O texto movido diz "Recomendação: cartão" nas duas tabelas, mas a 2ª marca "substituída pela decisão" e a introdução põe a decisão acima; não contradiz o PR.
+- Teste do item: `python3 -m unittest tests.test_fixtures_libera_velhas` → `Ran 1 test ... OK`. Mutantes: nenhum; o delta não toca guarda.
+
+## Revalidação anterior (E14.824, head e8efda30)
 
 ## Revalidação (E14.824, head e8efda30)
 - delta lido: `forge-check parecer delta docs/reviews/v048-fixtures-libera-velhas.md`, intervalo 80190aee..e8efda30; no domínio só `tests/test_fixtures_libera_velhas.py` (docstring). Fora do domínio, li o diff de `docs/qa/fixtures-libera-velhas.md`, alvo do A1 e do A3.
@@ -20,7 +30,7 @@ data: 2026-11-30
 - Mutantes: nenhum; o delta não toca guarda.
 - Mas a correção do A1 abre o A4: com `tipo: qa`, o levantamento passa a ser lido como um segundo parecer de QA do mesmo pedido e branch. `forge-check pr v048 --previo --base develop` (rc=1): `qa: pareceres divergentes do mesmo pedido e branch (docs/qa/fixtures-libera-velhas.md, docs/qa/v048-fixtures-libera-velhas.md); o portão mantém um arquivo só`. O frontmatter dele diz até `parecer: aprovado` no `commit: da669d7c`, head que o QA não aprovou.
 
-## Achados
+## Achados resolvidos na volta 2 (bf0937f9)
 - A4 (bloqueante) docs/qa/fixtures-libera-velhas.md:1 · o frontmatter `tipo: qa` faz do levantamento um 2º parecer de QA do pedido e branch; `forge-check pr --previo` recusa (pareceres divergentes, R-QA) e o merge fica barrado. Corrigir: levar o texto para docs/engineering/ (junto da decisão) ou apagá-lo, sem frontmatter de parecer.
 
 ## Sondas
@@ -54,6 +64,8 @@ Escopo lido: `git diff ed37f103..80190aee` (Base-sha do brief): `bin/forge-teste
 - A3 (recomendado) docs/qa/fixtures-libera-velhas.md:40 · "Como se mantém" e "Provas" (l. 45-49) descrevem a tabela HOJE e o arquivo de mutantes que o PR apagou, e as recomendações dizem "cartão"; o QA marca o trecho como substituído pelo documento de decisão (R-REVIEW).
 
 ## Parecer
-Reprovado no e8efda30 pelo A4. A1, A2 e A3 estão resolvidos pela volta 1 (E14.818) e o CI do head é verde fora dos portões de parecer, mas o frontmatter que resolveu o A1 faz o levantamento contar como parecer de QA e o `forge-check pr` barra o merge. O código não muda; na volta, leio só o delta.
+Aprovado no bf0937f9: o A4 está resolvido (levantamento em docs/engineering/, sem frontmatter de parecer), o CI do head é verde e o código não mudou desde a 1ª rodada.
+
+No e8efda30: reprovado pelo A4. A1, A2 e A3 estão resolvidos pela volta 1 (E14.818) e o CI do head é verde fora dos portões de parecer, mas o frontmatter que resolveu o A1 faz o levantamento contar como parecer de QA e o `forge-check pr` barra o merge. O código não muda; na volta, leio só o delta.
 
 Na 1ª rodada: reprovado pelo A1. O código está certo e faz o que a E14.800 pede: decisão por fixture registrada, as obsoletas saem com a justificativa provada (sonda refeita com controle), as legítimas ficam com teste que falha se voltarem a barrar. Mas o documento novo em docs/qa/ quebra o `forge-check docs`, pré-voo do PR. O A2 e o A3 são de texto; cabem na mesma correção (o A3 é o A2 do QA). Na volta, leio só o delta.
