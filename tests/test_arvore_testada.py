@@ -349,8 +349,9 @@ class ProvaDoPr(unittest.TestCase):
 
     def selo(self, arvore=None, nome="árvore já provada na develop", passos=None, **mudar):
         """O selo é o passo `árvore testada <árvore>` do job `árvore já provada na develop` do run do PR."""
-        passos = [{"name": f"árvore testada {arvore or self.ARV}", "conclusion": "success"}] if passos is None else passos
-        return self.job(name=nome, steps=passos, **mudar)
+        passos = ([{"name": "Checkout", "conclusion": "success"}, {"name": f"árvore testada {arvore or self.ARV}", "conclusion": "success"}]
+                  if passos is None else passos)
+        return self.job(**{"name": nome, "steps": passos, **mudar})
 
     def test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste(self):
         """E14.839: a develop andou depois do último envio do PR (árvore do head difere da do merge, base fora do head), mas o run do
@@ -369,6 +370,7 @@ class ProvaDoPr(unittest.TestCase):
                  "passo do selo vermelho": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "failure"}])],
                  "passo do selo pulado": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "skipped"}])],
                  "job sem passos": [self.job(), self.selo(passos=[])],
+                 "job com steps nulo": [self.job(), self.selo(steps=None)],
                  "dois passos de selo": [self.job(), self.selo(passos=[{"name": f"árvore testada {self.ARV}", "conclusion": "success"},
                                                                          {"name": f"árvore testada {'8' * 40}", "conclusion": "success"}])],
                  "dois jobs do selo": [self.job(), self.selo(), self.selo()],

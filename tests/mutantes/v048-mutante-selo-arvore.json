@@ -114,6 +114,46 @@
       "testes": [
         "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
       ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E14.839: run sem o job do selo não prova (e não quebra)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "if donos else []",
+      "para": "if True else []",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E14.839: job do selo com `steps` nulo não prova",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": "\"steps\", list) or []",
+      "para": "\"steps\", list)",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_sem_selo_ou_selo_que_nao_vale_roda_a_suite_inteira"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E14.839: só o passo `árvore testada` conta como selo (os outros passos do job não)",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": ".startswith(NOME_DO_SELO)]",
+      "para": ".startswith(\"\")]",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E14.839: o motivo diz que a árvore foi selada",
+      "arquivo": "scripts/arvore-testada.py",
+      "de": ", árvore selada' if selo else ''}",
+      "para": "'}",
+      "testes": [
+        "tests.test_arvore_testada.ProvaDoPr.test_e14_839_head_de_arvore_diferente_prova_pelo_selo_do_merge_de_teste"
+      ]
     }
   ]
 }
