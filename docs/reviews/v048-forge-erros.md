@@ -27,7 +27,7 @@ Diff revisado: `7cc653a3..003a911d` (5 commits; `bin/forge_erros.py` novo, 149 l
 - A3 (recomendado) docs/indice-forge.md:47 · A linha do índice, tirada da 1ª linha da docstring, termina em "o texto"; feche a frase na 1ª linha da docstring de `bin/forge_erros.py`.
 
 ## Sondas
-- S1 · `docs/pedidos/revisão.md` com `- 2026-11-10 10:00: ERRO-JARVIS: estado: x. Prevenção: y` e retro 1.0.0 com a linha `| revisão@2026-11-10 10:00#e8863711 | estado | jarvis | — | — |` · espera: `falta_na_retro` = [] · obtido: ['erro revisão@2026-11-10 10:00#e8863711: fora da retro (1.0.0)']
+- S1 · pedido de teste de id acentuado (revisão) com um ERRO-JARVIS de 2026-11-10 10:00 e retro 1.0.0 com a chave `revisão@2026-11-10 10:00#e8863711` · espera: `falta_na_retro` = [] · obtido: ['erro revisão@2026-11-10 10:00#e8863711: fora da retro (1.0.0)']
 
 ## Parecer
 Reprovado por A1. O módulo segue o desenho (P1: chave, janela, `falta_na_retro`, `repetidos`, `linha_do_pr_main`), lê sem seguir link, com teto e só arquivo regular, e cada guarda tem mutante que morre. A1 é defeito provado: a ferramenta gera uma chave que ela mesma não consegue ler de volta, e no P4 isso vira recusa de promoção sem saída. A correção é de uma linha (o grupo antes do `@` em `LINHA_DA_RETRO` aceitar o que o `stem` pode ter, por exemplo `[^|\s@]+`, ou recusar com motivo o pedido de nome fora da forma), com teste de pedido de nome acentuado e um mutante. A2 e A3 viram cartão depois do merge.
