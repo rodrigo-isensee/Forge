@@ -18,7 +18,7 @@ Gatilhos: controle do Forge (regra com ID `R-DECISAO` muda a precedência entre 
 ## Resumo
 - ci: 209238429f5e3129681d1bd0dc687ef06ed5c75a verde
 - `gh pr checks 1084`: suíte 1/5 a 5/5, bateria, catraca, instalação, teto de pulados e árvore provada passaram; só `bateria (espera parecer)` pendente, à espera dos pareceres. Head do PR igual ao Revisar-sha.
-- Limite pedido pelo dono conferido: `docs/regras/R-DECISAO.md:14` diz que a decisão explícita do dono vence só a regra do projeto (`praticas.md`, ADR), gravada no pedido como exceção com data, e "nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`". Não passa por cima de nenhuma regra com ID.
+- Limite pedido pelo dono conferido em `docs/regras/R-DECISAO.md:14`: a decisão do dono, registrada e datada no pedido, só se sobrepõe às normas locais do projeto; regra com ID, `R-SEGURANCA` e `R-MAIN` ficam fora do alcance dela.
 - Coerência com os vetos que já existiam: exceção a regra continua indo ao usuário (`R-DECISAO.md:13`), fora do teste de bloqueante (`:22`) e não delegável por "tanto faz" (`:27`, com `R-CONFORMIDADE`). Logo, só o dono abre a exceção, de forma explícita e gravada. Agente nenhum a infere.
 - `R-SEGURANCA` intacta: risco aceito continua exigindo o aceite escrito à mão em `docs/security/aceites/` (`R-SEGURANCA.md:13`). Uma exceção gravada no pedido não substitui esse aceite, porque `R-SEGURANCA` está fora do alcance da exceção. `R-MAIN` também está fora: o merge na main continua sendo do usuário.
 - Proteção do texto: os dois trechos estão em `invariantes` (`tests/config.json:738-739`). O teste novo, rodado na cópia de revisão, passou (2 testes OK). Os mutantes M1 (vence qualquer regra), M2 (sem data) e M3 (o limite sai) apontam para esse teste.
