@@ -173,21 +173,23 @@ def agentes_do_registro(pasta, agora):
     try:
         estado, expira = agentes.ler_estado(agentes.arquivo_de_estado(raiz)), hook.expira_s()
         vivos = agentes.vigentes(estado["agentes"], agora, expira)
+        if not all(agentes.caiu_em_finito(a["desde"]) for a in vivos):  # o mesmo filtro de `autores` e `lapides` no hook
+            raise agentes.EstadoIlegivel("`agentes`: `desde` não é número finito")
         parados = {a["id"]: (a, "retomável") for a in agentes.autores_vigentes(estado, agora, expira)}
         parados.update((l["id"], (l, "liberado")) for l in agentes.lapides_vigentes(estado, agora, expira)
                        if isinstance(l.get("id"), str))
+        ids_vivos = {a.get("id") for a in vivos}  # id não hasheável (lista): TypeError, registro ilegível
+        parados = [par for aid, par in sorted(parados.items()) if aid not in ids_vivos]
+        saida = [f"agentes: {len(vivos)} vivos, {len(parados)} parados"]
+        for a in sorted(vivos, key=lambda a: a["desde"]):
+            branches = ", ".join(agentes.textos(a.get("branches"))) or "sem branch"
+            saida.append(f"agente vivo: {a.get('id') or 'reserva'} · {a.get('tipo') or '?'} · {branches} · "
+                         f"{idade(a['desde'], agora)} · {a.get('descricao') or ''}")
+        for a, como in parados:
+            branches = ", ".join(agentes.textos(a.get("escrita") or a.get("branches"))) or "sem branch"
+            saida.append(f"agente parado: {a['id']} · {como} · {branches} · {idade(a['desde'], agora)}")
     except (agentes.EstadoIlegivel, OSError, TypeError, ValueError) as erro:  # sem diretório comum: TypeError
         return [sem_controle(f"agentes: registro ilegível ({erro})")[:300]]
-    ids_vivos = {a.get("id") for a in vivos}
-    parados = [par for aid, par in sorted(parados.items()) if aid not in ids_vivos]
-    saida = [f"agentes: {len(vivos)} vivos, {len(parados)} parados"]
-    for a in sorted(vivos, key=lambda a: a["desde"]):
-        branches = ", ".join(agentes.textos(a.get("branches"))) or "sem branch"
-        saida.append(f"agente vivo: {a.get('id') or 'reserva'} · {a.get('tipo') or '?'} · {branches} · "
-                     f"{idade(a['desde'], agora)} · {a.get('descricao') or ''}")
-    for a, como in parados:
-        branches = ", ".join(agentes.textos(a.get("escrita") or a.get("branches"))) or "sem branch"
-        saida.append(f"agente parado: {a['id']} · {como} · {branches} · {idade(a['desde'], agora)}")
     return [sem_controle(linha).rstrip(" ·")[:300] for linha in saida]
 
 

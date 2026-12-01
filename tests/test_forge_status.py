@@ -65,6 +65,8 @@ class Status(unittest.TestCase):
         self.assertEqual(self.rodar("--raiz", str(vazio), entrada="não é json")[1], ["forge: nenhum pedido em curso"])
         (self.tmp / "KANBAN.md").unlink()
         self.assertEqual(len(self.rodar("--raiz", str(self.tmp))[1]), 3, "sem quadro, todos ficam fora do quadro e aparecem")
+
+
 VIVO = "a" + "1" * 16
 AUTOR = "a" + "2" * 16
 MORTO = "a" + "3" * 16
@@ -126,6 +128,21 @@ class StatusAgentes(unittest.TestCase):
         linhas = self.rodar()
         self.assertEqual(len(linhas), 1)
         self.assertTrue(linhas[0].startswith("agentes: registro ilegível ("), linhas)
+
+    def test_vivo_com_desde_nao_finito_ou_id_lista_vira_linha_e_sai_com_zero(self):
+        """Review A1 e sondas S1 e S2: `desde` Infinity ou inteiro de 400 dígitos num vivo, e `id` lista, são registro
+        ilegível (uma linha, saída 0), como o `desde` não finito de `autores` e `lapides` no hook."""
+        arquivo = self.projeto / ".forge" / "run" / "agentes.json"
+        for corpo, motivo in (('{"agentes":[{"id":"%s","tipo":"forge:qa","desde":Infinity}]}' % VIVO, "não é número finito"),
+                              ('{"agentes":[{"id":"%s","tipo":"forge:qa","desde":1%s}]}' % (VIVO, "0" * 400),
+                               "não é número finito"),
+                              ('{"agentes":[{"id":["l"],"tipo":"forge:qa","desde":%d}]}' % self.agora, "unhashable")):
+            with self.subTest(motivo=motivo, corpo=corpo[:60]):
+                arquivo.write_text(corpo, encoding="utf-8")
+                linhas = self.rodar()
+                self.assertEqual(len(linhas), 1, linhas)
+                self.assertTrue(linhas[0].startswith("agentes: registro ilegível ("), linhas)
+                self.assertIn(motivo, linhas[0])
 
     def test_fora_de_projeto(self):
         fora = self.tmp / "fora"
