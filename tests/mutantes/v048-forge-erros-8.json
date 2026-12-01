@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_forge_erros.LeituraDosErros.test_anotacao_dupla_conta_uma_vez"
       ]
+    },
+    {
+      "id": "M54",
+      "guarda": "E14.856 erro depois do fim da janela e até agora recusa (segurança A3)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if desde(q := e[\"quando\"]) and r[\"fim\"] < q <= agora()]",
+      "para": "if False]",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_erro_depois_do_fim_e_ate_agora_recusa"
+      ]
     }
   ]
 }

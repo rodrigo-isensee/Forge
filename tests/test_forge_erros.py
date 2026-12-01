@@ -141,7 +141,8 @@ class RetroDaPromocao(Base):
 
     def test_primeira_retro_vale_do_inicio_declarado_inclusive(self):
         self.retro("1.2.0", "2026-11-10 10:00 a 2026-11-12 08:59")
-        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l1)}: fora da retro (1.2.0)"])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: depois do fim da janela (1.2.0)",
+                                                                 f"erro {chave('p1', self.l1)}: fora da retro (1.2.0)"])
         self.retro("1.2.0", "2026-11-10 10:01 a 2026-11-12 09:00")
         self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: fora da retro (1.2.0)"])
 
@@ -176,6 +177,21 @@ class RetroDaPromocao(Base):
         self.retro("0.48.5", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente"),
                                                                     (chave("p2", l3), "estado")])
         self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.6"), [f"erro {chave('p2', l4)}: fora da retro (0.48.6)"])
+
+    def test_erro_depois_do_fim_e_ate_agora_recusa(self):
+        """Sonda S3 da segurança (20ff1e3, A3): a cadeia de retros com o fim atrás do erro não o tira de toda janela."""
+        l4 = linha_de_erro("2026-12-05 10:00")
+        self.pedido("p2", l4)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2026-11-30 00:00", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])
+        self.retro("0.48.6", "2026-11-30 23:59 a 2026-12-01 00:00")
+        self.retro("0.48.7", "2026-12-01 00:00 a 2026-12-01 00:01")
+        for versao in ("0.48.6", "0.48.7"):
+            with self.subTest(versao=versao):
+                self.assertEqual(fe.falta_na_retro(self.raiz, versao), [f"erro {chave('p2', l4)}: depois do fim da janela ({versao})"])
+        self.retro("0.48.6", "2026-11-01 00:00 a 2026-11-29 00:00")  # variante: o fim antes do fim da anterior
+        self.assertIn(f"erro {chave('p2', l4)}: depois do fim da janela (0.48.6)", fe.falta_na_retro(self.raiz, "0.48.6"))
+        fe.agora = lambda: datetime.datetime(2026, 12, 5, 9, 59)  # o erro depois de agora() não conta
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.7"), [])
 
     def test_pedido_ilegivel_recusa_a_promocao(self):
         self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])

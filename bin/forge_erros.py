@@ -102,7 +102,8 @@ def janela(raiz, versao, erros=None):
     ra = retro(raiz, ant) if (ant := anterior(raiz, versao)) else None
     if isinstance(ra, str):
         return None, [], motivos + [ra]
-    desde = (lambda q: ra["fim"] < q) if ra else (lambda q: r["inicio"] <= q)
+    desde = (lambda q: ra["fim"] < q) if ra else (lambda q: r["inicio"] <= q)  # o fim cobre o anotado até agora (segurança A3)
+    motivos += [f"erro {e['chave']}: depois do fim da janela ({versao})" for e in erros if desde(q := e["quando"]) and r["fim"] < q <= agora()]
     return r, [e for e in erros if desde(e["quando"]) and e["quando"] <= r["fim"]], motivos
 
 
