@@ -63,8 +63,8 @@
       "id": "M6",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: a conferida antes do selo não conta",
       "arquivo": "hooks/agentes.py",
-      "de": "        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)):\n",
-      "para": "        elif (m := CONFERIDA_NO_HISTORICO.match(linha)):\n",
+      "de": "        elif selado and (m := CONFERIDA_NO_HISTORICO.match(linha)) and hora_da_linha(linha) >= desde:\n",
+      "para": "        elif (m := CONFERIDA_NO_HISTORICO.match(linha)) and hora_da_linha(linha) >= desde:\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_conferida_antes_do_selo_nao_encerra"
       ]

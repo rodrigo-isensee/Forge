@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sem Pedido, Branch ou Base não encerra",
       "arquivo": "hooks/agentes.py",
-      "de": "            if not (nome and branch and base):\n",
-      "para": "            if False:\n",
+      "de": "            if not (nome and branch and base and base_sha) or etapa in ETAPAS_DE_PARECER:\n",
+      "para": "            if etapa in ETAPAS_DE_PARECER:\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
       ]
