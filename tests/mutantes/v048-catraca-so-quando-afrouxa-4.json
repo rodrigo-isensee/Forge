@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-catraca-so-quando-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA23",
+      "guarda": "no `from M import N` conta o módulo M, não o nome N",
+      "arquivo": "tests/catraca.py",
+      "de": "modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]",
+      "para": "modulos = [no.module] if False else [a.name for a in no.names]",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_nome_novo_de_modulo_ja_importado_mantem_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA24",
+      "guarda": "a descrição da fixture fica fora do par pelo conteúdo",
+      "arquivo": "tests/catraca.py",
+      "de": "k != \"descricao\"",
+      "para": "True",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_c6_fixture_de_bloqueio_renomeada_com_o_mesmo_conteudo_mantem_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA25",
+      "guarda": "só o arquivo do dia a dia com corpus passa pela conferência das fixtures",
+      "arquivo": "tests/catraca.py",
+      "de": "if p in FIXTURES_DO_DIA)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_forge_tamanho_sem_corpus_dispensa_so_com_o_parecer"
+      ]
+    },
+    {
+      "id": "CSA26",
+      "guarda": "da base, só a fixture que sai ou muda entra no par",
+      "arquivo": "tests/catraca.py",
+      "de": "if p.startswith(pasta) and s in (\"D\", \"M\")}",
+      "para": "if p.startswith(pasta)}",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_endurecer_com_fixture_nova_e_parecer_publicado_dispensa_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA27",
+      "guarda": "do head, só a fixture nova ou mudada entra no par",
+      "arquivo": "tests/catraca.py",
+      "de": "if p.startswith(pasta) and s in (\"A\", \"M\")]",
+      "para": "if p.startswith(pasta)]",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_c6_fixture_de_bloqueio_renomeada_com_o_mesmo_conteudo_mantem_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA28",
+      "guarda": "a dispensa tira só a violação dos arquivos do dia a dia",
+      "arquivo": "tests/catraca.py",
+      "de": "resto = [v for v in viol if v not in {msg_protegido(p) for p in DIA_A_DIA}]",
+      "para": "resto = [v for v in viol if True]",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_endurecer_com_fixture_nova_e_parecer_publicado_dispensa_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA29",
+      "guarda": "a branch do PR vem do --ramo ou, fora dos testes, da API",
+      "arquivo": "tests/catraca.py",
+      "de": "viol = sem_os_dispensados(raiz, a.base, a.head, a.ramo or (\"\" if a.eventos else ramo_do_pr())",
+      "para": "viol = sem_os_dispensados(raiz, a.base, a.head, (\"\" if a.eventos else ramo_do_pr())",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_pela_linha_de_comando_sai_verde"
+      ]
+    }
+  ]
+}

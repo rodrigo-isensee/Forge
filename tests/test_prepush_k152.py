@@ -84,11 +84,11 @@ class Base(unittest.TestCase):
         return proj
 
     def ferramentas(self, rc=None):
-        """PATH só com o bash, o dirname e os programas falsos de `rc` ({nome: código de saída}), que anotam a chamada."""
+        """PATH só com o bash, o dirname, o git e os programas falsos de `rc` ({nome: código de saída}), que anotam a chamada."""
         pasta = self.tmp / "ferramentas"
         shutil.rmtree(pasta, ignore_errors=True)
         pasta.mkdir()
-        for nome in ("bash", "dirname"):
+        for nome in ("bash", "dirname", "git"):  # git: o pronto rápido lista os arquivos mudados (E14.1071)
             (pasta / nome).symlink_to(shutil.which(nome))
         for nome, codigo in (rc or {}).items():
             arq = pasta / nome
@@ -151,6 +151,10 @@ class PrePushLocalSemDependencias(Base):
         super().setUp()
         self.proj = self.projeto("python")
         (self.proj / "pyproject.toml").write_text("[project]\nname = 'p'\n", encoding="utf-8")
+        (self.proj / "src").mkdir()
+        (self.proj / "src" / "p.py").write_text("x = 1\n", encoding="utf-8")
+        rodar(["git", "add", "-A"], self.proj, self.env)  # sem commit o pronto rápido não tem o que listar (E14.1071)
+        rodar(["git", "commit", "-q", "-m", "base"], self.proj, self.env)
 
     def test_sem_nenhuma_ferramenta_barra_com_o_comando_de_instalar_e_nao_roda_o_pronto(self):
         rc, saida, chamadas = self.pre_push_local(self.proj)
@@ -169,14 +173,14 @@ class PrePushLocalSemDependencias(Base):
     def test_com_as_ferramentas_o_pronto_rapido_roda(self):
         rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 0, "mypy": 0})
         self.assertEqual(rc, 0, saida)
-        self.assertEqual(chamadas, ["ruff check .", "ruff format --check .", "mypy src"])
+        self.assertEqual(chamadas, ["ruff check src/p.py", "ruff format --check src/p.py", "mypy src/p.py"])
 
     def test_pronto_reprovado_barra_e_lembra_o_comando_de_instalar(self):
         rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 1, "mypy": 0})
         self.assertEqual(rc, 1, saida)
         self.assertIn("o pronto rápido reprovou", saida)
         self.assertIn(f"instale antes as dependências: {INSTALAR_PYTHON}", saida)
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check src/p.py"])
 
     def com_pronto(self, rapido):
         """Troca o pronto rápido gerado por `rapido` (sem aspa simples), como o projeto que ajusta o seu."""
@@ -229,6 +233,70 @@ class EnvioDaCopiaNova(Base):
         self.assertIn(INSTALAR_PYTHON, r.stderr)
         self.assertNotIn("command not found", r.stderr, "falta utilitário no PATH controlado: o hook não roda inteiro")
         self.assertEqual(rodar(["git", "ls-remote", str(remoto)], self.tmp, self.env).stdout, "")
+
+
+class PrePushLocalSoMudados(Base):
+    """E14.1071 (PREPUSH-LOCAL-SO-O-QUE-MUDOU): o pronto rápido gerado confere só os arquivos mudados em relação ao
+    merge-base com a origin/develop; sem merge-base, o repositório inteiro (nunca menos); lista vazia, nenhuma ferramenta."""
+    FERRAMENTAS = {"ruff": 0, "mypy": 0}
+
+    def setUp(self):
+        super().setUp()
+        self.proj = self.projeto("python")
+        (self.proj / "pyproject.toml").write_text("[project]\nname = 'p'\n", encoding="utf-8")
+        self.escreve("src/velho.py", "a = 1\n")
+        self.escreve("src/apagado.py", "b = 1\n")
+        self.commita("base")
+
+    def escreve(self, rel, texto):
+        (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.proj / rel).write_text(texto, encoding="utf-8")
+
+    def commita(self, msg):
+        rodar(["git", "add", "-A"], self.proj, self.env)
+        rodar(["git", "commit", "-q", "-m", msg], self.proj, self.env)
+
+    def base_na_origin(self):
+        rodar(["git", "update-ref", "refs/remotes/origin/develop", "HEAD"], self.proj, self.env)
+
+    def test_confere_so_os_arquivos_mudados_desde_o_merge_base(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.escreve("docs/nota.md", "x\n")
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src/novo.py", "ruff check src/novo.py", "ruff format --check src/novo.py"])
+
+    def test_sem_arquivo_mudado_nenhuma_ferramenta_roda(self):
+        self.base_na_origin()
+        self.escreve("docs/nota.md", "x\n")
+        self.commita("so texto")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual((rc, chamadas), (0, []), saida)
+
+    def test_so_apagou_arquivo_confere_o_projeto_inteiro(self):
+        self.base_na_origin()
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("apaga")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src", "ruff check .", "ruff format --check ."])
+
+    def test_sem_merge_base_confere_o_repositorio_inteiro(self):
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src/apagado.py src/velho.py", "ruff check src/apagado.py src/velho.py",
+                                            "ruff format --check src/apagado.py src/velho.py"])
+
+    def test_ferramenta_que_reprova_barra(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 1, "mypy": 0})
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(chamadas, ["ruff check src/novo.py"])
 
 
 if __name__ == "__main__":

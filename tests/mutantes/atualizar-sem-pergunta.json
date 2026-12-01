@@ -37,8 +37,8 @@
       "id": "M4",
       "guarda": "a árvore suja recusa também com --sim",
       "arquivo": "bin/forge-atualizar",
-      "de": "if git(projeto, \"status\", \"--porcelain\")[1]:",
-      "para": "if git(projeto, \"status\", \"--porcelain\")[1] and not SIM:",
+      "de": "    if nao_salvas:",
+      "para": "    if nao_salvas and not SIM:",
       "testes": [
         "tests.test_atualizar.AtualizarSemPergunta.test_arvore_suja_com_sim_recusa"
       ]

@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-catraca-so-quando-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA1",
+      "guarda": "o diff que falha levanta em vez de valer como diff vazio",
+      "arquivo": "tests/catraca.py",
+      "de": "    if cod:\n        raise ErroDeDiff(msg_diff(b, h))",
+      "para": "    if False:\n        raise ErroDeDiff(msg_diff(b, h))",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_diff_que_falha_levanta_e_quem_chama_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA2",
+      "guarda": "o arquivo do dia a dia passa pela conferência própria (M comum, mesmo modo), não pela dos protegidos",
+      "arquivo": "tests/catraca.py",
+      "de": "        if p in dia:\n            vale = mesmo_arquivo_e_modo",
+      "para": "        if False:\n            vale = mesmo_arquivo_e_modo",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a7_hook_apagado_renomeado_link_ou_modo_mudado_pede_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA3",
+      "guarda": "o blob avaliado do dia a dia é o do head do PR que o parecer viu",
+      "arquivo": "tests/catraca.py",
+      "de": "mesmo_arquivo_e_modo(raiz, b, h, p) and blob_e_modo(raiz, h, p) == blob_e_modo(raiz, sha, p)",
+      "para": "mesmo_arquivo_e_modo(raiz, b, h, p)",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_merge_com_o_head_do_pr_no_segundo_pai_e_blob_diferente"
+      ]
+    },
+    {
+      "id": "CSA4",
+      "guarda": "arquivo fora dos protegidos e dos acompanhantes tira a dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "            vale = p.startswith(PROTEGIDOS) or (modo in (\"000000\",) + MODOS_COMUNS and p.startswith(ACOMPANHANTES))",
+      "para": "            vale = True",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a11_arquivo_fora_dos_acompanhantes_tira_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA5",
+      "guarda": "o protegido mudado junto não tira a dispensa (a violação dele fica por si)",
+      "arquivo": "tests/catraca.py",
+      "de": "            vale = p.startswith(PROTEGIDOS) or (modo in",
+      "para": "            vale = (modo in",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a10_nucleo_e_dia_a_dia_juntos_fica_so_a_violacao_do_nucleo"
+      ]
+    },
+    {
+      "id": "CSA6",
+      "guarda": "acompanhante que não é arquivo comum (link simbólico) tira a dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "(modo in (\"000000\",) + MODOS_COMUNS and p.startswith(ACOMPANHANTES))",
+      "para": "(p.startswith(ACOMPANHANTES))",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_link_simbolico_nos_acompanhantes_tira_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA7",
+      "guarda": "entrada do diff que não vale encerra com falso",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not vale:\n            return False",
+      "para": "        if False:\n            return False",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a11_arquivo_fora_dos_acompanhantes_tira_a_dispensa"
+      ]
+    },
+    {
+      "id": "CSA8",
+      "guarda": "import ou carga de código novos no arquivo do dia a dia tiram a dispensa",
+      "arquivo": "tests/catraca.py",
+      "de": "    if any(not _usos(ast.parse(ler_bytes(raiz, h, p)))",
+      "para": "    if False and any(not _usos(ast.parse(ler_bytes(raiz, h, p)))",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_movida_para_modulo_fora_dos_protegidos_pede_o_rotulo"
+      ]
+    }
+  ]
+}
