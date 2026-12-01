@@ -1,0 +1,8 @@
+{
+  "pedido": "v048-rotulo-lista-da-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M18", "guarda": "a fonte em JSON (--mesclados) vale na lista da main", "arquivo": "tests/catraca.py", "de": "fonte_json(a) if a.mesclados else fonte_do_github()", "para": "fonte_json(a) if a.eventos else fonte_do_github()", "testes": ["tests.test_catraca.ListaDaMain.test_lista_completa_passa_e_a_incompleta_barra"]},
+    {"id": "M19", "guarda": "sem --eventos, a fonte é a da API", "arquivo": "tests/catraca.py", "de": "fonte_do_github() if not a.eventos else None", "para": "fonte_do_github() if not a.raiz else None", "testes": ["tests.test_catraca.ListaDaMain.test_api_sem_o_pr_atual_decide_pela_base_do_actions"]}
+  ]
+}

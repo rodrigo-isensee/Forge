@@ -1937,12 +1937,11 @@ def conferir_lista_da_main(a, rc):
     rc 1. Sem a fonte (sem token: local e testes), sem base e nada a conferir; a exceção na conferência é falta (falha fechada)."""
     fonte = pr = None
     try:
-        fonte = fonte_json(a) if a.mesclados else (None if a.eventos else fonte_do_github())
+        fonte = fonte_json(a) if a.mesclados else fonte_do_github() if not a.eventos else None
         pr = fonte.pr_atual() if fonte is not None else None
-    except Exception:  # o PR atual sem resposta (a lista dos rotulados já o diz): a base vem do Actions
-        pr = None
-    base_ref = ((pr.get("base") or {}).get("ref") if isinstance(pr, dict)
-                else os.environ.get("GITHUB_BASE_REF") if isinstance(fonte, FonteGithub) else None)
+        base_ref = pr["base"]["ref"]
+    except Exception:  # sem o PR atual ou a base dele (a lista dos rotulados já o diz): a do Actions, só com a fonte da API
+        base_ref = os.environ.get("GITHUB_BASE_REF") if isinstance(fonte, FonteGithub) else None
     if base_ref != "main":
         return rc
     try:
