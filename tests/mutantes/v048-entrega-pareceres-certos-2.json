@@ -63,5 +63,12 @@
         "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_portao_nao_chamado_segue_fora"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "not com_controle(nome) and parecer_de_portao_da_branch(",
+      "motivo": "a condição do elif saiu inteira para as linhas de_portao e ancorado (EPC-M9, EPC-M12) e para o elif ancorado (EPC-M6); parecer_de_portao_da_branch segue chamada por parecer_ancorado (EPC-M8)"
+    }
   ]
 }
