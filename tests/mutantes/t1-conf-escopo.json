@@ -138,8 +138,8 @@
       "id": "M16",
       "guarda": "o anexo implicito so vale quando a funcao o reconhece",
       "arquivo": "bin/forge-check",
-      "de": "elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):",
-      "para": "elif not (rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas)):",
+      "de": "elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):",
+      "para": "elif not (rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros)):",
       "testes": ["tests.test_conf_escopo.AnexosImplicitos.test_fragmento_do_changelog_da_propria_branch"]
     }
   ]
