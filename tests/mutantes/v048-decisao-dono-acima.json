@@ -1,0 +1,30 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "R-DECISAO: a decisão do dono vence só a regra do projeto (mutante: vence qualquer regra)",
+      "arquivo": "docs/regras/R-DECISAO.md",
+      "de": "vale mais que regra do projeto (`praticas.md`, ADR)",
+      "para": "vale mais que qualquer regra",
+      "testes": ["tests.test_decisao_dono_acima_projeto.DecisaoDonoAcimaDaRegraDoProjeto.test_a_decisao_do_dono_vence_a_regra_do_projeto_como_excecao_com_data"]
+    },
+    {
+      "id": "M2",
+      "guarda": "R-DECISAO: a exceção vai gravada com data (mutante: sem data)",
+      "arquivo": "docs/regras/R-DECISAO.md",
+      "de": "gravada no pedido como exceção com data",
+      "para": "gravada no pedido",
+      "testes": ["tests.test_decisao_dono_acima_projeto.DecisaoDonoAcimaDaRegraDoProjeto.test_a_decisao_do_dono_vence_a_regra_do_projeto_como_excecao_com_data"]
+    },
+    {
+      "id": "M3",
+      "guarda": "R-DECISAO: nunca acima de regra com ID, R-SEGURANCA ou R-MAIN (mutante: o limite sai)",
+      "arquivo": "docs/regras/R-DECISAO.md",
+      "de": "; nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`.",
+      "para": ".",
+      "testes": ["tests.test_decisao_dono_acima_projeto.DecisaoDonoAcimaDaRegraDoProjeto.test_nunca_acima_das_regras_com_id_da_seguranca_nem_da_main"]
+    }
+  ]
+}

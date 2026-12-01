@@ -1,0 +1,118 @@
+{
+  "pedido": "v048-forge-testes-mapa-workflows",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.789: o workflow sem leitor achado cai na suíte completa (falha fechada)",
+      "arquivo": "bin/forge-testes",
+      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos})) if lidos else None",
+      "para": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos})) or None",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.789: só .yml/.yaml de .github/workflows/ entram no mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "(r\"\\.github/workflows/[A-Za-z0-9_.-]+\\.ya?ml\")",
+      "para": "(r\"\\.github/workflows/[A-Za-z0-9_.-]+\")",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.789: os leitores dos nomes de job entram em todo workflow mapeado",
+      "arquivo": "bin/forge-testes",
+      "de": "lidos | varrem | {m for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "lidos | varrem",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.789: o leitor se acha pelo caminho ou pelo nome do arquivo, não pela suíte inteira",
+      "arquivo": "bin/forge-testes",
+      "de": "lidos = citam(textos, {caminho, caminho.rsplit(\"/\", 1)[-1]})",
+      "para": "lidos = set(textos)",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.819: o workflow do CI entra no planejar pelo mapa dos leitores (383)",
+      "arquivo": "bin/forge-testes",
+      "de": "casou = casou or modulos_do_workflow(caminho, raiz)",
+      "para": "casou = casou or None",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.819: o que não é .yml/.yaml de workflows sai do mapa (442)",
+      "arquivo": "bin/forge-testes",
+      "de": "if not WORKFLOW.fullmatch(caminho):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.819: o leitor de job ausente do repositório não entra no plano (446)",
+      "arquivo": "bin/forge-testes",
+      "de": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if True}",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.819: só quem cita workflows e varre pasta entra como varredor (448)",
+      "arquivo": "bin/forge-testes",
+      "de": "if \"workflows\" in texto and VARRE_PASTA.search(texto)}",
+      "para": "if VARRE_PASTA.search(texto)}",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E14.819: o varredor de workflows entra no plano (448)",
+      "arquivo": "bin/forge-testes",
+      "de": "tuple(sorted(lidos | varrem |",
+      "para": "tuple(sorted(lidos |",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem",
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E14.819: só o leitor achado pelo nome libera o plano dirigido; o varredor sozinho cai na completa (449)",
+      "arquivo": "bin/forge-testes",
+      "de": "if lidos else None",
+      "para": "if varrem else None",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E14.924: o teste que valida o YAML por script entra no plano de todo workflow mapeado (LEEM_POR_SCRIPT)",
+      "arquivo": "bin/forge-testes",
+      "de": "LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos}",
+      "para": "LEEM_OS_JOBS if m in textos}",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_workflow_roda_so_os_testes_que_o_leem",
+        "tests.test_testes_tocados.Mapa.test_workflow_novo_sem_leitor_cai_na_completa"
+      ]
+    }
+  ]
+}
