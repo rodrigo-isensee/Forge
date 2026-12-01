@@ -8547,8 +8547,7 @@ class AbrirPrApontadoNaSkill(unittest.TestCase):
     # Sonda S1 do review 57b340a: a forma antiga, sem --titulo, sai com erro do argparse.
     SONDA_REVIEW = "`python3 -I bin/forge-abrir-pr v048 --secoes x --brief y`"
     # Sonda S1 da segurança 57b340a: o texto do Jarvis não manda o Jarvis rodar o que só o tech-lead pode.
-    SONDA_SEGURANCA = ("fixture fila22-sessao-forge-jarvis-pr-create-bloqueia (papel jarvis) com `forge-abrir-pr v048 --titulo t`, "
-                       "seções e o brief selado do pedido")
+    SONDA_SEGURANCA = "fixture fila22-sessao-forge-jarvis-pr-create-bloqueia (papel jarvis) com `forge-abrir-pr v048 --titulo t`, seções e o brief selado do pedido"  # noqa: E501, literal único (PAR-P1)
 
     def setUp(self):
         self.skill = (RAIZ / "skills" / "briefs-e-conferencia" / "SKILL.md").read_text(encoding="utf-8")
