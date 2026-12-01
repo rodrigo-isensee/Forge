@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.827: o status `bateria (espera parecer)` fica fora da conferência da entrega",
       "arquivo": "bin/forge-check",
-      "de": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"bateria (espera parecer)\")",
-      "para": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI,)",
+      "de": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"bateria (espera parecer)\", \"catraca (espera rótulo)\")",
+      "para": "FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, \"catraca (espera rótulo)\")",
       "testes": [
         "tests.test_forge_pronto.ProvaDoCi.test_status_de_espera_do_parecer_pendente_nao_barra_a_entrega"
       ]
