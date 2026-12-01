@@ -37,7 +37,7 @@ Mantidas pelo `tech-lead` e pelo `software-architect`. Ajustes específicos do p
 - Testes determinísticos: sem dependência de hora atual nem de ordem de execução.
 
 ## Checklist de code review
-Cada regra do `docs/engineering/praticas.md` do projeto diz quem a decide: "decidida por: `<comando>`" (ferramenta) ou "decidida por: leitura". O review **lê só as regras "leitura" que alcançam os arquivos do diff** e **cita a saída dos comandos das regras "ferramenta"**, sem refazê-las (regra 5 de `docs/economia-de-tokens.md`). Regra "ferramenta" sem comando configurado vira pendência no parecer, não revisão manual. O checklist abaixo vale para o que é de leitura.
+Cada regra do `docs/engineering/praticas.md` do projeto diz quem a decide: "decidida por: `<comando>`" (ferramenta) ou "decidida por: leitura". O review **lê só as regras "leitura" que alcançam os arquivos do diff** e **cita a saída dos comandos das regras "ferramenta"**, sem refazê-las (regra 5 de `docs/economia-de-tokens.md`). Regra "ferramenta" sem comando configurado vira pendência no parecer, não revisão manual.
 
 1. Faz o que o cartão/especificação pede — nem mais, nem menos?
 2. Segue a arquitetura e os ADRs? Respeita as regras invioláveis do `CLAUDE.md` e as regras da fábrica (`docs/regras/`)?
@@ -50,7 +50,8 @@ Cada regra do `docs/engineering/praticas.md` do projeto diz quem a decide: "deci
 9. Commits limpos e mensagem clara?
 10. Decisão ou experimento novo traz critério de reversão? Mecanismo novo traz "Por que o existente não basta" (evidência de execução)?
 11. Teste de ausência ("não achei X") cujo alvo mudou é relido: o texto que ele procura ainda existe? Teste que percorre pasta ou lista afirma um mínimo de itens?
-12. Falso de `git` ou `gh` num teste (o que imita `head_do_pr`, `ls-remote` e afins) confere a mesma regra que o script corrige (nome exato, não prefixo nem substring)? Falso mais frouxo que o script deixa o teste verde com o defeito presente.
+12. Falso de `git` ou `gh` num teste confere a mesma regra que o script corrige (nome exato, não prefixo nem substring)? Falso mais frouxo que o script deixa o teste verde com o defeito presente.
+13. Flag do diff está no inventário `docs/engineering/feature-flags.md`, dentro do prazo?
 
 **Suíte:** a suíte inteira roda só no CI do PR, obrigatório para o merge. O review grava `- ci: <sha40> verde` com o `gh pr checks` do `commit:` verde fora `bateria (pareceres)`, `bateria` e `catraca` (PARECER-LE-O-CI), ou `verde via <sha40 do descendente>` se outro parecer cancelou o run (G3.7); sem CI verde, não aprova, e não rerroda o SHA. Roda só os testes afetados pelo diff e o mutante.
 

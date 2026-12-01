@@ -29,6 +29,7 @@ Cada regra diz quem a decide: uma **ferramenta** (comando que roda na suíte do 
 | Segue a arquitetura e os ADRs | leitura |
 | Segurança: segredos, injeção, autorização, dados pessoais | leitura |
 | Modelagem do banco (chaves, índices, histórico, migração com volta) | leitura |
+| Flag com dono, padrão desligado e data de remoção no inventário (`docs/engineering/feature-flags.md`); vencida é achado recomendado | leitura |
 
 ## Meta de mutação
 Meta: `<pontuação da primeira rodada>` (a pontuação do comando de mutação do `pronto.md` na primeira entrega com código; o modo incremental reaproveita o resultado anterior e roda só no código alterado).
