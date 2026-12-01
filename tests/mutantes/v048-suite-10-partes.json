@@ -16,8 +16,8 @@
    "id": "M2",
    "guarda": "o PR divide a suíte em 10 partes",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "/pulados/parte-$PARTE.json\" python3 scripts/suite-partes.py --parte \"$PARTE/10\"",
-   "para": "/pulados/parte-$PARTE.json\" python3 scripts/suite-partes.py --parte \"$PARTE/5\"",
+   "de": "--parte \"$PARTE/10\" 2>&1 | tee \"$RUNNER_TEMP/suite.log\"\n      - name: Falhas no resumo (teste, módulo, linha e erro de cada falha)\n        if: ${{ !cancelled() && needs.arvore.outputs.provada != 'true' }}",
+   "para": "--parte \"$PARTE/5\" 2>&1 | tee \"$RUNNER_TEMP/suite.log\"\n      - name: Falhas no resumo (teste, módulo, linha e erro de cada falha)\n        if: ${{ !cancelled() && needs.arvore.outputs.provada != 'true' }}",
    "testes": [
     "tests.test_suite_partes.FiacaoDoCI"
    ]
@@ -26,8 +26,8 @@
    "id": "M3",
    "guarda": "o teto soma os pulados das 10 partes",
    "arquivo": ".github/workflows/ci.yml",
-   "de": "thon3 scripts/suite-partes.py --somar-pulados 10",
-   "para": "thon3 scripts/suite-partes.py --somar-pulados 5",
+   "de": "          pattern: pulados-doze-*\n          merge-multiple: true\n          path: ${{ runner.temp }}/pulados\n      - name: Teto de pulados na soma das partes (T3)\n        if: needs.arvore.outputs.provada != 'true'\n        run: python3 scripts/suite-partes.py --somar-pulados 10",
+   "para": "          pattern: pulados-doze-*\n          merge-multiple: true\n          path: ${{ runner.temp }}/pulados\n      - name: Teto de pulados na soma das partes (T3)\n        if: needs.arvore.outputs.provada != 'true'\n        run: python3 scripts/suite-partes.py --somar-pulados 5",
    "testes": [
     "tests.test_suite_partes.FiacaoDoCI"
    ]
