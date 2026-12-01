@@ -8,9 +8,11 @@ parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (E14.849, agente encerra na entrega conferida; revalidação volta 1, etapa E14.935)
+# Review de segurança: v048 (E14.849, agente encerra na entrega conferida; confirmação de delta zero, etapa E14.947)
 
-Delta lido (`forge-check parecer delta`): `ddc32651..fcff0eb5`, no domínio só `hooks/agentes.py`; fora do domínio, testes, mutantes e o fragmento do changelog. A rodada anterior (reprovada, `a4324e02`) fica no git.
+Confirmação (E14.947): forge-check parecer delta em fcff0eb5..ee430a5b, nenhum arquivo do domínio mudou (só os pareceres de review, QA e segurança); veredito mantido.
+
+Delta lido na volta 1, E14.935 (`forge-check parecer delta`): `ddc32651..fcff0eb5`, no domínio só `hooks/agentes.py`; fora do domínio, testes, mutantes e o fragmento do changelog. A rodada anterior (reprovada, `a4324e02`) fica no git.
 - ci: fcff0eb59fc835980779edd51a13d5be179724cb verde
 
 Rodados aqui: `tests/test_agente_encerra.py` (28 OK) e as sondas S1 a S3 de novo, como subclasse de `Cenario` fora da árvore, chamando `agentes.encerrar_conferidos`.
