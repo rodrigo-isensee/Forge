@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "pronto rápido: arquivo apagado não entra na lista conferida",
       "arquivo": "stacks/python/pronto.md",
-      "de": "set -e; [ -n \"$(git diff --name-only --diff-filter=d ",
-      "para": "set -e; [ -n \"$(git diff --name-only ",
+      "de": "&& ruff check $(git diff --name-only --diff-filter=d ",
+      "para": "&& ruff check $(git diff --name-only ",
       "testes": [
         "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
       ]
