@@ -3461,17 +3461,35 @@ def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
                                            lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
 
 
-def parecer_sem_peso(raiz, head, nome, tipo, branch, slug, pedidos, exigidos):
+def reprovado_na_branch(raiz, base_sha, head, nome):
+    """Volta 1 (segurança A1): alguma versão de `nome` commitada em `base_sha..head` (`--full-history`, como o `veredito_trocado`) tem
+    `parecer: reprovado`; pega o reprovado trocado por aprovado com outro `commit:`. O git que falha conta como reprovado (falha fechada)."""
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", nome)
+    if cod:
+        return True
+    for sha in shas.split():
+        cod, texto = git(raiz, "show", f"{sha}:{nome}")
+        if not cod and (ler_frontmatter(texto)[0] or {}).get("parecer") == "reprovado":  # o commit que apaga o arquivo não tem versão
+            return True
+    return False
+
+
+def parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, pedidos, exigidos):
     """ENTREGA-PARECER-FORA-DA-CLASSE: o parecer de um portão que a classe da entrega não exige (`exigidos()`, a classe que falha vale
     C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` o slug ou um de `pedidos` [(id, caminho, texto)], não pesa em portão
-    nenhum e não é escopo do autor, se um desses pedidos selou brief do portão do `tipo` para a branch (o portão foi chamado; o
-    frontmatter é texto do autor, e o selo é registro do Jarvis)."""
+    nenhum e não é escopo do autor, se o `commit:` é o `Revisar-sha:` de um brief selado do portão do `tipo` de um desses pedidos para a
+    branch (o portão foi chamado; o frontmatter é texto do autor, e o selo é registro do Jarvis) e (volta 1, segurança A1) o veredito não
+    mudou: nem o `veredito_trocado` desde o Base-sha, nem um reprovado do arquivo na branch sob o aprovado do head."""
     fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
         return False
     if fm.get("pedido") not in {slug, *(p for p, _, _ in pedidos)} or tipo in exigidos():
         return False
-    return any(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)
+    if fm.get("commit") not in set().union(*(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)):
+        return False
+    if veredito_trocado(raiz, base_sha, head, nome, fm["commit"], fm["parecer"], branch, tipo):
+        return False
+    return fm["parecer"] == "reprovado" or not reprovado_na_branch(raiz, base_sha, head, nome)
 
 
 PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-PEDIDOS: o frontmatter que o brief do portão manda gravar
@@ -3763,9 +3781,11 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         mostrado = nome_seguro(nome)
         de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
         ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
-        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, head, nome, tipo, branch, slug, reconhecidos(), exigidos)
-        # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2
-        if shas and tipo not in (None, "qa") and not (ancorado or sem_peso) and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
+        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos(), exigidos)
+        # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2;
+        # volta 1 (segurança A2): só com o registro de autoria do papel, porque o frontmatter que ancora é texto do autor
+        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo)
+        if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
             if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P

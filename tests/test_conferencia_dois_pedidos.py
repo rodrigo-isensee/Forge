@@ -4,6 +4,7 @@
    pedido com brief de `Etapa: codigo` na branch; sem esse um só, segue a falha fechada.
 2. `entrega --etapa codigo`: o parecer de portão gravado na branch é anexo quando um brief selado do portão (deste pedido ou de outro
    que cita a branch) manda gravá-lo: declara o arquivo, e o `pedido:` e o `commit:` do frontmatter são os do brief."""
+import json
 import os
 import shutil
 import subprocess
@@ -103,12 +104,14 @@ class ParecerMandadoPeloPortao(base.Conferencia):
         self.revisado = self.git("rev-parse", "HEAD")
         self.n = 10
 
-    def portao(self, pedido="exemplo", papel="tech-lead", etapa="review", arquivos="docs/reviews/x.md", manda=None, selar=True, selo_em=None):
-        """Um brief do portão desta branch, copiado do brief 1, que manda gravar `docs/reviews/x.md` com o `manda` no Entregar."""
+    def portao(self, pedido="exemplo", papel="tech-lead", etapa="review", arquivos="docs/reviews/x.md", manda=None, selar=True, selo_em=None,
+               revisar=None):
+        """Um brief do portão desta branch, copiado do brief 1, que manda gravar `docs/reviews/x.md` com o `manda` no Entregar; o
+        Revisar-sha é o `revisar` (sem ele, o Base-sha)."""
         self.n += 1
         manda = manda if manda is not None else f"pedido: {self.RELEASE}, branch: melhoria/x, commit: {self.revisado}"
         texto = (self.proj / "docs/briefs/exemplo-node-backend-1.md").read_text(encoding="utf-8")
-        for de, para in {"Etapa: codigo": f"Revisar-sha: {self.base}\nEtapa: {etapa}", "Agente destino: forge:node-backend":
+        for de, para in {"Etapa: codigo": f"Revisar-sha: {revisar or self.base}\nEtapa: {etapa}", "Agente destino: forge:node-backend":
                          f"Agente destino: forge:{papel}", "Pedido: exemplo": f"Pedido: {pedido}", "- arquivos: bin/app, docs/notas/":
                          f"- arquivos: {arquivos}", "- a função f em bin/app (E1.1)": f"- gravar docs/reviews/x.md: {manda}"}.items():
             self.assertIn(de, texto)
@@ -227,10 +230,11 @@ class PareceresDaBranch(base.Conferencia):
         self.revisado = self.git("rev-parse", "HEAD")
         self.n = 10
 
-    def gravar_parecer(self, pasta="docs/reviews", tipo="review", pedido="exemplo", branch="melhoria/x", commit=None):
-        rel = f"{pasta}/x.md"
+    def gravar_parecer(self, pasta="docs/reviews", tipo="review", pedido="exemplo", branch="melhoria/x", commit=None, parecer="reprovado",
+                       nome="x"):
+        rel = f"{pasta}/{nome}.md"
         self.gravar(rel, f"---\ntipo: {tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {branch}\ncommit: {commit or self.base}\n"
-                         "parecer: reprovado\n---\n# parecer\n")
+                         f"parecer: {parecer}\n---\n# parecer\n")
         self.git("add", rel)
         self.commit("docs: parecer")
 
@@ -238,10 +242,17 @@ class PareceresDaBranch(base.Conferencia):
         """Brief selado do portão cujo Revisar-sha é o Base-sha e cujo Entregar não declara o parecer x.md."""
         self.portao(pedido=pedido, papel=papel, arquivos=arquivos, manda="nada")
 
-    def devops_sem_ancora(self, **campos):
-        """O portão de devops chamado (brief selado) e um parecer dele cujo `commit:` não é o Revisar-sha (sem âncora)."""
-        self.portao_sem_declarar(papel="devops-engineer", arquivos="docs/devops/outro.md")
-        self.gravar_parecer("docs/devops", "revisao-devops", commit="e" * 40, **campos)
+    def devops_chamado(self, revisar=None, **campos):
+        """O portão de devops chamado pela release do par (brief selado, Revisar-sha no Base-sha ou no `revisar`) e um parecer dele com o
+        `pedido:` do código (sem `commit`, o Revisar-sha): a âncora vem do par, e o `parecer_ancorado` (âncora do próprio pedido) não o pega."""
+        self.portao_sem_declarar(pedido=self.RELEASE, papel="devops-engineer", arquivos="docs/devops/outro.md") if revisar is None else \
+            self.portao(pedido=self.RELEASE, papel="devops-engineer", arquivos="docs/devops/outro.md", manda="nada", revisar=revisar)
+        self.gravar_parecer("docs/devops", "revisao-devops", commit=revisar, **campos)
+
+    def autoria(self, rel, papel):
+        """O registro de autoria do hook conformidade (`.forge/run/autoria.jsonl`) para o texto atual de `rel`."""
+        hash_ = base.hashlib.sha256((self.proj / rel).read_text(encoding="utf-8").strip().encode()).hexdigest()
+        self.gravar(".forge/run/autoria.jsonl", json.dumps({"caminho": rel, "sha256": hash_, "papel": papel}) + "\n")
 
     def conferido_no_historico(self):
         """Uma linha `parecer conferido` no Histórico (de outra branch): liga o M2 na etapa codigo."""
@@ -259,10 +270,25 @@ class VoltaParecerSuperado(PareceresDaBranch):
     def test_parecer_ancorado_na_volta_nao_e_superado(self):
         self.portao_sem_declarar()
         self.gravar_parecer()
+        self.autoria("docs/reviews/x.md", "tech-lead")
         self.conferido_no_historico()
         linhas = self.linhas()
-        self.assertIn(ANCORADO, linhas)
+        self.assertIn('escopo: ok (parecer de tech-lead) "docs/reviews/x.md"', linhas)
         self.assertNotIn(SUPERADO, linhas)
+
+    def test_parecer_ancorado_sem_autoria_do_papel_segue_superado(self):
+        """Sonda S3 (segurança A2): o autor grava o aprovado com o Revisar-sha do brief novo do portão, antes do revisor; o frontmatter
+        ancora, mas sem o registro de autoria do tech-lead (aqui, o do autor) o M2 segue."""
+        self.portao_sem_declarar()
+        self.gravar_parecer()
+        self.conferido_no_historico()
+        head = self.git("rev-parse", "HEAD")
+        self.portao(papel="tech-lead", arquivos="docs/reviews/outro.md", manda="nada", revisar=head)
+        self.gravar_parecer(commit=head, parecer="aprovado")
+        self.autoria("docs/reviews/x.md", "node-backend")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(SUPERADO, saida.splitlines())
 
     def test_parecer_sem_ancora_segue_superado(self):
         self.portao_sem_declarar()
@@ -273,7 +299,7 @@ class VoltaParecerSuperado(PareceresDaBranch):
     def test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso(self):
         self.portao_sem_declarar()
         self.gravar_parecer()
-        self.devops_sem_ancora()
+        self.devops_chamado()
         self.selar_copia("exemplo-node-backend-2.md", {"Etapa: codigo": "Etapa: pr"}, selar=False)
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "pr", "--so-leitura")
         for nome in ("docs/reviews/x.md", "docs/devops/x.md"):
@@ -284,10 +310,55 @@ class ParecerForaDaClasse(PareceresDaBranch):
     """ENTREGA-PARECER-FORA-DA-CLASSE: o parecer de um portão chamado que a classe não exige, da branch e do pedido, não é escopo."""
 
     def test_parecer_de_portao_que_a_classe_nao_exige_nao_e_escopo(self):
-        self.devops_sem_ancora()
+        self.devops_chamado()
         rc, saida = self.conferir()
         self.assertIn(SEM_PESO, saida)
         self.assertEqual(rc, 0, saida)
+
+    def test_aprovado_sem_reprovado_antes_nao_e_escopo(self):
+        self.devops_chamado(parecer="aprovado")
+        rc, saida = self.conferir()
+        self.assertIn(SEM_PESO, saida)
+        self.assertEqual(rc, 0, saida)
+
+    def assert_devops_fora(self):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', saida.splitlines())
+
+    def test_reprovado_trocado_por_aprovado_segue_fora(self):
+        """Sondas S1 e S2 (segurança A1): o autor troca o reprovado do devops por aprovado, no mesmo commit ou num sha sem brief."""
+        for commit in (None, "e" * 40):
+            with self.subTest(commit=commit):
+                self.devops_chamado()
+                self.gravar_parecer("docs/devops", "revisao-devops", commit=commit, parecer="aprovado")
+                self.assert_devops_fora()
+
+    def test_parecer_sem_ancora_trazido_por_merge_segue_fora(self):
+        """Sonda S4 (segurança A1): o parecer da própria branch com `commit:` fora de todo Revisar-sha, trazido de um ramo lateral."""
+        self.portao_sem_declarar(papel="devops-engineer", arquivos="docs/devops/outro.md")
+        self.git("switch", "-q", "-c", "lateral")
+        self.gravar_parecer("docs/devops", "revisao-devops", commit="e" * 40)
+        self.git("switch", "-q", "melhoria/x")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "-m", "merge lateral", "lateral")
+        self.assert_devops_fora()
+
+    def test_reprovado_sob_aprovado_de_outro_brief_segue_fora(self):
+        """O reprovado tirado pelo autor com o Revisar-sha de outro brief selado do portão (o veredito_trocado não vê: outro commit)."""
+        self.devops_chamado()
+        self.devops_chamado(revisar=self.git("rev-parse", "HEAD"), parecer="aprovado")
+        self.assert_devops_fora()
+
+    def test_reprovado_em_outro_arquivo_da_pasta_segue_fora(self):
+        """O veredito_trocado lê a pasta: o reprovado do revisor em y.md e o aprovado do mesmo commit em x.md."""
+        self.devops_chamado(nome="y")
+        self.gravar_parecer("docs/devops", "revisao-devops", parecer="aprovado")
+        self.assert_devops_fora()
+
+    def test_git_que_falha_conta_como_reprovado(self):
+        self.devops_chamado(parecer="aprovado")
+        self.assertFalse(fc.reprovado_na_branch(self.proj, self.base, "HEAD", "docs/devops/x.md"))
+        self.assertTrue(fc.reprovado_na_branch(self.proj, "f" * 40, "HEAD", "docs/devops/x.md"))
 
     def test_portao_nao_chamado_segue_fora(self):
         for papel, commit in ((None, "e" * 40), ("tech-lead", "f" * 40)):  # sem brief nenhum; com brief só de outro papel
@@ -305,21 +376,21 @@ class ParecerForaDaClasse(PareceresDaBranch):
     def test_parecer_de_outra_branch_ou_de_outro_pedido_segue_fora(self):
         for campos in ({"branch": "melhoria/y"}, {"pedido": "outro"}):
             with self.subTest(**campos):
-                self.devops_sem_ancora(**campos)
+                self.devops_chamado(**campos)
                 self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', self.linhas())
 
     def test_parecer_sem_frontmatter_segue_fora(self):
-        self.devops_sem_ancora()
+        self.devops_chamado()
         self.gravar("docs/devops/x.md", "# parecer sem frontmatter\n")
         self.git("add", "docs/devops/x.md")
         self.commit("docs: sem frontmatter")
         self.assertIn('escopo: fora do declarado no brief "docs/devops/x.md"', self.linhas())
 
     def test_classe_que_exige_o_portao_mantem_fora(self):
-        self.devops_sem_ancora()
+        self.devops_chamado()
         caminho = self.proj / "docs/pedidos/exemplo.md"
-        pedidos = [("exemplo", caminho, caminho.read_text(encoding="utf-8"))]
-        sem_peso = lambda exigidos: fc.parecer_sem_peso(self.proj, "HEAD", "docs/devops/x.md", "revisao-devops", "melhoria/x",  # noqa: E731
+        pedidos = [("exemplo", caminho, caminho.read_text(encoding="utf-8")), *fc.pedidos_que_se_reconhecem(self.proj, "exemplo", "melhoria/x")]
+        sem_peso = lambda exigidos: fc.parecer_sem_peso(self.proj, self.base, "HEAD", "docs/devops/x.md", "revisao-devops", "melhoria/x",  # noqa: E731
                                                         "x", pedidos, lambda: exigidos)
         self.assertTrue(sem_peso(["review"]))
         self.assertFalse(sem_peso(["review", "revisao-devops"]))

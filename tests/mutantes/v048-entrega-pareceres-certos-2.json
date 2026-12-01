@@ -55,12 +55,33 @@
     },
     {
       "id": "EPC-M14",
-      "guarda": "o parecer sem peso exige o portão do tipo chamado por brief selado de um pedido do par (registro do Jarvis)",
+      "guarda": "volta 1 (segurança A1): o parecer sem peso exige o commit: no Revisar-sha de um brief selado do portão de um pedido do par",
       "arquivo": "bin/forge-check",
-      "de": "    return any(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)",
-      "para": "    return True",
+      "de": "if fm.get(\"commit\") not in set().union(",
+      "para": "if False and set().union(",
       "testes": [
-        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_portao_nao_chamado_segue_fora"
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_portao_nao_chamado_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_parecer_sem_ancora_trazido_por_merge_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M15",
+      "guarda": "volta 1 (segurança A1): o parecer sem peso com o veredito trocado na pasta desde o Base-sha fica fora",
+      "arquivo": "bin/forge-check",
+      "de": "    if veredito_trocado(raiz, base_sha, head, nome, fm[\"commit\"], fm[\"parecer\"], branch, tipo):\n        return False\n    return fm[\"parecer\"]",
+      "para": "    if False:\n        return False\n    return fm[\"parecer\"]",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_em_outro_arquivo_da_pasta_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M16",
+      "guarda": "volta 1 (segurança A1): o aprovado sem peso sobre um reprovado do arquivo na branch fica fora",
+      "arquivo": "bin/forge-check",
+      "de": "return fm[\"parecer\"] == \"reprovado\" or not reprovado_na_branch(",
+      "para": "return True or not reprovado_na_branch(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_sob_aprovado_de_outro_brief_segue_fora"
       ]
     }
   ],

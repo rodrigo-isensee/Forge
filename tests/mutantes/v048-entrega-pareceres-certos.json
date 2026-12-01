@@ -45,10 +45,10 @@
     },
     {
       "id": "EPC-M5",
-      "guarda": "o parecer ancorado da branch não é o trazido do M2 (ENTREGA-VOLTA-PARECER-SUPERADO)",
+      "guarda": "o parecer ancorado da branch com autoria do papel não é o trazido do M2 (ENTREGA-VOLTA-PARECER-SUPERADO)",
       "arquivo": "bin/forge-check",
-      "de": "and not (ancorado or sem_peso) and (nome not in ultimos",
-      "para": "and not sem_peso and (nome not in ultimos",
+      "de": "isento = (ancorado or sem_peso) and",
+      "para": "isento = sem_peso and",
       "testes": [
         "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_parecer_ancorado_na_volta_nao_e_superado"
       ]
