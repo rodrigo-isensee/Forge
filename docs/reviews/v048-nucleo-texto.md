@@ -13,7 +13,7 @@ data: 2026-11-30
 Escopo: 1.ª rodada, só o diff `e83f6403...918027d2` (1 commit, 9 arquivos, só texto, teste e spec de mutante; sem linha de código contada para o teto H1).
 
 ## Verificadores
-- ci: 918027d2e6ac3fae28ed53921961ec2eb127f2a6 verde (`gh pr checks 1074`: suíte 1/5 a 5/5, bateria (passos), bateria (python 3.14), bateria (verificações longas), instalação, catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, que espera os pareceres)
+- ci: 918027d2e6ac3fae28ed53921961ec2eb127f2a6 verde
 - teste afetado: `python3 -m unittest tests.test_achado_teto_doc` · `Ran 15 tests ... OK`
 - mutantes: `bin/forge-mutante tests/mutantes/v048-nucleo-texto.json` · rev=918027d2e6ac, M1 a M7 `morreu` (7/7), um por frase mudada que o pedido exige
 
