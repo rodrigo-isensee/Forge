@@ -7,7 +7,7 @@
       "guarda": "E14.831: comando é só o Bash",
       "arquivo": "hooks/vigia.py",
       "de": "do_bash += bloco.get(\"name\") == \"Bash\"",
-      "para": "comandos += True",
+      "para": "do_bash += True",
       "testes": [
         "tests.test_vigia_teto_jarvis.TetoDoTurno.test_no_teto_nao_avisa"
       ]
