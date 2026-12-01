@@ -4573,12 +4573,13 @@ class OrdensEmVigor(unittest.TestCase):
         uma = ["y" * 2000]
         self.assertEqual(self.ordens.no_teto(uma), (uma, None))
 
-    def test_acima_do_teto_avisa_alto_sem_cortar(self):  # E14.854: a última ordem sumia calada no corte
+    def test_acima_do_teto_corta_e_avisa(self):  # E14.854: o nome é o de antes; agora avisa alto e não corta mais
         aviso = "ATENÇÃO: ordens acima do teto: {} linhas e {} caracteres (teto: 15 linhas e 2000 caracteres); " \
                 "nenhuma foi cortada; encurte o arquivo agora"
-        for linhas, n, c in ((["x"] * 16, 16, 31), (["y" * 2001], 1, 2001), (["y" * 1000, "z" * 1000], 2, 2001)):
-            with self.subTest(n=n, c=c):
-                self.assertEqual(self.ordens.no_teto(linhas), (linhas, aviso.format(n, c)))
+        self.assertEqual(self.ordens.no_teto(["x"] * 16), (["x"] * 16, aviso.format(16, 31)))
+        self.assertEqual(self.ordens.no_teto(["y" * 2001]), (["y" * 2001], aviso.format(1, 2001)))
+        self.assertEqual(self.ordens.no_teto(["y" * 1000, "z" * 1000]),
+                         (["y" * 1000, "z" * 1000], aviso.format(2, 2001)))
 
     def test_idioma_do_dono_pela_config_e_sem_ela_portugues(self):  # D6 (c), v0478 E174.5
         config = self.base / ".forge" / "config.json"

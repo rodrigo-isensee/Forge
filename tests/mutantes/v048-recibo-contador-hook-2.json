@@ -69,7 +69,7 @@
       "de": "    return linhas, AVISO_DO_TETO.format(",
       "para": "    return linhas[:TETO_LINHAS], AVISO_DO_TETO.format(",
       "testes": [
-        "tests.test_hooks.OrdensEmVigor.test_acima_do_teto_avisa_alto_sem_cortar"
+        "tests.test_hooks.OrdensEmVigor.test_acima_do_teto_corta_e_avisa"
       ]
     },
     {
