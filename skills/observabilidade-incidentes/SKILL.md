@@ -9,7 +9,7 @@ Dono: o `devops-engineer`. Documente no projeto. Sem dado pessoal nem segredo em
 
 ## Logs
 - Uma linha estruturada por evento (campos nomeados): nível, hora, id da requisição e resultado.
-- Registre o que decide a investigação: entrada rejeitada, chamada externa que falhou, mudança de estado. Nunca senha, token, documento ou corpo inteiro de requisição.
+- Registre o que decide a investigação: entrada rejeitada, chamada externa falha, mudança de estado; nunca senha, token, documento ou corpo de requisição.
 
 ## Métricas e alertas
 - Quatro sinais: erro, latência, tráfego e saturação (CPU, memória, disco, fila).
@@ -17,7 +17,7 @@ Dono: o `devops-engineer`. Documente no projeto. Sem dado pessoal nem segredo em
 - Saúde simples (`/saude` ou equivalente), usada pelo ambiente e pelo deploy.
 
 ## Uso do produto
-- `evento=uso` no mesmo log, com os campos permitidos de `docs/devops/uso.md`.
+- `evento=uso` sem id da requisição nem hora (só o dia), com os campos permitidos de `docs/devops/uso.md`.
 
 ## Roteiro de incidente
 1. **Detectar e declarar:** quem viu abre o registro com hora e sintoma.
@@ -26,4 +26,4 @@ Dono: o `devops-engineer`. Documente no projeto. Sem dado pessoal nem segredo em
 4. **Corrigir e confirmar** pelo mesmo sinal que alertou.
 5. **Registrar em até 2 dias** na retrospectiva: linha do tempo, causa, o que faltou para detectar antes e uma ação com dono. Sem culpa de pessoa.
 
-Vazamento ou acesso indevido vai também ao `security-engineer`; ferramenta de monitoramento paga passa pelo `R-CUSTO`.
+Vazamento ou acesso indevido vai também ao `security-engineer`; monitoramento pago passa pelo `R-CUSTO`.
