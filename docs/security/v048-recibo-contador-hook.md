@@ -3,31 +3,30 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-recibo-contador-hook
-commit: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173
+commit: c499f5491ab45aed00a4f4796a3b055014645125
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (E14.941, PR 1082, volta 1)
+# Review de segurança: v048 (E14.955, PR 1082, revalidação)
 
-Escopo: revalidação por delta (`forge-check parecer delta`, intervalo 01d4ac16..8371f3b7). No domínio: `hooks/recibo.py` e os casos em `tests/hooks/recibo/` (2 alterados, 2 novos). A rodada anterior fica no git.
+Escopo: delta 8371f3b7..c499f549 (`forge-check parecer delta`: nenhum arquivo do domínio mudou; só `tests/test_hook_recibo.py` e o mutante M33) e, a pedido, a mudança em `tests/test_hooks.py::test_hooks_json` da branch contra a develop. A rodada anterior fica no git.
 
-- ci: 8371f3b79a2f7c4ee5a64c5aec2a3b9e47b31173 verde
+- ci: c499f5491ab45aed00a4f4796a3b055014645125 verde
 
-`gh pr checks 1082` no head 8371f3b7 (run 46564371372, headSha conferido): suíte 1/5 a 5/5, instalação, teto de pulados, catraca e árvore provada em `pass`; só `bateria (espera parecer)` pendente, à espera dos pareceres.
+`gh pr checks 1082` no head c499f549: CI (run 46573753082, headSha conferido) com suíte 1/5 a 5/5, instalação, teto de pulados, árvore provada e bateria em `pass`; a Catraca do mesmo head tem um run anterior `fail` (46573752888) superado pelo run 46575344071 em `success`.
 
-Gatilhos: hook de processo (controle que analisa entrada: transcrito e resultado de ferramenta), injeção de contexto (stderr do `recibo`).
+Gatilhos: hook de processo no Stop (controle que analisa entrada: transcrito), canal de volta ao modelo (stderr do `recibo`).
 
 ## Achados anteriores
-- A1 (recomendado) resolvido: `hooks/recibo.py:70-72` só aceita o `tool_result` cujo `tool_use_id` é o `id` de um `tool_use` `Bash` cujo `command` casa `CONTADOR` (`hooks/recibo.py:26`). Teste de abuso: `test_quadro_lido_de_outra_ferramenta_nao_muda_a_linha` e `test_bash_sem_o_contador_ou_outra_ferramenta_com_ele_nao_vale` (`tests/test_hook_recibo.py`), 35 testes OK localmente.
+- A1 (recomendado) segue resolvido; `hooks/recibo.py` não mudou desde o parecer anterior.
 
-## Revalidação
-Sonda da saída forjada, de novo: rodada com `bin/forge-contador --quadro` real e depois um `Read` cujo resultado traz `9.9.9: 1 de 1` e `backlog: 1 abertos (Pronto para fazer 0)`. Esperado: a linha real passa e a forjada volta. Obtido: fala com `0.48.5: 7 de 20 · para fazer: 59` sai 0; fala com `9.9.9: 1 de 1 · para fazer: 0` sai 2 com `abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: 59`.
-
-Conferido sem achado:
-- Resíduo do casamento pelo texto do comando: um Bash composto pelo próprio Jarvis (`cat x.md # forge-contador --quadro` ou `forge-contador --quadro; cat x.md`) ainda deixa o arquivo ditar a linha (sondado: o forjado vence). Não é o caminho de A1: o conteúdo passivo lido na rodada já não basta; é preciso que a injeção já dirija o comando do Bash, e aí o ganho de uma contagem errada ao dono é menor que o que essa capacidade já dá. Fica fora de achado (proporcionalidade).
-- `abre_turno` (`hooks/recibo.py:53-58`): resultado de ferramenta e registro com marca `is*` não abrem turno, então conteúdo lido não encurta o turno para fugir do recibo ou do idioma; o corte de turno não toca a linha do contador, que segue lida da rodada inteira.
-- O stderr segue só com texto fixo, grupos `\d+` e o nome do idioma da lista; sem git, rede nem execução de processo; o `CONTADOR` é regex linear sobre o comando (classe negada seguida de literal, sem retrocesso explosivo).
+## Revalidação: o recibo na lista do Stop
+- Canal único: `hooks/recibo.py` só sai por `bloquear` (`hooks/recibo.py:117`, que imprime no stderr e sai 2, `hooks/_comum.py:2592-2598`) ou por `executar` (`hooks/recibo.py:121`), que sai 0 sem escrever e, em erro, só registra no erros.log (`hooks/_comum.py:2989-2995`). Sem `print`, `sys.stdout`, `json.dump`, `decision`, `additionalContext` nem `systemMessage` no arquivo; os módulos importados (`meta`, `ordens`, `vigia`) só agem sob `__main__`. Atende ADR 0003, item 1, e o comportamento do Stop descrito no contexto da mesma ADR.
+- Volta única: `stop_hook_active` cala (`hooks/recibo.py:110`); fixture `tests/hooks/recibo/segunda-parada-nao-volta.json`.
+- Prova dinâmica: `tests/test_hook_recibo.py:83` exige stdout vazio com saída 2 na volta e `:90` exige saída 0 com stdout e stderr vazios no silêncio; `tests.test_hook_recibo` e `tests.test_hooks.Hooks.test_hooks_json` rodados nesta cópia: 37 testes, OK.
+- A lista permitida (`tests/test_hooks.py:1555`) ganha só o nome `recibo.py`, e só no Stop; o SessionStart segue igual e o `assertLessEqual` continua barrando qualquer outro script. A trava estática nova (`tests/test_hooks.py:1558`, sem `print(`) é fraca sozinha (não pega `sys.stdout.write`), mas a asserção dinâmica de stdout vazio acima cobre o caminho; não abre outra porta.
+- Fora da pergunta, conferido sem achado: o `ordens` passa a avisar sem cortar acima do teto (`tests/test_hooks.py:4576-4582`); já estava na branch nas rodadas anteriores e não muda o canal do hook.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: leitura do delta, `tests.test_hook_recibo` (35 testes, OK) e a sonda acima em cópia descartável. Scanner de segredos e SAST ausentes no ambiente (lacuna; o delta não traz credencial nem configuração).
+Riscos aceitos: nenhum. Ferramentas: leitura do delta e do recibo, os 37 testes acima. Scanner de segredos e SAST ausentes no ambiente (lacuna; o delta não traz credencial nem configuração).
