@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_agente_encerra.BaseQueNaoResolve.test_sonda_s2_base_apagada_e_conferida_de_commit_da_develop_segue_ativo"
       ]
+    },
+    {
+      "id": "M35",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (review A1): brief sem a linha da cópia vale a raiz, sem erro",
+      "arquivo": "hooks/agentes.py",
+      "de": "real = Path(os.path.realpath(m.group(1))) if m else None",
+      "para": "real = Path(os.path.realpath(m.group(1))) if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
     }
   ]
 }

@@ -36,8 +36,8 @@
       "id": "M12",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: brief sem conferida não esconde o seguinte do registro",
       "arquivo": "hooks/agentes.py",
-      "de": "            if shas:\n                return shas, branch, base\n",
-      "para": "            if True:\n                return shas, branch, base\n",
+      "de": "            if shas:\n                return shas, branch, base, base_sha.group(1), copia_do_brief(hook, texto)\n",
+      "para": "            if True:\n                return shas, branch, base, base_sha.group(1), copia_do_brief(hook, texto)\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_segundo_brief_do_registro_com_a_conferida_encerra"
       ]
@@ -66,8 +66,8 @@
       "id": "M15",
       "guarda": "AGENTE-ENCERRA-NA-ENTREGA: sem candidata, nem forge-check nem git; a conferida fora da branch não encerra",
       "arquivo": "hooks/agentes.py",
-      "de": "            if achado:\n                shas, branch, base = achado\n",
-      "para": "            if True:\n                shas, branch, base = achado\n",
+      "de": "            if achado:\n                shas, branch, base, base_sha, copia = achado\n",
+      "para": "            if True:\n                shas, branch, base, base_sha, copia = achado\n",
       "testes": [
         "tests.test_agente_encerra.Encerra.test_sem_conferida_o_agente_segue_ativo"
       ]
