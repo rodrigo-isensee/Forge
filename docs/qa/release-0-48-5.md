@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
+commit: c8f1c8a9142cee9106076055c75e647289397a67
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,9 @@ data: 2026-12-01
 ---
 # QA: release-0.48.5
 
-- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
+- ci: c8f1c8a9142cee9106076055c75e647289397a67 verde
+
+Revalidação pelo delta (E2.14) desde 8a78d8d0d45f até c8f1c8a9142c: o merge da develop (#1067, #1085, #1092, #1093, já revisados nos PRs) e os quatro fragmentos anexados à seção 0.48.5 do CHANGELOG. No domínio de QA, só o CHANGELOG.md mudou (4 linhas: anotar pergunta, fixtures libera, R-DECISAO, CI em 10 partes). forge-changelog conferir-release: ok, changelog.d/ sem fragmentos pendentes. Tabela de regras afrouxadas do corpo do PR 1091: 10 itens com afrouxa-regra (#1060, #1063, #1070, #1071, #1072, #1076, #1082, #1086, #1085, #1092), conferida. gh pr checks 1091 no head c8f1c8a9: suíte 1 a 10/10, instalação, catraca e demais checks verdes; só bateria (espera parecer) pendente, que espera os pareceres. Parecer anterior segue valendo.
 
 Marca da 0.48.5 (PR 1091) e leva inteira contra a main (`origin/main..0eca60a5`: 179 arquivos; a main está na 0.48.4). Passada única, sem rerrodar a bateria (R-QA, PARECER-LE-O-CI). Desde o `0b152119` do parecer anterior (`docs/qa/v048-marca-0485.md`) o head só ganhou pareceres em `docs/`.
 
