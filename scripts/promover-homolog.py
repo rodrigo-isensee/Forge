@@ -11,6 +11,8 @@ Passos, em ordem; para no primeiro erro:
      (a mesma regra do CI, scripts/conferir-release.py --so-se-versao-mudou). Na release, `bin/forge-check pr
      release-<versão> --ref <ref> --base main`: parecer de review ou QA da release desatualizado
      ou faltando contra a main para; devops e segurança, que o forge-check pede pela leva inteira, não contam (P-N3).
+     Na release, antes do forge-check pr, a retro dos erros da versão (`~/.forge-contrib/docs/retrospectivas/erros-<versão>.md`)
+     existe e cobre todo erro da janela (regra 1 de docs/arquitetura/erros-pela-ferramenta.md, bin/forge_erros.py).
   4. PR develop -> homolog: abre se não houver (reusa o aberto; base que não seja a homolog para).
   5. checks: uma leitura de `gh pr checks --json`; só contam os do evento pull_request (os do push da develop, no
      mesmo sha, não são a bateria do PR); só pass/skipping passam.
@@ -30,6 +32,7 @@ Para teste, com FORGE_PROMOVER_TESTE=1: FORGE_GH substitui o `gh` e FORGE_PROMOV
 repetidas; sem a variável, FORGE_GH é ignorada, com aviso.
 """
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -45,6 +48,7 @@ CATRACA = "catraca"
 ROTULO = "afrouxa-regra"
 PENDENTES = {"pending", "queued", "in_progress"}
 FORGE_CHECK = Path(__file__).resolve().parent.parent / "bin" / "forge-check"
+FORGE_ERROS = Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py"  # regra 1 dos erros (P1, E14.856)
 FORGE_FECHAR = Path(__file__).resolve().parent.parent / "bin" / "forge-fechar"  # fonte única dos checks obrigatórios
 PENDENTE = 4  # checks pendentes ou ainda sem check: nada a mesclar
 PARECERES_DA_LEVA = ("docs/devops", "docs/security")  # com --base main, os gatilhos leem a leva inteira (P-N3)
@@ -179,6 +183,23 @@ def conferir_contra_main(ref, versao):
     print(f"forge-check pr: pareceres de review e QA de {pedido} valem contra a main")
 
 
+def conferir_retro_de_erros(versao):
+    """Regra 1 dos erros (E14.1058): a release só passa com a retro dos erros da versão completa na pasta de controle
+    (~/.forge-contrib). Falha fechada: sem o módulo, sem a retro ou com erro da janela fora dela, para."""
+    raiz = Path.home() / ".forge-contrib"
+    try:
+        spec = importlib.util.spec_from_file_location("forge_erros", FORGE_ERROS)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        faltas = modulo.falta_na_retro(raiz, versao)
+    except Exception as erro:  # noqa: BLE001 - qualquer falha da leitura é "não promovível"
+        parar(f"retro dos erros da {versao} não conferida ({erro!r}); a promoção não passa")
+    if faltas:
+        parar(f"retro dos erros da {versao} incompleta em {raiz} (o agile-coach a grava antes da promoção):\n  "
+              + "\n  ".join(faltas[:20]) + (f"\n  (+{len(faltas) - 20})" if len(faltas) > 20 else ""))
+    print(f"retro dos erros: {versao} com todo erro da janela classificado")
+
+
 def conferir_ref(sha):
     """PH-1 (PROMOVER-CONFERIR): os passos 2 e 3 do sha contra a homolog local, sem fetch, sem gh e sem conferir_refs."""
     if not SHA40.fullmatch(sha) or git("rev-parse", "--verify", "-q", f"{sha}^{{commit}}", ok_vazio=True).returncode:
@@ -187,6 +208,7 @@ def conferir_ref(sha):
     conferir_pareceres(sha, base)
     versao = conferir_versao(sha, base)
     if versao_de(base) != versao:
+        conferir_retro_de_erros(versao)  # PH-1: o mesmo portão do passo 3
         conferir_contra_main(sha, versao)
     print(f"conferir-ref: {sha} promovível para a homolog")
     return 0
@@ -267,6 +289,7 @@ def conferir_ref_e_versao(args):
     print("[2] pareceres na ref")
     versao = conferir_versao(ref, base)
     if versao != versao_de(base):
+        conferir_retro_de_erros(versao)  # passo 3: a retro dos erros antes da release
         conferir_contra_main(ref, versao)
     else:
         print("forge-check pr: sem versão nova, sem pedido de release; não roda contra a main")
