@@ -3,14 +3,14 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
+commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-01
 ---
 # Review de devops: release-0.48.5 (marca, PR 1091, e leva contra a main)
 
-- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
+- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
 
 ## Achados
 - A1 (recomendado) scripts/preparar-estacao.sh:1 · actionlint e zizmor ausentes na estação deste review (só shellcheck presente): o ci.yml alterado não passou por eles aqui. Conferir que o CI ou a estação os rodam.
@@ -27,3 +27,6 @@ Aprovado, sem bloqueante. Clone próprio, head remoto 0eca60a5 (igual ao local);
 
 ## Custo e rollback
 Repositório público: minutos de Actions sem custo, sem serviço pago novo (`R-CUSTO`). Volta: reverter o commit da marca e a mudança do `ci.yml` (sem migração; o artefato expira em 7 dias).
+
+## Revalidação pelo delta (E2.11)
+Intervalo `0b1521197f3a..8a78d8d0d45f` (merge da develop com #1087, #1088, #1089 e #1090, mais os fragmentos anexados à seção 0.48.5 do `CHANGELOG.md`). `forge-check parecer delta`: nenhum arquivo do domínio de devops mudou (só `CHANGELOG.md`, fora do domínio); `git diff --stat` em `.github/` vazio, sem Dockerfile, compose, IaC nem ambiente. Nenhuma regra afrouxada nova na leva. CI do head 8a78d8d0 (run 46594907465, `success`): todos os checks verdes, fora os que esperam parecer e rótulo. O parecer segue valendo.
