@@ -178,6 +178,15 @@ class VoltaRetomadaEAceiteEmParalelo(unittest.TestCase):
         self.assertIn("nas classes N e C, também os testes de aceite, do pedido, num commit seu", passo2)
 
 
+class ArquivosDaTarefaPorBusca(unittest.TestCase):
+    """v048 E14.848 (ordem do dono 30/11, certo da primeira vez): a lista de arquivos da tarefa sai de busca no código."""
+
+    def test_o_corte_do_item_lista_os_arquivos_por_busca(self):
+        tamanho = next(l for l in ler("agents/tech-lead.md").splitlines() if "**Tamanho por item" in l)
+        self.assertIn("corte antes de começar. A lista de arquivos da tarefa sai de busca no código (grep e glob), não de memória.",
+                      tamanho)
+
+
 class Diretrizes18e19(unittest.TestCase):
     """0.46 (diretrizes 18 e 19 do dono, 2026-11-12): uma instância do papel por item à espera, e o Jarvis anda sozinho, esperando
     em segundo plano com prazo no próprio comando, sem pedir para ser chamado; medida de cada uma no texto."""
