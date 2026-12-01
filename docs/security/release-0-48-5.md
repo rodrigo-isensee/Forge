@@ -3,31 +3,29 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
+commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: release-0.48.5, marca da 0.48.5 e leva contra a main (E2.4)
+# Review de segurança: release-0.48.5, revalidação pelo delta (E2.12)
 
-PR 1091, base develop 89723c6b, head revisado 0eca60a5. A leva é origin/main (3eaf3545, 0.48.4)..0eca60a5: 21 PRs mesclados (#1060 a #1086), 178 arquivos. Os commits depois de 0b152119 (código da marca) só acrescentam pareceres, e os depois do head (2dbcb0dc, 4f32d26c, 2190e92f) só os pareceres de devops, QA e review desta etapa.
+Volta por delta do parecer aprovado em 0b152119 (a 1.ª rodada, E2.4, está no git). Delta lido: 0b1521197f3a..8a78d8d0, que é o merge da develop b63e160b com #1087, #1088, #1089 e #1090 (cada um com parecer próprio aprovado em `docs/security/`) e o commit 8a78d8d0, que anexa à seção 0.48.5 do `CHANGELOG.md` os quatro fragmentos deles.
 
-- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
+- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
 
 ## Gatilhos
-Gatilhos: na marca, nenhum (versão, CHANGELOG e fragmentos apagados); na leva, workflow de CI, hooks de controle, catraca, forge-check e regras afrouxadas com rótulo do dono, cada um com o parecer do próprio PR.
+Gatilhos: no delta, nenhum (texto de agentes e skills, invariantes acrescentados, fixtures e testes novos, CHANGELOG); na leva contra a main, os mesmos da 1.ª rodada.
 
 ## O que foi conferido
-- Marca (89723c6b..0eca60a5): só os dois manifestos (versão 0.48.4 para 0.48.5), o `CHANGELOG.md`, os 21 fragmentos apagados e pareceres; o merge dc7fb702 sem resolução manual. Detalhe no parecer da marca, `docs/security/v048-marca-0485.md` (aprovado, commit 0b152119, mesma árvore de código do head).
-- CI do head: runs 46585578169 (CI), 46587559465 (Catraca) e 46587559466 (Espera), todos `pull_request`, headSha 0eca60a5, `success`; suítes 1/5 a 5/5, teto de pulados, baterias, instalação, catraca e conferência verdes.
-- Pareceres de segurança da leva: os 21 PRs têm parecer próprio em `docs/security/`, todos `parecer: aprovado`. Para cada um, o merge simulado do `commit:` do parecer sobre a base real do merge (`git merge-tree --write-tree`) dá, nos arquivos de código do PR, a mesma árvore do merge na develop (diff vazio nos 21). Os 67 pareceres diretos das quatro pastas na leva têm frontmatter e estão aprovados.
-- Workflow (`.github/workflows/ci.yml`, #1072): o passo novo grava a árvore do merge de teste (`git rev-parse`, saída hexadecimal do próprio run) e o passo do selo usa a saída por `env:`, sem interpolação no `run:`; só corre em `pull_request` com base develop; sem permissão, ação nem segredo novos. O reaproveitamento da suíte falha fechado sem selo, como revisado no parecer do #1072.
-- Catraca da main contra a leva (`tests/catraca.py --modo regras --base origin/main --head 0eca60a5`, eventos simulados por `--eventos`, `--ultimo-push` e `--execucoes`, sem API): sem rótulo, rc 1 com 6 violações; com o rótulo `afrouxa-regra` do dono aplicado depois do último envio, rc 0 e as 6 liberadas. Nenhuma é de custo nem da classe que o rótulo não libera. As 6 e a origem: teste apagado `tests/test_conferencia_base_dono.py::VoltaComABaseDoDono.test_base_do_dono_no_base_sha_passa_como_no_entrega` (#1086); `.github/workflows/ci.yml` e `scripts/arvore-testada.py` (#1072); `bin/forge-check` (#1063, #1076, #1086); `hooks/conformidade.py` (#1071); `tests/catraca.py` (#1060). Os 5 avisos de valor esperado trocado (test_doutor, test_hooks, test_volta_por_delta) não barram e vêm de PRs com parecer.
-- Rótulo `afrouxa-regra` (eventos da API): aplicado pelo dono de `tests/config.json`, por conta de gente e não por app, em #1060, #1063, #1070, #1071, #1072, #1076, #1082 (o último evento é `labeled`) e #1086, os oito da tabela do corpo do #1091. Todo arquivo protegido mudado na leva vem de PR dessa lista. #1074 e #1084 só acrescentam trechos de invariante.
-- Segredos: varredura por padrão nas linhas acrescentadas da leva (token de forja, chave de nuvem, chave privada, token de chat, chave `sk-`): só duas ocorrências da chave-exemplo pública da documentação do provedor de nuvem, em fixture de teste do hook `aviso_segredo` marcada como exemplo. Não é credencial.
+- `forge-check parecer delta docs/security/release-0-48-5.md`: "delta: nenhum arquivo do domínio mudou", "revalida: não". Mesmo assim, li o diff inteiro, que soma 30 arquivos: `agents/qa-engineer.md`, `agents/tech-lead.md`, `skills/briefs-e-conferencia/SKILL.md`, `skills/fluxo-do-pedido/SKILL.md`, `tests/config.json`, duas fixtures novas de bloqueio do papel `security-engineer`, o mutante M5 de `tests/mutantes/checagem-do-brief.json` (o `de` acompanha a redação nova, e o mutante ainda apaga a instrução), `tests/test_forge_mutante.py:870` (localiza o passo 5 pelo número), uma classe nova em `tests/test_jarvis_nucleo.py`, pareceres e o CHANGELOG. Nada em `hooks/`, `bin/`, `scripts/`, `.githooks/` nem `.github/`.
+- Regras afrouxadas: nenhum dos quatro PRs tem rótulo (`gh pr view`, sem `afrouxa-regra`). Em `tests/config.json`, comparei todas as chaves e valores, já achatados: contra 0b152119, nenhum sumiu e entram 8; contra origin/main, nenhum sumiu e entram 12. As 4 linhas com `-` no diff são só a vírgula que passa para a linha nova. O lugar da regra: `docs/regras/R-CONFORMIDADE.md` e ADR 0008 (`docs/adr/0008-governanca-de-contribuicoes.md`).
+- Catraca por PR (`tests/catraca.py --modo regras`, base = 1.º pai do merge, sem rótulo, eventos simulados): rc 0 e nenhuma saída em 24df676c (#1087), b9151f7e (#1088), 139e8663 (#1089) e e5a9d87f (#1090).
+- Catraca da main (`--base origin/main --head 8a78d8d0`, eventos por `--eventos`, `--ultimo-push` e `--execucoes`, sem API): sem o rótulo, rc 1, com as mesmas 6 violações da 1.ª rodada e nenhuma nova. São elas: o teste apagado `tests/test_conferencia_base_dono.py::VoltaComABaseDoDono.test_base_do_dono_no_base_sha_passa_como_no_entrega`, mais `.github/workflows/ci.yml`, `bin/forge-check`, `hooks/conformidade.py`, `scripts/arvore-testada.py` e `tests/catraca.py`. Com o rótulo `afrouxa-regra` do dono de `tests/config.json` aplicado depois do último envio, rc 0 e as 6 liberadas. Os 5 avisos de valor esperado trocado são os mesmos e não barram.
+- CI do Revisar-sha: o run CI 46594907465 (`pull_request`, headSha 8a78d8d0) deu `success` em todos os jobs: suíte 1/5 a 5/5, baterias, instalação, teto de pulados e espera parecer. O run Catraca 46596562148 também deu `success`. Os commits depois de 8a78d8d0 (5a101788, f20aa430, 756c1616) só mudam pareceres de devops, QA e review.
 
 ## Detalhe dos achados
-Sem achado novo nesta leva. As três recomendações abertas na 0.48.4 seguem no head, fora do delta (G1.2) e não exploráveis aqui, porque os arquivos citados não mudam na leva: `tests/catraca.py:48` sem `hooks/_gh_api.py` em `PROTEGIDOS`; `scripts/promover-homolog.py:127`, parecer reprovado com linha em branco antes do `---`; `templates/projeto/docs/engineering/identidade-agentes.md:5`, texto do token. Ficam como cartão do tech-lead e não seguram a promoção.
+Sem achado novo. As três recomendações da 0.48.4 continuam no estado em que estavam: abertas, fora do delta (G1.2) e não exploráveis aqui, porque os arquivos delas não mudam. São `tests/catraca.py:48`, `scripts/promover-homolog.py:127` e `templates/projeto/docs/engineering/identidade-agentes.md:5`, e seguem como cartão do tech-lead.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. O PR da main precisa do rótulo `afrouxa-regra` do dono, aplicado depois do último envio, para a catraca liberar as 6 violações acima (`R-CONFORMIDADE`; ADR 0008). Ferramentas: git, `gh` (checks, runs, eventos de rótulo), `tests/catraca.py`, varredura por padrão. Não estão no PATH: o varredor de segredos dedicado, o auditor de dependências, o SAST, os dois analisadores de workflow e o varredor de imagens (lacuna registrada).
+Nenhum risco aceito. O PR da main continua precisando do rótulo `afrouxa-regra` do dono, aplicado depois do último envio (`docs/regras/R-CONFORMIDADE.md`; ADR 0008). Ferramentas usadas: git, `gh`, `tests/catraca.py`, `forge-check parecer delta` e uma comparação do `tests/config.json` em Python. Seguem fora do PATH, como lacuna já registrada: o varredor de segredos dedicado, o auditor de dependências, o SAST, os analisadores de workflow e o varredor de imagens.
