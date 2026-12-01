@@ -644,15 +644,16 @@ def caminhos_dos_briefs(registro):
     return [b["caminho"] for b in briefs_validos(registro)]
 
 
-def interrompido(registro, agora):
-    """BP3-S3: o que fica do registro de sessão morta: tipo, descrição, branches, escrita, briefs, sessão, `desde` e `caiu_em`; o
-    PID não (a sessão morreu). Só campos de forma conhecida: o resto do registro não passa."""
+def interrompido(registro, agora, motivo="sessao"):
+    """BP3-S3: o que fica do registro que caiu: tipo, descrição, branches, escrita, briefs, sessão, `desde`, `caiu_em` e o `motivo`
+    (`sessao`: sessão morta; `tempo`: passou do prazo, M2-REFILA-POR-TEMPO); o PID não. Só campos de forma conhecida: o resto do
+    registro não passa."""
     aid = registro.get("id")
     sessao = registro.get("sessao")
     return {"id": aid if isinstance(aid, str) and ID_DE_AGENTE.fullmatch(aid) else None, "tipo": str(registro.get("tipo") or ""),
             "descricao": str(registro.get("descricao") or ""), "branches": sorted(set(textos(registro.get("branches")))),
             "escrita": sorted(set(textos(escritas_do_registro(registro)))), "briefs": [{"caminho": b["caminho"], "sha256": b["sha256"]} for b in briefs_validos(registro)],
-            "sessao": sessao if isinstance(sessao, str) else None, "desde": registro["desde"], "caiu_em": agora}
+            "sessao": sessao if isinstance(sessao, str) else None, "desde": registro["desde"], "caiu_em": agora, "motivo": motivo}
 
 
 def caidos_da_sessao(agentes, agora, expira_s):
@@ -664,6 +665,24 @@ def caidos_da_sessao(agentes, agora, expira_s):
             if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a) and caminhos_dos_briefs(a):
                 saida.append(interrompido(a, agora))
         except Exception:  # noqa: BLE001 - sem prova, nada vira interrompido; o registro segue o caminho de sempre
+            pass
+    return saida
+
+
+def caidos_por_tempo(agentes, agora, expira_s, parado):
+    """M2-REFILA-POR-TEMPO: os agentes iniciados (id de agente) com `briefs` cujo registro passou do prazo nesta gravação, prontos
+    para `interrompidos` com o motivo `tempo` (o `vigentes` os tira sem rastro). `parado` (o `Liberacao.status`) deixa fora o
+    agente com notificação terminal, que acabou e não caiu. Cada registro à parte: o erro num deles o deixa fora."""
+    saida = []
+    for a in agentes:
+        try:
+            if not (isinstance(a, dict) and isinstance(a.get("id"), str) and ID_DE_AGENTE.fullmatch(a["id"])):
+                continue
+            if not caiu_em_finito(a.get("desde")) or dentro_do_prazo(a, agora, expira_s):
+                continue
+            if caminhos_dos_briefs(a) and not parado(a):
+                saida.append(interrompido(a, agora, "tempo"))
+        except Exception:  # noqa: BLE001 - sem prova, nada vira interrompido; o registro sai como sempre
             pass
     return saida
 
@@ -1588,7 +1607,9 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
         lapides = (lapides_vigentes(estado, agora, hook.expira_s()) + [lapide(r, agora) for r, _ in liberacao.soltos])[-LAPIDES_MAX:]
         autores = autores_vigentes(estado, agora, hook.expira_s())  # H2
         interrompidos, vencidos = interrompidos_vigentes(estado, agora, hook.expira_s())  # BP3-S3
-        interrompidos = (interrompidos + caidos_da_sessao(estado.get("agentes", []), agora, hook.expira_s()))[-INTERROMPIDOS_MAX:]
+        caidos = caidos_da_sessao(estado.get("agentes", []), agora, hook.expira_s())
+        caidos += caidos_por_tempo(estado.get("agentes", []), agora, hook.expira_s(), liberacao.status)  # M2-REFILA-POR-TEMPO
+        interrompidos = (interrompidos + caidos)[-INTERROMPIDOS_MAX:]
         pendente = None
         if liberacao.soltos:  # C5: a liberação se grava antes de qualquer recusa abaixo
             gravar_json(arquivo, {"agentes": agentes, "lapides": lapides, "autores": autores, "interrompidos": interrompidos})
@@ -1613,6 +1634,7 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             aid = hook.campo("agent_id")
             uso = uso_do_agente(hook, aid) if aid else None  # RESERVA-NAO-CAI-NO-FIM: cai a reserva que este agente gravou
             parados = [a for a in agentes if aid and e_do_agente(a, aid, uso)]
+            interrompidos = fechar_por_retomada(interrompidos, aid)  # M2-REFILA-POR-TEMPO: o fim do agente que caiu por tempo o fecha
             autores = guardar_autores(autores, parados, agora, sessao_do_evento(hook))
             agentes = [a for a in agentes if not any(a is p for p in parados)]
         gravar_json(arquivo, {"agentes": agentes, "lapides": lapides, "autores": autores, "interrompidos": interrompidos})
