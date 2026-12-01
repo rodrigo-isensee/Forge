@@ -274,7 +274,8 @@
       "ao autor da branch, retomado por `SendMessage` até o merge \\(H2; comando e detalhe em `autor-ate-o-merge\\.md` nesta skill\\)",
       "forge-check brief selar --arquivo <brief> --pedido <p>",
       "forge-check brief gerar",
-      "Nunca escreva essa linha à mão"
+      "Nunca escreva essa linha à mão",
+      "antes, a `security-engineer` escreve no brief os ataques que vai testar, até 3 linhas"
     ],
     "skills/trabalho-em-paralelo/SKILL.md": [
       "bin/forge-check sobreposicao",
