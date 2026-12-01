@@ -16,8 +16,8 @@
       "id": "CSA24",
       "guarda": "a descrição da fixture fica fora do par pelo conteúdo",
       "arquivo": "tests/catraca.py",
-      "de": "for k, v in d.items() if k != \"descricao\"}",
-      "para": "for k, v in d.items()}",
+      "de": "k != \"descricao\"",
+      "para": "True",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_c6_fixture_de_bloqueio_renomeada_com_o_mesmo_conteudo_mantem_a_dispensa"
       ]
@@ -26,8 +26,8 @@
       "id": "CSA25",
       "guarda": "só o arquivo do dia a dia com corpus passa pela conferência das fixtures",
       "arquivo": "tests/catraca.py",
-      "de": "for p in dia if p in FIXTURES_DO_DIA)",
-      "para": "for p in dia)",
+      "de": "if p in FIXTURES_DO_DIA)",
+      "para": "if True)",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_forge_tamanho_sem_corpus_dispensa_so_com_o_parecer"
       ]
