@@ -3,14 +3,14 @@ tipo: revisao-devops
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31
+commit: c8f1c8a9142cee9106076055c75e647289397a67
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-01
 ---
 # Review de devops: release-0.48.5 (marca, PR 1091, e leva contra a main)
 
-- ci: 8a78d8d0d45f690b95bffa6de72e0b8d7f65eb31 verde
+- ci: c8f1c8a9142cee9106076055c75e647289397a67 verde
 
 ## Achados
 - A1 (recomendado) scripts/preparar-estacao.sh:1 · actionlint e zizmor ausentes na estação deste review (só shellcheck presente): o ci.yml alterado não passou por eles aqui. Conferir que o CI ou a estação os rodam.
@@ -30,3 +30,6 @@ Repositório público: minutos de Actions sem custo, sem serviço pago novo (`R-
 
 ## Revalidação pelo delta (E2.11)
 Intervalo `0b1521197f3a..8a78d8d0d45f` (merge da develop com #1087, #1088, #1089 e #1090, mais os fragmentos anexados à seção 0.48.5 do `CHANGELOG.md`). `forge-check parecer delta`: nenhum arquivo do domínio de devops mudou (só `CHANGELOG.md`, fora do domínio); `git diff --stat` em `.github/` vazio, sem Dockerfile, compose, IaC nem ambiente. Nenhuma regra afrouxada nova na leva. CI do head 8a78d8d0 (run 46594907465, `success`): todos os checks verdes, fora os que esperam parecer e rótulo. O parecer segue valendo.
+
+## Revalidação pelo delta (E2.15)
+Intervalo `8a78d8d0d45f..c8f1c8a9142c` (merge da develop com #1067, #1085, #1092 e #1093, mais os fragmentos anexados à seção 0.48.5 do `CHANGELOG.md`). `forge-check parecer delta`: nenhum arquivo do domínio mudou fora do que veio da base; só `CHANGELOG.md`, fora do domínio. O `.github/workflows/ci.yml` mudou pelo #1085 (suíte de 5 para 10 partes), que veio da develop e tem parecer de devops próprio; não foi relido. A tabela de regras afrouxadas do corpo do PR 1091 tem os 10 rótulos (#1060, #1063, #1070, #1071, #1072, #1076, #1082, #1086, #1085, #1092). CI do head c8f1c8a9 (run 46609614508, `success`): todos os checks verdes, fora `bateria (espera parecer)`, que espera o parecer. O parecer segue valendo.
