@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "E14.1057 conserto: só a linha acrescentada conta",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        elif linha.startswith(\"+\"):",
+      "para": "        elif True:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_tirada_nao_conta"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "E14.1057 conserto: marca de cartão que não existe recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if cartao not in existem:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_de_cartao_que_nao_existe_recusa_mesmo_em_linha_que_parece_cabecalho"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "E14.1057 conserto: marca sem a linha do QA recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        elif (cartao, arq, mb) not in qa:",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    }
+  ]
+}

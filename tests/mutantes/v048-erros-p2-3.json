@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "E14.1057 armadilhas: o consertado na origin/develop some",
+      "arquivo": "bin/forge_erros.py",
+      "de": "for i, c in abertos if i not in consertados][:teto]",
+      "para": "for i, c in abertos][:teto]",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E14.1057 armadilhas: teto de 5",
+      "arquivo": "bin/forge_erros.py",
+      "de": "LIMIAR_DO_CARTAO, TETO_DAS_ARMADILHAS = 2, 5",
+      "para": "LIMIAR_DO_CARTAO, TETO_DAS_ARMADILHAS = 2, 6",
+      "testes": [
+        "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E14.1057 conserto: merge-base que falha recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (mb := _git(raiz, \"merge-base\", \"--end-of-options\", base, ref)).returncode:",
+      "para": "        if (mb := _git(raiz, \"merge-base\", \"--end-of-options\", base, ref)) is None:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_git_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E14.1057 conserto: diff que falha recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (diff := _git(raiz, \"diff\", *opcoes, mb, ref, \"--\")).returncode:",
+      "para": "        if (diff := _git(raiz, \"diff\", *opcoes, mb, ref, \"--\")) is None:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_git_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E14.1057 conserto: git que não roda recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    except (OSError, subprocess.SubprocessError) as e:",
+      "para": "    except ZeroDivisionError as e:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_git_que_falha_recusa"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E14.1057 conserto: o cabeçalho do arquivo abre no diff --git",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if linha.startswith(\"diff --git \"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E14.1057 conserto: linha acrescentada que começa com ++ não é cabeçalho",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        elif cabecalho and linha.startswith(\"+++ \"):",
+      "para": "        elif linha.startswith(\"+++ \"):",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_de_cartao_que_nao_existe_recusa_mesmo_em_linha_que_parece_cabecalho"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "E14.1057 conserto: o trecho fecha o cabeçalho",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        elif linha.startswith(\"@@\"):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+      ]
+    }
+  ]
+}
