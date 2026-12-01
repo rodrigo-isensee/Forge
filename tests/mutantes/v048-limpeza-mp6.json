@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "preso_na_copia: clone com mudanca ou arquivo novo fica",
       "arquivo": "bin/forge-fechar",
-      "de": "    || [ -n \"$(\"${g[@]}\" status --porcelain 2>/dev/null || echo erro)\" ] || [ -n \"$fora\" ]",
+      "de": "    || [ -n \"$(\"${g[@]}\" status --porcelain --ignore-submodules=all 2>/dev/null || echo erro)\" ] || [ -n \"$fora\" ]",
       "para": "    || [ -n \"\" ] || [ -n \"$fora\" ]",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_sujo_fica",
@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "preso_na_copia: clone com commit fora da origem fica",
       "arquivo": "bin/forge-fechar",
-      "de": "echo erro)\" ] || [ -n \"$fora\" ]\n}",
-      "para": "echo erro)\" ] || [ -n \"\" ]\n}",
+      "de": "echo erro)\" ] || [ -n \"$fora\" ] \\\n    || [ -e",
+      "para": "echo erro)\" ] || [ -n \"\" ] \\\n    || [ -e",
       "testes": [
         "tests.test_forge_fechar.LimparAntigos.test_clone_antigo_com_commit_nao_enviado_fica",
         "tests.test_forge_fechar.LimparClones.test_commit_nao_enviado_em_outra_branch_fica"
