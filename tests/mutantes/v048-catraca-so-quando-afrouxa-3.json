@@ -1,0 +1,67 @@
+{
+  "pedido": "v048-catraca-so-quando-afrouxa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CSA17",
+      "guarda": "o conferir da base aprova o status (commit, branch, conta, veredito)",
+      "arquivo": "tests/catraca.py",
+      "de": "            and fp.conferir(raiz, repo, pr, f.get(\"pedido\"), \"revisao-seguranca\", status, contas, registro)[0] == \"aprovado\")",
+      "para": "            and True)",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a3_parecer_de_commit_anterior_nao_vale",
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a5_reprovado_ou_riscos_aceitos_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA18",
+      "guarda": "só o status da conta aceita conta",
+      "arquivo": "tests/catraca.py",
+      "de": "if s.get(\"context\") == contexto and fp.login(s.get(\"creator\")) in contas][0]",
+      "para": "if s.get(\"context\") == contexto][0]",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a2_status_de_outra_conta_ou_comentario_editado_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA19",
+      "guarda": "branch do PR vazia pede o rótulo",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not ramo:\n        return viol",
+      "para": "    if False:\n        return viol",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a6_ramo_vazio_ou_outro_e_api_que_falha_ou_estoura_pedem_o_rotulo"
+      ]
+    },
+    {
+      "id": "CSA20",
+      "guarda": "o sha do PR é o head avaliado ou o segundo pai dele",
+      "arquivo": "tests/catraca.py",
+      "de": "        ok = (sha in heads and dia_a_dia_sem_afrouxar(",
+      "para": "        ok = (True and dia_a_dia_sem_afrouxar(",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a6_head_do_pr_que_nao_e_o_conferido_nem_o_segundo_pai_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA21",
+      "guarda": "sem a conferência inteira, as violações seguem como vieram",
+      "arquivo": "tests/catraca.py",
+      "de": "    if not ok:\n        return viol",
+      "para": "    if False:\n        return viol",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a1_parecer_so_no_arquivo_do_head_nao_vale"
+      ]
+    },
+    {
+      "id": "CSA22",
+      "guarda": "a linha de comando aplica a dispensa quando o dia a dia está entre as violações",
+      "arquivo": "tests/catraca.py",
+      "de": "        if any(msg_protegido(p) in viol for p in DIA_A_DIA):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_pela_linha_de_comando_sai_verde"
+      ]
+    }
+  ]
+}
