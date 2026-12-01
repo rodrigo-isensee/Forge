@@ -1597,8 +1597,8 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             hook.registrar_erro(erro)
     if pendente:  # H2: depois de gravar a reserva; o aviso só informa
         vencido, escrita = pendente
-        avisar([aviso_de_brief_vencido(vencido), aviso_de_autor(autores_retomaveis(autores, agentes, lapides, escrita,
-                                                                               hook.campo("session_id")))])
+        retomaveis = autores_retomaveis(autores, agentes, lapides, escrita, hook.campo("session_id"))
+        avisar([aviso_de_brief_vencido(vencido), aviso_de_autor(retomaveis)])
 
 
 # VIGIA-AGENTES-PESADO (decisão do dono, 24/11): o vigia de prazo do `_comum` recusa o disparo e a retomada que não decidem

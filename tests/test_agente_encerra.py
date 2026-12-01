@@ -18,10 +18,10 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import sem_git_herdado  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
-from test_hooks import HOOKS  # noqa: E402
 
-if str(HOOKS) not in sys.path:
-    sys.path.insert(0, str(HOOKS))
+HOOKS = str(Path(__file__).resolve().parent.parent / "hooks")
+if HOOKS not in sys.path:
+    sys.path.insert(0, HOOKS)
 import agentes  # noqa: E402
 
 A, B = "a0123456789abcdef", "afedcba9876543210"
