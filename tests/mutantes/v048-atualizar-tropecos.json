@@ -1,0 +1,66 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AT-M1",
+      "guarda": "sem o atalho em ~/.local/bin, o comando para o terminal é o caminho completo e diz como instalar o atalho",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if os.access(Path.home() / \".local\" / \"bin\" / \"forge\", os.X_OK):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_atualizar_tropecos.ForaDoPath.test_com_o_atalho_a_recusa_da_o_comando_curto"
+      ]
+    },
+    {
+      "id": "AT-M2",
+      "guarda": "a lista de mudanças não salvas mostra 20 arquivos e conta o resto",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if len(arquivos) > 20 else \"\")",
+      "para": "if len(arquivos) > 25 else \"\")",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_mais_de_vinte_mostra_vinte_e_conta_o_resto"
+      ]
+    },
+    {
+      "id": "AT-M3",
+      "guarda": "com mudanças não salvas, para antes de qualquer coisa e lista os arquivos",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if nao_salvas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_lista_os_arquivos_e_diz_o_que_fazer"
+      ]
+    },
+    {
+      "id": "AT-M4",
+      "guarda": "configuração do projeto sem a marketplace do Forge (ou ilegível) não para a atualização",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        except (OSError, ValueError, KeyError, TypeError):\n            continue\n        ref = ",
+      "para": "        except (OSError, ValueError, KeyError, TypeError):\n            raise\n        ref = ",
+      "testes": [
+        "tests.test_atualizar_tropecos.MarketplacePresa.test_sem_ref_ou_na_versao_nova_segue"
+      ]
+    },
+    {
+      "id": "AT-M5",
+      "guarda": "só a ref que é versão (vX.Y.Z) diferente da nova conta como presa",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        if fv.versao_de(ref) and fv.versao_de(ref) != fv.versao_de(nova):",
+      "para": "        if fv.versao_de(ref) != fv.versao_de(nova):",
+      "testes": [
+        "tests.test_atualizar_tropecos.MarketplacePresa.test_sem_ref_ou_na_versao_nova_segue"
+      ]
+    },
+    {
+      "id": "AT-M6",
+      "guarda": "marketplace presa numa versão no projeto para antes de mexer no plugin",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if presos:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_atualizar_tropecos.MarketplacePresa.test_presa_no_settings_do_projeto_para_antes_de_mexer"
+      ]
+    }
+  ]
+}

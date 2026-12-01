@@ -66,7 +66,7 @@ class Mapa(unittest.TestCase):
                                  "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8"],  # v046 E22.1
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
-            "bin/forge": ["test_atualizar", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
+            "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532
             "bin/forge-upgrade": ["test_atualizar", "test_doutor", "test_forge", "test_sempre_atual"],  # v0474: review A1
         }
         # v0478 (review A2): todo arquivo do primeiro nível de bin/, hooks/ e scripts/ leva também o teste do índice

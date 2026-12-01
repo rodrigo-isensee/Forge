@@ -1,0 +1,2 @@
+### Corrigido
+- **forge atualizar sem tropeços:** dentro do Claude, a recusa dá o comando exato para o terminal (o caminho completo e como instalar o atalho quando o `forge` não está no PATH); com mudanças não salvas, lista os arquivos e diz as três saídas (salvar, pôr de lado com `git stash`, descartar); e para antes de mexer quando as configurações do projeto prendem a marketplace do Forge numa versão, dizendo o arquivo e a chave a apagar.
