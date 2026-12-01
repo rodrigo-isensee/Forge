@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
-from test_volta_por_delta import selar  # noqa: E402
+from test_volta_por_delta import conferida, selar  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = RAIZ.joinpath("bin", "forge-check")
@@ -190,6 +190,7 @@ class Volta(Repo):
     def test_ref_por_sha_mantem_a_branch_e_o_base_sha_do_anterior(self):
         base = self.anterior()
         self.pareceres(self.c1, p="reprovado", corpo="## Achados\n- A1 (bloqueante) src/app.py:1 · o valor está errado\n")
+        conferida(self.repo / "docs" / "pedidos" / "exemplo.md", git("rev-parse", "HEAD", cwd=self.repo))  # E14.875: a volta parte de uma conferida da branch (o pedido mora no repo: a do head)
         head = git("rev-parse", "HEAD", cwd=self.repo)
         rc, saida, erro = self.rodar("brief", "gerar", "--pedido", "exemplo", "--destino", "forge:dev-exemplo",
                                      "--volta", "docs/briefs/exemplo-dev-exemplo-1.md", "--ref", head)
