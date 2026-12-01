@@ -47,7 +47,7 @@
       "id": "M5",
       "guarda": "E14.1057 limiar do cartão: a 1ª anotação não abre",
       "arquivo": "bin/forge_erros.py",
-      "de": "    if len(desde) < LIMIAR_DO_CARTAO:",
+      "de": "    if len(desde) < LIMIAR_DO_REPETIDO:",
       "para": "    if len(desde) < 1:",
       "testes": [
         "tests.test_forge_erros.CartaoNoTopo.test_uma_anotacao_nao_cria_cartao"

@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "E14.1057 armadilhas: teto de 5",
       "arquivo": "bin/forge_erros.py",
-      "de": "LIMIAR_DO_CARTAO, TETO_DAS_ARMADILHAS = 2, 5",
-      "para": "LIMIAR_DO_CARTAO, TETO_DAS_ARMADILHAS = 2, 6",
+      "de": "(\"pronto\", \"fechado sem entrega\"), 5  # regra 3",
+      "para": "(\"pronto\", \"fechado sem entrega\"), 6  # regra 3",
       "testes": [
         "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
       ]
@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "E14.1057 conserto: diff que falha recusa",
       "arquivo": "bin/forge_erros.py",
-      "de": "        if (diff := _git(raiz, \"diff\", *opcoes, mb, ref, \"--\")).returncode:",
-      "para": "        if (diff := _git(raiz, \"diff\", *opcoes, mb, ref, \"--\")) is None:",
+      "de": "        if (diff := _git(raiz, \"diff\", *opcoes, \"--end-of-options\", mb, ref, \"--\")).returncode:",
+      "para": "        if (diff := _git(raiz, \"diff\", *opcoes, \"--end-of-options\", mb, ref, \"--\")) is None:",
       "testes": [
         "tests.test_forge_erros.ConsertoSemVermelho.test_git_que_falha_recusa"
       ]

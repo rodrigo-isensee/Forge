@@ -351,6 +351,15 @@ class CartaoNoTopo(ComQuadro):
                     linha_de_erro("2026-11-05 10:00"))
         self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), ("ERRO-ESTADO-3", None))
 
+    def test_id_em_minusculas_ou_com_ligadura_conta_como_usado(self):
+        """Sonda S1 do review (f80b8b5): o `linha_movida` casa o ID pelo `chave_do_cartao` (casefold); a numeração também, senão o
+        cartão novo reaproveita a linha fechada e o `next` da linha do topo sobe StopIteration."""
+        self.quadro(fechado=(cartao("erro-estado-1"), cartao("ERRO-E\ufb06ADO-2")))
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), ("ERRO-ESTADO-3", None))
+        self.assertEqual(self.linhas_da_secao("Fechado sem entrega"), ["erro-estado-1", "ERRO-E\ufb06ADO-2"])
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-3", "OUTRO-1"])
+
     def test_outra_sem_classe_e_fora_do_catalogo_nao_contam(self):
         self.quadro()
         self.pedido("p1", linha_de_erro("2026-11-01 10:00", classe="outra"), linha_de_erro("2026-11-02 10:00", classe="outra"),
@@ -401,6 +410,16 @@ class CartaoNoTopo(ComQuadro):
         with mock.patch.object(fe.os, "replace", side_effect=OSError("sem espaço")):  # sem errno nem nome: o aviso dá os padrões
             self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "KANBAN.md: sem espaço; quadro intacto"))
         self.assertEqual(((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), list(self.raiz.glob(".KANBAN.*"))), (antes, []))
+        self.assertEqual(self.historico(), "")  # review A3: o histórico só depois da troca; o próximo ao_anotar não pula número
+
+    def test_historico_que_falha_depois_da_troca_avisa_o_cartao_no_quadro(self):
+        self.quadro()
+        (self.raiz / "docs" / "kanban" / "historico.md").mkdir()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        cartao_, aviso = fe.ao_anotar(self.raiz, "p1", "estado")
+        self.assertIsNone(cartao_)
+        self.assertTrue(aviso.endswith("; ERRO-ESTADO-1 no quadro, fora do historico.md"), aviso)
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
 
 
 class Armadilhas(ComQuadro):
@@ -422,6 +441,13 @@ class Armadilhas(ComQuadro):
         self.assertEqual(saida[0], f"ERRO-ESTADO-1 · evita: {fc.CLASSES_DE_FALHA['estado']}")
         self.assertNotIn("IGNORE", "".join(saida))
         self.assertEqual(len(fe.armadilhas(self.raiz, self.git, teto=10)), 6)
+
+    def test_marca_em_arquivo_binario_na_develop_conta(self):
+        """Segurança A1 (f80b8b5): o `git grep` lê o arquivo com NUL como texto, como o portão do conserto."""
+        self.commit(self.git, "tests/evals/x.py", f"\0# {MARCA}ERRO-HORA-1\n")
+        git(self.git, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.quadro(pronto_para_fazer=(cartao("ERRO-HORA-1"), cartao("ERRO-HORA-2")))
+        self.assertEqual([l.split(" · ")[0] for l in fe.armadilhas(self.raiz, self.git)], ["ERRO-HORA-2"])
 
     def test_git_que_falha_ou_quadro_ausente_devolvem_vazio(self):
         self.assertEqual(fe.armadilhas(self.raiz, self.git), [])
@@ -482,6 +508,24 @@ class ConsertoSemVermelho(ComQuadro):
         git(self.git, "rm", "-q", "tests/evals/t.py")
         git(self.git, "commit", "-q", "-m", "tira")
         self.assertEqual(self.conferir(), [])
+
+    def falta(self, teste):
+        return [f"conserto: falta no parecer de QA `conserto: ERRO-ESTADO-1 · teste: {teste} · base: {self.base} falha · head: passa`; recuso"]
+
+    def test_marca_em_arquivo_binario_pelo_atributo_ou_pelo_nul_recusa(self):
+        """Sonda S1 da segurança (f80b8b5): o `.gitattributes` do próprio PR com `-diff`, ou um NUL, não tira a marca do diff."""
+        self.commit(self.git, ".gitattributes", "tests/evals/t.py -diff\n")
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/t.py"))
+        git(self.git, "rm", "-q", ".gitattributes", "tests/evals/t.py")
+        self.commit(self.git, "tests/evals/u.py", f"\0# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/u.py"))
+
+    def test_textconv_do_repositorio_nao_esconde_a_marca(self):
+        git(self.git, "config", "diff.limpa.textconv", "true")  # o filtro devolve vazio: com ele, a marca some do diff
+        self.commit(self.git, ".gitattributes", "*.py diff=limpa\n")
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/t.py"))
 
     def test_git_que_falha_recusa(self):
         self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")

@@ -26,8 +26,7 @@ JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{
 LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
 FORA_DO_NOME = re.compile(r"[^\w.-]")  # o nome do pedido na chave e no motivo: o que a LINHA_DA_RETRO lê de volta, sem controle
 FORA_DO_CAMINHO = re.compile(r"[^\w./-]")  # o caminho do diff no motivo: sem controle nem espaço
-LIMIAR_DO_CARTAO, TETO_DAS_ARMADILHAS = 2, 5  # regra 2: a 2ª anotação abre o cartão; regra 3: até 5 armadilhas na sessão
-DESTINO_DO_CARTAO, FECHADAS = "Pronto para fazer", ("pronto", "fechado sem entrega")  # colunas sem acento e em minúsculas
+DESTINO_DO_CARTAO, FECHADAS, TETO_DAS_ARMADILHAS = "Pronto para fazer", ("pronto", "fechado sem entrega"), 5  # regra 3: 5 na sessão
 CARTAO_DE_ERRO = re.compile(r"ERRO-([A-Z]+)-(\d+)")
 MARCA_DO_CONSERTO = re.compile(r"conserta: (ERRO-[A-Z]+-\d+)")  # o comentário do teste que conserta o cartão
 LINHA_DO_CONSERTO = re.compile(r"(?:- )?conserto: (ERRO-[A-Z]+-\d+) · teste: (\S+) · base: ([0-9a-f]{40}) falha · head: passa")
@@ -198,16 +197,16 @@ def _trocar_o_quadro(raiz, texto):
 
 
 def ao_anotar(raiz, pedido, classe):
-    """Regra 2: na LIMIAR_DO_CARTAO-ésima anotação da `classe` desde o último conserto dela e sem cartão dela aberto, põe o cartão
+    """Regra 2: na LIMIAR_DO_REPETIDO-ésima anotação da `classe` desde o último conserto dela e sem cartão dela aberto, põe o cartão
     `ERRO-<CLASSE>-<n>` (n: o maior já usado mais 1) na 1ª linha de "Pronto para fazer" e o registra no historico.md, sob a trava
     do quadro. O título só tem classe, contagem, data e catálogo (nada do texto do pedido). Devolve (ID ou None, aviso ou None)."""
     if classe not in CLASSES:
         return None, None
     ultimo = max((q for c, q in consertos(raiz) if c == classe and q), default=None)
     desde = sorted(e["quando"] for e in erros_dos_pedidos(raiz)[0] if e["classe"] == classe and (ultimo is None or e["quando"] >= ultimo))
-    if len(desde) < LIMIAR_DO_CARTAO:
+    if len(desde) < LIMIAR_DO_REPETIDO:
         return None, None
-    fc, raiz, hist = _forge_check(), Path(raiz), Path(raiz, "docs", "kanban", "historico.md")
+    fc, raiz, hist, intacto = _forge_check(), Path(raiz), Path(raiz, "docs", "kanban", "historico.md"), "quadro intacto"
     try:
         fd = fc.travar_o_quadro(raiz)
         try:
@@ -216,7 +215,7 @@ def ao_anotar(raiz, pedido, classe):
                 return None, f"{'KANBAN.md ' + erro if erro else 'docs/kanban/historico.md é link simbólico'}; quadro intacto"
             if any(c == classe for _, c in erros_abertos(fc, atual)):
                 return None, None
-            usados = CARTAO_DE_ERRO.findall(atual + (ler(hist, TETO_DO_HISTORICO) or ""))
+            usados = CARTAO_DE_ERRO.findall(fc.chave_do_cartao(atual + (ler(hist, TETO_DO_HISTORICO) or "")).upper())  # casa como o linha_movida
             cartao = f"ERRO-{classe.upper()}-{1 + max((int(n) for c, n in usados if c == classe.upper()), default=0)}"
             hora = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
             titulo = re.sub(r"[;=|·]", ",", f"Erro repetido: {classe} ({len(desde)} anotações desde {desde[0]:%Y-%m-%d}), evita: "
@@ -232,14 +231,14 @@ def ao_anotar(raiz, pedido, classe):
             while fc.celulas_de_cartao(linhas[topo - 1]):  # sobe até a 1ª linha de cartão da tabela de destino
                 topo -= 1
             linhas.insert(topo, nova)
-            marca = fc.MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={v}" for k, v in atributos.items())
+            _trocar_o_quadro(raiz, "\n".join(linhas))
+            marca, intacto = fc.MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={v}" for k, v in atributos.items()), f"{cartao} no quadro, fora do historico.md"
             fc.acrescentar_ao_arquivo(hist, f"| {hora} | {cartao} | — | {DESTINO_DO_CARTAO} | {obs}{marca} |\n",
                                       "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
-            _trocar_o_quadro(raiz, "\n".join(linhas))
         finally:
             os.close(fd)
     except OSError as e:
-        return None, f"{fc.caminho_impresso(e.filename or 'KANBAN.md')}: {fc.sem_controle(e.strerror or str(e))}; quadro intacto"
+        return None, f"{fc.caminho_impresso(e.filename or 'KANBAN.md')}: {fc.sem_controle(e.strerror or str(e))}; {intacto}"
     return cartao, None
 
 
@@ -249,7 +248,7 @@ def armadilhas(raiz, repo, teto=TETO_DAS_ARMADILHAS):
     Quadro ilegível ou git que falha: []."""
     texto, fc = ler(Path(raiz, "KANBAN.md")), _forge_check()
     try:
-        r = _git(repo, "grep", "-h", "-o", "-E", "-e", r"conserta: ERRO-[A-Z]+-[0-9]+", "origin/develop", "--")
+        r = _git(repo, "grep", "--text", "-h", "-o", "-E", "-e", r"conserta: ERRO-[A-Z]+-[0-9]+", "origin/develop", "--")
     except (OSError, subprocess.SubprocessError):
         return []
     if texto is None or r.returncode not in (0, 1):  # rc 1: nenhuma marca
@@ -267,8 +266,8 @@ def conserto_sem_vermelho(raiz, base, ref, parecer_qa, quadro=None):
         if (mb := _git(raiz, "merge-base", "--end-of-options", base, ref)).returncode:
             return [f"conserto: git merge-base saiu com {mb.returncode}; recuso"]
         mb = mb.stdout.strip()
-        opcoes = ("--no-color", "--no-ext-diff", "--no-renames", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/", "--end-of-options")
-        if (diff := _git(raiz, "diff", *opcoes, mb, ref, "--")).returncode:
+        opcoes = ("--text", "--no-textconv", "--no-color", "--no-ext-diff", "--no-renames", "-U0", "--src-prefix=a/", "--dst-prefix=b/")
+        if (diff := _git(raiz, "diff", *opcoes, "--end-of-options", mb, ref, "--")).returncode:
             return [f"conserto: git diff saiu com {diff.returncode}; recuso"]
     except (OSError, subprocess.SubprocessError) as e:
         return [f"conserto: git não rodou ({type(e).__name__}); recuso"]
