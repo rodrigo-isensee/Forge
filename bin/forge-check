@@ -11208,6 +11208,10 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
                      *(f"CI/suíte (python 3.12, parte {n}/10)" for n in range(1, 11)))
+# E14.827 (v048, PR 1070): o status de commit `bateria (espera parecer)` (.github/workflows/espera.yml) fica pendente por desenho até
+# o parecer, que só vem depois da entrega conferida; na entrega não conta, como os `CHECKS_FORA_DA_LINHA_DO_CI`. O merge segue
+# exigindo todos os checks do head (`checks_do_head`).
+FORA_DA_ENTREGA = (*CHECKS_FORA_DA_LINHA_DO_CI, "bateria (espera parecer)")
 
 
 def prova_do_ci(raiz, branch, head):
@@ -11229,7 +11233,7 @@ def prova_do_ci(raiz, branch, head):
     if modulo_do_bin("forge_pronto").TITULO_DO_BRIEF.search(titulo):
         return [(f"pendente: o título do PR #{numero} é a linha da etapa do brief ({sem_controle(titulo.strip())[:80]}); use o título "
                  "do Entregar, em Conventional Commits (PR-TITULO-DO-BRIEF)", True)]
-    lidos, ruins = checks_ruins(raiz, pr, fora=CHECKS_FORA_DA_LINHA_DO_CI, mais=JOBS_DO_AGREGADOR)
+    lidos, ruins = checks_ruins(raiz, pr, fora=FORA_DA_ENTREGA, mais=JOBS_DO_AGREGADOR)
     if lidos is None or (no_pr()[0] or {}).get("headRefOid") != head:
         return [(f"pendente: checks do PR #{numero} no head {head[:12]} não lidos (gh pr checks ou head mudado); CI do GitHub não "
                  "verificável (G3-ENTREGA-PELO-CI)", True)]
