@@ -43,6 +43,16 @@
       ]
     },
     {
+      "id": "AT-M7",
+      "guarda": "fonte que o Forge não sabe ler (sem endereço) não conta como presa",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        ref = (fv.fonte_para_add(fonte) or \"\").partition(\"#\")[2]",
+      "para": "        ref = (fv.fonte_para_add(fonte) or \"x#v0.1.0\").partition(\"#\")[2]",
+      "testes": [
+        "tests.test_atualizar_tropecos.MarketplacePresa.test_sem_ref_ou_na_versao_nova_segue"
+      ]
+    },
+    {
       "id": "AT-M5",
       "guarda": "só a ref que é versão (vX.Y.Z) diferente da nova conta como presa",
       "arquivo": "bin/forge-atualizar",

@@ -82,7 +82,7 @@ class MarketplacePresa(Base):
         self.assertIn("settings.local.json: presa em v0.1.0", saida)
 
     def test_sem_ref_ou_na_versao_nova_segue(self):
-        for extra in ({}, {"ref": "v9.9.0"}, {"ref": "main"}):
+        for extra in ({}, {"ref": "v9.9.0"}, {"ref": "main"}, {"source": "desconhecida", "ref": "v0.1.0"}):
             with self.subTest(extra=extra):
                 self.publicar("9.9.0")
                 self.fonte("settings.local.json", **extra)
