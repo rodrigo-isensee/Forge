@@ -1,2 +1,0 @@
-### Adicionado
-- Modelo de projeto: passos de rollback em docs/devops/rollback.passos, no formato do pós-release e rodados pelo mesmo scripts/pos-release (ensaio e depois real, alvo explícito), com a explicação em rollback.md; o comentário de Riscos e pendências do modelo de PR pede como desfazer a entrega e as skills ci-cd e observabilidade-incidentes apontam para os passos (BP15 P1, v048 E14.1097).
