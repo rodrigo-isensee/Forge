@@ -3,53 +3,54 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-git-objetos-vazios
-commit: 87283f6ad9fbd2d304aa1f65267b76e37408edb2
-parecer: reprovado
-escopo: completo
+commit: 56596b739fc50c0413fe7e4cf274e633c33af0fb
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-01
 ---
-# QA: v048-git-objetos-vazios (E14.1118, PR 1108)
+# QA: v048-git-objetos-vazios (E14.1170, PR 1108, revalidação da volta 1)
 
-- ci: 87283f6ad9fbd2d304aa1f65267b76e37408edb2 verde
+- ci: 56596b739fc50c0413fe7e4cf274e633c33af0fb verde
 
-`gh pr checks 1108` no head: todos os checks concluídos e verdes fora `bateria (pareceres)`, `bateria` e `catraca` (esperam parecer e rótulo; o `catraca` em falha é o exigido que aguarda o parecer/rótulo, e o merge exige todos). Suíte inteira não rerrodada; local, só os módulos afetados e os mutantes.
+`gh pr checks 1108` no head: concluídos e verdes fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam parecer e rótulo (o `catraca` em falha e a `bateria (espera parecer)` pendente são os exigidos que aguardam; o merge exige todos). Suíte inteira não rerrodada; local, só o módulo afetado e os mutantes do delta.
 
-## Achados
-- A1 (bloqueante) tests/mutantes/v0434-integracao-2.json:161 · Q32 realinhado sobrevive: com o mutante aplicado, `tests.test_doutor` (único módulo declarado) passa; quem mata a linha bin/forge-doutor:594 é `test_doutor_objetos_vazios` (OV-M9). Declare esse módulo em `testes` do Q32.
+Escopo incremental: o domínio do QA no delta (`forge-check parecer delta`, 87283f6a..56596b73) é `bin/forge_versoes.py`, `hooks/conformidade.py`, `tests/sem_claude_ancestral.py`, `tests/test_doutor_objetos_vazios.py` e as specs de mutantes. O resto do parecer anterior (tabela de obrigações do doutor) segue valendo e não foi relido.
 
-## Critério → teste → resultado
-Sem especificação de UX; as obrigações vêm do pedido (GIT-OBJETOS-VAZIOS-APOS-REINICIO).
+A1 da 1ª rodada (Q32 sem `tests.test_doutor_objetos_vazios`): resolvido; o Q32 declara os dois módulos e morre.
 
+## Critério → teste → resultado (delta)
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Agente segue barrado ao apagar objeto do `.git` (abuso), com a recusa apontando `forge doutor` | `AgenteBarrado.test_apagar_objeto_vazio_segue_barrado_e_aponta_o_doutor` (find -delete e rm, papéis tech-lead e jarvis; objeto continua existindo) | permissão: agente | passou (exit 2, objeto intacto) |
-| Outra pasta do `.git` não aponta o doutor (controle negativo) | `test_outra_pasta_do_git_nao_aponta_o_doutor` | `.git/HEAD` fora de `objects/` | passou (passa também na base: controle, não prova) |
-| Dentro do Claude só avisa, sem conserto | `Doutor.test_dentro_do_claude_so_avisa_sem_conserto` | permissão: dentro/fora do Claude | passou |
-| Fora do Claude, pergunta própria; apaga só o objeto solto de 0 byte (não o cheio, não o alheio, não o do pack) | `test_fora_do_claude_o_conserto_pede_o_s_proprio_e_apaga_so_o_objeto_vazio` | nome fora de 38/62 hex, pack, tamanho > 0 | passou |
-| Sem "s" (n, vazio, "sim, mas não") nada se apaga; com "s" apaga | `test_no_terminal_sem_o_s_do_dono_nada_se_apaga`, `test_no_terminal_com_o_s_do_dono_apaga` | resposta vazia/ambígua | passou |
-| Objeto que ganhou conteúdo depois da lista fica | `test_objeto_que_ganhou_conteudo_depois_da_lista_fica` | corrida lista/apaga | passou |
-| git que falha não lista; sem vazio, silêncio; aviso no diagnóstico rápido do hook | `test_git_que_falha_nao_lista_nada`, `test_sem_objeto_vazio_silencio`, `test_diagnostico_rapido_do_hook_avisa` | git sem resposta, vazio | passou |
+| Leitura de objeto do `.git` pelo `rev-parse` segue livre (a recusa nova é da mesma regra `.git/`; review A1) | `AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre` (nome exato e curinga) | origem livre vs. objeto do `.git` | passou; cai na base |
+| Ancestral `bwrap` sem as variáveis do Claude conta como dentro (sem mock, processo real com comm `bwrap`) | `DentroDoClaude.test_ancestral_bwrap_sem_as_variaveis_conta_como_dentro` | agente dentro do sandbox | passou; cai na base |
+| Pid 1 `bwrap` conta mesmo com a subida cortada; `systemd` não | `test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada` | pid 1 diferente de bwrap | passou; cai na base |
+| Pai `bwrap` com outro pid 1 conta; pai `bash` não | `test_pai_bwrap_conta_com_outro_pid_1` | falso positivo | passou; cai na base |
+| O lançador dos testes corta o pid 1 | `test_lancador_dos_testes_corta_o_pid_1` | teste sem claude ancestral | passou; cai na base |
 
-Execução local no head (cópia `/workspaces/.forge-contrib/wt/v048-git-objetos-vazios-qa-engineer`): `python3 -m unittest tests.test_doutor_objetos_vazios` 10 testes OK; `tests.test_testes_tocados` 213 testes OK (1 pulado, preexistente); `tests.test_doutor` com o Q32 aplicado, 128 testes OK (ver A1).
+Execução local no head: `python3 -m unittest tests.test_doutor_objetos_vazios` 15 testes OK.
 
-## Vermelho antes do verde
+## Vermelho antes do verde (`bin/forge-testes --vermelho 87283f6ad9fbd2d304aa1f65267b76e37408edb2 --modulos test_doutor_objetos_vazios`)
 ```
-vermelho: base=df18e74d4170 head=87283f6ad9fb módulos=test_doutor_objetos_vazios (restrito por --modulos)
-revertidos à base: bin/forge-doutor, bin/forge-testes, changelog.d/v048-git-objetos-vazios.md, hooks/conformidade.py
-AgenteBarrado.test_apagar_objeto_vazio_segue_barrado_e_aponta_o_doutor · H=ok · B=falha · prova (asserção)
-AgenteBarrado.test_outra_pasta_do_git_nao_aponta_o_doutor · H=ok · B=ok · não prova (passa na base)
-Doutor.* (8 testes) · H=ok · B=erro · prova (API ausente)
-contagem: não prova (passa na base)=1; prova (API ausente)=8; prova (asserção)=1
+vermelho: base=87283f6ad9fb head=56596b739fc5 módulos=test_doutor_objetos_vazios (restrito por --modulos)
+revertidos à base: bin/forge_versoes.py, docs/qa/..., docs/reviews/..., docs/security/..., hooks/conformidade.py, tests/sem_claude_ancestral.py
+test_ln_lendo_objeto_pelo_rev_parse_segue_livre · H=ok · B=falha · prova (asserção)
+test_ancestral_bwrap_sem_as_variaveis_conta_como_dentro · H=ok · B=falha · prova (asserção)
+test_lancador_dos_testes_corta_o_pid_1 · H=ok · B=falha · prova (asserção)
+test_pai_bwrap_conta_com_outro_pid_1 · H=ok · B=falha · prova (asserção)
+test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=10; prova (asserção)=5
 ```
-O único que não prova é o controle negativo, declarado como tal.
+Os 10 que passam na base são os da 1ª rodada (já provados lá), não os novos.
 
-## Mutantes (`bin/forge-mutante tests/mutantes/v048-git-objetos-vazios.json tests/mutantes/v048-git-objetos-vazios-2.json`)
+## Mutantes
+`bin/forge-mutante --base 87283f6ad9fbd2d304aa1f65267b76e37408edb2 --processos 2 tests/mutantes/v048-git-objetos-vazios.json tests/mutantes/v048-git-objetos-vazios-2.json`
 ```
-forge-mutante: pedido=v048 rev=87283f6ad9fb spec=605a47a3... spec=feaecd5d...
+base=87283f6ad9fbd2d304aa1f65267b76e37408edb2 mb=87283f6ad9fbd2d304aa1f65267b76e37408edb2 rev=56596b739fc50c0413fe7e4cf274e633c33af0fb
+apoio de teste no diff: tests/sem_claude_ancestral.py · todos os mutantes entram
 OV-M1 · morreu · hooks/conformidade.py:1915
 OV-M2 · morreu · bin/forge-doutor:309
 OV-M3 · morreu · bin/forge-doutor:316
@@ -59,17 +60,22 @@ OV-M5 · morreu · bin/forge-doutor:328
 OV-M6 · morreu · bin/forge-doutor:340
 OV-M7 · morreu · bin/forge-doutor:344
 OV-M9 · morreu · bin/forge-doutor:594
+OV-M10 · morreu · hooks/conformidade.py:2184
+OV-M11 · morreu · hooks/conformidade.py:2229
+OV-M12 · morreu · bin/forge_versoes.py:551
+OV-M13 · morreu · bin/forge_versoes.py:554
+OV-M14 · morreu · tests/sem_claude_ancestral.py:63
 ```
-9 de 9 mortos. `--cobertura --base df18e74d...`: todas as linhas de guarda mudadas (309, 314, 316, 328, 340, 344, 594, conformidade 1915) com mutante declarado; nenhuma sem.
-
-Q32 de `v0434-integracao-2.json` (realinhado), rodado numa spec temporária de 3 mutantes (Q30, Q31, Q32) commitada só na minha cópia e descartada:
+14 de 14 mortos. Specs realinhadas, uma chamada por pedido (o `forge-mutante` recusa pedidos misturados), com `--ids`:
 ```
-forge-mutante: pedido=v0434-integracao rev=54ec4dd7985a spec=2b4d639b...
-Q30 · morreu · bin/forge-doutor:586
-Q31 · morreu · bin/forge-doutor:589
-Q32 · sobreviveu · bin/forge-doutor:594
+Q32 · morreu · bin/forge-doutor:594        (v0434-integracao-2.json)
+G23 · morreu · hooks/conformidade.py:2184  (v046-...-4.json)
+G24 · morreu · hooks/conformidade.py:2184
+G31 · morreu · hooks/conformidade.py:2229  (v046-...-5.json)
+G32 · morreu · hooks/conformidade.py:2229
 ```
-A rodada inteira dessa spec (16 mutantes) estourou o prazo de 560 s neste ambiente, por isso só esses três. Q32 sobrevive: ver A1.
+`--cobertura --base 87283f6a...`: as 5 linhas de guarda mudadas (forge_versoes 551 e 554, conformidade 2184 e 2229, sem_claude_ancestral 63) têm mutante declarado (OV-M10 a OV-M14 e os G23/G24/G31/G32); nenhuma sem. Fila do GitHub conferida antes do envio: 0 esperando.
 
 ## Notas
-- `forge-check proximo --etapa E14.1118` recusou a etapa de 4 dígitos (defeito conhecido, não bloqueia).
+- `forge-check proximo --etapa E14.1170` recusou a etapa de 4 dígitos (defeito conhecido, não bloqueia).
+- `dentro_do_claude` é dissuasão, não fronteira (o próprio docstring o diz); a segurança é decidida pelo `security-engineer` (`R-SEGURANCA`).
