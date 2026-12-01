@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-erros-p2
-commit: a9e9a98c21b8caa900430eb78698f69e8374f66f
-parecer: aprovado
+commit: 5868ab882f2763bf6562326b10016b71f3d737a6
+parecer: reprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,28 +12,29 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-01
 ---
-# QA: v048 erros pela ferramenta, P2 (PR 1102, E14.1104, volta 1)
+# QA: v048 erros pela ferramenta, P2 (PR 1102, E14.1153, volta 2)
 
-- ci: a9e9a98c21b8caa900430eb78698f69e8374f66f verde
+- ci: 5868ab882f2763bf6562326b10016b71f3d737a6 verde
 
-Revalidação do delta `6832664e..a9e9a98c` (domínio do QA: `bin/forge_erros.py`, `tests/test_forge_erros.py`, specs de mutantes). Plano e tabela critério → teste da 1ª rodada (head `6832664e`) seguem válidos: 8 critérios, todos com teste; o delta só acrescenta obrigações dos achados do review (A1, A3) e da segurança (A1). Regra `R-QA`.
+Revalidação do delta `a9e9a98c..5868ab88` (domínio do QA: `bin/forge_erros.py`, `tests/test_forge_erros.py`, `tests/mutantes/v048-erros-p2-6.json`). Plano e tabela da 1ª rodada seguem válidos; o delta acrescenta a obrigação da sonda S2 da segurança. Regra `R-QA`.
 
 ## Critério → teste → resultado (só o delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Review A1: ID em minúsculas ou com ligadura conta como usado (numeração casa como o `linha_movida`) | CartaoNoTopo.test_id_em_minusculas_ou_com_ligadura_conta_como_usado | casefold/ligadura; StopIteration | passou |
-| Review A3: troca do quadro falha, histórico intacto; histórico falha depois da troca, o aviso nomeia o cartão | test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro (reforçado) e test_historico_que_falha_depois_da_troca_avisa_o_cartao_no_quadro | ordem quadro/histórico; atomicidade | passou |
-| Segurança A1: marca em arquivo com NUL conta nas armadilhas | Armadilhas.test_marca_em_arquivo_binario_na_develop_conta | binário (`--text`) | passou |
-| Segurança A1: marca em arquivo `-diff` ou com NUL não some do diff do conserto | ConsertoSemVermelho.test_marca_em_arquivo_binario_pelo_atributo_ou_pelo_nul_recusa | atributo do próprio PR; NUL | passou |
-| Segurança A1: textconv do repositório não esconde a marca | ConsertoSemVermelho.test_textconv_do_repositorio_nao_esconde_a_marca | filtro externo | passou |
+| Segurança S2: a linha `+` do conserto só quebra no `\n` do git (CR, FF, U+2028, U+0085 ficam dentro); a marca depois do separador não escapa | ConsertoSemVermelho.test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa (4 subcasos) | separadores de linha do modo texto e do `splitlines` | passou |
+| Spec -6 M42 (`split("\n")` → `splitlines()`) e M43 (leitura em bytes → CR vira quebra) | o mesmo teste | mutante por linha de guarda mudada | morreram |
+| Ids dos mutantes únicos no conjunto das specs do pedido (`forge-mutante`) | rodada das 6 specs numa só | id repetido | FALHOU (A1) |
 
 ## Cenários e resultado real
-- Unitários locais (head `a9e9a98c`): `python3 -m unittest tests.test_forge_erros tests.evals.test_erros_por_papel` → 66 testes, OK (3 expectedFailure do padrão da casa).
-- Vermelho antes do verde (log `/root/.forge-contrib/wt/vermelho-v048-erros-p2-qa2.log`): `bin/forge-testes --vermelho 6832664e624870159f694ec48dae93de79d4346b --modulos test_forge_erros` → `vermelho: base=6832664e6248 head=a9e9a98c21b8 módulos=test_forge_erros`; `contagem: não prova (passa na base)=42; prova (asserção)=5; prova (exceção)=1`; saída 0, nenhum cai no HEAD. Provam: os 5 testes novos acima e o `test_troca_que_falha...` reforçado (H=ok, B=falha ou erro).
-- Cobertura (log `cobertura-v048-erros-p2-qa2.log`): `bin/forge-mutante --cobertura --base origin/develop` → rc=0, nenhuma condição sem mutante declarado.
-- Mutação (log `mutantes-v048-erros-p2-qa2.log`): `bin/forge-mutante` nas 6 specs `tests/mutantes/v048-erros-p2*.json` com `--processos 3 --base 6832664e624870159f694ec48dae93de79d4346b` → `base=6832664e… mb=6832664e… rev=a9e9a98c…`; 46 `morreu` (M1 a M46), 0 sobrevivente, 0 sem veredito, rc=0. Ajustados M5, M18 e M20 (trecho `de` atualizado ao diff) e novos M42 a M46 mortos (M42 por erro do teste, com controle verde).
-- CI: `gh pr checks 1102` no head `a9e9a98c…` (runs 46672968024 e 46673159321, ambos com headSha igual ao Revisar-sha): suíte 1 a 10/10, python 3.14, instalação, passos, pareceres, verificações longas, teto de pulados e catraca verdes; só `bateria (espera parecer)` pendente, que espera este parecer. O head da branch avançou depois só com parecer de segurança (`e2133b58`, docs/security).
+- Vermelho antes do verde (log `/root/.forge-contrib/wt/vermelho-v048-erros-p2-qa3.log`): `bin/forge-testes --vermelho a9e9a98c21b8caa900430eb78698f69e8374f66f --modulos test_forge_erros` → `vermelho: base=a9e9a98c21b8 head=5868ab882f27 módulos=test_forge_erros`; `contagem: não prova (passa na base)=48; prova (asserção)=1`; rc=0. O teste novo prova (H=ok, B=falha).
+- Mutação do delta (log `/root/.forge-contrib/wt/mutantes-v048-erros-p2-qa3-6.log`): `bin/forge-mutante --processos 3 --base a9e9a98c… tests/mutantes/v048-erros-p2-6.json` → `base=a9e9a98c… mb=a9e9a98c… rev=5868ab88…`; M42 `morreu · bin/forge_erros.py:276`, M43 `morreu · bin/forge_erros.py:174`; rc=0.
+- Rodada das 6 specs juntas (log `/root/.forge-contrib/wt/mutantes-v048-erros-p2-qa3-todas.log`, e também com `--base`): `forge-mutante: spec inválida; nada foi executado. - id de mutante repetido entre as specs: M42, M43`; rc=2. O M42 e o M43 novos de `-6` colidem com os de `tests/mutantes/v048-erros-p2-4.json`; o conjunto do pedido não roda, e a spec dividida exige id único (skill, "Mutantes declarados").
+- CI: `gh pr checks 1102`, runs 46701779385 e 46701877381 com headSha `5868ab88…` (igual ao Revisar-sha): suíte 1 a 10/10, python 3.14, instalação, passos, pareceres, verificações longas, teto de pulados, catraca e conferência verdes; `bateria (espera parecer)` pendente (espera este parecer). O CI não pega a colisão de ids.
+- Linhas de guarda mudadas (`:174`, `:276`): cada uma tem mutante (M43, M42).
+
+## Achados
+- A1 (bloqueante) tests/mutantes/v048-erros-p2-6.json:66 · ids M42 e M43 repetem os de v048-erros-p2-4.json (linhas 36 e 46): `forge-mutante` recusa o conjunto (rc=2, nada executa). Renumerar os dois de -6 para M47 e M48 (ids únicos); não muda código nem teste.
 
 ## Notas
-- Sem bug aberto. Teste novo do QA: nenhum (o delta já cobre cada obrigação).
-- `forge-check proximo --etapa E14.1104` recusa a etapa de 4 dígitos (defeito conhecido), sem efeito no parecer.
+- Sem bug de produto: o código da S2 e o teste estão corretos; M42 e M43 morrem isolados. Reprova só pelo A1 (spec de teste, do autor).
+- `forge-check proximo --etapa E14.1153` recusa a etapa de 4 dígitos (defeito conhecido), sem efeito no parecer.
