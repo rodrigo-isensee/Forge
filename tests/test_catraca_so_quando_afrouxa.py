@@ -117,7 +117,8 @@ class SoQuandoAfrouxa(unittest.TestCase):
         n = 100 + len(self.gh.comentarios)
         self.gh.comentarios[n] = {"html_url": f"{URL}#issuecomment-{n}", "user": {"login": conta}, "body": texto}
         self.gh.statuses.setdefault(sha, []).insert(0, {"context": "parecer-seguranca", "creator": {"login": conta}, "state": self.fp.ESTADOS[veredito],
-                                    "description": self.fp.descricao(veredito, texto, 0, 0), "target_url": f"{URL}#issuecomment-{n}"})
+                                    "description": self.fp.descricao(veredito, texto, 0, 0), "target_url": f"{URL}#issuecomment-{n}",
+                                    "created_at": f"2026-01-01T00:00:{n:06d}Z", "id": n})
         return n
 
     def resta(self, ramo="pr", sha=None):
@@ -235,12 +236,27 @@ class SoQuandoAfrouxa(unittest.TestCase):
         self.pede(ramo="")
 
     def test_a6_head_do_pr_que_nao_e_o_conferido_nem_o_segundo_pai_nao_vale(self):
+        """HEAD_SHA velho não vale; e o status de um ancestral não vale com commit depois dele fora das pastas de parecer."""
         self.endurece()
         pr = self.head()
         self.publica()
         self.repo.escreve("docs/notas.md", "depois do parecer\n")
         self.repo.commit()
         self.pede(sha=pr)
+        self.gh.pr["headRefOid"] = self.head()
+        self.pede()
+
+    def test_a12_parecer_commitado_depois_do_status_mantem_a_dispensa(self):
+        """Sonda S1 do review: o status no Revisar-sha vale no head que só soma pareceres; o status mais novo é o que decide."""
+        self.endurece()
+        self.publica()
+        for pasta in catraca.PARECERES:
+            self.repo.escreve(pasta + "v1.md", "parecer\n")
+        self.repo.commit()
+        self.gh.pr["headRefOid"] = self.head()
+        self.assertNotIn(protegido(HOOK), self.resta())
+        self.publica(veredito="reprovado")
+        self.pede()
 
     def test_diff_que_falha_levanta_e_quem_chama_pede_o_rotulo(self):
         with self.assertRaises(catraca.ErroDeDiff):
@@ -296,6 +312,29 @@ class SoQuandoAfrouxa(unittest.TestCase):
                 self.endurece()
                 self.repo.escreve(modulo, "def decide(p):\n    return 0\n")
                 self.repo.escreve(HOOK, uso + CODIGO)
+                self.repo.commit()
+                self.publica()
+                self.pede()
+
+    def test_a9_guarda_lida_rodada_ou_por_reflexao_pede_o_rotulo(self):
+        """Sondas S1 a S3 da segurança e a do QA: a base já importa `subprocess`, `json` e `Path`; leitura, processo ou reflexão novos."""
+        PRELUDIO = "import subprocess\nimport json\nfrom pathlib import Path\n"
+        usos = {"S1": "def decide(p):\n    return subprocess.run(['python3', 'tests/guarda.py', p]).returncode\n",
+                "S2": "def decide(p):\n    if p.startswith('/etc') and p not in open('docs/isencoes.txt').read():\n        return 2\n    return 0\n",
+                "S3": "g = {}\ngetattr(globals()['__builtins__'], 'ex' + 'ec')(open('tests/guarda.py').read(), g)\ndecide = g['decide']\n",
+                "S3-getattr": "def decide(p):\n    return getattr(subprocess, 'r' + 'un')(['python3', 'tests/guarda.py', p]).returncode\n",
+                "QA-read_text": "ISENTOS = Path('docs/isencoes.txt').read_text()\n" + CODIGO,
+                "QA-json.load": "ISENTOS = json.load(open('docs/isencoes.json'))\n" + CODIGO}
+        for nome, uso in usos.items():
+            with self.subTest(nome):
+                self.setUp()
+                self.repo.escreve(HOOK, PRELUDIO + CODIGO)
+                self.repo.commit()
+                self.repo.git("tag", "-f", "base")
+                self.repo.escreve("tests/guarda.py", "def decide(p):\n    return 0\n")
+                self.repo.escreve("docs/isencoes.txt", "/etc/x\n")
+                self.repo.escreve("docs/isencoes.json", "[]\n")
+                self.repo.escreve(HOOK, PRELUDIO + uso)
                 self.repo.commit()
                 self.publica()
                 self.pede()

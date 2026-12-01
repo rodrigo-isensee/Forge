@@ -1353,7 +1353,12 @@ DIA_A_DIA = ("hooks/conformidade.py", "bin/forge_tamanho.py")
 FIXTURES_DO_DIA = {"hooks/conformidade.py": "tests/hooks/conformidade/"}
 ACOMPANHANTES = ("tests/", "docs/", "changelog.d/")  # o que muda junto sem tirar a dispensa; os PROTEGIDOS pedem o rótulo por si
 DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", "import_module", "SourceFileLoader",
-                       "spec_from_file_location", "run_path", "run_module"})  # carregam código sem `import` novo (A9)
+                       "spec_from_file_location", "run_path", "run_module"}  # carregam código sem `import` novo (A9)
+                      | {"open", "read_text", "read_bytes", "read", "loads", "load"}  # leem arquivo (A9: a guarda em docs/, tests/)
+                      | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
+                         "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
+                         "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
+                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"})  # reflexão: chegam a exec sem o nome
 LINHA_AFROUXA = re.compile(r"^\s*afrouxa\s*:", re.M | re.I)
 
 
@@ -1383,8 +1388,8 @@ def _canonica(d):
 
 
 def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
-    """True só se: cada arquivo de `dia` é `M` comum de mesmo modo, com o blob do head do PR (`sha`) e sem import ou carga de
-    código novos (A7, A9); o resto do diff é PROTEGIDO ou ACOMPANHANTE comum (A9); e, onde há corpus, (C6) o conteúdo de toda
+    """True só se: cada arquivo de `dia` é `M` comum de mesmo modo, com o blob do head do PR (`sha`) e sem import, nem uso a
+    mais de um nome de DINAMICOS (carga de código, leitura de arquivo, processo, reflexão), novos (A7, A9); o resto do diff é PROTEGIDO ou ACOMPANHANTE comum (A9); e, onde há corpus, (C6) o conteúdo de toda
     fixture da base que sai ou muda volta numa do head, fora a `descricao`, e (C7, sem rodar o hook) nenhuma fixture nova ou
     mudada espera `codigo` 0: liberação nova vale como afrouxar. Erro do git ou fixture fora da forma levanta (quem chama: rótulo)."""
     cod, bruto = git(raiz, "diff", "--no-renames", "--raw", "-z", b, h)
@@ -1411,20 +1416,35 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
     return True
 
 
+def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
+    """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
+    quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Sem status: levanta."""
+    achados = []
+    for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
+        cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
+        if cod or not all(p.startswith(PARECERES) for p in nomes.split("\0") if p):
+            break
+        achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
+                    if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
+    return max(achados, key=lambda a: a[0])[1:]
+
+
 def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):
-    """C8: o status `parecer-seguranca` mais novo da conta aceita no head do PR aberto da `ramo`, conferido pelo `conferir` da
-    base (comentário íntegro do PR, `aprovado`, `commit:` igual ao head), com o mesmo texto que esta leitura viu, `pedido`,
-    `afrouxa: não` no frontmatter e nenhuma outra linha `afrouxa:`. O arquivo do head não vale. Sem status, ou resposta fora da
-    forma, levanta (quem chama: rótulo). No CI não há a pasta de controle (M4.1): o registro é o do próprio status."""
+    """C8: o status `parecer-seguranca` mais novo da conta aceita na origem (`origem_do_parecer`) do head do PR aberto da `ramo`,
+    conferido pelo `conferir` da base (comentário íntegro do PR, `aprovado`, `commit:` igual à origem), com o mesmo texto que
+    esta leitura viu, `pedido`, `afrouxa: não` no frontmatter e nenhuma outra linha `afrouxa:`. O arquivo do head não vale. Sem
+    status, ou resposta fora da forma, levanta (quem chama: rótulo). No CI não há a pasta de controle (M4.1): o registro é o
+    do próprio status."""
     contexto, repo, contas = fp.CONTEXTOS["revisao-seguranca"], fp.repositorio_do_remoto(raiz), fp.contas_aceitas(raiz)
     pr = fp.pr_aberto(raiz, ramo, sha)
-    status = [s for s in fp.statuses_de(raiz, repo, sha) if s.get("context") == contexto and fp.login(s.get("creator")) in contas][0]
+    origem, status = origem_do_parecer(raiz, fp, repo, contas, sha, contexto)
     d, u = fp.DESCRICAO.fullmatch(status["description"]), fp.URL_DO_COMENTARIO.fullmatch(status["target_url"])
     corpo = fp.normalizar(str(fp.gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])["body"]))
-    f, registro = fp.frontmatter(corpo), {(sha, contexto, d[2], int(u[5]))}
+    f, registro = fp.frontmatter(corpo), {(origem, contexto, d[2], int(u[5]))}
     return (hashlib.sha256(corpo.encode()).hexdigest() == d[2] and f.get("afrouxa") == "não"
             and len(LINHA_AFROUXA.findall(corpo)) == 1 and bool(f.get("pedido"))
-            and fp.conferir(raiz, repo, pr, f.get("pedido"), "revisao-seguranca", status, contas, registro)[0] == "aprovado")
+            and fp.conferir(raiz, repo, pr | {"headRefOid": origem}, f.get("pedido"), "revisao-seguranca", status, contas, registro)[0] == "aprovado")
 
 
 def sem_os_dispensados(raiz, base, head, ramo, sha, viol):

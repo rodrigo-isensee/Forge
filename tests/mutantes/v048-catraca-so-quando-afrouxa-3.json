@@ -6,7 +6,7 @@
       "id": "CSA17",
       "guarda": "o conferir da base aprova o status (commit, branch, conta, veredito)",
       "arquivo": "tests/catraca.py",
-      "de": "            and fp.conferir(raiz, repo, pr, f.get(\"pedido\"), \"revisao-seguranca\", status, contas, registro)[0] == \"aprovado\")",
+      "de": "            and fp.conferir(raiz, repo, pr | {\"headRefOid\": origem}, f.get(\"pedido\"), \"revisao-seguranca\", status, contas, registro)[0] == \"aprovado\")",
       "para": "            and True)",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a3_parecer_de_commit_anterior_nao_vale",
@@ -17,8 +17,8 @@
       "id": "CSA18",
       "guarda": "só o status da conta aceita conta",
       "arquivo": "tests/catraca.py",
-      "de": "if s.get(\"context\") == contexto and fp.login(s.get(\"creator\")) in contas][0]",
-      "para": "if s.get(\"context\") == contexto][0]",
+      "de": "if s.get(\"context\") == contexto and fp.login(s.get(\"creator\")) in contas]",
+      "para": "if s.get(\"context\") == contexto]",
       "testes": [
         "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a2_status_de_outra_conta_ou_comentario_editado_nao_vale"
       ]
