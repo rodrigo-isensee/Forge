@@ -376,6 +376,34 @@ class ProvaDoCi(unittest.TestCase):
                                                 "fora "), linhas)
         self.assertEqual([c[:2] for c in chamadas], [("pr", "view"), ("pr", "checks"), ("pr", "view")])
 
+    def test_status_de_espera_do_parecer_pendente_nao_barra_a_entrega(self):  # E14.827 (v048): reproduz o PR 1070
+        """O status de commit `bateria (espera parecer)` (espera.yml, sem workflow) fica pendente até o parecer, que só vem depois da
+        entrega; o check de mesmo nome do agregador sai verde. Com o resto verde, a entrega cumpre; o merge segue barrado por ele."""
+        espera = [{"name": "bateria (espera parecer)", "bucket": "pending", "workflow": ""},
+                  {"name": "bateria (espera parecer)", "bucket": "pass", "workflow": "CI"}]
+        linhas, _ = self.prova(checks=VERDES + espera)
+        self.assertEqual(len(linhas), 1)
+        self.assertFalse(linhas[0][1], linhas)
+        self.assertTrue(linhas[0][0].startswith("prova: CI do PR #9 concluído e verde"), linhas)
+        with mock.patch.object(fc, "gh_json", lambda raiz, *args: (VERDES + espera, "")), \
+                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: []):
+            _, ruins = fc.checks_ruins(Path("."), {"number": 9, "baseRefName": "develop"})
+        self.assertIn("/bateria (espera parecer) (pending)", ruins)
+
+    def test_status_de_espera_do_rotulo_pendente_nao_barra_a_entrega(self):  # E14.875 (v048)
+        """O status `catraca (espera rótulo)` (espera.yml) fica pendente até o rótulo do dono, que só vem depois das revisões; com o
+        resto verde, a entrega cumpre; o merge (`checks_ruins` sem `fora`) segue barrado por ele."""
+        espera = [{"name": "catraca (espera rótulo)", "bucket": "pending", "workflow": ""},
+                  {"name": "catraca (espera rótulo)", "bucket": "pass", "workflow": "Catraca"}]
+        linhas, _ = self.prova(checks=VERDES + espera)
+        self.assertEqual(len(linhas), 1)
+        self.assertFalse(linhas[0][1], linhas)
+        self.assertTrue(linhas[0][0].startswith("prova: CI do PR #9 concluído e verde"), linhas)
+        with mock.patch.object(fc, "gh_json", lambda raiz, *args: (VERDES + espera, "")), \
+                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: []):
+            _, ruins = fc.checks_ruins(Path("."), {"number": 9, "baseRefName": "develop"})
+        self.assertIn("/catraca (espera rótulo) (pending)", ruins)
+
     def test_vermelho_e_pendente_reprovam_com_o_check(self):
         for bucket in ("fail", "pending"):
             with self.subTest(bucket=bucket):

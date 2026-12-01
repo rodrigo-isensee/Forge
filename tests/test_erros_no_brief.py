@@ -368,6 +368,7 @@ class LinhasDoDestinoNaVolta(volta.BriefDeVolta):
         (self.repo / ARQ).write_text(CAB10 + "".join(
             linha("forma", autor="destino", pedido="pedido-sintetico", brief=f"pedido-sintetico-tech-lead-{i}") for i in (1, 2)), encoding="utf-8")
         volta.selar(self.pedido, self.brief_anterior)  # a volta parte de um selado (BRIEF-VOLTA-CONTA-SEM-SELO)
+        volta.conferida(self.pedido, self.c1)  # E14.875: e de uma entrega conferida da branch
         rc, saida = self.check("brief", "gerar", "--pedido", self.pedido, "--destino", "forge:tech-lead", "--volta", self.rel_anterior, "--ref", "melhoria/x")
         self.assertEqual(rc, 0, saida)
         self.assertEqual([l for l in saida.splitlines() if l.startswith("Tipo:")], ["Tipo: volta"])

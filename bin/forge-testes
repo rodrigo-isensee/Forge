@@ -380,6 +380,7 @@ def planejar(caminhos, raiz=Path(".")):
                 break
         casou = casou or modulos_da_convencao(caminho, raiz) or modulos_do_novo(caminho, raiz)
         casou = casou or modulos_do_teste(caminho, raiz)  # AFETADOS-LOCAIS: o módulo de teste do diff
+        casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
@@ -428,6 +429,25 @@ def modulos_do_novo(caminho, raiz=Path(".")):
         da_spec = modulos_da_spec(raiz / caminho)
         return tuple(sorted({*da_spec, "test_forge_mutante"})) if da_spec else None
     return None
+
+
+WORKFLOW = re.compile(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml")
+LEEM_OS_JOBS = ("test_pre_envio_brief", "test_modelos_projeto")  # E14.789: leem os nomes de job de todo workflow
+LEEM_POR_SCRIPT = ("test_validar_yaml_workflow",)  # E14.924: validam todo workflow por scripts/validar-yaml-workflow.py, sem citar a pasta
+VARRE_PASTA = re.compile(r"\br?glob\(|\biterdir\(")  # E14.819: varredura de pasta, sem citar o nome do workflow
+
+
+def modulos_do_workflow(caminho, raiz=Path(".")):
+    """E14.789 (FORGE-TESTES-MAPA-WORKFLOWS): para .github/workflows/x.yml, os módulos de teste que citam o caminho ou o
+    nome do arquivo, os que leem os nomes de job (LEEM_OS_JOBS), os que leem por script (LEEM_POR_SCRIPT) e os que varrem a pasta (citam `workflows` e têm
+    glob/rglob/iterdir: E14.819, o leitor por varredura não cita o nome). Sem nenhum leitor achado (workflow novo), None:
+    a suíte completa (falha fechada)."""
+    if not WORKFLOW.fullmatch(caminho):
+        return None
+    textos = textos_dos_testes(raiz)
+    lidos = citam(textos, {caminho, caminho.rsplit("/", 1)[-1]})
+    varrem = {m for m, texto in textos.items() if "workflows" in texto and VARRE_PASTA.search(texto)}
+    return tuple(sorted(lidos | varrem | {m for m in LEEM_OS_JOBS + LEEM_POR_SCRIPT if m in textos})) if lidos else None
 
 
 def modulos_do_teste(caminho, raiz=Path(".")):

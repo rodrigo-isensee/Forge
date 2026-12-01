@@ -378,6 +378,16 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/estado.py"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-s",
+              "-E",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/aviso_segredo.py"
+            ],
+            "timeout": 10
           }
         ]
       }

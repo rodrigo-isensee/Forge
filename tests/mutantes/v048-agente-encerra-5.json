@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-agente-encerra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M29",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (segurança A1): só a conferida gravada a partir do início do registro encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "and hora_da_linha(linha) >= desde:",
+      "para": "and hora_da_linha(linha) > desde - 1e12:",
+      "testes": [
+        "tests.test_agente_encerra.ConferidaDoRegistro.test_sonda_s1_reabertura_com_o_mesmo_brief_depois_da_conferida_segue_ativa"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (review A1): a cópia do brief vale só direto numa pasta de cópias",
+      "arquivo": "hooks/agentes.py",
+      "de": "return real if real and real.parent in pastas and real.is_dir() else hook.raiz",
+      "para": "return real if real and real.is_dir() else hook.raiz",
+      "testes": [
+        "tests.test_agente_encerra.RaizSemBranch.test_copia_fora_da_pasta_de_copias_vale_a_raiz_e_nada_encerra"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (segurança A1): registro sem `desde` numérico não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not isinstance(desde, (int, float)):\n        return None\n",
+      "para": "    if False:\n        return None\n",
+      "testes": [
+        "tests.test_agente_encerra.ConferidaDoRegistro.test_desde_fora_da_forma_nao_encerra"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (segurança A1): o brief de parecer não encerra pela conferida",
+      "arquivo": "hooks/agentes.py",
+      "de": "or etapa in ETAPAS_DE_PARECER:",
+      "para": "or False:",
+      "testes": [
+        "tests.test_agente_encerra.ConferidaDoRegistro.test_sonda_s3_dois_registros_na_mesma_branch_so_o_da_entrega_sai"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (segurança A2): o brief sem `Base-sha:` não encerra",
+      "arquivo": "hooks/agentes.py",
+      "de": "and base and base_sha) or etapa",
+      "para": "and base) or etapa",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_sem_brief_sem_campo_ou_sem_branch_fica_sem_erro"
+      ]
+    },
+    {
+      "id": "M34",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (segurança A2): o `Base-sha:` sempre sai do rev-list",
+      "arquivo": "hooks/agentes.py",
+      "de": "fora = [f\"^{base_sha}\"] + [",
+      "para": "fora = [",
+      "testes": [
+        "tests.test_agente_encerra.BaseQueNaoResolve.test_sonda_s2_base_apagada_e_conferida_de_commit_da_develop_segue_ativo"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "AGENTE-ENCERRA-NA-ENTREGA (review A1): brief sem a linha da cópia vale a raiz, sem erro",
+      "arquivo": "hooks/agentes.py",
+      "de": "real = Path(os.path.realpath(m.group(1))) if m else None",
+      "para": "real = Path(os.path.realpath(m.group(1))) if True else None",
+      "testes": [
+        "tests.test_agente_encerra.Encerra.test_conferida_depois_do_selo_passa_a_parado_com_id_sessao_e_conferida"
+      ]
+    }
+  ]
+}

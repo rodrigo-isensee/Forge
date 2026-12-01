@@ -252,6 +252,42 @@ class CorpoPeloModelo(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
+
+class CartaoNoCorpo(Repo):
+    """QUADRO-ATUALIZADO-PELO-MERGE (b): cada --cartao vira a linha `Cartão: <ID>` que o forge-fechar lê no corpo do PR."""
+    def test_pelo_modelo_o_que_muda_traz_a_linha_do_cartao_sem_repetir(self):
+        self.salvar("if x > 9:")
+        (self.dir / "secoes.md").write_text(SECOES, encoding="utf-8")
+        r = self.abrir("--etapa", "E1", "--cartao", "C-1", "--cartao", "C-1", "--cartao", "D.2",
+                       "--secao", "Situação observada=nada", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("## O que muda\nPedido: x · etapa E1\nCartão: C-1\nCartão: D.2\n\n- `lib.py`\n",
+                      self.corpo_gh.read_text(encoding="utf-8"))
+
+    def test_com_corpo_a_linha_entra_no_fim_so_se_falta(self):
+        self.salvar("if x > 9:")
+        (self.dir / "corpo.md").write_text(CORPO + "\nCartão: C-1\n", encoding="utf-8")
+        r = self.abrir("--cartao", "C-1", "--cartao", "D-2")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO + "\nCartão: C-1\n\nCartão: D-2\n")
+
+    def test_sem_cartao_o_corpo_dado_segue_igual(self):
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.corpo_gh.read_text(encoding="utf-8"), CORPO)
+
+    def test_cartao_fora_da_forma_sai_2_sem_gh(self):
+        self.salvar("if x > 9:")
+        for ruim in ("-C", "C 1", "C/1", "a" * 81, ""):
+            with self.subTest(ruim):
+                r = self.abrir(f"--cartao={ruim}")
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+                self.assertIn("cartão fora da forma", r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+        self.assertEqual(self.abrir("--cartao", "a" * 80).returncode, 0)
+
+
 BRIEF = "Pedido: x\n\n## Entregar\n- o item (E1)\n- arquivos: lib.py, bin/\n\n## Pronto quando\n- PQ-1 (cmd): `true`\n"
 ACEITOS = ("tests/test_a.py", "tests/mutantes/x-2.json", "changelog.d/x.md", "docs/reviews/x.md", "docs/qa/x.md",
            "docs/security/x.md", "docs/devops/x.md", "docs/indice-forge.md", "docs/hooks-fixtures.md", "bin/y")

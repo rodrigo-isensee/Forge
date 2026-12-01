@@ -73,6 +73,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `_maquina.py` | estado da máquina (diretriz 35), fora dos repositórios, em PASTA (0700), gravado só pelos hooks. |
 | `agentes.py` | teto de agentes, relançamento duplicado (ADR 0003, R-TETO), brief selado do especialista e forma da mensagem ao conferente (R-BRIEF). |
 | `ambiente.py` | ambiente (E2.54, ordem do dono) - ao abrir a sessão no container, confere o ambiente e põe as linhas `falta:` no contexto. |
+| `aviso_segredo.py` | aviso_segredo (BP10-HIGIENE-SEGREDO, item 21; v048 E14.835) - avisa quando a mensagem traz um segredo colado. |
 | `conformidade.json` | — |
 | `conformidade.py` | conformidade dos agentes por papel (ADR 0009, seções 2, 3, 6 e 7; R-CONFORMIDADE). |
 | `decisao.py` | decisao (ANTI-ALUC-F4-HOOK-DECISAO, fatia L28a; v0478 E172.6) - avisa a mensagem ao dono com mais de uma decisão. |

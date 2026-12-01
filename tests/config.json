@@ -505,7 +505,9 @@
       "commit fora do domínio não o invalida",
       "Rigor por classe \\(`forge-check classe`\\)",
       "Estilo, nome, estrutura e preferência são sugestão",
-      "a de review e QA vira cartão depois do merge; a de segurança é corrigida antes"
+      "a de review e QA vira cartão depois do merge; a de segurança é corrigida antes",
+      "O cartão vai às ideias, fora do pedido do dono",
+      "aprovado segue sozinho para a junção"
     ],
     "docs/regras/R-FLUXO.md": [
       "Fila de integração na `develop`",
@@ -732,7 +734,9 @@
       "\\*\\*Sem prazo vencido:\\*\\*",
       "sem resposta, fica pendente",
       "\\*\\*não é afrouxamento\\*\\*",
-      "Regra nova só com medida"
+      "Regra nova só com medida",
+      "\\*\\*Dono acima do projeto:\\*\\* decisão explícita do dono vale mais que regra do projeto \\(`praticas\\.md`, ADR\\), gravada no pedido como exceção com data",
+      "nunca mais que regra com ID, `R-SEGURANCA` ou `R-MAIN`"
     ],
     "docs/regras/R-PROVA.md": [
       "fora da lista branca da ferramenta",
