@@ -6044,7 +6044,8 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     `contexto`, a paráfrase, fica fora delas. Nenhuma linha existente muda. (linhas, rc). 0.45.7 (`forge_dono`): a pergunta com
     recomendação de corte leva a origem (E6); a decisão leva `--confere` (E8) e, em códigos, a marca `revertida=` e a `origem=` (E7).
     AE4.1: a ordem leva `--cartao <ID|E<n>>` (`recusa_do_apontador`) e grava `· cartão: <ID>` no fim da linha. D5 (v0480): a
-    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto."""
+    pergunta leva `--tipo-pergunta` e mais de uma opção por questão (`recusa_da_pergunta`) e grava `tipo=<t>` antes do contexto. E14.990
+    (v048): a pergunta passa por `busca_antes_de_perguntar`: a decisão vigente com a mesma ref e o mesmo tipo recusa; o parecido avisa."""
     dono = modulo_do_dono()
     for nome, valor in (("--literal", literal), ("--contexto", contexto)):
         motivo = recusa_do_campo(valor, nome) or (dono and tipo != "historico" and dono.recusa_da_forja(valor))
@@ -6076,6 +6077,9 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
         recusa = dono.recusa_da_pergunta(tipo_pergunta, literal)
     if tipo == "pergunta" and not recusa and (motivos := dono.recusa_de_corte(dono.opcoes_da_pergunta(literal))):
         recusa = "; ".join(motivos) + " (E6)"
+    busca = []  # DECISAO-BUSCA-ANTES-DE-PERGUNTAR (v048 E14.990): a decisão vigente com a mesma ref e o mesmo tipo recusa
+    if tipo == "pergunta" and not recusa:
+        recusa, busca = dono.busca_antes_de_perguntar(raiz, arq, texto, f"{contexto} {literal}", tipo_pergunta)
     if tipo == "ordem":
         recusa = recusa_do_apontador(raiz_do_pedido(raiz, arq), id_do_pedido(arq.name), texto, cartao)
     if recusa:
@@ -6112,7 +6116,7 @@ def cmd_anotar(raiz, pedido, tipo, literal, contexto=None, propagar=False, confe
     saida, rc = propagar_decisao(raiz_do_pedido(raiz, arq), pedido, nova, propagar) if tipo == "decisao" else ([], 0)
     if "revertida" in atributos:
         saida.append(f"decisao: {dono.MARCA_REVERTIDA} ({atributos['revertida']}): dono contra o time")
-    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
+    return [f"anotado: {caminho_impresso(arq.name)}: {nova}", *busca, *saida, *(dono.modelo_da_pergunta(literal, texto) if confere == "nao-passa" else [])], rc
 
 
 def avisos_da_retomada(raiz, retomada, pedido_id, pedido_txt):
@@ -11215,8 +11219,13 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # os `CHECKS_FORA_DA_LINHA_DO_CI` não contam, como no parecer. Sem PR no head, sem check, pendente, vermelho ou sem rede: não cumpre.
 # A1 da segurança do #923 (v0481 E28.6): com o agregador `bateria` fora, os jobs que só ele junta (needs do job `agregador` do
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
+# Literal e não gerador: a forge-check é importada por hook, e cada volta de laço no import entra no custo do corpus (CORPUS-CUSTO-CONTADOR).
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
-                     *(f"CI/suíte (python 3.12, parte {n}/5)" for n in range(1, 6)))
+                     "CI/suíte (python 3.12, parte 1/10)", "CI/suíte (python 3.12, parte 2/10)",
+                     "CI/suíte (python 3.12, parte 3/10)", "CI/suíte (python 3.12, parte 4/10)",
+                     "CI/suíte (python 3.12, parte 5/10)", "CI/suíte (python 3.12, parte 6/10)",
+                     "CI/suíte (python 3.12, parte 7/10)", "CI/suíte (python 3.12, parte 8/10)",
+                     "CI/suíte (python 3.12, parte 9/10)", "CI/suíte (python 3.12, parte 10/10)")
 # E14.827 (v048, PR 1070): o status de commit `bateria (espera parecer)` (.github/workflows/espera.yml) fica pendente por desenho até
 # o parecer, que só vem depois da entrega conferida; na entrega não conta, como os `CHECKS_FORA_DA_LINHA_DO_CI`. O merge segue
 # exigindo todos os checks do head (`checks_do_head`). E14.875: o `catraca (espera rótulo)` também, que só fecha com o rótulo do dono,
