@@ -1373,8 +1373,7 @@ def _usos(arvore):
         if isinstance(no, (ast.Import, ast.ImportFrom)):
             modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]
             usos.update({f"import {'.' * getattr(no, 'level', 0)}{m}": 1 for m in modulos})
-        elif (getattr(no, "id", None) or getattr(no, "attr", None)) in DINAMICOS:
-            usos[getattr(no, "id", None) or no.attr] += 1
+        usos.update(n for n in (getattr(no, "id", None), getattr(no, "attr", None)) if n in DINAMICOS)
     return usos
 
 
@@ -1392,7 +1391,7 @@ def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
     if cod:
         raise ErroDeDiff(msg_diff(b, h))
     partes = bruto.split("\0")
-    entradas = [(cab.split()[1], cab.split()[4], p) for cab, p in zip(partes[0::2], partes[1::2]) if cab]
+    entradas = [(cab.split()[1], cab.split()[4], p) for cab, p in zip(partes[0::2], partes[1::2])]
     for modo, _, p in entradas:
         if p in dia:
             vale = mesmo_arquivo_e_modo(raiz, b, h, p) and blob_e_modo(raiz, h, p) == blob_e_modo(raiz, sha, p)
@@ -1431,20 +1430,20 @@ def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):
 def sem_os_dispensados(raiz, base, head, ramo, sha, viol):
     """`viol` sem a "mudança em <arquivo>" de DIA_A_DIA quando o head do PR (`sha`: o `head` ou o 2.º pai dele) não afrouxa
     (`dia_a_dia_sem_afrouxar`) e a segurança o diz (`parecer_publicado_nao_afrouxa`); senão, `viol` como veio."""
-    dia = [p for p in DIA_A_DIA if msg_protegido(p) in viol]
     if not ramo:
         return viol
     try:
         heads = {git(raiz, "rev-parse", "--verify", "--quiet", f"{head}{pai}^{{commit}}")[1].strip() for pai in ("", "^2")} - {""}
-        ok = (sha in heads and dia_a_dia_sem_afrouxar(raiz, base_efetiva(raiz, base, head), head, sha, dia)
+        ok = (sha in heads and dia_a_dia_sem_afrouxar(raiz, base_efetiva(raiz, base, head), head, sha, DIA_A_DIA)
               and parecer_publicado_nao_afrouxa(raiz, ramo, sha, forge_pareceres()))
     except Exception as e:  # qualquer uma (git, JSON, sintaxe, `gh`, tempo, status ausente): falha fechada, o rótulo segue pedido
         aviso(f"a dispensa do dia a dia não se conferiu ({type(e).__name__})")
         return viol
     if not ok:
         return viol
-    print(f"catraca: dispensado pelo parecer de segurança `afrouxa: não`: {', '.join(dia)}")
-    return [v for v in viol if v not in {msg_protegido(p) for p in dia}]
+    resto = [v for v in viol if v not in {msg_protegido(p) for p in DIA_A_DIA}]
+    print(f"catraca: {len(viol) - len(resto)} mudança(s) do dia a dia dispensada(s) pelo parecer de segurança `afrouxa: não`")
+    return resto
 
 
 # --- Rótulo do dono ----------------------------------------------------------------------------------------

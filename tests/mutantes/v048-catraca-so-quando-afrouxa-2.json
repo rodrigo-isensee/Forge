@@ -16,10 +16,10 @@
       "id": "CSA10",
       "guarda": "os nomes que carregam código (exec e afins) entram na conta dos usos",
       "arquivo": "tests/catraca.py",
-      "de": "        elif (getattr(no, \"id\", None) or getattr(no, \"attr\", None)) in DINAMICOS:",
-      "para": "        elif False:",
+      "de": "getattr(no, \"attr\", None)) if n in DINAMICOS)",
+      "para": "getattr(no, \"attr\", None)) if n)",
       "testes": [
-        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a9_guarda_movida_para_modulo_fora_dos_protegidos_pede_o_rotulo"
+        "tests.test_catraca_so_quando_afrouxa.SoQuandoAfrouxa.test_a12_endurecer_com_fixture_nova_e_parecer_publicado_dispensa_o_rotulo"
       ]
     },
     {

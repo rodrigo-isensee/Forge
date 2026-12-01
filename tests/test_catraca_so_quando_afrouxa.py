@@ -17,7 +17,7 @@ from test_catraca import Repo, catraca  # noqa: E402
 
 HOOK = "hooks/conformidade.py"
 FIX = "tests/hooks/conformidade/"
-CODIGO = "import os\n\n\ndef decide(p):\n    if p.startswith('/etc'):\n        return 2\n    return 0\n"
+CODIGO = "import os\nfrom os import path\n\n\ndef decide(p):\n    if p.startswith('/etc'):\n        return 2\n    return 0\n"
 BLOQ = {"descricao": "barra /etc", "entrada": {"p": "/etc/x"}, "esperado": {"codigo": 2, "stderr": "etc"}}
 URL = "https://github.com/dona/forge/pull/7"
 
@@ -59,7 +59,7 @@ class SoQuandoAfrouxa(unittest.TestCase):
 
     def endurece(self):
         """A12: o hook barra mais um caminho, com a fixture de bloqueio nova."""
-        self.repo.escreve(HOOK, CODIGO.replace("'/etc'", "('/etc', '/root')"))
+        self.repo.escreve(HOOK, "RAIZES = ('/etc', '/root')\n" + CODIGO.replace("'/etc'", "RAIZES"))  # nome novo comum
         self.repo.escreve(FIX + "root-bloqueia.json", json.dumps({**BLOQ, "entrada": {"p": "/root/x"}}))
         self.repo.commit()
 
@@ -258,6 +258,13 @@ class SoQuandoAfrouxa(unittest.TestCase):
                 self.repo.commit()
                 self.publica()
                 self.pede()
+
+    def test_a12_nome_novo_de_modulo_ja_importado_mantem_a_dispensa(self):
+        self.endurece()
+        self.repo.escreve(HOOK, (self.repo.dir / HOOK).read_text(encoding="utf-8").replace("import path", "import path, sep"))
+        self.repo.commit()
+        self.publica()
+        self.assertNotIn(protegido(HOOK), self.resta())
 
     def test_a10_nucleo_e_dia_a_dia_juntos_fica_so_a_violacao_do_nucleo(self):
         self.endurece()
