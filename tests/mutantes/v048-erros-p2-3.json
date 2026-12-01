@@ -79,7 +79,7 @@
       "de": "        elif linha.startswith(\"@@\"):",
       "para": "        elif False:",
       "testes": [
-        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa"
+        "tests.test_forge_erros.ConsertoSemVermelho.test_marca_de_cartao_que_nao_existe_recusa_mesmo_em_linha_que_parece_cabecalho"
       ]
     }
   ]
