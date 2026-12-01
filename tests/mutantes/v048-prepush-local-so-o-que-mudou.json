@@ -9,7 +9,7 @@
       "de": "&& ruff check $(git diff --name-only --diff-filter=d ",
       "para": "&& ruff check $(git diff --name-only ",
       "testes": [
-        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
+        "tests.test_prepush_k152.PrePushLocalSoMudados.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": " || git hash-object -t tree /dev/null)\" HEAD -- \"src/*.py\")\" ] && mypy",
       "para": ")\" HEAD -- \"src/*.py\")\" ] && mypy",
       "testes": [
-        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
+        "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "\"src/*.py\")\" ] && mypy $(",
       "para": "\"src/*.py\")\" ] || mypy $(",
       "testes": [
-        "tests.test_prepush_so_mudados.ProntoRapidoSoMudados.test_sem_arquivo_mudado_nenhuma_ferramenta_roda"
+        "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_arquivo_mudado_nenhuma_ferramenta_roda"
       ]
     }
   ]

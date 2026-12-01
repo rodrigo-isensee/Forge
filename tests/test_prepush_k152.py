@@ -235,5 +235,61 @@ class EnvioDaCopiaNova(Base):
         self.assertEqual(rodar(["git", "ls-remote", str(remoto)], self.tmp, self.env).stdout, "")
 
 
+class PrePushLocalSoMudados(Base):
+    """E14.1071 (PREPUSH-LOCAL-SO-O-QUE-MUDOU): o pronto rápido gerado confere só os arquivos mudados em relação ao
+    merge-base com a origin/develop; sem merge-base, o repositório inteiro (nunca menos); lista vazia, nenhuma ferramenta."""
+    FERRAMENTAS = {"ruff": 0, "mypy": 0}
+
+    def setUp(self):
+        super().setUp()
+        self.proj = self.projeto("python")
+        (self.proj / "pyproject.toml").write_text("[project]\nname = 'p'\n", encoding="utf-8")
+        self.escreve("src/velho.py", "a = 1\n")
+        self.escreve("src/apagado.py", "b = 1\n")
+        self.commita("base")
+
+    def escreve(self, rel, texto):
+        (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.proj / rel).write_text(texto, encoding="utf-8")
+
+    def commita(self, msg):
+        rodar(["git", "add", "-A"], self.proj, self.env)
+        rodar(["git", "commit", "-q", "-m", msg], self.proj, self.env)
+
+    def base_na_origin(self):
+        rodar(["git", "update-ref", "refs/remotes/origin/develop", "HEAD"], self.proj, self.env)
+
+    def test_confere_so_os_arquivos_mudados_desde_o_merge_base(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.escreve("docs/nota.md", "x\n")
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src/novo.py", "ruff check src/novo.py", "ruff format --check src/novo.py"])
+
+    def test_sem_arquivo_mudado_nenhuma_ferramenta_roda(self):
+        self.base_na_origin()
+        self.escreve("docs/nota.md", "x\n")
+        self.commita("so texto")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual((rc, chamadas), (0, []), saida)
+
+    def test_sem_merge_base_confere_o_repositorio_inteiro(self):
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src/apagado.py src/velho.py", "ruff check src/apagado.py src/velho.py",
+                                            "ruff format --check src/apagado.py src/velho.py"])
+
+    def test_ferramenta_que_reprova_barra(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 1, "mypy": 0})
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(chamadas, ["ruff check src/novo.py"])
+
+
 if __name__ == "__main__":
     unittest.main()
