@@ -36,8 +36,8 @@
       "id": "M28",
       "guarda": "recibo e idioma medem só o turno do Stop",
       "arquivo": "hooks/recibo.py",
-      "de": "    turno = registros[max((i + 1 for i, r in enumerate(registros) if abre_turno(r)), default=0):]",
-      "para": "    turno = registros",
+      "de": "abre_turno(r)),",
+      "para": "False),",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_s2_ingles_de_outro_turno_nao_volta_de_novo"
       ]
@@ -66,10 +66,20 @@
       "id": "M31",
       "guarda": "só o resultado da chamada do contador dita a linha",
       "arquivo": "hooks/recibo.py",
-      "de": "if b.get(\"tool_use_id\") in chamadas):",
-      "para": "):",
+      "de": "b.get(\"tool_use_id\") in chamadas",
+      "para": "True",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_quadro_lido_de_outra_ferramenta_nao_muda_a_linha"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "só a chamada do assistente conta como do contador",
+      "arquivo": "hooks/recibo.py",
+      "de": "if r.get(\"type\") == \"assistant\" for b",
+      "para": "if True for b",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_bash_sem_o_contador_ou_outra_ferramenta_com_ele_nao_vale"
       ]
     }
   ]

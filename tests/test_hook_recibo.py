@@ -226,7 +226,9 @@ class HookRecibo(unittest.TestCase):
                           [dono(), *contador(SAIDA_DO_CONTADOR, comando="forge-contador")],
                           [dono(), chamada("PowerShell", {"command": "forge-contador --quadro"}, "c1"),
                            resultado(SAIDA_DO_CONTADOR, id_="c1")],
-                          [dono(), resultado(SAIDA_DO_CONTADOR, id_="c1")]):
+                          [dono(), resultado(SAIDA_DO_CONTADOR, id_="c1")],
+                          [dono(), {**chamada("Bash", {"command": "forge-contador --quadro"}, "c1"), "type": "user"},
+                           resultado(SAIDA_DO_CONTADOR, id_="c1")]):
             with self.subTest(registros=registros[1]):
                 self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "rode forge-contador --quadro")
 
