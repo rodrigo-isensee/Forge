@@ -160,5 +160,30 @@ class Medida(unittest.TestCase):
                          ["a: sem orçamento em docs/regras/orcamento.json", "b: orçamento de agente que não existe"])
 
 
+class DesenhoDoDono(unittest.TestCase):
+    """DESENHO-DO-DONO-FONTE-DA-TELA (v048 E14.834): o desenho do usuário é a fonte da verdade da tela, casca primeiro e
+    comparação lado a lado antes do merge da primeira parte de tela; o texto mora num subarquivo da skill ux-design, que
+    a SKILL.md aponta, fora do que o ux-designer carrega (saldo zero)."""
+    SKILL = RAIZ / "skills" / "ux-design" / "SKILL.md"
+    DETALHE = RAIZ / "skills" / "ux-design" / "desenho-do-dono.md"
+
+    def test_skill_aponta_o_subarquivo_que_existe(self):
+        self.assertIn("`${CLAUDE_PLUGIN_ROOT}/skills/ux-design/desenho-do-dono.md`", self.SKILL.read_text(encoding="utf-8"))
+        self.assertTrue(self.DETALHE.is_file())
+
+    def test_subarquivo_traz_as_quatro_regras(self):
+        texto = self.DETALHE.read_text(encoding="utf-8")
+        for trecho in ("**Fonte da verdade.**", "até a resposta, vale o desenho",
+                       "**Casca primeiro.**", "sem regra de negócio nem integração",
+                       "**Comparação lado a lado antes do merge da primeira parte de tela.**",
+                       "Sem a comparação, ou com diferença em aberto, a parte não entra"):
+            self.assertIn(trecho, texto)
+
+    def test_ux_designer_nao_carrega_o_subarquivo(self):
+        self.assertEqual(medir(RAIZ, "ux-designer")["skills"], ["ux-design"])
+        self.assertNotIn("desenho-do-dono", (RAIZ / "agents" / "ux-designer.md").read_text(encoding="utf-8"))
+        self.assertNotIn("Fonte da verdade.", self.SKILL.read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
