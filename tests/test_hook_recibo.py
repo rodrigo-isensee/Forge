@@ -104,6 +104,8 @@ class HookRecibo(unittest.TestCase):
     def test_quadro_sem_pronto_para_fazer_conta_zero(self):
         saida = "0.48.5: 7 de 20\nbacklog: 3 abertos (Em andamento 3) · versões que faltam: 1"
         self.assertCala(self.rodar(f"0.48.5: 7 de 20 · para fazer: 0\n\n{CORPO}", [dono(), resultado(saida)]))
+        r = self.rodar(f"0.48.5: 7 de 20 · para fazer: 3\n\n{CORPO}", [dono(), resultado(saida)])
+        self.assertVolta(r, "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: 0")
 
     def test_vale_a_ultima_saida_do_contador_da_rodada(self):
         velha = SAIDA_DO_CONTADOR.replace("Pronto para fazer 59", "Pronto para fazer 60")
