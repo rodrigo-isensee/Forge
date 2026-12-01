@@ -2,7 +2,7 @@
 # Forge: fecha uma entrega na branch de integração com os passos mecânicos do integrador (TA-5, R-FLUXO, R-CONTRIB).
 # Uso: forge-fechar <pedido> --ref <branch> [--base origin/develop] [--titulo T] [--origem T] [--muda T]
 #                  [--medir RUN|ARQUIVO] [--espera SEGUNDOS] [--esperar-rotulo] [--limpar] [--sem-limpar] [--dry-run]
-#                  [--cartao ID ...] [--quadro PASTA] [--principal PASTA]
+#                  [--cartao ID ...] [--cartao-para COLUNA] [--quadro PASTA] [--principal PASTA]
 # Roda em ordem e para no primeiro erro: (1) forge-check pr; (1c) a árvore do sha conferido (base andou sem conflito: a do merge com ela) é promovível (scripts/promover-homolog.py
 # --conferir-ref, do diretório deste script; rc diferente de 0, prazo de 300 s ou script ausente param); (2) git ls-remote do head; (3) abre o PR (ou reusa o aberto, também o rascunho do autor, um só e com o head conferido);
 # (2b) se a base andou desde o ponto de partida: com conflito real (`git merge-tree --write-tree`) ou falha de leitura, para e devolve ao agente; sem
@@ -53,6 +53,8 @@
 # o movimento que falha vira pendência (código 3) com o comando. ID fora de [A-Za-z0-9._-] ou quadro sem KANBAN.md param antes do passo 1.
 # AE2: na develop, cada linha `Cartão: <ID>` do corpo do PR (lido no passo 5) soma-se aos --cartao; ID fora da forma ou quadro sem
 # KANBAN.md só avisam (o PR já foi conferido; o cartão do corpo não para o fechamento).
+# --cartao-para COLUNA (QUADRO-ATUALIZADO-PELO-MERGE): o destino dos cartões (do --cartao e do corpo): `Pronto` (padrão) ou `Aguardando sua
+# validação`; outro valor para antes do passo 1. Cartão já no destino, ou já em Pronto, nada grava (o merge não devolve cartão).
 # --principal PASTA (FECHAR-BUSCA-PARECERES-CITADOS): antes do passo 1, os commits de `parecer conferido` do pedido que esta cópia não lê
 # vêm da origin pelo sha40 e depois desta cópia git (só leitura, sem ref nova); os que faltam em todas saem num aviso. Valor vazio e
 # --principal com --promover, --lote ou --limpar (que não buscam pareceres) são erro de uso.
@@ -130,7 +132,7 @@ estado_lido=0
 laco=0 corte=0 agora_teste="" lote=0 item_de_lote=0 promover_sha="" espera_ci=3600 ci_falhou=0 ci_st="" ci_ruins="" ja_mesclado=1 posicionais=()  # lote, promoção pela marca e espera do CI da develop
 sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem vazios (nada herdado do ambiente)
 args_originais=("$@")  # H4: o recomeço da cadeia depois do merge da base (passo 2b) roda o mesmo comando com `--trazida`
-cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0  # FECHAR-MOVE-CARTAO
+cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para_cartao=Pronto  # FECHAR-MOVE-CARTAO
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -145,6 +147,7 @@ while [ $# -gt 0 ]; do
     --esperar-rotulo) esperar=1; shift ;;
     --armar) die "--armar recusado: o merge automático é proibido pelo dono (FECHAR-SEM-AUTO-MERGE, decisão de 21/11); o forge-fechar espera os checks obrigatórios verdes e mescla direto, preso ao head. Rode sem ele: forge-fechar <pedido> --ref <branch>" ;;
     --cartao) cartoes+=("${2-}"); shift 2 || die "--cartao pede o ID do cartão" ;;
+    --cartao-para) para_cartao="${2-}"; shift 2 || die "--cartao-para pede a coluna de destino do cartão" ;;
     --quadro) quadro="${2-}"; shift 2 || die "--quadro pede a pasta do KANBAN.md" ;;
     --principal) copia_principal="${2-}"; shift 2 || die "--principal pede a pasta de uma cópia git"
       [ -n "$copia_principal" ] || die "--principal pede a pasta de uma cópia git (recebi o valor vazio)" ;;
@@ -237,6 +240,8 @@ faixa() {
 for c in "${cartoes[@]}"; do
   [[ "$c" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || die "--cartao fora da forma (letras, números, ponto, _ e -; até 80): $c"
 done
+case $para_cartao in Pronto | "Aguardando sua validação") ;; *) die "--cartao-para aceita Pronto ou Aguardando sua validação (recebi: $para_cartao)" ;; esac
+para_q="${para_cartao// /\\ }"  # o destino no comando impresso; da lista acima, só os espaços pedem escape (o %q daria $'...' no acento)
 if [ "${#cartoes[@]}" -gt 0 ] && [ ! -f "$quadro/KANBAN.md" ]; then die "--cartao pede o quadro: não há KANBAN.md em $quadro (use --quadro)"; fi
 faixa --espera "$espera" 0 7200 5
 espera="$faixa_valor"
@@ -1051,8 +1056,8 @@ coluna_do_cartao() {
     "$quadro/KANBAN.md" 2>/dev/null || true)"
   printf '%s' "${col:-—}"
 }
-# mover_cartoes: só depois do merge provado; cada --cartao vai a Pronto pelo `forge-check movimento` (a hora real, o custo e a forma do
-# histórico ficam com ele). Já em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
+# mover_cartoes: só depois do merge provado; cada --cartao vai ao destino (--cartao-para, padrão Pronto) pelo `forge-check movimento` (a hora real, o custo e a forma do
+# histórico ficam com ele). Já no destino ou em Pronto não grava de novo (repetir não duplica). Falha não desfaz nada: vira `cartao_pend=1` e o comando.
 # cartoes_do_corpo <texto> (AE2): soma aos --cartao, sem repetir, os IDs das linhas `Cartão: <ID>` do corpo (o texto sem a 1ª linha,
 # o título). Fora da forma (aviso sem caractere de controle), sem KANBAN.md no quadro ou cartão sem coluna (`—`: digitação, exemplo
 # colado; só o --cartao dado cria cartão): aviso, sem parar (o merge já está feito ou a caminho).
@@ -1074,11 +1079,11 @@ mover_cartoes() {
   local id de
   for id in "${cartoes[@]}"; do
     de="$(coluna_do_cartao "$id")"
-    if [ "$de" = Pronto ]; then echo "cartão $id: já em Pronto; nada gravado"; continue; fi
-    if "$check" movimento "$id" --de "$de" --para Pronto --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
-      echo "cartão $id: $de -> Pronto ($motivo_cartao)"
+    if [ "$de" = Pronto ] || [ "$de" = "$para_cartao" ]; then echo "cartão $id: já em $de; nada gravado"; continue; fi
+    if "$check" movimento "$id" --de "$de" --para "$para_cartao" --motivo "$motivo_cartao" --raiz "$quadro" >/dev/null; then
+      echo "cartão $id: $de -> $para_cartao ($motivo_cartao)"
     else
-      echo "aviso: não movi o cartão $id para Pronto; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para Pronto --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
+      echo "aviso: não movi o cartão $id para $para_cartao; rode: forge-check movimento $(printf '%q' "$id") --de $(printf '%q' "$de") --para $para_q --motivo $(printf '%q' "$motivo_cartao") --raiz $(printf '%q' "$quadro")" >&2
       cartao_pend=1
     fi
   done
@@ -1826,7 +1831,7 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
   echo "forge-fechar --limpar --dry-run: nada será executado."
-  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para Pronto --raiz $quadro"; done
+  for c in "${cartoes[@]}"; do echo "cartão $c: forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): git worktree remove <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
@@ -1860,7 +1865,7 @@ if [ "$seco" = 1 ]; then
   passo "6a" "git ls-remote origin refs/heads/$alvo (a base que o passo 2b leu? se andou durante os checks: com conflito no git merge-tree --write-tree para sem mesclar; sem conflito segue, sem trazer a base (E8); base local velha: busca a base uma vez, só leitura, e confere o merge com ela)"
   [ "$item_de_lote" = 1 ] || passo "6b" "$gh run list --branch $alvo --event push --commit <topo da $alvo>: verde antes do merge (pendente espera até ${espera_ci}s; vermelho para)"
   passo 6 "check-runs obrigatórios do head verdes (${CHECKS_EXIGIDOS[*]} e os do ruleset ou da proteção de $alvo; e todo outro check-run do head, FECHAR-NUNCA-AUTO; skipped não conta; falha para; pendente espera até o fim do --espera do passo 4); relê o PR e a base de $alvo; $gh pr merge $ref $metodo --match-head-commit <head conferido> (merge direto, nunca automático; base $alvo; recusa base main; PR em rascunho vira pronto; PR já MERGED não repete o merge)"
-  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para Pronto --raiz $quadro"; done
+  for c in "${cartoes[@]}"; do echo "cartão $c: depois do merge, forge-check movimento $c --de $(coluna_do_cartao "$c") --para $para_q --raiz $quadro"; done
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"

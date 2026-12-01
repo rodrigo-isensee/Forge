@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "A1 da segurança do #923: a prova_do_ci passa os jobs do agregador",
       "arquivo": "bin/forge-check",
-      "de": "fora=CHECKS_FORA_DA_LINHA_DO_CI, mais=JOBS_DO_AGREGADOR)",
-      "para": "fora=CHECKS_FORA_DA_LINHA_DO_CI)",
+      "de": "fora=FORA_DA_ENTREGA, mais=JOBS_DO_AGREGADOR)",
+      "para": "fora=FORA_DA_ENTREGA)",
       "testes": [
         "tests.test_forge_pronto.ProvaDoCi.test_job_do_agregador_ausente_ou_pulado_reprova"
       ]

@@ -606,8 +606,8 @@ class HookDoutor(Base):
             comandos = {h["args"][-1].rsplit("/", 1)[-1] for g in d["hooks"][evento] for h in g["hooks"]}
             self.assertIn("doutor.py", comandos, evento)
         no_prompt = [h["args"][-1].rsplit("/", 1)[-1] for g in d["hooks"].get("UserPromptSubmit", []) for h in g["hooks"]]
-        self.assertEqual(no_prompt, ["ordens.py", "estado.py"],
-                         "o stdout dele viraria contexto: só o ordens e o estado (emendas \"ordens em vigor\" e \"estado na pergunta do dono\" da ADR 0003)")
+        self.assertEqual(no_prompt, ["ordens.py", "estado.py", "aviso_segredo.py"],
+                         "o stdout dele viraria contexto: só o ordens e o estado (emendas \"ordens em vigor\" e \"estado na pergunta do dono\" da ADR 0003) e o aviso_segredo, só com systemMessage (BP10, item 21)")
 
 
 class SempreAtualNoStop(Base):

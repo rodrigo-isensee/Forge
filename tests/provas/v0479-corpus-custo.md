@@ -352,3 +352,23 @@ carregamento, e a prova roda nas linhas do corpus com variável e marcador crít
 - medida nova: 6099786 (+5296, 0,090% sobre 5897219); total sobre 5897219: +24011 + 5296 = +29307 passos (0,497%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) seguem abaixo do teto de 4631; sobram 179 passos até 0,5%
+
+## CUSTO-HOOK-REDUZIR (v048 E14.790, a branch melhoria/v048-custo-hook-reduzir sobre a develop em f5c014d9)
+
+DECISÃO DO DONO de 27/11 às 15h45: reduzir o custo do hook `conformidade` no corpus, sem afrouxar recusa; o 1.º corte é
+o que a medida mostrar maior. Perfil por função (os mesmos passos do contador, somados por `co_qualname`) na develop:
+o maior trecho do `hooks/conformidade.py` é a validação da política (`politica_valida` e as funções que ela chama),
+cerca de 509 mil passos (`entrada_valida` 216495 e o gerador dela 43299, `lista_de_textos` 65656 e o gerador dela 93390,
+o gerador de `politica_valida` 56317, `pacote_valido` 33960), acima de `termos_da_politica` (273095). Fora da faixa, o
+maior é o `git` do `bin/forge-check` (2335417). O corte troca os geradores por `map` (o mesmo `isinstance` e as mesmas
+funções, chamados de C): a decisão não muda, e os passos por item somem. Os subprocessos não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, teto do interpretador posto em 0 só
+  para ler a contagem, log sem edição:
+  - a develop em f5c014d9:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 6099771, 'ambiente': 256}`, em 556 casos
+  - o head da branch sobre a develop em f5c014d9:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5943555, 'ambiente': 256}`, em 556 casos
+- no CI, com um nível a mais do tmp, esperado 5944015 (+460)
+- medida nova: 5943555 (-156231 no teto, -2,56%); total sobre 5897219: +29307 - 156231 = -126924 passos (-2,152%)
+- vermelho antes do verde: na develop, o mesmo teste com a medida nova falha (6099771 acima do teto de 5943555)
