@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-entrega-pareceres-certos
-commit: c1aa1f0b52a1dd1a51951c7e073f41c23fd7fa9b
+commit: ea4d494bfbe024eeb3363c2ee4859be2b726acc8
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-01
 ---
 # QA: v048 entrega reconhece os pareceres certos (E14.1053)
 
-- ci: c1aa1f0b52a1dd1a51951c7e073f41c23fd7fa9b verde
+- ci: ea4d494bfbe024eeb3363c2ee4859be2b726acc8 verde
 
 CI lido de `gh pr checks 1099` no head: tudo verde (suíte 1 a 10 de 10, bateria pareceres, passos, verificações longas, python 3.14, instalação, teto de pulados) fora `catraca` e `catraca (conferência)`, que ficam fora da regra (PARECER-LE-O-CI). A falha da conferência é "API do GitHub não respondeu por inteiro (RemoteDisconnected)" mais R-CONFORMIDADE por mudança em `bin/forge-check`; não é defeito de teste.
 
@@ -51,3 +51,15 @@ Os 6 realinhados seguem casando (uma chamada por pedido; todos `morreu`, o `de` 
 - v047-conferencia-dois-pedidos M7 · morreu · bin/forge-check:3493
 
 Cobertura (`--cobertura --base e71f97ba`): linhas de guarda mudadas 3447 a 3474, 3764 a 3768, 3784 e 3795 com mutante declarado; o `elif` da base (3738) isento com justificativa.
+
+## Revalidação da volta 1 (head ea4d494b, delta sobre c1aa1f0b)
+CI do head ea4d494b lido nos check-runs do commit: 27 success, 5 skipped, nenhum falho (a `catraca` inclusive).
+
+Vermelho (`bin/forge-testes --vermelho c1aa1f0b52a1dd1a51951c7e073f41c23fd7fa9b --modulos tests.test_conferencia_dois_pedidos`): os 7 testes novos das sondas S1 a S4 caem no head anterior.
+```
+vermelho: base=c1aa1f0b52a1 head=ea4d494bfbe0 módulos=test_conferencia_dois_pedidos (restrito por --modulos)
+contagem: não prova (passa na base)=32; prova (API ausente)=1; prova (asserção)=5; prova (exceção)=1
+```
+Provam: test_git_que_falha_conta_como_reprovado (API ausente), test_classe_que_exige_o_portao_mantem_fora (exceção), test_parecer_sem_ancora_trazido_por_merge_segue_fora, test_reprovado_em_outro_arquivo_da_pasta_segue_fora, test_reprovado_sob_aprovado_de_outro_brief_segue_fora, test_reprovado_trocado_por_aprovado_segue_fora, test_parecer_ancorado_sem_autoria_do_papel_segue_superado (asserção).
+
+Mutantes (`bin/forge-mutante --processos 4` nas três specs v048-entrega-pareceres-certos, -2 e -3): saída 0, `rev=ea4d494bfbe0`; EPC-M1 a EPC-M21 todos `morreu` (M5 refeito e M14 a M21 novos inclusos), nenhum sobrevivente. revisor-wt-e6a-3 M14 e M15 realinhados: `morreu` em bin/forge-check:3788.
