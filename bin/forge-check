@@ -3466,7 +3466,7 @@ def reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos):
     mesmo nome, que o autor apagaria para gravar o aprovado em outro) commitada em `base_sha..head` (`--full-history`, como o
     `veredito_trocado`), com `branch:` igual e `pedido:` em `aceitos`, tem `parecer: reprovado`; pega o reprovado trocado por aprovado
     com outro `commit:`. O git que falha conta como reprovado (falha fechada)."""
-    pasta = f"{PASTA_E_REGRA[tipo][0]}/"
+    pasta = PASTA_E_REGRA[tipo][0] + "/"  # outra forma que a do veredito_trocado: o `de` do M35 (v0457-escopo-ponto-5) fica único
     cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", pasta)
     if cod:
         return True
