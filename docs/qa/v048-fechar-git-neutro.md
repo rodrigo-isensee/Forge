@@ -3,11 +3,11 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fechar-git-neutro
-commit: 7f1034d8e90a8ff446dd55b2f2a462eba3e0ce2e
-parecer: aprovado
-escopo: completo
+commit: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-01
@@ -16,7 +16,7 @@ data: 2026-12-01
 
 Só o diff contra a develop (bin/forge-fechar, tests/test_fechar_git_neutro.py, ajuste em tests/test_fechar.py, specs de mutantes).
 
-- ci: 7f1034d8e90a8ff446dd55b2f2a462eba3e0ce2e verde
+- ci: 7d33d981e5a44090cdaf81f010bcc2d3a6b64652 vermelho (suíte parte 6/10 e bateria; ver A1)
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -32,3 +32,12 @@ Só o diff contra a develop (bin/forge-fechar, tests/test_fechar_git_neutro.py, 
 - Mutantes (`bin/forge-mutante` das duas specs, `--processos 3`): M1 a M9 morreram (M4 morreu por erro do teste sob o mutante com o controle verde). Sem sobrevivente.
 - Existentes: `python3 -m unittest test_fechar test_fechar_git_neutro` em tests/: 121 testes OK.
 - CI do head: `gh pr checks 1095` com suíte 1/5 a 5/5, pareceres, passos, python 3.14, instalação e catraca verdes; só `bateria (espera parecer)` pendente, como esperado.
+
+## Revalidação da volta 1 (delta 7f1034d8..7d33d981)
+- Vermelho (bin/forge-testes --vermelho 7f1034d8 --modulos test_fechar_git_neutro,test_fechar): 3 provam (asserção), 122 não provam (passam na base). Provam: test_filtro_da_config_do_submodulo_nao_roda_e_o_clone_com_submodulo_fica (S1), test_uploadpack_do_promisor_do_clone_nao_roda (S2), test_textconv_da_copia_nao_roda_na_busca_da_marca. O teste de ganchos (test_commit_e_merge_do_corte_rodam_os_ganchos_da_copia) passa na base: é guarda de regressão do envio com ganchos ativos, não prova a correção.
+- Mutantes (bin/forge-mutante tests/mutantes/v048-fechar-git-neutro-3.json): M10 a M15 morreram, sem sobrevivente.
+- test_fechar: python3 -m unittest tests.test_fechar tests.test_fechar_git_neutro: 125 testes OK.
+- CI do head (run 46620869482): suíte parte 6/10 e bateria falham em test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes; reproduzido local (falha igual).
+
+## Achados
+- A1 (bloqueante) tests/mutantes/v0474-mp6-disco-2.json:19 · a linha do status --porcelain em bin/forge-fechar mudou (--ignore-submodules=all, mais condições) e as specs v0474-mp6-disco-2 (M10, M12) e v048-limpeza-mp6 (M4, M5) ficaram com o de fora da fonte; alinhe-as no commit que muda a linha. CI vermelho no head.
