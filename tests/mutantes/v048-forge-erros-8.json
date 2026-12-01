@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M50",
+      "guarda": "E14.856 fim da janela no futuro recusa (segurança A1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "or fim > agora():",
+      "para": ":",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_fim_da_janela_no_futuro_recusa_aqui_e_na_anterior"
+      ]
+    },
+    {
+      "id": "M51",
+      "guarda": "E14.856 retro lê a chave do pedido acentuado (review A1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "([\\w.-]+@",
+      "para": "([A-Za-z0-9._-]+@",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_pedido_de_nome_acentuado_casa_com_a_retro"
+      ]
+    },
+    {
+      "id": "M52",
+      "guarda": "E14.856 nome do pedido saneado na chave (segurança A2)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "chave = f\"{FORA_DO_NOME.sub(\"?\", arq.stem)}@",
+      "para": "chave = f\"{arq.stem}@",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_nome_do_pedido_com_controle_sai_saneado_na_chave"
+      ]
+    },
+    {
+      "id": "M53",
+      "guarda": "E14.856 anotação dupla conta uma vez (review A2)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "return list({e[\"chave\"]: e for e in erros}.values()), motivos",
+      "para": "return erros, motivos",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_anotacao_dupla_conta_uma_vez"
+      ]
+    }
+  ]
+}

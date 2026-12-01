@@ -28,8 +28,10 @@ class Base(unittest.TestCase):
         self.raiz = Path(self._tmp.name)
         for pasta in ("docs/pedidos", "docs/retrospectivas", "docs/kanban"):
             (self.raiz / pasta).mkdir(parents=True)
+        self._agora, fe.agora = fe.agora, lambda: datetime.datetime(2027, 1, 1, 0, 0)  # relógio fixo: o teste não depende da hora
 
     def tearDown(self):
+        fe.agora = self._agora
         self._tmp.cleanup()
 
     def pedido(self, nome, *historico, antes=()):
@@ -61,6 +63,25 @@ class LeituraDosErros(Base):
         self.pedido("p1", linha_de_erro("2026-11-01 10:00", autor="DONO"), linha_de_erro("2026-11-01 10:01", classe="inventada"),
                     linha_de_erro("2026-11-01 10:02", classe="outra"))
         self.assertEqual([e["classe"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [None, None, None])
+
+    def test_anotacao_dupla_conta_uma_vez(self):
+        """Review ae127a8, A2: a mesma linha duas vezes no mesmo minuto dá a mesma chave e conta um erro só."""
+        linha = linha_de_erro("2026-11-01 10:00")
+        self.pedido("p1", linha, linha)
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("p1", linha)])
+
+    def test_nome_do_pedido_com_controle_sai_saneado_na_chave(self):
+        """Segurança ae127a8, A2: o caractere de controle do nome vira `?` na chave, que então não casa com a retro e falha fechado."""
+        self.pedido("a\x1b[2Jb", linha_de_erro("2026-11-01 10:00"))
+        self.assertEqual([e["chave"][:7] for e in fe.erros_dos_pedidos(self.raiz)[0]], ["a??2Jb@"])
+
+    def test_pedido_de_nome_acentuado_casa_com_a_retro(self):
+        """Sonda S1 do review (ae127a8, A1): a chave do pedido `revisão` volta a ser lida da retro."""
+        linha = "- 2026-11-10 10:00: ERRO-JARVIS: estado: x. Prevenção: y"
+        self.pedido("revisão", linha)
+        self.assertEqual(chave("revisão", linha), "revisão@2026-11-10 10:00#e8863711")
+        self.retro("1.0.0", "2026-11-10 00:00 a 2026-11-10 23:59", [("revisão@2026-11-10 10:00#e8863711", "estado")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.0.0"), [])
 
     def test_pedido_como_link_vira_motivo(self):
         alvo = self.raiz / "fora.md"
@@ -140,6 +161,21 @@ class RetroDaPromocao(Base):
         self.retro("1.2.0", "2026-11-11 00:00 a 2026-11-30 23:59", [(chave("p1", self.l2), "ambiente")])
         (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")
         self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), ["docs/retrospectivas/erros-1.1.0.md: a 1ª linha não é `Autor: forge:agile-coach`"])
+
+    def test_fim_da_janela_no_futuro_recusa_aqui_e_na_anterior(self):
+        """Sondas S1 e S2 da segurança (ae127a8, A1): o fim em 2099 recusa, e a retro seguinte vazia não passa por cima dela."""
+        l3, l4 = linha_de_erro("2026-11-30 10:00"), linha_de_erro("2026-12-05 10:00")
+        self.pedido("p2", l3, l4)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2099-12-31 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente"),
+                                                                    (chave("p2", l3), "estado")])
+        futuro = fe.falta_na_retro(self.raiz, "0.48.5")
+        self.assertEqual(len(futuro), 1)
+        self.assertRegex(futuro[0], r"erros-0\.48\.5\.md: a 2ª linha .* e não no futuro$")
+        self.retro("0.48.6", "2026-12-01 00:00 a 2026-12-31 23:59")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.6"), futuro)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente"),
+                                                                    (chave("p2", l3), "estado")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.6"), [f"erro {chave('p2', l4)}: fora da retro (0.48.6)"])
 
     def test_pedido_ilegivel_recusa_a_promocao(self):
         self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])

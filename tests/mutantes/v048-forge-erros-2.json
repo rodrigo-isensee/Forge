@@ -66,8 +66,8 @@
       "id": "M15",
       "guarda": "E14.856 janela invertida recusa",
       "arquivo": "bin/forge_erros.py",
-      "de": "    if inicio is None or fim is None or fim < inicio:",
-      "para": "    if inicio is None or fim is None:",
+      "de": "fim is None or fim < inicio or fim > agora():",
+      "para": "fim is None or fim > agora():",
       "testes": [
         "tests.test_forge_erros.RetroDaPromocao.test_janela_mal_formada_ou_invertida_recusa"
       ]

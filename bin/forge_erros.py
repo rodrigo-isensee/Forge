@@ -1,5 +1,5 @@
-"""Forge: erros pela ferramenta, P1 (E14.856; docs/arquitetura/erros-pela-ferramenta.md, regras 1 e 4). Só leitura, sem rede; o texto
-lido (pedidos, retros, quadro) é entrada não confiável e dele só saem chave, data e classe. Chamadores nos P3, P4, P6 e P7 do desenho."""
+"""Forge: erros pela ferramenta, P1 (E14.856; docs/arquitetura/erros-pela-ferramenta.md, regras 1 e 4), só leitura e sem rede.
+O texto lido (pedidos, retros, quadro) é entrada não confiável e dele só saem chave, data e classe. Chamadores: P3, P4, P6 e P7."""
 import datetime
 import hashlib
 import os
@@ -11,15 +11,16 @@ from pathlib import Path
 CLASSES = ("decisao", "etapa", "escopo", "prova", "base", "forma", "citacao", "implementacao", "ambiente", "hora", "consentimento",
            "estado", "outra")
 AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
-AUTOR_DA_RETRO = "Autor: forge:agile-coach"
-LIMIAR_DO_REPETIDO = 2  # a 2ª anotação da mesma classe desde o último conserto dela já é repetida
+AUTOR_DA_RETRO, LIMIAR_DO_REPETIDO = "Autor: forge:agile-coach", 2  # a 2ª anotação da mesma classe desde o último conserto dela já é repetida
+agora = datetime.datetime.now  # o relógio do teto do fim da janela; os testes o fixam
 TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma retro; o historico.md do quadro só cresce
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
 MARCA_DE_ERRO = re.compile(r"ERRO-[A-Z]+|ERRO DE |ESCAPE|CONGELAMENTO")  # as marcas da classificação do v048 (E14.852)
 LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a-z]+): .+\. Prevenção: .+")
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
-LINHA_DA_RETRO = re.compile(r"\|\s*([A-Za-z0-9][A-Za-z0-9._-]*@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
+LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
+FORA_DO_NOME = re.compile(r"[^\w.-]")  # o nome do pedido na chave e no motivo: o que a LINHA_DA_RETRO lê de volta, sem controle
 CONSERTO = re.compile(r"\|\s*(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})[^|]*\|\s*ERRO-([A-Z]+)-\d+\s*\|[^|]*\|\s*Pronto\s*\|")
 
 
@@ -49,7 +50,7 @@ def erros_dos_pedidos(raiz):
     erros, motivos = [], []
     for arq in sorted(a for a in Path(raiz, "docs", "pedidos").glob("*.md") if not a.name.startswith("_")):
         if (texto := ler(arq)) is None:
-            motivos.append(f"pedido {re.sub(r'[^A-Za-z0-9._-]', '?', arq.name)}: ilegível (link, pasta ou acima de {TETO} bytes)")
+            motivos.append(f"pedido {FORA_DO_NOME.sub("?", arq.name)}: ilegível (link, pasta ou acima de {TETO} bytes)")
             continue
         secao = None
         for linha in texto.splitlines():
@@ -59,9 +60,9 @@ def erros_dos_pedidos(raiz):
                 continue
             m = LINHA_DE_ERRO.fullmatch(linha.rstrip())
             valida = m and m.group(1).lower() in AUTORES_DE_FALHA and m.group(2) in CLASSES and m.group(2) != "outra"
-            chave = f"{arq.stem}@{d.group(1)}#{hashlib.sha256(linha.rstrip().encode()).hexdigest()[:8]}"
+            chave = f"{FORA_DO_NOME.sub("?", arq.stem)}@{d.group(1)}#{hashlib.sha256(linha.rstrip().encode()).hexdigest()[:8]}"
             erros.append({"chave": chave, "quando": quando, "classe": m.group(2) if valida else None})
-    return erros, motivos
+    return list({e["chave"]: e for e in erros}.values()), motivos  # a anotação dupla (mesma linha no mesmo minuto) conta uma vez
 
 
 def retro(raiz, versao):
@@ -76,8 +77,8 @@ def retro(raiz, versao):
         return f"{nome}: a 1ª linha não é `{AUTOR_DA_RETRO}`"
     j = JANELA.fullmatch(linhas[1].strip())
     inicio, fim = (_data(j.group(1)), _data(j.group(2))) if j else (None, None)
-    if inicio is None or fim is None or fim < inicio:
-        return f"{nome}: a 2ª linha não é `Janela: AAAA-MM-DD HH:MM a AAAA-MM-DD HH:MM`, com o fim depois do início"
+    if inicio is None or fim is None or fim < inicio or fim > agora():
+        return f"{nome}: a 2ª linha não é `Janela: AAAA-MM-DD HH:MM a AAAA-MM-DD HH:MM`, com o fim depois do início e não no futuro"
     return {"inicio": inicio, "fim": fim, "classes": {m.group(1): m.group(2) for l in linhas if (m := LINHA_DA_RETRO.match(l.strip()))}}
 
 
@@ -143,7 +144,6 @@ def linha_do_pr_main(raiz, versao):
     retros = [t for v in versoes_com_retro(raiz) if isinstance(t := retro(raiz, ".".join(map(str, v))), dict)]
     tabela = {chave: classe for t in retros for chave, classe in t["classes"].items()}
     rep = repetidos([dict(e, classe=e["classe"] or tabela.get(e["chave"])) for e in todos], consertos(raiz))
-    antes = f"versão anterior {ant}: {sum(e['chave'] in rep for e in dentro_ant)} repetidos" if ant else \
-        "versão anterior: sem retro de erros"
+    antes = f"versão anterior {ant}: {sum(e['chave'] in rep for e in dentro_ant)} repetidos" if ant else "versão anterior: sem retro de erros"
     return (f"Erros da versão {versao}: {len(dentro)} anotados, {sum(e['chave'] in rep for e in dentro)} repetidos "
             f"(2ª em diante do mesmo tipo sem conserto); {antes}."), []
