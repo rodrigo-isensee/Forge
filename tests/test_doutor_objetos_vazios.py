@@ -71,6 +71,13 @@ class AgenteBarrado(Repositorio):
                     self.assertIn("forge doutor", r.stderr)
         self.assertTrue(self.vazio.exists())
 
+    def test_ln_lendo_objeto_pelo_rev_parse_segue_livre(self):
+        """Review A1 (S1): ler do `.git/objects/` pelo `git rev-parse` era livre na base; a recusa nova é da mesma regra `.git/`."""
+        for origem in (f"objects/{NOME[:2]}/{NOME[2:]}", f"objects/{NOME[:2]}/c*"):
+            with self.subTest(origem=origem):
+                r = self.conformidade(f'ln "$(git rev-parse --git-dir)"/{origem} h')
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_outra_pasta_do_git_nao_aponta_o_doutor(self):
         r = self.conformidade("rm .git/HEAD")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
@@ -158,6 +165,38 @@ class Doutor(Repositorio):
         with unittest.mock.patch.object(self.d, "dentro_do_claude", return_value=True):
             textos = [p.texto for p in self.d.diagnosticar(self.raiz, rapido=True)]
         self.assertTrue(any("objetos vazios" in t for t in textos), textos)
+
+
+class DentroDoClaude(unittest.TestCase):
+    """Segurança A1: no sandbox do Bash o `claude` fica fora do namespace e o pid 1 visível é o `bwrap`; sem as variáveis do
+    Claude Code, o ancestral `bwrap` ainda conta como dentro, e o agente não dispara o conserto do dono."""
+
+    def test_ancestral_bwrap_sem_as_variaveis_conta_como_dentro(self):  # sem mock: um processo de verdade chamado bwrap
+        filho = "import sys; sys.path.insert(0, sys.argv[1]); import forge_versoes; sys.exit(0 if forge_versoes.dentro_do_claude() else 3)"
+        pai = ("import ctypes, subprocess, sys; ctypes.CDLL(None).prctl(15, b'bwrap', 0, 0, 0); "  # PR_SET_NAME: o comm vira bwrap
+               "sys.exit(subprocess.run([sys.executable, '-I', '-c', sys.argv[1], sys.argv[2]]).returncode)")
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
+        r = subprocess.run([sys.executable, "-I", "-c", pai, filho, str(RAIZ / "bin")], env=env, capture_output=True, text=True,
+                           timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def dentro(self, processos):
+        """`dentro_do_claude` sem as variáveis, com o pai 5 e a tabela `processos` (pid -> (pai, nome)) no lugar do /proc."""
+        sys.path.insert(0, str(RAIZ / "bin"))
+        import forge_versoes as fv
+        with unittest.mock.patch.object(fv, "VARIAVEIS_DO_CLAUDE_CODE", ()), \
+                unittest.mock.patch.object(fv.os, "getppid", return_value=5), \
+                unittest.mock.patch.object(fv, "_pai_e_nome", processos.get):
+            return fv.dentro_do_claude()
+
+    def test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada(self):
+        for init, esperado in (("bwrap", True), ("systemd", False)):
+            with self.subTest(init=init):  # o /proc do pai 5 não abre: a subida para nele
+                self.assertIs(self.dentro({5: (0, ""), 1: (0, init)}), esperado)
+
+    def test_pai_bwrap_conta_com_outro_pid_1(self):
+        self.assertIs(self.dentro({5: (1, "bwrap"), 1: (0, "systemd")}), True)
+        self.assertIs(self.dentro({5: (1, "bash"), 1: (0, "systemd")}), False)
 
 
 if __name__ == "__main__":

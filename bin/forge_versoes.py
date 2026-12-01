@@ -538,17 +538,20 @@ def _pai_e_nome(pid):
 
 def dentro_do_claude():
     """True se este processo foi chamado de dentro de uma sessão do Claude Code (um agente): variável do Claude Code no ambiente
-    ou um processo ancestral chamado `claude`. Vale mesmo com pty, `$(...)` ou `bash <<<`, que escapam do hook `conformidade`."""
+    ou um processo ancestral chamado `claude`. Vale mesmo com pty, `$(...)` ou `bash <<<`, que escapam do hook `conformidade`.
+    No sandbox do Bash o `claude` fica fora do namespace e o pid 1 visível é o `bwrap`: ancestral `bwrap` e o pid 1 `bwrap`
+    (lido à parte: lá o `/proc` de um pai pode não abrir e cortar a subida) também contam como dentro (falha para o lado
+    seguro). É dissuasão, não fronteira: fora do sandbox, um processo órfão perde a ascendência."""
     if any(os.environ.get(v) for v in VARIAVEIS_DO_CLAUDE_CODE):
         return True
     pid, vistos = os.getppid(), set()
     while pid > 1 and pid not in vistos:
         vistos.add(pid)
         pai, nome = _pai_e_nome(pid)
-        if nome.lower() in ("claude", "claude.exe"):
+        if nome.lower() in ("claude", "claude.exe", "bwrap"):
             return True
         pid = pai
-    return False
+    return _pai_e_nome(1)[1].lower() == "bwrap"
 
 
 def recusar_dentro_do_claude(comando):
