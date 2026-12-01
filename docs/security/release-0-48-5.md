@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.48.5
 branch: melhoria/v048-marca-0485
-commit: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a
+commit: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-01
@@ -12,7 +12,7 @@ data: 2026-12-01
 
 PR 1091, base develop 89723c6b, head revisado 0eca60a5. A leva é origin/main (3eaf3545, 0.48.4)..0eca60a5: 21 PRs mesclados (#1060 a #1086), 178 arquivos. Os commits depois de 0b152119 (código da marca) só acrescentam pareceres, e os depois do head (2dbcb0dc, 4f32d26c, 2190e92f) só os pareceres de devops, QA e review desta etapa.
 
-- ci: 0eca60a50a6c9d7c4ad1512be05766a2fe8f341a verde
+- ci: 0b1521197f3a4ffbb50c1a161cf6a0b1cc19f516 verde
 
 ## Gatilhos
 Gatilhos: na marca, nenhum (versão, CHANGELOG e fragmentos apagados); na leva, workflow de CI, hooks de controle, catraca, forge-check e regras afrouxadas com rótulo do dono, cada um com o parecer do próprio PR.
