@@ -1,18 +1,47 @@
 diff --git a/.githooks/pre-push b/.githooks/pre-push
 --- a/.githooks/pre-push
 +++ b/.githooks/pre-push
-@@ -633,6 +633,16 @@ gravar_duracao() {
+@@ -615,9 +615,11 @@ fi
+ # no hook encerram só esse filho (que encerra os grupos dos próprios processos) e esperam por ele antes de a trava
+ # soltar. Parar reprova o envio e não anota prova. Nunca `pkill -f`: o padrão casa com a suíte de outro agente.
+ suite_pid=""
++sem_pid=""
+ # shellcheck disable=SC2317,SC2329  # falso positivo: parar só é chamada pelo trap abaixo, que o shellcheck não segue (SC2317 até a 0.10, SC2329 na 0.11).
+ parar() {
+   trap '' TERM INT HUP
++  if [ -n "$sem_pid" ]; then kill -TERM "$sem_pid" 2>/dev/null; wait "$sem_pid" 2>/dev/null; fi
+   if [ -n "$suite_pid" ]; then kill -TERM "$suite_pid" 2>/dev/null; wait "$suite_pid" 2>/dev/null; fi
+   echo "pre-push: suíte interrompida (pid ${$}); só esta execução parou, o envio foi barrado e nenhuma prova foi anotada." >&2
+   exit 1
+@@ -633,6 +635,33 @@ gravar_duracao() {
    { (umask 077; tail -n 49 -- "$arq" 2>/dev/null || true; printf '%s %s\n' "$1" "$2") > "$novo" \
      && mv -fT -- "$novo" "$arq"; } 2>/dev/null || rm -f -- "$novo"
  }
-+# O7-SEMAFORO-PESADO (PR4): a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e memória da máquina;
-+# espera e nunca falha), com o evento PreToolUse que ele lê; a vez fica com este processo e se solta quando ele sai. Semáforo
-+# ausente, link simbólico ou com erro não barra o envio (a fila flock acima já serializou os envios).
++# O7-SEMAFORO-PESADO (PR4): fora do sandbox do Bash, a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e
++# memória da máquina; espera e nunca falha), com o evento PreToolUse que ele lê. A vez fica com o pai do semáforo, que é este
++# processo: por isso ele roda em segundo plano, direto, sem `timeout` nem subcasca no meio, e a vez se solta quando o hook sai.
++# No sandbox (ADR 0009) a pasta da máquina (~/.forge/maquina) é só leitura: lá o semáforo não roda (sem vez e sem erro no
++# erros.log). Semáforo ausente, link simbólico ou com erro não barra o envio (a fila flock acima já serializou os envios).
++# A espera tem teto (FORGE_SEMAFORO_ESPERA_S, padrão 300 s, acima dos 240 s do semáforo): vencido, o semáforo é encerrado e o
++# envio segue; TERM, INT ou HUP no hook (`parar`) também o encerram. `-s -E` e não `-I`: o -I tira a pasta do script do
++# caminho, e o pesado.py importa _comum e _maquina de lá; não troque.
 +semaforo_pesado() {
-+  local cwd="${PWD//\\/\\\\}"
++  local cwd="${PWD//\\/\\\\}" maq="${FORGE_MAQUINA:-$HOME/.forge/maquina}" teto="${FORGE_SEMAFORO_ESPERA_S:-300}" evento
 +  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0
-+  printf '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
-+    "$$" "${cwd//\"/\\\"}" | python3 -s -E hooks/pesado.py 9>&- >&2
++  maq="${maq/#\~/$HOME}"
++  { (umask 077; mkdir -p -- "$maq") && [ -w "$maq" ]; } 2>/dev/null || return 0
++  printf -v evento '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
++    "$$" "${cwd//\"/\\\"}"
++  python3 -s -E hooks/pesado.py 9>&- >&2 <<<"$evento" &
++  sem_pid=$!
++  teto=$((SECONDS + teto))
++  while kill -0 "$sem_pid" 2>/dev/null && [ "$SECONDS" -lt "$teto" ]; do sleep 0.2; done
++  if kill -0 "$sem_pid" 2>/dev/null; then
++    echo "pre-push: o semáforo da máquina passou do teto; encerrado, o envio segue sem a vez." >&2
++    kill -TERM "$sem_pid" 2>/dev/null
++  fi
++  wait "$sem_pid" 2>/dev/null || true
++  sem_pid=""
 +}
 +[ "$curta" = 1 ] || [ "$nada" = 1 ] || semaforo_pesado
  inicio_s="$(date +%s)"
@@ -20,18 +49,16 @@ diff --git a/.githooks/pre-push b/.githooks/pre-push
  suite_pid=$!
 diff --git a/changelog.d/v048-semaforo-pre-push.md b/changelog.d/v048-semaforo-pre-push.md
 new file mode 100644
-index 000000000..013958bc8
 --- /dev/null
 +++ b/changelog.d/v048-semaforo-pre-push.md
 @@ -0,0 +1,2 @@
 +### Adicionado
-+- .githooks/pre-push: a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e memória; espera e nunca falha) antes dos testes; sem teste a rodar ou só com parecer, não pede [afrouxa-regra: ADR 0003 item 1] (O7-SEMAFORO-PESADO PR4, E14.1315)
++- .githooks/pre-push: fora do sandbox do Bash, a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e memória; espera com teto de 300 s e nunca falha) antes dos testes; no sandbox (pasta da máquina só leitura), sem teste a rodar ou só com parecer, não pede [afrouxa-regra: ADR 0003 item 1] (O7-SEMAFORO-PESADO PR4, E14.1315)
 diff --git a/tests/mutantes/v048-semaforo-pre-push.json b/tests/mutantes/v048-semaforo-pre-push.json
 new file mode 100644
-index 000000000..49d2df3f6
 --- /dev/null
 +++ b/tests/mutantes/v048-semaforo-pre-push.json
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,86 @@
 +{
 +  "pedido": "v048-semaforo-pre-push",
 +  "executor": "unittest",
@@ -42,7 +69,9 @@ index 000000000..49d2df3f6
 +      "arquivo": ".githooks/pre-push",
 +      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
 +      "para": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || true",
-+      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"]
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"
++      ]
 +    },
 +    {
 +      "id": "M2",
@@ -50,7 +79,9 @@ index 000000000..49d2df3f6
 +      "arquivo": ".githooks/pre-push",
 +      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
 +      "para": "[ \"$curta\" = 1 ] || semaforo_pesado",
-+      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_nada_a_rodar_nao_pede_a_vez"]
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_nada_a_rodar_nao_pede_a_vez"
++      ]
 +    },
 +    {
 +      "id": "M3",
@@ -58,7 +89,9 @@ index 000000000..49d2df3f6
 +      "arquivo": ".githooks/pre-push",
 +      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
 +      "para": "[ \"$nada\" = 1 ] || semaforo_pesado",
-+      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_so_parecer_nao_pede_a_vez"]
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_so_parecer_nao_pede_a_vez"
++      ]
 +    },
 +    {
 +      "id": "M4",
@@ -66,38 +99,75 @@ index 000000000..49d2df3f6
 +      "arquivo": ".githooks/pre-push",
 +      "de": "  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0",
 +      "para": "  [ -f hooks/pesado.py ] || return 0",
-+      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_link_simbolico_nao_roda"]
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_link_simbolico_nao_roda"
++      ]
 +    },
 +    {
 +      "id": "M5",
 +      "guarda": "O7-SEMAFORO-PESADO PR4: o evento leva a pasta de trabalho do envio",
 +      "arquivo": ".githooks/pre-push",
-+      "de": "    \"$$\" \"${cwd//\\\"/\\\\\\\"}\" | python3 -s -E hooks/pesado.py 9>&- >&2",
-+      "para": "    \"$$\" \"/\" | python3 -s -E hooks/pesado.py 9>&- >&2",
-+      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"]
++      "de": "    \"$$\" \"${cwd//\\\"/\\\\\\\"}\"",
++      "para": "    \"$$\" \"/\"",
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"
++      ]
++    },
++    {
++      "id": "M6",
++      "guarda": "O7-SEMAFORO-PESADO PR4: pasta da máquina não gravável (sandbox) pula sem pedir a vez",
++      "arquivo": ".githooks/pre-push",
++      "de": "  { (umask 077; mkdir -p -- \"$maq\") && [ -w \"$maq\" ]; } 2>/dev/null || return 0",
++      "para": "  true",
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_pasta_da_maquina_nao_gravavel_pula_sem_erro"
++      ]
++    },
++    {
++      "id": "M7",
++      "guarda": "O7-SEMAFORO-PESADO PR4: a espera do semáforo tem teto",
++      "arquivo": ".githooks/pre-push",
++      "de": "&& [ \"$SECONDS\" -lt \"$teto\" ]; do",
++      "para": "; do",
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue"
++      ]
++    },
++    {
++      "id": "M8",
++      "guarda": "O7-SEMAFORO-PESADO PR4: parar o hook encerra o semáforo",
++      "arquivo": ".githooks/pre-push",
++      "de": "  if [ -n \"$sem_pid\" ]; then kill -TERM \"$sem_pid\" 2>/dev/null; wait \"$sem_pid\" 2>/dev/null; fi",
++      "para": "  true",
++      "testes": [
++        "tests.test_pre_push_semaforo.PrePushSemaforo.test_parar_o_hook_encerra_o_semaforo"
++      ]
 +    }
 +  ]
 +}
 diff --git a/tests/test_pre_push_semaforo.py b/tests/test_pre_push_semaforo.py
 new file mode 100644
-index 000000000..ff27e80b3
 --- /dev/null
 +++ b/tests/test_pre_push_semaforo.py
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,189 @@
 +"""O7-SEMAFORO-PESADO (PR4): o envio que roda teste pede a vez ao semáforo do hook `pesado` (hooks/pesado.py, que espera e
 +nunca falha) antes da rodada pesada; o que não roda nada pesado não pede.
 +
 +Cada teste roda o hook de verdade num repositório descartável com um `hooks/pesado.py` de brinquedo que grava o evento que
 +recebeu em `semaforo.json`; o teste de brinquedo diz se o semáforo veio antes dele. Classe do defeito: a rodada pesada do
 +envio sem fila, ou o semáforo que barra o envio. Variantes: dirigido (pede, antes do teste), nada a rodar (não pede), só
-+parecer (não pede), semáforo que falha ou ausente (o envio segue), semáforo que é link simbólico (não roda).
++parecer (não pede), semáforo que falha ou ausente (o envio segue), semáforo que é link simbólico (não roda), pasta da máquina
++não gravável como no sandbox (pula sem erro), semáforo que passa do teto (é encerrado e o envio segue) e hook parado (encerra
++o semáforo).
 +"""
 +import json
 +import os
++import signal
 +import shutil
 +import subprocess
 +import sys
 +import tempfile
++import time
 +import unittest
 +from pathlib import Path
 +
@@ -128,7 +198,8 @@ index 000000000..ff27e80b3
 +        self.git("init", "-q", "-b", "melhoria/x")
 +        self.git("config", "user.email", "t@example.com")
 +        self.git("config", "user.name", "t")
-+        self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="20")
++        self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="20",
++                        FORGE_MAQUINA=str(base / "maquina"))
 +        (self.repo / ".gitignore").write_text("rodou-*\nsemaforo.json\n__pycache__/\n/.forge\n")
 +        self.base = self.commit("base", tests__test_sugerir_py=ORDEM, tests__test_forge_py=curto.FORGE,
 +                                bin__forge_sugerir="x = 1\n", hooks__pesado_py=SEMAFORO.format(0))
@@ -208,6 +279,62 @@ index 000000000..ff27e80b3
 +        codigo, erro = self.roda()
 +        self.assertEqual(codigo, 0, erro)
 +        self.assertIsNone(self.evento())
++
++    def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
++        """No sandbox do Bash ~/.forge/maquina é só leitura: sem vez a pedir, o semáforo não roda e não suja o envio."""
++        arquivo = Path(self._tmp.name) / "arquivo"
++        arquivo.write_text("x")
++        self.env["FORGE_MAQUINA"] = str(arquivo / "maquina")  # o mkdir falha (o pai é arquivo), como o ro, até para o root
++        self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIsNone(self.evento(), "pasta não gravável: o semáforo não roda")
++        self.assertEqual((self.repo / "rodou-ordem").read_text(), "depois")
++        self.assertNotIn("semáforo", erro)
++        self.assertNotIn("Error", erro)
++
++    def espera_arquivo(self, nome):
++        arquivo = self.repo / nome
++        for _ in range(200):
++            if arquivo.exists() and arquivo.read_text():
++                return int(arquivo.read_text())
++            time.sleep(0.05)
++        self.fail(f"{nome} não apareceu")
++
++    def vivo(self, pid):
++        try:
++            os.kill(pid, 0)
++        except ProcessLookupError:
++            return False
++        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
++
++    def semaforo_que_dorme(self):
++        dorme = "import os, pathlib, time\npathlib.Path('semaforo.pid').write_text(str(os.getpid()))\ntime.sleep(120)\n"
++        self.commit("semaforo dorme", hooks__pesado_py=dorme, bin__forge_sugerir="x = 2\n")
++
++    def test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue(self):
++        self.semaforo_que_dorme()
++        self.env["FORGE_SEMAFORO_ESPERA_S"] = "1"
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIn("passou do teto", erro)
++        pid = int((self.repo / "semaforo.pid").read_text())
++        self.assertFalse(self.vivo(pid), "o semáforo vencido não fica vivo")
++        self.assertTrue((self.repo / "rodou-ordem").exists(), "o envio segue e roda o teste")
++
++    def test_parar_o_hook_encerra_o_semaforo(self):
++        self.semaforo_que_dorme()
++        sha = self.git("rev-parse", "HEAD")
++        (self.repo / "semaforo.pid").unlink(missing_ok=True)
++        hook = subprocess.Popen([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, stdin=subprocess.PIPE,
++                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
++        self.addCleanup(hook.kill)
++        hook.stdin.write(f"refs/heads/x {sha} refs/heads/melhoria/x {ZERO}\n")
++        hook.stdin.close()
++        pid = self.espera_arquivo("semaforo.pid")
++        hook.send_signal(signal.SIGTERM)
++        self.assertEqual(hook.wait(timeout=30), 1)
++        self.assertFalse(self.vivo(pid), "parar o hook leva o semáforo junto")
 +
 +
 +if __name__ == "__main__":
