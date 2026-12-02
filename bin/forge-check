@@ -9060,7 +9060,7 @@ def branch_do_proximo(raiz, pedido):
 ITEM_DO_PROXIMO = r"E\d{1,3}"  # `--item`; sempre por `fullmatch` (V1, T-2)
 PEDIDO_DO_ITEM = r"[a-z0-9][a-z0-9._-]{0,80}"  # id do pedido que entra no comando do item (V1, C-2)
 BRANCH_DO_ITEM = r"melhoria/[a-z0-9][a-z0-9._-]{0,80}"  # `\S+` do cabeçalho não valida nada para shell (V1, C-3)
-ETAPA_DO_BRIEF = r"E\d{1,3}\.\d{1,3}[a-z]?"  # o `Cobre:` do brief é a etapa do pedido, nunca o item
+ETAPA_DO_BRIEF = r"E\d{1,3}\.\d{1,5}[a-z]?"  # o `Cobre:` do brief é a etapa do pedido, nunca o item; <m> até 5 dígitos (ETAPA-4-DIGITOS)
 DESTINO_DO_ITEM = r"forge:[a-z0-9-]{1,40}"  # dono do passo de implementação, lido do `Agente destino:` do brief
 
 
@@ -9236,7 +9236,7 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     if item is not None and not re.fullmatch(ITEM_DO_PROXIMO, item):
         return [f"proximo: --item {nome_seguro(sem_controle(item))}: fora da forma E<n> (até 3 dígitos)"], 2
     if etapa is not None and not re.fullmatch(ETAPA_DO_BRIEF, etapa):
-        return [f"proximo: --etapa {nome_seguro(sem_controle(etapa))}: fora da forma E<n>.<m> (até 3 dígitos cada)"], 2
+        return [f"proximo: --etapa {nome_seguro(sem_controle(etapa))}: fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)"], 2
     caminho = caminho_do_pedido(raiz, pedido)
     try:
         pedido_txt = caminho.read_text(encoding="utf-8")
@@ -11975,7 +11975,7 @@ def main():
     px = sub.add_parser("proximo", parents=[comum], help="onde o pedido está: etapas, branch, último veredito, próximo passo e bloqueios; só leitura (AQ-2)")
     px.add_argument("pedido", help="id de docs/pedidos/<id>.md")
     px.add_argument("--item", help="E<n> (até 3 dígitos): passo, dono e comando do item, lidos da marca do brief de implementação e do registro (V1)")
-    px.add_argument("--etapa", help="E<n>.<m>: só esta etapa, entregue ou não; sem ela, só as etapas sem registro de entrega (PROXIMO-POR-ETAPA)")
+    px.add_argument("--etapa", help="E<n>.<m> (<n> até 3 dígitos, <m> até 5): só esta etapa, entregue ou não; sem ela, só as etapas sem registro de entrega (PROXIMO-POR-ETAPA)")
     cr = sub.add_parser("criterios", parents=[comum], help="D7: a tabela pedido × entregue; cada `C-n` do `## Critério de pronto` sai "
                         "entregue (PQ com `cobre: C-n` de brief com entrega conferida) ou não entregue; só leitura")
     cr.add_argument("pedido", help="id de docs/pedidos/<id>.md")
