@@ -3,37 +3,38 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ambiente-caminhos-do-isolamento
-commit: 8d7a5d71554dc773643704aadc320666fa1eee08
-parecer: aprovado
-escopo: completo
+commit: 70fd6881fce8f0735b703649b02aea97f6503cb7
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-02
 ---
-# QA: v048-ambiente-caminhos-do-isolamento (E14.1373, parecer E14.1384)
+# QA: v048-ambiente-caminhos-do-isolamento, volta 1 (E14.1419)
 
-Sem PR para a branch: não afirmo CI verde; a suíte inteira fica para o CI do PR. Escopo: diff contra a base 351dd093 (`scripts/preparar-estacao.sh`, `scripts/jarvis`, `scripts/jarvis-forge`, `tests/test_preparar_estacao.py`, `tests/test_isolamento_caminhos.py`, 2 specs de mutantes). Limite do autor aceito: o bwrap real não aninha no sandbox; os testes usam bwrap falso que emula a recusa de montar sobre o inexistente; a prova real fica para o CI e para o dono.
+Delta de 8d7a5d71 para 70fd6881: A1 e A2 da segurança (só o home é seguido; a prova exige ponto de montagem) e o corte em duas partes (a abertura do jarvis e do jarvis-forge sai para a branch -abertura). Nada ficou menos protegido: o atalho para a área persistente agora vira conflito (antes era seguido), a prova passou a exigir ponto de montagem e conteúdo vazio por dentro, e as pastas seguem escondidas. Limite herdado: o bwrap real não roda no sandbox (`Creating new namespace failed`), então a leitura de `/proc/self/mountinfo` é provada só com o bwrap emulado; a prova real fica para o CI e o dono.
 
-- suíte: 8d7a5d71554dc773643704aadc320666fa1eee08 rc=0 módulos=test_preparar_estacao,test_isolamento_caminhos
+- ci: 70fd6881fce8f0735b703649b02aea97f6503cb7 verde
+- suíte: 70fd6881fce8f0735b703649b02aea97f6503cb7 rc=0 módulos=test_preparar_estacao
 
 ## Achados
-- A1 (recomendado) scripts/preparar-estacao.sh:1 · o forge-check pr --previo aponta 195 linhas de código, acima do teto de 150 (H1); o PR leva "teto: excedido, 195 linhas, motivo" no corpo.
+- A1 (bloqueante) scripts/preparar-estacao.sh:499 · linha de guarda mudada sem mutante: trocar `if dentro_do_home "$alvo"; then` (aperto go-rwx do destino existente) por `if true; then` sobrevive; `tests.test_preparar_estacao` 25 testes OK. Declare o mutante com teste (destino existente fora do home não é chmodado) ou como equivalente justificado.
 
 ## Critério → teste → resultado
-| Critério (do brief) | Teste | Fronteira protegida | Resultado |
+| Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Container novo: pasta ausente | `test_preparar_estacao` (criação 0700) | caminho ausente | passou |
-| Atalho sem destino (estado de 02/12) | `test_preparar_estacao`; `test_isolamento_caminhos` | atalho para o nada | passou |
-| Atalho válido / já existente | `test_preparar_estacao` | idempotência, tipo errado, dono, modo | passou |
-| Prova falhando para com o conserto | `test_jarvis_*_nao_abre_e_mostra_o_conserto` | rc 1, `claude` não chamado | passou |
-| Abertura do jarvis e do jarvis-forge | `test_isolamento_caminhos` (5 testes) | com e sem sandbox ligado | passou |
-| Nada afrouxa (pastas seguem escondidas) | testes de "não escondido" e atalho fora do home | destino fora de home/persistente = conflito | passou |
+| A1: só o home é seguido (atalho para a área persistente = conflito, nada criado) | `test_atalho_para_a_area_persistente_nao_e_seguido` | persistente fora do home | passou; vermelho na base 8d7a5d71 (B=falha) |
+| A1: atalho para fora do home segue conflito | `test_atalho_plantado_para_fora_do_home...`, `test_atalho_cuja_pasta_pai_sai_do_home...` | fora do home | passou |
+| A2: ponto de montagem exigido | `test_prova_nao_da_verde_falso_com_pastas_vazias_e_isolamento_que_nao_esconde` | pasta vazia sem esconder | passou |
+| Conteúdo visível mesmo montado reprova | `test_prova_nao_da_verde_falso_se_o_conteudo_aparece_mesmo_montado` | montado mas visível | passou |
+| Corte: abertura fora deste PR | diff: `scripts/jarvis`, `scripts/jarvis-forge` sem a prova; `test_isolamento_caminhos.py` removido | n/a | conferido no diff |
+| Pastas seguem escondidas | testes de "não escondeu", M3 e M11 | agentes sem acesso | passou |
 
 ## Provas
-- `python3 -m unittest tests.test_preparar_estacao tests.test_isolamento_caminhos` (head 8d7a5d71): Ran 27 tests, OK.
-- `bin/forge-mutante` nas duas specs (12 mutantes, 6+6): todos `morreu` (preparar-estacao.sh:471,503,507,512,516,578,549,557,561,598; jarvis:67; jarvis-forge:298). Sem sobrevivente. O `forge-mutante` recusa as duas specs numa chamada (ids de pedido diferentes); rodei uma por vez.
-- `shellcheck` dos 3 scripts: sem saída; `bash -n` ok.
-- `tests.test_sempre_atual`: head 8d7a5d71 = 31 falhas e 2 erros; base pura 351dd093 (clone limpo) = 31 falhas e 4 erros. Falha igual na base: é do ambiente, não da entrega.
-- Vermelho: o teste de abertura é módulo novo (não existe na base); a prova de que os testes caem sem a implementação é a morte dos 12 mutantes. `forge-testes --vermelho` não rodado por mim.
+- `python3 -m unittest tests.test_preparar_estacao.CaminhosDoIsolamento`: 16 testes OK; módulo todo: 25 OK.
+- `forge-testes --vermelho 8d7a5d71 --modulos tests.test_preparar_estacao`: `vermelho: base=8d7a5d71554d head=70fd6881fce8 módulos=test_preparar_estacao`; 1 teste prova (asserção), o de A1 da área persistente; os demais passam na base. Os de A2 passam na base porque o bwrap emulado novo (que registra montagens) vem junto no HEAD; a prova de A2 é o mutante M11.
+- `bin/forge-mutante tests/mutantes/v048-ambiente-caminhos-do-isolamento.json` (12 mutantes): M1 a M12 todos `morreu` (preparar-estacao.sh:512,516,507,503,579,471,562,557,549,599,559,487). Sobrevivente fora da lista: o de A1 acima.
+- `forge-mutante --cobertura --base 351dd093...`: `não coberto: scripts/preparar-estacao.sh` (confere com A1).
+- `gh api .../commits/70fd6881.../check-runs`: suítes 1/10 a 10/10, bateria, catraca, instalação, teto de pulados: success. O head do PR avançou para e7706870 (só parecer), sem checks próprios ainda.
