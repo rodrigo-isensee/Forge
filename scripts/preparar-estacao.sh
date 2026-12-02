@@ -483,13 +483,13 @@ arquivos_isolamento() {
   isolamento_arquivos+=("$HOME/.claude/settings.json")
 }
 
-dentro_de_home_ou_persistente() {
-  case "$1" in "$HOME"/*|"${persistente:-/workspaces}"/*) return 0 ;; esac
+dentro_do_home() {
+  case "$1" in "$HOME"/*) return 0 ;; esac
   return 1
 }
 
 # $1 = d|f, $2 = caminho da lista. Cria o que falta (pasta 0700, arquivo vazio 0600) e, se o caminho é atalho, o DESTINO do atalho,
-# nunca apontando para o nada. Atalho cujo destino resolvido sai do home e da área persistente não é seguido: conflito.
+# nunca apontando para o nada. Atalho cujo destino resolvido sai do home não é seguido: conflito.
 garantir_caminho() {
   local tipo="$1" p="$2" alvo modo
   alvo="$(readlink -m -- "$p")"
@@ -498,14 +498,14 @@ garantir_caminho() {
       conflito "isolamento: $p existe como outro tipo (esperava $([ "$tipo" = d ] && echo pasta || echo arquivo)); não mexi"; return 1
     fi
     [ "$(stat -c %u -- "$alvo")" = "$(id -u)" ] || { conflito "isolamento: $alvo não é do usuário atual; não mexi"; return 1; }
-    if dentro_de_home_ou_persistente "$alvo"; then
+    if dentro_do_home "$alvo"; then
       modo="$(stat -c %a -- "$alvo")"
       case "$modo" in *[1-7][0-7]|*[0-7][1-7]) fazer chmod go-rwx -- "$alvo"; fez "isolamento: $alvo estava $modo; ficou sem acesso de grupo e outros" ;; esac
     fi
     return 0
   fi
-  if ! dentro_de_home_ou_persistente "$alvo"; then
-    conflito "isolamento: $p aponta para $alvo, fora de $HOME e ${persistente:-/workspaces}; não segui o atalho nem criei nada"; return 1
+  if ! dentro_do_home "$alvo"; then
+    conflito "isolamento: $p aponta para $alvo, fora de $HOME; não segui o atalho nem criei nada"; return 1
   fi
   fazer mkdir -p -- "$(dirname "$alvo")"
   if [ "$tipo" = d ]; then
@@ -532,7 +532,7 @@ garantir_isolamento() {
 }
 
 # Roda um comando simples (eco de uma marca) dentro do bubblewrap com os caminhos da lista escondidos, como o isolamento faz. Verde só
-# se a marca voltou sozinha (rc 0, saída exata) e de dentro nada do escondido aparece; sem bwrap, ou o bwrap recusando, vermelho.
+# se a marca voltou sozinha (rc 0, saída exata), de dentro nada do escondido aparece e cada caminho é ponto de montagem (/proc/self/mountinfo); sem bwrap, ou o bwrap recusando, vermelho.
 # Caminho ausente de verdade (nem atalho) o isolamento não monta: fica de fora. Sem lista, nada a provar.
 provar_isolamento() {
   local conserto="$1" tipo p marca saida rc=0 n=0
@@ -556,6 +556,7 @@ provar_isolamento() {
     while [ $# -gt 0 ]; do
       if [ "$1" = d ]; then [ -z "$(ls -A -- "$2" 2>/dev/null)" ] || { echo "nao-escondido: $2"; exit 3; }
       else [ ! -s "$2" ] || { echo "nao-escondido: $2"; exit 3; }; fi
+      PONTO="$(readlink -m -- "$2" | sed "s/ /\\\\040/g")" awk "\$5 == ENVIRON[\"PONTO\"] { ok = 1 } END { exit !ok }" "${FORGE_MONTAGENS:-/proc/self/mountinfo}" || { echo "nao-escondido: $2"; exit 3; }
       shift 2
     done' sh "$marca" "${conferir[@]}" 2>&1)" || rc=$?
   if [ "$rc" = 0 ] && [ "$saida" = "$marca" ]; then

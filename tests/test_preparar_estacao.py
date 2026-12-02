@@ -121,12 +121,14 @@ class GitSemLazyFetch(unittest.TestCase):
 SETTINGS_REAL = Path(__file__).resolve().parent.parent / ".claude" / "settings.json"
 BWRAP_EMULADO = """#!/bin/bash
 falha() { echo "bwrap: Can't mount tmpfs on /newroot$1: No such file or directory" >&2; exit 1; }
+montagens="$(mktemp "$HOME/.montagens.XXXXXX")"
+monta() { echo "1 1 0:1 / $(readlink -m -- "$1") rw - tmpfs x rw" >> "$montagens"; }  # o que o bwrap real mostra em /proc/self/mountinfo
 while [ $# -gt 0 ]; do
   case "$1" in
-    --ro-bind) [ "$2" = / ] || [ -e "$3" ] || falha "$3"; shift 3 ;;
-    --tmpfs) [ -e "$2" ] || falha "$2"; shift 2 ;;
+    --ro-bind) [ "$2" = / ] || { [ -e "$3" ] || falha "$3"; monta "$3"; }; shift 3 ;;
+    --tmpfs) [ -e "$2" ] || falha "$2"; monta "$2"; shift 2 ;;
     --dev) shift 2 ;;
-    --) shift; exec "$@" ;;
+    --) shift; FORGE_MONTAGENS="$montagens" "$@"; rc=$?; rm -f "$montagens"; exit $rc ;;
     *) shift ;;
   esac
 done
@@ -245,6 +247,24 @@ class CaminhosDoIsolamento(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("não escondeu", r.stderr)
         self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_prova_nao_da_verde_falso_com_pastas_vazias_e_isolamento_que_nao_esconde(self):
+        """Pasta vazia não denuncia um bwrap que não esconde nada: o caminho precisa ser ponto de montagem lá dentro."""
+        executavel(self.falsos / "bwrap", SEM_ESCONDER)
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("não escondeu", r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_atalho_para_a_area_persistente_nao_e_seguido(self):
+        """Só o home vale: atalho para /workspaces (onde o agente grava) não ganha destino."""
+        (self.home / ".config").mkdir()
+        alvo = self.persist / ".forge-contrib" / "nao-criar"
+        (self.home / ".config" / "gh").symlink_to(alvo)
+        r = self.rodar("--container")
+        self.assertFalse(alvo.exists(), "o atalho para a área persistente foi seguido e o destino criado")
+        self.assertIn("conflito: isolamento:", r.stderr)
 
     def test_prova_nao_da_verde_falso_se_o_comando_nao_rodou_dentro(self):
         executavel(self.falsos / "bwrap", "#!/bin/bash\nexit 0\n")  # sai 0 sem rodar nada: sem a marca, vermelho
