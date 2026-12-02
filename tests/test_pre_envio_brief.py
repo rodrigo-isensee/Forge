@@ -345,6 +345,54 @@ class PortaoNaBranch(unittest.TestCase):
             self.assertNotIn("aviso: None", err.getvalue())
 
 
+class SemPrECorpoLiteral(unittest.TestCase):
+    """BRIEF-SEM-PR-PROVA-PENDENTE e BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): sem PR na branch, as provas que leem o PR (o CI
+    do head e a conferência da entrega) saem `pendente até o PR`; o corpo do PR da catraca sai em caminho literal, que a conformidade
+    aceita (o `$TMPDIR` numa linha com a catraca ela recusa)."""
+    COM_PR = ({"number": 7, "state": "OPEN", "head": "a" * 40}, None)
+    setUp, gerar = Gerar.setUp, Gerar.gerar
+    CORPO = str(Path(os.path.realpath(Path.home())) / ".forge-contrib" / "corpo-x.md")
+
+    @staticmethod
+    def linha(saida, trecho):
+        return next(l for l in saida.splitlines() if trecho in l)
+
+    def test_sem_pr_as_provas_do_pr_ficam_pendentes_e_as_outras_nao(self):
+        saida = self.gerar("codigo", "E1.1")
+        for trecho in (fc.PQ_DO_CI, "`forge-check entrega "):
+            self.assertIn("pendente até o PR", self.linha(saida, trecho), trecho)
+        for trecho in (CATRACA, TEXTO, AFETADOS, "(push)"):
+            self.assertNotIn("pendente até o PR", self.linha(saida, trecho), trecho)
+
+    def test_com_pr_ou_sem_gh_nada_fica_pendente(self):
+        for pr in (self.COM_PR, (None, "sem gh")):
+            with self.subTest(pr=pr):
+                self.assertNotIn("pendente até o PR", self.gerar("codigo", "E1.1", pr=pr))
+
+    def test_corpo_do_pr_em_caminho_literal_que_a_conformidade_aceita(self):
+        linha = self.linha(self.gerar("codigo", "E1.1"), CATRACA)
+        self.assertIn(f'`PR_BODY="$(cat {self.CORPO})" {CATRACA}`', linha)
+        self.assertIn(f"--body-file {self.CORPO}", linha)
+        self.assertNotIn("<corpo do PR>", linha)
+        comando = re.search(r"`([^`]+)`", linha).group(1)
+        for cmd, rc in ((comando, 0), (comando.replace(self.CORPO, "$TMPDIR/corpo-x.md"), 2)):  # o 2: a sonda morde
+            dados = {"tool_name": "Bash", "tool_input": {"command": cmd}, "hook_event_name": "PreToolUse", "agent_type": "forge:tech-lead"}
+            # ambiente limpo, sem -I: o hook importa os módulos da pasta dele (como o Claude Code o chama)
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON")) and k != "CLAUDE_PROJECT_DIR"}
+            r = subprocess.run([sys.executable, str(RAIZ / "hooks" / "conformidade.py")], input=fc.json.dumps(dados), cwd=RAIZ,
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, rc, f"{cmd}: {r.stderr}")
+
+    def test_branch_fora_da_forma_fica_com_o_marcador(self):
+        with mock.patch.object(fc, "e_o_forge", return_value=True), redirect_stderr(io.StringIO()):
+            linhas = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "x;rm -rf ~")
+        self.assertIn("<corpo do PR>", linhas[0])
+        self.assertNotIn("rm -rf", linhas[0])
+        with mock.patch.dict(os.environ, {"HOME": str(self.tmp / "casa com espaço")}):  # o caminho também passa pela forma (G-5)
+            self.assertIsNone(fc.corpo_do_pr("melhoria/x"))
+        self.assertEqual(fc.corpo_do_pr("melhoria/x"), self.CORPO)
+
+
 class Texto(unittest.TestCase):
     def test_a_lista_do_brief_e_a_do_modo_de_texto(self):
         self.assertEqual(fc.TESTES_DE_TEXTO, ft.TESTES_DE_TEXTO)
