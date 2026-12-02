@@ -3,29 +3,32 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ln-objetos-git-escrita
-commit: 80a81f6f2482b7465cad38fb46b26dfee6e5aa24
-parecer: aprovado
+commit: a9dd249d1e27dac0570615bde862d09b873a3e7f
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-01
 ---
-# Review: v048 (PR 1124, E14.1217, 1ª rodada)
+# Review: v048 (PR 1124, E14.1240, revalidação da volta 1)
 
-Diff lido: `e0e251db..80a81f6f` contra a develop (`hooks/conformidade.py`, `tests/test_doutor_objetos_vazios.py`, as specs `v048-ln-objetos-git-escrita.json` e `v0451-n1n3.json`, o fragmento do changelog).
+Delta lido: `forge-check parecer delta docs/reviews/v048-ln-objetos-git-escrita.md`, intervalo `80a81f6f..a9dd249d` sem o que veio da develop: `hooks/conformidade.py`, `tests/test_doutor_objetos_vazios.py`, `tests/apoio_volta_unica.py`, `tests/test_hooks_volta_lancador.py`, `tests/provas/v0479-corpus-custo.md`, as specs `v048-ln-objetos-git-escrita{,-2,-3,-4}.json` e `v0451-n1n3.json`, o fragmento do changelog. Commits da volta: `11f9310e`, `49058c4c`, `609b02aa` e o merge `a9dd249d`.
 
-- ci: 80a81f6f2482b7465cad38fb46b26dfee6e5aa24 verde
+- ci: a9dd249d1e27dac0570615bde862d09b873a3e7f verde
 
-CI do `Revisar-sha` lido por `gh run view` (run 46756688457): suíte 1-10/10, bateria (passos, python 3.14, verificações longas, espera parecer, pareceres), instalação, teto de pulados e árvore já provada em `success`; Catraca, Espera e Obsoletas do mesmo SHA em `success`. O `gh pr checks 1124` já mostra o head `a6f258f8` (parecer do QA, só `docs/qa/`), com os checks ainda sem relato. Não rerrodei a suíte.
+`gh pr checks 1124`: run 46781992632 (headSha `a9dd249d`, `completed success`), suíte 1-10/10, bateria (passos, python 3.14, verificações longas, pareceres), instalação, teto de pulados, árvore já provada e catraca (conferência) em `pass`; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo. Não rerrodei a suíte.
 
-À mão: `python3 -m unittest tests.test_doutor_objetos_vazios` (18 testes, OK); `bin/forge-mutante tests/mutantes/v048-ln-objetos-git-escrita.json`: M1 a M4 mortos; `bin/forge-mutante tests/mutantes/v0451-n1n3.json --ids L1,L2,L3`: mortos; `bin/forge-mutante --cobertura --base e0e251db`: a linha de guarda `hooks/conformidade.py:2747` coberta por L1-L3 e M4.
+À mão: `python3 -m unittest tests.test_doutor_objetos_vazios` (22 testes, OK); `bin/forge-mutante` nas quatro specs `v048-ln-objetos-git-escrita*.json` (M1 a M27) e em `v0451-n1n3.json --ids L1,L2,L3`: os 30 morreram.
 
 ## O que conferi
-- **Decisão contra o A1 do #1108 (paridade com a base).** Registrada no PR, em "Decisão técnica", com o motivo: a paridade servia à leitura e o link físico não é leitura (mesmo inode, grava no objeto), o que o A2 da segurança no #1108 reproduziu trocando um blob. A saída para quem só lê fica (`cp` sem `-l`/`-s`, `install`, `cat`), e o teste de controle a fixa. Aceito: aperta a regra, não afrouxa, e a tupla `generico` com um item só deixa as regras específicas barrando como antes.
-- **Teste invertido (`tests/test_doutor_objetos_vazios.py:74`).** O `test_ln_lendo_objeto_pelo_rev_parse_segue_livre` virou `test_link_para_objeto_pelo_rev_parse_recusa`, com as duas origens antigas (objeto e `c*`) e mais `--git-common-dir`, `--absolute-git-dir`, crase, variável e curingas, para `ln`, `ln -s|-f|-sf|-P`, `cp -l|-s`. O teste de ausência antigo deixou de existir, então nada procura texto que sumiu (item 11).
-- **Spec `v0451-n1n3.json`.** O `de` de L1, L2 e L3 bate com a linha 2747 atual, e o `para` de L1 e L3 manteve a troca original (tirar o ramo do `cp` com link; tirar o filtro de opção do `cp`). Os três morrem.
-- **Guardas do diff.** Quatro linhas mudadas (133, 138, 2180, 2747), um mutante por linha, cada um com teste de comportamento do ramo de recusa.
-- **`ESCRITA_NO_TEXTO`.** `\blink(Sync)?\(` e `link_to\(` não casam `islink(` nem `readlink(`; o `checar_texto` só recusa com caminho protegido literal no texto. Sonda: `os.path.islink('.git/objects/...')` e `os.readlink('.git/HEAD')` num `python3 -c` seguem livres (rc 0); `node -e "fs.linkSync('.git/objects/...')"` recusa.
-- **Bordas sondadas no hook do head** (rc 2): `link --` e `ln --` com origem pelo `rev-parse`, `--git-path objects`, `..././objects/...`, `.../../.git/objects/...`.
-- Tamanho: 6 linhas de código, um comportamento. Commit único, Conventional Commits, fragmento em `changelog.d/`.
+- **A1 da segurança (prefixo longo do cp).** `LINK_DO_CP` aceita `--l…--link` e `--sy…--symbolic-link`, e não `--s` (ambíguo no getopt do cp, que o recusa). `test_cp_com_prefixo_da_opcao_longa_recusa` roda a sonda S1 literal e os controles `cp --lin x h`, `cp --s …` em rc 0; M5, M6 e M24 morrem.
+- **A2 da segurança (`rsync --link-dest`).** `rsync_link_dest` lê a pasta pela atual e pelo destino, recusa o opaco e o curinga, e o link `g -> .git`. `test_rsync_link_dest_no_git_recusa` roda a sonda S2 e deixa livres `--link-dest=../x` e `--compare-dest`; M7, M9 a M11 e M17 a M19 morrem.
+- **A3 da segurança (`link` sem parêntese).** A regex nova casa `link "…"`, `link q(…)`, `File.link "…"` e `os.link (`; os controles `print("link")` e `link "a", "h"` fora do protegido seguem em rc 0. M2 e M8 morrem.
+- **A1 do QA (cd no git-dir).** `pasta_do_cd` e `pasta_do_lancador` cobrem `cd`/`pushd` pelo `rev-parse`, pela variável, opaco que cita o git-dir, `cd -P`, `cd --`, `env -C`, `env --chdir[=]`; `env ls -C` não troca a pasta; a pasta do `env -C` não segue na linha. M12 a M16, M20 a M23, M25 a M27 morrem.
+- **Merge com a develop e o teto do corpus.** `MEDIDA_DO_CORPUS["interpretador"]` = 6719304 = 6719012 (develop) + 292 (medido entre `e0e251db` e o head da volta), +0,004%, abaixo do 0,5% da alçada do time; subprocessos 6047 vêm da develop. A prova está em `tests/provas/v0479-corpus-custo.md`, "LN-OBJETOS-GIT-ESCRITA", e a parte 3/10 do CI (o teste do corpus) passou no head.
+- Tamanho: cerca de 45 linhas de código na volta, um comportamento (os caminhos de link ao `.git/objects`). Commits em Conventional Commits; o fragmento do changelog foi atualizado.
+
+## Sondas
+- S1 · `cd && echo x > .claude.json` (pasta atual: repositório; `~/.claude.json` protegido) · espera: rc 2, "configuração do usuário: ~/.claude.json", como na develop em `bac0f029` · obtido: rc 0 no head `a9dd249d`; na base, rc 2
 
 ## Achados
-- A1 (recomendado) hooks/conformidade.py:2180 · O link físico pelo `git rev-parse` para HEAD e refs segue livre (sonda rc 0: `ln "$(git rev-parse --git-dir)"/HEAD h`, idem `refs/heads/develop`); o motivo do PR (o link físico não é leitura) vale ali também. Igual na base; cartão para a segurança decidir.
+- A1 (bloqueante) hooks/conformidade.py:2718 · `cd` sem argumento devolve `pasta` (antes, `Path.home()`): a escrita relativa depois do `cd` para o home deixa de ser conferida (sonda S1, rc 0 no head e rc 2 na base). Afrouxa uma trava. Volte ao `Path.home()` quando `args` é vazio, com teste do ramo e mutante.
+- A2 (recomendado) hooks/conformidade.py:2180 · Segue do parecer anterior (A1 de `80a81f6f`): o link físico pelo `git rev-parse` para HEAD e refs continua livre. Fica para um cartão da segurança.
