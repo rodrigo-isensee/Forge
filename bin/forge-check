@@ -2854,10 +2854,27 @@ def so_parecer_do_papel(raiz, branch, desde, head, pais):
         and not com_controle(nome) for meta, nome in pares)
 
 
-def merges_nao_conferidos(raiz, texto, de, head, base_ref):
+def juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):
+    """GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS: o `merge` junta à `branch` a branch de um item do pedido. O assunto tem a forma do `git
+    merge --no-edit` sobre a `branch`, o item é a `Branch:` de um brief selado de codigo do pedido (outra que a `branch`, fora de
+    `parecer/`) e o merge não traz parecer de portão. O assunto é texto do autor e não prova a origem do merge: a exceção vale porque
+    o escopo segue inteiro (o código trazido, resolução de conflito inclusa, fica no diff do PR, que os portões leem, e passa pela
+    conferência arquivo a arquivo); parecer só entra pelo `parecer conferido`. Sem o pedido, assunto de outra forma ou falha do git:
+    False (fechada)."""
+    m = re.fullmatch(r"Merge branch '([^'\s]+)' into (\S+)", git(raiz, "log", "-1", "--format=%s", merge)[1])  # sem constante: o corpus
+    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):
+        return False
+    if any(n.startswith(f"{pasta}/") for n in trazidos for pasta, _ in PASTA_E_REGRA.values()):
+        return False
+    cabecalhos = (cabecalho_do_brief(t) for _, t, _ in briefs_selados(raiz, caminho, texto))
+    return any(grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], c) == m.group(1) and grupo(ETAPA_DO_CABECALHO, c) == "codigo" for c in cabecalhos)
+
+
+def merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho=None, branch=None):
     """VOLTAS-REVISOR-WT (E6a-3; M4, C-11, M9 no merge): (recusas dos merges de `de..head` que não são da base, shas das linhas `parecer
-    conferido` do `## Histórico`). Com linha, todo outro pai é um P dela e o merge só traz arquivos desses P, com os blobs deles; sem
-    nenhuma, merge de `parecer/*` reprova (C-11); merge que traz aceite reprova. Só recusa; falha do git reprova."""
+    conferido` do `## Histórico`). Com linha, todo outro pai é um P dela ou o item de `juncao_de_item_selado`, e o merge de P só traz
+    arquivos desses P, com os blobs deles; sem nenhuma, merge de `parecer/*` reprova (C-11); merge que traz aceite reprova. Só recusa;
+    falha do git reprova."""
     shas = {m.group(1) for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", []) if (m := PARECER_CONFERIDO.match(linha))}
     cod, saida = git(raiz, "rev-list", "--merges", "--parents", f"{de}..{head}")  # o merge da base sai no filtro de `outros`
     recusas = [("escopo: o git falhou (rev-list dos merges); o escopo não foi lido", True)] if cod else []
@@ -2872,6 +2889,8 @@ def merges_nao_conferidos(raiz, texto, de, head, base_ref):
         if not shas:  # T10: sem linha, como hoje, salvo o merge de `parecer/*` (C-11)
             if any(git(raiz, "for-each-ref", "--points-at", q, "refs/heads/parecer/") != (0, "") for q in outros):
                 recusas.append(("escopo: fora (parecer trazido sem registro no Histórico)", True))
+            continue
+        if len(outros) == 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):
             continue
         recusas += [(f"escopo: fora (merge de {q[:7]} não conferido)", True) for q in outros if q not in shas]
         dos_p = [q for q in outros if q in shas]
@@ -3875,7 +3894,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
     if falhas:  # o filtro que já rodou não esconde arquivo de quem confere, nem anuncia o que a lista não passou a ter
         arquivos, informativas = todos, [i for i in informativas if not i[0].startswith("escopo: integração da base")]
     linhas += informativas + [(f"escopo: o git falhou ({passo}); o escopo não foi lido", True) for passo in falhas]
-    recusas, shas = merges_nao_conferidos(raiz, texto, de, head, base_ref) if etapa in ("qa", "codigo") else ([], set())
+    recusas, shas = merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if etapa in ("qa", "codigo") else ([], set())
     linhas += recusas
     ultimos = pareceres_conferidos(raiz, pedido, branch, head)[0]  # E6a-4: o "trazido" vale em qualquer etapa; o M2, só em qa/codigo
     do_dono, fora_da_forma = patches_do_dono(texto)
