@@ -1,0 +1,98 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HS-M9",
+      "guarda": "o Bash confere o pedido de cada alvo da escrita em docs/pedidos",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if self.texto_da_linha is not None and \"pedidos\" in alvo.parts:",
+      "para": "if self.texto_da_linha is not None and \"pedidosx\" in alvo.parts:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M10",
+      "guarda": "Write, Edit e MultiEdit que tiram ou mudam a linha recusam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if remove_linha_protegida(caminho, entrada):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M11",
+      "guarda": "o Bash recusa só o pedido com linha protegida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "HS-M12",
+      "guarda": "o destino do mv não é apagado",
+      "arquivo": "hooks/conformidade.py",
+      "de": "sai=prog != \"mv\" or a is not args[-1])",
+      "para": "sai=True)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_na_sessao_do_forge_vale_como_trava"
+      ]
+    },
+    {
+      "id": "HS-M16",
+      "guarda": "apagar a pasta docs ou docs/pedidos confere o Histórico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if sai and alvo.name in (\"docs\", \"pedidos\"):",
+      "para": "if sai and alvo.name in (\"pedidos\",):",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_na_sessao_do_forge_vale_como_trava"
+      ]
+    },
+    {
+      "id": "HS-M13",
+      "guarda": "conteúdo que não é texto não tem linha protegida (falha fechada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else",
+      "para": "return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if True else",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M14",
+      "guarda": "o MultiEdit aplica a lista de edits",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for edicao in entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), list) else [entrada]",
+      "para": "for edicao in entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), dict) else [entrada]",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "HS-M15",
+      "guarda": "a edição que não é objeto vale como ilegível",
+      "arquivo": "hooks/conformidade.py",
+      "de": "edicao.get(\"new_string\")) if isinstance(edicao, dict) else (None, None)",
+      "para": "edicao.get(\"new_string\")) if isinstance(edicao, list) else (None, None)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "stat.S_ISREG(os.stat(f.fileno()).st_mode)",
+      "motivo": "só não espera FIFO: com O_NONBLOCK a leitura do especial já volta vazia no teste, o mutante é equivalente"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "lista.is_dir()",
+      "motivo": "o glob de pasta que não existe já volta vazio: o mutante é equivalente, o filtro só evita a chamada"
+    }
+  ]
+}

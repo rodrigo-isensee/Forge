@@ -444,3 +444,21 @@ Sobram +292, nos comandos que trocam de pasta com `$` e no `rsync`.
   6719304 (+0,004%); total sobre 5897219: +648533 + 292 = +648825 passos (11,00%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) não mudam
+
+## HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, o PR 1128 sobre a develop em 41d07b80)
+
+O hook `conformidade` confere, em cada escrita, se ela tira ou muda a linha protegida do pedido. A 1.ª versão custava
++2262 passos, e o CI a reprovou no run 46808561326 (parte 3/10: 6722026 acima de 6719764). O corte tirou do caminho comum:
+- o `Counter` do Bash, trocado pela busca da regex
+- o `realpath` do Write e do Edit
+- a 2.ª resolução do caminho na remoção, que agora usa a do `checar_remocao`
+- a conferência do alvo fora de `docs/pedidos` (o `"pedidos" in alvo.parts` antes da chamada)
+
+Sobram +544, na checagem por alvo de escrita e no `findall` do texto do interpretador.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo teste, com a contagem lida pelo `ContadorDeTrabalho`:
+  - o head da 1.ª versão: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6721566, 'ambiente': 256}`
+  - o head com o corte e a develop em 41d07b80 mesclada:
+    `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719848, 'ambiente': 256}`
+- medida nova: 6719304 + 544 = 6719848 (+0,008%); total sobre 5897219: +648825 + 544 = +649369 passos (11,01%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (6047) não mudam
