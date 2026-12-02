@@ -20,6 +20,7 @@ REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): o hook nunca recusa.
 vez, com um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
 """
 import fcntl
+import io
 import json
 import os
 import re
@@ -474,5 +475,25 @@ def esperar_a_vez(hook, arquivo, comando, uso):
         senha.unlink(missing_ok=True)
 
 
+def evento_da_rodada(cwd):
+    """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (forge-testes dirigido,
+    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) sob o envio (FORGE_ENTRADA=push: o
+    pre-push já tem a vez) ou com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
+    maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
+    try:
+        maq.mkdir(mode=0o700, parents=True, exist_ok=True)
+        gravavel = os.access(maq, os.W_OK)
+    except OSError:
+        gravavel = False
+    if os.environ.get("FORGE_ENTRADA") == "push" or not gravavel:
+        return None
+    return json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": f"rodada-{os.getppid()}",
+                       "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": cwd})
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--rodada"]:
+        if (evento := evento_da_rodada(os.getcwd())) is None:
+            sys.exit(0)
+        sys.stdin = io.StringIO(evento)
     executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: o hook nunca recusa (REMOVER-TRAVA-PESADO)

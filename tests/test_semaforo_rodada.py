@@ -25,7 +25,7 @@ AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_
                            "GIT_COMMITTER_EMAIL": "t@t"})
 # o caminho montado: o mapa de testes não lê este arquivo como dono do script (o alvo é só um arquivo qualquer do plano dirigido)
 ALVO = "bin/forge-" + "sugerir"
-SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\n{}\n"
+SEMAFORO = "import json, os, pathlib, sys\npathlib.Path('semaforo.json').write_text(json.dumps(dict(argv=sys.argv[1:], cwd=os.getcwd())))\n{}\n"
 LIB = "def limite(x):\n    if x > 10:\n        return 2\n    return 0\n"
 TESTE = ("import unittest, pathlib\nimport lib\n\n\nclass T(unittest.TestCase):\n    def test_borda(self):\n"
          "        pathlib.Path('ordem').write_text('antes' if pathlib.Path('semaforo.json').exists() else 'depois')\n"
@@ -84,18 +84,13 @@ class SemaforoDaRodada(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.repo / "ordem").read_text(), "antes", "a vez vem antes da rodada pesada")
         evento = self.evento()
-        self.assertEqual((evento["tool_name"], evento["hook_event_name"]), ("Bash", "PreToolUse"))
+        self.assertEqual(evento["argv"], ["--rodada"])
         self.assertEqual(Path(evento["cwd"]).resolve(), self.repo.resolve())
 
     def test_forge_mutante_pede_a_vez_antes_da_rodada(self):
         r = self.roda("bin/forge-mutante", "spec.json")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIsNotNone(self.evento(), "o mutante pede a vez ao semáforo")
-
-    def test_sob_o_envio_nao_pede_de_novo(self):
-        r = self.rodar_testes(FORGE_ENTRADA="push")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNone(self.evento(), "o pre-push já tem a vez")
 
     def test_semaforo_que_falha_nao_barra_a_rodada(self):
         self.escrever("hooks/pesado.py", SEMAFORO.format("sys.exit(3)"))
@@ -111,11 +106,33 @@ class SemaforoDaRodada(unittest.TestCase):
         self.assertIn("passou do teto", r.stderr)
         self.assertLess(time.monotonic() - inicio, 30, "o semáforo é encerrado, não esperado até o fim")
 
-    def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
-        (Path(self.env["FORGE_MAQUINA"]).parent / "maquina").write_text("arquivo, não pasta")
+    def test_hook_ausente_ou_symlink_nao_barra_a_rodada(self):
+        (self.repo / "hooks" / "pesado.py").unlink()
+        self.assertEqual(self.rodar_testes().returncode, 0)
+        (self.repo / "hooks" / "real.py").write_text(SEMAFORO.replace("{}", "sys.exit(0)"))
+        (self.repo / "hooks" / "pesado.py").symlink_to("real.py")
         r = self.rodar_testes()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIsNone(self.evento())
+        self.assertIsNone(self.evento(), "o symlink não roda")
+
+    def vez_do_hook_de_verdade(self, **env):
+        """O hook real com --rodada, numa maquina nova: devolve se a vez foi gravada em pesado.json."""
+        maq = Path(self._tmp.name) / "maq-real"
+        r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), "--rodada"], cwd=RAIZ, capture_output=True,
+                           text=True, timeout=60, stdin=subprocess.DEVNULL,
+                           env={**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(RAIZ), **env})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return (maq / "pesado.json").exists()
+
+    def test_o_hook_com_rodada_pega_a_vez(self):
+        self.assertTrue(self.vez_do_hook_de_verdade(), "o controle: sem isto os dois testes abaixo não provam nada")
+
+    def test_sob_o_envio_o_hook_nao_pede_de_novo(self):
+        self.assertFalse(self.vez_do_hook_de_verdade(FORGE_ENTRADA="push"), "o pre-push já tem a vez")
+
+    def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
+        (Path(self._tmp.name) / "maq-real").write_text("arquivo, não pasta")
+        self.assertFalse(self.vez_do_hook_de_verdade(), "no sandbox a pasta da máquina não grava: sem vez e sem erro")
 
 
 if __name__ == "__main__":

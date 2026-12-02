@@ -1319,6 +1319,20 @@ def versoes(base):
     return codigo
 
 
+def esperar_a_vez(raiz):
+    """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
+    antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
+    rodada segue; hook ausente ou link, a rodada segue."""
+    hook = Path(raiz) / "hooks" / "pesado.py"
+    if hook.is_symlink() or not hook.is_file():
+        return
+    try:
+        subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
+
+
 def suite_na_trava(raiz, pedida):
     """`execv` de `pre-push --suite`; sem recuo para o `discover`. A completa que vem do plano só com o `--status` em 1
     (livre): com a suíte rodando, sai 2 na hora em vez de entrar na fila; a pedida (`--completa`) entra na fila."""
@@ -1486,7 +1500,7 @@ def main(argv=None):
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
     if modulos or modo == "completo":
-        apoio.esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+        esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
     codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
     if catraca:

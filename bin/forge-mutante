@@ -1221,6 +1221,20 @@ def limitar(m, modulos):
     return {**m, "testes": dentro}
 
 
+def esperar_a_vez(raiz):
+    """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
+    antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
+    rodada segue; hook ausente ou link, a rodada segue."""
+    hook = Path(raiz) / "hooks" / "pesado.py"
+    if hook.is_symlink() or not hook.is_file():
+        return
+    try:
+        subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-mutante", description="Mutantes declarados do pedido (não é portão).")
     p.add_argument("spec", nargs="*")
@@ -1299,7 +1313,7 @@ def main(argv=None):
         specs = dirigir(specs, caminhos, args.base, sha)
         if specs is None:
             return 2
-    apoio.esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+    esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     return principal(specs, sha, args.prazo, args.processos)
 
 
