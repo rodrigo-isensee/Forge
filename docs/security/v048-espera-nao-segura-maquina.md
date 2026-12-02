@@ -12,7 +12,9 @@ data: 2026-12-01
 
 Escopo: diff `ae642996..41d4c80c` contra a `develop` (`.github/workflows/espera.yml`, `docs/protecao-de-branch.md`, `tests/test_espera_amarela.py`, mutantes e fragmento do changelog). O commit `41d4c80c` só mexe em `tests/mutantes/`; o workflow revisado é o de `295eab59`.
 
-ci: `gh pr checks 1117` no head `41d4c80c`: run CI 46785082536 `success` e run Catraca 46785082739 `success` (os dois com `headSha` 41d4c80c), todos os jobs da suíte, `bateria (verificações longas)` (actionlint e zizmor fixados por checksum, `.github/workflows/ci.yml:540`) e `catraca (conferência)` em `pass`. Rodei `tests/test_espera_amarela.py` na cópia: 17 testes, OK.
+- ci: 41d4c80c10783682ba05373ab1c40914168fdab6 verde via fb38ea8c45e2b1fbe8ed3cef2280c2e9c68f5263
+
+Evidência do CI: no head `41d4c80c`, run CI 46785082536 `success` e run Catraca 46785082739 `success` (os dois com `headSha` 41d4c80c), todos os jobs da suíte, `bateria (verificações longas)` (actionlint e zizmor fixados por checksum, `.github/workflows/ci.yml:540`) e `catraca (conferência)` em `pass`; os status de espera ficaram pendentes nesse sha. No head `fb38ea8c` (diff desde `41d4c80c` só em `docs/qa/`, `docs/reviews/` e `docs/security/`), `gh pr checks 1117` todo em `pass`, inclusive `bateria (espera parecer)` e `catraca (espera rótulo)`. Rodei `tests/test_espera_amarela.py` na cópia: 17 testes, OK.
 
 ## Gatilhos
 Gatilhos: CI/CD (workflow com `workflow_run` e `statuses: write`), proteção de branch (status ao lado dos checks exigidos).
