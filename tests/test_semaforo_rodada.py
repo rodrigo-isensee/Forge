@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -102,9 +103,11 @@ class SemaforoDaRodada(unittest.TestCase):
 
     def test_semaforo_que_passa_do_teto_e_encerrado_e_a_rodada_segue(self):
         self.escrever("hooks/pesado.py", SEMAFORO.format("import time; time.sleep(60)"))
+        inicio = time.monotonic()
         r = self.rodar_testes(FORGE_SEMAFORO_ESPERA_S="1")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("passou do teto", r.stderr)
+        self.assertLess(time.monotonic() - inicio, 30, "o semáforo é encerrado, não esperado até o fim")
 
     def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
         (Path(self.env["FORGE_MAQUINA"]).parent / "maquina").write_text("arquivo, não pasta")
