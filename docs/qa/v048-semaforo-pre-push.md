@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: 973c61e48f1bf4c61693382e790b4625d6bdb466
+commit: fd3ebc14caaf258c6856ec35e11e0d4c7683bb9d
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -35,5 +35,17 @@ Vermelho (`bin/forge-testes --vermelho HEAD~1 --modulos test_pre_push_semaforo`)
 
 Mutantes (`bin/forge-mutante tests/mutantes/v048-semaforo-pre-push.json`; a linha de guarda mudada tem 3 condições mais o cwd, todas cobertas): M1 morreu (:645), M2 morreu (:645), M3 morreu (:645), M4 morreu (:641), M5 morreu (:643). Nenhum sobrevivente.
 
-## Achados
-- A1 (recomendado) tests/test_pre_push_semaforo.py:21 · os testes usam um `hooks/pesado.py` de brinquedo; nada prova que o `pesado.py` real aceita o evento e segura a vez com o dono certo (`pid_da_sessao` usa `getppid` e pula a casca se o comm for sh/bash/dash/zsh; sob `bash .githooks/pre-push` a vez iria ao pai). Não rodei o real (o hook do sandbox barrou o ambiente isolado); só leitura.
+## Revalidação da volta 1 (head fd3ebc14; só o delta, patch aplicado em cópia fora do repositório)
+Delta lido por `forge-check parecer delta`: o `.githooks/pre-push` ganha o pulo no sandbox (pasta da máquina não gravável), o teto de espera (`FORGE_SEMAFORO_ESPERA_S`) e o `parar` que mata o semáforo; 3 testes novos e os mutantes M6 a M8. Patch aplicado sobre `268766ea` (`git archive` + `git apply`, sem erro); nada escrito no arquivo travado.
+
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| No sandbox (pasta da máquina só leitura) o semáforo não roda e não suja o envio | `test_pasta_da_maquina_nao_gravavel_pula_sem_erro` | `mkdir` e `-w` falham | passou; M6 morreu |
+| A espera do semáforo tem teto; vencido, encerra e o envio segue | `test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue` | teto de 1 s | passou; M7 morreu |
+| Parar o hook (TERM) encerra o semáforo e reprova o envio | `test_parar_o_hook_encerra_o_semaforo` | rc 1, pid morto | passou; M8 morreu |
+
+- `python3 -m unittest tests.test_pre_push_semaforo -v`: `Ran 9 tests ... OK` (6 antigos mais 3 novos).
+- Vermelho (os 3 novos contra o hook da base `268766ea`, sem a proposta): `FAIL` em `passa_do_teto` e em `parar_o_hook`; `pasta_da_maquina_nao_gravavel` passa na base (guarda negativa: a base nem chama o semáforo), e quem a prova é o M6.
+- Mutantes (`bin/forge-mutante tests/mutantes/v048-semaforo-pre-push.json`, `rev=0a956d90fbc1`): M1 a M5 morreram (:664, :664, :664, :648, :652), M6 morreu (:650), M7 morreu (:656, erro do teste sob o mutante: sem teto o semáforo dorme e o teste estoura), M8 morreu (:622, erro). Nenhum sobrevivente; cada linha de guarda nova (pulo, teto, `parar`) tem mutante.
+- Prova com o `hooks/pesado.py` real (fecha o A1 anterior): num repositório descartável com `hooks/` e `bin/` reais e manifesto do Forge, o hook rodou como `pre-push` direto e como `bash .githooks/pre-push`; nas duas formas `.forge/run/pesado.json` grava `pid` igual ao do hook (18 e 280 nas rodadas) com o comando `.githooks/pre-push --suite`, a pasta da máquina registra a vez do projeto, e o teste dirigido rodou depois. O `inicio` sai `null` (o `/proc/self/stat` não confere no sandbox desta sessão; a vez segue com o pid certo). `FORGE_SEMAFORO_ESPERA_S` inválido (`abc`, `1+`, vazio, `-5`): o envio segue com rc 0.
+- Sem bloqueio: o teste de parar deixa `ResourceWarning` (pipes do `Popen` não fechados); cosmético.
