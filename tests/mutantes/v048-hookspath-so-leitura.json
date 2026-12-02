@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-hookspath-so-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a leitura do core.hooksPath passa (HOOKSPATH-SO-LEITURA)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(palavras[:i] if ativacao or leitura else palavras)",
+      "para": "(palavras[:i] if ativacao else palavras)",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem acao de leitura, o git config grava e recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return (sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1",
+      "para": "return (sum(o in LEITURA_DA_CONFIG for o in opcoes) >= 0",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_escrita_global_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "opcao fora da lista de leitura (unset, abreviada, agrupada) vale como escrita",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))",
+      "para": "and True)",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_unset_recusa_tambem_junto_de_uma_leitura"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "so o git config que so le libera o core.hooksPath",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leitura = sub == \"config\" and config_so_le(args)",
+      "para": "leitura = sub == \"config\" and config_so_le(args) or True",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_escrita_global_recusa"
+      ]
+    }
+  ]
+}

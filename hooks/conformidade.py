@@ -281,6 +281,9 @@ CONFIG_LEITURA = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--lis
 CONFIG_ESCRITA = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section", "--remove-section", "-e",
                   "--edit"}
 CONFIG_ESCOPO = {"--local", "--global", "--system", "--worktree"}  # escolhem o arquivo, não são valor
+LEITURA_DA_CONFIG = {"--get", "--get-all", "--get-regexp", "--list", "-l"}  # HOOKSPATH-SO-LEITURA: as ações que só leem
+OPCOES_DA_LEITURA = CONFIG_ESCOPO | {"--file", "-f", "--show-origin", "--show-scope", "--name-only", "-z", "--null",
+                                     "--includes", "--no-includes"}
 CONFIG_COM_VALOR = {"-f", "--file", "--blob", "--type", "--default", "--comment", "--value"}
 # IMPL-FURO-HOOK-N, N2 (L20b): objeto de troca (`refs/replace/*`) e enxerto fazem o `git show <ref>:<parecer>` do
 # forge-check ler outro conteúdo, sem diff nem cópia suja. As variáveis mudam onde o git os procura.
@@ -1585,6 +1588,14 @@ def abreviacao_de(opcao, longas):
     """A opção longa (sem o `=valor`) é uma das `longas` ou a abreviação dela que o git aceita (`--upload-p`)."""
     nome = opcao.split("=", 1)[0]
     return nome.startswith("--") and len(nome) > 3 and any(o.startswith(nome) for o in longas)
+
+
+def config_so_le(args):
+    """HOOKSPATH-SO-LEITURA (R-VERIFY): `git config` com uma só ação de leitura (`--get*`, `--list`) e só opções que não
+    gravam. Opção fora da lista (também abreviada, `--unset-a`, ou agrupada, `-le`) ou ação a mais vale como escrita."""
+    opcoes = [a.split("=", 1)[0] if a.startswith("--") else a for a in args if a.startswith("-")]
+    return (sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1
+            and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))
 
 
 def por_extenso(palavra):
@@ -3133,7 +3144,8 @@ class Guarda:
             return
         args = [por_extenso(a) for a in args]  # AR-TRAVA-UMA-SINTAXE: `--no-verif` é `--no-verify` para o git
         ativacao = sub == "config" and args == ["core.hooksPath", ".githooks"]  # R-CONTRIB: ativar o hook do repositório
-        if any("core.hookspath" in p.lower() for p in (palavras[:i] if ativacao else palavras)):
+        leitura = sub == "config" and config_so_le(args)  # ler o caminho dos hooks não o troca; o `-c` antes do config, sim
+        if any("core.hookspath" in p.lower() for p in (palavras[:i] if ativacao or leitura else palavras)):
             self.barrar("R-VERIFY", "core.hooksPath", "não desative nem troque o caminho dos hooks")
         if "--no-verify" in args or (sub == "commit" and any(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", a)
                                                              for a in args)):
