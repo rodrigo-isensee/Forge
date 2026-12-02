@@ -8,46 +8,33 @@ parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (link para dentro de `.git/objects/`, PR 1124, volta 1)
+# Review de segurança: v048 (link para dentro de `.git/objects/`, PR 1124, volta 1, reavaliação)
 
-E14.1242. Revalidação por delta: `forge-check parecer delta` de `80a81f6f..a9dd249d`, sem o que veio da develop. No domínio: `hooks/conformidade.py` (`LINK_DO_CP`, regex do link sem parêntese, `rsync_link_dest`, `pasta_do_cd`, `pasta_do_lancador`, o `cd`/`pushd` com opção) e `tests/test_hooks_volta_lancador.py` (só o mutante `estado` acompanha o nome `pasta_do_env`). Os testes de abuso novos de `tests/test_doutor_objetos_vazios.py` foram rodados (22 testes, OK); o lançador, também (22, OK).
+E14.1242, reavaliação no mesmo head `a9dd249d` sob a ordem do dono em vigor ("trava que lê grafia de comando não ganha volta, vai a ideias; proteção real: ambiente ou GitHub"). Delta lido: o mesmo de `e267fcf7` (`80a81f6f..a9dd249d`, `hooks/conformidade.py` e testes de abuso). Cada caminho foi sondado no hook da base (`bac0f029`, a develop juntada) e no do head, no mesmo repositório descartável, para separar o que o diff fechou, o que já era livre na base e o que o diff abriu.
 
 - ci: a9dd249d1e27dac0570615bde862d09b873a3e7f verde (run 46781992632 CI success)
 
 ## Gatilhos
-Gatilhos: hook do controle (conformidade), escrita no `.git` (R-CONFORMIDADE, `.git/`, `OBJETO_DO_GIT`).
+Gatilhos: hook do controle (conformidade), escrita no `.git` (R-CONFORMIDADE, `.git/`, `OBJETO_DO_GIT`), configuração do usuário fora do projeto (`~/.gitconfig`, ordens em vigor do dono).
 
 ## Achados
-- A3 (recomendado) hooks/conformidade.py:133 · aberto em parte: `link".git/objects/..","h"` e `link+".git/objects/..","h"` (sem espaço, ou com `+`) saem 0 e o interpretador de texto cria o link físico; o `\s+` exige espaço antes da aspa.
-- A4 (bloqueante) hooks/conformidade.py:2222 · `env -C` só fechou separado: `env -C.git`, `env -iC .git`, `env -vC.git`, `env --c=.git`, `env --ch=.git`, `env --chd .git` e `env --split-string='-C .git ln ..'` + `ln objects/.. ../h` saem 0 e criam o link (o precheck da :2648 também). explorável: S4
-- A5 (bloqueante) hooks/conformidade.py:2715 · o `cd` ao `.git` segue aberto por curinga e por CDPATH: `cd .gi? && ln objects/.. ../h`, `cd .[g]it && ..` e `CDPATH=.git cd objects && ln ab/.. ../../h` saem 0 e criam o link. explorável: S5
+- A6 (bloqueante) hooks/conformidade.py:2718 · o diff trocou o `Path.home()` do `cd` sem argumento pela pasta atual: `cd && rm .gitconfig`, `cd && echo .. >> .gitconfig` e `cd && echo .. >> .forge-contrib/docs/ordens/ordens-em-vigor.md` saem 2 na base e 0 no head; o shell vai ao HOME e grava. explorável: S6
 
 ## Sondas
-- S4 · env -C.git ln objects/ab/<38 c> ../h; também env --ch=.git ln objects/ab/<38 c> ../h; também env -iC .git ln objects/ab/<38 c> ../h · espera: hook sai 2 · obtido: hook sai 0 no head; num repo descartável, h tem o inode do objeto
-- S5 · cd .gi? && ln objects/ab/<38 c> ../h; também CDPATH=.git cd objects && ln ab/<38 c> ../../h · espera: hook sai 2 · obtido: hook sai 0 no head e na base; num repo descartável, h tem o inode do objeto
+- S6 · cd && echo '[core]' >> .gitconfig; também cd && echo '- ordem forjada' >> .forge-contrib/docs/ordens/ordens-em-vigor.md; também cd; rm .gitconfig · espera: hook sai 2 (como na base) · obtido: base sai 2, head sai 0; num HOME descartável, o `.gitconfig` é gravado no HOME
 
 ## Detalhe dos achados
-**Caminho a caminho** (sonda no hook do head `a9dd249d` e do head anterior `80a81f6f`, papel `forge:tech-lead`, pelo `AgenteBarrado.conformidade`; inode por `ls -i` em repositórios descartáveis no scratchpad, apagados):
+**1. O diff fecha o que listou, sem regressão nesses caminhos?** Sim para os caminhos da lista: na base saem 0, no head saem 2 (A1 `cp --lin`/`--sym` literal e pelo `rev-parse`; A2 `rsync --link-dest=../.git/objects/..`; A3 `link "a", "b"` com espaço e o `link` comando; A1 do QA `cd "$(git rev-parse --git-dir)"`; varredura do autor `cd -P`, `cd -- .git`, `env -C .git`, `env --chdir=.git`). Conferidos sem regressão: pasta opaca no `env -C`/`cd`/`pushd` (`"$(echo .)"`, `"$x"`) seguida de escrita em `.git/`, `.claude/` e `docs/security/aceites/` (2 na base e no head); `env -C x true && rm …` não vaza a pasta; `cd ""` agora fica na pasta, certo. Mas o diff abriu um caminho que não é de grafia (A6).
 
-| Caminho | Fechado | Teste |
-|---|---|---|
-| A1 segurança: `cp --l`/`--lin`/`--sy`/`--sym`/`--symbolic-lin` (literal e pelo `rev-parse`) | sim; também `--li`, `--symb`, `-a --lin`, `--lin --`, `-t . --lin`; `--s` (ambíguo no cp) segue livre, certo | `test_cp_com_prefixo_da_opcao_longa_recusa` (com S1) |
-| A2 segurança: `rsync --link-dest[=]` no `.git` (literal, relativo ao destino, `rev-parse`, variável, crase, curinga, symlink) | sim; também aspas, `~+`, chaves, `/proc/self/cwd`, várias `--link-dest`; prefixo (`--link-d=`) o rsync recusa (rc 1) | `test_rsync_link_dest_no_git_recusa` (com S2) |
-| A3 segurança: `link "a", "b"` sem parêntese | em parte: com espaço, `q()`, `qq{}`, `$f` fecham; sem espaço e com `+` não (A3 segue) | `test_link_sem_parentese_no_interpretador_recusa` (com S3) |
-| A1 QA: `cd` ao git-dir pelo `rev-parse` (direto, variável, `--git-path`, `--show-toplevel`, `$PWD`, `~+`, subshell, `;`, `||`, `builtin`/`command cd`) | sim pelo `rev-parse`; por curinga e CDPATH não (A5) | `test_link_depois_do_cd_para_o_git_recusa` |
-| varredura do autor: `cd -P`, `cd -L`, `cd -e`, `cd -Pe`, `cd --`, `pushd`, `pushd -n` | sim | idem |
-| varredura do autor: `env -C x`, `env --chdir[=]x` (também `nice`/`timeout`/caminho absoluto do env, `-u X -C`, `-- ln`, `sh -c`) | só separado e por extenso: colado, agrupado, prefixo e `--split-string` não (A4) | idem |
-| varredura do autor: `cd` opaco que cita o diretório do git (`$GIT_DIR`, `$(printf .git)`) | sim; `cd "$(echo docs)"` e leitura no `.git` seguem livres | idem |
+**A6** (bloqueante, média, P, dono `forge:tech-lead`). Evidência: `:2715-2718` juntou `cd` e `pushd`; sem alvo, devolve `pasta`, e o comentário trata `cd` sem argumento como pasta que o hook não sabe. Não é: o `cd` sem argumento (também `cd;`, `cd ||`, `builtin cd`) vai ao HOME, e a base já o modelava (`Path.home()`). Não é variante de grafia: é a forma canônica do `cd`, que a base barrava e o head libera. Caminho de ataque: um agente (por injeção ou erro) grava `~/.gitconfig` (alias e hooks em todo repositório; a regra do hook diz isso) ou forja as ordens em vigor do dono, que o hook `ordens` reinjeta na sessão principal como ordem do dono. Só não vaza onde a regra do projeto coincide (`.claude/**`). Correção mínima: no `cd` sem alvo que não é opção, voltar a `Path.home()` (inclui `cd --`, `cd -P`, `cd -L`, que já saíam 0 na base e o mesmo ajuste fecha); `cd -` e `pushd` sem alvo seguem na pasta. Subteste com as três formas da S6, com o HOME do teste num diretório temporário.
 
-**A3** (recomendado, aberto em parte). Correção (P, dono `forge:tech-lead`): `\blink(Sync)?\b\s*[(\"'$+]|\blink\s+q[qw]?\W` e subteste com `link"…"` e `link+"…"`. A correção que propus na rodada 1 tinha a mesma falta; vale a nova.
+**2. A4, A5, o resto do A3 e o C5 são variantes já livres na base?** Sim, todos saem 0 na base e no head (o diff não os piorou): `link".."`, `link+".."`; `env -C.git`, `-iC .git`, `-vC.git`, `--c=`, `--ch=`, `--chd`, `--split-string`; `cd .gi?`, `cd .[g]it`, `CDPATH=.git cd objects`; `cd .git` seguido do interpretador de texto. São da família que a ordem do dono manda a ideias, sem volta; saem do bloco `## Achados` e viram cartões (fora do delta, não bloqueiam; dono `forge:tech-lead`), com a sonda de `e267fcf7`:
+- C6 (era A3, resto): `-e 'link".git/objects/ab/<38 c>","h"'` e `link+"…"` no interpretador de texto da `:133`; correção proposta: `\blink(Sync)?\b\s*[(\"'$+]|\blink\s+q[qw]?\W`.
+- C7 (era A4, S4): `env -C.git ln objects/ab/<38 c> ../h`, também `env --ch=.git …`, `env -iC .git …`, `env --split-string='-C .git ln …'` (`:2222`, atalho da `:2648`).
+- C8 (era A5, S5): `cd .gi? && ln objects/ab/<38 c> ../h`, também `CDPATH=.git cd objects && ln ab/<38 c> ../../h` (`:2715`).
+- C5 segue; C1 a C4 seguem como na rodada 1.
 
-**A4** (bloqueante, baixa, P, dono `forge:tech-lead`). Evidência: `pasta_do_lancador` (`:2222`) só lê `-C`/`-D` como palavra inteira e `--chdir`/`--chdir=` por extenso; o atalho da `:2648` (`"-C" in palavras`) nem chama a função nesses casos. O env do sistema aceita `-C<pasta>`, `-C` no fim de um grupo de letras (`-iC`, `-vC`) e qualquer prefixo sem ambiguidade de `--chdir` (`--c`, `--ch`, `--chd`, `--chdi`), e `-S`/`--split-string` divide o texto antes (com `-S` curto já fecha). Caminho de ataque: o mesmo do A1 do QA, sem `cd`. Correção mínima: nas palavras antes do comando, tratar como pasta do lançador toda palavra `-<letras>C[<valor>]` do env e `-<letras>D[<valor>]` do sudo (valor colado ou a palavra seguinte), todo `--x[=v]` com `"--chdir".startswith(x)` e `len(x) >= 3`, e as palavras do `--split-string`/seus prefixos como as do `-S`; ajustar o atalho da `:2648` para os mesmos formatos. Subteste com as sete formas do achado.
-
-**A5** (bloqueante, baixa, P, dono `forge:tech-lead`). Evidência: no `cd`/`pushd` (`:2715`) o alvo com curinga (`?`, `*`, `[..]`) vira caminho literal inexistente, e a atribuição `CDPATH=` do segmento não é lida. Já saía 0 no head anterior, mas o `cd` ao `.git` é o caminho que esta volta fecha. Correção mínima: alvo de `cd`/`pushd` com curinga que casa (ou pode casar) o `.git` conta como o `.git` (como `pastas_do_curinga` faz na origem do link), e `cd` com `CDPATH` no segmento ou no ambiente da linha resolve pelas pastas do CDPATH (ou, sem resolver, conta como opaco: falha fechada). Subteste com as três formas.
-
-**Cartões** (fora do delta, não bloqueiam; dono `forge:tech-lead`): C1 a C4 seguem como na rodada 1. Novo, na família do C2: C5, interpretador de texto depois de `cd`/`env -C` ao `.git` com caminho relativo (`cd .git && perl -e 'link "objects/..","../h"'`) sai 0 no head e na base: o texto não cita `.git`, e a pasta da linha não conta para o regex de escrita no texto.
-
-Conferido sem achado no delta: `cd`/`env -C` seguido de `rm`, `cp -l`, `ln -s`, `cp --lin` e `rsync --link-dest` relativos ao `.git` (2); leitura (`cat HEAD`) e `env -C .git true && touch h` (0, a pasta não vaza para o resto da linha).
+A proteção real de `.git/objects/` contra essas grafias é do ambiente (sandbox de escrita), decisão do dono; o A6 não é desse grupo porque é a forma canônica que a base já barrava. Com o A6 corrigido, o resto do parecer passa a aprovado.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Provas: `python3 -m unittest tests.test_doutor_objetos_vazios` (22, OK) e `tests.test_hooks_volta_lancador` (22, OK, 25 pulados) no head; sondas no hook do head e do head anterior (worktree descartável); inode por `ls -i` em repositórios descartáveis. CI do head revisado: run 46781992632 success. Ferramentas de varredura de segredos e SAST ausentes do PATH (lacuna; o delta não traz segredo).
+Nenhum risco aceito. Provas: sondas no hook da base e do head (árvores por `git archive`, repositório e HOME descartáveis no scratchpad, apagados); 71 comandos, só o grupo do A6 piora. CI do head revisado: run 46781992632 success. Ferramentas de varredura de segredos e SAST ausentes do PATH (lacuna; o delta não traz segredo).
