@@ -56,8 +56,8 @@
       "id": "HS-M14",
       "guarda": "o MultiEdit aplica a lista de edits",
       "arquivo": "hooks/conformidade.py",
-      "de": "entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), list) else [entrada]",
-      "para": "entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), dict) else [entrada]",
+      "de": "for edicao in entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), list) else [entrada]",
+      "para": "for edicao in entrada.get(\"edits\") if isinstance(entrada.get(\"edits\"), dict) else [entrada]",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
       ]
@@ -76,12 +76,12 @@
   "isentas": [
     {
       "arquivo": "hooks/conformidade.py",
-      "trecho": "stat.S_ISREG(os.fstat(f.fileno()).st_mode)",
+      "trecho": "stat.S_ISREG(os.stat(f.fileno()).st_mode)",
       "motivo": "só não espera FIFO: com O_NONBLOCK a leitura do especial já volta vazia no teste, o mutante é equivalente"
     },
     {
       "arquivo": "hooks/conformidade.py",
-      "trecho": "for d in pastas if d.is_dir()",
+      "trecho": "lista.is_dir()",
       "motivo": "o glob de pasta que não existe já volta vazio: o mutante é equivalente, o filtro só evita a chamada"
     }
   ]

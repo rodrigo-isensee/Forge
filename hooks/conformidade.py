@@ -1654,7 +1654,7 @@ def texto_do_pedido(alvo):
         return ""
     try:
         with os.fdopen(fd, "rb") as f:
-            return f.read().decode("utf-8") if stat.S_ISREG(os.fstat(f.fileno()).st_mode) else ""
+            return f.read().decode("utf-8") if stat.S_ISREG(os.stat(f.fileno()).st_mode) else ""
     except (OSError, UnicodeDecodeError):
         return ""
 
@@ -1668,7 +1668,7 @@ def pedidos_no_alvo(alvo, remocao=False):
     alvo = Path(alvo)
     pastas = [alvo] if (alvo.name, alvo.parent.name) == ("pedidos", "docs") else []
     pastas += [alvo / "pedidos"] if remocao and alvo.name == "docs" else []
-    return [p for d in pastas if d.is_dir() for p in sorted(d.glob("*.md"))]
+    return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
 def remove_linha_protegida(caminho, entrada, pasta):
