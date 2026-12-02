@@ -27,7 +27,7 @@
       "guarda": "sem diretório de estado não há caminho",
       "arquivo": "bin/forge-vigiar-ci",
       "de": "    return None if lista is None else lista.with_name(BATIMENTO)",
-      "para": "    return lista.with_name(BATIMENTO)",
+      "para": "    return None if False else lista.with_name(BATIMENTO)",
       "testes": [
         "tests.test_vigiar_ci.Batimento.test_sem_diretorio_de_estado_o_caminho_e_none"
       ]
