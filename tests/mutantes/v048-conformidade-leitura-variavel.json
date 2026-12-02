@@ -81,8 +81,8 @@
       "id": "M8",
       "guarda": "programa fora da lista de leitores recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "elif prog not in LEITORES_SEM_EXEC and prog != \"echo\":",
-      "para": "elif False:",
+      "de": "        elif prog not in LEITORES_SEM_EXEC:\n            return False\n        if not opcoes_sem_exec(argumentos)",
+      "para": "        elif False:\n            return False\n        if not opcoes_sem_exec(argumentos)",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_recusa_o_que_nao_prova_leitura",
         "tests.test_hooks.Hooks.test_fixtures_da_leitura_com_variavel"

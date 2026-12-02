@@ -270,8 +270,12 @@ if _pasta:
 # GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o `bin/forge-check` que os hooks carregam como módulo, com as constantes e a
 # função novas do `proximo`): 6720040 -> 6720593 (+553, medido no CI e na máquina do autor; +0,008%). Decisão do time,
 # abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "GRUPO-B-MOVIMENTO-PROXIMO".
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458; a leitura com a variável da própria linha no hook
+# `conformidade`): +2391 passos, 6720593 -> 6722984 (+0,036%), medidos no CI (run 46951450879, parte 3/10, tmp a 3
+# níveis: 6722891 - 460, sobre a develop em e1d3c728) e na máquina do autor (sobre a develop em 2647062b). Decisão do
+# time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6720593}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6722984}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
