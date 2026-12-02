@@ -1,0 +1,189 @@
+"""O7-SEMAFORO-PESADO (PR4): o envio que roda teste pede a vez ao semáforo do hook `pesado` (hooks/pesado.py, que espera e
+nunca falha) antes da rodada pesada; o que não roda nada pesado não pede.
+
+Cada teste roda o hook de verdade num repositório descartável com um `hooks/pesado.py` de brinquedo que grava o evento que
+recebeu em `semaforo.json`; o teste de brinquedo diz se o semáforo veio antes dele. Classe do defeito: a rodada pesada do
+envio sem fila, ou o semáforo que barra o envio. Variantes: dirigido (pede, antes do teste), nada a rodar (não pede), só
+parecer (não pede), semáforo que falha ou ausente (o envio segue), semáforo que é link simbólico (não roda), pasta da máquina
+não gravável como no sandbox (pula sem erro), semáforo que passa do teto (é encerrado e o envio segue) e hook parado (encerra
+o semáforo).
+"""
+import json
+import os
+import signal
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_pre_push_parecer_curto as curto  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parent.parent
+HOOK = RAIZ / ".githooks" / "pre-push"
+AMBIENTE = curto.AMBIENTE
+ZERO = curto.ZERO
+SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\nsys.exit({})\n"
+ORDEM = ("import unittest, pathlib\nclass T(unittest.TestCase):\n    def test_a(self):\n"
+         "        pathlib.Path('rodou-ordem').write_text('antes' if pathlib.Path('semaforo.json').exists() else 'depois')\n")
+
+
+class PrePushSemaforo(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        base = Path(self._tmp.name)
+        self.run_dir = base / "run"
+        self.run_dir.mkdir()
+        self.repo = base / "repo"
+        (self.repo / "tests").mkdir(parents=True)
+        (self.repo / "bin").mkdir()
+        for nome in ("forge-testes", "forge_apoio_testes.py"):
+            shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
+        self.git("init", "-q", "-b", "melhoria/x")
+        self.git("config", "user.email", "t@example.com")
+        self.git("config", "user.name", "t")
+        self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="20",
+                        FORGE_MAQUINA=str(base / "maquina"))
+        (self.repo / ".gitignore").write_text("rodou-*\nsemaforo.json\n__pycache__/\n/.forge\n")
+        self.base = self.commit("base", tests__test_sugerir_py=ORDEM, tests__test_forge_py=curto.FORGE,
+                                bin__forge_sugerir="x = 1\n", hooks__pesado_py=SEMAFORO.format(0))
+        self.git("update-ref", "refs/remotes/origin/develop", self.base)
+
+    def git(self, *args):
+        r = subprocess.run(["git", *args], cwd=self.repo, env=AMBIENTE, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def commit(self, msg, **arquivos):
+        for nome, texto in arquivos.items():
+            alvo = self.repo / nome.replace("_py", ".py").replace("__", "/").replace("forge_sugerir", "forge-sugerir")
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_text(texto)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", msg)
+        return self.git("rev-parse", "HEAD")
+
+    def roda(self, remoto=ZERO):
+        for p in (*self.repo.glob("rodou-*"), self.repo / "semaforo.json"):
+            p.unlink(missing_ok=True)
+        sha = self.git("rev-parse", "HEAD")
+        r = subprocess.run([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, capture_output=True, text=True,
+                           timeout=120, input=f"refs/heads/x {sha} refs/heads/melhoria/x {remoto}\n")
+        return r.returncode, r.stderr
+
+    def evento(self):
+        arquivo = self.repo / "semaforo.json"
+        return json.loads(arquivo.read_text()) if arquivo.exists() else None
+
+    def test_envio_dirigido_pede_a_vez_antes_do_teste(self):
+        self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertEqual((self.repo / "rodou-ordem").read_text(), "antes", "a vez vem antes da rodada pesada")
+        evento = self.evento()
+        self.assertEqual((evento["tool_name"], evento["hook_event_name"]), ("Bash", "PreToolUse"))
+        self.assertEqual(evento["tool_input"]["command"], ".githooks/pre-push --suite")
+        self.assertEqual(Path(evento["cwd"]).resolve(), self.repo.resolve())
+
+    def test_nada_a_rodar_nao_pede_a_vez(self):
+        self.commit("novo", novo_txt="x\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIsNone(self.evento(), "sem rodada pesada não há vez a pedir")
+
+    def test_so_parecer_nao_pede_a_vez(self):
+        codigo_sha = self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
+        self.assertEqual(self.roda()[0], 0)
+        self.commit("parecer", docs__reviews__p_md="parecer\n")
+        codigo, erro = self.roda(remoto=codigo_sha)
+        self.assertEqual(codigo, 0, erro)
+        self.assertIn("só acrescenta pareceres", erro)
+        self.assertIsNone(self.evento())
+
+    def test_semaforo_que_falha_nao_barra_o_envio(self):
+        self.commit("semaforo falha", hooks__pesado_py=SEMAFORO.format(3), bin__forge_sugerir="x = 2\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIsNotNone(self.evento())
+        self.assertEqual((self.repo / "rodou-ordem").read_text(), "antes")
+
+    def test_sem_o_semaforo_o_envio_segue(self):
+        self.git("rm", "-q", "hooks/pesado.py")
+        self.commit("sem semaforo", bin__forge_sugerir="x = 2\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIn("rodando só os testes afetados", erro)
+        self.assertIsNone(self.evento())
+
+    def test_semaforo_link_simbolico_nao_roda(self):
+        (self.repo / "bin" / "semaforo.py").write_text(SEMAFORO.format(0))  # o alvo do link grava o evento, se for chamado
+        os.remove(self.repo / "hooks" / "pesado.py")
+        os.symlink(self.repo / "bin" / "semaforo.py", self.repo / "hooks" / "pesado.py")
+        self.commit("link", bin__forge_sugerir="x = 2\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIsNone(self.evento())
+
+    def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
+        """No sandbox do Bash ~/.forge/maquina é só leitura: sem vez a pedir, o semáforo não roda e não suja o envio."""
+        arquivo = Path(self._tmp.name) / "arquivo"
+        arquivo.write_text("x")
+        self.env["FORGE_MAQUINA"] = str(arquivo / "maquina")  # o mkdir falha (o pai é arquivo), como o ro, até para o root
+        self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIsNone(self.evento(), "pasta não gravável: o semáforo não roda")
+        self.assertEqual((self.repo / "rodou-ordem").read_text(), "depois")
+        self.assertNotIn("semáforo", erro)
+        self.assertNotIn("Error", erro)
+
+    def espera_arquivo(self, nome):
+        arquivo = self.repo / nome
+        for _ in range(200):
+            if arquivo.exists() and arquivo.read_text():
+                return int(arquivo.read_text())
+            time.sleep(0.05)
+        self.fail(f"{nome} não apareceu")
+
+    def vivo(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+
+    def semaforo_que_dorme(self):
+        dorme = "import os, pathlib, time\npathlib.Path('semaforo.pid').write_text(str(os.getpid()))\ntime.sleep(120)\n"
+        self.commit("semaforo dorme", hooks__pesado_py=dorme, bin__forge_sugerir="x = 2\n")
+
+    def test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue(self):
+        self.semaforo_que_dorme()
+        self.env["FORGE_SEMAFORO_ESPERA_S"] = "1"
+        codigo, erro = self.roda()
+        self.assertEqual(codigo, 0, erro)
+        self.assertIn("passou do teto", erro)
+        pid = int((self.repo / "semaforo.pid").read_text())
+        self.assertFalse(self.vivo(pid), "o semáforo vencido não fica vivo")
+        self.assertTrue((self.repo / "rodou-ordem").exists(), "o envio segue e roda o teste")
+
+    def test_parar_o_hook_encerra_o_semaforo(self):
+        self.semaforo_que_dorme()
+        sha = self.git("rev-parse", "HEAD")
+        (self.repo / "semaforo.pid").unlink(missing_ok=True)
+        hook = subprocess.Popen([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(hook.kill)
+        hook.stdin.write(f"refs/heads/x {sha} refs/heads/melhoria/x {ZERO}\n")
+        hook.stdin.close()
+        pid = self.espera_arquivo("semaforo.pid")
+        hook.send_signal(signal.SIGTERM)
+        self.assertEqual(hook.wait(timeout=30), 1)
+        self.assertFalse(self.vivo(pid), "parar o hook leva o semáforo junto")
+
+
+if __name__ == "__main__":
+    unittest.main()
