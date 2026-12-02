@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -114,6 +115,27 @@ class SemaforoDaRodada(unittest.TestCase):
         r = self.rodar_testes()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIsNone(self.evento(), "o symlink não roda")
+
+    def test_forge_mutante_com_symlink_nao_roda_o_hook(self):
+        (self.repo / "hooks" / "pesado.py").unlink()
+        (self.repo / "hooks" / "real.py").write_text(SEMAFORO.replace("{}", "sys.exit(0)"))
+        (self.repo / "hooks" / "pesado.py").symlink_to("real.py")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "symlink")
+        r = self.roda("bin/forge-mutante", "spec.json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIsNone(self.evento(), "o symlink não roda")
+
+    def test_pasta_da_maquina_so_leitura_nao_pede_a_vez(self):
+        """Pasta que existe mas não grava (o sandbox): sem evento. Carrega o hook de verdade, com o acesso negado."""
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
+        import pesado
+        with mock.patch.dict(os.environ, {"FORGE_MAQUINA": self._tmp.name}, clear=False), \
+                mock.patch.object(pesado.os, "access", return_value=False):
+            self.assertIsNone(pesado.evento_da_rodada("/x"))
+        with mock.patch.dict(os.environ, {"FORGE_MAQUINA": self._tmp.name}, clear=False):
+            self.assertIn("rodada-", pesado.evento_da_rodada("/x"))
 
     def vez_do_hook_de_verdade(self, **env):
         """O hook real com --rodada, numa maquina nova: devolve se a vez foi gravada em pesado.json."""

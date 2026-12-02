@@ -49,18 +49,55 @@
       "de": "        gravavel = os.access(maq, os.W_OK)",
       "para": "        gravavel = True",
       "testes": [
-        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_nao_gravavel_pula_sem_erro"
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_so_leitura_nao_pede_a_vez"
       ]
     },
     {
       "id": "SR-M6",
-      "guarda": "hook ausente ou symlink não roda",
+      "guarda": "hook ausente ou symlink não roda (forge-testes)",
       "arquivo": "bin/forge-testes",
-      "de": "    if hook.is_symlink() or not hook.is_file():\n        return\n    try:\n        subprocess.run([sys.executable, \"-s\", \"-E\", str(hook), \"--rodada\"]",
-      "para": "    try:\n        subprocess.run([sys.executable, \"-s\", \"-E\", str(hook), \"--rodada\"]",
+      "de": "if hook.is_symlink() or not hook.is_file():",
+      "para": "if False:",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_hook_ausente_ou_symlink_nao_barra_a_rodada"
       ]
+    },
+    {
+      "id": "SR-M7",
+      "guarda": "hook ausente ou symlink não roda (forge-mutante)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if hook.is_symlink() or not hook.is_file():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_mutante_com_symlink_nao_roda_o_hook"
+      ]
+    },
+    {
+      "id": "SR-M8",
+      "guarda": "o hook só lê o evento da rodada com --rodada",
+      "arquivo": "hooks/pesado.py",
+      "de": "if sys.argv[1:] == [\"--rodada\"]:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
+      ]
+    },
+    {
+      "id": "SR-M9",
+      "guarda": "sem evento da rodada o hook sai sem pegar a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "(evento := evento_da_rodada(os.getcwd())) is None",
+      "para": "(evento := evento_da_rodada(os.getcwd())) is False",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_sob_o_envio_o_hook_nao_pede_de_novo"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "os.environ.get(\"FORGE_MAQUINA\") or Path.home()",
+      "motivo": "a pasta padrão da máquina é a mesma do _maquina.pasta e o teste a troca por FORGE_MAQUINA; o ramo padrão só aponta para o HOME real"
     }
   ]
 }
