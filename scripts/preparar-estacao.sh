@@ -8,6 +8,8 @@
 #                código do work tree; o comando baixa a main pelo GitHub sem o gh, nunca a cópia de trabalho). Saída: linhas "fez:", "falta:" e "conflito:".
 #   --ferramentas  só instala as ferramentas dos portões (PORTAO-DEVOPS-FERRAMENTAS, abaixo), pelo dono; o preparo completo
 #                da estação também as instala, o --container não (o postStart não baixa binário sem o dono).
+#   --prova-isolamento [settings.json ...]  só prova (nada é criado): roda um comando simples dentro do isolamento do Bash com as pastas da
+#                lista de leitura negada dos settings escondidas; falhou, sai 1 com o comando de conserto (a abertura do jarvis e do jarvis-forge a usa).
 #   --verificar  só confere (nada é alterado) gh, login, link ~/.forge-contrib e core.hooksPath; imprime "ambiente: ok"
 #                ou uma linha "falta:" por item, com o comando exato, e sai com 1 (o hook SessionStart `hooks/ambiente.py` a roda
 #                ao abrir e põe as linhas no contexto, para o Jarvis dá-las na 1ª mensagem).
@@ -17,13 +19,17 @@ simular=0
 container=0
 verificar=0
 ferramentas=0
+prova_isolamento=0
+settings_extra=()
 for arg in "$@"; do
   case "$arg" in
     --simular) simular=1 ;;
     --container) container=1 ;;
     --verificar) verificar=1 ;;
     --ferramentas) ferramentas=1 ;;
-    *) echo "uso: $0 [--simular] [--container] [--verificar] [--ferramentas]" >&2; exit 2 ;;
+    --prova-isolamento) prova_isolamento=1 ;;
+    /*) settings_extra+=("$arg") ;;  # só com --prova-isolamento: settings.json cuja lista de leitura negada vale
+    *) echo "uso: $0 [--simular] [--container] [--verificar] [--ferramentas] [--prova-isolamento [/caminho/settings.json ...]]" >&2; exit 2 ;;
   esac
 done
 
@@ -434,12 +440,142 @@ container_atalhos_e_plugin() {
   fi
 }
 
+# ---------------------------------------------------------------------------------------------------------------
+# E14.1373 (AMBIENTE-CAMINHOS-DO-ISOLAMENTO): o isolamento do Bash esconde cada caminho da lista de leitura negada dos settings
+# (sandbox.filesystem.denyRead) montando uma pasta vazia (ou /dev/null) sobre ele; caminho ausente ou atalho sem destino derruba
+# TODO comando ("Can't mount tmpfs on /newroot/...: No such file or directory"). A lista vem só dos settings (fonte única, lida
+# por esta função); só entram caminhos sob o home. Criar o que falta nunca afrouxa: nenhum caminho sai da lista nem fica legível.
+caminhos_isolamento() {
+  python3 -I - "$HOME" "$@" <<'PY'
+import json, os, sys
+home = os.path.normpath(sys.argv[1])
+vistos = set()
+for arq in sys.argv[2:]:
+    try:
+        with open(arq, encoding="utf-8") as f:
+            lista = json.load(f)["sandbox"]["filesystem"]["denyRead"]
+    except Exception:
+        continue
+    for item in lista if isinstance(lista, list) else []:
+        if not isinstance(item, str):
+            continue
+        if item.startswith("~/"):
+            item = home + item[1:]
+        p = os.path.normpath(item)
+        if not p.startswith(home + "/") or p in vistos or "\n" in p or "\t" in p:
+            continue
+        vistos.add(p)
+        base = os.path.basename(p).lstrip(".")
+        if os.path.isdir(p):
+            tipo = "d"
+        elif os.path.isfile(p) or base.endswith("credentials") or "." in base:
+            tipo = "f"
+        else:
+            tipo = "d"
+        print(tipo + "\t" + p)
+PY
+}
+
+# Os settings que valem: os dados ao script, o do clone (origem) e o do usuário.
+arquivos_isolamento() {
+  isolamento_arquivos=("${settings_extra[@]}")
+  [ -z "${origem:-}" ] || isolamento_arquivos+=("$origem/.claude/settings.json")
+  isolamento_arquivos+=("$HOME/.claude/settings.json")
+}
+
+dentro_de_home_ou_persistente() {
+  case "$1" in "$HOME"/*|"${persistente:-/workspaces}"/*) return 0 ;; esac
+  return 1
+}
+
+# $1 = d|f, $2 = caminho da lista. Cria o que falta (pasta 0700, arquivo vazio 0600) e, se o caminho é atalho, o DESTINO do atalho,
+# nunca apontando para o nada. Atalho cujo destino resolvido sai do home e da área persistente não é seguido: conflito.
+garantir_caminho() {
+  local tipo="$1" p="$2" alvo modo
+  alvo="$(readlink -m -- "$p")"
+  if [ -e "$alvo" ]; then
+    if { [ "$tipo" = d ] && [ ! -d "$alvo" ]; } || { [ "$tipo" = f ] && [ ! -f "$alvo" ]; }; then
+      conflito "isolamento: $p existe como outro tipo (esperava $([ "$tipo" = d ] && echo pasta || echo arquivo)); não mexi"; return 1
+    fi
+    [ "$(stat -c %u -- "$alvo")" = "$(id -u)" ] || { conflito "isolamento: $alvo não é do usuário atual; não mexi"; return 1; }
+    if dentro_de_home_ou_persistente "$alvo"; then
+      modo="$(stat -c %a -- "$alvo")"
+      case "$modo" in *[1-7][0-7]|*[0-7][1-7]) fazer chmod go-rwx -- "$alvo"; fez "isolamento: $alvo estava $modo; ficou sem acesso de grupo e outros" ;; esac
+    fi
+    return 0
+  fi
+  if ! dentro_de_home_ou_persistente "$alvo"; then
+    conflito "isolamento: $p aponta para $alvo, fora de $HOME e ${persistente:-/workspaces}; não segui o atalho nem criei nada"; return 1
+  fi
+  fazer mkdir -p -- "$(dirname "$alvo")"
+  if [ "$tipo" = d ]; then
+    fazer mkdir -m 700 -- "$alvo"
+  elif [ "$simular" = 1 ]; then
+    printf '[simular] criaria %s (0600)\n' "$alvo"
+  else
+    (umask 077; : > "$alvo")
+  fi
+  fez "isolamento: criou $alvo para o caminho $p"
+  [ "$simular" = 1 ] || [ "$(stat -c %u -- "$alvo")" = "$(id -u)" ] || { conflito "isolamento: $alvo criado com dono errado"; return 1; }
+}
+
+garantir_isolamento() {
+  local tipo p rc=0 achou=0
+  arquivos_isolamento
+  while IFS=$'\t' read -r tipo p; do
+    [ -n "$p" ] || continue
+    achou=1
+    garantir_caminho "$tipo" "$p" || rc=1
+  done < <(caminhos_isolamento "${isolamento_arquivos[@]}")
+  [ "$achou" = 1 ] || fez "isolamento: nenhuma lista de leitura negada nos settings; nada a criar"
+  return "$rc"
+}
+
+# Roda um comando simples (eco de uma marca) dentro do bubblewrap com os caminhos da lista escondidos, como o isolamento faz. Verde só
+# se a marca voltou sozinha (rc 0, saída exata) e de dentro nada do escondido aparece; sem bwrap, ou o bwrap recusando, vermelho.
+# Caminho ausente de verdade (nem atalho) o isolamento não monta: fica de fora. Sem lista, nada a provar.
+provar_isolamento() {
+  local conserto="$1" tipo p marca saida rc=0 n=0
+  local -a montar=() conferir=()
+  arquivos_isolamento
+  while IFS=$'\t' read -r tipo p; do
+    [ -n "$p" ] || continue
+    [ -e "$p" ] || [ -L "$p" ] || continue
+    n=$((n + 1))
+    if [ "$tipo" = d ]; then montar+=(--tmpfs "$p"); else montar+=(--ro-bind /dev/null "$p"); fi
+    conferir+=("$tipo" "$p")
+  done < <(caminhos_isolamento "${isolamento_arquivos[@]}")
+  if [ "$n" = 0 ]; then echo "isolamento: nada a provar (nenhum caminho da lista de leitura negada existe aqui)"; return 0; fi
+  if ! tem bwrap; then
+    echo "erro: o isolamento do Bash não abre: bubblewrap (bwrap) ausente. Conserto: $conserto" >&2; return 1
+  fi
+  marca="forge-isolamento-$$-$RANDOM$RANDOM"
+  # shellcheck disable=SC2016  # o script de dentro do isolamento é texto para o sh de lá, não expansão daqui
+  saida="$(bwrap --ro-bind / / --dev /dev "${montar[@]}" -- sh -c '
+    echo "$1"; shift
+    while [ $# -gt 0 ]; do
+      if [ "$1" = d ]; then [ -z "$(ls -A -- "$2" 2>/dev/null)" ] || { echo "nao-escondido: $2"; exit 3; }
+      else [ ! -s "$2" ] || { echo "nao-escondido: $2"; exit 3; }; fi
+      shift 2
+    done' sh "$marca" "${conferir[@]}" 2>&1)" || rc=$?
+  if [ "$rc" = 0 ] && [ "$saida" = "$marca" ]; then
+    echo "isolamento: ok (um comando rodou dentro do isolamento com $n caminho(s) escondido(s))"; return 0
+  fi
+  case "$saida" in
+    *nao-escondido:*) echo "erro: o isolamento do Bash não escondeu um caminho da lista de leitura negada (${saida##*nao-escondido: }); a prova não vale. Conserto: $conserto" >&2 ;;
+    *) echo "erro: o isolamento do Bash não abre (bwrap rc=$rc): $(printf '%s' "$saida" | head -n 1). Conserto: $conserto" >&2 ;;
+  esac
+  return 1
+}
+
+
 preparar_container() {
   persistente="${FORGE_PERSISTENTE:-/workspaces}"
   origem="${FORGE_ORIGEM:-$persistente/Forge}"
   FORGE_CONTRIB_REPO="${FORGE_CONTRIB_REPO:-rodrigo-isensee/forge-contrib}"
   dados="${XDG_DATA_HOME:-$HOME/.local/share}"
   persistir "$HOME/.config/gh" "$HOME/.claude/gh" "configuração do gh" 1 || true  # primeiro: sem ela o sandbox do Bash não abre
+  garantir_isolamento || true  # E14.1373: todo caminho que o isolamento esconde existe de verdade, antes de qualquer outro passo
   container_pacotes
   container_claude
   container_forge
@@ -458,7 +594,9 @@ preparar_container() {
   for l in "${conflitos[@]}"; do printf 'conflito: %s\n' "$l" >&2; done
   [ "$simular" = 1 ] && echo "(simulação: nada foi alterado)"
   [ "$simular" = 1 ] || container_essenciais
-  [ ${#conflitos[@]} -eq 0 ] && [ ${#ausentes[@]} -eq 0 ]
+  local prova=0
+  [ "$simular" = 1 ] || provar_isolamento "bash $origem/scripts/preparar-estacao.sh --container" || prova=1
+  [ ${#conflitos[@]} -eq 0 ] && [ ${#ausentes[@]} -eq 0 ] && [ "$prova" = 0 ]
 }
 
 # DEVCONTAINER-SEM-GH: o que o container recriado precisa para o time trabalhar (gh, tmux, ~/.config/gh e o link
@@ -532,6 +670,13 @@ git_respeita_no_lazy_fetch() {
 
 if [ "$verificar" = 1 ]; then
   verificar_container
+  exit $?
+fi
+
+if [ "$prova_isolamento" = 1 ]; then
+  persistente="${FORGE_PERSISTENTE:-/workspaces}"
+  origem=""
+  provar_isolamento "bash ${FORGE_ORIGEM:-$persistente/Forge}/scripts/preparar-estacao.sh --container"
   exit $?
 fi
 

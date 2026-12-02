@@ -38,15 +38,6 @@ atualizar_plugin() {
     "$ferramenta" --gatilho atalho --projeto "$PWD" </dev/null || true
   fi
 }
-if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
-  if [ "$usa_tmux" = 1 ] && tmux has-session -t "$sessao" 2>/dev/null; then :; else atualizar_plugin; fi
-fi
-if [ "$usa_tmux" = 1 ]; then
-  eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 "$eu" ${posicionais[@]+"${posicionais[@]}"})"
-fi
-# SESSAO-AUTOMATICA (diretriz 28): a sessão abre sempre em --permission-mode auto; o Jarvis confere o sandbox no primeiro comando.
-args=(--continue --permission-mode auto --remote-control "Jarvis - $projeto")
 # SANDBOX-AVISO (v047 E1.222): o modo automático segue, mas sem sandbox ligado no projeto o classificador é a única barreira; avisa numa linha.
 sandbox_ligado() {
   python3 -I - "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" <<'PY' 2>/dev/null
@@ -62,6 +53,30 @@ for caminho in sys.argv[1:]:
 sys.exit(1)
 PY
 }
+
+# AMBIENTE-CAMINHOS-DO-ISOLAMENTO (E14.1373): isolamento quebrado (caminho escondido ausente, atalho sem destino) faz o bwrap recusar todo
+# comando; a sessão abriria e não trabalharia. Uma prova barata (local, sem rede nem API) antes de abrir: falhou, para e mostra o conserto.
+# Só na primeira passada (a do tmux já a fez) e só se o projeto liga o sandbox.
+provar_isolamento() {
+  local preparo
+  preparo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/preparar-estacao.sh"
+  [ -f "$preparo" ] || return 0
+  if FORGE_ORIGEM="${FORGE_ORIGEM:-$HOME/Forge}" bash "$preparo" --prova-isolamento "$PWD/.claude/settings.json" "$PWD/.claude/settings.local.json" >&2; then
+    return 0
+  fi
+  echo "jarvis: o isolamento do Bash está quebrado; não abri a sessão (ela não conseguiria rodar comando). Rode o conserto acima e abra de novo." >&2
+  exit 1
+}
+if [ -z "${FORGE_ABERTURA_FEITA:-}" ] && sandbox_ligado; then provar_isolamento; fi
+if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
+  if [ "$usa_tmux" = 1 ] && tmux has-session -t "$sessao" 2>/dev/null; then :; else atualizar_plugin; fi
+fi
+if [ "$usa_tmux" = 1 ]; then
+  eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 "$eu" ${posicionais[@]+"${posicionais[@]}"})"
+fi
+# SESSAO-AUTOMATICA (diretriz 28): a sessão abre sempre em --permission-mode auto; o Jarvis confere o sandbox no primeiro comando.
+args=(--continue --permission-mode auto --remote-control "Jarvis - $projeto")
 if ! sandbox_ligado; then
   echo "jarvis: sandbox desligado neste projeto: a sessão automática roda sem sandbox; rode 'forge adotar' para ligá-lo." >&2
 fi
