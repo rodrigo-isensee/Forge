@@ -4,6 +4,7 @@ caminho da própria pasta."""
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 # MAQ-A7: a linha do log ganha a entrada (FORGE_ENTRADA validada), o load, os núcleos e as outras pesadas vivas.
@@ -59,3 +60,40 @@ def resolver(ref):
 def montar_copia(ambiente, raiz, destino, sha):
     git_da_copia(ambiente, "clone", "--quiet", "--shared", "--no-checkout", "--", str(raiz), str(destino))
     git_da_copia(ambiente, "checkout", "--quiet", "--detach", sha, cwd=destino)
+
+
+def esperar_a_vez(raiz, teto=None):
+    """O7-SEMAFORO-PESADO (E14.1425): a rodada pesada de agente ou de portão (forge-testes dirigido, forge-mutante) pede a
+    vez ao semáforo do hook pesado (carga e memória; espera e nunca falha), como o envio (.githooks/pre-push). O hook roda
+    como filho e a vez fica com este processo, que a segura até sair. Não pede: sob o envio (FORGE_ENTRADA=push: o pre-push
+    já tem a vez), sem hooks/pesado.py regular ou com a pasta da máquina não gravável (sandbox do Bash, ADR 0009). Passou de
+    FORGE_SEMAFORO_ESPERA_S (padrão 300 s), o filho é encerrado e a rodada segue."""
+    import json
+    import time
+    hook = Path(raiz) / "hooks" / "pesado.py"
+    maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
+    if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
+        return
+    try:
+        maq.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not os.access(maq, os.W_OK):
+            return
+        teto = float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)) if teto is None else teto
+    except (OSError, ValueError):
+        return
+    evento = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": f"rodada-{os.getpid()}",
+                         "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": str(raiz)})
+    try:
+        filho = subprocess.Popen([sys.executable, "-s", "-E", str(hook)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=sys.stderr, text=True)
+        filho.stdin.write(evento)
+        filho.stdin.close()
+        fim = time.monotonic() + teto
+        while filho.poll() is None and time.monotonic() < fim:
+            time.sleep(0.2)
+        if filho.poll() is None:
+            print("semáforo da máquina passou do teto; encerrado, a rodada segue sem a vez.", file=sys.stderr)
+            filho.terminate()
+        filho.wait()
+    except OSError:
+        return

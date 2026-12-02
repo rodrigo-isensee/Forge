@@ -1299,6 +1299,7 @@ def main(argv=None):
         specs = dirigir(specs, caminhos, args.base, sha)
         if specs is None:
             return 2
+    apoio.esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     return principal(specs, sha, args.prazo, args.processos)
 
 

@@ -221,8 +221,8 @@ MAPA = [
     (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1)
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
-    (r"bin/forge-testes", ("test_testes_tocados", "test_forge")),
-    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch")),  # v0478 E94.5: o test_pre_push_patch roda a cópia
+    (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada")),
+    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada")),  # v0478 E94.5: o test_pre_push_patch roda a cópia
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge")),  # S1a (v0481 E20.1): o status roda o contador
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge")),  # v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO)
@@ -237,7 +237,7 @@ MAPA = [
                            "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt", "test_docs_metodo_merge")),
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
-                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio")),
+                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
@@ -1485,6 +1485,8 @@ def main(argv=None):
         return 0
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
+    if modulos or modo == "completo":
+        apoio.esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
     codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
     if catraca:

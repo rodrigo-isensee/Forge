@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR-M1",
+      "guarda": "o forge-testes dirigido pede a vez ao semáforo antes de rodar",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulos or modo == \"completo\":\n        apoio.esperar_a_vez(",
+      "para": "    if False:\n        apoio.esperar_a_vez(",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_testes_pede_a_vez_antes_do_teste"
+      ]
+    },
+    {
+      "id": "SR-M2",
+      "guarda": "o forge-mutante pede a vez ao semáforo",
+      "arquivo": "bin/forge-mutante",
+      "de": "    apoio.esperar_a_vez(Path(__file__)",
+      "para": "    (lambda *a: None)(Path(__file__)",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_mutante_pede_a_vez_antes_da_rodada"
+      ]
+    },
+    {
+      "id": "SR-M3",
+      "guarda": "sob o envio a rodada não pede a vez de novo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "os.environ.get(\"FORGE_ENTRADA\") == \"push\" or ",
+      "para": "",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_sob_o_envio_nao_pede_de_novo"
+      ]
+    },
+    {
+      "id": "SR-M4",
+      "guarda": "o semáforo que passa do teto é encerrado",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            filho.terminate()",
+      "para": "            pass",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_semaforo_que_passa_do_teto_e_encerrado_e_a_rodada_segue"
+      ]
+    }
+  ]
+}
