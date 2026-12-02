@@ -1,0 +1,57 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EP-M1",
+      "guarda": "PQ que passa do prazo sem o CI verde no head reprova (falha fechada, ENTREGA-PRAZO-10-MIN)",
+      "arquivo": "bin/forge-check",
+      "de": "        if linhas_do_ci is not None and (ci := linhas_do_ci()) and not any(reprova for _, reprova in ci):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_forge_run.PrazoDoPqComCi.test_prazo_estourado_com_ci_vermelho_ou_pendente_reprova"
+      ]
+    },
+    {
+      "id": "EP-M2",
+      "guarda": "linha do CI que reprova (vermelho, pendente ou sem rede) mantém a reprovação do PQ que passou do prazo",
+      "arquivo": "bin/forge-check",
+      "de": "(ci := linhas_do_ci()) and not any(reprova for _, reprova in ci):",
+      "para": "(ci := linhas_do_ci()):",
+      "testes": [
+        "tests.test_forge_run.PrazoDoPqComCi.test_prazo_estourado_com_ci_vermelho_ou_pendente_reprova"
+      ]
+    },
+    {
+      "id": "EP-M3",
+      "guarda": "sem nenhuma linha do CI, o PQ que passou do prazo reprova (lista vazia não é CI verde)",
+      "arquivo": "bin/forge-check",
+      "de": "(ci := linhas_do_ci()) and not any(",
+      "para": "(ci := linhas_do_ci()) is not None and not any(",
+      "testes": [
+        "tests.test_forge_run.PrazoDoPqComCi.test_prazo_estourado_sem_linha_do_ci_reprova"
+      ]
+    },
+    {
+      "id": "EP-M4",
+      "guarda": "com o CI verde no head, o PQ que passou do prazo fica pendente com aviso, sem reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "                    \"(ENTREGA-PRAZO-10-MIN)\"), False",
+      "para": "                    \"(ENTREGA-PRAZO-10-MIN)\"), True",
+      "testes": [
+        "tests.test_forge_run.PrazoDoPqComCi.test_prazo_estourado_com_ci_verde_fica_pendente_sem_reprovar"
+      ]
+    },
+    {
+      "id": "EP-M5",
+      "guarda": "a conferência lê o CI da branch no head entregue para o PQ que passou do prazo",
+      "arquivo": "bin/forge-check",
+      "de": "rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))",
+      "para": "rodar_prova(script, argv, espera, pasta)",
+      "testes": [
+        "tests.test_forge_run.PrazoDoPqComCi.test_prazo_estourado_com_ci_verde_fica_pendente_sem_reprovar",
+        "tests.test_forge_run.PrazoDoPqComCi.test_ci_lido_na_branch_e_no_head_entregue"
+      ]
+    }
+  ]
+}
