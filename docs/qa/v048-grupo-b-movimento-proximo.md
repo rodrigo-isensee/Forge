@@ -3,31 +3,30 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-grupo-b-movimento-proximo
-commit: c43227bc18b6cae5921e8306346ca28f4c2307ca
-parecer: reprovado
+commit: 7e686a1f87ea44f78764810469510399c4960c0b
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-02
 ---
-# QA: grupo B, volta 1, só o delta af72ae81..c43227bc (E14.1436)
+# QA: grupo B, volta 2, só o delta c43227bc..7e686a1f (E14.1456)
 
-Sem a linha `ci:`: o run do head (46938413427) terminou vermelho, não por queda do GitHub Actions. Falharam `suíte (python 3.12, parte 3/10)` e, em consequência, `bateria`.
+- ci: 7e686a1f87ea44f78764810469510399c4960c0b verde
 
-## Achados
-- A1 (bloqueante) docs/regras/R-DECISAO.md:38 · a reescrita do complemento "Aguardando o dono" trocou "um comando, um efeito" por "Um comando, um efeito"; o invariante `test_forge.RegrasInviolaveis.test_trechos_obrigatorios` cai (bug em docs/qa/bugs/v048-r-decisao-invariante-um-comando.md). Restaurar a minúscula.
+`gh pr checks 1136` no head: todos os checks verdes (suíte 1/10 a 10/10, instalação, teto de pulados, `catraca (conferência)`, `bateria (pareceres)`); os `skipping` são só os do push na develop. A `bateria` espera o parecer.
+
+## Delta lido
+Dois arquivos: `docs/regras/R-DECISAO.md` (frase do painel reordenada, "Sem segredo, um comando, um efeito;" em minúsculas) e `tests/test_sobreposicao_quadro.py` (sonda S1 `test_painel_do_dono_mantem_um_comando_um_efeito`).
 
 ## Delta reteste
 | Mudança do delta | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A1 anterior: classe `dono:` só na Obs | `test_classe_fora_da_obs_nao_vale`, mutante O4-M12 | título e célula fora da Obs | passou, mutante morreu |
-| ID repetido: "N linhas", seções sem repetição | `test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez`, mutante M2-A2 | 2 linhas na mesma seção | passou, mutante morreu |
-| Docs (SKILL.md, movimento.md) | leitura do diff | n/a | coerentes com o código |
-| Invariante da R-DECISAO | `RegrasInviolaveis` | trecho protegido | falhou (A1) |
+| A1 anterior: invariante "um comando, um efeito" em minúsculas | `test_forge.RegrasInviolaveis.test_trechos_obrigatorios` | trecho protegido de `tests/config.json:734` | passou no head |
+| Sonda S1 na seção do painel | `test_sobreposicao_quadro.RegrasEmTexto.test_painel_do_dono_mantem_um_comando_um_efeito` | trecho dentro da seção "Complemento: painel", não em outro ponto do arquivo | passou no head |
 
-## Provas do reteste
-- `python3 -m unittest tests.test_proximo tests.test_sobreposicao_quadro`: 122 testes, OK.
-- `bin/forge-testes --vermelho af72ae81... --modulos test_proximo,test_sobreposicao_quadro`: `contagem: não prova (passa na base)=117; prova (asserção)=5` (os testes novos do delta provam).
-- `bin/forge-mutante` das 4 specs com `--base af72ae81...`: M6 a M12, M2-A2, O4-M5 a O4-M12 `morreu`; nenhum sobrevivente. A troca do O4-M11 (`cartao[-1]`) e o novo O4-M12 cobrem a linha de guarda mudada.
+Vermelho antes do verde: `bin/forge-testes --vermelho e59685db --modulos tests.test_sobreposicao_quadro` (base com o texto antigo "Um comando"): `contagem: não prova (passa na base)=89; prova (asserção)=1`, rc=0. O único que prova é a sonda S1, o único teste novo do módulo; nenhum cai no head.
+
+Mutação: o delta não muda código de guarda (texto de regra e um teste); sem mutante aplicável.
