@@ -11684,6 +11684,8 @@ ATUALIZAR_NO_PROJETO = "`forge atualizar`"
 BLOQUEIAM_COM_FERRAMENTA_ATRASADA = ("pr", "entrega")  # nos projetos, e `brief gerar` e `brief mensagem`; no Forge e nos outros subcomandos só avisa
 NAO_CONFERIDA_DESLIGADA = "verificação desligada"
 MARCADOR_DA_DECISAO_D = "decisão D: não muda o veredito"  # a linha que o conferente aceita como não reprovante (conferente.md)
+TOLERA_UMA_CORRECAO = "uma versão de correção atrás de"  # E14.1226: mesmo X.Y, Z um abaixo do marcado no projeto
+SO_UMA_CORRECAO = "só uma versão de correção abaixo da marcada passa com aviso"
 SEM_GUARDA_DE_VERSAO = ("fontes", "transcricao", "pedido", "recado", "pausa", "autorizacao")  # não conferem repositório
 
 
@@ -11824,7 +11826,11 @@ def comparar_com_o_cache_do_projeto(raiz):
         return "erro", "o cache .forge/run/versao-nova não traz as versões"
     if atual != versao_em_tupla(minha):
         return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada else ("ok", "")  # cache de outra versão (já atualizado desde então)
-    return ("atrasada", minha) if versao_em_tupla(minha) < ultima else ("ok", "")
+    if versao_em_tupla(minha) >= ultima:
+        return "ok", ""
+    if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:  # E14.1226: uma correção abaixo da marcada segue com aviso
+        return "correcao", f"{minha} {TOLERA_UMA_CORRECAO} {'.'.join(map(str, ultima))}"
+    return "atrasada", minha
 
 
 def avaliar_versao(a, raiz):
@@ -11848,9 +11854,11 @@ def avaliar_versao(a, raiz):
         return None, ""
     if estado == "erro":
         return "aviso", f"forge-check: aviso: versão não conferida ({texto})"
+    if estado == "correcao":
+        return "aviso", f"forge-check: aviso: forge-check {texto}; a conferência segue; para atualizar: {comando}"
     if forge:  # O1 = A (dono, 2026-10-20): só no Forge, e só neste estado, o aviso diz que não muda o veredito; nos projetos, nada muda
         return "aviso", f"forge-check: aviso: cópia vigente {texto} atrás do repositório ({MARCADOR_DA_DECISAO_D}); para atualizar: {comando}"
-    mensagem = f"forge-check {texto} atrás do repositório; a conferência não vale; peça à pessoa: {comando}"
+    mensagem = f"forge-check {texto} atrás do repositório; a conferência não vale; peça à pessoa: {comando} ({SO_UMA_CORRECAO})"
     if not forge and (a.cmd in BLOQUEIAM_COM_FERRAMENTA_ATRASADA or (a.cmd == "brief" and a.alvo in ("gerar", "selar", "mensagem"))):
         return "bloqueio", mensagem
     return "aviso", f"forge-check: aviso: {mensagem}"
