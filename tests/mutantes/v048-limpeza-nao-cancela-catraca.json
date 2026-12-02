@@ -51,6 +51,36 @@
       "testes": [
         "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_passo_da_rodada_nova_e_o_ultimo_da_conferencia"
       ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.1401 A2: a rodada mais nova filtra pelo ramo do PR",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": " and .head_branch == env.HEAD_REF",
+      "para": " and .head_branch != env.HEAD_REF",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_rodada_mais_nova_so_conta_a_do_mesmo_pr"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.1401 A2: a rodada mais nova filtra pelo repositório de origem",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": " and .head_repository.full_name == env.HEAD_REPO",
+      "para": " and .head_repository.full_name != env.HEAD_REPO",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_rodada_mais_nova_so_conta_a_do_mesmo_pr"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.1401 A2: a rodada mais nova filtra pelo evento pull_request",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": " and .event == \\\"pull_request\\\"",
+      "para": " and .event != \\\"pull_request\\\"",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_rodada_mais_nova_so_conta_a_do_mesmo_pr"
+      ]
     }
   ]
 }

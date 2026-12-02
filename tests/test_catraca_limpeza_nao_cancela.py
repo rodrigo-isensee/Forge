@@ -48,6 +48,16 @@ class LimpezaNaoCancelaCatraca(unittest.TestCase):
         self.assertNotIn("continue-on-error", passo)
         self.assertNotIn("if:", passo, "o passo roda sempre que os anteriores passaram")
 
+    def test_rodada_mais_nova_so_conta_a_do_mesmo_pr(self):
+        """A2: evento, ramo e repositório de origem também filtram (run de outro PR no mesmo sha não reprova este)."""
+        i = CATRACA.index("Rodada mais nova no mesmo head decide")
+        passo = CATRACA[i:CATRACA.index("\n  catraca:", i)]
+        self.assertIn('.event == \\"pull_request\\"', passo)
+        self.assertIn(".head_branch == env.HEAD_REF", passo)
+        self.assertIn(".head_repository.full_name == env.HEAD_REPO", passo)
+        self.assertIn("HEAD_REF: ${{ github.event.pull_request.head.ref }}", passo)
+        self.assertIn("HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}", passo)
+
     def test_passo_da_rodada_nova_e_o_ultimo_da_conferencia(self):
         conf = CATRACA[CATRACA.index("  conferencia:"):CATRACA.index("\n  catraca:")]
         nomes = re.findall(r"(?m)^      - (?:name|uses): (.+)$", conf)

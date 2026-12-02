@@ -80,8 +80,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_ID: ${{ github.run_id }}
+          # A2 (segurança): só conta a rodada deste PR; run de outro PR no mesmo sha (fork) não reprova esta. Ramo e repositório
+          # entram por env (nome de ramo é entrada não confiável) e são lidos no jq por env.
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          mais_novas=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catraca.yml/runs?head_sha=$HEAD_SHA&per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$HEAD_SHA\" and .id > $RUN_ID)] | length") || { echo "a API não listou as rodadas do head; vermelho (falha fechada)"; exit 1; }
+          mais_novas=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catraca.yml/runs?head_sha=$HEAD_SHA&per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$HEAD_SHA\" and .id > $RUN_ID and .event == \"pull_request\" and .head_branch == env.HEAD_REF and .head_repository.full_name == env.HEAD_REPO)] | length") || { echo "a API não listou as rodadas do head; vermelho (falha fechada)"; exit 1; }
           [ "$mais_novas" = 0 ] || { echo "há $mais_novas rodada(s) mais nova(s) da catraca neste head; esta não decide"; exit 1; }
 
   catraca:
