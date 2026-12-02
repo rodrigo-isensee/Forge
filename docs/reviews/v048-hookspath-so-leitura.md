@@ -31,8 +31,8 @@ Escopo lido: `git diff 89858b87..a915648e` (Base-sha do brief): `hooks/conformid
 - A1 (bloqueante) hooks/conformidade.py:1596 · `git config -f --get core.hooksPath /tmp/h` passa no hook (rc 0; na base, rc 2), e o git grava a chave no arquivo `--get`; com um link `--get` para `.git/config` a escrita chega ao repositório (sondado). Pule o valor de `-f`/`--file` e teste a recusa.
 
 ## Sondas
-- S1 · hook da branch, `git config -f --get core.hooksPath /tmp/h` · espera: rc 2, R-VERIFY core.hooksPath · obtido: rc 0 (o mesmo com `--file --list` e `-f -l`; a base dá rc 2)
-- S2 · `git config -f --get core.hooksPath /tmp/h` num repositório com o link `--get` para `.git/config` · espera: chave do repositório intacta · obtido: rc 0, `git config --get core.hooksPath` devolve `/tmp/h`
+- S1 · hook da branch, `git config -f --get core.hooksPath /tmp/v048-hookspath-h` · espera: rc 2, R-VERIFY core.hooksPath · obtido: rc 0 (o mesmo com `--file --list` e `-f -l`; a base dá rc 2)
+- S2 · `git config -f --get core.hooksPath /tmp/v048-hookspath-h` num repositório com o link `--get` para `.git/config` · espera: chave do repositório intacta · obtido: rc 0, `git config --get core.hooksPath` devolve `/tmp/v048-hookspath-h`
 
 ## Parecer
 Reprovado. A leitura e a ativação passam e os mutantes M1 a M6 morrem, mas `config_so_le` trata o valor do `-f`/`--file` como opção: a escrita `git config -f --get core.hooksPath <x>` passa como leitura, e a base a recusava (regressão de R-VERIFY). hooks/conformidade.py:1596 · o valor de `-f`/`--file` separado conta como ação · ao montar `opcoes`, pule a palavra depois de `-f`/`--file` sem `=` (como o `git_config` faz com `CONFIG_COM_VALOR`), com teste de recusa de `-f --get`, `--file --list` e `-f -l` e mutante da linha nova · severidade: bloqueia.
