@@ -3,37 +3,31 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-grupo-b-movimento-proximo
-commit: af72ae81dae6c9fe02db5098ba3d3d69efc13f41
-parecer: aprovado
-escopo: completo
+commit: c43227bc18b6cae5921e8306346ca28f4c2307ca
+parecer: reprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-02
 ---
-# QA: grupo B (M2-MOVER-VARIOS, MOVIMENTO-ID-REPETIDO, O4-PROXIMO-SO-DO-DONO), E14.1403
+# QA: grupo B, volta 1, só o delta af72ae81..c43227bc (E14.1436)
 
-- ci: af72ae81dae6c9fe02db5098ba3d3d69efc13f41 verde
-
-O `gh pr checks` do sha revisado: suíte 1 a 10, passos, python 3.14, verificações longas, instalação, teto de pulados e árvore provada verdes; só a `catraca` espera o rótulo do dono, como o brief previa.
+Sem a linha `ci:`: o run do head (46938413427) terminou vermelho, não por queda do GitHub Actions. Falharam `suíte (python 3.12, parte 3/10)` e, em consequência, `bateria`.
 
 ## Achados
-- A1 (recomendado) bin/forge-check:9359 · `CLASSE_DO_DONO` é procurada em todas as células do cartão, não só na Obs; um título com `dono: main` já mandaria o cartão ao dono. Restringir à coluna Obs.
+- A1 (bloqueante) docs/regras/R-DECISAO.md:38 · a reescrita do complemento "Aguardando o dono" trocou "um comando, um efeito" por "Um comando, um efeito"; o invariante `test_forge.RegrasInviolaveis.test_trechos_obrigatorios` cai (bug em docs/qa/bugs/v048-r-decisao-invariante-um-comando.md). Restaurar a minúscula.
 
-## Critério → teste → resultado
-| Critério | Teste | Fronteira protegida | Resultado |
+## Delta reteste
+| Mudança do delta | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| M2-MOVER-VARIOS: vários cartões, falha fechada | `MovimentoVarios` (movem_todos, inexistente_entre_varios, novos_com_de_traco, bloqueado_sem_entrada, vazio, repetido_na_chamada, titulo) | cartão ausente, vazio, repetido, `--titulo` | passou |
-| M2: um cartão só segue como antes | `test_um_cartao_inexistente_sozinho_segue_como_antes` | caminho de 1 cartão | passou |
-| MOVIMENTO-ID-REPETIDO: recusa sem fundir | `test_id_em_duas_secoes_recusa_sem_fundir`, `test_id_repetido_em_um_dos_varios_recusa_todos`, `test_cartao_em_duas_secoes_recusa_sem_fundir` | ID em 2 seções, caixa diferente | passou |
-| O4: só `dono: main/custo/trava/escopo` vai ao dono | `ProximoSoDoDono` (cada classe, fora do vocabulário, outro pedido, misto, Bloqueado e Sem credencial) | `custos`, `main-extra`, `pre-dono` | passou |
-| O4: reprovação repetida só vai ao dono se a classe é dele | `test_classe_do_dono_reprovada_n_vezes...`, `test_a_mesma_classe_reprovada_n_vezes...jarvis` | limiar | passou |
-| Custo dos hooks +553 (+0,008%, teto +0,5%) | `MEDIDA_DO_CORPUS` e `tests/provas/v0479-corpus-custo.md` | teto do dono | passou (CI) |
+| A1 anterior: classe `dono:` só na Obs | `test_classe_fora_da_obs_nao_vale`, mutante O4-M12 | título e célula fora da Obs | passou, mutante morreu |
+| ID repetido: "N linhas", seções sem repetição | `test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez`, mutante M2-A2 | 2 linhas na mesma seção | passou, mutante morreu |
+| Docs (SKILL.md, movimento.md) | leitura do diff | n/a | coerentes com o código |
+| Invariante da R-DECISAO | `RegrasInviolaveis` | trecho protegido | falhou (A1) |
 
-## Cenários e resultado real
-- Troca dos testes existentes, conferida sem afrouxar: (1) `test_cartao_em_duas_secoes_sai_das_duas` virou recusa (rc 1, quadro e histórico intactos) e o comportamento antigo seguiu coberto na função sem IO (`test_linha_movida_tira_o_cartao_repetido...`); (2) `test_so_leitura_e_bloqueio_do_quadro` ganhou `dono: trava` na Obs, necessário pela regra nova, e a asserção do bloqueio ficou; (3) o teste do limiar ao dono foi dividido em classe do dono (`consentimento`, ao dono) e classe comum (jarvis), sem perder o caso. Nenhuma asserção removida.
-- Vermelho antes do verde: `bin/forge-testes --vermelho 268766eab20bcc40f606f98967895ffbf6daabd9 --modulos test_proximo,test_sobreposicao_quadro,test_acao_da_reprovacao`, saída 0: `contagem: não prova (passa na base)=111; prova (asserção)=16`; entre os que provam, `MovimentoVarios.test_varios_cartoes_numa_chamada_movem_todos` e `test_varios_cartoes_novos_com_de_traco_nascem` (B=falha, H=ok).
-- Mutantes, uma rodada por pedido (as specs são de pedidos diferentes): `bin/forge-mutante tests/mutantes/v048-movimento-varios.json tests/mutantes/v048-movimento-varios-2.json --processos 4`: M1 a M12 `morreu`. `bin/forge-mutante tests/mutantes/v048-proximo-so-do-dono.json tests/mutantes/v048-proximo-so-do-dono-2.json --processos 4`: O4-M1 a O4-M11 `morreu`. Nenhum sobrevivente.
-- Cobertura de mutantes: `bin/forge-mutante --cobertura --base 268766ea...` não lista condição sem mutante (só `coberta` e `isenta` justificada); as 5 specs antigas editadas só realinham ao movimento de vários cartões.
-- Limites: sem teste de acessibilidade ou E2E (não há interface); `historico.md` como link simbólico segue recusado (código intacto).
+## Provas do reteste
+- `python3 -m unittest tests.test_proximo tests.test_sobreposicao_quadro`: 122 testes, OK.
+- `bin/forge-testes --vermelho af72ae81... --modulos test_proximo,test_sobreposicao_quadro`: `contagem: não prova (passa na base)=117; prova (asserção)=5` (os testes novos do delta provam).
+- `bin/forge-mutante` das 4 specs com `--base af72ae81...`: M6 a M12, M2-A2, O4-M5 a O4-M12 `morreu`; nenhum sobrevivente. A troca do O4-M11 (`cartao[-1]`) e o novo O4-M12 cobrem a linha de guarda mudada.
