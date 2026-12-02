@@ -86,6 +86,28 @@
    "testes": [
     "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_grupo_continua_separado_por_pr"
    ]
+  },
+  {
+   "id": "M9",
+   "guarda": "a condição inverte: só o labeled cancela",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "github.event.action != 'labeled'",
+   "para": "github.event.action == 'labeled'",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_labeled_nao_cancela_a_rodada_em_andamento",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_os_demais_eventos_cancelam_a_obsoleta"
+   ]
+  },
+  {
+   "id": "M10",
+   "guarda": "a exceção é o unlabeled, não o labeled",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "github.event.action != 'labeled'",
+   "para": "github.event.action != 'unlabeled'",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_labeled_nao_cancela_a_rodada_em_andamento",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_revogacao_ou_edicao_depois_do_rotulo_vence"
+   ]
   }
  ]
 }
