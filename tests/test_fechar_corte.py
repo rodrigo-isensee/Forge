@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+import catraca  # noqa: E402  (ITEM_DA_LISTA: o contrato do corpo do PR da main)
 
 # gh falso: `pr list` devolve $ESTADO/pr_main (o número do PR homolog -> main aberto; sem o arquivo, nenhum) ou falha com $ESTADO/lista_falha;
 # `pr create` devolve o endereço do PR ou falha com $ESTADO/create_falha. Os rótulos da promoção mesclada (`pr list --head promocao/...`)
@@ -502,6 +503,7 @@ class Corte(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("Itens da versão com o rótulo afrouxa-regra: #874 #908; não li #914 #915 (confira à mão).", self.corpo_da_main())
         self.assertIn("aviso: não li na homolog e na main o merge commit de #914 #915 (afrouxa-regra, 0.9.1)", r.stderr)
+        self.assertIn("\n- #908 · preencha à mão o motivo e o pedido de origem", self.corpo_da_main())  # a lista também com o "não li"
         for arquivo, esperado in (("itens_rotulo", "Itens da versão com o rótulo afrouxa-regra: nenhum."),
                                   ("itens_falha", "Itens da versão com o rótulo afrouxa-regra: não li (confira à mão).")):
             with self.subTest(arquivo=arquivo):
@@ -511,6 +513,29 @@ class Corte(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
                 self.assertIn(esperado, self.corpo_da_main())
         self.assertIn("aviso: não li os itens com o rótulo afrouxa-regra da 0.9.1; confira à mão no PR da main.", r.stderr)
+
+    def test_lista_da_main_traz_motivo_e_pedido_de_cada_item(self):  # FORGE-ROTULO-PELO-TIME R3 (ADR 0018), mais de 20 itens
+        self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
+        na_homolog = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop:homolog")
+        itens = [f"{900 + i} {na_homolog} feat(x): item {i} [afrouxa-regra: ordem do dono {i} ] (v048 E14.{i})" for i in range(22)]
+        itens += [f"950 {na_homolog} fix(y): sem marca nenhuma", f"951 {na_homolog} fix(y): só o pedido (v048 E1.1)",
+                  f"952 {na_homolog} fix(y): [afrouxa-regra: só o motivo]"]
+        # A4 da segurança (sonda S3, volta 1 do #1123): `<`, `>` ou crase no motivo caem no preenchimento à mão
+        itens += [f"953 {na_homolog} fix(x): y [afrouxa-regra: ADR 3 <!--] (v048 E1.2)", f"954 {na_homolog} fix(x): y [afrouxa-regra: a > b] (v048 E1.2)",
+                  f"955 {na_homolog} fix(x): y [afrouxa-regra: o `x`] (v048 E1.2)"]
+        (self.estado / "itens_rotulo").write_text("\n".join(itens) + "\n")
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        corpo = self.corpo_da_main()
+        for i in range(22):
+            self.assertIn(f"\n- #{900 + i} · motivo: ordem do dono {i} · pedido: v048\n", corpo)
+        for n in (950, 951, 952, 953, 954, 955):
+            self.assertIn(f"\n- #{n} · preencha à mão o motivo e o pedido de origem (a catraca do PR da main segura até lá)\n", corpo)
+            self.assertIn(f"aviso: o título do #{n} não traz o motivo ([afrouxa-regra: ...], sem <, > nem crase) e o pedido", r.stderr)
+        self.assertNotIn("<!--", corpo)
+        # o contrato com a catraca do PR da main: as 22 linhas valem, as três a preencher não
+        self.assertEqual(sorted(catraca.ITEM_DA_LISTA.findall(corpo)), [str(900 + i) for i in range(22)])
 
     def test_merge_base_da_main_fora_de_0_e_1_cai_no_nao_li(self):  # v048 E14.554 (FECHAR-ROTULOS-MERGE-BASE-128)
         self.versao("0.9.1", "chore(release): marca da 0.9.1 na develop")
