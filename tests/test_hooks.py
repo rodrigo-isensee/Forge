@@ -2963,6 +2963,81 @@ class Hooks(unittest.TestCase):
                                stdin=subprocess.DEVNULL, timeout=30)
             self.assertEqual(alvo.stat().st_size, 9, "a linha que a prova libera não grava")
 
+    # E14.1371: a variável que a linha atribui antes (`nome=valor` no mesmo shell, `for nome in`), o `cd` literal e o
+    # cache do gh no temporário entram na leitura provada; cada forma de escrita com variável segue recusada.
+    FONTES_DA_LINHA = ("f=a.md; {}", "f=a.md && {}", "for f in a.md b/c.md; do {}; done", "cd /r/wt && f=a.md; {}",
+                       "export XDG_CACHE_HOME=$TMPDIR; f=a.md; {}")
+    LEITURAS_DA_LINHA = ("grep -n 'git push' $f", "cat \"$f\" | head -3", "git show HEAD:$f", "sed -n 1,5p ${f}",
+                         "echo \"== $f\"", "gh pr view $f --json state", "git log -1 -- $f 2>/dev/null; echo rc=$?",
+                         "git merge-base --is-ancestor $f HEAD", "gh run view $f --json status", "echo --- $f")
+    ESCRITAS_DA_LINHA = ("grep 'git push' y > $f", "grep 'git push' y >> $f", "grep 'git push' y 2> $f",
+                         "grep 'git push' y | tee $f", "git diff --output=$f", "git diff --output $f",
+                         "sed -n 1,5p -i $f", "sed -n 1p -e w$f y", "git push origin $f", "gh pr merge $f",
+                         "cp y $f", "rm -f $f", "$f y", "git $f", "gh pr $f 1", "sed -n $f y", "cat $f > y",
+                         "gh run download $f", "gh run rerun $f", "git rev-parse --git-path $f > y")
+
+    def test_leitura_com_variavel_da_linha_libera(self):  # E14.1371: fonte × leitura, a matriz que passa
+        _, conformidade, _ = modulos_dos_hooks()
+        for fonte, leitura in itertools.product(self.FONTES_DA_LINHA, self.LEITURAS_DA_LINHA):
+            linha = fonte.format(leitura)
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+        for linha in ("cd /r/wt && grep -n 'git push' docs/x.md; echo rc=$?", "cd \"$TMPDIR\" && git log -1 --oneline",
+                      "XDG_CACHE_HOME=${TMPDIR:-/tmp} gh pr checks 12; echo rc=$?", "p=x.md && cat \"${p}\" > /dev/null"):
+            with self.subTest(linha=linha):
+                self.assertTrue(conformidade.leitura_com_variavel(linha), linha)
+
+    def test_leitura_com_variavel_da_linha_recusa_toda_escrita(self):  # E14.1371: fonte × escrita, casos de abuso
+        _, conformidade, _ = modulos_dos_hooks()
+        for fonte, escrita in itertools.product(self.FONTES_DA_LINHA, self.ESCRITAS_DA_LINHA):
+            linha = fonte.format(escrita)
+            with self.subTest(linha=linha):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+        recusadas = {
+            "valor que vira opção": "f=--output=x; git diff $f", "valor com espaço": "f='x --output=y'; git log $f",
+            "valor com $": "f=$TMPDIR/x; cat $f", "valor com curinga": "f=*; git diff $f",
+            "for com curinga": "for f in *; do git diff $f; done", "for com chaves": "for f in {--output=x,y}; do git log $f; done",
+            "for com substituição": "for f in $(ls); do cat $f; done", "for sem done": "for f in a; do echo $f",
+            "atribuição por pipe": "f=a | git diff $f", "atribuição em subshell": "(f=a); git diff $f",
+            "atribuição em grupo": "{ f=a; }; git diff $f", "atribuição em segundo plano": "f=a & git diff $f",
+            "uso antes da atribuição": "git diff $f; f=a", "laço usado depois do done": "for f in a; do echo $f; done; git diff $f",
+            "laço no pipe do done": "for f in a; do echo $f; done | git diff $f",
+            "texto igual entre aspas": "f=a | git log x; echo '; f=a;'; git diff $f",
+            "maiúsculo": "F=a; git diff $F", "PATH": "PATH=/tmp/x; cat $TMPDIR", "operador": "f=a; git diff ${f:-x}",
+            "nome mais longo": "f=a; echo $f; git diff $fx", "sublinhado": "f=a; cat -- --output=x; git diff $_",
+            "cd para variável": "cd $d && grep x y", "cd -": "cd - && grep x $TMPDIR",
+            "sed -i no temporário": "sed -n 1,5p -i $TMPDIR/x", "sed -e w": "sed -n 1p -e w.git/hooks/pre-push $TMPDIR/x",
+            "outro XDG": "export XDG_CONFIG_HOME=$TMPDIR; gh pr checks 1",
+            "cache fora do temporário": "export XDG_CACHE_HOME=.claude; gh pr checks 1",
+            "cache com ..": "XDG_CACHE_HOME=/tmp/../r/.claude gh pr view 1",
+            "cache antes de outro programa": "XDG_CACHE_HOME=$TMPDIR cat x",
+            "opção fora da lista do git": "git merge-base --exec=sh HEAD $TMPDIR/x", "do sem for": "do grep x $TMPDIR",
+        }
+        for caso, linha in recusadas.items():
+            with self.subTest(caso=caso):
+                self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
+
+    def test_leitura_com_variavel_da_linha_nao_grava(self):  # E14.1371: o bash roda só o que a prova libera
+        """Num repositório descartável, cada linha de fonte × escrita roda no bash só se a prova a tomar por leitura;
+        nenhum arquivo do repositório muda nem nasce."""
+        _, conformidade, _ = modulos_dos_hooks()
+        bash, git = shutil.which("bash"), shutil.which("git")
+        self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
+        with tempfile.TemporaryDirectory() as pasta:
+            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": pasta, "GIT_CONFIG_NOSYSTEM": "1",
+                   "TMPDIR": pasta}
+            subprocess.run([git, "init", "-q"], cwd=pasta, env=env, check=True, stdin=subprocess.DEVNULL, timeout=30)
+            for nome in ("a.md", "y"):
+                Path(pasta, nome).write_text("conteudo\n", encoding="utf-8")
+            antes = sorted((p.name, p.stat().st_size) for p in Path(pasta).iterdir() if p.name != ".git")
+            for fonte, escrita in itertools.product(self.FONTES_DA_LINHA, self.ESCRITAS_DA_LINHA):
+                linha = fonte.format(escrita).replace("/r/wt", pasta)
+                if conformidade.leitura_com_variavel(linha):
+                    subprocess.run([bash, "--noprofile", "--norc", "-c", linha], cwd=pasta, env=env, capture_output=True,
+                                   stdin=subprocess.DEVNULL, timeout=30)
+            depois = sorted((p.name, p.stat().st_size) for p in Path(pasta).iterdir() if p.name != ".git")
+            self.assertEqual(depois, antes)
+
     def test_fixtures_do_rverify_falso_positivo(self):  # E16.1 (v0457): a prova pelo destino, fora de projeto
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures
                 if f.dados.get("descricao", "").startswith("HOOK-RVERIFY-FALSO-POSITIVO:")]
