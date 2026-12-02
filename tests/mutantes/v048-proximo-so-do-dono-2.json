@@ -21,6 +21,16 @@
       "testes": [
         "tests.test_proximo.ProximoSoDoDono.test_classe_fora_do_vocabulario_nao_vai_ao_dono"
       ]
+    },
+    {
+      "id": "O4-M11",
+      "guarda": "a classe do dono vale sem acento nem caixa (Dono: CUSTO)",
+      "arquivo": "bin/forge-check",
+      "de": "if (m := CLASSE_DO_DONO.search(_sem_acento(c)))",
+      "para": "if (m := CLASSE_DO_DONO.search(c))",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_cada_classe_do_dono_bloqueia_e_diz_a_classe"
+      ]
     }
   ]
 }
