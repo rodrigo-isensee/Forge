@@ -5140,11 +5140,16 @@ def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
     """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
     `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
     fica fora, e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta). Conta o nome entre os selos, bata o
-    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior."""
+    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior.
+    VOLTA-BRIEF-SELADO-APAGADO: a lista é a das linhas `brief selado` do Histórico, não a dos arquivos presentes; o selado apagado ou
+    ilegível tem a `Branch:` desconhecida e conta como volta do item (falha fechada, nunca zero), sem virar sucessor."""
     voltas = sucessores = 0
-    nomes = {Path(rel).name for rel, _ in selos}
-    for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
-        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
+    for nome in sorted({Path(rel).name for rel, _ in selos}):  # um nome selado de novo é uma volta só
+        arq = Path(pasta, nome)
+        if arq.resolve() == proprio:
+            continue
+        if not arq.is_file():  # apagado ou pasta no lugar do arquivo (e nada de abrir fila nomeada): a contagem não baixa
+            voltas += 1
             continue
         with open(arq, "rb") as f:
             texto = f.read(4096).decode("utf-8", errors="replace")
