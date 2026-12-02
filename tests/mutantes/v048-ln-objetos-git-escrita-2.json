@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-ln-objetos-git-escrita",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest no .git, pela pasta atual ou pelo destino, recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or any(\".git\" in p.parts for p in pastas):",
+      "para": ":",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest opaco recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if \"$\" in texto or \"`\" in texto or cita_o_dir_do_git(valor)",
+      "para": "if cita_o_dir_do_git(valor)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o --link-dest com curinga que casa .git recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": " or cita_o_dir_do_git(valor) or any(",
+      "para": " or any(",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_rsync_link_dest_no_git_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd opaco que cita o diretório do git conta como o .git",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if \"$\" in texto and self.fim_do_opaco(texto, pasta) and any(",
+      "para": "        if False and any(",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd pelo git rev-parse vai ao .git de verdade",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        texto = self.expandir(alvo, pasta)\n        if \"$\" in texto",
+      "para": "        texto = alvo\n        if \"$\" in texto",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: a opção do cd não é a pasta",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"pushd\" or parte and parte[0] == \"cd\":  # o destino",
+      "para": "        if prog == \"pushd\":  # o destino",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: env -C e env --chdir trocam a pasta do comando",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if a == \"--chdir\" or a in (\"-C\", \"-D\") and {\"-C\": \"env\", \"-D\": \"sudo\"}[a] in map(nome_do_caminho, palavras[:i]):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: a pasta do env -C não segue na linha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        depois = pasta if pasta_do_env is not pasta else depois\n",
+      "para": "        depois = pasta if False else depois\n",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    }
+  ]
+}
