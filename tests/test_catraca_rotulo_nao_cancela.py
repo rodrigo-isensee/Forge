@@ -1,6 +1,6 @@
-"""ROTULO-CANCELA-CATRACA (v048 E14.1322): pôr o rótulo (`labeled`) não cancela a rodada da catraca em andamento (o cancelado
-ficava preso na checagem obrigatória), mas o evento MAIS NOVO do PR sempre decide: um grupo único por PR, e só o `labeled` não
-cancela; `unlabeled`, `edited`, push e os demais cancelam a rodada em andamento e a pendente (a revogação vence)."""
+"""ROTULO-CANCELA-CATRACA (v048 E14.1322, refeito em E14.1395): nenhum evento cancela a rodada da catraca (o cancelado ficava
+preso na checagem obrigatória). Modelo em série: um grupo único por PR com `cancel-in-progress: false`; a em andamento termina,
+só a pendente mais nova espera na fila e o evento MAIS NOVO do PR decide (a revogação do rótulo, a edição e o push vencem)."""
 import re
 import unittest
 from pathlib import Path
@@ -70,23 +70,24 @@ class RotuloNaoCancela(unittest.TestCase):
                 _, _, _, por = simular([anterior, "labeled"])
                 self.assertNotIn(0, por, "o labeled cancelou a rodada em andamento")
 
-    def test_os_demais_eventos_cancelam_a_obsoleta(self):
-        for acao in ("opened", "synchronize", "reopened", "edited", "unlabeled"):
+    def test_nenhum_evento_cancela_a_rodada(self):
+        """LIMPEZA-CANCELA-CATRACA (E14.1395): nenhum evento cancela a rodada; a pendente mais nova decide, em série."""
+        for acao in TODAS:
             with self.subTest(acao=acao):
-                self.assertTrue(cancela(acao), f"{acao} deixou de cancelar a rodada obsoleta")
+                self.assertFalse(cancela(acao), f"{acao} cancela a rodada em andamento")
 
     def test_todo_evento_do_pr_cai_no_mesmo_grupo(self):
         """Grupos separados deixam a rodada velha terminar depois da nova (verde velho vale; revisão e segurança, 7f99265)."""
         self.assertEqual({grupo_de(a, n) for n, a in enumerate(TODAS)}, {grupo_de("synchronize")})
 
     def test_o_evento_mais_novo_do_rotulo_decide(self):
-        # labeled -> unlabeled: a revogação cancela a rodada do labeled; só a do unlabeled sobra.
+        # labeled -> unlabeled: a do labeled termina e a do unlabeled, pendente, roda por último e decide.
         andamento, pendente, cancelados, _ = simular(["labeled", "unlabeled"])
-        self.assertEqual((andamento, pendente, cancelados), (1, None, [0]))
-        # unlabeled -> labeled -> unlabeled: o segundo unlabeled cancela o labeled pendente e o em andamento.
+        self.assertEqual((andamento, pendente, cancelados), (0, 1, []))
+        # unlabeled -> labeled -> unlabeled: o segundo unlabeled descarta o labeled pendente (sem job) e roda por último.
         andamento, pendente, cancelados, _ = simular(["unlabeled", "labeled", "unlabeled"])
-        self.assertEqual((andamento, pendente), (2, None))
-        self.assertEqual(sorted(cancelados), [0, 1])
+        self.assertEqual((andamento, pendente), (0, 2))
+        self.assertEqual(cancelados, [1])
         # labeled -> labeled: o segundo espera na fila e decide por último.
         andamento, pendente, _, por = simular(["labeled", "labeled"])
         self.assertEqual((andamento, pendente, por), (0, 1, {}))
@@ -96,13 +97,13 @@ class RotuloNaoCancela(unittest.TestCase):
         for depois in ("edited", "unlabeled", "synchronize"):
             with self.subTest(depois=depois):
                 andamento, pendente, cancelados, por = simular(["labeled", depois])
-                self.assertEqual((andamento, pendente), (1, None))
-                self.assertIn(0, cancelados)
-                self.assertEqual(por.get(0), depois)
+                self.assertEqual((andamento, pendente), (0, 1))
+                self.assertNotIn(0, cancelados)
+                self.assertEqual(por, {})
 
     def test_push_com_rotulo_valido_nao_sobrevive_a_revogacao(self):
         andamento, pendente, _, _ = simular(["synchronize", "unlabeled"])
-        self.assertEqual((andamento, pendente), (1, None))
+        self.assertEqual((andamento, pendente), (0, 1))
 
     def test_o_ultimo_evento_sempre_e_a_rodada_que_decide(self):
         import itertools

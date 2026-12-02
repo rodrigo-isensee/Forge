@@ -10,16 +10,17 @@ on:
 permissions:
   contents: read
 
-# ROTULO-CANCELA-CATRACA (v048 E14.1322): o rótulo posto (`labeled`) não cancela a rodada em andamento: o cancelado ficava preso na
-# checagem obrigatória (run 46840249483, tentativa 1: conferência `cancelled` e `catraca` `failure` às 08:19, só a nova tentativa
-# ficou verde). Mas a decisão tem de ser sempre a do evento MAIS NOVO do PR (a revogação vence): por isso há um grupo único por PR
-# e só o `labeled` deixa de cancelar (fica pendente, na fila, atrás da rodada em andamento); `unlabeled`, `edited`, push e os
-# demais cancelam a rodada em andamento e a pendente, inclusive uma de rótulo com payload velho. Rodadas do mesmo PR nunca correm
-# em paralelo, então a espera lê o último `catraca` do head depois que a rodada anterior terminou ou foi cancelada: o
-# `started_at` ordena rodadas em série, não em paralelo.
+# ROTULO-CANCELA-CATRACA (v048 E14.1322) e LIMPEZA-CANCELA-CATRACA (v048 E14.1395): nenhuma rodada da catraca é cancelada. O
+# rótulo posto cancelava a rodada em andamento (run 46840249483: conferência `cancelled` e `catraca` `failure`), e depois o
+# mesmo ocorreu com edição do corpo e push seguidos (runs 46901991952, 46908451160 e 46908902205 do #1136: a Catraca cancelada
+# pela concorrência da própria Catraca, não pela Obsoletas, que só cancela o ci.yml). O cancelado fica como falha na checagem
+# obrigatória e o PR fica BLOCKED com tudo verde. Por isso há um grupo único por PR e `cancel-in-progress: false`: as rodadas
+# correm em série, a em andamento termina e só a pendente mais nova espera na fila (a pendente velha é descartada sem job, sem
+# check). Como é em série, a última rodada é a do evento mais novo e decide (a revogação do rótulo vence); o `started_at` ordena
+# rodadas em série, não em paralelo.
 concurrency:
   group: catraca-${{ github.ref }}
-  cancel-in-progress: ${{ github.event.action != 'labeled' }}
+  cancel-in-progress: false
 
 # F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): a conferência (regras e texto do PR) roda num job e o check exigido `catraca` é o
 # agregador dela. O rc 3 do script é só espera (o título declara `[afrouxa-regra` e falta o rótulo do dono): a conferência sai
@@ -72,6 +73,20 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: python3 "${CATRACA_DA_BASE:-tests/catraca.py}" --modo pr-texto --base "$(git rev-parse HEAD^1)"
+      - name: Rodada mais nova no mesmo head decide (o verde velho não vale)
+        # Em série, uma rodada mais nova do mesmo head_sha (rótulo, edição) pode estar pendente e ainda sem o job `catraca`: o
+        # verde desta valeria até lá. Existindo run do catraca.yml com id maior, esta sai vermelha e a nova decide (E14.1401).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          # A2 (segurança): só conta a rodada deste PR; run de outro PR no mesmo sha (fork) não reprova esta. Ramo e repositório
+          # entram por env (nome de ramo é entrada não confiável) e são lidos no jq por env.
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          mais_novas=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catraca.yml/runs?head_sha=$HEAD_SHA&per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$HEAD_SHA\" and .id > $RUN_ID and .event == \"pull_request\" and .head_branch == env.HEAD_REF and .head_repository.full_name == env.HEAD_REPO)] | length") || { echo "a API não listou as rodadas do head; vermelho (falha fechada)"; exit 1; }
+          [ "$mais_novas" = 0 ] || { echo "há $mais_novas rodada(s) mais nova(s) da catraca neste head; esta não decide"; exit 1; }
 
   catraca:
     name: catraca${{ (needs.conferencia.result == 'success') && needs.conferencia.outputs.espera || '' }}
