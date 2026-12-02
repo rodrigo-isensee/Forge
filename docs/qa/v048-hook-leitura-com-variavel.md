@@ -28,4 +28,4 @@ O brief não traz `CA-n`; as obrigações são as do foco (leitura liberada, esc
 - Segurança A1 (&& e || antes da atribuição): a regex aceita só início ou `;` (hooks/conformidade.py:1102); a fonte `f=a.md && {}` segue liberada (início da linha) e `cd /r/wt; f=a.md` troca o `cd ... &&` sem perder cobertura; recusadas `grep -q z y && f=a; git diff $f` e a forma com `||`.
 - Vermelho: N24 (volta o `&&` na regex) e N25 (tira o lookahead) desfazem exatamente o conserto e ambos morreram; bin/forge-mutante nas duas specs com --base 91cb3619: 25 de 25 morreram (N2 ajustado ao novo trecho, morreu em :1090; N19 por erro com o controle verde). O forge-testes --vermelho do módulo inteiro passou do prazo da rodada: sem veredito, não usado como prova.
 - Nenhuma escrita ficou menos protegida: o diff só estreita (tira `&&` como ponto de atribuição, soma o veto de *_proxy); nada liberado a mais.
-- Sem PR: sem linha ci:; a suíte inteira fica para o CI do PR.
+- ci: 63845d00529efd05fbff0e1cf9ee748553fea810 verde via a555c58a9f261fc98c9b64ab49e8e5fdf8f6efe7
