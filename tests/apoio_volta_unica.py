@@ -267,8 +267,11 @@ if _pasta:
 # main): o teto da develop mais o custo do diff, 6719848 -> 6720040 (+192, +96 da entrega e +96 da volta, medidos na
 # máquina do autor; +0,003%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
 # "ROTULO-LISTA-DA-MAIN".
+# GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o `bin/forge-check` que os hooks carregam como módulo, com as constantes e a
+# função novas do `proximo`): 6720040 -> 6720593 (+553, medido no CI e na máquina do autor; +0,008%). Decisão do time,
+# abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "GRUPO-B-MOVIMENTO-PROXIMO".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6720040}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6720593}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
