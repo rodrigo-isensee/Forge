@@ -26,7 +26,7 @@
       "id": "M19",
       "guarda": "a conferência não conta o próprio brief",
       "arquivo": "bin/forge-check",
-      "de": "        arq = Path(pasta, nome)\n        if arq.resolve() == proprio:",
+      "de": "        arq = Path(pasta, nome)\n        if not arq.is_symlink() and arq.resolve() == proprio:",
       "para": "        arq = Path(pasta, nome)\n        if False:",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"

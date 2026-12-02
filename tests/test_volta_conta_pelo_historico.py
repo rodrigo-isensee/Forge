@@ -30,6 +30,94 @@ class _Base(test_brief_volta_selada._SemTestesHerdados):
             criados.append(arq)
         for arq in criados:
             arq.unlink()
+        return criados
+
+
+class SeladoSemProva(_Base):
+    """E14.1265 (review A1, segurança A1 e A2): o selado com sha256 fora dos selos dele, ou trocado por link simbólico, conta como o
+    apagado: volta do item, sem ser lido nem virar sucessor. A numeração subida por ele diz na conferência a saída (review A2)."""
+
+    def test_sobrescrita_com_qualquer_texto_conta_como_volta(self):  # sonda review S1: "rascunho qualquer" na volta 1 selada
+        volta1, = self.voltas_seladas_apagadas(1)
+        volta1.write_text("rascunho qualquer\n", encoding="utf-8")
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertNotIn("## Entregar (volta 1)\n", saida)
+        self.assertIn("## Entregar (volta 2)\n", saida)
+
+    def test_volta_sem_volta_de_ou_vazia_conta(self):  # sonda segurança S1: a volta 1 selada sem a linha `Volta-de:` ou com 0 bytes
+        selar(self.pedido, self.brief_anterior)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        volta1 = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-v1.md"
+        texto = self.preenchido(saida)
+        volta1.write_text(texto, encoding="utf-8")
+        selar(self.pedido, volta1)
+        for adulterado in ("".join(l for l in texto.splitlines(keepends=True) if not l.startswith("Volta-de:")), ""):
+            volta1.write_text(adulterado, encoding="utf-8")
+            rc, saida = self.gerar_cru()
+            self.assertEqual(rc, 0, saida)
+            self.assertIn("## Entregar (volta 2)\n", saida)
+
+    def test_volta_trocada_por_link_conta(self):  # sonda segurança S2: a volta 1 selada vira link simbólico para o pedido
+        volta1, = self.voltas_seladas_apagadas(1)
+        volta1.symlink_to(self.pedido)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 2)\n", saida)
+
+    def test_link_para_o_proprio_nao_sai_da_contagem(self):  # sonda segurança S4: as duas apagadas viram link para o brief conferido
+        criados = self.voltas_seladas_apagadas(2)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
+        nome = "pedido-sintetico-dev-exemplo-a-mao.md"
+        for arq in criados:
+            arq.symlink_to(self.repo / "docs" / "briefs" / nome)
+        rc, conferencia = self.conferir(a_mao, nome=nome)
+        self.assertNotEqual(rc, 0, conferencia)
+        self.assertIn("(volta 3 do item) sem", conferencia)
+
+    def selado_de_outro_item(self):
+        """Sela o original e um brief sem `Volta-de:` com `Branch: melhoria/outro-item`; devolve (arquivo, texto) dele."""
+        selar(self.pedido, self.brief_anterior)
+        outro = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-outro-item.md"
+        texto = self.brief_anterior.read_text(encoding="utf-8").replace("Branch: melhoria/x ", "Branch: melhoria/outro-item ")
+        self.assertIn("Branch: melhoria/outro-item ", texto)
+        outro.write_text(texto, encoding="utf-8")
+        selar(self.pedido, outro)
+        return outro, texto
+
+    def test_selado_de_outro_item_apagado_diz_a_saida(self):  # sonda review S2 e review A2: o impasse tem saída escrita
+        outro, _ = self.selado_de_outro_item()
+        outro.unlink()
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 2)\n", saida)  # falha fechada: o apagado não prova que é de outro item
+        rc, conferencia = self.conferir(self.preenchido(saida), nome="pedido-sintetico-dev-exemplo-v2.md")
+        self.assertNotEqual(rc, 0, conferencia)
+        self.assertIn("numeração contornada", conferencia)
+        self.assertIn("pedido-sintetico-dev-exemplo-outro-item.md\"), que pode(m) ser de outro item; Corrigir: restaure", conferencia)
+
+    def test_selado_de_outro_item_restaurado_sai_do_impasse(self):  # controle da saída: restaurado, volta 1 e conferência sem recusa
+        outro, texto = self.selado_de_outro_item()
+        outro.unlink()
+        outro.write_text(texto, encoding="utf-8")
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 1)\n", saida)
+        _, conferencia = self.conferir(self.preenchido(saida), nome="pedido-sintetico-dev-exemplo-v2.md")
+        self.assertNotIn("numeração contornada", conferencia)
+
+    def test_numeracao_a_mao_sem_selado_sumido_manda_gerar(self):  # o Corrigir antigo segue quando nada sumiu
+        selar(self.pedido, self.brief_anterior)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        a_mao = self.preenchido(saida).replace("## Entregar (volta 1)\n", "## Entregar (volta 2)\n")
+        rc, conferencia = self.conferir(a_mao, nome="pedido-sintetico-dev-exemplo-v2.md")
+        self.assertNotEqual(rc, 0, conferencia)
+        self.assertIn("(volta 0); Corrigir: gere com `forge-check brief gerar --volta`", conferencia)
 
 
 class VoltaContaPeloHistorico(_Base):
