@@ -22,6 +22,8 @@ orientação do M14 (150 linhas de código e teste, sem trava por volume).
   próxima acima: o método cai na classe), só o identificador; é sugestão, quem corta é o tech-lead.
 - **Passar do teto:** só se cortar mais deixa a suíte vermelha (um pedaço não fica verde sozinho). O tech-lead explica o
   motivo no corpo do PR, com `teto: excedido, <n> linhas, <motivo>`.
+- **No Forge, quem barra é a catraca do CI** (decisão do dono de 30/11: sem trava em hook): o `pr-texto` reprova o PR para
+  a `develop` acima do teto sem essa linha, com o corte sugerido, e imprime a exceção usada quando ela vale.
 
 ## Caminho curto para o pequeno (H8)
 - **A classe decide** (`forge-check classe`, `R-REVIEW`): na T (só documentação comum, só testes, ou até 20 linhas fora dos
