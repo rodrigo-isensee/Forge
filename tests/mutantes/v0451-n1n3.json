@@ -106,8 +106,8 @@
       "id": "L1",
       "guarda": "o cp com link também passa pela conferência",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if prog == \"ln\" or prog == \"cp\" and any(re.fullmatch(r\"-[^-]*[ls]\\w*|--(link|symbolic-link)\", a) for a in args):",
-      "para": "            if prog == \"ln\":",
+      "de": "            if prog in (\"ln\", \"link\") or prog == \"cp\" and any(re.fullmatch(LINK_DO_CP, a) for a in args):",
+      "para": "            if prog in (\"ln\", \"link\"):",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_n3"
       ]
@@ -116,8 +116,8 @@
       "id": "L2",
       "guarda": "o ln passa pela conferência",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if prog == \"ln\" or prog == \"cp\" and any(re.fullmatch(r\"-[^-]*[ls]\\w*|--(link|symbolic-link)\", a) for a in args):",
-      "para": "            if prog == \"cp\" and any(re.fullmatch(r\"-[^-]*[ls]\\w*|--(link|symbolic-link)\", a) for a in args):",
+      "de": "            if prog in (\"ln\", \"link\") or prog == \"cp\" and any(re.fullmatch(LINK_DO_CP, a) for a in args):",
+      "para": "            if prog == \"cp\" and any(re.fullmatch(LINK_DO_CP, a) for a in args):",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_n3"
       ]
@@ -126,8 +126,8 @@
       "id": "L3",
       "guarda": "o cp sem link só lê",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if prog == \"ln\" or prog == \"cp\" and any(re.fullmatch(r\"-[^-]*[ls]\\w*|--(link|symbolic-link)\", a) for a in args):",
-      "para": "            if prog == \"ln\" or prog == \"cp\":",
+      "de": "            if prog in (\"ln\", \"link\") or prog == \"cp\" and any(re.fullmatch(LINK_DO_CP, a) for a in args):",
+      "para": "            if prog in (\"ln\", \"link\") or prog == \"cp\":",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_n3"
       ]

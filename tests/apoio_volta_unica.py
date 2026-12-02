@@ -256,8 +256,12 @@ if _pasta:
 # 0,5%; prova em tests/provas/v0479-corpus-custo.md, "ENTREGA-VOLTA-PARECER-SUPERADO". Calibrada pelo CI (run
 # 46743466868, parte 3/10: 6719472 = 6719012 + 460 de um nível a mais do tmp), +192 passos sobre o aceito (0,003%):
 # DECISÃO DO TIME de 01/12 às 18:07, na alçada do time (até +0,5%).
+# LN-OBJETOS-GIT-ESCRITA volta 1 (v048 E14.1199, a pasta do `cd`/`env -C` e o `rsync --link-dest` no hook `conformidade`):
+# +292 passos, a diferença medida entre a develop em e0e251db (5939323) e a branch (5939615), somada ao teto da develop:
+# 6719012 -> 6719304 (+0,004%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "LN-OBJETOS-GIT-ESCRITA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6719012}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6719304}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
