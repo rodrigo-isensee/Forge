@@ -32,6 +32,7 @@ Ferramentas (citadas, não refeitas pela leitura):
 - testes do item: `python3 -m unittest tests.test_preparar_estacao`: 25 testes, OK.
 - mutantes: `bin/forge-mutante --processos 1 tests/mutantes/v048-ambiente-caminhos-do-isolamento.json`: M1 a M12, todos `morreu`, rc 0.
 - `shellcheck scripts/preparar-estacao.sh`: sem aviso.
-- ci: 70fd6881fce8f0735b703649b02aea97f6503cb7 verde (run 46931565527, `completed success`; os commits seguintes, `e7706870` e `6096519f`, só tocam `docs/security/` e `docs/qa/`).
+- ci: 70fd6881fce8f0735b703649b02aea97f6503cb7 verde
+- run do CI: 46931565527, `completed success` no head revisado; os commits seguintes, `e7706870` e `6096519f`, só tocam `docs/security/` e `docs/qa/`.
 
 Commits: Conventional Commits em português, um fix, um refactor e um test coerentes; o fragmento de `changelog.d/` agora diz o que o código faz (só o home é seguido).
