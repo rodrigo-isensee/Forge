@@ -5142,10 +5142,12 @@ def selado(selos, arquivo, conteudo):
 TETO_DO_BRIEF_SELADO = 1 << 20  # review A3 (v048 E14.1278): o brief selado maior que 1 MiB conta como volta sem prova, sem ser lido
 
 
-def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
+def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=(), sha_proprio=None):
     """G1.1: (voltas do item, sucessores do anterior, selados sem prova) pelos briefs selados de `pasta` com `Volta-de:`: as voltas
     contam os da mesma `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o
     brief conferido) fica fora só com o sha256 dele nos selos do nome (segurança A4), e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta).
+    E14.1292: esse sha256 é o `sha_proprio`, o dos bytes que a conferência leu; a releitura do arquivo aqui não tira o próprio, porque
+    o arquivo trocado entre as duas leituras (o à mão conferido, o selado relido) o tiraria da contagem.
     VOLTA-BRIEF-SELADO-APAGADO: a lista é a das linhas `brief selado` do Histórico, não a dos arquivos presentes. O selado sem prova
     (apagado, pasta, link para o próprio, acima de TETO_DO_BRIEF_SELADO ou com sha256 fora dos selos dele) não é lido: a `Branch:` dele é desconhecida e ele conta como
     volta do item (falha fechada, nunca zero), sem virar sucessor; o nome dele volta em `sem_prova`, para a mensagem da conferência."""
@@ -5164,7 +5166,8 @@ def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
             sem_prova.append(nome)
             continue
         if not arq.is_symlink() and arq.resolve() == proprio:  # segurança A4: o próprio sai só com o sha dele nos selos do nome
-            continue  # e o link para ele nunca (segurança A1, S4)
+            if sha_proprio in shas[nome]:  # E14.1292: o sha dos bytes conferidos, não o da releitura
+                continue  # e o link para ele nunca (segurança A1, S4)
         texto = conteudo[:4096].decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
@@ -5399,7 +5402,8 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
             saida.append((f"volta: bloco \"{nome}\" difere do anterior", True))
     n_anterior, n = numero_da_volta(antigos), numero_da_volta(novos)
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
-    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
+    conferido = hashlib.sha256(texto.encode("utf-8")).hexdigest()  # E14.1292: os bytes da conferência (o chamador decodifica estrito)
+    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos, conferido)
     if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
         saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); "
                       f"{corrigir_a_numeracao(sem_prova)}", True))

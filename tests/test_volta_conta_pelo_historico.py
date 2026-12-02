@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_brief_volta_selada  # noqa: E402
-from test_volta_por_delta import selar  # noqa: E402
+from test_volta_por_delta import carregar_forge_check, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 
@@ -200,6 +200,48 @@ class VoltaContaPeloHistorico(_Base):
         rc, saida = self.gerar_cru()
         self.assertEqual(rc, 0, saida)
         self.assertIn("## Entregar (volta 2)\n", saida)
+
+
+class ProprioPelosBytesConferidos(_Base):
+    """E14.1292 (segurança no #1127): a contagem tira o próprio brief pelo sha256 dos bytes que a conferência leu, não pela releitura
+    do arquivo. A troca entre as duas leituras (à mão na primeira, o selado na segunda) é simulada sem laço: o texto conferido é o à
+    mão e o disco guarda o selado quando `conferir_volta` conta."""
+
+    def duas_voltas_seladas(self):
+        """Sela o anterior e duas voltas em cadeia, sem apagar; devolve [(arquivo, bytes selados)] das duas."""
+        selar(self.pedido, self.brief_anterior)
+        de, criados = self.rel_anterior, []
+        for i in range(2):
+            rc, saida = self.gerar_cru(volta=de)
+            self.assertEqual(rc, 0, saida)
+            arq = self.repo / "docs" / "briefs" / f"pedido-sintetico-dev-exemplo-corrida-{i + 1}.md"
+            arq.write_text(self.preenchido(saida), encoding="utf-8")
+            selar(self.pedido, arq)
+            de = f"docs/briefs/{arq.name}"
+            criados.append((arq, arq.read_bytes()))
+        return criados
+
+    def contar(self, texto, alvo):
+        modulo = carregar_forge_check()
+        pedido_txt = self.pedido.read_text(encoding="utf-8")
+        return [l for l, r in modulo.conferir_volta(self.repo, texto, pedido_txt, "pedido-sintetico", None, None,
+                                                    proprio=alvo.resolve()) if r]
+
+    def test_a_mao_conferido_com_o_selado_no_disco_conta(self):  # a sonda da corrida: 6 de 20 aprovavam antes
+        (volta1, _), (alvo, selado) = self.duas_voltas_seladas()
+        volta1.unlink()  # como na sonda: o à mão parte do original, sem sucessor presente
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
+        self.assertEqual(alvo.read_bytes(), selado)  # 2.a leitura: o selado; 1.a (o texto conferido): o à mão
+        linhas = self.contar(a_mao, alvo)
+        self.assertTrue([l for l in linhas if "(volta 3 do item) sem" in l], linhas)
+
+    def test_selado_conferido_segue_fora_da_contagem(self):  # controle: os bytes conferidos são os selados, o próprio sai
+        _, (alvo, selado) = self.duas_voltas_seladas()
+        linhas = self.contar(selado.decode("utf-8"), alvo)
+        self.assertFalse([l for l in linhas if "(volta 3 do item) sem" in l], linhas)
 
 
 if __name__ == "__main__":
