@@ -3,8 +3,8 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-ci-pr3
-commit: 0d5f9f371c2fe65768a8b559988290be7abbf2ac
-parecer: reprovado
+commit: a9a2652e4360dd873ec8d81c6fadd2f6241d2244
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
 ---
@@ -29,5 +29,18 @@ E14.1331 (tech-lead): [branch melhoria/v048-vigia-ci-pr3] review da 1ª rodada d
 - CI do head lido em `gh pr checks 1132` (run do Revisar-sha concluído com sucesso; head atual c0dfc062 só soma docs/security/).
 - ci: 0d5f9f371c2fe65768a8b559988290be7abbf2ac verde
 
-## Parecer
+## Parecer da 1ª rodada
 Reprovado pelo A1: defeito provado pela S1; a falha de gravação do batimento, que o contrato manda ficar calada, derruba o vigia e troca o veredito do CI por traceback. Correção de uma linha (try/except OSError no unlink), com teste do ramo (`.forge/run` arquivo) e mutante. A2 e A3 viram cartão se não entrarem na volta.
+
+## Revalidação (volta 1)
+E14.1353 (tech-lead): revalidação no head a9a2652e. Delta lido: `forge-check parecer delta docs/reviews/v048-vigia-ci-pr3.md`, intervalo 0d5f9f37..a9a2652e; no domínio, bin/forge-vigiar-ci, bin/forge_estado.py, tests/mutantes/v048-vigia-ci-pr3.json e tests/test_vigiar_ci.py.
+- A1 resolvido: bin/forge_estado.py:131 guarda o unlink do temporário com try/except OSError; o teste test_pasta_de_estado_arquivo_sai_com_o_veredito reproduz a S1 (`.forge/run` arquivo) e afirma `fim=MERGED`, rc 0, stderr vazio e o arquivo intacto; o M6 morre.
+- A2 resolvido: gravar_privado (bin/forge_estado.py:123) é o gravador comum, usado por gravar_prs_abertos e gravar_batimento; a guarda de pasta do gravar_prs_abertos segue igual (tests.test_hook_vigia_f4 verde).
+- A3 resolvido: forge_estado() (bin/forge-vigiar-ci:50) carrega o módulo de forma explícita; o `import os` sem uso saiu; o M7 cobre a guarda do sys.path.
+- Testes do item: `python3 -m unittest tests.test_vigiar_ci tests.test_hook_vigia_f4`, 70 testes, OK.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-vigia-ci-pr3.json --processos 1`, M1 a M7 morreram (M3 e M7 por erro); `bin/forge-mutante --cobertura --base 0d5f9f37`, a guarda nova da linha 53 coberta pelo M7.
+- CI lido em `gh pr checks 1132`: run 46861053885 no head a9a2652e, suíte 1/10 a 10/10, passos, verificações longas, instalação e teto de pulados verdes.
+- ci: a9a2652e4360dd873ec8d81c6fadd2f6241d2244 verde
+
+## Parecer
+Aprovado: os três achados da 1ª rodada foram corrigidos na volta 1, com teste do ramo de falha e os mutantes M6 e M7; nada novo no delta.
