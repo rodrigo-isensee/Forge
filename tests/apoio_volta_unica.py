@@ -261,7 +261,7 @@ if _pasta:
 # 6719012 -> 6719304 (+0,004%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
 # "LN-OBJETOS-GIT-ESCRITA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6719304}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6719400}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

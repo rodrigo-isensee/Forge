@@ -444,3 +444,19 @@ Sobram +292, nos comandos que trocam de pasta com `$` e no `rsync`.
   6719304 (+0,004%); total sobre 5897219: +648533 + 292 = +648825 passos (11,00%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) não mudam
+
+## ROTULO-LISTA-DA-MAIN (v048 E14.1206, o #1123 sobre a develop em 7bdba426)
+
+A lista da main conferida pela catraca soma +96 passos ao corpus. O custo vem do hook `parecer`, que carrega a catraca
+inteira (`tests/catraca.py`), e a catraca ganhou a leitura dos rotulados da leva e a conferência da lista. Os
+subprocessos (6047) não mudam.
+- CI do head ebfec14c (run 46786704436, parte 3/10, tmp a 3 níveis), com a develop antes do #1124 (teto 6719012):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719568, 'ambiente': 256}`; 6719568 - 460 =
+  6719108 = 6719012 + 96
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head mesclado com a develop em 7bdba426 (teto 6719304, com o #1124):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- medida nova: 6719304 + 96 = 6719400 (+0,0014%); total sobre 5897219: +648825 + 96 = +648921 passos (11,00%)
+- DECISÃO DO TIME de 02/12 às 01:40 (docs/pedidos/v048.md): o #1123 soma +96 passos ao corpus (0,0014%) porque o hook
+  parecer carrega a catraca inteira; custo aceito na alçada do time (até +0,5%), como a autorização do dono de 27/11 às
+  15:39 permite registrando cada aumento
+- vermelho antes do verde: o head ebfec14c com a medida antiga falha no CI (6719568 passos acima do teto de 6719472)
