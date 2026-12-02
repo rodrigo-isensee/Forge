@@ -3,25 +3,24 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-claude-md-versao-ate-9
-commit: 5ba421cec2b7b6b3d9c903c74f2ab9a393587602
+commit: 37ddb1fabb68688da4292ded8e5db833ef5e43e7
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-02
 ---
-# Review de segurança: v048 E14.1329 (proposta em patch da regra de versão no `.claude/CLAUDE.md`), 1ª rodada
+# Review de segurança: v048 E14.1377 (revalidação, só o delta: patch aprovado aplicado pelo dono no `.claude/CLAUDE.md`)
 
-Lido: `268766eab..5ba421ce` inteiro (um arquivo, `docs/propostas/v048-claude-md-versao-ate-9.patch`) e, fora do diff, as duas fontes que o texto novo cita: `bin/forge-contador:6` e `:74` (corte no .9) e `bin/forge-changelog:206` (recusa do patch acima de 9).
+A 1ª rodada (E14.1329, aprovada no head `5ba421ce`) fica no git. Delta lido: `forge-check parecer delta` dá `5ba421ce..37ddb1fa`; no domínio só `.claude/CLAUDE.md` (a linha `- **Versão:**`); fora dele `changelog.d/v048-claude-md-versao-ate-9.md` e `tests/test_changelog.py`, ambos parte do patch aprovado.
 
-- ci: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
+- ci: sem PR (a suíte inteira fica para o CI do PR; aqui só o teste novo)
 
 Gatilhos: texto de regra em arquivo travado (`.claude/CLAUDE.md`), aplicado pelo dono.
 
-## Conferência
-- Escopo do patch: `git apply --stat` numa cópia da árvore fora do repositório (`git archive` do head em `$TMPDIR`) dá só 3 arquivos: `.claude/CLAUDE.md` (1 linha trocada), `changelog.d/v048-claude-md-versao-ate-9.md` (novo) e `tests/test_changelog.py` (+9, um teste novo). Nada de hook, workflow, `bin/`, `tests/config.json` nem outro arquivo de regra; o arquivo travado não foi escrito em nenhuma cópia do repositório.
-- Não afrouxa: na linha `- **Versão:**` nada sai; entra só o trecho do corte (`até X.Y.9 e, depois de X.Y.9, X.(Y+1).0`, com o ID `VERSAO-PATCH-ATE-9`) e a vírgula antes de "melhoria compatível" vira ponto e vírgula. Seguem intactos: subir a versão em toda mudança que chega à `main`, minor, major, entrada no `CHANGELOG.md`, conferência do CI, fragmento por PR e release que junta os fragmentos. Nenhum trecho de `invariantes` (`tests/config.json`) aponta para essa linha.
-- O texto bate com o código: o contador calcula o corte (`bin/forge-contador:74`) e o release recusa patch acima de 9 (`bin/forge-changelog:206`), como o parecer `docs/security/v048-versao-ate-9.md` já conferiu.
-- Teste novo: com o patch aplicado, `tests.test_changelog` passa (102 testes); revertendo só o `.claude/CLAUDE.md`, o teste novo falha (3 subtestes), então guarda o texto.
-- Sem caractere invisível, de direção ou de controle no patch (busca por U+200B a U+200F, U+202A a U+202E, U+2066 a U+2069, U+FEFF, tabulação e CR: 0 ocorrências).
+## Conferência do delta
+- Commit do dono igual ao patch aprovado: o patch `docs/propostas/v048-claude-md-versao-ate-9.patch` (blob `b1115f00`, o mesmo no head do parecer anterior e no head novo) aplicado com `git apply --cached` num índice temporário sobre `21e5cbbb` (pai do commit do dono) dá a árvore `59bc1a5f`, idêntica à árvore de `37ddb1fa`; `git diff --stat` entre as duas é vazio. Nada além do patch mudou.
+- O commit `37ddb1fa` toca só os 3 arquivos do patch (`.claude/CLAUDE.md` 1 linha trocada, fragmento novo, +9 no teste); nenhum hook, workflow, `bin/` nem `tests/config.json`.
+- Teste novo `test_regra_de_versao_do_claude_md_diz_o_corte_no_9` passa no head (1 teste, OK).
+- O que a 1ª rodada conferiu (não afrouxa, texto bate com `bin/forge-contador` e `bin/forge-changelog`, sem caractere invisível) vale pelos mesmos bytes.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff e das fontes citadas, `git apply` em cópia fora do repositório, teste afetado. Ausentes no ambiente (lacuna, não instaladas): gitleaks, semgrep, osv-scanner, zizmor; o delta não toca workflow, dependência nem segredo.
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, `git apply --cached` em índice temporário, comparação de árvores, teste afetado. Ausentes no ambiente (lacuna, não instaladas): gitleaks, semgrep, osv-scanner, zizmor; o delta não toca workflow, dependência nem segredo.
