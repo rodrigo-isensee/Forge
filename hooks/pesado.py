@@ -477,15 +477,14 @@ def esperar_a_vez(hook, arquivo, comando, uso):
 
 def evento_da_rodada(cwd):
     """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (forge-testes dirigido,
-    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) sob o envio (FORGE_ENTRADA=push: o
-    pre-push já tem a vez) ou com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
+    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
     maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
     try:
         maq.mkdir(mode=0o700, parents=True, exist_ok=True)
         gravavel = os.access(maq, os.W_OK)
     except OSError:
         gravavel = False
-    if os.environ.get("FORGE_ENTRADA") == "push" or not gravavel:
+    if not gravavel:
         return None
     return json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": f"rodada-{os.getppid()}",
                        "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": cwd})

@@ -93,6 +93,11 @@ class SemaforoDaRodada(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIsNotNone(self.evento(), "o mutante pede a vez ao semáforo")
 
+    def test_sob_o_envio_nao_pede_de_novo(self):
+        r = self.rodar_testes(FORGE_ENTRADA="push")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIsNone(self.evento(), "o pre-push já tem a vez")
+
     def test_semaforo_que_falha_nao_barra_a_rodada(self):
         self.escrever("hooks/pesado.py", SEMAFORO.format("sys.exit(3)"))
         r = self.rodar_testes()
@@ -140,17 +145,16 @@ class SemaforoDaRodada(unittest.TestCase):
     def vez_do_hook_de_verdade(self, **env):
         """O hook real com --rodada, numa maquina nova: devolve se a vez foi gravada em pesado.json."""
         maq = Path(self._tmp.name) / "maq-real"
-        r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), "--rodada"], cwd=RAIZ, capture_output=True,
+        (self.repo / ".claude-plugin").mkdir(exist_ok=True)  # clone do Forge de brinquedo: o estado fica nele, não no real
+        (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
+        r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), "--rodada"], cwd=self.repo, capture_output=True,
                            text=True, timeout=60, stdin=subprocess.DEVNULL,
-                           env={**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(RAIZ), **env})
+                           env={**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), **env})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return (maq / "pesado.json").exists()
 
     def test_o_hook_com_rodada_pega_a_vez(self):
         self.assertTrue(self.vez_do_hook_de_verdade(), "o controle: sem isto os dois testes abaixo não provam nada")
-
-    def test_sob_o_envio_o_hook_nao_pede_de_novo(self):
-        self.assertFalse(self.vez_do_hook_de_verdade(FORGE_ENTRADA="push"), "o pre-push já tem a vez")
 
     def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
         (Path(self._tmp.name) / "maq-real").write_text("arquivo, não pasta")

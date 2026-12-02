@@ -1224,9 +1224,10 @@ def limitar(m, modulos):
 def esperar_a_vez(raiz):
     """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
     antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
-    rodada segue; hook ausente ou link, a rodada segue."""
+    rodada segue; hook ausente ou symlink, a rodada segue. Sob o envio (FORGE_ENTRADA=push)
+    o pre-push já tem a vez e a rodada não pede de novo."""
     hook = Path(raiz) / "hooks" / "pesado.py"
-    if hook.is_symlink() or not hook.is_file():
+    if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
         return
     try:
         subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
