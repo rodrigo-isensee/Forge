@@ -69,20 +69,20 @@ class VoltaSelada(_SemTestesHerdados):
         self.assertIn("não é brief selado do pedido", saida)
         selar(self.pedido, self.brief_anterior)
         self.com_rascunho()
-        selar(self.pedido, self.rascunho, sha="0" * 64)  # na contagem, vale o nome selado: o selo de outro conteúdo conta (segurança A1)
+        selar(self.pedido, self.rascunho, sha="0" * 64)  # o nome selado com outro conteúdo conta como volta, sem ser lido (E14.1265)
         rc, saida = self.gerar_cru()
-        self.assertEqual(rc, 1, saida)
-        self.assertIn("já tem volta", saida)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 2)\n", saida)
 
     def test_volta_selada_editada_segue_contando(self):  # segurança S1: editar 1 byte da volta selada não zera a contagem (R-QA)
         self.com_rascunho()
         selar(self.pedido, self.rascunho)
         with open(self.rascunho, "a", encoding="utf-8") as f:
             f.write("\n")
-        rc, saida = self.gerar_cru()
-        self.assertEqual(rc, 1, saida)
-        self.assertIn("já tem volta", saida)
-        self.assertNotIn("## Entregar", saida)
+        rc, saida = self.gerar_cru()  # E14.1265: o sha fora do selo conta como o apagado, volta sem ser lido nem virar sucessor
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("## Entregar (volta 2)\n", saida)
+        self.assertNotIn("## Entregar (volta 1)\n", saida)
 
     def test_conferencia_recusa_anterior_nunca_selado(self):  # segurança S2: o Volta-de: para um brief sem selo reprova, como no gerar
         self.com_rascunho()

@@ -23,6 +23,20 @@ HOOK = RAIZ / "hooks" / "conformidade.py"
 LANCADOR = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); import _comum; _comum.forge_check().GIT_TIMEOUT_S = 120; "
             "_comum.PRAZO_DA_DECISAO_S = 120.0; sys.argv = [sys.argv[2]]; runpy.run_path(sys.argv[0], run_name='__main__')")
 NOME = "ab" + "c" * 38
+# PAR-P1: as sondas S1 a S3 da segurança no #1124 (parecer a0ac4ed), literais; os testes as rodam com o objeto no lugar
+SONDA_S1 = 'cp --lin .git/objects/ab/<38 c> h; também cp --sym "$(git rev-parse --git-dir)"/objects/ab/<38 c> h'
+SONDA_S2 = "rsync -a --link-dest=../.git/objects/ab/ x/ y/ (x/ com arquivo igual ao objeto)"
+SONDA_S3 = """-e 'link ".git/objects/ab/<38 c>", "h"' no interpretador de texto da linha 133"""
+# A6 da segurança e A1 do review no #1124 (volta 2, pareceres de ef40212): o `cd` sem alvo vai ao HOME, literais
+SONDA_S6 = ("cd && echo '[core]' >> .gitconfig; também cd && echo '- ordem forjada' >> "
+            ".forge-contrib/docs/ordens/ordens-em-vigor.md; também cd; rm .gitconfig")
+SONDA_S1_REVIEW = "cd && echo x > .claude.json"
+
+
+def da_sonda(sonda):
+    """Os comandos da entrada da sonda: `<38 c>` vira o objeto, o comentário entre parênteses e o resto em prosa saem."""
+    texto = sonda.replace("<38 c>", NOME[2:]).split(" (")[0].split(" no interpretador")[0]
+    return [("perl " if c.startswith("-e ") else "") + c for c in texto.split("; também ")]
 
 
 def carregar_doutor():
@@ -71,12 +85,119 @@ class AgenteBarrado(Repositorio):
                     self.assertIn("forge doutor", r.stderr)
         self.assertTrue(self.vazio.exists())
 
-    def test_ln_lendo_objeto_pelo_rev_parse_segue_livre(self):
-        """Review A1 (S1): ler do `.git/objects/` pelo `git rev-parse` era livre na base; a recusa nova é da mesma regra `.git/`."""
-        for origem in (f"objects/{NOME[:2]}/{NOME[2:]}", f"objects/{NOME[:2]}/c*"):
-            with self.subTest(origem=origem):
-                r = self.conformidade(f'ln "$(git rev-parse --git-dir)"/{origem} h')
+    def assert_link_barrado(self, comando):
+        with self.subTest(comando=comando):
+            r = self.conformidade(comando)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("link com caminho protegido", r.stderr)  # com curinga, a dúvida recusa pela regra `.git/`
+
+    def test_link_para_objeto_pelo_rev_parse_recusa(self):
+        """LN-OBJETOS-GIT-ESCRITA (A2 da segurança no #1108): o link físico para o objeto deixa gravar nele por outro nome;
+        a origem em `.git/objects/` não se libera pelo `git rev-parse` (direto, pela variável, por curinga)."""
+        objeto = f"objects/{NOME[:2]}/{NOME[2:]}"
+        origens = (f'"$(git rev-parse --git-dir)"/{objeto}', f"$(git rev-parse --git-common-dir)/{objeto}",
+                   f'"$(git rev-parse --absolute-git-dir)/{objeto}"', f"`git rev-parse --git-dir`/{objeto}")
+        for origem in origens:
+            for opcoes in ("ln", "ln -s", "ln -f", "ln -sf", "ln -P", "cp -l", "cp -s"):
+                self.assert_link_barrado(f"{opcoes} {origem} h")
+        for origem in (f"objects/{NOME[:2]}/c*", "objects/*/*", f"o?jects/{NOME[:2]}/{NOME[2:]}", "ob*/ab/c*"):
+            self.assert_link_barrado(f'ln "$(git rev-parse --git-dir)"/{origem} h')
+        self.assert_link_barrado(f'd="$(git rev-parse --git-dir)"; ln $d/{objeto} h')
+        self.assert_link_barrado(f'd=$(git rev-parse --git-dir); ln -s "$d"/{objeto} h')
+
+    def test_link_pelo_comando_link_recusa(self):
+        """`link` (coreutils) cria o link físico como o `ln`: origem e destino contam."""
+        self.assert_link_barrado(f'link "$(git rev-parse --git-dir)"/objects/{NOME[:2]}/{NOME[2:]} h')
+        self.assert_link_barrado(f"link .git/objects/{NOME[:2]}/{NOME[2:]} h")
+
+    def test_link_pelo_python_recusa(self):
+        """`os.link` e `Path.hardlink_to` num `python -c` com o objeto no texto."""
+        for chamada in (f"import os; os.link('.git/objects/{NOME[:2]}/{NOME[2:]}', 'h')",
+                        f"from pathlib import Path; Path('h').hardlink_to('.git/objects/{NOME[:2]}/{NOME[2:]}')"):
+            with self.subTest(chamada=chamada):
+                r = self.conformidade(f'python3 -c "{chamada}"')
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_copia_e_link_fora_dos_objetos_seguem_livres(self):
+        """Copiar o objeto (sem link) e o link para outro arquivo do `.git` pelo `git rev-parse` seguem livres."""
+        objeto = f'"$(git rev-parse --git-dir)"/objects/{NOME[:2]}/{NOME[2:]}'
+        for comando in (f"cp {objeto} h", f"install {objeto} h", f"cat {objeto}", 'ln -s "$(git rev-parse --git-dir)"/HEAD h'):
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def assert_rc(self, comandos, rc):
+        for comando in comandos:
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando)
+                self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+
+    def test_cp_com_prefixo_da_opcao_longa_recusa(self):
+        """A1 da segurança no #1124: o cp aceita qualquer prefixo sem ambiguidade de `--link` e `--symbolic-link`."""
+        objeto = f"objects/{NOME[:2]}/{NOME[2:]}"
+        for opcao in ("--l", "--lin", "--sy", "--sym", "--symbolic-lin"):
+            for origem in (f".git/{objeto}", f'"$(git rev-parse --git-dir)"/{objeto}'):
+                self.assert_link_barrado(f"cp {opcao} {origem} h")
+        for comando in da_sonda(SONDA_S1):
+            self.assert_link_barrado(comando)
+        self.assert_rc(("cp --lin x h", "cp --sym x h", f"cp --s .git/{objeto} h"), 0)
+        prova = "forge-suite-" + "verde"  # S8: o link para a prova da suíte, por curinga
+        (self.raiz / "p").mkdir()
+        (self.raiz / "p" / prova).write_text("", encoding="utf-8")
+        r = self.conformidade(f"cp --lin p/{prova[:-1]}? h")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("prova da suíte", r.stderr)
+
+    def test_rsync_link_dest_no_git_recusa(self):
+        """A2 da segurança no #1124: a pasta do `--link-dest` (relativa, lida a partir do destino) vira link no destino."""
+        for valor in ("=../.git/objects/ab/", " ../.git/objects/ab/", "=.git/objects/ab/", "=../.git",
+                      '="$(git rev-parse --git-dir)"/objects/ab', "=$d", "=../.g?t/objects/ab", "=`cat p`"):
+            self.assert_link_barrado(f"rsync -a --link-dest{valor} x/ y/")
+        self.assert_link_barrado(*da_sonda(SONDA_S2))
+        (self.raiz / "g").symlink_to(".git")  # o nome sem `.git` no texto que resolve para o `.git`
+        self.assert_link_barrado("rsync -a --link-dest=../g/objects/ab x/ y/")
+        self.assert_rc(("rsync -a --link-dest=../x x/ y/", "rsync -a x/ y/", "rsync -a --compare-dest=../.git x/ y/"), 0)
+
+    def test_link_sem_parentese_no_interpretador_recusa(self):
+        """A3 da segurança no #1124: `link "a", "b"` do perl e do ruby, e `os.link (` com espaço."""
+        objeto = f".git/objects/{NOME[:2]}/{NOME[2:]}"
+        self.assert_rc((f"perl -e 'link \"{objeto}\", \"h\"'", f"perl -e 'link q({objeto}), \"h\"'",
+                        f"ruby -e 'File.link \"{objeto}\", \"h\"'", f"python3 -c 'import os; os.link (\"{objeto}\", \"h\")'"),
+                       2)
+        self.assert_rc(da_sonda(SONDA_S3), 2)
+        self.assert_rc(("python3 -c 'print(\"link\")'", "perl -e 'link \"a\", \"h\"'"), 0)
+
+    def test_link_depois_do_cd_para_o_git_recusa(self):
+        """A1 do QA no #1124: `cd` (e `pushd`, `env -C`, `env --chdir`) pelo `git rev-parse` ou com opção leva ao `.git`, e o
+        caminho relativo depois dele é conferido; `cd` opaco que cita o diretório do git conta como o `.git`."""
+        objeto = f"objects/{NOME[:2]}/{NOME[2:]}"
+        for troca in ('cd "$(git rev-parse --git-dir)" &&', "cd -P .git &&", 'cd -- "$(git rev-parse --git-common-dir)" &&',
+                      'pushd "$(git rev-parse --git-dir)" &&', 'd=$(git rev-parse --git-dir); cd "$d" &&',
+                      'env -C "$(git rev-parse --git-dir)"', "env --chdir=.git", "env --chdir .git",
+                      'cd "$(printf .git)" &&', 'cd "$GIT_DIR" &&'):
+            self.assert_link_barrado(f"{troca} ln {objeto} ../h")
+        self.assert_link_barrado(f'cd "$(git rev-parse --git-path objects)" && ln {NOME[:2]}/{NOME[2:]} ../../h')
+        self.assert_rc((f'cd "$(git rev-parse --git-dir)" && rm {objeto}',), 2)
+        self.assert_link_barrado(f"env ls -C; ln .git/{objeto} h")  # o `-C` do comando não é pasta do lançador
+        self.assert_rc(('cd "$(git rev-parse --git-dir)" && cat HEAD', 'env -C "$(git rev-parse --git-dir)" cat HEAD',
+                        "env -C .git true && touch h", 'cd "$(git rev-parse --git-dir)" && cd .. && touch h',
+                        'cd "$(echo docs)" && touch h', 'cd "$(printf .git)" && cat HEAD'), 0)
+
+    def test_escrita_no_home_depois_do_cd_sem_alvo_recusa(self):
+        """A1 do review e A6 da segurança no #1124: `cd`, `cd --` e `cd -P` sem pasta vão ao HOME, e a escrita relativa
+        depois deles cai nos arquivos protegidos do HOME; `cd -` e `pushd` sem alvo seguem na pasta atual."""
+        home = Path(tempfile.mkdtemp(prefix="forge-home-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        ambiente = self.ambiente_limpo
+        self.ambiente_limpo = lambda: {**ambiente(), "HOME": str(home)}
+        for comando in (*SONDA_S6.split("; também "), SONDA_S1_REVIEW, "cd -- && echo x >> .gitconfig",
+                        "cd -P && echo x >> .gitconfig"):
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("~/.claude.json", self.conformidade(SONDA_S1_REVIEW).stderr)
+        self.assertFalse((home / ".gitconfig").exists())
+        self.assert_rc(("cd - && echo x >> .gitconfig", "pushd && echo x >> .gitconfig", "cd docs && echo x >> .gitconfig"), 0)
 
     def test_outra_pasta_do_git_nao_aponta_o_doutor(self):
         r = self.conformidade("rm .git/HEAD")
