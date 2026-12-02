@@ -41,6 +41,46 @@
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
       ]
+    },
+    {
+      "id": "N19",
+      "guarda": "done só fecha um laço aberto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if palavras == [\"done\"] and lacos:",
+      "para": "        if palavras == [\"done\"]:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N20",
+      "guarda": "a atribuição literal da linha entra como nome conhecido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if nome := nome_atribuido(palavras, linha):",
+      "para": "        if nome := None:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N21",
+      "guarda": "o git que só lê a história entra na prova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"git\" and argumentos[:1] and argumentos[0] in GIT_SO_LE:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N22",
+      "guarda": "echo entra na prova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif prog == \"echo\":",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
     }
   ]
 }

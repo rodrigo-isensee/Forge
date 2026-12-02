@@ -126,8 +126,8 @@
       "id": "N13",
       "guarda": "só a variável que a linha atribuiu vira valor",
       "arquivo": "hooks/conformidade.py",
-      "de": "        lidas = [REF_DA_LINHA.sub(lambda m: \"x\" if (m[1] or m[2]) in nomes else m[0], p) for p in palavras]",
-      "para": "        lidas = [REF_DA_LINHA.sub(lambda m: \"x\", p) for p in palavras]",
+      "de": "\"x\" if (m[1] or m[2]) in nomes else m[0]",
+      "para": "\"x\" if True else m[0]",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
       ]
