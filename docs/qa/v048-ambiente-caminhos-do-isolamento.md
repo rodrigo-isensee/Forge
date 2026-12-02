@@ -16,6 +16,11 @@ data: 2026-12-02
 
 Sem PR para a branch: não afirmo CI verde; a suíte inteira fica para o CI do PR. Escopo: diff contra a base 351dd093 (`scripts/preparar-estacao.sh`, `scripts/jarvis`, `scripts/jarvis-forge`, `tests/test_preparar_estacao.py`, `tests/test_isolamento_caminhos.py`, 2 specs de mutantes). Limite do autor aceito: o bwrap real não aninha no sandbox; os testes usam bwrap falso que emula a recusa de montar sobre o inexistente; a prova real fica para o CI e para o dono.
 
+- suíte: 8d7a5d71554dc773643704aadc320666fa1eee08 rc=0 módulos=test_preparar_estacao,test_isolamento_caminhos
+
+## Achados
+- A1 (recomendado) scripts/preparar-estacao.sh:1 · o forge-check pr --previo aponta 195 linhas de código, acima do teto de 150 (H1); o PR leva "teto: excedido, 195 linhas, motivo" no corpo.
+
 ## Critério → teste → resultado
 | Critério (do brief) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
