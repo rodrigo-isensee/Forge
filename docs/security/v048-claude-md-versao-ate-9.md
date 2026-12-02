@@ -12,7 +12,9 @@ data: 2026-12-02
 
 A 1ª rodada (E14.1329, aprovada no head `5ba421ce`) fica no git. Delta lido: `forge-check parecer delta` dá `5ba421ce..37ddb1fa`; no domínio só `.claude/CLAUDE.md` (a linha `- **Versão:**`); fora dele `changelog.d/v048-claude-md-versao-ate-9.md` e `tests/test_changelog.py`, ambos parte do patch aprovado.
 
-- ci: sem PR (a suíte inteira fica para o CI do PR; aqui só o teste novo)
+- ci: 791cceb5370de1e98cdb085b874af3ba019e1410 verde
+
+Delta E14.1393: PR 1137 em rascunho com o rótulo `afrouxa-regra`; `gh pr checks 1137` rc=0 no head `791cceb5`, todos `pass` (suíte 10/10, instalação, bateria, catraca; em `skipping` só os jobs de push na develop e a cobertura informativa). `37ddb1fa..791cceb5` toca só os 3 pareceres; `forge-check parecer delta`: nenhum arquivo do domínio mudou. Veredito inalterado.
 
 Gatilhos: texto de regra em arquivo travado (`.claude/CLAUDE.md`), aplicado pelo dono.
 
@@ -23,4 +25,4 @@ Gatilhos: texto de regra em arquivo travado (`.claude/CLAUDE.md`), aplicado pelo
 - O que a 1ª rodada conferiu (não afrouxa, texto bate com `bin/forge-contador` e `bin/forge-changelog`, sem caractere invisível) vale pelos mesmos bytes.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, `git apply --cached` em índice temporário, comparação de árvores, teste afetado. Ausentes no ambiente (lacuna, não instaladas): gitleaks, semgrep, osv-scanner, zizmor; o delta não toca workflow, dependência nem segredo.
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, `git apply --cached` em índice temporário, comparação de árvores, teste afetado, `gh pr checks`. Ausentes no ambiente (lacuna, não instaladas): gitleaks, semgrep, osv-scanner, zizmor; o delta não toca workflow, dependência nem segredo.
