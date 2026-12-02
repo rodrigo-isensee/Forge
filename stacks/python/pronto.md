@@ -25,6 +25,12 @@ Ele precisa rodar, e falhar se algo falhar: lint e formatação (ruff) · tipos 
 - Sem `print` esquecido (use o log); lint e formatação automáticos, e o CI falha se não passarem.
 - Ambiente isolado por projeto (venv); nada instalado no Python do sistema.
 
+## Entrega
+Como a stack preenche o modelo do projeto (skill `ci-cd`, `docs/engineering/feature-flags.md` e `docs/devops/uso.md`):
+- Preview: sem preview estático por padrão (`PREVIEW_PASTA` vazia); com site ou documentação gerada, a pasta que o build grava, decidida em ADR do projeto.
+- Flag: lida na partida de `os.environ` ou de um arquivo versionado (`tomllib` ou `json` num `try`), que aceita só os valores esperados (`true` e `false` exatos, ou o tipo do padrão no arquivo) e devolve o valor padrão, com aviso no log, para qualquer outro valor, chave ausente ou erro de leitura; o SDK da OpenFeature é opcional e só com provedor local (em memória ou de arquivo).
+- Uso: `uso.info("uso", extra={"evento": "uso", "funcao": funcao, "resultado": resultado, "duracao": duracao, "versao": versao, "dia": dia})` num log próprio do `logging` da biblioteca padrão (`logging.getLogger("uso")` com `propagate = False` e handler só dele), cujo formatador emite só os campos permitidos: sem hora do envelope (só `dia`), sem pid nem máquina e sem o filtro de contexto da requisição (sem o id dela); a OpenTelemetry é opcional, com exportador local, nunca hospedado por padrão.
+
 ## Pirâmide de testes
 | Nível | Ferramenta | Quem escreve | Onde |
 |---|---|---|---|

@@ -1,0 +1,46 @@
+{
+  "pedido": "v048-atualizar-tolera-correcao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1226: cópia igual ou acima da marcada segue sem aviso",
+      "arquivo": "bin/forge-check",
+      "de": "    if versao_em_tupla(minha) >= ultima:\n        return \"ok\", \"\"",
+      "para": "    if versao_em_tupla(minha) > ultima:\n        return \"ok\", \"\"",
+      "testes": [
+        "tests.test_atualizar_tolera_correcao.ToleraUmaCorrecao.test_igual_segue_sem_aviso"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1226: a tolerância exige o mesmo X.Y (menor ou maior diferente recusa)",
+      "arquivo": "bin/forge-check",
+      "de": "    if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:",
+      "para": "    if ultima[2] - atual[2] == 1:",
+      "testes": [
+        "tests.test_atualizar_tolera_correcao.ToleraUmaCorrecao.test_menor_diferente_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.1226: a tolerância é de uma correção só (duas abaixo recusa)",
+      "arquivo": "bin/forge-check",
+      "de": "    if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:",
+      "para": "    if atual[:2] == ultima[:2] and ultima[2] - atual[2] <= 2:",
+      "testes": [
+        "tests.test_atualizar_tolera_correcao.ToleraUmaCorrecao.test_duas_correcoes_abaixo_recusa_com_a_tolerancia_dita"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1226: o estado correcao vira aviso, não bloqueio",
+      "arquivo": "bin/forge-check",
+      "de": "    if estado == \"correcao\":\n        return \"aviso\",",
+      "para": "    if False:\n        return \"aviso\",",
+      "testes": [
+        "tests.test_atualizar_tolera_correcao.ToleraUmaCorrecao.test_uma_correcao_abaixo_segue_com_aviso"
+      ]
+    }
+  ]
+}

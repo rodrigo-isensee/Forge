@@ -70,7 +70,8 @@ class AvisoUmaVezPontaAPonta(td.DoutorVersao):
             self.assertTrue(self.avisa(dia, nova), lixo)
 
     def test_o_forge_check_le_o_atraso_do_cache_mesmo_calado(self):  # o cache continua provando para o forge-check
-        nova = self.mais_nova()
+        a, b, c = (int(n) for n in self.versao.split("."))
+        nova = f"{a}.{b}.{c + 2}"  # E14.1226: uma correção só abaixo passa com aviso; duas abaixo seguem `atrasada`
         self.tag(f"v{nova}")
         self.assertEqual([self.avisa(d, nova) for d in DIAS[:2]], [True, False])
         self.assertEqual(self.cache()["avisado"], True)

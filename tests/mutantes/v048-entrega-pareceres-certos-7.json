@@ -1,0 +1,87 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M43",
+      "guarda": "escondidos: só a versão de pedido aceito conta",
+      "arquivo": "bin/forge-check",
+      "de": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "para": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_reprovado_de_outra_branch_ou_fora_dos_aceitos_e_ignorado"
+      ]
+    },
+    {
+      "id": "EPC-M44",
+      "guarda": "escondidos: à vista só o reprovado de pedido que o `pr` lê (C8, o par release)",
+      "arquivo": "bin/forge-check",
+      "de": "        if fm.get(\"pedido\") in (vistos or aceitos) and any(",
+      "para": "        if any(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c8_reprovado_do_par_release_no_head_reprova_o_pr_do_codigo"
+      ]
+    },
+    {
+      "id": "EPC-M45",
+      "guarda": "escondidos: o reprovado à vista no head não está escondido",
+      "arquivo": "bin/forge-check",
+      "de": "        if fm.get(\"pedido\") in (vistos or aceitos) and any(",
+      "para": "        if False and any(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_volta_normal_com_o_reprovado_no_head_passa",
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_revisor_reescreve_o_proprio_reprovado_com_o_mesmo_commit_passa"
+      ]
+    },
+    {
+      "id": "EPC-M46",
+      "guarda": "escondidos: à vista só um reprovado do mesmo pedido, não o aprovado (C7)",
+      "arquivo": "bin/forge-check",
+      "de": "(f.get(\"parecer\"), f.get(\"branch\"), f.get(\"pedido\")) == (\"reprovado\", branch, fm[\"pedido\"])",
+      "para": "(f.get(\"branch\"), f.get(\"pedido\")) == (branch, fm[\"pedido\"])",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_s11_replay_sem_m2"
+      ]
+    },
+    {
+      "id": "EPC-M47",
+      "guarda": "escondidos: o reprovado superado não está escondido",
+      "arquivo": "bin/forge-check",
+      "de": "        if not any(supera_o_reprovado(",
+      "para": "        if True or not any(supera_o_reprovado(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_revisor_regrava_o_reprovado_como_aprovado_passa"
+      ]
+    },
+    {
+      "id": "EPC-M48",
+      "guarda": "entrega: o reprovado escondido reprova nas etapas de código, fora da lista do diff (C5)",
+      "arquivo": "bin/forge-check",
+      "de": "    if etapa in ETAPAS_DE_CODIGO:  # PR 1099, volta 3",
+      "para": "    if False:  # PR 1099, volta 3",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c5_s9_reprovado_apagado_sem_mais_nada"
+      ]
+    },
+    {
+      "id": "EPC-M49",
+      "guarda": "anexo implícito: o parecer trazido por merge só sem registro de autoria (C4)",
+      "arquivo": "bin/forge-check",
+      "de": "    if tipo and registros is None and not cod and valido",
+      "para": "    if tipo and not cod and valido",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c4_s4_com_pedido_igual_ao_slug_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M50",
+      "guarda": "pr: o parecer que aprova, de tipo não exigido, exige a autoria com registro (C8)",
+      "arquivo": "bin/forge-check",
+      "de": "        if registros is not None and valor != \"reprovado\" and not any(",
+      "para": "        if False and not any(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c8_s15_aprovado_forjado_sem_autoria_no_pr"
+      ]
+    }
+  ]
+}
