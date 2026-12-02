@@ -652,6 +652,12 @@ class RegrasEmTexto(unittest.TestCase):
         for trecho in ("forge-check movimento", "Aguardando o dono", "Sem credencial", "ISO 8601"):
             self.assertIn(trecho, t)
 
+    def test_painel_do_dono_mantem_um_comando_um_efeito(self):
+        """Sonda S1 do review (e59685d), refeita no CI: `python3 -m unittest tests.test_forge.RegrasInviolaveis.test_trechos_obrigatorios` no c43227bc
+        caía porque a reescrita do painel trocou o invariante pela maiúscula; aqui, o trecho fica na linha do painel."""
+        painel = self.texto("docs/regras/R-DECISAO.md").split('## Complemento: painel "Aguardando o dono"', 1)[1]
+        self.assertIn("um comando, um efeito", painel.split("\n## ", 1)[0])
+
 
 
 CABECALHO_FILA = "| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
