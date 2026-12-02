@@ -116,8 +116,8 @@
       "id": "M12",
       "guarda": "merge conferido também na etapa review (fora de qa e codigo)",
       "arquivo": "bin/forge-check",
-      "de": "merges_nao_conferidos(raiz, texto, de, head, base_ref) if etapa in (\"qa\", \"codigo\") else",
-      "para": "merges_nao_conferidos(raiz, texto, de, head, base_ref) if True else",
+      "de": "merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if etapa in (\"qa\", \"codigo\") else",
+      "para": "merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if True else",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_merge_de_sha_nao_conferido_reprova"
       ]
