@@ -63,7 +63,7 @@ class Mapa(unittest.TestCase):
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
-                                 "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8"],  # v046 E22.1
+                                 "test_forge", "test_medidas_m14b", "test_novo_projeto", "test_qa_doutor_f8", "test_doutor_objetos_vazios"],  # v046 E22.1
             "bin/forge-sugerir": ["test_forge", "test_sugerir"],
             "scripts/ci-local": ["test_ci_local", "test_forge", "test_testes_tocados"],
             "bin/forge": ["test_atualizar", "test_atualizar_tropecos", "test_doutor", "test_forge", "test_novo_projeto", "test_salvar_desfazer", "test_sempre_atual"],  # v047 E2.532

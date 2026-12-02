@@ -1,0 +1,59 @@
+{
+  "pedido": "v048-tamanho-numstat-binario",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "so arquivo de codigo conta (teste, documentacao e binario fora do codigo ficam fora)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if not e_codigo(nome):\n            continue",
+      "para": "        if False:\n            continue",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora",
+        "tests.test_forge_tamanho.Funcoes.test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "contagem so com os dois numeros (o - do mais vale o teto mais um)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if mais.isdigit() and menos.isdigit():",
+      "para": "        if menos.isdigit():",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "contagem so com os dois numeros (o - do menos vale o teto mais um)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "        if mais.isdigit() and menos.isdigit():",
+      "para": "        if mais.isdigit():",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "arquivo de codigo sem contagem (binario ou -diff) passa do teto",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "            total += LINHAS_SEM_CONTAGEM",
+      "para": "            total += 0",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto",
+        "tests.test_forge_tamanho.NaAbertura.test_codigo_marcado_sem_diff_no_gitattributes_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o valor do arquivo sem contagem fica acima do teto, nao nele",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "LINHAS_SEM_CONTAGEM = TETO_DE_LINHAS_DE_CODIGO + 1",
+      "para": "LINHAS_SEM_CONTAGEM = TETO_DE_LINHAS_DE_CODIGO",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto",
+        "tests.test_forge_tamanho.NaAbertura.test_codigo_marcado_sem_diff_no_gitattributes_recusa"
+      ]
+    }
+  ]
+}

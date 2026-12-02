@@ -1,0 +1,66 @@
+{
+  "pedido": "v048-fechar-pareceres-release",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: só o frontmatter do parecer dá o commit",
+      "arquivo": "bin/forge-fechar",
+      "de": "awk 'NR == 1 { if ($0 != \"---\") exit; next }",
+      "para": "awk 'NR == 1 { if (0) exit; next }",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_fora_do_frontmatter_nao_conta_e_nada_le_os_prs"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: parecer ausente numa pasta não encerra a leitura das outras",
+      "arquivo": "bin/forge-fechar",
+      "de": "{40})\"?[[:space:]]*$/\\1/p' || true",
+      "para": "{40})\"?[[:space:]]*$/\\1/p' || return 0",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_do_parecer_vem_do_refs_pull_sem_ref_nova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: sem sha que falte, não lê os refs/pull do origin",
+      "arquivo": "bin/forge-fechar",
+      "de": "  local refs\n  [ \"$#\" -gt 0 ] || return 0",
+      "para": "  local refs\n  true || return 0",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_commit_fora_do_frontmatter_nao_conta_e_nada_le_os_prs"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: leitura dos refs/pull que falha avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "<(printf '%s\\n' \"$@\") -)\" || { echo",
+      "para": "<(printf '%s\\n' \"$@\") -)\" || true || { echo",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_leitura_dos_prs_que_falha_avisa_e_segue_pelo_sha"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: sem refs/pull que casem, nada de fetch (a refspec padrão criaria refs)",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$refs\" ] || return 0",
+      "para": "true || return 0",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_sha_sem_pr_nao_busca_a_refspec_padrao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "ENTREGA-RECONHECE-PARECER-DE-RELEASE: busca dos refs/pull que falha avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || echo \"aviso: não busquei do origin ${refs",
+      "para": "    || true \"aviso: não busquei do origin ${refs",
+      "testes": [
+        "tests.test_fechar_pareceres_release.FecharPareceresRelease.test_busca_dos_prs_que_falha_avisa_e_segue_pelo_sha"
+      ]
+    }
+  ]
+}

@@ -1346,6 +1346,126 @@ def _violacoes_das_regras(raiz, base, head):
             + regra_custo(raiz, head, permitido) + regra_protegidos(raiz, b, head) + regra_compilados(raiz, b, head))
 
 
+# --- Dispensa do dia a dia (CATRACA-ROTULO-SO-AFROUXA, v048 E14.1051; desenho em docs/security/catraca-rotulo-so-afrouxa.md) --
+# Só a violação "mudança em <arquivo>" destes arquivos sai, e só com C6, C7, C8 e as cercas abaixo; qualquer erro pede o rótulo.
+# Lista fechada e fora de MONOTONICAS: item novo afrouxa e passa pelo rótulo (este arquivo é núcleo, e o CI roda o da base).
+DIA_A_DIA = ("hooks/conformidade.py", "bin/forge_tamanho.py")
+FIXTURES_DO_DIA = {"hooks/conformidade.py": "tests/hooks/conformidade/"}
+ACOMPANHANTES = ("tests/", "docs/", "changelog.d/")  # o que muda junto sem tirar a dispensa; os PROTEGIDOS pedem o rótulo por si
+DINAMICOS = frozenset({"exec", "eval", "compile", "__import__", "__builtins__", "import_module", "SourceFileLoader",
+                       "spec_from_file_location", "run_path", "run_module"}  # carregam código sem `import` novo (A9)
+                      | {"open", "read_text", "read_bytes", "read", "loads", "load"}  # leem arquivo (A9: a guarda em docs/, tests/)
+                      | {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput", "system", "popen",
+                         "execv", "execve", "execl", "execle", "execlp", "execlpe", "execvp", "execvpe", "spawnv", "spawnve", "spawnl",
+                         "spawnle", "spawnlp", "spawnvp"}  # criam processo (A9: a guarda rodada de fora)
+                      | {"getattr", "globals", "vars", "locals", "__dict__", "__getattribute__"})  # reflexão: chegam a exec sem o nome
+LINHA_AFROUXA = re.compile(r"^\s*afrouxa\s*:", re.M | re.I)
+
+
+def forge_pareceres():
+    """O `bin/forge_pareceres.py` ao lado deste script (no CI, o da base), como o `forge_check`."""
+    caminho = Path(__file__).resolve().parent.parent / "bin" / "forge_pareceres.py"
+    spec = importlib.util.spec_from_file_location("forge_pareceres", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _usos(arvore):
+    """Módulos importados (uma vez cada) e nomes que carregam código (DINAMICOS, contados) de uma árvore de sintaxe."""
+    usos = Counter()
+    for no in ast.walk(arvore):
+        if isinstance(no, (ast.Import, ast.ImportFrom)):
+            modulos = [no.module] if isinstance(no, ast.ImportFrom) else [a.name for a in no.names]
+            usos.update({f"import {'.' * getattr(no, 'level', 0)}{m}": 1 for m in modulos})
+        usos.update(n for n in (getattr(no, "id", None), getattr(no, "attr", None)) if n in DINAMICOS)
+    return usos
+
+
+def _canonica(d):
+    """A fixture sem a `descricao`, em texto estável (C6: o par é pelo conteúdo, não pelo nome)."""
+    return json.dumps({k: v for k, v in d.items() if k != "descricao"}, sort_keys=True)
+
+
+def dia_a_dia_sem_afrouxar(raiz, b, h, sha, dia):
+    """True só se: cada arquivo de `dia` é `M` comum de mesmo modo, com o blob do head do PR (`sha`) e sem import, nem uso a
+    mais de um nome de DINAMICOS (carga de código, leitura de arquivo, processo, reflexão), novos (A7, A9); o resto do diff é PROTEGIDO ou ACOMPANHANTE comum (A9); e, onde há corpus, (C6) o conteúdo de toda
+    fixture da base que sai ou muda volta numa do head, fora a `descricao`, e (C7, sem rodar o hook) nenhuma fixture nova ou
+    mudada espera `codigo` 0: liberação nova vale como afrouxar. Erro do git ou fixture fora da forma levanta (quem chama: rótulo)."""
+    cod, bruto = git(raiz, "diff", "--no-renames", "--raw", "-z", b, h)
+    if cod:
+        raise ErroDeDiff(msg_diff(b, h))
+    partes = bruto.split("\0")
+    entradas = [(cab.split()[1], cab.split()[4], p) for cab, p in zip(partes[0::2], partes[1::2])]
+    for modo, _, p in entradas:
+        if p in dia:
+            vale = mesmo_arquivo_e_modo(raiz, b, h, p) and blob_e_modo(raiz, h, p) == blob_e_modo(raiz, sha, p)
+        else:
+            vale = p.startswith(PROTEGIDOS) or (modo in ("000000",) + MODOS_COMUNS and p.startswith(ACOMPANHANTES))
+        if not vale:
+            return False
+    if any(not _usos(ast.parse(ler_bytes(raiz, h, p))) <= _usos(ast.parse(ler_bytes(raiz, b, p))) for p in dia):
+        return False
+    for pasta in (FIXTURES_DO_DIA[p] for p in dia if p in FIXTURES_DO_DIA):
+        saem = {_canonica(json_raso(ler(raiz, b, p))) for _, s, p in entradas if p.startswith(pasta) and s in ("D", "M")}
+        chegam = [json_raso(ler(raiz, h, p)) for _, s, p in entradas if p.startswith(pasta) and s in ("A", "M")]
+        if not saem <= {_canonica(d) for d in chegam}:
+            return False
+        if any(d["esperado"]["codigo"] == 0 for d in chegam):
+            return False
+    return True
+
+
+def origem_do_parecer(raiz, fp, repo, contas, sha, contexto):
+    """(origem, status): o status `contexto` mais novo das `contas` entre o head do PR (`sha`) e os ancestrais de 1.º pai dos
+    quais o diff até `sha` fica só em PARECERES (os portões commitam o parecer depois do Revisar-sha, como a herança do
+    `vigentes`); o 1.º commit com outro arquivo encerra a busca, e o status dele e dos anteriores não vale. Sem status: levanta."""
+    achados = []
+    for c in git(raiz, "rev-list", "--first-parent", "--max-count=50", sha)[1].split():
+        cod, nomes = git(raiz, "diff", "--no-renames", "--name-only", "-z", c, sha)
+        if cod or not all(p.startswith(PARECERES) for p in nomes.split("\0") if p):
+            break
+        achados += [(fp.quando(s), c, s) for s in fp.statuses_de(raiz, repo, c)
+                    if s.get("context") == contexto and fp.login(s.get("creator")) in contas]
+    return max(achados, key=lambda a: a[0])[1:]
+
+
+def parecer_publicado_nao_afrouxa(raiz, ramo, sha, fp):
+    """C8: o status `parecer-seguranca` mais novo da conta aceita na origem (`origem_do_parecer`) do head do PR aberto da `ramo`,
+    conferido pelo `conferir` da base (comentário íntegro do PR, `aprovado`, `commit:` igual à origem), com o mesmo texto que
+    esta leitura viu, `pedido`, `afrouxa: não` no frontmatter e nenhuma outra linha `afrouxa:`. O arquivo do head não vale. Sem
+    status, ou resposta fora da forma, levanta (quem chama: rótulo). No CI não há a pasta de controle (M4.1): o registro é o
+    do próprio status."""
+    contexto, repo, contas = fp.CONTEXTOS["revisao-seguranca"], fp.repositorio_do_remoto(raiz), fp.contas_aceitas(raiz)
+    pr = fp.pr_aberto(raiz, ramo, sha)
+    origem, status = origem_do_parecer(raiz, fp, repo, contas, sha, contexto)
+    d, u = fp.DESCRICAO.fullmatch(status["description"]), fp.URL_DO_COMENTARIO.fullmatch(status["target_url"])
+    corpo = fp.normalizar(str(fp.gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])["body"]))
+    f, registro = fp.frontmatter(corpo), {(origem, contexto, d[2], int(u[5]))}
+    return (hashlib.sha256(corpo.encode()).hexdigest() == d[2] and f.get("afrouxa") == "não"
+            and len(LINHA_AFROUXA.findall(corpo)) == 1 and bool(f.get("pedido"))
+            and fp.conferir(raiz, repo, pr | {"headRefOid": origem}, f.get("pedido"), "revisao-seguranca", status, contas, registro)[0] == "aprovado")
+
+
+def sem_os_dispensados(raiz, base, head, ramo, sha, viol):
+    """`viol` sem a "mudança em <arquivo>" de DIA_A_DIA quando o head do PR (`sha`: o `head` ou o 2.º pai dele) não afrouxa
+    (`dia_a_dia_sem_afrouxar`) e a segurança o diz (`parecer_publicado_nao_afrouxa`); senão, `viol` como veio."""
+    if not ramo:
+        return viol
+    try:
+        heads = {git(raiz, "rev-parse", "--verify", "--quiet", f"{head}{pai}^{{commit}}")[1].strip() for pai in ("", "^2")} - {""}
+        ok = (sha in heads and dia_a_dia_sem_afrouxar(raiz, base_efetiva(raiz, base, head), head, sha, DIA_A_DIA)
+              and parecer_publicado_nao_afrouxa(raiz, ramo, sha, forge_pareceres()))
+    except Exception as e:  # qualquer uma (git, JSON, sintaxe, `gh`, tempo, status ausente): falha fechada, o rótulo segue pedido
+        aviso(f"a dispensa do dia a dia não se conferiu ({type(e).__name__})")
+        return viol
+    if not ok:
+        return viol
+    resto = [v for v in viol if v not in {msg_protegido(p) for p in DIA_A_DIA}]
+    print(f"catraca: {len(viol) - len(resto)} mudança(s) do dia a dia dispensada(s) pelo parecer de segurança `afrouxa: não`")
+    return resto
+
+
 # --- Rótulo do dono ----------------------------------------------------------------------------------------
 def instante(texto):
     return datetime.fromisoformat(texto.replace("Z", "+00:00"))
@@ -1995,6 +2115,27 @@ def violacoes_do_t1(raiz, base, head, corpo):
                 "docs/engineering/praticas.md")]
 
 
+def violacoes_do_tamanho(raiz, base, head, corpo):
+    """F5-TAMANHO-PELA-FERRAMENTA (DECISÃO DO DONO 30/11 08:13, o limite só no teste do GitHub): o PR acima do teto do H1 sem
+    `teto: excedido, <n> linhas, <motivo>` válida no corpo barra o `pr-texto`, pela conta da abertura (`tamanho_na_abertura` do
+    forge-check, com o corte sugerido); com a linha, passa e a imprime. O git que falha barra (falha fechada)."""
+    fc = forge_check()
+    b = base_efetiva(raiz, base, head)
+    numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True)
+    if numstat is None:
+        raise ErroDeGit(msg_falha_git(f"o `git diff --numstat` de {b}...{head} falhou (H1)"))
+    tamanho = fc.modulo_do_bin("forge_tamanho")
+    total = tamanho.linhas_de_codigo(numstat, fc.e_codigo)
+    if total <= tamanho.TETO_DE_LINHAS_DE_CODIGO:
+        return []
+    recusa = fc.tamanho_na_abertura(raiz, b, head, corpo)
+    if recusa:
+        return [recusa]
+    linha = next(corpo[m.start():].split("\n", 1)[0] for m in tamanho.LINHA_DE_MOTIVO.finditer(corpo) if int(m.group(1)) >= total)
+    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {linha.strip()}")
+    return []
+
+
 def com_motivo(caminho, achados, texto):
     """True se uma linha do texto cita `caminho` e traz MINIMO_SECAO caracteres além dos caminhos por arquivo que cita: o motivo
     vale por arquivo, e um texto genérico não cobre N arquivos (segurança A2 da cobertura C1)."""
@@ -2331,7 +2472,8 @@ def _main(a):
         return 0
     if a.modo == "pr-texto":
         corpo = os.environ.get("PR_BODY", "")
-        viol, titulo = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo), "pr-texto"
+        viol = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo)
+        viol, titulo = viol + violacoes_do_tamanho(raiz, a.base, a.head, corpo), "pr-texto"
     elif a.modo == "degrau":
         viol, titulo = violacoes_do_degrau(raiz, a.ramo, a.base_ref, a.head, os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "degrau"
     elif a.modo == "pareceres":
@@ -2339,6 +2481,8 @@ def _main(a):
                                                        os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
     else:
         viol, titulo = violacoes_das_regras(raiz, a.base, a.head), "catraca"
+        if any(msg_protegido(p) in viol for p in DIA_A_DIA):  # a API da branch só com o dia a dia mudado
+            viol = sem_os_dispensados(raiz, a.base, a.head, a.ramo or ("" if a.eventos else ramo_do_pr()), os.environ.get("HEAD_SHA", ""), viol)
         listar_valores_para_conferir(raiz, a.base, a.head)
         if viol:
             if a.eventos:

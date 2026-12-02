@@ -155,8 +155,9 @@ class Interrupcao(Base):
         self.assertEqual({a["id"] for a in estado["agentes"]}, {AID, OUTRO, "a1111111111111111"})
         self.assertEqual(estado["interrompidos"], [])
 
-    def test_registro_fora_do_prazo_nao_vira_interrompido(self):
-        self.semear([self.registro(desde=self.agora - 3 * 3600)])
+    def test_reserva_fora_do_prazo_que_nunca_comecou_nao_vira_interrompido(self):
+        # M2-REFILA-POR-TEMPO: o agente iniciado fora do prazo vira interrompido por tempo (test_agentes_refila_por_tempo.py)
+        self.semear([self.registro(id=None, desde=self.agora - 3 * 3600)])
         self.evento()
         self.assertEqual(self.gravado()["interrompidos"], [])
 

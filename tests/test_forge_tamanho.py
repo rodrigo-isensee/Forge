@@ -29,8 +29,17 @@ def tam():
 class Funcoes(unittest.TestCase):
     def test_so_codigo_conta_e_binario_fica_fora(self):
         contagens = {"bin/app": ("100", "51"), "tests/test_app.py": ("900", "0"), "docs/a.md": ("500", "5"),
-                     "changelog.d/x.md": ("3", "0"), "bin/imagem": ("-", "-")}
+                     "changelog.d/x.md": ("3", "0"), "assets/logo.png": ("-", "-")}
         self.assertEqual(tam().linhas_de_codigo(contagens, fc.e_codigo), 151)
+
+    def test_binario_fora_do_codigo_fica_fora_e_no_codigo_passa_do_teto(self):
+        """TAMANHO-NUMSTAT-BINARIO (E14.1135): o `-` do `--numstat` num arquivo que conta (o `-diff` do `.gitattributes` o produz em
+        qualquer texto) vale o teto mais um, e o item só passa com a exceção do H1; fora do código, segue sem contar."""
+        self.assertEqual(tam().linhas_de_codigo({"assets/logo.png": ("-", "-"), "bin/app": ("3", "0")}, fc.e_codigo), 3)
+        self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("-", "-")}, fc.e_codigo), 151)
+        self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("-", "-"), "bin/b.py": ("-", "-")}, fc.e_codigo), 302)
+        self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("2", "-")}, fc.e_codigo), 151)
+        self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("-", "2")}, fc.e_codigo), 151)
 
     def test_borda_do_teto_de_linhas(self):
         self.assertIsNone(tam().aviso_de_linhas(150))
@@ -305,6 +314,18 @@ class NaAbertura(ComRepositorio):
         recusa = self.abertura(base=base)
         self.assertIn("corte sugerido: PR 1 (120): bin/grande.py:a 120; PR 2 (80): bin/grande.py:b 80", recusa)
         self.assertNotIn("imagem", recusa)
+
+    def test_codigo_marcado_sem_diff_no_gitattributes_recusa(self):
+        """TAMANHO-NUMSTAT-BINARIO (E14.1135, abuso): `bin/app -diff` no `.gitattributes` fazia 400 linhas de código saírem `- -`
+        no `--numstat` e contarem 0; agora a abertura recusa e só passa com a exceção do H1."""
+        self.gravar(".gitattributes", "bin/app -diff\n")
+        self.item(400)
+        self.git("add", ".gitattributes")
+        self.commit("chore: atributos")
+        recusa = self.abertura()
+        self.assertIsNotNone(recusa)
+        self.assertIn("R-REVIEW: 151 linhas de código", recusa)
+        self.assertIsNone(self.abertura("teto: excedido, 151 linhas, o executável é binário"))
 
     def test_metodo_cai_na_linha_sem_recuo_de_cima(self):
         """A1 do review (E38.11): sem `.gitattributes`, o git atribui o trecho à linha sem recuo mais próxima acima: o método, à classe."""

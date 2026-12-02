@@ -370,8 +370,8 @@ class LancadorDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
                            "")],
             "texto_dividido": [("_comum.py", "                if texto is not None:  # no `env`, o texto dividido que a palavra tem depois do `S`\n",
                                 "                if False:\n")],
-            "estado": [("conformidade.py", "                self.leitura_do_segmento(palavras, comando, lancadas, pasta, dict(ramos), nivel)\n",
-                        "                depois = self.leitura_do_segmento(palavras, comando, lancadas, pasta, dict(ramos), nivel)\n")],
+            "estado": [("conformidade.py", "                self.leitura_do_segmento(palavras, comando, lancadas, pasta_do_env, dict(ramos), nivel)\n",
+                        "                depois = self.leitura_do_segmento(palavras, comando, lancadas, pasta_do_env, dict(ramos), nivel)\n")],
             "teto": [("_comum.py", "                if gasto >= TETO_FORA_DA_TABELA:\n", "                if False:\n")],
         }
         for nome, mudancas in mutacoes.items():

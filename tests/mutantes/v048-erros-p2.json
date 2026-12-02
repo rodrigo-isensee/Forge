@@ -1,0 +1,87 @@
+{
+  "pedido": "v048-erros-p2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1057 cartão em Pronto ou Fechado sem entrega não está aberto",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if secao not in FECHADAS and (c := fc.celulas_de_cartao(linha))",
+      "para": "        if (c := fc.celulas_de_cartao(linha))",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero",
+        "tests.test_forge_erros.Armadilhas.test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1057 troca que falha apaga o temporário",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        os.unlink(tmp)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.1057 classe fora do catálogo não abre cartão",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if classe not in CLASSES:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_outra_sem_classe_e_fora_do_catalogo_nao_contam"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1057 a contagem recomeça no último conserto da classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(ultimo is None or e[\"quando\"] >= ultimo)",
+      "para": "True",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_depois_do_conserto_mais_duas_abrem_o_proximo_numero"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.1057 limiar do cartão: a 1ª anotação não abre",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    if len(desde) < LIMIAR_DO_REPETIDO:",
+      "para": "    if len(desde) < 1:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_uma_anotacao_nao_cria_cartao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.1057 historico.md como link não é escrito",
+      "arquivo": "bin/forge_erros.py",
+      "de": "            if erro or hist.is_symlink():",
+      "para": "            if erro:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_quadro_ou_historico_como_link_ficam_intactos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.1057 KANBAN.md ilegível (link) deixa o quadro intacto",
+      "arquivo": "bin/forge_erros.py",
+      "de": "            if erro or hist.is_symlink():",
+      "para": "            if hist.is_symlink():",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_quadro_ou_historico_como_link_ficam_intactos"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.1057 cartão da classe aberto não duplica",
+      "arquivo": "bin/forge_erros.py",
+      "de": "            if any(c == classe for _, c in erros_abertos(fc, atual)):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_forge_erros.CartaoNoTopo.test_terceira_nao_duplica"
+      ]
+    }
+  ]
+}

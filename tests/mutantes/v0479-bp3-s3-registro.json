@@ -29,7 +29,7 @@
       "de": "if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a)",
       "para": "if sessao_morta(a)",
       "testes": [
-        "tests.test_agentes_interrompidos.Interrupcao.test_registro_fora_do_prazo_nao_vira_interrompido"
+        "tests.test_agentes_interrompidos.Interrupcao.test_reserva_fora_do_prazo_que_nunca_comecou_nao_vira_interrompido"
       ]
     },
     {
@@ -116,8 +116,8 @@
       "id": "M12",
       "guarda": "S3: teto de interrompidos",
       "arquivo": "hooks/agentes.py",
-      "de": "caidos_da_sessao(estado.get(\"agentes\", []), agora, hook.expira_s()))[-INTERROMPIDOS_MAX:]",
-      "para": "caidos_da_sessao(estado.get(\"agentes\", []), agora, hook.expira_s()))",
+      "de": "interrompidos = (interrompidos + caidos)[-INTERROMPIDOS_MAX:]",
+      "para": "interrompidos = interrompidos + caidos",
       "testes": [
         "tests.test_agentes_interrompidos.Interrupcao.test_teto_de_interrompidos"
       ]

@@ -40,21 +40,23 @@ Dentro da topologia, do provedor e da ferramenta decididos pelo arquiteto em ADR
 ## Ambientes e releases
 - Promoção homologação → produção com aprovação do dono (`environments`), paridade de configuração e variáveis por ambiente.
 - Pós-deploy: health check e smoke test; versão marcada nos logs.
-- Release: tag `vX.Y.Z`, notas a partir do `CHANGELOG`, conferência de que versão e `CHANGELOG` batem. O nível SemVer e o texto são do `tech-lead`.
-- Rollback: reimplantar a versão anterior; confira a migração reversível **antes** do deploy.
-- PR de release (branch de homologação → `main`): abre-se só com o portão da homologação **verde** no sha do candidato; antes do merge do dono, os checks do PR (entre eles "Nada pula degrau" (a `main` só aceita PR da `homolog`) e o de versão nova e `CHANGELOG` fechado) rodam no sha do candidato, e quem decide é o resultado deles naquele sha. Check em andamento: espere; falha externa: reexecute o **mesmo sha**, nunca marcar como aprovado nem afrouxar o check (`R-CONFORMIDADE`). PR aberto antes do portão: edite e aguarde; não feche e recrie para "limpar" o vermelho. Passo a passo do `tech-lead` (listar, conferir, editar): `R-FLUXO`. O corpo do PR `homolog` → `main` traz a saída do modo `rotulados` da catraca (`tests/catraca.py --modo rotulados`, ADR 0008): os PRs rotulados da leva com a decisão declarada de cada um.
+- Release: tag `vX.Y.Z`, notas do `CHANGELOG`, versão e `CHANGELOG` conferidos. O nível SemVer e o texto são do `tech-lead`.
+- Rollback (`rollback.passos`): reimplantar a anterior; migração reversível antes do deploy.
+- Preview por PR (`ci.yml`): `PREVIEW_PASTA` o liga, só em PR do próprio repositório.
+- Teto `PREVIEW_LIMITE_MB` (100), retenção de 2 dias; sem a variável, nada roda (`R-CUSTO`).
+- PR de release (branch de homologação → `main`): abre-se só com o portão da homologação **verde** no sha do candidato; antes do merge do dono, os checks do PR (entre eles "Nada pula degrau" (a `main` só aceita PR da `homolog`) e o de versão nova e `CHANGELOG` fechado) rodam no sha do candidato, e quem decide é o resultado deles naquele sha. Check em andamento: espere; falha externa: reexecute o **mesmo sha**, nunca marcar como aprovado nem afrouxar o check (`R-CONFORMIDADE`). PR aberto antes do portão: edite e aguarde; não feche e recrie para "limpar" o vermelho. Passo a passo do `tech-lead`: `R-FLUXO`. O corpo do PR `homolog` → `main` traz a saída do modo `rotulados` da catraca (`tests/catraca.py --modo rotulados`, ADR 0008): os PRs rotulados da leva com a decisão declarada de cada um.
 
 ## Ensaio de roteiro
 Ensaie roteiro só em alvo provado descartável: confira a conexão antes do
 primeiro comando e recuse o valor padrão.
 
 ## Simulação de merge (a base certa)
-Para saber como a entrega fica sobre a base de integração, simule o merge fora da árvore de trabalho:
+Simule o merge na base fora da árvore de trabalho:
 1. Use um clone ou uma worktree **com as refs remotas** e rode `git fetch origin <base>`.
 2. Faça `git merge --no-ff refs/remotes/origin/<base>` na cópia descartável.
 3. Rode a checagem **contra essa base** (a mesma da validação), nunca contra a base local.
 
-Nunca use um clone sem as refs remotas (ex.: `git clone --no-tags --single-branch`, ou clone local sem `origin/<base>`): a checagem compara com a base errada e sai com rc 0. Confira que `git rev-parse refs/remotes/origin/<base>` responde.
+Nunca use um clone sem as refs remotas: a checagem compara com a base errada e sai com rc 0. Confira que `git rev-parse refs/remotes/origin/<base>` responde.
 
 ## Tempo e dependências
 - CI privado: `ci-de-projeto-privado.md`.

@@ -60,7 +60,7 @@ def main():
         import forge_versoes  # o mesmo módulo que o script importa depois (fica em sys.modules)
 
         original = forge_versoes._pai_e_nome
-        forge_versoes._pai_e_nome = lambda pid: (0, "") if pid == ate else original(pid)
+        forge_versoes._pai_e_nome = lambda pid: (0, "") if pid in (ate, 1) else original(pid)  # o pid 1 (o bwrap do sandbox) está acima
         if script.name == "forge-sempre-atual":  # DEFEITO-TESTES-DE-PRAZO-SOB-CARGA (v0478): só o mundo do teste
             import forge_sempre_atual
 
