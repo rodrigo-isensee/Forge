@@ -1,0 +1,88 @@
+{
+  "pedido": "v048-movimento-varios",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "movimento: cartão vazio recusa antes de gravar",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (nomes and all(nomes) and de and para):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.Movimento.test_campo_vazio_falha_e_nao_grava",
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_cartao_vazio_entre_varios_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "movimento: o mesmo cartão duas vezes na chamada recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if len({chave_do_cartao(n) for n in nomes}) < len(nomes):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_cartao_repetido_na_chamada_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "movimento: --titulo com vários cartões recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(nomes) > 1 and atributos.get(\"titulo\") is not None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_titulo_com_varios_cartoes_recusa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "movimento: atributo ou motivo fora da forma recusa (o motivo chega já limpo)",
+      "arquivo": "bin/forge-check",
+      "de": "    if erro := erro_dos_atributos(motivo, atributos):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoGeraQuadro.test_marca_no_motivo_recusa_em_qualquer_forma"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "movimento: as linhas de cartão do KANBAN.md entram na conta do ID",
+      "arquivo": "bin/forge-check",
+      "de": "        if secao and (c := celulas_de_cartao(l)):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "movimento: ID em mais de uma seção recusa sem fundir (MOVIMENTO-ID-REPETIDO)",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(achadas) > 1:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir",
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_repetido_em_um_dos_varios_recusa_todos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "movimento: com vários cartões, o que não está no KANBAN.md falha fechado (nada gravado)",
+      "arquivo": "bin/forge-check",
+      "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_um_cartao_inexistente_entre_varios_falha_fechada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "movimento: K170 conferido para cada cartão, não só o primeiro",
+      "arquivo": "bin/forge-check",
+      "de": "sem_entrada_em_bloqueado(arq, nome, de)",
+      "para": "sem_entrada_em_bloqueado(arq, nomes[0], de)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_bloqueado_sem_entrada_em_um_dos_varios_recusa_todos"
+      ]
+    }
+  ]
+}

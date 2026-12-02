@@ -76,8 +76,8 @@
       "id": "M10",
       "guarda": "o Entregar da etapa coberta é o que decide os testes afetados",
       "arquivo": "bin/forge-check",
-      "de": "pqs_de_pre_envio(raiz, etapa, dados[\"etapas\"][coberta][1] if coberta else \"\")",
-      "para": "pqs_de_pre_envio(raiz, etapa, dados[\"etapas\"][coberta][1] if False else \"\")",
+      "de": "pqs_de_pre_envio(raiz, etapa, dados[\"etapas\"][coberta][1] if coberta else \"\", branch)",
+      "para": "pqs_de_pre_envio(raiz, etapa, dados[\"etapas\"][coberta][1] if False else \"\", branch)",
       "testes": [
         "tests.test_pre_envio_brief.Gerar.test_codigo_traz_descricao_texto_e_testes_afetados"
       ]

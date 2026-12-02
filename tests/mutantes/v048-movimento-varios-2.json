@@ -1,0 +1,63 @@
+{
+  "pedido": "v048-movimento-varios",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "movimento: --de — (cartão novo) dispensa a conferência de existência com vários cartões",
+      "arquivo": "bin/forge-check",
+      "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
+      "para": "        if not achadas and len(nomes) > 1:",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_novos_com_de_traco_nascem"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "movimento: quadro ilegível não derruba a conferência do ID (o aviso do mover_no_quadro diz)",
+      "arquivo": "bin/forge-check",
+      "de": "estrito=True)[0] or \"\").split(\"\\n\"):  # ilegível",
+      "para": "estrito=True)[0]).split(\"\\n\"):  # ilegível",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_quadro_com_utf8_invalido_nao_e_reescrito"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "movimento: a seção do ID vem do título `## `, não da linha do cartão",
+      "arquivo": "bin/forge-check",
+      "de": "        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao\n        if secao and (c := celulas_de_cartao(l)):",
+      "para": "        secao = nome_da_secao(l[3:]) if True else secao\n        if secao and (c := celulas_de_cartao(l)):",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "movimento: motivo vazio e sem custo grava `—`",
+      "arquivo": "bin/forge-check",
+      "de": "if t) or \"—\") + (",
+      "para": "if t) or \"\") + (",
+      "testes": [
+        "tests.test_sobreposicao_quadro.Movimento.test_arquivo_sem_quebra_final_nao_cola_a_linha_nova"
+      ]
+    },
+    {
+      "id": "M2-A2",
+      "guarda": "movimento: o ID repetido lista cada seção uma vez (A2 do review)",
+      "arquivo": "bin/forge-check",
+      "de": "map(nome_seguro, dict.fromkeys(achadas))",
+      "para": "map(nome_seguro, achadas)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(limpo(motivo), custo) if t) or \"—\"",
+      "motivo": "a mesma condição foi para o laço de cartões com o motivo já limpo antes; a nova é coberta pelo M12"
+    }
+  ]
+}

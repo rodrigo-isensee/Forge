@@ -96,8 +96,8 @@
       "id": "M21",
       "guarda": "a recusa dos atributos interrompe o movimento",
       "arquivo": "bin/forge-check",
-      "de": "    if erro := erro_dos_atributos(limpo(motivo), atributos):",
-      "para": "    if (erro := erro_dos_atributos(limpo(motivo), atributos)) and False:",
+      "de": "    if erro := erro_dos_atributos(motivo, atributos):",
+      "para": "    if (erro := erro_dos_atributos(motivo, atributos)) and False:",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoGeraQuadro.test_valor_fora_da_forma_ou_acima_do_teto_recusa"
       ]

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "com --brief, o diff é conferido contra a linha arquivos: do brief",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "if brief is not None else []",
-      "para": "if False else []",
+      "de": "if brief is not None and not sem_selo:",
+      "para": "if False and not sem_selo:",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_fora_da_linha_sai_1_com_a_lista_sem_gh"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "os derivados de GERADORES não são falta",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "or n in derivados)]",
-      "para": "or False)]",
+      "de": "or n in derivados or n in do_dono)]",
+      "para": "or False or n in do_dono)]",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_tudo_declarado_ou_aceito_cria_o_rascunho"
       ]

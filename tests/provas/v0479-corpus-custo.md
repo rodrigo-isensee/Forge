@@ -493,3 +493,17 @@ passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (60
   `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720040, 'ambiente': 256}`
 - decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
   de 27/11 às 15:39 pede
+
+## GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o #1136 sobre a develop em 351dd093)
+
+O movimento de vários cartões e o `proximo` só do dono somam +553 passos ao corpus. O custo vem da carga do
+`bin/forge-check` como módulo nos hooks (`_comum.forge_check`): as constantes novas do `proximo` (`PAINEL_DO_DONO`,
+`CLASSE_DO_DONO`, `REGISTRO_DO_JARVIS`) e a função `cartoes_do_painel`. Os subprocessos (6047) não mudam.
+- CI do head 23eb67ba (run 46900638687, parte 3/10, tmp a 3 níveis), com a develop em 351dd093 (teto 6720040):
+  `6721053 interpretador, acima do teto de 6720500`; 6721053 - 460 = 6720593 = 6720040 + 553
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo head:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720593, 'ambiente': 256}`
+- medida nova: 6720040 + 553 = 6720593 (+0,008%); total sobre 5897219: +649561 + 553 = +650114 passos (11,02%)
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
+- vermelho antes do verde: o head 23eb67ba com a medida antiga falha no CI (6721053 passos acima do teto de 6720500)

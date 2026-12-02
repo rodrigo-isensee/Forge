@@ -1,0 +1,24 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GJ-M9",
+      "guarda": "o outro pai conferido segue a regra do parecer, não a junção de item",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(outros) == 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):",
+      "para": "        if len(outros) == 1 and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_item_conferido_segue_a_regra_do_parecer"
+      ]
+    },
+    {
+      "id": "GJ-M10",
+      "guarda": "sem o pedido, a junção de item fica fechada",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "para": "    if not (m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "equivalente": "o único chamador (linhas_de_entrega) passa sempre caminho, um Path verdadeiro; a chamada sem caminho também vem sem branch (None), e m.group(2) == branch já fecha"
+    }
+  ]
+}

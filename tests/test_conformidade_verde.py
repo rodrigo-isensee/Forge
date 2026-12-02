@@ -677,3 +677,23 @@ class TrocaDeBranchAtrasDoBusybox(CloneDoForge):  # A8 da segurança (S21): nem 
         for op in (";", "&&"):
             c = f"git switch -c feature/x {op} git commit -m x"
             self.libera(self.rodar_em(proj, c, "forge:tech-lead"), c)
+
+
+class CorpoDoPrNoBrief(ComProjeto):
+    """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o PQ da catraca que o `brief gerar` escreve passa pela conformidade; o mesmo
+    comando com `$TMPDIR` no lugar do caminho literal ela recusa (a sonda morde)."""
+
+    def test_o_pq_da_catraca_do_brief_passa_e_com_tmpdir_nao(self):
+        import importlib.machinery
+        import importlib.util
+        from unittest import mock
+        carregador = importlib.machinery.SourceFileLoader("forge_check_corpo_do_pr", str(RAIZ / "bin" / "forge-check"))
+        fc = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check_corpo_do_pr", carregador))
+        carregador.exec_module(fc)
+        with mock.patch.object(fc, "e_o_forge", return_value=True):
+            linha = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "melhoria/x")[0]
+        comando, corpo = re.search(r"`([^`]+)`", linha).group(1), fc.corpo_do_pr("melhoria/x")
+        self.assertIn(f"$(cat {corpo})", comando)
+        for c, rc in ((comando, 0), (comando.replace(corpo, "$TMPDIR/corpo-x.md"), 2)):
+            r = self.rodar("Bash", {"command": c}, "forge:tech-lead")
+            self.assertEqual(r.returncode, rc, f"{c}: {r.stderr}")
