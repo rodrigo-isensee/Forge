@@ -42,5 +42,12 @@
         "tests.test_sobreposicao_quadro.Movimento.test_arquivo_sem_quebra_final_nao_cola_a_linha_nova"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "(limpo(motivo), custo) if t) or \"—\"",
+      "motivo": "a mesma condição foi para o laço de cartões com o motivo já limpo antes; a nova é coberta pelo M12"
+    }
   ]
 }
