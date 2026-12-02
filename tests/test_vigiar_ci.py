@@ -283,7 +283,8 @@ class Batimento(ComGhFalso):
 
     def test_pasta_de_estado_arquivo_sai_com_o_veredito(self):
         """S1 do review 9b63cde: `.forge/run` arquivo; o temporário nem pode existir e o unlink dele falha. Sem traceback,
-        o veredito do PR sai como sem batimento e o arquivo fica como estava."""
+        o veredito do PR sai como sem batimento e o arquivo fica como estava.
+        Sonda S1: repo git com `.forge/run` arquivo regular, gh falso com state MERGED, `python3 -I bin/forge-vigiar-ci 123 --intervalo 0`"""
         self.repositorio(pasta_de_estado=False)
         (self.cwd / ".forge").mkdir()
         self.run_dir.write_text("x", encoding="utf-8")
