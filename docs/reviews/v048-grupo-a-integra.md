@@ -3,27 +3,23 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-grupo-a-integra
-commit: 21121a6d1b181b54eee3792a05590f88c0e679db
+commit: 92bbd953c0feaa1e72d894a6895e011d5d5625a7
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
 ---
-# Review: v048 (PR 1135, E14.1356, 1ª rodada)
+# Review: v048 (PR 1135, E14.1366, revalidação da volta 1)
 
-Escopo: só o diff `origin/develop...21121a6d` (base 74aa8118): `bin/forge-check` (+19 linhas de código, dentro do H1), teste `JuncaoDeItemSelado`, spec `tests/mutantes/v048-grupo-a-integra.json`, M12 realinhado em `revisor-wt-e6a-3.json`, fragmento do changelog.
+Escopo (H3): só o delta lido de `forge-check parecer delta docs/reviews/v048-grupo-a-integra.md`, intervalo `21121a6d..92bbd953`, no domínio: `bin/forge-check` (só a docstring de `juncao_de_item_selado`, nenhuma linha de código), `tests/test_selo_e_entrega.py`, `tests/mutantes/v048-grupo-a-integra.json` (GJ-M6 a GJ-M8) e `tests/mutantes/v048-grupo-a-integra-2.json` (GJ-M9, GJ-M10). Os pareceres de QA e segurança no intervalo ficam fora do domínio.
 
-- ci: 21121a6d1b181b54eee3792a05590f88c0e679db verde
-
-## Achados
-- A1 (recomendado) tests/test_selo_e_entrega.py:2285 · `FORA_DO_878 ='...'` perdeu o espaço antes da string; mudança de formato fora do item. Volte o espaço.
-- A2 (recomendado) tests/test_selo_e_entrega.py:2218 · o merge com conflito resolvido à mão passa (sonda S1 deste parecer) e não tem teste que fixe isso; grave a decisão num teste (conflito passa, parecer posto na resolução é recusado) para que nenhum aperto futuro a mude calado.
-- A3 (recomendado) bin/forge-check:2860 · as partes `!= m.group(1)` (auto-merge) e `not ...startswith(PREFIXO_DE_PARECER)` da guarda não têm teste próprio; GJ-M1 troca a linha inteira e morre só pela outra branch. Um caso por parte fecharia.
-
-## Sondas
+- ci: 92bbd953c0feaa1e72d894a6895e011d5d5625a7 verde
 
 ## Parecer
-Aprovado. `juncao_de_item_selado` faz o que o pedido pede: aceita, só com `parecer conferido` no Histórico, o merge cujo assunto é o do `git merge --no-edit` sobre a própria branch, de uma branch que é a `Branch:` de um brief selado (hash conferido por `briefs_selados`) com `Etapa: codigo`, e que não traz arquivo de parecer. As recusas anteriores ficam: o aceite do usuário (M9) é checado antes do novo `continue`; merge de outra branch, assunto editado, brief de outra etapa e chamada sem o pedido seguem "não conferido" (o padrão `caminho=None` mantém os outros chamadores como antes).
+Aprovado. Os três recomendados da 1ª rodada foram fechados:
 
-Verificadores rodados por mim (só o que o diff toca): `JuncaoDeItemSelado` e `EntregaConfereOMerge`, 13 testes OK; `bin/forge-mutante tests/mutantes/v048-grupo-a-integra.json`: GJ-M1 a GJ-M5 morreram; `--ids M12` em `revisor-wt-e6a-3.json`: morreu. Suíte inteira: CI verde no `commit:` (linha acima).
+- A1: `FORA_DO_878 = '...'` voltou ao formato original (tests/test_selo_e_entrega.py:2350).
+- A2: `test_conflito_resolvido_a_mao_passa` grava a decisão (conflito em `bin/app`, resolvido e fechado com `git commit --no-edit`, sem recusa), e `test_parecer_posto_na_resolucao_do_conflito_reprova` prova o outro lado (um `docs/reviews/z.md` posto na resolução sai "não conferido"). O teste confere o assunto padrão antes de afirmar, o que impede passar por acaso.
+- A3: cada cláusula da guarda tem agora mutante e teste de comportamento do ramo de falha: GJ-M6 (`parecer/`), GJ-M7 (`!= m.group(1)`), GJ-M8 (`len(outros) == 1`, octopus), GJ-M9 (`outros[0] not in shas`, o conferido segue a regra dos blobs). GJ-M10 (`caminho`) está declarado equivalente, e com razão: o único chamador (bin/forge-check:3894) usa `caminho.stem` antes, então o caminho é sempre um `Path` verdadeiro, e a chamada sem caminho vem com `branch=None`, que `m.group(2) == branch` já fecha.
+- Docstring: deixou de dizer que o assunto prova a origem. Agora diz que o assunto é texto do autor e que a exceção vale porque o escopo segue inteiro no diff do PR. Isso bate com o código.
 
-Ponto deixado aos revisores (merge com conflito resolvido à mão): **aceitável**. Sonda local (fora do repositório, sobre a classe `JuncaoDeItemSelado`): conflito em `bin/app`, resolvido à mão e fechado com `git commit --no-edit`; o assunto continua `Merge branch 'melhoria/item' into melhoria/x` e `merges_nao_conferidos` devolve `[]`. Motivo: o que a resolução põe fica na árvore do head, e o diff do PR contra a `develop` (que os três portões leem inteiro) mostra todo o conteúdo do head que difere da base; a resolução não esconde nada que entre. O que a regra protege (parecer e aceite só por caminho conferido) segue valendo na resolução: `trazidos` é `merge^1..merge`, que inclui o que a resolução mudou, e a mesma sonda com um `docs/reviews/z.md` acrescentado na resolução sai recusada ("merge não conferido" e "traz docs/reviews/z.md"). O que se perde é só a visão separada do que foi resolvido, o que é custo de leitura e não de controle; fica a recomendação A2 de fixar a decisão em teste.
+Verificadores que rodei (só o que o delta toca): `JuncaoDeItemSelado` (test_selo_e_entrega) e `EntregaConfereOMerge` (test_revisor_wt), 19 testes OK. `bin/forge-mutante tests/mutantes/v048-grupo-a-integra.json`: GJ-M1 a GJ-M8 morreram. `bin/forge-mutante tests/mutantes/v048-grupo-a-integra-2.json`: GJ-M9 morreu e GJ-M10 saiu equivalente. Suíte inteira: o CI está verde no `commit:` (linha acima), e não a rodei de novo.
