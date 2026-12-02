@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "suite_do_parecer: a linha via que não vale mantém a violação PARECER-LE-O-CI",
       "arquivo": "bin/forge-check",
-      "de": "sem_ci = [] if leu_o_ci_via(raiz, campos, texto) else sem_ci",
-      "para": "sem_ci = [] if True else sem_ci",
+      "de": "lido = leu_o_ci(campos, texto) or leu_o_ci_via(raiz, campos, texto)",
+      "para": "lido = leu_o_ci(campos, texto) or True",
       "testes": [
         "tests.test_forge_check_pr.LeOCiVia.test_cmd_pr_recusa_o_via_que_nao_descende"
       ]

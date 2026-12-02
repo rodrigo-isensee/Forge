@@ -48,8 +48,8 @@
       "id": "M13",
       "guarda": "suite_do_parecer: só no Forge",
       "arquivo": "bin/forge-check",
-      "de": "    if not e_o_forge(Path(raiz)):\n        return []\n    sem_ci = ",
-      "para": "    if False:\n        return []\n    sem_ci = ",
+      "de": "    if not e_o_forge(Path(raiz)):\n        return []\n    lido = ",
+      "para": "    if False:\n        return []\n    lido = ",
       "testes": [
         "tests.test_forge_check_pr.SuiteNoCmdPr.test_fora_do_forge_nada_muda"
       ]
@@ -58,8 +58,8 @@
       "id": "M14",
       "guarda": "suite_do_parecer: adiar só avisa, sem ler o gh",
       "arquivo": "bin/forge-check",
-      "de": "    if adiar:\n        print(f\"aviso: {linha}",
-      "para": "    if False:\n        print(f\"aviso: {linha}",
+      "de": "    if adiar:\n        if not lido:",
+      "para": "    if False:\n        if not lido:",
       "testes": [
         "tests.test_forge_check_pr.SuiteNoCmdPr.test_adiar_so_avisa_sem_ler_o_gh",
         "tests.test_forge_check_pr.SuitePeloPrDaCli.test_previo_so_avisa",

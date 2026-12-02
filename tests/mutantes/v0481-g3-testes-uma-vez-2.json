@@ -67,8 +67,8 @@
       "id": "M15",
       "guarda": "suite_do_parecer: o parecer de commit anterior à regra não é cobrado da linha `- ci:` (transição, A3 do #893)",
       "arquivo": "bin/forge-check",
-      "de": "if leu_o_ci(campos, texto) or not cobra_a_linha_do_ci(raiz, campos) else [",
-      "para": "if leu_o_ci(campos, texto) else [",
+      "de": "if lido or not cobra_a_linha_do_ci(raiz, campos) else [",
+      "para": "if lido else [",
       "testes": [
         "tests.test_forge_check_pr.LeOCiNoCmdPr.test_commit_anterior_a_regra_nao_cobra_a_linha"
       ]
