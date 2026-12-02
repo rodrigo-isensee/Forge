@@ -520,6 +520,16 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
         self.assertEqual(self.quadro.read_text(encoding="utf-8"), antes)  # as duas linhas ficam
         self.assertFalse(self.arq.exists())
 
+    def test_linha_movida_tira_o_cartao_repetido_das_duas_secoes(self):  # A2 do review: defesa da função sem IO, que o
+        # movimento só chama depois de recusar o ID repetido (a linha pode repetir entre a conferência e a escrita)
+        texto = self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |")
+        novo, aviso = fc.linha_movida(texto, "K-1", "Pronto", "2026-11-05T10:00:00+00:00", "—", {})
+        self.assertIsNone(aviso)
+        secoes = re.split(r"^## ", novo, flags=re.M)
+        self.assertNotIn("| K-1 |", "".join(s for s in secoes if not s.startswith("Pronto")))
+        self.assertEqual(novo.count("| K-1 | três |"), 1)  # a última linha achada é a que anda
+        self.assertNotIn("| K-1 | um |", novo)
+
     def test_quadro_com_utf8_invalido_nao_e_reescrito(self):  # A4 da segurança
         dados = self.quadro.read_bytes().replace(b"nota da se", b"nota \xff da se")
         self.quadro.write_bytes(dados)

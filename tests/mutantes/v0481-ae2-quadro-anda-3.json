@@ -29,7 +29,7 @@
       "de": "for i, _ in reversed(achadas):",
       "para": "for i, _ in achadas[-1:]:",
       "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_cartao_em_duas_secoes_sai_das_duas"
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_movida_tira_o_cartao_repetido_das_duas_secoes"
       ]
     },
     {
