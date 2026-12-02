@@ -13,7 +13,8 @@ data: 2026-12-02
 1ª rodada, só o delta: `docs/propostas/v048-claude-md-versao-ate-9.patch` no commit 5ba421c sobre a Base-sha 268766e. O alvo (`.claude/CLAUDE.md`) está sob trava; o dono aplica o patch depois da aprovação (decisão do dono 02/12, 1a). Fecha o A1 (recomendado) de `docs/reviews/v048-versao-ate-9.md`.
 
 ## CI
-- ci: 791cceb5370de1e98cdb085b874af3ba019e1410 verde
+- ci: 37ddb1fabb68688da4292ded8e5db833ef5e43e7 verde via 791cceb5370de1e98cdb085b874af3ba019e1410
+- suíte: 37ddb1fabb68688da4292ded8e5db833ef5e43e7 rc=0 módulos=test_changelog
 
 ## Verificações
 - Cópia limpa fora do repositório (`git archive` de 5ba421c em `$TMPDIR`): `git apply --check` limpo; o patch aplica nos três arquivos.
