@@ -91,6 +91,16 @@
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
       ]
+    },
+    {
+      "id": "SR-M10",
+      "guarda": "pasta não gravável: o hook devolve sem evento",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if not gravavel:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_so_leitura_nao_pede_a_vez"
+      ]
     }
   ],
   "isentas": [
