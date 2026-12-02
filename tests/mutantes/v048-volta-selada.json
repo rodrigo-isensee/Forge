@@ -14,20 +14,20 @@
     },
     {
       "id": "M2",
-      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: o brief cujo nome está selado entra na contagem das voltas",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: só o brief cujo nome está selado entra na contagem das voltas",
       "arquivo": "bin/forge-check",
-      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
-      "para": "        if arq.name in nomes or not arq.is_file() or arq.resolve() == proprio:",
+      "de": "        shas.setdefault(Path(rel).name, set()).add(sha)\n",
+      "para": "        shas.setdefault(Path(rel).name, set()).add(sha)\n    shas.update({p.name: {hashlib.sha256(p.read_bytes()).hexdigest()} for p in Path(pasta).glob(\"*.md\") if p.is_file() and p.name not in shas})\n",
       "testes": [
-        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_parte_do_selado_e_ignora_o_rascunho"
       ]
     },
     {
       "id": "M4",
-      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A1): a contagem vale pelo nome selado, sem exigir o sha256; o selado editado segue contando",
+      "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO (segurança A1, E14.1265): o selado com sha256 fora dos selos dele segue contando, sem ser lido",
       "arquivo": "bin/forge-check",
-      "de": "        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:",
-      "para": "        if arq.name not in nomes or not selado(selos, arq, arq.read_bytes()) or arq.resolve() == proprio:",
+      "de": "        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:",
+      "para": "        if conteudo is None:",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_selo_com_outro_sha_nao_vale",
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_editada_segue_contando"
@@ -48,8 +48,8 @@
       "id": "M6",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: a conferência da volta conta os selados do pedido (R-QA e já tem volta)",
       "arquivo": "bin/forge-check",
-      "de": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)",
-      "para": "    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, ())",
+      "de": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)",
+      "para": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, ())",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
       ]
