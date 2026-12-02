@@ -63,6 +63,15 @@ FERRAMENTAS_DE_ARQUIVO = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 CITA_PORTAO = re.compile(r"brief selado\s+\S*docs/briefs/\S+\s+[0-9a-f]{64}|entrega conferida\s+[0-9a-f]{40}")
 ESCRITA_NA_LINHA = re.compile(r">|<<|\b(?:tee|sed|dd|cp|mv|install|python\w*|perl\w*|ruby\w*|node|awk|gawk|nawk|printf)\b")
 LINHA_DE_PORTAO = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega conferida [0-9a-f]{40})")
+# HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, A3 da segurança no #1127): a linha inteira que conta voltas ou decide não sai
+# nem muda à mão: a de portão, o `parecer conferido` e a `DECISÃO DO DONO` (com marcador e data antes, como o forge-check lê).
+LINHA_PROTEGIDA = re.compile(r"(?m)^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: (?:brief selado docs/briefs/\S+ [0-9a-f]{64}|entrega "
+                             r"conferida [0-9a-f]{40}|.*\bparecer conferido [0-9a-f]{40}\b).*$|^\s*(?:[-*+>]\s*)*"
+                             r"(?:\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?:\s*)?DECISÃO DO DONO\b.*$")
+PEDIDO_NO_TEXTO = r"[^\s'\"()=,;]*docs/pedidos/[^/\s'\"()=,;]+\.md"  # texto: compila no uso (custo do corpus)
+LINHA_QUE_NAO_SAI = "linha `brief selado`, `entrega conferida`, `parecer conferido` ou `DECISÃO DO DONO`"
+HISTORICO_SO_CRESCE = ("essas linhas não saem nem mudam; acrescente pelo `forge-check anotar` ou pelo Edit que só "
+                       "acrescenta; engano numa delas vira linha nova que o corrige (R-DECISAO)")
 # TEMPO-FIXTURE-INSTAVEL (E164.1): o par "git/gh ... ação" parte do início da linha (`(?<![^\n])`) e o grupo atômico fixa
 # o 1.º programa dela, o que deixa mais linha para a ação: a decisão é a mesma, e a busca fica linear (sem isso, cada
 # `gh` repetido varria a linha até o fim; 8 KB de `gh repo ` custavam 0,14 s por busca).
@@ -130,11 +139,16 @@ GAWK_LONGAS = ("assign", "bignum", "characters-as-bytes", "copyright", "debug", 
 SED_ESCREVE = re.compile(r"(?=[wW]\s*(\S+))")  # lookahead: acha também o `w` dentro do nome/arquivo de outro `w` (`s/aw/b/w x`, `;w x`)
 ESCRITA_NO_TEXTO = re.compile(  # só escrita de arquivo: `.replace(` de texto e `list.append(` não contam
     r"\.write\w*\(|writeFile|appendFile|unlink|\bos\.(remove|rename|replace)|shutil\.|rmtree|truncate|symlink|"
+    r"\blink(Sync)?\s*\(|\blink\s+([\"'$]|q[qw]?\W)|link_to\(|"  # A3 da segurança no #1124: `link "a", "b"` sem parêntese
     r"rmSync|rmdir|copyFile|renameSync|cpSync|chmod|WriteStream|\w*open\w*\([^)]*[\"'][wa][bt+]?[\"']|>|"
     r"file_put_contents|\bf(write|puts)\b|File\.(delete|rename)|FileUtils|inplace|system\(|mkfifo|mknod", re.I)
 TODOS_OS_ARGUMENTOS = {"rm", "mv", "tee", "truncate", "shred", "unlink", "rmdir", "touch"}
 ARQUIVO_ESPECIAL = {"mkfifo", "mknod"}  # E7.23: o FIFO ou o nó no .git prende o git e os hooks (`especial_no_git`)
-SO_DESTINO = {"cp", "ln", "install", "rsync"}
+SO_DESTINO = {"cp", "ln", "link", "install", "rsync"}  # `link`: o link físico, como o `ln`
+# A1 da segurança no #1124: opção de link do cp, `-l`/`-s` (também juntas a outras letras) ou `--link`/`--symbolic-link`
+# por qualquer prefixo que o getopt_long do cp aceita sem ambiguidade (`--l`, `--lin`, `--sy`, `--sym`)
+# (texto por extenso e sem compilar no import: cada passo a mais em toda chamada do hook conta no teto do corpus)
+LINK_DO_CP = r"-[^-]*[ls]\w*|--l(i(n(k)?)?)?|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?"
 LEITORES = {"cat", "head", "tail", "less", "more", "bat", "nl", "tac", "source", ".", "grep", "egrep", "rg", "xxd",
             "od", "strings", "base64"}
 # F6: leitor sem execução (sem `source`/`.`, pagers e `xxd`, que executam ou gravam por argumento) e as opções que não executam
@@ -1625,6 +1639,56 @@ def acrescenta_linha_de_portao(caminho, entrada, pasta):
     return bool(novas - antigas)
 
 
+def linhas_protegidas(texto):
+    """O multiconjunto das linhas inteiras de `LINHA_PROTEGIDA`; texto que não é str vale vazio (falha fechada)."""
+    return collections.Counter(LINHA_PROTEGIDA.findall(texto)) if isinstance(texto, str) else collections.Counter()
+
+
+def texto_do_pedido(alvo):
+    """O texto de `alvo` (caminho real) se é `docs/pedidos/<nome>.md` regular; senão, ou ilegível, ''. Sem esperar FIFO."""
+    if not re.search(r"(?:^|/)docs/pedidos/[^/]+\.md$", str(alvo)):
+        return ""
+    try:
+        fd = os.open(alvo, os.O_RDONLY | os.O_NONBLOCK)
+    except OSError:
+        return ""
+    try:
+        with os.fdopen(fd, "rb") as f:
+            return f.read().decode("utf-8") if stat.S_ISREG(os.stat(f.fileno()).st_mode) else ""
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def pedidos_no_alvo(alvo, remocao=False):
+    """HISTORICO-SEM-REMOVER-SELO: os pedidos que a escrita em `alvo` alcança: ele mesmo ou, se é a pasta `docs/pedidos`,
+    os dela; na `remocao` (`rm -r`, origem do `mv`, `find -delete`), também os da `docs` que a contém. A cópia inteira
+    (`rm -rf` de uma worktree, rotina de limpeza) fica livre, como no `checar_remocao`."""
+    if not os.path.isdir(alvo):
+        return [alvo]
+    pastas = [alvo] if (alvo.name, alvo.parent.name) == ("pedidos", "docs") else []
+    pastas += [alvo / "pedidos"] if remocao and alvo.name == "docs" else []
+    return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
+
+
+def remove_linha_protegida(caminho, entrada):
+    """HISTORICO-SEM-REMOVER-SELO: True se o Write/Edit/MultiEdit tira ou muda uma linha de `LINHA_PROTEGIDA` do pedido
+    (pelo caminho dado, como o `acrescenta_linha_de_portao`): o Write pelo `content`, o Edit e o MultiEdit aplicados em
+    ordem ao arquivo de hoje."""
+    antes = texto_do_pedido(caminho)  # o `file_path` do Write e do Edit é absoluto; sem realpath (custo do corpus)
+    protegidas = linhas_protegidas(antes)
+    if not protegidas:
+        return False
+    if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
+        depois = antes
+        for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
+            velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
+            if not (isinstance(velho, str) and isinstance(novo, str)):
+                return True  # edição que o hook não lê: falha fechada
+            depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+        return bool(protegidas - linhas_protegidas(depois))
+    return bool(protegidas - linhas_protegidas(entrada.get("content")))
+
+
 def emenda(args):
     """`git commit --amend`, também abreviado (`--am`, `--amen`: o git aceita o prefixo único da opção longa); depois do `--` é caminho."""
     args = args[:args.index("--")] if "--" in args else args
@@ -2000,6 +2064,8 @@ class Guarda:
                                      f"literal se não for): {achado[1]}", *achado[2:])
             if achado:
                 self.barrar(*achado, alvo=alvo)
+            if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
+                self.historico_pelo_bash(alvo)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
@@ -2174,9 +2240,9 @@ class Guarda:
                     if not a.startswith("-") or a.startswith("--target-directory=")]
         alvos = [self.resolver(self.expandir(a, pasta), pasta) for a in caminhos]
         alvos += [d / Path(a).name for d in alvos if d.is_dir() for a in caminhos]
-        # a regra `.git/` recusa com o texto dela ou, em `.git/objects/`, com o OBJETO_DO_GIT: as duas são a mesma regra
-        generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),
-                    OBJETO_DO_GIT)
+        # LN-OBJETOS-GIT-ESCRITA: só a regra `.git/` genérica se libera; a origem em `.git/objects/` (OBJETO_DO_GIT) não,
+        # porque o link físico dá ao objeto um nome em que se grava (A2 da segurança no #1108)
+        generico = (next((f"{e['motivo']}: {e['caminho']}" for e in self.pol["caminhos"] if e["caminho"] == ".git/"), None),)
         papel, self.papel = self.papel, "-"  # nenhum papel: vale o caminho protegido para qualquer um
         try:
             livres = self.origens_do_rev_parse(args, caminhos, pasta, generico)  # os derivados acima nunca entram
@@ -2191,6 +2257,39 @@ class Guarda:
             motivo = achado[1].replace(" (papel: -)", "")
             self.barrar("R-CONFORMIDADE", f"link com caminho protegido ({motivo}): o link dá outro nome ao arquivo",
                         "copie o conteúdo sem link (cp sem -l nem -s) ou peça ao dono do caminho (R-DECISAO)")
+
+    def rsync_link_dest(self, args, pasta, destino):
+        """A2 da segurança no #1124: a pasta do `--link-dest` dá ao destino links físicos dos arquivos iguais dela; relativa,
+        o rsync a lê a partir do destino. Recusa a que cai no `.git` pela pasta atual ou pelo destino, e a que o hook não
+        resolve (variável, substituição, crase): falha fechada."""
+        valores = [a.split("=", 1)[1] for a in args if a.startswith("--link-dest=")]
+        valores += [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--link-dest"]
+        base = self.resolver(self.expandir(destino, pasta), pasta) if destino else pasta
+        for valor in valores:
+            texto = self.expandir(valor, pasta)
+            pastas = (self.resolver(texto, pasta), self.resolver(texto, base))
+            if "$" in texto or "`" in texto or cita_o_dir_do_git(valor) or any(".git" in p.parts for p in pastas):
+                self.barrar("R-CONFORMIDADE", f"link com caminho protegido (rsync --link-dest no .git ou opaco: {valor}): o "
+                            "link dá outro nome ao arquivo", "copie sem --link-dest ou peça ao dono do caminho (R-DECISAO)")
+
+    def pasta_do_cd(self, pasta, alvo):
+        """A1 do QA no #1124: o `cd` pelo `git rev-parse` (direto ou pela variável da linha) vai ao `.git` de verdade, para o
+        caminho relativo depois dele ser conferido; o `cd` opaco cujo valor cita o diretório do git conta como o `.git`."""
+        texto = self.expandir(alvo, pasta)
+        if "$" in texto and self.fim_do_opaco(texto, pasta) and any(map(cita_o_dir_do_git, self.textos_do_valor(alvo)[1])):
+            return Path(os.path.realpath(self.h.raiz)) / ".git"
+        return self.caminho(pasta, texto)
+
+    def pasta_do_lancador(self, palavras, comando, pasta):
+        """A pasta onde roda o comando atrás de `env -C x`, `env --chdir[=]x` ou `sudo -D x` (A1 do QA no #1124: a mesma
+        troca de pasta do `cd`, pelo `pasta_do_cd`); sem ela, `pasta`. Só as palavras antes do comando contam."""
+        valor = None  # sem `Path` nem `startswith` por palavra: o laço roda em cada lançador da linha (custo do corpus)
+        for i, a in enumerate(palavras[:max(len(palavras) - len(comando), 0)]):  # `env -S` divide o texto
+            if a == "--chdir" or a in ("-C", "-D") and {"-C": "env", "-D": "sudo"}[a] in map(nome_do_caminho, palavras[:i]):
+                valor = (palavras + [""])[i + 1]
+            elif a[:8] == "--chdir=":
+                valor = a[8:]
+        return self.pasta_do_cd(pasta, valor) if valor else pasta
 
     def origens_do_rev_parse(self, args, caminhos, pasta, generico):
         """Volta 3 (A1 da E20.29, v046): os índices em `caminhos` das origens de link que vêm de `git rev-parse` (direto ou
@@ -2254,11 +2353,12 @@ class Guarda:
                 for p in partidas:
                     self.aninhado(shlex.join(c.replace("{}", p) for c in expressao[j + 1:fim]), pasta, nivel, atribuicoes)
 
-    def checar_remocao(self, caminho, pasta, ato="apagar"):
+    def checar_remocao(self, caminho, pasta, ato="apagar", sai=True):
         """`rm -rf .forge`, `rm -r .githooks`: apagar a pasta que contém um caminho protegido sem dono (a instalação) é
         o mesmo que apagar o arquivo. A raiz do projeto e as pastas acima dela ficam de fora (`rm` de worktree).
         `$PWD` e `$CLAUDE_PROJECT_DIR` são expandidos; outra variável antes de uma pasta protegida (`$X/.forge`) não
-        dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia)."""
+        dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia).
+        `sai` (falso no destino do `mv`): a pasta `docs` ou `docs/pedidos` sai, e o Histórico com ela."""
         caminho = self.expandir(caminho, pasta)
         if VARIAVEL.search(caminho):
             if PASTAS_PROTEGIDAS & set(Path(caminho).parts):
@@ -2280,6 +2380,8 @@ class Guarda:
                     self.barrar("R-CONFORMIDADE", f"{ato} {alvo.name}/ {'apaga' if ato == 'apagar' else 'alcança'} {c}: "
                                 f"{e['motivo']}",
                                 f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao", alvo=alvo)
+        if sai and alvo.name in ("docs", "pedidos"):  # HISTORICO-SEM-REMOVER-SELO (o arquivo, em `checar_escrita`)
+            self.historico_pelo_bash(alvo, remocao=True)
 
     def checar_texto(self, texto):
         """Escrita em caminho protegido com o caminho em literal dentro de `python -c`, `node -e`, script."""
@@ -2287,6 +2389,8 @@ class Guarda:
             return
         if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in re.split(r"[\s'\"(),;=]+", texto)):  # S8
             self.barrar(*PROVA_DA_SUITE)
+        for citado in re.findall(PEDIDO_NO_TEXTO, texto):  # HISTORICO-SEM-REMOVER-SELO: o pedido em literal no programa
+            self.historico_pelo_bash(self.resolver(citado, Path(self.h.cwd())))
         raiz = Path(os.path.realpath(self.h.raiz))
         for e in self.pol["caminhos"]:
             c = e["caminho"]
@@ -2311,6 +2415,18 @@ class Guarda:
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
                             "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
+            if remove_linha_protegida(caminho, entrada):
+                self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
+                            trava=TRAVA, alvo=caminho)
+
+    def historico_pelo_bash(self, alvo, remocao=False):
+        """HISTORICO-SEM-REMOVER-SELO: o Bash que escreve num pedido com linha de `LINHA_PROTEGIDA` (ou apaga a pasta que
+        o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. Trava: vale
+        também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
+        for pedido in pedidos_no_alvo(alvo, remocao):
+            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):
+                self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name}, que tem {LINHA_QUE_NAO_SAI}",
+                            HISTORICO_SO_CRESCE, trava=TRAVA, alvo=pedido)
 
     # Bash ----------------------------------------------------------------------------------------
     def bash(self, comando, pasta, nivel=0, so_substituicoes=False, corpo_de_heredoc=False):
@@ -2605,12 +2721,17 @@ class Guarda:
             self.ilegivel(" ".join(palavras), pasta)
             return pasta
         ambiente, recusado = dict(self.ambiente), self.lancador_recusado
-        depois = self.leitura_do_segmento(palavras, *leituras_do_lancador[0], pasta, ramos, nivel)
+        # `env -C x ln …` roda em x; a linha segue em `pasta`
+        primeira = leituras_do_lancador[0][0]  # sem lançador nem opção de pasta, o atalho poupa o custo do corpus
+        troca = palavras[:1] != primeira[:1] and ("-C" in palavras or "-D" in palavras or "--chdir" in " ".join(palavras))
+        pasta_do_env = self.pasta_do_lancador(palavras, primeira, pasta) if troca else pasta
+        depois = self.leitura_do_segmento(palavras, *leituras_do_lancador[0], pasta_do_env, ramos, nivel)
+        depois = pasta if pasta_do_env is not pasta else depois
         for comando, lancadas in leituras_do_lancador[1:]:
             ambiente_fiel, recusado_fiel = self.ambiente, self.lancador_recusado
             self.ambiente, self.lancador_recusado = dict(ambiente), recusado
             try:
-                self.leitura_do_segmento(palavras, comando, lancadas, pasta, dict(ramos), nivel)
+                self.leitura_do_segmento(palavras, comando, lancadas, pasta_do_env, dict(ramos), nivel)
             finally:  # o ambiente da leitura a mais se descarta; a recusa do lançador (no fim da linha) só soma
                 # volta 3 (A3 da E20.29): menos a variável do `.git` (`L -w X d=$(git rev-parse --git-dir)`), que segue
                 # na linha como no corpo sozinho: falha fechada, a leitura que a define ganha da que não define
@@ -2669,11 +2790,13 @@ class Guarda:
         if parecer.expande(palavras[0]) and parecer.gh_de_merge_ou_api(args):
             self.barrar("R-MAIN", "programa por expansão com pr merge ou api: o hook não sabe se é o gh",
                         "chame `gh` pelo nome, sem expansão")  # GH-MERGE-ADMIN, C-1 e C-3: falha fechado
-        if prog == "pushd":  # como o `cd`: o destino é o primeiro argumento que não é opção
-            alvo = next((a for a in args if not a.startswith("-")), None)
-            return self.caminho(pasta, alvo) if alvo else pasta
-        if parte and parte[0] == "cd":
-            return self.caminho(pasta, parte[1]) if parte[1] else Path.home()
+        if prog == "pushd" or parte and parte[0] == "cd":  # o destino é o primeiro argumento que não é opção (`cd -P x`)
+            alvo = args[0] if args and args[0][:1] != "-" else next((a for a in args if not a.startswith("-")), None)  # atalho
+            # sem `$`, o `caminho` basta (custo do corpus)
+            if alvo:
+                return self.caminho(pasta, alvo) if "$" not in alvo else self.pasta_do_cd(pasta, alvo)
+            # A1 e A6 da volta 2: `cd`, `cd --`, `cd -P` vão ao HOME; `cd -` e `pushd` sem alvo, o hook não sabe
+            return Path.home() if prog != "pushd" and "-" not in args else pasta
         if parte and parte[0] == "branch" and not por_applet:  # A8: nem busybox nem toybox têm applet git
             raiz = raiz_do_projeto(pasta / parte[1] if parte[1] else pasta)
             if raiz:
@@ -2724,14 +2847,14 @@ class Guarda:
             for a in args:
                 if not a.startswith("-"):
                     self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
-                    if prog in REMOCAO:
-                        self.checar_remocao(a, pasta)
+                    if prog in REMOCAO:  # o destino do `mv` (o último) não sai
+                        self.checar_remocao(a, pasta, sai=prog != "mv" or a is not args[-1])
         elif prog in ARQUIVO_ESPECIAL:  # toda palavra conta como alvo (a opção que cita o .git também recusa)
             for a in args:
                 self.especial_no_git(a, pasta)
                 self.checar_escrita(a, pasta)
         elif prog in SO_DESTINO:
-            if prog == "ln" or any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):  # S8 (C-3)
+            if prog == "ln" or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # S8 (C-3)
                 for a in args:  # o link aponta a prova: a origem também conta, pelo nome literal e pelo resolvido
                     nomes = Path(a).name, self.resolver(self.expandir(a, pasta), pasta).name
                     self.curinga_na_prova(nomes[0], self.pastas_do_curinga(a, pasta))
@@ -2743,8 +2866,10 @@ class Guarda:
             if alvo:
                 self.checar_escrita(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
-            if prog == "ln" or prog == "cp" and any(re.fullmatch(r"-[^-]*[ls]\w*|--(link|symbolic-link)", a) for a in args):
+            if prog in ("ln", "link") or prog == "cp" and any(re.fullmatch(LINK_DO_CP, a) for a in args):
                 self.link_em_protegido(args, pasta)
+            if prog == "rsync":
+                self.rsync_link_dest(args, pasta, alvo)
         elif prog == "dd":
             for a in args:
                 if a.startswith("of="):
