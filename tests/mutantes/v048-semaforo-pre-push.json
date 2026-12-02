@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-semaforo-pre-push",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "O7-SEMAFORO-PESADO PR4: a rodada pesada do envio chama o semáforo",
+      "arquivo": ".githooks/pre-push",
+      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
+      "para": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || true",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "O7-SEMAFORO-PESADO PR4: sem teste a rodar (nada afetado) não pede a vez",
+      "arquivo": ".githooks/pre-push",
+      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
+      "para": "[ \"$curta\" = 1 ] || semaforo_pesado",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_nada_a_rodar_nao_pede_a_vez"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "O7-SEMAFORO-PESADO PR4: o envio curto (só parecer) não pede a vez",
+      "arquivo": ".githooks/pre-push",
+      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
+      "para": "[ \"$nada\" = 1 ] || semaforo_pesado",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_so_parecer_nao_pede_a_vez"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "O7-SEMAFORO-PESADO PR4: o semáforo que é link simbólico não roda",
+      "arquivo": ".githooks/pre-push",
+      "de": "  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0",
+      "para": "  [ -f hooks/pesado.py ] || return 0",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_link_simbolico_nao_roda"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "O7-SEMAFORO-PESADO PR4: o evento leva a pasta de trabalho do envio",
+      "arquivo": ".githooks/pre-push",
+      "de": "    \"$$\" \"${cwd//\\\"/\\\\\\\"}\"",
+      "para": "    \"$$\" \"/\"",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "O7-SEMAFORO-PESADO PR4: pasta da máquina não gravável (sandbox) pula sem pedir a vez",
+      "arquivo": ".githooks/pre-push",
+      "de": "  { (umask 077; mkdir -p -- \"$maq\") && [ -w \"$maq\" ]; } 2>/dev/null || return 0",
+      "para": "  true",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_pasta_da_maquina_nao_gravavel_pula_sem_erro"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "O7-SEMAFORO-PESADO PR4: a espera do semáforo tem teto",
+      "arquivo": ".githooks/pre-push",
+      "de": "&& [ \"$SECONDS\" -lt \"$teto\" ]; do",
+      "para": "; do",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_que_passa_do_teto_e_encerrado_e_o_envio_segue"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "O7-SEMAFORO-PESADO PR4: parar o hook encerra o semáforo",
+      "arquivo": ".githooks/pre-push",
+      "de": "  if [ -n \"$sem_pid\" ]; then kill -TERM \"$sem_pid\" 2>/dev/null; wait \"$sem_pid\" 2>/dev/null; fi",
+      "para": "  true",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_parar_o_hook_encerra_o_semaforo"
+      ]
+    }
+  ]
+}
