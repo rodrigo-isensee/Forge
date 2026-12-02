@@ -260,11 +260,15 @@ if _pasta:
 # +292 passos, a diferença medida entre a develop em e0e251db (5939323) e a branch (5939615), somada ao teto da develop:
 # 6719012 -> 6719304 (+0,004%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
 # "LN-OBJETOS-GIT-ESCRITA".
+# HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, a linha protegida do pedido conferida em cada escrita no hook `conformidade`):
+# +544 passos: a develop em 41d07b80 cabe no teto de 6719304 e a branch, com ela mesclada, mede 6719848 (+0,008%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "HISTORICO-SEM-REMOVER-SELO".
 # ROTULO-LISTA-DA-MAIN (v048 E14.1206 e a volta 1, E14.1274; a catraca, que o hook `parecer` carrega inteira, com a lista da
-# main): 6719304 -> 6719496 (+192, +96 da entrega e +96 da volta, medidos na máquina do autor; +0,003%). Decisão do time,
-# abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "ROTULO-LISTA-DA-MAIN".
+# main): o teto da develop mais o custo do diff, 6719848 -> 6720040 (+192, +96 da entrega e +96 da volta, medidos na
+# máquina do autor; +0,003%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "ROTULO-LISTA-DA-MAIN".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6719496}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6720040}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
