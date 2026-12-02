@@ -3948,7 +3948,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
 
 PROVAS_DA_ENTREGA = (("mutantes", "mutação"), ("pronto", "pronto"))  # META85-ENTREGA-COM-MUTANTES: (opção, nome na linha)
 TETO_DA_PROVA = 8 * 1024 * 1024
-# o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
+# o PQ do autor que a volta do `brief gerar` escreve (o primeiro brief: `provas_do_pq`). E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
 # E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
@@ -10446,6 +10446,19 @@ def valor_de_shell_seguro(tipo, valor):
     return valor
 
 
+def provas_do_pq(pedido, branch, papel):
+    """RASCUNHO-POR-AGENTE (v048 E14.1261): as opções de log do PQ do autor, com caminho literal por pedido, branch e papel. O nome
+    comum a todos os agentes deixava um sobrescrever a prova do outro, e o `${...}` o hook conformidade recusa. A pasta é o TMPDIR de
+    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`."""
+    pasta = os.environ.get("TMPDIR", "")
+    if not (pasta.startswith("/") and valor_de_shell_seguro("raiz", pasta)):
+        pasta = "/tmp"
+    if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):
+        papel = "autor"
+    nome = f"{pedido}-{branch.replace('/', '-')}-{papel}.log"
+    return f" --mutantes {os.path.join(pasta, 'forge-mutantes-' + nome)} --pronto {os.path.join(pasta, 'forge-pronto-' + nome)}"
+
+
 def interpolacao_segura(**valores):
     """G-5: True com todo valor do PQ do executor na forma fechada; senão `aviso:` e False (o brief segue sem o PQ)."""
     ruim = next((tipo for tipo, valor in valores.items() if valor_de_shell_seguro(tipo, valor) is None), None)
@@ -10835,7 +10848,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
             saida.append(f"- PQ-N (cmd, do autor): `forge-check entrega {caminho_impresso(pedido_id)}{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
-                         f"--branch {branch} --base {base} --base-sha {sha_base}{PROVAS_DO_PQ} --etapa codigo` · espera: rc=0")
+                         f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
                 saida.append(PQ_DO_CI)
     if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
