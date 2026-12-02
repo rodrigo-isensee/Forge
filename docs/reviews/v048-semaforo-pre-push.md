@@ -3,8 +3,8 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: 973c61e48f1bf4c61693382e790b4625d6bdb466
-parecer: reprovado
+commit: fd3ebc14caaf258c6856ec35e11e0d4c7683bb9d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
 ---
@@ -27,3 +27,22 @@ Escopo: só o delta de `docs/propostas/v048-semaforo-pre-push.patch` (alvo `.git
 Reprovado por A1. O código (10 linhas) é pequeno, correto fora do sandbox e bem posicionado: depois da fila flock, antes de `inicio_s` (a espera não entra na duração), com `9>&-` para não herdar a trava e o curto e o nada fora. Mas o caso principal do Forge é o envio do agente, que roda no sandbox: lá o semáforo é inerte e só suja o erros.log, e o changelog promete que "a rodada pesada do envio pede a vez". Correção mínima: o comentário e o fragmento dizem o alcance real (envio fora do sandbox) e `semaforo_pesado` pula quando a pasta da máquina não é gravável, com um teste desse ramo; ou o autor propõe como a vez chega ao sandbox.
 
 Tamanho: 10 linhas de código (H1, bem abaixo de 150); o teste com 128 linhas e 6 casos para 5 guardas está proporcional. Ele reusa o ambiente de `test_pre_push_parecer_curto`, roda o hook de verdade num repositório descartável e cobre o ramo de falha de cada guarda. O JSON dos mutantes (46 linhas) é o formato. Não peço corte.
+
+## Revalidação da volta 1 (E14.1347, head fd3ebc14)
+Delta lido: `forge-check parecer delta docs/reviews/v048-semaforo-pre-push.md` (973c61e4..fd3ebc14; no domínio, só `docs/propostas/v048-semaforo-pre-push.patch`). Patch aplicado de novo numa cópia limpa da `develop` (268766ea) fora do repositório, por `git archive`; o arquivo travado não foi escrito em cópia do repositório.
+
+- ci: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
+- shellcheck `.githooks/pre-push` com o patch: sem saída.
+- testes do patch: `python3 -m unittest tests.test_pre_push_semaforo -v` na cópia: 9 testes, OK (15,5 s).
+- mutantes: `bin/forge-mutante tests/mutantes/v048-semaforo-pre-push.json` na cópia: M1 a M8 morreram (M7 e M8 por erro do teste declarado sob o mutante).
+- A1 resolvido: `semaforo_pesado` sai com `return 0` quando a pasta da máquina não é gravável, com teste (pai que é arquivo) e mutante M6; o comentário e o fragmento dizem o alcance (fora do sandbox). A S1 refeita no sandbox do Bash, com o `pesado.py` real: rc=0, sem `sem_pid` e nenhum erros.log criado em ~/.forge/maquina.
+- A2 resolvido: o comentário explica o `-s -E` no lugar do `-I`.
+- Teto de 300 s e `parar` que encerra o semáforo: corretos, com teste de comportamento cada (M7, M8). A vez segue com o hook: o `&` direto, sem subcasca, deixa o `getppid()` do pesado.py no pid do hook.
+
+### Achados da volta 1
+- A3 (recomendado) docs/propostas/v048-semaforo-pre-push.patch:37 · FORGE_SEMAFORO_ESPERA_S não numérico: `5s` dá erro de aritmética do bash, a linha aborta, o semáforo fica solto ao lado da suíte e sem `wait`; `abc` vira teto 0 com aviso falso de teto. Valide (`[[ $teto =~ ^[0-9]+$ ]] || teto=300`).
+
+### Sondas da volta 1
+- S2 · hook com o patch, FORGE_SEMAFORO_ESPERA_S=5s, envio dirigido · espera: teto padrão ou aviso claro · obtido: `pre-push: line 655: 5s: value too great for base`, rc 0, semáforo não esperado
+
+Aprovado: os bloqueantes fecharam; o A3 vira cartão depois do merge (a variável só é posta à mão e o envio segue aberto). O código passou a cerca de 30 linhas, dentro do H1.
