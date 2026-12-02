@@ -373,6 +373,56 @@ funções, chamados de C): a decisão não muda, e os passos por item somem. Os 
 - medida nova: 5943555 (-156231 no teto, -2,56%); total sobre 5897219: +29307 - 156231 = -126924 passos (-2,152%)
 - vermelho antes do verde: na develop, o mesmo teste com a medida nova falha (6099771 acima do teto de 5943555)
 
+## ENTREGA-VOLTA-PARECER-SUPERADO (v048 E14.1029, PR 1099 volta 3, a branch melhoria/v048-entrega-pareceres-certos sobre a develop em e71f97ba)
+
+DECISÃO DO DONO de 01/12 às 17:26 (docs/pedidos/v048.md): o aumento de custo na checagem das revisões (hook `parecer`)
+está autorizado acima de 0,5%, com as duas reduções aplicadas, a medida nova com o tempo em segundos de cada execução e
+aviso ao dono antes de seguir se alguma passar de 1 s. O `forge-check pr`, chamado pelo hook em cada pedido da branch,
+passa a procurar o parecer reprovado escondido (apagado, fora do nome lido ou sob um parecer que não o supera) nas 4
+pastas de parecer desde o merge-base. As duas reduções: (1) o `pr` faz um `rev-list` e um `git grep` só sobre as 4
+pastas juntas e para ali, sem ler os briefs, se nenhuma versão cita `reprovado` e a branch; (2) por tipo, o
+`reprovados_escondidos` para logo depois do `git grep` que não acha nada, sem o `rev-parse` das versões nem a leitura
+da pasta no head.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, teto posto em 0 só para ler a
+  contagem, log sem edição:
+  - a develop em e71f97ba (cópia por `git archive`):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939131, 'ambiente': 256}`, em 556 casos
+  - o head da branch sem as reduções (7d1f2383):
+    `{'execucoes': 557, 'subprocessos': 6431, 'sono': 0, 'interpretador': 6946916, 'ambiente': 256}`, em 556 casos
+  - o head da branch com as reduções (duas rodadas, iguais):
+    `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6718820, 'ambiente': 256}`, em 556 casos
+- as reduções tiram 384 subprocessos e 228096 passos; o que sobra vem dos casos do corpus que têm parecer reprovado
+  da branch na história (o grep acha, e a leitura por tipo segue)
+- no CI, com um nível a mais do tmp, esperado 6719280 (+460); o CI do head ebcb1767 (run 46743466868, suíte Python 3.12,
+  parte 3/10) contou 6719472, 652 acima da medida local (6718820), não 460: 192 passos além do nível do tmp. Hipótese
+  da diferença (não confirmada): o CI percorre uma história do git diferente da cópia local no `git grep` do `pr`
+  sobre as 4 pastas de parecer. A medida de referência é a do CI: `MEDIDA_DO_CORPUS["interpretador"]` = 6719012 (o
+  CI menos os 460 de um nível do tmp)
+- DECISÃO DO TIME de 01/12 às 18:07 (docs/pedidos/v048.md): calibrar pelo CI, +192 passos (0,003%) sobre o aceito
+  pelo dono, dentro da alçada do time (até +0,5%)
+- medida nova: subprocessos 4631 -> 6047 (+1416); interpretador 5943555 -> 6719012 (+775457 no teto, 13,05%); total
+  sobre 5897219: -126924 + 775457 = +648533 passos (11,00%)
+- tempo em segundos, cronometrado por um invólucro temporário (fora do commit) no `hooks/parecer.py`, no mesmo teste do
+  corpus (com o contador ligado e 4 processos em paralelo; carga da máquina de 11 em 12 núcleos), 96 execuções da
+  checagem (`verificar`, que chama o `forge-check pr`) em 272 execuções do hook:
+
+  | rodada | checagem: média | checagem: máximo | hook inteiro: média | hook inteiro: máximo | só o escondido: média | só o escondido: máximo |
+  |---|---|---|---|---|---|---|
+  | develop em e71f97ba | 0,207 | 0,455 | 0,096 | 0,496 | não existe | não existe |
+  | branch, rodada 1 | 0,359 | 0,953 | 0,155 | 1,0003 | 0,099 | 0,296 |
+  | branch, rodada 2 | 0,242 | 0,327 | 0,107 | 0,354 | 0,065 | 0,092 |
+  | branch, rodada 3 | 0,258 | 0,381 | 0,114 | 0,463 | 0,071 | 0,144 |
+
+- DECISÃO DO DONO de 01/12 às 17:56 (docs/pedidos/v048.md): avisado do pico, o dono aceitou a medida nova e mandou
+  seguir: "PR 1099: seguir com a medida nova (+31% subprocessos, +13% passos; pico de 1,0003 s numa rodada sob carga
+  11/12)", com a fala dele "Ok, siga." O pico de 1,0003 s foi o hook inteiro numa rodada só (a rodada 1, com a máquina
+  a 11 em 12 núcleos); nas rodadas 2 e 3 o máximo ficou em 0,354 s e 0,463 s. A medida (`MEDIDA_DO_CORPUS` em 6047 e
+  6718820, +1416 subprocessos e +775265 passos) não muda.
+
+- vermelho antes do verde: o head 7d1f2383 com a medida antiga falha (6431 subprocessos acima do teto de 4631;
+  6946916 passos acima de 5943555)
+
 ## LN-OBJETOS-GIT-ESCRITA (v048 E14.1199, volta 1, o #1124 sobre a develop em e0e251db)
 
 A volta 1 fecha os caminhos de link para `.git/objects/` que a 1.ª rodada deixou livres. O `cd`/`pushd` com `$` passa
@@ -390,7 +440,7 @@ Sobram +292, nos comandos que trocam de pasta com `$` e no `rsync`.
   - a develop em e0e251db:
     `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939323, 'ambiente': 256}`
   - o head da branch: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939615, 'ambiente': 256}`
-- medida nova: 5943555 + 292 = 5943847 (+0,005% sobre 5897219); total sobre 5897219: -126924 + 292 = -126632 passos
-  (-2,147%)
+- medida nova, depois do merge da develop (que trouxe o ENTREGA-VOLTA-PARECER-SUPERADO, teto 6719012): 6719012 + 292 =
+  6719304 (+0,004%); total sobre 5897219: +648533 + 292 = +648825 passos (11,00%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (4607) não mudam

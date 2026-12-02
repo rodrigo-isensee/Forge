@@ -67,8 +67,8 @@
       "id": "M7",
       "guarda": "pedido sem arquivo legível não ancora",
       "arquivo": "bin/forge-check",
-      "de": "except (PedidoFora, OSError, UnicodeDecodeError):\n            continue",
-      "para": "except (PedidoFora, OSError, UnicodeDecodeError):\n            return True",
+      "de": "texto = caminho.read_text(encoding=\"utf-8\")\n        except (PedidoFora, OSError, UnicodeDecodeError):\n            continue",
+      "para": "texto = caminho.read_text(encoding=\"utf-8\")\n        except (PedidoFora, OSError, UnicodeDecodeError):\n            return True",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ParecerMandadoPeloPortao.test_brief_do_outro_pedido_sem_selo_nao_ancora"
       ]

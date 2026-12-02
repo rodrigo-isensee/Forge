@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M35",
+      "guarda": "supera: sem registro (o CI), o texto que já estava na história até o reprovado não supera (C7)",
+      "arquivo": "bin/forge-check",
+      "de": "    return not (cod_log or antes)",
+      "para": "    return not cod_log",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c7_replay_do_aprovado_antigo_no_mesmo_commit"
+      ]
+    },
+    {
+      "id": "EPC-M36",
+      "guarda": "supera: sem registro, o git log que falha não supera",
+      "arquivo": "bin/forge-check",
+      "de": "    return not (cod_log or antes)",
+      "para": "    return not antes",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M37",
+      "guarda": "escondidos: o rev-list que falha conta como escondido",
+      "arquivo": "bin/forge-check",
+      "de": "    return (2, \"\") if cod else git(raiz, \"grep\"",
+      "para": "    return (2, \"\") if False else git(raiz, \"grep\"",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M38",
+      "guarda": "escondidos: o git grep que falha conta como escondido",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod_grep > 1 or cod_blob:",
+      "para": "    if cod_blob:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M39",
+      "guarda": "escondidos: o rev-parse das versões que falha conta como escondido",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod_grep > 1 or cod_blob:",
+      "para": "    if cod_grep > 1:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_rev_parse_das_versoes_que_falha_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M40",
+      "guarda": "escondidos: o git show que falha conta como escondido",
+      "arquivo": "bin/forge-check",
+      "de": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "para": "        if (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M41",
+      "guarda": "escondidos: só a versão reprovada conta",
+      "arquivo": "bin/forge-check",
+      "de": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "para": "        if not cod and (fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_aprovado_apagado_que_cita_reprovado_nao_conta"
+      ]
+    },
+    {
+      "id": "EPC-M42",
+      "guarda": "escondidos: só a versão da mesma branch conta (o git grep acha a branch como prefixo)",
+      "arquivo": "bin/forge-check",
+      "de": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in aceitos):",
+      "para": "        if not cod and (fm.get(\"parecer\") != \"reprovado\" or fm.get(\"pedido\") not in aceitos):",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_reprovado_de_branch_com_o_nome_desta_como_prefixo_nao_conta"
+      ]
+    }
+  ]
+}

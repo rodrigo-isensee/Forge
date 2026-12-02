@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "MP1311: o parecer de portão é anexo em toda etapa de código, não só na codigo",
       "arquivo": "bin/forge-check",
-      "de": "        elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_de_portao_da_branch(",
-      "para": "        elif etapa == \"codigo\" and tipo and not com_controle(nome) and parecer_de_portao_da_branch(",
+      "de": "        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
+      "para": "        de_portao = etapa == \"codigo\" and tipo and not com_controle(nome)",
       "testes": [
         "tests.test_selo_e_entrega.JanelaDaEntrega.test_parecer_de_outro_portao_na_etapa_qa_e_anexo_do_portao"
       ]
