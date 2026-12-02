@@ -28,7 +28,7 @@ Diff lido: `ae642996f..41d4c80c1` (3 commits): `.github/workflows/espera.yml`, `
   E16 deixou de ser "o laço dorme" e virou "nenhum laço". Os testes de comportamento que saíram (polling, rótulo e `DESDE`) testavam um código que não existe mais.
 
 ## Ferramentas citadas
-- ci: 41d4c80c10783682ba05373ab1c40914168fdab6 verde. É o `gh pr checks 1117` com tudo em pass no head: runs CI 46785082536 e Catraca 46785082739 `completed success`, suíte 1/10 a 10/10, passos, pareceres, verificações longas, python 3.14, instalação, teto de pulados, árvore, catraca (conferência). Os `bateria (espera parecer)` e `catraca (espera rótulo)` são a espera do parecer e do rótulo.
+- ci: 41d4c80c10783682ba05373ab1c40914168fdab6 verde via fb38ea8c45e2b1fbe8ed3cef2280c2e9c68f5263
 - testes do diff: `python3 -m unittest tests.test_espera_amarela tests.test_textos_ci_custo` deu 17 testes OK e depois OK.
 - mutantes: `bin/forge-mutante --processos 1`, uma spec por chamada, em 41d4c80c1078. `v048-espera-amarela.json` matou E1 a E9, `-2.json` matou E9 a E16, `-3.json` matou E17 a E20 e `v048-espera-nao-segura-maquina.json` matou M1 a M5. Nenhum sobreviveu.
 - cobertura: `bin/forge-mutante --cobertura --base ae642996fbd3a0279575f46f3daa37c620f11728` saiu com rc 0. Ela lista as três specs como editadas e `não coberto: .github/workflows/espera.yml` como informação.
