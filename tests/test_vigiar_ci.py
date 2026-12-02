@@ -281,6 +281,17 @@ class Batimento(ComGhFalso):
         self.assertEqual((r.returncode, r.stdout), (1, "fim=vermelho: testes\n"), r.stderr)
         self.assertEqual(sorted(p.name for p in self.run_dir.iterdir()), ["vigia-ci.json"])
 
+    def test_pasta_de_estado_arquivo_sai_com_o_veredito(self):
+        """S1 do review 9b63cde: `.forge/run` arquivo; o temporário nem pode existir e o unlink dele falha. Sem traceback,
+        o veredito do PR sai como sem batimento e o arquivo fica como estava."""
+        self.repositorio(pasta_de_estado=False)
+        (self.cwd / ".forge").mkdir()
+        self.run_dir.write_text("x", encoding="utf-8")
+        self.respostas(pr(estado="MERGED"))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "fim=MERGED\n", ""))
+        self.assertEqual(self.run_dir.read_text(encoding="utf-8"), "x")
+
 
 if __name__ == "__main__":
     unittest.main()

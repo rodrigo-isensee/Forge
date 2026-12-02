@@ -17,7 +17,6 @@ Reversão: apagar este arquivo.
 """
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -48,6 +47,15 @@ def ler_pr(alvo):
     return pr if isinstance(pr, dict) else None
 
 
+def forge_estado():
+    """O `bin/forge_estado.py` desta cópia do Forge (dono do caminho e da gravação do estado sem rede do hook `vigia`)."""
+    pasta = str(Path(__file__).resolve().parent)
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    import forge_estado as modulo
+    return modulo
+
+
 def caminho_do_batimento():
     """O `vigia-ci.json` ao lado do `agentes.json` da cópia em uso (a mesma pasta do `prs-abertos.json`), ou None fora de
     repositório, sem git ou se o hook `vigia` não carrega; sem a pasta de estado, a gravação falha calada."""
@@ -55,22 +63,15 @@ def caminho_do_batimento():
         topo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30)
         if topo.returncode != 0:
             return None
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import forge_estado
-        lista = forge_estado.vigia().lista_de_prs(Path(topo.stdout.strip()))
+        lista = forge_estado().vigia().lista_de_prs(Path(topo.stdout.strip()))
     except (OSError, subprocess.TimeoutExpired, ImportError):
         return None
     return None if lista is None else lista.with_name(BATIMENTO)
 
 
 def gravar_batimento(caminho, alvo):
-    """Grava o batimento de forma atômica (o `gravar_json` do hook) e em modo 0600; erro de escrita fica calado."""
-    try:
-        import vigia  # carregado pelo forge_estado.vigia() no caminho_do_batimento
-        vigia.gravar_json(caminho, {"versao": 1, "gravado_em": int(time.time()), "alvo": alvo})
-        os.chmod(caminho, 0o600)
-    except OSError:
-        caminho.with_name(f"{caminho.name}.{os.getpid()}.tmp").unlink(missing_ok=True)
+    """Grava o batimento pelo gravador comum do estado sem rede (atômico, 0600; erro de escrita fica calado)."""
+    forge_estado().gravar_privado(caminho, {"versao": 1, "gravado_em": int(time.time()), "alvo": alvo})
 
 
 def escapar(texto):
