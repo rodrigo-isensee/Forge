@@ -493,3 +493,17 @@ passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (60
   `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720040, 'ambiente': 256}`
 - decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
   de 27/11 às 15:39 pede
+
+## HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458, o PR 1142 sobre a develop em e1d3c728)
+
+A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_variavel` e as constantes novas no hook
+`conformidade`) soma +2391 passos ao corpus. Os subprocessos (6047) não mudam.
+- CI do head c1b16d36 (run 46951450879, parte 3/10, tmp a 3 níveis), com a medida antiga (teto 6720040 + 460):
+  `{'execucoes': 557, 'subprocessos': 6047, 'interpretador': 6722891}`; 6722891 - 460 = 6722431 = 6720040 + 2391
+- máquina do autor (Python 3.12.3, tmp a 2 níveis), o head da volta 2: `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6722431, 'ambiente': 256}`; o mesmo head com o `hooks/conformidade.py` da develop em
+  e1d3c728 cabe no teto de 6720040
+- medida nova: 6720040 + 2391 = 6722431 (+0,036%); total sobre 5897219: +649561 + 2391 = +651952 passos (11,06%)
+- decisão do time (autor; o tech-lead confere no review da volta), na alçada do time (até +0,5%), registrando o aumento
+  como a autorização do dono de 27/11 às 15:39 pede
+- vermelho antes do verde: o head c1b16d36 com a medida antiga falha no CI (6722891 passos acima do teto de 6720500)

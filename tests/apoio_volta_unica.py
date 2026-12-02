@@ -267,8 +267,12 @@ if _pasta:
 # main): o teto da develop mais o custo do diff, 6719848 -> 6720040 (+192, +96 da entrega e +96 da volta, medidos na
 # máquina do autor; +0,003%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
 # "ROTULO-LISTA-DA-MAIN".
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458; a leitura com a variável da própria linha no hook
+# `conformidade`): +2391 passos, 6720040 -> 6722431 (+0,036%), medidos no CI (run 46951450879, parte 3/10, tmp a 3
+# níveis: 6722891 - 460) e na máquina do autor. Decisão do time, abaixo de 0,5% no total; prova em
+# tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6720040}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6722431}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
