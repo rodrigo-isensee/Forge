@@ -76,6 +76,8 @@ LIVRES = {  # o que segue livre: acrescentar, ler, gravar fora, mover para a pas
     "edit-replace-all-fora-da-linha": edit("pedido curto", "pedido breve", replace_all=True),
     "sed-i-pedido-sem-linha": bash("sed -i 1d docs/pedidos/p2.md"),
     "sed-i-fora-de-docs-pedidos": bash("sed -i 1d docs/briefs/copia.md"),  # o mesmo texto, fora do pedido
+    "edit-fora-de-docs-pedidos": ("Edit", {"file_path": "{raiz}/docs/briefs/copia.md", "old_string": SELO + "\n",
+                                           "new_string": ""}),
     "edit-sem-new-string-pedido-sem-linha": ("Edit", {"file_path": "{raiz}/docs/pedidos/p2.md", "old_string": "aberto"}),
     "edit-pedido-sem-linha":("Edit", {"file_path": "{raiz}/docs/pedidos/p2.md", "old_string": "aberto",
                                        "new_string": "fechado"}),
