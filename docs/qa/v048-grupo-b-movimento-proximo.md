@@ -14,7 +14,9 @@ data: 2026-12-02
 ---
 # QA: grupo B (M2-MOVER-VARIOS, MOVIMENTO-ID-REPETIDO, O4-PROXIMO-SO-DO-DONO), E14.1403
 
-- ci: af72ae81dae6c9fe02db5098ba3d3d69efc13f41 verde (`gh pr checks`: suíte 1 a 10, passos, python 3.14, pareceres, verificações longas, instalação, teto de pulados, árvore provada; só a `catraca` espera o rótulo do dono, como o brief previa). O head atual do PR (7490b6e3) só soma o parecer de segurança; o CI dele ainda rodava.
+- ci: af72ae81dae6c9fe02db5098ba3d3d69efc13f41 verde
+
+O `gh pr checks` do sha revisado: suíte 1 a 10, passos, python 3.14, verificações longas, instalação, teto de pulados e árvore provada verdes; só a `catraca` espera o rótulo do dono, como o brief previa.
 
 ## Achados
 - A1 (recomendado) bin/forge-check:9359 · `CLASSE_DO_DONO` é procurada em todas as células do cartão, não só na Obs; um título com `dono: main` já mandaria o cartão ao dono. Restringir à coluna Obs.
