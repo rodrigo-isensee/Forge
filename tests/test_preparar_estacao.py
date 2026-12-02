@@ -307,6 +307,15 @@ class CaminhosDoIsolamento(unittest.TestCase):
         self.assertEqual(self.modo(self.home / ".git-credentials"), 0o600)
         self.assertEqual(self.modo(self.home / ".ssh"), 0o700)
 
+    def test_destino_existente_fora_do_home_nao_e_apertado(self):
+        (self.home / ".config").mkdir()
+        alvo = self.fora / "existente"
+        alvo.mkdir()
+        alvo.chmod(0o755)
+        (self.home / ".config" / "gh").symlink_to(alvo)
+        self.rodar("--container")
+        self.assertEqual(self.modo(alvo), 0o755, "o destino fora do home foi chmodado")
+
     def test_simular_nao_cria_nada(self):
         r = self.rodar("--container", "--simular")
         self.assertFalse(any(p.exists() or p.is_symlink() for p in self.caminhos()), r.stdout + r.stderr)
