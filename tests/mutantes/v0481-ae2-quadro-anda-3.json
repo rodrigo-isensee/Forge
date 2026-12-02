@@ -36,8 +36,8 @@
       "id": "AE22",
       "guarda": "AE2 (v0481 E10.5): quadro com UTF-8 inválido não é reescrito",
       "arquivo": "bin/forge-check",
-      "de": "_ler_regular(raiz / \"KANBAN.md\", estrito=True)",
-      "para": "_ler_regular(raiz / \"KANBAN.md\", estrito=False)",
+      "de": "atual, erro = _ler_regular(raiz / \"KANBAN.md\", estrito=True)",
+      "para": "atual, erro = _ler_regular(raiz / \"KANBAN.md\", estrito=False)",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_quadro_com_utf8_invalido_nao_e_reescrito"
       ]

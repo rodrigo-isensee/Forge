@@ -47,8 +47,8 @@
       "id": "M4",
       "guarda": "a recusa sai antes de gravar",
       "arquivo": "bin/forge-check",
-      "de": "    if recusa := sem_entrada_em_bloqueado(arq, campos[0], campos[1]):",
-      "para": "    if (recusa := sem_entrada_em_bloqueado(arq, campos[0], campos[1])) and False:",
+      "de": "        if recusa := sem_entrada_em_bloqueado(arq, nome, de):",
+      "para": "        if (recusa := sem_entrada_em_bloqueado(arq, nome, de)) and False:",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoDeBloqueado.test_sem_historico_recusa_e_nao_cria_o_arquivo"
       ]
