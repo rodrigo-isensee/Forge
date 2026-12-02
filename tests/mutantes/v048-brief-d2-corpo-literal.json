@@ -1,9 +1,9 @@
 {
-  "pedido": "v048-brief-d2-corpo-literal",
+  "pedido": "v048",
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "BD2-M1",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: branch fora da forma de shell não vai ao caminho do corpo (G-5)",
       "arquivo": "bin/forge-check",
       "de": "    if not branch or valor_de_shell_seguro(\"branch\", branch) is None:\n        return None\n    caminho = os.path.join(",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "BD2-M2",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: caminho do corpo fora da forma de shell fica com o marcador (G-5)",
       "arquivo": "bin/forge-check",
       "de": "    return valor_de_shell_seguro(\"raiz\", caminho)\n\n\ndef pqs_de_pre_envio(",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "BD2-M3",
       "guarda": "BRIEF-SEM-PR-PROVA-PENDENTE: só a branch sem PR marca as provas do PR como pendentes (com PR ou sem gh, não)",
       "arquivo": "bin/forge-check",
       "de": "                if pr_da_branch(raiz, branch)[0] == {}:",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "BD2-M4",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: com o caminho do corpo, o PQ da catraca o cita literal",
       "arquivo": "bin/forge-check",
       "de": "    corpo = corpo_do_pr(branch)\n",
@@ -44,7 +44,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "BD2-M5",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, o comando da catraca fica com o marcador",
       "arquivo": "bin/forge-check",
       "de": "$(cat {corpo or '<corpo do PR>'})",
@@ -54,7 +54,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "BD2-M6",
       "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, a prova pede o PREENCHER",
       "arquivo": "bin/forge-check",
       "de": "--body-file {corpo}`' if corpo else f'",
