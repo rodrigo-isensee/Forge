@@ -12,7 +12,7 @@
      "de": "            elif no_merge:", "para": "            elif True:",
      "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
     {"id": "M31", "guarda": "a busca dos rotulados devolve só PRs, não issues", "arquivo": "tests/catraca.py",
-     "de": "for i in api_com_teto(caminho, self.token) if \"pull_request\" in i])", "para": "for i in api_com_teto(caminho, self.token)])",
+     "de": "for i in api_com_teto(caminho, self.token) if \"pull_request\" in i])", "para": "for i in api_com_teto(caminho, self.token) if \"pull_request\" not in i])",
      "testes": ["tests.test_catraca.ListaDaMain.test_fonte_github_rotulados_e_issue"]},
     {"id": "M32", "guarda": "issue é a resposta sem `pull_request`", "arquivo": "tests/catraca.py",
      "de": "\"pull_request\" not in api_objeto(", "para": "\"pull_request\" in api_objeto(",
