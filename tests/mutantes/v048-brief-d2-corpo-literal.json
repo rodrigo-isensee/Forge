@@ -1,0 +1,67 @@
+{
+  "pedido": "v048-brief-d2-corpo-literal",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: branch fora da forma de shell não vai ao caminho do corpo (G-5)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not branch or valor_de_shell_seguro(\"branch\", branch) is None:\n        return None\n    caminho = os.path.join(",
+      "para": "    if not branch:\n        return None\n    caminho = os.path.join(",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: caminho do corpo fora da forma de shell fica com o marcador (G-5)",
+      "arquivo": "bin/forge-check",
+      "de": "    return valor_de_shell_seguro(\"raiz\", caminho)\n\n\ndef pqs_de_pre_envio(",
+      "para": "    return caminho\n\n\ndef pqs_de_pre_envio(",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "BRIEF-SEM-PR-PROVA-PENDENTE: só a branch sem PR marca as provas do PR como pendentes (com PR ou sem gh, não)",
+      "arquivo": "bin/forge-check",
+      "de": "                if pr_da_branch(raiz, branch)[0] == {}:",
+      "para": "                if pr_da_branch(raiz, branch)[0] != 0:",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_com_pr_ou_sem_gh_nada_fica_pendente"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: com o caminho do corpo, o PQ da catraca o cita literal",
+      "arquivo": "bin/forge-check",
+      "de": "    corpo = corpo_do_pr(branch)\n",
+      "para": "    corpo = None\n",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_corpo_do_pr_em_caminho_literal",
+        "tests.test_conformidade_verde.CorpoDoPrNoBrief.test_o_pq_da_catraca_do_brief_passa_e_com_tmpdir_nao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, o comando da catraca fica com o marcador",
+      "arquivo": "bin/forge-check",
+      "de": "$(cat {corpo or '<corpo do PR>'})",
+      "para": "$(cat {corpo})",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, a prova pede o PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "--body-file {corpo}`' if corpo else f'",
+      "para": "--body-file {corpo}`' if True else f'",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    }
+  ]
+}
