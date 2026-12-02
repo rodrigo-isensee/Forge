@@ -1,0 +1,77 @@
+{
+  "pedido": "v048-abrir-pr-rotulo-depois",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só libera quando toda violação é mudança em arquivo protegido; outra junto barra",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    return arquivos if all(arquivos) else []",
+      "para": "    return arquivos if any(arquivos) else []",
+      "testes": [
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_outra_violacao_junto_do_protegido_barra_sem_gh",
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a linha de aviso `catraca:` não conta como violação",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for x in linhas if not x.startswith(\"catraca:\")]",
+      "para": "for x in linhas if True]",
+      "testes": [
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "só o rótulo ausente não é falta: o PR abre em rascunho com o aviso",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if arquivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_so_o_rotulo_ausente_abre_em_rascunho_com_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o arquivo aplicado pelo dono não é falta `brief:`",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": " or n in derivados or n in do_dono)]",
+      "para": " or n in derivados)]",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_arquivo_aplicado_pelo_dono_nao_acusa_e_mudado_depois_acusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a isenção do dono com o git falho não isenta (falha fechada)",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "head, base)[0]) and not linha[1]}",
+      "para": "head, base)[0])}",
+      "testes": [
+        "tests.test_forge_abrir_pr.ForaDoBriefDireto.test_git_que_falha_na_isencao_do_dono_nao_isenta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o patch do dono só é lido com o brief selado",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if brief is not None and not sem_selo:",
+      "para": "    if brief is not None:",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_brief_fora_de_docs_briefs_sai_1_sem_gh"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o brief sem selo é falta `brief:`",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    faltas = [f\"brief: {sem_selo}\"] if sem_selo else []",
+      "para": "    faltas = []",
+      "testes": [
+        "tests.test_forge_abrir_pr.ArquivosDoBrief.test_brief_mudado_depois_do_selo_sai_1_sem_gh"
+      ]
+    }
+  ]
+}
