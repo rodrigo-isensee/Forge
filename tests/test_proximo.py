@@ -215,6 +215,13 @@ class ProximoDoItem(unittest.TestCase):
         self.git("branch", "-q", "-D", "melhoria/um")
         self.assertEqual(self.item()[1][1], "proximo: passo-item implementar (a branch ainda não existe) · dono forge:tech-lead")
 
+    def test_cobre_com_4_digitos_no_m_acha_o_brief_do_item(self):  # ETAPA-4-DIGITOS: a mesma forma vale no `Cobre:`
+        self.brief("p1-tech-lead-1", "melhoria/longa", marca="(E2, E2.1235)", cobre="E2.1235")
+        self.assertEqual(self.item("E2")[1], ["proximo: item E2 · branch melhoria/longa",
+                                              "proximo: passo-item implementar (a branch ainda não existe) · dono forge:tech-lead"])
+        self.brief("p1-tech-lead-1", "melhoria/longa", marca="(E2, E2.123456)", cobre="E2.123456")  # 6 dígitos: fora da forma
+        self.assertEqual(self.item("E2"), (0, [IMPLEMENTAR, GERAR]))
+
     def test_duas_branches_do_item_nao_verificavel_sem_comando(self):
         self.brief("p1-tech-lead-1", "melhoria/um")
         self.brief("p1-tech-lead-2", "melhoria/um-bis", tipo="volta", entregar="Entregar (volta 1)")
@@ -256,14 +263,24 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertFalse([l for l in linhas if "fora da lista" in l], linhas)
 
     def test_etapa_fora_da_forma_ou_do_pedido_rc_2(self):
-        for valor in ("E1", "E1.1;rm", "e1.1", "E1.1234"):
+        for valor in ("E1", "E1.1;rm", "e1.1", "E1.123456", "E1000.1", "E1.", "E1.1234\n"):
             rc, linhas = self.proximo("p1", "--etapa", valor)
             self.assertEqual(rc, 2, (valor, linhas))
             self.assertEqual(len(linhas), 1, linhas)
-            self.assertIn("fora da forma", linhas[0])
+            self.assertIn("fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)", linhas[0])
         rc, linhas = self.proximo("p1", "--etapa", "E1.9")
         self.assertEqual(rc, 2, linhas)
         self.assertEqual(linhas[-1], "proximo: etapa E1.9: não verificável (fora do `## Etapas` do pedido)")
+
+    def test_etapa_com_4_e_5_digitos_no_m_esta_na_forma(self):  # ETAPA-4-DIGITOS: o pedido passa de E<n>.999
+        self.gravar("docs/pedidos/p1.md", PEDIDO.format(historico="- aberto\n").replace(
+            "- E1.3 (dono): validar", "- E1.3 (dono): validar\n- E14.1235 (forge:tech-lead): etapa longa"))
+        rc, linhas = self.proximo("p1", "--etapa", "E14.1235")
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual([l for l in linhas if l.startswith("proximo: etapa")], ["proximo: etapa E14.1235 (tech-lead) · não verificável · etapa longa"])
+        rc, linhas = self.proximo("p1", "--etapa", "E1.12345")  # 5 dígitos: na forma, só fora do pedido
+        self.assertEqual(rc, 2, linhas)
+        self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não verificável (fora do `## Etapas` do pedido)")
 
     def test_todas_entregues_nao_vira_pedido_sem_etapas(self):
         self.pedido(" 2026-10-19 10:00: aberto", " 2026-10-19 12:00: E1.1, E1.2 e E1.3 entregues")
