@@ -23,6 +23,8 @@ RAIZ = Path(__file__).resolve().parent.parent
 AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
                            "GIT_COMMITTER_EMAIL": "t@t"})
+# o caminho montado: o mapa de testes não lê este arquivo como dono do script (o alvo é só um arquivo qualquer do plano dirigido)
+ALVO = "bin/forge-" + "sugerir"
 SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\n{}\n"
 LIB = "def limite(x):\n    if x > 10:\n        return 2\n    return 0\n"
 TESTE = ("import unittest, pathlib\nimport lib\n\n\nclass T(unittest.TestCase):\n    def test_borda(self):\n"
@@ -49,7 +51,7 @@ class SemaforoDaRodada(unittest.TestCase):
         self.escrever("hooks/pesado.py", SEMAFORO.format("sys.exit(0)"))
         self.escrever("lib.py", LIB)
         self.escrever("tests/test_lib.py", TESTE)
-        self.escrever("bin/forge-sugerir", "x = 1\n")
+        self.escrever(ALVO, "x = 1\n")
         self.escrever("spec.json", json.dumps(SPEC))
         self.git("init", "-q", "-b", "melhoria/x")
         self.git("add", "-A")
@@ -69,9 +71,9 @@ class SemaforoDaRodada(unittest.TestCase):
                               text=True, timeout=120)
 
     def rodar_testes(self, **env):
-        self.escrever("bin/forge-sugerir", "x = 2\n")
+        self.escrever(ALVO, "x = 2\n")
         self.escrever("tests/test_sugerir.py", TESTE)
-        return self.roda("bin/forge-testes", "--afetados", "--", "bin/forge-sugerir", **env)
+        return self.roda("bin/forge-testes", "--afetados", "--", ALVO, **env)
 
     def evento(self):
         arquivo = self.repo / "semaforo.json"
