@@ -2,6 +2,7 @@
 8 mutantes, o fragmento `changelog.d/*.md` apagado pela branch de marca e o caso `tests/hooks/<pasta>/*.json` de um teste declarado
 que lê a pasta. Nada além disso fica isento. Repositório temporário (o de `test_selo_e_entrega`)."""
 import inspect
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -184,6 +185,66 @@ class SoTextoNaoLe(Repositorio):
         self.assertEqual(hooks("tests/hooks/parecer/a.json"), "tests/test_hooks.py (caso do teste declarado)")
         self.assertEqual(fila("tests/hooks/pesado/a.json"), "tests/test_pesado_fila.py (caso do teste declarado)")
         self.assertIsNone(fila("tests/hooks/parecer/a.json"))
+
+
+def spec(pedido, *mutantes):
+    """Uma spec de mutantes: cada mutante é (id, arquivo, de)."""
+    return json.dumps({"pedido": pedido, "executor": "unittest", "mutantes": [
+        {"id": i, "guarda": "g", "arquivo": a, "de": de, "para": "x", "testes": ["tests.test_a.T.test_a"]} for i, a, de in mutantes]}) + "\n"
+
+
+class TesteESpecRealinhados(Repositorio):
+    """O2-ABRIR-PR-UNICO (PR4a) e ENTREGA-ESCOPO-SPEC-N-E-REALINHADOS: o teste `tests/test_*.py` que a entrega cria ou muda (o valor
+    esperado que a guarda nova muda) e a spec de outro pedido realinhada (mesmos mutantes e arquivos, no declarado) contam como
+    declarados; o resto segue fora."""
+    commitar = Realinhados.commitar
+
+    def casa(self, base, *declarados):
+        return fc.escopo_declarado(brief_com(*declarados), "melhoria/x", str(self.proj), self.git("rev-parse", "HEAD"), base)
+
+    def test_teste_no_head_conta_e_o_apagado_segue_fora(self):
+        base = self.commitar({"tests/test_b.py": "B = 1\n", "tests/test_c.py": "C = 1\n"})
+        self.commitar({"tests/test_a.py": "A = 1\n", "tests/test_b.py": "B = 2\n"}, apagar=["tests/test_c.py"])
+        casa = self.casa(base, "bin/app")
+        self.assertEqual(casa("tests/test_a.py"), "tests/test_a.py (teste no head)")
+        self.assertEqual(casa("tests/test_b.py"), "tests/test_b.py (teste no head)")
+        self.assertIsNone(casa("tests/test_c.py"))  # apagado: não está no head
+        for fora in ("tests/sub/test_d.py", "tests/apoio_x.py", "tests/test_e.json", "bin/test_f.py"):
+            self.gravar(fora, "x\n")
+            self.git("add", fora)
+        self.commit("fora")
+        casa = self.casa(base, "bin/app")
+        for fora in ("tests/sub/test_d.py", "tests/apoio_x.py", "tests/test_e.json", "bin/test_f.py"):
+            with self.subTest(fora=fora):
+                self.assertIsNone(casa(fora))
+
+    def test_spec_de_outro_pedido_realinhada_conta(self):
+        base = self.commitar({"tests/mutantes/outro.json": spec("outro", ("M1", "bin/app", "a"), ("M2", "bin/app", "b"))})
+        self.commitar({"tests/mutantes/outro.json": spec("outro", ("M1", "bin/app", "a2"), ("M2", "bin/app", "b2"))})
+        self.assertEqual(self.casa(base, "bin/app")("tests/mutantes/outro.json"), "tests/mutantes/outro.json (spec realinhada)")
+        self.assertEqual(self.casa(base, "bin/")("tests/mutantes/outro.json"), "tests/mutantes/outro.json (spec realinhada)")
+
+    def test_spec_que_nao_e_so_realinhada_segue_fora(self):
+        base = self.commitar({"tests/mutantes/outro.json": spec("outro", ("M1", "bin/app", "a"), ("M2", "bin/app", "b"))})
+        casos = {"mutante a menos": spec("outro", ("M1", "bin/app", "a2")),
+                 "id trocado": spec("outro", ("M1", "bin/app", "a2"), ("M3", "bin/app", "b2")),
+                 "arquivo trocado": spec("outro", ("M1", "bin/app", "a2"), ("M2", "bin/outro", "b2")),
+                 "pedido trocado": spec("x", ("M1", "bin/app", "a2"), ("M2", "bin/app", "b2")),
+                 "não é JSON": "{\n",
+                 "sem mutantes": '{"pedido": "outro"}\n'}
+        for caso, texto in casos.items():
+            with self.subTest(caso):
+                self.commitar({"tests/mutantes/outro.json": texto})
+                self.assertIsNone(self.casa(base, "bin/app", "bin/outro")("tests/mutantes/outro.json"))
+
+    def test_spec_fora_do_declarado_nova_ou_sem_base_segue_fora(self):
+        base = self.commitar({"tests/mutantes/outro.json": spec("outro", ("M1", "bin/app", "a"), ("M2", "bin/lib", "b"))})
+        self.commitar({"tests/mutantes/outro.json": spec("outro", ("M1", "bin/app", "a2"), ("M2", "bin/lib", "b2")),
+                       "tests/mutantes/nova.json": spec("nova", ("M1", "bin/app", "a"))})
+        self.assertIsNone(self.casa(base, "bin/app")("tests/mutantes/outro.json"))  # bin/lib não está no declarado
+        self.assertEqual(self.casa(base, "bin/app", "bin/lib")("tests/mutantes/outro.json"), "tests/mutantes/outro.json (spec realinhada)")
+        self.assertIsNone(self.casa(base, "bin/app")("tests/mutantes/nova.json"))  # não existe na base
+        self.assertIsNone(self.casa(None, "bin/app", "bin/lib")("tests/mutantes/outro.json"))  # sem a base, nada a comparar
 
 
 if __name__ == "__main__":
