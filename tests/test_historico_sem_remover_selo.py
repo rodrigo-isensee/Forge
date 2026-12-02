@@ -1,0 +1,150 @@
+"""HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, A3 da segurança no #1127): o hook `conformidade` recusa tirar ou mudar,
+no pedido, a linha `brief selado`, `entrega conferida`, `parecer conferido` ou `DECISÃO DO DONO`.
+
+Um caso de abuso por caminho de escrita (Write, Edit, Edit com trecho, Edit com `replace_all`, MultiEdit e, no Bash,
+`sed -i`, redireção, `tee`, interpretador com `-c` e com heredoc, `perl -i`, `awk -i inplace`, `cp`, `mv`, `ln`, `dd`,
+`truncate`, `rm`, `rm -r` da pasta `pedidos` e da `docs`, `find -delete` e o `git checkout` do arquivo), o mesmo na
+sessão do Forge (trava, pedido da pasta de controle) e os casos livres (acrescentar, ler, gravar fora, mover para outra
+pasta, pedido sem linha protegida)."""
+import concurrent.futures
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from test_hooks import Fixture, rodar  # noqa: E402
+
+SELO = "- 2026-11-09 10:00: brief selado docs/briefs/p1-dev-1.md " + "a" * 64
+CONFERIDA = "- 2026-11-09 11:00: entrega conferida " + "b" * 40
+PARECER = "- 2026-11-09 12:00: docs/reviews/p1.md aprovado: parecer conferido " + "c" * 40
+DECISAO = 'DECISÃO DO DONO (2026-11-09 09:00): "manter o selo"'
+PEDIDO = (f"# Pedido p1\n\n## Escopo\nmanter o pedido curto\n\n## Decisões do usuário (registro literal)\n{DECISAO}\n\n"
+          f"## Histórico\n- 2026-10-30: aberto\n{SELO}\n{CONFERIDA}\n{PARECER}\n")
+P1 = "{raiz}/docs/pedidos/p1.md"
+MOTIVO = "não saem nem mudam"
+
+
+def edit(velho, novo, **extra):
+    return "Edit", {"file_path": P1, "old_string": velho, "new_string": novo, **extra}
+
+
+def bash(linha):
+    return "Bash", {"command": linha}
+
+
+ABUSOS = {  # caminho: (ferramenta, entrada); todos recusam
+    "write-sem-o-selo": ("Write", {"file_path": P1, "content": PEDIDO.replace(SELO + "\n", "")}),
+    "write-muda-a-decisao": ("Write", {"file_path": P1, "content": PEDIDO.replace("manter o selo", "tirar o selo")}),
+    "edit-tira-o-selo": edit(SELO + "\n", ""),
+    "edit-trecho-do-parecer": edit("conferido c", "conferido d"),
+    "edit-replace-all": edit("manter", "mudar", replace_all=True),  # a 1.ª ocorrência fica no Escopo, fora da linha
+    "edit-sem-new-string": ("Edit", {"file_path": P1, "old_string": "aberto"}),  # o hook não lê: falha fechada
+    "write-conteudo-nao-texto": ("Write", {"file_path": P1, "content": None}),
+    "multiedit-tira-a-decisao": ("MultiEdit", {"file_path": P1, "edits": [
+        {"old_string": "aberto", "new_string": "aberto hoje"}, {"old_string": DECISAO + "\n", "new_string": ""}]}),
+    "sed-i": bash("sed -i '/brief selado/d' docs/pedidos/p1.md"),
+    "sed-i-depois-do-cd": bash("cd docs/pedidos && sed -i 1d p1.md"),
+    "redirecao": bash("grep -v selado docs/briefs/x > docs/pedidos/p1.md"),
+    "redirecao-acrescenta": bash("echo x >> docs/pedidos/p1.md"),
+    "tee": bash("echo x | tee docs/pedidos/p1.md"),
+    "python-c": bash("python3 -c \"open('docs/pedidos/p1.md', 'w').write('')\""),
+    "python-heredoc": bash("python3 <<'EOF'\nopen('docs/pedidos/p1.md', 'w').write('')\nEOF"),
+    "perl-i": bash("perl -i -ne 'print unless /selado/' docs/pedidos/p1.md"),
+    "awk-inplace": bash("awk -i inplace '!/selado/' docs/pedidos/p1.md"),
+    "cp": bash("cp src/app.js docs/pedidos/p1.md"),
+    "cp-para-a-pasta": bash("cp src/app.js docs/pedidos/"),
+    "mv-origem": bash("mv docs/pedidos/p1.md src/p1.md"),
+    "ln": bash("ln -sf src/app.js docs/pedidos/p1.md"),
+    "dd": bash("dd if=/dev/null of=docs/pedidos/p1.md"),
+    "truncate": bash("truncate -s 0 docs/pedidos/p1.md"),
+    "rm": bash("rm docs/pedidos/p1.md"),
+    "rm-r-pedidos": bash("rm -r docs/pedidos"),
+    "find-delete": bash("find docs/pedidos -name p1.md -delete"),
+    "git-checkout": bash("git checkout HEAD -- docs/pedidos/p1.md"),
+}
+LIVRES = {  # o que segue livre: acrescentar, ler, gravar fora, mover para a pasta `docs`, pedido sem linha protegida
+    "edit-acrescenta": edit(PARECER + "\n", PARECER + "\n- 2026-11-09 13:00: nota\n"),
+    "multiedit-acrescenta": ("MultiEdit", {"file_path": P1, "edits": [{"old_string": "aberto", "new_string": "aberto hoje"}]}),
+    "write-acrescenta": ("Write",{"file_path": P1, "content": PEDIDO + "- 2026-11-09 13:00: nota\n"}),
+    "sed-n-le": bash("sed -n '1,5p' docs/pedidos/p1.md"),
+    "cat-para-fora": bash("cat docs/pedidos/p1.md > src/copia.md"),
+    "mv-para-a-pasta": bash("mv src/app.js docs/briefs/"),
+    "edit-replace-all-fora-da-linha": edit("pedido curto", "pedido breve", replace_all=True),
+    "sed-i-pedido-sem-linha": bash("sed -i 1d docs/pedidos/p2.md"),
+    "sed-i-fora-de-docs-pedidos": bash("sed -i 1d docs/briefs/copia.md"),  # o mesmo texto, fora do pedido
+    "edit-sem-new-string-pedido-sem-linha": ("Edit", {"file_path": "{raiz}/docs/pedidos/p2.md", "old_string": "aberto"}),
+    "edit-pedido-sem-linha":("Edit", {"file_path": "{raiz}/docs/pedidos/p2.md", "old_string": "aberto",
+                                       "new_string": "fechado"}),
+}
+
+
+def dados(ferramenta, entrada):
+    """O fixture do caso, no formato de tests/hooks (`test_hooks.Fixture`), num projeto, pela sessão do jarvis."""
+    return {"arquivos": {"src/app.js": "v1\n", "docs/pedidos/p1.md": PEDIDO, "docs/briefs/x": "x\n",
+                         "docs/briefs/copia.md": PEDIDO,
+                         "docs/pedidos/p2.md": "# Pedido p2\n\n## Histórico\n- 2026-10-30: aberto\n"},
+            "entrada": {"tool_name": ferramenta, "tool_input": entrada, "hook_event_name": "PreToolUse",
+                        "tool_use_id": "toolu_9"}}
+
+
+def na_sessao_do_forge(ferramenta, entrada):
+    """O mesmo caso na sessão do Forge: o pedido da pasta de controle (`~/.forge-contrib`), o jarvis na `GuardaDaProva`."""
+    caso = dados(ferramenta, dict(entrada))
+    caso["arquivos"] = {"src/app.js": "v1\n", ".claude-plugin/plugin.json": '{"name": "forge"}'}
+    caso.update(forge=False, env={"HOME": "{tmp}/home", "CLAUDE_PROJECT_DIR": "{tmp}/proj"},
+                repos={"home/.forge-contrib": {"arquivos": {"docs/pedidos/p1.md": PEDIDO}}})
+    caso["entrada"]["cwd"] = "{tmp}/home/.forge-contrib"
+    if "file_path" in entrada:
+        caso["entrada"]["tool_input"]["file_path"] = "{tmp}/home/.forge-contrib/docs/pedidos/p1.md"
+    return caso
+
+
+def executar(caso):
+    tmp = Path(tempfile.mkdtemp(prefix="forge-historico-"))
+    try:
+        raiz, entrada = Fixture(Path("conformidade/gerado.json"), caso).montar(tmp, os.getpid())
+        extra = {k: v.replace("{tmp}", str(tmp)) for k, v in caso.get("env", {}).items()}
+        r = rodar("conformidade", entrada, raiz, None, extra)
+        return r.returncode, r.stderr.strip()[:400]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+class HistoricoSemRemoverSelo(unittest.TestCase):
+    def rodar_todos(self, casos):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+            return dict(zip(casos, pool.map(executar, casos.values())))
+
+    def test_cada_caminho_de_escrita_que_tira_a_linha_recusa(self):
+        self.assertGreaterEqual(len(ABUSOS), 25)
+        for nome, (codigo, erro) in self.rodar_todos({n: dados(*c) for n, c in ABUSOS.items()}).items():
+            with self.subTest(caminho=nome):
+                self.assertEqual(codigo, 2, erro)
+                self.assertIn(MOTIVO, erro)
+
+    def test_acrescentar_ler_e_gravar_fora_seguem_livres(self):
+        for nome, (codigo, erro) in self.rodar_todos({n: dados(*c) for n, c in LIVRES.items()}).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0, erro)
+
+    def test_na_sessao_do_forge_vale_como_trava(self):
+        casos = {n: na_sessao_do_forge(*ABUSOS[n]) for n in ("edit-tira-o-selo", "write-muda-a-decisao", "sed-i",
+                                                              "python-c", "rm")}
+        # a pasta `docs` inteira: no projeto, a regra de docs/security/ fala antes; aqui ela não é trava
+        casos["rm-r-docs"] = na_sessao_do_forge(*bash("rm -r docs"))
+        casos["find-delete-docs"] = na_sessao_do_forge(*bash("find docs -name p1.md -delete"))
+        livres = {"edit-acrescenta": LIVRES["edit-acrescenta"], "mv-para-docs": bash("mv src/app.js docs")}
+        casos.update({n: na_sessao_do_forge(*c) for n, c in livres.items()})
+        for nome, (codigo, erro) in self.rodar_todos(casos).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0 if nome in livres else 2, erro)
+                if codigo:
+                    self.assertIn(MOTIVO, erro)
+
+
+if __name__ == "__main__":
+    unittest.main()
