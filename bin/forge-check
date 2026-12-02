@@ -1942,8 +1942,8 @@ def branches_de_trabalho(raiz, sha):
 
 def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=False):
     """G3-ENTREGA-PELO-CI (v0481 E28.6): no `--previo` (o pré-voo do parecer de review e de QA, que leem o CI do head), a conferência
-    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo`, o hook e o `forge-fechar`
-    seguem exigindo-a."""
+    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo` e o `forge-fechar` seguem
+    exigindo-a. O hook `parecer` só a vê pelo resultado gravado: sem ele, `gh pr ready`/`gh pr merge` rodam só o `cmd_pr`, sem ela."""
     linhas = linhas_da_conferencia(raiz, pedido, ref, base, branch)
     if previo and linhas:
         for linha in linhas:
@@ -2444,20 +2444,23 @@ def suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, adiar, ci
     """PARECER-SO-COM-CI-VERDE: [] se o parecer aprovado traz a prova da suíte (`falta_na_prova`) ou, sem ela, o CI do head está verde
     (lido uma vez por `cmd_pr`, em `ci`); senão a linha de violação. Fora do Forge, nada. `adiar` (o `--previo` e o passo 1 do
     `forge-fechar`, cujos passos 4 e 6 exigem o CI verde): sem a prova, só o aviso no stderr, sem ler o gh. PARECER-LE-O-CI: sem a
-    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`."""
+    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`.
+    PREVIO-ACEITA-CI-DO-REVISADO (v048 E14.1264): no `adiar`, a linha lida (direta ou `via`) cala o aviso: cada envio de parecer abre
+    um run novo, pendente, no head, e o CI que o portão leu é o do `commit:`."""
     if not e_o_forge(Path(raiz)):
         return []
-    sem_ci = [] if leu_o_ci(campos, texto) or not cobra_a_linha_do_ci(raiz, campos) else [
+    lido = leu_o_ci(campos, texto) or leu_o_ci_via(raiz, campos, texto)
+    sem_ci = [] if lido or not cobra_a_linha_do_ci(raiz, campos) else [
         f"{caminho_impresso(rel)}: ci: o parecer aprovado traz a linha `- ci: <sha40 do commit:> verde`, lida em `gh pr checks` no "
         f"sha revisado, os checks concluídos e verdes {FORA_DA_LINHA_DO_CI}, ou `- ci: <sha40> verde via <sha40 do descendente>` "
         f"com o diff só em {', '.join(PASTAS_DOS_PARECERES)}; sem CI verde, não aprove (PARECER-LE-O-CI, {rid})"]
-    sem_ci = [] if leu_o_ci_via(raiz, campos, texto) else sem_ci
     if (falta := falta_na_prova(raiz, base, campos, texto)) is None:
         return sem_ci
     linha = (f"{caminho_impresso(rel)}: suíte: o parecer aprovado só conta com o CI verde no head ou com a prova da suíte dos "
              f"módulos tocados no `commit:` ({falta}) (PARECER-SO-COM-CI-VERDE, {rid})")
     if adiar:
-        print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
+        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO: com a linha, o CI do `commit:` já foi lido
+            print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
         return sem_ci
     if "verde" not in ci:
         ci["verde"] = ci_verde_no_head(raiz, branch, sha_do_commit(raiz, ref or "HEAD"))

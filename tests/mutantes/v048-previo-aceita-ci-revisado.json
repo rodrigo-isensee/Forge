@@ -1,0 +1,49 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PACR-M1",
+      "guarda": "no adiar (o --previo), a linha do CI do commit revisado, direta ou via, cala o aviso do CI do head (PREVIO-ACEITA-CI-DO-REVISADO)",
+      "arquivo": "bin/forge-check",
+      "de": "        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "para": "        if True:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "testes": [
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head"
+      ]
+    },
+    {
+      "id": "PACR-M2",
+      "guarda": "sem a linha do CI do commit revisado, o --previo segue avisando o CI do head",
+      "arquivo": "bin/forge-check",
+      "de": "        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "para": "        if False:  # PREVIO-ACEITA-CI-DO-REVISADO",
+      "testes": [
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_sem_a_linha_o_previo_segue_avisando_o_ci_do_head",
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_de_outro_sha_nao_conta_como_leitura"
+      ]
+    },
+    {
+      "id": "PACR-M3",
+      "guarda": "a forma via conta como leitura do CI do commit revisado",
+      "arquivo": "bin/forge-check",
+      "de": "    lido = leu_o_ci(campos, texto) or leu_o_ci_via(raiz, campos, texto)",
+      "para": "    lido = leu_o_ci(campos, texto)",
+      "testes": [
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head",
+        "tests.test_forge_check_pr.LeOCiVia.test_cmd_pr_aceita_o_via_so_de_pareceres"
+      ]
+    },
+    {
+      "id": "PACR-M4",
+      "guarda": "a linha do CI lida, direta ou via, dispensa a violação PARECER-LE-O-CI",
+      "arquivo": "bin/forge-check",
+      "de": "    sem_ci = [] if lido or not cobra_a_linha_do_ci(raiz, campos) else [",
+      "para": "    sem_ci = [] if not cobra_a_linha_do_ci(raiz, campos) else [",
+      "testes": [
+        "tests.test_forge_check_pr.LeOCiNoCmdPr.test_com_a_linha_e_ci_verde_passa",
+        "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head"
+      ]
+    }
+  ]
+}
