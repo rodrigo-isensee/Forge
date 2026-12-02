@@ -257,6 +257,14 @@ class CaminhosDoIsolamento(unittest.TestCase):
         self.assertIn("não escondeu", r.stderr)
         self.assertNotIn("isolamento: ok", r.stdout)
 
+    def test_prova_nao_da_verde_falso_se_o_conteudo_aparece_mesmo_montado(self):
+        """O caminho está montado, mas o conteúdo continua visível lá dentro: não escondeu."""
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh" / "id_x").write_text("segredo", encoding="utf-8")
+        r = self.provar()  # o bwrap emulado registra a montagem e não esvazia nada
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("não escondeu", r.stderr)
+
     def test_atalho_para_a_area_persistente_nao_e_seguido(self):
         """Só o home vale: atalho para /workspaces (onde o agente grava) não ganha destino."""
         (self.home / ".config").mkdir()

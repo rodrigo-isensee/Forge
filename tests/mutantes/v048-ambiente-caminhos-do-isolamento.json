@@ -24,9 +24,9 @@
     },
     {
       "id": "M3",
-      "guarda": "atalho para fora do home e da area persistente nao e seguido nem ganha destino",
+      "guarda": "atalho para fora do home nao e seguido nem ganha destino",
       "arquivo": "scripts/preparar-estacao.sh",
-      "de": "if ! dentro_de_home_ou_persistente \"$alvo\"; then\n    conflito",
+      "de": "if ! dentro_do_home \"$alvo\"; then\n    conflito",
       "para": "if false; then\n    conflito",
       "testes": [
         "tests.test_preparar_estacao.CaminhosDoIsolamento.test_atalho_plantado_para_fora_do_home_nao_e_seguido_nem_ganha_destino",
@@ -82,7 +82,7 @@
       "de": "[ -z \"$(ls -A -- \"$2\" 2>/dev/null)\" ] || {",
       "para": "true || {",
       "testes": [
-        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_com_o_isolamento_desligado"
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_se_o_conteudo_aparece_mesmo_montado"
       ]
     },
     {
