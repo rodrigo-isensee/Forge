@@ -1664,17 +1664,17 @@ def pedidos_no_alvo(alvo, remocao=False):
     os dela; na `remocao` (`rm -r`, origem do `mv`, `find -delete`), também os da `docs` que a contém. A cópia inteira
     (`rm -rf` de uma worktree, rotina de limpeza) fica livre, como no `checar_remocao`."""
     if not os.path.isdir(alvo):
-        return [Path(alvo)]
-    alvo = Path(alvo)
+        return [alvo]
     pastas = [alvo] if (alvo.name, alvo.parent.name) == ("pedidos", "docs") else []
     pastas += [alvo / "pedidos"] if remocao and alvo.name == "docs" else []
     return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
-def remove_linha_protegida(caminho, entrada, pasta):
+def remove_linha_protegida(caminho, entrada):
     """HISTORICO-SEM-REMOVER-SELO: True se o Write/Edit/MultiEdit tira ou muda uma linha de `LINHA_PROTEGIDA` do pedido
-    (pelo caminho real): o Write pelo `content`, o Edit e o MultiEdit aplicados em ordem ao arquivo de hoje."""
-    antes = texto_do_pedido(os.path.realpath(os.path.join(str(pasta), os.path.expanduser(caminho))))
+    (pelo caminho dado, como o `acrescenta_linha_de_portao`): o Write pelo `content`, o Edit e o MultiEdit aplicados em
+    ordem ao arquivo de hoje."""
+    antes = texto_do_pedido(caminho)  # o `file_path` do Write e do Edit é absoluto; sem realpath (custo do corpus)
     protegidas = linhas_protegidas(antes)
     if not protegidas:
         return False
@@ -2064,7 +2064,7 @@ class Guarda:
                                      f"literal se não for): {achado[1]}", *achado[2:])
             if achado:
                 self.barrar(*achado, alvo=alvo)
-            if self.texto_da_linha is not None:  # só o Bash: o Write e o Edit conferem o resultado (`arquivo`)
+            if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
                 self.historico_pelo_bash(alvo)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
@@ -2346,7 +2346,6 @@ class Guarda:
                 for p in partidas:
                     self.checar_escrita(p, pasta, parecer_conta=False)
                     self.checar_remocao(p, pasta)
-                    self.historico_pelo_bash(self.resolver(self.expandir(p, pasta), pasta), remocao=True)
             elif a in FIND_GRAVA and j + 1 < len(expressao):
                 self.checar_escrita(expressao[j + 1], pasta)
             elif a in FIND_EXECUTA:
@@ -2354,11 +2353,12 @@ class Guarda:
                 for p in partidas:
                     self.aninhado(shlex.join(c.replace("{}", p) for c in expressao[j + 1:fim]), pasta, nivel, atribuicoes)
 
-    def checar_remocao(self, caminho, pasta, ato="apagar"):
+    def checar_remocao(self, caminho, pasta, ato="apagar", sai=True):
         """`rm -rf .forge`, `rm -r .githooks`: apagar a pasta que contém um caminho protegido sem dono (a instalação) é
         o mesmo que apagar o arquivo. A raiz do projeto e as pastas acima dela ficam de fora (`rm` de worktree).
         `$PWD` e `$CLAUDE_PROJECT_DIR` são expandidos; outra variável antes de uma pasta protegida (`$X/.forge`) não
-        dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia)."""
+        dá para resolver, então recusa (variável sozinha, `rm -rf $X`, é limite aceito: o sandbox é a garantia).
+        `sai` (falso no destino do `mv`): a pasta `docs` ou `docs/pedidos` sai, e o Histórico com ela."""
         caminho = self.expandir(caminho, pasta)
         if VARIAVEL.search(caminho):
             if PASTAS_PROTEGIDAS & set(Path(caminho).parts):
@@ -2380,6 +2380,8 @@ class Guarda:
                     self.barrar("R-CONFORMIDADE", f"{ato} {alvo.name}/ {'apaga' if ato == 'apagar' else 'alcança'} {c}: "
                                 f"{e['motivo']}",
                                 f"só o usuário altera; proponha o diff (R-DECISAO); {SUGESTAO}", "instalacao", alvo=alvo)
+        if sai and alvo.name in ("docs", "pedidos"):  # HISTORICO-SEM-REMOVER-SELO (o arquivo, em `checar_escrita`)
+            self.historico_pelo_bash(alvo, remocao=True)
 
     def checar_texto(self, texto):
         """Escrita em caminho protegido com o caminho em literal dentro de `python -c`, `node -e`, script."""
@@ -2413,7 +2415,7 @@ class Guarda:
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
                             "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
-            if remove_linha_protegida(caminho, entrada, self.h.cwd()):
+            if remove_linha_protegida(caminho, entrada):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
 
@@ -2422,7 +2424,7 @@ class Guarda:
         o contém) recusa: o hook não sabe o que o `sed`, a redireção ou o interpretador deixam no arquivo. Trava: vale
         também na sessão do Forge, onde o pedido da pasta de controle é do jarvis."""
         for pedido in pedidos_no_alvo(alvo, remocao):
-            if linhas_protegidas(texto_do_pedido(pedido)):
+            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):
                 self.barrar("R-CONFORMIDADE", f"escrita pelo Bash em {pedido.name}, que tem {LINHA_QUE_NAO_SAI}",
                             HISTORICO_SO_CRESCE, trava=TRAVA, alvo=pedido)
 
@@ -2842,13 +2844,11 @@ class Guarda:
         elif prog == "claude":
             self.claude(args)
         elif prog in TODOS_OS_ARGUMENTOS or (prog == "sed" and sed_no_lugar(args)):
-            livres = [a for a in args if not a.startswith("-")]
-            for i, a in enumerate(livres):
-                self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
-                if prog in REMOCAO:
-                    self.checar_remocao(a, pasta)
-                    if prog != "mv" or i < len(livres) - 1:  # o destino do `mv` não sai
-                        self.historico_pelo_bash(self.resolver(self.expandir(a, pasta), pasta), remocao=True)
+            for a in args:
+                if not a.startswith("-"):
+                    self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
+                    if prog in REMOCAO:  # o destino do `mv` (o último) não sai
+                        self.checar_remocao(a, pasta, sai=prog != "mv" or a is not args[-1])
         elif prog in ARQUIVO_ESPECIAL:  # toda palavra conta como alvo (a opção que cita o .git também recusa)
             for a in args:
                 self.especial_no_git(a, pasta)
