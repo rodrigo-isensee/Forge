@@ -26,8 +26,8 @@
       "id": "PG3",
       "guarda": "E19.1: os pesos da suíte ficam fora da lista fechada do --regerar",
       "arquivo": "bin/forge-testes",
-      "de": "DERIVADOS = (INDICE_DO_FORGE,)",
-      "para": "DERIVADOS = (INDICE_DO_FORGE, Path(\"tests/pesos-d4.json\"))",
+      "de": "return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)",
+      "para": "return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES) + (Path(\"tests/pesos-d4.json\"),)",
       "testes": [
         "tests.test_testes_tocados.Regerar.test_escrita_fora_da_lista_fechada_sai_2"
       ]

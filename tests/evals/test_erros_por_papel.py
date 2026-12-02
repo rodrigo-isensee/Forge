@@ -6,7 +6,13 @@ portão que o achou). Como em test_regressao_forma.py: o caso que a ferramenta j
 não barra fica `@unittest.expectedFailure` (backlog: quem fizer a trava tira o decorador na mesma entrega). O erro que nenhuma
 ferramenta verifica (julgamento) fica em `SEM_FERRAMENTA`, por papel, com a fonte: é backlog de texto, não de trava.
 `forge-placar` conta os casos por papel (classes com `PAPEL`; as de test_regressao_forma.py, sem `PAPEL`, são do jarvis) ao lado
-da taxa de reprovação de cada papel. Só biblioteca padrão, sem rede."""
+da taxa de reprovação de cada papel. Só biblioteca padrão, sem rede.
+
+Marca do conserto (E14.1057, regra 2 de docs/arquitetura/erros-pela-ferramenta.md): o caso que conserta um cartão de erro repetido
+(`ERRO-<CLASSE>-<n>`, aberto pelo `forge_erros.ao_anotar`) leva o comentário `conserta: ERRO-<CLASSE>-<n>` na entrega que tira o
+decorador. O `forge_erros.conserto_sem_vermelho` cobra então, no parecer de QA, a linha
+`conserto: <cartão> · teste: <arquivo> · base: <merge-base> falha · head: passa`, e a armadilha do cartão some do início da
+sessão (`forge_erros.armadilhas`) quando a marca chega à origin/develop."""
 import importlib.util
 import json
 import os

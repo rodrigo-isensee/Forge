@@ -154,12 +154,13 @@
     },
     {
       "id": "Q32",
-      "guarda": "bin/forge-doutor:516 sim(input(f'Posso {p.conserto[0]}? Não tem volta (o cache se refaz reinstalando ou atualizando); a versão em uso fica. [ (negada)",
+      "guarda": "bin/forge-doutor:594 sim(input(f'Posso {p.conserto[0]}? {p.aviso} [s/N] ')) (negada)",
       "arquivo": "bin/forge-doutor",
-      "de": "        if sim(input(f\"Posso {p.conserto[0]}? Não tem volta (o cache se refaz reinstalando ou atualizando); a versão em uso fica. [s/N] \")):",
-      "para": "        if not (sim(input(f\"Posso {p.conserto[0]}? Não tem volta (o cache se refaz reinstalando ou atualizando); a versão em uso fica. [s/N] \"))):",
+      "de": "        if sim(input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \")):",
+      "para": "        if not (sim(input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \"))):",
       "testes": [
-        "tests.test_doutor"
+        "tests.test_doutor",
+        "tests.test_doutor_objetos_vazios"
       ]
     }
   ]

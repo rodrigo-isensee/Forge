@@ -1,0 +1,49 @@
+{
+  "pedido": "v048-erros-p4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1058 erro da janela fora da retro para a promoção",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if faltas:\n        parar(f\"retro dos erros da",
+      "para": "    if False:\n        parar(f\"retro dos erros da",
+      "testes": [
+        "tests.test_promover_homolog.RetroDosErros.test_erro_da_janela_fora_da_retro_para",
+        "tests.test_promover_homolog.RetroDosErros.test_sem_retro_a_release_para_antes_do_pr"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1058 módulo dos erros ausente ou que cai para (falha fechada)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        parar(f\"retro dos erros da {versao} não conferida ({erro!r}); a promoção não passa\")",
+      "para": "        faltas = []",
+      "testes": [
+        "tests.test_promover_homolog.RetroDosErrosFalha.test_modulo_ausente_ou_que_cai_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.1058 portão da retro no --conferir-ref",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        conferir_retro_de_erros(versao)  # PH-1: o mesmo portão do passo 3",
+      "para": "        pass  # PH-1: o mesmo portão do passo 3",
+      "testes": [
+        "tests.test_promover_homolog.RetroDosErros.test_erro_da_janela_fora_da_retro_para",
+        "tests.test_promover_homolog.RetroDosErros.test_sem_retro_a_release_para_antes_do_pr"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1058 portão da retro no passo 3 da promoção",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        conferir_retro_de_erros(versao)  # passo 3: a retro dos erros antes da release",
+      "para": "        pass  # passo 3: a retro dos erros antes da release",
+      "testes": [
+        "tests.test_promover_homolog.RetroDosErros.test_erro_da_janela_fora_da_retro_para",
+        "tests.test_promover_homolog.RetroDosErros.test_sem_retro_a_release_para_antes_do_pr"
+      ]
+    }
+  ]
+}

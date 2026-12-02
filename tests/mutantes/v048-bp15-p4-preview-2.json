@@ -1,0 +1,47 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "o teto segue link simbolico como o envio (seguranca A1)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "du -sLm --apparent-size",
+      "para": "du -sm --apparent-size",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_link_dentro_da_pasta_conta_o_apontado",
+        "tests.test_modelo_ci.Preview.test_pasta_que_e_link_conta_o_apontado"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o teto mede o tamanho aparente: arquivo esparso nao passa medido por blocos (seguranca A1)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "du -sLm --apparent-size",
+      "para": "du -sLm",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_arquivo_esparso_conta_o_tamanho_aparente"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o preview roda so em pull_request, nunca em push (QA A1)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "if: github.event_name == 'pull_request' && vars.PREVIEW_PASTA",
+      "para": "if: vars.PREVIEW_PASTA",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_push_nao_roda_nem_com_o_repositorio_igual"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o -- do du corta opcao vinda do nome da pasta (QA A2)",
+      "arquivo": "templates/projeto/.github/workflows/ci.yml",
+      "de": "--apparent-size -- \"$PASTA\"",
+      "para": "--apparent-size \"$PASTA\"",
+      "testes": [
+        "tests.test_modelo_ci.Preview.test_pasta_com_nome_de_opcao_e_medida"
+      ]
+    }
+  ]
+}

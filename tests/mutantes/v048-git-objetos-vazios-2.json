@@ -1,0 +1,67 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OV-M9",
+      "guarda": "o conserto sem volta só roda com o s do dono na pergunta própria",
+      "arquivo": "bin/forge-doutor",
+      "de": "        if sim(input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \")):",
+      "para": "        if input(f\"Posso {p.conserto[0]}? {p.aviso} [s/N] \") or True:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.Doutor.test_no_terminal_sem_o_s_do_dono_nada_se_apaga"
+      ]
+    },
+    {
+      "id": "OV-M10",
+      "guarda": "hooks/conformidade.py:2184 a origem do rev-parse se libera pela regra .git/, também com o texto do objeto do .git",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if x and not (i in livres and x[1] in generico)), None)",
+      "para": "if x and not (i in livres and x[1] == generico[0])), None)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre"
+      ]
+    },
+    {
+      "id": "OV-M11",
+      "guarda": "hooks/conformidade.py:2229 o curinga que expande para objeto do .git segue só da regra genérica",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                    if x and x[1] not in generico:",
+      "para": "                    if x and x[1] != generico[0]:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre"
+      ]
+    },
+    {
+      "id": "OV-M12",
+      "guarda": "bin/forge_versoes.py:551 ancestral bwrap conta como dentro do Claude",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if nome.lower() in (\"claude\", \"claude.exe\", \"bwrap\"):",
+      "para": "        if nome.lower() in (\"claude\", \"claude.exe\"):",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_pai_bwrap_conta_com_outro_pid_1",
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_ancestral_bwrap_sem_as_variaveis_conta_como_dentro"
+      ]
+    },
+    {
+      "id": "OV-M13",
+      "guarda": "bin/forge_versoes.py:554 o pid 1 bwrap conta como dentro mesmo com a subida cortada",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    return _pai_e_nome(1)[1].lower() == \"bwrap\"",
+      "para": "    return False",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada"
+      ]
+    },
+    {
+      "id": "OV-M14",
+      "guarda": "tests/sem_claude_ancestral.py:63 o lançador dos testes corta o pid 1, acima do teste",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "lambda pid: (0, \"\") if pid in (ate, 1) else original(pid)",
+      "para": "lambda pid: (0, \"\") if pid == ate else original(pid)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_dos_testes_corta_o_pid_1"
+      ]
+    }
+  ]
+}

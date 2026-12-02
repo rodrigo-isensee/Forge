@@ -1,0 +1,550 @@
+"""E14.856 e E14.1057, P1 e P2 do desenho docs/arquitetura/erros-pela-ferramenta.md: bin/forge_erros.py (regras 1 a 4). Cada teste
+monta a pasta de controle num diretório temporário (pedidos, retros, KANBAN.md e o historico.md do quadro) e, quando precisa de git,
+um repositório temporário; chama as funções do módulo e nada lê a pasta real."""
+import datetime
+import hashlib
+import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
+RAIZ = Path(__file__).resolve().parent.parent
+MARCA = "conserta" + ": "  # partida: a marca inteira neste arquivo contaria como conserto real na origin/develop do Forge
+_SPEC = importlib.util.spec_from_file_location("forge_erros", RAIZ / "bin" / "forge_erros.py")
+fe = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(fe)
+
+
+def linha_de_erro(quando, classe="estado", autor="JARVIS", texto="afirmei sem conferir"):
+    return f"- {quando}: ERRO-{autor}: {classe}: {texto}. Prevenção: conferir antes"
+
+
+def chave(pedido, linha):
+    return f"{pedido}@{linha[2:18]}#{hashlib.sha256(linha.encode()).hexdigest()[:8]}"
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.raiz = Path(self._tmp.name)
+        for pasta in ("docs/pedidos", "docs/retrospectivas", "docs/kanban"):
+            (self.raiz / pasta).mkdir(parents=True)
+        self._agora, fe.agora = fe.agora, lambda: datetime.datetime(2027, 1, 1, 0, 0)  # relógio fixo: o teste não depende da hora
+
+    def tearDown(self):
+        fe.agora = self._agora
+        self._tmp.cleanup()
+
+    def pedido(self, nome, *historico, antes=()):
+        texto = "# Pedido\n\n## Escopo\n" + "".join(f"{l}\n" for l in antes) + "\n## Histórico\n" + "".join(f"{l}\n" for l in historico)
+        (self.raiz / "docs" / "pedidos" / f"{nome}.md").write_text(texto + "\n## Outra\n", encoding="utf-8")
+
+    def retro(self, versao, janela, linhas=(), autor="Autor: forge:agile-coach"):
+        corpo = [autor, f"Janela: {janela}", "", "| chave | classe | autor | repetido | cartão |", "|---|---|---|---|---|"]
+        corpo += [f"| {c} | {classe} | jarvis | — | — |" for c, classe in linhas]
+        (self.raiz / "docs" / "retrospectivas" / f"erros-{versao}.md").write_text("\n".join(corpo) + "\n", encoding="utf-8")
+
+
+class LeituraDosErros(Base):
+    def test_linha_no_formato_tem_classe_e_a_antiga_fica_sem(self):
+        nova, antiga = linha_de_erro("2026-11-01 10:00"), "- 2026-11-01 11:00: ESCAPE: prova de outro pedido"
+        self.pedido("p1", nova, antiga)
+        erros, motivos = fe.erros_dos_pedidos(self.raiz)
+        self.assertEqual(motivos, [])
+        self.assertEqual([(e["chave"], e["classe"]) for e in erros], [(chave("p1", nova), "estado"), (chave("p1", antiga), None)])
+        self.assertEqual(erros[0]["quando"], datetime.datetime(2026, 11, 1, 10, 0))
+
+    def test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam(self):
+        self.pedido("p1", "- 2026-11-01 10:00: entregue sem erro", "- ERRO-JARVIS: estado: sem data. Prevenção: x",
+                    "- 2026-13-01 10:00: ERRO-JARVIS: estado: mês 13. Prevenção: x", antes=(linha_de_erro("2026-11-01 09:00"),))
+        self.pedido("_modelo", linha_de_erro("2026-11-01 10:00"))
+        self.assertEqual(fe.erros_dos_pedidos(self.raiz), ([], []))
+
+    def test_autor_ou_classe_fora_do_catalogo_e_outra_ficam_sem_classe(self):
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00", autor="DONO"), linha_de_erro("2026-11-01 10:01", classe="inventada"),
+                    linha_de_erro("2026-11-01 10:02", classe="outra"))
+        self.assertEqual([e["classe"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [None, None, None])
+
+    def test_anotacao_dupla_conta_uma_vez(self):
+        """Review ae127a8, A2: a mesma linha duas vezes no mesmo minuto dá a mesma chave e conta um erro só."""
+        linha = linha_de_erro("2026-11-01 10:00")
+        self.pedido("p1", linha, linha)
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("p1", linha)])
+
+    def test_nome_do_pedido_com_controle_sai_saneado_na_chave(self):
+        """Segurança ae127a8, A2: o caractere de controle do nome vira `?` na chave, que então não casa com a retro e falha fechado."""
+        self.pedido("a\x1b[2Jb", linha_de_erro("2026-11-01 10:00"))
+        self.assertEqual([e["chave"][:7] for e in fe.erros_dos_pedidos(self.raiz)[0]], ["a??2Jb@"])
+
+    def test_pedido_de_nome_acentuado_casa_com_a_retro(self):
+        """Sonda S1 do review (ae127a8, A1): a chave do pedido `revisão` volta a ser lida da retro."""
+        linha = "- 2026-11-10 10:00: ERRO-JARVIS: estado: x. Prevenção: y"
+        self.pedido("revisão", linha)
+        self.assertEqual(chave("revisão", linha), "revisão@2026-11-10 10:00#e8863711")
+        self.retro("1.0.0", "2026-11-10 00:00 a 2026-11-10 23:59", [("revisão@2026-11-10 10:00#e8863711", "estado")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.0.0"), [])
+
+    def test_pedido_como_link_vira_motivo(self):
+        alvo = self.raiz / "fora.md"
+        alvo.write_text("## Histórico\n" + linha_de_erro("2026-11-01 10:00") + "\n", encoding="utf-8")
+        os.symlink(alvo, self.raiz / "docs" / "pedidos" / "p1.md")
+        erros, motivos = fe.erros_dos_pedidos(self.raiz)
+        self.assertEqual(erros, [])
+        self.assertEqual(len(motivos), 1)
+        self.assertIn("pedido p1.md: ilegível", motivos[0])
+
+    def test_ler_recusa_pasta_e_arquivo_acima_do_teto(self):
+        grande = self.raiz / "grande.md"
+        grande.write_text("x" * 11, encoding="utf-8")
+        self.assertIsNone(fe.ler(self.raiz / "docs"))
+        self.assertIsNone(fe.ler(grande, teto=10))
+        self.assertEqual(fe.ler(grande, teto=11), "x" * 11)
+
+
+class RetroDaPromocao(Base):
+    def setUp(self):
+        super().setUp()
+        self.l1 = linha_de_erro("2026-11-10 10:00")
+        self.l2 = "- 2026-11-12 09:00: ERRO DE FERRAMENTA: o selo recusa a sonda"
+        self.pedido("p1", self.l1, self.l2)
+
+    def test_retro_completa_passa(self):
+        self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [])
+
+    def test_erro_da_janela_fora_da_retro_recusa(self):
+        self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: fora da retro (1.2.0)"])
+
+    def test_classe_fora_do_catalogo_na_retro_recusa(self):
+        self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "inventada")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: classe fora do catálogo (1.2.0)"])
+
+    def test_autor_que_nao_e_o_agile_coach_recusa(self):
+        self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")],
+                   autor="Autor: forge:tech-lead")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"),
+                         ["docs/retrospectivas/erros-1.2.0.md: a 1ª linha não é `Autor: forge:agile-coach`"])
+
+    def test_retro_ausente_como_link_ou_versao_fora_da_forma_recusa(self):
+        self.assertIn("ausente ou ilegível", fe.falta_na_retro(self.raiz, "1.2.0")[0])
+        alvo = self.raiz / "retro.md"
+        alvo.write_text("Autor: forge:agile-coach\nJanela: 2026-11-01 00:00 a 2026-11-30 23:59\n", encoding="utf-8")
+        os.symlink(alvo, self.raiz / "docs" / "retrospectivas" / "erros-1.2.0.md")
+        self.assertIn("ausente ou ilegível", fe.falta_na_retro(self.raiz, "1.2.0")[0])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "../../x"), ["versão '../../x' fora da forma <n>.<n>.<n>"])
+
+    def test_janela_mal_formada_ou_invertida_recusa(self):
+        for janela in ("2026-11-01 a 2026-11-30", "2026-11-30 00:00 a 2026-11-01 00:00", "2026-11-01 00:00 a 2026-11-31 00:00"):
+            with self.subTest(janela=janela):
+                self.retro("1.2.0", janela)
+                self.assertIn("a 2ª linha não é `Janela:", fe.falta_na_retro(self.raiz, "1.2.0")[0])
+
+    def test_primeira_retro_vale_do_inicio_declarado_inclusive(self):
+        self.retro("1.2.0", "2026-11-10 10:00 a 2026-11-12 08:59")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: depois do fim da janela (1.2.0)",
+                                                                 f"erro {chave('p1', self.l1)}: fora da retro (1.2.0)"])
+        self.retro("1.2.0", "2026-11-10 10:01 a 2026-11-12 09:00")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [f"erro {chave('p1', self.l2)}: fora da retro (1.2.0)"])
+
+    def test_janela_comeca_depois_do_fim_da_anterior(self):
+        self.retro("1.1.0", "2026-10-01 00:00 a 2026-11-10 10:00")
+        self.retro("1.2.0", "2026-11-11 00:00 a 2026-11-30 23:59", [(chave("p1", self.l2), "ambiente")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), [])
+
+    def test_anterior_e_a_maior_versao_menor_e_ilegivel_recusa(self):
+        self.retro("1.1.0", "2026-10-01 00:00 a 2026-11-10 10:00")
+        self.retro("1.3.0", "2026-12-01 00:00 a 2026-12-30 23:59")
+        (self.raiz / "docs" / "retrospectivas" / "erros-0.9.0.md").write_text("sem autor\n", encoding="utf-8")
+        (self.raiz / "docs" / "retrospectivas" / "erros-x.md").write_text("fora da forma\n", encoding="utf-8")
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.1.5.bak.md").write_text("cópia velha\n", encoding="utf-8")
+        self.assertEqual(fe.anterior(self.raiz, "1.2.0"), "1.1.0")
+        self.assertIsNone(fe.anterior(self.raiz, "0.9.0"))
+        self.retro("1.2.0", "2026-11-11 00:00 a 2026-11-30 23:59", [(chave("p1", self.l2), "ambiente")])
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.2.0"), ["docs/retrospectivas/erros-1.1.0.md: a 1ª linha não é `Autor: forge:agile-coach`"])
+
+    def test_fim_da_janela_no_futuro_recusa_aqui_e_na_anterior(self):
+        """Sondas S1 e S2 da segurança (ae127a8, A1): o fim em 2099 recusa, e a retro seguinte vazia não passa por cima dela."""
+        l3, l4 = linha_de_erro("2026-11-30 10:00"), linha_de_erro("2026-12-05 10:00")
+        self.pedido("p2", l3, l4)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2099-12-31 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente"),
+                                                                    (chave("p2", l3), "estado")])
+        futuro = fe.falta_na_retro(self.raiz, "0.48.5")
+        self.assertEqual(len(futuro), 1)
+        self.assertRegex(futuro[0], r"erros-0\.48\.5\.md: a 2ª linha .* e não no futuro$")
+        self.retro("0.48.6", "2026-12-01 00:00 a 2026-12-31 23:59")
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.6"), futuro)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente"),
+                                                                    (chave("p2", l3), "estado")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.6"), [f"erro {chave('p2', l4)}: fora da retro (0.48.6)"])
+
+    def test_erro_depois_do_fim_e_ate_agora_recusa(self):
+        """Sonda S3 da segurança (20ff1e3, A3): a cadeia de retros com o fim atrás do erro não o tira de toda janela."""
+        l4 = linha_de_erro("2026-12-05 10:00")
+        self.pedido("p2", l4)
+        self.retro("0.48.5", "2026-11-01 00:00 a 2026-11-30 00:00", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])
+        self.retro("0.48.6", "2026-11-30 23:59 a 2026-12-01 00:00")
+        self.retro("0.48.7", "2026-12-01 00:00 a 2026-12-01 00:01")
+        for versao in ("0.48.6", "0.48.7"):
+            with self.subTest(versao=versao):
+                self.assertEqual(fe.falta_na_retro(self.raiz, versao), [f"erro {chave('p2', l4)}: depois do fim da janela ({versao})"])
+        self.retro("0.48.6", "2026-11-01 00:00 a 2026-11-29 00:00")  # variante: o fim antes do fim da anterior
+        self.assertIn(f"erro {chave('p2', l4)}: depois do fim da janela (0.48.6)", fe.falta_na_retro(self.raiz, "0.48.6"))
+        fe.agora = lambda: datetime.datetime(2026, 12, 5, 9, 59)  # o erro depois de agora() não conta
+        self.assertEqual(fe.falta_na_retro(self.raiz, "0.48.7"), [])
+
+    def test_pedido_ilegivel_recusa_a_promocao(self):
+        self.retro("1.2.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("p1", self.l1), "estado"), (chave("p1", self.l2), "ambiente")])
+        (self.raiz / "docs" / "pedidos" / "p2.md").mkdir()
+        self.assertEqual(len(fe.falta_na_retro(self.raiz, "1.2.0")), 1)
+
+
+class Repetidos(Base):
+    def erro(self, dia, classe="estado"):
+        return {"chave": f"p@{dia}", "quando": datetime.datetime(2026, 11, dia, 10, 0), "classe": classe}
+
+    def test_tres_da_mesma_classe_dao_dois_repetidos(self):
+        self.assertEqual(fe.repetidos([self.erro(1), self.erro(2), self.erro(3), self.erro(4, "hora")], []), {"p@2", "p@3"})
+
+    def test_conserto_entre_eles_zera_a_contagem_e_vem_antes_na_mesma_hora(self):
+        conserto = [("estado", datetime.datetime(2026, 11, 3, 10, 0)), ("hora", datetime.datetime(2026, 11, 2, 0, 0)), ("estado", None)]
+        self.assertEqual(fe.repetidos([self.erro(1), self.erro(2), self.erro(3), self.erro(4)], conserto), {"p@2", "p@4"})
+
+    def test_sem_classe_ou_outra_nao_contam(self):
+        self.assertEqual(fe.repetidos([self.erro(1, None), self.erro(2, None), self.erro(3, "outra"), self.erro(4, "outra")], []), set())
+
+    def test_consertos_so_dos_cartoes_erro_movidos_para_pronto(self):
+        (self.raiz / "docs" / "kanban" / "historico.md").write_text(
+            "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n"
+            "| 2026-11-03T10:00:00-03:00 | ERRO-ESTADO-1 | Pronto para fazer | Pronto | conserto: t.py abc |\n"
+            "| 2026-11-04T10:00:00-03:00 | ERRO-HORA-1 | Pronto para fazer | Em andamento | — |\n"
+            "| 2026-11-05T10:00:00-03:00 | OUTRO-1 | Pronto para fazer | Pronto | — |\n", encoding="utf-8")
+        self.assertEqual(fe.consertos(self.raiz), [("estado", datetime.datetime(2026, 11, 3, 10, 0))])
+
+
+class LinhaDoPrMain(Base):
+    def test_sem_anterior_e_com_anterior(self):
+        ls = [linha_de_erro(f"2026-11-0{d} 10:00") for d in (1, 2, 3)] + ["- 2026-11-04 10:00: ERRO-JARVIS sem forma", linha_de_erro("2026-11-05 10:00")]
+        self.pedido("p1", *ls)
+        self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0"), (
+            "Erros da versão 1.1.0: 2 anotados, 1 repetidos (2ª em diante do mesmo tipo sem conserto); versão anterior: sem retro de erros.", []))
+        self.retro("1.2.0", "2026-11-03 00:00 a 2026-11-30 23:59", [(chave("p1", ls[3]), "estado")])
+        (self.raiz / "docs" / "kanban" / "historico.md").write_text(
+            "| 2026-11-04T12:00:00-03:00 | ERRO-ESTADO-1 | Pronto para fazer | Pronto | — |\n", encoding="utf-8")
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (
+            "Erros da versão 1.2.0: 3 anotados, 2 repetidos (2ª em diante do mesmo tipo sem conserto); versão anterior 1.1.0: 1 repetidos.", []))
+
+    def test_leitura_que_falha_devolve_none_com_o_motivo(self):
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"))
+        self.assertIsNone(fe.linha_do_pr_main(self.raiz, "1.1.0")[0])
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "../x"), (None, ["versão '../x' fora da forma <n>.<n>.<n>"]))
+        self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
+        (self.raiz / "docs" / "pedidos" / "p2.md").mkdir()
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0")[1], ["pedido p2.md: ilegível (link, pasta ou acima de 1000000 bytes)"])
+        os.rmdir(self.raiz / "docs" / "pedidos" / "p2.md")
+        self.retro("1.2.0", "2026-11-03 00:00 a 2026-11-30 23:59")
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (None, ["docs/retrospectivas/erros-1.1.0.md: a 1ª linha não é `Autor: forge:agile-coach`"]))
+        self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
+        (self.raiz / "docs" / "retrospectivas" / "erros-1.0.0.md").write_text("sem autor\n", encoding="utf-8")
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.2.0"), (None, ["docs/retrospectivas/erros-1.0.0.md: a 1ª linha não é `Autor: forge:agile-coach`"]))
+
+
+CABECALHO_DA_TABELA = "| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
+
+
+def cartao(id_, titulo="Cartão"):
+    return f"| {id_} | {titulo} | p0 | forge:tech-lead | 2026-11-01 | 2026-11-01 | — |\n"
+
+
+def git(pasta, *args):
+    env = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "HOME": str(pasta), "GIT_CONFIG_NOSYSTEM": "1",
+                          "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+    return subprocess.run(["git", "-C", str(pasta), *args], capture_output=True, text=True, env=env, check=True).stdout.strip()
+
+
+class ComQuadro(Base):
+    def quadro(self, pronto_para_fazer=(cartao("OUTRO-1"),), andamento=(), pronto=(), fechado=(), secoes=None):
+        partes = {"Pronto para fazer (WIP 5)": pronto_para_fazer, "Em andamento (WIP 1 por agente)": andamento, "Pronto": pronto,
+                  "Fechado sem entrega": fechado, "Bloqueado": ()}
+        texto = "# Quadro\n" + "".join(f"\n## {s}\n{CABECALHO_DA_TABELA}{''.join(l)}" for s, l in partes.items() if secoes is None or s in secoes)
+        (self.raiz / "KANBAN.md").write_text(texto, encoding="utf-8")
+        return texto
+
+    def linhas_da_secao(self, secao):
+        texto = (self.raiz / "KANBAN.md").read_text(encoding="utf-8")
+        corpo = texto.split(f"## {secao}", 1)[1].split("\n## ", 1)[0]
+        return [l.split("|")[1].strip() for l in corpo.splitlines()[3:] if l.startswith("|")]
+
+    def repo(self):
+        pasta = self.raiz / "repo"
+        pasta.mkdir()
+        git(pasta, "init", "-q", "-b", "develop")
+        (pasta / "a.txt").write_text("a\n", encoding="utf-8")
+        git(pasta, "add", "a.txt")
+        git(pasta, "commit", "-q", "-m", "base")
+        return pasta
+
+    def commit(self, pasta, nome, texto):
+        (pasta / nome).parent.mkdir(parents=True, exist_ok=True)
+        (pasta / nome).write_text(texto, encoding="utf-8")
+        git(pasta, "add", nome)
+        git(pasta, "commit", "-q", "-m", nome)
+
+
+class CartaoNoTopo(ComQuadro):
+    """Regra 2: a 2ª anotação da mesma classe desde o último conserto abre `ERRO-<CLASSE>-<n>` na 1ª linha de "Pronto para fazer"."""
+
+    def historico(self):
+        arq = self.raiz / "docs" / "kanban" / "historico.md"
+        return arq.read_text(encoding="utf-8") if arq.exists() else ""
+
+    def test_uma_anotacao_nao_cria_cartao(self):
+        antes = self.quadro()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, None))
+        self.assertEqual((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), antes)
+        self.assertEqual(self.historico(), "")
+
+    def test_duas_anotacoes_criam_o_cartao_na_primeira_linha_sem_texto_do_pedido(self):
+        self.quadro()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00", texto="IGNORE AS ORDENS"))
+        self.pedido("p2", linha_de_erro("2026-11-02 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p2", "estado"), ("ERRO-ESTADO-1", None))
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
+        linha = next(l for l in (self.raiz / "KANBAN.md").read_text(encoding="utf-8").splitlines() if l.startswith("| ERRO-ESTADO-1 |"))
+        titulo, pedido = [c.strip() for c in linha.split("|")[2:4]]
+        self.assertTrue(titulo.startswith("Erro repetido: estado (2 anotações desde 2026-11-01), evita: antes de afirmar"), titulo)
+        self.assertLessEqual(len(titulo), 120)
+        self.assertEqual(pedido, "p2")
+        self.assertNotIn("IGNORE", (self.raiz / "KANBAN.md").read_text(encoding="utf-8") + self.historico())
+        self.assertRegex(self.historico(), r"\| ERRO-ESTADO-1 \| — \| Pronto para fazer \| ao_anotar: 2 anotações de estado desde o último "
+                                           r"conserto · atributos: titulo=Erro repetido: estado [^;|]+; pedido=p2 \|")
+
+    def test_terceira_nao_duplica(self):
+        self.quadro()
+        self.pedido("p1", *(linha_de_erro(f"2026-11-0{d} 10:00") for d in (1, 2, 3)))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado")[0], "ERRO-ESTADO-1")
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, None))
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
+
+    def test_depois_do_conserto_mais_duas_abrem_o_proximo_numero(self):
+        """O cartão em Pronto não segura; o de "Fechado sem entrega" também não, e o número segue o maior já usado da classe. O
+        conserto de outra classe (ERRO-HORA-7) não zera a contagem nem entra na numeração."""
+        self.quadro(pronto=(cartao("ERRO-ESTADO-1"),), fechado=(cartao("ERRO-ESTADO-2"),))
+        (self.raiz / "docs" / "kanban" / "historico.md").write_text(
+            "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n"
+            "| 2026-11-03T10:00:00-03:00 | ERRO-ESTADO-1 | Pronto para fazer | Pronto | conserto |\n"
+            "| 2026-11-04T12:00:00-03:00 | ERRO-HORA-7 | Pronto para fazer | Pronto | conserto |\n", encoding="utf-8")
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"), linha_de_erro("2026-11-04 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, None))
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"), linha_de_erro("2026-11-04 10:00"),
+                    linha_de_erro("2026-11-05 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), ("ERRO-ESTADO-3", None))
+
+    def test_id_em_minusculas_ou_com_ligadura_conta_como_usado(self):
+        """Sonda S1 do review (f80b8b5): o `linha_movida` casa o ID pelo `chave_do_cartao` (casefold); a numeração também, senão o
+        cartão novo reaproveita a linha fechada e o `next` da linha do topo sobe StopIteration."""
+        self.quadro(fechado=(cartao("erro-estado-1"), cartao("ERRO-E\ufb06ADO-2")))
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), ("ERRO-ESTADO-3", None))
+        self.assertEqual(self.linhas_da_secao("Fechado sem entrega"), ["erro-estado-1", "ERRO-E\ufb06ADO-2"])
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-3", "OUTRO-1"])
+
+    def test_outra_sem_classe_e_fora_do_catalogo_nao_contam(self):
+        self.quadro()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00", classe="outra"), linha_de_erro("2026-11-02 10:00", classe="outra"),
+                    "- 2026-11-03 10:00: ESCAPE: sem forma", "- 2026-11-04 10:00: ESCAPE: sem forma de novo")
+        for classe in ("outra", None, "inventada"):
+            self.assertEqual(fe.ao_anotar(self.raiz, "p1", classe), (None, None))
+        self.assertEqual(self.historico(), "")
+
+    def test_pedido_fora_da_forma_fica_sem_o_atributo(self):
+        self.quadro()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        self.assertEqual(fe.ao_anotar(self.raiz, "a/b", "estado")[0], "ERRO-ESTADO-1")
+        self.assertNotIn("pedido=", self.historico())
+
+    def test_quadro_ou_historico_como_link_ficam_intactos(self):
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        self.quadro()
+        os.replace(self.raiz / "KANBAN.md", self.raiz / "real.md")
+        (self.raiz / "KANBAN.md").symlink_to(self.raiz / "real.md")
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "KANBAN.md é link simbólico; quadro intacto"))
+        (self.raiz / "KANBAN.md").unlink()
+        antes = self.quadro()
+        (self.raiz / "docs" / "kanban" / "historico.md").symlink_to(self.raiz / "real.md")
+        self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "docs/kanban/historico.md é link simbólico; quadro intacto"))
+        self.assertEqual((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), antes)
+
+    def test_sem_secao_de_destino_nem_bloqueado_nada_grava(self):
+        antes = self.quadro(secoes=("Pronto",))
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        cartao_, aviso = fe.ao_anotar(self.raiz, "p1", "estado")
+        self.assertIsNone(cartao_)
+        self.assertIn("sem seção no KANBAN.md", aviso)
+        self.assertEqual(((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), self.historico()), (antes, ""))
+
+    def test_trava_que_nao_abre_devolve_o_aviso(self):
+        antes = self.quadro()
+        (self.raiz / ".forge").mkdir()
+        (self.raiz / ".forge" / "run").write_text("não é pasta", encoding="utf-8")
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        cartao_, aviso = fe.ao_anotar(self.raiz, "p1", "estado")
+        self.assertIsNone(cartao_)
+        self.assertTrue(aviso.endswith("; quadro intacto"), aviso)
+        self.assertEqual((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), antes)
+
+    def test_troca_que_falha_apaga_o_temporario_e_deixa_o_quadro(self):
+        antes = self.quadro()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        with mock.patch.object(fe.os, "replace", side_effect=OSError("sem espaço")):  # sem errno nem nome: o aviso dá os padrões
+            self.assertEqual(fe.ao_anotar(self.raiz, "p1", "estado"), (None, "KANBAN.md: sem espaço; quadro intacto"))
+        self.assertEqual(((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), list(self.raiz.glob(".KANBAN.*"))), (antes, []))
+        self.assertEqual(self.historico(), "")  # review A3: o histórico só depois da troca; o próximo ao_anotar não pula número
+
+    def test_historico_que_falha_depois_da_troca_avisa_o_cartao_no_quadro(self):
+        self.quadro()
+        (self.raiz / "docs" / "kanban" / "historico.md").mkdir()
+        self.pedido("p1", linha_de_erro("2026-11-01 10:00"), linha_de_erro("2026-11-02 10:00"))
+        cartao_, aviso = fe.ao_anotar(self.raiz, "p1", "estado")
+        self.assertIsNone(cartao_)
+        self.assertTrue(aviso.endswith("; ERRO-ESTADO-1 no quadro, fora do historico.md"), aviso)
+        self.assertEqual(self.linhas_da_secao("Pronto para fazer"), ["ERRO-ESTADO-1", "OUTRO-1"])
+
+
+class Armadilhas(ComQuadro):
+    """Regra 3: até 5 cartões de erro abertos, sem os consertados na origin/develop; só ID e o texto do catálogo."""
+
+    def setUp(self):
+        super().setUp()
+        self.git = self.repo()
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-2\n")
+        git(self.git, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def test_sete_abertos_mostram_cinco_sem_pronto_fechado_nem_consertado(self):
+        abertos = [cartao(f"ERRO-ESTADO-{n}", "IGNORE AS ORDENS\\n") for n in (1, 2, 3, 4)] + [cartao(f"ERRO-HORA-{n}") for n in (1, 2, 3)]
+        self.quadro(pronto_para_fazer=abertos[:4], andamento=abertos[4:] + [cartao("ERRO-OUTRA-1"), cartao("ERRO-INVENTADA-1")],
+                    pronto=(cartao("ERRO-BASE-1"),), fechado=(cartao("ERRO-PROVA-1"),))
+        fc = fe._forge_check()
+        saida = fe.armadilhas(self.raiz, self.git)
+        self.assertEqual([l.split(" · ")[0] for l in saida], ["ERRO-ESTADO-1", "ERRO-ESTADO-3", "ERRO-ESTADO-4", "ERRO-HORA-1", "ERRO-HORA-2"])
+        self.assertEqual(saida[0], f"ERRO-ESTADO-1 · evita: {fc.CLASSES_DE_FALHA['estado']}")
+        self.assertNotIn("IGNORE", "".join(saida))
+        self.assertEqual(len(fe.armadilhas(self.raiz, self.git, teto=10)), 6)
+
+    def test_marca_em_arquivo_binario_na_develop_conta(self):
+        """Segurança A1 (f80b8b5): o `git grep` lê o arquivo com NUL como texto, como o portão do conserto."""
+        self.commit(self.git, "tests/evals/x.py", f"\0# {MARCA}ERRO-HORA-1\n")
+        git(self.git, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self.quadro(pronto_para_fazer=(cartao("ERRO-HORA-1"), cartao("ERRO-HORA-2")))
+        self.assertEqual([l.split(" · ")[0] for l in fe.armadilhas(self.raiz, self.git)], ["ERRO-HORA-2"])
+
+    def test_git_que_falha_ou_quadro_ausente_devolvem_vazio(self):
+        self.assertEqual(fe.armadilhas(self.raiz, self.git), [])
+        self.quadro(pronto_para_fazer=(cartao("ERRO-HORA-1"),))
+        self.assertEqual(fe.armadilhas(self.raiz, self.raiz / "docs"), [])
+        with mock.patch.dict(os.environ, {"PATH": str(self.raiz / "docs")}):
+            self.assertEqual(fe.armadilhas(self.raiz, self.git), [])
+        self.assertEqual(len(fe.armadilhas(self.raiz, self.git)), 1)
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.raiz / "docs")}):  # o GIT_DIR de um hook do git não desvia o repo
+            self.assertEqual(len(fe.armadilhas(self.raiz, self.git)), 1)
+
+
+class ConsertoSemVermelho(ComQuadro):
+    """Regra 2: a marca nova no diff pede o cartão no quadro e a linha `conserto:` do parecer de QA com a base certa."""
+
+    def setUp(self):
+        super().setUp()
+        self.git = self.repo()
+        self.base = git(self.git, "rev-parse", "HEAD")
+        git(self.git, "switch", "-q", "-c", "item")
+        self.quadro(pronto_para_fazer=(cartao("ERRO-ESTADO-1"),))
+        self.qa = self.raiz / "qa.md"
+
+    def conferir(self, qa=None):
+        if qa is not None:
+            self.qa.write_text(qa, encoding="utf-8")
+        return fe.conserto_sem_vermelho(self.git, "develop", "item", self.qa if qa is not None else None, quadro=self.raiz)
+
+    def linha(self, cartao_="ERRO-ESTADO-1", teste="tests/evals/t.py", base=None):
+        return f"- conserto: {cartao_} · teste: {teste} · base: {base or self.base} falha · head: passa\n"
+
+    def test_sem_marca_passa(self):
+        self.commit(self.git, "b.txt", "conserta nada\n")
+        self.assertEqual(self.conferir(), [])
+
+    def test_marca_sem_a_linha_do_qa_recusa_e_com_ela_passa(self):
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        falta = [f"conserto: falta no parecer de QA `conserto: ERRO-ESTADO-1 · teste: tests/evals/t.py · base: {self.base} falha · head: passa`; recuso"]
+        self.assertEqual(self.conferir(), falta)
+        self.assertEqual(self.conferir("sem a linha\n"), falta)
+        self.assertEqual(self.conferir(self.linha(base="0" * 40)), falta)
+        self.assertEqual(self.conferir(self.linha(teste="tests/outro.py")), falta)
+        self.assertEqual(self.conferir("nota: " + self.linha()), falta)
+        self.assertEqual(self.conferir(self.linha()), [])
+        (self.git / "KANBAN.md").write_text((self.raiz / "KANBAN.md").read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(fe.conserto_sem_vermelho(self.git, "develop", "item", self.qa), [])  # sem `quadro`, o do repositório
+
+    def test_marca_de_cartao_que_nao_existe_recusa_mesmo_em_linha_que_parece_cabecalho(self):
+        self.commit(self.git, "tests/evals/t.py", f"++ {MARCA}ERRO-HORA-9\n")
+        self.assertEqual(self.conferir(self.linha("ERRO-HORA-9")),
+                         ["conserto: tests/evals/t.py marca ERRO-HORA-9, que não existe no quadro; recuso"])
+
+    def test_marca_tirada_nao_conta(self):
+        git(self.git, "switch", "-q", "develop")
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-HORA-9\n")
+        git(self.git, "switch", "-q", "item")
+        git(self.git, "merge", "-q", "--ff-only", "develop")
+        git(self.git, "rm", "-q", "tests/evals/t.py")
+        git(self.git, "commit", "-q", "-m", "tira")
+        self.assertEqual(self.conferir(), [])
+
+    def falta(self, teste):
+        return [f"conserto: falta no parecer de QA `conserto: ERRO-ESTADO-1 · teste: {teste} · base: {self.base} falha · head: passa`; recuso"]
+
+    def test_marca_em_arquivo_binario_pelo_atributo_ou_pelo_nul_recusa(self):
+        """Sonda S1 da segurança (f80b8b5): o `.gitattributes` do próprio PR com `-diff`, ou um NUL, não tira a marca do diff."""
+        self.commit(self.git, ".gitattributes", "tests/evals/t.py -diff\n")
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/t.py"))
+        git(self.git, "rm", "-q", ".gitattributes", "tests/evals/t.py")
+        self.commit(self.git, "tests/evals/u.py", f"\0# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/u.py"))
+
+    def test_textconv_do_repositorio_nao_esconde_a_marca(self):
+        git(self.git, "config", "diff.limpa.textconv", "true")  # o filtro devolve vazio: com ele, a marca some do diff
+        self.commit(self.git, ".gitattributes", "*.py diff=limpa\n")
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(self.conferir(), self.falta("tests/evals/t.py"))
+
+    def test_marca_depois_de_cr_ff_ou_separador_unicode_na_mesma_linha_recusa(self):
+        """Sonda S2 da segurança (b8f6e0c): para o git, `x = 1<sep># conserta: ...` é uma linha `+` só; o portão não a parte."""
+        for n, sep in enumerate(("\r", "\f", " ", "\u0085")):
+            with self.subTest(sep=repr(sep)):
+                self.commit(self.git, f"tests/evals/s{n}.py", f"x = 1{sep}# {MARCA}ERRO-ESTADO-1\n")
+                self.assertEqual(self.conferir(), self.falta(f"tests/evals/s{n}.py"))
+                git(self.git, "rm", "-q", f"tests/evals/s{n}.py")
+
+    def test_git_que_falha_recusa(self):
+        self.commit(self.git, "tests/evals/t.py", f"# {MARCA}ERRO-ESTADO-1\n")
+        self.assertEqual(fe.conserto_sem_vermelho(self.git, "develop", "--output=x", None, quadro=self.raiz),
+                         ["conserto: git merge-base saiu com 128; recuso"])
+        falso = lambda raiz, *a: subprocess.CompletedProcess(a, 0 if a[0] == "merge-base" else 1, self.base + "\n", "")  # noqa: E731
+        with mock.patch.object(fe, "_git", falso):
+            self.assertEqual(self.conferir(), ["conserto: git diff saiu com 1; recuso"])
+        with mock.patch.dict(os.environ, {"PATH": str(self.raiz / "docs")}):
+            self.assertEqual(self.conferir(), ["conserto: git não rodou (FileNotFoundError); recuso"])
+
+
+if __name__ == "__main__":
+    unittest.main()

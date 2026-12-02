@@ -1,0 +1,86 @@
+{
+  "pedido": "v048-forge-erros",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M41",
+      "guarda": "E14.856 a anterior é lida",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (ant := anterior(raiz, versao)) else None",
+      "para": "if (ant := anterior(raiz, \"0.0.0\")) else None",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_anterior_e_a_maior_versao_menor_e_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "E14.856 sem anterior vale o início declarado",
+      "arquivo": "bin/forge_erros.py",
+      "de": "ra[\"fim\"] < q) if ra else",
+      "para": "ra[\"fim\"] < q) if True else",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_retro_completa_passa"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": "E14.856 motivo diz fora da retro ou do catálogo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "'fora da retro' if classe is None else",
+      "para": "'fora da retro' if classe is not None else",
+      "testes": [
+        "tests.test_forge_erros.RetroDaPromocao.test_erro_da_janela_fora_da_retro_recusa"
+      ]
+    },
+    {
+      "id": "M44",
+      "guarda": "E14.856 historico ausente não tem conserto",
+      "arquivo": "bin/forge_erros.py",
+      "de": "\"historico.md\"), TETO_DO_HISTORICO) or \"\"",
+      "para": "\"historico.md\"), TETO_DO_HISTORICO) or None",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    },
+    {
+      "id": "M45",
+      "guarda": "E14.856 linhas de conserto do historico",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if (m := CONSERTO.match(l))]",
+      "para": "if (m := CONSERTO.match(l[1:]))]",
+      "testes": [
+        "tests.test_forge_erros.Repetidos.test_consertos_so_dos_cartoes_erro_movidos_para_pronto"
+      ]
+    },
+    {
+      "id": "M46",
+      "guarda": "E14.856 só retro que vale dá classe",
+      "arquivo": "bin/forge_erros.py",
+      "de": "if isinstance(t := retro(raiz, \".\".join(map(str, v))), dict)]",
+      "para": "if isinstance(t := retro(raiz, \".\".join(map(str, v))), str)]",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    },
+    {
+      "id": "M47",
+      "guarda": "E14.856 repetidos da anterior contados",
+      "arquivo": "bin/forge_erros.py",
+      "de": "sum(e['chave'] in rep for e in dentro_ant)",
+      "para": "sum(e['chave'] in set() for e in dentro_ant)",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    },
+    {
+      "id": "M48",
+      "guarda": "E14.856 sem anterior diz sem retro",
+      "arquivo": "bin/forge_erros.py",
+      "de": "repetidos\" if ant else",
+      "para": "repetidos\" if True else",
+      "testes": [
+        "tests.test_forge_erros.LinhaDoPrMain.test_sem_anterior_e_com_anterior"
+      ]
+    }
+  ]
+}

@@ -83,13 +83,19 @@ class Base(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return proj
 
-    def ferramentas(self, rc=None):
-        """PATH só com o bash, o dirname e os programas falsos de `rc` ({nome: código de saída}), que anotam a chamada."""
+    def ferramentas(self, rc=None, diff_falha=False):
+        """PATH só com o bash, o dirname, o git e os programas falsos de `rc` ({nome: código de saída}), que anotam a chamada.
+        Com `diff_falha`, o git sai 128 em `git diff` (E14.1161: o pronto rápido barra, nunca passa sem conferir)."""
         pasta = self.tmp / "ferramentas"
         shutil.rmtree(pasta, ignore_errors=True)
         pasta.mkdir()
-        for nome in ("bash", "dirname"):
+        for nome in ("bash", "dirname", "git"):  # git: o pronto rápido lista os arquivos mudados (E14.1071)
             (pasta / nome).symlink_to(shutil.which(nome))
+        if diff_falha:
+            (pasta / "git").unlink()
+            (pasta / "git").write_text(f'#!{BASH}\n[ "$1" = diff ] && exit 128\nexec {shutil.which("git")} "$@"\n',
+                                       encoding="utf-8")
+            (pasta / "git").chmod(0o755)
         for nome, codigo in (rc or {}).items():
             arq = pasta / nome
             arq.write_text(f'#!{BASH}\necho "{nome} $*" >> "{self.tmp}/chamadas"\nexit {codigo}\n', encoding="utf-8")
@@ -109,10 +115,10 @@ class Base(unittest.TestCase):
             (pasta / nome).symlink_to(achado)
         return str(pasta)
 
-    def pre_push_local(self, proj, rc=None):
-        """Roda o pre-push.local gerado com o PATH de `ferramentas(rc)`; devolve (rc, saída, chamadas)."""
+    def pre_push_local(self, proj, rc=None, diff_falha=False):
+        """Roda o pre-push.local gerado com o PATH de `ferramentas(rc, diff_falha)`; devolve (rc, saída, chamadas)."""
         (self.tmp / "chamadas").unlink(missing_ok=True)
-        r = rodar([BASH, str(proj / LOCAL)], proj, {**self.env, "PATH": self.ferramentas(rc)})
+        r = rodar([BASH, str(proj / LOCAL)], proj, {**self.env, "PATH": self.ferramentas(rc, diff_falha)})
         chamadas = self.tmp / "chamadas"
         return r.returncode, r.stdout + r.stderr, chamadas.read_text(encoding="utf-8").splitlines() if chamadas.exists() else []
 
@@ -151,6 +157,10 @@ class PrePushLocalSemDependencias(Base):
         super().setUp()
         self.proj = self.projeto("python")
         (self.proj / "pyproject.toml").write_text("[project]\nname = 'p'\n", encoding="utf-8")
+        (self.proj / "src").mkdir()
+        (self.proj / "src" / "p.py").write_text("x = 1\n", encoding="utf-8")
+        rodar(["git", "add", "-A"], self.proj, self.env)  # sem commit o pronto rápido não tem o que listar (E14.1071)
+        rodar(["git", "commit", "-q", "-m", "base"], self.proj, self.env)
 
     def test_sem_nenhuma_ferramenta_barra_com_o_comando_de_instalar_e_nao_roda_o_pronto(self):
         rc, saida, chamadas = self.pre_push_local(self.proj)
@@ -169,14 +179,14 @@ class PrePushLocalSemDependencias(Base):
     def test_com_as_ferramentas_o_pronto_rapido_roda(self):
         rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 0, "mypy": 0})
         self.assertEqual(rc, 0, saida)
-        self.assertEqual(chamadas, ["ruff check .", "ruff format --check .", "mypy src"])
+        self.assertEqual(chamadas, ["ruff check ./src/p.py", "ruff format --check ./src/p.py", "mypy ./src/p.py"])
 
     def test_pronto_reprovado_barra_e_lembra_o_comando_de_instalar(self):
         rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 1, "mypy": 0})
         self.assertEqual(rc, 1, saida)
         self.assertIn("o pronto rápido reprovou", saida)
         self.assertIn(f"instale antes as dependências: {INSTALAR_PYTHON}", saida)
-        self.assertEqual(chamadas, ["ruff check ."])
+        self.assertEqual(chamadas, ["ruff check ./src/p.py"])
 
     def com_pronto(self, rapido):
         """Troca o pronto rápido gerado por `rapido` (sem aspa simples), como o projeto que ajusta o seu."""
@@ -229,6 +239,165 @@ class EnvioDaCopiaNova(Base):
         self.assertIn(INSTALAR_PYTHON, r.stderr)
         self.assertNotIn("command not found", r.stderr, "falta utilitário no PATH controlado: o hook não roda inteiro")
         self.assertEqual(rodar(["git", "ls-remote", str(remoto)], self.tmp, self.env).stdout, "")
+
+
+class ProjetoComBase(Base):
+    """Projeto da stack `STACK` com um commit base: o arquivo de detecção e os de código de `CODIGO` (o 2.º, apagável)."""
+    STACK, DETECTA, CODIGO = "python", ("pyproject.toml", "[project]\nname = 'p'\n"), ("src/velho.py", "src/apagado.py")
+
+    def setUp(self):
+        super().setUp()
+        self.proj = self.projeto(self.STACK)
+        self.escreve(*self.DETECTA)
+        for rel in self.CODIGO:
+            self.escreve(rel, "a = 1\n")
+        self.commita("base")
+
+    def escreve(self, rel, texto):
+        (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.proj / rel).write_text(texto, encoding="utf-8")
+
+    def commita(self, msg):
+        rodar(["git", "add", "-A"], self.proj, self.env)
+        rodar(["git", "commit", "-q", "-m", msg], self.proj, self.env)
+
+    def base_na_origin(self):
+        rodar(["git", "update-ref", "refs/remotes/origin/develop", "HEAD"], self.proj, self.env)
+
+
+class PrePushLocalSoMudados(ProjetoComBase):
+    """E14.1071 (PREPUSH-LOCAL-SO-O-QUE-MUDOU): o pronto rápido gerado confere só os arquivos mudados em relação ao
+    merge-base com a origin/develop; sem merge-base, o repositório inteiro (nunca menos); lista vazia, nenhuma ferramenta.
+    E14.1161: cada caminho chega à ferramenta com `./` na frente (nome com `-` no início não vira opção)."""
+    FERRAMENTAS = {"ruff": 0, "mypy": 0}
+
+    def test_confere_so_os_arquivos_mudados_desde_o_merge_base(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.escreve("docs/nota.md", "x\n")
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy ./src/novo.py", "ruff check ./src/novo.py",
+                                            "ruff format --check ./src/novo.py"])
+
+    def test_sem_arquivo_mudado_nenhuma_ferramenta_roda(self):
+        self.base_na_origin()
+        self.escreve("docs/nota.md", "x\n")
+        self.commita("so texto")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual((rc, chamadas), (0, []), saida)
+
+    def test_so_apagou_arquivo_confere_o_projeto_inteiro(self):
+        self.base_na_origin()
+        (self.proj / "src/apagado.py").unlink()
+        self.commita("apaga")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(sorted(chamadas), ["mypy src", "ruff check .", "ruff format --check ."])
+
+    def test_sem_merge_base_confere_o_repositorio_inteiro(self):
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        todos = "./src/apagado.py ./src/velho.py"
+        self.assertEqual(sorted(chamadas), [f"mypy {todos}", f"ruff check {todos}", f"ruff format --check {todos}"])
+
+    def test_ferramenta_que_reprova_barra(self):
+        self.base_na_origin()
+        self.escreve("src/novo.py", "c = 1\n")
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, {"ruff": 1, "mypy": 0})
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(chamadas, ["ruff check ./src/novo.py"])
+
+
+class PrePushLocalSoMudadosNode(ProjetoComBase):
+    """E14.1161: o caminho só-mudados da node-react (eslint nos .js/.ts mudados, prettier em todo arquivo mudado, tsc
+    sempre), espelho de PrePushLocalSoMudados."""
+    STACK, DETECTA, CODIGO = "node-react", ("package.json", "{}\n"), ("src/velho.ts", "src/apagado.ts")
+    FERRAMENTAS = {"pnpm": 0}
+    TSC = "pnpm exec tsc --noEmit"
+    PRETTIER = "pnpm exec prettier --check --ignore-unknown"
+
+    def test_confere_so_os_arquivos_mudados_desde_o_merge_base(self):
+        self.base_na_origin()
+        self.escreve("src/novo.ts", "c = 1\n")
+        self.escreve("docs/nota.md", "x\n")
+        (self.proj / "src/apagado.ts").unlink()
+        self.commita("muda")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(chamadas, ["pnpm exec eslint ./src/novo.ts", f"{self.PRETTIER} ./docs/nota.md ./src/novo.ts",
+                                    self.TSC])
+
+    def test_sem_arquivo_mudado_so_os_tipos_rodam(self):
+        self.base_na_origin()
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual((rc, chamadas), (0, [self.TSC]), saida)
+
+    def test_so_apagou_arquivo_confere_o_projeto_inteiro(self):
+        self.base_na_origin()
+        (self.proj / "src/apagado.ts").unlink()
+        self.commita("apaga")
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(chamadas, ["pnpm exec eslint .", f"{self.PRETTIER} .", self.TSC])
+
+    def test_sem_merge_base_confere_o_repositorio_inteiro(self):
+        rc, saida, chamadas = self.pre_push_local(self.proj, self.FERRAMENTAS)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(len(chamadas), 3, chamadas)
+        self.assertEqual([chamadas[0], chamadas[2]], ["pnpm exec eslint ./src/apagado.ts ./src/velho.ts", self.TSC])
+        prettier = chamadas[1].removeprefix(self.PRETTIER + " ").split()  # todo arquivo do projeto, com os do forge-init
+        self.assertTrue(chamadas[1].startswith(self.PRETTIER + " "), chamadas[1])
+        self.assertLessEqual({"./package.json", "./src/apagado.ts", "./src/velho.ts"}, set(prettier))
+        self.assertEqual([a for a in prettier if not a.startswith("./")], [])
+
+
+class ProntoFalhaFechado(Base):
+    """E14.1161 (A1 e A2 da segurança no #1106), nas duas stacks: `git diff` que falha barra o envio sem rodar
+    ferramenta (antes, a python saía 0 e a node-react rodava só os tipos); nome de arquivo com `-` no início chega à
+    ferramenta como caminho (`./`), nunca como opção."""
+    CASOS = {"python": (("pyproject.toml", "[project]\n"), "src/a.py", "--write.py", {"ruff": 0, "mypy": 0}),
+             "node-react": (("package.json", "{}\n"), "src/a.ts", "--write", {"pnpm": 0})}
+    ESPERADO_HIFEN = {"python": ["mypy ./src/a.py", "ruff check ./--write.py ./src/a.py",
+                                 "ruff format --check ./--write.py ./src/a.py"],
+                      "node-react": ["pnpm exec eslint ./src/a.ts",
+                                     "pnpm exec prettier --check --ignore-unknown ./--write ./src/a.ts",
+                                     "pnpm exec tsc --noEmit"]}
+
+    def mudou(self, stack, *extras):
+        """Projeto com base na origin/develop e um commit que muda o código da stack (mais `extras`)."""
+        (detecta, texto), codigo, _, ferramentas = self.CASOS[stack]
+        forge = self.tmp / "forge"
+        proj = self.projeto(stack, forge if forge.exists() else None)
+        (proj / detecta).write_text(texto, encoding="utf-8")
+        for cmd in (["git", "add", "-A"], ["git", "commit", "-q", "-m", "base"],
+                    ["git", "update-ref", "refs/remotes/origin/develop", "HEAD"]):
+            rodar(cmd, proj, self.env)
+        for rel in (codigo, *extras):
+            (proj / rel).parent.mkdir(parents=True, exist_ok=True)
+            (proj / rel).write_text("a = 1\n", encoding="utf-8")
+        for cmd in (["git", "add", "--", "."], ["git", "commit", "-q", "-m", "muda"]):
+            rodar(cmd, proj, self.env)
+        return proj, ferramentas
+
+    def test_git_diff_que_falha_barra_sem_rodar_ferramenta(self):
+        for stack in self.CASOS:
+            with self.subTest(stack=stack):
+                proj, ferramentas = self.mudou(stack)
+                rc, saida, chamadas = self.pre_push_local(proj, ferramentas, diff_falha=True)
+                self.assertEqual((rc, chamadas), (1, []), saida)
+                self.assertIn("o pronto rápido reprovou", saida)
+
+    def test_nome_com_hifen_no_inicio_chega_como_caminho(self):
+        for stack in self.CASOS:
+            with self.subTest(stack=stack):
+                proj, ferramentas = self.mudou(stack, self.CASOS[stack][2])
+                rc, saida, chamadas = self.pre_push_local(proj, ferramentas)
+                self.assertEqual(rc, 0, saida)
+                self.assertEqual(sorted(chamadas), sorted(self.ESPERADO_HIFEN[stack]))
 
 
 if __name__ == "__main__":

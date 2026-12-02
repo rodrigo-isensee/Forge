@@ -32,9 +32,9 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 `origin/<ramo>` de REF antes (sem rede, aviso: o CI confere). Saída 0 = em dia, 1 = algum registro
                 desatualizado (uma linha `registro desatualizado:` por item), 2 = sem veredito (git); não combina com
                 nada além de --base
-  --regerar    o regerador (PR-VERDE B2), rodado pelo autor antes da entrega: busca a base como o --registros e chama os
-                geradores que já existem só para o derivado cuja fonte o diff tocou, numa lista fechada (`DERIVADOS`): o
-                índice do Forge (`scripts/indice-forge.py`, quando bin/, hooks/ ou scripts/ mudou); os pesos da suíte
+  --regerar    o regerador (PR-VERDE B2), rodado pelo autor antes da entrega: busca a base como o --registros e, quando o
+                diff toca a fonte de um derivado (bin/, hooks/, scripts/ ou tests/hooks/), chama o gerador único
+                (`scripts/gerar-derivados.py`), numa lista fechada (os derivados dele); os pesos da suíte
                 ficam fora (só a marca de versão os regera; escrevê-los aqui sai 2). Não segue link e nunca escreve arquivo de controle (a
                 escrita fora da lista, versionada, nova ou ignorada pelo git, sai 2; só o __pycache__ fica de fora); mostra
                 o diff para o autor commitar. Saída 0 = regerado ou nada a regerar, 1 = gerador vermelho, 2 = sem veredito,
@@ -188,7 +188,7 @@ LEITORES_DE_TEXTO = ("test_anotar", "test_citacao", "test_clareza", "test_depend
                      "test_ambiente_sem_auto_update", "test_sessao_automatica",
                      "test_frontmatter_agentes", "test_guia_varios_projetos", "test_retro_pendentes", "test_jarvis_rotulo_pelo_dono")  # EST-M4: a guarda C-2 lê agents/ e skills/; E2.363: agents/ e stacks/*/agents/
 CONTEUDO = ("test_forge", "test_changelog", "test_sobreposicao_quadro", "test_novo_projeto", "test_doutor",
-            "test_modelos_citados") + LEITORES_DE_TEXTO
+            "test_modelos_citados", "test_modelo_flags", "test_modelo_uso") + LEITORES_DE_TEXTO  # v048 E14.1098 e E14.1159: leem skills/ e templates/
 # O que o Forge publicado traz para um projeto: test_atualizar copia bin/, migrations/, templates/ e
 # .claude-plugin/ para montar versões publicadas e roda o doutor e o `forge` contra elas.
 PUBLICADO = CONTEUDO + ("test_atualizar",)
@@ -200,7 +200,7 @@ RODAM_OS_HOOKS = (("test_hooks", "test_catraca", "test_sugerir", "test_forge", "
                    "test_hooks_parecer_pasta", "test_esperar_estado", "test_brief_forma_aceita", "test_conformidade_verde", "test_reval_delta", "test_selo_e_entrega",
                    "test_classe_risco", "test_pesado_fila", "test_meta", "test_vigia", "test_trava_agente_morto", "test_pr_hook_prazo",
                    "test_hook_destino_opaco", "test_conformidade_opaco", "test_pr_hook_rapido", "test_forge_pareceres", "test_conformidade_pareceres",
-                   "test_pre_push_patch", "test_ambiente_hook", "test_estado_ilegivel", "test_maquina") + VOLTA_UNICA  # v047 E2.567: test_pre_push_patch lê hooks/_comum.py
+                   "test_pre_push_patch", "test_ambiente_hook", "test_estado_ilegivel", "test_maquina", "test_doutor_objetos_vazios") + VOLTA_UNICA  # v047 E2.567: test_pre_push_patch lê hooks/_comum.py
                   + EVALS_DE_FORMA)
 MAPA = [
     (r"templates/projeto/\.devcontainer/(preparar-ambiente\.sh|devcontainer\.json)", PUBLICADO + ("test_ambiente_recriacao",)),  # v0478 E119.1: o teste roda o preparo e lê o postStart do modelo
@@ -208,13 +208,15 @@ MAPA = [
     (r"bin/forge-check", FORGE_CHECK + EVALS_DE_FORMA),
     (r"bin/forge_(governanca|decisor|run|meta|provas|dora)\.py", FORGE_CHECK),  # o forge-check importa o módulo ao montar os subcomandos (0.43.1 H)
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape
+    (r"bin/forge_erros\.py", ("test_forge_erros", "test_forge", "test_reval_delta")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
     (r"bin/forge-placar", ("evals.test_placar", "test_forge", "test_json_raso", "test_placar_prometido")),  # 0.43.1, frente I; v0478 E44.1: a cópia do teto; E110.5
     # MAPA-FORGE-DOUTOR (v046 E22.1): + os módulos que rodam o script pela base de test_doutor (test_qa_doutor_034 roda o hook)
     (r"bin/forge-doutor", ("test_doutor", "test_atualizar", "test_forge", "test_novo_projeto", "test_medidas_m14b",
-                           "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio", "test_qa_doutor_f8", "test_doutor_branch_atrasada")),
+                           "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio", "test_qa_doutor_f8", "test_doutor_branch_atrasada",
+                           "test_doutor_objetos_vazios")),
     (r"bin/forge-adotar", ("test_adotar", "test_stack_python", "test_forge")),  # 0.45.0: adoção de projeto existente
     (r"bin/forge-(init|novo-projeto)", ("test_novo_projeto", "test_forge", "test_reval_delta", "test_prepush_k152", "test_salvar_desfazer", "test_adotar", "test_stack_python", "test_modelo_ci", "test_sandbox_controle", "test_varredura_divida")),  # EST-M4: guarda C-2; GREP-UGREP; K152: o forge-init grava o comando de instalar; E95.1: a varredura roda num projeto do forge-init
-    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_forge", "test_doutor")),
+    (r"bin/(forge-atualizar|forge_versoes\.py|forge-voltar-versao)", ("test_atualizar", "test_atualizar_tropecos", "test_forge", "test_doutor")),
     (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1)
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
@@ -237,7 +239,7 @@ MAPA = [
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
-    (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
+    (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
     (r"hooks/doutor\.py", ("test_atualizar", "test_hooks", "test_catraca", "test_sugerir", "test_forge", "test_doutor") + VOLTA_UNICA),
     (r"hooks/(decisao\.py|estado\.py|recibo\.py|hooks\.json)", RODAM_OS_HOOKS + ("test_hook_decisao", "test_hook_estado", "test_hook_recibo")),  # v0478 E172.15, v0481 E20.11 e v048 E14.854: os testes rodam o hook e leem o hooks.json
     (r"hooks/(ordens|ordens_teto)\.py", RODAM_OS_HOOKS + ("test_hook_ordens_teto",)),  # v0481 E20.11: o ordens_teto conta pelo ordens
@@ -246,7 +248,7 @@ MAPA = [
     # hooks/vigia.py: test_textos_dono_f10 lê o texto. O resto de hooks/ é coberto pela regra larga seguinte.
     (r"hooks/.*", RODAM_OS_HOOKS),  # EST-M4: guarda C-2
     # v047 E6.5: as entradas do FORGE-SEMPRE-ATUAL (atalhos, trampolins, preparo do container) rodam nos testes do núcleo e no oráculo do QA
-    (r"scripts/(jarvis|jarvis-forge|instalar-atalho\.sh)", ("test_doutor", "test_forge", "test_testes_tocados", "test_sempre_atual", "test_oraculo_sempre_atual", "test_sessao_automatica")),
+    (r"scripts/(jarvis|jarvis-forge|instalar-atalho\.sh)", ("test_doutor", "test_forge", "test_testes_tocados", "test_sempre_atual", "test_oraculo_sempre_atual", "test_sessao_automatica", "test_atualizar_tropecos")),
     (r"scripts/indice-fixtures\.py", ("test_indice_fixtures", "test_forge", "test_testes_tocados", "test_prepush_unico")),  # v0478 E94.1 e E174.9: o teste roda o script na cópia
     (r"scripts/preparar-estacao\.sh", ("test_forge", "test_pre_push_segredo", "test_pre_push_afetados", "test_testes_tocados", "test_salvar_desfazer", "test_pre_push_leve",
                                        "test_sempre_atual", "test_oraculo_sempre_atual", "test_sessao_automatica", "test_ferramentas_portoes",
@@ -258,7 +260,7 @@ MAPA = [
     (r"templates/projeto/\.githooks/pre-push", PUBLICADO + ("test_prepush_so_docs", "test_caminhos_extra_pre_push", "test_prepush_refs", "test_pre_push_trava")),  # v048 E14.630: ModeloFalhaFechada roda o modelo
     (r"templates/projeto/\.githooks/pre-push\.local", PUBLICADO + ("test_prepush_k152",)),  # v0478 E81.1: o teste gera e roda o pre-push.local
     (r"templates/projeto/\.forge/config\.json", PUBLICADO + ("test_ritmo",)),  # v0457 E3.9: test_ritmo lê o modelo do config
-    (r"templates/projeto/(docs/devops/pos-release\.(md|passos)|scripts/pos-release)", PUBLICADO + ("test_pos_release",)),  # v047 E2.394: o teste lê os três
+    (r"templates/projeto/(docs/devops/(pos-release|rollback)\.(md|passos)|scripts/pos-release)", PUBLICADO + ("test_pos_release", "test_modelo_rollback")),  # v047 E2.394: o teste lê os três; v048 E14.1097: o rollback roda o mesmo script
     (r"templates/projeto/\.claude/settings\.json", PUBLICADO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste lê o denyWrite do modelo
     (r"(migrations|templates)/.*", PUBLICADO),
     (r"docs/economia-de-tokens\.md", CONTEUDO + ("test_testes_tocados",)),
@@ -268,7 +270,9 @@ MAPA = [
     (r"skills/esperar-estado/.*", CONTEUDO + ("test_esperar_estado", "test_comando_pronto")),  # v0478 E96.1: os dois leem a skill
     (r"agents/tech-lead\.md", CONTEUDO + ("test_esperar_estado",)),
     (r"skills/(briefs-e-conferencia|fluxo-do-pedido|trabalho-em-paralelo|qa-testing)/.*", CONTEUDO + ("test_comando_pronto",)),  # v0478 E66.1 e E96.1: o teste lê as cinco
-    (r"skills/(produto-criterios|observabilidade-incidentes|explicar-para-o-leigo|modo-iniciante)/.*|agents/(jarvis|devops-engineer)\.md", CONTEUDO + ("test_skills_v0442",)),
+    (r"skills/observabilidade-incidentes/.*", CONTEUDO + ("test_skills_v0442", "test_modelo_rollback")),  # v048 E14.1097: o teste lê a skill
+    (r"skills/ci-cd/.*", CONTEUDO + ("test_modelo_rollback",)),  # v048 E14.1097: o teste lê a skill
+    (r"skills/(produto-criterios|explicar-para-o-leigo|modo-iniciante)/.*|agents/(jarvis|devops-engineer)\.md", CONTEUDO + ("test_skills_v0442",)),
     (r"docs/devops/prepush-falha-fechada\.md", CONTEUDO + ("test_pre_push_trava",)),  # v048 E14.630: o teste aplica o diff da proposta
     (r"docs/devops/pp1-pre-push\.patch", CONTEUDO + ("test_pre_push_patch",)),  # v047 E2.567: o teste aplica o patch
     (r"docs/engineering/v0479-sandbox-controle\.patch", CONTEUDO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste aplica o patch
@@ -1175,12 +1179,13 @@ def registros(base):
     return codigo
 
 
-# --- `--regerar` (PR-VERDE B2): chama os geradores que já existem só para o derivado cuja fonte o diff tocou. Lista fechada:
-# o índice do Forge (fonte: bin/, hooks/, scripts/); nunca arquivo de controle (tests/config.json, docs/regras/) nem os
-# pesos da suíte, que só a marca de versão regera (E19.1: o PR comum não edita tests/pesos-d4.json, sem conflito). O mapa deste script é código, sem gerador: o `--registros` o confere.
-INDICE_DO_FORGE = Path("docs/indice-forge.md")
-GERA_O_INDICE = ("scripts/indice-forge.py",)
-DERIVADOS = (INDICE_DO_FORGE,)
+# --- `--regerar` (PR-VERDE B2; GERADOR-UNICO-JUNTAR-REGERAR): quando o diff toca a fonte de um derivado, chama o gerador
+# único (`scripts/gerar-derivados.py` do cwd), que roda cada gerador que existe. Lista fechada: os derivados do gerador
+# único da cópia deste script (`GERADORES`), nunca a do cwd; nunca arquivo de controle (tests/config.json, docs/regras/) nem
+# os pesos da suíte, que só a marca de versão regera (E19.1). O mapa deste script é código, sem gerador: o `--registros` o confere.
+GERADOR_UNICO = "scripts/gerar-derivados.py"
+COPIA_DO_GERADOR = Path(__file__).resolve().parent.parent / GERADOR_UNICO
+FONTES_DOS_DERIVADOS = (INDICE_DAS_PASTAS, re.compile(r"tests/hooks/.+"))  # índice do Forge; índice das fixtures
 LIMPO = "limpo"  # o caminho fora do `git status`
 SEM_BYTECODE = ":(exclude,glob)**/__pycache__/**"  # pathspec: o bytecode não entra na fotografia
 
@@ -1202,40 +1207,47 @@ def fotografia():
     return {n[3:]: Path(n[3:]).read_bytes() if Path(n[3:]).is_file() else None for n in nomes}
 
 
+def derivados():
+    """A lista fechada: o derivado de cada gerador do gerador único da cópia deste script; ausente, OSError."""
+    spec = importlib.util.spec_from_file_location("forge_gerar_derivados", COPIA_DO_GERADOR)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return tuple(Path(derivado) for _, _, derivado in modulo.GERADORES)
+
+
 def regerar(base):
     """`--regerar`: 0 regerado (ou nada a regerar), 1 gerador vermelho, 2 sem veredito ou escrita fora da lista fechada."""
     falha_da_busca = buscar_base(base)
     if falha_da_busca:
         print(f"forge-testes: aviso: {falha_da_busca}", file=sys.stderr)
     try:
-        alterados, antes = caminhos_alterados(base), fotografia()
+        alterados, lista, antes = caminhos_alterados(base), derivados(), fotografia()
     except (OSError, RuntimeError) as erro:
         print(f"forge-testes: regerar sem veredito ({erro})", file=sys.stderr)
         return 2
-    tarefas = [("índice do Forge", INDICE_DO_FORGE, GERA_O_INDICE)] if any(map(INDICE_DAS_PASTAS.fullmatch, alterados)) else []
-    links = sorted({str(link) for _, destino, _ in tarefas if (link := link_no_caminho(destino))})
+    tocou = any(f.fullmatch(c) for f in FONTES_DOS_DERIVADOS for c in alterados)
+    links = sorted({str(link) for destino in lista if tocou and (link := link_no_caminho(destino))})
     if links:
         print(f"forge-testes: regerar recusado: link simbólico em {', '.join(links)} (não sigo link)", file=sys.stderr)
         return 2
-    env = ambiente_da_copia()
-    vermelhos = [nome for nome, _, gerador in tarefas
-                 if subprocess.run([sys.executable, "-I", *gerador], env=env, stdin=subprocess.DEVNULL).returncode]
+    vermelhos = [GERADOR_UNICO] if tocou and subprocess.run(
+        [sys.executable, "-I", GERADOR_UNICO], env=ambiente_da_copia(), stdin=subprocess.DEVNULL).returncode else []
     try:
         depois = fotografia()
     except (RuntimeError, OSError) as erro:
         print(f"forge-testes: regerar sem veredito depois dos geradores ({erro})", file=sys.stderr)
         return 2
     mudados = (c for c in antes.keys() | depois.keys() if antes.get(c, LIMPO) != depois.get(c, LIMPO))
-    fora = sorted(c for c in mudados if Path(c) not in DERIVADOS)
+    fora = sorted(c for c in mudados if Path(c) not in lista)
     if fora:
         print(f"forge-testes: regerar escreveu fora da lista fechada ({', '.join(fora)}); desfaça e confira o gerador",
               file=sys.stderr)
         return 2
     for nome in vermelhos:
         print(f"forge-testes: gerador vermelho: {nome}", file=sys.stderr)
-    subprocess.run(["git", "--no-pager", "diff", "--stat", "--", *map(str, DERIVADOS)])
+    subprocess.run(["git", "--no-pager", "diff", "--stat", "--", *map(str, lista)])
     codigo = 1 if vermelhos else 0
-    feitos = ", ".join(nome for nome, _, _ in tarefas) or "nada a regerar"
+    feitos = GERADOR_UNICO if tocou else "nada a regerar"
     print(f"forge-testes: regerar rc={codigo} ({feitos}); confira com `git diff` e commite os derivados")
     return codigo
 

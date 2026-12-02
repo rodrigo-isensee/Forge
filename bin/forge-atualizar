@@ -9,7 +9,9 @@ roda o doutor antes; traz a `develop` do projeto para a versão do remoto (só a
 confirmar a tag e guardar a fonte original da marketplace) e aplica o `forge-upgrade` numa branch nova; só nessa branch (`forge/upgrade-<nova>`), se a `develop` avançou no meio, faz um merge LOCAL de `origin/develop` nela e lista os arquivos trazidos (em destaque `.forge/`, `.claude/` e hooks); se deu conflito só em `.forge/versao`, mostra a versão da `develop` e a nova e pergunta se mantém a nova (a escolha é sua, no terminal); roda o doutor de novo; só se
 aparecer problema NOVO oferece voltar (`forge voltar-versao`). Nunca envia nada ao GitHub, nunca mescla em outra branch que não a do upgrade e nunca força nada.
 Saída: 0 atualizou ou nada a fazer; 1 não atualizou ou algo falhou; 2 sem terminal."""
+import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,6 +35,54 @@ def confirmar(pergunta, principal=False):
 
 
 git = fv.git  # FILA-31 F3: o mesmo dos dois scripts mora em bin/forge_versoes.py
+
+
+def comando_forge(sub):
+    """O comando exato para o terminal: `forge <sub>` se o atalho está instalado; senão o caminho completo e como instalar o atalho
+    (dentro do Claude o `forge` está no PATH, mas no terminal da pessoa só com o atalho de scripts/instalar-atalho.sh)."""
+    if os.access(Path.home() / ".local" / "bin" / "forge", os.X_OK):
+        return f"forge {sub}"
+    return (f"{shlex.quote(str(RAIZ / 'bin' / 'forge'))} {sub} (o comando forge não está no PATH do terminal; para tê-lo: "
+            f"bash {shlex.quote(str(RAIZ / 'scripts' / 'instalar-atalho.sh'))})")
+
+
+def mudancas_nao_salvas(projeto):
+    """Os arquivos com mudança não salva (versionados ou novos), como o `git status` os mostra."""
+    _, texto = git(projeto, "status", "--porcelain")
+    return [linha.split(maxsplit=1)[-1] for linha in texto.splitlines()]
+
+
+def explicar_nao_salvas(arquivos):
+    lista = "\n".join(f"  - {a}" for a in arquivos[:20]) + (f"\n  ... e mais {len(arquivos) - 20}" if len(arquivos) > 20 else "")
+    return (f"Há mudanças não salvas neste projeto ({len(arquivos)} arquivo(s)), e a atualização só começa com tudo salvo, para que "
+            f"nada se perca. Não mudei nada.\n{lista}\nO que fazer, à sua escolha, e depois rodar de novo:\n"
+            f"  salvar o trabalho: {comando_forge('salvar')}\n"
+            "  pôr de lado e trazer de volta depois: git stash push --include-untracked -m forge-atualizar (depois: git stash pop)\n"
+            f"  descartar: {comando_forge('desfazer')}")
+
+
+def marketplace_preso(projeto, nova):
+    """As configurações do projeto que prendem a marketplace do Forge numa versão que não é a `nova`: [(arquivo, versão)].
+    Com elas o Claude do projeto seguiria na versão antiga depois da atualização (a do usuário, a fixação faz de propósito)."""
+    presos = []
+    for nome in ("settings.json", "settings.local.json"):
+        arquivo = projeto / ".claude" / nome
+        try:
+            fonte = json.loads(arquivo.read_text(encoding="utf-8"))["extraKnownMarketplaces"][fv.MARKETPLACE]["source"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        ref = (fv.fonte_para_add(fonte) or "").partition("#")[2]
+        if fv.versao_de(ref) and fv.versao_de(ref) != fv.versao_de(nova):
+            presos.append((arquivo, ref))
+    return presos
+
+
+def explicar_preso(presos, nova):
+    linhas = "\n".join(f"  - {arquivo}: presa em {ref}" for arquivo, ref in presos)
+    return (f"A marketplace do Forge está presa numa versão nas configurações do projeto; com ela, o Claude neste projeto continuaria "
+            f"na versão antiga depois da atualização para a {nova}. Não mudei nada.\n{linhas}\nO que fazer: em cada arquivo, apague a "
+            f'chave "ref" (ou o "#v..." do endereço) dentro de extraKnownMarketplaces.{fv.MARKETPLACE}.source, salve com '
+            f"{comando_forge('salvar')} e rode de novo.")
 
 
 def raiz_do_projeto():
@@ -230,7 +280,7 @@ def main():
     SIM = "--sim" in args  # só vale depois da recusa dentro do Claude, que vem logo abaixo e recusa com ou sem --sim
     recusa = fv.recusar_dentro_do_claude("forge atualizar")
     if recusa:
-        print(recusa, file=sys.stderr)
+        print(f"{recusa}\nNo terminal: {comando_forge('atualizar')}", file=sys.stderr)
         return 2
     if not SIM and not fv.tem_terminal():
         print("forge atualizar: rode num terminal (a atualização pede a sua confirmação) e responda s para seguir, ou rode com --sim (fora do Claude).",
@@ -244,8 +294,9 @@ def main():
     if url is None:
         print("forge atualizar: não achei um endereço seguro (https) para consultar as versões do Forge. Não mudei nada.", file=sys.stderr)
         return 1
-    if git(projeto, "status", "--porcelain")[1]:
-        print("Há mudanças não salvas neste projeto. Salve antes com `forge salvar` (ou desfaça com `forge desfazer`) e rode de novo, para que nada se perca. Não mudei nada.")
+    nao_salvas = mudancas_nao_salvas(projeto)
+    if nao_salvas:
+        print(explicar_nao_salvas(nao_salvas))
         return 1
 
     if "--fixar" in args:
@@ -259,6 +310,10 @@ def main():
         for frase in conferir_hooks(projeto, RAIZ / "templates" / "projeto", ligar=False):  # só avisa: sem branch do upgrade, nada muda
             print(f"Atenção: {frase}")
         return 0
+    presos = marketplace_preso(projeto, nova)
+    if presos:
+        print(explicar_preso(presos, nova))
+        return 1
 
     with tempfile.TemporaryDirectory(prefix="forge-nova-") as tmp:
         forge_novo = Path(tmp) / "forge"
