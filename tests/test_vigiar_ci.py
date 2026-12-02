@@ -10,8 +10,11 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-vigiar-ci"
@@ -53,7 +56,9 @@ def agregadores_dos_workflows():
     return achados
 
 
-class VigiarCi(unittest.TestCase):
+class ComGhFalso(unittest.TestCase):
+    """O `gh` falso, as respostas dele e a chamada da ferramenta, comuns às duas classes."""
+
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -63,8 +68,8 @@ class VigiarCi(unittest.TestCase):
         (falsos / "gh").chmod(0o755)
         self.resp = Path(t.name) / "resp"
         self.resp.mkdir()
-        self.env = {"PATH": f"{falsos}:/usr/bin:/bin", "HOME": t.name, "LANG": "C.UTF-8", "GH_DIR": str(self.resp),
-                    "GIT_CEILING_DIRECTORIES": t.name}
+        self.env = sem_manutencao({"PATH": f"{falsos}:/usr/bin:/bin", "HOME": t.name, "LANG": "C.UTF-8",
+                                   "GH_DIR": str(self.resp), "GIT_CEILING_DIRECTORIES": t.name})
         self.tmp = Path(t.name)
         self.cwd = self.tmp / "fora"  # fora de repositório: sem batimento, como antes do PR-3
         self.cwd.mkdir()
@@ -79,6 +84,9 @@ class VigiarCi(unittest.TestCase):
 
     def chamadas(self):
         return (self.resp / "log").read_text(encoding="utf-8").splitlines()
+
+
+class VigiarCi(ComGhFalso):
 
     def test_pendente_e_depois_verde_sai_com_0(self):
         pendente = pr(run("testes", "IN_PROGRESS", ""), run("catraca"))
@@ -206,11 +214,9 @@ class VigiarCi(unittest.TestCase):
         self.assertFalse((self.resp / "log").exists())
 
 
-class Batimento(unittest.TestCase):
+class Batimento(ComGhFalso):
     """PR-3 (a2): a cada volta, `vigia-ci.json` ao lado do `agentes.json`, para o hook `vigia` saber, sem rede, se o CI do
     último envio tem vigia. Falha de gravação não muda a saída nem o código."""
-
-    setUp, respostas, vigiar = VigiarCi.setUp, VigiarCi.respostas, VigiarCi.vigiar
 
     def repositorio(self, pasta_de_estado=True):
         self.cwd = self.tmp / "proj"
