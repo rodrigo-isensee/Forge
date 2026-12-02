@@ -12,7 +12,7 @@ data: 2026-12-01
 
 Diff contra a `develop` (Base-sha 8f47a949): `bin/forge-check` (3 linhas: `ETAPA_DO_BRIEF`, mensagem de erro do `--etapa`, `--help`), `tests/test_proximo.py`, `tests/mutantes/v048-proximo-etapa-4-digitos.json` e o fragmento em `changelog.d/`. O commit de merge da `develop` entra uma vez, antes do pedido de merge (`R-FLUXO`). Tamanho por item: 3 linhas de código, um comportamento (H1).
 
-- ci: 567e42d5f745cf8a959ab394bef4faa1d1114bb7 verde (run CI 46782881708: suíte 10/10, bateria passos, verificações longas, python 3.14, instalação, todos success)
+- ci: 567e42d5f745cf8a959ab394bef4faa1d1114bb7 verde via e27aa62f376b73cd88fb0c38b13eb6ca57611ec9
 
 ## Conferido
 - Troca de valor esperado em `test_etapa_fora_da_forma_ou_do_pedido_rc_2`: `E1.1234` virou `E1.123456`. O motivo do corpo do PR se sustenta: 4 dígitos no `<m>` passou a ser a forma válida pedida, e o exemplo inválido precisa passar do teto novo (5). A cobertura não caiu: entraram `E1000.1` (4 dígitos no `<n>`), `E1.` (sem `<m>`) e `E1.1234\n` (quebra de linha), e a asserção ficou mais estrita (mensagem inteira em vez de "fora da forma").
