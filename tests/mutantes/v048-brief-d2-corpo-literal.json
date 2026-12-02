@@ -41,6 +41,26 @@
       "testes": [
         "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_corpo_do_pr_em_caminho_literal_que_a_conformidade_aceita"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, o comando da catraca fica com o marcador",
+      "arquivo": "bin/forge-check",
+      "de": "$(cat {corpo or '<corpo do PR>'})",
+      "para": "$(cat {corpo})",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "BRIEF-D2-CORPO-E-CAMINHO-LITERAL: sem caminho do corpo, a prova pede o PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "--body-file {corpo}`' if corpo else f'",
+      "para": "--body-file {corpo}`' if True else f'",
+      "testes": [
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_branch_fora_da_forma_fica_com_o_marcador"
+      ]
     }
   ]
 }

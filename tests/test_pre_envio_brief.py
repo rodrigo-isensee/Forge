@@ -390,7 +390,8 @@ class SemPrECorpoLiteral(unittest.TestCase):
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True), redirect_stderr(io.StringIO()):
             linhas = fc.pqs_de_pre_envio(RAIZ, "codigo", "", "x;rm -rf ~")
-        self.assertIn("<corpo do PR>", linhas[0])
+        self.assertIn('`PR_BODY="$(cat <corpo do PR>)" ', linhas[0])
+        self.assertIn("PREENCHER: o corpo do `gh pr create --body-file`", linhas[0])
         self.assertNotIn("rm -rf", linhas[0])
         self.assertIsNone(fc.corpo_do_pr("melhoria/a~1"))  # a forma do caminho aceita o `~`; a da branch (git check-ref-format), não
         with mock.patch.dict(os.environ, {"HOME": str(self.tmp / "casa com espaço")}):  # o caminho também passa pela forma (G-5)
