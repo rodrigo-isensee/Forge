@@ -16,7 +16,7 @@ data: 2026-12-02
 
 Delta de 70fd6881 para a8202349: só `tests/test_preparar_estacao.py` (+9 linhas, o teste `test_destino_existente_fora_do_home_nao_e_apertado`); `scripts/` sem mudança. O A1 da volta 1 (guarda `dentro_do_home` do go-rwx, hoje na linha 501, sem mutante) está atendido: com a guarda trocada por `if true; then`, esse teste e só ele falha (26 testes, 1 falha). Nada ficou menos protegido: o script é o mesmo e o teste só soma proteção.
 
-Sem a linha `ci:`: o GitHub Actions está em queda parcial e `gh pr checks 1140` não reporta nenhum check no head a8202349.
+- ci: a820234934a82038f06c94162cda3800dc47f188 verde via 75759fdef0f8c926609c94f2d80e1070ceb4d498
 
 - suíte: a820234934a82038f06c94162cda3800dc47f188 rc=0 módulos=test_preparar_estacao
 
