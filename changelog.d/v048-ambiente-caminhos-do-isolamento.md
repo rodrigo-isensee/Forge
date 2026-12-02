@@ -1,2 +1,0 @@
-### Corrigido
-- `preparar-estacao.sh --container` cria antes todo caminho que o isolamento do Bash esconde (a lista de leitura negada dos settings; pasta 0700, arquivo 0600, atalho nunca para o nada; só o home é seguido: atalho para fora dele, inclusive para a área persistente, vira conflito) e `--prova-isolamento` roda um comando dentro do isolamento, exigindo que cada caminho da lista seja ponto de montagem lá dentro; o `--container` termina com essa prova (v048 E14.1373)

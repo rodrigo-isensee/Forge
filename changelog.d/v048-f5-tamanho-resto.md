@@ -1,2 +1,0 @@
-### Adicionado
-- Catraca do CI (modo `pr-texto`, PRs para a `develop`): o PR acima de 150 linhas de código sem a linha `teto: excedido, <n> linhas, <motivo>` válida no corpo é reprovado com o corte sugerido, pela mesma conta da abertura (`tamanho_na_abertura`); com a linha, passa e imprime a exceção usada; o git que não lê o diff deixa a catraca vermelha. É o limite que a decisão do dono de 30/11 deixou só no teste do GitHub, sem trava em hook (F5-TAMANHO-PELA-FERRAMENTA, v048 E14.1203).

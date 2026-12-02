@@ -1,4 +1,0 @@
-### Corrigido
-- brief gerar: o PQ do autor de código escreve os logs de mutação e de pronto com caminho literal por pedido, branch e papel, sem `${...}`; agentes em paralelo não sobrescrevem mais a prova um do outro (RASCUNHO-POR-AGENTE)
-- forge-check: o brief de código do Forge marca `pendente até o PR` as provas que leem o PR (a entrega e o CI do head) quando a branch ainda não tem PR, e o PQ da catraca traz o corpo do PR em caminho literal (`~/.forge-contrib/corpo-<branch>.md`), que a conformidade aceita (E14.1262)
-- forge-check: no `pr --previo`, o parecer com a linha `- ci: <sha40 do commit:> verde` (ou a forma `via`) não pede mais o CI verde no head do parecer, onde o run do envio fica pendente; sem a linha, o aviso segue. A docstring da `conferencia_do_head` diz quem exige a conferência da entrega (E14.1264)
