@@ -272,7 +272,9 @@ class CaminhosDoIsolamento(unittest.TestCase):
     def test_destino_nasce_0700_mesmo_com_umask_aberta_e_pasta_larga_e_apertada(self):
         (self.home / ".ssh").mkdir()
         (self.home / ".ssh").chmod(0o755)
+        self.settings.write_text(json.dumps({"sandbox": {"filesystem": {"denyRead": [*self.lista, "~/.so-aqui"]}}}), encoding="utf-8")
         self.rodar("--container", umask=0)
+        self.assertEqual(self.modo(self.home / ".so-aqui"), 0o700)  # criada pelo script (as do gh nascem do passo do link)
         self.assertEqual(self.modo(self.home / ".claude" / "gh"), 0o700)
         self.assertEqual(self.modo(self.home / ".git-credentials"), 0o600)
         self.assertEqual(self.modo(self.home / ".ssh"), 0o700)
