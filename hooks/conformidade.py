@@ -1593,15 +1593,19 @@ def abreviacao_de(opcao, longas):
 def config_so_le(args):
     """HOOKSPATH-SO-LEITURA (R-VERIFY): `git config` com uma só ação de leitura (`--get*`, `--list`) e só opções que não
     gravam. Opção fora da lista (também abreviada, `--unset-a`, ou agrupada, `-le`) ou ação a mais vale como escrita. O valor
-    de `-f`/`--file` sem `=` é o nome do arquivo e não conta (A1: em `-f --get`, o git grava no arquivo `--get`)."""
-    opcoes, nome_do_arquivo = [], False
-    for a in args:
+    de `-f`/`--file` sem `=` é o nome do arquivo e não conta (A1: em `-f --get`, o git grava no arquivo `--get`). O git para
+    de ler opções na 1.ª não opção e na `--` (A2: `core.hooksPath <dir> --get` grava); palavra com `-` depois delas é escrita."""
+    opcoes, nome_do_arquivo, posicionais = [], False, []
+    for n, a in enumerate(args):
         if nome_do_arquivo:
             nome_do_arquivo = False
-        elif a.startswith("-"):
+        elif a == "--" or not a.startswith("-"):
+            posicionais = args[n + 1:]
+            break
+        else:
             opcoes.append(a.split("=", 1)[0] if a.startswith("--") else a)
             nome_do_arquivo = a in ("-f", "--file")
-    return (sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1
+    return (not any(p.startswith("-") for p in posicionais) and sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1
             and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))
 
 

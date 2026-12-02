@@ -93,13 +93,34 @@ class HooksPath(unittest.TestCase):
         self.assertEqual(git("config", "--get", "sonda.chave").stdout.strip(), "v")
         self.recusa("git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h")
 
+    def test_acao_depois_de_posicional_nao_conta_como_leitura(self):
+        """A2 (revisao-seguranca b4ebaa6): o git para de ler opções na 1.ª não opção; a ação depois dela é posicional e o
+        git grava a chave. Sonda S4 da segurança: hook no head d40d89d2, papel de agente de stack: `git config core.hooksPath /tmp/v048-hookspath-h --get` (idem com `-l` e `--list`)"""
+        self.recusa("git config core.hooksPath /tmp/v048-hookspath-h --get",
+                    "git config core.hooksPath /tmp/v048-hookspath-h -l",
+                    "git config core.hooksPath /tmp/v048-hookspath-h --list",
+                    "git config core.hooksPath /tmp/v048-hookspath-h --get-all",
+                    "git config --global core.hooksPath /tmp/v048-hookspath-h --get",
+                    "git config -- core.hooksPath /tmp/v048-hookspath-h --get")
+
+    def test_git_grava_com_a_acao_depois_de_posicional(self):
+        """Sonda S5 da segurança (o porquê do A2, no git real): git real em repositório descartável, chave neutra: `git config sonda.chave v --get` (idem `-l`, `--list`, `--get-all`)"""
+        for acao in ("--get", "-l", "--list", "--get-all"):
+            env = sem_manutencao(self.env())
+            subprocess.run(["git", "config", "--unset-all", "sonda.chave"], cwd=self.proj, env=env, capture_output=True)
+            subprocess.run(["git", "config", "sonda.chave", "v", acao], cwd=self.proj, env=env, capture_output=True)
+            lida = subprocess.run(["git", "config", "--get", "sonda.chave"], cwd=self.proj, env=env, capture_output=True,
+                                  text=True)
+            self.assertEqual(lida.stdout.strip(), "v", acao)
+
     def test_leitura_passa(self):
         for c in ("git config --get core.hooksPath", "git config --get-all core.hooksPath",
                   "git config --global --get core.hooksPath", "git config --show-origin --get core.hooksPath",
                   "git config --file .git/config --get core.hooksPath",
                   "git config --file=.git/config --get core.hooksPath", "git config --list",
                   "git config -l --show-scope", "git config core.hooksPath .githooks",
-                  "git config -f --show-origin --get core.hooksPath", "git config -f .git/config -l"):
+                  "git config -f --show-origin --get core.hooksPath", "git config -f .git/config -l",
+                  "git config --get -- core.hooksPath"):
             r = self.rodar(c)
             self.assertEqual(r.returncode, 0, f"{c}: {r.stderr}")
 
