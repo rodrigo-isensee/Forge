@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "movimento: a seção do ID vem do título `## `, não da linha do cartão",
       "arquivo": "bin/forge-check",
-      "de": "# ilegível: o aviso do mover_no_quadro diz\n        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
-      "para": "# ilegível: o aviso do mover_no_quadro diz\n        secao = nome_da_secao(l[3:])",
+      "de": "        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao\n        if secao and (c := celulas_de_cartao(l)):",
+      "para": "        secao = nome_da_secao(l[3:]) if True else secao\n        if secao and (c := celulas_de_cartao(l)):",
       "testes": [
         "tests.test_movimento_varios.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
       ]
