@@ -3012,6 +3012,7 @@ class Hooks(unittest.TestCase):
             "cache com ..": "XDG_CACHE_HOME=/tmp/../r/.claude gh pr view 1",
             "cache antes de outro programa": "XDG_CACHE_HOME=$TMPDIR cat x",
             "opção fora da lista do git": "git merge-base --exec=sh HEAD $TMPDIR/x", "do sem for": "do grep x $TMPDIR",
+            "done sem for": "echo x $TMPDIR; done",
         }
         for caso, linha in recusadas.items():
             with self.subTest(caso=caso):
