@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-hookspath-so-leitura
-commit: d40d89d283c4e55346a639de425fbf1802457ca8
-parecer: reprovado
+commit: 84af23983e2d924af112514208cf8e968121cd09
+parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -12,12 +12,9 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-02
 ---
-# QA: v048 hookspath só leitura (E14.1303, PR 1129, volta 1)
+# QA: v048 hookspath só leitura (E14.1320, PR 1129, volta 2)
 
-- ci: d40d89d283c4e55346a639de425fbf1802457ca8 verde
-
-## Achados
-- A1 (bloqueante) hooks/conformidade.py:1599 · `if nome_do_arquivo:` (guarda nova que pula o valor de -f/--file) sem mutante declarado; a cobertura aponta `sem mutante`. Declarar M8 (`if nome_do_arquivo:` para `if False:`); rodei e morre, falta só a spec do autor.
+- ci: 84af23983e2d924af112514208cf8e968121cd09 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -39,3 +36,11 @@ data: 2026-12-02
 - Cobertura (`bin/forge-mutante --cobertura --base origin/develop`): `sem mutante · hooks/conformidade.py:1599 · nome_do_arquivo` (confirma o M8 faltante; A1). Linhas 1601 a 1604, 3153 e 3155 cobertas.
 - M8 de sondagem (spec minha, fora do repositório): `if nome_do_arquivo:` para `if False:` · `M8 · morreu · hooks/conformidade.py:1599`. O código está certo; falta o mutante declarado.
 - CI: `gh pr checks 1129` no head d40d89d283c4: todos os checks concluídos e verdes (suíte 1 a 10, bateria pareceres, passos e espera parecer, catraca, instalação, teto de pulados); nenhum pendente.
+
+## Revalidação da volta 2 (head 84af23983e2d, delta d40d89d..84af239)
+- A1 (M8) resolvido: M8 declarado; morre.
+- Testes: `python3 -m unittest tests.test_hookspath_so_leitura` · Ran 11 tests · OK.
+- Vermelho (`bin/forge-testes --vermelho d40d89d283c4 --modulos test_hookspath_so_leitura`): `vermelho: base=d40d89d283c4 head=84af23983e2d`; provam (asserção, H=ok B=falha): `test_acao_depois_de_posicional_nao_conta_como_leitura` e `test_leitura_passa` (caso `--get -- core.hooksPath`); `contagem: não prova (passa na base)=9; prova (asserção)=2`. `test_git_grava_com_a_acao_depois_de_posicional` passa na base por desenho (documenta o git real, S5).
+- Mutantes (`bin/forge-mutante tests/mutantes/v048-hookspath-so-leitura.json --base d40d89d283c4`): M1 a M11 morreram (M8 1600, M9 1608, M10 1602, M11 1602). Nenhum sobrevivente. Cobertura (`--cobertura --base d40d89d283c4`): linhas 1602 e 1608 cobertas; nada sem mutante.
+- Sondagem direta de `config_so_le`: `core.hooksPath x --get`, `--get core.hooksPath --unset`, `--get -- -x`, `--get core.hooksPath -l` recusam; `--get core.hooksPath`, `--get -- core.hooksPath`, `--list`, `-l` passam. Lado conservador: `--get core.hooksPath --` e `--get --default x k` (valor de `--default` parece posicional) recusam, falso positivo sem risco.
+- CI: `gh pr checks 1129` no head 84af23983e2d: todos os concluídos verdes (suíte 1 a 10, bateria pareceres/passos/espera parecer, catraca, instalação, teto de pulados); nenhum falho.
