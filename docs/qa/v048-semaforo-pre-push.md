@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: fd3ebc14caaf258c6856ec35e11e0d4c7683bb9d
+commit: a8476ae545a2d8723eae0dbcd94fbf8cb8f351c4
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -49,3 +49,9 @@ Delta lido por `forge-check parecer delta`: o `.githooks/pre-push` ganha o pulo 
 - Mutantes (`bin/forge-mutante tests/mutantes/v048-semaforo-pre-push.json`, `rev=0a956d90fbc1`): M1 a M5 morreram (:664, :664, :664, :648, :652), M6 morreu (:650), M7 morreu (:656, erro do teste sob o mutante: sem teto o semáforo dorme e o teste estoura), M8 morreu (:622, erro). Nenhum sobrevivente; cada linha de guarda nova (pulo, teto, `parar`) tem mutante.
 - Prova com o `hooks/pesado.py` real (fecha o A1 anterior): num repositório descartável com `hooks/` e `bin/` reais e manifesto do Forge, o hook rodou como `pre-push` direto e como `bash .githooks/pre-push`; nas duas formas `.forge/run/pesado.json` grava `pid` igual ao do hook (18 e 280 nas rodadas) com o comando `.githooks/pre-push --suite`, a pasta da máquina registra a vez do projeto, e o teste dirigido rodou depois. O `inicio` sai `null` (o `/proc/self/stat` não confere no sandbox desta sessão; a vez segue com o pid certo). `FORGE_SEMAFORO_ESPERA_S` inválido (`abc`, `1+`, vazio, `-5`): o envio segue com rc 0.
 - Sem bloqueio: o teste de parar deixa `ResourceWarning` (pipes do `Popen` não fechados); cosmético.
+
+## Revalidação do head a8476ae5 (E14.1379; só o delta: o dono aplicou o patch aprovado)
+- Delta (`forge-check parecer delta`, `fd3ebc14..a8476ae5`): `.githooks/pre-push`, `changelog.d/v048-semaforo-pre-push.md`, `tests/mutantes/v048-semaforo-pre-push.json`, `tests/test_pre_push_semaforo.py`; nada mais fora dos pareceres em `docs/`.
+- Patch `docs/propostas/v048-semaforo-pre-push.patch` aplicado sobre `268766ea` (`git archive` + `git apply`, sem erro): os 4 arquivos saem byte a byte iguais (`cmp`) aos do commit do dono; numstat 29, 2, 86 e 189 linhas, só acréscimos, igual ao aprovado.
+- `python3 -m unittest tests.test_pre_push_semaforo`: `Ran 9 tests ... OK` no head. Mutantes e vermelho da volta 1 valem, pois o conteúdo é idêntico ao que os gerou.
+- ci: sem PR (a suíte inteira fica para o CI do PR; não afirmo CI verde).
