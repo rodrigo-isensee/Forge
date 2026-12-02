@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "opcao longa com =valor conta pelo nome (--file=x e leitura)",
       "arquivo": "hooks/conformidade.py",
-      "de": "if a.startswith(\"--\") else a for a in args",
-      "para": "if a.startswith(\"--=\") else a for a in args",
+      "de": "opcoes.append(a.split(\"=\", 1)[0] if a.startswith(\"--\") else a)",
+      "para": "opcoes.append(a.split(\"=\", 1)[0] if a.startswith(\"--=\") else a)",
       "testes": [
         "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
       ]
@@ -56,10 +56,20 @@
       "id": "M6",
       "guarda": "opcao curta de escrita (-e) tambem entra na conta das opcoes",
       "arquivo": "hooks/conformidade.py",
-      "de": "for a in args if a.startswith(\"-\")]",
-      "para": "for a in args if a.startswith(\"--\")]",
+      "de": "        elif a.startswith(\"-\"):\n            opcoes.append(",
+      "para": "        elif a.startswith(\"--\"):\n            opcoes.append(",
       "testes": [
         "tests.test_hookspath_so_leitura.HooksPath.test_edicao_curta_recusa_junto_de_uma_leitura"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o valor de -f/--file sem = e o nome do arquivo e nao conta como acao de leitura (A1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "nome_do_arquivo = a in (\"-f\", \"--file\")",
+      "para": "nome_do_arquivo = False",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_valor_de_f_e_file_nao_conta_como_leitura"
       ]
     }
   ]

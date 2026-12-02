@@ -59,12 +59,47 @@ class HooksPath(unittest.TestCase):
     def test_edicao_curta_recusa_junto_de_uma_leitura(self):
         self.recusa("git config --get core.hooksPath -e", "git config -e --get-all core.hooksPath")
 
+    def test_valor_de_f_e_file_nao_conta_como_leitura(self):
+        """A1 (review e revisao-seguranca 619b561): o nome do arquivo depois de `-f`/`--file` não é a ação de leitura; sem
+        ação, o git grava a chave nesse arquivo. Sonda S1 do review: hook da branch, `git config -f --get core.hooksPath /tmp/v048-hookspath-h`
+        Sonda S1 da segurança: hook no head a915648e, papel node-backend: `git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h` (idem `git config --file --get core.hooksPath /tmp/v048-hookspath-h`, `git config -f --list core.hooksPath /tmp/v048-hookspath-h`)
+        Sonda S2 da segurança: mesmo comando no hook da base 89858b87 (lá já recusava; este teste guarda que segue assim)."""
+        self.recusa("git config -f --get core.hooksPath /tmp/v048-hookspath-h",
+                    "git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h",
+                    "git config --file --get core.hooksPath /tmp/v048-hookspath-h",
+                    "git config -f --list core.hooksPath /tmp/v048-hookspath-h",
+                    "git config -f --get-regexp core.hooksPath /tmp/v048-hookspath-h")
+
+    def test_link_com_o_nome_da_acao_nao_troca_a_chave_do_repositorio(self):
+        """Sonda S2 do review: `git config -f --get core.hooksPath /tmp/v048-hookspath-h` num repositório com o link `--get` para `.git/config`
+        O comando só roda se o hook o deixa passar; a chave do repositório fica intacta."""
+        (self.proj / "--get").symlink_to(".git/config")
+        comando = "git config -f --get core.hooksPath /tmp/v048-hookspath-h"
+        r = self.rodar(comando)
+        if r.returncode == 0:
+            subprocess.run(comando.split(), cwd=self.proj, env=self.env(), capture_output=True)
+        lida = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=self.proj, env=self.env(),
+                              capture_output=True, text=True)
+        self.assertEqual(lida.stdout, "", "a chave do repositório mudou")
+        self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_git_grava_no_arquivo_com_o_nome_da_acao_e_o_inclui(self):
+        """Sonda S3 da segurança (o porquê do A1, no git real): git real em repositório descartável, chave neutra: `git -C .git config -f -l sonda.chave v`; `git config --worktree include.path ./-l`; `git config --get sonda.chave`"""
+        def git(*args, cwd=self.proj):
+            return subprocess.run(["git", *args], cwd=cwd, env=self.env(), capture_output=True, text=True)
+        git("-C", ".git", "config", "-f", "-l", "sonda.chave", "v")
+        self.assertTrue((self.proj / ".git" / "-l").is_file(), "o git não gravou o arquivo -l")
+        git("config", "--worktree", "include.path", "./-l")
+        self.assertEqual(git("config", "--get", "sonda.chave").stdout.strip(), "v")
+        self.recusa("git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h")
+
     def test_leitura_passa(self):
         for c in ("git config --get core.hooksPath", "git config --get-all core.hooksPath",
                   "git config --global --get core.hooksPath", "git config --show-origin --get core.hooksPath",
                   "git config --file .git/config --get core.hooksPath",
                   "git config --file=.git/config --get core.hooksPath", "git config --list",
-                  "git config -l --show-scope", "git config core.hooksPath .githooks"):
+                  "git config -l --show-scope", "git config core.hooksPath .githooks",
+                  "git config -f --show-origin --get core.hooksPath", "git config -f .git/config -l"):
             r = self.rodar(c)
             self.assertEqual(r.returncode, 0, f"{c}: {r.stderr}")
 
