@@ -10,7 +10,10 @@ data: 2026-12-02
 ---
 # Review: v048 (E14.1452), O7-SEMAFORO-PESADO no forge-testes e no forge-mutante, PR 1143
 
-Primeira rodada, o PR inteiro (base 7b9a4b06..8aa3f0a7, 9 commits). O CI não rodou neste head (o GitHub não o disparou): este parecer não afirma CI e grava sem a linha de CI; o merge continua a pedir o CI do head todo verde.
+Primeira rodada, o PR inteiro (base 7b9a4b06..8aa3f0a7, 9 commits). Na 1.ª gravação o CI ainda não tinha rodado neste head; depois rodou (run 46949700011, todos os jobs concluídos e verdes).
+
+- ci: 8aa3f0a7db3d2b3c6b36caac13841440ec0f4b8c verde
+- delta lido (`forge-check parecer delta`, 8aa3f0a7..1d5fe9f6): nenhum arquivo do domínio mudou; A1 segue.
 
 - testes do item: `python3 -m unittest tests.test_semaforo_rodada` na cópia do head: 10 testes, OK (4,5 s).
 - mutantes declarados: `bin/forge-mutante tests/mutantes/v048-semaforo-agentes.json`: SR-M1 a SR-M10 morreram.
