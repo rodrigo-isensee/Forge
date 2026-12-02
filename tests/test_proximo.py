@@ -149,11 +149,71 @@ class Proximo(unittest.TestCase):
         self.assertIn("não verificável", linhas[0])
 
     def test_so_leitura_e_bloqueio_do_quadro(self):
-        self.gravar("KANBAN.md", "# Quadro\n\n## Aguardando o dono\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n| K-1 | x | p1 | forge:jarvis | 2026-10-19 | 2026-10-19 | — |\n")
+        self.gravar("KANBAN.md", "# Quadro\n\n## Aguardando o dono\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n| K-1 | x | p1 | forge:jarvis | 2026-10-19 | 2026-10-19 | dono: trava |\n")
         antes = sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("*") if ".git" not in p.parts)
         linhas = self.proximo()[1]
         self.assertEqual(sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("*") if ".git" not in p.parts), antes)
         self.assertIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
+QUADRO_DO_DONO = ("# Quadro\n\n## {coluna}\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
+                  "{linhas}")
+
+
+class ProximoSoDoDono(unittest.TestCase):
+    """O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só `dono: main|custo|trava|escopo` na Obs vai ao dono; o resto é do Jarvis."""
+    setUp, git, gravar, pedido, commitar, proximo = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar, Proximo.proximo
+
+    def quadro(self, *cartoes, coluna="Aguardando o dono"):
+        self.gravar("KANBAN.md", QUADRO_DO_DONO.format(coluna=coluna, linhas="".join(
+            f"| {i} | x | {p} | forge:jarvis | 2026-10-19 | 2026-10-19 | {obs} |\n" for i, p, obs in cartoes)))
+        rc, linhas = self.proximo()
+        self.assertEqual(rc, 0, linhas)
+        return linhas
+
+    def do_jarvis(self, linhas, cartao="K-1"):
+        return [l for l in linhas if l.startswith(f"proximo: passo: decida pela sua recomendação e registre no Histórico ({cartao} ")]
+
+    def test_cartao_sem_classe_vira_passo_do_jarvis(self):
+        linhas = self.quadro(("K-1", "p1", "—"))
+        self.assertIn("proximo: passo: decida pela sua recomendação e registre no Histórico (K-1 sem `dono: main|custo|trava|escopo`)", linhas)
+        self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+        self.assertFalse([l for l in linhas if l.startswith("proximo: ao dono:")], linhas)
+
+    def test_cada_classe_do_dono_bloqueia_e_diz_a_classe(self):
+        for classe, obs in (("main", "dono: main"), ("custo", "Dono: CUSTO · ação: x"), ("trava", "origem: y; dono:trava"),
+                            ("escopo", "dono: escopo")):
+            with self.subTest(classe):
+                linhas = self.quadro(("K-1", "p1", obs))
+                self.assertIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+                self.assertIn(f"proximo: ao dono: {classe} · K-1", linhas)
+                self.assertEqual(self.do_jarvis(linhas), [], linhas)
+
+    def test_classe_fora_do_vocabulario_nao_vai_ao_dono(self):
+        for obs in ("dono: rotulo", "dono: custos", "pre-dono: custo", "dono: main-extra", "sem dono"):
+            with self.subTest(obs):
+                linhas = self.quadro(("K-1", "p1", obs))
+                self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+                self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
+    def test_bloqueado_e_sem_credencial_seguem_como_hoje(self):
+        for coluna in ("Bloqueado", "Sem credencial"):
+            with self.subTest(coluna):
+                linhas = self.quadro(("K-1", "p1", "—"), coluna=coluna)
+                self.assertIn(f"proximo: bloqueio: cartão em {coluna}", linhas)
+                self.assertEqual(self.do_jarvis(linhas), [], linhas)
+
+    def test_classe_de_outro_pedido_nao_conta(self):
+        linhas = self.quadro(("K-2", "p2", "dono: custo"), ("K-1", "p1", "—"))
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertEqual(self.do_jarvis(linhas, "K-2"), [], linhas)
+        self.assertFalse([l for l in linhas if "bloqueio: cartão" in l or l.startswith("proximo: ao dono:")], linhas)
+
+    def test_um_cartao_do_dono_e_outro_do_jarvis_no_mesmo_pedido(self):
+        linhas = self.quadro(("K-1", "p1", "—"), ("K-3", "p1", "dono: escopo"))
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertIn("proximo: ao dono: escopo · K-3", linhas)
+        self.assertEqual(linhas.count("proximo: bloqueio: cartão em Aguardando o dono"), 1, linhas)
+
 
 class ProximoDoItem(unittest.TestCase):
     """V1: `proximo --item E<n>` diz passo, dono e comando do item (ferramenta do coordenador); o comando só leva partes validadas."""
