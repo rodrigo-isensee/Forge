@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-claude-md-versao-ate-9
-commit: 5ba421cec2b7b6b3d9c903c74f2ab9a393587602
+commit: 37ddb1fabb68688da4292ded8e5db833ef5e43e7
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
@@ -24,10 +24,17 @@ data: 2026-12-02
 - Fragmento `changelog.d/v048-claude-md-versao-ate-9.md` com o nome da branch sem prefixo.
 - Tamanho (H1): 1 linha de documentação e 9 de teste, um comportamento.
 
+## Revalidação (E14.1375, head 37ddb1f)
+- delta lido: `forge-check parecer delta` = `revalida: sim (desatualizado: .claude/CLAUDE.md mudou depois do parecer; ...)`; o delta é o commit do dono 37ddb1f (pai 21e5cbb).
+- Commit do dono igual ao patch aprovado: `git apply --check -R` do patch no head limpo; com o patch aplicado sobre os arquivos do pai 21e5cbb, `git diff --cached HEAD` dá 0 linhas. O commit toca só os três arquivos do patch (`.claude/CLAUDE.md`, `changelog.d/v048-claude-md-versao-ate-9.md`, `tests/test_changelog.py`); nada mais mudou.
+- Teste novo no head: `python3 -m unittest -k test_regra_de_versao_do_claude_md_diz_o_corte_no_9 tests.test_changelog` OK.
+- CI: sem PR; a suíte inteira fica para o CI do PR. Este parecer não afirma CI verde.
+- O A1 (recomendado) segue igual; nenhum bloqueante novo no delta.
+
 ## Achados
 - A1 (recomendado) docs/propostas/v048-claude-md-versao-ate-9.patch:32 · `next(...)` sem padrão: se a linha `- **Versão:**` sumir, o teste dá erro `StopIteration` em vez de falha legível; `next(..., "")` mantém o vermelho com a mensagem do `assertIn`
 
 ## Sondas
 
 ## Parecer
-Aprovado. O patch faz só o que a etapa pede (a regra escrita acompanha o corte no .9 que as ferramentas já aplicam), não afrouxa nada e traz teste que falha sem a mudança. O A1 é recomendado e não devolve. Sem PR, o CI do head fica para o PR que nascer depois que o dono aplicar o patch.
+Aprovado no head 37ddb1f (revalidação E14.1375: o commit do dono é o patch aprovado, sem mais nada). Rodada anterior: aprovado. O patch faz só o que a etapa pede (a regra escrita acompanha o corte no .9 que as ferramentas já aplicam), não afrouxa nada e traz teste que falha sem a mudança. O A1 é recomendado e não devolve. Sem PR, o CI do head fica para o PR que nascer depois que o dono aplicar o patch.
