@@ -6503,11 +6503,15 @@ def cmd_conferencia_registrar(raiz, pedido, brief, modo, rodada, resultado, meri
 
 
 def acao_da_reprovacao(raiz, arq, pedido, brief, modo, classe):
-    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono; a classe
+    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono só se a ação
+    fixa dela é do dono (O4-PROXIMO-SO-DO-DONO); senão, o Jarvis decide pela recomendação e registra. A classe
     de forma no modo brief roda a correção pela ferramenta (o próprio script, sem shell) e imprime o rc; as outras, a ação fixa."""
     n = sum(1 for c in _ler_tabela(arq) if len(c) >= 9 and c[1:4] == [pedido, brief, modo] and c[8] == classe)
-    if n >= LIMIAR_AO_DONO:
+    if n >= LIMIAR_AO_DONO and ACAO_DA_CLASSE[classe][0] == "dono":
         return [f"ação: ao dono: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram (R-DECISAO)"]
+    if n >= LIMIAR_AO_DONO:  # O4-PROXIMO-SO-DO-DONO: a classe que não é do dono, mesmo repetida, o Jarvis decide
+        return [f"ação: jarvis: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram: decida pela "
+                f"sua recomendação e registre {REGISTRO_DO_JARVIS} (R-DECISAO)"]
     quem, acao = ACAO_DA_CLASSE[classe]
     if quem != "ferramenta":
         return [f"ação: {quem}: {acao}"]
@@ -8912,6 +8916,10 @@ TETO_DO_PROXIMO = 40  # linhas da saída do `proximo`
 LARGURA_DO_PROXIMO = 160
 NAO_VERIFICAVEL = "não verificável"
 ESPERAS_DO_PROXIMO = ("aguardando o dono", "sem credencial", "bloqueado")  # colunas (sem acento) em que o cartão do pedido está parado
+PAINEL_DO_DONO = "aguardando o dono"
+# O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só main, custo, trava e escopo vão ao dono, declarados na Obs do cartão
+CLASSE_DO_DONO = re.compile(r"(?<![\w-])dono:\s*(main|custo|trava|escopo)(?![\w-])")
+REGISTRO_DO_JARVIS = "no Histórico (`forge-check anotar --tipo historico`)"
 
 
 def texto_da_etapa(texto):
@@ -9280,7 +9288,9 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passo nunca é montado com frase do Histórico (C-17a, T-17). O que falta de registro sai `não verificável`; nada se grava.
     Com `item` (V1), as linhas do item vêm logo depois da do pedido; item fora de `ITEM_DO_PROXIMO`: rc 2, sem comando.
     PROXIMO-POR-ETAPA: sem `etapa`, só as etapas sem registro de entrega, cortadas antes do passo e dos bloqueios; com `etapa`
-    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2."""
+    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2.
+    O4-PROXIMO-SO-DO-DONO: cartão em `Aguardando o dono` só bloqueia e sai `ao dono` com `dono: main|custo|trava|escopo` na Obs; sem a
+    classe, sai passo do Jarvis, que decide pela recomendação e registra."""
     if item is not None and not re.fullmatch(ITEM_DO_PROXIMO, item):
         return [f"proximo: --item {nome_seguro(sem_controle(item))}: fora da forma E<n> (até 3 dígitos)"], 2
     if etapa is not None and not re.fullmatch(ETAPA_DO_BRIEF, etapa):
@@ -9319,10 +9329,16 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passos = [f"proximo: passo: volta ao autor, parecer {tipo} não aprovado" for tipo in reprovados]
     passos.append(f"proximo: passo: {falta[0]} ({falta[1]}) · {texto_da_etapa(falta[2])}" if falta else
                   "proximo: passo: todas as etapas têm registro de entrega; confira o critério de pronto" if etapas else f"proximo: passo: {NAO_VERIFICAVEL}")
+    painel = cartoes_do_painel(raiz, ids)
+    passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
+               for _, i, classe in painel if not classe]
     linhas += passos
     bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in dependencias_do_texto(pedido_txt)[0]
                  if not pedido_em_coluna(raiz, d, ("pronto",))]
-    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids) if _sem_acento(coluna) in ESPERAS_DO_PROXIMO]
+    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids)
+                  if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]
+    bloqueios += dict.fromkeys(f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna, _, classe in painel if classe)
+    bloqueios += [f"proximo: ao dono: {classe} · {i}" for _, i, classe in painel if classe]
     linhas += bloqueios or ["proximo: bloqueios: nenhum no registro"]
     espaco = TETO_DO_PROXIMO - len(cabeca) - len(linhas)
     if len(lista) > espaco:
@@ -9331,6 +9347,18 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     if len(linhas) > TETO_DO_PROXIMO:
         linhas = linhas[:TETO_DO_PROXIMO - 1] + [f"proximo: mais {len(linhas) - TETO_DO_PROXIMO + 1} linhas omitidas"]
     return linhas, 0
+
+
+def cartoes_do_painel(raiz, ids):
+    """O4: [(coluna, ID, classe ou None)] dos cartões do pedido no painel `Aguardando o dono`; a classe é a `dono: main|custo|trava|escopo`
+    das células, sem acento nem caixa (`CLASSE_DO_DONO`); outra palavra não vale. Sem quadro, vazio."""
+    try:
+        quadro = quadro_por_coluna(raiz)
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [(coluna, cartao[0].strip(), next((m.group(1) for c in cartao if (m := CLASSE_DO_DONO.search(_sem_acento(c)))), None))
+            for coluna, cartoes in quadro.items() if _sem_acento(coluna) == PAINEL_DO_DONO
+            for cartao in cartoes if any(id_do_pedido(c) in ids for c in cartao)]
 
 
 def colunas_do_pedido(raiz, ids):
