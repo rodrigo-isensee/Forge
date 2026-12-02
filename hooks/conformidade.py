@@ -1095,8 +1095,8 @@ CACHE_DO_GH = re.compile(r"XDG_CACHE_HOME=(?:\$TMPDIR|\$\{TMPDIR(?::-/tmp)?\}|/t
 def nome_atribuido(palavras, linha):
     """O nome de `nome=valor` sozinho no segmento, se toda atribuição a ele na linha crua vem sem aspas entre o início,
     `;` ou `&&` e `;` ou `&&` (no shell da linha: nem `|`, `&`, `(` ou `{` antes, nem texto entre aspas igual); senão None."""
-    nome, _, valor = palavras[0].partition("=") if len(palavras) == 1 else ("", "", "")
-    if not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):
+    nome, _, valor = palavras[0].partition("=")
+    if palavras[1:] or not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):
         return None
     certas = re.findall(rf"(?:^|;|&&)\s*{re.escape(f'{nome}={valor}')}\s*(?=;|&&)", linha)
     return nome if certas and len(certas) == len(re.findall(rf"(?<![\w$-]){nome}=", linha)) else None

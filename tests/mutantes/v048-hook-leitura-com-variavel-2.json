@@ -86,18 +86,11 @@
       "id": "N23",
       "guarda": "a atribuição da linha só vale com valor inerte",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):",
-      "para": "    if not NOME_DA_LINHA.fullmatch(nome):",
+      "de": "not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):",
+      "para": "not NOME_DA_LINHA.fullmatch(nome):",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
       ]
-    }
-  ],
-  "isentas": [
-    {
-      "arquivo": "hooks/conformidade.py",
-      "trecho": "len(palavras) == 1",
-      "motivo": "defesa em profundidade: a contagem das atribuições cruas já recusa o nome=valor na frente de um programa (sem ; nem && logo depois), e nenhuma entrada chega aqui com mais de uma palavra"
     }
   ]
 }
