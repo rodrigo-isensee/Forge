@@ -16,7 +16,7 @@ data: 2026-12-02
 
 Proposta `docs/propostas/v048-semaforo-pre-push.patch` (1 guarda em `.githooks/pre-push`, 6 testes, 5 mutantes M1 a M5). O alvo é arquivo travado: o patch foi aplicado só numa cópia fora do repositório (`git archive 268766ea` + `git apply`, sem erro), nada escrito no travado.
 
-- ci: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
+- CI da época: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
 
 ## Obrigação → teste → resultado
 | Obrigação | Teste | Fronteira protegida | Resultado |
@@ -54,11 +54,12 @@ Delta lido por `forge-check parecer delta`: o `.githooks/pre-push` ganha o pulo 
 - Delta (`forge-check parecer delta`, `fd3ebc14..a8476ae5`): `.githooks/pre-push`, `changelog.d/v048-semaforo-pre-push.md`, `tests/mutantes/v048-semaforo-pre-push.json`, `tests/test_pre_push_semaforo.py`; nada mais fora dos pareceres em `docs/`.
 - Patch `docs/propostas/v048-semaforo-pre-push.patch` aplicado sobre `268766ea` (`git archive` + `git apply`, sem erro): os 4 arquivos saem byte a byte iguais (`cmp`) aos do commit do dono; numstat 29, 2, 86 e 189 linhas, só acréscimos, igual ao aprovado.
 - `python3 -m unittest tests.test_pre_push_semaforo`: `Ran 9 tests ... OK` no head. Mutantes e vermelho da volta 1 valem, pois o conteúdo é idêntico ao que os gerou.
-- ci: sem PR (a suíte inteira fica para o CI do PR; não afirmo CI verde).
+- CI da época: sem PR (a suíte inteira fica para o CI do PR; não afirmo CI verde).
 
 ## Revalidação do head f0f238ab (E14.1406; só o delta: conserto do CI, E14.1394)
 - Delta (`forge-check parecer delta`, `a8476ae5..f0f238ab`): `bin/forge-testes` (1 linha no MAPA: `hooks/pesado.py` liga `RODAM_OS_HOOKS`, `test_pre_push_semaforo` e `test_pesado_fila`) e `tests/test_pre_push_semaforo.py` (`AMBIENTE = sem_manutencao(curto.AMBIENTE)`, pelo ponto único `tests/ambiente_git.py`). O `.githooks/pre-push` não mudou (`git diff --stat a8476ae5 f0f238ab -- .githooks` vazio), então mutantes e vermelho anteriores valem.
 - Os dois módulos do mapa existem (`tests/test_pesado_fila.py`, `tests/test_pre_push_semaforo.py`); `sem_manutencao` existe e junta as chaves `GIT_CONFIG_*` do chamador sem perder nenhuma.
 - `python3 -I tests/test_pre_push_semaforo.py` no head: `Ran 9 tests ... OK`.
-- ci: f0f238ab9d9d55a35cd0fbfceb01a730c0a9741f verde (`gh pr checks melhoria/v048-semaforo-pre-push`: suítes 1/10 a 10/10, `bateria`, `catraca`, teto de pulados e instalação `pass`; o run 46909421529 é do mesmo sha; `skipping` só nos jobs de push na develop). As suítes 5/10 e 7/10 que falhavam passam.
+- ci: f0f238ab9d9d55a35cd0fbfceb01a730c0a9741f verde
+- Leitura do CI (`gh pr checks melhoria/v048-semaforo-pre-push`: suítes 1/10 a 10/10, `bateria`, `catraca`, teto de pulados e instalação `pass`; o run 46909421529 é do mesmo sha; `skipping` só nos jobs de push na develop). As suítes 5/10 e 7/10 que falhavam passam.
 - Sem achado.
