@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: a8476ae545a2d8723eae0dbcd94fbf8cb8f351c4
+commit: f0f238ab9d9d55a35cd0fbfceb01a730c0a9741f
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
@@ -56,3 +56,14 @@ Delta lido: `forge-check parecer delta docs/reviews/v048-semaforo-pre-push.md` (
 - A3 segue recomendado (cartão depois do merge), sem mudança.
 
 Aprovado: o commit do dono é o patch aprovado, idêntico na árvore, e nada mais mudou.
+
+## Revalidação do conserto do CI (E14.1405, head f0f238ab)
+Delta lido: `forge-check parecer delta docs/reviews/v048-semaforo-pre-push.md` (a8476ae5..f0f238ab; no domínio, só `bin/forge-testes` e `tests/test_pre_push_semaforo.py`, 1 + 2 linhas). O `.githooks/pre-push` não mudou.
+
+- ci: f0f238ab9d9d55a35cd0fbfceb01a730c0a9741f verde (`gh pr checks melhoria/v048-semaforo-pre-push`, rc=0, run 46909421529 no head; suítes 1/10 a 10/10, instalação e catraca verdes).
+- `tests/test_pre_push_semaforo.py`: o `AMBIENTE` passa por `sem_manutencao` (`tests/ambiente_git.py`), o ponto único que já serve o `test_pre_push_parecer_curto`; a função junta as chaves sem perder as do chamador, então reaplicá-la é inócuo. Correto e sem duplicar mecanismo.
+- `bin/forge-testes`: a linha nova do MAPA liga `hooks/pesado.py` a `RODAM_OS_HOOKS`, `test_pre_push_semaforo` e `test_pesado_fila`; `bin/forge-testes --listar hooks/pesado.py` lista os dois.
+- no head: `python3 -m unittest test_pre_push_semaforo test_pesado_fila` (em `tests/`): 16 testes, OK (13,8 s).
+- sem guarda nova nem mudada no delta: nenhum mutante a declarar. A3 segue recomendado, sem mudança.
+
+Aprovado: o delta conserta o CI sem tocar o comportamento aprovado.
