@@ -1,0 +1,56 @@
+{
+  "pedido": "v048-vigia-ci-pr3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "fora de repositório não grava",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if topo.returncode != 0:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_vigiar_ci.Batimento.test_fora_de_repositorio_nao_grava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem git o vigia segue sem batimento",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except (OSError, subprocess.TimeoutExpired, ImportError):",
+      "para": "    except (subprocess.TimeoutExpired, ImportError):",
+      "testes": [
+        "tests.test_vigiar_ci.Batimento.test_sem_git_no_path_nao_grava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem diretório de estado não há caminho",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    return None if lista is None else lista.with_name(BATIMENTO)",
+      "para": "    return lista.with_name(BATIMENTO)",
+      "testes": [
+        "tests.test_vigiar_ci.Batimento.test_sem_diretorio_de_estado_o_caminho_e_none"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "erro de escrita do batimento fica calado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except OSError:\n        caminho.with_name",
+      "para": "    except ZeroDivisionError:\n        caminho.with_name",
+      "testes": [
+        "tests.test_vigiar_ci.Batimento.test_gravacao_que_falha_nao_muda_a_saida"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem caminho, nada é gravado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "        if batimento is not None:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_vigiar_ci.Batimento.test_fora_de_repositorio_nao_grava"
+      ]
+    }
+  ]
+}

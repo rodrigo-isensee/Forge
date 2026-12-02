@@ -1,4 +1,5 @@
-"""bin/forge-vigiar-ci (O6-VIGIA-CI-POR-PR, PR-2): espera os checks do head do PR terminarem e avisa o resultado."""
+"""bin/forge-vigiar-ci (O6-VIGIA-CI-POR-PR, PR-2 e PR-3): espera os checks do head do PR, avisa o resultado e grava o
+batimento `vigia-ci.json` ao lado do `agentes.json`."""
 import importlib.machinery
 import importlib.util
 import json
@@ -7,7 +8,9 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -29,6 +32,13 @@ def run(nome, status="COMPLETED", conclusao="SUCCESS"):
 def pr(*checks, estado="OPEN", exigidos=True):
     """O PR com os checks; por padrão, com os agregadores exigidos (bateria e catraca) já verdes."""
     return {"state": estado, "statusCheckRollup": list(checks) + ([run("bateria"), run("catraca")] if exigidos else [])}
+
+
+def carregar_ferramenta():
+    carregador = importlib.machinery.SourceFileLoader("forge_vigiar_ci", str(FERRAMENTA))
+    modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
+    carregador.exec_module(modulo)
+    return modulo
 
 
 def agregadores_dos_workflows():
@@ -53,7 +63,11 @@ class VigiarCi(unittest.TestCase):
         (falsos / "gh").chmod(0o755)
         self.resp = Path(t.name) / "resp"
         self.resp.mkdir()
-        self.env = {"PATH": f"{falsos}:/usr/bin:/bin", "HOME": t.name, "LANG": "C.UTF-8", "GH_DIR": str(self.resp)}
+        self.env = {"PATH": f"{falsos}:/usr/bin:/bin", "HOME": t.name, "LANG": "C.UTF-8", "GH_DIR": str(self.resp),
+                    "GIT_CEILING_DIRECTORIES": t.name}
+        self.tmp = Path(t.name)
+        self.cwd = self.tmp / "fora"  # fora de repositório: sem batimento, como antes do PR-3
+        self.cwd.mkdir()
 
     def respostas(self, *prs):
         for i, p in enumerate(prs, 1):
@@ -61,7 +75,7 @@ class VigiarCi(unittest.TestCase):
 
     def vigiar(self, alvo="123", *extra, timeout=60):
         return subprocess.run([sys.executable, "-I", str(FERRAMENTA), alvo, "--intervalo", "0", *extra], env=self.env,
-                              capture_output=True, text=True, timeout=timeout)
+                              cwd=self.cwd, capture_output=True, text=True, timeout=timeout)
 
     def chamadas(self):
         return (self.resp / "log").read_text(encoding="utf-8").splitlines()
@@ -86,10 +100,7 @@ class VigiarCi(unittest.TestCase):
         self.assertEqual(len(self.chamadas()), 41)
 
     def test_agregadores_do_vigia_sao_os_dos_workflows(self):
-        carregador = importlib.machinery.SourceFileLoader("forge_vigiar_ci", str(FERRAMENTA))
-        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader(carregador.name, carregador))
-        carregador.exec_module(modulo)
-        self.assertEqual(modulo.ESPERA, agregadores_dos_workflows())
+        self.assertEqual(carregar_ferramenta().ESPERA, agregadores_dos_workflows())
 
     def rollup_real_em_espera(self, *extra):
         """O rollup do PR com os nomes reais dos jobs do ci.yml e do catraca.yml, sem parecer nem rótulo."""
@@ -193,6 +204,76 @@ class VigiarCi(unittest.TestCase):
         r = self.vigiar("x;rm")
         self.assertEqual(r.returncode, 2)
         self.assertFalse((self.resp / "log").exists())
+
+
+class Batimento(unittest.TestCase):
+    """PR-3 (a2): a cada volta, `vigia-ci.json` ao lado do `agentes.json`, para o hook `vigia` saber, sem rede, se o CI do
+    último envio tem vigia. Falha de gravação não muda a saída nem o código."""
+
+    setUp, respostas, vigiar = VigiarCi.setUp, VigiarCi.respostas, VigiarCi.vigiar
+
+    def repositorio(self, pasta_de_estado=True):
+        self.cwd = self.tmp / "proj"
+        subprocess.run(["git", "init", "-q", str(self.cwd)], env=self.env, check=True, timeout=60)
+        self.run_dir = self.cwd / ".forge" / "run"
+        if pasta_de_estado:
+            self.run_dir.mkdir(parents=True)
+
+    def test_grava_o_batimento_a_cada_volta(self):
+        self.repositorio()
+        self.respostas(pr(run("testes", "IN_PROGRESS", "")), pr(run("testes")))
+        r = self.vigiar("melhoria/x")
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        dados = json.loads((self.run_dir / "vigia-ci.json").read_text(encoding="utf-8"))
+        self.assertEqual((dados["versao"], dados["alvo"]), (1, "melhoria/x"))
+        self.assertIsInstance(dados["gravado_em"], int)
+        self.assertEqual((self.run_dir / "vigia-ci.json").stat().st_mode & 0o777, 0o600)
+
+    def test_sem_pasta_de_estado_nao_cria_nada(self):
+        self.repositorio(pasta_de_estado=False)
+        self.respostas(pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertFalse((self.cwd / ".forge").exists())
+
+    def test_fora_de_repositorio_nao_grava(self):
+        (self.cwd / ".forge" / "run").mkdir(parents=True)
+        self.respostas(pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(list((self.cwd / ".forge" / "run").iterdir()), [])
+
+    def test_sem_git_no_path_nao_grava(self):
+        self.repositorio()
+        so_gh = self.tmp / "so-gh"
+        so_gh.mkdir()
+        (so_gh / "gh").symlink_to(self.tmp / "falsos" / "gh")
+        for util in ("cat", "ls", "grep"):
+            (so_gh / util).symlink_to(next(Path(d, util) for d in ("/usr/bin", "/bin") if Path(d, util).exists()))
+        self.env["PATH"] = str(so_gh)
+        self.respostas(pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(list(self.run_dir.iterdir()), [])
+
+    def test_sem_diretorio_de_estado_o_caminho_e_none(self):
+        self.repositorio()
+        modulo = carregar_ferramenta()
+        sys.path.insert(0, str(RAIZ / "bin"))
+        self.addCleanup(sys.path.remove, str(RAIZ / "bin"))
+        import forge_estado
+        sem_estado = types.SimpleNamespace(lista_de_prs=lambda raiz: None)
+        with mock.patch.object(forge_estado, "vigia", lambda: sem_estado), \
+             mock.patch.object(modulo.subprocess, "run", return_value=types.SimpleNamespace(returncode=0, stdout="/x\n")):
+            self.assertIsNone(modulo.caminho_do_batimento())
+
+    def test_gravacao_que_falha_nao_muda_a_saida(self):
+        self.repositorio()
+        (self.run_dir / "vigia-ci.json").mkdir()  # diretório no lugar do arquivo: o replace falha
+        self.respostas(pr(run("testes", conclusao="FAILURE")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (1, "fim=vermelho: testes\n"), r.stderr)
+        self.assertEqual(sorted(p.name for p in self.run_dir.iterdir()), ["vigia-ci.json"])
 
 
 if __name__ == "__main__":
