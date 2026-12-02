@@ -28,7 +28,7 @@ Escopo lido: `git diff 89858b87..a915648e` (Base-sha do brief): `hooks/conformid
 9. Commits: `feat` e três `test`, coerentes.
 
 ## Achados
-- A1 (bloqueante) hooks/conformidade.py:1596 · `git config -f --get core.hooksPath /tmp/h` passa no hook (rc 0; na base, rc 2), e o git grava a chave no arquivo `--get`; com um link `--get` para `.git/config` a escrita chega ao repositório (sondado). Pule o valor de `-f`/`--file` e teste a recusa.
+- A1 (bloqueante) hooks/conformidade.py:1596 · `git config -f --get core.hooksPath /tmp/v048-hookspath-h` passa no hook (rc 0; na base, rc 2), e o git grava a chave no arquivo `--get`; com um link `--get` para `.git/config` a escrita chega ao repositório (sondado). Pule o valor de `-f`/`--file` e teste a recusa.
 
 ## Sondas
 - S1 · hook da branch, `git config -f --get core.hooksPath /tmp/v048-hookspath-h` · espera: rc 2, R-VERIFY core.hooksPath · obtido: rc 0 (o mesmo com `--file --list` e `-f -l`; a base dá rc 2)
