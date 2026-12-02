@@ -16,8 +16,8 @@
       "id": "HS-M2",
       "guarda": "o alvo que não é pasta é o próprio arquivo",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if not os.path.isdir(alvo):\n        return [Path(alvo)]",
-      "para": "    if False:\n        return [Path(alvo)]",
+      "de": "    if not os.path.isdir(alvo):\n        return [alvo]",
+      "para": "    if False:\n        return [alvo]",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]

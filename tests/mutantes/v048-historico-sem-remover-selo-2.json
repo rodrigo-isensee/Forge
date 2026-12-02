@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "HS-M9",
-      "guarda": "o Bash confere o pedido de cada alvo da escrita",
+      "guarda": "o Bash confere o pedido de cada alvo da escrita em docs/pedidos",
       "arquivo": "hooks/conformidade.py",
-      "de": "if self.texto_da_linha is not None:  # só o Bash",
-      "para": "if self.texto_da_linha is None:  # só o Bash",
+      "de": "if self.texto_da_linha is not None and \"pedidos\" in alvo.parts:",
+      "para": "if self.texto_da_linha is not None and \"pedidosx\" in alvo.parts:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
       ]
@@ -16,7 +16,7 @@
       "id": "HS-M10",
       "guarda": "Write, Edit e MultiEdit que tiram ou mudam a linha recusam",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if remove_linha_protegida(caminho, entrada, self.h.cwd()):",
+      "de": "            if remove_linha_protegida(caminho, entrada):",
       "para": "            if False:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
@@ -26,7 +26,7 @@
       "id": "HS-M11",
       "guarda": "o Bash recusa só o pedido com linha protegida",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if linhas_protegidas(texto_do_pedido(pedido)):",
+      "de": "            if LINHA_PROTEGIDA.search(texto_do_pedido(pedido)):",
       "para": "            if True:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
@@ -36,8 +36,18 @@
       "id": "HS-M12",
       "guarda": "o destino do mv não é apagado",
       "arquivo": "hooks/conformidade.py",
-      "de": "if prog != \"mv\" or i < len(livres) - 1:",
-      "para": "if True:",
+      "de": "sai=prog != \"mv\" or a is not args[-1])",
+      "para": "sai=True)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_na_sessao_do_forge_vale_como_trava"
+      ]
+    },
+    {
+      "id": "HS-M16",
+      "guarda": "apagar a pasta docs ou docs/pedidos confere o Histórico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if sai and alvo.name in (\"docs\", \"pedidos\"):",
+      "para": "if sai and alvo.name in (\"pedidos\",):",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_na_sessao_do_forge_vale_como_trava"
       ]
