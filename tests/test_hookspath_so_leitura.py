@@ -59,8 +59,9 @@ class HooksPath(unittest.TestCase):
     def test_leitura_passa(self):
         for c in ("git config --get core.hooksPath", "git config --get-all core.hooksPath",
                   "git config --global --get core.hooksPath", "git config --show-origin --get core.hooksPath",
-                  "git config --file .git/config --get core.hooksPath", "git config --list", "git config -l --show-scope",
-                  "git config core.hooksPath .githooks"):
+                  "git config --file .git/config --get core.hooksPath",
+                  "git config --file=.git/config --get core.hooksPath", "git config --list",
+                  "git config -l --show-scope", "git config core.hooksPath .githooks"):
             r = self.rodar(c)
             self.assertEqual(r.returncode, 0, f"{c}: {r.stderr}")
 

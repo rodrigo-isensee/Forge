@@ -41,6 +41,26 @@
       "testes": [
         "tests.test_hookspath_so_leitura.HooksPath.test_escrita_global_recusa"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "opcao longa com =valor conta pelo nome (--file=x e leitura)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if a.startswith(\"--\") else a for a in args",
+      "para": "if a.startswith(\"--=\") else a for a in args",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "opcao curta (-l, -f) tambem entra na conta das opcoes",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for a in args if a.startswith(\"-\")]",
+      "para": "for a in args if a.startswith(\"--\")]",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
     }
   ]
 }
