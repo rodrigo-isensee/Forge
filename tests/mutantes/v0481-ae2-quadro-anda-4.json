@@ -49,7 +49,7 @@
       "de": "c = achadas[-1][1] if achadas else",
       "para": "c = achadas[0][1] if achadas else",
       "testes": [
-        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_cartao_em_duas_secoes_sai_das_duas"
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_movida_tira_o_cartao_repetido_das_duas_secoes"
       ]
     },
     {

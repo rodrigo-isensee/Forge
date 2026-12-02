@@ -33,7 +33,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check classe [--base REF] [--head REF] [--json]
      forge-check fontes   (bin/forge_fontes.py)
      forge-check sobreposicao [--base REF] [--ref BRANCH]
-     forge-check movimento <cartão> --de COLUNA --para COLUNA [--motivo TEXTO]
+     forge-check movimento <cartão>... --de COLUNA --para COLUNA [--motivo TEXTO]
      forge-check voltas [--pedido ID]
      forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
@@ -6083,40 +6083,62 @@ def erro_dos_atributos(motivo, atributos):
     return None
 
 
-def cmd_movimento(raiz, cartao, de, para, motivo, atributos):
+def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
     """Anota um movimento do quadro em docs/kanban/historico.md (PA-9): hora real ISO 8601 com fuso, cartão,
     coluna de origem e de destino. Só acrescenta; cria o arquivo com o cabeçalho se não existir. Ao parar o cartão (EXT-3), o motivo leva
     `custo do trecho: N tokens` (ou `lacuna`); no Pronto, `custo total`. Os atributos (EST-M12) vão por último, na marca `· atributos:`;
-    o `·` do --titulo vira `-` (o `·` separa a marca). AE2: gravado o histórico, a linha do cartão muda de seção no KANBAN.md."""
+    o `·` do --titulo vira `-` (o `·` separa a marca). AE2: gravado o histórico, a linha do cartão muda de seção no KANBAN.md.
+    M2-MOVER-VARIOS: vários cartões numa chamada, todos conferidos antes de gravar o primeiro (falha fechada: nada gravado); com mais de
+    um, cada cartão precisa estar no KANBAN.md (cartão novo: `--de —`). MOVIMENTO-ID-REPETIDO: o ID em mais de uma linha do quadro
+    recusa, sem fundir as linhas."""
     def limpo(t):
         return re.sub(r"[\x00-\x1f\x7f]", "", re.sub(r"\s+", " ", t.replace("|", "/"))).strip()
-    campos = [limpo(x) for x in (cartao, de, para)]
-    if not all(campos):
+    nomes, de, para, motivo = [limpo(x) for x in cartoes], limpo(de), limpo(para), limpo(motivo)
+    if not (nomes and all(nomes) and de and para):
         return ["movimento: cartão, --de e --para não podem ser vazios"]
+    if len({chave_do_cartao(n) for n in nomes}) < len(nomes):
+        return ["movimento: cartão repetido na chamada; nada gravado"]
+    if len(nomes) > 1 and atributos.get("titulo") is not None:
+        return ["movimento: --titulo vale para um cartão só; nada gravado"]
     atributos = {k: (v.replace("·", "-") if k == "titulo" else v) for k, v in atributos.items() if v is not None}
-    if erro := erro_dos_atributos(limpo(motivo), atributos):
+    if erro := erro_dos_atributos(motivo, atributos):
         return [f"movimento: {erro}; nada gravado"]
     if not (raiz / "KANBAN.md").is_file():
         return [SEM_QUADRO.format(cmd="movimento", raiz=caminho_impresso(raiz))]
     validas = {_sem_acento(c) for c in colunas_do_quadro(raiz)}
-    for nome, valor, extra in (("--de", campos[1], {"—"}), ("--para", campos[2], set())):  # `—` só na origem (cartão novo)
+    for opcao, valor, extra in (("--de", de, {"—"}), ("--para", para, set())):  # `—` só na origem (cartão novo)
         if valor not in extra and _sem_acento(valor) not in validas:
-            return [f"movimento: coluna \"{nome_seguro(valor)}\" ({nome}) fora do KANBAN.md (colunas: {', '.join(colunas_do_quadro(raiz))}); nada gravado"]
+            return [f"movimento: coluna \"{nome_seguro(valor)}\" ({opcao}) fora do KANBAN.md (colunas: {', '.join(colunas_do_quadro(raiz))}); nada gravado"]
     arq = raiz / "docs" / "kanban" / "historico.md"
     if arq.is_symlink():
         return ["movimento: docs/kanban/historico.md é link simbólico; não escrevo através dele"]
-    if recusa := sem_entrada_em_bloqueado(arq, campos[0], campos[1]):
-        return [recusa]
-    agora = datetime.datetime.now().astimezone()
-    hora = agora.isoformat(timespec="seconds")
-    custo = custo_do_movimento(raiz, campos[0], campos[2], arq, agora)  # L16: só no `movimento`, só acrescentando (C-16a)
-    motivo = (" · ".join(t for t in (limpo(motivo), custo) if t) or "—") + (
-        MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={limpo(v)}" for k, v in atributos.items()) if atributos else "")  # a marca sempre por último
-    linha = f"| {hora} | {campos[0]} | {campos[1]} | {campos[2]} | {motivo} |\n"
-    acrescentar_ao_arquivo(arq, linha, "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
-    obs = motivo.partition(MARCA_DE_ATRIBUTOS)[0]
-    aviso = mover_no_quadro(raiz, campos[0], campos[2], hora, obs, {k: limpo(v) for k, v in atributos.items()})
-    return [linha.rstrip("\n")] + ([f"movimento: aviso: {aviso}; o histórico foi gravado (kanban --gerar refaz o quadro)"] if aviso else [])
+    linhas_do_id, secao = {}, None
+    for l in (_ler_regular(raiz / "KANBAN.md", estrito=True)[0] or "").split("\n"):  # ilegível: o aviso do mover_no_quadro diz
+        secao = nome_da_secao(l[3:]) if l.startswith("## ") else secao
+        if secao and (c := celulas_de_cartao(l)):
+            linhas_do_id.setdefault(chave_do_cartao(c[0]), []).append(secao)
+    for nome in nomes:
+        achadas = linhas_do_id.get(chave_do_cartao(nome), [])
+        if len(achadas) > 1:
+            return [f"movimento: cartão {nome_seguro(nome)}: ID em {len(achadas)} linhas do KANBAN.md "
+                    f"({', '.join(map(nome_seguro, dict.fromkeys(achadas)))}); nada gravado: deixe uma linha só e repita"]
+        if not achadas and len(nomes) > 1 and de != "—":
+            return [f"movimento: cartão {nome_seguro(nome)} fora do KANBAN.md; com vários cartões, todos precisam estar no quadro "
+                    "(cartão novo: --de —); nada gravado"]
+        if recusa := sem_entrada_em_bloqueado(arq, nome, de):
+            return [recusa]
+    saida = []
+    for nome in nomes:
+        agora = datetime.datetime.now().astimezone()
+        hora = agora.isoformat(timespec="seconds")
+        custo = custo_do_movimento(raiz, nome, para, arq, agora)  # L16: só no `movimento`, só acrescentando (C-16a)
+        texto = (" · ".join(t for t in (motivo, custo) if t) or "—") + (
+            MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={limpo(v)}" for k, v in atributos.items()) if atributos else "")  # a marca por último
+        linha = f"| {hora} | {nome} | {de} | {para} | {texto} |\n"
+        acrescentar_ao_arquivo(arq, linha, "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
+        aviso = mover_no_quadro(raiz, nome, para, hora, texto.partition(MARCA_DE_ATRIBUTOS)[0], {k: limpo(v) for k, v in atributos.items()})
+        saida += [linha.rstrip("\n")] + ([f"movimento: aviso: {aviso}; o histórico foi gravado (kanban --gerar refaz o quadro)"] if aviso else [])
+    return saida
 
 
 def secao_de_destino(secoes, para):
@@ -6395,7 +6417,8 @@ CLASSES_DE_FALHA = {
 AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
 # O1 (0.44.1): ação fixa por classe de reprovação, (quem, ação). As de forma a ferramenta corrige no registro, sem rodada do Jarvis
 # (`brief selar --sem-selar` só recalcula o merge-base, o Base-sha, o Revisar-sha e o --desde, sem gravar selo; `brief mensagem`
-# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono. Toda classe do catálogo tem ação.
+# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono só se a ação fixa dela é do dono; a
+# outra vira decisão do Jarvis pela recomendação, registrada (O4-PROXIMO-SO-DO-DONO). Toda classe do catálogo tem ação.
 ACAO_DA_CLASSE = {
     "decisao": ("jarvis", "grave a decisão com `forge-check anotar --tipo decisao` e sele o brief de novo"),
     "etapa": ("jarvis", "dê ao brief a `Etapa:` da delegação (codigo, review, qa, pr, merge-integracao, pedido-de-merge-ao-dono) e sele de novo"),
@@ -6507,11 +6530,15 @@ def cmd_conferencia_registrar(raiz, pedido, brief, modo, rodada, resultado, meri
 
 
 def acao_da_reprovacao(raiz, arq, pedido, brief, modo, classe):
-    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono; a classe
+    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono só se a ação
+    fixa dela é do dono (O4-PROXIMO-SO-DO-DONO); senão, o Jarvis decide pela recomendação e registra. A classe
     de forma no modo brief roda a correção pela ferramenta (o próprio script, sem shell) e imprime o rc; as outras, a ação fixa."""
     n = sum(1 for c in _ler_tabela(arq) if len(c) >= 9 and c[1:4] == [pedido, brief, modo] and c[8] == classe)
-    if n >= LIMIAR_AO_DONO:
+    if n >= LIMIAR_AO_DONO and ACAO_DA_CLASSE[classe][0] == "dono":
         return [f"ação: ao dono: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram (R-DECISAO)"]
+    if n >= LIMIAR_AO_DONO:  # O4-PROXIMO-SO-DO-DONO: a classe que não é do dono, mesmo repetida, o Jarvis decide
+        return [f"ação: jarvis: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram: decida pela "
+                f"sua recomendação e registre {REGISTRO_DO_JARVIS} (R-DECISAO)"]
     quem, acao = ACAO_DA_CLASSE[classe]
     if quem != "ferramenta":
         return [f"ação: {quem}: {acao}"]
@@ -8916,6 +8943,10 @@ TETO_DO_PROXIMO = 40  # linhas da saída do `proximo`
 LARGURA_DO_PROXIMO = 160
 NAO_VERIFICAVEL = "não verificável"
 ESPERAS_DO_PROXIMO = ("aguardando o dono", "sem credencial", "bloqueado")  # colunas (sem acento) em que o cartão do pedido está parado
+PAINEL_DO_DONO = "aguardando o dono"
+# O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só main, custo, trava e escopo vão ao dono, declarados na Obs do cartão
+CLASSE_DO_DONO = re.compile(r"(?<![\w-])dono:\s*(main|custo|trava|escopo)(?![\w-])")
+REGISTRO_DO_JARVIS = "no Histórico (`forge-check anotar --tipo historico`)"
 
 
 def texto_da_etapa(texto):
@@ -9284,7 +9315,9 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passo nunca é montado com frase do Histórico (C-17a, T-17). O que falta de registro sai `não verificável`; nada se grava.
     Com `item` (V1), as linhas do item vêm logo depois da do pedido; item fora de `ITEM_DO_PROXIMO`: rc 2, sem comando.
     PROXIMO-POR-ETAPA: sem `etapa`, só as etapas sem registro de entrega, cortadas antes do passo e dos bloqueios; com `etapa`
-    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2."""
+    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2.
+    O4-PROXIMO-SO-DO-DONO: cartão em `Aguardando o dono` só bloqueia e sai `ao dono` com `dono: main|custo|trava|escopo` na Obs; sem a
+    classe, sai passo do Jarvis, que decide pela recomendação e registra."""
     if item is not None and not re.fullmatch(ITEM_DO_PROXIMO, item):
         return [f"proximo: --item {nome_seguro(sem_controle(item))}: fora da forma E<n> (até 3 dígitos)"], 2
     if etapa is not None and not re.fullmatch(ETAPA_DO_BRIEF, etapa):
@@ -9323,10 +9356,16 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passos = [f"proximo: passo: volta ao autor, parecer {tipo} não aprovado" for tipo in reprovados]
     passos.append(f"proximo: passo: {falta[0]} ({falta[1]}) · {texto_da_etapa(falta[2])}" if falta else
                   "proximo: passo: todas as etapas têm registro de entrega; confira o critério de pronto" if etapas else f"proximo: passo: {NAO_VERIFICAVEL}")
+    painel = cartoes_do_painel(raiz, ids)
+    passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
+               for _, i, classe in painel if not classe]
     linhas += passos
     bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in dependencias_do_texto(pedido_txt)[0]
                  if not pedido_em_coluna(raiz, d, ("pronto",))]
-    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids) if _sem_acento(coluna) in ESPERAS_DO_PROXIMO]
+    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids)
+                  if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]
+    bloqueios += dict.fromkeys(f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna, _, classe in painel if classe)
+    bloqueios += [f"proximo: ao dono: {classe} · {i}" for _, i, classe in painel if classe]
     linhas += bloqueios or ["proximo: bloqueios: nenhum no registro"]
     espaco = TETO_DO_PROXIMO - len(cabeca) - len(linhas)
     if len(lista) > espaco:
@@ -9335,6 +9374,19 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     if len(linhas) > TETO_DO_PROXIMO:
         linhas = linhas[:TETO_DO_PROXIMO - 1] + [f"proximo: mais {len(linhas) - TETO_DO_PROXIMO + 1} linhas omitidas"]
     return linhas, 0
+
+
+def cartoes_do_painel(raiz, ids):
+    """O4: [(coluna, ID, classe ou None)] dos cartões do pedido no painel `Aguardando o dono`; a classe é a `dono: main|custo|trava|escopo`
+    da Obs (a última célula; título e outras células não valem), sem acento nem caixa (`CLASSE_DO_DONO`); outra palavra não vale.
+    Sem quadro, vazio."""
+    try:
+        quadro = quadro_por_coluna(raiz)
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [(coluna, cartao[0].strip(), m.group(1) if (m := CLASSE_DO_DONO.search(_sem_acento(cartao[-1]))) else None)
+            for coluna, cartoes in quadro.items() if _sem_acento(coluna) == PAINEL_DO_DONO
+            for cartao in cartoes if any(id_do_pedido(c) in ids for c in cartao)]
 
 
 def colunas_do_pedido(raiz, ids):
@@ -12209,7 +12261,7 @@ def main():
     rg.add_argument("--hoje", help="AAAA-MM-DD (padrão: hoje; serve para reproduzir)")
     rg.add_argument("--json", action="store_true", help="saída em JSON")
     mv = sub.add_parser("movimento", parents=[comum], help="anota um movimento do quadro em docs/kanban/historico.md, com a hora real, e move a linha do cartão no KANBAN.md")
-    mv.add_argument("cartao")
+    mv.add_argument("cartao", nargs="+", help="um ou mais cartões; com vários, todos são conferidos antes de gravar e todos precisam estar no KANBAN.md (cartão novo: --de —)")
     mv.add_argument("--de", required=True, help="coluna de origem (Bloqueado exige a linha de entrada do cartão em Bloqueado; sem ela, rc 2: K170)")
     mv.add_argument("--para", required=True, help="coluna de destino")
     mv.add_argument("--motivo", default="", help="motivo do movimento (padrão: —; até 500 caracteres, sem `atributos:`)")
