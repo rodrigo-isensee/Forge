@@ -3,53 +3,44 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-limpeza-nao-cancela-catraca
-commit: 9c17959d43ce4bfa5db024a30d73a093f1d45fa0
+commit: fa1ee3f3f35601a002e8497da1a566381fca6933
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-02
 ---
-# Review de segurança: v048 (E14.1433, volta do E14.1401, Catraca sem cancelamento por concorrência)
+# Review de segurança: v048 (E14.1442, volta do A2, Catraca sem cancelamento por concorrência)
 
-Volta por delta. Delta lido (`forge-check parecer delta`): `7731ecc2..9c17959d`. No domínio estão `.github/workflows/catraca.yml:76-85` (passo novo) e os dois testes. Fora do domínio ficam o fragmento do changelog e os mutantes. A rodada anterior está no git (`2d75f5cd`).
+Volta por delta. Delta lido (`forge-check parecer delta`): `9c17959d..fa1ee3f3`. No domínio estão `.github/workflows/catraca.yml:83-88` e o teste novo. Fora do domínio ficam os mutantes. A rodada anterior está no git (`6e27d322`).
 
-O head 9c17959d está sem CI: o GitHub Actions está em queda parcial, e `gh pr checks 1141` responde "no checks reported". Por isso não há linha `ci:`. Este parecer aprova o conteúdo de segurança. O merge ainda depende do CI do head todo verde.
+O head fa1ee3f3 está sem CI: `gh pr checks 1141` responde "no checks reported" e a API não tem runs nem check-runs nesse sha. Por isso não há linha `ci:`. Este parecer aprova o conteúdo de segurança. O merge ainda depende do CI do head todo verde, e2e incluso.
 
-Rodei localmente `tests.test_catraca_limpeza_nao_cancela` e `tests.test_catraca_rotulo_nao_cancela`: 18 testes, OK. Rodei `forge-mutante` sobre `tests/mutantes/v048-limpeza-nao-cancela-catraca.json`: M1 a M5 morreram.
+Rodei localmente `tests.test_catraca_limpeza_nao_cancela` e `tests.test_catraca_rotulo_nao_cancela`: 19 testes, OK. Rodei `forge-mutante` sobre `tests/mutantes/v048-limpeza-nao-cancela-catraca.json`: M1 a M8 morreram.
 
 ## Gatilhos
 Gatilhos: workflow de CI, check exigido da conformidade (catraca, rótulo do dono, ADR 0008)
 
 ## Achados
-- A2 (recomendado) .github/workflows/catraca.yml:84 · o filtro é só head_sha: uma run do catraca.yml de outro PR no mesmo sha (fork aberto por terceiro sem escrita, que pode reeditar o próprio PR) e com id maior deixa vermelha a conferência deste PR, inclusive na nova tentativa. Filtrar também por evento, ramo e repositório de origem.
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1 da rodada anterior: corrigido.** O passo `:76-85` não tem `if:` e é o último da conferência. O teste `test_passo_da_rodada_nova_e_o_ultimo_da_conferencia` e o M5 provam isso. O passo lista as runs do `catraca.yml` com o mesmo `head_sha`. Se alguma tiver id maior, sai 1, e o agregador `catraca` sai `failure` no nome exato. Isso vale também no caminho da espera: a saída `espera` só muda o nome quando a conferência está em `success`. Se a API falhar, o passo sai vermelho (falha fechada). A injeção na consulta não é explorável: `HEAD_SHA` é hexadecimal do evento e `RUN_ID` é numérico. Os mutantes M3 e M4 matam a inversão do `>` e o `exit 0`.
+**A2 da rodada anterior: corrigido.** Em `.github/workflows/catraca.yml:88`, o `select` agora também exige `.event == "pull_request"`, `.head_branch == env.HEAD_REF` e `.head_repository.full_name == env.HEAD_REPO`. Os valores vêm de `head.ref` e `head.repo.full_name` do evento (`:85-86`). Um PR de fork no mesmo sha tem outro repositório de origem. Por isso a run dele não conta mais, e o vermelho alheio do A2 sumiu.
 
-Efeito lateral bom: a nova tentativa de uma run velha agora sai vermelha sempre que existe uma run mais nova no head. Isso fecha a parte da run velha no cartão do payload velho (`docs/security/v048-rotulo-nao-cancela-catraca.md`).
+Sem injeção: o ramo, que é entrada não confiável, entra só por `env:` e é lido dentro do jq por `env.`. Não há interpolação nem no shell nem na expressão. Conferi com o `gh` local que `--jq` enxerga `env`: `HEAD_REF=melhoria/x gh api … --jq 'env.HEAD_REF'` devolveu `"melhoria/x"`. Assim, o filtro não fica vazio por engano, o que reabriria o A1 calado. O teste `test_rodada_mais_nova_so_conta_a_do_mesmo_pr` e os mutantes M6 a M8 provam os três filtros.
 
-Resíduo aceito como inerente:
-- A janela de segundos entre a leitura da API e o fim do agregador continua aberta.
-- Quando o rótulo é revogado depois de a rodada verde já ter terminado, a rodada nova ainda não tem `catraca` durante a conferência. Essa janela já existia antes do PR. Quem a guarda é o `forge-fechar`, que exige todo check-run do head verde.
+Diferença da correção mínima: eu propus `head.repo.id` e o autor usou `full_name`. O `full_name` é único no momento, então ninguém o falsifica. O único efeito é para o dono do fork: se ele renomear o fork entre duas rodadas, a mais nova deixa de contar, e a janela do A1 volta para o PR dele. Isso não dá ganho a terceiro e é a mesma janela que já está aceita abaixo. Não abro achado.
 
-Premissa sem prova no CI: a rodada nova, presa na fila da concorrência (status `pending`), aparece na listagem de runs. Se não aparecer, a janela do A1 continua como antes, sem piora.
+**Cartão fora do delta (G1.2), premissa do A1.** No parecer anterior, a premissa sem prova era que a rodada nova aparece na listagem por `head_sha`. A sonda passiva a contradiz. A listagem `actions/workflows/catraca.yml/runs?head_sha=<sha>` voltou `total_count` 0 para runs existentes: `e8281338` (criada 3 min antes) e `59f47324` (25 min antes). Para runs vizinhas, voltou 1. Na prática, a busca por `head_sha` pode atrasar, e nesse intervalo o verde velho vale. Isso volta ao estado de antes do PR e não piora nada, porque a guarda final continua sendo o `forge-fechar`.
 
-**A2, vermelho alheio pelo mesmo sha.** Evidência: `.github/workflows/catraca.yml:84`. O `select` só compara `head_sha` e `id`. Os check-runs e a lista de runs são do commit, não do PR. Caminho de ataque:
-1. Um terceiro sem escrita empurra para um fork os mesmos commits de uma branch pública e abre um PR. Isso cria uma run do `catraca.yml` neste repositório com o mesmo `head_sha` e um id maior. A run nasce mesmo quando fica em `action_required`.
-2. A conferência do PR legítimo que roda depois disso sai vermelha. A nova tentativa também sai vermelha, porque o id da run do fork continua maior.
-3. Para recuperar, é preciso um evento novo no PR legítimo. O terceiro pode repetir o ataque editando o corpo do próprio PR.
-
-Esse ataque não contorna nenhum controle (falha fechada), mas é negação de serviço do portão, introduzida por este delta. Nas 100 runs mais recentes não há sha compartilhado entre PRs. As promoções usam merge commit: o head do PR para a `main` é o merge da `homolog` (#1119 → #1120). Então o caso realista é o fork.
-
-Severidade: baixa (disponibilidade). Correção mínima: acrescentar ao `select` `.event == "pull_request"`, `.head_branch == env.HEAD_REF` (`github.head_ref`) e `.head_repository.id == env.HEAD_REPO_ID` (`github.event.pull_request.head.repo.id`). Não usar `.pull_requests[]`, que vem vazio em run de fork. Mais um teste estático que exija os três filtros e um mutante que tire um deles. Esforço: P. Dono: `devops-engineer` (o envio fica com o dono do token com escopo `workflow`).
+Cartão proposto ao `devops-engineer`: medir o atraso (com o roteiro em `$TMPDIR` que lê `total_count` dos últimos heads) e, se ele se confirmar, listar sem `head_sha` (`per_page=100`, por `created`) e filtrar o sha no jq. Esforço: P.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas usadas:
+Riscos aceitos: nenhum. Seguem como resíduo inerente a janela de segundos entre a API e o agregador e a revogação feita depois da rodada verde, as duas descritas no parecer `6e27d322`.
+
+Ferramentas usadas:
 - leitura estática do delta;
 - os testes locais;
 - `forge-mutante`;
-- leitura pela API das 100 últimas runs do `catraca.yml` e das runs da `develop` e da `homolog`;
-- `gh pr list` das promoções.
+- leitura pela API das runs do `catraca.yml` e de `env` no `--jq` do `gh`.
 
-Faltaram no ambiente o linter de workflow, o analisador de segurança de workflow e o varredor de segredos (lacuna, sem instalação; R-CUSTO).
+Faltaram no ambiente o linter de workflow, o analisador de segurança de workflow, o varredor de segredos e o jq avulso (lacuna, sem instalação; R-CUSTO).
