@@ -36,6 +36,23 @@ class LimpezaNaoCancelaCatraca(unittest.TestCase):
         for run in ("46901991952", "46908451160", "46908902205"):
             self.assertIn(run, CATRACA)
 
+    def test_conferencia_sai_vermelha_com_rodada_mais_nova_no_mesmo_head(self):
+        """E14.1401: o verde velho não vale enquanto a rodada nova não criou o job catraca."""
+        i = CATRACA.index("Rodada mais nova no mesmo head decide")
+        passo = CATRACA[i:CATRACA.index("\n  catraca:", i)]
+        self.assertIn("actions/workflows/catraca.yml/runs?head_sha=", passo)
+        self.assertIn(".id > $RUN_ID", passo)
+        self.assertIn("RUN_ID: ${{ github.run_id }}", passo)
+        self.assertIn('[ "$mais_novas" = 0 ] ||', passo)
+        self.assertIn("esta não decide\"; exit 1; }", passo)
+        self.assertNotIn("continue-on-error", passo)
+        self.assertNotIn("if:", passo, "o passo roda sempre que os anteriores passaram")
+
+    def test_passo_da_rodada_nova_e_o_ultimo_da_conferencia(self):
+        conf = CATRACA[CATRACA.index("  conferencia:"):CATRACA.index("\n  catraca:")]
+        nomes = re.findall(r"(?m)^      - (?:name|uses): (.+)$", conf)
+        self.assertTrue(nomes[-1].startswith("Rodada mais nova"), nomes)
+
 
 if __name__ == "__main__":
     unittest.main()

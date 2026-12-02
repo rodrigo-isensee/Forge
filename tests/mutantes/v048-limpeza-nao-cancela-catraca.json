@@ -21,6 +21,36 @@
       "testes": [
         "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_nenhum_passo_cancela_run_da_catraca"
       ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E14.1401: id maior (rodada mais nova) reprova a conferência",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": ".id > $RUN_ID",
+      "para": ".id < $RUN_ID",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_conferencia_sai_vermelha_com_rodada_mais_nova_no_mesmo_head"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1401: o passo sai 1 quando há rodada mais nova",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "esta não decide\"; exit 1; }",
+      "para": "esta não decide\"; exit 0; }",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_conferencia_sai_vermelha_com_rodada_mais_nova_no_mesmo_head"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.1401: o passo da rodada nova é o último da conferência",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "  catraca:\n    name: catraca",
+      "para": "      - name: Depois\n        run: 'true'\n\n  catraca:\n    name: catraca",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_passo_da_rodada_nova_e_o_ultimo_da_conferencia"
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
-"""ROTULO-CANCELA-CATRACA (v048 E14.1322): pôr o rótulo (`labeled`) não cancela a rodada da catraca em andamento (o cancelado
-ficava preso na checagem obrigatória), mas o evento MAIS NOVO do PR sempre decide: um grupo único por PR, e só o `labeled` não
-cancela; `unlabeled`, `edited`, push e os demais cancelam a rodada em andamento e a pendente (a revogação vence)."""
+"""ROTULO-CANCELA-CATRACA (v048 E14.1322, refeito em E14.1395): nenhum evento cancela a rodada da catraca (o cancelado ficava
+preso na checagem obrigatória). Modelo em série: um grupo único por PR com `cancel-in-progress: false`; a em andamento termina,
+só a pendente mais nova espera na fila e o evento MAIS NOVO do PR decide (a revogação do rótulo, a edição e o push vencem)."""
 import re
 import unittest
 from pathlib import Path

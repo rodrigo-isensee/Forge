@@ -73,6 +73,16 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: python3 "${CATRACA_DA_BASE:-tests/catraca.py}" --modo pr-texto --base "$(git rev-parse HEAD^1)"
+      - name: Rodada mais nova no mesmo head decide (o verde velho não vale)
+        # Em série, uma rodada mais nova do mesmo head_sha (rótulo, edição) pode estar pendente e ainda sem o job `catraca`: o
+        # verde desta valeria até lá. Existindo run do catraca.yml com id maior, esta sai vermelha e a nova decide (E14.1401).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          mais_novas=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/catraca.yml/runs?head_sha=$HEAD_SHA&per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$HEAD_SHA\" and .id > $RUN_ID)] | length") || { echo "a API não listou as rodadas do head; vermelho (falha fechada)"; exit 1; }
+          [ "$mais_novas" = 0 ] || { echo "há $mais_novas rodada(s) mais nova(s) da catraca neste head; esta não decide"; exit 1; }
 
   catraca:
     name: catraca${{ (needs.conferencia.result == 'success') && needs.conferencia.outputs.espera || '' }}
