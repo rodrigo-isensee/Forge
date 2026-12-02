@@ -25,7 +25,7 @@ Gatilhos: controle de processo protegido (`bin/forge-check`, contagem de voltas 
 - S2 · volta 1 selada trocada por link simbólico para o arquivo do pedido; `forge-check brief gerar --volta <v0>` · espera: `## Entregar (volta 2)` · obtido: rc 0 e `## Entregar (volta 1)`
 - S3 · linha `brief selado` da volta 1 tirada do Histórico e o arquivo apagado; `forge-check brief gerar --volta <v0>` · espera: `## Entregar (volta 2)` · obtido: rc 0 e `## Entregar (volta 1)`
 - S4 · duas voltas seladas apagadas, os dois nomes como link para o brief à mão `volta 1` conferido; `forge-check brief <a-mao> --pedido ...` · espera: `volta: Entregar (volta 3 do item) sem ...` (o controle sem links dá isso) · obtido: `volta: ok`
-- S5 · `acrescenta_linha_de_portao("/r/docs/pedidos/v1.md", {"old_string": <linha brief selado>, "new_string": ""}, "/r")` · espera: True (barrado) · obtido: False (liberado)
+- S5 · `acrescenta_linha_de_portao("tests/fixtures/metricas-portoes/docs/pedidos/vfix.md", {"old_string": <linha 6 do arquivo, brief selado>, "new_string": ""}, ".")` · espera: True (barrado) · obtido: False (liberado)
 
 ## Detalhe dos achados
 - **Família conferida** (o que o brief pediu): apagar, coberto (`test_volta_apagada_nao_baixa_a_contagem_no_gerar`, reproduzido: volta 2); renomear, coberto (o nome selado some e conta; o nome novo, sem selo, fica fora; sonda de controle: volta 2); pasta no lugar, coberto (`test_selado_ilegivel_conta_como_volta`); link simbólico, aberto (A1 e A2); editar o arquivo, aberto (A2); editar ou tirar a linha do Histórico, aberto (A3); selar noutra cópia: o pedido é lido da raiz do próprio brief (`pedido_do_brief`), e a cópia de controle com um Histórico mais antigo (outro checkout) é o mesmo caso de A3, sem caminho próprio além dele.
