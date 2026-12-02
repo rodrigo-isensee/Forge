@@ -9,7 +9,7 @@
       "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
       "para": "        if not achadas and len(nomes) > 1:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_varios_cartoes_novos_com_de_traco_nascem"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_varios_cartoes_novos_com_de_traco_nascem"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao\n        if secao and (c := celulas_de_cartao(l)):",
       "para": "        secao = nome_da_secao(l[3:]) if True else secao\n        if secao and (c := celulas_de_cartao(l)):",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
       ]
     },
     {

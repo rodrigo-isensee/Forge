@@ -10,7 +10,7 @@
       "para": "    if False:",
       "testes": [
         "tests.test_sobreposicao_quadro.Movimento.test_campo_vazio_falha_e_nao_grava",
-        "tests.test_movimento_varios.MovimentoVarios.test_cartao_vazio_entre_varios_recusa"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_cartao_vazio_entre_varios_recusa"
       ]
     },
     {
@@ -20,7 +20,7 @@
       "de": "    if len({chave_do_cartao(n) for n in nomes}) < len(nomes):",
       "para": "    if False:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_cartao_repetido_na_chamada_recusa"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_cartao_repetido_na_chamada_recusa"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "de": "    if len(nomes) > 1 and atributos.get(\"titulo\") is not None:",
       "para": "    if False:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_titulo_com_varios_cartoes_recusa"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_titulo_com_varios_cartoes_recusa"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "        if secao and (c := celulas_de_cartao(l)):",
       "para": "        if False:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
       ]
     },
     {
@@ -60,8 +60,8 @@
       "de": "        if len(achadas) > 1:",
       "para": "        if False:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir",
-        "tests.test_movimento_varios.MovimentoVarios.test_id_repetido_em_um_dos_varios_recusa_todos"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir",
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_repetido_em_um_dos_varios_recusa_todos"
       ]
     },
     {
@@ -71,7 +71,7 @@
       "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
       "para": "        if False:",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_um_cartao_inexistente_entre_varios_falha_fechada"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_um_cartao_inexistente_entre_varios_falha_fechada"
       ]
     },
     {
@@ -81,7 +81,7 @@
       "de": "sem_entrada_em_bloqueado(arq, nome, de)",
       "para": "sem_entrada_em_bloqueado(arq, nomes[0], de)",
       "testes": [
-        "tests.test_movimento_varios.MovimentoVarios.test_bloqueado_sem_entrada_em_um_dos_varios_recusa_todos"
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_bloqueado_sem_entrada_em_um_dos_varios_recusa_todos"
       ]
     }
   ]
