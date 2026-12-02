@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_sobreposicao_quadro.Movimento.test_arquivo_sem_quebra_final_nao_cola_a_linha_nova"
       ]
+    },
+    {
+      "id": "M2-A2",
+      "guarda": "movimento: o ID repetido lista cada seção uma vez (A2 do review)",
+      "arquivo": "bin/forge-check",
+      "de": "map(nome_seguro, dict.fromkeys(achadas))",
+      "para": "map(nome_seguro, achadas)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoVarios.test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez"
+      ]
     }
   ],
   "isentas": [

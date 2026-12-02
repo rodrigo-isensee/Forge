@@ -516,7 +516,7 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
         antes = self.quadro.read_text(encoding="utf-8")
         rc, saida = self.mover("K-1", "--de", "Code review", "--para", "Pronto")
         self.assertEqual(rc, 1, saida)
-        self.assertIn('cartão "K-1": ID em 2 seções do KANBAN.md', saida)
+        self.assertIn('cartão "K-1": ID em 2 linhas do KANBAN.md', saida)
         self.assertEqual(self.quadro.read_text(encoding="utf-8"), antes)  # as duas linhas ficam
         self.assertFalse(self.arq.exists())
 
@@ -598,12 +598,16 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
 
     def test_id_em_duas_secoes_recusa_sem_fundir(self):  # MOVIMENTO-ID-REPETIDO: o aviso vem antes, e nada se perde
         self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
-        saida = self.recusa("K-1", "--de", "Code review", "--para", "Pronto", trecho='cartão "K-1": ID em 2 seções do KANBAN.md')
+        saida = self.recusa("K-1", "--de", "Code review", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md')
         self.assertIn('"Em andamento", "Code review"', saida)
 
     def test_id_repetido_em_um_dos_varios_recusa_todos(self):
         self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| k-2 | três |"), encoding="utf-8")
-        self.recusa("K-1", "K-2", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-2": ID em 2 seções')
+        self.recusa("K-1", "K-2", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-2": ID em 2 linhas')
+
+    def test_id_repetido_na_mesma_secao_nomeia_a_secao_uma_vez(self):  # A2 do review (c74e355): conta linhas, lista seções distintas
+        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-2 | dois |", "| K-1 | dois |"), encoding="utf-8")
+        self.recusa("K-1", "--de", "Em andamento", "--para", "Pronto", trecho='cartão "K-1": ID em 2 linhas do KANBAN.md ("Em andamento");')
 
     def test_cartao_repetido_na_chamada_recusa(self):
         self.recusa("K-1", "k-1", "--de", "Em andamento", "--para", "Pronto", trecho="cartão repetido na chamada")

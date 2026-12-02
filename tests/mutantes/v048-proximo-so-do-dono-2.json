@@ -26,10 +26,20 @@
       "id": "O4-M11",
       "guarda": "a classe do dono vale sem acento nem caixa (Dono: CUSTO)",
       "arquivo": "bin/forge-check",
-      "de": "if (m := CLASSE_DO_DONO.search(_sem_acento(c)))",
-      "para": "if (m := CLASSE_DO_DONO.search(c))",
+      "de": "if (m := CLASSE_DO_DONO.search(_sem_acento(cartao[-1])))",
+      "para": "if (m := CLASSE_DO_DONO.search(cartao[-1]))",
       "testes": [
         "tests.test_proximo.ProximoSoDoDono.test_cada_classe_do_dono_bloqueia_e_diz_a_classe"
+      ]
+    },
+    {
+      "id": "O4-M12",
+      "guarda": "a classe do dono vale só na Obs (a última célula), não no título nem em outra célula",
+      "arquivo": "bin/forge-check",
+      "de": "CLASSE_DO_DONO.search(_sem_acento(cartao[-1]))",
+      "para": "CLASSE_DO_DONO.search(_sem_acento(\" \".join(cartao)))",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_classe_fora_da_obs_nao_vale"
       ]
     }
   ]

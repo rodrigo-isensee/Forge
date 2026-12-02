@@ -6094,8 +6094,8 @@ def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
     for nome in nomes:
         achadas = linhas_do_id.get(chave_do_cartao(nome), [])
         if len(achadas) > 1:
-            return [f"movimento: cartão {nome_seguro(nome)}: ID em {len(achadas)} seções do KANBAN.md "
-                    f"({', '.join(map(nome_seguro, achadas))}); nada gravado: deixe uma linha só e repita"]
+            return [f"movimento: cartão {nome_seguro(nome)}: ID em {len(achadas)} linhas do KANBAN.md "
+                    f"({', '.join(map(nome_seguro, dict.fromkeys(achadas)))}); nada gravado: deixe uma linha só e repita"]
         if not achadas and len(nomes) > 1 and de != "—":
             return [f"movimento: cartão {nome_seguro(nome)} fora do KANBAN.md; com vários cartões, todos precisam estar no quadro "
                     "(cartão novo: --de —); nada gravado"]
@@ -6391,7 +6391,8 @@ CLASSES_DE_FALHA = {
 AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
 # O1 (0.44.1): ação fixa por classe de reprovação, (quem, ação). As de forma a ferramenta corrige no registro, sem rodada do Jarvis
 # (`brief selar --sem-selar` só recalcula o merge-base, o Base-sha, o Revisar-sha e o --desde, sem gravar selo; `brief mensagem`
-# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono. Toda classe do catálogo tem ação.
+# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono só se a ação fixa dela é do dono; a
+# outra vira decisão do Jarvis pela recomendação, registrada (O4-PROXIMO-SO-DO-DONO). Toda classe do catálogo tem ação.
 ACAO_DA_CLASSE = {
     "decisao": ("jarvis", "grave a decisão com `forge-check anotar --tipo decisao` e sele o brief de novo"),
     "etapa": ("jarvis", "dê ao brief a `Etapa:` da delegação (codigo, review, qa, pr, merge-integracao, pedido-de-merge-ao-dono) e sele de novo"),
@@ -9351,12 +9352,13 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
 
 def cartoes_do_painel(raiz, ids):
     """O4: [(coluna, ID, classe ou None)] dos cartões do pedido no painel `Aguardando o dono`; a classe é a `dono: main|custo|trava|escopo`
-    das células, sem acento nem caixa (`CLASSE_DO_DONO`); outra palavra não vale. Sem quadro, vazio."""
+    da Obs (a última célula; título e outras células não valem), sem acento nem caixa (`CLASSE_DO_DONO`); outra palavra não vale.
+    Sem quadro, vazio."""
     try:
         quadro = quadro_por_coluna(raiz)
     except (OSError, UnicodeDecodeError):
         return []
-    return [(coluna, cartao[0].strip(), next((m.group(1) for c in cartao if (m := CLASSE_DO_DONO.search(_sem_acento(c)))), None))
+    return [(coluna, cartao[0].strip(), m.group(1) if (m := CLASSE_DO_DONO.search(_sem_acento(cartao[-1]))) else None)
             for coluna, cartoes in quadro.items() if _sem_acento(coluna) == PAINEL_DO_DONO
             for cartao in cartoes if any(id_do_pedido(c) in ids for c in cartao)]
 

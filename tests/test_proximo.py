@@ -214,6 +214,14 @@ class ProximoSoDoDono(unittest.TestCase):
         self.assertIn("proximo: ao dono: escopo · K-3", linhas)
         self.assertEqual(linhas.count("proximo: bloqueio: cartão em Aguardando o dono"), 1, linhas)
 
+    def test_classe_fora_da_obs_nao_vale(self):  # A1 do QA (5c9b373): só a Obs (última célula) diz a classe; o título não
+        self.gravar("KANBAN.md", QUADRO_DO_DONO.format(coluna="Aguardando o dono", linhas=(
+            "| K-1 | dono: main | p1 | dono: custo | 2026-10-19 | 2026-10-19 | — |\n")))
+        rc, linhas = self.proximo()
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
 
 class ProximoDoItem(unittest.TestCase):
     """V1: `proximo --item E<n>` diz passo, dono e comando do item (ferramenta do coordenador); o comando só leva partes validadas."""
