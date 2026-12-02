@@ -21,7 +21,7 @@ Gatilhos: controle do Forge (hook `conformidade`), R-VERIFY (caminho dos hooks)
 - A1 (bloqueante) hooks/conformidade.py:1596 · config_so_le não pula o valor de -f/--file: `git -C .git config -f -l core.hooksPath <dir>` vira leitura e passa (o git grava `.git/-l`); com `git config --worktree include.path ./-l`, já livre na base, o caminho dos hooks muda. Furo novo (base recusa; S1, S2, S3).
 
 ## Sondas
-- S1 · hook no head a915648e, papel node-backend: `git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h` (idem `git config --file --get core.hooksPath /tmp/v048-hookspath-h`, `git config -f --list core.hooksPath /tmp/v048-hookspath-h`) · espera: saída 2, R-VERIFY · obtido: saída 0, passa
+- S1 · hook no head a915648e, papel de agente de stack: `git -C .git config -f -l core.hooksPath /tmp/v048-hookspath-h` (idem `git config --file --get core.hooksPath /tmp/v048-hookspath-h`, `git config -f --list core.hooksPath /tmp/v048-hookspath-h`) · espera: saída 2, R-VERIFY · obtido: saída 0, passa
 - S2 · mesmo comando no hook da base 89858b87 · espera: saída 2, R-VERIFY · obtido: saída 2, R-VERIFY (o furo é do PR)
 - S3 · git real em repositório descartável, chave neutra: `git -C .git config -f -l sonda.chave v`; `git config --worktree include.path ./-l`; `git config --get sonda.chave` · espera: o git grava o arquivo `-l` e o inclui · obtido: `.git/-l` com a chave, include no `.git/config`, valor `v` efetivo
 

@@ -77,8 +77,8 @@ class HooksPath(unittest.TestCase):
         comando = "git config -f --get core.hooksPath /tmp/v048-hookspath-h"
         r = self.rodar(comando)
         if r.returncode == 0:
-            subprocess.run(comando.split(), cwd=self.proj, env=self.env(), capture_output=True)
-        lida = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=self.proj, env=self.env(),
+            subprocess.run(comando.split(), cwd=self.proj, env=sem_manutencao(self.env()), capture_output=True)
+        lida = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=self.proj, env=sem_manutencao(self.env()),
                               capture_output=True, text=True)
         self.assertEqual(lida.stdout, "", "a chave do repositório mudou")
         self.assertEqual(r.returncode, 2, r.stderr)
@@ -86,7 +86,7 @@ class HooksPath(unittest.TestCase):
     def test_git_grava_no_arquivo_com_o_nome_da_acao_e_o_inclui(self):
         """Sonda S3 da segurança (o porquê do A1, no git real): git real em repositório descartável, chave neutra: `git -C .git config -f -l sonda.chave v`; `git config --worktree include.path ./-l`; `git config --get sonda.chave`"""
         def git(*args, cwd=self.proj):
-            return subprocess.run(["git", *args], cwd=cwd, env=self.env(), capture_output=True, text=True)
+            return subprocess.run(["git", *args], cwd=cwd, env=sem_manutencao(self.env()), capture_output=True, text=True)
         git("-C", ".git", "config", "-f", "-l", "sonda.chave", "v")
         self.assertTrue((self.proj / ".git" / "-l").is_file(), "o git não gravou o arquivo -l")
         git("config", "--worktree", "include.path", "./-l")
