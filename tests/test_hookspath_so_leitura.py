@@ -56,6 +56,9 @@ class HooksPath(unittest.TestCase):
                     "git config --get core.hooksPath --unset-a", "git config -le core.hooksPath",
                     "git config --get core.hooksPath --list", "git config --get core.hooksPath --add /tmp/h")
 
+    def test_edicao_curta_recusa_junto_de_uma_leitura(self):
+        self.recusa("git config --get core.hooksPath -e", "git config -e --get-all core.hooksPath")
+
     def test_leitura_passa(self):
         for c in ("git config --get core.hooksPath", "git config --get-all core.hooksPath",
                   "git config --global --get core.hooksPath", "git config --show-origin --get core.hooksPath",

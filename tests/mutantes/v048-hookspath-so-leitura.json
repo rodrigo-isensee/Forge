@@ -54,12 +54,12 @@
     },
     {
       "id": "M6",
-      "guarda": "opcao curta (-l, -f) tambem entra na conta das opcoes",
+      "guarda": "opcao curta de escrita (-e) tambem entra na conta das opcoes",
       "arquivo": "hooks/conformidade.py",
       "de": "for a in args if a.startswith(\"-\")]",
       "para": "for a in args if a.startswith(\"--\")]",
       "testes": [
-        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+        "tests.test_hookspath_so_leitura.HooksPath.test_edicao_curta_recusa_junto_de_uma_leitura"
       ]
     }
   ]
