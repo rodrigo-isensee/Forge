@@ -347,8 +347,7 @@ class PortaoNaBranch(unittest.TestCase):
 
 class SemPrECorpoLiteral(unittest.TestCase):
     """BRIEF-SEM-PR-PROVA-PENDENTE e BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): sem PR na branch, as provas que leem o PR (o CI
-    do head e a conferência da entrega) saem `pendente até o PR`; o corpo do PR da catraca sai em caminho literal, que a conformidade
-    aceita (o `$TMPDIR` numa linha com a catraca ela recusa)."""
+    do head e a conferência da entrega) saem `pendente até o PR`; o corpo do PR da catraca sai em caminho literal."""
     COM_PR = ({"number": 7, "state": "OPEN", "head": "a" * 40}, None)
     setUp, gerar = Gerar.setUp, Gerar.gerar
     CORPO = str(Path(os.path.realpath(Path.home())) / ".forge-contrib" / "corpo-x.md")
@@ -369,23 +368,11 @@ class SemPrECorpoLiteral(unittest.TestCase):
             with self.subTest(pr=pr):
                 self.assertNotIn("pendente até o PR", self.gerar("codigo", "E1.1", pr=pr))
 
-    def test_corpo_do_pr_em_caminho_literal_que_a_conformidade_aceita(self):
+    def test_corpo_do_pr_em_caminho_literal(self):  # que a conformidade aceita: tests/test_conformidade_verde.py, CorpoDoPrNoBrief
         linha = self.linha(self.gerar("codigo", "E1.1"), CATRACA)
         self.assertIn(f'`PR_BODY="$(cat {self.CORPO})" {CATRACA}`', linha)
         self.assertIn(f"--body-file {self.CORPO}", linha)
         self.assertNotIn("<corpo do PR>", linha)
-        comando = re.search(r"`([^`]+)`", linha).group(1)
-        proj = self.tmp / "proj"  # um projeto com marca e git próprio: a decisão do hook não depende da cópia em que o teste roda
-        (proj / ".forge").mkdir(parents=True)
-        (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
-        # ambiente limpo, sem -I: o hook importa os módulos da pasta dele (como o Claude Code o chama)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON")) and k != "CLAUDE_PROJECT_DIR"}
-        subprocess.run(["git", "init", "-q", str(proj)], check=True, env=env, capture_output=True)
-        for cmd, rc in ((comando, 0), (comando.replace(self.CORPO, "$TMPDIR/corpo-x.md"), 2)):  # o 2: a sonda morde
-            dados = {"tool_name": "Bash", "tool_input": {"command": cmd}, "hook_event_name": "PreToolUse", "agent_type": "forge:tech-lead"}
-            r = subprocess.run([sys.executable, str(RAIZ / "hooks" / "conformidade.py")], input=fc.json.dumps(dados), cwd=proj,
-                               env=env, capture_output=True, text=True, timeout=120)
-            self.assertEqual(r.returncode, rc, f"{cmd}: {r.stderr}")
 
     def test_branch_fora_da_forma_fica_com_o_marcador(self):
         with mock.patch.object(fc, "e_o_forge", return_value=True), redirect_stderr(io.StringIO()):

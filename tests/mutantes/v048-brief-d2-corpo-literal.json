@@ -39,7 +39,8 @@
       "de": "    corpo = corpo_do_pr(branch)\n",
       "para": "    corpo = None\n",
       "testes": [
-        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_corpo_do_pr_em_caminho_literal_que_a_conformidade_aceita"
+        "tests.test_pre_envio_brief.SemPrECorpoLiteral.test_corpo_do_pr_em_caminho_literal",
+        "tests.test_conformidade_verde.CorpoDoPrNoBrief.test_o_pq_da_catraca_do_brief_passa_e_com_tmpdir_nao"
       ]
     },
     {
