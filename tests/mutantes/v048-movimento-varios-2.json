@@ -1,0 +1,16 @@
+{
+  "pedido": "v048-movimento-varios",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "movimento: --de — (cartão novo) dispensa a conferência de existência com vários cartões",
+      "arquivo": "bin/forge-check",
+      "de": "        if not achadas and len(nomes) > 1 and de != \"—\":",
+      "para": "        if not achadas and len(nomes) > 1:",
+      "testes": [
+        "tests.test_movimento_varios.MovimentoVarios.test_varios_cartoes_novos_com_de_traco_nascem"
+      ]
+    }
+  ]
+}

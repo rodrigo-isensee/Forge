@@ -511,13 +511,14 @@ class MovimentoMoveALinha(unittest.TestCase):  # AE2 (v0481 E10.1): gravado o hi
                 self.assertEqual(depois.replace(CAB, "").count("| K-"), 3)
                 self.assertRegex(self.secoes()["Code review (WIP 2)"].split("\n")[4], rf"^\| {re.escape(cartao)} \| — \| — \| — \| ")
 
-    def test_cartao_em_duas_secoes_sai_das_duas(self):  # A2 do review, A3 do QA e da segurança
+    def test_cartao_em_duas_secoes_recusa_sem_fundir(self):  # A2 do review; MOVIMENTO-ID-REPETIDO (v048): fundir perdia linhas
         self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace("| K-3 | três |", "| K-1 | três |"), encoding="utf-8")
+        antes = self.quadro.read_text(encoding="utf-8")
         rc, saida = self.mover("K-1", "--de", "Code review", "--para", "Pronto")
-        self.assertEqual(rc, 0, saida)
-        secoes = self.secoes()
-        self.assertNotIn("| K-1 |", secoes["Em andamento (WIP 1 por agente)"] + secoes["Code review (WIP 2)"])
-        self.assertEqual(secoes["Pronto"].count("| K-1 | três |"), 1)  # a última linha achada é a que anda
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('cartão "K-1": ID em 2 seções do KANBAN.md', saida)
+        self.assertEqual(self.quadro.read_text(encoding="utf-8"), antes)  # as duas linhas ficam
+        self.assertFalse(self.arq.exists())
 
     def test_quadro_com_utf8_invalido_nao_e_reescrito(self):  # A4 da segurança
         dados = self.quadro.read_bytes().replace(b"nota da se", b"nota \xff da se")
