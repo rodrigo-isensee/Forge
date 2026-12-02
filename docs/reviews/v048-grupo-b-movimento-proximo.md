@@ -12,7 +12,8 @@ data: 2026-12-02
 
 E14.1402, revisão completa do diff `268766eab..af72ae81` (13 commits, 17 arquivos; `bin/forge-check` +75/-25 de código, dois itens dentro do teto de 150 linhas do grupo pela DECISÃO DO DONO de 02/12 05:02).
 
-- ci: af72ae81dae6c9fe02db5098ba3d3d69efc13f41 verde (run 46908902422, `success`; suíte 10/10, instalação, python 3.14, passos e verificações longas verdes; falta só `catraca`, que espera o rótulo do dono `afrouxa-regra`)
+- ci: af72ae81dae6c9fe02db5098ba3d3d69efc13f41 verde
+- o run 46908902422 do sha revisado: `success`; suíte 10/10, instalação, python 3.14, passos e verificações longas verdes; falta só a `catraca`, que espera o rótulo do dono `afrouxa-regra`
 - testes afetados rodados no head: `python3 -m unittest tests.test_proximo tests.test_acao_da_reprovacao tests.test_sobreposicao_quadro` → OK
 - mutantes por amostra (`bin/forge-mutante --processos 1 --ids`): M6 e M7 (`v048-movimento-varios.json`), O4-M1 e O4-M5 (`v048-proximo-so-do-dono.json`) morreram
 
