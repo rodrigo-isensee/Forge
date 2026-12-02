@@ -3,39 +3,35 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-rotulo-nao-cancela-catraca
-commit: 8a7b1fef76a3ff569dcbe0b00e5bc8dfd3773a18
+commit: b098de10b367b98842e9449cd472adbee282c6ee
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-02
 ---
-# Review: v048 (melhoria/v048-rotulo-nao-cancela-catraca, #1133, E14.1334)
+# Review: v048 (melhoria/v048-rotulo-nao-cancela-catraca, #1133, E14.1350)
 
-1ª rodada, só o diff `81ac7f1a..8a7b1fef` (4 arquivos, +120 −2; código: 5 linhas em `.github/workflows/catraca.yml`).
+2ª rodada (volta 1), só o delta `8a7b1fef..b098de10` lido por `forge-check parecer delta`: `.github/workflows/catraca.yml`, `changelog.d/v048-rotulo-nao-cancela-catraca.md`, `tests/mutantes/v048-rotulo-nao-cancela-catraca.json` e `tests/test_catraca_rotulo_nao_cancela.py`.
 
 ## Achados
-- A1 (bloqueante) .github/workflows/catraca.yml:17 · Rodadas de rótulo em grupos próprios correm em paralelo: o dono põe o rótulo (L1 lê `labeled`, verde) e o tira antes de L1 acabar (L2 lê `unlabeled`, vai à espera ou vermelho); o `catraca` de L1 termina depois e vale verde com o rótulo revogado.
-- A2 (bloqueante) .github/workflows/catraca.yml:18 · `unlabeled` deixou de cancelar a rodada do código: push com rótulo válido pelo conteúdo (P9) lê o rótulo presente e fica verde depois da revogação. A revogação tem de vencer; sugestão: `unlabeled` volta a cancelar (grupo do código) e rótulos num grupo único que cancela.
-- A3 (recomendado) tests/test_catraca_rotulo_nao_cancela.py:56 · O teste e o M2 fixam a brecha do A1 (dois rótulos nunca dividem grupo); com a correção, o teste deve afirmar que o evento mais novo do rótulo decide.
-- A4 (recomendado) .github/workflows/catraca.yml:15 · O comentário diz que a espera lê o último catraca do head; com rodadas paralelas, `sort_by(.started_at)` (linha 62) não ordena as decisões, e o agregador de L1 pode ainda não existir quando L2 lê.
-- A5 (recomendado) .github/workflows/catraca.yml:13 · Evidência do defeito: o run 46840249483 citado no PR hoje está `success` (conferência e espera), sem `cancelled`; cite o run ou a tentativa que mostra o cancelado preso.
+- A6 (bloqueante) .github/workflows/catraca.yml:22 · CI não verde no b098de10 pela regra do dono de 02/12: `bateria` não aparece em `gh pr checks 1133` e `catraca` está fail (run 46858527244, cancelado pelo evento seguinte). Sem as três obrigatórias em pass, o review não aprova (R-REVIEW). O código fecha A1 a A5.
 
 ## Sondas
 
 ## Parecer
-Reprovado. A pergunta do brief era se a mudança abre brecha para a checagem obrigatória ficar verde com rodada velha: abre. Antes, todo evento do PR caía no mesmo grupo e cancelava o anterior, então a decisão vinha sempre da rodada do evento mais novo. Agora a de rótulo ganhou um grupo por `run_id` que não cancela, e o `unlabeled` também não cancela mais a rodada do código. Com isso, a rodada que decide é a que termina por último, não a do evento mais novo.
+Reprovado só pelo CI (A6). No código, a volta 1 fecha os achados da 1ª rodada, e o defeito original não volta.
 
-Sequência do A1, lida no código, sem sonda (workflow do GitHub, sem execução local):
-1. Head H pede o rótulo. O dono põe `afrouxa-regra` e dispara L1. A conferência de L1 lê os eventos (`tests/catraca.py:1665`, `rotulo_liberado`): `labeled` pelo dono depois do push dá rc 0, success.
-2. Durante os cerca de 30 s da conferência de L1, o dono tira o rótulo e dispara L2, em outro grupo, sem cancelar L1. L2 lê `unlabeled` e sai com rc 3. A espera (linha 62) lê o último `catraca` de H: o de L1 ainda não existe ou está em andamento, e L2 termina como `catraca (espera rótulo)` ou como `catraca` vermelho.
-3. O agregador de L1 cria depois o `catraca` verde em H, que fica sendo o check mais recente com esse nome.
+- A1 fechado: o grupo agora é um só por PR (`catraca-${{ github.ref }}`, linha 21). Rodadas do mesmo PR não correm mais em paralelo, então uma rodada de rótulo velha não termina depois da nova. O M4 e o M5 (grupo por `run_id` e grupo por ação) morrem.
+- A2 fechado: `cancel-in-progress` fica falso só para `labeled` (linha 22). `unlabeled`, `edited`, push e os demais cancelam a rodada em andamento e a pendente, ou seja, a revogação vence. O M3, o M9 e o M10 morrem.
+- A3 fechado: o teste modela a fila do GitHub (uma rodada em andamento e uma pendente, a pendente nova substitui a velha) e confere, em todas as 216 sequências de 3 eventos, que a rodada que decide é a do evento mais novo.
+- A4 fechado: o comentário passou a descrever rodadas em série. O CI desta rodada confirma: o agregador da rodada cancelada (46858527244) terminou às 10:11:10, e a conferência da rodada seguinte (46858539513) começou às 10:11:13.
+- A5 fechado: o comentário cita a tentativa 1 do run 46840249483, que `gh api .../attempts/1/jobs` confirma (conferência `cancelled` às 08:19:44, `catraca` `failure` às 08:19:48).
+- O defeito original não volta: `labeled` não cancela mais (o M1 e o `test_labeled_nao_cancela_a_rodada_em_andamento` cobrem isso). O `labeled` fica pendente atrás da rodada do código, e o `catraca` dele sai por último.
 
-O A2 é a mesma brecha entre a rodada do código e a revogação. O gatilho é real: o dono revogar logo depois de pôr o rótulo. O resultado é a falha aberta da R-CONFORMIDADE (ADR 0008) que o comentário da linha 15 afirma não existir.
-
-Direção da correção, a critério do autor: a revogação (`unlabeled`) cancela como antes, porque a rodada dela publica o próprio veredito e o `always()` do agregador reprova a cancelada, o que barra corretamente. As rodadas de `labeled` ficam num grupo único que cancela (o rótulo mais novo decide), separado do código. Ainda falta provar que isso resolve o caso de #1129 (A5).
+Risco que fica, sem achado: o modelo do teste é uma réplica da semântica de concorrência do GitHub, não o GitHub. O que prova o comportamento real é o próximo PR que receber rótulo durante uma rodada. Um cancelamento por `edited`, `unlabeled` ou push ainda deixa um `catraca` vermelho, que a rodada seguinte substitui. Isso é desenho anterior a este PR e não piora com ele.
 
 ## Verificações
-- Testes do diff, à mão no head 8a7b1fef: `python3 -m unittest tests.test_catraca_rotulo_nao_cancela` · Ran 6 tests, OK.
-- Mutantes: `bin/forge-mutante tests/mutantes/v048-rotulo-nao-cancela-catraca.json` · M1 a M5 morreram.
-- ci: 8a7b1fef76a3ff569dcbe0b00e5bc8dfd3773a18 verde
-- `gh pr checks 1133`: suíte 1/10 a 10/10, bateria (passos, verificações longas, python 3.14, pareceres, espera parecer), instalação, teto de pulados, árvore já provada e catraca (conferência) em pass. `catraca (espera rótulo)` em pass, ou seja, o check exigido `catraca` está pendente à espera do rótulo do dono.
-- Tamanho: 5 linhas de código, dentro do H1.
+- Testes do diff, à mão no head b098de10: `python3 -m unittest tests.test_catraca_rotulo_nao_cancela` · Ran 11 tests, OK.
+- Mutantes: `bin/forge-mutante tests/mutantes/v048-rotulo-nao-cancela-catraca.json` · M1 a M10 morreram (um por guarda mudada nas linhas 8, 21, 22 e 81).
+- ci: b098de10b367b98842e9449cd472adbee282c6ee não verde (regra do dono de 02/12: verde só com `bateria`, `bateria (python 3.14)` e `catraca` em pass; um check que não aparece conta como não verde). `bateria (python 3.14)`: pass. `bateria`: ausente. `catraca`: fail (run 46858527244).
+- `gh pr checks 1133` no b098de10: suíte 1/10 a 10/10, bateria (passos, verificações longas, python 3.14, pareceres, espera parecer), instalação, teto de pulados, árvore já provada, catraca (conferência) e catraca (espera rótulo) em pass.
+- Tamanho: 2 linhas de código mudadas no delta, dentro do H1.
