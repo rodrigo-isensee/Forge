@@ -16,8 +16,8 @@
       "id": "N2",
       "guarda": "só nome minúsculo atribuído na linha (PATH, HOME, IFS de fora)",
       "arquivo": "hooks/conformidade.py",
-      "de": "NOME_DA_LINHA = re.compile(r\"[a-z][a-z0-9_]*\")",
-      "para": "NOME_DA_LINHA = re.compile(r\"[A-Za-z][A-Za-z0-9_]*\")",
+      "de": "_proxy$)[a-z][a-z0-9_]*\")",
+      "para": "_proxy$)[A-Za-z][A-Za-z0-9_]*\")",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
       ]
