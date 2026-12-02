@@ -1,0 +1,33 @@
+---
+tipo: revisao-seguranca
+contrato: 1
+pedido: release-0.48.7
+branch: melhoria/v048-marca-0487
+commit: e12b14d321a65373bee9eb2cd2afe2487a5c7087
+parecer: aprovado
+revisor: forge:security-engineer
+data: 2026-12-02
+---
+# Review de segurança: release-0.48.7 (E2.4, marca no PR 1144 e leva inteira contra a main)
+
+1.ª rodada. A marca é 2647062b..e12b14d3 e a leva é origin/main..e12b14d3: 23 PRs, 342 commits e 205 arquivos. O revisor é o security-engineer, que não é o autor.
+
+- ci: e12b14d321a65373bee9eb2cd2afe2487a5c7087 verde
+
+Gatilhos: workflows do próprio Forge (`.github/workflows/catraca.yml`, `.github/workflows/espera.yml`), hooks do git (`.githooks/pre-push`), controles do Forge (`hooks/conformidade.py`, `tests/catraca.py`, `bin/forge-check`, `bin/forge-fechar`, `bin/forge-abrir-pr`), preparo da estação e lista denyRead (`scripts/preparar-estacao.sh`), envio local dos projetos (`stacks/*/pronto.md`) e testes de controle apagados.
+
+## O que foi conferido
+- **Marca (PR 1144):** a marca já tem parecer próprio, aprovado no mesmo `e12b14d3` (`docs/security/v048-marca-0487.md`). Ela toca só os dois manifestos, o `CHANGELOG.md` e os 23 fragmentos. O CI do Revisar-sha é o run 46964429345 (`success`), e o head do brief, `2d5c783e`, tem o run 46968283199 com todos os jobs verdes: suítes 1 a 10, teto de pulados, baterias e instalação (python 3.14). A Catraca 46968283471 também deu `success`. Depois do `2d5c783e`, a branch recebe só pareceres (`docs/devops`, `docs/qa`, `docs/reviews`).
+- **Cobertura da leva:** cada um dos 23 PRs tem parecer de segurança `aprovado` em `docs/security/v048-*.md`, de branch igual à dele. Para cada merge, comparei os arquivos de fora de `docs/{reviews,qa,security,devops}/` no merge com o `commit:` do parecer. Em 16 PRs, os blobs são iguais. Em 6 (#1136, #1138, #1135, #1134, #1129 e #1099), os arquivos que diferem (`bin/forge-check`, `bin/forge-testes`, `tests/test_selo_e_entrega.py` e `tests/test_reval_delta.py`) têm exatamente o blob do `git merge-tree` entre o parecer e a develop do merge. Ou seja, só entrou a develop. A exceção é o #1140: depois do parecer de segurança (`70fd6881`), entra `a8202349`, que só acrescenta um teste em `tests/test_preparar_estacao.py` (`test_destino_existente_fora_do_home_nao_e_apertado`, mata o mutante do guarda go-rwx). O teste não muda código nem script, e o review e o QA da volta 2 foram feitos nesse head. Nenhum outro commit próprio, sem ser merge, muda código depois do parecer.
+- **Catraca que não cancela (#1133, #1141):** `cancel-in-progress: false` e o passo novo "Rodada mais nova no mesmo head decide" (`.github/workflows/catraca.yml:76`). O passo só acrescenta motivo de vermelho, e a API que falha dá vermelho (falha fechada). `HEAD_REF` e `HEAD_REPO`, que são entrada não confiável, chegam por `env:` e são lidos no jq por `env.`. Os dados interpolados no programa jq são só `HEAD_SHA` e `RUN_ID`, ambos do GitHub (hex e número). O filtro por evento, ramo e repositório de origem impede que a rodada de um fork no mesmo sha reprove a deste PR. Continua `pull_request`, sem `pull_request_target`, com o checkout `persist-credentials: false`, a ação fixada por SHA e o job `catraca` com `permissions: {}`. O resíduo é que, entre o evento novo e o início da rodada dele, o verde antigo segue visível. Isso já está no parecer do #1141 e não dá merge sem o dono na main.
+- **Espera por `workflow_run` (#1117):** `.github/workflows/espera.yml` não tem checkout nem código do PR. O `if` exige `event == pull_request` e repositório de origem igual a este (`espera.yml:36`). Os dados do evento passam por `env:`, e o `FLUXO` só aceita `CI` ou `Catraca` (`case`). A permissão é só `actions: read` e `statuses: write`, e os contextos gravados nunca são os exigidos `bateria` e `catraca`. A supressão do zizmor vale por linha e só para este gatilho. Como `workflow_run` roda o arquivo da `main`, a mudança vale só depois da promoção.
+- **Hook e envio local:** em `hooks/conformidade.py`, a leva endurece. `link` passa a ser tratado como `ln` (#1124), e `rsync --link-dest` para o `.git`, ou com destino opaco, é recusado. `env -C` e `sudo -D` agora contam como troca de pasta. O Histórico do pedido fica protegido de remoção (`LINHA_PROTEGIDA`, #1128), com falha fechada para edição que o hook não lê. A única abertura é `git config` só de leitura em `core.hooksPath` (`config_so_le`, #1129), que precisa de uma única ação `--get*`/`--list` e recusa opção desconhecida, abreviada ou agrupada. Em `.githooks/pre-push` (#1138), o semáforo pesado é opcional, tem teto e nunca barra nem pula o hook (R-VERIFY intacto).
+- **Simulação da catraca contra a main sem rótulo** (`tests/catraca.py --modo regras --base origin/main --head HEAD`, eventos vazios): rc 1. Ela pede o rótulo do dono para `.githooks/pre-push`, `catraca.yml`, `espera.yml`, `bin/forge-check`, `hooks/conformidade.py` e `tests/catraca.py`. Pede também para 8 testes apagados ou renomeados: 1 em `test_acao_da_reprovacao.py`, 6 em `test_espera_amarela.py` (o polling saiu com o #1117) e 1 em `test_sobreposicao_quadro.py` (#1136). Lista ainda 7 testes de valor esperado trocado. `tests/config.json` não muda, então nenhum invariante sai.
+- **Rótulos da leva:** pelo `gh pr view`, os 23 PRs estão `MERGED` na develop. Têm o rótulo `afrouxa-regra` #1099, #1117, #1122, #1123, #1124, #1125, #1126, #1127, #1128, #1129, #1130, #1131, #1133, #1134, #1135, #1136, #1137, #1138, #1139 e #1141 (20 PRs). #1121, #1132 e #1140 estão sem rótulo.
+- **Segredo e texto oculto:** nas linhas acrescentadas da leva, a busca por padrões (token do GitHub, chave de nuvem, chave privada, token de chat e chave de API) achou 0 ocorrências. Também não há caractere de controle, de direção bidirecional nem de largura zero.
+
+## Para o PR `homolog` → `main`
+A catraca do PR da main roda o script da base, ou seja, o da 0.48.6. Por isso a conferência nova da lista da main (`faltas_da_lista_da_main`, #1123) só passa a valer na próxima versão. Nesta, a tabela das regras afrouxadas é conferida a olho. Ela precisa citar os 20 PRs rotulados acima, cada um numa linha `- #<n> · motivo: <motivo> · pedido: <pedido>`, para já valer pela regra nova. O PR continua precisando do rótulo `afrouxa-regra` do dono (R-CONFORMIDADE).
+
+## Riscos aceitos e ferramentas
+Nenhum risco aceito. Ferramentas usadas: git (`merge-tree` e blobs), `gh`, `tests/catraca.py` em simulação e leitura estática. A suíte não foi rodada aqui e vale pelo CI do head. `gitleaks`, `osv-scanner`, `semgrep`, `zizmor`, `actionlint` e `trivy` não estão no PATH, o que fica registrado como lacuna. A busca de segredo foi feita por padrões.
