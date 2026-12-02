@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-limpeza-nao-cancela-catraca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1395: a concorrência da catraca não cancela a rodada em andamento",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "  cancel-in-progress: false\n",
+      "para": "  cancel-in-progress: true\n",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_concorrencia_da_catraca_nao_cancela_em_andamento"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1395: a Obsoletas só lista runs do ci.yml",
+      "arquivo": ".github/workflows/obsoletas.yml",
+      "de": "actions/workflows/ci.yml/runs",
+      "para": "actions/workflows/catraca.yml/runs",
+      "testes": [
+        "tests.test_catraca_limpeza_nao_cancela.LimpezaNaoCancelaCatraca.test_nenhum_passo_cancela_run_da_catraca"
+      ]
+    }
+  ]
+}
