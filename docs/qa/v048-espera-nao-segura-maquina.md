@@ -16,7 +16,7 @@ data: 2026-12-01
 
 Diff lido contra a develop (8 arquivos): `.github/workflows/espera.yml`, `tests/test_espera_amarela.py`, 4 specs de mutantes, `docs/protecao-de-branch.md`, fragmento de changelog. O head testado é o `41d4c80c1` (o brief traz o `295eab59`; o descendente só mexe nas specs de mutantes e o CI abaixo é do head atual).
 
-- ci: 41d4c80c10783682ba05373ab1c40914168fdab6 verde
+- ci: 41d4c80c10783682ba05373ab1c40914168fdab6 verde via fb38ea8c45e2b1fbe8ed3cef2280c2e9c68f5263
   (`gh pr checks 1117`: suíte partes 1 a 10, bateria (passos, pareceres, python 3.14, verificações longas, espera parecer), instalação, teto de pulados, árvore já provada, catraca (conferência, espera rótulo): todos pass; os de push na develop aparecem como skipping, como esperado. O run `46785082536` tem `headSha` igual ao head. Não rodei a bateria.)
 
 ## Critério → teste → resultado
