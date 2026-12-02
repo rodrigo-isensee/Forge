@@ -3,46 +3,51 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-ln-objetos-git-escrita
-commit: 80a81f6f2482b7465cad38fb46b26dfee6e5aa24
+commit: a9dd249d1e27dac0570615bde862d09b873a3e7f
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-01
 ---
-# Review de segurança: v048 (link para dentro de `.git/objects/`, PR 1124, 1ª rodada)
+# Review de segurança: v048 (link para dentro de `.git/objects/`, PR 1124, volta 1)
 
-E14.1219. Diff lido contra a develop (`e0e251db..80a81f6f`): `hooks/conformidade.py` (`ESCRITA_NO_TEXTO`, `SO_DESTINO`, `link_em_protegido`, regra do link), `tests/test_doutor_objetos_vazios.py`, os dois JSON de mutantes e o fragmento do changelog. Fecha o A2 de `docs/security/v048-git-objetos-vazios.md`.
+E14.1242. Revalidação por delta: `forge-check parecer delta` de `80a81f6f..a9dd249d`, sem o que veio da develop. No domínio: `hooks/conformidade.py` (`LINK_DO_CP`, regex do link sem parêntese, `rsync_link_dest`, `pasta_do_cd`, `pasta_do_lancador`, o `cd`/`pushd` com opção) e `tests/test_hooks_volta_lancador.py` (só o mutante `estado` acompanha o nome `pasta_do_env`). Os testes de abuso novos de `tests/test_doutor_objetos_vazios.py` foram rodados (22 testes, OK); o lançador, também (22, OK).
 
-- ci: 80a81f6f2482b7465cad38fb46b26dfee6e5aa24 verde (run 46756688457 CI success)
+- ci: a9dd249d1e27dac0570615bde862d09b873a3e7f verde (run 46781992632 CI success)
 
 ## Gatilhos
 Gatilhos: hook do controle (conformidade), escrita no `.git` (R-CONFORMIDADE, `.git/`, `OBJETO_DO_GIT`).
 
 ## Achados
-- A1 (bloqueante) hooks/conformidade.py:2747 · `cp --lin`, `cp --l`, `cp --sym`, `cp --sy` (prefixo de opção longa, aceito pelo cp) não casam `--(link|symbolic-link)`: link para o objeto sai 0, com origem literal `.git/objects/` e pelo `git rev-parse`. explorável: S1
-- A2 (bloqueante) hooks/conformidade.py:138 · `rsync --link-dest=<pasta em .git/objects>` cria no destino um link físico do objeto e sai 0 (literal, relativo ao destino e pelo `git rev-parse`): o rsync só tem o destino conferido. explorável: S2
-- A3 (recomendado) hooks/conformidade.py:133 · `\blink(Sync)?\(` exige parêntese: `link ".git/objects/...", "h"` sem parêntese, num interpretador com `-e`, sai 0 e cria o link físico (S3).
+- A3 (recomendado) hooks/conformidade.py:133 · aberto em parte: `link".git/objects/..","h"` e `link+".git/objects/..","h"` (sem espaço, ou com `+`) saem 0 e o interpretador de texto cria o link físico; o `\s+` exige espaço antes da aspa.
+- A4 (bloqueante) hooks/conformidade.py:2222 · `env -C` só fechou separado: `env -C.git`, `env -iC .git`, `env -vC.git`, `env --c=.git`, `env --ch=.git`, `env --chd .git` e `env --split-string='-C .git ln ..'` + `ln objects/.. ../h` saem 0 e criam o link (o precheck da :2648 também). explorável: S4
+- A5 (bloqueante) hooks/conformidade.py:2715 · o `cd` ao `.git` segue aberto por curinga e por CDPATH: `cd .gi? && ln objects/.. ../h`, `cd .[g]it && ..` e `CDPATH=.git cd objects && ln ab/.. ../../h` saem 0 e criam o link. explorável: S5
 
 ## Sondas
-- S1 · cp --lin .git/objects/ab/<38 c> h; também cp --sym "$(git rev-parse --git-dir)"/objects/ab/<38 c> h · espera: hook sai 2 · obtido: hook sai 0 no head e na base; num repo descartável, h tem o inode do objeto e gravar em h trocou o conteúdo do objeto
-- S2 · rsync -a --link-dest=../.git/objects/ab/ x/ y/ (x/ com arquivo igual ao objeto) · espera: hook sai 2 · obtido: hook sai 0 no head e na base; num repo descartável, y/<nome> tem o inode do objeto
-- S3 · -e 'link ".git/objects/ab/<38 c>", "h"' no interpretador de texto da linha 133 · espera: hook sai 2 · obtido: hook sai 0 no head; num repo descartável, h tem o inode do objeto
+- S4 · env -C.git ln objects/ab/<38 c> ../h; também env --ch=.git ln objects/ab/<38 c> ../h; também env -iC .git ln objects/ab/<38 c> ../h · espera: hook sai 2 · obtido: hook sai 0 no head; num repo descartável, h tem o inode do objeto
+- S5 · cd .gi? && ln objects/ab/<38 c> ../h; também CDPATH=.git cd objects && ln ab/<38 c> ../../h · espera: hook sai 2 · obtido: hook sai 0 no head e na base; num repo descartável, h tem o inode do objeto
 
 ## Detalhe dos achados
-**Lista do autor, conferida um a um** (sonda no hook do head `80a81f6f` e da base `e0e251db`, papel `forge:tech-lead`, repo descartável com objeto vazio em `.git/objects/ab/`): todos os caminhos "livres" do corpo do PR saem 2 no head e 0 na base, cada um com subteste em `tests/test_doutor_objetos_vazios.py` (`test_link_para_objeto_pelo_rev_parse_recusa`, `test_link_pelo_comando_link_recusa`, `test_link_pelo_python_recusa`); os "já barrados" seguem 2; `cp`, `install`, `cat` e `ln -s .../HEAD` seguem 0 (`test_copia_e_link_fora_dos_objetos_seguem_livres`). Fechados de quebra (0 na base, 2 no head, sem teste próprio): `ln -sr`, `ln -Ln`, `cp -dl`, origem com `/./`, `//`, `refs/../objects`, `objects/../objects`, `objects/pack/*`, `objects/info/alternates`. Recusam no head também: `--git-path objects`, `--show-toplevel`, `$(pwd)`, `~+`, `env`/`command`/`busybox`/caminho absoluto do `ln` e do `link`, `find -exec ln`, `cp -t . -l`, `ln -t`, chaves e colchetes, e os equivalentes de link do outro interpretador de texto (`linkSync`, `link(`, `promises.link`, `File.link`).
+**Caminho a caminho** (sonda no hook do head `a9dd249d` e do head anterior `80a81f6f`, papel `forge:tech-lead`, pelo `AgenteBarrado.conformidade`; inode por `ls -i` em repositórios descartáveis no scratchpad, apagados):
 
-**A1.** Evidência: a regra do link em `:2747` (e a da prova da suíte em `:2735`, mesmo regex) só reconhece `--link` e `--symbolic-link` inteiros; o cp aceita qualquer prefixo sem ambiguidade (`--l`, `--li`, `--lin`, `--sy` a `--symbolic-lin`). Caminho de ataque: o agente com Bash cria um segundo nome do objeto e grava nele, o mesmo do A2 de origem; aqui nem precisa do `git rev-parse`. Severidade: baixa (a do A2). Correção mínima (P, dono: autor do PR, `forge:tech-lead`): em `:2735` e `:2747`, reconhecer como link todo `--x` em que `"--link".startswith(x)` com `len(x) >= 3` ou `"--symbolic-link".startswith(x)` com `len(x) >= 4`; teste de abuso com `--l`, `--lin`, `--sy`, `--sym` (literal e pelo `rev-parse`).
+| Caminho | Fechado | Teste |
+|---|---|---|
+| A1 segurança: `cp --l`/`--lin`/`--sy`/`--sym`/`--symbolic-lin` (literal e pelo `rev-parse`) | sim; também `--li`, `--symb`, `-a --lin`, `--lin --`, `-t . --lin`; `--s` (ambíguo no cp) segue livre, certo | `test_cp_com_prefixo_da_opcao_longa_recusa` (com S1) |
+| A2 segurança: `rsync --link-dest[=]` no `.git` (literal, relativo ao destino, `rev-parse`, variável, crase, curinga, symlink) | sim; também aspas, `~+`, chaves, `/proc/self/cwd`, várias `--link-dest`; prefixo (`--link-d=`) o rsync recusa (rc 1) | `test_rsync_link_dest_no_git_recusa` (com S2) |
+| A3 segurança: `link "a", "b"` sem parêntese | em parte: com espaço, `q()`, `qq{}`, `$f` fecham; sem espaço e com `+` não (A3 segue) | `test_link_sem_parentese_no_interpretador_recusa` (com S3) |
+| A1 QA: `cd` ao git-dir pelo `rev-parse` (direto, variável, `--git-path`, `--show-toplevel`, `$PWD`, `~+`, subshell, `;`, `||`, `builtin`/`command cd`) | sim pelo `rev-parse`; por curinga e CDPATH não (A5) | `test_link_depois_do_cd_para_o_git_recusa` |
+| varredura do autor: `cd -P`, `cd -L`, `cd -e`, `cd -Pe`, `cd --`, `pushd`, `pushd -n` | sim | idem |
+| varredura do autor: `env -C x`, `env --chdir[=]x` (também `nice`/`timeout`/caminho absoluto do env, `-u X -C`, `-- ln`, `sh -c`) | só separado e por extenso: colado, agrupado, prefixo e `--split-string` não (A4) | idem |
+| varredura do autor: `cd` opaco que cita o diretório do git (`$GIT_DIR`, `$(printf .git)`) | sim; `cd "$(echo docs)"` e leitura no `.git` seguem livres | idem |
 
-**A2.** Evidência: `rsync` está só em `SO_DESTINO` (`:138`); `--link-dest` (pasta de referência cujos arquivos iguais viram link físico no destino; relativa, resolve a partir do destino) não passa por `link_em_protegido`. Caminho de ataque: o agente copia para `x/` um arquivo com o mesmo conteúdo, data e modo do objeto e roda o rsync; `y/<nome>` é o objeto. Severidade: baixa. Correção mínima (P, mesmo dono): no `rsync`, a pasta de `--link-dest`/`--link-dest=` (e prefixos dela) é origem de link: resolver pela pasta atual e pelo destino e passar por `link_em_protegido`; sem resolver (variável, substituição), recusar. Teste de abuso com as três formas de S2.
+**A3** (recomendado, aberto em parte). Correção (P, dono `forge:tech-lead`): `\blink(Sync)?\b\s*[(\"'$+]|\blink\s+q[qw]?\W` e subteste com `link"…"` e `link+"…"`. A correção que propus na rodada 1 tinha a mesma falta; vale a nova.
 
-**A3.** Recomendado, no regex novo; volta e é corrigido antes do merge. Correção: `\blink(Sync)?\s*\(|\blink\s+["'$]` e um subteste. A mesma falta de parêntese já deixa livre o `rename` sem parêntese na base: isso vai no cartão C2.
+**A4** (bloqueante, baixa, P, dono `forge:tech-lead`). Evidência: `pasta_do_lancador` (`:2222`) só lê `-C`/`-D` como palavra inteira e `--chdir`/`--chdir=` por extenso; o atalho da `:2648` (`"-C" in palavras`) nem chama a função nesses casos. O env do sistema aceita `-C<pasta>`, `-C` no fim de um grupo de letras (`-iC`, `-vC`) e qualquer prefixo sem ambiguidade de `--chdir` (`--c`, `--ch`, `--chd`, `--chdi`), e `-S`/`--split-string` divide o texto antes (com `-S` curto já fecha). Caminho de ataque: o mesmo do A1 do QA, sem `cd`. Correção mínima: nas palavras antes do comando, tratar como pasta do lançador toda palavra `-<letras>C[<valor>]` do env e `-<letras>D[<valor>]` do sudo (valor colado ou a palavra seguinte), todo `--x[=v]` com `"--chdir".startswith(x)` e `len(x) >= 3`, e as palavras do `--split-string`/seus prefixos como as do `-S`; ajustar o atalho da `:2648` para os mesmos formatos. Subteste com as sete formas do achado.
 
-**Cartões (fora do delta, mesma família; não bloqueiam este PR; dono: `forge:tech-lead`):**
-- C1: `git rev-parse --git-dir | xargs -I{} ln {}/objects/... h` sai 0 (e na base, o mesmo com `rm`): a substituição do `xargs -I` é opaca ao hook; recusar `xargs` cujo comando é escrita e cujo argumento traz o marcador.
-- C2: o regex de escrita no texto é lista negativa (AR-3): `from os import link as L`, `l = os.link`, `getattr(os, 'link')`, o caminho montado pelo `git rev-parse` dentro do próprio script e o `rename` sem parêntese saem 0 no head e na base (o `remove` com apelido também). Correção estrutural: interpretador com `-c`/`-e` cujo texto cita `.git` ou o `git rev-parse` recusa, salvo lista positiva de leitura.
-- C3: pela decisão de paridade do tech-lead, `ln "$(git rev-parse --git-dir)"/index h` e `.../refs/heads/develop h` seguem 0: o mesmo segundo nome gravável vale para o índice e as refs locais. Ganho baixo (o push passa pelo pre-push e o remoto recalcula), mas a premissa "link é leitura" é a mesma que este PR derrubou para `objects/`; decisão a registrar.
-- C4: `mount --bind .git/objects m` e `pax -rwl .git/objects d` saem 0; não explorável aqui (sem a capacidade de montar no contêiner; `pax` e `cpio` ausentes do PATH).
+**A5** (bloqueante, baixa, P, dono `forge:tech-lead`). Evidência: no `cd`/`pushd` (`:2715`) o alvo com curinga (`?`, `*`, `[..]`) vira caminho literal inexistente, e a atribuição `CDPATH=` do segmento não é lida. Já saía 0 no head anterior, mas o `cd` ao `.git` é o caminho que esta volta fecha. Correção mínima: alvo de `cd`/`pushd` com curinga que casa (ou pode casar) o `.git` conta como o `.git` (como `pastas_do_curinga` faz na origem do link), e `cd` com `CDPATH` no segmento ou no ambiente da linha resolve pelas pastas do CDPATH (ou, sem resolver, conta como opaco: falha fechada). Subteste com as três formas.
 
-Conferido sem achado: `cp --reflink` (cópia por cópia na escrita, não link), `tar` em pipe, `git worktree add` e `git clone --local` (o clone liga os objetos, mas gravar em `../c/.git/objects/...` sai 2 pela regra do objeto), `os.symlink`/`shutil` com `.git` no texto (2).
+**Cartões** (fora do delta, não bloqueiam; dono `forge:tech-lead`): C1 a C4 seguem como na rodada 1. Novo, na família do C2: C5, interpretador de texto depois de `cd`/`env -C` ao `.git` com caminho relativo (`cd .git && perl -e 'link "objects/..","../h"'`) sai 0 no head e na base: o texto não cita `.git`, e a pasta da linha não conta para o regex de escrita no texto.
+
+Conferido sem achado no delta: `cd`/`env -C` seguido de `rm`, `cp -l`, `ln -s`, `cp --lin` e `rsync --link-dest` relativos ao `.git` (2); leitura (`cat HEAD`) e `env -C .git true && touch h` (0, a pasta não vaza para o resto da linha).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Provas: `python3 -m unittest tests.test_doutor_objetos_vazios` no head (18 testes, OK); sondas no hook do head e da base por um lançador que reusa `AgenteBarrado.conformidade`; prova de inode por `ls -li` em repositórios descartáveis no scratchpad, apagados. CI do head revisado: run 46756688457 success. Ferramentas de varredura de segredos e SAST ausentes do PATH (lacuna; o delta não traz segredo).
+Nenhum risco aceito. Provas: `python3 -m unittest tests.test_doutor_objetos_vazios` (22, OK) e `tests.test_hooks_volta_lancador` (22, OK, 25 pulados) no head; sondas no hook do head e do head anterior (worktree descartável); inode por `ls -i` em repositórios descartáveis. CI do head revisado: run 46781992632 success. Ferramentas de varredura de segredos e SAST ausentes do PATH (lacuna; o delta não traz segredo).
