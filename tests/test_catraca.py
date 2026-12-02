@@ -4834,13 +4834,14 @@ class ListaDaMain(Base):
     def setUp(self):
         super().setUp()
         self.repo.git("checkout", "-q", "develop")
-        self.pulls = {}
+        self.pulls, self.eventos, self.extra = {}, {}, {}
 
-    def mescla(self, n, rotulos=(catraca.ROTULO,), **pull):
-        self.repo.git("commit", "-q", "--allow-empty", "-m", f"Merge pull request #{n} from o/x{n}")
+    def mescla(self, n, rotulos=(catraca.ROTULO,), assunto=None, **pull):
+        self.repo.git("commit", "-q", "--allow-empty", "-m", assunto or f"Merge pull request #{n} from o/x{n}")
         sha = self.repo.git("rev-parse", "HEAD").strip()
         self.pulls[str(n)] = {"merged_at": "2026-01-02T10:30:00Z", "merge_commit_sha": sha, "base": lado("develop"), "head": lado(f"x{n}"),
                               "labels": [{"name": r} for r in rotulos], **pull}
+        self.eventos[str(n)] = [{"event": "labeled", "label": {"name": r}, "created_at": "2026-01-02T10:00:00Z"} for r in rotulos]
 
     @staticmethod
     def corpo(*ns, fim="\n"):
@@ -4850,7 +4851,7 @@ class ListaDaMain(Base):
     def roda(self, corpo, base="main", extra=None, env=None):
         arq = self.repo.dir.parent / f"{self.repo.dir.name}-main.json"
         arq.write_text(json.dumps({"repo": REPO_GH, "pr": {"head": lado("homolog"), "base": lado(base), "body": corpo},
-                                   "pulls": self.pulls}), encoding="utf-8")
+                                   "pulls": self.pulls, "eventos": self.eventos, **self.extra}), encoding="utf-8")
         self.addCleanup(arq.unlink, missing_ok=True)
         limpo = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_") and k not in ("PR_NUMBER", "BASE_REF")}
         argv = ["--raiz", str(self.repo.dir), "--base", "base", "--head", "develop", *(extra if extra is not None else ("--mesclados", str(arq)))]
@@ -4899,10 +4900,10 @@ class ListaDaMain(Base):
         del self.pulls["40"]
         rc, saida = self.roda(self.corpo(40, 41))
         self.assertEqual(rc, 1, saida)
-        self.assertIn("lista da main: incompleta (a API não devolveu o #40)", saida)
+        self.assertIn("lista da main: incompleta (a API não devolveu o #40; rode de novo ou confira se o número é de PR)", saida)
         with mock.patch.object(catraca, "LIMITE_DA_LEVA", 1):
             rc, saida = self.roda(self.corpo(41))
-        self.assertIn("lista da main: incompleta (limite): 2 PRs citados em base..head, acima de 1", saida)
+        self.assertIn("lista da main: incompleta (limite): 2 PRs candidatos em base..head, acima de 1", saida)
         self.assertEqual(rc, 1)
         rc, saida = self.roda(self.corpo(41), extra=("--base", "nao-existe", "--mesclados", str(self.repo.dir.parent / f"{self.repo.dir.name}-main.json")))
         self.assertIn("lista da main: incompleta (não li o git, o PR atual ou o repositório)", saida)
@@ -4911,6 +4912,89 @@ class ListaDaMain(Base):
             rc, saida = self.roda(self.corpo(41))
         self.assertIn("lista da main: incompleta (KeyError)", saida)
         self.assertEqual(rc, 1)
+
+    # volta 1 do #1123 (E14.1274): A1 a A4 da segurança e A1 do review
+    def test_linha_dentro_de_comentario_nao_conta(self):  # A1 da segurança, sonda S1
+        self.mescla(10)
+        self.mescla(12)
+        linha12 = "- #12 · motivo: ordem do dono · pedido: v048\n"
+        for corpo in (self.corpo(10) + "<!--\n" + linha12 + "-->\n", self.corpo(10) + "<!--\n" + linha12, "<!-- x\n" + self.corpo(10, 12)):
+            with self.subTest(corpo=corpo):
+                rc, saida = self.roda(corpo)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("lista da main: #12 tem o rótulo", saida)
+        self.assertEqual(self.roda(self.corpo(10) + "<!-- nota -->\n" + linha12 + "<!-- outra -->\n")[0], 0)
+
+    def test_titulo_com_comentario_aberto_esconde_e_barra(self):  # A4 da segurança, sonda S3, do lado da catraca
+        self.mescla(77)
+        self.mescla(78)
+        corpo = self.corpo() + "- #77 · motivo: ADR 3 <!-- · pedido: v048\n- #78 · motivo: ordem do dono · pedido: v048\n"
+        rc, saida = self.roda(corpo)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: #77 tem o rótulo", saida)
+        self.assertIn("lista da main: #78 tem o rótulo", saida)
+
+    def test_rotulado_sem_numero_no_assunto_entra_pela_api(self):  # A2 da segurança, sonda S2
+        self.mescla(10)
+        self.mescla(13, assunto="Merge branch x into develop")
+        rc, saida = self.roda(self.corpo(10))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: #13 tem o rótulo", saida)
+        self.assertEqual(self.roda(self.corpo(10, 13))[0], 0)
+        self.extra = {"rotulados": None}
+        rc, saida = self.roda(self.corpo(10, 13))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: incompleta (a API não devolveu os PRs com o rótulo `afrouxa-regra`)", saida)
+
+    def test_sem_commit_na_versao_nada_falta(self):
+        self.assertEqual(self.roda(self.corpo())[0], 0)
+
+    def test_vale_o_rotulo_presente_no_merge(self):  # A3 da segurança
+        def evento(tipo, hora):
+            return {"event": tipo, "label": {"name": catraca.ROTULO}, "created_at": f"2026-01-02T{hora}:00Z"}
+        self.mescla(60, rotulos=())  # tirado depois do merge (10:30): segue exigido
+        self.eventos["60"] = [evento("labeled", "10:00"), evento("unlabeled", "11:00")]
+        self.mescla(61)  # posto depois do merge e presente: exigido
+        self.eventos["61"] = [evento("labeled", "11:00")]
+        self.mescla(62, rotulos=())  # posto e tirado antes do merge: fora
+        self.eventos["62"] = [evento("labeled", "09:00"), evento("unlabeled", "10:00")]
+        self.extra = {"rotulados": ["61"]}
+        rc, saida = self.roda(self.corpo())
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: #60 tem o rótulo", saida)
+        self.assertIn("lista da main: #61 tem o rótulo", saida)
+        self.assertNotIn("#62", saida)
+        self.assertEqual(self.roda(self.corpo(60, 61))[0], 0)
+        del self.eventos["60"]
+        rc, saida = self.roda(self.corpo(61))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: incompleta (a API não devolveu os eventos do #60)", saida)
+
+    def test_numero_de_issue_sai_com_mensagem(self):  # A1 do review
+        self.mescla(70)
+        self.repo.git("commit", "-q", "--allow-empty", "-m", "fix(x): fecha a issue #71")
+        self.extra = {"issues": ["71"]}
+        rc, saida = self.roda(self.corpo(70))
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("lista da main: #71 é issue, não PR; fica fora da lista", saida)
+        self.extra = {}
+        rc, saida = self.roda(self.corpo(70))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("lista da main: incompleta (a API não devolveu o #71; rode de novo ou confira se o número é de PR)", saida)
+
+    def test_fonte_github_rotulados_e_issue(self):
+        fonte = catraca.FonteGithub("t", REPO_GH, "7")
+        itens = [{"number": 5, "pull_request": {}}, {"number": 6}]
+        with mock.patch.object(catraca, "api_com_teto", return_value=itens) as chamada:
+            self.assertEqual(fonte.rotulados("2026-01-02T10:00:00Z"), ["5"])
+        self.assertEqual(chamada.call_args[0][0], "/repos/o/r/issues?state=closed&labels=afrouxa-regra&since=2026-01-02T10%3A00%3A00Z")
+        with mock.patch.object(catraca, "api_com_teto", return_value=None):  # passou do teto de páginas: falha fechada
+            self.assertIsNone(fonte.rotulados("2026-01-02T10:00:00Z"))
+        for resposta, esperado in (({"number": 6}, True), ({"number": 5, "pull_request": {}}, False)):
+            with mock.patch.object(catraca, "api_objeto", return_value=resposta):
+                self.assertIs(fonte.eh_issue(6), esperado)
+        with mock.patch.object(catraca, "api_objeto", side_effect=OSError):
+            self.assertIsNone(fonte.eh_issue(6))
 
     def test_api_sem_o_pr_atual_decide_pela_base_do_actions(self):
         self.mescla(50)

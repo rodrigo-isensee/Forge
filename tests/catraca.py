@@ -1747,6 +1747,15 @@ class FonteGithub:
     def eventos(self, n):
         return self._ou_none(lambda: api_com_teto(f"/repos/{self.repo}/issues/{n}/events", self.token))
 
+    def rotulados(self, desde):
+        """Números dos PRs fechados com o rótulo e atualizados desde `desde`; None se a API falha ou passa de TETO_PAGINAS páginas."""
+        caminho = f"/repos/{self.repo}/issues?state=closed&labels={urllib.parse.quote(ROTULO)}&since={urllib.parse.quote(desde)}"
+        return self._ou_none(lambda: [str(i["number"]) for i in api_com_teto(caminho, self.token) if "pull_request" in i])
+
+    def eh_issue(self, n):
+        """True se `n` é issue, não PR (o `#n` de um assunto que a API de PRs não acha); None se a API falha."""
+        return self._ou_none(lambda: "pull_request" not in api_objeto(f"/repos/{self.repo}/issues/{n}", self.token))
+
     def execucoes(self, n, pull):
         """Execuções `pull_request` da branch do PR criadas entre a abertura e o merge (filtro do servidor; reconferido)."""
         janela = urllib.parse.quote(f"{pull['created_at']}..{pull['merged_at']}", safe="")
@@ -1756,7 +1765,8 @@ class FonteGithub:
 
 
 class FonteJson:
-    """O mesmo que `FonteGithub`, lido de um JSON (testes, `--mesclados`): {"repo", "pr", "pulls": {n}, "eventos": {n}, "execucoes": {n}}."""
+    """O mesmo que `FonteGithub`, lido de um JSON (testes, `--mesclados`): {"repo", "pr", "pulls": {n}, "eventos": {n}, "execucoes": {n},
+    "rotulados", "issues"}."""
 
     def __init__(self, dados):
         self.dados = dados if isinstance(dados, dict) else {}
@@ -1776,6 +1786,15 @@ class FonteJson:
 
     def execucoes(self, n, pull):
         return self._de("execucoes", n)
+
+    def rotulados(self, desde):
+        """A lista `rotulados` do JSON ou, sem ela, os `pulls` com o rótulo."""
+        if "rotulados" in self.dados:
+            return self.dados["rotulados"]
+        return [n for n, p in (self.dados.get("pulls") or {}).items() if any((r or {}).get("name") == ROTULO for r in p.get("labels") or [])]
+
+    def eh_issue(self, n):
+        return str(n) in (self.dados.get("issues") or [])
 
 
 def fonte_do_github():
@@ -1897,12 +1916,23 @@ def rotulados_da_leva(raiz, base, head, fonte, dono):
 
 # --- Lista da main (FORGE-ROTULO-PELO-TIME R3, ADR 0018): muda o rc, falha fechada ----------------------------------------
 ITEM_DA_LISTA = re.compile(r"^- #(\d+) · motivo: \S.* · pedido: \S+[ \t\r]*$", re.M)  # a linha de `item_da_lista` (bin/forge-fechar)
+COMENTARIO_DO_CORPO = re.compile(r"<!--.*?(?:-->|\Z)", re.S)  # o `<!--` sem fecho esconde o resto do corpo na tela do dono
 
 
-def rotulado_da_versao(pull, intervalo, repo):
-    """Item da versão com o rótulo: mesclado na develop do próprio repositório, merge commit em base..head e o rótulo no PR."""
+def da_versao(pull, intervalo, repo):
+    """Item da versão: mesclado na develop do próprio repositório, com o merge commit em base..head."""
     return (bool(pull.get("merged_at")) and (pull.get("base") or {}).get("ref") == "develop" and pull.get("merge_commit_sha") in intervalo
-            and repo == _repo_de(pull.get("base")) and any((r or {}).get("name") == ROTULO for r in pull.get("labels") or []))
+            and repo == _repo_de(pull.get("base")))
+
+
+def rotulado_no_merge(pull, eventos):
+    """O rótulo no PR no instante do merge (o último `labeled`/`unlabeled` até `merged_at`) ou agora; None sem os eventos."""
+    if not isinstance(eventos, list):
+        return None
+    ate_o_merge = sorted((e for e in eventos if (e.get("label") or {}).get("name") == ROTULO and e.get("event") in ("labeled", "unlabeled")
+                          and instante(e["created_at"]) <= instante(pull["merged_at"])), key=lambda e: instante(e["created_at"]))
+    return ((bool(ate_o_merge) and ate_o_merge[-1]["event"] == "labeled")
+            or any((r or {}).get("name") == ROTULO for r in pull.get("labels") or []))
 
 
 def falta_na_lista(texto):
@@ -1912,23 +1942,36 @@ def falta_na_lista(texto):
 
 
 def faltas_da_lista_da_main(raiz, base, head, pr, fonte):
-    """Violações do PR para a main cujo corpo não traz, numa linha ITEM_DA_LISTA, cada PR citado em base..head (todos os commits)
-    que `rotulado_da_versao`. A leitura que falha (git, PR da API, mais de LIMITE_DA_LEVA citados) é violação: falha fechada."""
-    cod, saida = git(raiz, "log", "--format=%H%x1f%s", f"{base}..{head}")
+    """Violações do PR para a main cujo corpo, sem os comentários HTML, não traz numa linha ITEM_DA_LISTA cada PR `da_versao` que
+    `rotulado_no_merge`. Candidatos: os `#n` dos assuntos de base..head (todos os commits) e os PRs com o rótulo que a API devolve
+    (o assunto sem `#n` não esconde o item). A leitura que falha (git, API, mais de LIMITE_DA_LEVA candidatos) é violação."""
+    cod, saida = git(raiz, "log", "--format=%H%x1f%ct%x1f%s", f"{base}..{head}")
     if cod or not isinstance(pr, dict) or not fonte.repo:
         return [falta_na_lista("incompleta (não li o git, o PR atual ou o repositório)")]
-    commits = [linha.partition("\x1f")[::2] for linha in saida.splitlines()]
-    citados = list(dict.fromkeys(n for _, assunto in commits for n in NUMERO_DE_PR.findall(assunto)))
-    if len(citados) > LIMITE_DA_LEVA:
-        return [falta_na_lista(f"incompleta (limite): {len(citados)} PRs citados em base..head, acima de {LIMITE_DA_LEVA}")]
-    intervalo, listados = {sha for sha, _ in commits}, set(ITEM_DA_LISTA.findall(pr.get("body") or ""))
+    commits = [linha.split("\x1f", 2) for linha in saida.splitlines()]
+    if not commits:
+        return []
+    desde = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(int(c[1]) for c in commits)))
+    rotulados = fonte.rotulados(desde)  # o merge commit é posterior ao commit mais antigo da versão: o PR foi atualizado depois
+    if not isinstance(rotulados, list):
+        return [falta_na_lista(f"incompleta (a API não devolveu os PRs com o rótulo `{ROTULO}`)")]
+    candidatos = list(dict.fromkeys([n for *_, assunto in commits for n in NUMERO_DE_PR.findall(assunto)] + [str(n) for n in rotulados]))
+    if len(candidatos) > LIMITE_DA_LEVA:
+        return [falta_na_lista(f"incompleta (limite): {len(candidatos)} PRs candidatos em base..head, acima de {LIMITE_DA_LEVA}")]
+    intervalo, listados = {c[0] for c in commits}, set(ITEM_DA_LISTA.findall(COMENTARIO_DO_CORPO.sub("", pr.get("body") or "")))
     faltas = []
-    for n in citados:
+    for n in candidatos:
         do_pr = fonte.pull(n)
-        if not isinstance(do_pr, dict):
-            faltas.append(falta_na_lista(f"incompleta (a API não devolveu o #{n})"))
-        elif rotulado_da_versao(do_pr, intervalo, fonte.repo) and n not in listados:
-            faltas.append(falta_na_lista(f"#{n} tem o rótulo `{ROTULO}` e falta na lista do corpo"))
+        if not isinstance(do_pr, dict) and fonte.eh_issue(n) is True:
+            print(f"lista da main: #{n} é issue, não PR; fica fora da lista")
+        elif not isinstance(do_pr, dict):
+            faltas.append(falta_na_lista(f"incompleta (a API não devolveu o #{n}; rode de novo ou confira se o número é de PR)"))
+        elif da_versao(do_pr, intervalo, fonte.repo) and n not in listados:
+            no_merge = rotulado_no_merge(do_pr, fonte.eventos(n))
+            if no_merge is None:
+                faltas.append(falta_na_lista(f"incompleta (a API não devolveu os eventos do #{n})"))
+            elif no_merge:
+                faltas.append(falta_na_lista(f"#{n} tem o rótulo `{ROTULO}` e falta na lista do corpo"))
     return faltas
 
 

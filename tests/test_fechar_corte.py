@@ -521,15 +521,19 @@ class Corte(unittest.TestCase):
         itens = [f"{900 + i} {na_homolog} feat(x): item {i} [afrouxa-regra: ordem do dono {i} ] (v048 E14.{i})" for i in range(22)]
         itens += [f"950 {na_homolog} fix(y): sem marca nenhuma", f"951 {na_homolog} fix(y): só o pedido (v048 E1.1)",
                   f"952 {na_homolog} fix(y): [afrouxa-regra: só o motivo]"]
+        # A4 da segurança (sonda S3, volta 1 do #1123): `<`, `>` ou crase no motivo caem no preenchimento à mão
+        itens += [f"953 {na_homolog} fix(x): y [afrouxa-regra: ADR 3 <!--] (v048 E1.2)", f"954 {na_homolog} fix(x): y [afrouxa-regra: a > b] (v048 E1.2)",
+                  f"955 {na_homolog} fix(x): y [afrouxa-regra: o `x`] (v048 E1.2)"]
         (self.estado / "itens_rotulo").write_text("\n".join(itens) + "\n")
         r = self.fechar("--corte")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         corpo = self.corpo_da_main()
         for i in range(22):
             self.assertIn(f"\n- #{900 + i} · motivo: ordem do dono {i} · pedido: v048\n", corpo)
-        for n in (950, 951, 952):
+        for n in (950, 951, 952, 953, 954, 955):
             self.assertIn(f"\n- #{n} · preencha à mão o motivo e o pedido de origem (a catraca do PR da main segura até lá)\n", corpo)
-            self.assertIn(f"aviso: o título do #{n} não traz o motivo ([afrouxa-regra: ...]) e o pedido", r.stderr)
+            self.assertIn(f"aviso: o título do #{n} não traz o motivo ([afrouxa-regra: ...], sem <, > nem crase) e o pedido", r.stderr)
+        self.assertNotIn("<!--", corpo)
         # o contrato com a catraca do PR da main: as 22 linhas valem, as três a preencher não
         self.assertEqual(sorted(catraca.ITEM_DA_LISTA.findall(corpo)), [str(900 + i) for i in range(22)])
 

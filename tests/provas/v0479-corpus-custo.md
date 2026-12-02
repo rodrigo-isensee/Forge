@@ -460,3 +460,15 @@ subprocessos (6047) não mudam.
   parecer carrega a catraca inteira; custo aceito na alçada do time (até +0,5%), como a autorização do dono de 27/11 às
   15:39 permite registrando cada aumento
 - vermelho antes do verde: o head ebfec14c com a medida antiga falha no CI (6719568 passos acima do teto de 6719472)
+
+### Volta 1 (E14.1274, A1 a A4 da segurança e A1 do review)
+
+A volta soma à catraca a busca dos PRs com o rótulo, o rótulo no merge pelos eventos e o caso do `#n` de issue: +96
+passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (6047) não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head fc42499f antes da volta:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- a volta sobre o mesmo head: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719496, 'ambiente': 256}`
+- medida nova: o teto da develop (6719304) mais o custo do diff inteiro (+96 da entrega, +96 da volta) = 6719496
+  (+0,003% sobre a develop); total sobre 5897219: +648825 + 192 = +649017 passos (11,01%)
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
