@@ -1,0 +1,146 @@
+{
+  "pedido": "v048-hook-leitura-com-variavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N1",
+      "guarda": "toda atribuição ao nome na linha crua vem entre `;`/`&&` (nem pipe, subshell nem texto igual entre aspas)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return nome if certas and len(certas) == len(re.findall(rf\"(?<![\\w$-]){nome}=\", linha)) else None",
+      "para": "return nome if certas else None",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N2",
+      "guarda": "só nome minúsculo atribuído na linha (PATH, HOME, IFS de fora)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "NOME_DA_LINHA = re.compile(r\"[a-z][a-z0-9_]*\")",
+      "para": "NOME_DA_LINHA = re.compile(r\"[A-Za-z][A-Za-z0-9_]*\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N3",
+      "guarda": "valor inerte não começa por - nem +",
+      "arquivo": "hooks/conformidade.py",
+      "de": "VALOR_INERTE = re.compile(r\"[\\w./:@%,=~^][\\w./:@%,=~^+-]*\")",
+      "para": "VALOR_INERTE = re.compile(r\"[\\w./:@%,=~^+-]+\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N4",
+      "guarda": "todo valor do for é inerte (sem curinga, chave nem substituição)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                and all(VALOR_INERTE.fullmatch(v) for v in palavras[3:])):",
+      "para": "                and True):",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N5",
+      "guarda": "a variável do laço vale só até o done",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            nomes.discard(lacos.pop())",
+      "para": "            lacos.pop()",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N6",
+      "guarda": "laço aberto no fim da linha recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return not lacos\n",
+      "para": "    return True\n",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N7",
+      "guarda": "sed -n sem opção depois do script (-i e -e w gravam)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if any(a.startswith(\"-\") for a in argumentos):\n                return False  # `-i`",
+      "para": "            if False:\n                return False  # `-i`",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N8",
+      "guarda": "cache do gh só no temporário, sem ..",
+      "arquivo": "hooks/conformidade.py",
+      "de": "CACHE_DO_GH = re.compile(r\"XDG_CACHE_HOME=(?:\\$TMPDIR|\\$\\{TMPDIR(?::-/tmp)?\\}|/tmp)(?:/[\\w-][\\w.-]*)*/?\")",
+      "para": "CACHE_DO_GH = re.compile(r\"XDG_CACHE_HOME=(?:\\$TMPDIR|\\$\\{TMPDIR(?::-/tmp)?\\}|/tmp)(?:/[\\w.-]+)*/?\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N9",
+      "guarda": "export só do cache do gh",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if palavras[0] == \"export\" and len(palavras) == 2 and CACHE_DO_GH.fullmatch(palavras[1]):",
+      "para": "        if palavras[0] == \"export\" and len(palavras) == 2:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N10",
+      "guarda": "cache do gh na frente só do gh",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2] == [\"gh\"]:",
+      "para": "        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2]:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N11",
+      "guarda": "cd sem opção (cd -)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"cd\" and len(argumentos) == 1 and not argumentos[0].startswith(\"-\"):",
+      "para": "        if prog == \"cd\" and len(argumentos) == 1:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N12",
+      "guarda": "git merge-base e rev-parse só com as opções de leitura",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if all(a == \"-q\" or a[:2] == \"--\" and a[2:].split(\"=\")[0] in GIT_SO_LE[argumentos[0]] or a[:1] not in \"-+\"\n                   for a in argumentos[1:]):\n",
+      "para": "            if True:\n",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N13",
+      "guarda": "só a variável que a linha atribuiu vira valor",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        lidas = [REF_DA_LINHA.sub(lambda m: \"x\" if (m[1] or m[2]) in nomes else m[0], p) for p in palavras]",
+      "para": "        lidas = [REF_DA_LINHA.sub(lambda m: \"x\", p) for p in palavras]",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N14",
+      "guarda": "do só depois de um for",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if lacos and palavras[0] == \"do\" and len(palavras) > 1:",
+      "para": "        if palavras[0] == \"do\" and len(palavras) > 1:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    }
+  ]
+}

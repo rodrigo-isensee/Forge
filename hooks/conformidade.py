@@ -1078,37 +1078,89 @@ def so_leitura(linha):
 # o temporário do ambiente, que a linha não define, entram.
 VARIAVEL_LIDA = re.compile(r"\$\?|^\$(?:TMPDIR\b|\{TMPDIR\})")
 SED_SO_IMPRIME = re.compile(r"\d+(?:,(?:\d+|\$))?p")  # `sed -n 1,5p`: sem `e`, `w` nem `r`
-GH_PR_SO_LE = {"pr checks", "pr view", "pr diff"}
+GH_PR_SO_LE = {"pr checks", "pr view", "pr diff", "pr list", "run list", "run view"}  # E14.1371: `pr list` e `run`
+# E14.1371: o git que só lê a história, com as opções longas de leitura de cada um (`-q` e nenhuma outra curta).
+GIT_SO_LE = {"merge-base": {"is-ancestor", "fork-point", "all", "octopus"},
+             "rev-parse": {"show-toplevel", "git-dir", "git-common-dir", "abbrev-ref", "verify", "short", "quiet"}}
+# E14.1371: o nome minúsculo que a própria linha atribui antes, por `nome=valor` seguido de `;` ou `&&` (no mesmo shell,
+# nunca por `|`, `&` ou subshell) ou por `for nome in valores` (só entre o `do` e o `done`), com valor inerte: sem `$`,
+# aspas, espaço, curinga, chave nem `-`/`+` no início, que viraria opção. Maiúsculo fica de fora (`PATH`, `HOME`, `IFS`,
+# `GIT_*` mudam o programa ou a divisão). `cd` para um caminho literal e o cache do gh no temporário também só leem.
+NOME_DA_LINHA = re.compile(r"[a-z][a-z0-9_]*")
+VALOR_INERTE = re.compile(r"[\w./:@%,=~^][\w./:@%,=~^+-]*")
+REF_DA_LINHA = re.compile(r"\$\{([a-z][a-z0-9_]*)\}|\$([a-z][a-z0-9_]*)\b")
+CACHE_DO_GH = re.compile(r"XDG_CACHE_HOME=(?:\$TMPDIR|\$\{TMPDIR(?::-/tmp)?\}|/tmp)(?:/[\w-][\w.-]*)*/?")
+
+
+def nome_atribuido(palavras, linha):
+    """O nome de `nome=valor` sozinho no segmento, se toda atribuição a ele na linha crua vem sem aspas entre o início,
+    `;` ou `&&` e `;` ou `&&` (no shell da linha: nem `|`, `&`, `(` ou `{` antes, nem texto entre aspas igual); senão None."""
+    nome, _, valor = palavras[0].partition("=") if len(palavras) == 1 else ("", "", "")
+    if not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):
+        return None
+    certas = re.findall(rf"(?:^|;|&&)\s*{re.escape(f'{nome}={valor}')}\s*(?=;|&&)", linha)
+    return nome if certas and len(certas) == len(re.findall(rf"(?<![\w$-]){nome}=", linha)) else None
 
 
 def leitura_com_variavel(linha):
-    """A linha só lê, como em `so_leitura`, com a variável da lista fechada (`VARIAVEL_LIDA`) e fora de opção: todo
-    comando é leitor sem execução, `git log|show|diff`, `gh pr checks|view|diff`, `echo` ou `sed -n <linhas>p`, e a
-    saída vai só para /dev/null. Atribuição, `for`, `read` e `export` não são leitor; `$(`, crase, `${X:=v}`, `#`, `<`
+    """A linha só lê, como em `so_leitura`, com a variável da lista fechada (`VARIAVEL_LIDA`) ou da linha
+    (`nome_atribuido`, `for`) e fora de opção: todo comando é leitor sem execução, `git log|show|diff`,
+    `git merge-base|rev-parse` (`GIT_SO_LE`), `gh pr checks|view|diff|list`, `gh run list|view`, `echo`,
+    `sed -n <linhas>p` sem opção depois, `cd` ou o cache do gh no temporário, e a saída vai só para /dev/null. Outra atribuição, `read` e `export` não são leitor; `$(`, crase, `${X:=v}`, `#`, `<`
     (entrada e heredoc, que o leitor não devolve) e várias linhas recusam."""
     if re.search(r"[`\n#<]", linha):
         return False
     lida = leituras(linha)
     if lida.ilegivel or len(lida.partes) != 1 or not lida.partes[0]:
         return False
+    nomes, lacos = set(), []
     for palavras, destinos, sub in lida.partes[0]:
         if sub or not palavras or any(d != "/dev/null" for d in destinos):
             return False
-        palavras_sem = [VARIAVEL_LIDA.sub("", p) for p in palavras]
+        if lacos and palavras[0] == "do" and len(palavras) > 1:
+            palavras = palavras[1:]
+        if palavras == ["done"] and lacos:
+            nomes.discard(lacos.pop())
+            continue
+        if (palavras[0] == "for" and len(palavras) > 3 and palavras[2] == "in" and NOME_DA_LINHA.fullmatch(palavras[1])
+                and all(VALOR_INERTE.fullmatch(v) for v in palavras[3:])):
+            lacos.append(palavras[1])
+            nomes.add(palavras[1])
+            continue
+        if nome := nome_atribuido(palavras, linha):
+            nomes.add(nome)
+            continue
+        if palavras[0] == "export" and len(palavras) == 2 and CACHE_DO_GH.fullmatch(palavras[1]):
+            continue
+        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2] == ["gh"]:
+            palavras = palavras[1:]
+        lidas = [REF_DA_LINHA.sub(lambda m: "x" if (m[1] or m[2]) in nomes else m[0], p) for p in palavras]
+        palavras_sem = [VARIAVEL_LIDA.sub("", p) for p in lidas]
         if any("$" in s or s != p and p[0] in "-+" for s, p in zip(palavras_sem, palavras)):
             return False  # a variável no valor de uma opção (`--output=$F`) pode gravar
         prog, argumentos = palavras[0], palavras_sem[1:]
+        if prog == "cd" and len(argumentos) == 1 and not argumentos[0].startswith("-"):
+            continue
+        if prog == "git" and argumentos[:1] and argumentos[0] in GIT_SO_LE:
+            if all(a == "-q" or a[:2] == "--" and a[2:].split("=")[0] in GIT_SO_LE[argumentos[0]] or a[:1] not in "-+"
+                   for a in argumentos[1:]):
+                continue
+            return False
         if prog == "git" and argumentos and argumentos[0] in GIT_LEITURA:
             argumentos = argumentos[1:]
         elif prog == "gh" and " ".join(argumentos[:2]) in GH_PR_SO_LE:
             continue
         elif prog == "sed" and argumentos[:1] == ["-n"] and SED_SO_IMPRIME.fullmatch((palavras + ["", ""])[2]):
             argumentos = argumentos[2:]
-        elif prog not in LEITORES_SEM_EXEC and prog != "echo":
+            if any(a.startswith("-") for a in argumentos):
+                return False  # `-i` grava no lugar e `-e w<arquivo>` grava pelo script
+        elif prog == "echo":
+            continue  # `echo ---` só imprime: nenhuma opção do echo grava ou roda programa
+        elif prog not in LEITORES_SEM_EXEC:
             return False
         if not opcoes_sem_exec(argumentos) or any(re.match(r"[\[*?]", a) or "{" in a for a in argumentos):
             return False
-    return True
+    return not lacos
 
 
 def guardar_exato(linha):
