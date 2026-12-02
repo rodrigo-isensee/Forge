@@ -6,8 +6,8 @@
       "id": "AE35",
       "guarda": "AE2 (v0481 E10.10): a linha que abre seção (## ) muda a seção corrente",
       "arquivo": "bin/forge-check",
-      "de": "secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
-      "para": "secao = nome_da_secao(l[3:]) if l.startswith(\"##  \") else secao",
+      "de": "    for i, l in enumerate(linhas):\n        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
+      "para": "    for i, l in enumerate(linhas):\n        secao = nome_da_secao(l[3:]) if l.startswith(\"##  \") else secao",
       "testes": [
         "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_linha_sai_da_origem_e_entra_no_fim_da_tabela_do_destino"
       ]

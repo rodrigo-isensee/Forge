@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "O4-M9",
+      "guarda": "sem quadro legível, o painel é vazio (o proximo não cai)",
+      "arquivo": "bin/forge-check",
+      "de": "    except (OSError, UnicodeDecodeError):\n        return []\n    return [(coluna, cartao[0].strip()",
+      "para": "    except (UnicodeDecodeError,):\n        return []\n    return [(coluna, cartao[0].strip()",
+      "testes": [
+        "tests.test_proximo.Proximo.test_sem_registro_tudo_sai_nao_verificavel"
+      ]
+    },
+    {
+      "id": "O4-M10",
+      "guarda": "`dono:` colado a outra palavra com hífen não vale (pre-dono: custo)",
+      "arquivo": "bin/forge-check",
+      "de": "CLASSE_DO_DONO = re.compile(r\"(?<![\\w-])dono:",
+      "para": "CLASSE_DO_DONO = re.compile(r\"dono:",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_classe_fora_do_vocabulario_nao_vai_ao_dono"
+      ]
+    },
+    {
+      "id": "O4-M11",
+      "guarda": "a classe do dono vale sem acento nem caixa (Dono: CUSTO)",
+      "arquivo": "bin/forge-check",
+      "de": "if (m := CLASSE_DO_DONO.search(_sem_acento(cartao[-1])))",
+      "para": "if (m := CLASSE_DO_DONO.search(cartao[-1]))",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_cada_classe_do_dono_bloqueia_e_diz_a_classe"
+      ]
+    },
+    {
+      "id": "O4-M12",
+      "guarda": "a classe do dono vale só na Obs (a última célula), não no título nem em outra célula",
+      "arquivo": "bin/forge-check",
+      "de": "CLASSE_DO_DONO.search(_sem_acento(cartao[-1]))",
+      "para": "CLASSE_DO_DONO.search(_sem_acento(\" \".join(cartao)))",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_classe_fora_da_obs_nao_vale"
+      ]
+    }
+  ]
+}

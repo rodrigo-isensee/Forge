@@ -494,6 +494,20 @@ passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (60
 - decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
   de 27/11 às 15:39 pede
 
+## GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o #1136 sobre a develop em 351dd093)
+
+O movimento de vários cartões e o `proximo` só do dono somam +553 passos ao corpus. O custo vem da carga do
+`bin/forge-check` como módulo nos hooks (`_comum.forge_check`): as constantes novas do `proximo` (`PAINEL_DO_DONO`,
+`CLASSE_DO_DONO`, `REGISTRO_DO_JARVIS`) e a função `cartoes_do_painel`. Os subprocessos (6047) não mudam.
+- CI do head 23eb67ba (run 46900638687, parte 3/10, tmp a 3 níveis), com a develop em 351dd093 (teto 6720040):
+  `6721053 interpretador, acima do teto de 6720500`; 6721053 - 460 = 6720593 = 6720040 + 553
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo head:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720593, 'ambiente': 256}`
+- medida nova: 6720040 + 553 = 6720593 (+0,008%); total sobre 5897219: +649561 + 553 = +650114 passos (11,02%)
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
+- vermelho antes do verde: o head 23eb67ba com a medida antiga falha no CI (6721053 passos acima do teto de 6720500)
+
 ## HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458, o PR 1142 sobre a develop em e1d3c728)
 
 A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_variavel` e as constantes novas no hook
@@ -504,6 +518,10 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   'sono': 0, 'interpretador': 6722431, 'ambiente': 256}`; o mesmo head com o `hooks/conformidade.py` da develop em
   e1d3c728 cabe no teto de 6720040
 - medida nova: 6720040 + 2391 = 6722431 (+0,036%); total sobre 5897219: +649561 + 2391 = +651952 passos (11,06%)
+- junção com a develop em 2647062b (que já traz o GRUPO-B-MOVIMENTO-PROXIMO, +553): os custos somam. Máquina do autor
+  (Python 3.12.3, tmp a 2 níveis), o merge: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador':
+  6722984, 'ambiente': 256}`; medida nova: 6720593 + 2391 = 6722984 (+0,036%); total sobre 5897219: +649561 + 553 +
+  2391 = +652505 passos (11,06%)
 - decisão do time (autor; o tech-lead confere no review da volta), na alçada do time (até +0,5%), registrando o aumento
   como a autorização do dono de 27/11 às 15:39 pede
 - vermelho antes do verde: o head c1b16d36 com a medida antiga falha no CI (6722891 passos acima do teto de 6720500)

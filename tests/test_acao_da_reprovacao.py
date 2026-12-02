@@ -1,5 +1,6 @@
 """O1 (0.44.1): ação fixa por classe de reprovação no `bin/forge-check`. As classes de forma (forma, base, citação, etapa) a
-ferramenta corrige sem rodada do Jarvis; a mesma classe reprovada N vezes no mesmo brief vai ao dono."""
+ferramenta corrige sem rodada do Jarvis; a mesma classe reprovada N vezes no mesmo brief vai ao dono se a classe é dele
+(O4-PROXIMO-SO-DO-DONO); senão, o Jarvis decide pela recomendação."""
 import importlib.machinery
 import importlib.util
 import sys
@@ -76,14 +77,25 @@ class Registrar(Raiz):
         self.assertEqual(cod, 0)
         self.assertEqual(self.acao(linhas), ["ação: jarvis: " + carregar().CLASSES_DE_FALHA["base"]])
 
-    def test_a_mesma_classe_reprovada_n_vezes_no_brief_vai_ao_dono(self):
+    def reprovar_ate_o_limiar(self, classe):
         fc = carregar()
         for n in range(1, fc.LIMIAR_AO_DONO + 1):
-            cod, linhas, erro = self.registrar("base", rodada=str(n), tardio=("--tardio", "nao") if n > 1 else ())
+            cod, linhas, erro = self.registrar(classe, rodada=str(n), tardio=("--tardio", "nao") if n > 1 else ())
             self.assertEqual(cod, 0, erro)
         acao = self.acao(linhas)
         self.assertEqual(len(acao), 1, linhas)
-        self.assertTrue(acao[0].startswith(f"ação: ao dono: base reprovou {fc.LIMIAR_AO_DONO} vezes o brief xpto-tech-lead-1"), acao)
+        return fc, acao[0]
+
+    def test_classe_do_dono_reprovada_n_vezes_no_brief_vai_ao_dono(self):
+        fc, acao = self.reprovar_ate_o_limiar("consentimento")
+        self.assertTrue(acao.startswith(f"ação: ao dono: consentimento reprovou {fc.LIMIAR_AO_DONO} vezes o brief xpto-tech-lead-1"), acao)
+
+    def test_a_mesma_classe_reprovada_n_vezes_no_brief_vai_ao_jarvis_pela_recomendacao(self):
+        """O4-PROXIMO-SO-DO-DONO: classe que não é do dono, mesmo repetida, o Jarvis decide pela recomendação e registra."""
+        fc, acao = self.reprovar_ate_o_limiar("base")
+        self.assertTrue(acao.startswith(f"ação: jarvis: base reprovou {fc.LIMIAR_AO_DONO} vezes o brief xpto-tech-lead-1"), acao)
+        self.assertIn("decida pela sua recomendação e registre", acao)
+        self.assertNotIn("ao dono", acao)
         cod, linhas, _ = self.registrar("escopo", rodada=str(fc.LIMIAR_AO_DONO + 1), tardio=("--tardio", "nao"))
         self.assertTrue(self.acao(linhas)[0].startswith("ação: jarvis: "), "outra classe conta à parte")
 
