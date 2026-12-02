@@ -3,32 +3,28 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-volta-conta-pelo-historico
-commit: 6d9ccfa9962846e4bf301db51f03ce5bebcb51ac
-parecer: reprovado
+commit: 5a77b7ada7b1448fae96f5e9c5673df49913a0e1
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-02
 ---
-# Review de segurança: v048 (contagem de voltas pelo Histórico; E14.1273, revalidação da volta 1 do PR 1127)
+# Review de segurança: v048 (contagem de voltas pelo Histórico; E14.1286, revalidação da volta 2 do PR 1127)
 
-Delta lido (`forge-check parecer delta`, dbc64774..6d9ccfa9): no domínio, só `bin/forge-check` (`voltas_da_branch`, `corrigir_a_numeracao`, a ordem em `conferir_volta`); testes e mutantes lidos como prova. A rodada anterior fica no git (105f26c1, ffe749fb, 80403157).
+Delta lido (`forge-check parecer delta`, 6d9ccfa9..5a77b7ad, sem o que veio da develop): no domínio, só `bin/forge-check` (`voltas_da_branch`: a prova do sha antes do próprio e o teto de 1 MiB) e `bin/forge-testes` (o `test_historico_sem_remover_selo` nas listas de seleção, vindo do #1128). Testes e mutantes lidos como prova. A rodada anterior fica no git (f35ffda6).
 
 ## Gatilhos
 Gatilhos: controle de processo protegido (`bin/forge-check`, contagem de voltas do `R-QA`).
 
-## Achados
-- A4 (bloqueante) bin/forge-check:5152 · o próprio sai da contagem pelo caminho, sem prova: o brief à mão gravado sobre o nome de uma volta selada (apagada ou não) vira o `proprio` e some, e a conferência aprova sem a restrição da 3.ª volta (S6). Correção: pular o próprio só com o sha dele nos selos do nome.
-
-## Sondas
-- S6 · voltas 11 e 12 seladas e apagadas; brief à mão `volta 1` sem a restrição gravado como `<pedido>-dev-exemplo-12.md` e conferido · espera: `volta: Entregar (volta 3 do item) sem`, reprovado (como no nome -13) · obtido: rc 0, `volta: ok`, aprovado
-
 ## Detalhe dos achados
-- **Anteriores:** A1 (link para o próprio) fechado: `is_symlink()` antes do `resolve()` (5152), teste `test_link_para_o_proprio_nao_sai_da_contagem` (S4); o link relativo e o hardlink para o próprio também contam (sondas avulsas, reprovados). A2 (selado lido sem o sha do selo) fechado: o conteúdo só é lido se o sha256 está entre os selos do nome (5154-5155); testes `test_volta_sem_volta_de_ou_vazia_conta` (S1: sem `Volta-de:` e 0 bytes), `test_volta_trocada_por_link_conta` (S2), `test_sobrescrita_com_qualquer_texto_conta_como_volta`; trocar a `Branch:` cai no mesmo sha. A3 (linha do Histórico apagada) segue aberto, tratado no #1128, fora deste parecer por decisão do chamador.
-- **Família no delta:** apagado, pasta, link (absoluto, relativo, em laço: `is_file` falso, sem `resolve`), hardlink, sobrescrito, truncado, cabeçalho editado: contam. Fila nomeada não é aberta (`is_file`). Ilegível por permissão levanta exceção: falha fechada. A cópia restaurada byte a byte volta a ser lida (sonda de controle). A mensagem nova (`corrigir_a_numeracao`) passa os nomes por `nome_seguro(sem_controle())` e corta em 5: sem injeção na saída.
-- **A4** · evidência `bin/forge-check:5152` (o teste do próprio vem antes da prova do sha, 5154-5155) e o `proprio` vindo do caminho do brief conferido. Caminho: o jarvis, para conferir um brief à mão sem a restrição da 3.ª volta, grava-o no nome de uma volta selada (o padrão `<pedido>-<destino>-<n>.md` aceita o nome); a volta selada desse nome sai da contagem e a conferência aprova. Fora do nome selado, o mesmo brief é reprovado (controle). Severidade: média (contorno de portão do processo por agente local). Correção mínima: em `voltas_da_branch`, ler e provar o sha antes; pular só quando `arq` é o próprio e o sha dele está em `shas[nome]` (o próprio é a volta selada intacta); o próprio com sha fora dos selos conta como sem prova. Teste de abuso com a S6. Esforço P. Dono: autor da branch.
+- **A4 (anterior) fechado.** O conteúdo é lido e o sha256 provado contra os selos do nome antes (`bin/forge-check:5159`); o próprio só sai da contagem depois, com o sha dele nos selos e sem ser link (5163). O brief à mão gravado sobre o nome de uma volta selada tem outro sha, cai em `sem_prova` e conta: a S6 reprova com `volta: Entregar (volta 3 do item) sem`. Teste: `test_a_mao_no_nome_de_volta_selada_conta`; mutantes M8 a M10 (`tests/mutantes/v048-volta-conta-pelo-historico-2.json`) mortos.
+- **Teto de 1 MiB** (5155-5158): o tamanho vem do `fstat` do descritor já aberto e a leitura é limitada a `TETO + 1` bytes. O arquivo que cresce ou encolhe entre o `fstat` e a leitura dá um sha256 que não bate com o selo e conta como volta sem prova (falha fechada, nunca baixa a contagem). O selado legítimo acima do teto também conta: sobe a contagem, não a baixa. A troca por link entre a leitura e o `is_symlink` faz o próprio não sair (conta a mais). Testes: `test_selado_acima_do_teto_conta_sem_ser_lido` e `test_selado_no_teto_e_lido` (borda). A troca por fila nomeada entre o `is_file` e o `open` trava a conferência: já valia na base (`is_file` e depois a leitura), não é caminho novo.
+- **A3**: tratado no #1128, já mesclado; fora deste parecer.
+- **Sem regressão**: os 27 testes dos dois módulos de abuso passam e os mutantes M1 a M7 seguem mortos com o código novo. `bin/forge-testes` só acrescenta um módulo às listas de seleção, sem afrouxar nada.
+- **Cartão (variante livre na base, por ordem do dono):** a prova do próprio relê o arquivo pelo caminho (5155-5163), não os bytes que a conferência leu (`conteudo` em `avaliar_brief`, 9982). Um laço em segundo plano trocando o nome selado entre o brief à mão e a cópia selada faz a conferência ler o à mão e a contagem ler o selado: na sonda avulsa (fora do repositório, sobre a `_Base` do teste), 6 de 20 conferências deram `volta: ok` e `resultado: aprovado` com o sha do brief à mão; o controle parado reprova. Na base, o mesmo brief passava sem corrida nenhuma (o próprio saía pelo caminho), então vira cartão, não achado. Severidade baixa: pede um processo de corrida deliberado, e a linha `arquivo:` da conferência grava o sha do brief à mão. Correção mínima: passar à `conferir_volta` o sha256 dos bytes conferidos e pular o próprio só quando esse sha está em `shas[nome]`, sem reler o arquivo. Esforço P. Dono: autor da branch.
 
 ## Parecer
-- ci: 6d9ccfa9962846e4bf301db51f03ce5bebcb51ac verde
-- Abuso: `python3 -m unittest tests.test_volta_conta_pelo_historico tests.test_brief_volta_selada` rodou 24 testes OK no clone de revisão; `forge-mutante tests/mutantes/v048-volta-conta-pelo-historico.json` matou M1 a M7. A S6 e as sondas de controle (nome novo, hardlink, link relativo, cópia restaurada) rodaram como teste avulso fora do repositório, sobre a base `_Base` do teste novo.
+- ci: 5a77b7ada7b1448fae96f5e9c5673df49913a0e1 verde
+- Abuso: `python3 -m unittest tests.test_volta_conta_pelo_historico tests.test_brief_volta_selada` rodou 27 testes OK na cópia de revisão; `forge-mutante` nos dois specs matou M1 a M10.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Usei o `forge-check parecer delta`, as sondas, os módulos de abuso, o `forge-mutante` e o `gh pr checks`. O delta não traz credencial, dependência nem workflow.
+Nenhum risco aceito. Usei o `forge-check parecer delta`, os módulos de abuso, o `forge-mutante`, uma sonda de corrida avulsa e o `gh pr checks`/`gh run list`. O delta não traz credencial, dependência nem workflow.
