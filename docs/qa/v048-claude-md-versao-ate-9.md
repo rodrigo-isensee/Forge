@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-claude-md-versao-ate-9
-commit: 5ba421cec2b7b6b3d9c903c74f2ab9a393587602
+commit: 37ddb1fabb68688da4292ded8e5db833ef5e43e7
 parecer: aprovado
 escopo: completo
 bugs_criticos: 0
@@ -14,7 +14,8 @@ data: 2026-12-02
 ---
 # QA: proposta em patch da regra de versao do CLAUDE.md (E14.1328)
 
-- ci: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
+- ci: sem PR (a suíte inteira fica para o CI do PR; não afirmo CI verde)
+- Revalidação E14.1376 (head 37ddb1fa, só o delta): o diff do commit do dono (3 arquivos: .claude/CLAUDE.md, changelog.d, tests/test_changelog.py) tem linhas +/- idênticas às do patch aprovado docs/propostas/v048-claude-md-versao-ate-9.patch; nada mais mudou fora de pareceres. Vermelho e verde do teste já provados acima.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
