@@ -21,10 +21,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_pre_push_parecer_curto as curto  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".githooks" / "pre-push"
-AMBIENTE = curto.AMBIENTE
+AMBIENTE = sem_manutencao(curto.AMBIENTE)
 ZERO = curto.ZERO
 SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\nsys.exit({})\n"
 ORDEM = ("import unittest, pathlib\nclass T(unittest.TestCase):\n    def test_a(self):\n"
