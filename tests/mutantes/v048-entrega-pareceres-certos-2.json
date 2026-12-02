@@ -1,0 +1,96 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M9",
+      "guarda": "o parecer de portão só sai do escopo nas etapas de código (MP1311)",
+      "arquivo": "bin/forge-check",
+      "de": "        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)",
+      "para": "        de_portao = tipo and not com_controle(nome)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
+      ]
+    },
+    {
+      "id": "EPC-M10",
+      "guarda": "do pedido do código, só o release-<versão> faz par",
+      "arquivo": "bin/forge-check",
+      "de": "\"codigo\" in etapas if do_release else RELEASE_DO_PEDIDO.fullmatch(outro))",
+      "para": "\"codigo\" in etapas if do_release else True)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReconheceParecerDeRelease.test_parecer_de_outro_pedido_de_codigo_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ReconheceParecerDeRelease.test_entrega_da_release_reconhece_so_o_pedido_com_codigo_na_branch"
+      ]
+    },
+    {
+      "id": "EPC-M11",
+      "guarda": "o arquivo sem frontmatter não é parecer sem peso (fica fora, sem exceção)",
+      "arquivo": "bin/forge-check",
+      "de": "[0] or {}\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    if fm.get(\"pedido\") not in {slug,",
+      "para": "[0]\n    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):\n        return False\n    if fm.get(\"pedido\") not in {slug,",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_parecer_sem_frontmatter_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M12",
+      "guarda": "o parecer ancorado só é anexo nas etapas de código",
+      "arquivo": "bin/forge-check",
+      "de": "        ancorado = de_portao and parecer_ancorado(",
+      "para": "        ancorado = bool(tipo) and parecer_ancorado(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
+      ]
+    },
+    {
+      "id": "EPC-M13",
+      "guarda": "o parecer sem peso na classe só sai do escopo nas etapas de código",
+      "arquivo": "bin/forge-check",
+      "de": "        sem_peso = de_portao and not ancorado and parecer_sem_peso(",
+      "para": "        sem_peso = bool(tipo) and not ancorado and parecer_sem_peso(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_fora_da_etapa_de_codigo_nem_ancorado_nem_sem_peso"
+      ]
+    },
+    {
+      "id": "EPC-M14",
+      "guarda": "volta 1 (segurança A1): o parecer sem peso exige o commit: no Revisar-sha de um brief selado do portão de um pedido do par",
+      "arquivo": "bin/forge-check",
+      "de": "if fm.get(\"commit\") not in set().union(",
+      "para": "if False and set().union(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_portao_nao_chamado_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_parecer_sem_ancora_trazido_por_merge_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M15",
+      "guarda": "volta 1 (segurança A1): o parecer sem peso com o veredito trocado na pasta desde o Base-sha fica fora",
+      "arquivo": "bin/forge-check",
+      "de": "    if veredito_trocado(raiz, base_sha, head, nome, fm[\"commit\"], fm[\"parecer\"], branch, tipo):\n        return False\n    return fm[\"parecer\"]",
+      "para": "    if False:\n        return False\n    return fm[\"parecer\"]",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_em_outro_arquivo_da_pasta_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ReprovadoNaBase.test_c9_veredito_trocado_pega_o_reprovado_no_base_sha"
+      ]
+    },
+    {
+      "id": "EPC-M16",
+      "guarda": "volta 1 (segurança A1): o aprovado sem peso sobre um reprovado do arquivo na branch fica fora",
+      "arquivo": "bin/forge-check",
+      "de": "return fm[\"parecer\"] == \"reprovado\" or not reprovado_na_branch(",
+      "para": "return True or not reprovado_na_branch(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_sob_aprovado_de_outro_brief_segue_fora"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "not com_controle(nome) and parecer_de_portao_da_branch(",
+      "motivo": "a condição do elif saiu inteira para as linhas de_portao e ancorado (EPC-M9, EPC-M12) e para o elif ancorado (EPC-M6); parecer_de_portao_da_branch segue chamada por parecer_ancorado (EPC-M8)"
+    }
+  ]
+}
