@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: fd3ebc14caaf258c6856ec35e11e0d4c7683bb9d
+commit: a8476ae545a2d8723eae0dbcd94fbf8cb8f351c4
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-02
@@ -46,3 +46,13 @@ Delta lido: `forge-check parecer delta docs/reviews/v048-semaforo-pre-push.md` (
 - S2 · hook com o patch, FORGE_SEMAFORO_ESPERA_S=5s, envio dirigido · espera: teto padrão ou aviso claro · obtido: `pre-push: line 655: 5s: value too great for base`, rc 0, semáforo não esperado
 
 Aprovado: os bloqueantes fecharam; o A3 vira cartão depois do merge (a variável só é posta à mão e o envio segue aberto). O código passou a cerca de 30 linhas, dentro do H1.
+
+## Revalidação do patch aplicado pelo dono (E14.1378, head a8476ae5)
+Delta lido: `forge-check parecer delta docs/reviews/v048-semaforo-pre-push.md` (desatualizado por `.githooks/pre-push`; o delta é o commit a8476ae5 do dono, 4 arquivos, 306 linhas).
+
+- igual ao patch aprovado: `git apply --cached docs/propostas/v048-semaforo-pre-push.patch` sobre a árvore de a8476ae5~1 dá a árvore 71fe8d12, a mesma de a8476ae5; o patch não mudou desde fd3ebc14 (o head aprovado) e, entre fd3ebc14 e a8476ae5~1, só entrou `docs/security/v048-semaforo-pre-push.md`.
+- ci: sem PR; a suíte inteira fica para o CI do PR, e este parecer não afirma CI verde.
+- no head: `python3 -m unittest tests.test_pre_push_semaforo`: 9 testes, OK (14,0 s); `shellcheck .githooks/pre-push`: sem saída.
+- A3 segue recomendado (cartão depois do merge), sem mudança.
+
+Aprovado: o commit do dono é o patch aprovado, idêntico na árvore, e nada mais mudou.
