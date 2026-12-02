@@ -87,9 +87,9 @@
       "guarda": "sem evento da rodada o hook sai sem pegar a vez",
       "arquivo": "hooks/pesado.py",
       "de": "(evento := evento_da_rodada(os.getcwd())) is None",
-      "para": "(evento := evento_da_rodada(os.getcwd())) is False",
+      "para": "(evento := evento_da_rodada(os.getcwd())) is not None",
       "testes": [
-        "tests.test_semaforo_rodada.SemaforoDaRodada.test_sob_o_envio_o_hook_nao_pede_de_novo"
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
       ]
     }
   ],
