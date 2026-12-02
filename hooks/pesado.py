@@ -476,7 +476,7 @@ def esperar_a_vez(hook, arquivo, comando, uso):
 
 
 def evento_da_rodada(cwd):
-    """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (forge-testes dirigido,
+    """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (a suíte dirigida,
     forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
     maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
     try:
