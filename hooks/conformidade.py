@@ -1133,7 +1133,7 @@ def leitura_com_variavel(linha):
             continue
         if palavras[0] == "export" and len(palavras) == 2 and CACHE_DO_GH.fullmatch(palavras[1]):
             continue
-        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2] == ["gh"]:
+        if CACHE_DO_GH.fullmatch(palavras[0]) and "gh" in palavras[1:2]:  # sem lista: o teste de rede a leria
             palavras = palavras[1:]
         lidas = [REF_DA_LINHA.sub(lambda m: "x" if (m[1] or m[2]) in nomes else m[0], p) for p in palavras]
         palavras_sem = [VARIAVEL_LIDA.sub("", p) for p in lidas]

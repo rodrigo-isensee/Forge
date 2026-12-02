@@ -96,7 +96,7 @@
       "id": "N10",
       "guarda": "cache do gh na frente só do gh",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2] == [\"gh\"]:",
+      "de": "        if CACHE_DO_GH.fullmatch(palavras[0]) and \"gh\" in palavras[1:2]:",
       "para": "        if CACHE_DO_GH.fullmatch(palavras[0]) and palavras[1:2]:",
       "testes": [
         "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
