@@ -48,8 +48,8 @@
       "id": "M6",
       "guarda": "BRIEF-VOLTA-CONTA-SEM-SELO: a conferência da volta conta os selados do pedido (R-QA e já tem volta)",
       "arquivo": "bin/forge-check",
-      "de": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)",
-      "para": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, ())",
+      "de": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos, conferido)",
+      "para": "    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, (), conferido)",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_segue_contando"
       ]
