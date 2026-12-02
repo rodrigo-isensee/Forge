@@ -79,6 +79,32 @@ class SeladoSemProva(_Base):
         self.assertNotEqual(rc, 0, conferencia)
         self.assertIn("(volta 3 do item) sem", conferencia)
 
+    def test_a_mao_no_nome_de_volta_selada_conta(self):  # sonda segurança S6 (A4): o brief à mão gravado sobre a 2.a volta selada
+        criados = self.voltas_seladas_apagadas(2)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        a_mao = "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l)
+        rc, conferencia = self.conferir(a_mao, nome=criados[-1].name)
+        self.assertNotEqual(rc, 0, conferencia)
+        self.assertIn("volta: Entregar (volta 3 do item) sem", conferencia)
+
+    def selado_acima_e_no_teto(self, sobra):
+        """Sela o brief de outro item preenchido até o teto (1 MiB) mais `sobra` bytes; devolve a saída do `gerar --volta`."""
+        outro, texto = self.selado_de_outro_item()
+        cru = texto.encode("utf-8")
+        outro.write_bytes(cru + b"\n" * ((1 << 20) - len(cru) + sobra))
+        selar(self.pedido, outro)
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        return saida
+
+    def test_selado_acima_do_teto_conta_sem_ser_lido(self):  # review A3: acima de 1 MiB, volta sem prova
+        self.assertIn("## Entregar (volta 2)\n", self.selado_acima_e_no_teto(1))
+
+    def test_selado_no_teto_e_lido(self):  # controle da borda: com 1 MiB exato, o de outro item é lido e fica fora
+        self.assertIn("## Entregar (volta 1)\n", self.selado_acima_e_no_teto(0))
+
     def selado_de_outro_item(self):
         """Sela o original e um brief sem `Volta-de:` com `Branch: melhoria/outro-item`; devolve (arquivo, texto) dele."""
         selar(self.pedido, self.brief_anterior)

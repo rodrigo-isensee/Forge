@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o selado sem arquivo regular (apagado ou pasta) não é aberto: conta como volta",
       "arquivo": "bin/forge-check",
-      "de": "        conteudo = arq.read_bytes() if arq.is_file() else None  # nada de abrir fila nomeada",
-      "para": "        conteudo = arq.read_bytes() if arq.exists() else None  # nada de abrir fila nomeada",
+      "de": "        if arq.is_file():  # nada de abrir fila nomeada",
+      "para": "        if arq.exists():  # nada de abrir fila nomeada",
       "testes": [
         "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_selado_ilegivel_conta_como_volta"
       ]
