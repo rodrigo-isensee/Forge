@@ -3,36 +3,34 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-hookspath-so-leitura
-commit: a915648ea0ac07f98ac918818fc4083936a2a4ee
+commit: d40d89d283c4e55346a639de425fbf1802457ca8
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-02
 ---
-# Review: v048 (E14.1293, PR 1129, 1ª rodada no head a915648e)
+# Review: v048 (E14.1302, PR 1129, revalidação da volta 1 no head d40d89d2)
 
-Escopo lido: `git diff 89858b87..a915648e` (Base-sha do brief): `hooks/conformidade.py`, `bin/forge-testes`, `tests/test_hookspath_so_leitura.py`, `tests/mutantes/v048-hookspath-so-leitura.json`, `changelog.d/v048-hookspath-so-leitura.md`. Item da etapa E14.1282 (HOOKSPATH-SO-LEITURA).
+Escopo lido (H3): só o delta de `forge-check parecer delta docs/reviews/v048-hookspath-so-leitura.md`, intervalo `a915648e..d40d89d2`, no domínio: `hooks/conformidade.py`, `tests/mutantes/v048-hookspath-so-leitura.json`, `tests/test_hookspath_so_leitura.py`. A 1ª rodada (head a915648e) reprovou pelo A1.
 
 ## Verificação
-- ci: a915648ea0ac07f98ac918818fc4083936a2a4ee verde
-- Fonte do CI: `gh run list --commit a915648e` · CI, Catraca e Obsoletas `completed success`; `gh pr checks 1129` já mostra o head a8a57ec3 (parecer de QA, só `docs/qa/`).
-- Teste do diff, à mão: `python3 -m unittest tests.test_hookspath_so_leitura` · 6 testes, OK.
-- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-hookspath-so-leitura.json` · M1 a M6 morreram (linhas 1596, 1597, 1598, 3146, 3148).
-- Cobertura das guardas: `bin/forge-mutante --cobertura --base 89858b87` · linhas 1596, 1597, 3146 e 3148 cobertas.
-- Tamanho (H1): cerca de 14 linhas de código em `hooks/conformidade.py` e 1 em `bin/forge-testes`, um comportamento; dentro do teto.
+- ci: d40d89d283c4e55346a639de425fbf1802457ca8 verde
+- Fonte do CI: `gh pr checks 1129` com o head d40d89d2 · todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, catraca); `gh run list --commit d40d89d2` · CI, Catraca e Obsoletas `completed success`.
+- Teste do diff, à mão: `python3 -m unittest tests.test_hookspath_so_leitura` · 9 testes, OK.
+- Mutantes declarados: `bin/forge-mutante --processos 1 tests/mutantes/v048-hookspath-so-leitura.json` · M1 a M7 morreram (linhas 1601, 1602, 1603, 1604, 1605, 3153, 3155).
+- Cobertura das guardas: `bin/forge-mutante --cobertura --base origin/develop` · `sem mutante · hooks/conformidade.py:1599 · nome_do_arquivo`; as demais linhas cobertas.
 
-## Leitura (checklist)
-1. Pedido: liberar só a leitura de `core.hooksPath` e manter recusada toda escrita, também misturada a uma leitura. A leitura passa (`--get`, `--get-all`, `--list`, `--show-origin`, `--file=x --get`), a ativação `git config core.hooksPath .githooks` segue passando (sondada na branch: rc 0), e `-c` antes do `config` segue recusado (`palavras[:i]`).
-2. `config_so_le`: exige uma única ação de leitura (soma == 1) e todas as opções nas duas listas; abreviada (`--unset-a`), agrupada (`-le`), `--type=` e segunda ação caem fora e recusam. Falha: o valor de `-f`/`--file` (forma separada) entra na lista de opções; `-f --get` conta `--get` como a ação, mas para o git `--get` é o nome do arquivo e o comando grava (A1).
-3. Realinhamento: o commit e5c616ba só trocou a ordem das linhas `leitura =` e `ativacao =`, deixando `ativacao` idêntica à da base para o `forge-mutante` não a ver como guarda apagada; as duas atribuições são independentes, sem efeito no comportamento.
-4. Mutantes: um por linha de guarda mudada (M1 a M6), cada um com teste de comportamento por subprocesso; nenhum lê a fonte.
-9. Commits: `feat` e três `test`, coerentes.
+## Leitura do delta (checklist)
+1. A1 corrigido: `config_so_le` pula a palavra seguinte a `-f`/`--file` sem `=` (linhas 1599 a 1603); `--file=x` segue contado pelo nome, e a forma agrupada (`-lf`) segue fora da lista e recusada.
+2. Testes de recusa: `-f --get`, `--file --get`, `-f --list`, `-f -l` (com `-C .git`) e `-f --get-regexp` recusam (rc 2); controles `-f --show-origin --get` e `-f .git/config -l` passam, junto das leituras da 1ª rodada.
+3. Sonda S2 do review em teste: com o link `--get` para `.git/config`, o hook recusa e a chave do repositório fica intacta. Sonda S3 da segurança em git real: o git grava o arquivo `-l` e o `include.path` o lê; o hook recusa o comando.
+4. Mutantes: M5 e M6 realinhados ao laço novo e M7 para o pulo (`nome_do_arquivo = False` morre). Falta o mutante da linha 1599 (A2).
+9. Commits: `fix(hooks)` e `fix(tests)`, coerentes.
 
 ## Achados
-- A1 (bloqueante) hooks/conformidade.py:1596 · `git config -f --get core.hooksPath /tmp/v048-hookspath-h` passa no hook (rc 0; na base, rc 2), e o git grava a chave no arquivo `--get`; com um link `--get` para `.git/config` a escrita chega ao repositório (sondado). Pule o valor de `-f`/`--file` e teste a recusa.
+- A2 (bloqueante) hooks/conformidade.py:1599 · a guarda nova `if nome_do_arquivo:` não tem mutante declarado (`forge-mutante --cobertura --base origin/develop`: `sem mutante`). Declare M8 (`if nome_do_arquivo:` para `if False:`) em tests/mutantes/v048-hookspath-so-leitura.json; sondado, morre pelo teste existente.
 
 ## Sondas
-- S1 · hook da branch, `git config -f --get core.hooksPath /tmp/v048-hookspath-h` · espera: rc 2, R-VERIFY core.hooksPath · obtido: rc 0 (o mesmo com `--file --list` e `-f -l`; a base dá rc 2)
-- S2 · `git config -f --get core.hooksPath /tmp/v048-hookspath-h` num repositório com o link `--get` para `.git/config` · espera: chave do repositório intacta · obtido: rc 0, `git config --get core.hooksPath` devolve `/tmp/v048-hookspath-h`
+- S4 · spec só com `if nome_do_arquivo:` trocado por `if False:` e o teste `test_valor_de_f_e_file_nao_conta_como_leitura`, `bin/forge-mutante --processos 1` · espera: morreu · obtido: `M8 · morreu · hooks/conformidade.py:1599`
 
 ## Parecer
-Reprovado. A leitura e a ativação passam e os mutantes M1 a M6 morrem, mas `config_so_le` trata o valor do `-f`/`--file` como opção: a escrita `git config -f --get core.hooksPath <x>` passa como leitura, e a base a recusava (regressão de R-VERIFY). hooks/conformidade.py:1596 · o valor de `-f`/`--file` separado conta como ação · ao montar `opcoes`, pule a palavra depois de `-f`/`--file` sem `=` (como o `git_config` faz com `CONFIG_COM_VALOR`), com teste de recusa de `-f --get`, `--file --list` e `-f -l` e mutante da linha nova · severidade: bloqueia.
+Reprovado. O A1 está corrigido, com recusa das três formas, controles e as sondas S2 e S3 em teste, e M1 a M7 morrem; falta só o mutante declarado da guarda nova da linha 1599 (A2). hooks/conformidade.py:1599 · guarda sem mutante · declare M8 no JSON do pedido · severidade: bloqueia.
