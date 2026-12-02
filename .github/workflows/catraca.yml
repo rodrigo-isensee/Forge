@@ -10,12 +10,16 @@ on:
 permissions:
   contents: read
 
-# ROTULO-CANCELA-CATRACA (v048 E14.1322): pôr ou tirar rótulo não cancela a rodada em andamento (o cancelado ficava preso na
-# checagem obrigatória). A rodada de rótulo tem grupo próprio por run, sem cancelar nem ser cancelada; a do código segue
-# cancelando a obsoleta. O gatilho de rótulo fica: o rótulo tirado reavalia o head (a espera lê o último catraca dele).
+# ROTULO-CANCELA-CATRACA (v048 E14.1322): o rótulo posto (`labeled`) não cancela a rodada em andamento: o cancelado ficava preso na
+# checagem obrigatória (run 46840249483, tentativa 1: conferência `cancelled` e `catraca` `failure` às 08:19, só a nova tentativa
+# ficou verde). Mas a decisão tem de ser sempre a do evento MAIS NOVO do PR (a revogação vence): por isso há um grupo único por PR
+# e só o `labeled` deixa de cancelar (fica pendente, na fila, atrás da rodada em andamento); `unlabeled`, `edited`, push e os
+# demais cancelam a rodada em andamento e a pendente, inclusive uma de rótulo com payload velho. Rodadas do mesmo PR nunca correm
+# em paralelo, então a espera lê o último `catraca` do head depois que a rodada anterior terminou ou foi cancelada: o
+# `started_at` ordena rodadas em série, não em paralelo.
 concurrency:
-  group: catraca-${{ github.ref }}-${{ contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && format('rotulo-{0}', github.run_id) || 'codigo' }}
-  cancel-in-progress: ${{ !contains(fromJSON('["labeled","unlabeled"]'), github.event.action) }}
+  group: catraca-${{ github.ref }}
+  cancel-in-progress: ${{ github.event.action != 'labeled' }}
 
 # F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): a conferência (regras e texto do PR) roda num job e o check exigido `catraca` é o
 # agregador dela. O rc 3 do script é só espera (o título declara `[afrouxa-regra` e falta o rótulo do dono): a conferência sai

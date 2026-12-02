@@ -2,20 +2,90 @@
  "pedido": "v048-rotulo-nao-cancela-catraca",
  "executor": "unittest",
  "mutantes": [
-  {"id": "M1", "guarda": "rótulo fora do grupo da rodada do código", "arquivo": ".github/workflows/catraca.yml",
-   "de": "format('rotulo-{0}', github.run_id)", "para": "'codigo'",
-   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rotulo_nao_entra_no_grupo_da_rodada_do_codigo"]},
-  {"id": "M2", "guarda": "dois rótulos seguidos não dividem grupo", "arquivo": ".github/workflows/catraca.yml",
-   "de": "format('rotulo-{0}', github.run_id)", "para": "'rotulo'",
-   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_de_rotulo_nunca_e_cancelada_nem_por_outro_rotulo"]},
-  {"id": "M3", "guarda": "rodada de rótulo não cancela; a do código cancela", "arquivo": ".github/workflows/catraca.yml",
-   "de": "cancel-in-progress: ${{ !contains(", "para": "cancel-in-progress: ${{ contains(",
-   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_de_rotulo_nunca_e_cancelada_nem_por_outro_rotulo", "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_do_codigo_segue_cancelando_a_obsoleta"]},
-  {"id": "M4", "guarda": "o rótulo tirado continua disparando a catraca", "arquivo": ".github/workflows/catraca.yml",
-   "de": "reopened, labeled, unlabeled, edited]", "para": "reopened, labeled, edited]",
-   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rotulo_continua_disparando_a_catraca"]},
-  {"id": "M5", "guarda": "o agregador reprova conferência cancelada (always)", "arquivo": ".github/workflows/catraca.yml",
-   "de": "    if: always()\n", "para": "    if: success()\n",
-   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_agregador_segue_reprovando_cancelado"]}
+  {
+   "id": "M1",
+   "guarda": "labeled não cancela a rodada em andamento",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "cancel-in-progress: ${{ github.event.action != 'labeled' }}",
+   "para": "cancel-in-progress: true",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_labeled_nao_cancela_a_rodada_em_andamento",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_o_evento_mais_novo_do_rotulo_decide"
+   ]
+  },
+  {
+   "id": "M2",
+   "guarda": "a revogação e os demais eventos cancelam a obsoleta",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "cancel-in-progress: ${{ github.event.action != 'labeled' }}",
+   "para": "cancel-in-progress: false",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_os_demais_eventos_cancelam_a_obsoleta",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_revogacao_ou_edicao_depois_do_rotulo_vence"
+   ]
+  },
+  {
+   "id": "M3",
+   "guarda": "unlabeled cancela a rodada do código (A2)",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "cancel-in-progress: ${{ github.event.action != 'labeled' }}",
+   "para": "cancel-in-progress: ${{ github.event.action == 'synchronize' }}",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_push_com_rotulo_valido_nao_sobrevive_a_revogacao",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_revogacao_ou_edicao_depois_do_rotulo_vence"
+   ]
+  },
+  {
+   "id": "M4",
+   "guarda": "rótulo em grupo próprio por run deixa a rodada velha terminar por último (A1)",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "group: catraca-${{ github.ref }}\n",
+   "para": "group: catraca-${{ github.ref }}-${{ github.run_id }}\n",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_todo_evento_do_pr_cai_no_mesmo_grupo",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_o_evento_mais_novo_do_rotulo_decide"
+   ]
+  },
+  {
+   "id": "M5",
+   "guarda": "grupo por ação separa o rótulo do código",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "group: catraca-${{ github.ref }}\n",
+   "para": "group: catraca-${{ github.ref }}-${{ github.event.action }}\n",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_todo_evento_do_pr_cai_no_mesmo_grupo",
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_revogacao_ou_edicao_depois_do_rotulo_vence"
+   ]
+  },
+  {
+   "id": "M6",
+   "guarda": "o rótulo tirado continua disparando a catraca",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "reopened, labeled, unlabeled, edited]",
+   "para": "reopened, labeled, edited]",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rotulo_continua_disparando_a_catraca"
+   ]
+  },
+  {
+   "id": "M7",
+   "guarda": "o agregador reprova conferência cancelada (always)",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "    if: always()\n",
+   "para": "    if: success()\n",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_agregador_segue_reprovando_cancelado"
+   ]
+  },
+  {
+   "id": "M8",
+   "guarda": "o grupo continua separado por PR",
+   "arquivo": ".github/workflows/catraca.yml",
+   "de": "group: catraca-${{ github.ref }}\n",
+   "para": "group: catraca\n",
+   "testes": [
+    "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_grupo_continua_separado_por_pr"
+   ]
+  }
  ]
 }
