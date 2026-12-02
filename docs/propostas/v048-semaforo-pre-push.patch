@@ -1,0 +1,214 @@
+diff --git a/.githooks/pre-push b/.githooks/pre-push
+--- a/.githooks/pre-push
++++ b/.githooks/pre-push
+@@ -633,6 +633,16 @@ gravar_duracao() {
+   { (umask 077; tail -n 49 -- "$arq" 2>/dev/null || true; printf '%s %s\n' "$1" "$2") > "$novo" \
+     && mv -fT -- "$novo" "$arq"; } 2>/dev/null || rm -f -- "$novo"
+ }
++# O7-SEMAFORO-PESADO (PR4): a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e memória da máquina;
++# espera e nunca falha), com o evento PreToolUse que ele lê; a vez fica com este processo e se solta quando ele sai. Semáforo
++# ausente, link simbólico ou com erro não barra o envio (a fila flock acima já serializou os envios).
++semaforo_pesado() {
++  local cwd="${PWD//\\/\\\\}"
++  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0
++  printf '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
++    "$$" "${cwd//\"/\\\"}" | python3 -s -E hooks/pesado.py 9>&- >&2
++}
++[ "$curta" = 1 ] || [ "$nada" = 1 ] || semaforo_pesado
+ inicio_s="$(date +%s)"
+ "${suite[@]}" 9>&- >&2 &
+ suite_pid=$!
+diff --git a/changelog.d/v048-semaforo-pre-push.md b/changelog.d/v048-semaforo-pre-push.md
+new file mode 100644
+index 000000000..013958bc8
+--- /dev/null
++++ b/changelog.d/v048-semaforo-pre-push.md
+@@ -0,0 +1,2 @@
++### Adicionado
++- .githooks/pre-push: a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e memória; espera e nunca falha) antes dos testes; sem teste a rodar ou só com parecer, não pede [afrouxa-regra: ADR 0003 item 1] (O7-SEMAFORO-PESADO PR4, E14.1315)
+diff --git a/tests/mutantes/v048-semaforo-pre-push.json b/tests/mutantes/v048-semaforo-pre-push.json
+new file mode 100644
+index 000000000..49d2df3f6
+--- /dev/null
++++ b/tests/mutantes/v048-semaforo-pre-push.json
+@@ -0,0 +1,46 @@
++{
++  "pedido": "v048-semaforo-pre-push",
++  "executor": "unittest",
++  "mutantes": [
++    {
++      "id": "M1",
++      "guarda": "O7-SEMAFORO-PESADO PR4: a rodada pesada do envio chama o semáforo",
++      "arquivo": ".githooks/pre-push",
++      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
++      "para": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || true",
++      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"]
++    },
++    {
++      "id": "M2",
++      "guarda": "O7-SEMAFORO-PESADO PR4: sem teste a rodar (nada afetado) não pede a vez",
++      "arquivo": ".githooks/pre-push",
++      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
++      "para": "[ \"$curta\" = 1 ] || semaforo_pesado",
++      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_nada_a_rodar_nao_pede_a_vez"]
++    },
++    {
++      "id": "M3",
++      "guarda": "O7-SEMAFORO-PESADO PR4: o envio curto (só parecer) não pede a vez",
++      "arquivo": ".githooks/pre-push",
++      "de": "[ \"$curta\" = 1 ] || [ \"$nada\" = 1 ] || semaforo_pesado",
++      "para": "[ \"$nada\" = 1 ] || semaforo_pesado",
++      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_so_parecer_nao_pede_a_vez"]
++    },
++    {
++      "id": "M4",
++      "guarda": "O7-SEMAFORO-PESADO PR4: o semáforo que é link simbólico não roda",
++      "arquivo": ".githooks/pre-push",
++      "de": "  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0",
++      "para": "  [ -f hooks/pesado.py ] || return 0",
++      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_semaforo_link_simbolico_nao_roda"]
++    },
++    {
++      "id": "M5",
++      "guarda": "O7-SEMAFORO-PESADO PR4: o evento leva a pasta de trabalho do envio",
++      "arquivo": ".githooks/pre-push",
++      "de": "    \"$$\" \"${cwd//\\\"/\\\\\\\"}\" | python3 -s -E hooks/pesado.py 9>&- >&2",
++      "para": "    \"$$\" \"/\" | python3 -s -E hooks/pesado.py 9>&- >&2",
++      "testes": ["tests.test_pre_push_semaforo.PrePushSemaforo.test_envio_dirigido_pede_a_vez_antes_do_teste"]
++    }
++  ]
++}
+diff --git a/tests/test_pre_push_semaforo.py b/tests/test_pre_push_semaforo.py
+new file mode 100644
+index 000000000..ff27e80b3
+--- /dev/null
++++ b/tests/test_pre_push_semaforo.py
+@@ -0,0 +1,128 @@
++"""O7-SEMAFORO-PESADO (PR4): o envio que roda teste pede a vez ao semáforo do hook `pesado` (hooks/pesado.py, que espera e
++nunca falha) antes da rodada pesada; o que não roda nada pesado não pede.
++
++Cada teste roda o hook de verdade num repositório descartável com um `hooks/pesado.py` de brinquedo que grava o evento que
++recebeu em `semaforo.json`; o teste de brinquedo diz se o semáforo veio antes dele. Classe do defeito: a rodada pesada do
++envio sem fila, ou o semáforo que barra o envio. Variantes: dirigido (pede, antes do teste), nada a rodar (não pede), só
++parecer (não pede), semáforo que falha ou ausente (o envio segue), semáforo que é link simbólico (não roda).
++"""
++import json
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import test_pre_push_parecer_curto as curto  # noqa: E402
++
++RAIZ = Path(__file__).resolve().parent.parent
++HOOK = RAIZ / ".githooks" / "pre-push"
++AMBIENTE = curto.AMBIENTE
++ZERO = curto.ZERO
++SEMAFORO = "import pathlib, sys\npathlib.Path('semaforo.json').write_text(sys.stdin.read())\nsys.exit({})\n"
++ORDEM = ("import unittest, pathlib\nclass T(unittest.TestCase):\n    def test_a(self):\n"
++         "        pathlib.Path('rodou-ordem').write_text('antes' if pathlib.Path('semaforo.json').exists() else 'depois')\n")
++
++
++class PrePushSemaforo(unittest.TestCase):
++    def setUp(self):
++        self._tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self._tmp.cleanup)
++        base = Path(self._tmp.name)
++        self.run_dir = base / "run"
++        self.run_dir.mkdir()
++        self.repo = base / "repo"
++        (self.repo / "tests").mkdir(parents=True)
++        (self.repo / "bin").mkdir()
++        for nome in ("forge-testes", "forge_apoio_testes.py"):
++            shutil.copy(RAIZ / "bin" / nome, self.repo / "bin" / nome)
++        self.git("init", "-q", "-b", "melhoria/x")
++        self.git("config", "user.email", "t@example.com")
++        self.git("config", "user.name", "t")
++        self.env = dict(AMBIENTE, XDG_RUNTIME_DIR=str(self.run_dir), HOME=str(base / "home"), FORGE_TRAVA_ESPERA="20")
++        (self.repo / ".gitignore").write_text("rodou-*\nsemaforo.json\n__pycache__/\n/.forge\n")
++        self.base = self.commit("base", tests__test_sugerir_py=ORDEM, tests__test_forge_py=curto.FORGE,
++                                bin__forge_sugerir="x = 1\n", hooks__pesado_py=SEMAFORO.format(0))
++        self.git("update-ref", "refs/remotes/origin/develop", self.base)
++
++    def git(self, *args):
++        r = subprocess.run(["git", *args], cwd=self.repo, env=AMBIENTE, capture_output=True, text=True)
++        self.assertEqual(r.returncode, 0, r.stderr)
++        return r.stdout.strip()
++
++    def commit(self, msg, **arquivos):
++        for nome, texto in arquivos.items():
++            alvo = self.repo / nome.replace("_py", ".py").replace("__", "/").replace("forge_sugerir", "forge-sugerir")
++            alvo.parent.mkdir(parents=True, exist_ok=True)
++            alvo.write_text(texto)
++        self.git("add", "-A")
++        self.git("commit", "-q", "-m", msg)
++        return self.git("rev-parse", "HEAD")
++
++    def roda(self, remoto=ZERO):
++        for p in (*self.repo.glob("rodou-*"), self.repo / "semaforo.json"):
++            p.unlink(missing_ok=True)
++        sha = self.git("rev-parse", "HEAD")
++        r = subprocess.run([str(HOOK), "origin", "u"], cwd=self.repo, env=self.env, capture_output=True, text=True,
++                           timeout=120, input=f"refs/heads/x {sha} refs/heads/melhoria/x {remoto}\n")
++        return r.returncode, r.stderr
++
++    def evento(self):
++        arquivo = self.repo / "semaforo.json"
++        return json.loads(arquivo.read_text()) if arquivo.exists() else None
++
++    def test_envio_dirigido_pede_a_vez_antes_do_teste(self):
++        self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertEqual((self.repo / "rodou-ordem").read_text(), "antes", "a vez vem antes da rodada pesada")
++        evento = self.evento()
++        self.assertEqual((evento["tool_name"], evento["hook_event_name"]), ("Bash", "PreToolUse"))
++        self.assertEqual(evento["tool_input"]["command"], ".githooks/pre-push --suite")
++        self.assertEqual(Path(evento["cwd"]).resolve(), self.repo.resolve())
++
++    def test_nada_a_rodar_nao_pede_a_vez(self):
++        self.commit("novo", novo_txt="x\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIsNone(self.evento(), "sem rodada pesada não há vez a pedir")
++
++    def test_so_parecer_nao_pede_a_vez(self):
++        codigo_sha = self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
++        self.assertEqual(self.roda()[0], 0)
++        self.commit("parecer", docs__reviews__p_md="parecer\n")
++        codigo, erro = self.roda(remoto=codigo_sha)
++        self.assertEqual(codigo, 0, erro)
++        self.assertIn("só acrescenta pareceres", erro)
++        self.assertIsNone(self.evento())
++
++    def test_semaforo_que_falha_nao_barra_o_envio(self):
++        self.commit("semaforo falha", hooks__pesado_py=SEMAFORO.format(3), bin__forge_sugerir="x = 2\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIsNotNone(self.evento())
++        self.assertEqual((self.repo / "rodou-ordem").read_text(), "antes")
++
++    def test_sem_o_semaforo_o_envio_segue(self):
++        self.git("rm", "-q", "hooks/pesado.py")
++        self.commit("sem semaforo", bin__forge_sugerir="x = 2\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIn("rodando só os testes afetados", erro)
++        self.assertIsNone(self.evento())
++
++    def test_semaforo_link_simbolico_nao_roda(self):
++        (self.repo / "bin" / "semaforo.py").write_text(SEMAFORO.format(0))  # o alvo do link grava o evento, se for chamado
++        os.remove(self.repo / "hooks" / "pesado.py")
++        os.symlink(self.repo / "bin" / "semaforo.py", self.repo / "hooks" / "pesado.py")
++        self.commit("link", bin__forge_sugerir="x = 2\n")
++        codigo, erro = self.roda()
++        self.assertEqual(codigo, 0, erro)
++        self.assertIsNone(self.evento())
++
++
++if __name__ == "__main__":
++    unittest.main()
