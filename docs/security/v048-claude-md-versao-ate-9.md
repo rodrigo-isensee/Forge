@@ -12,9 +12,9 @@ data: 2026-12-02
 
 A 1ª rodada (E14.1329, aprovada no head `5ba421ce`) fica no git. Delta lido: `forge-check parecer delta` dá `5ba421ce..37ddb1fa`; no domínio só `.claude/CLAUDE.md` (a linha `- **Versão:**`); fora dele `changelog.d/v048-claude-md-versao-ate-9.md` e `tests/test_changelog.py`, ambos parte do patch aprovado.
 
-- ci: 791cceb5370de1e98cdb085b874af3ba019e1410 verde
+- ci: 37ddb1fabb68688da4292ded8e5db833ef5e43e7 verde via 791cceb5370de1e98cdb085b874af3ba019e1410
 
-Delta E14.1393: PR 1137 em rascunho com o rótulo `afrouxa-regra`; `gh pr checks 1137` rc=0 no head `791cceb5`, todos `pass` (suíte 10/10, instalação, bateria, catraca; em `skipping` só os jobs de push na develop e a cobertura informativa). `37ddb1fa..791cceb5` toca só os 3 pareceres; `forge-check parecer delta`: nenhum arquivo do domínio mudou. Veredito inalterado.
+Delta E14.1393: PR 1137 em rascunho com o rótulo `afrouxa-regra`; `gh pr checks 1137` rc=0 no head `791cceb5`, todos `pass` (suíte 10/10, instalação, bateria, catraca; em `skipping` só os jobs de push na develop e a cobertura informativa). `37ddb1fa..791cceb5` toca só os 3 pareceres; `forge-check parecer delta`: nenhum arquivo do domínio mudou. O CI rodou no descendente 791cceb5 (diff desde o commit: só em pareceres), daí a forma via (PARECER-LE-O-CI, G3.7). Veredito inalterado.
 
 Gatilhos: texto de regra em arquivo travado (`.claude/CLAUDE.md`), aplicado pelo dono.
 
