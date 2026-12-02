@@ -3,42 +3,43 @@
   "mutantes": [
     {
       "id": "E17",
-      "guarda": "o gatilho do espera acompanha o da Catraca (rótulo, retirada do rótulo e edição)",
+      "guarda": "o gatilho do espera acompanha os dois fluxos que ela espera (CI e Catraca), pelo fim do run",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "types: [opened, synchronize, reopened, labeled, unlabeled, edited]",
-      "para": "types: [opened, synchronize, reopened]",
+      "de": "workflows: [CI, Catraca]",
+      "para": "workflows: [CI]",
       "testes": [
-        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_pr_do_proprio_repositorio_e_de_gente"
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_workflow_run_de_ci_ou_catraca_de_pr_do_proprio_repositorio_e_de_gente"
       ]
     },
     {
       "id": "E18",
-      "guarda": "só o run de Catraca nascido do evento conta",
+      "guarda": "só o run que disparou o evento conta (a consulta é pelo id dele, não pela lista de runs do head)",
       "arquivo": ".github/workflows/espera.yml",
-      "de": ".created_at >= (env.DESDE // \"\")",
-      "para": ".created_at >= \"\"",
+      "de": "actions/runs/$RUN_ID/jobs?per_page=100",
+      "para": "actions/runs?head_sha=$HEAD_SHA/jobs?per_page=100",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_rotulo_e_edicao_so_esperam_o_run_de_catraca_nascido_do_evento_e_o_ci_nao_espera"
+        "tests.test_espera_amarela.EsperaRoda.test_a_consulta_e_so_dos_jobs_verdes_do_run_que_disparou_o_evento",
+        "tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"
       ]
     },
     {
       "id": "E19",
-      "guarda": "o CI, que não reroda no rótulo, não espera",
+      "guarda": "só run de pull request dispara a espera",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "if [ \"$FLUXO\" = CI ] && [ -n \"$DESDE\" ]",
-      "para": "if [ \"$FLUXO\" = nada ] && [ -n \"$DESDE\" ]",
+      "de": "github.event.workflow_run.event == 'pull_request' && ",
+      "para": "",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_rotulo_e_edicao_so_esperam_o_run_de_catraca_nascido_do_evento_e_o_ci_nao_espera"
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_7_so_workflow_run_de_ci_ou_catraca_de_pr_do_proprio_repositorio_e_de_gente"
       ]
     },
     {
       "id": "E20",
-      "guarda": "retirada do rótulo e edição também marcam o início do run esperado",
+      "guarda": "o fluxo CI nunca grava o contexto exato bateria",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "labeled|unlabeled|edited) DESDE",
-      "para": "labeled) DESDE",
+      "de": "CI) export CONTEXTO=\"bateria (espera parecer)\"",
+      "para": "CI) export CONTEXTO=\"bateria\"",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_rotulo_e_edicao_so_esperam_o_run_de_catraca_nascido_do_evento_e_o_ci_nao_espera"
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_4_o_contexto_gravado_so_e_um_dos_dois_literais_e_nunca_o_exato"
       ]
     }
   ]
