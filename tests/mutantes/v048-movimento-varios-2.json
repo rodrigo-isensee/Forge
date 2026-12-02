@@ -11,6 +11,36 @@
       "testes": [
         "tests.test_movimento_varios.MovimentoVarios.test_varios_cartoes_novos_com_de_traco_nascem"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "movimento: quadro ilegível não derruba a conferência do ID (o aviso do mover_no_quadro diz)",
+      "arquivo": "bin/forge-check",
+      "de": "estrito=True)[0] or \"\").split(\"\\n\"):  # ilegível",
+      "para": "estrito=True)[0]).split(\"\\n\"):  # ilegível",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoMoveALinha.test_quadro_com_utf8_invalido_nao_e_reescrito"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "movimento: a seção do ID vem do título `## `, não da linha do cartão",
+      "arquivo": "bin/forge-check",
+      "de": "# ilegível: o aviso do mover_no_quadro diz\n        secao = nome_da_secao(l[3:]) if l.startswith(\"## \") else secao",
+      "para": "# ilegível: o aviso do mover_no_quadro diz\n        secao = nome_da_secao(l[3:])",
+      "testes": [
+        "tests.test_movimento_varios.MovimentoVarios.test_id_em_duas_secoes_recusa_sem_fundir"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "movimento: motivo vazio e sem custo grava `—`",
+      "arquivo": "bin/forge-check",
+      "de": "if t) or \"—\") + (",
+      "para": "if t) or \"\") + (",
+      "testes": [
+        "tests.test_sobreposicao_quadro.Movimento.test_arquivo_sem_quebra_final_nao_cola_a_linha_nova"
+      ]
     }
   ]
 }
