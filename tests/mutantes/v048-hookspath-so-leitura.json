@@ -1,0 +1,118 @@
+{
+  "pedido": "v048-hookspath-so-leitura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a leitura do core.hooksPath passa (HOOKSPATH-SO-LEITURA)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(palavras[:i] if ativacao or leitura else palavras)",
+      "para": "(palavras[:i] if ativacao else palavras)",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem acao de leitura, o git config grava e recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and sum(o in LEITURA_DA_CONFIG for o in opcoes) == 1",
+      "para": "and sum(o in LEITURA_DA_CONFIG for o in opcoes) >= 0",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_escrita_global_recusa",
+        "tests.test_hookspath_so_leitura.HooksPath.test_acao_depois_de_posicional_nao_conta_como_leitura"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "opcao fora da lista de leitura (unset, abreviada, agrupada) vale como escrita",
+      "arquivo": "hooks/conformidade.py",
+      "de": "and all(o in LEITURA_DA_CONFIG or o in OPCOES_DA_LEITURA for o in opcoes))",
+      "para": "and True)",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_unset_recusa_tambem_junto_de_uma_leitura",
+        "tests.test_hookspath_so_leitura.HooksPath.test_edicao_curta_recusa_junto_de_uma_leitura"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "so o git config que so le libera o core.hooksPath",
+      "arquivo": "hooks/conformidade.py",
+      "de": "leitura = sub == \"config\" and config_so_le(args)",
+      "para": "leitura = sub == \"config\" and config_so_le(args) or True",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_escrita_global_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "opcao longa com =valor conta pelo nome (--file=x e leitura)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "opcoes.append(a.split(\"=\", 1)[0] if a.startswith(\"--\") else a)",
+      "para": "opcoes.append(a.split(\"=\", 1)[0] if a.startswith(\"--=\") else a)",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "opcao curta de escrita (-e) tambem entra na conta das opcoes",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        else:\n            opcoes.append(",
+      "para": "        elif a.startswith(\"--\"):\n            opcoes.append(",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_edicao_curta_recusa_junto_de_uma_leitura"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o valor de -f/--file sem = e o nome do arquivo e nao conta como acao de leitura (A1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "nome_do_arquivo = a in (\"-f\", \"--file\")",
+      "para": "nome_do_arquivo = False",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_valor_de_f_e_file_nao_conta_como_leitura"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o valor de -f/--file e pulado e nao conta como opcao (A1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if nome_do_arquivo:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_valor_de_f_e_file_nao_conta_como_leitura"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "palavra com - depois da 1a nao opcao vale como escrita (A2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "not any(p.startswith(\"-\") for p in posicionais) and",
+      "para": "True and",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_unset_recusa_tambem_junto_de_uma_leitura"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o git config para de ler opcoes na 1a nao opcao (A2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\" or not a.startswith(\"-\"):",
+      "para": "elif a == \"--\":",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o git config para de ler opcoes na -- (A2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif a == \"--\" or not",
+      "para": "elif False or not",
+      "testes": [
+        "tests.test_hookspath_so_leitura.HooksPath.test_leitura_passa"
+      ]
+    }
+  ]
+}
