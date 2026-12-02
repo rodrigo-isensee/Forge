@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd e o pushd com pasta vão a ela",
       "arquivo": "hooks/conformidade.py",
-      "de": ") if alvo else pasta\n",
-      "para": ") if False else pasta\n",
+      "de": "if alvo:\n                return self.caminho(pasta, alvo)",
+      "para": "if False:\n                return self.caminho(pasta, alvo)",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
       ]

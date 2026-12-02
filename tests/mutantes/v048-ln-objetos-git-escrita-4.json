@@ -6,8 +6,8 @@
       "id": "M25",
       "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd com $ passa pela pasta_do_cd (git rev-parse, variável, opaco)",
       "arquivo": "hooks/conformidade.py",
-      "de": "self.caminho(pasta, alvo) if \"$\" not in alvo else self.pasta_do_cd(pasta, alvo))",
-      "para": "self.caminho(pasta, alvo) if True else self.pasta_do_cd(pasta, alvo))",
+      "de": "return self.caminho(pasta, alvo) if \"$\" not in alvo else",
+      "para": "return self.caminho(pasta, alvo) if True else",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
       ]
@@ -30,6 +30,16 @@
       "para": "self.pasta_do_lancador(palavras, primeira, pasta) if False else pasta",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 2 (A1 do review, A6 da segurança): o cd sem alvo vai ao HOME",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return Path.home() if prog != \"pushd\" and \"-\" not in args else pasta",
+      "para": "return Path.home() if False else pasta",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_escrita_no_home_depois_do_cd_sem_alvo_recusa"
       ]
     }
   ]

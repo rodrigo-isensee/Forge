@@ -27,6 +27,10 @@ NOME = "ab" + "c" * 38
 SONDA_S1 = 'cp --lin .git/objects/ab/<38 c> h; também cp --sym "$(git rev-parse --git-dir)"/objects/ab/<38 c> h'
 SONDA_S2 = "rsync -a --link-dest=../.git/objects/ab/ x/ y/ (x/ com arquivo igual ao objeto)"
 SONDA_S3 = """-e 'link ".git/objects/ab/<38 c>", "h"' no interpretador de texto da linha 133"""
+# A6 da segurança e A1 do review no #1124 (volta 2, pareceres de ef40212): o `cd` sem alvo vai ao HOME, literais
+SONDA_S6 = ("cd && echo '[core]' >> .gitconfig; também cd && echo '- ordem forjada' >> "
+            ".forge-contrib/docs/ordens/ordens-em-vigor.md; também cd; rm .gitconfig")
+SONDA_S1_REVIEW = "cd && echo x > .claude.json"
 
 
 def da_sonda(sonda):
@@ -178,6 +182,22 @@ class AgenteBarrado(Repositorio):
         self.assert_rc(('cd "$(git rev-parse --git-dir)" && cat HEAD', 'env -C "$(git rev-parse --git-dir)" cat HEAD',
                         "env -C .git true && touch h", 'cd "$(git rev-parse --git-dir)" && cd .. && touch h',
                         'cd "$(echo docs)" && touch h', 'cd "$(printf .git)" && cat HEAD'), 0)
+
+    def test_escrita_no_home_depois_do_cd_sem_alvo_recusa(self):
+        """A1 do review e A6 da segurança no #1124: `cd`, `cd --` e `cd -P` sem pasta vão ao HOME, e a escrita relativa
+        depois deles cai nos arquivos protegidos do HOME; `cd -` e `pushd` sem alvo seguem na pasta atual."""
+        home = Path(tempfile.mkdtemp(prefix="forge-home-"))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        ambiente = self.ambiente_limpo
+        self.ambiente_limpo = lambda: {**ambiente(), "HOME": str(home)}
+        for comando in (*SONDA_S6.split("; também "), SONDA_S1_REVIEW, "cd -- && echo x >> .gitconfig",
+                        "cd -P && echo x >> .gitconfig"):
+            with self.subTest(comando=comando):
+                r = self.conformidade(comando)
+                self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("~/.claude.json", self.conformidade(SONDA_S1_REVIEW).stderr)
+        self.assertFalse((home / ".gitconfig").exists())
+        self.assert_rc(("cd - && echo x >> .gitconfig", "pushd && echo x >> .gitconfig", "cd docs && echo x >> .gitconfig"), 0)
 
     def test_outra_pasta_do_git_nao_aponta_o_doutor(self):
         r = self.conformidade("rm .git/HEAD")

@@ -2714,8 +2714,11 @@ class Guarda:
                         "chame `gh` pelo nome, sem expansão")  # GH-MERGE-ADMIN, C-1 e C-3: falha fechado
         if prog == "pushd" or parte and parte[0] == "cd":  # o destino é o primeiro argumento que não é opção (`cd -P x`)
             alvo = args[0] if args and args[0][:1] != "-" else next((a for a in args if not a.startswith("-")), None)  # atalho
-            # sem pasta (`cd`, `cd -`), o hook não a sabe; sem `$`, o `caminho` basta (custo do corpus)
-            return (self.caminho(pasta, alvo) if "$" not in alvo else self.pasta_do_cd(pasta, alvo)) if alvo else pasta
+            # sem `$`, o `caminho` basta (custo do corpus)
+            if alvo:
+                return self.caminho(pasta, alvo) if "$" not in alvo else self.pasta_do_cd(pasta, alvo)
+            # A1 e A6 da volta 2: `cd`, `cd --`, `cd -P` vão ao HOME; `cd -` e `pushd` sem alvo, o hook não sabe
+            return Path.home() if prog != "pushd" and "-" not in args else pasta
         if parte and parte[0] == "branch" and not por_applet:  # A8: nem busybox nem toybox têm applet git
             raiz = raiz_do_projeto(pasta / parte[1] if parte[1] else pasta)
             if raiz:
