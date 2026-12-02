@@ -3,37 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-pre-push
-commit: 973c61e48f1bf4c61693382e790b4625d6bdb466
+commit: fd3ebc14caaf258c6856ec35e11e0d4c7683bb9d
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-02
 ---
-# Review de segurança: v048 (E14.1326, proposta em patch do semáforo da rodada pesada no envio local)
+# Review de segurança: v048 (E14.1349, revalidação da volta 1 da proposta em patch do semáforo no envio local)
 
 - ci: sem PR (proposta em patch; o CI roda no PR depois que o dono aplicar)
 
-Lido: `docs/propostas/v048-semaforo-pre-push.patch` no 973c61e4 (função `semaforo_pesado` e a chamada no `.githooks/pre-push`, o teste `tests/test_pre_push_semaforo.py`, os mutantes e o fragmento de changelog), mais o que o evento sintético alcança: `hooks/pesado.py` (`principal`, `esperar_a_vez`, `mesma_sessao`, `pid_da_sessao`), `hooks/_comum.py` (`executar`, `Hook.trava`, `Hook.run`), `hooks/_maquina.py`, os leitores do `pesado.json` (`hooks/agentes.py:532`, `bin/forge_sempre_atual.py:76`) e o `.claude/settings.json` (sandbox). O patch foi aplicado com `git apply` numa extração da develop (Base-sha 268766ea) em pasta temporária fora do repositório; nenhuma cópia do repositório recebeu o arquivo travado.
+Delta lido (`forge-check parecer delta`, 973c61e4..fd3ebc14): só `docs/propostas/v048-semaforo-pre-push.patch` no domínio (`sem_pid` e o `parar` que o encerra, a guarda da pasta da máquina gravável, o semáforo em segundo plano com o teto `FORGE_SEMAFORO_ESPERA_S`, os mutantes M6 a M8 e os três testes novos). O patch foi aplicado com `git apply` numa extração da develop (Base-sha 268766ea) em pasta temporária fora do repositório; nenhuma cópia do repositório recebeu o arquivo travado.
 
 ## Gatilhos
 Gatilhos: controle do Forge (`.githooks/pre-push`, hook `pesado`, R-TETO, R-VERIFY).
 
 ## Achados
-- A1 (recomendado) docs/propostas/v048-semaforo-pre-push.patch:15 · A espera do semáforo não tem teto no envio: as flocks de `Hook.trava` e `_maquina.trava` não têm prazo e o bash adia o trap TERM até o filho sair, então o `kill <pid>` que o hook anuncia só para depois (S1: 6,8 s após o TERM). Pôr `timeout` e esperar em segundo plano.
-- A2 (recomendado) docs/propostas/v048-semaforo-pre-push.patch:17 · não explorável: no sandbox do Forge o semáforo fica inerte (escrita negada em `~/.forge/maquina`; OSError, sai 0) e, fora dele, o `--suite` da própria sessão espera a vez dela (S3); não reabrir o denyWrite para fazê-lo valer.
+- A3 (recomendado) docs/propostas/v048-semaforo-pre-push.patch:37 · FORGE_SEMAFORO_ESPERA_S não inteiro ('x y') aborta o semaforo_pesado na conta, depois de lançar o semáforo: ele fica órfão, sem teto nem wait, vivo após o hook (S5); a conta também avalia o valor ('a[$(cmd)]' executa). Validar só dígitos (senão 300) antes de lançar.
 
 ## Sondas
 
 ## Detalhe dos achados
-O foco do brief, conferido:
+Achados da rodada anterior:
+- A1 (teto e parar): **resolvido.** O semáforo roda em segundo plano e a espera é um laço de `sleep 0.2`, então o trap age em até 0,2 s. S2: TERM no hook durante o semáforo que dorme dá `rc 1` em 0,0 s, semáforo morto, teste não rodou, "nenhuma prova foi anotada" e nenhum `.verde`/`.dirigida` gravado. S1: teto vencido (`FORGE_SEMAFORO_ESPERA_S=1`) com teste vermelho dá "passou do teto", o teste roda e `rc 1` com "testes do Forge falharam": o teto não pula checagem. Valores `abc`, `-5` e `0` encerram o semáforo na hora e a suíte roda e reprova o vermelho (S3).
+- A2 (sandbox): **resolvido sem reabrir a escrita negada.** O patch não toca `.claude/settings.json`; pula quando `[ -w "$maq" ]` é falso. Conferido no sandbox real: `~/.forge/maquina` existe, o `mkdir -p` sai 0 e o `-w` é falso, logo o semáforo não roda (o teste `test_pasta_da_maquina_nao_gravavel_pula_sem_erro` cobre o caso pelo pai que é arquivo).
 
-1. **Ausente, link simbólico ou com erro não barra nem pula.** O `.githooks/pre-push` não usa `set -e` e o código de saída do `semaforo_pesado` é descartado; a guarda `[ -f ] && [ ! -L ] || return 0` só decide se chama. O teste novo cobre ausente, link e saída 3 (6 testes OK) e o `forge-mutante` matou M1 a M5. Sonda S2 (teste vermelho com semáforo que sai 0 e que sai 3): `rc=1` e "testes do Forge falharam" nos dois, então o semáforo não pula a checagem. `hooks/pesado.py` diretório não passa no `-f`. `PWD` com caractere de controle gera JSON inválido, que o `executar` registra e libera (sai 0). Nada que o semáforo grava toca a árvore de trabalho fora de `.forge/run/` (ignorado pelo `.gitignore` que o `Hook.run` cria), então a prova (`anotar`) não muda; a trava 9 é fechada para o filho (`9>&-`).
-2. **O evento sintético não contorna outra trava.** É só `PreToolUse`: a vez só se solta no Post (`solta`), que o envio nunca manda, e a de outra sessão viva só é regravada quando `ocupada` é falso (dono morto, vencida ou mesma sessão e mesmo agente). A saída (o `systemMessage`) vai para o stderr e nunca chega a um runtime como decisão; o `pesado` nunca recusa. Os outros leitores do `pesado.json` só apertam com a vez viva (`agentes.pesado_livre` segura o registro de escrita; `forge_sempre_atual` adia a troca de versão). O `tool_input.command` é literal e o `cwd` é o `PWD` escapado (barra e aspas), sem campo injetável. Código do `hooks/pesado.py` da árvore enviada roda com a mesma confiança da suíte, que já roda dali: nenhuma fronteira nova. No sandbox do Bash, `.forge/`, `.git/forge/run` e `~/.forge/maquina` são negados (`.claude/settings.json`), então o envio de agente não consegue gravar vez nenhuma (S4: `OSError: [Errno 30] Read-only file system: '/root/.forge/maquina/.trava'` no `erros.log`, rc 0).
+A3. Evidência: `.githooks/pre-push:655` depois do patch (`teto=$((SECONDS + teto))`), que vem depois do `&` e do `sem_pid=$!`. Sonda S5 (semáforo que dorme 120 s, teste verde): com `x y` e `1 1`, "syntax error in expression", o bash descarta o comando de topo (a linha que chama `semaforo_pesado`), segue para a suíte, o hook sai `rc 0` em 1,4 s e o `kill -0` no pid do semáforo ainda acha o processo depois; o `subprocess.run` que espera o hook fica preso até o tempo limite pelo pipe herdado. Com teste vermelho o envio reprova (S3): nenhuma checagem pulada, e a fila (fd 9) já vem fechada no filho. O valor `a[$(touch PWNED)]` criou o arquivo (S3). Caminho: sem atacante; a variável vem do ambiente de quem roda o `git push`, que já executa código ali, então não há fronteira nova; o efeito é o teto do A1 não valer com valor errado e um processo órfão segurando a saída do envio. Severidade baixa. Correção mínima: antes de lançar, `case "$teto" in ''|*[!0-9]*) teto=300 ;; esac`, com um teste de valor não inteiro e semáforo que dorme. Esforço P. Dono: o dono do `.githooks/pre-push` (arquivo travado, quem aplica o patch).
 
-A1. Evidência: `.githooks/pre-push:643` depois do patch (o pipe para `python3 hooks/pesado.py` em primeiro plano). O `pesado` espera até `ESPERA_S` (240 s) no laço e bloqueia sem prazo nas flocks de `Hook.trava` (`hooks/_comum.py:2745`) e `_maquina.trava` (`hooks/_maquina.py:50`); no Claude Code o `timeout` do hooks.json corta isso, no envio nada corta. O trap `parar` está armado, mas o bash só o roda quando o filho em primeiro plano sai. Caminho: sem atacante; um hook preso na flock da máquina deixa o envio parado segurando a trava da suíte, e o `kill` anunciado não age. Severidade baixa. Correção mínima: `... | timeout -k 5 300 python3 -s -E hooks/pesado.py 9>&- >&2 &` seguido de `semaforo_pid=$!; wait "$semaforo_pid" || true`, com o `parar` matando também `semaforo_pid`; um teste com semáforo que dorme e TERM no meio. Esforço P. Dono: o dono do `.githooks/pre-push` (arquivo travado, quem aplica o patch).
+Observação aos testes do patch: `vivo()` lê `/proc/<pid>/stat`; num ambiente cujo `/proc` não mostra o pid (como este sandbox), ele levanta `FileNotFoundError` com o processo vivo. Os dois testes passam porque o processo já morreu; vale `ProcessLookupError` como único sinal de morto.
 
-A2. Evidência: S4 (sandbox, pasta real da máquina) e S3 (fora do sandbox, `FORGE_PESADO_ESPERA_S=6`: o PreToolUse real do `.githooks/pre-push --suite` grava a vez com o pid da sessão; o envio, pela casca do Bash, tem outro `pid_da_sessao` e espera os 6 s inteiros, "segue sem a vez", com a vez `toolu_real` intacta). Não é contorno: fechado nos dois casos. Fica como informação ao dono: a mitigação de R-TETO pelo envio só vale no terminal do dono (o pid da vez é o do `git`, que sai no fim do envio); para valer nos agentes, a correção não pode abrir a escrita do estado de controle ao Bash do sandbox, que deixaria qualquer comando forjar ou apagar vezes. Severidade informativa. Dono: o autor da proposta.
-
-Rodado aqui: `python3 -m unittest tests.test_pre_push_semaforo -v` (6 OK) e `forge-mutante tests/mutantes/v048-semaforo-pre-push.json` (M1 a M5 morreram), na extração com o patch aplicado; sondas S1 a S4 com o hook real em repositórios descartáveis em pasta temporária. A suíte inteira fica para o CI do PR.
+Rodado aqui: `python3 -m unittest tests.test_pre_push_semaforo -v` (9 OK) e `forge-mutante tests/mutantes/v048-semaforo-pre-push.json` (M1 a M8 morreram; M7 e M8 por erro do teste declarado), na extração com o patch aplicado; sondas S1 a S5 com o hook real em repositórios descartáveis em pasta temporária. A suíte inteira fica para o CI do PR.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do patch e do código alcançado, o teste novo, o `forge-mutante` e sondas locais; o delta não traz credencial, dependência nem workflow.
+Nenhum risco aceito. Ferramentas: leitura do delta, o teste novo, o `forge-mutante` e sondas locais; o delta não traz credencial, dependência nem workflow.
