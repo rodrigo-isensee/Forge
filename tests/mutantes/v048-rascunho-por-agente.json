@@ -1,0 +1,26 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RPA-M1",
+      "guarda": "RASCUNHO-POR-AGENTE: TMPDIR relativo ou fora da forma segura cai no /tmp (nada fora da forma chega ao shell do autor)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (pasta.startswith(\"/\") and valor_de_shell_seguro(\"raiz\", pasta)):\n        pasta = \"/tmp\"",
+      "para": "    if False:\n        pasta = \"/tmp\"",
+      "testes": [
+        "tests.test_rascunho_por_agente.LogsPorAgente.test_tmpdir_fora_da_forma_cai_no_tmp"
+      ]
+    },
+    {
+      "id": "RPA-M2",
+      "guarda": "RASCUNHO-POR-AGENTE: papel ausente ou fora da forma vira autor no nome do log",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):\n        papel = \"autor\"",
+      "para": "    if False:\n        papel = \"autor\"",
+      "testes": [
+        "tests.test_rascunho_por_agente.PapelDoLog.test_papel_fora_da_forma_ou_ausente_vira_autor"
+      ]
+    }
+  ]
+}

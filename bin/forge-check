@@ -1942,8 +1942,8 @@ def branches_de_trabalho(raiz, sha):
 
 def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=False):
     """G3-ENTREGA-PELO-CI (v0481 E28.6): no `--previo` (o pré-voo do parecer de review e de QA, que leem o CI do head), a conferência
-    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo`, o hook e o `forge-fechar`
-    seguem exigindo-a."""
+    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo` e o `forge-fechar` seguem
+    exigindo-a. O hook `parecer` só a vê pelo resultado gravado: sem ele, `gh pr ready`/`gh pr merge` rodam só o `cmd_pr`, sem ela."""
     linhas = linhas_da_conferencia(raiz, pedido, ref, base, branch)
     if previo and linhas:
         for linha in linhas:
@@ -2444,20 +2444,23 @@ def suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, adiar, ci
     """PARECER-SO-COM-CI-VERDE: [] se o parecer aprovado traz a prova da suíte (`falta_na_prova`) ou, sem ela, o CI do head está verde
     (lido uma vez por `cmd_pr`, em `ci`); senão a linha de violação. Fora do Forge, nada. `adiar` (o `--previo` e o passo 1 do
     `forge-fechar`, cujos passos 4 e 6 exigem o CI verde): sem a prova, só o aviso no stderr, sem ler o gh. PARECER-LE-O-CI: sem a
-    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`."""
+    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`.
+    PREVIO-ACEITA-CI-DO-REVISADO (v048 E14.1264): no `adiar`, a linha lida (direta ou `via`) cala o aviso: cada envio de parecer abre
+    um run novo, pendente, no head, e o CI que o portão leu é o do `commit:`."""
     if not e_o_forge(Path(raiz)):
         return []
-    sem_ci = [] if leu_o_ci(campos, texto) or not cobra_a_linha_do_ci(raiz, campos) else [
+    lido = leu_o_ci(campos, texto) or leu_o_ci_via(raiz, campos, texto)
+    sem_ci = [] if lido or not cobra_a_linha_do_ci(raiz, campos) else [
         f"{caminho_impresso(rel)}: ci: o parecer aprovado traz a linha `- ci: <sha40 do commit:> verde`, lida em `gh pr checks` no "
         f"sha revisado, os checks concluídos e verdes {FORA_DA_LINHA_DO_CI}, ou `- ci: <sha40> verde via <sha40 do descendente>` "
         f"com o diff só em {', '.join(PASTAS_DOS_PARECERES)}; sem CI verde, não aprove (PARECER-LE-O-CI, {rid})"]
-    sem_ci = [] if leu_o_ci_via(raiz, campos, texto) else sem_ci
     if (falta := falta_na_prova(raiz, base, campos, texto)) is None:
         return sem_ci
     linha = (f"{caminho_impresso(rel)}: suíte: o parecer aprovado só conta com o CI verde no head ou com a prova da suíte dos "
              f"módulos tocados no `commit:` ({falta}) (PARECER-SO-COM-CI-VERDE, {rid})")
     if adiar:
-        print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
+        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO: com a linha, o CI do `commit:` já foi lido
+            print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
         return sem_ci
     if "verde" not in ci:
         ci["verde"] = ci_verde_no_head(raiz, branch, sha_do_commit(raiz, ref or "HEAD"))
@@ -3967,7 +3970,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
 
 PROVAS_DA_ENTREGA = (("mutantes", "mutação"), ("pronto", "pronto"))  # META85-ENTREGA-COM-MUTANTES: (opção, nome na linha)
 TETO_DA_PROVA = 8 * 1024 * 1024
-# o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
+# o PQ do autor que a volta do `brief gerar` escreve (o primeiro brief: `provas_do_pq`). E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
 # E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
@@ -10469,6 +10472,19 @@ def valor_de_shell_seguro(tipo, valor):
     return valor
 
 
+def provas_do_pq(pedido, branch, papel):
+    """RASCUNHO-POR-AGENTE (v048 E14.1261): as opções de log do PQ do autor, com caminho literal por pedido, branch e papel. O nome
+    comum a todos os agentes deixava um sobrescrever a prova do outro, e o `${...}` o hook conformidade recusa. A pasta é o TMPDIR de
+    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`."""
+    pasta = os.environ.get("TMPDIR", "")
+    if not (pasta.startswith("/") and valor_de_shell_seguro("raiz", pasta)):
+        pasta = "/tmp"
+    if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):
+        papel = "autor"
+    nome = f"{pedido}-{branch.replace('/', '-')}-{papel}.log"
+    return f" --mutantes {os.path.join(pasta, 'forge-mutantes-' + nome)} --pronto {os.path.join(pasta, 'forge-pronto-' + nome)}"
+
+
 def interpolacao_segura(**valores):
     """G-5: True com todo valor do PQ do executor na forma fechada; senão `aviso:` e False (o brief segue sem o PQ)."""
     ruim = next((tipo for tipo, valor in valores.items() if valor_de_shell_seguro(tipo, valor) is None), None)
@@ -10635,16 +10651,31 @@ TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
             f"{FORA_DA_LINHA_DO_CI} · a prova do pronto é o CI do PR no head, que a conferência da entrega lê "
             "(G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar")
+# BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
+PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta prova o lê; relate `pendente até o PR`, não "
+                     "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
 
 
-def pqs_de_pre_envio(raiz, etapa, entregar):
+def corpo_do_pr(branch):
+    """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o arquivo do corpo do PR em caminho literal, `~/.forge-contrib/corpo-<branch
+    sem prefixo>.md` (o `corpo-*.md` da `AREA_BRANCA`), porque a conformidade recusa o `$TMPDIR` na linha que cita a catraca. None com a
+    branch ou o caminho fora da forma de shell (G-5): o brief fica com o marcador."""
+    if not branch or valor_de_shell_seguro("branch", branch) is None:
+        return None
+    caminho = os.path.join(os.path.realpath(os.path.expanduser("~")), ".forge-contrib", f"corpo-{branch.rpartition('/')[2]}.md")
+    return valor_de_shell_seguro("raiz", caminho)
+
+
+def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
     """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): as PQs que o autor roda antes do push, no Forge, nos briefs de autor (`codigo`
-    e `pr`): a descrição do PR pela catraca e os `TESTES_DE_TEXTO` sempre; os testes afetados só no `codigo` cujo Entregar declara
-    caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica sem eles. [] fora do Forge."""
+    e `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`) e os `TESTES_DE_TEXTO` sempre; os testes afetados só no
+    `codigo` cujo Entregar declara caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica
+    sem eles. [] fora do Forge."""
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
-    linhas = [f"- PQ-N (cmd, do autor): `PR_BODY=\"$(cat <corpo do PR>)\" python3 tests/catraca.py --modo pr-texto` · espera: rc=0 · "
-              f"{PREENCHER}: o corpo do `gh pr create --body-file`",
+    corpo = corpo_do_pr(branch)
+    linhas = [f"- PQ-N (cmd, do autor): `PR_BODY=\"$(cat {corpo or '<corpo do PR>'})\" python3 tests/catraca.py --modo pr-texto` · "
+              f"espera: rc=0 · {f'o corpo do `gh pr create --body-file {corpo}`' if corpo else f'{PREENCHER}: o corpo do `gh pr create --body-file`'}",
               f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
     if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
         linhas.append("- PQ-N (cmd, do autor): `FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
@@ -10849,7 +10880,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch:
         saida.append(f"- PQ-N (push): `git ls-remote origin refs/heads/{branch}` igual ao head local · {PREENCHER}")
-    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "")
+    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira
@@ -10858,9 +10889,11 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
             saida.append(f"- PQ-N (cmd, do autor): `forge-check entrega {caminho_impresso(pedido_id)}{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
-                         f"--branch {branch} --base {base} --base-sha {sha_base}{PROVAS_DO_PQ} --etapa codigo` · espera: rc=0")
+                         f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
                 saida.append(PQ_DO_CI)
+                if pr_da_branch(raiz, branch)[0] == {}:  # BRIEF-SEM-PR-PROVA-PENDENTE: a entrega e o CI leem o PR; sem gh, nada se afirma
+                    saida[-2:] = [linha + PENDENTE_ATE_O_PR for linha in saida[-2:]]
     if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
         nome = base.removeprefix("origin/")  # FC-DOCS-CAMINHO: no fluxo de entrega, só os documentos do diff da branch
         saida.append(f"- PQ-N (cmd): `forge-check docs{f' --base {nome}' if nome in BASES_DO_FLUXO else ''}` · espera: rc=0")

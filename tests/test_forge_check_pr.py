@@ -612,5 +612,40 @@ class LeOCiVia(ProvaDaSuiteBase):
         self.assertIn("verde via", linhas[0])
 
 
+# ---- PREVIO-ACEITA-CI-DO-REVISADO (v048 E14.1264) ---------------------------------------------------------------------------------
+# Cada envio de parecer abre um run novo, pendente, no head do parecer. No `--previo`, a linha `- ci:` do `commit:` revisado (ou a
+# forma `via`) é a leitura do CI que o brief manda gravar: o pré-voo não pede mais o CI verde no head, nem em aviso.
+class PrevioAceitaOCiDoRevisado(ProvaDaSuiteBase):
+    def previo(self, linha, regra=True):
+        self.entregar()
+        self.head = self.commitar({"bin/forge-check": "# PARECER-LE-O-CI\n"}, "regra") if regra else git("rev-parse", "HEAD", cwd=self.tmp)
+        self.desc = self.commitar(PARECERES_SO, "pareceres")
+        self.commitar({"docs/reviews/p1.md": REVIEW.format(c=self.head, prova=linha.format(h=self.head, d=self.desc))}, "review")
+        topo = git("rev-parse", "HEAD", cwd=self.tmp)  # o head do parecer, com o run novo pendente
+        erro = io.StringIO()
+        with mock.patch.object(fc, "gh_json", side_effect=gh_do_ci(topo, [ck("bateria (python 3.14)", "pending")])), \
+                contextlib.redirect_stderr(erro):
+            saida = fc.pr_da_cli(self.tmp, "p1", base="develop", previo=True)
+        return [l for l in saida if "docs/reviews/p1.md" in l], erro.getvalue()
+
+    def test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head(self):
+        for linha in ("- ci: {h} verde\n", "- ci: {h} verde via {d}\n"):
+            with self.subTest(linha=linha):
+                self.setUp()
+                violacoes, erro = self.previo(linha)
+                self.assertEqual(violacoes, [])
+                self.assertNotIn("docs/reviews/p1.md: suíte:", erro)
+
+    def test_sem_a_linha_o_previo_segue_avisando_o_ci_do_head(self):
+        violacoes, erro = self.previo("", regra=False)  # `commit:` anterior à regra: a linha não é cobrada
+        self.assertEqual(violacoes, [])
+        self.assertIn("aviso: docs/reviews/p1.md: suíte:", erro)
+
+    def test_linha_de_outro_sha_nao_conta_como_leitura(self):
+        violacoes, erro = self.previo("- ci: {d} verde\n")
+        self.assertEqual(len([v for v in violacoes if "PARECER-LE-O-CI" in v]), 1, violacoes)
+        self.assertIn("aviso: docs/reviews/p1.md: suíte:", erro)
+
+
 if __name__ == "__main__":
     unittest.main()
