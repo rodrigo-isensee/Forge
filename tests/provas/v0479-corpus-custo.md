@@ -372,3 +372,25 @@ funções, chamados de C): a decisão não muda, e os passos por item somem. Os 
 - no CI, com um nível a mais do tmp, esperado 5944015 (+460)
 - medida nova: 5943555 (-156231 no teto, -2,56%); total sobre 5897219: +29307 - 156231 = -126924 passos (-2,152%)
 - vermelho antes do verde: na develop, o mesmo teste com a medida nova falha (6099771 acima do teto de 5943555)
+
+## LN-OBJETOS-GIT-ESCRITA (v048 E14.1199, volta 1, o #1124 sobre a develop em e0e251db)
+
+A volta 1 fecha os caminhos de link para `.git/objects/` que a 1.ª rodada deixou livres. O `cd`/`pushd` com `$` passa
+pela `pasta_do_cd`, que lê o `git rev-parse` e o opaco que cita o `.git`. O `env -C`/`--chdir` passa pela
+`pasta_do_lancador`. O `rsync` passa pelo `--link-dest`. A 1.ª versão custava +1997 passos, e o CI a reprovou no run
+46772656225. O corte tirou do caminho comum o que chamava função por comando:
+- a regex do cp como texto, sem compilar no import
+- o atalho sem lançador e sem opção de pasta
+- o `cd` sem `$` direto no `caminho`
+- o laço do lançador sem `Path` por palavra
+
+Sobram +292, nos comandos que trocam de pasta com `$` e no `rsync`.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo teste, com a contagem lida pelo `ContadorDeTrabalho` sem
+  mudar o teto:
+  - a develop em e0e251db:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939323, 'ambiente': 256}`
+  - o head da branch: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939615, 'ambiente': 256}`
+- medida nova: 5943555 + 292 = 5943847 (+0,005% sobre 5897219); total sobre 5897219: -126924 + 292 = -126632 passos
+  (-2,147%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) não mudam

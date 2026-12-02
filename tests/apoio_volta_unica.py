@@ -249,8 +249,12 @@ if _pasta:
 # 6099786 -> 5943555 (-156231 no teto; medido na máquina do autor sobre a develop em f5c014d9, que dá 6099771: -156216
 # passos, -2,56%; total sobre 5897219: +29307 - 156231 = -126924 passos, -2,152%). Corte, sem decisão do dono; prova em
 # tests/provas/v0479-corpus-custo.md, "CUSTO-HOOK-REDUZIR".
+# LN-OBJETOS-GIT-ESCRITA volta 1 (v048 E14.1199, a pasta do `cd`/`env -C` e o `rsync --link-dest` no hook `conformidade`):
+# 5943555 -> 5943847 (+292, a diferença medida entre a develop em e0e251db, 5939323, e a branch, 5939615; total sobre
+# 5897219: -126924 + 292 = -126632 passos, -2,147%). Decisão do time, abaixo de 0,5% no total; prova em
+# tests/provas/v0479-corpus-custo.md, "LN-OBJETOS-GIT-ESCRITA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 5943555}
+                    "execucoes": 557, "subprocessos": 4631, "interpretador": 5943847}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

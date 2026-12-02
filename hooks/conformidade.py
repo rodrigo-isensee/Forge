@@ -138,8 +138,8 @@ ARQUIVO_ESPECIAL = {"mkfifo", "mknod"}  # E7.23: o FIFO ou o nó no .git prende 
 SO_DESTINO = {"cp", "ln", "link", "install", "rsync"}  # `link`: o link físico, como o `ln`
 # A1 da segurança no #1124: opção de link do cp, `-l`/`-s` (também juntas a outras letras) ou `--link`/`--symbolic-link`
 # por qualquer prefixo que o getopt_long do cp aceita sem ambiguidade (`--l`, `--lin`, `--sy`, `--sym`)
-# (escrita por extenso: montá-la num laço custaria passos em cada chamada do hook, no teto do corpus)
-LINK_DO_CP = re.compile(r"-[^-]*[ls]\w*|--l(i(n(k)?)?)?|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?")
+# (texto por extenso e sem compilar no import: cada passo a mais em toda chamada do hook conta no teto do corpus)
+LINK_DO_CP = r"-[^-]*[ls]\w*|--l(i(n(k)?)?)?|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?"
 LEITORES = {"cat", "head", "tail", "less", "more", "bat", "nl", "tac", "source", ".", "grep", "egrep", "rg", "xxd",
             "od", "strings", "base64"}
 # F6: leitor sem execução (sem `source`/`.`, pagers e `xxd`, que executam ou gravam por argumento) e as opções que não executam
@@ -2222,13 +2222,12 @@ class Guarda:
     def pasta_do_lancador(self, palavras, comando, pasta):
         """A pasta onde roda o comando atrás de `env -C x`, `env --chdir[=]x` ou `sudo -D x` (A1 do QA no #1124: a mesma
         troca de pasta do `cd`, pelo `pasta_do_cd`); sem ela, `pasta`. Só as palavras antes do comando contam."""
-        fim = max(len(palavras) - len(comando), 0)  # `env -S` divide o texto: o comando não é o fim das palavras
-        lancador, valor = "", None
-        for a, seguinte in zip(palavras[:fim], palavras[1:fim] + [""]):
-            lancador = Path(a).name if Path(a).name in ("env", "sudo") else lancador
-            if a == "--chdir" or a == {"env": "-C", "sudo": "-D"}.get(lancador):
-                valor = seguinte
-            valor = a.split("=", 1)[1] if a.startswith("--chdir=") else valor
+        valor = None  # sem `Path` nem `startswith` por palavra: o laço roda em cada lançador da linha (custo do corpus)
+        for i, a in enumerate(palavras[:max(len(palavras) - len(comando), 0)]):  # `env -S` divide o texto
+            if a == "--chdir" or a in ("-C", "-D") and {"-C": "env", "-D": "sudo"}[a] in map(nome_do_caminho, palavras[:i]):
+                valor = (palavras + [""])[i + 1]
+            elif a[:8] == "--chdir=":
+                valor = a[8:]
         return self.pasta_do_cd(pasta, valor) if valor else pasta
 
     def origens_do_rev_parse(self, args, caminhos, pasta, generico):
@@ -2645,8 +2644,9 @@ class Guarda:
             return pasta
         ambiente, recusado = dict(self.ambiente), self.lancador_recusado
         # `env -C x ln …` roda em x; a linha segue em `pasta`
-        primeira = leituras_do_lancador[0][0]  # sem lançador, a leitura é a linha e o atalho poupa o custo do corpus
-        pasta_do_env = self.pasta_do_lancador(palavras, primeira, pasta) if palavras[:1] != primeira[:1] else pasta
+        primeira = leituras_do_lancador[0][0]  # sem lançador nem opção de pasta, o atalho poupa o custo do corpus
+        troca = palavras[:1] != primeira[:1] and ("-C" in palavras or "-D" in palavras or "--chdir" in " ".join(palavras))
+        pasta_do_env = self.pasta_do_lancador(palavras, primeira, pasta) if troca else pasta
         depois = self.leitura_do_segmento(palavras, *leituras_do_lancador[0], pasta_do_env, ramos, nivel)
         depois = pasta if pasta_do_env is not pasta else depois
         for comando, lancadas in leituras_do_lancador[1:]:
@@ -2713,8 +2713,9 @@ class Guarda:
             self.barrar("R-MAIN", "programa por expansão com pr merge ou api: o hook não sabe se é o gh",
                         "chame `gh` pelo nome, sem expansão")  # GH-MERGE-ADMIN, C-1 e C-3: falha fechado
         if prog == "pushd" or parte and parte[0] == "cd":  # o destino é o primeiro argumento que não é opção (`cd -P x`)
-            alvo = next((a for a in args if not a.startswith("-")), None)
-            return self.pasta_do_cd(pasta, alvo) if alvo else pasta  # sem pasta (`cd`, `cd -`), o hook não a sabe
+            alvo = args[0] if args and args[0][:1] != "-" else next((a for a in args if not a.startswith("-")), None)  # atalho
+            # sem pasta (`cd`, `cd -`), o hook não a sabe; sem `$`, o `caminho` basta (custo do corpus)
+            return (self.caminho(pasta, alvo) if "$" not in alvo else self.pasta_do_cd(pasta, alvo)) if alvo else pasta
         if parte and parte[0] == "branch" and not por_applet:  # A8: nem busybox nem toybox têm applet git
             raiz = raiz_do_projeto(pasta / parte[1] if parte[1] else pasta)
             if raiz:
@@ -2772,7 +2773,7 @@ class Guarda:
                 self.especial_no_git(a, pasta)
                 self.checar_escrita(a, pasta)
         elif prog in SO_DESTINO:
-            if prog == "ln" or any(map(LINK_DO_CP.fullmatch, args)):  # S8 (C-3)
+            if prog == "ln" or any(re.fullmatch(LINK_DO_CP, a) for a in args):  # S8 (C-3)
                 for a in args:  # o link aponta a prova: a origem também conta, pelo nome literal e pelo resolvido
                     nomes = Path(a).name, self.resolver(self.expandir(a, pasta), pasta).name
                     self.curinga_na_prova(nomes[0], self.pastas_do_curinga(a, pasta))
@@ -2784,7 +2785,7 @@ class Guarda:
             if alvo:
                 self.checar_escrita(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
-            if prog in ("ln", "link") or prog == "cp" and any(map(LINK_DO_CP.fullmatch, args)):
+            if prog in ("ln", "link") or prog == "cp" and any(re.fullmatch(LINK_DO_CP, a) for a in args):
                 self.link_em_protegido(args, pasta)
             if prog == "rsync":
                 self.rsync_link_dest(args, pasta, alvo)

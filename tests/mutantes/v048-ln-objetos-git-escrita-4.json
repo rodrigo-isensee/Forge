@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-ln-objetos-git-escrita",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o cd com $ passa pela pasta_do_cd (git rev-parse, variável, opaco)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.caminho(pasta, alvo) if \"$\" not in alvo else self.pasta_do_cd(pasta, alvo))",
+      "para": "self.caminho(pasta, alvo) if True else self.pasta_do_cd(pasta, alvo))",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: a opção antes da pasta do cd não é a pasta (cd -P x)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "next((a for a in args if not a.startswith(\"-\")), None)  # atalho",
+      "para": "next((a for a in args if True), None)  # atalho",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: com opção de pasta, o comando roda na pasta do lançador",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.pasta_do_lancador(palavras, primeira, pasta) if troca else pasta",
+      "para": "self.pasta_do_lancador(palavras, primeira, pasta) if False else pasta",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
+      ]
+    }
+  ]
+}

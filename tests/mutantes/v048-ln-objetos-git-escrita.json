@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: o prefixo de --symbolic-link no cp é opção de link",
       "arquivo": "hooks/conformidade.py",
-      "de": "|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?\")",
-      "para": "|--symbolic-link\")",
+      "de": "|--sy(m(b(o(l(i(c(-(l(i(n(k)?)?)?)?)?)?)?)?)?)?)?\"\n",
+      "para": "|--symbolic-link\"\n",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_cp_com_prefixo_da_opcao_longa_recusa"
       ]

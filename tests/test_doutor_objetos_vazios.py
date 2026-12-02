@@ -174,6 +174,7 @@ class AgenteBarrado(Repositorio):
             self.assert_link_barrado(f"{troca} ln {objeto} ../h")
         self.assert_link_barrado(f'cd "$(git rev-parse --git-path objects)" && ln {NOME[:2]}/{NOME[2:]} ../../h')
         self.assert_rc((f'cd "$(git rev-parse --git-dir)" && rm {objeto}',), 2)
+        self.assert_link_barrado(f"env ls -C; ln .git/{objeto} h")  # o `-C` do comando não é pasta do lançador
         self.assert_rc(('cd "$(git rev-parse --git-dir)" && cat HEAD', 'env -C "$(git rev-parse --git-dir)" cat HEAD',
                         "env -C .git true && touch h", 'cd "$(git rev-parse --git-dir)" && cd .. && touch h',
                         'cd "$(echo docs)" && touch h', 'cd "$(printf .git)" && cat HEAD'), 0)

@@ -66,7 +66,7 @@
       "id": "M15",
       "guarda": "LN-OBJETOS-GIT-ESCRITA volta 1: env -C e env --chdir trocam a pasta do comando",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if a == \"--chdir\" or a == {\"env\": \"-C\", \"sudo\": \"-D\"}.get(lancador):",
+      "de": "            if a == \"--chdir\" or a in (\"-C\", \"-D\") and {\"-C\": \"env\", \"-D\": \"sudo\"}[a] in map(nome_do_caminho, palavras[:i]):",
       "para": "            if False:",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_depois_do_cd_para_o_git_recusa"
