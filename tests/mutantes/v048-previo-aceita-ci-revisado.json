@@ -45,5 +45,12 @@
         "tests.test_forge_check_pr.PrevioAceitaOCiDoRevisado.test_linha_do_ci_do_revisado_passa_sem_pedir_o_ci_do_head"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "leu_o_ci_via(raiz, campos, texto)",
+      "motivo": "a condição da base foi absorvida pela linha `lido = ... or leu_o_ci_via(...)`, coberta pelo PACR-M3"
+    }
   ]
 }
