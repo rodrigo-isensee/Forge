@@ -1,0 +1,77 @@
+{
+  "pedido": "v048-grupo-d-escopo-entrega",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PR4a: só o tests/test_*.py direto na pasta tests/ conta como teste",
+      "arquivo": "bin/forge-check",
+      "de": "if re.fullmatch(r\"tests/test_[^/]+\\.py\", nome):",
+      "para": "if re.fullmatch(r\"tests/.+\\.py\", nome):",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_teste_no_head_conta_e_o_apagado_segue_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "PR4a: o teste apagado (fora do head) segue fora",
+      "arquivo": "bin/forge-check",
+      "de": "\"cat-file\", \"-e\", f\"{head}:{nome}\")[0] == 0 else None",
+      "para": "\"cat-file\", \"-e\", f\"{head}:{nome}\")[0] == 0 or True else None",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_teste_no_head_conta_e_o_apagado_segue_fora"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "spec realinhada: só a que spec_realinhada aprova",
+      "arquivo": "bin/forge-check",
+      "de": "and spec_realinhada(raiz, base, head, nome, direto):",
+      "para": ":",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_spec_que_nao_e_so_realinhada_segue_fora",
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_spec_fora_do_declarado_nova_ou_sem_base_segue_fora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "spec realinhada: cada arquivo mutado está no declarado",
+      "arquivo": "bin/forge-check",
+      "de": " and all(direto(a) for _, _, a in antes)",
+      "para": "",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_spec_fora_do_declarado_nova_ou_sem_base_segue_fora"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "spec realinhada: os mesmos mutantes (pedido, id e arquivo) na base e no head",
+      "arquivo": "bin/forge-check",
+      "de": "antes == mutantes_da_spec(raiz, head, nome) and",
+      "para": "",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_spec_que_nao_e_so_realinhada_segue_fora"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "spec sem a forma (sem mutantes) não se lê (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "for m in spec[\"mutantes\"]}\n    except (ValueError, KeyError, TypeError):",
+      "para": "for m in spec[\"mutantes\"]}\n    except (ValueError, TypeError):",
+      "testes": [
+        "tests.test_forge_check_entrega.TesteESpecRealinhados.test_spec_que_nao_e_so_realinhada_segue_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o declarado direto vem antes dos realinhados",
+      "arquivo": "bin/forge-check",
+      "de": "return lambda nome: direto(nome) or ",
+      "para": "return lambda nome: ",
+      "testes": [
+        "tests.test_forge_check_entrega.PelaConferencia.test_spec_n_do_slug_declarado_conta_como_declarada"
+      ]
+    }
+  ]
+}
