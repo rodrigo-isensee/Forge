@@ -11384,8 +11384,10 @@ def tmpdir_da_prova(pasta):
     return real
 
 
-def rodar_prova(script, argv, espera, pasta):
-    """(linha, reprova) de um PQ `cmd` da lista do `scripts/reexecutar-provas.py`, rodado sem shell na `pasta` (a worktree da branch)."""
+def rodar_prova(script, argv, espera, pasta, linhas_do_ci=None):
+    """(linha, reprova) de um PQ `cmd` da lista do `scripts/reexecutar-provas.py`, rodado sem shell na `pasta` (a worktree da branch).
+    ENTREGA-PRAZO-10-MIN (v048 E14.1232): passado o prazo, com `linhas_do_ci()` (as do `prova_do_ci`) não vazias e sem reprovação, o
+    CI do PR está verde no head e o PQ fica pendente com aviso, sem reprovar; sem elas, reprova (falha fechada)."""
     ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1",
                 "HOME": os.environ.get("HOME", "/")}
     tmpdir = tmpdir_da_prova(pasta)
@@ -11394,6 +11396,9 @@ def rodar_prova(script, argv, espera, pasta):
     try:
         r = subprocess.run(argv, cwd=pasta, env=ambiente, capture_output=True, text=True, timeout=TEMPO_DA_PROVA_S, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
+        if linhas_do_ci is not None and (ci := linhas_do_ci()) and not any(reprova for _, reprova in ci):
+            return (f"pendente: passou de {TEMPO_DA_PROVA_S} s aqui; aviso: o CI do PR está verde no head e a prova fica com ele "
+                    "(ENTREGA-PRAZO-10-MIN)"), False
         return f"passou de {TEMPO_DA_PROVA_S} s", True
     except OSError as e:
         return f"não rodou ({sem_controle(e.strerror or e)})", True
@@ -11509,7 +11514,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
             elif pasta is None:
                 saida.append((f"{rotulo}: sem worktree da branch para rodar (passe --worktree)", True))
             else:
-                resultado, reprova = rodar_prova(script, argv, espera, pasta)
+                resultado, reprova = rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))
                 saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "arquivo":
             resultado, reprova = prova_do_arquivo(raiz, head, comando.group(1) if comando else "")
