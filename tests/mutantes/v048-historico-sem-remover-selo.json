@@ -56,8 +56,8 @@
       "id": "HS-M6",
       "guarda": "o Write confere o content inteiro",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if \"content\" in entrada:\n        return bool(protegidas - linhas_protegidas(",
-      "para": "    if \"contentx\" in entrada:\n        return bool(protegidas - linhas_protegidas(",
+      "de": "    if \"content\" not in entrada:  # Edit e MultiEdit",
+      "para": "    if \"contentx\" not in entrada:  # Edit e MultiEdit",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
       ]

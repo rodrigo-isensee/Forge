@@ -1678,15 +1678,15 @@ def remove_linha_protegida(caminho, entrada, pasta):
     protegidas = linhas_protegidas(antes)
     if not protegidas:
         return False
-    if "content" in entrada:
-        return bool(protegidas - linhas_protegidas(entrada.get("content")))
-    depois = antes
-    for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
-        velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
-        if not (isinstance(velho, str) and isinstance(novo, str)):
-            return True  # edição que o hook não lê: falha fechada
-        depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
-    return bool(protegidas - linhas_protegidas(depois))
+    if "content" not in entrada:  # Edit e MultiEdit: as edições em ordem sobre o arquivo de hoje
+        depois = antes
+        for edicao in entrada.get("edits") if isinstance(entrada.get("edits"), list) else [entrada]:
+            velho, novo = (edicao.get("old_string"), edicao.get("new_string")) if isinstance(edicao, dict) else (None, None)
+            if not (isinstance(velho, str) and isinstance(novo, str)):
+                return True  # edição que o hook não lê: falha fechada
+            depois = depois.replace(velho, novo) if edicao.get("replace_all") is True else depois.replace(velho, novo, 1)
+        return bool(protegidas - linhas_protegidas(depois))
+    return bool(protegidas - linhas_protegidas(entrada.get("content")))
 
 
 def emenda(args):
