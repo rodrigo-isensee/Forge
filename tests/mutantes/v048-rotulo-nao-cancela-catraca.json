@@ -1,0 +1,21 @@
+{
+ "pedido": "v048-rotulo-nao-cancela-catraca",
+ "executor": "unittest",
+ "mutantes": [
+  {"id": "M1", "guarda": "rótulo fora do grupo da rodada do código", "arquivo": ".github/workflows/catraca.yml",
+   "de": "format('rotulo-{0}', github.run_id)", "para": "'codigo'",
+   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rotulo_nao_entra_no_grupo_da_rodada_do_codigo"]},
+  {"id": "M2", "guarda": "dois rótulos seguidos não dividem grupo", "arquivo": ".github/workflows/catraca.yml",
+   "de": "format('rotulo-{0}', github.run_id)", "para": "'rotulo'",
+   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_de_rotulo_nunca_e_cancelada_nem_por_outro_rotulo"]},
+  {"id": "M3", "guarda": "rodada de rótulo não cancela; a do código cancela", "arquivo": ".github/workflows/catraca.yml",
+   "de": "cancel-in-progress: ${{ !contains(", "para": "cancel-in-progress: ${{ contains(",
+   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_de_rotulo_nunca_e_cancelada_nem_por_outro_rotulo", "tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rodada_do_codigo_segue_cancelando_a_obsoleta"]},
+  {"id": "M4", "guarda": "o rótulo tirado continua disparando a catraca", "arquivo": ".github/workflows/catraca.yml",
+   "de": "reopened, labeled, unlabeled, edited]", "para": "reopened, labeled, edited]",
+   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_rotulo_continua_disparando_a_catraca"]},
+  {"id": "M5", "guarda": "o agregador reprova conferência cancelada (always)", "arquivo": ".github/workflows/catraca.yml",
+   "de": "    if: always()\n", "para": "    if: success()\n",
+   "testes": ["tests.test_catraca_rotulo_nao_cancela.RotuloNaoCancela.test_agregador_segue_reprovando_cancelado"]}
+ ]
+}
