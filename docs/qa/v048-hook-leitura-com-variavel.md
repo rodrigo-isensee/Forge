@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-hook-leitura-com-variavel
-commit: 63845d00529efd05fbff0e1cf9ee748553fea810
+commit: 75ce958543c510acc39fcd5246ec2df4a037e86a
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -29,3 +29,10 @@ O brief não traz `CA-n`; as obrigações são as do foco (leitura liberada, esc
 - Vermelho: N24 (volta o `&&` na regex) e N25 (tira o lookahead) desfazem exatamente o conserto e ambos morreram; bin/forge-mutante nas duas specs com --base 91cb3619: 25 de 25 morreram (N2 ajustado ao novo trecho, morreu em :1090; N19 por erro com o controle verde). O forge-testes --vermelho do módulo inteiro passou do prazo da rodada: sem veredito, não usado como prova.
 - Nenhuma escrita ficou menos protegida: o diff só estreita (tira `&&` como ponto de atribuição, soma o veto de *_proxy); nada liberado a mais.
 - ci: 63845d00529efd05fbff0e1cf9ee748553fea810 verde via a555c58a9f261fc98c9b64ab49e8e5fdf8f6efe7
+
+## Volta 2 (delta 63845d00..75ce9585, forge-check parecer delta; sem o que veio da develop)
+- hooks/conformidade.py:1136: `palavras[1:2] == ["gh"]` virou `"gh" in palavras[1:2]`, mesma semântica (lista de 0 ou 1 palavra), sem literal de lista para o teste de rede. Nada liberado a mais.
+- Mutante N10 (spec atualizada: `de` segue o texto novo, `para` `palavras[1:2]` solto): `bin/forge-mutante ... --ids N10` na 75ce9585: `N10 · morreu · hooks/conformidade.py:1136`. O teste que o mata, test_leitura_com_variavel_da_linha_recusa_toda_escrita, passa na 75ce9585 sem mutante (unittest OK).
+- tests/apoio_volta_unica.py: MEDIDA_DO_CORPUS interpretador 6722984 = 6720593 (GRUPO-B, +553) + 2391; a conta bate com a prova em tests/provas/v0479-corpus-custo.md (conflito da junção resolvido sem perder nenhuma das duas medidas). Subprocessos 6047 e execuções 557 inalterados.
+- Os commits seguintes a 75ce9585 só tocam pareceres de review.
+- ci: 75ce958543c510acc39fcd5246ec2df4a037e86a verde
