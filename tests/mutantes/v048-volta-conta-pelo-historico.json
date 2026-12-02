@@ -1,0 +1,81 @@
+{
+  "pedido": "v048-volta-conta-pelo-historico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o selado sem arquivo regular (apagado ou pasta) não é aberto: conta como volta",
+      "arquivo": "bin/forge-check",
+      "de": "        if arq.is_file():  # nada de abrir fila nomeada",
+      "para": "        if arq.exists():  # nada de abrir fila nomeada",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_selado_ilegivel_conta_como_volta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o selado sem prova soma uma volta (a contagem não baixa)",
+      "arquivo": "bin/forge-check",
+      "de": "sem prova: a contagem não baixa\n            voltas += 1",
+      "para": "sem prova: a contagem não baixa\n            voltas += 0",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_volta_apagada_nao_baixa_a_contagem_no_gerar",
+        "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_duas_voltas_apagadas_trazem_a_restricao_da_terceira",
+        "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_conferencia_conta_as_voltas_apagadas",
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_sobrescrita_com_qualquer_texto_conta_como_volta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o próprio brief conferido fica fora da contagem",
+      "arquivo": "bin/forge-check",
+      "de": "        if not arq.is_symlink() and arq.resolve() == proprio:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome selado mais de uma vez no Histórico conta uma volta só",
+      "arquivo": "bin/forge-check",
+      "de": "    for nome in sorted(shas):  # um nome selado de novo é uma volta só",
+      "para": "    for nome in [Path(rel).name for rel, _ in selos]:  # um nome selado de novo é uma volta só",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.VoltaContaPeloHistorico.test_nome_repetido_no_historico_conta_uma_vez"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "segurança A1 (S4): o link simbólico para o próprio brief não sai da contagem",
+      "arquivo": "bin/forge-check",
+      "de": "        if not arq.is_symlink() and arq.resolve() == proprio:",
+      "para": "        if arq.resolve() == proprio:",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_link_para_o_proprio_nao_sai_da_contagem"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "review A1 e segurança A2: o selado com sha256 fora dos selos dele conta como volta, sem ser lido",
+      "arquivo": "bin/forge-check",
+      "de": "        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:",
+      "para": "        if conteudo is None:",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_sobrescrita_com_qualquer_texto_conta_como_volta",
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_volta_sem_volta_de_ou_vazia_conta",
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_volta_trocada_por_link_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "review A2: a numeração subida por selado sumido diz que ele pode ser de outro item e a saída",
+      "arquivo": "bin/forge-check",
+      "de": "    if not sem_prova:\n        return \"Corrigir: gere com",
+      "para": "    if True:\n        return \"Corrigir: gere com",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_selado_de_outro_item_apagado_diz_a_saida"
+      ]
+    }
+  ]
+}

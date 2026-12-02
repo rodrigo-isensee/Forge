@@ -5136,23 +5136,48 @@ def selado(selos, arquivo, conteudo):
     return (Path(arquivo).name, hashlib.sha256(conteudo).hexdigest()) in {(Path(rel).name, sha) for rel, sha in selos}
 
 
+TETO_DO_BRIEF_SELADO = 1 << 20  # review A3 (v048 E14.1278): o brief selado maior que 1 MiB conta como volta sem prova, sem ser lido
+
+
 def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
-    """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
-    `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
-    fica fora, e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta). Conta o nome entre os selos, bata o
-    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior."""
+    """G1.1: (voltas do item, sucessores do anterior, selados sem prova) pelos briefs selados de `pasta` com `Volta-de:`: as voltas
+    contam os da mesma `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o
+    brief conferido) fica fora só com o sha256 dele nos selos do nome (segurança A4), e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta).
+    VOLTA-BRIEF-SELADO-APAGADO: a lista é a das linhas `brief selado` do Histórico, não a dos arquivos presentes. O selado sem prova
+    (apagado, pasta, link para o próprio, acima de TETO_DO_BRIEF_SELADO ou com sha256 fora dos selos dele) não é lido: a `Branch:` dele é desconhecida e ele conta como
+    volta do item (falha fechada, nunca zero), sem virar sucessor; o nome dele volta em `sem_prova`, para a mensagem da conferência."""
     voltas = sucessores = 0
-    nomes = {Path(rel).name for rel, _ in selos}
-    for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
-        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
+    sem_prova, shas = [], {}
+    for rel, sha in selos:
+        shas.setdefault(Path(rel).name, set()).add(sha)
+    for nome in sorted(shas):  # um nome selado de novo é uma volta só
+        arq, conteudo = Path(pasta, nome), None
+        if arq.is_file():  # nada de abrir fila nomeada
+            with arq.open("rb") as f:  # review A3: acima do teto, sem prova e sem ler
+                if os.fstat(f.fileno()).st_size <= TETO_DO_BRIEF_SELADO:
+                    conteudo = f.read(TETO_DO_BRIEF_SELADO + 1)
+        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:  # sem prova: a contagem não baixa
+            voltas += 1
+            sem_prova.append(nome)
             continue
-        with open(arq, "rb") as f:
-            texto = f.read(4096).decode("utf-8", errors="replace")
+        if not arq.is_symlink() and arq.resolve() == proprio:  # segurança A4: o próprio sai só com o sha dele nos selos do nome
+            continue  # e o link para ele nunca (segurança A1, S4)
+        texto = conteudo[:4096].decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
             voltas += grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) == branch
             sucessores += Path(pasta, Path(m.group(1)).name).resolve() == Path(anterior).resolve()
-    return voltas, sucessores
+    return voltas, sucessores, sem_prova
+
+
+def corrigir_a_numeracao(sem_prova):
+    """VOLTA-BRIEF-SELADO-APAGADO (review A2): a saída da numeração subida por selado sem prova, que pode ser de outro item."""
+    if not sem_prova:
+        return "Corrigir: gere com `forge-check brief gerar --volta`"
+    nomes = ", ".join(nome_seguro(sem_controle(n)) for n in sem_prova[:5])
+    return (f"a contagem do item somou, sem ler, {len(sem_prova)} selado(s) sumido(s) ou alterado(s) em docs/briefs/ ({nomes}), "
+            "que pode(m) ser de outro item; Corrigir: restaure cada um com o conteúdo selado (o sha256 da linha `brief selado` do "
+            "Histórico) e gere de novo com `forge-check brief gerar --volta`; sem o original, a decisão é do dono")
 
 
 def branch_do_anterior_diferente(do_item, branch):
@@ -5190,7 +5215,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não serve de anterior
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} não é brief selado do pedido (sem a linha `brief selado` com o "
                          "sha256 dele no Histórico); Corrigir: gere a partir do último brief selado da branch"]
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
+    voltas, sucessores, _ = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
     if sucessores:  # G1.1: a volta sai do último brief do item
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} já tem volta; Corrigir: gere a partir do último brief da branch"]
     n = max(numero_da_volta(blocos_literais(anterior)), voltas) + 1
@@ -5370,12 +5395,13 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
         if bloco_sem_final(novos.get(nome, [])) != bloco_sem_final(antigos.get(nome, [])):
             saida.append((f"volta: bloco \"{nome}\" difere do anterior", True))
     n_anterior, n = numero_da_volta(antigos), numero_da_volta(novos)
-    if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
-        saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); Corrigir: gere com `forge-check brief gerar --volta`", True))
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
+    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
+    if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
+        saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); "
+                      f"{corrigir_a_numeracao(sem_prova)}", True))
     if motivo := branch_do_anterior_diferente(do_item, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))):
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} {motivo}", True))
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
     if sucessores:
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} já tem volta; Corrigir: gere a partir do último brief da branch", True))
     real = max(n, n_anterior + 1, voltas + 1)  # R-QA: a contagem do item, mesmo com a numeração contornada
