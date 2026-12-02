@@ -4,22 +4,27 @@ name: Espera
 # "catraca (espera rótulo)") sai verde, e verde na lista enganava (o PR bloqueado parecia pronto). Este workflow grava, no head do PR,
 # o status de mesmo nome como `pending` (amarelo) enquanto a espera dura e `success` quando ela acaba. Fica fora do ci.yml e do
 # catraca.yml de proposito: o statuses: write nao divide arquivo com o codigo do PR (as guardas sem escrita nos dois seguem valendo;
-# tests/test_espera_amarela.py as estende ao catraca.yml). Dispara por pull_request do proprio repositorio, sem checkout, e espera por
-# polling o run de CI ou de Catraca do mesmo head (repositorio publico: minutos de Actions sem custo, R-CUSTO); vale ja na develop.
-# Os mesmos tipos do catraca.yml: com o rotulo do dono (ou a edicao do corpo) a Catraca reroda no mesmo head e o pending de
-# "catraca (espera rotulo)" precisa virar success; nesses tipos so o run de Catraca nascido do evento (created_at >= updated_at do PR)
-# conta, e o CI, que nao reroda, nao tem o que esperar.
+# tests/test_espera_amarela.py as estende ao catraca.yml).
+# ESPERA-NAO-SEGURA-MAQUINA (v048 E14.1151): a versao anterior disparava junto com o PR e ficava em laco de espera (polling) ate o
+# run de CI ou de Catraca acabar, ocupando 4 das 20 maquinas do GitHub. Agora nada espera: o workflow dispara pelo evento de
+# conclusao do run (workflow_run, tipo completed) de CI ou de Catraca, olha os jobs desse run uma vez, grava o status e termina em
+# segundos. Rotulo ou edicao reroda a Catraca, e esse novo run dispara o evento de novo; o CI, que nao reroda, nao dispara nada.
+# Limite: workflow_run so roda o arquivo da branch padrao (main); ate a release chegar la o amarelo nao aparece, e o check exigido
+# segue ausente e barrando (nenhum veredito muda). Sem checkout, so PR do proprio repositorio (repositorio publico, sem custo, R-CUSTO).
 # Nao e check exigido, nao entra em agregador e nunca grava o contexto exato `bateria` nem `catraca`: o check exigido segue ausente e
-# barrando. Estourar o teto de espera nao grava nada (o sinal fica como esta).
+# barrando.
+# zizmor dangerous-triggers: o workflow_run e o unico jeito de disparar pelo fim do run sem prender maquina. Endurecido: sem checkout nem
+# codigo do PR; o job so le a API (actions: read) e grava um status; o `if` exige event == pull_request e repositorio de origem igual ao
+# deste; nenhum dado do evento entra em `run:` sem passar por `env:`. A supressao abaixo e por linha, so deste gatilho.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+  workflow_run:  # zizmor: ignore[dangerous-triggers] job so le a API, filtro de origem e de evento (ver acima)
+    workflows: [CI, Catraca]
+    types: [completed]
 
-# O grupo separa a classe do evento: rotulo e edicao (labeled, unlabeled, edited) nao cancelam a espera do CI do head
-# (opened, synchronize, reopened), que senao nunca gravaria o amarelo nem o fim dele.
+# Um por run concluido; o job e curto, entao nada e cancelado.
 concurrency:
-  group: espera-${{ github.event.pull_request.number }}-${{ contains(fromJSON('["labeled","unlabeled","edited"]'), github.event.action) && 'rotulo' || 'head' }}
-  cancel-in-progress: true
+  group: espera-${{ github.event.workflow_run.head_sha }}-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -28,25 +33,21 @@ jobs:
   espera-amarela:
     name: espera em andamento
     # So PR do proprio repositorio e de gente: em fork e no Dependabot o token e so de leitura e o POST daria 403 (vermelho, contra a ordem do dono).
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        fluxo: [CI, Catraca]
+    timeout-minutes: 5
     permissions:
-      actions: read  # gh api dos runs e jobs do mesmo head
+      actions: read  # gh api dos jobs do run concluido
       statuses: write  # so o status de espera, nunca bateria nem catraca
     steps:
       - name: Sinal amarelo enquanto espera, e o fim dele quando a espera acaba
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          FLUXO: ${{ matrix.fluxo }}
-          ACAO: ${{ github.event.action }}
-          ATUALIZADO: ${{ github.event.pull_request.updated_at }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          FLUXO: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          CONCLUSAO: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
           case "$FLUXO" in
@@ -54,34 +55,17 @@ jobs:
             Catraca) export CONTEXTO="catraca (espera rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
             *) echo "fluxo desconhecido: nada a gravar"; exit 0 ;;
           esac
-          export DESDE=""
-          case "${ACAO:-}" in labeled|unlabeled|edited) DESDE="${ATUALIZADO:-}" ;; esac
-          if [ "$FLUXO" = CI ] && [ -n "$DESDE" ]; then echo "rótulo ou edição não reroda o CI: nada a esperar"; exit 0; fi
-          limite=$((SECONDS + ${TETO:-2400}))
-          while :; do
-            linha=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.name == env.FLUXO and .created_at >= (env.DESDE // ""))] | sort_by(.created_at) | last | select(. != null) | "\(.id) \(.status) \(.conclusion // "-")"') || { echo "a API não leu os runs do head; vermelho (falha fechada)"; exit 1; }
-            if [ -n "$linha" ]; then
-              read -r run_id estado conclusao <<< "$linha"
-              jobs=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
-              if printf '%s\n' "$jobs" | grep -qxF "$CONTEXTO"; then
-                novo=pending
-                break
-              fi
-              if [ "$estado" = completed ]; then
-                if [ "$conclusao" != success ]; then
-                  echo "run $conclusao: o sinal de espera fica como está"; exit 0
-                fi
-                atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
-                if [ "$atual" = pending ] && printf '%s\n' "$jobs" | grep -qxF "$exato"; then
-                  novo=success; descricao="A espera acabou neste head"
-                  break
-                fi
-                echo "sem espera e sem sinal antigo: nada a gravar"; exit 0
-              fi
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
+          if printf '%s\n' "$jobs" | grep -qxF "$CONTEXTO"; then
+            novo=pending
+          elif [ "$CONCLUSAO" != success ]; then
+            echo "run $CONCLUSAO: o sinal de espera fica como está"; exit 0
+          else
+            atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
+            if [ "$atual" = pending ] && printf '%s\n' "$jobs" | grep -qxF "$exato"; then
+              novo=success; descricao="A espera acabou neste head"
+            else
+              echo "sem espera e sem sinal antigo: nada a gravar"; exit 0
             fi
-            if [ "$SECONDS" -ge "$limite" ]; then
-              echo "teto de espera: o sinal fica como está"; exit 0
-            fi
-            sleep "${INTERVALO:-20}"
-          done
+          fi
           gh api "repos/$REPO/statuses/$HEAD_SHA" -f state="$novo" -f context="$CONTEXTO" -f description="$descricao"

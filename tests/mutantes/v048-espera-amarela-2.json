@@ -18,17 +18,17 @@
       "de": "select(.conclusion == \"success\")",
       "para": "select(.conclusion != \"nada\")",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_a_consulta_pega_os_runs_de_pr_do_head_e_os_jobs_so_contam_os_verdes_deste_run"
+        "tests.test_espera_amarela.EsperaRoda.test_a_consulta_e_so_dos_jobs_verdes_do_run_que_disparou_o_evento"
       ]
     },
     {
       "id": "E11",
-      "guarda": "o sha alvo é o head do evento",
+      "guarda": "o sha alvo é o head do run que disparou o evento",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "HEAD_SHA: ${{ github.event.pull_request.head.sha }}",
+      "de": "HEAD_SHA: ${{ github.event.workflow_run.head_sha }}",
       "para": "HEAD_SHA: ${{ github.sha }}",
       "testes": [
-        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_6_o_sha_alvo_e_so_o_head_do_evento"
+        "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_6_o_sha_alvo_e_so_o_head_do_run_que_disparou_o_evento"
       ]
     },
     {
@@ -38,7 +38,7 @@
       "de": "export CONTEXTO=\"catraca (espera rótulo)\"",
       "para": "export CONTEXTO=\"catraca\"",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_espera_grava_pending_assim_que_o_job_de_espera_passa_mesmo_com_o_run_em_andamento",
+        "tests.test_espera_amarela.EsperaRoda.test_job_de_espera_verde_grava_pending_seja_qual_for_a_conclusao_do_run",
         "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_4_o_contexto_gravado_so_e_um_dos_dois_literais_e_nunca_o_exato"
       ]
     },
@@ -46,7 +46,7 @@
       "id": "E13",
       "guarda": "timeout no job",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "timeout-minutes: 45\n",
+      "de": "timeout-minutes: 5\n",
       "para": "",
       "testes": [
         "tests.test_espera_amarela.FixacaoDoWorkflowDeEspera.test_8_sem_continue_on_error_e_com_timeout"
@@ -74,12 +74,12 @@
     },
     {
       "id": "E16",
-      "guarda": "o laço espera o run por polling (dorme e volta a perguntar)",
+      "guarda": "o job não volta a esperar o run por laço (nenhum while nem sleep)",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "            sleep \"${INTERVALO:-20}\"\n",
-      "para": "            exit 0\n",
+      "de": "          set -euo pipefail\n",
+      "para": "          set -euo pipefail\n          while :; do sleep 1; break; done\n",
       "testes": [
-        "tests.test_espera_amarela.EsperaRoda.test_run_ainda_sem_espera_ou_inexistente_espera_por_polling_e_no_teto_nao_grava"
+        "tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"
       ]
     }
   ]
