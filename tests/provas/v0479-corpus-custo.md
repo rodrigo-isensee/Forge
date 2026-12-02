@@ -462,3 +462,34 @@ Sobram +544, na checagem por alvo de escrita e no `findall` do texto do interpre
 - medida nova: 6719304 + 544 = 6719848 (+0,008%); total sobre 5897219: +648825 + 544 = +649369 passos (11,01%)
 - decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
   registrando cada aumento; os subprocessos (6047) não mudam
+
+## ROTULO-LISTA-DA-MAIN (v048 E14.1206, o #1123 sobre a develop em 7bdba426)
+
+A lista da main conferida pela catraca soma +96 passos ao corpus. O custo vem do hook `parecer`, que carrega a catraca
+inteira (`tests/catraca.py`), e a catraca ganhou a leitura dos rotulados da leva e a conferência da lista. Os
+subprocessos (6047) não mudam.
+- CI do head ebfec14c (run 46786704436, parte 3/10, tmp a 3 níveis), com a develop antes do #1124 (teto 6719012):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719568, 'ambiente': 256}`; 6719568 - 460 =
+  6719108 = 6719012 + 96
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head mesclado com a develop em 7bdba426 (teto 6719304, com o #1124):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- medida nova: 6719304 + 96 = 6719400 (+0,0014%); total sobre 5897219: +648825 + 96 = +648921 passos (11,00%)
+- DECISÃO DO TIME de 02/12 às 01:40 (docs/pedidos/v048.md): o #1123 soma +96 passos ao corpus (0,0014%) porque o hook
+  parecer carrega a catraca inteira; custo aceito na alçada do time (até +0,5%), como a autorização do dono de 27/11 às
+  15:39 permite registrando cada aumento
+- vermelho antes do verde: o head ebfec14c com a medida antiga falha no CI (6719568 passos acima do teto de 6719472)
+
+### Volta 1 (E14.1274, A1 a A4 da segurança e A1 do review)
+
+A volta soma à catraca a busca dos PRs com o rótulo, o rótulo no merge pelos eventos e o caso do `#n` de issue: +96
+passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (6047) não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head fc42499f antes da volta:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- a volta sobre o mesmo head: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719496, 'ambiente': 256}`
+- medida nova: o teto da develop (6719304, antes do #1128) mais o custo do diff inteiro (+96 da entrega, +96 da volta)
+  = 6719496 (+0,003% sobre a develop)
+- com o #1128 na develop (teto 6719848, HISTORICO-SEM-REMOVER-SELO acima): 6719848 + 192 = 6720040 (+0,003%); total
+  sobre 5897219: +649369 + 192 = +649561 passos (11,01%); a branch com a develop em 89858b87 mesclada mede
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720040, 'ambiente': 256}`
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
