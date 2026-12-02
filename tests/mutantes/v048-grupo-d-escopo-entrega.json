@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "PR4a: só o tests/test_*.py direto na pasta tests/ conta como teste",
       "arquivo": "bin/forge-check",
-      "de": "if re.fullmatch(r\"tests/test_[^/]+\\.py\", nome):",
-      "para": "if re.fullmatch(r\"tests/.+\\.py\", nome):",
+      "de": "if re.fullmatch(r\"tests/test_[^/]+\\.py\", nome) and",
+      "para": "if re.fullmatch(r\"tests/.+\\.py\", nome) and",
       "testes": [
         "tests.test_forge_check_entrega.TesteESpecRealinhados.test_teste_no_head_conta_e_o_apagado_segue_fora"
       ]
@@ -71,6 +71,16 @@
       "para": "return lambda nome: ",
       "testes": [
         "tests.test_forge_check_entrega.PelaConferencia.test_spec_n_do_slug_declarado_conta_como_declarada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "PR4a: o oráculo do portão (tests/test_oraculo_*) não conta como teste no head",
+      "arquivo": "bin/forge-check",
+      "de": " and not nome.startswith(NUNCA_PATCH_DO_DONO):  # o oráculo é do portão",
+      "para": ":  # o oráculo é do portão",
+      "testes": [
+        "tests.test_conf_escopo.PatchDoDono.test_c4_c13_pedido_na_entrega_e_caminhos_que_nunca_isentam"
       ]
     }
   ]

@@ -11289,7 +11289,7 @@ def realinhado_do_declarado(raiz, head, slug, itens, nome, base=None, direto=Non
     regra dos 8 mutantes com `<slug>.json` declarado; na branch de marca (`slug` `marca-<versão>`) com o `CHANGELOG.md` declarado, o fragmento `changelog.d/*.md`
     ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta.
     O2-ABRIR-PR-UNICO (PR4a) e ENTREGA-ESCOPO-SPEC-N-E-REALINHADOS: o teste `tests/test_*.py` presente no head (novo ou com o valor
-    esperado que a guarda nova muda; o afrouxado é da catraca) e, com a `base`, a spec de outro pedido realinhada (`spec_realinhada`)."""
+    esperado que a guarda nova muda; o afrouxado é da catraca; o oráculo `tests/test_oraculo_*` não) e, com a `base`, a spec de outro pedido realinhada (`spec_realinhada`)."""
     if (m := re.fullmatch(SPEC_N, nome)) and f"{m.group(1)}.json" in itens:
         return f"{m.group(1)}.json (spec -N)"
     if raiz is None or head is None:
@@ -11302,7 +11302,7 @@ def realinhado_do_declarado(raiz, head, slug, itens, nome, base=None, direto=Non
             cod, fonte = git(raiz, "show", f"{head}:{teste}")
             if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):
                 return f"{teste} (caso do teste declarado)"
-    if re.fullmatch(r"tests/test_[^/]+\.py", nome):
+    if re.fullmatch(r"tests/test_[^/]+\.py", nome) and not nome.startswith(NUNCA_PATCH_DO_DONO):  # o oráculo é do portão
         return f"{nome} (teste no head)" if git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 else None
     if base and direto and re.fullmatch(r"tests/mutantes/[^/]+\.json", nome) and spec_realinhada(raiz, base, head, nome, direto):
         return f"{nome} (spec realinhada)"
