@@ -286,20 +286,7 @@ recusar_se_nao_enviado() {
   fi
 }
 # O que ocorre uma vez por abertura: dentro do tmux a sessão reentra neste script (FORGE_ABERTURA_FEITA) e não repete.
-# AMBIENTE-CAMINHOS-DO-ISOLAMENTO (E14.1373): isolamento quebrado (caminho escondido ausente, atalho sem destino) faz o bwrap recusar todo
-# comando; a sessão abriria e não trabalharia. Uma prova barata (local, sem rede nem API) antes de abrir: falhou, para e mostra o conserto.
-provar_isolamento() {
-  local preparo
-  preparo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/preparar-estacao.sh"
-  [ -f "$preparo" ] || return 0
-  if FORGE_ORIGEM="${FORGE_ORIGEM:-$HOME/Forge}" bash "$preparo" --prova-isolamento "$HOME/Forge/.claude/settings.json" >&2; then
-    return 0
-  fi
-  echo "jarvis-forge: o isolamento do Bash está quebrado; não abri a sessão (ela não conseguiria rodar comando). Rode o conserto acima e abra de novo." >&2
-  exit 1
-}
 if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
-  provar_isolamento
   if ! sessao_aberta; then recusar_se_nao_enviado; fi
   # sessão tmux já aberta só é reanexada: não troca o plugin sob ela (a atualização espera o reinício), mas avisa se está atrás
   if [ "$dev" = 0 ]; then
