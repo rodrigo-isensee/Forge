@@ -2243,8 +2243,8 @@ class JuncaoDeItemSelado(Repositorio):
         self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", *args, item)
         return self.git("rev-parse", "HEAD")
 
-    def recusas(self, selos, branch="melhoria/x"):
-        texto = PEDIDO + f"- 2026-01-01 10:00: parecer conferido {self.base}\n" + selos
+    def recusas(self, selos, branch="melhoria/x", conferido=None):
+        texto = PEDIDO + f"- 2026-01-01 10:00: parecer conferido {conferido or self.base}\n" + selos
         head, base_ref = self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/develop")
         return fc.merges_nao_conferidos(self.proj, texto, self.base, head, base_ref, self.proj / "docs/pedidos/exemplo.md", branch)[0]
 
@@ -2281,8 +2281,73 @@ class JuncaoDeItemSelado(Repositorio):
         head, base_ref = self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/develop")
         self.assertIn(self.nao_conferido(m), fc.merges_nao_conferidos(self.proj, texto, self.base, head, base_ref)[0])
 
+    def test_item_de_branch_de_parecer_reprova(self):
+        m = self.juntar(item="parecer/item")  # o brief selado de codigo com `Branch: parecer/...` não abre a junção
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("parecer/item")))
 
-FORA_DO_878 ='escopo: fora do declarado no brief "docs/indice.md"'
+    def test_assunto_da_propria_branch_reprova(self):
+        # o brief do grupo (`Branch:` igual à branch) não abre um merge cujo assunto diz que ela junta a si mesma
+        m = self.juntar(mensagem="Merge branch 'melhoria/x' into melhoria/x")
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/x")))
+
+    def conflito_resolvido_a_mao(self, extra=None):
+        """O item e o grupo mudam `bin/app`; o conflito é resolvido à mão e fechado com `git commit --no-edit` (o assunto padrão)."""
+        self.git("switch", "-q", "-c", "melhoria/item", self.base)
+        self.gravar("bin/app", "y\n")
+        self.git("add", "bin/app")
+        self.commit("feat: item")
+        self.git("switch", "-q", "melhoria/x")
+        self.gravar("bin/app", "z\n")
+        self.git("add", "bin/app")
+        self.commit("feat: do grupo")
+        r = subprocess.run(["git", "-C", str(self.proj), "-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff",
+                            "--no-edit", "melhoria/item"], capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertIn("CONFLICT", r.stdout + r.stderr)
+        for rel, texto in {"bin/app": "y\nz\n", **(extra or {})}.items():
+            self.gravar(rel, texto)
+            self.git("add", rel)
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "commit", "-q", "--no-edit")
+        self.assertEqual(self.git("log", "-1", "--format=%s"), "Merge branch 'melhoria/item' into melhoria/x")
+        return self.git("rev-parse", "HEAD")
+
+    def test_conflito_resolvido_a_mao_passa(self):
+        # decisão do review (PR 1135): a resolução fica no diff do PR, que os portões leem inteiro
+        self.conflito_resolvido_a_mao()
+        self.assertEqual(self.recusas(self.selar("melhoria/item")), [])
+
+    def test_parecer_posto_na_resolucao_do_conflito_reprova(self):
+        m = self.conflito_resolvido_a_mao({"docs/reviews/z.md": "parecer: aprovado\n"})
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/item")))
+
+    def test_octopus_com_assunto_de_um_item_reprova_o_outro(self):
+        for item in ("melhoria/item", "melhoria/outro"):
+            self.git("switch", "-q", "-c", item, self.base)
+            self.gravar(f"bin/{item.split('/')[1]}", "y\n")
+            self.git("add", "bin")
+            self.commit(f"feat: {item}")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "-m",
+                 "Merge branch 'melhoria/item' into melhoria/x", "melhoria/item", "melhoria/outro")
+        outro = self.git("rev-parse", "melhoria/outro")
+        self.assertIn((f"escopo: fora (merge de {outro[:7]} não conferido)", True), self.recusas(self.selar("melhoria/item")))
+
+    def test_item_conferido_segue_a_regra_do_parecer(self):
+        # o outro pai que é um `parecer conferido` passa pela regra dos blobs do parecer, não pela junção do item
+        self.git("switch", "-q", "-c", "melhoria/item", self.base)
+        self.gravar("bin/solto", "s\n")
+        self.git("add", "bin/solto")
+        self.commit("feat: fora do parecer")
+        self.gravar("bin/app", "y\n")
+        self.git("add", "bin/app")
+        conferido = self.commit("feat: o conferido")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "--no-edit", "melhoria/item")
+        m = self.git("rev-parse", "HEAD")
+        self.assertIn((f'escopo: fora (o merge {m[:7]} traz "bin/solto" fora dos pareceres conferidos)', True),
+                      self.recusas(self.selar("melhoria/item"), conferido=conferido))
+
+
+FORA_DO_878 = 'escopo: fora do declarado no brief "docs/indice.md"'
 
 
 class CicloDo878(Conferencia):

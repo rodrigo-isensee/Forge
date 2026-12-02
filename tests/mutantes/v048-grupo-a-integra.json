@@ -51,6 +51,36 @@
       "testes": [
         "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_merge_de_item_selado_passa"
       ]
+    },
+    {
+      "id": "GJ-M6",
+      "guarda": "a branch de parecer/ não abre a junção de item",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "para": "    if not (caminho and m and m.group(2) == branch != m.group(1)):",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_item_de_branch_de_parecer_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M7",
+      "guarda": "o merge que diz juntar a branch a si mesma não abre a junção",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "para": "    if not (caminho and m and m.group(2) == branch and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_assunto_da_propria_branch_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M8",
+      "guarda": "a junção de item vale só para merge de um outro pai (octopus segue não conferido)",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(outros) == 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):",
+      "para": "        if len(outros) >= 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_octopus_com_assunto_de_um_item_reprova_o_outro"
+      ]
     }
   ]
 }

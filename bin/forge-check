@@ -2852,10 +2852,12 @@ def so_parecer_do_papel(raiz, branch, desde, head, pais):
 
 
 def juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):
-    """GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS: o `merge` junta à `branch` a branch de um item do pedido. O assunto é o do `git merge
-    --no-edit` sobre a `branch`, o item é a `Branch:` de um brief selado de codigo do pedido (outra que a `branch`, fora de
-    `parecer/`) e o merge não traz parecer de portão. O código trazido fica no diff do PR, que os portões leem inteiro; parecer só
-    entra pelo `parecer conferido`. Sem o pedido, assunto editado ou falha do git: False (fechada)."""
+    """GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS: o `merge` junta à `branch` a branch de um item do pedido. O assunto tem a forma do `git
+    merge --no-edit` sobre a `branch`, o item é a `Branch:` de um brief selado de codigo do pedido (outra que a `branch`, fora de
+    `parecer/`) e o merge não traz parecer de portão. O assunto é texto do autor e não prova a origem do merge: a exceção vale porque
+    o escopo segue inteiro (o código trazido, resolução de conflito inclusa, fica no diff do PR, que os portões leem, e passa pela
+    conferência arquivo a arquivo); parecer só entra pelo `parecer conferido`. Sem o pedido, assunto de outra forma ou falha do git:
+    False (fechada)."""
     m = re.fullmatch(r"Merge branch '([^'\s]+)' into (\S+)", git(raiz, "log", "-1", "--format=%s", merge)[1])  # sem constante: o corpus
     if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):
         return False
