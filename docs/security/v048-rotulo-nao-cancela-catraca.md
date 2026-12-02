@@ -3,39 +3,32 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v048
 branch: melhoria/v048-rotulo-nao-cancela-catraca
-commit: 8a7b1fef76a3ff569dcbe0b00e5bc8dfd3773a18
-parecer: reprovado
+commit: b098de10b367b98842e9449cd472adbee282c6ee
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-02
 ---
-# Review de segurança: v048 (E14.1336, PR 1133, rótulo não cancela a Catraca)
+# Review de segurança: v048 (E14.1352, PR 1133, revalidação da volta 1)
 
-Escopo: só o diff `81ac7f1a..8a7b1fef` (`.github/workflows/catraca.yml`, o teste novo, o mutante e o fragmento do changelog).
-CI: `gh pr checks 1133` no head 8a7b1fef, todos os jobs `pass` (`catraca (conferência)` pass; `catraca (espera rótulo)` pass; suíte 1/10 a 10/10 pass). Rodei o teste novo (`tests.test_catraca_rotulo_nao_cancela`, 6 OK).
+Delta lido: `forge-check parecer delta` de `8a7b1fef..b098de10`, no domínio `.github/workflows/catraca.yml` e `tests/test_catraca_rotulo_nao_cancela.py` (o mutante e o fragmento do changelog ficam fora do domínio). A rodada anterior fica no git (04b70073).
+CI (`gh pr checks 1133`, head b098de10): não verde pela regra do dono de 02/12. `bateria` ausente (só `bateria (espera parecer)` pass, que aguarda os pareceres); `bateria (python 3.14)` pass; `catraca` fail (run 46858527244, cancelada pela rodada seguinte). A rodada vigente (46858539513) sai `catraca (espera rótulo)`: o diff toca arquivo protegido e falta o rótulo `afrouxa-regra` do dono. A suíte 1/10 a 10/10 passa. Rodei o teste novo (`tests.test_catraca_rotulo_nao_cancela`, 11 OK).
 
 ## Gatilhos
 Gatilhos: workflow de CI, check exigido da conformidade (catraca, rótulo do dono, ADR 0008)
 
 ## Achados
-- A1 (bloqueante) .github/workflows/catraca.yml:17 · a rodada de rótulo deixou de ser cancelada por evento posterior do mesmo head: rodada velha (labeled, payload antigo de título/corpo) termina depois do unlabeled/edited e o `catraca` verde dela vale; antes, o cancel a invalidava (falha aberta)
 
 ## Sondas
 
 ## Detalhe dos achados
-**A1.** Evidência: `.github/workflows/catraca.yml:17-18` (grupo por `run_id` e `cancel-in-progress: false` na rodada de rótulo), `:62-63` (a espera lê o último `catraca` do head uma vez, no meio da conferência), `:73` (o nome do agregador só existe depois da conferência, então o check-run dele nasce tarde), `tests/catraca.py:1665` (o rótulo é lido da API de eventos uma vez, no início da regra) e `:2580`/`:2620` (corpo e título vêm do payload do evento, congelados na hora do evento).
+**A1 (rodada anterior, bloqueante): resolvido.** `.github/workflows/catraca.yml:21-22`: grupo único por PR (`catraca-${{ github.ref }}`, que não muda com o head) e só o `labeled` sem `cancel-in-progress`. As rodadas do mesmo PR correm em série, então nenhuma rodada velha termina depois da nova. Sequências conferidas:
+- labeled → unlabeled/edited/synchronize: o evento novo cancela L. O agregador de L (`:81`, `always()`) sai vermelho, e U só começa depois de L terminar. O CI deste head mostra isso: o agregador cancelado fecha às 10:11:10 e a conferência seguinte começa às 10:11:13. Os dois caminhos do A1 (rótulo tirado e corpo/título velho) estão fechados.
+- S em andamento, depois labeled: L fica pendente e roda depois de S, com o payload mais novo. O rótulo é lido ao vivo pela API, no início da regra.
+- labeled sobre uma rodada pendente: substitui a pendente, que é cancelada sem rodar. A rodada que fica é a do evento mais novo e lê o rótulo ao vivo. Se o rótulo vigente faltar, cai na espera (`:66-67`), que só aceita `catraca` anterior vermelho, cancelado ou ausente.
+- labeled em andamento, depois outro labeled e depois unlabeled: o unlabeled cancela a rodada em andamento e a pendente.
+Não achei sequência, só com eventos do PR, em que um `catraca` verde velho continue valendo. O teste `test_o_ultimo_evento_sempre_e_a_rodada_que_decide` cobre todas as combinações de 3 eventos num modelo da fila. É um modelo: a prova da série no GitHub é o horário do CI citado acima.
 
-Caminho de ataque (1, rótulo tirado): o dono põe `afrouxa-regra` (rodada L). L lê os eventos (rótulo presente) e segue rodando. O rótulo sai (o próprio dono que desiste, ou quem tem triagem no repositório) e nasce a rodada U, em grupo próprio, sem cancelar L. U cai na espera (rc 3) e lê o último `catraca` do head antes de o agregador de L existir (L ainda no passo `pr-texto` ou na fila do runner): `nenhum` ou o vermelho antigo, então U sai `catraca (espera rótulo)`, outro nome. Depois o agregador de L publica `catraca` verde, o último com esse nome no head; a proteção da branch aceita a junção sem o rótulo. A janela é a soma do resto da conferência de L, do passo `pr-texto` e da fila do agregador, da mesma ordem que fila, checkout e regra de U: não é teórica. Antes desta mudança, U cancelava L e o agregador de L (`if: always()`) saía vermelho.
-Caminho 2 (corpo/título velho): L nasce com o corpo e o título do instante do rótulo (qualquer rótulo dispara, não só `afrouxa-regra`); o corpo é editado em seguida (rodada E, grupo `codigo`, não cancela L). E reprova o texto, L termina por último com o texto velho e repõe `catraca` verde. O mesmo vale para o título que declara `[afrouxa-regra`.
-Severidade: média (o check exigido da conformidade fica verde com o estado vigente reprovado; exige ação no intervalo de dezenas de segundos, por quem pode rotular ou editar o PR).
-
-Correção mínima (dono: `devops-engineer`, workflow; o teste e o mutante, `qa-engineer`): a rodada que não é cancelada precisa provar, **no job agregador** (cujo check-run já existe quando ele roda, de modo que qualquer evento posterior cria um check-run mais novo), que o que a conferência usou ainda é o vigente; se não for, vermelho (falha fechada). Conferir, pela API, com `pull-requests: read` e `issues: read` só nesse job:
-1. o head atual do PR é igual a `github.event.pull_request.head.sha`;
-2. o título e o corpo atuais são iguais aos do payload;
-3. o último evento `labeled`/`unlabeled` do rótulo `afrouxa-regra` é o mesmo que a conferência leu (passe o id dele como saída do job de conferência);
-4. erro da API vale como divergência (vermelho).
-Alternativa equivalente: manter a rodada de rótulo cancelável por evento posterior do mesmo PR (o `unlabeled` e o `edited` cancelam a `labeled` em andamento) e tratar o "cancelado preso" do defeito original de outro jeito, por exemplo sem a dependência do agregador vermelho do cancelado. Caso de abuso para o teste: linha do tempo labeled(L) → unlabeled(U) com o agregador de L concluindo depois do de U: esperado `catraca` final vermelho ou ausente, nunca verde. Esforço: M.
-
-Fora do delta e sem achado: o grupo segue separado por `github.ref` (sem colisão entre PRs); a rodada do código continua cancelando a obsoleta no mesmo grupo `codigo`; o rótulo continua disparando a catraca (`:8`); o agregador segue com `if: always()` e `permissions: {}` (`:77`, `:79`). Rodadas de rótulo ilimitadas em paralelo (grupo por `run_id`) não custam dinheiro (repositório público) e pedem permissão de triagem: sem caminho de ataque.
+**Fora do delta, vai como cartão (G1.2), não como achado.** Uma nova tentativa manual de uma rodada antiga (re-run) usa o payload original (título e corpo velhos). Se for de `labeled`, entra na fila sem cancelar; se for de outro evento, cancela a vigente. Em qualquer dos casos, pode repor `catraca` verde no mesmo head depois de uma edição que reprovaria o texto. Exige permissão de escrita e já existia antes deste PR. Correção proposta (dono `devops-engineer`): o agregador confere `github.run_attempt == 1` ou, pela API, que o título e o corpo atuais batem com os do payload, e sai vermelho se divergir. Esforço: P.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: leitura estática e o teste novo. Faltaram no ambiente o linter de workflow, o analisador de segurança de workflow e o varredor de segredos (lacuna, sem instalação; R-CUSTO).
+Riscos aceitos: nenhum. Ferramentas: leitura estática, o teste novo e a leitura dos runs 46858527244 e 46858539513. Faltaram no ambiente o linter de workflow, o analisador de segurança de workflow e o varredor de segredos (lacuna, sem instalação; R-CUSTO).
