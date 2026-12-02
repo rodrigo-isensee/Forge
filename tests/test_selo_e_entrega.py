@@ -2215,7 +2215,74 @@ class MergeDeParecerAninhado(Repositorio):
                          [(f'escopo: fora (o merge {m[:7]} traz "docs/qa/x.md" fora dos pareceres conferidos)', True)])
 
 
-FORA_DO_878 = 'escopo: fora do declarado no brief "docs/indice.md"'
+class JuncaoDeItemSelado(Repositorio):
+    """GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS (caso real: PR 1134, merges 95077f9, d0595f8 e 865d3c4): a branch do grupo junta, com
+    `git merge --no-edit`, as branches dos itens de briefs selados do pedido. Com `parecer conferido` no Histórico, o merge do item
+    não é recusado como "não conferido": o código dele entra no diff do PR, que os portões leem inteiro. Parecer, assunto editado,
+    branch sem brief selado de codigo e merge em outra branch seguem recusados."""
+
+    def selar(self, branch, etapa="codigo"):
+        dados = (f"Agente destino: forge:node-backend\nPedido: exemplo\nTipo: codigo\nBranch: {branch}   Base: develop   "
+                 f"Base-sha: {self.base}\nEtapa: {etapa}   Cobre: E1.1\n\n## Objetivo\nX.\n").encode()
+        nome = f"docs/briefs/item-{etapa}.md"
+        (self.proj / nome).parent.mkdir(parents=True, exist_ok=True)
+        (self.proj / nome).write_bytes(dados)
+        return f"- 2026-01-01 10:00: brief selado {nome} {hashlib.sha256(dados).hexdigest()}\n"
+
+    def juntar(self, arquivos=None, mensagem=None, item="melhoria/item"):
+        self.git("switch", "-q", "-c", item, self.base)
+        for rel, texto in (arquivos or {"bin/app": "y\n"}).items():
+            self.gravar(rel, texto)
+            self.git("add", rel)
+        self.commit("feat: item")
+        self.git("switch", "-q", "melhoria/x")
+        self.gravar("bin/outro", "z\n")
+        self.git("add", "bin/outro")
+        self.commit("feat: do grupo")
+        args = ["-m", mensagem] if mensagem else ["--no-edit"]
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", *args, item)
+        return self.git("rev-parse", "HEAD")
+
+    def recusas(self, selos, branch="melhoria/x"):
+        texto = PEDIDO + f"- 2026-01-01 10:00: parecer conferido {self.base}\n" + selos
+        head, base_ref = self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/develop")
+        return fc.merges_nao_conferidos(self.proj, texto, self.base, head, base_ref, self.proj / "docs/pedidos/exemplo.md", branch)[0]
+
+    def nao_conferido(self, m):
+        return (f"escopo: fora (merge de {self.git('rev-parse', m + '^2')[:7]} não conferido)", True)
+
+    def test_merge_de_item_selado_passa(self):
+        self.juntar()
+        self.assertEqual(self.recusas(self.selar("melhoria/item")), [])
+
+    def test_item_sem_brief_selado_reprova(self):
+        m = self.juntar()
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/outro-item")))
+
+    def test_brief_selado_de_outra_etapa_reprova(self):
+        m = self.juntar()
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/item", etapa="qa")))
+
+    def test_assunto_editado_reprova(self):
+        m = self.juntar(mensagem="Merge branch 'melhoria/item' into melhoria/x, resolvido")
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/item")))
+
+    def test_merge_em_outra_branch_reprova(self):
+        m = self.juntar()
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/item"), branch="melhoria/y"))
+
+    def test_item_que_traz_parecer_reprova(self):
+        m = self.juntar({"bin/app": "y\n", "docs/reviews/x.md": "parecer: aprovado\n"})
+        self.assertIn(self.nao_conferido(m), self.recusas(self.selar("melhoria/item")))
+
+    def test_sem_o_pedido_reprova_como_antes(self):
+        m = self.juntar()
+        texto = PEDIDO + f"- 2026-01-01 10:00: parecer conferido {self.base}\n" + self.selar("melhoria/item")
+        head, base_ref = self.git("rev-parse", "HEAD"), self.git("rev-parse", "origin/develop")
+        self.assertIn(self.nao_conferido(m), fc.merges_nao_conferidos(self.proj, texto, self.base, head, base_ref)[0])
+
+
+FORA_DO_878 ='escopo: fora do declarado no brief "docs/indice.md"'
 
 
 class CicloDo878(Conferencia):

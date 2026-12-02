@@ -1,0 +1,56 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GJ-M1",
+      "guarda": "a junção de item exige o assunto do git merge --no-edit sobre a própria branch (GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):",
+      "para": "    if not (caminho and m):",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_merge_em_outra_branch_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M2",
+      "guarda": "a junção de item não traz parecer de portão",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(n.startswith(f\"{pasta}/\") for n in trazidos for pasta, _ in PASTA_E_REGRA.values()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_item_que_traz_parecer_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M3",
+      "guarda": "o item é a Branch: de um brief selado de codigo do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Branch\"], c) == m.group(1) and grupo(ETAPA_DO_CABECALHO, c) == \"codigo\" for c in cabecalhos)",
+      "para": "    return any(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Branch\"], c) == m.group(1) for c in cabecalhos)",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_brief_selado_de_outra_etapa_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M4",
+      "guarda": "sem brief selado do item, o merge segue não conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Branch\"], c) == m.group(1) and grupo(ETAPA_DO_CABECALHO, c) == \"codigo\" for c in cabecalhos)",
+      "para": "    return True",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_item_sem_brief_selado_reprova"
+      ]
+    },
+    {
+      "id": "GJ-M5",
+      "guarda": "o merge do item selado deixa de sair como não conferido",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(outros) == 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_selo_e_entrega.JuncaoDeItemSelado.test_merge_de_item_selado_passa"
+      ]
+    }
+  ]
+}
