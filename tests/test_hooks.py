@@ -2965,7 +2965,7 @@ class Hooks(unittest.TestCase):
 
     # E14.1371: a variável que a linha atribui antes (`nome=valor` no mesmo shell, `for nome in`), o `cd` literal e o
     # cache do gh no temporário entram na leitura provada; cada forma de escrita com variável segue recusada.
-    FONTES_DA_LINHA = ("f=a.md; {}", "f=a.md && {}", "for f in a.md b/c.md; do {}; done", "cd /r/wt && f=a.md; {}",
+    FONTES_DA_LINHA = ("f=a.md; {}", "f=a.md && {}", "for f in a.md b/c.md; do {}; done", "cd /r/wt; f=a.md; {}",
                        "export XDG_CACHE_HOME=$TMPDIR; f=a.md; {}")
     LEITURAS_DA_LINHA = ("grep -n 'git push' $f", "cat \"$f\" | head -3", "git show HEAD:$f", "sed -n 1,5p ${f}",
                          "echo \"== $f\"", "gh pr view $f --json state", "git log -1 -- $f 2>/dev/null; echo rc=$?",
@@ -3013,29 +3013,38 @@ class Hooks(unittest.TestCase):
             "cache antes de outro programa": "XDG_CACHE_HOME=$TMPDIR cat x",
             "opção fora da lista do git": "git merge-base --exec=sh HEAD $TMPDIR/x", "do sem for": "do grep x $TMPDIR",
             "done sem for": "echo x $TMPDIR; done",
+            "&& antes da atribuição": "grep -q z y && f=a; git diff $f", "|| antes": "grep z y || f=a; git diff $f",
+            "https_proxy": "https_proxy=http://x:80; gh pr view 1", "no_proxy": "no_proxy=x && git log -1",
+            "for com proxy": "for https_proxy in http://x:80; do gh pr view 1; done",
         }
         for caso, linha in recusadas.items():
             with self.subTest(caso=caso):
                 self.assertFalse(conformidade.leitura_com_variavel(linha), linha)
 
     def test_leitura_com_variavel_da_linha_nao_grava(self):  # E14.1371: o bash roda só o que a prova libera
-        """Num repositório descartável, cada linha de fonte × escrita roda no bash só se a prova a tomar por leitura;
-        nenhum arquivo do repositório muda nem nasce."""
+        """Num repositório descartável, cada linha de fonte × leitura, fonte × escrita e de abuso roda no bash só se a
+        prova a tomar por leitura, com `f=--output=a.md` herdado do ambiente; nenhum arquivo muda nem nasce, e toda
+        leitura da matriz roda (E14.1389: antes só as escritas iam ao bash, e nenhuma é liberada)."""
         _, conformidade, _ = modulos_dos_hooks()
         bash, git = shutil.which("bash"), shutil.which("git")
         self.assertTrue(bash and git, "bash e git no PATH (a suíte já exige os dois)")
-        with tempfile.TemporaryDirectory() as pasta:
-            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": pasta, "GIT_CONFIG_NOSYSTEM": "1",
-                   "TMPDIR": pasta}
+        with tempfile.TemporaryDirectory() as pasta, tempfile.TemporaryDirectory() as casa:  # o gh grava o estado na casa
+            env = {"PATH": os.path.dirname(git) + ":/usr/bin:/bin", "HOME": casa, "GIT_CONFIG_NOSYSTEM": "1",
+                   "TMPDIR": pasta, "f": "--output=a.md"}
             subprocess.run([git, "init", "-q"], cwd=pasta, env=env, check=True, stdin=subprocess.DEVNULL, timeout=30)
             for nome in ("a.md", "y"):
                 Path(pasta, nome).write_text("conteudo\n", encoding="utf-8")
             antes = sorted((p.name, p.stat().st_size) for p in Path(pasta).iterdir() if p.name != ".git")
-            for fonte, escrita in itertools.product(self.FONTES_DA_LINHA, self.ESCRITAS_DA_LINHA):
-                linha = fonte.format(escrita).replace("/r/wt", pasta)
+            matriz = itertools.product(self.FONTES_DA_LINHA, self.LEITURAS_DA_LINHA + self.ESCRITAS_DA_LINHA)
+            abusos = ["grep -q z y && f=a.md; git diff $f", "grep z y || f=a.md; git diff $f"]
+            rodadas = 0
+            for linha in [fonte.format(comando) for fonte, comando in matriz] + abusos:
+                linha = linha.replace("/r/wt", pasta)
                 if conformidade.leitura_com_variavel(linha):
+                    rodadas += 1
                     subprocess.run([bash, "--noprofile", "--norc", "-c", linha], cwd=pasta, env=env, capture_output=True,
                                    stdin=subprocess.DEVNULL, timeout=30)
+            self.assertEqual(rodadas, len(self.FONTES_DA_LINHA) * len(self.LEITURAS_DA_LINHA), "só as leituras rodam")
             depois = sorted((p.name, p.stat().st_size) for p in Path(pasta).iterdir() if p.name != ".git")
             self.assertEqual(depois, antes)
 

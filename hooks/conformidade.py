@@ -1082,23 +1082,24 @@ GH_PR_SO_LE = {"pr checks", "pr view", "pr diff", "pr list", "run list", "run vi
 # E14.1371: o git que só lê a história, com as opções longas de leitura de cada um (`-q` e nenhuma outra curta).
 GIT_SO_LE = {"merge-base": {"is-ancestor", "fork-point", "all", "octopus"},
              "rev-parse": {"show-toplevel", "git-dir", "git-common-dir", "abbrev-ref", "verify", "short", "quiet"}}
-# E14.1371: o nome minúsculo que a própria linha atribui antes, por `nome=valor` seguido de `;` ou `&&` (no mesmo shell,
-# nunca por `|`, `&` ou subshell) ou por `for nome in valores` (só entre o `do` e o `done`), com valor inerte: sem `$`,
-# aspas, espaço, curinga, chave nem `-`/`+` no início, que viraria opção. Maiúsculo fica de fora (`PATH`, `HOME`, `IFS`,
-# `GIT_*` mudam o programa ou a divisão). `cd` para um caminho literal e o cache do gh no temporário também só leem.
-NOME_DA_LINHA = re.compile(r"[a-z][a-z0-9_]*")
+# E14.1371: o nome minúsculo que a própria linha atribui antes, por `nome=valor` depois do início ou de `;` (E14.1389:
+# nunca de `&&`, que pode pular a atribuição) e seguido de `;` ou `&&` (no mesmo shell, nunca por `|`, `&` ou subshell)
+# ou por `for nome in valores` (só entre o `do` e o `done`), com valor inerte: sem `$`, aspas, espaço, curinga, chave nem
+# `-`/`+` no início, que viraria opção. Maiúsculo fica de fora (`PATH`, `HOME`, `IFS`, `GIT_*` mudam o programa ou a
+# divisão), e `*_proxy` também (E14.1389). `cd` para um caminho literal e o cache do gh no temporário também só leem.
+NOME_DA_LINHA = re.compile(r"(?![a-z0-9_]*_proxy$)[a-z][a-z0-9_]*")  # `https_proxy`, `no_proxy`: o gh e o git os leem
 VALOR_INERTE = re.compile(r"[\w./:@%,=~^][\w./:@%,=~^+-]*")
 REF_DA_LINHA = re.compile(r"\$\{([a-z][a-z0-9_]*)\}|\$([a-z][a-z0-9_]*)\b")
 CACHE_DO_GH = re.compile(r"XDG_CACHE_HOME=(?:\$TMPDIR|\$\{TMPDIR(?::-/tmp)?\}|/tmp)(?:/[\w-][\w.-]*)*/?")
 
 
 def nome_atribuido(palavras, linha):
-    """O nome de `nome=valor` sozinho no segmento, se toda atribuição a ele na linha crua vem sem aspas entre o início,
-    `;` ou `&&` e `;` ou `&&` (no shell da linha: nem `|`, `&`, `(` ou `{` antes, nem texto entre aspas igual); senão None."""
+    """O nome de `nome=valor` sozinho no segmento, se toda atribuição a ele na linha crua vem sem aspas entre o início
+    ou `;` e `;` ou `&&` (no shell da linha: nem `|`, `&`, `(` ou `{` antes, nem texto entre aspas igual); senão None."""
     nome, _, valor = palavras[0].partition("=")
     if palavras[1:] or not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):
         return None
-    certas = re.findall(rf"(?:^|;|&&)\s*{re.escape(f'{nome}={valor}')}\s*(?=;|&&)", linha)
+    certas = re.findall(rf"(?:^|;)\s*{re.escape(f'{nome}={valor}')}\s*(?=;|&&)", linha)
     return nome if certas and len(certas) == len(re.findall(rf"(?<![\w$-]){nome}=", linha)) else None
 
 
