@@ -6,11 +6,10 @@ Uso: forge-vigia [--raiz DIR] [--raiz-pedidos DIR]     (a raiz é a cópia com o
 A única escrita é `gh pr ready <n> --undo` (`desfazer`): PR aberto, que não é rascunho, da base `develop`, da conta dona do
 `origin` e sem fork, com reprovado vigente no head relido (`forge_pareceres.vigentes`: lista fechada de contextos, conta
 dona, registro do `publicar`, só o mais novo na história do head; o arquivo da branch, o rótulo, o título e o corpo do PR não
-entram). A lista de PRs e o parecer de cada candidato são lidos antes da primeira escrita; a releitura de cada candidato (D1) vem logo
-antes da escrita dele, depois da escrita do anterior: erro na releitura = `fim=erro` (rc 2) com as escritas já feitas. Erro na
-lista, lista cheia ou dado fora do contrato = `fim=erro` sem escrita. Toda chamada ao `gh pr` leva `-R <host>/<dono>/<repo>` do
-`origin` (`forge_pareceres.REPO_FIXO`; o processo fixa também `GH_REPO` no mesmo valor): leitura e escrita miram o mesmo repositório. O fork é descartado depois da
-lista, e o teto de leitura (1000, o `gh` pagina de 100 em 100) é folgado para que fork não trave o vigia (C2). O pedido sai do nome da branch, casado com os pedidos que existem. Saída só em forma fechada (número, sha, base, ids
+entram). Lista e pareceres são lidos antes da 1.ª escrita; a releitura de cada candidato (D1) vem antes da escrita dele, depois da
+do anterior (erro nela: `fim=erro` com escritas feitas). Erro na lista, lista cheia ou dado fora do contrato: `fim=erro` sem escrita.
+Todo `gh pr` leva `-R` do `origin` (`forge_pareceres.REPO_FIXO`, e `GH_REPO` igual); o fork sai depois da lista (teto 1000, C2). O pedido sai
+do nome da branch, casado com os pedidos que existem. Saída só em forma fechada (número, sha, base, ids
 dos arquivos do pedido), nunca texto do GitHub: `rascunho pr=<n> head=<sha>`, `falhou pr=<n>`, `head-mudou pr=<n>`, `aviso pr=<n>
 base=<b>`, `sem-agente pedido=<id> etapa=<E> papel=<p> pr=<n>` (etapa de `## Etapas` cuja branch tem PR aberto do time e nenhum
 agente vivo do papel, por `forge-status --agentes`; registro ilegível ou vencido = sem agente) e `fim=ok` (0) ou `fim=erro` (2).

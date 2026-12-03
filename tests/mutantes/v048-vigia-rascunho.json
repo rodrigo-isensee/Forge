@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "B1: a escrita leva a opção de voltar a rascunho fixa, nunca a de marcar pronto",
       "arquivo": "bin/forge-vigia",
-      "de": "str(int(n)), \"--undo\"]",
-      "para": "str(int(n))]",
+      "de": "str(int(n)), \"--undo\", \"-R\"",
+      "para": "str(int(n)), \"-R\"",
       "testes": [
         "tests.test_forge_vigia.Forjar.test_controle_o_caso_legitimo_escreve_uma_vez",
         "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados"
