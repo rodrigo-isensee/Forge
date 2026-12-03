@@ -101,6 +101,26 @@
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_so_leitura_nao_pede_a_vez"
       ]
+    },
+    {
+      "id": "SR-M11",
+      "guarda": "a sessão que lançou a rodada é achada na cadeia de pais",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if atual == pid:\n            return True",
+      "para": "        if atual == pid:\n            return False",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_ancestral_segue_os_pais_do_proc"
+      ]
+    },
+    {
+      "id": "SR-M12",
+      "guarda": "o --rodada não espera a vez que a sessão que o lançou já pegou",
+      "arquivo": "hooks/pesado.py",
+      "de": "if RODADA and isinstance(trava, dict)",
+      "para": "if False and isinstance(trava, dict)",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera"
+      ]
     }
   ],
   "isentas": [

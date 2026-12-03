@@ -160,6 +160,42 @@ class SemaforoDaRodada(unittest.TestCase):
         (Path(self._tmp.name) / "maq-real").write_text("arquivo, não pasta")
         self.assertFalse(self.vez_do_hook_de_verdade(), "no sandbox a pasta da máquina não grava: sem vez e sem erro")
 
+    def test_ancestral_segue_os_pais_do_proc(self):
+        """O pid da sessão (trava do PreToolUse) é ancestral do --rodada: 50 (o hook) < 40 (a ferramenta) < 30 (a sessão)."""
+        sys.path.insert(0, str(RAIZ / "hooks"))
+        self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
+        import pesado
+        pais = {50: 40, 40: 30, 30: 1}
+
+        def ler(caminho, **_):
+            pid = int(caminho.parts[2])
+            return f"{pid} (python) S {pais[pid]} 0 0"
+        with mock.patch.object(pesado.os, "getpid", return_value=50), mock.patch.object(pesado.Path, "read_text", ler):
+            self.assertTrue(pesado.e_ancestral(30))
+            self.assertTrue(pesado.e_ancestral(40))
+            self.assertFalse(pesado.e_ancestral(77), "pid fora da cadeia: outra sessão")
+
+    @unittest.skipUnless(Path("/proc/self/stat").read_text().split(" ", 1)[0] == str(os.getpid()), "/proc de outro namespace (sandbox)")
+    def test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera(self):
+        """A1/S1: o PreToolUse pega a vez com o pid de W; o --rodada, filho de W, não espera por si mesmo."""
+        maq = Path(self._tmp.name) / "maq-s1"
+        (self.repo / ".claude-plugin").mkdir(exist_ok=True)
+        (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
+        env = {**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), "FORGE_PESADO_ESPERA_S": "8"}
+        hook = str(RAIZ / "hooks" / "pesado.py")
+        pre = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "t1", "cwd": str(self.repo),
+                          "tool_input": {"command": "bin/forge-mutante x.json"}})
+        # W: o pai que roda o PreToolUse e depois o --rodada num filho; o pid da trava é o de W (o pai do hook)
+        script = (f"import subprocess, sys, time\n"
+                  f"subprocess.run([sys.executable, '-s', '-E', {hook!r}], input={pre!r}, text=True, cwd={str(self.repo)!r})\n"
+                  f"t = time.monotonic()\n"
+                  f"filho = 'import subprocess, sys; subprocess.run([sys.executable, \"-s\", \"-E\", sys.argv[1], \"--rodada\"], stdin=subprocess.DEVNULL)'\n"
+                  f"subprocess.run([sys.executable, '-c', filho, {hook!r}], cwd={str(self.repo)!r})  # a ferramenta: filha de W, pai do --rodada\n"
+                  f"print(time.monotonic() - t)\n")
+        r = subprocess.run([sys.executable, "-I", "-c", script], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertLess(float(r.stdout.strip().splitlines()[-1]), 5, "esperou a própria vez: " + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
