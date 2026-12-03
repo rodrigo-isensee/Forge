@@ -1,0 +1,37 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VR-M1",
+      "guarda": "o sha que o git não lê segue violação do pr na branch de trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "    if ilegiveis:\n        mais =",
+      "para": "    if False:\n        mais =",
+      "testes": [
+        "tests.test_voltas_revisor_wt_ruido.IlegiveisNumaLinha.test_um_sha_ilegivel_segue_sem_contagem",
+        "tests.test_voltas_revisor_wt_ruido.IlegiveisNumaLinha.test_varios_shas_ilegiveis_dao_uma_linha_com_a_contagem"
+      ]
+    },
+    {
+      "id": "VR-M2",
+      "guarda": "a contagem só aparece com mais de um sha ilegível",
+      "arquivo": "bin/forge-check",
+      "de": "if len(ilegiveis) > 1 else \"\"",
+      "para": "if len(ilegiveis) > 0 else \"\"",
+      "testes": [
+        "tests.test_voltas_revisor_wt_ruido.IlegiveisNumaLinha.test_um_sha_ilegivel_segue_sem_contagem"
+      ]
+    },
+    {
+      "id": "VR-M3",
+      "guarda": "o sha repetido no Histórico conta uma vez",
+      "arquivo": "bin/forge-check",
+      "de": "ilegiveis = list(dict.fromkeys(ilegiveis))",
+      "para": "ilegiveis = list(ilegiveis)",
+      "testes": [
+        "tests.test_voltas_revisor_wt_ruido.IlegiveisNumaLinha.test_varios_shas_ilegiveis_dao_uma_linha_com_a_contagem"
+      ]
+    }
+  ]
+}
