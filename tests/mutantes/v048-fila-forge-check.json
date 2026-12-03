@@ -1,0 +1,93 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GL-M1",
+      "guarda": "o head que não resolve dá o conjunto vazio sem rodar o rev-list",
+      "arquivo": "bin/forge-check",
+      "de": "    if topo is None:\n        return set()",
+      "para": "    if False:\n        return set()",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_head_que_nao_resolve_da_vazio"
+      ]
+    },
+    {
+      "id": "GL-M2",
+      "guarda": "a base que não resolve não entra no --not",
+      "arquivo": "bin/forge-check",
+      "de": "sha_do_commit(raiz, base_ref)) if s]",
+      "para": "sha_do_commit(raiz, base_ref)) if True]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_base_ref_que_nao_resolve_nao_tira_nada"
+      ]
+    },
+    {
+      "id": "GL-M3",
+      "guarda": "o rev-list que falha dá o conjunto vazio (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "return set() if cod else set(saida.split())",
+      "para": "return set() if False else set(saida.split())",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_rev_list_que_falha_da_vazio"
+      ]
+    },
+    {
+      "id": "GL-M4",
+      "guarda": "só a linha do trabalho da branch é candidata a Desde",
+      "arquivo": "bin/forge-check",
+      "de": "if c in da_branch and not (o == \"dono\" and c == head)]",
+      "para": "if c not in da_branch and not (o == \"dono\" and c == head)]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_a_ultima_linha_da_branch_vale_e_a_da_base_nao"
+      ]
+    },
+    {
+      "id": "GL-M5",
+      "guarda": "sem linha no Histórico, o desde_valido não pergunta ao git",
+      "arquivo": "bin/forge-check",
+      "de": "da_branch = trabalho_da_branch(raiz, head, base_sha, base_ref) if bases else set()",
+      "para": "da_branch = trabalho_da_branch(raiz, head, base_sha, base_ref) if True else set()",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_sem_linha_nao_roda_o_git_no_desde_valido"
+      ]
+    },
+    {
+      "id": "GL-M6",
+      "guarda": "só a conferida do trabalho da branch impede o Base-sha como Desde",
+      "arquivo": "bin/forge-check",
+      "de": "da_branch = [c for c in conferidas if c in trabalho]",
+      "para": "da_branch = [c for c in conferidas if c not in trabalho]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_conferida_da_branch_impede_o_base_sha_como_desde"
+      ]
+    },
+    {
+      "id": "GL-M7",
+      "guarda": "só a linha `conferida` entra no impedimento do Base-sha como Desde",
+      "arquivo": "bin/forge-check",
+      "de": "conferidas = [c for c, o in bases_do_pedido(texto) if o == \"conferida\"]",
+      "para": "conferidas = [c for c, o in bases_do_pedido(texto) if o != \"conferida\"]",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_conferida_da_branch_impede_o_base_sha_como_desde"
+      ]
+    },
+    {
+      "id": "GL-M8",
+      "guarda": "sem conferida no Histórico, o base_sha_como_desde não pergunta pelo trabalho da branch",
+      "arquivo": "bin/forge-check",
+      "de": "trabalho = trabalho_da_branch(raiz, head, base_sha, base_ref) if conferidas else set()",
+      "para": "trabalho = trabalho_da_branch(raiz, head, base_sha, base_ref) if False else set()",
+      "testes": [
+        "tests.test_forge_check_git_em_lote.GitEmLote.test_conferida_da_branch_impede_o_base_sha_como_desde"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "sha_do_commit(raiz, c) == c",
+      "motivo": "a condição por linha virou c in da_branch (trabalho_da_branch, um rev-list só), coberta por GL-M4, GL-M1 a GL-M3"
+    }
+  ]
+}

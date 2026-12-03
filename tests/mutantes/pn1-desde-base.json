@@ -38,8 +38,8 @@
       "id": "M6",
       "guarda": "a linha da base fixada pelo dono passa a contar como conferida",
       "arquivo": "bin/forge-check",
-      "de": "if o == \"conferida\" and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]",
-      "para": "if True and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]",
+      "de": "conferidas = [c for c, o in bases_do_pedido(texto) if o == \"conferida\"]",
+      "para": "conferidas = [c for c, o in bases_do_pedido(texto) if True]",
       "testes": ["tests.test_conferencia_base_dono.DesdeNoBaseSha.test_conferida_de_branch_anterior_fora_do_head_aceita_o_base_sha"]
     },
     {
