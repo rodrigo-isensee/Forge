@@ -86,7 +86,7 @@
       "id": "M9",
       "guarda": "medir com /proc simulado pede o cgroup simulado",
       "arquivo": "hooks/agentes.py",
-      "de": "bool(proc != Path(\"/proc\"))",
+      "de": "proc != Path(\"/proc\")",
       "para": "False",
       "testes": [
         "tests.test_piso_cgroup.PisoPeloCgroup.test_medir_com_proc_simulado_pede_cgroup_simulado"
