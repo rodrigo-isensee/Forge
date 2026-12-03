@@ -5192,6 +5192,22 @@ TRABALHO_EM_DUPLA = "o tech-lead e o revisor que reprovou trabalham juntos no it
 TIPOS_DE_PORTAO = ("review", "qa", "merge", "ato-github")  # R-QA: brief de outro tipo numa branch reprovada é volta
 
 
+def reprovado_conferido_no_head(raiz, pedido_txt, ref, branch, pareceres):
+    """E1.34 (VOLTA-ENTREGA-CIRCULAR): um dos `pareceres` lidos é `reprovado`, da `branch`, e é o do último `parecer conferido` do
+    `## Histórico` que o altera: lido do P fora da ref (`conferidos_fora_da_ref`) ou com o blob do P na ref (`parecer_trazido`). O
+    parecer escrito ou editado na branch sem a conferência do Jarvis não abre a volta sem entrega conferida."""
+    ultimos = ultimos_do_historico(raiz, pedido_txt, branch, ref)[0]
+    return any(p["campos"].get("parecer") == "reprovado" and p["campos"].get("branch") == branch
+               and (ultimos.get(p["rel"]) == p["commit"] or parecer_trazido(raiz, ultimos, ref, p["rel"])) for p in pareceres)
+
+
+def fora_do_brief(raiz, brief, branch, base_sha, ref, base):
+    """E1.34: os arquivos de `base_sha..ref` fora do escopo declarado no `brief` (`escopo_declarado`), sem os pareceres dos portões,
+    para o Jarvis decidir na volta o que entra em `- arquivos:` e o que sai do diff."""
+    declarado = escopo_declarado(brief, branch, raiz, ref, base)
+    return [n for n in nomes_do_intervalo(raiz, base_sha, ref) if n.rpartition("/")[0] not in PASTAS_DE_PARECER and not declarado(n)]
+
+
 def reprovados_da_branch(raiz, branch, ref=None):
     """R-QA (contagem das voltas): os pareceres `reprovado` com `branch: <branch>` na ponta dela (a `ref` ou `origin/<branch>`);
     brief que não é de portão numa branch assim é volta e sai por `brief gerar --volta`, para contar as voltas."""
@@ -5375,10 +5391,12 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         sha_base = sha_anterior  # P5: o Base-sha do brief anterior vale enquanto for ancestral da entrega
     else:
         sha_base = base_sha_real(raiz, a.base, branch) or sha_anterior or PREENCHER
-    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+    conferida = conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base))  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+    if not conferida and not reprovado_conferido_no_head(raiz, pedido_txt, ref, branch, pareceres):  # E1.34 (VOLTA-ENTREGA-CIRCULAR)
         return None, 1, [f"brief gerar --volta: recusado: nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch "
-                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha); a volta copia o escopo como já "
-                         "conferido; Corrigir: confira a entrega antes (`forge-check entrega --pedido`) e gere de novo; nada gerado"]
+                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha) nem parecer reprovado da branch com "
+                         "`parecer conferido <sha40>` no head; Corrigir: confira a entrega "
+                         "antes (`forge-check entrega --pedido`) ou o parecer reprovado e gere de novo; nada gerado"]
     if recusa := recusa_do_desde(raiz, pedido_txt, ref, sha_base, a.base):
         return None, 1, [recusa]
     saida.append(f"Branch: {branch}   Base: {a.base}   Base-sha: {sha_base}\n")
@@ -5399,7 +5417,13 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     anteriores = " ".join(blocos.get("Entregar", []))
     entregar = [f"## Entregar (volta {n})\n"]
     cobertos = sorted(ids_em_citacao(anteriores), key=ordem_do_id)
-    if cobertos:
+    if not conferida:  # E1.34: sem entrega conferida, nada é "já conferido"; o fora do brief anterior é decisão do Jarvis, nunca automático
+        entregar.append("- Escopo da entrega original sem entrega conferida da branch (VOLTA-ENTREGA-CIRCULAR): a volta parte do parecer "
+                        f"reprovado conferido e a conferência dela lê o diff inteiro desde o Base-sha ({', '.join(cobertos) or 'sem etapa citada'}).\n")
+        if fora_do_anterior := fora_do_brief(raiz, anterior, branch, sha_base, ref, a.base):
+            entregar.append(f"- {PREENCHER}: fora do brief anterior: {', '.join(map(caminho_impresso, fora_do_anterior))}; cada um entra "
+                            "numa linha `- arquivos:` com o achado que o pede ou sai do diff\n")
+    elif cobertos:
         entregar.append(f"- Escopo da entrega original, já conferido e inalterado; esta volta só corrige os achados abaixo ({', '.join(cobertos)}).\n")
     if n >= VOLTA_SO_DO_APONTADO:  # R-QA: a conferência da entrega recusa teste removido ou enfraquecido no diff da volta
         entregar.append(f"- Restrição da volta {n} (R-QA): {RESTRICAO_DA_VOLTA}; teste removido ou enfraquecido no diff da volta reprova a entrega.\n")
