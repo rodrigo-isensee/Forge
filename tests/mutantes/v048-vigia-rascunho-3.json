@@ -24,31 +24,21 @@
       ]
     },
     {
-      "id": "M32",
-      "guarda": "A2: a lista de PRs mira o repositório do origin",
-      "arquivo": "bin/forge-vigia",
-      "de": "\"--json\", CAMPOS, \"-R\", alvo(raiz)])\n    if not isinstance(prs, list)",
-      "para": "\"--json\", CAMPOS])\n    if not isinstance(prs, list)",
-      "testes": [
-        "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
-      ]
-    },
-    {
-      "id": "M33",
-      "guarda": "A2: a releitura mira o repositório do origin",
-      "arquivo": "bin/forge-vigia",
-      "de": "\"--json\", CAMPOS, \"-R\", alvo(raiz)])\n    return isinstance(pr, dict)",
-      "para": "\"--json\", CAMPOS])\n    return isinstance(pr, dict)",
-      "testes": [
-        "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
-      ]
-    },
-    {
       "id": "M34",
       "guarda": "A2: as leituras do forge_pareceres seguem o origin",
       "arquivo": "bin/forge-vigia",
       "de": "os.environ[\"GH_REPO\"] = fp.REPO_FIXO = alvo(raiz)",
       "para": "os.environ[\"GH_REPO\"] = alvo(raiz)",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "A2: toda chamada gh pr de leitura mira o repositório do origin",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if REPO_FIXO and args[0] == \"pr\"",
+      "para": "if False and args[0] == \"pr\"",
       "testes": [
         "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
       ]
