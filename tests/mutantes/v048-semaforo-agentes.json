@@ -106,8 +106,8 @@
       "id": "SR-M11",
       "guarda": "a sessão que lançou a rodada é achada na cadeia de pais",
       "arquivo": "hooks/pesado.py",
-      "de": "        if atual == pid:\n            return True",
-      "para": "        if atual == pid:\n            return False",
+      "de": "        if atual == pid:",
+      "para": "        if atual != pid:",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_ancestral_segue_os_pais_do_proc"
       ]
@@ -120,6 +120,26 @@
       "para": "if False and isinstance(trava, dict)",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera"
+      ]
+    },
+    {
+      "id": "SR-M13",
+      "guarda": "a cadeia de pais acaba no init, sem seguir além",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if atual <= 1:",
+      "para": "        if atual < 1:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_ancestral_segue_os_pais_do_proc"
+      ]
+    },
+    {
+      "id": "SR-M14",
+      "guarda": "o hook só entra no modo rodada com exatamente --rodada",
+      "arquivo": "hooks/pesado.py",
+      "de": "RODADA = sys.argv[1:] == [\"--rodada\"]",
+      "para": "RODADA = sys.argv[1:] != [\"--rodada\"]",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
       ]
     }
   ],

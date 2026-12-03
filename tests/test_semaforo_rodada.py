@@ -165,7 +165,7 @@ class SemaforoDaRodada(unittest.TestCase):
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
         import pesado
-        pais = {50: 40, 40: 30, 30: 1}
+        pais = {50: 40, 40: 30, 30: 1, 1: 0}
 
         def ler(caminho, **_):
             pid = int(caminho.parts[2])
@@ -174,27 +174,32 @@ class SemaforoDaRodada(unittest.TestCase):
             self.assertTrue(pesado.e_ancestral(30))
             self.assertTrue(pesado.e_ancestral(40))
             self.assertFalse(pesado.e_ancestral(77), "pid fora da cadeia: outra sessão")
+            self.assertFalse(pesado.e_ancestral(0), "a cadeia acaba no init (pid 1), sem seguir além")
 
-    @unittest.skipUnless(Path("/proc/self/stat").read_text().split(" ", 1)[0] == str(os.getpid()), "/proc de outro namespace (sandbox)")
     def test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera(self):
-        """A1/S1: o PreToolUse pega a vez com o pid de W; o --rodada, filho de W, não espera por si mesmo."""
+        """A1/S1: o PreToolUse pega a vez com o pid de W; o --rodada, filho de W, não espera por si mesmo. A cadeia de pais e a
+        vida do pid vêm injetadas (o /proc do sandbox é de outro namespace); sem o pai na cadeia, o --rodada espera a vez."""
         maq = Path(self._tmp.name) / "maq-s1"
         (self.repo / ".claude-plugin").mkdir(exist_ok=True)
         (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
-        env = {**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), "FORGE_PESADO_ESPERA_S": "8"}
-        hook = str(RAIZ / "hooks" / "pesado.py")
+        env = {**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), "FORGE_PESADO_ESPERA_S": "4"}
         pre = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "t1", "cwd": str(self.repo),
                           "tool_input": {"command": "bin/forge-mutante x.json"}})
-        # W: o pai que roda o PreToolUse e depois o --rodada num filho; o pid da trava é o de W (o pai do hook)
-        script = (f"import subprocess, sys, time\n"
-                  f"subprocess.run([sys.executable, '-s', '-E', {hook!r}], input={pre!r}, text=True, cwd={str(self.repo)!r})\n"
-                  f"t = time.monotonic()\n"
-                  f"filho = 'import subprocess, sys; subprocess.run([sys.executable, \"-s\", \"-E\", sys.argv[1], \"--rodada\"], stdin=subprocess.DEVNULL)'\n"
-                  f"subprocess.run([sys.executable, '-c', filho, {hook!r}], cwd={str(self.repo)!r})  # a ferramenta: filha de W, pai do --rodada\n"
-                  f"print(time.monotonic() - t)\n")
-        r = subprocess.run([sys.executable, "-I", "-c", script], env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertLess(float(r.stdout.strip().splitlines()[-1]), 5, "esperou a própria vez: " + r.stderr)
+        script = ("import io, sys, time\nsys.path.insert(0, %r)\nimport pesado\n"
+                  "pesado.pid_da_sessao = lambda: 4242 if sys.argv[2] == 'filho' else 5151\npesado.pid_vivo = lambda *a: True\n"
+                  "pesado.RODADA = sys.argv[1] == 'rodada'\npesado.e_ancestral = lambda pid: pid == 4242 and sys.argv[2] == 'filho'\n"
+                  "sys.stdin = io.StringIO(%r.replace('t1', 't1' if sys.argv[1] == 'pre' else 'rodada-1'))\nt = time.monotonic()\n"
+                  "try:\n    pesado.executar('pesado', pesado.principal, clone_do_forge=True)\nexcept SystemExit:\n    pass\n"
+                  "print(time.monotonic() - t)\n") % (str(RAIZ / "hooks"), pre)
+
+        def passo(modo, quem):
+            r = subprocess.run([sys.executable, "-I", "-c", script, modo, quem], env=env, cwd=self.repo, capture_output=True,
+                               text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return float(r.stdout.strip().splitlines()[-1])
+        passo("pre", "filho")  # W pega a vez com o pid 4242
+        self.assertLess(passo("rodada", "filho"), 3, "esperou a própria vez")
+        self.assertGreaterEqual(passo("rodada", "outro"), 3, "o controle: de outra sessão, a vez se espera")
 
 
 if __name__ == "__main__":
