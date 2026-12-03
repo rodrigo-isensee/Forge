@@ -34,6 +34,7 @@ class MedirMaquina(unittest.TestCase):
         return r
 
     def linhas(self):
+        self.assertTrue(self.arquivo.exists(), "o hook não anotou no arquivo das medidas")
         return self.arquivo.read_text(encoding="utf-8").splitlines()
 
     def escrever(self, *amostras):
