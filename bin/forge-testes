@@ -337,7 +337,7 @@ MODULO_DO_BIN = re.compile(r"bin/(forge_[a-z][a-z0-9_]*)\.py")  # bin/forge_x.py
 SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -> o campo `testes` e test_forge_mutante
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
-HOOK = re.compile(r"hooks/([a-z_][a-z0-9_]*)\.py")
+HOOK = re.compile(r"hooks/([a-z_][a-z0-9_-]*)\.py")
 # o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
 SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
