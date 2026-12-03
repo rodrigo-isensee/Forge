@@ -10,6 +10,31 @@ from pathlib import Path
 ENTRADA, PESADA = re.compile(r"[a-z-]{1,20}"), re.compile(r"suite-paralela\.py|unittest discover|forge-testes|forge-mutante")
 
 
+def limites_do_cgroup(raiz=None):
+    """E14.1478: o limite do container (cgroup v2; FORGE_CGROUP aponta outra raiz nos testes): (GB de memória livre dentro do
+    limite, GB do limite, CPUs de cpu.max). Cada campo é None sem limite ("max") ou sem arquivo; o chamador cai no nó."""
+    raiz = Path(raiz or os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup")
+
+    def ler(nome):
+        try:
+            return (raiz / nome).read_text(encoding="utf-8")
+        except OSError:
+            return ""
+    livre = teto = cpus = None
+    try:
+        teto = int(ler("memory.max").split()[0]) / 1024 ** 3
+        cache = dict(l.split() for l in ler("memory.stat").splitlines() if len(l.split()) == 2).get("inactive_file", "0")
+        livre = max(0.0, teto - (int(ler("memory.current").split()[0]) - int(cache)) / 1024 ** 3)
+    except (ValueError, IndexError):
+        livre = teto = None
+    try:
+        cota, periodo = ler("cpu.max").split()[:2]
+        cpus = max(1, round(int(cota) / int(periodo)))
+    except (ValueError, IndexError):
+        pass
+    return livre, teto, cpus
+
+
 def outras(proc=Path("/proc"), eu=None):
     """Pesadas vivas fora desta e dos ancestrais dela; erro de leitura do /proc dá "?"; a linha lida nunca se guarda."""
     try:
