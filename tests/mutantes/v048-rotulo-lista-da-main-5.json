@@ -1,0 +1,27 @@
+{
+  "pedido": "v048-rotulo-lista-da-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M28", "guarda": "o #n que é issue sai com mensagem, sem travar a lista (A1 do review)", "arquivo": "tests/catraca.py",
+     "de": "        if not isinstance(do_pr, dict) and fonte.eh_issue(n) is True:", "para": "        if False:",
+     "testes": ["tests.test_catraca.ListaDaMain.test_numero_de_issue_sai_com_mensagem"]},
+    {"id": "M29", "guarda": "sem os eventos do PR da versão fora da lista: incompleta com o número", "arquivo": "tests/catraca.py",
+     "de": "            if no_merge is None:", "para": "            if False:",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M30", "guarda": "só o PR rotulado no merge (ou agora) é falta", "arquivo": "tests/catraca.py",
+     "de": "            elif no_merge:", "para": "            elif True:",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M31", "guarda": "a busca dos rotulados devolve só PRs, não issues", "arquivo": "tests/catraca.py",
+     "de": "for i in api_com_teto(caminho, self.token) if \"pull_request\" in i])", "para": "for i in api_com_teto(caminho, self.token) if \"pull_request\" not in i])",
+     "testes": ["tests.test_catraca.ListaDaMain.test_fonte_github_rotulados_e_issue"]},
+    {"id": "M32", "guarda": "issue é a resposta sem `pull_request`", "arquivo": "tests/catraca.py",
+     "de": "\"pull_request\" not in api_objeto(", "para": "\"pull_request\" in api_objeto(",
+     "testes": ["tests.test_catraca.ListaDaMain.test_fonte_github_rotulados_e_issue"]},
+    {"id": "M33", "guarda": "a lista `rotulados` do JSON vale, também nula (falha fechada nos testes)", "arquivo": "tests/catraca.py",
+     "de": "        if \"rotulados\" in self.dados:", "para": "        if False:",
+     "testes": ["tests.test_catraca.ListaDaMain.test_rotulado_sem_numero_no_assunto_entra_pela_api"]},
+    {"id": "M34", "guarda": "motivo com <, > ou crase cai no preenchimento à mão (A4 da segurança, S3)", "arquivo": "bin/forge-fechar",
+     "de": "  case $motivo in *[\\<\\>\\`]*) motivo=\"\" ;; esac", "para": "  case $motivo in *[\\<\\>\\`]*) ;; esac",
+     "testes": ["tests.test_fechar_corte.Corte.test_lista_da_main_traz_motivo_e_pedido_de_cada_item"]}
+  ]
+}

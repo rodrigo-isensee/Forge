@@ -928,8 +928,8 @@ class PqDoExecutor(eb.Repo):
         self.base = eb.git("merge-base", "origin/develop", "melhoria/x", cwd=self.repo)
 
     def entrega_do(self, base, pedido="exemplo", fora=""):
-        return (f"- PQ-N (cmd, do autor): `forge-check entrega {pedido}{fora} --branch melhoria/x --base develop --base-sha {base} "
-                "--mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log --etapa codigo` · espera: rc=0\n")
+        return (f"- PQ-N (cmd, do autor): `forge-check entrega {pedido}{fora} --branch melhoria/x --base develop --base-sha {base}"
+                f"{fc.provas_do_pq(pedido, 'melhoria/x', 'dev-exemplo')} --etapa codigo` · espera: rc=0\n")  # RASCUNHO-POR-AGENTE
 
     def test_codigo_traz_o_pq_com_o_sha40_da_base(self):
         rc, saida, erro = self.gerar("--etapa", "codigo")

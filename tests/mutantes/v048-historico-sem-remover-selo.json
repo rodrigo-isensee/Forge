@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HS-M1",
+      "guarda": "só o arquivo de docs/pedidos/ é lido como pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not re.search(r\"(?:^|/)docs/pedidos/[^/]+\\.md$\", str(alvo)):\n        return \"\"",
+      "para": "    if False:\n        return \"\"",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "HS-M2",
+      "guarda": "o alvo que não é pasta é o próprio arquivo",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not os.path.isdir(alvo):\n        return [alvo]",
+      "para": "    if False:\n        return [alvo]",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M3",
+      "guarda": "a escrita na pasta docs/pedidos alcança os pedidos dela",
+      "arquivo": "hooks/conformidade.py",
+      "de": "pastas = [alvo] if (alvo.name, alvo.parent.name) == (\"pedidos\", \"docs\") else []",
+      "para": "pastas = [alvo] if (alvo.name, alvo.parent.name) != (\"pedidos\", \"docs\") else []",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M4",
+      "guarda": "apagar a pasta docs alcança os pedidos dela",
+      "arquivo": "hooks/conformidade.py",
+      "de": "pastas += [alvo / \"pedidos\"] if remocao and alvo.name == \"docs\" else []",
+      "para": "pastas += [alvo / \"pedidos\"] if remocao and alvo.name == \"docsx\" else []",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_na_sessao_do_forge_vale_como_trava"
+      ]
+    },
+    {
+      "id": "HS-M5",
+      "guarda": "pedido sem linha protegida segue livre, também na edição que o hook não lê",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if not protegidas:\n        return False",
+      "para": "    if False:\n        return False",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "HS-M6",
+      "guarda": "o Write confere o content inteiro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if \"content\" not in entrada:  # Edit e MultiEdit",
+      "para": "    if \"contentx\" not in entrada:  # Edit e MultiEdit",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_acrescentar_ler_e_gravar_fora_seguem_livres"
+      ]
+    },
+    {
+      "id": "HS-M7",
+      "guarda": "a edição que o hook não lê recusa (falha fechada)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not (isinstance(velho, str) and isinstance(novo, str)):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    },
+    {
+      "id": "HS-M8",
+      "guarda": "o replace_all troca todas as ocorrências, como o Edit",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if edicao.get(\"replace_all\") is True else",
+      "para": "if edicao.get(\"replace_all\") is False else",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
+      ]
+    }
+  ]
+}

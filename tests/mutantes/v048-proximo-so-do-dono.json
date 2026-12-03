@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "O4-M1",
+      "guarda": "a classe repetida só vai ao dono se a ação fixa dela é do dono",
+      "arquivo": "bin/forge-check",
+      "de": "if n >= LIMIAR_AO_DONO and ACAO_DA_CLASSE[classe][0] == \"dono\":",
+      "para": "if n >= LIMIAR_AO_DONO:",
+      "testes": [
+        "tests.test_acao_da_reprovacao.Registrar.test_a_mesma_classe_reprovada_n_vezes_no_brief_vai_ao_jarvis_pela_recomendacao"
+      ]
+    },
+    {
+      "id": "O4-M2",
+      "guarda": "a classe que não é do dono, repetida, vira decisão do Jarvis pela recomendação",
+      "arquivo": "bin/forge-check",
+      "de": "    if n >= LIMIAR_AO_DONO:  # O4-PROXIMO-SO-DO-DONO",
+      "para": "    if False:  # O4-PROXIMO-SO-DO-DONO",
+      "testes": [
+        "tests.test_acao_da_reprovacao.Registrar.test_a_mesma_classe_reprovada_n_vezes_no_brief_vai_ao_jarvis_pela_recomendacao"
+      ]
+    },
+    {
+      "id": "O4-M3",
+      "guarda": "só o painel Aguardando o dono entra na separação dono x Jarvis",
+      "arquivo": "bin/forge-check",
+      "de": "for coluna, cartoes in quadro.items() if _sem_acento(coluna) == PAINEL_DO_DONO",
+      "para": "for coluna, cartoes in quadro.items() if True",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_bloqueado_e_sem_credencial_seguem_como_hoje"
+      ]
+    },
+    {
+      "id": "O4-M4",
+      "guarda": "só os cartões do próprio pedido contam",
+      "arquivo": "bin/forge-check",
+      "de": "for cartao in cartoes if any(id_do_pedido(c) in ids for c in cartao)]",
+      "para": "for cartao in cartoes if True]",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_classe_de_outro_pedido_nao_conta"
+      ]
+    },
+    {
+      "id": "O4-M5",
+      "guarda": "o bloqueio genérico de coluna deixa de fora o painel do dono",
+      "arquivo": "bin/forge-check",
+      "de": "if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]",
+      "para": "if _sem_acento(coluna) in ESPERAS_DO_PROXIMO]",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_cartao_sem_classe_vira_passo_do_jarvis"
+      ]
+    },
+    {
+      "id": "O4-M6",
+      "guarda": "o painel só bloqueia com a classe do dono",
+      "arquivo": "bin/forge-check",
+      "de": "for coluna, _, classe in painel if classe)",
+      "para": "for coluna, _, classe in painel if True)",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_classe_fora_do_vocabulario_nao_vai_ao_dono"
+      ]
+    },
+    {
+      "id": "O4-M7",
+      "guarda": "a linha ao dono só sai com a classe do dono",
+      "arquivo": "bin/forge-check",
+      "de": "bloqueios += [f\"proximo: ao dono: {classe} · {i}\" for _, i, classe in painel if classe]",
+      "para": "bloqueios += [f\"proximo: ao dono: {classe} · {i}\" for _, i, classe in painel if True]",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_cartao_sem_classe_vira_passo_do_jarvis"
+      ]
+    },
+    {
+      "id": "O4-M8",
+      "guarda": "o passo do Jarvis só sai para o cartão sem a classe do dono",
+      "arquivo": "bin/forge-check",
+      "de": "               for _, i, classe in painel if not classe]",
+      "para": "               for _, i, classe in painel if True]",
+      "testes": [
+        "tests.test_proximo.ProximoSoDoDono.test_cada_classe_do_dono_bloqueia_e_diz_a_classe"
+      ]
+    }
+  ]
+}

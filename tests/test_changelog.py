@@ -973,6 +973,15 @@ class CIUsaOsFragmentos(unittest.TestCase):
             with self.subTest(arquivo=caminho):
                 self.assertIn("changelog.d", (RAIZ / caminho).read_text(encoding="utf-8"))
 
+    def test_regra_de_versao_do_claude_md_diz_o_corte_no_9(self):
+        # CLAUDE-MD-VERSAO-ATE-9 (v048 E14.1316): a regra escrita acompanha o forge-contador (VERSAO-PATCH-ATE-9)
+        texto = (RAIZ / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
+        linha = next(l for l in texto.splitlines() if l.startswith("- **Versão:**"))
+        for trecho in ("correção → patch", "VERSAO-PATCH-ATE-9", "depois de X.Y.9", "X.(Y+1).0",
+                       "melhoria compatível → minor", "quebra para os projetos → major"):
+            with self.subTest(trecho=trecho):
+                self.assertIn(trecho, linha)
+
 
 if __name__ == "__main__":
     unittest.main()

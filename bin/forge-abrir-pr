@@ -10,14 +10,18 @@ os arquivos do diff; `Sem teste` só entra se dada. Faltando o texto de `Projeto
 Ordem fixa: (1) `forge-mutante --conferir --base <merge-base>` nas specs da branch; (2) a catraca no computador, modo
 `regras` e modo `pr-texto` sobre o corpo dado; (3) só com tudo verde, `gh pr create --draft`: sempre rascunho, nunca
 pronto. Se faltar algo, sai com 1 e uma linha por falta (`mutante: ...`, `catraca regras: ...`, `catraca pr-texto: ...`),
-sem chamar o gh. Erro de uso ou de git: 2. Reusa sem copiar: a catraca (`tests/catraca.py`) e o `bin/forge-check` são
+sem chamar o gh. A catraca cujas violações são todas "mudança em <arquivo protegido>" (`arquivo_da_violacao` da catraca)
+não é falta: o rótulo `afrouxa-regra` do dono só existe com o PR, que abre em rascunho com um aviso, e a catraca do CI segue
+esperando o rótulo antes do merge (ABRIR-PR-ROTULO-ANTES-DO-PR); qualquer outra violação junto segue barrando. Erro de uso ou de git: 2. Reusa sem copiar: a catraca (`tests/catraca.py`) e o `bin/forge-check` são
 carregados do diretório deste arquivo, como o `forge-fechar` faz; o `forge-mutante` roda por subprocesso. A catraca roda
 sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh recebe pelo stdin (`--body-file -`) o texto
 que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
 ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
 do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
-`docs/security` e `docs/devops` nem os derivados de `GERADORES` (`scripts/gerar-derivados.py`). O brief sem selo do pedido
+`docs/security` e `docs/devops`, os derivados de `GERADORES` (`scripts/gerar-derivados.py`) nem o arquivo que o
+`isencao_do_dono` do `forge-check entrega` isenta (`patch do dono aplicado <arquivo> commit <sha40>` no `## Histórico` do
+pedido do brief, citado por `DECISÃO DO DONO`, com o blob igual no head; o git que falha não isenta). O brief sem selo do pedido
 (`selo_do_brief` do `forge-check`: fora de `docs/briefs/` ou mudado depois do selo) é falta. O diff sai com `--no-renames`
 (a renomeação lista a origem e o destino). Cada --cartao (QUADRO-ATUALIZADO-PELO-MERGE) vira uma linha `Cartão: <ID>` no corpo,
 a forma que o `forge-fechar` lê para mover o cartão depois do merge: pelo modelo, em `O que muda`, depois do pedido; com --corpo,
@@ -58,12 +62,22 @@ def conferir_mutantes(raiz, mb):
     return [f"mutante: forge-mutante --conferir saiu com {r.returncode}"] + [f"mutante: {x}" for x in (r.stdout + r.stderr).splitlines()]
 
 
+def so_falta_o_rotulo(catraca, linhas):
+    """Os arquivos protegidos se toda violação (linha fora do prefixo `catraca:`) é "mudança em <arquivo>"; senão []."""
+    arquivos = [catraca.arquivo_da_violacao(x) for x in linhas if not x.startswith("catraca:")]
+    return arquivos if all(arquivos) else []
+
+
 def rodar_catraca(catraca, modo, raiz, mb, corpo):
     os.environ["PR_BODY"] = corpo
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):  # a catraca que quebra sobe a exceção: sai com 1, sem chegar ao gh
         rc = catraca.main(["--modo", modo, "--base", mb, "--head", "HEAD", "--raiz", str(raiz)])
     if rc == 0:
+        return []
+    if arquivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):
+        print(f"forge-abrir-pr: aviso: só falta o rótulo `{catraca.ROTULO}` do dono ({', '.join(arquivos)}), que só existe com o PR; "
+              "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
         return []
     return [f"catraca {modo}: saiu com {rc}"] + [f"catraca {modo}: {x}" for x in saida.getvalue().splitlines()]
 
@@ -78,14 +92,21 @@ def conferir_remoto(fc, raiz, ramo):
     return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
 
 
-def fora_do_brief(fc, texto, ramo, pedido, nomes):
-    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief nem a lista dos sempre aceitos cobrem."""
+def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
+    """Os arquivos do diff que o `isencao_do_dono` do `forge-check entrega` isenta como patch do dono; o git que falha não isenta."""
+    patches, head = fc.patches_do_dono(pedido)[0], fc.git(raiz, "rev-parse", "HEAD")[1]
+    return {n for n in nomes.splitlines()
+            if (linha := fc.isencao_do_dono(raiz, pid, pedido, patches.get(n), n, mb, head, base)[0]) and not linha[1]}
+
+
+def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset()):
+    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief, nem os sempre aceitos, nem o patch do dono cobrem."""
     declarado = fc.escopo_declarado(texto, ramo)
     derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
     aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
                         r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
     return [f"brief: {n} fora da linha arquivos: do brief" for n in nomes.splitlines()
-            if not (declarado(n) or aceito.fullmatch(n) or n in derivados)]
+            if not (declarado(n) or aceito.fullmatch(n) or n in derivados or n in do_dono)]
 
 
 def partes(texto):
@@ -177,10 +198,11 @@ def main(argv=None):
         return 2
     nomes = fc.git(raiz, "diff", "--name-only", "--no-renames", f"{mb}..HEAD")[1]
     sem_selo = fc.selo_do_brief(a.brief, brief) if brief is not None else None
-    if sem_selo:
-        faltas = [f"brief: {sem_selo}"]
-    else:
-        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes) if brief is not None else []
+    faltas = [f"brief: {sem_selo}"] if sem_selo else []
+    if brief is not None and not sem_selo:
+        caminho, pid, _ = fc.pedido_do_brief(Path(os.path.realpath(a.brief)), texto_do_brief)  # o selo já achou e leu o pedido
+        pedido = fc.ler_pedido_do_selo(caminho)
+        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes, aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base))
     if corpo is None:
         try:
             modelo = (raiz / MODELO).read_text(encoding="utf-8")

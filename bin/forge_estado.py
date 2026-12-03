@@ -117,10 +117,17 @@ def gravar_prs_abertos(caminho, prs, agora_s):
     if caminho is None or not caminho.parent.is_dir():
         return
     itens = [{"number": p["number"], "head": p.get("headRefName"), "papel": papel} for p in prs if (papel := papel_do_pr(p))]
+    gravar_privado(caminho, {"versao": 1, "gravado_em": int(agora_s), "prs": itens[:100]})
+
+
+def gravar_privado(caminho, dados):
+    """Grava o estado sem rede que o hook `vigia` lê (a lista de PRs, o batimento do `forge-vigiar-ci`): atômico pelo
+    `gravar_json` do hook e em modo 0600. Erro de escrita (pasta sem escrita, disco cheio, diretório no caminho, arquivo
+    no lugar da pasta) não sobe nem deixa o temporário: quem grava segue com a saída que teria."""
     try:
-        vigia().gravar_json(caminho, {"versao": 1, "gravado_em": int(agora_s), "prs": itens[:100]})
+        vigia().gravar_json(caminho, dados)
         os.chmod(caminho, 0o600)
-    except OSError:  # a lista é só apoio do aviso: a gravação falha calada, sem deixar o temporário do gravar_json
+    except OSError:  # a lista é só apoio do aviso, e o batimento também: a gravação falha calada
         try:
             caminho.with_name(f"{caminho.name}.{os.getpid()}.tmp").unlink(missing_ok=True)
         except OSError:

@@ -26,8 +26,8 @@
       "id": "N3",
       "guarda": "o brief sem selo é falta, sem conferir o diff contra ele",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "    if sem_selo:",
-      "para": "    if False:",
+      "de": "if sem_selo else []",
+      "para": "if False else []",
       "testes": [
         "tests.test_forge_abrir_pr.ArquivosDoBrief.test_brief_mudado_depois_do_selo_sai_1_sem_gh"
       ]

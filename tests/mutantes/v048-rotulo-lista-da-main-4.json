@@ -1,0 +1,30 @@
+{
+  "pedido": "v048-rotulo-lista-da-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M20", "guarda": "o `<!--` sem fecho esconde o resto do corpo (A1 da segurança, S1)", "arquivo": "tests/catraca.py",
+     "de": "re.compile(r\"<!--.*?(?:-->|\\Z)\", re.S)", "para": "re.compile(r\"<!--.*?-->\", re.S)",
+     "testes": ["tests.test_catraca.ListaDaMain.test_linha_dentro_de_comentario_nao_conta"]},
+    {"id": "M21", "guarda": "a lista lê o corpo sem os comentários HTML (A1 da segurança, S1)", "arquivo": "tests/catraca.py",
+     "de": "ITEM_DA_LISTA.findall(COMENTARIO_DO_CORPO.sub(\"\", pr.get(\"body\") or \"\"))", "para": "ITEM_DA_LISTA.findall(pr.get(\"body\") or \"\")",
+     "testes": ["tests.test_catraca.ListaDaMain.test_linha_dentro_de_comentario_nao_conta"]},
+    {"id": "M22", "guarda": "sem os eventos do PR, o rótulo no merge não se decide (falha fechada)", "arquivo": "tests/catraca.py",
+     "de": "    if not isinstance(eventos, list):\n        return None", "para": "    if False:\n        return None",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M23", "guarda": "só os eventos até o merge decidem o rótulo no merge (A3 da segurança)", "arquivo": "tests/catraca.py",
+     "de": "\n                          and instante(e[\"created_at\"]) <= instante(pull[\"merged_at\"])),", "para": "),",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M24", "guarda": "vale o último evento até o merge, não o primeiro", "arquivo": "tests/catraca.py",
+     "de": "ate_o_merge[-1][\"event\"] == \"labeled\"", "para": "ate_o_merge[0][\"event\"] == \"labeled\"",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M25", "guarda": "o rótulo posto depois do merge e presente também exige a linha", "arquivo": "tests/catraca.py",
+     "de": "            or any((r or {}).get(\"name\") == ROTULO for r in pull.get(\"labels\") or []))", "para": "            or False)",
+     "testes": ["tests.test_catraca.ListaDaMain.test_vale_o_rotulo_presente_no_merge"]},
+    {"id": "M26", "guarda": "sem commit na versão, nada a conferir (sem data para a busca)", "arquivo": "tests/catraca.py",
+     "de": "    if not commits:\n        return []", "para": "    if False:\n        return []",
+     "testes": ["tests.test_catraca.ListaDaMain.test_sem_commit_na_versao_nada_falta"]},
+    {"id": "M27", "guarda": "a busca dos PRs com o rótulo que falha é incompleta (A2 da segurança, falha fechada)", "arquivo": "tests/catraca.py",
+     "de": "    if not isinstance(rotulados, list):\n        return [falta_na_lista(", "para": "    if False:\n        return [falta_na_lista(",
+     "testes": ["tests.test_catraca.ListaDaMain.test_rotulado_sem_numero_no_assunto_entra_pela_api"]}
+  ]
+}

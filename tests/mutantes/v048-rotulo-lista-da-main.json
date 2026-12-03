@@ -1,0 +1,14 @@
+{
+  "pedido": "v048-rotulo-lista-da-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "a lista dos rotulados da leva diz incompleta só acima de LIMITE_DA_LEVA", "arquivo": "tests/catraca.py", "de": "if len(numeros) > LIMITE_DA_LEVA:", "para": "if len(numeros) > LIMITE_DA_LEVA + 1:", "testes": ["tests.test_catraca.RotuladosDaLeva.test_limite_de_candidatos_diz_incompleta"]},
+    {"id": "M2", "guarda": "a lista dos rotulados não para em 20 (a 0.48.6 citou 22)", "arquivo": "tests/catraca.py", "de": "for n in numeros[:LIMITE_DA_LEVA]:", "para": "for n in numeros[:LIMITE_CANDIDATOS]:", "testes": ["tests.test_catraca.RotuladosDaLeva.test_leva_com_22_citados_lista_todos"]},
+    {"id": "M3", "guarda": "item da versão: mesclado e com o merge commit em base..head", "arquivo": "tests/catraca.py", "de": "== \"develop\" and pull.get(\"merge_commit_sha\") in intervalo\n", "para": "== \"develop\"\n", "testes": ["tests.test_catraca.ListaDaMain.test_fora_da_versao_ou_da_develop_nao_entra"]},
+    {"id": "M4", "guarda": "item da versão: base no próprio repositório", "arquivo": "tests/catraca.py", "de": "            and repo == _repo_de(pull.get(\"base\")))", "para": "            and True)", "testes": ["tests.test_catraca.ListaDaMain.test_fora_da_versao_ou_da_develop_nao_entra"]},
+    {"id": "M5", "guarda": "git, PR atual ou repositório que falham: lista incompleta (falha fechada)", "arquivo": "tests/catraca.py", "de": "if cod or not isinstance(pr, dict) or not fonte.repo:", "para": "if not isinstance(pr, dict) or not fonte.repo:", "testes": ["tests.test_catraca.ListaDaMain.test_leitura_que_falha_barra"]},
+    {"id": "M6", "guarda": "acima de LIMITE_DA_LEVA citados, a lista da main é incompleta", "arquivo": "tests/catraca.py", "de": "if len(candidatos) > LIMITE_DA_LEVA:", "para": "if len(candidatos) > LIMITE_DA_LEVA + 1:", "testes": ["tests.test_catraca.ListaDaMain.test_leitura_que_falha_barra"]},
+    {"id": "M7", "guarda": "PR citado que a API não devolve: incompleta com o número", "arquivo": "tests/catraca.py", "de": "        elif not isinstance(do_pr, dict):\n            faltas.append(", "para": "        elif False:\n            faltas.append(", "testes": ["tests.test_catraca.ListaDaMain.test_leitura_que_falha_barra"]},
+    {"id": "M8", "guarda": "rotulado fora da lista do corpo é falta", "arquivo": "tests/catraca.py", "de": "elif da_versao(do_pr, intervalo, fonte.repo) and n not in listados:", "para": "elif da_versao(do_pr, intervalo, fonte.repo):", "testes": ["tests.test_catraca.ListaDaMain.test_lista_completa_passa_e_a_incompleta_barra"]}
+  ]
+}

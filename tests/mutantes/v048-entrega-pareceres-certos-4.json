@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M23",
+      "guarda": "volta 2: o git grep que falha conta como reprovado (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod > 1:\n        return True\n    for versao in citam.splitlines():",
+      "para": "    if False:\n        return True\n    for versao in citam.splitlines():",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_git_grep_ou_show_que_falha_conta_como_reprovado"
+      ]
+    },
+    {
+      "id": "EPC-M24",
+      "guarda": "volta 2: o git show que falha conta como reprovado (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "if cod or (fm.get(\"branch\") == branch and fm.get(\"pedido\") in aceitos",
+      "para": "if (fm.get(\"branch\") == branch and fm.get(\"pedido\") in aceitos",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_git_grep_ou_show_que_falha_conta_como_reprovado"
+      ]
+    },
+    {
+      "id": "EPC-M25",
+      "guarda": "volta 2: o reprovado da pasta só conta com branch igual e pedido aceito",
+      "arquivo": "bin/forge-check",
+      "de": "(fm.get(\"branch\") == branch and fm.get(\"pedido\") in aceitos and fm.get(\"parecer\") == \"reprovado\")",
+      "para": "(fm.get(\"parecer\") == \"reprovado\")",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_de_outra_branch_ou_de_outro_pedido_nao_conta"
+      ]
+    },
+    {
+      "id": "EPC-M26",
+      "guarda": "volta 2: a versão da pasta sem frontmatter não é parecer",
+      "arquivo": "bin/forge-check",
+      "de": "        fm = ler_frontmatter(texto)[0] or {}\n        if cod or (fm.get(\"branch\")",
+      "para": "        fm = ler_frontmatter(texto)[0]\n        if cod or (fm.get(\"branch\")",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_texto_sem_frontmatter_que_cita_reprovado_nao_conta"
+      ]
+    }
+  ]
+}

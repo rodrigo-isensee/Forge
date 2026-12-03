@@ -387,6 +387,27 @@ class ArquivosDoBrief(Repo):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("brief:", r.stdout)
 
+    def test_arquivo_aplicado_pelo_dono_nao_acusa_e_mudado_depois_acusa(self):
+        """ABRIR-PR-ROTULO-ANTES-DO-PR (v048 E14.1396): a linha `patch do dono aplicado` do Histórico isenta como no `forge-check entrega`."""
+        self.salvar("if x > 9:")
+        self.commitar(("outro.py",))
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.dir, env=self.env, capture_output=True, text=True,
+                             check=True).stdout.strip()
+        pedido = self.brief.parent.parent / "pedidos" / "x.md"
+        selo = pedido.read_text(encoding="utf-8").split("## Histórico\n")[1]
+        pedido.write_text(f"# Pedido x\n\n## Decisões\n- DECISÃO DO DONO: aplicar outro.py do commit {sha}.\n\n## Histórico\n{selo}"
+                          f"- 2026-12-02 11:35: patch do dono aplicado outro.py commit {sha}\n", encoding="utf-8")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        (self.dir / "outro.py").write_text("y\n", encoding="utf-8")
+        self.git("commit", "-qam", "muda depois do dono")
+        self.git("push", "-q", "origin", "melhoria/x")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("brief: outro.py fora da linha arquivos: do brief", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
     def test_brief_ilegivel_sai_2_sem_gh(self):
         self.salvar("if x > 9:")
         r = self.abrir("--brief", "nada.md")
@@ -403,6 +424,83 @@ class ForaDoBriefDireto(unittest.TestCase):
         faltas = fora_do_brief(fc, "## Entregar\n- x (E1)\n- arquivos: lib.py\n", "melhoria/x", "v048", "docs/devops/run.sh\ndocs/reviews/x.py\ntests/mutantes/v0480-y.json\nbin/z")
         self.assertEqual(faltas, [f"brief: {n} fora da linha arquivos: do brief"
                                   for n in ("docs/devops/run.sh", "docs/reviews/x.py", "tests/mutantes/v0480-y.json", "bin/z")])
+
+    def test_git_que_falha_na_isencao_do_dono_nao_isenta(self):
+        """A isenção que volta com o git falho (`escopo: o git falhou`, bloqueante) não tira o arquivo do brief: falha fechada."""
+        aplicados_pelo_dono = carregar("forge_abrir_pr", FERRAMENTA).aplicados_pelo_dono
+
+        class FcFalso:
+            def __init__(self, isencao):
+                self.isencao = isencao
+
+            def patches_do_dono(self, texto):
+                return {"a.py": ["0" * 40], "b.py": ["1" * 40]}, []
+
+            def git(self, raiz, *args):
+                return 0, "f" * 40
+
+            def isencao_do_dono(self, raiz, pid, texto, shas, nome, base_sha, head, base_ref):
+                return (self.isencao(nome) if shas else None), []
+
+        def ok(nome):
+            return f"escopo: ok (patch do dono) {nome}", False
+
+        def falhou(nome):
+            return f"escopo: o git falhou (patch do dono) {nome}", True
+
+        self.assertEqual(aplicados_pelo_dono(FcFalso(ok), ".", "x", "", "a.py\nb.py\nc.py", "m", "origin/develop"), {"a.py", "b.py"})
+        self.assertEqual(aplicados_pelo_dono(FcFalso(falhou), ".", "x", "", "a.py\nb.py\nc.py", "m", "origin/develop"), set())
+
+
+class RotuloDepoisDoPr(Repo):
+    """ABRIR-PR-ROTULO-ANTES-DO-PR (v048 E14.1396): mudança em arquivo protegido só espera o rótulo do dono, que só existe com o PR:
+    abre em rascunho com aviso; a catraca do CI segue esperando o rótulo. Outra violação junto segue barrando."""
+    def setUp(self):
+        super().setUp()
+        self.git("switch", "-q", "develop")
+        (self.dir / "tests").mkdir()
+        (self.dir / "tests" / "catraca.py").write_text("x = 1\n", encoding="utf-8")  # na base: a regra dos protegidos vale
+        (self.dir / ".githooks").mkdir()
+        (self.dir / ".githooks" / "pre-push").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.git("add", "tests", ".githooks")
+        self.git("commit", "-qm", "catraca na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+        self.salvar("if x > 9:")
+        (self.dir / ".githooks" / "pre-push").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        self.git("commit", "-qam", "protegido")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def test_so_o_rotulo_ausente_abre_em_rascunho_com_aviso(self):
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("só falta o rótulo `afrouxa-regra` do dono (.githooks/pre-push)", r.stdout)
+        self.assertIn("a catraca do CI espera o rótulo antes do merge", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
+                                                 "--body-file -"])
+
+    def test_linha_de_aviso_da_catraca_nao_conta_como_violacao(self):
+        catraca = carregar("catraca", RAIZ / "tests" / "catraca.py")
+        so_falta_o_rotulo = carregar("forge_abrir_pr", FERRAMENTA).so_falta_o_rotulo
+        protegido = catraca.msg_protegido(".githooks/pre-push")
+        self.assertEqual(so_falta_o_rotulo(catraca, ["catraca: confira no parecer (valor esperado trocado)", protegido]),
+                         [".githooks/pre-push"])
+        self.assertEqual(so_falta_o_rotulo(catraca, [protegido, catraca.msg_falha_git("diff")]), [])
+        self.assertEqual(so_falta_o_rotulo(catraca, ["catraca: saiu vermelha sem violação listada"]), [])
+
+    def test_outra_violacao_junto_do_protegido_barra_sem_gh(self):
+        (self.dir / "bin").mkdir()
+        chave = "ANTHROPIC_" + "API_KEY"  # custo em bin/: o rótulo não libera
+        (self.dir / "bin" / "x").write_text(f"#!/bin/sh\necho ${chave}\n", encoding="utf-8")
+        self.git("add", "bin")
+        self.git("commit", "-qm", "custo")
+        self.git("push", "-q", "origin", "melhoria/x")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("catraca regras: R-CONFORMIDADE: mudança em .githooks/pre-push", r.stdout)
+        self.assertIn("catraca regras: R-CUSTO", r.stdout)
+        self.assertNotIn("só falta o rótulo", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
 
 
 if __name__ == "__main__":

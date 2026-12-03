@@ -1,0 +1,77 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M51",
+      "guarda": "pr: o reprovado escondido de todo tipo reprova o pr da branch de trabalho",
+      "arquivo": "bin/forge-check",
+      "de": "registros) if de_trabalho and base else [])",
+      "para": "registros) if False else [])",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c5_s9_reprovado_apagado_sem_mais_nada"
+      ]
+    },
+    {
+      "id": "EPC-M52",
+      "guarda": "escondidos: o documento do head sem frontmatter não derruba a leitura",
+      "arquivo": "bin/forge-check",
+      "de": "                           if (c := validar_documento(rel, texto)[0]) is not None}, []",
+      "para": "                           if True}, []",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_documento_sem_frontmatter_no_head_nao_derruba"
+      ]
+    },
+    {
+      "id": "EPC-M53",
+      "guarda": "escondidos: a versão sem frontmatter não é parecer (nem derruba a leitura)",
+      "arquivo": "bin/forge-check",
+      "de": "        fm = ler_frontmatter(texto)[0] or {}\n        if not cod and (fm.get(\"parecer\") != \"reprovado\"",
+      "para": "        fm = ler_frontmatter(texto)[0]\n        if not cod and (fm.get(\"parecer\") != \"reprovado\"",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_texto_sem_frontmatter_que_cita_reprovado_e_ignorado"
+      ]
+    },
+    {
+      "id": "EPC-M54",
+      "guarda": "pr: sem ref, o reprovado escondido se lê no HEAD",
+      "arquivo": "bin/forge-check",
+      "de": "reprovados_escondidos_do_pr(raiz, pedido, ref or \"HEAD\", base,",
+      "para": "reprovados_escondidos_do_pr(raiz, pedido, ref, base,",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_c5_s9_reprovado_apagado_sem_mais_nada"
+      ]
+    },
+    {
+      "id": "EPC-M55",
+      "guarda": "pr: o merge-base que falha conta como escondido",
+      "arquivo": "bin/forge-check",
+      "de": "            for rel, sha in ([(PASTA_E_REGRA[tipo][0], \"git\")] if cod else",
+      "para": "            for rel, sha in ([(PASTA_E_REGRA[tipo][0], \"git\")] if False else",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_no_merge_base_do_pr_conta_como_escondido"
+      ]
+    },
+    {
+      "id": "EPC-M56",
+      "guarda": "escondidos: à vista é o que o pr lê (validar_documento: sem o contrato 0), D2",
+      "arquivo": "bin/forge-check",
+      "de": "                           if (c := validar_documento(rel, texto)[0]) is not None}, []",
+      "para": "                           if (c := ler_frontmatter(texto)[0] or {}) is not None}, []",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_d2a_reprovado_regravado_com_contrato_zero",
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_d2b_reprovado_apagado_sob_reprovado_com_contrato_zero"
+      ]
+    },
+    {
+      "id": "EPC-M57",
+      "guarda": "supera: com registro, a história também confere o replay (D1: o reprovado sem registro)",
+      "arquivo": "bin/forge-check",
+      "de": "        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):\n            return False",
+      "para": "        return ultimo_registro(registros, texto, papel, nome) > ultimo_registro(registros, texto_r, papel)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_d1_replay_do_aprovado_sobre_reprovado_sem_registro"
+      ]
+    }
+  ]
+}

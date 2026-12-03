@@ -1,0 +1,36 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M58",
+      "guarda": "escondidos: sem versão que cite o veredito e a branch, para no grep (custo, decisão do dono de 01/12)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod_grep == 1:\n        return []  # custo",
+      "para": "    if cod_grep == 99:\n        return []  # custo",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_escondidos_sem_versao_que_cite_para_no_grep"
+      ]
+    },
+    {
+      "id": "EPC-M59",
+      "guarda": "pr: as 4 pastas num grep só; sem versão que cite, para antes dos briefs (custo, decisão do dono de 01/12)",
+      "arquivo": "bin/forge-check",
+      "de": "for t in ORDEM_DOS_PARECERES))[0] == 1:",
+      "para": "for t in ORDEM_DOS_PARECERES))[0] == 99:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_pr_sem_versao_que_cite_le_as_4_pastas_num_grep_so"
+      ]
+    },
+    {
+      "id": "EPC-M60",
+      "guarda": "pr: o merge-base que falha não chega ao grep que pararia cedo (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not cod and versoes_que_citam(raiz, de, ref,",
+      "para": "    if versoes_que_citam(raiz, de, ref,",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_merge_base_que_falha_sem_reprovado_conta_como_escondido"
+      ]
+    }
+  ]
+}

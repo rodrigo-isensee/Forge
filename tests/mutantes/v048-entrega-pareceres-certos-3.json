@@ -1,0 +1,57 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EPC-M17",
+      "guarda": "o reprovado do head sem peso não depende do histórico (só o aprovado o consulta)",
+      "arquivo": "bin/forge-check",
+      "de": "return fm[\"parecer\"] == \"reprovado\" or not reprovado_na_branch(",
+      "para": "return not reprovado_na_branch(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_parecer_de_portao_que_a_classe_nao_exige_nao_e_escopo"
+      ]
+    },
+    {
+      "id": "EPC-M18",
+      "guarda": "volta 1 (segurança A1): o git que falha no histórico do parecer conta como reprovado (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", \"reprovado\"",
+      "para": "    if False:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", \"reprovado\"",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_git_que_falha_conta_como_reprovado"
+      ]
+    },
+    {
+      "id": "EPC-M19",
+      "guarda": "volta 2 (segurança A3): uma versão reprovada de qualquer parecer da pasta na branch é reprovado na branch",
+      "arquivo": "bin/forge-check",
+      "de": "if cod or (fm.get(\"branch\") == branch and fm.get(\"pedido\") in aceitos and fm.get(\"parecer\") == \"reprovado\"):",
+      "para": "if cod:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_apagado_sob_aprovado_de_outro_nome_segue_fora",
+        "tests.test_conferencia_dois_pedidos.ParecerForaDaClasse.test_reprovado_sob_aprovado_de_outro_brief_segue_fora"
+      ]
+    },
+    {
+      "id": "EPC-M20",
+      "guarda": "volta 1 (segurança A2): o parecer ancorado sai do M2 só com o registro de autoria do papel",
+      "arquivo": "bin/forge-check",
+      "de": "isento = (ancorado or sem_peso) and autoria_do_parecer(",
+      "para": "isento = (ancorado or sem_peso) or autoria_do_parecer(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_parecer_ancorado_sem_autoria_do_papel_segue_superado"
+      ]
+    },
+    {
+      "id": "EPC-M21",
+      "guarda": "o parecer isento não é o trazido do M2",
+      "arquivo": "bin/forge-check",
+      "de": "and not isento and (nome not in ultimos",
+      "para": "and (nome not in ultimos",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.VoltaParecerSuperado.test_parecer_ancorado_na_volta_nao_e_superado"
+      ]
+    }
+  ]
+}

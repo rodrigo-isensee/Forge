@@ -16,6 +16,7 @@ from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FORGE_CHECK = str(RAIZ / "bin" / "forge-check")
+BRIEF_LENTO = "## Pronto quando\n- PQ-1 (cmd): `python3 -m unittest tests.test_lento` · espera: rc=0\n"
 
 
 def git(pasta, *args):
@@ -213,6 +214,59 @@ class TmpdirDaProva(unittest.TestCase):
             self.assertIsNone(self.fc.tmpdir_da_prova(wt))
         with self.com_tmpdir(self.fora):
             self.assertEqual(self.fc.tmpdir_da_prova(wt), str(self.fora))
+
+
+
+class PrazoDoPqComCi(unittest.TestCase):
+    """ENTREGA-PRAZO-10-MIN (v048 E14.1232): o PQ `cmd` que passa do prazo (TEMPO_DA_PROVA_S) com o CI do PR verde no head fica
+    pendente com aviso, sem reprovar; sem o CI verde, segue reprovando (falha fechada)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fc = SourceFileLoader("forge_check_prazo_do_pq", FORGE_CHECK).load_module()
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-prazo-pq-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        (self.tmp / "tests").mkdir()
+        (self.tmp / "tests" / "__init__.py").write_text("")
+        (self.tmp / "tests" / "test_lento.py").write_text("import time\nimport unittest\n\n\nclass L(unittest.TestCase):\n"
+                                                          "    def test_lento(self):\n        time.sleep(30)\n")
+        git(self.tmp, "init", "-q")
+        git(self.tmp, "add", "tests")
+        git(self.tmp, "commit", "-q", "-m", "x")
+        self.head = git(self.tmp, "rev-parse", "HEAD")
+
+    def conferir(self, linhas_do_ci):
+        chamadas = []
+
+        def ci_falso(raiz, branch, head):
+            chamadas.append((branch, head))
+            return linhas_do_ci
+
+        with mock.patch.object(self.fc, "TEMPO_DA_PROVA_S", 1), mock.patch.object(self.fc, "prova_do_ci", ci_falso):
+            saida = self.fc.conferir_provas(self.tmp, BRIEF_LENTO, "melhoria/x", self.head, self.tmp)
+        return saida, chamadas
+
+    def test_prazo_estourado_com_ci_verde_fica_pendente_sem_reprovar(self):
+        (linha, reprova), = self.conferir([("prova: CI do PR #1 concluído e verde", False)])[0]
+        self.assertFalse(reprova, linha)
+        self.assertIn("pendente", linha)
+        self.assertIn("ENTREGA-PRAZO-10-MIN", linha)
+
+    def test_prazo_estourado_com_ci_vermelho_ou_pendente_reprova(self):
+        (linha, reprova), = self.conferir([("pendente: CI do PR #1 não concluído e verde: x", True)])[0]
+        self.assertTrue(reprova, linha)
+        self.assertIn("passou de 1 s", linha)
+
+    def test_prazo_estourado_sem_linha_do_ci_reprova(self):
+        (linha, reprova), = self.conferir([])[0]
+        self.assertTrue(reprova, linha)
+
+    def test_ci_lido_na_branch_e_no_head_entregue(self):
+        _, chamadas = self.conferir([("prova: verde", False)])
+        self.assertEqual(chamadas, [("melhoria/x", self.head)])
+
 
 
 if __name__ == "__main__":
