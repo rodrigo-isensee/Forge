@@ -111,8 +111,13 @@ def registrar(pasta, sha, contexto, sha256, comentario):
         raise Recusa(f"registro de publicação não gravado ({type(e).__name__}) (M4.1)") from None
 
 
+REPO_FIXO = None  # "host/dono/repo": quem o define (o `forge-vigia`) faz toda chamada `gh pr` levar `-R` dele, sem depender de `GH_REPO`
+
+
 def gh(raiz, args, corpo=None):
     """O JSON da saída de `gh <args>`, com `corpo` em JSON na entrada (`--input -`); falha, sem `gh` ou ilegível: Recusa."""
+    if REPO_FIXO and args[0] == "pr" and "-R" not in args:
+        args = [*args, "-R", REPO_FIXO]
     try:
         r = subprocess.run(["gh", *args], cwd=raiz, capture_output=True, text=True, timeout=60,
                            input="" if corpo is None else json.dumps(corpo))

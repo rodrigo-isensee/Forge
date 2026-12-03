@@ -35,6 +35,7 @@ d = os.environ["GH_FALSO"]
 a = sys.argv[1:]
 with open(os.path.join(d, "chamadas.log"), "a") as f:
     f.write(json.dumps(a) + "\n")
+open(os.path.join(d, "env_todas.log"), "a").write((os.environ.get("GH_REPO") or "-") + "\n")
 lock = open(os.path.join(d, "lock"), "w")
 fcntl.flock(lock, fcntl.LOCK_EX)
 e = json.load(open(os.path.join(d, "estado.json")))
@@ -61,7 +62,7 @@ if a[:2] == ["pr", "list"] and "--head" in a:
     sai(e["prs"])
 if a[:2] == ["pr", "list"]:
     sai(e["lista"])
-if a[:2] == ["pr", "view"] and "commits" in a[-1]:
+if a[:2] == ["pr", "view"] and any("commits" in x for x in a):
     sai(e["pr_view"])
 if a[:2] == ["pr", "view"]:
     fila = e["releituras"][a[2]]
@@ -195,7 +196,7 @@ class Cenario(unittest.TestCase):
     def limpar(self):
         (self.tmp / "chamadas.log").unlink(missing_ok=True)
 
-    UNDO = [["pr", "ready", "7", "--undo"]]
+    UNDO = [["pr", "ready", "7", "--undo", "-R", "github.com/dono/repo"]]
 
     def ignorado(self):
         """A volta lê sem erro e não escreve: o PR é tratado e o parecer não vale (prova que a falha fechada não mascara o caso)."""
@@ -268,7 +269,7 @@ class Forjar(Cenario):
             rc, linhas = self.rodar()
             vistos.append((self.chamadas(), linhas))
         self.assertEqual(len({json.dumps(v) for v in vistos}), 1)
-        self.assertEqual(vistos[0][0][-1], ["pr", "ready", "7", "--undo"])
+        self.assertEqual(vistos[0][0][-1], ["pr", "ready", "7", "--undo", "-R", "github.com/dono/repo"])
 
     def test_a6_pr_de_fork_com_nome_da_casa_e_ignorado(self):
         for nome, mudar in (("fork", {"isCrossRepository": True}), ("dono do head de fora", {"headRepositoryOwner": {"login": "intruso"}})):
@@ -348,7 +349,7 @@ class Sozinho(Cenario):
     def test_b4_erro_de_leitura_ou_resposta_fora_do_contrato_nao_escreve_e_sai_com_erro(self):
         casos = {"gh sai 1": {"bruta": "", "rc": 1}, "lista objeto vazio": {"bruta": "{}"}, "json truncado": {"bruta": '[{"number": 7'},
                  "pagina com hasNextPage": {"bruta": json.dumps({"pageInfo": {"hasNextPage": True}, "nodes": []})},
-                 "lista cheia pode estar cortada": {"lista": [self.pr(n, isCrossRepository=True) for n in range(100, 200)]},
+                 "lista cheia pode estar cortada": {"lista": [self.pr(n, isCrossRepository=True) for n in range(100, 1100)]},
                  "pr view devolve lista": {"pr_view": []}}
         for nome, mudar in casos.items():
             with self.subTest(nome):
@@ -447,6 +448,32 @@ class Custo(Cenario):
         sem, com = volta(0), volta(90)
         self.assertEqual(sem, com)
         self.assertLess(com, 20)
+
+    def test_c2_fixture_da_spec_300_prs_250_de_fork_volta_o_reprovado_do_time(self):
+        forks = [self.pr(100 + n, isCrossRepository=True, headRepositoryOwner={"login": f"f{n}"}) for n in range(250)]
+        times = [self.pr(400 + n, isDraft=True, headRefName=f"melhoria/v9-n{n}") for n in range(9)]
+        self.montar(prs=[self.pr()] + forks + times)
+        self.limpar()
+        rc, linhas = self.rodar()
+        self.assertEqual((rc, linhas[-1], self.escritas()), (0, "fim=ok", self.UNDO))
+        self.assertLess(len(self.chamadas()), 20)
+
+    def test_c2_99_prs_de_fork_nao_travam_o_vigia(self):
+        self.montar(prs=[self.pr()] + [self.pr(100 + n, isCrossRepository=True, headRepositoryOwner={"login": f"f{n}"})
+                                       for n in range(99)])
+        self.limpar()
+        rc, linhas = self.rodar()
+        self.assertEqual((rc, "rascunho pr=7 head=" + self.b in linhas, linhas[-1], self.escritas()), (0, True, "fim=ok", self.UNDO))
+
+    def test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora(self):
+        self.limpar()
+        with mock.patch.dict(os.environ, {"GH_REPO": "outro/repo"}):
+            self.rodar()
+            self.assertEqual(os.environ["GH_REPO"], "outro/repo")
+        self.assertEqual(set((self.tmp / "env_todas.log").read_text(encoding="utf-8").split()), {"github.com/dono/repo", "-"})
+        for c in self.chamadas():
+            if c[:2] in (["pr", "list"], ["pr", "view"], ["pr", "ready"]):
+                self.assertEqual(c[-2:], ["-R", "github.com/dono/repo"], c)
 
     def test_c3_gh_lento_termina_no_prazo_sem_escrita_e_sem_filho_vivo(self):
         self.montar(dorme=20)
