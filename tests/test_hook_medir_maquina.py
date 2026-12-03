@@ -81,6 +81,8 @@ class MedirMaquina(unittest.TestCase):
         alvo.write_text("intacto\n", encoding="utf-8")
         self.arquivo.parent.mkdir(parents=True)
         self.arquivo.symlink_to(alvo)
+        velho = time.time() - 301  # o link novo está dentro do intervalo: sem isto o hook sai antes de abrir
+        os.utime(self.arquivo, (velho, velho), follow_symlinks=False)
         self.assertEqual(self.rodar().returncode, 0)
         self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto\n")
 
