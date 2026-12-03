@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o livre do container desconta o uso (memory.current)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "livre = max(0.0, teto - (int(ler(\"memory.current\").split()[0]) - int(cache)) / 1024 ** 3)",
+      "para": "livre = teto",
+      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o cache inativo de arquivo nao conta como uso",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "- int(cache))",
+      "para": "- 0)",
+      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_cache_de_arquivo_inativo_nao_conta_como_uso"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o hook usa o menor entre o no e o container",
+      "arquivo": "hooks/agentes.py",
+      "de": "memoria, total = min(memoria, livre), min(total, teto)",
+      "para": "memoria, total = memoria, total",
+      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"]
+    },
+    {
+      "id": "M4",
+      "guarda": "cpu.max limita os nucleos do hook",
+      "arquivo": "hooks/agentes.py",
+      "de": "min(padrao, limites_do_cgroup(bool(os.environ.get(\"FORGE_PROC\")))[2] or padrao)",
+      "para": "padrao",
+      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_cpu_max_limita_os_nucleos_e_max_nao"]
+    },
+    {
+      "id": "M5",
+      "guarda": "a suite paralela le o container",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "memoria, total = min(memoria, livre), min(total, teto)",
+      "para": "memoria, total = memoria, total",
+      "testes": ["tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_medir_carga_e_nucleos_leem_o_container"]
+    }
+  ]
+}
