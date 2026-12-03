@@ -34,10 +34,10 @@
     },
     {
       "id": "M4",
-      "guarda": "M9.2 (C1 do G2): a pasta run/ como destino (cp x/autoria.jsonl .forge/run/) também é trava",
+      "guarda": "M9.2 (C1 do G2): o destino chamado autoria.jsonl é o registro; a pasta run/ como destino recebe o nome (cp x .forge/run/)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    registro = alvo if alvo.name == \"autoria.jsonl\" else alvo / \"autoria.jsonl\"",
-      "para": "    registro = alvo",
+      "de": "registro = alvo if alvo.name == \"autoria.jsonl\" else",
+      "para": "registro = alvo if alvo.name != \"autoria.jsonl\" else",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
       ]
@@ -48,6 +48,16 @@
       "arquivo": "hooks/conformidade.py",
       "de": "    if registro.parent.name != \"run\" or registro.parent.parent.name not in (\".forge\", \"forge\"):",
       "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "M9.2 (C1 do G2): a pasta run/ como destino (cp x/autoria.jsonl .forge/run/) também é trava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    registro = alvo if alvo.name == \"autoria.jsonl\" else alvo / \"autoria.jsonl\"",
+      "para": "    registro = alvo",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
       ]
