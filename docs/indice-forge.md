@@ -33,6 +33,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge-sugerir` | sugestão de melhoria ao Forge, sem dados do projeto (primeiro uso, F6). Rode no terminal, dentro do projeto. |
 | `forge-testes` | teste dirigido durante a iteração do autor (TA-3). Só biblioteca padrão. |
 | `forge-upgrade` | traz um projeto para a versão atual do plugin (ADR 0005). Rode NO projeto, quando quiser. |
+| `forge-vigia` | o vigia por comando, que volta a rascunho o PR com parecer reprovado vigente e aponta o pedido sem agente (v048 E14.1495). |
 | `forge-vigiar-ci` | espera os checks do head de um PR terminarem e avisa o resultado (O6-VIGIA-CI-POR-PR, PR-2). |
 | `forge-voltar-versao` | volta para a versão do Forge de antes da última atualização (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge_apoio_testes.py` | o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras |

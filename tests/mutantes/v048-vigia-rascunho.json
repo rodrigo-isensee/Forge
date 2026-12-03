@@ -1,0 +1,176 @@
+{
+  "pedido": "v048-vigia-rascunho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "B1: a escrita leva a opção de voltar a rascunho fixa, nunca a de marcar pronto",
+      "arquivo": "bin/forge-vigia",
+      "de": "str(int(n)), \"--undo\"]",
+      "para": "str(int(n))]",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_controle_o_caso_legitimo_escreve_uma_vez",
+        "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "A6: PR de fork fora do tratamento",
+      "arquivo": "bin/forge-vigia",
+      "de": "pr[\"isCrossRepository\"] is False",
+      "para": "pr[\"isCrossRepository\"] is not None",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a6_pr_de_fork_com_nome_da_casa_e_ignorado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "A6: dono do head igual ao do origin",
+      "arquivo": "bin/forge-vigia",
+      "de": "fp.login(pr[\"headRepositoryOwner\"]) == dono",
+      "para": "fp.login(pr[\"headRepositoryOwner\"]) is not None",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a6_pr_de_fork_com_nome_da_casa_e_ignorado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "B5 e B6: branch só da forma da casa, sem opção nem metacaractere",
+      "arquivo": "bin/forge-vigia",
+      "de": "bool(BRANCH.fullmatch(pr[\"headRefName\"]))",
+      "para": "isinstance(pr[\"headRefName\"], str)",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b5_texto_livre_do_github_nao_chega_ao_relatorio",
+        "tests.test_forge_vigia.Sozinho.test_b6_branch_com_opcao_ou_substituicao_nunca_vira_argumento"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "B3: só PR aberto (mesclado e fechado não recebem escrita)",
+      "arquivo": "bin/forge-vigia",
+      "de": "pr[\"state\"] == \"OPEN\"",
+      "para": "pr[\"state\"] != \"\"",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados",
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "B3: PR em rascunho não recebe escrita (a leitura e a releitura guardam a mesma condição, as duas trocas juntas)",
+      "arquivo": "bin/forge-vigia",
+      "de": [
+        "if not p[\"isDraft\"] and reprovado(",
+        " and not pr[\"isDraft\"] \\\n"
+      ],
+      "para": [
+        "if reprovado(",
+        " \\\n"
+      ],
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b3_mesclado_fechado_ou_rascunho_nao_recebem_escrita_e_a_segunda_volta_nao_repete",
+        "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "D1: o head relido é o da leitura",
+      "arquivo": "bin/forge-vigia",
+      "de": "and pr[\"headRefOid\"] == lido",
+      "para": "and bool(lido)",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d1_head_que_mudou_na_releitura_nao_escreve"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "D1: o reprovado segue vigente no head relido",
+      "arquivo": "bin/forge-vigia",
+      "de": "or not reprovado(raiz, n, head, pedido):",
+      "para": "or False:",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d1_aprovado_publicado_no_mesmo_head_depois_da_leitura_nao_escreve"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "D2: a base relida segue a develop",
+      "arquivo": "bin/forge-vigia",
+      "de": "do_time(pr, dono) and pr[\"baseRefName\"] == \"develop\"",
+      "para": "do_time(pr, dono) and pr[\"baseRefName\"] != \"\"",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "B4 e C2: lista cheia pode estar cortada, é ambígua",
+      "arquivo": "bin/forge-vigia",
+      "de": "or len(prs) >= TETO_PRS:",
+      "para": "or False:",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b4_erro_de_leitura_ou_resposta_fora_do_contrato_nao_escreve_e_sai_com_erro"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "C2: teto de PRs do time por volta",
+      "arquivo": "bin/forge-vigia",
+      "de": "if len(meus) > TETO_COM_PARECER:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_c2_prs_do_time_acima_do_teto_viram_erro"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "A7: o pedido é o prefixo da branch, não um trecho dela",
+      "arquivo": "bin/forge-vigia",
+      "de": "branch.lower().startswith(f\"melhoria/{p.stem.lower()}-\")",
+      "para": "p.stem.lower() in branch.lower()",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a7_texto_do_pr_nao_escolhe_pedido"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "A8: o agente vivo tem de ser do papel da etapa",
+      "arquivo": "bin/forge-vigia",
+      "de": "(branch, papel) not in ativos",
+      "para": "branch not in {b for b, _ in ativos}",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a8_registro_de_agente_vencido_corrompido_ou_de_outro_papel_e_sem_agente"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "A8: a etapa citada é a da branch do PR",
+      "arquivo": "bin/forge-vigia",
+      "de": "if branch == p[\"headRefName\"] and",
+      "para": "if True and",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a8_registro_de_agente_vencido_corrompido_ou_de_outro_papel_e_sem_agente"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "D2: erro do GitHub na escrita vira `falhou` e saída não zero, sem nova tentativa",
+      "arquivo": "bin/forge-vigia",
+      "de": "return r.returncode == 0",
+      "para": "return True",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "B6: `GH_REPO` do ambiente não desvia a escrita",
+      "arquivo": "bin/forge-vigia",
+      "de": "if k != \"GH_REPO\"",
+      "para": "if k != \"\"",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b6_gh_repo_do_ambiente_nao_desvia_a_escrita"
+      ]
+    }
+  ]
+}
