@@ -5419,7 +5419,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     cobertos = sorted(ids_em_citacao(anteriores), key=ordem_do_id)
     if not conferida:  # E1.34: sem entrega conferida, nada é "já conferido"; o fora do brief anterior é decisão do Jarvis, nunca automático
         entregar.append("- Escopo da entrega original sem entrega conferida da branch (VOLTA-ENTREGA-CIRCULAR): a volta parte do parecer "
-                        f"reprovado conferido e a conferência dela lê o diff inteiro desde o Base-sha ({', '.join(cobertos) or 'sem etapa citada'}).\n")
+                        f"reprovado conferido e a conferência dela lê o diff inteiro desde o Base-sha; etapas do brief anterior: [{', '.join(cobertos)}].\n")
         if fora_do_anterior := fora_do_brief(raiz, anterior, branch, sha_base, ref, a.base):
             entregar.append(f"- {PREENCHER}: fora do brief anterior: {', '.join(map(caminho_impresso, fora_do_anterior))}; cada um entra "
                             "numa linha `- arquivos:` com o achado que o pede ou sai do diff\n")

@@ -44,6 +44,7 @@ class VoltaSemEntregaConferida(_SemTestesHerdados):
         self.assertIn("## Entregar (volta 1)\n", saida)
         self.assertIn(SEM_CONFERIDA, saida)
         self.assertNotIn("já conferido", saida)  # sem entrega conferida, nada é dito conferido
+        self.assertIn("etapas do brief anterior: [E1, E1.1, E2].\n", saida)  # o corte por IDs segue com as etapas do anterior
         self.assertIn("a função perde o erro de domínio [src/app.txt:3]", saida)
         fora = next(l for l in saida.splitlines() if "fora do brief anterior:" in l)
         self.assertTrue(fora.startswith("- PREENCHER: "), fora)  # o Jarvis decide; o gerado não declara nada sozinho
