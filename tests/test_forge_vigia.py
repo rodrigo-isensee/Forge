@@ -469,7 +469,7 @@ class Custo(Cenario):
         self.limpar()
         with mock.patch.dict(os.environ, {"GH_REPO": "outro/repo"}):
             self.rodar()
-            self.assertEqual(os.environ["GH_REPO"], "outro/repo")
+            self.assertEqual(os.environ.get("GH_REPO"), "outro/repo")
         self.assertEqual(set((self.tmp / "env_todas.log").read_text(encoding="utf-8").split()), {"github.com/dono/repo", "-"})
         for c in self.chamadas():
             if c[:2] in (["pr", "list"], ["pr", "view"], ["pr", "ready"]):
