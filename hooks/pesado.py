@@ -343,10 +343,8 @@ def texto_do_c(palavras, j):
 
 
 def inicios_sem_lancador(palavras):
-    originais = sem_atribuicoes(list(palavras))  # a caixa original: `-W` leva argumento e `-w` não existe (E1.12)
+    originais = sem_atribuicoes(list(palavras))  # a caixa original, do mesmo tamanho (mesma regex de atribuição): `-W` leva argumento e `-w` não existe (E1.12)
     palavras, saida, i = sem_atribuicoes([p.lower() for p in palavras]), [], 0
-    if len(originais) != len(palavras):
-        originais = palavras
     while i < len(palavras):
         saida.append(" ".join(palavras[i:]))
         if palavras[i] in LANCADORES or re.match(r"^[a-z_][a-z0-9_]*=", palavras[i]):

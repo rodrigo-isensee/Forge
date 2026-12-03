@@ -107,7 +107,8 @@ class FormasComOpcaoComArgumento(unittest.TestCase):
                         'bash -ec "echo forge-mutante"', 'bash --norc -c "forge-mutante --listar"',
                         "bash -e bin/forge-mutante-x.sh", "bash --norc script.sh forge-mutante", "echo forge-mutante; bash -ec",
                         "echo forge-mutante; bash --norc -c", "echo forge-mutante; python3 -W ignore",
-                        "echo forge-mutante; bash -o"):
+                        "echo forge-mutante; bash -o", "bash -- -c 'forge-mutante x.json'",
+                        "bash run.sh -c 'forge-mutante x.json'"):
             with self.subTest(comando=comando):
                 self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
 
