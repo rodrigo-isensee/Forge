@@ -21,7 +21,8 @@ data: 2026-12-03
 - Tamanho (H1): 6 linhas de código em `bin/forge-check` e 1 em `bin/forge-testes`, um comportamento só.
 
 ## Verificação
-- ci: d0e9eb5060f78584373d73ae5cbba3d1e4de2f12 verde (run 47196315367, headSha d0e9eb50, conclusion success: as 10 partes da suíte, instalação, passos, verificações longas, python 3.14, teto de pulados e árvore provada; `bateria (espera parecer)` está pendente porque espera este parecer)
+- ci: d0e9eb5060f78584373d73ae5cbba3d1e4de2f12 verde
+- run 47196315367 (headSha d0e9eb50, conclusion success): as 10 partes da suíte, instalação, passos, verificações longas, python 3.14, teto de pulados e árvore provada; `bateria (espera parecer)` está pendente porque espera este parecer
 - teste novo: `python3 -m unittest -v tests.test_voltas_revisor_wt_ruido` · 2 testes, OK
 - mutantes da spec, com a carga em 2,07: `bin/forge-mutante --processos 1 tests/mutantes/v048-fila-voltas-revisor-wt-ruido.json` · VR-M1 morreu (2230), VR-M2 morreu (2232), VR-M3 morreu (2231)
 - cobertura das guardas: `bin/forge-mutante --cobertura --base e5433f8f` · 2230 e 2232 cobertas (VR-M1, VR-M2)
