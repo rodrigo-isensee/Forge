@@ -3,35 +3,34 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-semaforo-agentes
-commit: 8aa3f0a7db3d2b3c6b36caac13841440ec0f4b8c
-parecer: reprovado
+commit: 84e18d4f277a8a037bcfc4ef7009731269d6c755
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-02
+data: 2026-12-03
 ---
-# Review: v048 (E14.1452), O7-SEMAFORO-PESADO no forge-testes e no forge-mutante, PR 1143
+# Review: v048 (E14.1479), O7-SEMAFORO-PESADO no forge-testes e no forge-mutante, PR 1143
 
-Primeira rodada, o PR inteiro (base 7b9a4b06..8aa3f0a7, 9 commits). Na 1.ª gravação o CI ainda não tinha rodado neste head; depois rodou (run 46949700011, todos os jobs concluídos e verdes).
+Revalidação (H3, `R-REVIEW`) no head 84e18d4f, só o delta desde o parecer anterior (reprovado por A1 no head 8aa3f0a7). A 1.ª rodada (E14.1452) leu o PR inteiro; o que ela aprovou fora do delta não foi relido.
 
-- ci: 8aa3f0a7db3d2b3c6b36caac13841440ec0f4b8c verde
-- delta lido (`forge-check parecer delta`, 8aa3f0a7..1d5fe9f6): nenhum arquivo do domínio mudou; A1 segue.
-
-- testes do item: `python3 -m unittest tests.test_semaforo_rodada` na cópia do head: 10 testes, OK (4,5 s).
-- mutantes declarados: `bin/forge-mutante tests/mutantes/v048-semaforo-agentes.json`: SR-M1 a SR-M10 morreram.
-- cobertura das guardas: `bin/forge-mutante --cobertura --base 7b9a4b06`: as 6 guardas do diff cobertas; `hooks/pesado.py:481` isenta com motivo.
-- segurança: parecer aprovado em `docs/security/v048-semaforo-agentes.md` (79d267e6); citado, não refeito.
-- tamanho (H1): cerca de 60 linhas de código (16 no forge-mutante, 19 mais 5 do mapa no forge-testes, 20 no hook), um comportamento.
+- ci: 84e18d4f277a8a037bcfc4ef7009731269d6c755 verde
+- delta lido (`forge-check parecer delta`, 8aa3f0a7..84e18d4f): `hooks/pesado.py`, `tests/mutantes/v048-semaforo-agentes.json`, `tests/test_semaforo_rodada.py` (commits 5dc25ac3, 58ab54d9, 84e18d4f).
+- testes do item: `python3 -m unittest tests.test_semaforo_rodada` na cópia do head: 12 testes, OK (9,3 s); o teste da S1 roda sem skip.
+- mutantes declarados: `bin/forge-mutante tests/mutantes/v048-semaforo-agentes.json`: SR-M1 a SR-M14 morreram (rev 84e18d4f277a).
+- cobertura das guardas do delta: `bin/forge-mutante --cobertura --base 5c701c5a`: `hooks/pesado.py:257`, `:259`, `:432` e `:513` cobertas (SR-M11, SR-M13, SR-M12, SR-M8); o SR-M14 cobre o `RODADA` de `:510`.
+- valor esperado em `tests/test_testes_tocados.py` (306d241e, da 1.ª rodada): os três trocados seguem o mapa de `bin/forge-testes:225` (`bin/forge-mutante` → `test_semaforo_rodada`); o teste acompanha a fonte, não afrouxa.
+- tamanho (H1): 21 linhas de código no delta (o `e_ancestral`, a guarda e o `RODADA`), um comportamento.
+- segurança e QA revisam em paralelo; valem os pareceres deles, não refeitos aqui.
 
 ## Achados
-- A1 (bloqueante) hooks/pesado.py:494 · Com a pasta da máquina gravável (sessão sem sandbox), o PreToolUse de `bin/forge-mutante` ou `bin/forge-testes` (PELOS_ARGUMENTOS) pega a vez com o pid da sessão; o `--rodada` do filho tem outro pid, vê a vez como de outra sessão e espera o teto inteiro (240 s) por si mesmo (S1).
-- A2 (recomendado) bin/forge-mutante:1233 · O hook roda com `cwd=raiz` (a pasta do script), não a do chamador: num projeto, o forge-mutante do PATH vem do cache do plugin, sem git, e a vez nunca é pedida (S2); o fragmento promete a rodada de agente sem dizer que vale só no clone do Forge.
-- A3 (recomendado) bin/forge-testes:1322 · `esperar_a_vez` é cópia literal da de `bin/forge-mutante:1224`; o módulo comum que os dois carregam (`bin/forge_apoio_testes.py`) é o lugar dela, com um teste só.
-- A4 (recomendado) hooks/pesado.py:490 · O evento finge `.githooks/pre-push --suite`: a vez gravada e o aviso de espera de quem vem atrás mostram esse comando, não o forge-mutante ou forge-testes que a pediu; passe o comando real (forma pesada) no evento.
+- A2 (recomendado) bin/forge-mutante:1233 · O hook roda com `cwd=raiz` (a pasta do script), não a do chamador: num projeto, o forge-mutante do PATH vem do cache do plugin, sem git, e a vez nunca é pedida (S2 da 1.ª rodada); já nas ideias.
+- A3 (recomendado) bin/forge-testes:1322 · `esperar_a_vez` é cópia literal da de `bin/forge-mutante:1224`; o lugar dela é o `bin/forge_apoio_testes.py`, com um teste só; já nas ideias.
+- A4 (recomendado) hooks/pesado.py:507 · O evento da rodada finge `.githooks/pre-push --suite`: a vez gravada e o aviso de quem espera mostram esse comando, não o que a pediu; já nas ideias.
 
 ## Sondas
-- S1 · clone de brinquedo, máquina gravável, FORGE_PESADO_ESPERA_S=8: PreToolUse de `bin/forge-mutante x.json` pelo processo W, depois `pesado.py --rodada` num filho de W · espera: sai sem esperar · obtido: esperou 8,7 s, aviso "tarefa pesada de outra sessão"; sem o PreToolUse, 0,2 s
-- S2 · cópia de bin, hooks e .claude-plugin numa pasta sem git, `python3 -I <cópia>/bin/forge-mutante spec.json` num projeto git com FORGE_MAQUINA gravável · espera: vez gravada em maquina/pesado.json · obtido: M1 morreu e nenhum pesado.json criado
 
 ## Parecer
-Reprovado por A1. O desenho é pequeno e bem posto: pede a vez antes da rodada, nunca falha (teto pelo `timeout`, erro pego), pula sob o envio, com symlink ou hook ausente e no sandbox, e cada guarda tem mutante morto e teste do ramo de falha. Mas o `--rodada` não reconhece a vez que o PreToolUse do mesmo comando já pegou: o caso é justamente o comando que o hook já trata como pesado (`bin/forge-mutante`, `bin/forge-testes`), e fora do sandbox cada rodada perde 4 min esperando a si mesma. Hoje o sandbox esconde o defeito porque a pasta da máquina é só leitura lá; ele aparece na sessão sem sandbox ou se essa pasta for liberada.
+Aprovado. O A1 está corrigido como sugerido: no `--rodada`, a vez viva cujo pid é ancestral do processo (`e_ancestral`, cadeia de pais pelo `/proc`, até 64 passos, parando no init e falhando fechado se o `/proc` não se lê) é da sessão que lançou o comando, e o hook sai sem esperar e sem gravar; a vez segue com o PreToolUse que a pegou, e o PostToolUse dele a solta. A guarda vem antes do ramo do PostToolUse e só vale com `RODADA`, então o hook de sessão não muda. O sandbox fica fora do caminho porque o `evento_da_rodada` já devolve None com a pasta da máquina só leitura.
 
-Correção mínima sugerida: no `--rodada`, a vez cujo pid é ancestral do processo que chamou (a sessão que lançou o comando) conta como desta sessão e o hook sai sem esperar; teste com o PreToolUse antes do `--rodada`, como a S1, e mutante dessa guarda. A2 a A4 não bloqueiam e viram cartão depois do merge.
+Testes: `test_ancestral_segue_os_pais_do_proc` prova a cadeia (ancestral direto e distante, pid de fora e o corte no init, que mata o SR-M13); `test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera` refaz a S1 em subprocesso limpo (`-I`, ambiente do teste), com controle: o mesmo `--rodada` de outra sessão espera o teto. Nesse teste a cadeia e a vida do pid vêm injetadas, o que basta porque a parte real do `e_ancestral` tem teste próprio. O SR-M8 foi reescrito para a nova forma do `if RODADA:` e segue único na fonte.
+
+A2 a A4 não bloqueiam e já estão nas ideias; a S2 segue sem teste gravado porque depende do A2.
