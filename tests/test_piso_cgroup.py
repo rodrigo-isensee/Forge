@@ -64,6 +64,18 @@ class PisoPeloCgroup(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FORGE_PROC": str(self.proc)}):
             self.assertEqual(agentes.limites_do_cgroup(True), (None, None, None))
 
+    def test_linha_extra_no_memory_stat_nao_derruba_o_limite(self):
+        pasta = cgroup(self.tmp / "cg", cache=str(5 * GIB))
+        with (pasta / "memory.stat").open("a") as f:
+            f.write("campo com tres\n")
+        with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(pasta)}):
+            _, memoria, _ = agentes.medir(self.proc)
+        self.assertAlmostEqual(memoria, 6.0, places=2)
+
+    def test_medir_com_proc_simulado_pede_cgroup_simulado(self):
+        with mock.patch.object(agentes, "limites_do_cgroup", return_value=(None, None, None)) as lim:
+            agentes.medir(self.proc)
+        lim.assert_called_once_with(True)
 
 
 class SuiteParalelaPeloCgroup(unittest.TestCase):
@@ -77,6 +89,16 @@ class SuiteParalelaPeloCgroup(unittest.TestCase):
                 self.assertEqual(paralela.nucleos(), 4)
         self.assertLessEqual(memoria, 1.01)
         self.assertAlmostEqual(total, 12.0, places=2)
+
+    def test_sem_nucleos_do_no_devolve_none_e_sem_limite_cai_no_no(self):
+        from test_suite_paralela import carregar
+        paralela = carregar()
+        tmp = Path(tempfile.mkdtemp())
+        with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(cgroup(tmp, maximo="max"))}):
+            with mock.patch.object(os, "cpu_count", return_value=None):
+                self.assertIsNone(paralela.nucleos())
+            _, memoria, total = paralela.medir_carga()  # sem limite: o nó, sem TypeError
+        self.assertGreater(total, 0)
 
 
 if __name__ == "__main__":

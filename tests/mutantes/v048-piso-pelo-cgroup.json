@@ -8,7 +8,9 @@
       "arquivo": "bin/forge_apoio_testes.py",
       "de": "livre = max(0.0, teto - (int(ler(\"memory.current\").split()[0]) - int(cache)) / 1024 ** 3)",
       "para": "livre = teto",
-      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"]
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
+      ]
     },
     {
       "id": "M2",
@@ -16,7 +18,9 @@
       "arquivo": "bin/forge_apoio_testes.py",
       "de": "- int(cache))",
       "para": "- 0)",
-      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_cache_de_arquivo_inativo_nao_conta_como_uso"]
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_cache_de_arquivo_inativo_nao_conta_como_uso"
+      ]
     },
     {
       "id": "M3",
@@ -24,7 +28,9 @@
       "arquivo": "hooks/agentes.py",
       "de": "memoria, total = min(memoria, livre), min(total, teto)",
       "para": "memoria, total = memoria, total",
-      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"]
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
+      ]
     },
     {
       "id": "M4",
@@ -32,7 +38,9 @@
       "arquivo": "hooks/agentes.py",
       "de": "min(padrao, limites_do_cgroup(bool(os.environ.get(\"FORGE_PROC\")))[2] or padrao)",
       "para": "padrao",
-      "testes": ["tests.test_piso_cgroup.PisoPeloCgroup.test_cpu_max_limita_os_nucleos_e_max_nao"]
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_cpu_max_limita_os_nucleos_e_max_nao"
+      ]
     },
     {
       "id": "M5",
@@ -40,7 +48,89 @@
       "arquivo": "scripts/suite-paralela.py",
       "de": "memoria, total = min(memoria, livre), min(total, teto)",
       "para": "memoria, total = memoria, total",
-      "testes": ["tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_medir_carga_e_nucleos_leem_o_container"]
+      "testes": [
+        "tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_medir_carga_e_nucleos_leem_o_container"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FORGE_CGROUP aponta a raiz do cgroup",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "raiz or os.environ.get(\"FORGE_CGROUP\") or \"/sys/fs/cgroup\"",
+      "para": "raiz or \"/sys/fs/cgroup\"",
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "so linha de duas colunas entra no memory.stat",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if len(l.split()) == 2",
+      "para": "if True",
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_linha_extra_no_memory_stat_nao_derruba_o_limite"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "com /proc simulado so o FORGE_CGROUP vale",
+      "arquivo": "hooks/agentes.py",
+      "de": "if simulado and not os.environ.get(\"FORGE_CGROUP\"):",
+      "para": "if simulado:",
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "medir com /proc simulado pede o cgroup simulado",
+      "arquivo": "hooks/agentes.py",
+      "de": "bool(proc != Path(\"/proc\"))",
+      "para": "False",
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_medir_com_proc_simulado_pede_cgroup_simulado"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem limite do container o hook fica com o no",
+      "arquivo": "hooks/agentes.py",
+      "de": "if livre is not None and memoria is not None:",
+      "para": "if memoria is not None:",
+      "testes": [
+        "tests.test_piso_cgroup.PisoPeloCgroup.test_sem_limite_ou_ilegivel_cai_no_no"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o cpu.max do container limita os nucleos da suite",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "limites_do_cgroup()[2] or nos",
+      "para": "nos",
+      "testes": [
+        "tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_medir_carga_e_nucleos_leem_o_container"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "sem contagem de nucleos do no a suite devolve None",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "if nos else nos",
+      "para": "if True else nos",
+      "testes": [
+        "tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_sem_nucleos_do_no_devolve_none_e_sem_limite_cai_no_no"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "sem limite do container a suite fica com o no",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "if livre is not None and memoria is not None:",
+      "para": "if memoria is not None:",
+      "testes": [
+        "tests.test_piso_cgroup.SuiteParalelaPeloCgroup.test_sem_nucleos_do_no_devolve_none_e_sem_limite_cai_no_no"
+      ]
     }
   ]
 }
