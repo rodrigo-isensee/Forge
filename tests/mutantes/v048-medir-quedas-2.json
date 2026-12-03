@@ -1,0 +1,76 @@
+{
+  "pedido": "v048-medir-quedas-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "boot do nó vem do btime",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if linha.startswith(\"btime \"):",
+      "para": "        if linha.startswith(\"xtime \"):",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_o_boot_do_no_vem_do_btime_do_proc_stat"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "cgroup trocado por FORGE_CGROUP",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "    cg = os.environ.get(\"FORGE_CGROUP\") or CGROUP",
+      "para": "    cg = CGROUP",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_anota_hora_boot_memoria_do_cgroup_e_carga_sem_saida"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "carga vazia anota traço",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "\" \".join(carga) or \"-\"]",
+      "para": "\" \".join(carga)]",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_carga_vazia_anota_traco_e_a_linha_segue_com_seis_campos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só roda como programa principal",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_anota_hora_boot_memoria_do_cgroup_e_carga_sem_saida"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FORGE_MEDIDAS troca o arquivo",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "caminho = os.path.expanduser(os.environ.get(\"FORGE_MEDIDAS\") or ARQUIVO)",
+      "para": "caminho = os.path.expanduser(ARQUIVO)",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_anota_hora_boot_memoria_do_cgroup_e_carga_sem_saida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "--quedas lista em vez de anotar",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if sys.argv[1:2] == [\"--quedas\"]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_marca_o_no_reiniciado_quando_o_boot_muda"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "--quedas lê o arquivo do argumento",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "if len(sys.argv) > 2 else caminho",
+      "para": "if False else caminho",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_le_o_arquivo_do_argumento_e_nao_o_padrao"
+      ]
+    }
+  ]
+}

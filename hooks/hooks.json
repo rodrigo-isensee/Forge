@@ -144,7 +144,7 @@
               "-E",
               "${CLAUDE_PLUGIN_ROOT}/hooks/medir-maquina.py"
             ],
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

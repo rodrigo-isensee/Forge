@@ -1,6 +1,7 @@
 """E14.1484 (decisão do dono de 03/12 (a)): o hook `medir-maquina` anota hora, memória do cgroup e carga a cada chamada de
 ferramenta, no máximo a cada 5 min, num arquivo com teto, sem processo em segundo plano; `--quedas` acha as lacunas.
 Roda o hook de verdade (subprocesso, ambiente limpo, `python3 -s -E` como no hooks.json), com cgroup e arquivo trocados."""
+import importlib.util
 import json
 import os
 import subprocess
@@ -113,6 +114,31 @@ class MedirMaquina(unittest.TestCase):
     def test_quedas_sem_arquivo_ou_sem_lacuna_diz_nenhuma(self):
         self.assertEqual(self.rodar("--quedas").stdout, "queda: nenhuma\n")
         self.escrever((1000, "7"), (1300, "7"))
+        self.assertEqual(self.rodar("--quedas").stdout, "queda: nenhuma\n")
+
+    def test_o_boot_do_no_vem_do_btime_do_proc_stat(self):  # E14.1494: a guarda do `btime`
+        btime = next((l.split()[1] for l in Path("/proc/stat").read_text(encoding="utf-8").splitlines()
+                      if l.startswith("btime ")), None) if Path("/proc/stat").exists() else None
+        if btime is None:
+            self.skipTest("sem btime em /proc/stat")
+        self.rodar()
+        self.assertEqual(self.linhas()[0].split("\t")[2], btime)
+
+    def test_carga_vazia_anota_traco_e_a_linha_segue_com_seis_campos(self):  # E14.1494: a guarda `or "-"` da carga
+        spec = importlib.util.spec_from_file_location("medir_maquina_sob_teste", HOOK)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        lido = modulo.ler_texto
+        modulo.ler_texto = lambda caminho, teto=4096: "" if caminho == "/proc/loadavg" else lido(caminho, teto)
+        campos = modulo.linha(1000).rstrip("\n").split("\t")
+        self.assertEqual((len(campos), campos[5]), (6, "-"))
+
+    def test_quedas_le_o_arquivo_do_argumento_e_nao_o_padrao(self):  # E14.1494: a guarda do `sys.argv[2]`
+        self.escrever((1000, "7"))  # o arquivo padrão (FORGE_MEDIDAS): sem lacuna
+        outro = self.tmp / "outro.tsv"
+        outro.write_text("1000\t2026-12-03T00:00:00-0300\t7\t100\t200\t1.0 2.0 3.0\n"
+                         "3000\t2026-12-03T01:00:00-0300\t7\t100\t200\t1.0 2.0 3.0\n", encoding="utf-8")
+        self.assertIn("queda: de ", self.rodar("--quedas", str(outro)).stdout)
         self.assertEqual(self.rodar("--quedas").stdout, "queda: nenhuma\n")
 
     def test_hooks_json_registra_o_hook_em_toda_chamada_de_ferramenta(self):
