@@ -3,26 +3,26 @@ tipo: review
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-rascunho
-commit: 9d02425e10df2df95f6bc4607d87284ae0519ce0
-parecer: reprovado
+commit: bedadfcf6cb1cc846a8e5ceae046b4b6409d829f
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-03
 ---
-# Review: v048, o vigia por comando (E14.1501)
+# Review: v048, o vigia por comando (revalidação, E14.1540)
 
-Escopo: o diff de `fc910564..9d02425e` (E14.1495): `bin/forge-vigia` (135 linhas, dentro do teto H1), `tests/test_forge_vigia.py` (31 testes), duas specs de mutantes, fragmento em `changelog.d/`, linha em `docs/indice-forge.md` e uma frase em `skills/briefs-e-conferencia/autor-ate-o-merge.md`. Requisito: a linha E14.1495 do pedido (cobrir os 20 ataques de `docs/security/vigia-ataques-0312.md`).
+Escopo: só o delta da volta 1, lido em `forge-check parecer delta docs/reviews/v048-vigia-rascunho.md` (intervalo `9d02425e..bedadfcf`, sem o que veio da `develop`): `bin/forge-vigia`, `tests/test_forge_vigia.py`, `tests/mutantes/v048-vigia-rascunho.json` (M1), `tests/mutantes/v048-vigia-rascunho-3.json` (novo) e a linha de `docs/indice-forge.md` (derivado do merge da base, `hooks/medir-maquina.py`). Instância diferente da autora.
 
-ci: PR #1152 em rascunho, head `dfbaed46` (descendente só com `docs/security/`); run em andamento na leitura, com `bateria (pareceres)` e `catraca (conferência)` vermelhos à espera de parecer. Sem CI verde do head; a reprovação vem do A1, não do CI.
+- ci: bedadfcf6cb1cc846a8e5ceae046b4b6409d829f verde
 
-## Achados
-- A1 (bloqueante) bin/forge-vigia:85 · requisito C2 do documento de ataques não cumprido: o teto de 100 conta os PRs de fork antes do filtro `do_time` (:88); a fixture da spec (300 PRs, 250 de fork) dá fim=erro sem escrita em toda volta. O teste de :440 usa 90 forks. Mesmo defeito do A1/S1 da segurança.
-- A2 (recomendado) bin/forge-vigia:9 · a docstring diz que toda leitura vem antes da primeira escrita, mas a releitura de cada candidato (:104-108) vem depois da escrita do anterior; erro na releitura do 2.º sai com fim=erro e uma escrita feita. Ajustar o texto (a releitura por candidato é o D1).
+`gh pr checks 1152` no head `bedadfcf`: as 10 partes da suíte, instalação, passos, verificações longas, teto de pulados e `catraca (conferência)` em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer.
+
+## Delta lido
+- A1 da volta 1 (C2, fork no teto): resolvido. `TETO_PRS` sobe para 1000 (`bin/forge-vigia:28`), a correção que a segurança deu como alternativa no A1 dela; a lista cheia segue `fim=erro` sem escrita (`:92`). Testes: `test_c2_fixture_da_spec_300_prs_250_de_fork_volta_o_reprovado_do_time` (a fixture da spec: uma escrita, `fim=ok`, menos de 20 chamadas) e `test_c2_99_prs_de_fork_nao_travam_o_vigia` (a sonda S1 da segurança); o caso "lista cheia" do B4 passou a 1000 PRs.
+- A2 da volta 1 (docstring da releitura): resolvido em `:9-11`, que diz que a releitura de cada candidato vem depois da escrita do anterior e que erro nela dá `fim=erro` com escritas feitas.
+- A2 da segurança (`-R` do `origin`): `alvo(raiz)` (`:40-42`) dá `<host>/<dono>/<repo>` de `fp.repositorio_do_remoto`; vai como `-R` na escrita (`:48`), na lista (`:91`) e na releitura (`:84`); as leituras de `forge_pareceres` seguem pelo `GH_REPO` fixo no mesmo alvo (`:132`), sem mexer no módulo compartilhado, e o `GH_REPO` do ambiente volta como estava (`:138-140`). A escrita segue sem `GH_REPO` no ambiente, com o `-R` explícito. O teste `test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora` confere o `-R` em toda chamada do vigia, o `GH_REPO` visto pelo `gh` falso em toda chamada e a restauração; o falso passou a achar o `commits` em qualquer posição do argv (o `-R` deixou de ser o último).
+- Tamanho: `bin/forge-vigia` com 146 linhas no total; o delta de código fica em poucas linhas, dentro do H1.
 
 ## Parecer
-Reprovado pelo A1. O resto confere: a única escrita é `gh pr ready <n> --undo` com `argv` fixo e número inteiro (B1, B6), o veredito vem só de `forge_pareceres.vigentes` (A1 a A4 do documento de ataques), a releitura de head, base, estado e reprovado precede cada escrita (D1, D2), saída só em forma fechada (B5), prazo total com `SIGALRM` e `timeout` em cada `gh` (C3). Código legível, funções curtas, sem duplicação com `forge_pareceres`.
+Aprovado. Os dois achados da volta 1 e o A2 da segurança foram fechados com teste de comportamento e mutante declarado por guarda mudada.
 
-A1: o C2 pede o filtro por repositório na consulta, e o teste da spec com 300 PRs dos quais 250 de fork; o código corta pela lista bruta (`len(prs) >= TETO_PRS`), e qualquer conta com 99 PRs de fork no repositório público trava o vigia (fim=erro em toda conferência), que deixa de voltar a rascunho o reprovado do time. Sugestão: filtrar na consulta (por exemplo `--base develop` e uma busca `-is:fork`/GraphQL com `isCrossRepository`), ou aplicar o teto depois de `do_time` lendo uma lista que se prove completa; e o teste com a fixture da spec. Bloqueia por requisito do pedido (E14.1495 manda cobrir os 20 ataques) com gatilho de terceiro.
-
-Verificações rodadas por mim: `python3 -m unittest tests.test_forge_vigia`: 31 testes, OK (145 s). `bin/forge-mutante --cobertura --base fc910564`: toda guarda do diff coberta por mutante declarado. `bin/forge-mutante --conferir --base fc910564`: trecho de cada spec no lugar. Mutantes das duas specs: não rodados até o fim (a rodada abortou quando este parecer entrou na árvore); a reprovação não depende deles, e a volta os roda pelo autor com `--base 9d02425e`.
-
-Na volta, o A2 da segurança (`-R` do `origin` nas leituras) entra com o A1 se a segurança o incluir; o A2 deste parecer vira cartão depois do merge.
+Verificações rodadas por mim (carga < 8 conferida antes de cada uma): `bin/forge-mutante --cobertura --base 9d02425e`: rc=0, `bin/forge-vigia:139` coberta pelo M35. `--conferir --base 9d02425e`: trechos no lugar. `bin/forge-mutante --processos 1 tests/mutantes/v048-vigia-rascunho-3.json`: M30, M31, M32, M33, M34 e M35 morreram. `--ids M1 tests/mutantes/v048-vigia-rascunho.json` (trecho editado): morreu. Não rodei a suíte inteira, que fica com o CI acima.
