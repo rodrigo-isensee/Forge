@@ -3,44 +3,34 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-vigia-rascunho
-commit: 9d02425e10df2df95f6bc4607d87284ae0519ce0
-parecer: reprovado
-escopo: completo
+commit: bedadfcf6cb1cc846a8e5ceae046b4b6409d829f
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
-bugs_baixos: 1
+bugs_baixos: 0
 data: 2026-12-03
 ---
-# QA: v048, o vigia por comando (E14.1502)
+# QA: v048, o vigia por comando (E14.1541, volta 1)
 
-- ci: 9d02425e10df2df95f6bc4607d87284ae0519ce0 verde
+- ci: bedadfcf6cb1cc846a8e5ceae046b4b6409d829f verde
 
-Escopo: diff `fc910564..9d02425e` (`bin/forge-vigia`, 31 testes, 2 specs de mutantes, uma linha de skill). Obrigações: os 20 ataques de `docs/security/vigia-ataques-0312.md` (A1-A8, B1-B6, C1-C3, D1-D3), tomados como `CA-n` do pedido E14.1495. Os pareceres de review e de segurança no head posterior (`1ee0fd61`, só docs) já apontam o mesmo defeito.
-
-## Achados
-- A1 (bloqueante) bin/forge-vigia:85 · C2 não cumprido: `--limit 100` sem filtro de fork e `len(prs) >= 100` vira fim=erro; 99 PRs de fork travam o vigia e o reprovado do time não volta a rascunho. Teste :440 usa 90 forks, não os 300/250 da spec. Sonda: rc=2, sem escrita.
-- A2 (recomendado) bin/forge-vigia:9 · a docstring diz que toda leitura precede a primeira escrita, mas a releitura de cada candidato (:104-108) vem depois da escrita do anterior; ajustar o texto.
+Escopo: delta da volta 1 (`forge-check parecer delta`, `9d02425e..bedadfcf`): `bin/forge-vigia`, `tests/test_forge_vigia.py`, as specs de mutantes e uma linha de `docs/indice-forge.md`. Obrigação: C2 da spec (300 PRs com 250 de fork) e o A1 da volta anterior (99 forks travavam o vigia); o A2 recomendado (docstring) ficou ajustado no texto do módulo.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A1-A4 (veredito forjado, contexto parecido, arquivo da branch, reprovado velho) | classe `Forjar` (tests/test_forge_vigia.py) | contexto exato, conta dona, só o mais novo | passou |
-| A5-A8 (rótulo, fork, pedido pelo texto, registro de agente) | classe `Forjar` | fork ignorado; pedido só pela branch | passou |
-| B1-B6 (escrita fechada, base, estado, ausência, saída, argumento) | classe `Sozinho` | só `pr ready <n> --undo`; base develop; falha fechada | passou |
-| C1, C3 (laço, prazo) | classe `Custo` | prazo 180 s, sem filho vivo | passou |
-| C2 (cota da API, 300 PRs com 250 de fork) | `test_c2_chamadas_nao_crescem_com_os_prs_de_fork` (90 forks) | teto de 100 da lista | **falhou na sonda S1 (99 forks)**: A1 |
-| D1-D3 (head mudou, base trocou, duas sessões) | classe `Corrida` | releitura antes de escrever | passou |
+| C2, fixture da spec (300 PRs, 250 de fork) | `Custo.test_c2_fixture_da_spec_300_prs_250_de_fork_volta_o_reprovado_do_time` | lista com fork abaixo do teto 1000; menos de 20 chamadas | passou (CI) |
+| C2, A1 (99 forks) | `Custo.test_c2_99_prs_de_fork_nao_travam_o_vigia` | logo abaixo do antigo teto de 100 | passou (CI) |
+| C2, lista cheia é ambígua | `Sozinho.test_b4_...` (1000 PRs: `fim=erro`, sem escrita) | teto novo | passou (CI) |
+| A2 (segurança): alvo é o `origin` | `Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora` | `-R` em toda leitura e na escrita; `GH_REPO` do ambiente restaurado | passou (CI) |
 
 ## Cenários e resultado real
-- `python3 tests/test_forge_vigia.py`: `Ran 31 tests in 78.483s · OK`.
-- Sonda do QA (harness do autor, `Cenario`): `[pr(7) reprovado vigente] + 99 PRs isCrossRepository=True` → `SONDA 2 ['fim=erro'] []`; esperado rc=0 e `rascunho pr=7`.
-- Mutantes: `bin/forge-mutante tests/mutantes/v048-vigia-rascunho.json tests/mutantes/v048-vigia-rascunho-2.json` → 29 `morreu`, 0 sobrevivente, `rc=0`. `forge-mutante --cobertura --base fc910564`: as linhas 108, 117, 126 e 134 saem `coberta ... declarado, não provado` (a rodada acima as prova). Não há mutante para o teto `len(prs) >= TETO_PRS` com fork: a lacuna que esconde o A1.
-- CI do `commit:` (check-runs de 9d02425e): bateria (python 3.14), as 10 partes da suíte, instalação, passos, verificações longas e pareceres em `success`; `catraca` e `catraca (conferência)` esperam os pareceres (fora do que o G3 exige).
-- Vermelho antes do verde por `forge-testes --vermelho`: não rodado (ordem do dono: suíte pesada uma por vez); a prova de que os testes do autor falham sem o código vem dos 29 mutantes mortos.
-
-## Bugs
-- O defeito é o A1 acima, baixo (disponibilidade de um controle; a escrita segue fechada). Passos, esperado e obtido estão no achado e na sonda; não gravei `docs/qa/bugs/`. Responsável: devops-engineer.
+- CI do `commit:` (`gh pr checks 1152`, check-runs de `bedadfcf`): bateria (pareceres), passos, python 3.14, verificações longas, instalação, as 10 partes da suíte, teto de pulados e catraca (conferência) em `success`; só `bateria (espera parecer)` pendente (espera este parecer; fora do que o G3 exige). Não rodei a suíte (ordem do dono).
+- Mutantes (carga 1,7 antes da rodada): `bin/forge-mutante --base 9d02425e... tests/mutantes/v048-vigia-rascunho.json -2.json -3.json` deu `rc=0`, todos `morreu` (M1 a M35, incluindo M30, teto 1000, e M31 a M35, do `-R` e do `GH_REPO`; M29 morreu por erro do teste sob o mutante, que passa sem ele). Linha `base=9d02425e... rev=bedadfcf...` conferida na rodada da spec 1. Nenhum sobrevivente.
+- O mutante M30 troca o teto 1000 por 100 e derruba as duas provas do C2: a lacuna da volta anterior está fechada.
+- Vermelho antes do verde por `forge-testes --vermelho`: não rodado (suíte pesada, ordem do dono); a prova de que os testes falham sem o código vem dos mutantes M30 a M35 mortos.
 
 ## Parecer
-Reprovado pelo A1 (requisito C2 do pedido, provado por sonda). O resto confere. Na volta, o teste do C2 usa a fixture da spec e entra um mutante para o teto.
+Aprovado: o C2 e o A1 da volta anterior estão cumpridos e provados, sem bloqueante novo.
