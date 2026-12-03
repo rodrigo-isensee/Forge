@@ -29,7 +29,8 @@ Faço este review como instância diferente da autora (devops-engineer, E14.1511
 10–13. Não há ADR, mecanismo novo nem flag. O teste de ausência em `test_hooks.py:1539` foi relido: o `pesado` saiu da lista de "só 0" porque as fixtures agora esperam 2.
 
 ## Verificação
-- ci: 26ba4d92722860d47b7acc4e49a3ddc3b027382e verde. Pelo `gh pr checks 1155`, os 21 checks do head passaram (suíte 10/10, instalação, catraca (conferência), passos, verificações longas, teto de pulados). Só `bateria (espera parecer)` aguarda os pareceres.
+- ci: 26ba4d92722860d47b7acc4e49a3ddc3b027382e verde
+- Pelo `gh pr checks 1155`, os 21 checks do head passaram (suíte 10/10, instalação, catraca (conferência), passos, verificações longas, teto de pulados). Só `bateria (espera parecer)` aguarda os pareceres.
 - Mutação (`bin/forge-mutante tests/mutantes/v048-pesado-fila-real.json`, rodada com carga < 8, rev 26ba4d927228): PF-M1 a PF-M12 morreram, rc=0. O PF-M11 morre por erro do teste declarado sob o mutante, que é o próprio `IndexError` que a guarda evita.
 - Sondas leves do casamento, em processo: `python3 -W ignore bin/forge-mutante x.json`, `python3 -X dev bin/forge-mutante x.json` e `bash -ec "bin/forge-mutante x.json"` dão `False`. Já `env forge-mutante x.json`, `/usr/local/bin/forge-mutante x.json` e `cd /x && forge-mutante x.json` dão `True`.
 
