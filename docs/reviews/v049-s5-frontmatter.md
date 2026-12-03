@@ -30,6 +30,8 @@ Instância diferente da autora (E1.1). Classe T: review em paralelo com o QA (E1
 - `bin/forge-mutante` não rodou: carga `44.44` em `/proc/loadavg`, acima do limite 8 do brief; a sonda manual cobre o mesmo defeito, e o item não tem spec declarada.
 - CI do head: run 47196786188, `completed success` no head; suíte 10/10, instalação, catraca (conferência), passos e verificações longas aprovados; pendente só `bateria (espera parecer)`, que espera os pareceres.
 - ci: 9bd89ae7bc7c31919c942872dd0d8240ecb03315 verde
+- Testes afetados rodados no commit revisado (cópia destacada em 9bd89ae7, `bin/forge-testes tests/test_decisor.py tests/test_forge_pareceres.py`): `Ran 182 tests ... OK`, rc=0 (E1.42).
+- suíte: 9bd89ae7bc7c31919c942872dd0d8240ecb03315 rc=0 módulos=test_decisor,test_forge_pareceres
 
 ## Parecer
 Aprovado. Testes de guarda corretos, mínimos e no escopo da E1.1; nenhum código muda; CI do head verde. Sem achados.
