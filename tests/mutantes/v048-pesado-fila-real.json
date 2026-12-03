@@ -56,8 +56,8 @@
       "id": "PF-M6",
       "guarda": "o bash -c tem o texto interno reanalisado (C4)",
       "arquivo": "hooks/pesado.py",
-      "de": "palavras[i + 1] in (\"-c\", \"-lc\")",
-      "para": "palavras[i + 1] in (\"-x\",)",
+      "de": "(j := texto_do_c(palavras, i + 1)) is not None",
+      "para": "(j := texto_do_c(palavras, i + 1)) is None",
       "testes": [
         "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
       ]

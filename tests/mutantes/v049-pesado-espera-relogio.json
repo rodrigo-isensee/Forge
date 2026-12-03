@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-pesado-espera-relogio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.12 A1: a espera para quando o relógio passa do prazo, não por conta de voltas",
+      "arquivo": "hooks/pesado.py",
+      "de": "            if restante <= 0:\n                break",
+      "para": "            if restante <= -150:\n                break",
+      "testes": [
+        "tests.test_hooks_pesado.EsperaPeloRelogio.test_a_volta_lenta_nao_estende_o_prazo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.12 A1: o prazo nunca passa do timeout do hook menos a margem",
+      "arquivo": "hooks/pesado.py",
+      "de": "    return min(espera_s(), TIMEOUT_DO_HOOK_S - MARGEM_S)",
+      "para": "    return espera_s()",
+      "testes": [
+        "tests.test_hooks_pesado.EsperaPeloRelogio.test_o_prazo_nunca_passa_do_timeout_menos_a_margem"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.12 A2: `python3 -X <arg>` pula o argumento da opção",
+      "arquivo": "hooks/pesado.py",
+      "de": "OPCOES_COM_ARGUMENTO_DO_PYTHON = {\"-W\", \"-X\", \"-Q\"}",
+      "para": "OPCOES_COM_ARGUMENTO_DO_PYTHON = {\"-W\", \"-Q\"}",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_python_com_opcao_que_leva_argumento_pesa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.12 A2: `python3 -W <arg>` lê a opção na caixa original",
+      "arquivo": "hooks/pesado.py",
+      "de": "j += 2 if originais[j] in OPCOES_COM_ARGUMENTO_DO_PYTHON",
+      "para": "j += 2 if palavras[j] in OPCOES_COM_ARGUMENTO_DO_PYTHON",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_python_com_opcao_que_leva_argumento_pesa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.12 A2: `bash -ec` (opção curta com c junto) traz o texto",
+      "arquivo": "hooks/pesado.py",
+      "de": "if curta and \"c\" in palavras[j]:",
+      "para": "if curta and palavras[j] == \"-c\":",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_junta_ou_longa_pesa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.12 A2: `bash --norc -c`: a opção longa não é lida como a do c",
+      "arquivo": "hooks/pesado.py",
+      "de": "curta = not palavras[j].startswith(\"--\")",
+      "para": "curta = True",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_junta_ou_longa_pesa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.12 A2: `bash -o pipefail -c` pula o argumento do -o",
+      "arquivo": "hooks/pesado.py",
+      "de": "j += 2 if palavras[j] in OPCOES_COM_ARGUMENTO_DA_CASCA else 1",
+      "para": "j += 1",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_junta_ou_longa_pesa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.12 A2: casca com opção e sem texto (`bash -ec`) não estoura nem pesa",
+      "arquivo": "hooks/pesado.py",
+      "de": "            return j + 1 if j + 1 < len(palavras) else None",
+      "para": "            return j + 1",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_o_legitimo_segue_leve"
+      ]
+    }
+  ]
+}
