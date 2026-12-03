@@ -277,8 +277,11 @@ if _pasta:
 # GIT-GREP-TETO (v048 E14.1473, a leitura por blob de `versoes_que_citam` só acima de 50 commits; o corpus segue no grep
 # direto): 6722984 -> 6723944 (+960, medido na máquina do autor sobre a develop em 800ed5e4; +0,014%), subprocessos iguais.
 # Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "GIT-GREP-TETO".
+# AUTORIA-JSONL-TRAVA (v049 E1.7, M9.2: cada alvo de escrita conferido contra o registro de autoria no hook `conformidade`):
+# 6723944 -> 6724158 (+214, medido no CI, run 47208486394, parte 3/10, tmp a 3 níveis: 6724618 - 460; +0,003%),
+# subprocessos iguais. Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "AUTORIA-JSONL-TRAVA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6723944}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6724158}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

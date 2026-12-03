@@ -535,3 +535,10 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   'ambiente': 256}`
 - medida nova: 6722984 + 960 = 6723944 (+0,014%), o carregamento do módulo com as funções novas; subprocessos iguais
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## AUTORIA-JSONL-TRAVA (v049 E1.7, M9.2 do G2, o PR 1161 sobre a develop em 88c4886e)
+- o hook `conformidade` confere cada alvo de escrita contra o registro de autoria (`autoria_a_mao`, depois da política)
+- CI (run 47208486394, parte 3/10, Python 3.12, tmp a 3 níveis): a branch mede `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6724618, 'ambiente': 256}`, 214 passos acima do teto de 6724404 (6723944 + 460 do nível a mais)
+- medida nova: 6723944 + 214 = 6724158 (+0,003%), as chamadas da conferência nova; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
