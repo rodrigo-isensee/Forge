@@ -118,10 +118,9 @@ class MedirMaquina(unittest.TestCase):
         self.assertEqual(self.rodar("--quedas").stdout, "queda: nenhuma\n")
 
     def test_o_boot_do_no_vem_do_btime_do_proc_stat(self):  # E14.1494: a guarda do `btime`
-        btime = next((l.split()[1] for l in Path("/proc/stat").read_text(encoding="utf-8").splitlines()
-                      if l.startswith("btime ")), None) if Path("/proc/stat").exists() else None
-        if btime is None:
-            self.skipTest("sem btime em /proc/stat")
+        stat = Path("/proc/stat")
+        linhas = stat.read_text(encoding="utf-8").splitlines() if stat.exists() else []
+        btime = next((l.split()[1] for l in linhas if l.startswith("btime ")), "-")  # sem /proc/stat o hook anota "-"
         self.rodar()
         self.assertEqual(self.linhas()[0].split("\t")[2], btime)
 
