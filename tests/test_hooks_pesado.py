@@ -64,6 +64,12 @@ class CasamentoPeloPath(unittest.TestCase):
             with self.subTest(comando=comando):
                 self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
 
+    def test_python_so_com_opcoes_nao_estoura(self):
+        """E14.1522 PF-M11: `python3 -I` sem script termina a leitura das opções sem IndexError."""
+        for comando in ("echo forge-mutante; python3 -I", "echo forge-mutante && python3 -I -s"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
     def test_citar_ou_usar_a_forma_leve_nao_pesa(self):
         for comando in ("echo forge-mutante", "grep forge-mutante x.py", "forge-mutante --listar", "python3 -c 'print(1)'",
                         "python3 bin/forge-testes --afetados", 'bash -c "echo forge-mutante"', "forge-mutante-x y"):

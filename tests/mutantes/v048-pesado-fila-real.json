@@ -71,6 +71,56 @@
       "testes": [
         "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
       ]
+    },
+    {
+      "id": "PF-M8",
+      "guarda": "o status ignora a vez vencida ou morta que ficou no pesado.json da máquina (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "            if pesado.vez_viva(vez, time.time(), validade):",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_ignora_vez_vencida_da_maquina"
+      ]
+    },
+    {
+      "id": "PF-M9",
+      "guarda": "a chave do pesado.json dentro de .git nomeia o clone pela pasta acima do .git (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "dono.parent if dono.name == \".git\" else dono",
+      "para": "dono.parent if False else dono",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_nomeia_o_clone_pela_pasta_acima_do_git"
+      ]
+    },
+    {
+      "id": "PF-M10",
+      "guarda": "o status só imprime o clone quando a vez veio de outro clone (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "if \"clone\" in trava else",
+      "para": "if False else",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_le_a_vez_viva_de_outro_clone_na_maquina"
+      ]
+    },
+    {
+      "id": "PF-M11",
+      "guarda": "as opções do python antes do script terminam no fim da linha sem estourar (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "while j < len(palavras) and palavras[j].startswith(\"-\") and",
+      "para": "while palavras[j].startswith(\"-\") and",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_python_so_com_opcoes_nao_estoura"
+      ]
+    },
+    {
+      "id": "PF-M12",
+      "guarda": "as opções do python antes do script são puladas (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "while j < len(palavras) and palavras[j].startswith(\"-\") and",
+      "para": "while j < len(palavras) and palavras[j].startswith(\"+\") and",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
     }
   ]
 }
