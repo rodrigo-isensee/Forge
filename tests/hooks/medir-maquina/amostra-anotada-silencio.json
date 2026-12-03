@@ -1,0 +1,17 @@
+{
+  "descricao": "E14.1484, caso que passa: a chamada de ferramenta anota a amostra e o hook sai 0 sem escrever na saída (nunca bloqueia).",
+  "env": {
+    "FORGE_MEDIDAS": "{tmp}/m/medidas.tsv",
+    "FORGE_CGROUP": "{tmp}/sem-cgroup"
+  },
+  "entrada": {
+    "hook_event_name": "PostToolUse",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "tool_name": "Bash",
+    "tool_input": {"command": "ls"}
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

@@ -525,3 +525,13 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - decisão do time (autor; o tech-lead confere no review da volta), na alçada do time (até +0,5%), registrando o aumento
   como a autorização do dono de 27/11 às 15:39 pede
 - vermelho antes do verde: o head c1b16d36 com a medida antiga falha no CI (6722891 passos acima do teto de 6720500)
+
+## GIT-GREP-TETO (v048 E14.1473, a leitura por blob de `versoes_que_citam` sobre a develop em 800ed5e4)
+- o hook `parecer` chama o `forge-check pr`, que chama `versoes_que_citam`; a leitura por blob sempre ligada custava
+  `{'subprocessos': 7007, 'interpretador': 7259720}` no corpus (+960 subprocessos, +536736 passos, acima da alçada do time);
+  o corte `GREP_DIRETO_ATE = 50` deixa o corpus (levas curtas) no grep direto de antes
+- máquina do autor (Python 3.12.3, tmp a 2 níveis): a develop em 800ed5e4 mede `{'execucoes': 557, 'subprocessos': 6047,
+  'interpretador': 6722984}`; a branch, `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6723944,
+  'ambiente': 256}`
+- medida nova: 6722984 + 960 = 6723944 (+0,014%), o carregamento do módulo com as funções novas; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)

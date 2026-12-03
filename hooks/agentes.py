@@ -67,6 +67,7 @@ AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente
 pelo histórico na volta, e cala com o autor de outra sessão (o histórico se perdeu: agente novo com a mesma tarefa).
 """
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -95,6 +96,20 @@ GB_KB = 1024 * 1024
 PISO_GB_PADRAO = 2.0  # R-TETO-DISPONIBILIDADE (dono, 2026-11-06 14:26): só o piso de memória disponível; o load não trava
 
 
+def limites_do_cgroup(simulado=False):
+    """E14.1478: (GB livres no limite, GB do limite, CPUs) do container, de bin/forge_apoio_testes.py (carregado pelo arquivo);
+    sem o módulo ou sem cgroup, tudo None e vale o nó. Com /proc simulado (testes) o cgroup real não entra, só o FORGE_CGROUP."""
+    if simulado and not os.environ.get("FORGE_CGROUP"):
+        return None, None, None
+    try:
+        spec = importlib.util.spec_from_file_location("forge_apoio_testes", Path(__file__).resolve().parent.parent / "bin" / "forge_apoio_testes.py")
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.limites_do_cgroup()
+    except (OSError, ImportError, AttributeError, SyntaxError):
+        return None, None, None
+
+
 def nucleos():
     """nproc: os.sched_getaffinity(0) (respeita afinidade e cpuset) quando existir, senão os.cpu_count();
     FORGE_NPROC o substitui (usado nos testes). None se não der."""
@@ -103,7 +118,7 @@ def nucleos():
             padrao = len(os.sched_getaffinity(0))
         else:
             padrao = os.cpu_count() or 0
-        return int(os.environ.get("FORGE_NPROC") or padrao or 0) or None
+        return int(os.environ.get("FORGE_NPROC") or min(padrao, limites_do_cgroup(bool(os.environ.get("FORGE_PROC")))[2] or padrao) or 0) or None
     except (ValueError, OSError):
         return None
 
@@ -123,6 +138,9 @@ def medir(proc=None):
         total = int(next(l for l in linhas if l.startswith("MemTotal:")).split()[1]) / GB_KB
     except (OSError, ValueError, IndexError, StopIteration):
         memoria = total = None
+    livre, teto, _ = limites_do_cgroup(bool(proc != Path("/proc")))  # E14.1478: o limite do container vale quando menor que o do nó
+    if livre is not None and memoria is not None:
+        memoria, total = min(memoria, livre), min(total, teto)
     return carga, memoria, total
 
 

@@ -163,7 +163,7 @@ CLASSE_NO_FIM = re.compile(r"\.[A-Z][A-Za-z0-9_]*$")
 # Os módulos que saíram de `test_hooks` (HOOKS-CORPUS-RAPIDO) rodam onde `test_hooks` roda e executam o `bin/forge-check`
 # pelo apoio `tests/apoio_volta_unica.py` (`test_doutor_relogio` o copia pelo apoio `tests/apoio_versao_defasada.py`).
 VOLTA_UNICA = ("test_hooks_volta_corpus", "test_hooks_volta_lancador", "test_hooks_volta_propriedades")
-FORGE_CHECK = ("test_anotar", "test_atualizar_tolera_correcao", "test_comando_pronto", "test_promocao_por_marca", "test_fc_pr_parecer_forjado", "test_filtros_l08_g2_ancora", "test_forge_check_pr", "test_forge_tamanho", "test_forge_pronto", "test_forge_pareceres", "test_conformidade_pareceres", "test_conferida_por_branch", "test_forge_check_base_igual", "test_forge_check_versao_livre", "test_pre_push_link_apoio", "test_v0441_review", "test_brief_forma_aceita", "test_brief_gravar", "test_catraca", "test_citacao", "test_conferencia_base_dono", "test_doutor_relogio", "test_qa_doutor_034",
+FORGE_CHECK = ("test_anotar", "test_atualizar_tolera_correcao", "test_comando_pronto", "test_promocao_por_marca", "test_fc_pr_parecer_forjado", "test_filtros_l08_g2_ancora", "test_forge_check_pr", "test_forge_tamanho", "test_forge_pronto", "test_forge_pareceres", "test_conformidade_pareceres", "test_conferida_por_branch", "test_forge_check_base_igual", "test_forge_check_versao_livre", "test_forge_check_versoes_citam", "test_pre_push_link_apoio", "test_v0441_review", "test_brief_forma_aceita", "test_brief_gravar", "test_catraca", "test_citacao", "test_conferencia_base_dono", "test_doutor_relogio", "test_qa_doutor_034",
                "test_conf_escopo", "test_conferencia_registrar", "test_decisao_aprovacao", "test_decisao_aprovacao_raiz", "test_erros_no_brief", "test_hook_ansi_c", "test_citacao_p2", "test_fechar_check_da_arvore",
                "test_entrega_git_falha", "test_estado_da_branch", "test_etapa_do_brief", "test_forge", "test_guarda_conferente", "test_guarda_git", "test_hooks", "test_hook_erro_libera", "test_estado_ilegivel", "test_hooks_parecer_pasta",
                "test_isencoes", "test_medida_cpu", "test_medidas_m14b", "test_forge_medidas", "test_mensagem_conferente", "test_pedido_fora", "test_portao_diff_proprio", "test_sobreposicao_quadro",
@@ -221,8 +221,8 @@ MAPA = [
     (r"bin/forge-upgrade", ("test_atualizar", "test_forge", "test_doutor", "test_sempre_atual")),  # v0474: o test_sempre_atual roda o forge-upgrade de verdade (review A1)
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
-    (r"bin/forge-testes", ("test_testes_tocados", "test_forge")),
-    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch")),  # v0478 E94.5: o test_pre_push_patch roda a cópia
+    (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada")),
+    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada")),  # v0478 E94.5: o test_pre_push_patch roda a cópia
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge")),  # S1a (v0481 E20.1): o status roda o contador
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge")),  # v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO)
@@ -237,13 +237,13 @@ MAPA = [
                            "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt", "test_docs_metodo_merge")),
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
-                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio")),
+                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
     (r"hooks/doutor\.py", ("test_atualizar", "test_hooks", "test_catraca", "test_sugerir", "test_forge", "test_doutor") + VOLTA_UNICA),
-    (r"hooks/(decisao\.py|estado\.py|recibo\.py|hooks\.json)", RODAM_OS_HOOKS + ("test_hook_decisao", "test_hook_estado", "test_hook_recibo")),  # v0478 E172.15, v0481 E20.11 e v048 E14.854: os testes rodam o hook e leem o hooks.json
-    (r"hooks/pesado\.py", RODAM_OS_HOOKS + ("test_pre_push_semaforo", "test_pesado_fila")),  # v048 E14.1394: o test_pre_push_semaforo lê o hooks/pesado.py
+    (r"hooks/(decisao\.py|estado\.py|recibo\.py|medir-maquina\.py|hooks\.json)", RODAM_OS_HOOKS + ("test_hook_decisao", "test_hook_estado", "test_hook_recibo", "test_hook_medir_maquina")),  # E14.1494: o test_hook_medir_maquina roda o hook e o hooks.json  # v0478 E172.15, v0481 E20.11 e v048 E14.854: os testes rodam o hook e leem o hooks.json
+    (r"hooks/pesado\.py", RODAM_OS_HOOKS + ("test_pre_push_semaforo", "test_pesado_fila", "test_semaforo_rodada")),  # v048 E14.1394: o test_pre_push_semaforo lê o hooks/pesado.py
     (r"hooks/(ordens|ordens_teto)\.py", RODAM_OS_HOOKS + ("test_hook_ordens_teto",)),  # v0481 E20.11: o ordens_teto conta pelo ordens
     # hooks/agentes.py e hooks/_comum.py: o teto de agentes (R-TETO), o hash do brief (R-BRIEF) e a liberação do agente morto
     # (test_trava_agente_morto) rodam o script nos testes abaixo;
@@ -337,7 +337,7 @@ MODULO_DO_BIN = re.compile(r"bin/(forge_[a-z][a-z0-9_]*)\.py")  # bin/forge_x.py
 SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -> o campo `testes` e test_forge_mutante
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
-HOOK = re.compile(r"hooks/([a-z_][a-z0-9_]*)\.py")
+HOOK = re.compile(r"hooks/([a-z_][a-z0-9_-]*)\.py")
 # o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
 SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
@@ -1319,6 +1319,21 @@ def versoes(base):
     return codigo
 
 
+def esperar_a_vez(raiz):
+    """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
+    antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
+    rodada segue; hook ausente ou symlink, a rodada segue. Sob o envio (FORGE_ENTRADA=push)
+    o pre-push já tem a vez e a rodada não pede de novo."""
+    hook = Path(raiz) / "hooks" / "pesado.py"
+    if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
+        return
+    try:
+        subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
+
+
 def suite_na_trava(raiz, pedida):
     """`execv` de `pre-push --suite`; sem recuo para o `discover`. A completa que vem do plano só com o `--status` em 1
     (livre): com a suíte rodando, sai 2 na hora em vez de entrar na fila; a pedida (`--completa`) entra na fila."""
@@ -1485,6 +1500,8 @@ def main(argv=None):
         return 0
     if modo == "completo" and not args.filtros:
         return suite_na_trava(raiz, args.completa)
+    if modulos or modo == "completo":
+        esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
     codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
     if catraca:
