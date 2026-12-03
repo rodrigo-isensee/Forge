@@ -42,6 +42,16 @@
       "testes": [
         "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
       ]
+    },
+    {
+      "id": "M35",
+      "guarda": "A2: o GH_REPO do ambiente volta como estava",
+      "arquivo": "bin/forge-vigia",
+      "de": "if antes is not None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
+      ]
     }
   ]
 }
