@@ -1,0 +1,18 @@
+{
+  "pedido": "v048-rotulo-lista-da-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M9", "guarda": "a linha da lista exige motivo não vazio", "arquivo": "tests/catraca.py", "de": "· motivo: \\S.* · pedido:", "para": "· motivo: .* · pedido:", "testes": ["tests.test_catraca.ListaDaMain.test_lista_completa_passa_e_a_incompleta_barra"]},
+    {"id": "M10", "guarda": "a linha da lista vale com o fim de linha do navegador (CRLF)", "arquivo": "tests/catraca.py", "de": "pedido: \\S+[ \\t\\r]*$", "para": "pedido: \\S+[ \\t]*$", "testes": ["tests.test_catraca.ListaDaMain.test_lista_completa_passa_e_a_incompleta_barra"]},
+    {"id": "M11", "guarda": "só o PR para a main confere a lista", "arquivo": "tests/catraca.py", "de": "    if base_ref != \"main\":\n        return rc", "para": "    if False:\n        return rc", "testes": ["tests.test_catraca.ListaDaMain.test_fora_da_main_ou_sem_fonte_nada_confere"]},
+    {"id": "M12", "guarda": "com a API sem o PR atual, a base vem do GITHUB_BASE_REF (falha fechada na main)", "arquivo": "tests/catraca.py", "de": "isinstance(fonte, FonteGithub)", "para": "isinstance(fonte, FonteJson)", "testes": ["tests.test_catraca.ListaDaMain.test_api_sem_o_pr_atual_decide_pela_base_do_actions"]},
+    {"id": "M13", "guarda": "exceção na conferência da lista é falta, não queda", "arquivo": "tests/catraca.py", "de": "    except Exception as e:  # qualquer uma: a lista da main não fica sem conferir", "para": "    except ValueError as e:  # qualquer uma: a lista da main não fica sem conferir", "testes": ["tests.test_catraca.ListaDaMain.test_leitura_que_falha_barra"]},
+    {"id": "M14", "guarda": "falta na lista deixa o rc em 1", "arquivo": "tests/catraca.py", "de": "    if not faltas:\n        return rc", "para": "    if not []:\n        return rc", "testes": ["tests.test_catraca.ListaDaMain.test_lista_completa_passa_e_a_incompleta_barra"]},
+    {"id": "M15", "guarda": "a linha do item só sai com o motivo e o pedido; sem um deles, pede o preenchimento", "arquivo": "bin/forge-fechar", "de": "if [ -n \"$motivo\" ] && [ -n \"$pedido\" ]; then", "para": "if [ -n \"$motivo\" ] || [ -n \"$pedido\" ]; then", "testes": ["tests.test_fechar_corte.Corte.test_lista_da_main_traz_motivo_e_pedido_de_cada_item"]},
+    {"id": "M16", "guarda": "a lista vai ao corpo também quando há item não lido", "arquivo": "bin/forge-fechar", "de": "  printf '%s' \"$linhas_itens\"\n}", "para": "  :\n}", "testes": ["tests.test_fechar_corte.Corte.test_pr_da_main_cita_os_itens_com_afrouxa_regra"]}
+  ],
+  "isentas": [
+    {"arquivo": "tests/catraca.py", "trecho": "pr.get(\"body\") or \"\"", "motivo": "equivalente: sem o `or` o corpo nulo levanta TypeError no findall, que a conferência converte em falta (rc 1), o mesmo que a lista vazia com rotulado"},
+    {"arquivo": "tests/catraca.py", "trecho": "fonte is not None", "motivo": "equivalente: sem a guarda, None.pr_atual levanta AttributeError, capturado; pr fica None, a fonte não é FonteGithub e nada se confere, como com a guarda"}
+  ]
+}

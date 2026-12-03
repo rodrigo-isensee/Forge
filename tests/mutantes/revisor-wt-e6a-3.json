@@ -116,8 +116,8 @@
       "id": "M12",
       "guarda": "merge conferido também na etapa review (fora de qa e codigo)",
       "arquivo": "bin/forge-check",
-      "de": "merges_nao_conferidos(raiz, texto, de, head, base_ref) if etapa in (\"qa\", \"codigo\") else",
-      "para": "merges_nao_conferidos(raiz, texto, de, head, base_ref) if True else",
+      "de": "merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if etapa in (\"qa\", \"codigo\") else",
+      "para": "merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if True else",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_merge_de_sha_nao_conferido_reprova"
       ]
@@ -126,8 +126,8 @@
       "id": "M14",
       "guarda": "M2 sem linha no pedido (T10: como hoje)",
       "arquivo": "bin/forge-check",
-      "de": "        if shas and tipo not in (None, \"qa\") and (nome not in ultimos",
-      "para": "        if tipo not in (None, \"qa\") and (nome not in ultimos",
+      "de": "        if shas and tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
+      "para": "        if tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_sem_linha_no_pedido_so_o_parecer_e_o_aceite_reprovam"
       ]
@@ -136,8 +136,8 @@
       "id": "M15",
       "guarda": "o parecer do próprio QA vira parecer alheio",
       "arquivo": "bin/forge-check",
-      "de": "        if shas and tipo not in (None, \"qa\") and (nome not in ultimos",
-      "para": "        if shas and tipo not in (None,) and (nome not in ultimos",
+      "de": "        if shas and tipo not in (None, \"qa\") and not isento and (nome not in ultimos",
+      "para": "        if shas and tipo not in (None,) and not isento and (nome not in ultimos",
       "testes": [
         "tests.test_revisor_wt.EntregaConfereOMerge.test_ultimo_conferido_passa_e_o_superado_reprova"
       ]

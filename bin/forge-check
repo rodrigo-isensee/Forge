@@ -33,7 +33,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check classe [--base REF] [--head REF] [--json]
      forge-check fontes   (bin/forge_fontes.py)
      forge-check sobreposicao [--base REF] [--ref BRANCH]
-     forge-check movimento <cartão> --de COLUNA --para COLUNA [--motivo TEXTO]
+     forge-check movimento <cartão>... --de COLUNA --para COLUNA [--motivo TEXTO]
      forge-check voltas [--pedido ID]
      forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
@@ -1942,8 +1942,8 @@ def branches_de_trabalho(raiz, sha):
 
 def conferencia_do_head(raiz, pedido, ref=None, base=None, branch=None, previo=False):
     """G3-ENTREGA-PELO-CI (v0481 E28.6): no `--previo` (o pré-voo do parecer de review e de QA, que leem o CI do head), a conferência
-    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo`, o hook e o `forge-fechar`
-    seguem exigindo-a."""
+    que falta vira aviso no stderr: o portão não espera a conferência da entrega; o `pr` sem `--previo` e o `forge-fechar` seguem
+    exigindo-a. O hook `parecer` só a vê pelo resultado gravado: sem ele, `gh pr ready`/`gh pr merge` rodam só o `cmd_pr`, sem ela."""
     linhas = linhas_da_conferencia(raiz, pedido, ref, base, branch)
     if previo and linhas:
         for linha in linhas:
@@ -2283,7 +2283,21 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 motivo += f"; o que mudou no domínio: forge-check parecer delta {caminho_impresso(rel)}"
             if motivo:
                 saida.append(f"{caminho_impresso(rel)}: commit: {motivo} ({rid})")
-    return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos)
+    return saida + nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch if de_trabalho else None, exigidos, registros) + (
+        reprovados_escondidos_do_pr(raiz, pedido, ref or "HEAD", base, branch, registros) if de_trabalho and base else [])
+
+
+def reprovados_escondidos_do_pr(raiz, pedido, ref, base, branch, registros):
+    """PR 1099, volta 3 (C5 a C9): o reprovado de todo tipo, exigido ou não, que o laço do `pr` não vê (apagado, fora do nome que o
+    `documentos` lê, sob um parecer que não o supera, ou de outro pedido da branch), desde o merge-base com a base do PR."""
+    cod, de = git(raiz, "merge-base", base, ref)
+    if not cod and versoes_que_citam(raiz, de, ref, branch, *(f"{PASTA_E_REGRA[t][0]}/" for t in ORDEM_DOS_PARECERES))[0] == 1:
+        return []  # custo (decisão do dono, 01/12): as 4 pastas num grep só; sem versão que cite, nem os briefs se leem
+    aceitos = {pedido, branch_da_convencao(raiz, branch), *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
+    return [f"{caminho_impresso(rel)}: parecer reprovado de {PAPEL_DO_PARECER[tipo]} escondido ({sha[:7]}): apagado, fora do nome que o "
+            f"pr lê ou sob um parecer que não o supera ({PASTA_E_REGRA[tipo][1]})" for tipo in ORDEM_DOS_PARECERES
+            for rel, sha in ([(PASTA_E_REGRA[tipo][0], "git")] if cod else
+                             reprovados_escondidos(raiz, de, ref, tipo, branch, aceitos, registros, {pedido}))]
 
 
 def pareceres_publicados(raiz, pedido, branch, ref):
@@ -2430,20 +2444,23 @@ def suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, adiar, ci
     """PARECER-SO-COM-CI-VERDE: [] se o parecer aprovado traz a prova da suíte (`falta_na_prova`) ou, sem ela, o CI do head está verde
     (lido uma vez por `cmd_pr`, em `ci`); senão a linha de violação. Fora do Forge, nada. `adiar` (o `--previo` e o passo 1 do
     `forge-fechar`, cujos passos 4 e 6 exigem o CI verde): sem a prova, só o aviso no stderr, sem ler o gh. PARECER-LE-O-CI: sem a
-    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`."""
+    linha `- ci:` (`leu_o_ci`) e com a regra no `commit:` (`cobra_a_linha_do_ci`), a violação dela vem antes, com ou sem `adiar`.
+    PREVIO-ACEITA-CI-DO-REVISADO (v048 E14.1264): no `adiar`, a linha lida (direta ou `via`) cala o aviso: cada envio de parecer abre
+    um run novo, pendente, no head, e o CI que o portão leu é o do `commit:`."""
     if not e_o_forge(Path(raiz)):
         return []
-    sem_ci = [] if leu_o_ci(campos, texto) or not cobra_a_linha_do_ci(raiz, campos) else [
+    lido = leu_o_ci(campos, texto) or leu_o_ci_via(raiz, campos, texto)
+    sem_ci = [] if lido or not cobra_a_linha_do_ci(raiz, campos) else [
         f"{caminho_impresso(rel)}: ci: o parecer aprovado traz a linha `- ci: <sha40 do commit:> verde`, lida em `gh pr checks` no "
         f"sha revisado, os checks concluídos e verdes {FORA_DA_LINHA_DO_CI}, ou `- ci: <sha40> verde via <sha40 do descendente>` "
         f"com o diff só em {', '.join(PASTAS_DOS_PARECERES)}; sem CI verde, não aprove (PARECER-LE-O-CI, {rid})"]
-    sem_ci = [] if leu_o_ci_via(raiz, campos, texto) else sem_ci
     if (falta := falta_na_prova(raiz, base, campos, texto)) is None:
         return sem_ci
     linha = (f"{caminho_impresso(rel)}: suíte: o parecer aprovado só conta com o CI verde no head ou com a prova da suíte dos "
              f"módulos tocados no `commit:` ({falta}) (PARECER-SO-COM-CI-VERDE, {rid})")
     if adiar:
-        print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
+        if not lido:  # PREVIO-ACEITA-CI-DO-REVISADO: com a linha, o CI do `commit:` já foi lido
+            print(f"aviso: {linha}; o CI do head fica para os passos seguintes", file=sys.stderr)
         return sem_ci
     if "verde" not in ci:
         ci["verde"] = ci_verde_no_head(raiz, branch, sha_do_commit(raiz, ref or "HEAD"))
@@ -2461,10 +2478,11 @@ def pareceres_divergentes(achados, vigente):
             "o portão mantém um arquivo só: apague o que não emitiu ou peça o parecer de novo")
 
 
-def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos):
+def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos, registros=None):
     """P5: o parecer de um tipo que a classe não exige (o QA numa entrega T, o devops sem infraestrutura) não conta como ausente, mas o
     último dele, se existe e não aprova, reprova como na catraca (`pareceres_que_nao_aprovam`): dispensar não é ignorar um reprovado.
-    Numa branch de trabalho, só os pareceres dela."""
+    Numa branch de trabalho, só os pareceres dela. PR 1099, volta 3 (C8): com `registros`, o último que aprova exige a autoria do papel,
+    como no tipo exigido."""
     saida = []
     for tipo in (t for t in ORDEM_DOS_PARECERES if t not in exigidos):
         _pasta, rid = PASTA_E_REGRA[tipo]
@@ -2472,14 +2490,20 @@ def nao_exigidos_que_nao_aprovam(raiz, pedido, ref, branch, exigidos):
         for rel, texto in documentos(raiz, tipo, ref):
             campos, _ = validar_documento(rel, texto)
             if campos is not None and campos.get("pedido") == pedido and (branch is None or campos.get("branch") == branch):
-                achados.append((campos.get("data", ""), rel, campos))
+                achados.append((campos.get("data", ""), rel, campos, texto))
         if not achados:
             continue
-        _, rel, campos = sorted(achados, key=lambda a: a[:2])[-1]
+        _, rel, campos, texto = sorted(achados, key=lambda a: a[:2])[-1]
         if divergentes := pareceres_divergentes(achados, campos):  # FC-PR-PARECER-FORJADO: o aprovado forjado não esconde o reprovado
             saida.append(f"{_pasta}: {tipo}: {divergentes} ({rid})")
             continue
-        valor = campos.get("parecer")
+        valor, papel = campos.get("parecer"), PAPEL_DO_PARECER[tipo]
+        if registros is not None and valor != "reprovado" and not any(
+                r.get("caminho") == rel and r.get("sha256") == hashlib.sha256(texto.strip().encode()).hexdigest() and r.get("papel") == papel
+                for r in registros):
+            saida.append(f"{caminho_impresso(rel)}: autoria: sem registro de que o papel `{papel}` gravou esta versão; o tipo não é "
+                         f"exigido pela classe, mas o parecer que aprova sem autoria não vale (C8) ({rid})")
+            continue
         if valor == "aprovado" or (valor == "riscos-aceitos" and aceite_do_usuario(raiz, pedido, campos.get("commit"), ref)):
             continue
         saida.append(f"{caminho_impresso(rel)}: parecer: o último parecer não é aprovado; o tipo não é exigido pela classe, mas o "
@@ -2830,10 +2854,27 @@ def so_parecer_do_papel(raiz, branch, desde, head, pais):
         and not com_controle(nome) for meta, nome in pares)
 
 
-def merges_nao_conferidos(raiz, texto, de, head, base_ref):
+def juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):
+    """GRUPO-JUNCAO-MERGES-NAO-CONFERIDOS: o `merge` junta à `branch` a branch de um item do pedido. O assunto tem a forma do `git
+    merge --no-edit` sobre a `branch`, o item é a `Branch:` de um brief selado de codigo do pedido (outra que a `branch`, fora de
+    `parecer/`) e o merge não traz parecer de portão. O assunto é texto do autor e não prova a origem do merge: a exceção vale porque
+    o escopo segue inteiro (o código trazido, resolução de conflito inclusa, fica no diff do PR, que os portões leem, e passa pela
+    conferência arquivo a arquivo); parecer só entra pelo `parecer conferido`. Sem o pedido, assunto de outra forma ou falha do git:
+    False (fechada)."""
+    m = re.fullmatch(r"Merge branch '([^'\s]+)' into (\S+)", git(raiz, "log", "-1", "--format=%s", merge)[1])  # sem constante: o corpus
+    if not (caminho and m and m.group(2) == branch != m.group(1) and not m.group(1).startswith(PREFIXO_DE_PARECER)):
+        return False
+    if any(n.startswith(f"{pasta}/") for n in trazidos for pasta, _ in PASTA_E_REGRA.values()):
+        return False
+    cabecalhos = (cabecalho_do_brief(t) for _, t, _ in briefs_selados(raiz, caminho, texto))
+    return any(grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], c) == m.group(1) and grupo(ETAPA_DO_CABECALHO, c) == "codigo" for c in cabecalhos)
+
+
+def merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho=None, branch=None):
     """VOLTAS-REVISOR-WT (E6a-3; M4, C-11, M9 no merge): (recusas dos merges de `de..head` que não são da base, shas das linhas `parecer
-    conferido` do `## Histórico`). Com linha, todo outro pai é um P dela e o merge só traz arquivos desses P, com os blobs deles; sem
-    nenhuma, merge de `parecer/*` reprova (C-11); merge que traz aceite reprova. Só recusa; falha do git reprova."""
+    conferido` do `## Histórico`). Com linha, todo outro pai é um P dela ou o item de `juncao_de_item_selado`, e o merge de P só traz
+    arquivos desses P, com os blobs deles; sem nenhuma, merge de `parecer/*` reprova (C-11); merge que traz aceite reprova. Só recusa;
+    falha do git reprova."""
     shas = {m.group(1) for linha in secoes_por(texto, CABECALHO_PEDIDO).get("Histórico", []) if (m := PARECER_CONFERIDO.match(linha))}
     cod, saida = git(raiz, "rev-list", "--merges", "--parents", f"{de}..{head}")  # o merge da base sai no filtro de `outros`
     recusas = [("escopo: o git falhou (rev-list dos merges); o escopo não foi lido", True)] if cod else []
@@ -2848,6 +2889,8 @@ def merges_nao_conferidos(raiz, texto, de, head, base_ref):
         if not shas:  # T10: sem linha, como hoje, salvo o merge de `parecer/*` (C-11)
             if any(git(raiz, "for-each-ref", "--points-at", q, "refs/heads/parecer/") != (0, "") for q in outros):
                 recusas.append(("escopo: fora (parecer trazido sem registro no Histórico)", True))
+            continue
+        if len(outros) == 1 and outros[0] not in shas and juncao_de_item_selado(raiz, caminho, texto, branch, merge, trazidos):
             continue
         recusas += [(f"escopo: fora (merge de {q[:7]} não conferido)", True) for q in outros if q not in shas]
         dos_p = [q for q in outros if q in shas]
@@ -3365,8 +3408,10 @@ def trazido_por_merge(raiz, de, head, nome):
                                       for pais in map(str.split, merges.splitlines()))  # pais = [merge, primeiro pai, segundo pai]
 
 
-def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
-    """E2: o rótulo do anexo implícito de `nome` (o que o conferente já aceitava por regra), só por acréscimo; None se não é anexo."""
+def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros=None):
+    """E2: o rótulo do anexo implícito de `nome` (o que o conferente já aceitava por regra), só por acréscimo; None se não é anexo.
+    PR 1099, volta 3 (C4): o parecer trazido por merge vale só sem registro de autoria; com ele, decide o ramo da autoria do papel,
+    que vem antes (o frontmatter e o merge de ramo lateral são do autor)."""
     if removidas != "0" or not slug:
         return None
     if nome == f"changelog.d/{slug}.md":
@@ -3374,7 +3419,7 @@ def anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
     cod, texto = git(raiz, "show", f"{head}:{nome}")
     fm = ler_frontmatter(texto)[0] or {"tipo": None}
     valido = fm.get("tipo") == tipo and fm.get("parecer") in ("aprovado", "reprovado") and fm.get("branch") == f"melhoria/{slug}"  # A3
-    if tipo and not cod and valido and fm.get("pedido") == slug and trazido_por_merge(raiz, de, head, nome):
+    if tipo and registros is None and not cod and valido and fm.get("pedido") == slug and trazido_por_merge(raiz, de, head, nome):
         return "parecer da própria branch trazido por merge"
     return None
 
@@ -3443,6 +3488,144 @@ def parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, pedido
     if fm.get("commit") not in revisados(tipo):
         return False
     return not veredito_trocado(raiz, base_sha, head, nome, fm["commit"], fm["parecer"], branch, tipo)
+
+
+RELEASE_DO_PEDIDO = re.compile(r"release-\d+\.\d+\.\d+")
+
+
+def pedidos_que_se_reconhecem(raiz, pedido_id, branch):
+    """ENTREGA-RECONHECE-PARECER-DE-RELEASE: [(id, caminho, texto)] dos pedidos que fazem par com o da entrega na mesma `branch`: do
+    pedido do código, os `release-<versão>` com brief nela; do `release-<versão>`, os pedidos com brief de `Etapa: codigo` nela. Outro
+    par (dois pedidos de código) fica com o CONFERENCIA-DOIS-PEDIDOS; o pedido ilegível fica de fora."""
+    do_release = bool(RELEASE_DO_PEDIDO.fullmatch(pedido_id))
+    pares = []
+    for outro, etapas in sorted(etapas_dos_briefs_da_branch(raiz, branch).items()):
+        if outro == pedido_id or not ("codigo" in etapas if do_release else RELEASE_DO_PEDIDO.fullmatch(outro)):
+            continue
+        try:
+            caminho = caminho_do_pedido(raiz, outro)
+            pares.append((outro, caminho, caminho.read_text(encoding="utf-8")))
+        except (PedidoFora, OSError, UnicodeDecodeError):
+            continue
+    return pares
+
+
+def parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, pedidos):
+    """O `parecer_de_portao_da_branch` por pedido de `pedidos` [(id, caminho, texto)]: o `pedido:` e o `commit:` do parecer são os de
+    um brief selado do portão desse pedido para a branch (ENTREGA-RECONHECE-PARECER-DE-RELEASE: o par release e código se reconhece)."""
+    return any(parecer_de_portao_da_branch(raiz, base_sha, head, nome, tipo, branch, p, slug,
+                                           lambda t, p=p, c=c, x=x: revisados_selados(raiz, c, x, branch, p, t)) for p, c, x in pedidos)
+
+
+def reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos):
+    """Volta 1 (segurança A1): alguma versão de parecer da pasta do portão do `tipo` (com as subpastas; volta 2, segurança A3: não só o
+    mesmo nome, que o autor apagaria para gravar o aprovado em outro) commitada em `base_sha..head` (`--full-history`, como o
+    `veredito_trocado`), com `branch:` igual e `pedido:` em `aceitos`, tem `parecer: reprovado`; pega o reprovado trocado por aprovado
+    com outro `commit:`. O git que falha conta como reprovado (falha fechada)."""
+    pasta = PASTA_E_REGRA[tipo][0] + "/"  # outra forma que a do veredito_trocado: o `de` do M35 (v0457-escopo-ponto-5) fica único
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", pasta)
+    if cod:
+        return True
+    cod, citam = git(raiz, "grep", "-l", "-F", "-e", "reprovado", *shas.split(), "--", pasta)  # só lê quem cita o veredito
+    if cod > 1:
+        return True
+    for versao in citam.splitlines():
+        cod, texto = git(raiz, "show", versao)
+        fm = ler_frontmatter(texto)[0] or {}
+        if cod or (fm.get("branch") == branch and fm.get("pedido") in aceitos and fm.get("parecer") == "reprovado"):
+            return True
+    return False
+
+
+def ultimo_registro(registros, texto, papel, caminho=None):
+    """O índice do último registro de autoria do `papel` para o `texto` (no `caminho`, se dado); -1 sem nenhum."""
+    hash_ = hashlib.sha256(texto.strip().encode()).hexdigest()
+    return max((i for i, r in enumerate(registros) if (r.get("sha256"), r.get("papel")) == (hash_, papel)
+                and caminho in (None, r.get("caminho"))), default=-1)
+
+
+def supera_o_reprovado(raiz, registros, head, nome, novo, tipo, reprovado):
+    """O parecer `nome` do head (`novo`: frontmatter e texto) supera o `reprovado` (frontmatter, texto e o commit em que foi lido):
+    mesmo `tipo:`, `branch:` e `pedido:`; o `commit:` igual ao dele ou descendente (o revisor que vira o veredito sobre o mesmo
+    código, AQ-5); e o texto do head gravado depois do reprovado: o texto do head não aparece na história até o reprovado (com ou sem
+    registro; sem ele, o CI, C10, só isso) e, com `registros` (só acrescenta), o registro do papel para o texto do head vem depois do do
+    reprovado (volta 3, D1: o reprovado sem registro, gravado pelo Bash, não basta para o replay). O replay do aprovado antigo (C7)
+    não supera; o git que falha não supera."""
+    (fm, texto), (fm_r, texto_r, visto_em) = novo, reprovado
+    if (fm.get("tipo"), fm.get("branch"), fm.get("pedido")) != (tipo, fm_r.get("branch"), fm_r.get("pedido")):
+        return False
+    commit, antigo = str(fm.get("commit")), str(fm_r.get("commit"))
+    if not (COMMIT.match(commit) and COMMIT.match(antigo)) or not e_ancestral(raiz, antigo, commit):
+        return False
+    if registros is not None:
+        papel = PAPEL_DO_PARECER[tipo]
+        if ultimo_registro(registros, texto, papel, nome) <= ultimo_registro(registros, texto_r, papel):
+            return False
+    cod, blob = git(raiz, "rev-parse", f"{head}:{nome}")
+    cod_log, antes = (1, "") if cod else git(raiz, "log", "-1", "--format=%H", f"--find-object={blob}", visto_em)
+    return not (cod_log or antes)
+
+
+def versoes_que_citam(raiz, base_sha, head, branch, *pastas):
+    """(código do `git grep`, saída): as versões `<commit>:<caminho>` das `pastas` (na árvore do `base_sha` ou de um commit de
+    `base_sha..head` que toca uma delas) que citam o veredito `reprovado` e a `branch`, do commit mais novo ao `base_sha`. O código 1
+    é "nenhuma"; o `rev-list` que falha dá 2 (falha fechada)."""
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", *pastas)
+    return (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
+                                   "--", *pastas)
+
+
+def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros, vistos=None):
+    """PR 1099, volta 3 (segurança, caminhos C1 a C9): [(caminho, sha)] das versões de parecer reprovado da pasta do portão do `tipo`
+    (na árvore do `base_sha` ou de um commit de `base_sha..head` que toca a pasta; subpastas e todos os nomes), com `branch:` igual e
+    `pedido:` em `aceitos`, que o `pr` deixou de ver sem que outro parecer as superasse (`supera_o_reprovado`). À vista: o `pedido:`
+    está em `vistos` (sem ele, `aceitos`) e o head tem, num nome que o `documentos` lê, um reprovado do mesmo `branch:` e `pedido:` (o
+    revisor que reescreve o próprio reprovado, com o mesmo `commit:`, não o esconde). Sem `registros` (o CI), a autoria não se confere
+    (caminho C10, decisão do dono). O git que falha conta como escondido (falha fechada)."""
+    pasta = PASTA_E_REGRA[tipo][0]
+    cod_grep, citam = versoes_que_citam(raiz, base_sha, head, branch, f"{pasta}/")
+    if cod_grep == 1:
+        return []  # custo (decisão do dono, 01/12): nenhuma versão cita o veredito e a branch, nada a ler
+    versoes = citam.splitlines()
+    cod_blob, blobs = git(raiz, "rev-parse", *versoes)  # sem versão, o rev-parse sem argumento sai 0 e vazio
+    if cod_grep > 1 or cod_blob:
+        return [(pasta, "git")]
+    unicas = {}  # a mesma versão em vários commits é lida uma vez, no commit mais novo que a tem
+    for versao, blob in zip(versoes, blobs.split()):
+        unicas.setdefault((versao.partition(":")[2], blob), versao)
+    no_head, escondidos = {rel: (c, texto) for rel, texto in documentos(raiz, tipo, head)
+                           if (c := validar_documento(rel, texto)[0]) is not None}, []  # D2: o que o `pr` lê (sem o `contrato: 0`)
+    for versao in unicas.values():
+        sha, _, rel = versao.partition(":")
+        cod, texto = git(raiz, "show", versao)
+        fm = ler_frontmatter(texto)[0] or {}
+        if not cod and (fm.get("parecer") != "reprovado" or fm.get("branch") != branch or fm.get("pedido") not in aceitos):
+            continue
+        if fm.get("pedido") in (vistos or aceitos) and any(
+                (f.get("parecer"), f.get("branch"), f.get("pedido")) == ("reprovado", branch, fm["pedido"]) for f, _ in no_head.values()):
+            continue  # um reprovado do mesmo pedido segue à vista do `pr`
+        if not any(supera_o_reprovado(raiz, registros, head, r, n, tipo, (fm, texto, sha)) for r, n in no_head.items()):
+            escondidos.append((rel, sha))
+    return escondidos
+
+
+def parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, pedidos, exigidos):
+    """ENTREGA-PARECER-FORA-DA-CLASSE: o parecer de um portão que a classe da entrega não exige (`exigidos()`, a classe que falha vale
+    C), com `tipo:` da pasta, `branch:` igual, veredito e `pedido:` o slug ou um de `pedidos` [(id, caminho, texto)], não pesa em portão
+    nenhum e não é escopo do autor, se o `commit:` é o `Revisar-sha:` de um brief selado do portão do `tipo` de um desses pedidos para a
+    branch (o portão foi chamado; o frontmatter é texto do autor, e o selo é registro do Jarvis) e (volta 1, segurança A1) o veredito não
+    mudou: nem o `veredito_trocado` desde o Base-sha, nem um reprovado da pasta na branch sob o aprovado do head."""
+    fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
+    if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
+        return False
+    if fm.get("pedido") not in {slug, *(p for p, _, _ in pedidos)} or tipo in exigidos():
+        return False
+    if fm.get("commit") not in set().union(*(revisados_selados(raiz, c, x, branch, p, tipo) for p, c, x in pedidos)):
+        return False
+    if veredito_trocado(raiz, base_sha, head, nome, fm["commit"], fm["parecer"], branch, tipo):
+        return False
+    return fm["parecer"] == "reprovado" or not reprovado_na_branch(raiz, base_sha, head, tipo, branch,
+                                                                   {slug, *(p for p, _, _ in pedidos)})
 
 
 PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-PEDIDOS: o frontmatter que o brief do portão manda gravar
@@ -3711,7 +3894,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
     if falhas:  # o filtro que já rodou não esconde arquivo de quem confere, nem anuncia o que a lista não passou a ter
         arquivos, informativas = todos, [i for i in informativas if not i[0].startswith("escopo: integração da base")]
     linhas += informativas + [(f"escopo: o git falhou ({passo}); o escopo não foi lido", True) for passo in falhas]
-    recusas, shas = merges_nao_conferidos(raiz, texto, de, head, base_ref) if etapa in ("qa", "codigo") else ([], set())
+    recusas, shas = merges_nao_conferidos(raiz, texto, de, head, base_ref, caminho, branch) if etapa in ("qa", "codigo") else ([], set())
     linhas += recusas
     ultimos = pareceres_conferidos(raiz, pedido, branch, head)[0]  # E6a-4: o "trazido" vale em qualquer etapa; o M2, só em qa/codigo
     do_dono, fora_da_forma = patches_do_dono(texto)
@@ -3724,13 +3907,25 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         vazio = ("pendente: a entrega é só a integração da base (o merge não traz trabalho próprio); todo item do \"Entregar\" está sem commit"
                  if dos_dois_pais else "pendente: intervalo vazio na etapa codigo (nenhum commit novo); todo item do \"Entregar\" está sem commit")
         linhas.append((vazio, True) if etapa == "codigo" else ("escopo: sem commit (nada a conferir)", False))
+    reconhecidos = functools.cache(lambda: [(pedido_id, caminho, texto), *pedidos_que_se_reconhecem(raiz, pedido_id, branch)])
+    exigidos = functools.cache(lambda: exigidos_do_pr(raiz, pedido_id, head, base_ref)[0])  # ENTREGA-PARECER-FORA-DA-CLASSE
+    if etapa in ETAPAS_DE_CODIGO:  # PR 1099, volta 3 (C1 a C9): uma vez por tipo, fora da lista do diff (C5)
+        aceitos = {slug, pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
+        linhas += [(f"escopo: fora (parecer reprovado de {PAPEL_DO_PARECER[t]} escondido: {nome_seguro(rel)} {sha[:7]})", True)
+                   for t in ORDEM_DOS_PARECERES for rel, sha in reprovados_escondidos(raiz, base_sha, head, t, branch, aceitos, registros)]
     for nome in arquivos:
         acrescidas, removidas = contagens.get(nome, ("?", "?"))
         tipo = next((t for t, (pasta, _) in PASTA_E_REGRA.items() if nome.startswith(pasta + "/")), None)
         if nome.startswith(ACEITES_DO_USUARIO):  # M5.1: o aceite é do usuário e nunca é parecer, ainda que o registro de autoria exista
             tipo = None
         mostrado = nome_seguro(nome)
-        if shas and tipo not in (None, "qa") and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
+        de_portao = etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome)  # MP1311: em toda etapa de código
+        ancorado = de_portao and parecer_ancorado(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos())
+        sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos(), exigidos)
+        # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2;
+        # volta 1 (segurança A2): só com o registro de autoria do papel, porque o frontmatter que ancora é texto do autor
+        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo)
+        if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
             if p := parecer_trazido(raiz, ultimos, head, nome):  # S4: a remoção já foi lida na conferência do P
@@ -3744,10 +3939,9 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
                 linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]}) {mostrado}", False))
         elif revisados and not violacoes and not nome.startswith(ACEITES_DO_USUARIO) and nome != "tests/config.json":  # E1: a branch inteira, com os pareceres aprovados no head; A1: o aceite e o config nunca são anexo
             linhas.append((f"escopo: ok (merge-integracao: branch com os pareceres aprovados no head) {mostrado}", False))
-        elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas):
+        elif rotulo := anexo_implicito(raiz, de, head, slug, nome, tipo, removidas, registros):
             linhas.append((f"escopo: ok (anexo implícito: {rotulo}) {mostrado}", False))
-        elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_de_portao_da_branch(  # MP1311: em toda etapa de código
-                raiz, base_sha, head, nome, tipo, branch, pedido_id, slug, lambda t: revisados_selados(raiz, caminho, texto, branch, pedido_id, t)):
+        elif ancorado:
             linhas.append((f"escopo: ok (anexo do portão: parecer de {PAPEL_DO_PARECER[tipo]} da própria branch) {mostrado}", False))
         elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(
                 raiz, base_sha, head, nome, tipo, branch, pedido_id):
@@ -3758,6 +3952,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         elif etapa in ETAPAS_DE_CODIGO and valido and nome.startswith(BUGS_DO_QA) and not com_controle(nome) and bug_do_qa_na_volta(  # E62.1
                 raiz, valido, head, nome, autores_da_volta(raiz, caminho, texto, branch, pedido_id), ultimos):
             linhas.append((f"escopo: ok (anexo do portão: registro de bug de qa commitado na volta só com docs/qa) {mostrado}", False))
+        elif sem_peso:
+            linhas.append((f"escopo: ok (parecer de {PAPEL_DO_PARECER[tipo]} que a classe não exige: não é escopo do autor) {mostrado}", False))
         else:  # CONFERENCIA-PATCH-DO-DONO: o arquivo aplicado pelo dono, declarado no pedido, sai do escopo só com o commit dele
             isencao, avisos = isencao_do_dono(raiz, pedido_id, texto, do_dono.get(nome), nome, base_sha, head, base_ref)
             linhas += avisos
@@ -3774,7 +3970,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
 
 PROVAS_DA_ENTREGA = (("mutantes", "mutação"), ("pronto", "pronto"))  # META85-ENTREGA-COM-MUTANTES: (opção, nome na linha)
 TETO_DA_PROVA = 8 * 1024 * 1024
-# o PQ do autor que o `brief gerar` escreve. E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
+# o PQ do autor que a volta do `brief gerar` escreve (o primeiro brief: `provas_do_pq`). E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
 # ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
 PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
 # E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
@@ -4962,23 +5158,51 @@ def selado(selos, arquivo, conteudo):
     return (Path(arquivo).name, hashlib.sha256(conteudo).hexdigest()) in {(Path(rel).name, sha) for rel, sha in selos}
 
 
-def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=()):
-    """G1.1: (voltas do item, sucessores do anterior) pelos briefs selados de `pasta` com `Volta-de:`: as voltas contam os da mesma
-    `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o brief conferido)
-    fica fora, e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta). Conta o nome entre os selos, bata o
-    sha256 ou não: o selado editado depois segue contando (falha fechada, segurança A1); o sha só se exige do anterior."""
+TETO_DO_BRIEF_SELADO = 1 << 20  # review A3 (v048 E14.1278): o brief selado maior que 1 MiB conta como volta sem prova, sem ser lido
+
+
+def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=(), sha_proprio=None):
+    """G1.1: (voltas do item, sucessores do anterior, selados sem prova) pelos briefs selados de `pasta` com `Volta-de:`: as voltas
+    contam os da mesma `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o
+    brief conferido) fica fora só com o sha256 dele nos selos do nome (segurança A4), e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta).
+    E14.1292: esse sha256 é o `sha_proprio`, o dos bytes que a conferência leu; a releitura do arquivo aqui não tira o próprio, porque
+    o arquivo trocado entre as duas leituras (o à mão conferido, o selado relido) o tiraria da contagem.
+    VOLTA-BRIEF-SELADO-APAGADO: a lista é a das linhas `brief selado` do Histórico, não a dos arquivos presentes. O selado sem prova
+    (apagado, pasta, link para o próprio, acima de TETO_DO_BRIEF_SELADO ou com sha256 fora dos selos dele) não é lido: a `Branch:` dele é desconhecida e ele conta como
+    volta do item (falha fechada, nunca zero), sem virar sucessor; o nome dele volta em `sem_prova`, para a mensagem da conferência."""
     voltas = sucessores = 0
-    nomes = {Path(rel).name for rel, _ in selos}
-    for arq in sorted(Path(pasta).glob("*.md")):  # só os nomes selados: `Volta-de:` e `Branch:` moram no cabeçalho
-        if arq.name not in nomes or not arq.is_file() or arq.resolve() == proprio:
+    sem_prova, shas = [], {}
+    for rel, sha in selos:
+        shas.setdefault(Path(rel).name, set()).add(sha)
+    for nome in sorted(shas):  # um nome selado de novo é uma volta só
+        arq, conteudo = Path(pasta, nome), None
+        if arq.is_file():  # nada de abrir fila nomeada
+            with arq.open("rb") as f:  # review A3: acima do teto, sem prova e sem ler
+                if os.fstat(f.fileno()).st_size <= TETO_DO_BRIEF_SELADO:
+                    conteudo = f.read(TETO_DO_BRIEF_SELADO + 1)
+        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:  # sem prova: a contagem não baixa
+            voltas += 1
+            sem_prova.append(nome)
             continue
-        with open(arq, "rb") as f:
-            texto = f.read(4096).decode("utf-8", errors="replace")
+        if not arq.is_symlink() and arq.resolve() == proprio:  # segurança A4: o próprio sai só com o sha dele nos selos do nome
+            if sha_proprio in shas[nome]:  # E14.1292: o sha dos bytes conferidos, não o da releitura
+                continue  # e o link para ele nunca (segurança A1, S4)
+        texto = conteudo[:4096].decode("utf-8", errors="replace")
         m = VOLTA_DE.search(cabecalho_do_brief(texto))
         if m:
             voltas += grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto)) == branch
             sucessores += Path(pasta, Path(m.group(1)).name).resolve() == Path(anterior).resolve()
-    return voltas, sucessores
+    return voltas, sucessores, sem_prova
+
+
+def corrigir_a_numeracao(sem_prova):
+    """VOLTA-BRIEF-SELADO-APAGADO (review A2): a saída da numeração subida por selado sem prova, que pode ser de outro item."""
+    if not sem_prova:
+        return "Corrigir: gere com `forge-check brief gerar --volta`"
+    nomes = ", ".join(nome_seguro(sem_controle(n)) for n in sem_prova[:5])
+    return (f"a contagem do item somou, sem ler, {len(sem_prova)} selado(s) sumido(s) ou alterado(s) em docs/briefs/ ({nomes}), "
+            "que pode(m) ser de outro item; Corrigir: restaure cada um com o conteúdo selado (o sha256 da linha `brief selado` do "
+            "Histórico) e gere de novo com `forge-check brief gerar --volta`; sem o original, a decisão é do dono")
 
 
 def branch_do_anterior_diferente(do_item, branch):
@@ -5016,7 +5240,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     if not selado(selos, arquivo, conteudo):  # BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho nunca selado não serve de anterior
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} não é brief selado do pedido (sem a linha `brief selado` com o "
                          "sha256 dele no Histórico); Corrigir: gere a partir do último brief selado da branch"]
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
+    voltas, sucessores, _ = voltas_da_branch(arquivo.parent, do_item, arquivo, selos=selos)
     if sucessores:  # G1.1: a volta sai do último brief do item
         return None, 1, [f"brief gerar --volta: {caminho_impresso(rel_volta)} já tem volta; Corrigir: gere a partir do último brief da branch"]
     n = max(numero_da_volta(blocos_literais(anterior)), voltas) + 1
@@ -5196,12 +5420,14 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
         if bloco_sem_final(novos.get(nome, [])) != bloco_sem_final(antigos.get(nome, [])):
             saida.append((f"volta: bloco \"{nome}\" difere do anterior", True))
     n_anterior, n = numero_da_volta(antigos), numero_da_volta(novos)
-    if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
-        saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); Corrigir: gere com `forge-check brief gerar --volta`", True))
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
+    conferido = hashlib.sha256(texto.encode("utf-8")).hexdigest()  # E14.1292: os bytes da conferência (o chamador decodifica estrito)
+    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos, conferido)
+    if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
+        saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); "
+                      f"{corrigir_a_numeracao(sem_prova)}", True))
     if motivo := branch_do_anterior_diferente(do_item, grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))):
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} {motivo}", True))
-    voltas, sucessores = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos)
     if sucessores:
         saida.append((f"volta: o anterior {nome_seguro(m.group(1))} já tem volta; Corrigir: gere a partir do último brief da branch", True))
     real = max(n, n_anterior + 1, voltas + 1)  # R-QA: a contagem do item, mesmo com a numeração contornada
@@ -5857,40 +6083,62 @@ def erro_dos_atributos(motivo, atributos):
     return None
 
 
-def cmd_movimento(raiz, cartao, de, para, motivo, atributos):
+def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
     """Anota um movimento do quadro em docs/kanban/historico.md (PA-9): hora real ISO 8601 com fuso, cartão,
     coluna de origem e de destino. Só acrescenta; cria o arquivo com o cabeçalho se não existir. Ao parar o cartão (EXT-3), o motivo leva
     `custo do trecho: N tokens` (ou `lacuna`); no Pronto, `custo total`. Os atributos (EST-M12) vão por último, na marca `· atributos:`;
-    o `·` do --titulo vira `-` (o `·` separa a marca). AE2: gravado o histórico, a linha do cartão muda de seção no KANBAN.md."""
+    o `·` do --titulo vira `-` (o `·` separa a marca). AE2: gravado o histórico, a linha do cartão muda de seção no KANBAN.md.
+    M2-MOVER-VARIOS: vários cartões numa chamada, todos conferidos antes de gravar o primeiro (falha fechada: nada gravado); com mais de
+    um, cada cartão precisa estar no KANBAN.md (cartão novo: `--de —`). MOVIMENTO-ID-REPETIDO: o ID em mais de uma linha do quadro
+    recusa, sem fundir as linhas."""
     def limpo(t):
         return re.sub(r"[\x00-\x1f\x7f]", "", re.sub(r"\s+", " ", t.replace("|", "/"))).strip()
-    campos = [limpo(x) for x in (cartao, de, para)]
-    if not all(campos):
+    nomes, de, para, motivo = [limpo(x) for x in cartoes], limpo(de), limpo(para), limpo(motivo)
+    if not (nomes and all(nomes) and de and para):
         return ["movimento: cartão, --de e --para não podem ser vazios"]
+    if len({chave_do_cartao(n) for n in nomes}) < len(nomes):
+        return ["movimento: cartão repetido na chamada; nada gravado"]
+    if len(nomes) > 1 and atributos.get("titulo") is not None:
+        return ["movimento: --titulo vale para um cartão só; nada gravado"]
     atributos = {k: (v.replace("·", "-") if k == "titulo" else v) for k, v in atributos.items() if v is not None}
-    if erro := erro_dos_atributos(limpo(motivo), atributos):
+    if erro := erro_dos_atributos(motivo, atributos):
         return [f"movimento: {erro}; nada gravado"]
     if not (raiz / "KANBAN.md").is_file():
         return [SEM_QUADRO.format(cmd="movimento", raiz=caminho_impresso(raiz))]
     validas = {_sem_acento(c) for c in colunas_do_quadro(raiz)}
-    for nome, valor, extra in (("--de", campos[1], {"—"}), ("--para", campos[2], set())):  # `—` só na origem (cartão novo)
+    for opcao, valor, extra in (("--de", de, {"—"}), ("--para", para, set())):  # `—` só na origem (cartão novo)
         if valor not in extra and _sem_acento(valor) not in validas:
-            return [f"movimento: coluna \"{nome_seguro(valor)}\" ({nome}) fora do KANBAN.md (colunas: {', '.join(colunas_do_quadro(raiz))}); nada gravado"]
+            return [f"movimento: coluna \"{nome_seguro(valor)}\" ({opcao}) fora do KANBAN.md (colunas: {', '.join(colunas_do_quadro(raiz))}); nada gravado"]
     arq = raiz / "docs" / "kanban" / "historico.md"
     if arq.is_symlink():
         return ["movimento: docs/kanban/historico.md é link simbólico; não escrevo através dele"]
-    if recusa := sem_entrada_em_bloqueado(arq, campos[0], campos[1]):
-        return [recusa]
-    agora = datetime.datetime.now().astimezone()
-    hora = agora.isoformat(timespec="seconds")
-    custo = custo_do_movimento(raiz, campos[0], campos[2], arq, agora)  # L16: só no `movimento`, só acrescentando (C-16a)
-    motivo = (" · ".join(t for t in (limpo(motivo), custo) if t) or "—") + (
-        MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={limpo(v)}" for k, v in atributos.items()) if atributos else "")  # a marca sempre por último
-    linha = f"| {hora} | {campos[0]} | {campos[1]} | {campos[2]} | {motivo} |\n"
-    acrescentar_ao_arquivo(arq, linha, "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
-    obs = motivo.partition(MARCA_DE_ATRIBUTOS)[0]
-    aviso = mover_no_quadro(raiz, campos[0], campos[2], hora, obs, {k: limpo(v) for k, v in atributos.items()})
-    return [linha.rstrip("\n")] + ([f"movimento: aviso: {aviso}; o histórico foi gravado (kanban --gerar refaz o quadro)"] if aviso else [])
+    linhas_do_id, secao = {}, None
+    for l in (_ler_regular(raiz / "KANBAN.md", estrito=True)[0] or "").split("\n"):  # ilegível: o aviso do mover_no_quadro diz
+        secao = nome_da_secao(l[3:]) if l.startswith("## ") else secao
+        if secao and (c := celulas_de_cartao(l)):
+            linhas_do_id.setdefault(chave_do_cartao(c[0]), []).append(secao)
+    for nome in nomes:
+        achadas = linhas_do_id.get(chave_do_cartao(nome), [])
+        if len(achadas) > 1:
+            return [f"movimento: cartão {nome_seguro(nome)}: ID em {len(achadas)} linhas do KANBAN.md "
+                    f"({', '.join(map(nome_seguro, dict.fromkeys(achadas)))}); nada gravado: deixe uma linha só e repita"]
+        if not achadas and len(nomes) > 1 and de != "—":
+            return [f"movimento: cartão {nome_seguro(nome)} fora do KANBAN.md; com vários cartões, todos precisam estar no quadro "
+                    "(cartão novo: --de —); nada gravado"]
+        if recusa := sem_entrada_em_bloqueado(arq, nome, de):
+            return [recusa]
+    saida = []
+    for nome in nomes:
+        agora = datetime.datetime.now().astimezone()
+        hora = agora.isoformat(timespec="seconds")
+        custo = custo_do_movimento(raiz, nome, para, arq, agora)  # L16: só no `movimento`, só acrescentando (C-16a)
+        texto = (" · ".join(t for t in (motivo, custo) if t) or "—") + (
+            MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={limpo(v)}" for k, v in atributos.items()) if atributos else "")  # a marca por último
+        linha = f"| {hora} | {nome} | {de} | {para} | {texto} |\n"
+        acrescentar_ao_arquivo(arq, linha, "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
+        aviso = mover_no_quadro(raiz, nome, para, hora, texto.partition(MARCA_DE_ATRIBUTOS)[0], {k: limpo(v) for k, v in atributos.items()})
+        saida += [linha.rstrip("\n")] + ([f"movimento: aviso: {aviso}; o histórico foi gravado (kanban --gerar refaz o quadro)"] if aviso else [])
+    return saida
 
 
 def secao_de_destino(secoes, para):
@@ -6169,7 +6417,8 @@ CLASSES_DE_FALHA = {
 AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
 # O1 (0.44.1): ação fixa por classe de reprovação, (quem, ação). As de forma a ferramenta corrige no registro, sem rodada do Jarvis
 # (`brief selar --sem-selar` só recalcula o merge-base, o Base-sha, o Revisar-sha e o --desde, sem gravar selo; `brief mensagem`
-# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono. Toda classe do catálogo tem ação.
+# refaz a mensagem). Review da 0.44.1 (B2): a ação automática nunca sela; etapa e citação são do jarvis. A mesma classe reprovada LIMIAR_AO_DONO vezes no mesmo brief vai ao dono só se a ação fixa dela é do dono; a
+# outra vira decisão do Jarvis pela recomendação, registrada (O4-PROXIMO-SO-DO-DONO). Toda classe do catálogo tem ação.
 ACAO_DA_CLASSE = {
     "decisao": ("jarvis", "grave a decisão com `forge-check anotar --tipo decisao` e sele o brief de novo"),
     "etapa": ("jarvis", "dê ao brief a `Etapa:` da delegação (codigo, review, qa, pr, merge-integracao, pedido-de-merge-ao-dono) e sele de novo"),
@@ -6281,11 +6530,15 @@ def cmd_conferencia_registrar(raiz, pedido, brief, modo, rodada, resultado, meri
 
 
 def acao_da_reprovacao(raiz, arq, pedido, brief, modo, classe):
-    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono; a classe
+    """O1: a linha `ação:` da reprovação recém-gravada em `arq`. A mesma classe LIMIAR_AO_DONO vezes no brief vai ao dono só se a ação
+    fixa dela é do dono (O4-PROXIMO-SO-DO-DONO); senão, o Jarvis decide pela recomendação e registra. A classe
     de forma no modo brief roda a correção pela ferramenta (o próprio script, sem shell) e imprime o rc; as outras, a ação fixa."""
     n = sum(1 for c in _ler_tabela(arq) if len(c) >= 9 and c[1:4] == [pedido, brief, modo] and c[8] == classe)
-    if n >= LIMIAR_AO_DONO:
+    if n >= LIMIAR_AO_DONO and ACAO_DA_CLASSE[classe][0] == "dono":
         return [f"ação: ao dono: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram (R-DECISAO)"]
+    if n >= LIMIAR_AO_DONO:  # O4-PROXIMO-SO-DO-DONO: a classe que não é do dono, mesmo repetida, o Jarvis decide
+        return [f"ação: jarvis: {classe} reprovou {n} vezes o brief {brief}; nem a ferramenta nem a ação fixa resolveram: decida pela "
+                f"sua recomendação e registre {REGISTRO_DO_JARVIS} (R-DECISAO)"]
     quem, acao = ACAO_DA_CLASSE[classe]
     if quem != "ferramenta":
         return [f"ação: {quem}: {acao}"]
@@ -8690,6 +8943,10 @@ TETO_DO_PROXIMO = 40  # linhas da saída do `proximo`
 LARGURA_DO_PROXIMO = 160
 NAO_VERIFICAVEL = "não verificável"
 ESPERAS_DO_PROXIMO = ("aguardando o dono", "sem credencial", "bloqueado")  # colunas (sem acento) em que o cartão do pedido está parado
+PAINEL_DO_DONO = "aguardando o dono"
+# O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só main, custo, trava e escopo vão ao dono, declarados na Obs do cartão
+CLASSE_DO_DONO = re.compile(r"(?<![\w-])dono:\s*(main|custo|trava|escopo)(?![\w-])")
+REGISTRO_DO_JARVIS = "no Histórico (`forge-check anotar --tipo historico`)"
 
 
 def texto_da_etapa(texto):
@@ -8886,7 +9143,7 @@ def branch_do_proximo(raiz, pedido):
 ITEM_DO_PROXIMO = r"E\d{1,3}"  # `--item`; sempre por `fullmatch` (V1, T-2)
 PEDIDO_DO_ITEM = r"[a-z0-9][a-z0-9._-]{0,80}"  # id do pedido que entra no comando do item (V1, C-2)
 BRANCH_DO_ITEM = r"melhoria/[a-z0-9][a-z0-9._-]{0,80}"  # `\S+` do cabeçalho não valida nada para shell (V1, C-3)
-ETAPA_DO_BRIEF = r"E\d{1,3}\.\d{1,3}[a-z]?"  # o `Cobre:` do brief é a etapa do pedido, nunca o item
+ETAPA_DO_BRIEF = r"E\d{1,3}\.\d{1,5}[a-z]?"  # o `Cobre:` do brief é a etapa do pedido, nunca o item; <m> até 5 dígitos (ETAPA-4-DIGITOS)
 DESTINO_DO_ITEM = r"forge:[a-z0-9-]{1,40}"  # dono do passo de implementação, lido do `Agente destino:` do brief
 
 
@@ -9058,11 +9315,13 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passo nunca é montado com frase do Histórico (C-17a, T-17). O que falta de registro sai `não verificável`; nada se grava.
     Com `item` (V1), as linhas do item vêm logo depois da do pedido; item fora de `ITEM_DO_PROXIMO`: rc 2, sem comando.
     PROXIMO-POR-ETAPA: sem `etapa`, só as etapas sem registro de entrega, cortadas antes do passo e dos bloqueios; com `etapa`
-    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2."""
+    (`ETAPA_DO_BRIEF`), só ela, entregue ou não; fora da forma ou fora do `## Etapas`: rc 2.
+    O4-PROXIMO-SO-DO-DONO: cartão em `Aguardando o dono` só bloqueia e sai `ao dono` com `dono: main|custo|trava|escopo` na Obs; sem a
+    classe, sai passo do Jarvis, que decide pela recomendação e registra."""
     if item is not None and not re.fullmatch(ITEM_DO_PROXIMO, item):
         return [f"proximo: --item {nome_seguro(sem_controle(item))}: fora da forma E<n> (até 3 dígitos)"], 2
     if etapa is not None and not re.fullmatch(ETAPA_DO_BRIEF, etapa):
-        return [f"proximo: --etapa {nome_seguro(sem_controle(etapa))}: fora da forma E<n>.<m> (até 3 dígitos cada)"], 2
+        return [f"proximo: --etapa {nome_seguro(sem_controle(etapa))}: fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)"], 2
     caminho = caminho_do_pedido(raiz, pedido)
     try:
         pedido_txt = caminho.read_text(encoding="utf-8")
@@ -9097,10 +9356,16 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passos = [f"proximo: passo: volta ao autor, parecer {tipo} não aprovado" for tipo in reprovados]
     passos.append(f"proximo: passo: {falta[0]} ({falta[1]}) · {texto_da_etapa(falta[2])}" if falta else
                   "proximo: passo: todas as etapas têm registro de entrega; confira o critério de pronto" if etapas else f"proximo: passo: {NAO_VERIFICAVEL}")
+    painel = cartoes_do_painel(raiz, ids)
+    passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
+               for _, i, classe in painel if not classe]
     linhas += passos
     bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in dependencias_do_texto(pedido_txt)[0]
                  if not pedido_em_coluna(raiz, d, ("pronto",))]
-    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids) if _sem_acento(coluna) in ESPERAS_DO_PROXIMO]
+    bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids)
+                  if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]
+    bloqueios += dict.fromkeys(f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna, _, classe in painel if classe)
+    bloqueios += [f"proximo: ao dono: {classe} · {i}" for _, i, classe in painel if classe]
     linhas += bloqueios or ["proximo: bloqueios: nenhum no registro"]
     espaco = TETO_DO_PROXIMO - len(cabeca) - len(linhas)
     if len(lista) > espaco:
@@ -9109,6 +9374,19 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     if len(linhas) > TETO_DO_PROXIMO:
         linhas = linhas[:TETO_DO_PROXIMO - 1] + [f"proximo: mais {len(linhas) - TETO_DO_PROXIMO + 1} linhas omitidas"]
     return linhas, 0
+
+
+def cartoes_do_painel(raiz, ids):
+    """O4: [(coluna, ID, classe ou None)] dos cartões do pedido no painel `Aguardando o dono`; a classe é a `dono: main|custo|trava|escopo`
+    da Obs (a última célula; título e outras células não valem), sem acento nem caixa (`CLASSE_DO_DONO`); outra palavra não vale.
+    Sem quadro, vazio."""
+    try:
+        quadro = quadro_por_coluna(raiz)
+    except (OSError, UnicodeDecodeError):
+        return []
+    return [(coluna, cartao[0].strip(), m.group(1) if (m := CLASSE_DO_DONO.search(_sem_acento(cartao[-1]))) else None)
+            for coluna, cartoes in quadro.items() if _sem_acento(coluna) == PAINEL_DO_DONO
+            for cartao in cartoes if any(id_do_pedido(c) in ids for c in cartao)]
 
 
 def colunas_do_pedido(raiz, ids):
@@ -10246,6 +10524,19 @@ def valor_de_shell_seguro(tipo, valor):
     return valor
 
 
+def provas_do_pq(pedido, branch, papel):
+    """RASCUNHO-POR-AGENTE (v048 E14.1261): as opções de log do PQ do autor, com caminho literal por pedido, branch e papel. O nome
+    comum a todos os agentes deixava um sobrescrever a prova do outro, e o `${...}` o hook conformidade recusa. A pasta é o TMPDIR de
+    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`."""
+    pasta = os.environ.get("TMPDIR", "")
+    if not (pasta.startswith("/") and valor_de_shell_seguro("raiz", pasta)):
+        pasta = "/tmp"
+    if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):
+        papel = "autor"
+    nome = f"{pedido}-{branch.replace('/', '-')}-{papel}.log"
+    return f" --mutantes {os.path.join(pasta, 'forge-mutantes-' + nome)} --pronto {os.path.join(pasta, 'forge-pronto-' + nome)}"
+
+
 def interpolacao_segura(**valores):
     """G-5: True com todo valor do PQ do executor na forma fechada; senão `aviso:` e False (o brief segue sem o PQ)."""
     ruim = next((tipo for tipo, valor in valores.items() if valor_de_shell_seguro(tipo, valor) is None), None)
@@ -10412,16 +10703,31 @@ TESTE_DOS_ACHADOS = "tests.test_forge_mutante.ConferirTodas"  # H3 (a): o AR-12 
 PQ_DO_CI = ("- PQ-N (pr, do autor): `gh pr checks <n>` no head entregue · espera: concluídos e verdes "
             f"{FORA_DA_LINHA_DO_CI} · a prova do pronto é o CI do PR no head, que a conferência da entrega lê "
             "(G3-ENTREGA-PELO-CI); o D2 e a bateria local não rodam: rode só os testes afetados para se guiar")
+# BRIEF-SEM-PR-PROVA-PENDENTE (v048 E14.1262): a branch sem PR não cumpre as provas que o leem (o CI do head e a entrega pelo CI)
+PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta prova o lê; relate `pendente até o PR`, não "
+                     "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
 
 
-def pqs_de_pre_envio(raiz, etapa, entregar):
+def corpo_do_pr(branch):
+    """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o arquivo do corpo do PR em caminho literal, `~/.forge-contrib/corpo-<branch
+    sem prefixo>.md` (o `corpo-*.md` da `AREA_BRANCA`), porque a conformidade recusa o `$TMPDIR` na linha que cita a catraca. None com a
+    branch ou o caminho fora da forma de shell (G-5): o brief fica com o marcador."""
+    if not branch or valor_de_shell_seguro("branch", branch) is None:
+        return None
+    caminho = os.path.join(os.path.realpath(os.path.expanduser("~")), ".forge-contrib", f"corpo-{branch.rpartition('/')[2]}.md")
+    return valor_de_shell_seguro("raiz", caminho)
+
+
+def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
     """PRE-ENVIO-RAPIDO (mp1311, diretriz 23, parte a): as PQs que o autor roda antes do push, no Forge, nos briefs de autor (`codigo`
-    e `pr`): a descrição do PR pela catraca e os `TESTES_DE_TEXTO` sempre; os testes afetados só no `codigo` cujo Entregar declara
-    caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica sem eles. [] fora do Forge."""
+    e `pr`): a descrição do PR pela catraca (o corpo em `corpo_do_pr(branch)`) e os `TESTES_DE_TEXTO` sempre; os testes afetados só no
+    `codigo` cujo Entregar declara caminho de código (bin/, hooks/, scripts/, tests/). Envio só de texto, parecer ou junção (`pr`) fica
+    sem eles. [] fora do Forge."""
     if (etapa or "codigo") not in ("codigo", "pr") or not e_o_forge(Path(raiz)):
         return []
-    linhas = [f"- PQ-N (cmd, do autor): `PR_BODY=\"$(cat <corpo do PR>)\" python3 tests/catraca.py --modo pr-texto` · espera: rc=0 · "
-              f"{PREENCHER}: o corpo do `gh pr create --body-file`",
+    corpo = corpo_do_pr(branch)
+    linhas = [f"- PQ-N (cmd, do autor): `PR_BODY=\"$(cat {corpo or '<corpo do PR>'})\" python3 tests/catraca.py --modo pr-texto` · "
+              f"espera: rc=0 · {f'o corpo do `gh pr create --body-file {corpo}`' if corpo else f'{PREENCHER}: o corpo do `gh pr create --body-file`'}",
               f"- PQ-N (cmd, do autor): `python3 -m unittest {' '.join(TESTES_DE_TEXTO)}` · espera: rc=0 · tamanho de texto"]
     if (etapa or "codigo") == "codigo" and CAMINHO_DE_CODIGO.search(entregar):
         linhas.append("- PQ-N (cmd, do autor): `FORGE_PREPUSH_SUITE=afetados .githooks/pre-push` · espera: rc=0 · rode só os testes "
@@ -10626,7 +10932,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
               f"- PQ-N (arquivo): `test -e <caminho>` · {PREENCHER}"]
     if branch:
         saida.append(f"- PQ-N (push): `git ls-remote origin refs/heads/{branch}` igual ao head local · {PREENCHER}")
-    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "")
+    saida += pqs_de_pre_envio(raiz, etapa, dados["etapas"][coberta][1] if coberta else "", branch)
     if branch and etapa in ETAPAS_DE_PARECER:
         saida += linha_do_ci_do_parecer(raiz, branch, etapa)
     if etapa == "codigo" and not branch:  # B1 (E2, versao-075): sem a branch não há o que o executor confira
@@ -10635,9 +10941,11 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         pasta = pasta_fora_do_clone(raiz, caminho_pedido)
         if interpolacao_segura(pedido=pedido_id, branch=branch, base=base, sha=sha_base, **({"raiz": pasta} if pasta else {})):
             saida.append(f"- PQ-N (cmd, do autor): `forge-check entrega {caminho_impresso(pedido_id)}{f' --raiz-pedidos {caminho_impresso(pasta)}' if pasta else ''} "
-                         f"--branch {branch} --base {base} --base-sha {sha_base}{PROVAS_DO_PQ} --etapa codigo` · espera: rc=0")
+                         f"--branch {branch} --base {base} --base-sha {sha_base}{provas_do_pq(pedido_id, branch, papel_destino)} --etapa codigo` · espera: rc=0")
             if e_o_forge(Path(raiz)):  # G3-ENTREGA-PELO-CI (v0481 E28.6): no lugar do D2 (D2-NO-BRIEF), o CI do PR no head
                 saida.append(PQ_DO_CI)
+                if pr_da_branch(raiz, branch)[0] == {}:  # BRIEF-SEM-PR-PROVA-PENDENTE: a entrega e o CI leem o PR; sem gh, nada se afirma
+                    saida[-2:] = [linha + PENDENTE_ATE_O_PR for linha in saida[-2:]]
     if etapa in ("review", "seguranca", "qa"):  # o bloco ## Achados e o teto em caracteres saem do `forge-check docs` (P3)
         nome = base.removeprefix("origin/")  # FC-DOCS-CAMINHO: no fluxo de entrega, só os documentos do diff da branch
         saida.append(f"- PQ-N (cmd): `forge-check docs{f' --base {nome}' if nome in BASES_DO_FLUXO else ''}` · espera: rc=0")
@@ -11038,13 +11346,13 @@ def brief_selado_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa):
     return next(briefs_selados_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa), None)
 
 
-def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None):
+def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None, base=None):
     """E23.17 (b): o escopo declarado da etapa codigo numa branch com volta: o do brief mais recente unido ao de cada brief selado anterior
     de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. ([arquivos], função)."""
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     anteriores = [(a, t) for a, t, s in briefs_selados_da_entrega(raiz, caminho, texto, branch, "codigo")
                   if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)]
-    declarados = [escopo_declarado(t, branch, raiz, head) for t in [brief] + [t for _, t in anteriores]]
+    declarados = [escopo_declarado(t, branch, raiz, head, base) for t in [brief] + [t for _, t in anteriores]]
     return [a for a, _ in anteriores], lambda nome: next((r for d in declarados if (r := d(nome))), None)
 
 
@@ -11054,10 +11362,11 @@ def item_do_entregar(t):
     return re.sub(r"[`'\".;]+$", "", t.lstrip("`'\""))
 
 
-def escopo_declarado(texto, branch, raiz=None, head=None):
+def escopo_declarado(texto, branch, raiz=None, head=None, base=None):
     """P2 (0.43.1): função nome -> rótulo (ou None) do escopo que o brief selado declara: os itens da linha `- arquivos:` do Entregar
     (caminho exato, `pasta/` ou glob); sem ela, os caminhos citados no Entregar. Sempre valem os módulos `tests.test_x` dos PQ (o teste
-    que prova) e o fragmento `changelog.d/<slug da branch>.md`. Com `raiz` e `head`, também os realinhados (`realinhado_do_declarado`)."""
+    que prova) e o fragmento `changelog.d/<slug da branch>.md`. Com `raiz` e `head` (e a `base`), também os realinhados
+    (`realinhado_do_declarado`)."""
     secoes = secoes_por(texto, CABECALHO_BRIEF)
     entregar = secoes.get("Entregar", [])
     linhas = [m.group(1) for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha))]
@@ -11070,23 +11379,25 @@ def escopo_declarado(texto, branch, raiz=None, head=None):
     slug = (branch or "").removeprefix("melhoria/")
     itens += [f"changelog.d/{slug}.md"] if slug else []
 
-    def casa(nome):
+    def direto(nome):
         for item in itens:
             if nome == item or (item.endswith("/") and nome.startswith(item)) \
                     or (any(c in item for c in "*?[") and fnmatch.fnmatchcase(nome, item)):
                 return item
-        return realinhado_do_declarado(raiz, head, slug, itens, nome)
-    return casa
+        return None
+    return lambda nome: direto(nome) or realinhado_do_declarado(raiz, head, slug, itens, nome, base, direto)
 
 
 SPEC_N = r"(tests/mutantes/[\w.-]+)-\d+\.json"  # em texto: compilados no uso, sem custo na carga do módulo pelos hooks
 CASO_DE_HOOK = r"tests/hooks/([\w.-]+)/[^/]+\.json"
 
 
-def realinhado_do_declarado(raiz, head, slug, itens, nome):
+def realinhado_do_declarado(raiz, head, slug, itens, nome, base=None, direto=None):
     """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): o rótulo do arquivo que o declarado cobre sem citá-lo, ou None: a spec `<slug>-N.json` da
     regra dos 8 mutantes com `<slug>.json` declarado; na branch de marca (`slug` `marca-<versão>`) com o `CHANGELOG.md` declarado, o fragmento `changelog.d/*.md`
-    ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta."""
+    ausente no head; o caso `tests/hooks/<pasta>/*.json` de um teste declarado que lê a pasta no head. O git que falha não isenta.
+    O2-ABRIR-PR-UNICO (PR4a) e ENTREGA-ESCOPO-SPEC-N-E-REALINHADOS: o teste `tests/test_*.py` presente no head (novo ou com o valor
+    esperado que a guarda nova muda; o afrouxado é da catraca; o oráculo `tests/test_oraculo_*` não) e, com a `base`, a spec de outro pedido realinhada (`spec_realinhada`)."""
     if (m := re.fullmatch(SPEC_N, nome)) and f"{m.group(1)}.json" in itens:
         return f"{m.group(1)}.json (spec -N)"
     if raiz is None or head is None:
@@ -11099,7 +11410,27 @@ def realinhado_do_declarado(raiz, head, slug, itens, nome):
             cod, fonte = git(raiz, "show", f"{head}:{teste}")
             if cod == 0 and le_a_pasta_de_casos(fonte, m.group(1)):
                 return f"{teste} (caso do teste declarado)"
+    if re.fullmatch(r"tests/test_[^/]+\.py", nome) and not nome.startswith(NUNCA_PATCH_DO_DONO):  # o oráculo é do portão
+        return f"{nome} (teste no head)" if git(raiz, "cat-file", "-e", f"{head}:{nome}")[0] == 0 else None
+    if base and direto and re.fullmatch(r"tests/mutantes/[^/]+\.json", nome) and spec_realinhada(raiz, base, head, nome, direto):
+        return f"{nome} (spec realinhada)"
     return None
+
+
+def mutantes_da_spec(raiz, ref, nome):
+    """{(pedido, id, arquivo)} da spec `nome` em `ref`; vazio se ela não existe ou não tem a forma de spec (falha fechada)."""
+    try:
+        spec = json.loads(git(raiz, "show", f"{ref}:{nome}")[1])  # o git que falha sai vazio: ValueError
+        return {(str(spec["pedido"]), str(m["id"]), str(m["arquivo"])) for m in spec["mutantes"]}
+    except (ValueError, KeyError, TypeError):
+        return set()
+
+
+def spec_realinhada(raiz, base, head, nome, direto):
+    """A spec existe na `base` e no head com os mesmos mutantes (pedido, id e arquivo; muda só o `de`, o `para` ou os testes), e cada
+    arquivo mutado está no declarado (`direto`): a guarda que ela protege mudou de lugar no código do item."""
+    antes = mutantes_da_spec(raiz, base, nome)
+    return bool(antes) and antes == mutantes_da_spec(raiz, head, nome) and all(direto(a) for _, _, a in antes)
 
 
 def le_a_pasta_de_casos(fonte, pasta):
@@ -11184,8 +11515,10 @@ def tmpdir_da_prova(pasta):
     return real
 
 
-def rodar_prova(script, argv, espera, pasta):
-    """(linha, reprova) de um PQ `cmd` da lista do `scripts/reexecutar-provas.py`, rodado sem shell na `pasta` (a worktree da branch)."""
+def rodar_prova(script, argv, espera, pasta, linhas_do_ci=None):
+    """(linha, reprova) de um PQ `cmd` da lista do `scripts/reexecutar-provas.py`, rodado sem shell na `pasta` (a worktree da branch).
+    ENTREGA-PRAZO-10-MIN (v048 E14.1232): passado o prazo, com `linhas_do_ci()` (as do `prova_do_ci`) não vazias e sem reprovação, o
+    CI do PR está verde no head e o PQ fica pendente com aviso, sem reprovar; sem elas, reprova (falha fechada)."""
     ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1",
                 "HOME": os.environ.get("HOME", "/")}
     tmpdir = tmpdir_da_prova(pasta)
@@ -11194,6 +11527,9 @@ def rodar_prova(script, argv, espera, pasta):
     try:
         r = subprocess.run(argv, cwd=pasta, env=ambiente, capture_output=True, text=True, timeout=TEMPO_DA_PROVA_S, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
+        if linhas_do_ci is not None and (ci := linhas_do_ci()) and not any(reprova for _, reprova in ci):
+            return (f"pendente: passou de {TEMPO_DA_PROVA_S} s aqui; aviso: o CI do PR está verde no head e a prova fica com ele "
+                    "(ENTREGA-PRAZO-10-MIN)"), False
         return f"passou de {TEMPO_DA_PROVA_S} s", True
     except OSError as e:
         return f"não rodou ({sem_controle(e.strerror or e)})", True
@@ -11309,7 +11645,7 @@ def conferir_provas(raiz, texto, branch, head, pasta, so_leitura=False):
             elif pasta is None:
                 saida.append((f"{rotulo}: sem worktree da branch para rodar (passe --worktree)", True))
             else:
-                resultado, reprova = rodar_prova(script, argv, espera, pasta)
+                resultado, reprova = rodar_prova(script, argv, espera, pasta, lambda: prova_do_ci(raiz, branch, head))
                 saida.append((f"{rotulo}: {resultado}", reprova))
         elif tipo == "arquivo":
             resultado, reprova = prova_do_arquivo(raiz, head, comando.group(1) if comando else "")
@@ -11415,9 +11751,9 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     valido = desde_valido(raiz, texto, head, base_sha, base_ref)[0]
     valido = desde_do_parecer_aprovado(raiz, caminho, texto, branch, head, base_sha, base_ref, valido) or valido  # E16.1
     desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)
-    declarado = escopo_declarado(brief, branch, raiz, head)
+    declarado = escopo_declarado(brief, branch, raiz, head, base_sha)
     if etapa == "codigo":  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
-        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head)
+        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha)
         for anterior in anteriores:
             print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
     rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras)
@@ -11505,6 +11841,8 @@ ATUALIZAR_NO_PROJETO = "`forge atualizar`"
 BLOQUEIAM_COM_FERRAMENTA_ATRASADA = ("pr", "entrega")  # nos projetos, e `brief gerar` e `brief mensagem`; no Forge e nos outros subcomandos só avisa
 NAO_CONFERIDA_DESLIGADA = "verificação desligada"
 MARCADOR_DA_DECISAO_D = "decisão D: não muda o veredito"  # a linha que o conferente aceita como não reprovante (conferente.md)
+TOLERA_UMA_CORRECAO = "uma versão de correção atrás de"  # E14.1226: mesmo X.Y, Z um abaixo do marcado no projeto
+SO_UMA_CORRECAO = "só uma versão de correção abaixo da marcada passa com aviso"
 SEM_GUARDA_DE_VERSAO = ("fontes", "transcricao", "pedido", "recado", "pausa", "autorizacao")  # não conferem repositório
 
 
@@ -11645,7 +11983,11 @@ def comparar_com_o_cache_do_projeto(raiz):
         return "erro", "o cache .forge/run/versao-nova não traz as versões"
     if atual != versao_em_tupla(minha):
         return ("erro", NAO_CONFERIDA_DESLIGADA) if desligada else ("ok", "")  # cache de outra versão (já atualizado desde então)
-    return ("atrasada", minha) if versao_em_tupla(minha) < ultima else ("ok", "")
+    if versao_em_tupla(minha) >= ultima:
+        return "ok", ""
+    if atual[:2] == ultima[:2] and ultima[2] - atual[2] == 1:  # E14.1226: uma correção abaixo da marcada segue com aviso
+        return "correcao", f"{minha} {TOLERA_UMA_CORRECAO} {'.'.join(map(str, ultima))}"
+    return "atrasada", minha
 
 
 def avaliar_versao(a, raiz):
@@ -11669,9 +12011,11 @@ def avaliar_versao(a, raiz):
         return None, ""
     if estado == "erro":
         return "aviso", f"forge-check: aviso: versão não conferida ({texto})"
+    if estado == "correcao":
+        return "aviso", f"forge-check: aviso: forge-check {texto}; a conferência segue; para atualizar: {comando}"
     if forge:  # O1 = A (dono, 2026-10-20): só no Forge, e só neste estado, o aviso diz que não muda o veredito; nos projetos, nada muda
         return "aviso", f"forge-check: aviso: cópia vigente {texto} atrás do repositório ({MARCADOR_DA_DECISAO_D}); para atualizar: {comando}"
-    mensagem = f"forge-check {texto} atrás do repositório; a conferência não vale; peça à pessoa: {comando}"
+    mensagem = f"forge-check {texto} atrás do repositório; a conferência não vale; peça à pessoa: {comando} ({SO_UMA_CORRECAO})"
     if not forge and (a.cmd in BLOQUEIAM_COM_FERRAMENTA_ATRASADA or (a.cmd == "brief" and a.alvo in ("gerar", "selar", "mensagem"))):
         return "bloqueio", mensagem
     return "aviso", f"forge-check: aviso: {mensagem}"
@@ -11801,7 +12145,7 @@ def main():
     px = sub.add_parser("proximo", parents=[comum], help="onde o pedido está: etapas, branch, último veredito, próximo passo e bloqueios; só leitura (AQ-2)")
     px.add_argument("pedido", help="id de docs/pedidos/<id>.md")
     px.add_argument("--item", help="E<n> (até 3 dígitos): passo, dono e comando do item, lidos da marca do brief de implementação e do registro (V1)")
-    px.add_argument("--etapa", help="E<n>.<m>: só esta etapa, entregue ou não; sem ela, só as etapas sem registro de entrega (PROXIMO-POR-ETAPA)")
+    px.add_argument("--etapa", help="E<n>.<m> (<n> até 3 dígitos, <m> até 5): só esta etapa, entregue ou não; sem ela, só as etapas sem registro de entrega (PROXIMO-POR-ETAPA)")
     cr = sub.add_parser("criterios", parents=[comum], help="D7: a tabela pedido × entregue; cada `C-n` do `## Critério de pronto` sai "
                         "entregue (PQ com `cobre: C-n` de brief com entrega conferida) ou não entregue; só leitura")
     cr.add_argument("pedido", help="id de docs/pedidos/<id>.md")
@@ -11940,7 +12284,7 @@ def main():
     rg.add_argument("--hoje", help="AAAA-MM-DD (padrão: hoje; serve para reproduzir)")
     rg.add_argument("--json", action="store_true", help="saída em JSON")
     mv = sub.add_parser("movimento", parents=[comum], help="anota um movimento do quadro em docs/kanban/historico.md, com a hora real, e move a linha do cartão no KANBAN.md")
-    mv.add_argument("cartao")
+    mv.add_argument("cartao", nargs="+", help="um ou mais cartões; com vários, todos são conferidos antes de gravar e todos precisam estar no KANBAN.md (cartão novo: --de —)")
     mv.add_argument("--de", required=True, help="coluna de origem (Bloqueado exige a linha de entrada do cartão em Bloqueado; sem ela, rc 2: K170)")
     mv.add_argument("--para", required=True, help="coluna de destino")
     mv.add_argument("--motivo", default="", help="motivo do movimento (padrão: —; até 500 caracteres, sem `atributos:`)")

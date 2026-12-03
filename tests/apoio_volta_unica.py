@@ -249,8 +249,33 @@ if _pasta:
 # 6099786 -> 5943555 (-156231 no teto; medido na máquina do autor sobre a develop em f5c014d9, que dá 6099771: -156216
 # passos, -2,56%; total sobre 5897219: +29307 - 156231 = -126924 passos, -2,152%). Corte, sem decisão do dono; prova em
 # tests/provas/v0479-corpus-custo.md, "CUSTO-HOOK-REDUZIR".
+# ENTREGA-VOLTA-PARECER-SUPERADO (v048 E14.1029, PR 1099 volta 3, o reprovado escondido conferido pelo `pr` no hook
+# `parecer`, com as duas reduções: o grep das 4 pastas de uma vez e a parada quando nada cita o veredito): subprocessos
+# 4631 -> 6047 (+1416), interpretador 5943555 -> 6718820 (+775265, 13,04%; medido sobre a develop em e71f97ba, que dá 4607 e
+# 5939131; total sobre 5897219: -126924 + 775265 = +648341 passos, 10,99%). DECISÃO DO DONO de 01/12 às 17:26, acima de
+# 0,5%; prova em tests/provas/v0479-corpus-custo.md, "ENTREGA-VOLTA-PARECER-SUPERADO". Calibrada pelo CI (run
+# 46743466868, parte 3/10: 6719472 = 6719012 + 460 de um nível a mais do tmp), +192 passos sobre o aceito (0,003%):
+# DECISÃO DO TIME de 01/12 às 18:07, na alçada do time (até +0,5%).
+# LN-OBJETOS-GIT-ESCRITA volta 1 (v048 E14.1199, a pasta do `cd`/`env -C` e o `rsync --link-dest` no hook `conformidade`):
+# +292 passos, a diferença medida entre a develop em e0e251db (5939323) e a branch (5939615), somada ao teto da develop:
+# 6719012 -> 6719304 (+0,004%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "LN-OBJETOS-GIT-ESCRITA".
+# HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, a linha protegida do pedido conferida em cada escrita no hook `conformidade`):
+# +544 passos: a develop em 41d07b80 cabe no teto de 6719304 e a branch, com ela mesclada, mede 6719848 (+0,008%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "HISTORICO-SEM-REMOVER-SELO".
+# ROTULO-LISTA-DA-MAIN (v048 E14.1206 e a volta 1, E14.1274; a catraca, que o hook `parecer` carrega inteira, com a lista da
+# main): o teto da develop mais o custo do diff, 6719848 -> 6720040 (+192, +96 da entrega e +96 da volta, medidos na
+# máquina do autor; +0,003%). Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "ROTULO-LISTA-DA-MAIN".
+# GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o `bin/forge-check` que os hooks carregam como módulo, com as constantes e a
+# função novas do `proximo`): 6720040 -> 6720593 (+553, medido no CI e na máquina do autor; +0,008%). Decisão do time,
+# abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "GRUPO-B-MOVIMENTO-PROXIMO".
+# HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458; a leitura com a variável da própria linha no hook
+# `conformidade`): +2391 passos, 6720593 -> 6722984 (+0,036%), medidos no CI (run 46951450879, parte 3/10, tmp a 3
+# níveis: 6722891 - 460, sobre a develop em e1d3c728) e na máquina do autor (sobre a develop em 2647062b). Decisão do
+# time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "HOOK-LEITURA-COM-VARIAVEL".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 4631, "interpretador": 5943555}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6722984}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

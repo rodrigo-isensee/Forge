@@ -10,6 +10,9 @@ a espera. Projeto com outro CI passa os seus com `--exige`. Saída: `fim=verde` 
 `fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com controle sai escapado);
 `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado desconhecido, `fim=erro`
 e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003, hook sem rede).
+Batimento (PR-3): a cada leitura, `vigia-ci.json` (`versao`, `gravado_em`, `alvo`; modo 0600) ao lado do `agentes.json`
+da cópia em uso, para o hook `vigia` saber sem rede se o último envio tem vigia; fora de repositório, sem a pasta de
+estado ou com erro de escrita, nada é gravado e a saída não muda.
 Reversão: apagar este arquivo.
 """
 import argparse
@@ -18,12 +21,14 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
 # Sufixo que .github/workflows/ci.yml e catraca.yml dão ao agregador exigido quando só falta o parecer ou o rótulo.
 ESPERA = {"bateria": " (espera parecer)", "catraca": " (espera rótulo)"}
 ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+BATIMENTO = "vigia-ci.json"
 
 
 def ler_pr(alvo):
@@ -40,6 +45,33 @@ def ler_pr(alvo):
     except ValueError:
         return None
     return pr if isinstance(pr, dict) else None
+
+
+def forge_estado():
+    """O `bin/forge_estado.py` desta cópia do Forge (dono do caminho e da gravação do estado sem rede do hook `vigia`)."""
+    pasta = str(Path(__file__).resolve().parent)
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    import forge_estado as modulo
+    return modulo
+
+
+def caminho_do_batimento():
+    """O `vigia-ci.json` ao lado do `agentes.json` da cópia em uso (a mesma pasta do `prs-abertos.json`), ou None fora de
+    repositório, sem git ou se o hook `vigia` não carrega; sem a pasta de estado, a gravação falha calada."""
+    try:
+        topo = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30)
+        if topo.returncode != 0:
+            return None
+        lista = forge_estado().vigia().lista_de_prs(Path(topo.stdout.strip()))
+    except (OSError, subprocess.TimeoutExpired, ImportError):
+        return None
+    return None if lista is None else lista.with_name(BATIMENTO)
+
+
+def gravar_batimento(caminho, alvo):
+    """Grava o batimento pelo gravador comum do estado sem rede (atômico, 0600; erro de escrita fica calado)."""
+    forge_estado().gravar_privado(caminho, {"versao": 1, "gravado_em": int(time.time()), "alvo": alvo})
 
 
 def escapar(texto):
@@ -77,11 +109,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not ALVO.fullmatch(a.alvo):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
+    batimento = caminho_do_batimento()
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
             print(f"fim=erro: o gh não leu o PR {a.alvo}", flush=True)
             return 2
+        if batimento is not None:
+            gravar_batimento(batimento, a.alvo)
         fim = veredito(pr, a.exige or tuple(ESPERA))
         if fim is not None:
             print(fim[0], flush=True)

@@ -615,9 +615,11 @@ fi
 # no hook encerram só esse filho (que encerra os grupos dos próprios processos) e esperam por ele antes de a trava
 # soltar. Parar reprova o envio e não anota prova. Nunca `pkill -f`: o padrão casa com a suíte de outro agente.
 suite_pid=""
+sem_pid=""
 # shellcheck disable=SC2317,SC2329  # falso positivo: parar só é chamada pelo trap abaixo, que o shellcheck não segue (SC2317 até a 0.10, SC2329 na 0.11).
 parar() {
   trap '' TERM INT HUP
+  if [ -n "$sem_pid" ]; then kill -TERM "$sem_pid" 2>/dev/null; wait "$sem_pid" 2>/dev/null; fi
   if [ -n "$suite_pid" ]; then kill -TERM "$suite_pid" 2>/dev/null; wait "$suite_pid" 2>/dev/null; fi
   echo "pre-push: suíte interrompida (pid ${$}); só esta execução parou, o envio foi barrado e nenhuma prova foi anotada." >&2
   exit 1
@@ -633,6 +635,33 @@ gravar_duracao() {
   { (umask 077; tail -n 49 -- "$arq" 2>/dev/null || true; printf '%s %s\n' "$1" "$2") > "$novo" \
     && mv -fT -- "$novo" "$arq"; } 2>/dev/null || rm -f -- "$novo"
 }
+# O7-SEMAFORO-PESADO (PR4): fora do sandbox do Bash, a rodada pesada do envio pede a vez ao semáforo do hook `pesado` (carga e
+# memória da máquina; espera e nunca falha), com o evento PreToolUse que ele lê. A vez fica com o pai do semáforo, que é este
+# processo: por isso ele roda em segundo plano, direto, sem `timeout` nem subcasca no meio, e a vez se solta quando o hook sai.
+# No sandbox (ADR 0009) a pasta da máquina (~/.forge/maquina) é só leitura: lá o semáforo não roda (sem vez e sem erro no
+# erros.log). Semáforo ausente, link simbólico ou com erro não barra o envio (a fila flock acima já serializou os envios).
+# A espera tem teto (FORGE_SEMAFORO_ESPERA_S, padrão 300 s, acima dos 240 s do semáforo): vencido, o semáforo é encerrado e o
+# envio segue; TERM, INT ou HUP no hook (`parar`) também o encerram. `-s -E` e não `-I`: o -I tira a pasta do script do
+# caminho, e o pesado.py importa _comum e _maquina de lá; não troque.
+semaforo_pesado() {
+  local cwd="${PWD//\\/\\\\}" maq="${FORGE_MAQUINA:-$HOME/.forge/maquina}" teto="${FORGE_SEMAFORO_ESPERA_S:-300}" evento
+  [ -f hooks/pesado.py ] && [ ! -L hooks/pesado.py ] || return 0
+  maq="${maq/#\~/$HOME}"
+  { (umask 077; mkdir -p -- "$maq") && [ -w "$maq" ]; } 2>/dev/null || return 0
+  printf -v evento '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
+    "$$" "${cwd//\"/\\\"}"
+  python3 -s -E hooks/pesado.py 9>&- >&2 <<<"$evento" &
+  sem_pid=$!
+  teto=$((SECONDS + teto))
+  while kill -0 "$sem_pid" 2>/dev/null && [ "$SECONDS" -lt "$teto" ]; do sleep 0.2; done
+  if kill -0 "$sem_pid" 2>/dev/null; then
+    echo "pre-push: o semáforo da máquina passou do teto; encerrado, o envio segue sem a vez." >&2
+    kill -TERM "$sem_pid" 2>/dev/null
+  fi
+  wait "$sem_pid" 2>/dev/null || true
+  sem_pid=""
+}
+[ "$curta" = 1 ] || [ "$nada" = 1 ] || semaforo_pesado
 inicio_s="$(date +%s)"
 "${suite[@]}" 9>&- >&2 &
 suite_pid=$!

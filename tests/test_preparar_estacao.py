@@ -1,13 +1,18 @@
 """GIT-SEM-LAZY-FETCH-ANTIGO (v048 E14.305): `preparar-estacao.sh` confere, pelo comportamento num clone parcial descartável, que o git
 respeita GIT_NO_LAZY_FETCH, e recusa (rc 1, com o que atualizar) o git que a ignora. O git do teste é um invólucro do git real: o
 "antigo" apaga a variável; o "novo" falha a leitura do blob ausente quando ela está ligada (o git da máquina pode ser de qualquer idade)."""
+import json
+import os
+import shutil
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_ferramentas_portoes import executavel, rodar  # noqa: E402
+from test_ferramentas_portoes import SCRIPT, executavel, rodar  # noqa: E402
 
 ANTIGO = "#!/bin/bash\nunset GIT_NO_LAZY_FETCH\nexec /usr/bin/git \"$@\"\n"
 NOVO = """#!/bin/bash
@@ -108,6 +113,212 @@ class GitSemLazyFetch(unittest.TestCase):
         self.assertNotIn("passo que falhou", r.stderr, r.stderr)
         self.assertNotIn("respeita GIT_NO_LAZY_FETCH", r.stdout)
         self.assertNotIn("ignora GIT_NO_LAZY_FETCH", r.stderr)
+
+
+# E14.1373 (AMBIENTE-CAMINHOS-DO-ISOLAMENTO): o isolamento do Bash monta uma pasta vazia sobre cada caminho da lista de leitura negada
+# dos settings; caminho ausente ou atalho sem destino derruba todo comando. O bwrap do teste é falso e emula só isso (montar sobre
+# caminho que não existe falha como o de verdade) e depois roda o comando de prova; a pasta/atalho do home é o de um container novo.
+SETTINGS_REAL = Path(__file__).resolve().parent.parent / ".claude" / "settings.json"
+BWRAP_EMULADO = """#!/bin/bash
+falha() { echo "bwrap: Can't mount tmpfs on /newroot$1: No such file or directory" >&2; exit 1; }
+montagens="$(mktemp "$HOME/.montagens.XXXXXX")"
+monta() { echo "1 1 0:1 / $(readlink -m -- "$1") rw - tmpfs x rw" >> "$montagens"; }  # o que o bwrap real mostra em /proc/self/mountinfo
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ro-bind) [ "$2" = / ] || { [ -e "$3" ] || falha "$3"; monta "$3"; }; shift 3 ;;
+    --tmpfs) [ -e "$2" ] || falha "$2"; monta "$2"; shift 2 ;;
+    --dev) shift 2 ;;
+    --) shift; FORGE_MONTAGENS="$montagens" "$@"; rc=$?; rm -f "$montagens"; exit $rc ;;
+    *) shift ;;
+  esac
+done
+"""
+SEM_ESCONDER = '#!/bin/bash\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n'
+
+
+class CaminhosDoIsolamento(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name)
+        self.home, self.falsos, self.persist, self.fora = (base / n for n in ("home", "falsos", "persist", "fora"))
+        for d in (self.home, self.falsos, self.persist / "Forge" / ".claude", self.fora):
+            d.mkdir(parents=True)
+        self.lista = json.loads(SETTINGS_REAL.read_text(encoding="utf-8"))["sandbox"]["filesystem"]["denyRead"]
+        self.settings = self.persist / "Forge" / ".claude" / "settings.json"
+        self.settings.write_text(json.dumps({"sandbox": {"enabled": True, "filesystem": {"denyRead": self.lista}}}), encoding="utf-8")
+        for nome in ("sudo", "apt-get", "curl"):
+            executavel(self.falsos / nome, "#!/bin/bash\nexit 1\n")
+        executavel(self.falsos / "dpkg-query", "#!/bin/bash\nprintf 'install ok installed'\n")
+        executavel(self.falsos / "bwrap", BWRAP_EMULADO)
+        self.conserto = f"bash {self.persist}/Forge/scripts/preparar-estacao.sh --container"
+
+    def rodar(self, *args, umask=None):
+        env = {"HOME": str(self.home), "PATH": f"{self.falsos}:/usr/bin:/bin", "TMPDIR": str(self.home),
+               "FORGE_PERSISTENTE": str(self.persist), "FORGE_PREPARO_ESSENCIAL": "1"}
+        return subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
+
+    def provar(self):
+        return self.rodar("--prova-isolamento", str(self.settings))
+
+    def caminhos(self):
+        return [Path(str(i).replace("~", str(self.home), 1)) for i in self.lista if str(i).startswith("~/")]
+
+    def modo(self, p: Path) -> int:
+        return stat.S_IMODE(p.stat().st_mode)
+
+    def test_container_novo_sem_as_pastas_cria_todas_da_lista_e_a_prova_passa(self):
+        r = self.rodar("--container")
+        self.assertIn("isolamento: ok", r.stdout + r.stderr, r.stdout + r.stderr)
+        alvos = self.caminhos()
+        self.assertTrue(alvos)
+        for p in alvos:
+            self.assertTrue(p.exists(), p)
+            if p.is_dir():
+                self.assertEqual(self.modo(p), 0o700, p)
+            else:
+                self.assertEqual((self.modo(p), p.stat().st_size), (0o600, 0), p)
+        self.assertTrue((self.home / ".git-credentials").is_file())  # a lista tem arquivo: nasce arquivo vazio, não pasta
+        self.assertNotIn("erro: o isolamento", r.stderr)
+
+    def test_lista_vem_so_dos_settings_do_clone(self):
+        """Fonte única: um caminho novo na lista ganha pasta sem tocar no script; fora do home não se cria."""
+        self.settings.write_text(json.dumps({"sandbox": {"filesystem": {"denyRead": ["~/.so-no-teste", "/etc/fora-do-home"]}}}), encoding="utf-8")
+        self.rodar("--container")
+        self.assertEqual(self.modo(self.home / ".so-no-teste"), 0o700)
+        self.assertFalse((self.home / ".ssh").exists())
+
+    def test_atalho_sem_destino_ganha_o_destino_e_a_prova_antes_falhava(self):
+        (self.home / ".config").mkdir()
+        (self.home / ".config" / "gh").symlink_to(self.home / ".claude" / "gh")  # o estado de 02/12: atalho para o nada
+        antes = self.provar()
+        self.assertEqual(antes.returncode, 1, antes.stdout + antes.stderr)
+        self.assertIn("No such file or directory", antes.stderr)
+        r = self.rodar("--container")
+        self.assertIn("isolamento: ok", r.stdout + r.stderr, r.stdout + r.stderr)
+        self.assertEqual(self.modo(self.home / ".claude" / "gh"), 0o700)
+        self.assertTrue((self.home / ".config" / "gh").is_symlink())
+        depois = self.provar()
+        self.assertEqual(depois.returncode, 0, depois.stdout + depois.stderr)
+
+    def test_atalho_valido_e_o_que_ha_dentro_ficam_como_estao(self):
+        (self.home / ".claude" / "gh").mkdir(parents=True, mode=0o700)
+        (self.home / ".claude" / "gh" / "hosts.yml").write_text("login", encoding="utf-8")
+        (self.home / ".config").mkdir()
+        (self.home / ".config" / "gh").symlink_to(self.home / ".claude" / "gh")
+        self.rodar("--container")
+        self.assertEqual((self.home / ".config" / "gh" / "hosts.yml").read_text(encoding="utf-8"), "login")
+        self.assertEqual(os.readlink(self.home / ".config" / "gh"), str(self.home / ".claude" / "gh"))
+
+    def test_prova_que_falha_mostra_a_causa_e_o_comando_de_conserto_exato(self):
+        executavel(self.falsos / "bwrap", "#!/bin/bash\necho 'bwrap: sem permissao' >&2\nexit 1\n")
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("o isolamento do Bash não abre (bwrap rc=1): bwrap: sem permissao", r.stderr)
+        self.assertIn(f"Conserto: {self.conserto}", r.stderr)
+
+    def test_container_com_prova_falhando_sai_com_1(self):
+        executavel(self.falsos / "bwrap", "#!/bin/bash\nexit 1\n")
+        r = self.rodar("--container")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("o isolamento do Bash não abre", r.stderr)
+
+    def test_prova_sem_bwrap_falha_com_o_conserto(self):
+        bins = Path(self.tmp.name) / "bins"
+        bins.mkdir()
+        for f in ("python3", "dirname", "readlink", "cat"):
+            (bins / f).symlink_to(shutil.which(f, path="/usr/bin:/bin"))
+        (self.home / ".ssh").mkdir()
+        r = subprocess.run(["/bin/bash", str(SCRIPT), "--prova-isolamento", str(self.settings)],
+                           env={"HOME": str(self.home), "PATH": str(bins), "FORGE_PERSISTENTE": str(self.persist)},
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("bubblewrap (bwrap) ausente", r.stderr)
+        self.assertIn(f"Conserto: {self.conserto}", r.stderr)
+
+    def test_prova_nao_da_verde_falso_com_o_isolamento_desligado(self):
+        """Um bwrap que roda o comando sem esconder nada (isolamento desligado) não passa: o conteúdo escondido aparece lá dentro."""
+        executavel(self.falsos / "bwrap", SEM_ESCONDER)
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh" / "id_x").write_text("segredo", encoding="utf-8")
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("não escondeu", r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_prova_nao_da_verde_falso_com_pastas_vazias_e_isolamento_que_nao_esconde(self):
+        """Pasta vazia não denuncia um bwrap que não esconde nada: o caminho precisa ser ponto de montagem lá dentro."""
+        executavel(self.falsos / "bwrap", SEM_ESCONDER)
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("não escondeu", r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_prova_nao_da_verde_falso_se_o_conteudo_aparece_mesmo_montado(self):
+        """O caminho está montado, mas o conteúdo continua visível lá dentro: não escondeu."""
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh" / "id_x").write_text("segredo", encoding="utf-8")
+        r = self.provar()  # o bwrap emulado registra a montagem e não esvazia nada
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("não escondeu", r.stderr)
+
+    def test_atalho_para_a_area_persistente_nao_e_seguido(self):
+        """Só o home vale: atalho para /workspaces (onde o agente grava) não ganha destino."""
+        (self.home / ".config").mkdir()
+        alvo = self.persist / ".forge-contrib" / "nao-criar"
+        (self.home / ".config" / "gh").symlink_to(alvo)
+        r = self.rodar("--container")
+        self.assertFalse(alvo.exists(), "o atalho para a área persistente foi seguido e o destino criado")
+        self.assertIn("conflito: isolamento:", r.stderr)
+
+    def test_prova_nao_da_verde_falso_se_o_comando_nao_rodou_dentro(self):
+        executavel(self.falsos / "bwrap", "#!/bin/bash\nexit 0\n")  # sai 0 sem rodar nada: sem a marca, vermelho
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_atalho_plantado_para_fora_do_home_nao_e_seguido_nem_ganha_destino(self):
+        (self.home / ".config").mkdir()
+        alvo = self.fora / "nao-criar"
+        (self.home / ".config" / "gh").symlink_to(alvo)
+        r = self.rodar("--container")
+        self.assertFalse(alvo.exists(), "o atalho para fora do home foi seguido e o destino criado")
+        self.assertIn("conflito: isolamento:", r.stderr)
+        self.assertEqual(r.returncode, 1)
+
+    def test_atalho_cuja_pasta_pai_sai_do_home_nao_e_seguido(self):
+        self.settings.write_text(json.dumps({"sandbox": {"filesystem": {"denyRead": ["~/.config/escondida"]}}}), encoding="utf-8")
+        (self.home / ".config").symlink_to(self.fora)  # ~/.config -> fora: ~/.config/escondida nasceria fora do home
+        r = self.rodar("--container")
+        self.assertFalse((self.fora / "escondida").exists())
+        self.assertIn("conflito: isolamento:", r.stderr)
+
+    def test_destino_nasce_0700_mesmo_com_umask_aberta_e_pasta_larga_e_apertada(self):
+        (self.home / ".ssh").mkdir()
+        (self.home / ".ssh").chmod(0o755)
+        self.settings.write_text(json.dumps({"sandbox": {"filesystem": {"denyRead": [*self.lista, "~/.so-aqui"]}}}), encoding="utf-8")
+        self.rodar("--container", umask=0)
+        self.assertEqual(self.modo(self.home / ".so-aqui"), 0o700)  # criada pelo script (as do gh nascem do passo do link)
+        self.assertEqual(self.modo(self.home / ".claude" / "gh"), 0o700)
+        self.assertEqual(self.modo(self.home / ".git-credentials"), 0o600)
+        self.assertEqual(self.modo(self.home / ".ssh"), 0o700)
+
+    def test_destino_existente_fora_do_home_nao_e_apertado(self):
+        (self.home / ".config").mkdir()
+        alvo = self.fora / "existente"
+        alvo.mkdir()
+        alvo.chmod(0o755)
+        (self.home / ".config" / "gh").symlink_to(alvo)
+        self.rodar("--container")
+        self.assertEqual(self.modo(alvo), 0o755, "o destino fora do home foi chmodado")
+
+    def test_simular_nao_cria_nada(self):
+        r = self.rodar("--container", "--simular")
+        self.assertFalse(any(p.exists() or p.is_symlink() for p in self.caminhos()), r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

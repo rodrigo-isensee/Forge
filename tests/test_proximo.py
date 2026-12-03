@@ -149,11 +149,79 @@ class Proximo(unittest.TestCase):
         self.assertIn("não verificável", linhas[0])
 
     def test_so_leitura_e_bloqueio_do_quadro(self):
-        self.gravar("KANBAN.md", "# Quadro\n\n## Aguardando o dono\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n| K-1 | x | p1 | forge:jarvis | 2026-10-19 | 2026-10-19 | — |\n")
+        self.gravar("KANBAN.md", "# Quadro\n\n## Aguardando o dono\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n| K-1 | x | p1 | forge:jarvis | 2026-10-19 | 2026-10-19 | dono: trava |\n")
         antes = sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("*") if ".git" not in p.parts)
         linhas = self.proximo()[1]
         self.assertEqual(sorted(str(p.relative_to(self.tmp)) for p in self.tmp.rglob("*") if ".git" not in p.parts), antes)
         self.assertIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
+QUADRO_DO_DONO = ("# Quadro\n\n## {coluna}\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
+                  "{linhas}")
+
+
+class ProximoSoDoDono(unittest.TestCase):
+    """O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só `dono: main|custo|trava|escopo` na Obs vai ao dono; o resto é do Jarvis."""
+    setUp, git, gravar, pedido, commitar, proximo = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar, Proximo.proximo
+
+    def quadro(self, *cartoes, coluna="Aguardando o dono"):
+        self.gravar("KANBAN.md", QUADRO_DO_DONO.format(coluna=coluna, linhas="".join(
+            f"| {i} | x | {p} | forge:jarvis | 2026-10-19 | 2026-10-19 | {obs} |\n" for i, p, obs in cartoes)))
+        rc, linhas = self.proximo()
+        self.assertEqual(rc, 0, linhas)
+        return linhas
+
+    def do_jarvis(self, linhas, cartao="K-1"):
+        return [l for l in linhas if l.startswith(f"proximo: passo: decida pela sua recomendação e registre no Histórico ({cartao} ")]
+
+    def test_cartao_sem_classe_vira_passo_do_jarvis(self):
+        linhas = self.quadro(("K-1", "p1", "—"))
+        self.assertIn("proximo: passo: decida pela sua recomendação e registre no Histórico (K-1 sem `dono: main|custo|trava|escopo`)", linhas)
+        self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+        self.assertFalse([l for l in linhas if l.startswith("proximo: ao dono:")], linhas)
+
+    def test_cada_classe_do_dono_bloqueia_e_diz_a_classe(self):
+        for classe, obs in (("main", "dono: main"), ("custo", "Dono: CUSTO · ação: x"), ("trava", "origem: y; dono:trava"),
+                            ("escopo", "dono: escopo")):
+            with self.subTest(classe):
+                linhas = self.quadro(("K-1", "p1", obs))
+                self.assertIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+                self.assertIn(f"proximo: ao dono: {classe} · K-1", linhas)
+                self.assertEqual(self.do_jarvis(linhas), [], linhas)
+
+    def test_classe_fora_do_vocabulario_nao_vai_ao_dono(self):
+        for obs in ("dono: rotulo", "dono: custos", "pre-dono: custo", "dono: main-extra", "sem dono"):
+            with self.subTest(obs):
+                linhas = self.quadro(("K-1", "p1", obs))
+                self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+                self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
+    def test_bloqueado_e_sem_credencial_seguem_como_hoje(self):
+        for coluna in ("Bloqueado", "Sem credencial"):
+            with self.subTest(coluna):
+                linhas = self.quadro(("K-1", "p1", "—"), coluna=coluna)
+                self.assertIn(f"proximo: bloqueio: cartão em {coluna}", linhas)
+                self.assertEqual(self.do_jarvis(linhas), [], linhas)
+
+    def test_classe_de_outro_pedido_nao_conta(self):
+        linhas = self.quadro(("K-2", "p2", "dono: custo"), ("K-1", "p1", "—"))
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertEqual(self.do_jarvis(linhas, "K-2"), [], linhas)
+        self.assertFalse([l for l in linhas if "bloqueio: cartão" in l or l.startswith("proximo: ao dono:")], linhas)
+
+    def test_um_cartao_do_dono_e_outro_do_jarvis_no_mesmo_pedido(self):
+        linhas = self.quadro(("K-1", "p1", "—"), ("K-3", "p1", "dono: escopo"))
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertIn("proximo: ao dono: escopo · K-3", linhas)
+        self.assertEqual(linhas.count("proximo: bloqueio: cartão em Aguardando o dono"), 1, linhas)
+
+    def test_classe_fora_da_obs_nao_vale(self):  # A1 do QA (5c9b373): só a Obs (última célula) diz a classe; o título não
+        self.gravar("KANBAN.md", QUADRO_DO_DONO.format(coluna="Aguardando o dono", linhas=(
+            "| K-1 | dono: main | p1 | dono: custo | 2026-10-19 | 2026-10-19 | — |\n")))
+        rc, linhas = self.proximo()
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual(len(self.do_jarvis(linhas)), 1, linhas)
+        self.assertNotIn("proximo: bloqueio: cartão em Aguardando o dono", linhas)
+
 
 class ProximoDoItem(unittest.TestCase):
     """V1: `proximo --item E<n>` diz passo, dono e comando do item (ferramenta do coordenador); o comando só leva partes validadas."""
@@ -215,6 +283,13 @@ class ProximoDoItem(unittest.TestCase):
         self.git("branch", "-q", "-D", "melhoria/um")
         self.assertEqual(self.item()[1][1], "proximo: passo-item implementar (a branch ainda não existe) · dono forge:tech-lead")
 
+    def test_cobre_com_4_digitos_no_m_acha_o_brief_do_item(self):  # ETAPA-4-DIGITOS: a mesma forma vale no `Cobre:`
+        self.brief("p1-tech-lead-1", "melhoria/longa", marca="(E2, E2.1235)", cobre="E2.1235")
+        self.assertEqual(self.item("E2")[1], ["proximo: item E2 · branch melhoria/longa",
+                                              "proximo: passo-item implementar (a branch ainda não existe) · dono forge:tech-lead"])
+        self.brief("p1-tech-lead-1", "melhoria/longa", marca="(E2, E2.123456)", cobre="E2.123456")  # 6 dígitos: fora da forma
+        self.assertEqual(self.item("E2"), (0, [IMPLEMENTAR, GERAR]))
+
     def test_duas_branches_do_item_nao_verificavel_sem_comando(self):
         self.brief("p1-tech-lead-1", "melhoria/um")
         self.brief("p1-tech-lead-2", "melhoria/um-bis", tipo="volta", entregar="Entregar (volta 1)")
@@ -256,14 +331,24 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertFalse([l for l in linhas if "fora da lista" in l], linhas)
 
     def test_etapa_fora_da_forma_ou_do_pedido_rc_2(self):
-        for valor in ("E1", "E1.1;rm", "e1.1", "E1.1234"):
+        for valor in ("E1", "E1.1;rm", "e1.1", "E1.123456", "E1000.1", "E1.", "E1.1234\n"):
             rc, linhas = self.proximo("p1", "--etapa", valor)
             self.assertEqual(rc, 2, (valor, linhas))
             self.assertEqual(len(linhas), 1, linhas)
-            self.assertIn("fora da forma", linhas[0])
+            self.assertIn("fora da forma E<n>.<m> (<n> até 3 dígitos, <m> até 5)", linhas[0])
         rc, linhas = self.proximo("p1", "--etapa", "E1.9")
         self.assertEqual(rc, 2, linhas)
         self.assertEqual(linhas[-1], "proximo: etapa E1.9: não verificável (fora do `## Etapas` do pedido)")
+
+    def test_etapa_com_4_e_5_digitos_no_m_esta_na_forma(self):  # ETAPA-4-DIGITOS: o pedido passa de E<n>.999
+        self.gravar("docs/pedidos/p1.md", PEDIDO.format(historico="- aberto\n").replace(
+            "- E1.3 (dono): validar", "- E1.3 (dono): validar\n- E14.1235 (forge:tech-lead): etapa longa"))
+        rc, linhas = self.proximo("p1", "--etapa", "E14.1235")
+        self.assertEqual(rc, 0, linhas)
+        self.assertEqual([l for l in linhas if l.startswith("proximo: etapa")], ["proximo: etapa E14.1235 (tech-lead) · não verificável · etapa longa"])
+        rc, linhas = self.proximo("p1", "--etapa", "E1.12345")  # 5 dígitos: na forma, só fora do pedido
+        self.assertEqual(rc, 2, linhas)
+        self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não verificável (fora do `## Etapas` do pedido)")
 
     def test_todas_entregues_nao_vira_pedido_sem_etapas(self):
         self.pedido(" 2026-10-19 10:00: aberto", " 2026-10-19 12:00: E1.1, E1.2 e E1.3 entregues")

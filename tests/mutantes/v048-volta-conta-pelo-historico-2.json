@@ -1,0 +1,36 @@
+{
+  "pedido": "v048-volta-conta-pelo-historico",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "segurança A4 (S6): o próprio sai da contagem só depois da prova do sha256 nos selos do nome",
+      "arquivo": "bin/forge-check",
+      "de": "        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:  # sem prova",
+      "para": "        if not arq.is_symlink() and arq.resolve() == proprio:\n            continue\n        if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:  # sem prova",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_a_mao_no_nome_de_volta_selada_conta"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "review A3: o selado acima do teto conta como volta sem prova, sem ser lido",
+      "arquivo": "bin/forge-check",
+      "de": "                if os.fstat(f.fileno()).st_size <= TETO_DO_BRIEF_SELADO:",
+      "para": "                if True:",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_selado_acima_do_teto_conta_sem_ser_lido"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "review A3: o selado com o teto exato é lido (borda)",
+      "arquivo": "bin/forge-check",
+      "de": "                if os.fstat(f.fileno()).st_size <= TETO_DO_BRIEF_SELADO:",
+      "para": "                if os.fstat(f.fileno()).st_size < TETO_DO_BRIEF_SELADO:",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_selado_no_teto_e_lido"
+      ]
+    }
+  ]
+}

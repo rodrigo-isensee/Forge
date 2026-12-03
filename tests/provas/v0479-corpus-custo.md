@@ -372,3 +372,156 @@ funções, chamados de C): a decisão não muda, e os passos por item somem. Os 
 - no CI, com um nível a mais do tmp, esperado 5944015 (+460)
 - medida nova: 5943555 (-156231 no teto, -2,56%); total sobre 5897219: +29307 - 156231 = -126924 passos (-2,152%)
 - vermelho antes do verde: na develop, o mesmo teste com a medida nova falha (6099771 acima do teto de 5943555)
+
+## ENTREGA-VOLTA-PARECER-SUPERADO (v048 E14.1029, PR 1099 volta 3, a branch melhoria/v048-entrega-pareceres-certos sobre a develop em e71f97ba)
+
+DECISÃO DO DONO de 01/12 às 17:26 (docs/pedidos/v048.md): o aumento de custo na checagem das revisões (hook `parecer`)
+está autorizado acima de 0,5%, com as duas reduções aplicadas, a medida nova com o tempo em segundos de cada execução e
+aviso ao dono antes de seguir se alguma passar de 1 s. O `forge-check pr`, chamado pelo hook em cada pedido da branch,
+passa a procurar o parecer reprovado escondido (apagado, fora do nome lido ou sob um parecer que não o supera) nas 4
+pastas de parecer desde o merge-base. As duas reduções: (1) o `pr` faz um `rev-list` e um `git grep` só sobre as 4
+pastas juntas e para ali, sem ler os briefs, se nenhuma versão cita `reprovado` e a branch; (2) por tipo, o
+`reprovados_escondidos` para logo depois do `git grep` que não acha nada, sem o `rev-parse` das versões nem a leitura
+da pasta no head.
+- máquina do autor (Python 3.12, tmp a 2 níveis), `python3 -m unittest
+  tests.test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, teto posto em 0 só para ler a
+  contagem, log sem edição:
+  - a develop em e71f97ba (cópia por `git archive`):
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939131, 'ambiente': 256}`, em 556 casos
+  - o head da branch sem as reduções (7d1f2383):
+    `{'execucoes': 557, 'subprocessos': 6431, 'sono': 0, 'interpretador': 6946916, 'ambiente': 256}`, em 556 casos
+  - o head da branch com as reduções (duas rodadas, iguais):
+    `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6718820, 'ambiente': 256}`, em 556 casos
+- as reduções tiram 384 subprocessos e 228096 passos; o que sobra vem dos casos do corpus que têm parecer reprovado
+  da branch na história (o grep acha, e a leitura por tipo segue)
+- no CI, com um nível a mais do tmp, esperado 6719280 (+460); o CI do head ebcb1767 (run 46743466868, suíte Python 3.12,
+  parte 3/10) contou 6719472, 652 acima da medida local (6718820), não 460: 192 passos além do nível do tmp. Hipótese
+  da diferença (não confirmada): o CI percorre uma história do git diferente da cópia local no `git grep` do `pr`
+  sobre as 4 pastas de parecer. A medida de referência é a do CI: `MEDIDA_DO_CORPUS["interpretador"]` = 6719012 (o
+  CI menos os 460 de um nível do tmp)
+- DECISÃO DO TIME de 01/12 às 18:07 (docs/pedidos/v048.md): calibrar pelo CI, +192 passos (0,003%) sobre o aceito
+  pelo dono, dentro da alçada do time (até +0,5%)
+- medida nova: subprocessos 4631 -> 6047 (+1416); interpretador 5943555 -> 6719012 (+775457 no teto, 13,05%); total
+  sobre 5897219: -126924 + 775457 = +648533 passos (11,00%)
+- tempo em segundos, cronometrado por um invólucro temporário (fora do commit) no `hooks/parecer.py`, no mesmo teste do
+  corpus (com o contador ligado e 4 processos em paralelo; carga da máquina de 11 em 12 núcleos), 96 execuções da
+  checagem (`verificar`, que chama o `forge-check pr`) em 272 execuções do hook:
+
+  | rodada | checagem: média | checagem: máximo | hook inteiro: média | hook inteiro: máximo | só o escondido: média | só o escondido: máximo |
+  |---|---|---|---|---|---|---|
+  | develop em e71f97ba | 0,207 | 0,455 | 0,096 | 0,496 | não existe | não existe |
+  | branch, rodada 1 | 0,359 | 0,953 | 0,155 | 1,0003 | 0,099 | 0,296 |
+  | branch, rodada 2 | 0,242 | 0,327 | 0,107 | 0,354 | 0,065 | 0,092 |
+  | branch, rodada 3 | 0,258 | 0,381 | 0,114 | 0,463 | 0,071 | 0,144 |
+
+- DECISÃO DO DONO de 01/12 às 17:56 (docs/pedidos/v048.md): avisado do pico, o dono aceitou a medida nova e mandou
+  seguir: "PR 1099: seguir com a medida nova (+31% subprocessos, +13% passos; pico de 1,0003 s numa rodada sob carga
+  11/12)", com a fala dele "Ok, siga." O pico de 1,0003 s foi o hook inteiro numa rodada só (a rodada 1, com a máquina
+  a 11 em 12 núcleos); nas rodadas 2 e 3 o máximo ficou em 0,354 s e 0,463 s. A medida (`MEDIDA_DO_CORPUS` em 6047 e
+  6718820, +1416 subprocessos e +775265 passos) não muda.
+
+- vermelho antes do verde: o head 7d1f2383 com a medida antiga falha (6431 subprocessos acima do teto de 4631;
+  6946916 passos acima de 5943555)
+
+## LN-OBJETOS-GIT-ESCRITA (v048 E14.1199, volta 1, o #1124 sobre a develop em e0e251db)
+
+A volta 1 fecha os caminhos de link para `.git/objects/` que a 1.ª rodada deixou livres. O `cd`/`pushd` com `$` passa
+pela `pasta_do_cd`, que lê o `git rev-parse` e o opaco que cita o `.git`. O `env -C`/`--chdir` passa pela
+`pasta_do_lancador`. O `rsync` passa pelo `--link-dest`. A 1.ª versão custava +1997 passos, e o CI a reprovou no run
+46772656225. O corte tirou do caminho comum o que chamava função por comando:
+- a regex do cp como texto, sem compilar no import
+- o atalho sem lançador e sem opção de pasta
+- o `cd` sem `$` direto no `caminho`
+- o laço do lançador sem `Path` por palavra
+
+Sobram +292, nos comandos que trocam de pasta com `$` e no `rsync`.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo teste, com a contagem lida pelo `ContadorDeTrabalho` sem
+  mudar o teto:
+  - a develop em e0e251db:
+    `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939323, 'ambiente': 256}`
+  - o head da branch: `{'execucoes': 557, 'subprocessos': 4607, 'sono': 0, 'interpretador': 5939615, 'ambiente': 256}`
+- medida nova, depois do merge da develop (que trouxe o ENTREGA-VOLTA-PARECER-SUPERADO, teto 6719012): 6719012 + 292 =
+  6719304 (+0,004%); total sobre 5897219: +648533 + 292 = +648825 passos (11,00%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (4607) não mudam
+
+## HISTORICO-SEM-REMOVER-SELO (v048 E14.1267, o PR 1128 sobre a develop em 41d07b80)
+
+O hook `conformidade` confere, em cada escrita, se ela tira ou muda a linha protegida do pedido. A 1.ª versão custava
++2262 passos, e o CI a reprovou no run 46808561326 (parte 3/10: 6722026 acima de 6719764). O corte tirou do caminho comum:
+- o `Counter` do Bash, trocado pela busca da regex
+- o `realpath` do Write e do Edit
+- a 2.ª resolução do caminho na remoção, que agora usa a do `checar_remocao`
+- a conferência do alvo fora de `docs/pedidos` (o `"pedidos" in alvo.parts` antes da chamada)
+
+Sobram +544, na checagem por alvo de escrita e no `findall` do texto do interpretador.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo teste, com a contagem lida pelo `ContadorDeTrabalho`:
+  - o head da 1.ª versão: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6721566, 'ambiente': 256}`
+  - o head com o corte e a develop em 41d07b80 mesclada:
+    `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719848, 'ambiente': 256}`
+- medida nova: 6719304 + 544 = 6719848 (+0,008%); total sobre 5897219: +648825 + 544 = +649369 passos (11,01%)
+- decisão do time (tech-lead, autor), abaixo de 0,5% no total, como a autorização do dono de 27/11 às 15:39 permite
+  registrando cada aumento; os subprocessos (6047) não mudam
+
+## ROTULO-LISTA-DA-MAIN (v048 E14.1206, o #1123 sobre a develop em 7bdba426)
+
+A lista da main conferida pela catraca soma +96 passos ao corpus. O custo vem do hook `parecer`, que carrega a catraca
+inteira (`tests/catraca.py`), e a catraca ganhou a leitura dos rotulados da leva e a conferência da lista. Os
+subprocessos (6047) não mudam.
+- CI do head ebfec14c (run 46786704436, parte 3/10, tmp a 3 níveis), com a develop antes do #1124 (teto 6719012):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719568, 'ambiente': 256}`; 6719568 - 460 =
+  6719108 = 6719012 + 96
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head mesclado com a develop em 7bdba426 (teto 6719304, com o #1124):
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- medida nova: 6719304 + 96 = 6719400 (+0,0014%); total sobre 5897219: +648825 + 96 = +648921 passos (11,00%)
+- DECISÃO DO TIME de 02/12 às 01:40 (docs/pedidos/v048.md): o #1123 soma +96 passos ao corpus (0,0014%) porque o hook
+  parecer carrega a catraca inteira; custo aceito na alçada do time (até +0,5%), como a autorização do dono de 27/11 às
+  15:39 permite registrando cada aumento
+- vermelho antes do verde: o head ebfec14c com a medida antiga falha no CI (6719568 passos acima do teto de 6719472)
+
+### Volta 1 (E14.1274, A1 a A4 da segurança e A1 do review)
+
+A volta soma à catraca a busca dos PRs com o rótulo, o rótulo no merge pelos eventos e o caso do `#n` de issue: +96
+passos, de novo só pela carga do módulo no hook `parecer`. Os subprocessos (6047) não mudam.
+- máquina do autor (Python 3.12, tmp a 2 níveis), o head fc42499f antes da volta:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719400, 'ambiente': 256}`
+- a volta sobre o mesmo head: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6719496, 'ambiente': 256}`
+- medida nova: o teto da develop (6719304, antes do #1128) mais o custo do diff inteiro (+96 da entrega, +96 da volta)
+  = 6719496 (+0,003% sobre a develop)
+- com o #1128 na develop (teto 6719848, HISTORICO-SEM-REMOVER-SELO acima): 6719848 + 192 = 6720040 (+0,003%); total
+  sobre 5897219: +649369 + 192 = +649561 passos (11,01%); a branch com a develop em 89858b87 mesclada mede
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720040, 'ambiente': 256}`
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
+
+## GRUPO-B-MOVIMENTO-PROXIMO (v048 E14.1308, o #1136 sobre a develop em 351dd093)
+
+O movimento de vários cartões e o `proximo` só do dono somam +553 passos ao corpus. O custo vem da carga do
+`bin/forge-check` como módulo nos hooks (`_comum.forge_check`): as constantes novas do `proximo` (`PAINEL_DO_DONO`,
+`CLASSE_DO_DONO`, `REGISTRO_DO_JARVIS`) e a função `cartoes_do_painel`. Os subprocessos (6047) não mudam.
+- CI do head 23eb67ba (run 46900638687, parte 3/10, tmp a 3 níveis), com a develop em 351dd093 (teto 6720040):
+  `6721053 interpretador, acima do teto de 6720500`; 6721053 - 460 = 6720593 = 6720040 + 553
+- máquina do autor (Python 3.12, tmp a 2 níveis), o mesmo head:
+  `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6720593, 'ambiente': 256}`
+- medida nova: 6720040 + 553 = 6720593 (+0,008%); total sobre 5897219: +649561 + 553 = +650114 passos (11,02%)
+- decisão do time (tech-lead, autor), na alçada do time (até +0,5%), registrando o aumento como a autorização do dono
+  de 27/11 às 15:39 pede
+- vermelho antes do verde: o head 23eb67ba com a medida antiga falha no CI (6721053 passos acima do teto de 6720500)
+
+## HOOK-LEITURA-COM-VARIAVEL (v048 E14.1371, E14.1389 e E14.1458, o PR 1142 sobre a develop em e1d3c728)
+
+A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_variavel` e as constantes novas no hook
+`conformidade`) soma +2391 passos ao corpus. Os subprocessos (6047) não mudam.
+- CI do head c1b16d36 (run 46951450879, parte 3/10, tmp a 3 níveis), com a medida antiga (teto 6720040 + 460):
+  `{'execucoes': 557, 'subprocessos': 6047, 'interpretador': 6722891}`; 6722891 - 460 = 6722431 = 6720040 + 2391
+- máquina do autor (Python 3.12.3, tmp a 2 níveis), o head da volta 2: `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6722431, 'ambiente': 256}`; o mesmo head com o `hooks/conformidade.py` da develop em
+  e1d3c728 cabe no teto de 6720040
+- medida nova: 6720040 + 2391 = 6722431 (+0,036%); total sobre 5897219: +649561 + 2391 = +651952 passos (11,06%)
+- junção com a develop em 2647062b (que já traz o GRUPO-B-MOVIMENTO-PROXIMO, +553): os custos somam. Máquina do autor
+  (Python 3.12.3, tmp a 2 níveis), o merge: `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador':
+  6722984, 'ambiente': 256}`; medida nova: 6720593 + 2391 = 6722984 (+0,036%); total sobre 5897219: +649561 + 553 +
+  2391 = +652505 passos (11,06%)
+- decisão do time (autor; o tech-lead confere no review da volta), na alçada do time (até +0,5%), registrando o aumento
+  como a autorização do dono de 27/11 às 15:39 pede
+- vermelho antes do verde: o head c1b16d36 com a medida antiga falha no CI (6722891 passos acima do teto de 6720500)

@@ -1,0 +1,129 @@
+{
+  "pedido": "v048-ambiente-caminhos-do-isolamento",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a pasta criada para o isolamento nasce 0700 mesmo com a umask aberta",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "fazer mkdir -m 700 -- \"$alvo\"",
+      "para": "fazer mkdir -- \"$alvo\"",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_destino_nasce_0700_mesmo_com_umask_aberta_e_pasta_larga_e_apertada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o arquivo vazio criado para o isolamento nasce 0600 mesmo com a umask aberta",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "(umask 077; : > \"$alvo\")",
+      "para": ": > \"$alvo\"",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_destino_nasce_0700_mesmo_com_umask_aberta_e_pasta_larga_e_apertada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "atalho para fora do home nao e seguido nem ganha destino",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if ! dentro_do_home \"$alvo\"; then\n    conflito",
+      "para": "if false; then\n    conflito",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_atalho_plantado_para_fora_do_home_nao_e_seguido_nem_ganha_destino",
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_atalho_cuja_pasta_pai_sai_do_home_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pasta existente com acesso de grupo ou outros e apertada, nunca afrouxada",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "fazer chmod go-rwx -- \"$alvo\";",
+      "para": "true;",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_destino_nasce_0700_mesmo_com_umask_aberta_e_pasta_larga_e_apertada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o --container cria os caminhos do isolamento antes dos outros passos",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "  garantir_isolamento || true  # E14.1373",
+      "para": "  true  # E14.1373",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_container_novo_sem_as_pastas_cria_todas_da_lista_e_a_prova_passa",
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_lista_vem_so_dos_settings_do_clone"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a pasta de um arquivo da lista nao vira pasta: .git-credentials nasce arquivo",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "base.endswith(\"credentials\") or ",
+      "para": "",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_container_novo_sem_as_pastas_cria_todas_da_lista_e_a_prova_passa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a prova so da verde se a marca voltou de dentro do isolamento",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if [ \"$rc\" = 0 ] && [ \"$saida\" = \"$marca\" ]; then",
+      "para": "if [ \"$rc\" = 0 ]; then",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_se_o_comando_nao_rodou_dentro",
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_com_o_isolamento_desligado"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a prova confere que a pasta escondida aparece vazia por dentro",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "[ -z \"$(ls -A -- \"$2\" 2>/dev/null)\" ] || {",
+      "para": "true || {",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_se_o_conteudo_aparece_mesmo_montado"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "prova falha sem bwrap, com o comando de conserto",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if ! tem bwrap; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_sem_bwrap_falha_com_o_conserto"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o --container sai 1 quando a prova do isolamento falha",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "provar_isolamento \"bash $origem/scripts/preparar-estacao.sh --container\" || prova=1",
+      "para": "provar_isolamento \"bash $origem/scripts/preparar-estacao.sh --container\" || true",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_container_com_prova_falhando_sai_com_1"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a prova exige cada caminho como ponto de montagem dentro do isolamento (verde falso com pastas vazias)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "{ ok = 1 } END { exit !ok }",
+      "para": "{ ok = 1 } END { exit 0 }",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_com_pastas_vazias_e_isolamento_que_nao_esconde"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "so o home e seguido ao criar o destino do atalho",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "case \"$1\" in \"$HOME\"/*) return 0 ;; esac",
+      "para": "case \"$1\" in \"$HOME\"/*|\"${persistente:-/workspaces}\"/*) return 0 ;; esac",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_atalho_para_a_area_persistente_nao_e_seguido"
+      ]
+    }
+  ]
+}

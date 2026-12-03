@@ -1,0 +1,117 @@
+{
+  "pedido": "v048-hook-leitura-com-variavel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "N15",
+      "guarda": "echo sem conferir opção libera (echo ---)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            continue  # `echo ---` só imprime",
+      "para": "            pass  # `echo ---` só imprime",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N16",
+      "guarda": "gh pr list e gh run list|view leem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "GH_PR_SO_LE = {\"pr checks\", \"pr view\", \"pr diff\", \"pr list\", \"run list\", \"run view\"}",
+      "para": "GH_PR_SO_LE = {\"pr checks\", \"pr view\", \"pr diff\"}",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N17",
+      "guarda": "git merge-base e rev-parse leem",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if all(a == \"-q\" or a[:2] == \"--\" and a[2:].split(\"=\")[0] in GIT_SO_LE[argumentos[0]] or a[:1] not in \"-+\"\n                   for a in argumentos[1:]):\n                continue\n",
+      "para": "            if all(a == \"-q\" or a[:2] == \"--\" and a[2:].split(\"=\")[0] in GIT_SO_LE[argumentos[0]] or a[:1] not in \"-+\"\n                   for a in argumentos[1:]):\n                return False\n",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N18",
+      "guarda": "cd literal antes da leitura libera",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"cd\" and len(argumentos) == 1 and not argumentos[0].startswith(\"-\"):\n            continue\n",
+      "para": "        if prog == \"cd\" and len(argumentos) == 1 and not argumentos[0].startswith(\"-\"):\n            return False\n",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N19",
+      "guarda": "done só fecha um laço aberto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if palavras == [\"done\"] and lacos:",
+      "para": "        if palavras == [\"done\"]:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N20",
+      "guarda": "a atribuição literal da linha entra como nome conhecido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if nome := nome_atribuido(palavras, linha):",
+      "para": "        if nome := None:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N21",
+      "guarda": "o git que só lê a história entra na prova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if prog == \"git\" and argumentos[:1] and argumentos[0] in GIT_SO_LE:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N22",
+      "guarda": "echo entra na prova",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif prog == \"echo\":",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_libera"
+      ]
+    },
+    {
+      "id": "N23",
+      "guarda": "a atribuição da linha só vale com valor inerte",
+      "arquivo": "hooks/conformidade.py",
+      "de": "not (NOME_DA_LINHA.fullmatch(nome) and VALOR_INERTE.fullmatch(valor)):",
+      "para": "not NOME_DA_LINHA.fullmatch(nome):",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    },
+    {
+      "id": "N24",
+      "guarda": "E14.1389: `&&` antes da atribuição não a garante (o valor vem do ambiente)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    certas = re.findall(rf\"(?:^|;)\\s*",
+      "para": "    certas = re.findall(rf\"(?:^|;|&&)\\s*",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita",
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_nao_grava"
+      ]
+    },
+    {
+      "id": "N25",
+      "guarda": "E14.1389: o nome `*_proxy` não é atribuição da linha (troca o proxy do gh e do git)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "NOME_DA_LINHA = re.compile(r\"(?![a-z0-9_]*_proxy$)[a-z][a-z0-9_]*\")",
+      "para": "NOME_DA_LINHA = re.compile(r\"[a-z][a-z0-9_]*\")",
+      "testes": [
+        "tests.test_hooks.Hooks.test_leitura_com_variavel_da_linha_recusa_toda_escrita"
+      ]
+    }
+  ]
+}

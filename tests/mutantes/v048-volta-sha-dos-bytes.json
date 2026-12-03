@@ -1,0 +1,26 @@
+{
+  "pedido": "v048-volta-sha-dos-bytes",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1292: o próprio sai da contagem só com o sha256 dos bytes conferidos nos selos do nome, não pela releitura do arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "            if sha_proprio in shas[nome]:  # E14.1292",
+      "para": "            if True:  # E14.1292",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.ProprioPelosBytesConferidos.test_a_mao_conferido_com_o_selado_no_disco_conta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1292: a conferência passa o sha256 dos bytes que leu; sem ele, o próprio selado não sai da contagem",
+      "arquivo": "bin/forge-check",
+      "de": "    conferido = hashlib.sha256(texto.encode(\"utf-8\")).hexdigest()",
+      "para": "    conferido = None",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.ProprioPelosBytesConferidos.test_selado_conferido_segue_fora_da_contagem"
+      ]
+    }
+  ]
+}
