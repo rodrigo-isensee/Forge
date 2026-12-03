@@ -18,6 +18,8 @@ por flock em .forge/run/pesado.fila/, a de processo morto se descarta) até ESPE
 versão em curso, a menor, primeiro) e depois pela chegada.
 REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): o hook nunca recusa. Passado o teto, a tarefa segue sem pegar a
 vez, com um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
+FILA-DE-VERDADE (E14.1511, ordem do dono 03/12: um por vez, os outros em fila): para o mutante e a suíte dirigida
+(PELOS_ARGUMENTOS) o teto vencido recusa (exit 2, posição na fila, "tente de novo"), não libera; a espera continua pela vez.
 """
 import fcntl
 import io
@@ -30,7 +32,7 @@ import time
 from pathlib import Path
 
 import _maquina
-from _comum import (e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
+from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
                     separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
@@ -321,6 +323,15 @@ def inicios_sem_lancador(palavras):
         saida.append(" ".join(palavras[i:]))
         if palavras[i] in LANCADORES or re.match(r"^[a-z_][a-z0-9_]*=", palavras[i]):
             i += 1
+        elif re.fullmatch(r"(?:.*/)?python[\d.]*", palavras[i]):  # E14.1511 C4: `python3 -I bin/forge-mutante x.json`
+            j = i + 1
+            while j < len(palavras) and palavras[j].startswith("-") and palavras[j] not in ("-c", "-m"):
+                j += 1
+            saida.append(" ".join(palavras[j:]))
+            break
+        elif palavras[i] in CASCAS and palavras[i + 1: i + 3] and palavras[i + 1] in ("-c", "-lc") and len(palavras) > i + 2:
+            saida += [t for leitura in leituras(palavras[i + 2]).partes for ps, _, _ in leitura for t in inicios(ps)]  # `bash -c "…"`
+            break
         elif palavras[i] in GERENCIADORES and palavras[i + 1: i + 2] and palavras[i + 1] in SUBCOMANDOS_DE_LANCE:
             i += 2
         else:
@@ -368,7 +379,8 @@ def comeca_com(inicio, padrao):
 
 def casa(inicio, padrao):
     if padrao in PELOS_ARGUMENTOS:
-        return comeca_com(inicio, padrao) and not leve_pelos_argumentos(inicio, padrao)
+        pelo_path = padrao.removeprefix("./").removeprefix("bin/")  # E14.1511 C4: `forge-mutante x.json`, a forma do PATH
+        return (comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)
     return comeca_com(inicio, padrao)
 
 
@@ -376,7 +388,7 @@ def pesado(comando, padroes):
     """O comando tem um comando simples que começa com um dos padrões (citar a ferramenta não conta)."""
     texto = normalizar(comando)
     padroes = [normalizar(p) for p in padroes]
-    if not any(all(m in texto for m in p.split()) for p in padroes):
+    if not any(all(m.rsplit("/", 1)[-1] in texto for m in p.split()) for p in padroes):
         return False  # pré-filtro barato: a maioria dos comandos para aqui
     # ADR 0013, tabela 2.4: pesado se qualquer leitura (a fiel e, se diferir, a da develop) for; se nenhuma fecha,
     # libera, como na develop (a trava de recurso fica aberta na dúvida).
@@ -483,6 +495,9 @@ def esperar_a_vez(hook, arquivo, comando, uso):
                     gravar_a_vez(hook, arquivo, dono, inicio, comando, agora, uso)
                     return
             time.sleep(PASSO_S)
+        if pesado(comando, PELOS_ARGUMENTOS):  # FILA-DE-VERDADE: o mutante e a suíte dirigida não passam sem a vez
+            bloquear("R-TETO", f"na fila, posição {vivas.index(senha) + 1} de {len(vivas)} após {espera_s()} s: "
+                               f"{motivo(hook, trava, uso, agora)}; tente de novo.")
         aviso = mensagem("R-TETO", f"aviso: segue sem a vez após {espera_s()} s, posição {vivas.index(senha) + 1} de "
                                    f"{len(vivas)} na fila: {motivo(hook, trava, uso, agora)}.")
         print(aviso, file=sys.stderr)
@@ -511,7 +526,9 @@ RODADA = sys.argv[1:] == ["--rodada"]
 
 if __name__ == "__main__":
     if RODADA:
-        if (evento := evento_da_rodada(os.getcwd())) is None:
-            sys.exit(0)
+        if (evento := evento_da_rodada(os.getcwd())) is None:  # E14.1511 C3: rc 3 e a causa, não 0 mudo
+            print("pesado: semáforo indisponível no sandbox (pasta da máquina não grava): a vez é do PreToolUse da chamada externa; "
+                  "confira `forge-pesado status` antes de rodar", file=sys.stderr)
+            sys.exit(3)
         sys.stdin = io.StringIO(evento)
     executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: o hook nunca recusa (REMOVER-TRAVA-PESADO)

@@ -1265,6 +1265,46 @@ class Cobertura(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.casa("\nif x > 1000:", "\nif (x > 1000):", "k = 1\nif x > 1000:\n    pass\n")
 
+    LISTA = "k = 1\nif x > 1000:\n    pass\ny = 2\n"
+
+    def nao_cobre(self, de, para, texto=LISTA, arquivo="lib.py"):
+        ini, fim = self.f.condicoes(texto)[0][3:]
+        return self.f.por_que_nao_cobre(mutante(de=de, para=para, arquivo=arquivo), "lib.py", texto, ini, fim)
+
+    def test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no(self):  # E14.1506 (v048)
+        """MUTANTE-VARIAS-TROCAS: `de` e `para` em lista (a spec que a catraca passa sem desdobrar) não quebram com
+        AttributeError; cobre quando alguma troca cobre o nó, e cada troca é conferida como a de texto."""
+        cobre, longe = ["\nif x > 1000:", "y = 2\n"], ["\nif x > 2000:", "y = 3\n"]
+        self.assertIsNone(self.nao_cobre(cobre, longe))
+        self.assertTrue(self.casa(cobre, longe, self.LISTA))
+        self.assertIsNone(self.nao_cobre(["y = 2\n", "\nif x > 1000:"], ["y = 3\n", "\nif x > 2000:"]), "a ordem não conta")
+        fora = (["k = 1\nif x > 1000", "y = 2\n"], ["k = 2\nif x > 1000", "y = 3\n"])
+        self.assertEqual(self.nao_cobre(*fora), "a troca sai do nó da condição", "o motivo da troca que toca o nó")
+        self.assertFalse(self.casa(*fora, self.LISTA))
+        self.assertEqual(self.nao_cobre(["pass\ny = 2", "y = 2\n"], ["fail\ny = 2", "y = 3\n"]), "", "nenhuma toca")
+        self.assertEqual(self.nao_cobre(cobre, longe, arquivo="outro.py"), "", "outro arquivo")
+        self.assertFalse(self.casa(cobre, longe, self.LISTA, arquivo="outro.py"))
+        with self.assertRaises(ValueError, msg="a troca que cobre e não muda o ast"):
+            self.casa(["\nif x > 1000:", "y = 2\n"], ["\nif (x > 1000):", "y = 3\n"], self.LISTA)
+
+    def test_forma_texto_segue_com_o_mesmo_motivo(self):  # E14.1506 (v048)
+        self.assertIsNone(self.nao_cobre("\nif x > 1000:", "\nif x > 2000:"))
+        self.assertEqual(self.nao_cobre("k = 1\nif x > 1000", "k = 2\nif x > 1000"), "a troca sai do nó da condição")
+        self.assertEqual(self.nao_cobre("\nif x > 100", "\nif x > 200"), "o `de` tem menos de 8 caracteres não brancos")
+        self.assertEqual(self.nao_cobre("y = 2\n", "y = 3\n"), "")
+        self.assertEqual(self.nao_cobre("\nif x > 1000:", "\nif x > 2000:", arquivo="outro.py"), "")
+
+    def test_analise_com_mutante_em_lista_sem_desdobrar_cobre_a_guarda(self):  # E14.1506 (v048): o caminho da catraca
+        antes, depois = "k = 1\npass\ny = 2\n", self.LISTA
+        hunks = [(range(2, 3), range(2, 4))]
+        m = mutante(de=["\nif x > 1000:", "y = 2\n"], para=["\nif x > 2000:", "y = 3\n"])
+        saida, _ = self.f.analisar_com_textos("lib.py", hunks, antes, depois, [("tests/mutantes/x.json", m)], [], set())
+        self.assertEqual(saida, ["coberta · lib.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"])
+        m = mutante(de=["k = 1\nif x > 1000", "y = 2\n"], para=["k = 2\nif x > 1000", "y = 3\n"])
+        saida, _ = self.f.analisar_com_textos("lib.py", hunks, antes, depois, [("tests/mutantes/x.json", m)], [], set())
+        self.assertEqual(saida, ["sem mutante · lib.py:2 · x > 1000",
+                                 "por quê · lib.py:2 · tests/mutantes/x.json:M1 · a troca sai do nó da condição"])
+
     def test_so_a_spec_que_o_diff_adiciona_ou_edita_cobre_e_a_removida_ou_editada_e_listada(self):
         self.salvar(self.spec("if x > 100:", "if x > 1000:"), base=True)
         self.salvar({"lib.py": self.COND})

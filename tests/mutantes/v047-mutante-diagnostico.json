@@ -24,7 +24,7 @@
      "de": "    while onde[-1] >= 0:", "para": "    while False:",
      "testes": ["tests.test_forge_mutante.Cobertura.test_sem_mutante_diz_por_que_o_mutante_que_toca_o_no_nao_cobre"]},
     {"id": "MD8", "guarda": "mutante de outro arquivo não explica", "arquivo": "bin/forge-mutante",
-     "de": "    if m[\"arquivo\"] != arquivo or not any(", "para": "    if not any(",
+     "de": "    if m[\"arquivo\"] != arquivo:\n        return \"\"", "para": "    if False:\n        return \"\"",
      "testes": ["tests.test_forge_mutante.Cobertura.test_sem_mutante_diz_por_que_o_mutante_que_toca_o_no_nao_cobre"]}
   ]
 }

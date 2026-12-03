@@ -54,5 +54,28 @@ class BranchDe(unittest.TestCase):
         self.assertEqual(pesado.branch_de(fora), "")
 
 
+class CasamentoPeloPath(unittest.TestCase):
+    """E14.1511 C4: as formas que o agente digita e passavam sem a vez; citar a ferramenta continua não contando."""
+
+    def test_formas_do_path_do_python_e_do_bash_c_pesam(self):
+        for comando in ("forge-mutante x.json", "python3 bin/forge-mutante x.json", "python3 -I -s bin/forge-testes --completa",
+                        'bash -c "bin/forge-mutante x.json"', "sh -c 'cd /tmp && forge-mutante x.json'",
+                        "TMPDIR=/t nohup forge-mutante x.json &", "bin/forge-mutante x.json"):
+            with self.subTest(comando=comando):
+                self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_python_so_com_opcoes_nao_estoura(self):
+        """E14.1522 PF-M11: `python3 -I` sem script termina a leitura das opções sem IndexError."""
+        for comando in ("echo forge-mutante; python3 -I", "echo forge-mutante && python3 -I -s"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_citar_ou_usar_a_forma_leve_nao_pesa(self):
+        for comando in ("echo forge-mutante", "grep forge-mutante x.py", "forge-mutante --listar", "python3 -c 'print(1)'",
+                        "python3 bin/forge-testes --afetados", 'bash -c "echo forge-mutante"', "forge-mutante-x y"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+
 if __name__ == "__main__":
     unittest.main()
