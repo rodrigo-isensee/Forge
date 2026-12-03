@@ -655,6 +655,15 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     return r.returncode, (r.stdout if bruto else r.stdout.strip())
 
 
+def subcomando_do_git(cmd):
+    """E14.1473 (v048): o subcomando do `git` (com o 1.º argumento) de uma linha de comando do `git()`, sem o `-C <raiz>` nem as
+    opções globais (`-c <chave=valor>` de `GIT_NEUTRO` e os `--config-env=` dos filtros), para a mensagem de tempo esgotado."""
+    partes = [str(p) for p in cmd[1:]]
+    while partes and partes[0].startswith("-"):
+        partes = partes[2:] if partes[0] in ("-C", "-c") else partes[1:]
+    return " ".join(partes[:2])
+
+
 def nomes_z(saida):
     """Caminhos de uma saída `-z` do git (separados por NUL; nunca por quebra de linha, que pode estar no nome)."""
     return [n.decode("utf-8", "surrogateescape") for n in saida.split(b"\0") if n]
@@ -3566,13 +3575,88 @@ def supera_o_reprovado(raiz, registros, head, nome, novo, tipo, reprovado):
     return not (cod_log or antes)
 
 
+# E14.1473 (v048): até tantos commits, o grep direto nas árvores fica bem abaixo dos 5 s do git e custa 2 subprocessos (o corpus
+# dos hooks); acima, a leitura por blob distinto (a leva contra a main, ~230 commits: 7 s no grep direto, 0,6 s por blob).
+GREP_DIRETO_ATE = 50
+
+
 def versoes_que_citam(raiz, base_sha, head, branch, *pastas):
     """(código do `git grep`, saída): as versões `<commit>:<caminho>` das `pastas` (na árvore do `base_sha` ou de um commit de
     `base_sha..head` que toca uma delas) que citam o veredito `reprovado` e a `branch`, do commit mais novo ao `base_sha`. O código 1
-    é "nenhuma"; o `rev-list` que falha dá 2 (falha fechada)."""
+    é "nenhuma"; o `rev-list` ou o `cat-file` que falha dá 2 (falha fechada). E14.1473 (v048): o grep sobre as ~230 árvores da leva
+    contra a main esgotava os 5 s do git; acima de `GREP_DIRETO_ATE` commits, cada árvore e cada blob distinto se leem uma vez, e o
+    grep recebe só os caminhos com um blob que cite os dois textos (a mesma saída, na mesma ordem)."""
     cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", *pastas)
-    return (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
-                                   "--", *pastas)
+    if cod:
+        return 2, ""
+    if len(shas.split()) <= GREP_DIRETO_ATE:
+        return git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha, "--", *pastas)
+    blobs = blobs_das_pastas(raiz, [*shas.split(), base_sha], pastas)
+    textos = None if blobs is None else lote_do_git(raiz, list(blobs), "blob")
+    if textos is None:
+        return 2, ""
+    citam = sorted({c for blob, texto in textos.items() if b"reprovado" in texto and branch.encode() in texto for c in blobs[blob]})
+    if not citam:
+        return 1, ""
+    return git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
+               "--", *(f":(literal){c}" for c in citam))
+
+
+def lote_do_git(raiz, objetos, tipo):
+    """{id: bytes} dos `objetos` do `tipo` por um `cat-file --batch`; None se o git falha ou responde fora do pedido."""
+    cod, lote = git(raiz, "cat-file", "--batch", bruto=True, entrada="".join(f"{o}\n" for o in objetos).encode())
+    if cod:
+        return None
+    lidos, pos = {}, 0
+    for objeto in objetos:
+        fim = lote.find(b"\n", pos)
+        cabecalho = lote[pos:fim].decode("ascii", "replace").split() if fim >= 0 else []
+        if cabecalho[:2] != [objeto, tipo] or len(cabecalho) != 3:
+            return None
+        tamanho = int(cabecalho[2])
+        lidos[objeto], pos = lote[fim + 1:fim + 1 + tamanho], fim + 2 + tamanho
+        if len(lidos[objeto]) != tamanho:
+            return None
+    return lidos
+
+
+def blobs_das_pastas(raiz, commits, pastas):
+    """E14.1473 (v048): {blob: {caminho}} dos arquivos das `pastas` (com as subpastas) nas árvores dos `commits`, cada árvore lida
+    uma vez (`cat-file` em lote, um nível por vez); None se o git falha ou responde fora do pedido (falha fechada)."""
+    nomes = [(c, p.rstrip("/")) for c in commits for p in pastas]
+    cod, saida = git(raiz, "cat-file", "--batch-check", entrada="".join(f"{c}:{p}\n" for c, p in nomes))
+    linhas = saida.splitlines()
+    if cod or len(linhas) != len(nomes):
+        return None
+    raizes = {}
+    for (_, pasta), partes in zip(nomes, (linha.split() for linha in linhas)):
+        if len(partes) == 3 and partes[1] == "tree":
+            raizes.setdefault(partes[0], set()).add(pasta)
+        elif partes[-1:] != ["missing"] and len(partes) != 3:
+            return None  # fora do pedido; a pasta ausente no commit (missing) ou que é arquivo não tem o que o grep leia
+    filhos, novas = {}, list(raizes)
+    while novas:
+        lidas = lote_do_git(raiz, novas, "tree")
+        if lidas is None:
+            return None
+        for arvore, corpo in lidas.items():
+            filhos[arvore], pos, tam = [], 0, len(arvore) // 2
+            while pos < len(corpo):
+                esp = corpo.index(b" ", pos)
+                nul = corpo.index(b"\0", esp)
+                filhos[arvore].append((corpo[pos:esp], corpo[esp + 1:nul].decode("utf-8", "surrogateescape"),
+                                       corpo[nul + 1:nul + 1 + tam].hex()))
+                pos = nul + 1 + tam
+        novas = list(dict.fromkeys(o for a in lidas for modo, _, o in filhos[a] if modo == b"40000" and o not in filhos))
+    blobs, pilha = {}, [(a, p) for a, ps in raizes.items() for p in ps]
+    while pilha:
+        arvore, prefixo = pilha.pop()
+        for modo, nome, oid in filhos[arvore]:
+            if modo == b"40000":
+                pilha.append((oid, f"{prefixo}/{nome}"))
+            elif modo != b"160000":  # o submódulo (gitlink) o grep não lê
+                blobs.setdefault(oid, set()).add(f"{prefixo}/{nome}")
+    return blobs
 
 
 def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros, vistos=None):
@@ -12418,7 +12502,7 @@ def main():
     try:
         return executar(a, raiz)
     except subprocess.TimeoutExpired as e:
-        print(f"git: tempo esgotado ({GIT_TIMEOUT_S} s) em `{' '.join(map(str, e.cmd[3:5]))}`; tente de novo")
+        print(f"git: tempo esgotado ({GIT_TIMEOUT_S} s) em `{subcomando_do_git(e.cmd)}`; tente de novo")
         return 1
     except PedidoFora as e:  # C-2: entrada ilegível em todo chamador, nunca "sem pedido"
         print(f"forge-check: --pedido fora de docs/pedidos/ das raízes: {nome_seguro(sem_controle(e))}")
