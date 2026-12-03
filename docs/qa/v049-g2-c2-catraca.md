@@ -15,6 +15,7 @@ data: 2026-12-03
 # QA: v049 (E1.36, PR 1160, corte C2 do G2)
 
 - ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde
+- suíte: cf9d92f79fc2a8c9deba7036a253126b151f00fb rc=0 módulos=test_changelog,test_ci_workflow,test_hooks_volta_corpus
 
 Diff testado: `88c4886e..cf9d92f7` (3 arquivos: `.github/workflows/catraca.yml`, `tests/test_ci_workflow.py`, `changelog.d/v049-g2-c2-catraca.md`). CI do head lido por `gh api .../commits/cf9d92f7/check-runs`: todos `success` (suíte 1 a 10 de 10, teto de pulados, bateria 3.14, verificações longas, passos, pareceres, instalação 3.14, árvore já provada, conferência da catraca); `skipped` só os jobs de push na develop e a cobertura informativa. "bateria (espera parecer)" e "catraca (espera rótulo)" também `success` neste head.
 
