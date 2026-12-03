@@ -28,7 +28,8 @@ Instância diferente da autora (E1.1). Classe T: review em paralelo com o QA (E1
 - Testes novos: `python3 -m unittest tests.test_decisor.Frontmatter tests.test_forge_pareceres.Frontmatter`, `Ran 4 tests ... OK`.
 - Sonda de mutante fora da árvore (cópia no scratchpad, `python3 -I`): `forge_decisor.py:90` trocado por `"---" in linha` devolve `({}, 'parecer: aprovado\n---\n# Corpo\n')`; `forge_pareceres.py:182` trocado para fechar na primeira linha que contém `---` devolve `{}`. Os dois diferem do esperado pelos testes, então os mutantes morrem.
 - `bin/forge-mutante` não rodou: carga `44.44` em `/proc/loadavg`, acima do limite 8 do brief; a sonda manual cobre o mesmo defeito, e o item não tem spec declarada.
-- ci: 9bd89ae7bc7c31919c942872dd0d8240ecb03315 verde (run 47196786188, `completed success` no head; suíte 10/10, instalação, catraca (conferência), passos e verificações longas aprovados; pendente só `bateria (espera parecer)`, que espera os pareceres).
+- CI do head: run 47196786188, `completed success` no head; suíte 10/10, instalação, catraca (conferência), passos e verificações longas aprovados; pendente só `bateria (espera parecer)`, que espera os pareceres.
+- ci: 9bd89ae7bc7c31919c942872dd0d8240ecb03315 verde
 
 ## Parecer
 Aprovado. Testes de guarda corretos, mínimos e no escopo da E1.1; nenhum código muda; CI do head verde. Sem achados.
