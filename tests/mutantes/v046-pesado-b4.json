@@ -36,8 +36,8 @@
       "id": "B4",
       "guarda": "MAQ-A1b: forma leve do forge-testes por caminho segue leve",
       "arquivo": "hooks/pesado.py",
-      "de": "return comeca_com(inicio, padrao) and not leve_pelos_argumentos(inicio, padrao)",
-      "para": "return comeca_com(inicio, padrao)",
+      "de": "return (comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)",
+      "para": "return comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]",
       "testes": [
         "tests.test_pesado_v046.B4.test_formas_leves_continuam_leves"
       ]
@@ -56,7 +56,7 @@
       "id": "B6",
       "guarda": "B4: pre-filtro por palavra do padrao, com pasta no meio",
       "arquivo": "hooks/pesado.py",
-      "de": "if not any(all(m in texto for m in p.split()) for p in padroes):",
+      "de": "if not any(all(m.rsplit(\"/\", 1)[-1] in texto for m in p.split()) for p in padroes):",
       "para": "if not any(p in texto for p in padroes):",
       "testes": [
         "tests.test_pesado_v046.B4.test_padrao_do_projeto_com_pasta_no_meio"

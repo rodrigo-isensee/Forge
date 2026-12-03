@@ -380,7 +380,7 @@ def comeca_com(inicio, padrao):
 def casa(inicio, padrao):
     if padrao in PELOS_ARGUMENTOS:
         pelo_path = padrao.removeprefix("./").removeprefix("bin/")  # E14.1511 C4: `forge-mutante x.json`, a forma do PATH
-        return (comeca_com(inicio, padrao) or comeca_com(inicio, pelo_path)) and not leve_pelos_argumentos(inicio, padrao)
+        return (comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)
     return comeca_com(inicio, padrao)
 
 
