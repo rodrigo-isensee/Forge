@@ -2227,8 +2227,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     exigidos, gatilhos_de_seguranca = exigidos_do_pr(raiz, pedido, ref, base)
     conferidos, ilegiveis = pareceres_conferidos(raiz, pedido, branch, ref or "HEAD") if de_trabalho else ({}, [])
     publicados = pareceres_publicados(raiz, pedido, branch, ref) if de_trabalho and pelo_status else None  # C2b: None, dormente
-    ilegiveis = list(dict.fromkeys(ilegiveis))  # VOLTAS-REVISOR-WT-RUIDO: uma linha só (o 1.º sha e a contagem), não uma por sha
-    if ilegiveis:
+    if ilegiveis:  # VOLTAS-REVISOR-WT-RUIDO: uma linha só (o 1.º sha e a contagem), não uma por sha; sem eles, nenhum passo a mais
+        ilegiveis = list(dict.fromkeys(ilegiveis))
         mais = f" e mais {len(ilegiveis) - 1}" if len(ilegiveis) > 1 else ""
         saida.append(f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: o git não lê o commit nem o pai dele; "
                      "rode git fetch (VOLTAS-REVISOR-WT)")
