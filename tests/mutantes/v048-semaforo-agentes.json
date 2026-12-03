@@ -76,8 +76,8 @@
       "id": "SR-M8",
       "guarda": "o hook só lê o evento da rodada com --rodada",
       "arquivo": "hooks/pesado.py",
-      "de": "if sys.argv[1:] == [\"--rodada\"]:",
-      "para": "if False:",
+      "de": "    if RODADA:\n        if (evento",
+      "para": "    if False:\n        if (evento",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
       ]
