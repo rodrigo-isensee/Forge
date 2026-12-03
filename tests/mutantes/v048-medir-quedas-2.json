@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M12",
       "guarda": "boot do nó vem do btime",
       "arquivo": "hooks/medir-maquina.py",
       "de": "        if linha.startswith(\"btime \"):",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M13",
       "guarda": "cgroup trocado por FORGE_CGROUP",
       "arquivo": "hooks/medir-maquina.py",
       "de": "    cg = os.environ.get(\"FORGE_CGROUP\") or CGROUP",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "M14",
       "guarda": "carga vazia anota traço",
       "arquivo": "hooks/medir-maquina.py",
       "de": "\" \".join(carga) or \"-\"]",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "M15",
       "guarda": "só roda como programa principal",
       "arquivo": "hooks/medir-maquina.py",
       "de": "if __name__ == \"__main__\":",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M16",
       "guarda": "FORGE_MEDIDAS troca o arquivo",
       "arquivo": "hooks/medir-maquina.py",
       "de": "caminho = os.path.expanduser(os.environ.get(\"FORGE_MEDIDAS\") or ARQUIVO)",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M17",
       "guarda": "--quedas lista em vez de anotar",
       "arquivo": "hooks/medir-maquina.py",
       "de": "        if sys.argv[1:2] == [\"--quedas\"]:",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M18",
       "guarda": "--quedas lê o arquivo do argumento",
       "arquivo": "hooks/medir-maquina.py",
       "de": "if len(sys.argv) > 2 else caminho",
