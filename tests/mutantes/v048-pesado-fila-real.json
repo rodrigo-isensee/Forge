@@ -36,7 +36,7 @@
       "id": "PF-M4",
       "guarda": "a forma do PATH (forge-mutante sem pasta) pesa (C4)",
       "arquivo": "hooks/pesado.py",
-      "de": "(comeca_com(inicio, padrao) or comeca_com(inicio, pelo_path))",
+      "de": "(comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path])",
       "para": "(comeca_com(inicio, padrao))",
       "testes": [
         "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
