@@ -2139,6 +2139,8 @@ class Guarda:
                                      f"literal se não for): {achado[1]}", *achado[2:])
             if achado:
                 self.barrar(*achado, alvo=alvo)
+            if achado := autoria_a_mao(alvo):  # M9.2 (C1 do G2): depois da política, que fala primeiro no projeto
+                self.barrar(*achado, alvo=alvo)
             if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
                 self.historico_pelo_bash(alvo)
         self.destino_opaco(caminho, pasta)  # A9: depois das regras do caminho, que falam primeiro
@@ -4517,6 +4519,18 @@ def e_parecer(p):
 # ADR 0019, 1.2) também tem a autoria registrada; sem ela o `forge-check parecer publicar` recusa sempre (M9.1).
 PASTAS_DE_AUTORIA = (("docs", "reviews"), ("docs", "qa"), ("docs", "devops"), ("docs", "security"), (".forge", "pareceres"))
 PARECER_A_PUBLICAR = re.compile(r"\.forge/pareceres/[A-Za-z0-9][A-Za-z0-9._-]*/[a-z-]+\.md")
+
+
+def autoria_a_mao(alvo):
+    """M9.2 (C1 do G2): o destino resolvido é o registro de autoria (`.forge/run/autoria.jsonl` ou o recuo
+    `<diretório comum do git>/forge/run/autoria.jsonl`, `run()` de `_comum.py`): a tupla da recusa, trava de todo papel,
+    também na sessão do Forge, pelo caminho e não pelo texto da linha (AR-15); só o PostToolUse do hook (`autoria`) grava.
+    A pasta `run/` como destino também: o `cp x/autoria.jsonl .forge/run/` grava pelo nome da origem, que o alvo não traz."""
+    registro = alvo if alvo.name == "autoria.jsonl" else alvo / "autoria.jsonl"
+    if registro.parent.name != "run" or registro.parent.parent.name not in (".forge", "forge"):
+        return None
+    return ("R-REVIEW", f"escrita em {registro.parent.parent.name}/run/autoria.jsonl: só o hook grava a autoria (M9.2)",
+            CORRIGIR_PUBLICAR, None, TRAVA)  # a mensagem tem 200 caracteres: o caminho inteiro cortaria o `Corrigir`
 
 
 def autoria(hook, guarda, alvos):

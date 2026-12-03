@@ -329,6 +329,42 @@ class PeloTerminalNoForge(PeloTerminal):
                    "gh api que muda algo com endpoint que o hook não lê")
         self.libera(["echo repos/o/r/issues/comments/9 | xargs gh api"])
 
+    def ferramenta(self, nome, entrada):
+        """O PreToolUse do Write ou do Edit, com o mesmo ambiente do `bash`."""
+        dados = {"tool_name": nome, "tool_input": entrada, "hook_event_name": "PreToolUse", "tool_use_id": "toolu_8",
+                 "agent_type": "forge:tech-lead"}
+        return rodar("conformidade", dados, self.repo,
+                     extra={"HOME": str(self.casa), "CLAUDE_PROJECT_DIR": str(self.repo)})
+
+    def test_autoria_jsonl_trava_na_sessao_do_forge(self):
+        """M9.2 (C1 do G2, S4 da segurança): o registro de autoria só o PostToolUse do hook grava. Na sessão do Forge, onde só
+        valem as travas, o Write, o Edit, o `>>` e o `tee -a` em `.forge/run/autoria.jsonl` recusam (rc 2, R-REVIEW), pelo
+        caminho de destino resolvido; o mesmo nome fora do estado dos hooks e a leitura seguem livres."""
+        registro = self.repo / ".forge" / "run" / "autoria.jsonl"
+        registro.parent.mkdir(parents=True, exist_ok=True)
+        registro.write_text("", encoding="utf-8")
+        (self.repo / "notas").mkdir()
+        linha = json.dumps({"caminho": f".forge/pareceres/{PEDIDO}/review.md", "sha256": "0" * 64, "papel": "tech-lead"})
+        self.barra([f"echo '{linha}' >> .forge/run/autoria.jsonl", f"echo '{linha}' | tee -a .forge/run/autoria.jsonl",
+                    f"echo x >> {registro}", "cd .forge && echo x >> run/../run/autoria.jsonl",
+                    "cp notas/autoria.jsonl .forge/run/"],
+                   ".forge/run/autoria.jsonl: só o hook grava a autoria (M9.2)")
+        for nome, entrada in (("Write", {"file_path": str(registro), "content": linha + "\n"}),
+                              ("Edit", {"file_path": str(registro), "old_string": "", "new_string": linha})):
+            with self.subTest(ferramenta=nome):
+                r = self.ferramenta(nome, entrada)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertTrue(r.stderr.startswith("R-REVIEW: escrita em .forge/run/autoria.jsonl: só o hook"), r.stderr)
+        r = self.ferramenta("Write", {"file_path": str(self.repo / ".git" / "forge" / "run" / "autoria.jsonl"), "content": linha})
+        self.assertEqual(r.returncode, 2, r.stderr)  # o recuo de `run()` no `.git`: a regra `.git/forge/` fala primeiro
+        r = self.ferramenta("Write", {"file_path": str(self.tmp / "comum" / "forge" / "run" / "autoria.jsonl"), "content": linha})
+        self.assertEqual(r.returncode, 2, r.stderr)  # o recuo num diretório comum fora da raiz (worktree, clone separado)
+        self.assertTrue(r.stderr.startswith("R-REVIEW: escrita em forge/run/autoria.jsonl: só o hook"), r.stderr)
+        self.assertEqual(registro.read_text(encoding="utf-8"), "", "o hook recusa antes da escrita")
+        self.libera(["echo x >> notas/autoria.jsonl", "cat .forge/run/autoria.jsonl", "echo x >> .forge/run/outro.jsonl"])
+        self.assertEqual(self.ferramenta("Write", {"file_path": str(self.repo / "notas" / "autoria.jsonl"),
+                                                   "content": "x"}).returncode, 0)
+
 
 class ModuloPelaCopia(NoTerminal):
     """C1b-2 (M10.1, caso C12): o `bin/forge_pareceres.py` de uma cópia, rodado ou importado pelo python, publica pelo

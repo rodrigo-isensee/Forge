@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-g2-c1-autoria",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "M9.2 (C1 do G2): checar_escrita confere o destino contra o registro de autoria depois da política",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if achado := autoria_a_mao(alvo):",
+      "para": "            if achado := None:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "M9.2 (C1 do G2): o destino em .forge/run/ ou forge/run/ chamado autoria.jsonl é a trava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if registro.parent.name != \"run\" or registro.parent.parent.name not in (\".forge\", \"forge\"):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "M9.2 (C1 do G2): o recuo <diretório comum do git>/forge/run/ também é trava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "registro.parent.parent.name not in (\".forge\", \"forge\"):",
+      "para": "registro.parent.parent.name not in (\".forge\",):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "M9.2 (C1 do G2): a pasta run/ como destino (cp x/autoria.jsonl .forge/run/) também é trava",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    registro = alvo if alvo.name == \"autoria.jsonl\" else alvo / \"autoria.jsonl\"",
+      "para": "    registro = alvo",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "M9.2 (C1 do G2): só o registro é trava; o mesmo nome fora do estado dos hooks segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if registro.parent.name != \"run\" or registro.parent.parent.name not in (\".forge\", \"forge\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    }
+  ]
+}
