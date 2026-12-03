@@ -46,6 +46,7 @@ import collections
 import datetime
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -226,6 +227,23 @@ def conferir_completude(esperado, executado):
     return erros
 
 
+def limites_do_cgroup():
+    """(GB livres, GB do limite, CPUs) do container (bin/forge_apoio_testes.py); sem o módulo (árvore de brinquedo), tudo None."""
+    try:
+        spec = importlib.util.spec_from_file_location("forge_apoio_testes", RAIZ / "bin" / "forge_apoio_testes.py")
+        apoio = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(apoio)
+        return apoio.limites_do_cgroup()
+    except OSError:
+        return None, None, None
+
+
+def nucleos():
+    """Núcleos: o do nó, no máximo o cpu.max do container (E14.1478)."""
+    nos = os.cpu_count()
+    return min(nos, limites_do_cgroup()[2] or nos) if nos else nos
+
+
 def medir_carga():
     """(load de 1 min, GB disponíveis, GB totais) de /proc, ou None em cada um que não der para ler."""
     carga = memoria = total = None
@@ -240,6 +258,9 @@ def medir_carga():
         total = int(campos["MemTotal"].split()[0]) / 1024 / 1024
     except (OSError, ValueError, KeyError, IndexError):
         pass
+    livre, teto, _ = limites_do_cgroup()  # E14.1478: o limite do container vale quando menor que o do nó
+    if livre is not None and memoria is not None:
+        memoria, total = min(memoria, livre), min(total, teto)
     return carga, memoria, total
 
 
@@ -807,7 +828,7 @@ def orquestrar():
     inicio = time.monotonic()
     carga, memoria, total_gb = medir_carga()
     try:
-        n, origem = numero_de_processos(os.environ, os.cpu_count(), carga, memoria, total_gb)
+        n, origem = numero_de_processos(os.environ, nucleos(), carga, memoria, total_gb)
     except ValueError as e:
         print(f"suite-paralela: {e}.", file=sys.stderr)
         print("FAILED (configuração)")
