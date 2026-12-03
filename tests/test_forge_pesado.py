@@ -61,6 +61,19 @@ class ForgePesado(unittest.TestCase):
         r = self.rodar("status")
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "pesado: livre · fila: 0"), r.stderr)
 
+    def test_status_le_a_vez_viva_de_outro_clone_na_maquina(self):
+        """E14.1511 C2: a vez de outro clone está no `pesado.json` da máquina; o `run/` deste clone está livre."""
+        maq = Path(tempfile.mkdtemp(prefix="forge-pesado-maq-"))
+        self.addCleanup(shutil.rmtree, maq, True)
+        vez = {"pid": os.getpid(), "agente": "agente-y", "comando": "bin/forge-mutante x.json", "desde": time.time(),
+               "tool_use_id": "toolu_2"}
+        (maq / "pesado.json").write_text(json.dumps({"/wt/clone-b/.forge/run": vez}), encoding="utf-8")
+        self.env["FORGE_MAQUINA"] = str(maq)
+        r = self.rodar("status")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for trecho in ("pesado: ocupada", 'clone: "clone-b"', '"bin/forge-mutante x.json"'):
+            self.assertIn(trecho, r.stdout)
+
     def test_status_ocupada_diz_quem_desde_quando_e_o_pid_vivo(self):
         self.trava()
         r = self.rodar("status")
