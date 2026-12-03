@@ -1,0 +1,126 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PF-M1",
+      "guarda": "o mutante e a suíte dirigida, vencido o teto da fila, recusam em vez de seguir sem a vez (C1)",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if pesado(comando, PELOS_ARGUMENTOS):  # FILA-DE-VERDADE",
+      "para": "        if False:  # FILA-DE-VERDADE",
+      "testes": [
+        "tests.test_pesado_fila.FilaDeVerdade.test_mutante_na_fila_recusa_no_teto"
+      ]
+    },
+    {
+      "id": "PF-M2",
+      "guarda": "o status lê a vez viva de outro clone no pesado.json da máquina (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "    if trava is None:  # E14.1511 C2",
+      "para": "    if False:  # E14.1511 C2",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_le_a_vez_viva_de_outro_clone_na_maquina"
+      ]
+    },
+    {
+      "id": "PF-M3",
+      "guarda": "a rodada sem a pasta da máquina gravável sai com rc distinto, não 0 mudo (C3)",
+      "arquivo": "hooks/pesado.py",
+      "de": "            sys.exit(3)",
+      "para": "            sys.exit(0)",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_nao_gravavel_pula_sem_erro"
+      ]
+    },
+    {
+      "id": "PF-M4",
+      "guarda": "a forma do PATH (forge-mutante sem pasta) pesa (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "(comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path])",
+      "para": "(comeca_com(inicio, padrao))",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
+    },
+    {
+      "id": "PF-M5",
+      "guarda": "o prefixo python3 + script pesa (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "        elif re.fullmatch(r\"(?:.*/)?python[\\d.]*\", palavras[i]):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
+    },
+    {
+      "id": "PF-M6",
+      "guarda": "o bash -c tem o texto interno reanalisado (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "palavras[i + 1] in (\"-c\", \"-lc\")",
+      "para": "palavras[i + 1] in (\"-x\",)",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
+    },
+    {
+      "id": "PF-M7",
+      "guarda": "o pré-filtro aceita a forma sem pasta (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "all(m.rsplit(\"/\", 1)[-1] in texto for m in p.split())",
+      "para": "all(m in texto for m in p.split())",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
+    },
+    {
+      "id": "PF-M8",
+      "guarda": "o status ignora a vez vencida ou morta que ficou no pesado.json da máquina (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "            if pesado.vez_viva(vez, time.time(), validade):",
+      "para": "            if True:",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_ignora_vez_vencida_da_maquina"
+      ]
+    },
+    {
+      "id": "PF-M9",
+      "guarda": "a chave do pesado.json dentro de .git nomeia o clone pela pasta acima do .git (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "dono.parent if dono.name == \".git\" else dono",
+      "para": "dono.parent if False else dono",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_nomeia_o_clone_pela_pasta_acima_do_git"
+      ]
+    },
+    {
+      "id": "PF-M10",
+      "guarda": "o status só imprime o clone quando a vez veio de outro clone (C2)",
+      "arquivo": "bin/forge-pesado",
+      "de": "if \"clone\" in trava else",
+      "para": "if False else",
+      "testes": [
+        "tests.test_forge_pesado.ForgePesado.test_status_le_a_vez_viva_de_outro_clone_na_maquina"
+      ]
+    },
+    {
+      "id": "PF-M11",
+      "guarda": "as opções do python antes do script terminam no fim da linha sem estourar (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "while j < len(palavras) and palavras[j].startswith(\"-\") and",
+      "para": "while palavras[j].startswith(\"-\") and",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_python_so_com_opcoes_nao_estoura"
+      ]
+    },
+    {
+      "id": "PF-M12",
+      "guarda": "as opções do python antes do script são puladas (C4)",
+      "arquivo": "hooks/pesado.py",
+      "de": "while j < len(palavras) and palavras[j].startswith(\"-\") and",
+      "para": "while j < len(palavras) and palavras[j].startswith(\"+\") and",
+      "testes": [
+        "tests.test_hooks_pesado.CasamentoPeloPath.test_formas_do_path_do_python_e_do_bash_c_pesam"
+      ]
+    }
+  ]
+}
