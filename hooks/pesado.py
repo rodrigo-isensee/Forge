@@ -20,6 +20,7 @@ REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): o hook nunca recusa.
 vez, com um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
 """
 import fcntl
+import io
 import json
 import os
 import re
@@ -245,6 +246,21 @@ def pid_da_sessao():
     return pid
 
 
+def e_ancestral(pid):
+    """O `pid` é ancestral deste processo (a sessão que lançou o comando); sem `/proc` legível, não."""
+    atual = os.getpid()
+    for _ in range(64):
+        try:
+            atual = int(Path(f"/proc/{atual}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if atual == pid:
+            return True
+        if atual <= 1:
+            return False
+    return False
+
+
 def processo(pid):
     """(estado, início em tiques desde o boot) do `/proc/<pid>/stat`, ou None se ele não se lê ou se o `/proc` é de outro
     namespace de pid (o do sandbox do Bash: lá o `/proc/<pid>` é de outro processo)."""
@@ -413,6 +429,8 @@ def principal(hook):
     with hook.trava(), _maquina.trava():
         arquivo = hook.run() / "pesado.json"
         trava = ler_trava(arquivo)
+        if RODADA and isinstance(trava, dict) and e_ancestral(trava.get("pid")) and vez_viva(trava, time.time()):
+            return  # a vez é da sessão que lançou a rodada (o PreToolUse do mesmo comando a pegou): não espera por si mesma
         if evento != "PreToolUse":
             if solta(trava, uso):
                 gravar_json(arquivo, None)  # `null`, não apaga: o arquivo negado ao Bash precisa existir (o runtime o criaria vazio)
@@ -474,5 +492,26 @@ def esperar_a_vez(hook, arquivo, comando, uso):
         senha.unlink(missing_ok=True)
 
 
+def evento_da_rodada(cwd):
+    """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (a suíte dirigida,
+    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
+    maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
+    try:
+        maq.mkdir(mode=0o700, parents=True, exist_ok=True)
+        gravavel = os.access(maq, os.W_OK)
+    except OSError:
+        gravavel = False
+    if not gravavel:
+        return None
+    return json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": f"rodada-{os.getppid()}",
+                       "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": cwd})
+
+
+RODADA = sys.argv[1:] == ["--rodada"]
+
 if __name__ == "__main__":
+    if RODADA:
+        if (evento := evento_da_rodada(os.getcwd())) is None:
+            sys.exit(0)
+        sys.stdin = io.StringIO(evento)
     executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: o hook nunca recusa (REMOVER-TRAVA-PESADO)
