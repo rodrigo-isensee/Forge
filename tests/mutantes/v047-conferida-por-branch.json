@@ -9,8 +9,7 @@
       "de": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)",
       "para": "    return e_ancestral(raiz, sha, base_sha)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_conferida_de_a_na_base_nao_e_o_desde_de_b",
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_forma_antiga_recusa_a_conferida_de_a_como_desde"
+        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_volta_nao_toma_a_conferida_de_a_como_da_branch"
       ]
     },
     {
@@ -41,7 +40,7 @@
       "de": "    return desde == base_sha and base_sha_como_desde(raiz, texto, base_sha, head, base_ref)",
       "para": "    return desde == base_sha and base_sha_como_desde(raiz, texto, base_sha, head)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_conferida_de_a_na_base_nao_e_o_desde_de_b"
+        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_base_sha_vale_como_desde_com_a_conferida_de_a_na_origin"
       ]
     },
     {
@@ -61,7 +60,7 @@
       "de": "    valido = desde_valido(raiz, texto, head, base_sha, base_ref)[0]",
       "para": "    valido = desde_valido(raiz, texto, head, base_sha)[0]",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_conferida_de_a_na_base_nao_e_o_desde_de_b"
+        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_sem_ancora_o_desde_do_entrega_pedido_e_o_base_sha"
       ]
     },
     {
@@ -71,7 +70,7 @@
       "de": "    desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)",
       "para": "    desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head) else None)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_conferida_de_a_na_base_nao_e_o_desde_de_b"
+        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_sem_ancora_o_desde_do_entrega_pedido_e_o_base_sha"
       ]
     },
     {
@@ -81,7 +80,7 @@
       "de": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)",
       "para": "    return e_ancestral(raiz, sha, base_sha) or bool(base_ref)",
       "testes": [
-        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_conferida_da_propria_branch_segue_sendo_o_desde"
+        "tests.test_conferida_por_branch.ConferidaDeOutroItem.test_volta_aceita_a_conferida_da_propria_branch"
       ]
     }
   ]

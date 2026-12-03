@@ -46,8 +46,8 @@
       "id": "M8",
       "guarda": "a mensagem volta a emitir a conferida fora do head e a conferencia da branch nova trava",
       "arquivo": "bin/forge-check",
-      "de": "base_sha if squash else",
-      "para": "base_sha if False else",
+      "de": "squash, bases = escolhido[1] == \"base\", [escolhido] if bases else bases",
+      "para": "squash, bases = False, bases",
       "testes": ["tests.test_mensagem_conferente.DesdeNaBranchNova.test_conferida_fora_do_head_da_o_base_sha"]
     },
     {
