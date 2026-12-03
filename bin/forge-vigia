@@ -8,7 +8,7 @@ A única escrita é `gh pr ready <n> --undo` (`desfazer`): PR aberto, que não �
 dona, registro do `publicar`, só o mais novo na história do head; o arquivo da branch, o rótulo, o título e o corpo do PR não
 entram). Lista e pareceres são lidos antes da 1.ª escrita; a releitura de cada candidato (D1) vem antes da escrita dele, depois da
 do anterior (erro nela: `fim=erro` com escritas feitas). Erro na lista, lista cheia ou dado fora do contrato: `fim=erro` sem escrita.
-Todo `gh pr` leva `-R` do `origin` (`forge_pareceres.REPO_FIXO`, e `GH_REPO` igual); o fork sai depois da lista (teto 1000, C2). O pedido sai
+Todo `gh pr` leva `-R` do `origin` (ou `GH_REPO` igual, nas leituras do `forge_pareceres`); o fork sai depois da lista (teto 1000, C2). O pedido sai
 do nome da branch, casado com os pedidos que existem. Saída só em forma fechada (número, sha, base, ids
 dos arquivos do pedido), nunca texto do GitHub: `rascunho pr=<n> head=<sha>`, `falhou pr=<n>`, `head-mudou pr=<n>`, `aviso pr=<n>
 base=<b>`, `sem-agente pedido=<id> etapa=<E> papel=<p> pr=<n>` (etapa de `## Etapas` cuja branch tem PR aberto do time e nenhum
@@ -81,14 +81,14 @@ def reprovado(raiz, n, head, pedido):
 
 def reler(raiz, n, lido, dono):
     """D1 e D2: o PR relido logo antes de escrever segue aberto, fora de rascunho, na `develop` e com o mesmo head."""
-    pr = fp.gh(raiz, ["pr", "view", str(n), "--json", CAMPOS])
+    pr = fp.gh(raiz, ["pr", "view", str(n), "--json", CAMPOS, "-R", alvo(raiz)])
     return isinstance(pr, dict) and do_time(pr, dono) and pr["baseRefName"] == "develop" and not pr["isDraft"] \
         and pr["headRefOid"] == lido
 
 
 def vigiar(raiz, pedidos, dono, saida, escrever=desfazer):
     """Acrescenta as linhas do relatório a `saida`. Lê tudo antes de escrever (B4); só escreve com `reprovado` vigente relido (D1, D2)."""
-    prs = fp.gh(raiz, ["pr", "list", "--state", "open", "--limit", str(TETO_PRS), "--json", CAMPOS])
+    prs = fp.gh(raiz, ["pr", "list", "--state", "open", "--limit", str(TETO_PRS), "--json", CAMPOS, "-R", alvo(raiz)])
     if not isinstance(prs, list) or len(prs) >= TETO_PRS:  # lista cheia (fork incluído) pode estar cortada (C2): ambígua
         raise fp.Recusa("lista de PRs fora do contrato ou cheia")
     candidatos, ativos = [], vivos(raiz)
@@ -129,13 +129,12 @@ def principal(argv=None):
     signal.alarm(PRAZO_S)
     linhas, antes = [], os.environ.get("GH_REPO")
     try:
-        os.environ["GH_REPO"] = fp.REPO_FIXO = alvo(raiz)  # as leituras do `forge_pareceres` seguem o `origin`, como a escrita
+        os.environ["GH_REPO"] = alvo(raiz)  # as leituras do `forge_pareceres` seguem o `origin`, como a escrita
         vigiar(raiz, pedidos, fp.repositorio_do_remoto(raiz)[1], linhas)
         fim, rc = ("fim=erro", 2) if any(x.startswith("falhou") for x in linhas) else ("fim=ok", 0)
     except (fp.Recusa, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, Prazo):
         fim, rc = "fim=erro", 2
     signal.alarm(0)
-    fp.REPO_FIXO = None
     os.environ.pop("GH_REPO", None)
     if antes is not None:
         os.environ["GH_REPO"] = antes

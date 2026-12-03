@@ -472,7 +472,7 @@ class Custo(Cenario):
             self.assertEqual(os.environ.get("GH_REPO"), "outro/repo")
         self.assertEqual(set((self.tmp / "env_todas.log").read_text(encoding="utf-8").split()), {"github.com/dono/repo", "-"})
         for c in self.chamadas():
-            if c[:2] in (["pr", "list"], ["pr", "view"], ["pr", "ready"]):
+            if c[:2] == ["pr", "ready"] or any(x.startswith("number,state,isDraft") for x in c):
                 self.assertEqual(c[-2:], ["-R", "github.com/dono/repo"], c)
 
     def test_c3_gh_lento_termina_no_prazo_sem_escrita_e_sem_filho_vivo(self):
