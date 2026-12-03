@@ -1,0 +1,43 @@
+---
+tipo: qa
+contrato: 1
+pedido: v049
+branch: melhoria/v049-g2-c2-catraca
+commit: cf9d92f79fc2a8c9deba7036a253126b151f00fb
+parecer: aprovado
+escopo: completo
+bugs_criticos: 0
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 0
+data: 2026-12-03
+---
+# QA: v049 (E1.36, PR 1160, corte C2 do G2)
+
+- ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde
+
+Diff testado: `88c4886e..cf9d92f7` (3 arquivos: `.github/workflows/catraca.yml`, `tests/test_ci_workflow.py`, `changelog.d/v049-g2-c2-catraca.md`). CI do head lido por `gh api .../commits/cf9d92f7/check-runs`: todos `success` (suíte 1 a 10 de 10, teto de pulados, bateria 3.14, verificações longas, passos, pareceres, instalação 3.14, árvore já provada, conferência da catraca); `skipped` só os jobs de push na develop e a cobertura informativa. "bateria (espera parecer)" e "catraca (espera rótulo)" também `success` neste head.
+
+## Critério → teste → resultado
+| Obrigação | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Catraca roda quando o PR sai do rascunho (P5, C2) | `test_p5_catraca_roda_no_ready_for_review` | `ready_for_review` na lista `types` de `catraca.yml` | passa; falha na base (prova) |
+| O CI pesado não roda nesse evento | `test_p5_ci_nao_roda_no_ready_for_review` | `ci.yml` sem `ready_for_review` | passa; mutante em `ci.yml` morre |
+
+Rodada local: `python3 -m unittest tests.test_ci_workflow.CatracaNoReadyForReview -v` no commit `cf9d92f7`: 2 testes, OK.
+
+## Vermelho antes do verde
+`bin/forge-testes --vermelho 88c4886e436d5ebdf4eb5b4a17de0d6883e0effb --modulos test_ci_workflow`:
+
+```
+tests.test_ci_workflow.CatracaNoReadyForReview.test_p5_catraca_roda_no_ready_for_review · H=ok · B=falha · prova (asserção)
+tests.test_ci_workflow.CatracaNoReadyForReview.test_p5_ci_nao_roda_no_ready_for_review · H=ok · B=ok · não prova (passa na base)
+contagem: não prova (passa na base)=12; prova (asserção)=1
+```
+
+O segundo teste é guarda negativa (o `ci.yml` da base já está certo), por isso passa na base. A prova dele é o mutante: numa cópia descartável, `ready_for_review` somado a `types` do `ci.yml` derrubou o teste (`'ready_for_review' unexpectedly found in [...]`, FAILED failures=1).
+
+## Bordas
+- `tipos()` lê só a linha `types:` logo após `pull_request:`; se o formato do YAML mudar (lista em várias linhas), o teste quebra com erro em vez de passar vazio: falha segura.
+- Sem código de `bin/`, `hooks/` ou `tests/catraca.py` no diff, sem condição Python mudada: o forge-mutante de spec não se aplica; a mudança é um valor de lista YAML, coberta pelo mutante manual acima.
+- Segurança e review no mesmo head aprovados; este parecer não os reabre.
