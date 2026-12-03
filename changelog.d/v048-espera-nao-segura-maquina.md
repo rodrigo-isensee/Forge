@@ -1,2 +1,0 @@
-### Corrigido
-- **Checagem Espera não segura máquina:** o `espera.yml` deixa de ficar em laço de espera (4 das 20 máquinas do GitHub) e passa a disparar pelo evento de conclusão do run de CI ou de Catraca, gravando o mesmo status de espera e terminando em segundos; mesmos nomes de status e de check exigido. Só vale depois que o arquivo chega à `main`, porque o gatilho de conclusão de workflow lê a branch padrão.

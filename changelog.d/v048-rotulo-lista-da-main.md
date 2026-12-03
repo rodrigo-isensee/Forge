@@ -1,2 +1,0 @@
-### Adicionado
-- Lista da main com motivo e pedido de origem de cada item com o rótulo afrouxa-regra (forge-fechar --corte), conferida pela catraca do PR para a main com falha fechada; a lista dos rotulados da leva lê até 100 PRs citados, não 20 (FORGE-ROTULO-PELO-TIME R3, ADR 0018). A catraca lê o corpo sem os comentários HTML (também o `<!--` sem fecho), soma aos `#n` dos assuntos os PRs com o rótulo que a API devolve, vale o rótulo presente no merge e deixa fora, com mensagem, o `#n` de issue; o forge-fechar não escreve motivo com `<`, `>` ou crase.
