@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c2-catraca
-commit: cf9d92f79fc2a8c9deba7036a253126b151f00fb
+commit: 47fe547daf1869bb8de6d67f17f99ee983020194
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,8 +14,8 @@ data: 2026-12-03
 ---
 # QA: v049 (E1.36, PR 1160, corte C2 do G2)
 
-- ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde
-- suíte: cf9d92f79fc2a8c9deba7036a253126b151f00fb rc=0 módulos=test_changelog,test_ci_workflow,test_hooks_volta_corpus
+- ci: 47fe547daf1869bb8de6d67f17f99ee983020194 verde
+- suíte: 47fe547daf1869bb8de6d67f17f99ee983020194 rc=0 módulos=test_forge_vigia,test_ci_workflow
 
 Diff testado: `88c4886e..cf9d92f7` (3 arquivos: `.github/workflows/catraca.yml`, `tests/test_ci_workflow.py`, `changelog.d/v049-g2-c2-catraca.md`). CI do head lido por `gh api .../commits/cf9d92f7/check-runs`: todos `success` (suíte 1 a 10 de 10, teto de pulados, bateria 3.14, verificações longas, passos, pareceres, instalação 3.14, árvore já provada, conferência da catraca); `skipped` só os jobs de push na develop e a cobertura informativa. "bateria (espera parecer)" e "catraca (espera rótulo)" também `success` neste head.
 
@@ -42,3 +42,20 @@ O segundo teste é guarda negativa (o `ci.yml` da base já está certo), por iss
 - `tipos()` lê só a linha `types:` logo após `pull_request:`; se o formato do YAML mudar (lista em várias linhas), o teste quebra com erro em vez de passar vazio: falha segura.
 - Sem código de `bin/`, `hooks/` ou `tests/catraca.py` no diff, sem condição Python mudada: o forge-mutante de spec não se aplica; a mudança é um valor de lista YAML, coberta pelo mutante manual acima.
 - Segurança e review no mesmo head aprovados; este parecer não os reabre.
+
+## Revalidação no head 47fe547d (E1.54, delta da volta E1.52)
+Delta: `47fe547d` altera só `tests/test_forge_vigia.py` (+16 linhas): `test_c1_nenhum_workflow_reage_...` passa a pular `ready_for_review` só quando o arquivo é `catraca.yml`, e o teste novo `test_c1_excecao_ready_for_review_so_na_catraca_leve` guarda a exceção. CI do head: run 47235479647 `success`, todos os check-runs `success` ou `skipped` (suíte 1 a 10 de 10 inclusa); o descendente `1d78d574` difere só em `docs/security/`.
+
+Rodada local (carga 1,5 a 1,9): `python3 -m unittest tests.test_forge_vigia.Custo tests.test_ci_workflow`: 23 testes, OK.
+
+Mutantes à mão em cópia descartável (`git checkout -- .github` entre eles; árvore limpa no fim), rodando `tests.test_forge_vigia.Custo`:
+
+| Mutante | Esperado | Resultado |
+|---|---|---|
+| `ready_for_review` somado a `types` de `ci.yml` | C1 barra fora da catraca | morreu (failures=1) |
+| `converted_to_draft` somado a `types` de `catraca.yml` | C1 barra em todo workflow | morreu (failures=1) |
+| terceiro job em `catraca.yml` | exceção só para os dois jobs leves | morreu (failures=1) |
+| `timeout-minutes: 30` num job da catraca | teto de tempo da exceção | morreu (failures=1) |
+| `ready_for_review` em `espera.yml` (`workflow_run`, sem `pull_request:`) | n/a | sobreviveu; equivalente: o C1 só lê blocos `pull_request:`, e `workflow_run` não reage a esse evento |
+
+Conclusão: a exceção é estreita; o resto do C1 segue barrando. Sem bug novo.
