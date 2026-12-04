@@ -28,7 +28,9 @@ Diff testado: `hooks/recibo.py`, `tests/test_hook_recibo.py`, spec de mutantes, 
 - Vermelho antes do verde (`bin/forge-testes --vermelho b37f63f --modulos test_hook_recibo`, rc=0): `vermelho: base=b37f63f199e6 head=78cf2331a802 módulos=test_hook_recibo`; revertidos à base: `changelog.d/v049-contador-quadro-vazio.md, hooks/recibo.py`; `contagem: não prova (passa na base)=36; prova (asserção)=3` (os 3 testes novos: H=ok, B=falha).
 - Mutantes (`bin/forge-mutante tests/mutantes/v049-contador-quadro-vazio.json`, rc=0): `M1 · morreu · hooks/recibo.py:83`, `M2 · morreu · hooks/recibo.py:103`, `M3 · morreu · hooks/recibo.py:104`.
 - Cobertura (`--cobertura --base b37f63f`): `coberta · hooks/recibo.py:83 · M1` e `coberta · hooks/recibo.py:103 · M2, M3`; nenhuma condição mudada sem mutante.
-- CI do head: todos os checks de suíte, instalação e catraca verdes; só `bateria (espera parecer)` pendente, que depende deste parecer.
+- ci: 78cf2331a8029095198e7aa21e93bffbc608e1be verde
+- suíte: 78cf2331a8029095198e7aa21e93bffbc608e1be rc=0 módulos=test_hook_recibo
+- `gh pr checks 1196` no head: suíte (10 partes), instalação, catraca (conferência) e teto de pulados verdes; só `bateria (espera parecer)` pendente, que depende deste parecer.
 
 ## Cenários e resultado real
 Passou o caminho feliz (quadro vazio aceita qualquer P numérico), as bordas (versão errada, P não numérico, fala sem linha: voltam pedindo `P (o quadro lido não tem cartões)`) e a regressão (quadro com cartões exige o P exato). Sem tela nem API: acessibilidade e permissões não se aplicam.
