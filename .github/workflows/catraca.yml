@@ -5,7 +5,7 @@ name: Catraca
 # PR entra apenas por `env:`.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited, ready_for_review]
 
 permissions:
   contents: read

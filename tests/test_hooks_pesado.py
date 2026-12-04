@@ -3,11 +3,16 @@
 Fora dele, um GIT_DIR herdado fazia o hook ler a branch de outro repositório (a prioridade na fila e o "Aguardando o
 dono" saíam da branch errada); falha do git devolve vazio, não o que ele escreveu.
 """
+import contextlib
+import io
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -17,6 +22,8 @@ sys.path.insert(0, str(RAIZ / "tests"))
 sys.path.insert(0, str(RAIZ / "hooks"))
 import pesado  # noqa: E402
 from ambiente_git import sem_manutencao  # noqa: E402
+import test_hooks  # noqa: E402
+from test_pesado_v046 import HookFalso, pasta_temporaria  # noqa: E402
 
 
 def repositorio(branch):
@@ -75,6 +82,117 @@ class CasamentoPeloPath(unittest.TestCase):
                         "python3 bin/forge-testes --afetados", 'bash -c "echo forge-mutante"', "forge-mutante-x y"):
             with self.subTest(comando=comando):
                 self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+
+class FormasComOpcaoComArgumento(unittest.TestCase):
+    """E1.12 (A2 da segurança, A3 do review, A1 do QA): `-W`, `-X`, `bash -ec` e `bash --norc -c` pesam; o legítimo não."""
+
+    def test_python_com_opcao_que_leva_argumento_pesa(self):
+        for comando in ("python3 -W ignore bin/forge-mutante x.json", "python3 -X dev bin/forge-mutante x.json",
+                        "python3 -W error -X dev -I bin/forge-testes --completa", "python3 -x bin/forge-mutante x.json",
+                        "python3 -Wignore bin/forge-mutante x.json"):
+            with self.subTest(comando=comando):
+                self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_casca_com_opcao_junta_ou_longa_pesa(self):
+        for comando in ('bash -ec "bin/forge-mutante x.json"', 'bash --norc -c "bin/forge-mutante x.json"',
+                        "sh -ec 'forge-mutante x.json'", 'bash --norc --noprofile -c "bin/forge-testes --completa"',
+                        'bash -o pipefail -c "bin/forge-mutante x.json"', 'bash -e -c "cd /tmp && forge-mutante x.json"'):
+            with self.subTest(comando=comando):
+                self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa(self):
+        """Review e QA A1, segurança A1-A4 (S1-S6): `+o`, `+e`, `-eo`, `-euo`, `-C`, `-c --` e `-c -e` rodam o texto."""
+        for comando in ('bash +o posix -c "bin/forge-mutante x.json"', 'bash +o pipefail -c "bin/forge-mutante x.json"',
+                        'bash +O extglob -c "bin/forge-mutante x.json"', 'bash +e -c "bin/forge-mutante x.json"',
+                        'bash -euo pipefail -c "bin/forge-mutante x.json"', 'bash -eo pipefail -c "bin/forge-mutante x.json"',
+                        'bash -C -c "bin/forge-mutante x.json"', 'bash -c -- "bin/forge-mutante x.json"',
+                        'bash -c -e "bin/forge-mutante x.json"', 'bash -oO pipefail extglob -c "bin/forge-mutante x.json"',
+                        'bash --rcfile /dev/null -c "bin/forge-mutante x.json"',
+                        "python3 --check-hash-based-pycs default bin/forge-mutante x.json"):
+            with self.subTest(comando=comando):
+                self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_casca_sem_texto_do_c_segue_leve(self):
+        for comando in ("bash +c 'forge-mutante x.json'", "bash -e 'forge-mutante x.json'", "bash -C 'forge-mutante x.json'",
+                        "bash -- 'forge-mutante x.json'", "echo x; bash -c --", "echo x; bash -c -e", "bash +o posix run.sh"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+        self.assertIsNone(pesado.texto_do_c(["-c", "--"], 0))
+        self.assertIsNone(pesado.texto_do_c(["-c"], 0))
+
+    def test_o_legitimo_segue_leve(self):
+        for comando in ("python3 -W ignore bin/forge-mutante --listar", "python3 -X dev bin/forge-testes --afetados",
+                        "python3 -W ignore -c 'print(1)'", "python3 -X dev -m unittest tests.test_forge",
+                        'bash -ec "echo forge-mutante"', 'bash --norc -c "forge-mutante --listar"',
+                        "bash -e bin/forge-mutante-x.sh", "bash --norc script.sh forge-mutante", "echo forge-mutante; bash -ec",
+                        "echo forge-mutante; bash --norc -c", "echo forge-mutante; python3 -W ignore",
+                        "echo forge-mutante; bash -o", "bash -- -c 'forge-mutante x.json'",
+                        "bash run.sh -c 'forge-mutante x.json'"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+
+class EsperaPeloRelogio(unittest.TestCase):
+    """E1.12 (A1 da segurança): o prazo da espera é o do relógio, abaixo do timeout do hooks.json; vencido, recusa (exit 2)."""
+
+    def relogio(self, passo):
+        """Um `time` falso: cada `sleep` adianta o `monotonic` em `passo` s, sem esperar de verdade."""
+        agora = [1000.0]
+        return types.SimpleNamespace(time=time.time, time_ns=time.time_ns, monotonic=lambda: agora[0],
+                                     sleep=lambda s: agora.__setitem__(0, agora[0] + passo))
+
+    def esperar(self, comando, espera, passo):
+        pasta = pasta_temporaria(self)
+        voltas = []
+        real = pesado.fila_viva
+
+        def fila(p):
+            voltas.append(1)
+            return real(p)
+        env = {"FORGE_PESADO_ESPERA_S": str(espera), "FORGE_MAQUINA": str(pasta / "maquina")}
+        with mock.patch.dict(os.environ, env), mock.patch.object(pesado, "time", self.relogio(passo)), \
+                mock.patch.object(pesado, "ocupada", return_value=True), mock.patch.object(pesado, "fila_viva", fila), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                pesado.esperar_a_vez(HookFalso(pasta), pasta / "pesado.json", comando, "toolu_1")
+            except SystemExit as erro:
+                return erro.code, len(voltas)
+        return 0, len(voltas)
+
+    def test_a_volta_lenta_nao_estende_o_prazo(self):
+        """Cada volta custa 100 s de relógio (flock e carga): com prazo de 1 s, só a primeira e a seguinte rodam; a conta de
+        voltas de 0,5 s rodaria três."""
+        codigo, voltas = self.esperar("bin/forge-testes --completa", 1, 100)
+        self.assertEqual(codigo, 2, "o mutante e a suíte dirigida recusam ao passar do prazo")
+        self.assertEqual(voltas, 2)
+
+    def test_prazo_vencido_recusa_pelo_hook_e_o_comum_segue(self):
+        codigo, _ = self.esperar("docker compose up -d", 1, 100)
+        self.assertEqual(codigo, 0, "fora de PELOS_ARGUMENTOS segue com o aviso (REMOVER-TRAVA-PESADO)")
+
+    def test_o_prazo_nunca_passa_do_timeout_menos_a_margem(self):
+        with mock.patch.object(pesado, "ESPERA_S", 10_000), mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "10000"}):
+            self.assertEqual(pesado.espera_s(), 10_000)
+            self.assertEqual(pesado.prazo_s(), pesado.TIMEOUT_DO_HOOK_S - pesado.MARGEM_S)
+        with mock.patch.dict(os.environ, {"FORGE_PESADO_ESPERA_S": "1"}):
+            self.assertEqual(pesado.prazo_s(), 1)
+
+    def test_o_espelho_do_timeout_e_o_do_hooks_json(self):
+        d = json.loads((test_hooks.HOOKS / "hooks.json").read_text(encoding="utf-8"))  # o mapa de testes já roda test_hooks com o hooks.json
+        limites = [h["timeout"] for g in d["hooks"]["PreToolUse"] for h in g["hooks"]
+                   if any(a.endswith("/hooks/pesado.py") for a in h.get("args", []))]
+        self.assertEqual(limites, [pesado.TIMEOUT_DO_HOOK_S])
+        self.assertLessEqual(pesado.ESPERA_S, pesado.TIMEOUT_DO_HOOK_S - pesado.MARGEM_S)
+        self.assertGreater(pesado.MARGEM_S, 0)
+
+    def test_o_texto_nao_diz_que_o_hook_nunca_recusa(self):
+        for arquivo in ("hooks/pesado.py", "tests/test_hooks.py"):
+            texto = (RAIZ / arquivo).read_text(encoding="utf-8")
+            with self.subTest(arquivo=arquivo):
+                self.assertNotIn("o hook nunca recusa", texto)
+                self.assertNotIn("pesado nunca recusa", texto)
+                self.assertNotIn("e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam", texto)
 
 
 if __name__ == "__main__":
