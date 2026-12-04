@@ -2,21 +2,23 @@
 tipo: revisao-devops
 contrato: 1
 pedido: release-0.48.8
-branch: melhoria/v049-marca-0488
-commit: 8439c9a53488bdf70fb869fc240da66179146822
+branch: melhoria/v049-catraca-de-lista
+commit: eedea96b4fb6edc1d09518ce7b2e7801e1697fcd
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-04
 ---
 # Review de devops: release-0.48.8
 
-- ci: 8439c9a53488bdf70fb869fc240da66179146822 verde via 8439c9a53488bdf70fb869fc240da66179146822
+- ci: eedea96b4fb6edc1d09518ce7b2e7801e1697fcd verde
 
 ## Achados
 - A1 (recomendado) .github/workflows/espera.yml:1 · `actionlint` e `zizmor` ausentes na estação (só `shellcheck` presente); os três workflows alterados na leva não foram lintados por eles. Instalar por `scripts/preparar-estacao.sh`.
 - A2 (recomendado) .github/workflows/espera.yml:16 · `workflow_run` só roda o arquivo da `main`: o nome novo do job de espera só passa a valer no status `pending` depois desta release na `main`. Conferir o primeiro PR após o merge (o status `bateria (espera parecer)` e `catraca (espera rótulo)` continua pendente com o agregador de nome novo).
 
 ## Detalhes
+**Revalidação E3.9 no head `eedea96b` (PR 1181, branch `melhoria/v049-catraca-de-lista`), leva inteira contra a main.** Do head da marca já revisado (`8439c9a5`) até `eedea96b`, o diff fora de `docs/` é o PR 1181: `tests/mutantes/v048-vigia-rascunho.json` e `-3.json`, dois testes de `tests/test_forge_vigia.py` e uma linha do `CHANGELOG.md`. Nenhum arquivo em `.github/`, `bin/`, `hooks/`, `scripts/`, `Dockerfile*`, `compose*` nem IaC mudou nesse trecho; os três workflows (`catraca.yml`, `ci.yml`, `espera.yml`) e o `scripts/suite-paralela.py` contra a main são os mesmos já analisados abaixo. Sem pipeline, instalação, custo (R-CUSTO) nem `--no-verify`/`--force` novos. CI do head (`gh pr checks 1181`): todos os checks concluídos e verdes (suíte em 10 partes, passos, pareceres, verificações longas, py 3.14, instalação, teto de pulados, árvore já provada, catraca conferência); só `catraca` pendente, que espera o rótulo (G3), e os `skipping` de push na `develop`. Não rodei a suíte. A análise abaixo vale como escrita para a marca.
+
 Aprovado. Revalidação no head `8439c9a5`: a develop `829e6f41` entrou na marca e trouxe os PRs 1168, 1171, 1172 e 1174, e os fragmentos deles foram anexados ao `[0.48.8]`. Escopo: a marca da 0.48.8 (PR 1173) e a leva `origin/main..head` (303 commits, 224 arquivos, 25 PRs mesclados desde a 0.48.7). O CI rodou neste mesmo head (Revisar-sha igual ao sha do CI).
 
 **CI (`gh pr checks 1173`, rc 0):** todos os checks do head concluídos e verdes (suíte em 10 partes, bateria passos, pareceres e verificações longas, py 3.14, instalação, teto de pulados, árvore já provada, catraca e catraca conferência). Os `skipping` são os jobs de push na `develop`. Não rodei a suíte (G3).
