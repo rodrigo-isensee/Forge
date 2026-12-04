@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-verde-conta-vigia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "proteção com erro que não é 403 nem 404 é não lida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if codigo == 0 or corpo.get(\"status\") not in (\"403\", \"404\"):",
+      "para": "if codigo == 0:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "proteção que o token não lê avisa em stderr; Branch not protected, não",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if corpo.get(\"message\") != \"Branch not protected\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_protecao_sem_permissao_avisa_e_segue"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "gh que não roda na leitura das regras é não lido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except (subprocess.TimeoutExpired, OSError):  # sem gh ou sem resposta: não lido",
+      "para": "    except subprocess.TimeoutExpired:  # sem gh ou sem resposta: não lido",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_sem_rede_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "saída ilegível do gh api é não lida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    except ValueError:\n        return r.returncode, None",
+      "para": "    except KeyError:\n        return r.returncode, None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "nome de espera nunca cobre o exigido: fim=espera, não verde",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "    if espera:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_espera_de_parecer_sem_o_exigido_sai_espera_rc3",
+        "tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_fixo_no_job_nao_e_verde"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "regras lidas só com o PR aberto",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if exigidos is None and pr.get(\"state\") == \"OPEN\":",
+      "para": "if exigidos is None:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pr_fora_de_open_encerra"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "regras não lidas dão fim=erro, rc 2",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "            if exigidos is None:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_destino_fora_da_forma_sai_erro_2_sem_ler_as_regras",
+        "tests.test_vigiar_ci.VigiarCi.test_regras_sem_rede_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "regra de checks exigidos sem parameters objeto foge da forma (não lida)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if isinstance(parametros, dict) else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    }
+  ]
+}

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "E14.1151: o job não dorme (nenhum laço de espera)",
       "arquivo": ".github/workflows/espera.yml",
-      "de": "          if printf '%s\\n' \"$jobs\" | grep -qxF \"$CONTEXTO\"; then\n            novo=pending",
-      "para": "          sleep 20\n          if printf '%s\\n' \"$jobs\" | grep -qxF \"$CONTEXTO\"; then\n            novo=pending",
+      "de": "          if printf '%s\\n' \"$jobs\" | grep -qxF \"$job\"; then\n            novo=pending",
+      "para": "          sleep 20\n          if printf '%s\\n' \"$jobs\" | grep -qxF \"$job\"; then\n            novo=pending",
       "testes": ["tests.test_espera_amarela.EsperaRoda.test_nenhum_job_fica_em_laco_de_espera"]
     },
     {

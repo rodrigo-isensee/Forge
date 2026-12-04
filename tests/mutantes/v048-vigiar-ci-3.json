@@ -55,33 +55,33 @@
     },
     {
       "id": "M22",
-      "guarda": "o agregador conta como em espera com o nome de espera no rollup",
+      "guarda": "exigido presente fora de SUCCESS (pulado, neutro) é vermelho",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "in nomes - {e}}",
-      "para": "in set()}",
+      "de": "if nome(c) in exigidos and conclusao(c) not in QUEBRADO | {\"SUCCESS\"}}",
+      "para": "if False}",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_em_skipped_ou_neutral_e_vermelho"
       ]
     },
     {
       "id": "M23",
-      "guarda": "falta de exigido no rollup (vazio inclusive) segura a espera",
+      "guarda": "exigido ausente sem variante de espera segura a espera",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "    if any(e not in nomes and e not in em_espera for e in exigidos):",
-      "para": "    if False:",
+      "de": "len(espera) < len(ausentes)",
+      "para": "False",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_rollup_vazio_ou_ausente_segue_esperando",
+        "tests.test_vigiar_ci.VigiarCi.test_exigido_do_ruleset_ausente_segura_a_espera",
         "tests.test_vigiar_ci.VigiarCi.test_rollup_sem_os_exigidos_segue_esperando"
       ]
     },
     {
       "id": "M24",
-      "guarda": "exigido em espera não falta",
+      "guarda": "rollup vazio segura a espera, mesmo sem exigido",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "if any(e not in nomes and e not in em_espera for e in exigidos):",
-      "para": "if any(e not in nomes for e in exigidos):",
+      "de": "    if not checks or len(espera)",
+      "para": "    if len(espera)",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+        "tests.test_vigiar_ci.VigiarCi.test_sem_exigidos_rollup_vazio_segue_esperando"
       ]
     }
   ]
