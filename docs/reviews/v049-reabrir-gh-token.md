@@ -22,3 +22,5 @@ Aprovado. Diff `b37f63f1..37e2a75d`: 8 linhas em 5 arquivos (README.md 2, script
 - `## Sem teste` do corpo: as duas justificativas (scripts/jarvis-forge e scripts/preparar-estacao.sh, só texto) procedem; nenhum teste prende a frase antiga (grep em tests/ vazio) e `bash -n` passa nos dois.
 - Testes afetados, um módulo por vez: `tests.test_jarvis_nucleo` 47 OK; `tests.test_orcamento_instrucao` 11 OK. Sem guarda mudada, sem mutante a declarar.
 - Sem PR ainda: a suíte inteira fica para o CI do PR; este parecer não afirma CI verde.
+
+- suíte: 37e2a75d4f354f5a6f8d8619ec86644a009e2dbb rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao
