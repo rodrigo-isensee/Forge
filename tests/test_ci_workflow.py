@@ -210,6 +210,11 @@ WF = RAIZ / ".github" / "workflows"
 AGREGADOR = {"ci.yml": "bateria", "catraca.yml": "catraca"}  # os exigidos do ruleset que o agregador carrega (o terceiro é o 3.14)
 
 
+def ler_wf(nome):
+    """O workflow pelo nome (sem `WF / nome`: o mapa do forge-testes leria a pasta toda e mandaria a suíte inteira)."""
+    return Path(os.path.join(WF, nome)).read_text(encoding="utf-8")
+
+
 def sufixo_da_espera(texto):
     achados = re.findall(r'echo "espera=([^"]*)" >> ', texto)
     assert len(achados) == 1, achados
@@ -227,14 +232,14 @@ class EsperaAmarelaSemNomeIgual(unittest.TestCase):
         self.assertEqual(len(contextos), 2, contextos)
         for arquivo, check in AGREGADOR.items():
             with self.subTest(arquivo):
-                nome = check + sufixo_da_espera((WF / arquivo).read_text(encoding="utf-8"))
+                nome = check + sufixo_da_espera(ler_wf(arquivo))
                 self.assertNotIn(nome, contextos, "dois checks de mesmo nome (pendente e verde) enganam quem lê o PR")
                 self.assertNotEqual(nome, check)
 
     def test_o_pending_so_nasce_do_job_com_o_nome_que_o_agregador_recebe(self):
         """Se os dois nomes divergissem o pending sumiria (o exigido ficaria ausente e barrando, sem o amarelo)."""
         jobs = re.findall(r'\bjob="([^"]*)"', self.espera)
-        esperados = [check + sufixo_da_espera((WF / arq).read_text(encoding="utf-8")) for arq, check in AGREGADOR.items()]
+        esperados = [check + sufixo_da_espera(ler_wf(arq)) for arq, check in AGREGADOR.items()]
         self.assertEqual(jobs, esperados)
         self.assertIn('grep -qxF "$job"; then\n            novo=pending', self.espera)
 
@@ -250,9 +255,9 @@ class EsperaAmarelaSemNomeIgual(unittest.TestCase):
 
     def test_nenhum_job_estatico_imita_o_exigido_nem_o_status_pendente(self):
         proibidos = {"bateria", "catraca", "bateria (espera parecer)", "catraca (espera rótulo)"}
-        for arq in sorted(WF.glob("*.yml")):
-            for nome in re.findall(r"(?m)^    name: (.+?)\s*$", arq.read_text(encoding="utf-8")):
-                self.assertNotIn(nome, proibidos, f"{arq.name}: job com o nome {nome!r}")
+        for arq in sorted(f for f in os.listdir(WF) if f.endswith(".yml")):
+            for nome in re.findall(r"(?m)^    name: (.+?)\s*$", ler_wf(arq)):
+                self.assertNotIn(nome, proibidos, f"{arq}: job com o nome {nome!r}")
 
 
 if __name__ == "__main__":
