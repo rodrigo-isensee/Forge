@@ -795,6 +795,18 @@ class Descricao(unittest.TestCase):
             fp().descricao("reprovado", "texto", 10 ** 20, 10 ** 20)
 
 
+class Frontmatter(unittest.TestCase):
+    """S5 (estudo-siegard-2511): `---` dentro de um valor não fecha o cabeçalho; só a linha inteira `---` fecha."""
+
+    def test_tracos_no_meio_do_valor(self):
+        f = fp().frontmatter("---\nresumo: antes --- depois\nparecer: aprovado\n---\n# Corpo\n")
+        self.assertEqual(f, {"resumo": "antes --- depois", "parecer": "aprovado"})
+
+    def test_tracos_como_valor_inteiro(self):
+        f = fp().frontmatter("---\nseparador: ---\nparecer: aprovado\n---\n---\n# Corpo\n")
+        self.assertEqual(f, {"separador": "---", "parecer": "aprovado"})
+
+
 class Comando(GhFalso):
     """`forge-check parecer publicar`: a conferência do arquivo local antes de qualquer chamada ao `gh`."""
 

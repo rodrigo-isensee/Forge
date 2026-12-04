@@ -6,7 +6,7 @@
      "de": "    if dados.count(de) != 1:\n", "para": "    if False:\n",
      "testes": ["tests.test_forge_mutante.Cobertura.test_sem_mutante_diz_por_que_o_mutante_que_toca_o_no_nao_cobre"]},
     {"id": "MD10", "guarda": "o de curto é o motivo e não cobre", "arquivo": "bin/forge-mutante",
-     "de": "    if len(\"\".join(m[\"de\"].split())) < 8:", "para": "    if len(\"\".join(m[\"de\"].split())) < 0:",
+     "de": "    if len(\"\".join(texto_de.split())) < 8:", "para": "    if len(\"\".join(texto_de.split())) < 0:",
      "testes": ["tests.test_forge_mutante.Cobertura.test_sem_mutante_diz_por_que_o_mutante_que_toca_o_no_nao_cobre"]},
     {"id": "MD11", "guarda": "a troca fora do nó não cobre", "arquivo": "bin/forge-mutante",
      "de": "    if primeira > ultima:\n", "para": "    if False:\n",

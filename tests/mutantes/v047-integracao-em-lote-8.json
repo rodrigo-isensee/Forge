@@ -46,8 +46,8 @@
       "id": "IL-M61",
       "guarda": "CI cancelado na marca segue",
       "arquivo": "bin/forge-fechar",
-      "de": "    cancelado) echo \"aviso: $(msg_ci develop",
-      "para": "    xcancelado) echo \"aviso: $(msg_ci develop",
+      "de": "    cancelado) p3_cancelado=1; echo \"aviso: $(msg_ci develop",
+      "para": "    xcancelado) p3_cancelado=1; echo \"aviso: $(msg_ci develop",
       "testes": [
         "tests.test_fechar_lote.Promover.test_ci_vermelho_na_marca_para_e_cancelado_segue"
       ]

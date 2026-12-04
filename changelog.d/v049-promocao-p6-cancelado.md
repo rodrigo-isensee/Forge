@@ -1,0 +1,2 @@
+### Corrigido
+- forge-fechar --promover: o P6 tira da conta a execução superada por outra mais nova do mesmo nome em success ou skipped quando ela terminou cancelled, ou em qualquer conclusão fora de success quando o P3 achou cancelado o CI do push da marca (a develop andou), como o P3 já fazia; falha ou cancelado sem execução mais nova verde ou pulada segue parando, e o exigido só cancelado e pulado fica ausente (PROMOCAO-P6-CANCELADO, v049 E1.13)

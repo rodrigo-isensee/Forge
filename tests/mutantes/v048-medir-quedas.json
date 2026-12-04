@@ -1,0 +1,116 @@
+{
+  "pedido": "v048-medir-quedas",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "no máximo uma amostra a cada 5 min",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if agora - info.st_mtime < INTERVALO_S:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_dentro_do_intervalo_nao_anota_e_depois_dele_anota"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "arquivo acima do teto é aparado",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if info.st_size > TETO_BYTES:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_acima_do_teto_fica_a_metade_mais_nova_em_linhas_inteiras"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o aparo guarda a metade mais nova, não a mais velha",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "st_size - TETO_BYTES // 2, 0)",
+      "para": "st_size - TETO_BYTES * 2, 0)",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_acima_do_teto_fica_a_metade_mais_nova_em_linhas_inteiras"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "link no lugar do arquivo não é seguido",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)",
+      "para": "os.O_APPEND | os.O_CREAT | os.O_NONBLOCK, 0o600)",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_link_no_lugar_do_arquivo_nao_e_seguido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "erro interno nunca sai do hook",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "    except Exception:  # noqa: BLE001 - nunca bloqueia a chamada de ferramenta",
+      "para": "    except ZeroDivisionError:  # noqa: BLE001 - nunca bloqueia a chamada de ferramenta",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_erro_interno_sai_0_sem_saida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "lacuna só acima de 10 min",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "- int(antes[0]) > LACUNA_S:",
+      "para": "- int(antes[0]) >= LACUNA_S:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_lista_so_a_lacuna_acima_de_10_min_com_a_ultima_medida"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "boot do nó mudado marca o reinício do nó",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "if antes[2] != campos[2] else",
+      "para": "if False else",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_marca_o_no_reiniciado_quando_o_boot_muda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "linha fora do formato é ignorada (número de campos)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "if len(campos) != 6 or",
+      "para": "if False or",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_ignora_linha_curta_ou_fora_do_formato"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "linha fora do formato é ignorada (hora não numérica)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "or not campos[0].isdigit():",
+      "para": "or False:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_quedas_ignora_linha_curta_ou_fora_do_formato"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "arquivo criado só do usuário (0600)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "os.O_NONBLOCK, 0o600)\n    with os.fdopen(fd, \"a\"",
+      "para": "os.O_NONBLOCK, 0o666)\n    with os.fdopen(fd, \"a\"",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_anota_hora_boot_memoria_do_cgroup_e_carga_sem_saida"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "cgroup sem arquivo anota traço",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "    except OSError:\n        return \"-\"\n\n\ndef boot",
+      "para": "    except OSError:\n        return \"\"\n\n\ndef boot",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_cgroup_ausente_anota_traco_e_nao_falha"
+      ]
+    }
+  ]
+}
