@@ -17,7 +17,9 @@ Review de código do PR 1172 (entrega E1.134) no head 53755760, por instância d
 ## Parecer
 **Aprovado.**
 
-- ci: 53755760a1ee83b5ec4b3783a91e7dcc1ac4da0a verde (`gh pr checks 1172` rc=0: suíte 10/10, instalação, verificações longas, passos, catraca (conferência) e teto de pulados verdes; os demais `skipping` são os jobs de push na develop).
+- ci: 53755760a1ee83b5ec4b3783a91e7dcc1ac4da0a verde
+
+CI lido em `gh pr checks 1172` (rc=0) no head: suíte 10/10, instalação, verificações longas, passos, catraca (conferência) e teto de pulados verdes; os `skipping` são os jobs de push na develop.
 
 O que foi conferido:
 - **As 9 chamadas:** a linha `Pronto rápido:` de `stacks/node-react/pronto.md:7` tinha 9 `git diff` na base 0f9229e8; no head tem 9 `git -c core.quotePath=false diff` e 0 `git diff` sem a opção (contado por `grep -o` na linha). O comando continua sem aspa simples nem crase.
