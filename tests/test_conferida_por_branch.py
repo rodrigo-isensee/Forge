@@ -11,7 +11,7 @@ import test_selo_e_entrega as se  # noqa: E402
 class ConferidaDeOutroItem(se.Repositorio):
     """Item A (`melhoria/a`) conferido e integrado na develop; item B (`melhoria/x`) traz a develop e é conferido."""
 
-    def item_a_conferido_e_integrado(self):
+    def item_a_conferido_e_integrado(self, ancorar=True):
         self.git("switch", "-q", "-c", "melhoria/a", self.base)
         self.gravar("bin/a", "do item A\n")
         self.git("add", "bin/a")
@@ -26,16 +26,17 @@ class ConferidaDeOutroItem(se.Repositorio):
         self.git("push", "-q", "origin", "develop")
         self.git("switch", "-q", "melhoria/x")
         # FILTROS-L08-G2-ORIGIN-LOCAL: a develop nova ancorada num brief selado depois (sem âncora, o que ela trouxe segue no escopo)
-        se.Conferencia.selar_copia(self, "exemplo-outra-1.md", {"Branch: melhoria/x": "Branch: melhoria/y",
-                                   f"Base-sha: {self.base}": f"Base-sha: {self.git('rev-parse', 'develop')}"}, selar=False)
+        if ancorar:
+            se.Conferencia.selar_copia(self, "exemplo-outra-1.md", {"Branch: melhoria/x": "Branch: melhoria/y",
+                                       f"Base-sha: {self.base}": f"Base-sha: {self.git('rev-parse', 'develop')}"}, selar=False)
         return conferida
 
-    def entrega_de_b_com_a_develop(self):
+    def entrega_de_b_com_a_develop(self, ancorar=True):
         self.brief()
         rc, saida = self.selar()
         self.assertEqual(rc, 0, saida)
         self.entregar()
-        conferida_a = self.item_a_conferido_e_integrado()
+        conferida_a = self.item_a_conferido_e_integrado(ancorar)
         self.git("fetch", "-q", "origin")
         self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "-m", "merge da develop", "origin/develop")
         return conferida_a, self.git("rev-parse", "HEAD")
@@ -82,6 +83,42 @@ class ConferidaDeOutroItem(se.Repositorio):
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo", "--sem-gravar")
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"intervalo: {propria}..{head}", saida)  # o Desde segue sendo a conferida da própria branch
+
+    def test_sem_ancora_o_desde_do_entrega_pedido_e_o_base_sha(self):
+        """Sem brief selado depois, o Base-sha fica (o merge-base não ancorado não vale): só a `origin/<base>` tira a conferida de A
+        do Desde, no `desde_valido` e no `base_sha_como_desde` do `entrega --pedido`."""
+        conferida_a, head = self.entrega_de_b_com_a_develop(ancorar=False)
+        _, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo", "--sem-gravar")
+        self.assertIn(f"intervalo: {self.base}..{head}", saida)
+        self.assertIn(f"em {self.base[:12]}..{head[:12]}", saida)  # a contagem parte do Desde do `desde_valido`, não da conferida de A
+        self.assertNotIn(conferida_a[:12], saida)
+        self.assertIn("base: Base-sha do brief (sem conferida na branch)", saida)  # o `base_sha_como_desde` deu o Base-sha
+
+    def test_base_sha_vale_como_desde_com_a_conferida_de_a_na_origin(self):
+        """O `desde_e_a_base` (o `--desde` igual ao Base-sha) tira pela `origin/<base>` a conferida de A, fora do Base-sha."""
+        _, head = self.entrega_de_b_com_a_develop(ancorar=False)
+        base_ref = se.fc.ref_da_base(str(self.proj), "develop")
+        self.assertTrue(se.fc.desde_e_a_base(str(self.proj), self.pedido(), self.base, self.base, head, base_ref))
+
+    def test_volta_nao_toma_a_conferida_de_a_como_da_branch(self):
+        """O `conferida_da_branch` (recusa do `brief gerar --volta`, E14.875): a conferida de A na `origin/<base>` não é da branch B."""
+        _, head = self.entrega_de_b_com_a_develop(ancorar=False)
+        base_ref = se.fc.ref_da_base(str(self.proj), "develop")
+        self.assertFalse(se.fc.conferida_da_branch(str(self.proj), self.pedido(), head, self.base, base_ref))
+
+    def test_volta_aceita_a_conferida_da_propria_branch(self):
+        """O controle do `conferida_da_branch`: a conferida de B, fora da `origin/<base>`, é da branch depois do merge da base."""
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.entregar()
+        rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
+        self.assertEqual(rc, 0, saida)
+        self.item_a_conferido_e_integrado()
+        self.git("fetch", "-q", "origin")
+        self.git("-c", "user.email=a@b", "-c", "user.name=a", "merge", "-q", "--no-ff", "-m", "merge da develop", "origin/develop")
+        base_ref = se.fc.ref_da_base(str(self.proj), "develop")
+        self.assertTrue(se.fc.conferida_da_branch(str(self.proj), self.pedido(), self.git("rev-parse", "HEAD"), self.base, base_ref))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-promocao-p6-cancelado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PROMOCAO-P6-CANCELADO: o p3_cancelado nasce 0, sem herdar o ambiente",
+      "arquivo": "bin/forge-fechar",
+      "de": "p3_cancelado=0  #",
+      "para": "p3_cancelado=${p3_cancelado:-0}  #",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_o_ambiente_nao_liga_o_p3_cancelado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "PROMOCAO-P6-CANCELADO: o skipped mais novo supera a execucao velha",
+      "arquivo": "bin/forge-fechar",
+      "de": "$4 == \"success\" || $4 == \"skipped\"",
+      "para": "$4 == \"success\"",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "PROMOCAO-P6-CANCELADO: vale o id maior das verdes ou puladas, nao a primeira lida",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| $2 + 0 > novo[$1])) novo",
+      "para": ")) novo",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PROMOCAO-P6-CANCELADO: so a execucao mais velha que a verde ou pulada e superada",
+      "arquivo": "bin/forge-fechar",
+      "de": "novo[n[i]] > id[i]",
+      "para": "novo[n[i]] > -1",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_falha_de_verdade_para"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "PROMOCAO-P6-CANCELADO: a execucao em success nunca sai da conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "superada && c[i] != \"success\" &&",
+      "para": "superada &&",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "PROMOCAO-P6-CANCELADO: cancelled superado sai mesmo com o push verde",
+      "arquivo": "bin/forge-fechar",
+      "de": "c[i] == \"cancelled\" || p3 == 1",
+      "para": "p3 == 1",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_cancelado_superado_promove_mesmo_com_o_push_verde"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "PROMOCAO-P6-CANCELADO: com o P3 cancelado, a falha superada sai da conta",
+      "arquivo": "bin/forge-fechar",
+      "de": "c[i] == \"cancelled\" || p3 == 1",
+      "para": "c[i] == \"cancelled\"",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "PROMOCAO-P6-CANCELADO: o P3 cancelado liga o p3_cancelado",
+      "arquivo": "bin/forge-fechar",
+      "de": "cancelado) p3_cancelado=1; echo",
+      "para": "cancelado) echo",
+      "testes": [
+        "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
+      ]
+    }
+  ]
+}

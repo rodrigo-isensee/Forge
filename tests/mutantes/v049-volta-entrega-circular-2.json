@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VEC-M9",
+      "guarda": "o arquivo declarado no brief anterior não entra na lista do fora",
+      "arquivo": "bin/forge-check",
+      "de": "not in PASTAS_DE_PARECER and not declarado(n)]",
+      "para": "not in PASTAS_DE_PARECER and True]",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_reprovado_conferido_no_head_gera_a_volta_sem_entrega_conferida"
+      ]
+    }
+  ]
+}
