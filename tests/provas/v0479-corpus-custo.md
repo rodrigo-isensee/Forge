@@ -559,3 +559,10 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - medida nova: 6725062 + 520 = 6725582 (+0,008%) e 6047 + 1 = 6048 subprocessos (+0,017%, o `git rev-parse` da
   `copia_principal` no primeiro `run()` da execução que copia pasta)
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## PENDENCIAS-DO-TEXTO (v049 E1.139, G2 C4, o PR 1175 sobre a develop em 4193061f)
+- o `cmd_pr` chama a `pendencias_do_texto` extraída (a mesma do caminho do status) e o `parecer_anterior` ganha o `textos`
+- CI (run 47277454008, parte 3/10, Python 3.12, tmp a 3 níveis): a branch mede 6726233 passos, 191 acima do teto de
+  6726042 (6725582 + 460 do nível a mais); subprocessos iguais (6048)
+- medida nova: 6725582 + 191 = 6725773 (+0,003%), a chamada a mais e os argumentos da função extraída
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)

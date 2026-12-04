@@ -16,8 +16,8 @@
       "id": "FD18",
       "guarda": "G1.2: sem ref, a rodada anterior vem do HEAD",
       "arquivo": "bin/forge-check",
-      "de": "anterior = parecer_anterior(raiz, rel, ref or \"HEAD\", campos)",
-      "para": "anterior = parecer_anterior(raiz, rel, ref, campos)",
+      "de": "anterior = parecer_anterior(raiz, rel, ref or \"HEAD\", campos, anteriores)",
+      "para": "anterior = parecer_anterior(raiz, rel, ref, campos, anteriores)",
       "testes": [
         "tests.test_parecer_fora_do_delta.Revalidacao.test_bloqueante_novo_fora_do_delta_e_recusado"
       ]
@@ -47,8 +47,8 @@
       "id": "FD21",
       "guarda": "G1.2: o git log que falha não lista versão nenhuma",
       "arquivo": "bin/forge-check",
-      "de": "refs = saida.split() if not cod else []",
-      "para": "refs = saida.split() if cod else []",
+      "de": "saida.split() if not cod else [], rel)",
+      "para": "saida.split() if cod else [], rel)",
       "testes": [
         "tests.test_parecer_fora_do_delta.Revalidacao.test_bloqueante_novo_fora_do_delta_e_recusado"
       ]

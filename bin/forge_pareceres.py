@@ -185,24 +185,29 @@ def frontmatter(texto):
 def conferir(raiz, repo, pr, pedido, tipo, status, contas, registro):
     """(veredito, url) do status registrado pelo `publicar` (M4.1) cujo comentário está íntegro no PR do head; (None, motivo) se
     não vale. Nunca segue o `target_url`: só o id dele vai à API do repositório conferido (M6.1). Erro do `gh`: Recusa (M19.1)."""
+    return conferido(raiz, repo, pr, pedido, tipo, status, contas, registro)[:2]
+
+
+def conferido(raiz, repo, pr, pedido, tipo, status, contas, registro):
+    """Como `conferir`, com o corpo do comentário no 3.º item: o do sha256 conferido (M5.1), nunca o do `target_url`; None se não vale."""
     d = DESCRICAO.fullmatch(status.get("description") or "")
     u = URL_DO_COMENTARIO.fullmatch(status.get("target_url") or "")
     if not d or ESTADOS[d[1]] != status.get("state"):
-        return None, "descrição fora da forma do publicar ou veredito diferente do estado (M7.1, M8.1)"
+        return None, "descrição fora da forma do publicar ou veredito diferente do estado (M7.1, M8.1)", None
     if not u or tuple(x.lower() for x in u.groups()[:3]) != repo or int(u[4]) != pr["number"]:
-        return None, "target_url fora de um comentário do PR do head (M6.1)"
+        return None, "target_url fora de um comentário do PR do head (M6.1)", None
     if (pr["headRefOid"], CONTEXTOS[tipo], d[2], int(u[5])) not in registro:
-        return None, "status sem registro do `publicar` na pasta de controle (M4.1)"
+        return None, "status sem registro do `publicar` na pasta de controle (M4.1)", None
     c = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{u[5]}"])
     if not isinstance(c, dict) or c.get("html_url") != u[0] or login(c.get("user")) not in contas:
-        return None, "comentário de outro PR ou de conta fora da lista (M5.2, M6.1)"
+        return None, "comentário de outro PR ou de conta fora da lista (M5.2, M6.1)", None
     if hashlib.sha256(normalizar(str(c.get("body"))).encode()).hexdigest() != d[2]:
-        return None, "comentário editado depois do status (M5.1)"
+        return None, "comentário editado depois do status (M5.1)", None
     f = frontmatter(str(c.get("body")))
     if (f.get("commit"), f.get("branch"), f.get("pedido"), f.get("tipo"), f.get("parecer")) != (
             pr["headRefOid"], pr["headRefName"], pedido, tipo, d[1]):
-        return None, "commit, branch, pedido, tipo ou veredito do texto diferente do status (M8.1)"
-    return d[1], u[0]
+        return None, "commit, branch, pedido, tipo ou veredito do texto diferente do status (M8.1)", None
+    return d[1], u[0], str(c.get("body"))
 
 
 def ler(raiz, branch, sha, pedido):
@@ -262,8 +267,11 @@ def tem_status(registrada, statuses):
 
 
 def vigentes(raiz, pr, head, pedido):
-    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem, sha256) ou (None, motivo, origem, None)} do
-    status mais novo de cada contexto (o sha256 é o da descrição, conferido contra o comentário; M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. C0-1: o índice é o status;
+    """C2a (herança na leitura, ADR 0019 emendada): {tipo: (veredito, url, origem, sha256, corpo, anterior) ou (None, motivo,
+    origem, None, None, None)} do status mais novo de cada contexto (o sha256 é o da descrição, conferido contra o comentário;
+    M15.1), das contas aceitas, entre os commits do PR aberto `pr` cujo head é `head`. `corpo` é o texto do comentário do sha256
+    conferido (M5.1, nunca o do `target_url`) e `anterior`, o da rodada anterior (`rodada_anterior`): o `pr` os confere com a mesma
+    `pendencias_do_texto` do arquivo (D-A). C0-1: o índice é o status;
     o `failure` mais novo barra; comentário sumido ou que não confere não volta a um anterior. C0-2: a origem é ancestral do
     head e está entre os commits do PR; o domínio da origem ao head fica com quem lê (C2b). Linha do registro (M4.1) de um
     commit do PR sem o status correspondente: Recusa (CONTROLE-RUN-GRAFIA). Erro ou resposta fora do contrato: Recusa."""
@@ -282,15 +290,27 @@ def vigentes(raiz, pr, head, pedido):
                 raise Recusa(f"registro de {linha[0][:7]} {linha[1]} sem o status no GitHub (CONTROLE-RUN-GRAFIA)")
         lidos = {}
         for tipo, contexto in CONTEXTOS.items():
-            dela = [(quando(s), c, s) for c, lista in do_pr.items() for s in lista if s.get("context") == contexto]
+            dela = sorted(((quando(s), c, s) for c, lista in do_pr.items() for s in lista if s.get("context") == contexto),
+                          key=lambda x: x[0], reverse=True)
             if dela:
-                _, origem, s = max(dela, key=lambda x: x[0])
-                lido = (conferir(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
-                        if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)"))
-                lidos[tipo] = (*lido, origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None)  # M15.1
+                _, origem, s = dela[0]
+                lido = (conferido(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas, registro)
+                        if ancestral(raiz, origem, head) else (None, "origem do status fora da história do head (C0-2)", None))
+                lidos[tipo] = (*lido[:2], origem, DESCRICAO.fullmatch(s["description"])[2] if lido[0] else None, lido[2],  # M15.1
+                               rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro) if lido[0] else None)
     except (KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"leitura do PR: resposta do gh fora do contrato ({type(e).__name__}) (M19.1)") from None
     return lidos
+
+
+def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
+    """G1.2 no status (D-A): o corpo conferido (M5.1) do status mais novo do contexto num commit do PR diferente do da origem do
+    vigente (`dela[0]`), ou None; o que não confere fica de fora, como a versão de outra branch no arquivo (`parecer_anterior`)."""
+    for _, origem, s in dela[1:]:
+        if origem != dela[0][1] and (lido := conferido(raiz, repo, aberto | {"headRefOid": origem}, pedido, tipo, s, contas,
+                                                       registro))[0]:
+            return lido[2]
+    return None
 
 
 def git_lido(raiz, *args):
