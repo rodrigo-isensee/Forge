@@ -129,8 +129,8 @@ class PlanoSemVarreduraQuadratica(unittest.TestCase):
     def test_o_plano_de_tocados_reais_e_o_mesmo_da_varredura_antiga(self):
         tocados = ["tests/test_forge.py", "tests/test_hooks.py", "tests/test_fechar.py", "tests/test_ambiente_git.py",
                    "tests/test_forge_testes.py", "tests/test_testes_tocados.py"]
-        self.assertTrue(all((RAIZ / t).is_file() for t in tocados))
         novos = {t: self.f.planejar([t], RAIZ) for t in tocados}
+        self.assertEqual({modo for modo, _ in novos.values()}, {"dirigido"})  # o tocado sumido cairia no completo
         f, padroes = self.f, {}
 
         def cita_o_nome_antigo(modulo, texto):  # o corpo de antes da E1.226: a regex em todo texto
