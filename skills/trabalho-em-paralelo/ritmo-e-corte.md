@@ -42,6 +42,7 @@ Em projeto privado, cada push e cada `gh run rerun` custa um run de CI (num proj
 - Até 20 agentes ao mesmo tempo, dentro do `R-TETO`, e no máximo 12 branches com trabalho aberto.
 - Agente livre termina o que está aberto (revisão, conserto, teste vermelho, CI vermelho) antes de abrir item novo; branch nova só quando uma entra na `develop`.
 - A regra de tocar o máximo de itens ao mesmo tempo continua: o máximo vale dentro desses tetos.
+- **Encerrar (`TaskStop`):** tarefa ou agente em segundo plano parado, duplicado ou sem uso, para liberar a vaga; antes, confira pelo estado (relatório, log, `git log` da cópia) que ele não está no meio de commit, envio ou junção, e nunca o encerre nesse caso.
 - Instância extra de um papel, uma por item independente, trabalha numa cópia própria, um clone: `forge-copia clone --instalar`, em `~/.forge-contrib/wt/<item>` no Forge e `.forge/wt/<item>` no projeto (o sandbox não libera `.git/worktrees`).
 - Fim do item (PR mesclado, PR fechado sem merge ou `vazio: sim`), no Forge e nos projetos: o tech-lead apaga a cópia com `forge-copia limpar <cópia>`, que confere o fim e só apaga a cópia limpa, sem stash e com tudo na origem; a branch fica. No Forge, o `forge-fechar <pedido> --ref <branch> --limpar` já passa as cópias a ele (LIMPEZA-AO-FIM-DO-ITEM).
 
