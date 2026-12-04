@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "E1.272: simulado sem FORGE_CGROUP nao le o cgroup real",
       "arquivo": "hooks/agentes.py",
-      "de": "    if simulado and not os.environ.get(\"FORGE_CGROUP\"):\n        return None",
-      "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None",
+      "de": "    if simulado and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        linhas",
+      "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        linhas",
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_simulado_sem_forge_cgroup_nao_le_o_real"
       ]
