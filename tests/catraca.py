@@ -2630,7 +2630,9 @@ def _main(a):
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
                 if not falhas:
-                    return espera(f"{motivo} e falta o rótulo do dono", viol)
+                    cedo = rotulo_do_dono(eventos, dono)  # I-261: o rótulo do dono anterior ao head nunca vale; a espera diz por quê
+                    return espera(f"{motivo} e o rótulo do dono, posto em {cedo['created_at']}, é anterior ao último push ou à primeira "
+                                  "execução do head: tire e ponha de novo" if cedo else f"{motivo} e falta o rótulo do dono", viol)
                 print(f"catraca: {motivo}, mas {', '.join(falhas)} não respondeu: vermelho, não espera")
             if liberado:
                 resumo(titulo, [f"liberado pelo rótulo `{ROTULO}` do dono ({liberado}): {len(viol)} violação(ões) aceita(s)"] + viol)

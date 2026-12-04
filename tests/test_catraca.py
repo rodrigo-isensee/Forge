@@ -5149,6 +5149,18 @@ class EsperaNaoEVermelho(Base):
         self.assertIn("mudança em bin/forge-check", r.stdout)
         self.assertIn("só há mudança em arquivo protegido e falta o rótulo do dono", r.stdout)
 
+    def test_rotulo_do_dono_anterior_ao_head_espera_e_manda_repor(self):
+        """I-261 (v049 E1.299): o rótulo posto antes da primeira execução do head nunca vale; a espera diz por quê e manda repor."""
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+        cedo = {"event": "labeled", "label": {"name": catraca.ROTULO}, "actor": {"login": "dona"}, "created_at": "2026-01-02T08:00:00Z"}
+        r = self.cli(titulo="fix(x): y", eventos=[cedo])
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn("o rótulo do dono, posto em 2026-01-02T08:00:00Z, é anterior ao último push ou à primeira execução do head", r.stdout)
+        self.assertIn("tire e ponha de novo", r.stdout)
+        self.assertNotIn("falta o rótulo do dono", r.stdout)
+        outra = {**cedo, "actor": {"login": "intrusa"}}  # rótulo de outra pessoa não é o do dono: segue faltando
+        self.assertIn("falta o rótulo do dono", self.cli(titulo="fix(x): y", eventos=[outra]).stdout)
+
     def test_protegido_e_dono_trocado_sem_titulo_sai_1(self):
         self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
         self.repo.config(dono="outra")

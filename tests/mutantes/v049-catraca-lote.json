@@ -1,0 +1,10 @@
+{
+  "pedido": "v049-catraca-lote",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "I-261 (E1.299): com o rótulo do dono anterior ao head, a espera diz por quê e manda repor; sem ele, falta o rótulo", "arquivo": "tests/catraca.py",
+     "de": "\"execução do head: tire e ponha de novo\" if cedo else f\"{motivo} e falta o rótulo do dono\"",
+     "para": "\"execução do head: tire e ponha de novo\" if False else f\"{motivo} e falta o rótulo do dono\"",
+     "testes": ["tests.test_catraca.EsperaNaoEVermelho.test_rotulo_do_dono_anterior_ao_head_espera_e_manda_repor"]}
+  ]
+}
