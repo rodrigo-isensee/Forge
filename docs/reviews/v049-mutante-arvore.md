@@ -3,32 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-arvore
-commit: ee59089ec647ec5ca15f3096425388c8fd74b207
+commit: 38656bb603d5d8a88918ac0edba5cbfd65ba878f
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
 ---
-# Review: v049-mutante-arvore (PR 1177, E1.178)
+# Review: v049-mutante-arvore (PR 1177, E1.201)
 
-Review de código, 1.ª rodada, da entrega E1.169 (cartão I-074) no head ee59089e, base 829e6f41. A instância é outra, não a do autor. Diff: `bin/forge-mutante` (55 linhas a mais, 18 a menos, abaixo do teto H1), `tests/test_forge_mutante.py` (7 testes), `tests/mutantes/v049-mutante-arvore.json` e `-2.json` (AT1 a AT10), o T4 de `tests/mutantes/v047-specs-conferidas.json` realinhado (E1.177) e `changelog.d/v049-mutante-arvore.md`.
+Revalidação (H3, R-REVIEW) do review de código no head 38656bb6, só pelo delta ee59089e..38656bb6 (volta 1, depois das reprovações da segurança e do QA no ee59089e). Quem revisa é outra instância, não a do autor. Delta lido com `forge-check parecer delta docs/reviews/v049-mutante-arvore.md` (revalida: sim; `bin/forge-abrir-pr` mudou depois do parecer). Ele traz o `bin/forge-abrir-pr:58` (1 linha), `tests/test_forge_abrir_pr.py` (1 teste com S2 e S3), `tests/test_forge_mutante.py` (1 teste com S1 a S3), o AT11 em `tests/mutantes/v049-mutante-arvore-2.json` e uma linha em `changelog.d/v049-mutante-arvore.md`. Os pareceres de QA e de segurança no delta são de outros papéis e ficaram fora desta leitura.
 
-- ci: ee59089ec647ec5ca15f3096425388c8fd74b207 verde
-- ci, detalhe: `gh pr checks 1177` rc 0; runs 47288774930 e 47288774934 com `headSha` ee59089e e `success`: as 10 partes da suíte, passos, verificações longas, python 3.14, instalação, teto de pulados, `catraca (conferência)` e `bateria (suíte verde, falta parecer)` em `pass`
-- testes do diff: `python3 -m unittest tests.test_forge_mutante.ConferirTodas tests.test_forge_mutante.Conferir`, 19 testes OK
-- mutantes: `bin/forge-mutante tests/mutantes/v049-mutante-arvore.json tests/mutantes/v049-mutante-arvore-2.json --base 829e6f41` rc 0, AT1 a AT10 morreram; `--cobertura --base 829e6f41` rc 0, cada guarda mudada coberta (carga abaixo de 8 conferida antes, numa chamada separada)
+- ci: 38656bb603d5d8a88918ac0edba5cbfd65ba878f verde
+- ci, detalhe: `gh pr checks 1177` rc 0. Os runs 47297787620 e 47297854362 têm `headSha` 38656bb6 e conclusão `success`: as 10 partes da suíte, passos, verificações longas, python 3.14, instalação, teto de pulados e `catraca (conferência)` em `pass`.
+- testes do delta: rodei `python3 -m unittest tests.test_forge_abrir_pr.AbrirPr.test_spec_quebrada_no_commit_e_mexida_so_na_arvore_sai_1_sem_gh tests.test_forge_mutante.Conferir.test_rev_head_le_a_spec_quebrada_do_commit_mesmo_corrigida_ou_apagada_na_arvore`: 2 testes OK.
+- mutantes: `bin/forge-mutante tests/mutantes/v049-mutante-arvore-2.json --base ee59089e` saiu rc 0, com AT9, AT10 e AT11 mortos (o AT11 em `bin/forge-abrir-pr:58`). `bin/forge-mutante --cobertura --base ee59089e` também saiu rc 0. A carga ficou abaixo de 8 nas duas conferências (5,07 e 6,13).
 
-## Os quatro ataques, o aviso e o --rev HEAD
-Conferidos nos testes e com sondas minhas num repositório temporário, com o `bin/forge-mutante` do head:
-1. Árvore suja com um trecho que o HEAD não tem: sem `--rev`, a spec corrigida e ainda sem commit confere (rc 0), e o trecho que saiu só da árvore dá `aparece 0 vezes` (rc 1). No `--base`, a spec nova não versionada entra. Sonda minha, rodada de uma subpasta: a spec nova com o trecho errado sai rc 1 nos dois modos (o `chdir` para a raiz vale também no caminho da árvore).
-2. Arquivo apagado: o vigiado conta como ausente (rc 1); a spec versionada apagada sai da lista (`lexists`). Sonda: spec no índice e apagada do disco dá rc 0 no `--base` (fora da lista) e rc 2 `nenhuma spec ... da árvore de trabalho` no `--todas`, sem traceback.
-3. Link simbólico para fora: a leitura passa pelo `alvo_seguro` da execução, que não segue link e recusa o que fica fora da raiz ou não é arquivo. O `arquivo` com `..` já cai antes, no `validar_spec` (sonda: rc 2, `spec inválida`).
-4. HEAD de propósito: `--rev HEAD` literal lê o commit, sem aviso (rc 1 e stderr vazio nos testes). Só a falta do `--rev` escolhe a árvore. A execução e a `--cobertura` seguem no HEAD (AT10).
-- Aviso: sai só com a árvore lida e suja, nomeia o commit e ensina o `--rev HEAD` (AT9). Árvore limpa: nada de aviso e o mesmo resultado de antes, que é o caso do CI.
-
-## Achados
-- A1 (recomendado) bin/forge-abrir-pr:58 · chama `--conferir --base` sem `--rev`: com a árvore suja, agora confere a árvore, não o commit que vai no PR. O CI ainda pega, e o brief vedou o arquivo. Cartão: passar `--rev HEAD` ali e corrigir o "no HEAD" do docstring em scripts/varredura-divida.py:67.
-
-## Sondas
+## O delta
+- `bin/forge-abrir-pr:58`: agora o portão chama `--conferir --base mb --rev HEAD` e julga as specs do commit que vai no PR, não as da árvore de trabalho. Isso resolve o A1 (recomendado) da 1.ª rodada na parte do código. O docstring "no HEAD" em `scripts/varredura-divida.py:69`, fora do delta, segue no cartão que saiu daquele achado.
+- O AT11 tira o `--rev HEAD`, e o teste novo do `forge-abrir-pr` o mata nos dois ramos. S2: a spec corrigida só na árvore passaria. S3: a spec apagada só na árvore sairia da lista. Nos dois casos o teste exige rc 1, a linha `aparece 0 vezes` e nenhuma chamada ao `gh`. O mutante é testado pelo comportamento, não pela leitura do texto da fonte.
+- O teste do `forge-mutante` prova as mesmas três sondas no `--rev HEAD` direto. Cada subteste restaura `tests` com `git checkout`, então um caso não contamina o próximo.
+- O texto do changelog bate com o que mudou. Os 3 commits seguem Conventional Commits em português, com escopo e etapa.
 
 ## Parecer
-Aprovado. Faz o que o cartão I-074 pede, nem mais nem menos. Sem `--rev`, o `--conferir` lê a árvore de trabalho e avisa quando ela está suja; com `--rev`, lê o commit, como antes. Com a árvore limpa, o resultado não muda. A leitura nova reusa o `alvo_seguro` em vez de criar outra guarda de caminho, e o `ler(None, ...)` deixa o resto da conferência igual (a `linha_base` das isentas segue no merge-base). Cada guarda mudada tem um mutante, morto por um teste de comportamento do ramo de falha. O autor já apontou o risco do A1 no PR: ele não bloqueia, porque o portão é o CI, que roda com a árvore limpa.
+Aprovado. O delta faz o que a volta pedia, nem mais nem menos: uma linha de código, que é uma guarda com mutante próprio, morto por teste de comportamento do ramo de falha. O CI do head está todo verde. Não há bloqueante novo.
