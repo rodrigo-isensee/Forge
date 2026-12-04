@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-fechar-trava-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): pid vivo com a mesma hora de início para com 4",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$(inicio_do_pid \"$pid\")\" != \"$ini\" ] || parar_trava",
+      "para": "true || parar_trava",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_segunda_sessao_ao_mesmo_tempo_para_com_4_e_depois_do_merge_tambem"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): de outro espaço de pids, a trava prende até 6 h",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$idade\" -ge \"$TETO_TRAVA_OUTRO_NS\" ] || parar_trava",
+      "para": "true || parar_trava",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_outro_espaco_de_pids_prende_ate_6_h"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): PR já mesclado em menos de 24 h para a rodada normal",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$limpar\" = 0 ] && [ \"$idade\" -lt \"$TETO_TRAVA_MESCLADO\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_mesclado_recente_para_e_o_limpar_segue_e_apaga"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): a liberação que não move a morta tenta de novo e para",
+      "arquivo": "bin/forge-fechar",
+      "de": "mv \"$trava\" \"$morta\" 2>/dev/null || continue",
+      "para": "mv \"$trava\" \"$morta\" 2>/dev/null || true",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_liberacao_que_falha_duas_vezes_para"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): a trava tomada por outra sessão na liberação para com 4",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$(cat \"$morta\" 2>/dev/null)\" != \"$linha\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_tomada_por_outra_sessao_na_liberacao_volta_ao_lugar"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): a trava tomada por outra sessão volta ao lugar",
+      "arquivo": "bin/forge-fechar",
+      "de": "ln \"$morta\" \"$trava\" 2>/dev/null || true; rm -f \"$morta\"",
+      "para": "true; rm -f \"$morta\"",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_tomada_por_outra_sessao_na_liberacao_volta_ao_lugar"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): depois do merge a trava vira `mesclado`",
+      "arquivo": "bin/forge-fechar",
+      "de": "if printf 'mesclado %s - %s %s %s\\n' \"$$\" \"$(ns_pid)\" \"$(date +%s)\" \"$pr_n\" > \"$trava.$$\" && mv -f \"$trava.$$\" \"$trava\"; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_segunda_sessao_ao_mesmo_tempo_para_com_4_e_depois_do_merge_tambem"
+      ]
+    }
+  ]
+}

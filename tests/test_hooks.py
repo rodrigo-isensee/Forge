@@ -627,10 +627,12 @@ class PrazoEstourado(AssertionError):
     prova. Subclasse própria: o teste que espera uma `AssertionError` do fixture não aceita o travamento no lugar dela."""
 
 
-def rodar(hook, entrada, cwd, proc=None, extra=None, prazo=120, como_o_claude_code=False, producao=False, lento=False, forcar=None):
+def rodar(hook, entrada, cwd, proc=None, extra=None, prazo=120, como_o_claude_code=False, producao=False, lento=False, forcar=None,
+          carga_real=False):
     """`como_o_claude_code`: o hook que passa de `PRAZO_DO_CLAUDE_CODE_S` é morto e a ação é liberada (código 0), como
     o Claude Code faz, e o vigia de prazo é o de produção; sem isso, o teste espera `prazo` s (largo, para a máquina
-    carregada). `producao`: só o vigia de produção. `lento`: o passo lento injetado (`lancador`). `forcar`: o do fixture."""
+    carregada). `producao`: só o vigia de produção. `lento`: o passo lento injetado (`lancador`). `forcar`: o do fixture.
+    `carga_real`: o vigia de produção alongado pela carga da máquina (`lancador`)."""
     env = ambiente_limpo()
     env.pop("FORGE_GUARDA_ABERTA", None)
     env.pop("FORGE_CARGA_LIVRE", None)
@@ -641,7 +643,7 @@ def rodar(hook, entrada, cwd, proc=None, extra=None, prazo=120, como_o_claude_co
     env.update(extra or {})
     if proc is not None:
         env["FORGE_PROC"] = str(proc)
-    comando = lancador(hook, producao or como_o_claude_code, lento, forcar)
+    comando = lancador(hook, producao or como_o_claude_code, lento, forcar, carga_real)
     try:
         return subprocess.run(comando, input=json.dumps(entrada), cwd=cwd, env=env, capture_output=True,
                               text=True, timeout=PRAZO_DO_CLAUDE_CODE_S if como_o_claude_code else prazo)
@@ -674,7 +676,9 @@ import runpy, sys, time
 sys.path.insert(0, sys.argv[1])
 import _comum
 _comum.forge_check().GIT_TIMEOUT_S = int(sys.argv[3])
-if sys.argv[4] != "producao":
+if sys.argv[4] == "producao":  # HOOK-PRAZO-SOB-CARGA: a fronteira do prazo de produção não depende da carga da máquina
+    _comum.carga_por_nucleo = lambda: 0.0
+elif sys.argv[4] != "producao-carga":  # o prazo de produção alongado pela carga real, como no Claude Code
     _comum.PRAZO_DA_DECISAO_S = _comum.PRAZO_DA_SESSAO_S = float(sys.argv[4])
 if sys.argv[5] == "lento":
     campo, chamadas = _comum.Hook.campo, []
@@ -719,10 +723,12 @@ exec(compile(fonte, sys.argv[0], "exec"), modulo.__dict__)
 assert LANCADOR_SEM_PRAZO_DA_LINHA != LANCADOR
 
 
-def lancador(hook, producao=False, lento=False, forcar=None):
-    """Comando que roda hooks/<hook>.py como o Claude Code o roda, com o prazo do git largo para os testes."""
+def lancador(hook, producao=False, lento=False, forcar=None, carga_real=False):
+    """Comando que roda hooks/<hook>.py como o Claude Code o roda, com o prazo do git largo para os testes. `producao`: o
+    prazo de produção sem a carga (a fronteira dos 3 s fixa); com `carga_real`, alongado pela carga, como em produção."""
+    prazo = ("producao-carga" if carga_real else "producao") if producao else str(PRAZO_DA_DECISAO_NOS_TESTES)
     return [sys.executable, "-c", LANCADOR, str(HOOKS), str(HOOKS / f"{hook}.py"), str(PRAZO_GIT_NOS_TESTES),
-            "producao" if producao else str(PRAZO_DA_DECISAO_NOS_TESTES), "lento" if lento else "",
+            prazo, "lento" if lento else "",
             json.dumps(forcar) if forcar else ""]
 
 
@@ -859,9 +865,12 @@ class Hooks(unittest.TestCase):
         if f.dados.get("pathlib_312"):  # a fixture provoca erro interno por Path.exists (tests/apoio_pathlib_312)
             extra["PYTHONPATH"] = str(PATHLIB_312)
         producao = f.dados.get("prazo_de_producao") is True
-        f.executar_passos(raiz, lambda e: rodar(f.hook, e, raiz, proc, extra, producao=producao))
-        r = rodar(f.hook, entrada, raiz, proc, extra, producao=producao, forcar=f.dados.get("forcar"))
         esperado = f.dados["esperado"]
+        # HOOK-PRAZO-SOB-CARGA: o que libera no prazo de produção decide no prazo alongado pela carga, como no Claude Code;
+        # o que recusa nele fica com a fronteira fixa (`lancador`)
+        carga_real = producao and esperado.get("codigo") == 0
+        f.executar_passos(raiz, lambda e: rodar(f.hook, e, raiz, proc, extra, producao=producao, carga_real=carga_real))
+        r = rodar(f.hook, entrada, raiz, proc, extra, producao=producao, forcar=f.dados.get("forcar"), carga_real=carga_real)
         if "saida" in esperado or "reason" in esperado:  # só o vigia: aviso ao usuário; contexto só no reason fixo do Stop (emenda da ADR 0003, item 7)
             self.assertIn(f.hook, ("vigia", "decisao"))  # o decisao: só o systemMessage, só no Stop (R-DECISAO, E172.15)
             self.assertTrue(f.hook == "vigia" or ("reason" not in esperado and entrada.get("hook_event_name") == "Stop"))
@@ -3535,9 +3544,10 @@ class SondaS1ComRelogioFalso(unittest.TestCase):
         (self.raiz / ".forge").mkdir()
         (self.raiz / ".forge" / "versao").write_text("0.0.0\n", encoding="utf-8")
 
-    def decidir(self, comando, passos, relogio=None, idade=0.0):
+    def decidir(self, comando, passos, relogio=None, idade=0.0, carga=0.0):
         """(código, stderr, relógio) do `executar` com o `principal` trocado pelo git falso, que dorme `passos` s em ordem;
-        `idade`: os segundos do processo antes do `executar` (a partida do Python e os imports)."""
+        `idade`: os segundos do processo antes do `executar` (a partida do Python e os imports); `carga`: a carga por
+        núcleo (`_comum.carga_por_nucleo`), fixa para o resultado não depender da máquina."""
         _comum, _, parecer = modulos_dos_hooks()
         relogio = relogio or RelogioFalso(_comum.PrazoVencido)
         entrada = {"tool_name": "Bash", "tool_input": {"command": comando}, "hook_event_name": "PreToolUse",
@@ -3545,6 +3555,7 @@ class SondaS1ComRelogioFalso(unittest.TestCase):
         ambiente = {k: v for k, v in os.environ.items() if k != "FORGE_GUARDA_ABERTA"}
         with mock.patch.dict(os.environ, {**ambiente, "CLAUDE_PROJECT_DIR": str(self.raiz)}, clear=True), \
                 mock.patch("sys.stdin", io.StringIO(json.dumps(entrada))), \
+                mock.patch.object(_comum, "carga_por_nucleo", carga if callable(carga) else lambda: carga), \
                 contextlib.redirect_stderr(io.StringIO()) as erro, self.assertRaises(SystemExit) as saida:
             _comum.executar("parecer", lambda hook: [relogio.dormir(s) for s in passos], parecer.CriticoOuAlias,
                             clone_do_forge=True, regra_do_prazo="R-REVIEW", prazo_longo=parecer.MERGE_DE_PR,

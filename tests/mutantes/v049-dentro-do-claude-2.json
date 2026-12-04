@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DC-M7",
+      "guarda": "tests/sem_claude_ancestral.py:54 linha do status sem dois-pontos fica de fora",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "splitlines() if \":\" in l)",
+      "para": "splitlines() if True)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_acha_o_pid_do_teste_no_namespace_do_proc"
+      ]
+    },
+    {
+      "id": "DC-M8",
+      "guarda": "tests/sem_claude_ancestral.py:58 o ancestral cujo NSpid de dentro é o do teste dá o pid do /proc",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "        if nspid and nspid[-1] == str(ate):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_acha_o_pid_do_teste_no_namespace_do_proc"
+      ]
+    },
+    {
+      "id": "DC-M9",
+      "guarda": "tests/sem_claude_ancestral.py:60 a subida para no pai 0",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "        if pid <= 0:",
+      "para": "        if pid < 0:",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_acha_o_pid_do_teste_no_namespace_do_proc"
+      ]
+    },
+    {
+      "id": "DC-M10",
+      "guarda": "tests/sem_claude_ancestral.py:82 os cortes valem na leitura dos processos",
+      "arquivo": "tests/sem_claude_ancestral.py",
+      "de": "lambda pid: (0, \"\") if pid in cortes else original(pid)",
+      "para": "lambda pid: (0, \"\") if False else original(pid)",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_dos_testes_corta_o_pid_1"
+      ]
+    }
+  ]
+}

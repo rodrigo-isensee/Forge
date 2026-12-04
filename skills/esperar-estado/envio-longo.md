@@ -40,5 +40,5 @@ Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_
 teto, sem `fim=teto`. Troque `123` pelo número do PR:
 
 ```bash
-n=123; while :; do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { echo "fim=erro"; break; }; [ "$e" = OPEN ] || { echo "fim=$e"; break; }; s=$(gh pr checks "$n" 2>&1); c=$?; case $s in *"no checks reported"*) c=8;; esac; [ "$c" -eq 8 ] || { echo "fim=checks:$c"; break; }; sleep 30; done
+n=123; sem=0; while :; do e=$(gh pr view "$n" --json state --jq .state 2>/dev/null) || { echo "fim=erro"; break; }; [ "$e" = OPEN ] || { echo "fim=$e"; break; }; s=$(gh pr checks "$n" 2>&1); c=$?; case $s in *"no checks reported"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ "$sem" -lt 4 ] || { echo "fim=sem-ci"; break; }; [ "$c" -eq 8 ] || { echo "fim=checks:$c"; break; }; sleep 30; done
 ```

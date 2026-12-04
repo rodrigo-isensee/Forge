@@ -1377,5 +1377,120 @@ class VersaoParada(ap.Base):
         self.assertEqual(self.medida()[-1], f"{VERSAO} · {D0} · {D2} · sem-atalho · {D3}")
 
 
+# I-130 e I-153 (v049 E1.215): `dentro_do_claude` sem mock, nos pontos de uso (o `forge atualizar` e a limpeza do cache do
+# `forge doutor`), com processos de verdade. O pai do processo testado recebe o nome (`prctl`) de `bwrap`, `claude` ou outro: o
+# dentro não depende de a suíte rodar no sandbox, e o fora corta a subida no próprio teste pelo `sem_claude_ancestral` (o que
+# está acima do teste, o sandbox ou o `claude` que roda a suíte, não conta). No sandbox do Bash o /proc pode ser de outro
+# namespace de pid: o `getppid` dá um pid que lá não existe, e só a subida a partir de /proc/self acha o bwrap (I-130).
+LANCADOR = RAIZ / "tests" / "sem_claude_ancestral.py"
+PAI_COM_NOME = ("import ctypes, subprocess, sys; ctypes.CDLL(None).prctl(15, sys.argv[1].encode(), 0, 0, 0); "  # PR_SET_NAME: o comm do pai
+       "r = subprocess.run(sys.argv[2:], stdin=subprocess.DEVNULL, capture_output=True, text=True); "
+       "sys.stdout.write(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)")
+FLATPAK = "app Flatpak"  # o trecho da saída do dono num terminal Flatpak (I-153)
+
+
+def sem_variaveis_do_claude(**extra):
+    """O ambiente sem as variáveis do Claude Code (a subida dos processos é que decide) nem a cópia da sessão."""
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PLUGIN_ROOT")}
+    env.update(extra)
+    return env
+
+
+def sob(nome, comando, env):
+    """Roda `comando` como filho de um processo chamado `nome`, filho deste teste."""
+    return subprocess.run([sys.executable, "-I", "-c", PAI_COM_NOME, nome, *map(str, comando)], env=env, capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL, timeout=60)
+
+
+def pelo_lancador(script, *args):
+    """O `script` com a subida cortada neste teste: fora do Claude, salvo o que estiver entre o teste e o script."""
+    return [sys.executable, "-I", LANCADOR, "--ate", os.getpid(), script, *args]
+
+
+class DentroSubidaDeVerdade(unittest.TestCase):
+    MOTIVO = "import sys; sys.path.insert(0, sys.argv[1]); import forge_versoes; print(forge_versoes.motivo_dentro_do_claude())"
+
+    def motivo(self, nome):
+        r = sob(nome, [sys.executable, "-I", "-c", self.MOTIVO, RAIZ / "bin"], sem_variaveis_do_claude())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.strip()
+
+    def test_pai_bwrap_ou_claude_conta_sem_as_variaveis(self):
+        self.assertEqual(self.motivo("bwrap"), "bwrap")
+        self.assertEqual(self.motivo("claude"), "claude")
+
+
+class DentroNoAtualizar(unittest.TestCase):
+    def atualizar(self, nome):
+        return sob(nome, pelo_lancador(RAIZ / "bin" / "forge-atualizar"), sem_variaveis_do_claude())
+
+    def test_dentro_pelo_bwrap_recusa_e_diz_a_saida_do_flatpak(self):
+        r = self.atualizar("bwrap")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("isto é com você, não com o Claude", r.stderr)
+        self.assertIn(FLATPAK, r.stderr)
+        self.assertIn("fora do Flatpak", r.stderr)
+
+    def test_dentro_pelo_claude_recusa_sem_falar_de_flatpak(self):
+        r = self.atualizar("claude")
+        self.assertIn("isto é com você, não com o Claude", r.stderr)
+        self.assertNotIn(FLATPAK, r.stderr)
+
+    def test_fora_passa_da_recusa(self):  # sem terminal e sem --sim: para no passo seguinte, o da confirmação
+        r = self.atualizar("terminal")
+        self.assertNotIn("não com o Claude", r.stderr)
+        self.assertIn("rode num terminal", r.stderr)
+
+
+class DentroNaLimpezaDoCache(unittest.TestCase):
+    """O ponto de uso de bin/forge-doutor (`conferir_cache`): dentro, só o aviso; fora, o conserto oferecido."""
+    DRIVER = ("import importlib.machinery, importlib.util, sys\n"
+              "carga = importlib.machinery.SourceFileLoader('forge_doutor', sys.argv[1])\n"
+              "doutor = importlib.util.module_from_spec(importlib.util.spec_from_loader('forge_doutor', carga))\n"
+              "carga.exec_module(doutor)\n"
+              "for p in doutor.conferir_cache():\n"
+              "    print(('conserto ' if p.conserto else 'aviso ') + p.texto)\n")
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-dentro-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        forge = self.tmp / "casa" / ".claude" / "plugins" / "cache" / "mkt" / "forge"
+        for v in ("0.40.0", "0.41.0", "0.42.0", "0.43.0"):
+            (forge / v / ".claude-plugin").mkdir(parents=True)
+            (forge / v / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "forge", "version": v}), encoding="utf-8")
+        dados = {"version": 2, "plugins": {"forge@mkt": [{"installPath": str(forge / "0.41.0")}]}}
+        (forge.parents[2] / "installed_plugins.json").write_text(json.dumps(dados), encoding="utf-8")
+        self.velha = forge / "0.40.0"
+        self.bin = self.tmp / "bin"  # o lançador corta a subida no módulo ao lado do script
+        self.bin.mkdir()
+        (self.bin / "forge_versoes.py").symlink_to(RAIZ / "bin" / "forge_versoes.py")
+        (self.bin / "driver.py").write_text(self.DRIVER, encoding="utf-8")
+
+    def cache(self, nome):
+        r = sob(nome, pelo_lancador(self.bin / "driver.py", RAIZ / "bin" / "forge-doutor"),
+                sem_variaveis_do_claude(HOME=str(self.tmp / "casa")))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.velha.is_dir())  # ninguém apaga sem o "s"
+        linhas = r.stdout.strip().splitlines()
+        self.assertEqual(len(linhas), 1, r.stdout)
+        return linhas[0]
+
+    def test_dentro_pelo_bwrap_so_avisa_e_diz_a_saida_do_flatpak(self):
+        linha = self.cache("bwrap")
+        self.assertTrue(linha.startswith("aviso "), linha)
+        self.assertIn("fora do Claude", linha)
+        self.assertIn(FLATPAK, linha)
+
+    def test_dentro_pelo_claude_so_avisa_sem_falar_de_flatpak(self):
+        linha = self.cache("claude")
+        self.assertTrue(linha.startswith("aviso "), linha)
+        self.assertNotIn(FLATPAK, linha)
+
+    def test_fora_oferece_o_conserto(self):
+        linha = self.cache("terminal")
+        self.assertTrue(linha.startswith("conserto "), linha)
+        self.assertIn("0.40.0", linha)
+
+
 if __name__ == "__main__":
     unittest.main()

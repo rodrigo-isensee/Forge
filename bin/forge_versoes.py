@@ -536,29 +536,46 @@ def _pai_e_nome(pid):
         return 0, ""
 
 
+def motivo_dentro_do_claude():
+    """O que mostra que este processo roda dentro do Claude: "ambiente", "claude" ou "bwrap"; "" fora dele. A subida começa
+    no pai lido em /proc/self/stat, no namespace de pid do próprio /proc: no sandbox do Bash o /proc pode ser de outro
+    namespace (o `getppid` dá um pid que lá não existe, e o pid 1 visível não é o bwrap), e só essa subida acha o bwrap."""
+    if any(os.environ.get(v) for v in VARIAVEIS_DO_CLAUDE_CODE):
+        return "ambiente"
+    pid, vistos = _pai_e_nome("self")[0] or os.getppid(), set()
+    while pid > 1 and pid not in vistos:
+        vistos.add(pid)
+        pai, nome = _pai_e_nome(pid)
+        if nome.lower() in ("claude", "claude.exe"):
+            return "claude"
+        if nome.lower() == "bwrap":
+            return "bwrap"
+        pid = pai
+    return "bwrap" if _pai_e_nome(1)[1].lower() == "bwrap" else ""
+
+
 def dentro_do_claude():
     """True se este processo foi chamado de dentro de uma sessão do Claude Code (um agente): variável do Claude Code no ambiente
     ou um processo ancestral chamado `claude`. Vale mesmo com pty, `$(...)` ou `bash <<<`, que escapam do hook `conformidade`.
     No sandbox do Bash o `claude` fica fora do namespace e o pid 1 visível é o `bwrap`: ancestral `bwrap` e o pid 1 `bwrap`
     (lido à parte: lá o `/proc` de um pai pode não abrir e cortar a subida) também contam como dentro (falha para o lado
     seguro). É dissuasão, não fronteira: fora do sandbox, um processo órfão perde a ascendência."""
-    if any(os.environ.get(v) for v in VARIAVEIS_DO_CLAUDE_CODE):
-        return True
-    pid, vistos = os.getppid(), set()
-    while pid > 1 and pid not in vistos:
-        vistos.add(pid)
-        pai, nome = _pai_e_nome(pid)
-        if nome.lower() in ("claude", "claude.exe", "bwrap"):
-            return True
-        pid = pai
-    return _pai_e_nome(1)[1].lower() == "bwrap"
+    return bool(motivo_dentro_do_claude())
+
+
+def aviso_do_flatpak():
+    """A saída do dono num terminal Flatpak, que roda no bwrap como o sandbox do Claude: dita só quando o bwrap decidiu."""
+    if motivo_dentro_do_claude() == "bwrap":
+        return (" Se este já é o seu terminal e ele é de um app Flatpak (lá o bwrap também está acima do terminal, e não dá "
+                "para distingui-lo do sandbox do Claude), abra um terminal do sistema, fora do Flatpak, e rode de novo.")
+    return ""
 
 
 def recusar_dentro_do_claude(comando):
     """Mensagem (para stderr) se `comando` foi chamado de dentro do Claude; None se pode seguir."""
     if dentro_do_claude():
         return (f"{comando}: isto é com você, não com o Claude. Rode no seu terminal, fora do Claude (a atualização muda o "
-                f"seu Forge e pede a sua confirmação). Não mudei nada.")
+                f"seu Forge e pede a sua confirmação). Não mudei nada.{aviso_do_flatpak()}")
     return None
 
 

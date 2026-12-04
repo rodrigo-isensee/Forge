@@ -161,7 +161,7 @@ class PropriedadesDaVoltaUnica(BaseVoltaUnica, unittest.TestCase):
                         self.assertEqual(codigo, 2, f"{codigo}: {erro.strip()}")
                         self.assertRegex(erro, r"^R-[A-Z]+: ")
                         medida = f"{len(texto)} caracteres: CPU {cpu:.2f} s, parede do hook {parede:.2f} s"
-                        self.assertLess(cpu, 3.0, medida)
+                        self.assertLess(cpu, _comum.prazo_da_decisao(), medida)  # HOOK-PRAZO-SOB-CARGA: o de produção
                         if n != 1000:  # `:`, o corpo e as palavras passam de 5 mil: quem recusa é o teto, não a regra do corpo
                             self.assertRegex(erro, "o teto é|linha longa demais")  # o 2.o: o teto antigo do conformidade
         print(f"\n[T] pior CPU de decisão: {pior:.2f} s", file=sys.stderr)

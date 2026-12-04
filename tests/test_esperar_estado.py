@@ -25,13 +25,18 @@ BLOCOS = re.findall(r"```bash\n(.*?)```", SKILL.read_text(encoding="utf-8"), re.
 BLOCOS_DO_DETALHE = re.findall(r"```bash\n(.*?)```", DETALHE.read_text(encoding="utf-8"), re.S)
 
 # `gh` falso: `pr view` devolve a linha N de `estados` na N-ésima leitura (a última se repete) e anota a leitura;
-# `pr checks` sai com o código gravado em `checks` e põe no stderr o texto de `saida`, se houver; com o arquivo `falha`,
+# `pr checks` sai com o código gravado em `checks` e põe no stderr o texto de `saida`, se houver (com o arquivo `sequencia`,
+# a N-ésima leitura sai com o `código|texto` da linha N); com o arquivo `falha`,
 # `pr view` sai com 1.
 GH = """d=$(dirname "$0")
 if [ "$2" = view ]; then
   [ -f "$d/falha" ] && { echo 'gh falso: falhou' >&2; exit 1; }
   echo v >> "$d/vistas"; n=$(wc -l < "$d/vistas")
   e=$(sed -n "${n}p" "$d/estados"); [ -n "$e" ] || e=$(tail -n 1 "$d/estados"); echo "$e"; exit 0
+fi
+if [ -f "$d/sequencia" ]; then
+  echo c >> "$d/lidas"; n=$(wc -l < "$d/lidas"); l=$(sed -n "${n}p" "$d/sequencia"); [ -n "$l" ] || l=$(tail -n 1 "$d/sequencia")
+  echo "${l#*|}" >&2; exit "${l%%|*}"
 fi
 [ -f "$d/saida" ] && cat "$d/saida" >&2
 exit "$(cat "$d/checks")"
@@ -69,8 +74,10 @@ def com_log(texto, caminho):
 
 
 class LacoDoPr(unittest.TestCase):
-    def rodar(self, estados, checks=8, falha=False, saida=None, bloco=None):
+    def rodar(self, estados, checks=8, falha=False, saida=None, bloco=None, sequencia=None):
         pasta = pasta_com_gh(GH)
+        if sequencia is not None:
+            (pasta / "sequencia").write_text("\n".join(sequencia) + "\n", encoding="utf-8")
         (pasta / "estados").write_text("\n".join(estados) + "\n", encoding="utf-8")
         (pasta / "checks").write_text(f"{checks}\n", encoding="utf-8")
         if saida is not None:
@@ -113,15 +120,31 @@ class LacoDoPr(unittest.TestCase):
         r, vistas = self.rodar(["OPEN"], falha=True, bloco=laco_longo())
         self.assertEqual((r.stdout, r.stderr, r.returncode, vistas), ("fim=erro\n", "", 0, 0))
 
-    def test_pr_recem_aberto_sem_checks_e_pendente(self):  # v0478 E96.1: `no checks reported` sai com 1 no gh
+    def test_pr_recem_aberto_sem_checks_espera_e_sem_rodada_sai_com_sem_ci(self):
+        """v0478 E96.1: `no checks reported` (código 1) é pendente; ESPERA-404-NA-ABERTURA (v049 E1.171): 4 voltas seguidas
+        sem rodada saem com `fim=sem-ci`, sem esperar até o teto; outro texto de erro com código 1 segue sendo falha."""
         sem_checks = "no checks reported on the 'melhoria/x' branch"
-        r, vistas = self.rodar(["OPEN"], checks=1, saida=sem_checks)
+        for bloco in (None, laco_longo()):
+            with self.subTest(longo=bloco is not None):
+                r, vistas = self.rodar(["OPEN"], checks=1, saida=sem_checks, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=sem-ci\n", 0, 4))
+                r, vistas = self.rodar(["OPEN"] * 2 + ["MERGED"], checks=1, saida=sem_checks, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 3))
+                r, vistas = self.rodar(["OPEN"], checks=1, saida="X  fail", bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:1\n", 0, 1))
+
+    def test_pendente_no_meio_zera_a_contagem_de_voltas_sem_rodada(self):
+        """ESPERA-404-NA-ABERTURA (v049 E1.171, qa A1): só 4 voltas SEGUIDAS sem rodada são `fim=sem-ci`; uma volta com
+        checks pendentes de verdade no meio recomeça a conta (sem-checks, pendente, sem-checks não soma 4)."""
+        s, p = "1|no checks reported on the 'melhoria/x' branch", "8|bateria  pending"
+        r, vistas = self.rodar(["OPEN"], sequencia=[s, s, s, p, s])
         self.assertEqual((r.stdout, vistas), ("fim=teto\n", VOLTAS))
-        self.assertNotEqual(r.returncode, 0)
-        r, vistas = self.rodar(["OPEN"] * 3 + ["MERGED"], checks=1, saida=sem_checks, bloco=laco_longo())
-        self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 4))
-        r, vistas = self.rodar(["OPEN"], checks=1, saida="X  fail", bloco=laco_longo())
-        self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:1\n", 0, 1))
+        r, vistas = self.rodar(["OPEN"] * 7 + ["MERGED"], sequencia=[s, s, s, p, s, s, s], bloco=laco_longo())
+        self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 8))
+
+    def test_checks_pendentes_de_verdade_nao_viram_sem_ci(self):
+        r, vistas = self.rodar(["OPEN"], checks=8, saida="bateria  pending")
+        self.assertEqual((r.stdout, vistas), ("fim=teto\n", VOLTAS))
 
     def test_laco_longo_espera_alem_de_5_leituras_e_sai_no_estado(self):  # CI de ~20 min: sem o teto de 170 s
         estados = ["OPEN"] * 12 + ["MERGED"]
