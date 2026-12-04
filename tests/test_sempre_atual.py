@@ -121,7 +121,9 @@ class ProcFalso(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def processo(self, pid, comm, cwd, cmdline=""):
-        pasta = self.proc / str(pid)
+        """Processo fictício `pid` acima do nosso: no namespace de pid do sandbox o teste roda com pid pequeno (10, 20) e o
+        fictício colidia com a pasta do próprio processo (I-186). Devolve a pasta."""
+        pasta = self.proc / str(os.getpid() + pid)
         pasta.mkdir()
         (pasta / "comm").write_text(comm + "\n")
         (pasta / "cmdline").write_bytes(cmdline.replace(" ", "\0").encode())
@@ -129,6 +131,7 @@ class ProcFalso(unittest.TestCase):
             (pasta / "cwd").mkdir()  # readlink de pasta: erro que não é "sumiu"
         else:
             os.symlink(cwd, pasta / "cwd")
+        return pasta
 
     def test_coerente_le_claude_fechar_e_gh_de_merge(self):
         """S2/S6 · claude, forge-fechar e gh pr merge entram; gh de outro subcomando e outros nomes não"""
@@ -153,14 +156,23 @@ class ProcFalso(unittest.TestCase):
 
     def test_cwd_ilegivel_de_claude_e_duvida_e_processo_que_sumiu_nao(self):
         """decisão do Jarvis · claude cujo cwd não se lê é dúvida; o que sumiu entre a listagem e a leitura é ignorado"""
-        self.processo(20, "claude", None)
+        pasta = self.processo(20, "claude", None)
         self.assertTrue(fsa.processos_de_interesse()["duvida"])
-        shutil.rmtree(self.proc / "20")
-        self.processo(21, "claude", "/p/a")
-        shutil.rmtree(self.proc / "21" / "cwd") if (self.proc / "21" / "cwd").is_dir() else (self.proc / "21" / "cwd").unlink()
+        shutil.rmtree(pasta)
+        (self.processo(21, "claude", "/p/a") / "cwd").unlink()
         achados = fsa.processos_de_interesse()
         self.assertFalse(achados["duvida"])
         self.assertEqual(achados["claude"], [])
+
+
+class ProcFalsoComPidPequeno(ProcFalso):
+    """I-186 · os mesmos casos com o pid do teste igual a um fictício (o namespace de pid do sandbox dá pid 10 ao teste)."""
+
+    def setUp(self):
+        patcher = mock.patch("os.getpid", return_value=10)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
 
 
 class Ocupacao(Dentro):
@@ -1117,6 +1129,22 @@ class EmProcesso:
         return subprocess.CompletedProcess(args, rc, saida.getvalue(), erro.getvalue())
 
 
+class AncestralDaMaquina(EmProcesso, Dentro):
+    """I-186: a rodada em processo não depende de quem está acima do processo do teste."""
+
+    def test_claude_acima_do_teste_nao_recusa_a_rodada_e_a_guarda_segue_valendo_fora(self):
+        """I-186 · com um `claude` acima do teste a rodada em processo atualiza; fora dela a guarda recusa e o ambiente conta"""
+        p = self.cenario_atualiza()
+        # pai 2 chamado claude: a subida começa em /proc/self (I-130) e só anda com pid > 1; ambiente limpo, que só o ancestral conte
+        with mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (2, "claude")):
+            r = self.rodar(p)
+            with mock.patch.dict(os.environ, self.env(), clear=True):
+                self.assertEqual(fsa.fv.motivo_dentro_do_claude(), "claude")
+        self.assertEqual((r.returncode, self.versoes()[("project", str(p))]), (0, "0.47.2"), r.stderr)
+        r = self.rodar(p, env={**self.env(), "CLAUDECODE": "1"})
+        self.assertEqual(r.returncode, 2, r.stderr)
+
+
 class EscoposDentro(EmProcesso, oraculo.Escopos):
     pass
 
@@ -1382,10 +1410,10 @@ class ProcessoDeOutraParteDaSuite(unittest.TestCase):
         teste = ProcFalso("test_coerente_le_claude_fechar_e_gh_de_merge")
         teste.setUp()
         self.addCleanup(teste.doCleanups)
-        teste.processo(10, "claude", "/p/a")
-        teste.processo(11, "forge-fechar", "/p/b")
-        self.assertEqual(sorted(fsa.pids_do_proc()), sorted([str(os.getpid()), "10", "11"]))
+        claude = teste.processo(10, "claude", "/p/a").name
+        fechar = teste.processo(11, "forge-fechar", "/p/b").name
+        self.assertEqual(sorted(fsa.pids_do_proc()), sorted([str(os.getpid()), claude, fechar]))
         self.assertEqual(fsa.processos_de_interesse()["fechar"], ["/p/b"])
-        with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), "10"]):
+        with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), claude]):
             achados = fsa.processos_de_interesse()
         self.assertEqual((achados["claude"], achados["fechar"], achados["duvida"]), (["/p/a"], [], False))
