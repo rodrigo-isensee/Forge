@@ -84,6 +84,17 @@ class OutroNamespace(Cenario):
         self.assertEqual(self.sobra(registro), [registro])
 
 
+    def test_a_hora_do_evento_vale_para_a_vida(self):
+        depois = self.agora + agentes.VIDA_S + 60
+        registro = self.registro(pidns=NS_VELHO, vida=self.agora)
+        self.assertEqual(agentes.vigentes([registro], depois, 2 * 3600), [])
+        self.assertEqual([c["id"] for c in agentes.caidos_da_sessao([registro], depois, 2 * 3600)], [AID])
+
+    def test_sem_hora_vale_o_relogio(self):
+        self.assertTrue(agentes.sessao_morta(self.velho()))
+        self.assertFalse(agentes.sessao_morta(self.registro(pidns=NS_VELHO, vida=self.agora)))
+
+
 class Carimbo(Cenario):
     def test_o_evento_regrava_a_vida_so_do_proprio_namespace(self):
         meu = self.registro(id=None, pidns=NS_AQUI, pid=os.getpid(), vida=self.agora - 600, tipo="forge:qa", descricao="meu")

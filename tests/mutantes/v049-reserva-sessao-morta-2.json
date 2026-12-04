@@ -8,7 +8,9 @@
       "arquivo": "hooks/agentes.py",
       "de": "    except (OSError, ValueError):\n        return False\n\n\ndef namespace_extinto",
       "para": "    except (OSError, ValueError):\n        return True\n\n\ndef namespace_extinto",
-      "testes": ["tests.test_agentes_namespace_morto.ProcProprio.test_proc_ilegivel_nao_prova"]
+      "testes": [
+        "tests.test_agentes_namespace_morto.ProcProprio.test_proc_ilegivel_nao_prova"
+      ]
     },
     {
       "id": "M10",
@@ -16,7 +18,39 @@
       "arquivo": "hooks/agentes.py",
       "de": "        carimbar_vida(agentes, agora)  # I-241",
       "para": "        pass  # I-241",
-      "testes": ["tests.test_agentes_namespace_morto.Carimbo.test_o_evento_regrava_a_vida_so_do_proprio_namespace"]
+      "testes": [
+        "tests.test_agentes_namespace_morto.Carimbo.test_o_evento_regrava_a_vida_so_do_proprio_namespace"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "I-241: a hora passada pelo chamador vale para a vida; sem ela, o relógio",
+      "arquivo": "hooks/agentes.py",
+      "de": "time.time() if agora is None else agora",
+      "para": "time.time() if agora is not None else agora",
+      "testes": [
+        "tests.test_agentes_namespace_morto.OutroNamespace.test_a_hora_do_evento_vale_para_a_vida"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "I-241: o vigentes prova a morte na hora do evento",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if sessao_morta(a, agora) or morto(a):",
+      "para": "            if sessao_morta(a) or morto(a):",
+      "testes": [
+        "tests.test_agentes_namespace_morto.OutroNamespace.test_a_hora_do_evento_vale_para_a_vida"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "I-241: o caidos_da_sessao prova a morte na hora do evento",
+      "arquivo": "hooks/agentes.py",
+      "de": "and sessao_morta(a, agora) and caminhos_dos_briefs(a):",
+      "para": "and sessao_morta(a) and caminhos_dos_briefs(a):",
+      "testes": [
+        "tests.test_agentes_namespace_morto.OutroNamespace.test_a_hora_do_evento_vale_para_a_vida"
+      ]
     }
   ]
 }
