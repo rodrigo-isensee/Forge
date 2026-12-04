@@ -425,7 +425,23 @@ class Custo(Cenario):
                     tipos = [x for x in corpo if x.strip().startswith("types:")]
                     self.assertTrue(tipos, f"{arq.name}: sem `types:`, que inclui converted_to_draft e ready_for_review por padrão")
                     for t in ("converted_to_draft", "ready_for_review"):
+                        if t == "ready_for_review" and arq.name == "catraca.yml":
+                            continue  # exceção estreita do C2 (E1.52), conferida em test_c1_excecao_ready_for_review_so_na_catraca_leve
                         self.assertNotIn(t, tipos[0], arq.name)
+
+    def test_c1_excecao_ready_for_review_so_na_catraca_leve(self):
+        """O C2 do G2 quer a catraca ao sair do rascunho. Custo: dois jobs de poucos minutos num repositório público
+        (gratuito); o CI pesado (ci.yml) segue sem o gatilho. A exceção vale só enquanto o arquivo for leve: só os jobs
+        `conferencia` e `catraca`, cada um com `timeout-minutes` até 10, sem `needs` externo, sem workflow reutilizável."""
+        texto = (RAIZ / ".github" / "workflows" / "catraca.yml").read_text(encoding="utf-8")
+        jobs = texto.split("\njobs:\n", 1)[1]
+        self.assertEqual(re.findall(r"^  ([\w-]+):\s*$", jobs, re.M), ["conferencia", "catraca"])
+        tempos = [int(x) for x in re.findall(r"^    timeout-minutes: (\d+)\s*$", jobs, re.M)]
+        self.assertEqual(len(tempos), 2)
+        self.assertLessEqual(sum(tempos), 15)
+        self.assertEqual(re.findall(r"^    uses:", jobs, re.M), [])
+        self.assertEqual(re.findall(r"^    runs-on: (\S+)", jobs, re.M), ["ubuntu-26.04"] * 2)
+        self.assertEqual(re.findall(r"^    needs:\s*(.*)$", jobs, re.M), ["[conferencia]"])
 
     def test_c1_o_vigia_nao_edita_titulo_corpo_nem_rotulo(self):
         fonte = BIN.read_text(encoding="utf-8")
