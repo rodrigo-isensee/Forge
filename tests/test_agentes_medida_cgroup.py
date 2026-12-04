@@ -80,6 +80,14 @@ class MedidaDoCgroup(unittest.TestCase):
         self.cgroup(usado_gb=4, limite_gb=8)  # 4,0 GB livres com piso 4
         self.assertTrue(pesado.livre(vivas=1, nproc=2, piso=4))
 
+    def test_aperto_no_mesmo_processo_nao_depende_do_arquivo(self):
+        self.cgroup(throttled=4)
+        agentes.medir()
+        for f in self.maq.glob("cpu-anterior.json"):
+            f.unlink()
+        self.cgroup(throttled=9)
+        self.assertEqual(agentes.medir()[0], 2.0)
+
     def test_aperto_vale_em_processo_novo_pela_leitura_gravada(self):
         self.cgroup(usado_gb=1, limite_gb=12, throttled=5)
         agentes.medir()

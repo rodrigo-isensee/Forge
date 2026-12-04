@@ -70,7 +70,7 @@
       "de": "_THROTTLED or [None]",
       "para": "[None]",
       "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_no_mesmo_processo_nao_depende_do_arquivo"
       ]
     },
     {
