@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Forge: o vigia por comando, que volta a rascunho o PR com parecer reprovado vigente e aponta o pedido sem agente (v048 E14.1495).
+Decisão do dono de 03/12 (b): o Jarvis o roda a cada conferência de checks; o vigia lê o estado do GitHub e termina. Sem segundo plano.
+
+Uso: forge-vigia [--raiz DIR] [--raiz-pedidos DIR]     (a raiz é a cópia com o `origin`; os pedidos, `docs/pedidos/<id>.md`)
+A única escrita é `gh pr ready <n> --undo` (`desfazer`): PR aberto, que não é rascunho, da base `develop`, da conta dona do
+`origin` e sem fork, com reprovado vigente no head relido (`forge_pareceres.vigentes`: lista fechada de contextos, conta
+dona, registro do `publicar`, só o mais novo na história do head; o arquivo da branch, o rótulo, o título e o corpo do PR não
+entram). Lista e pareceres são lidos antes da 1.ª escrita; a releitura de cada candidato (D1) vem antes da escrita dele, depois da
+do anterior (erro nela: `fim=erro` com escritas feitas). Erro na lista, lista cheia ou dado fora do contrato: `fim=erro` sem escrita.
+Todo `gh pr` leva `-R` do `origin` (ou `GH_REPO` igual, nas leituras do `forge_pareceres`); o fork sai depois da lista (teto 1000, C2). O pedido sai
+do nome da branch, casado com os pedidos que existem. Saída só em forma fechada (número, sha, base, ids
+dos arquivos do pedido), nunca texto do GitHub: `rascunho pr=<n> head=<sha>`, `falhou pr=<n>`, `head-mudou pr=<n>`, `aviso pr=<n>
+base=<b>`, `sem-agente pedido=<id> etapa=<E> papel=<p> pr=<n>` (etapa de `## Etapas` cuja branch tem PR aberto do time e nenhum
+agente vivo do papel, por `forge-status --agentes`; registro ilegível ou vencido = sem agente) e `fim=ok` (0) ou `fim=erro` (2).
+Reversão: apagar este arquivo."""
+import argparse
+import os
+import re
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forge_pareceres as fp  # noqa: E402
+
+PRAZO_S, TETO_PRS, TETO_COM_PARECER = 180, 1000, 20
+CAMPOS = "number,state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,headRepositoryOwner"
+BASES = ("develop", "homolog", "main")
+ETAPA = re.compile(r"^- (E[0-9]+\.[0-9]+) \(([a-z][a-z-]{0,40})\): \[branch ([^\] ]+)\]", re.M)
+SHA = re.compile(r"[0-9a-f]{40}")
+BRANCH = re.compile(r"melhoria/[A-Za-z0-9][A-Za-z0-9._/-]{0,150}")  # B5, B6: nunca opção nem metacaractere
+
+
+class Prazo(BaseException):
+    """O prazo total estourou (C3): sai pelo `fim=erro`, e o `subprocess.run` mata o `gh` em curso."""
+
+
+def alvo(raiz):
+    """`<host>/<dono>/<repo>` do `origin`: o repositório de toda leitura e da escrita (A2 da segurança)."""
+    return "/".join(fp.repositorio_do_remoto(raiz))
+
+
+def desfazer(raiz, n):
+    """B1: a única escrita do vigia, `argv` fixo e o número inteiro, sem shell e sem nova tentativa; `-R` do `origin` fixa o alvo."""
+    env = {k: v for k, v in os.environ.items() if k != "GH_REPO"}
+    r = subprocess.run(["gh", "pr", "ready", str(int(n)), "--undo", "-R", alvo(raiz)], cwd=raiz, env=env, capture_output=True, timeout=60)
+    return r.returncode == 0
+
+
+def do_time(pr, dono):
+    """O PR que o vigia trata: número inteiro, head de 40, branch da casa, sem fork e head na conta dona do `origin` (A6)."""
+    try:
+        return (type(pr["number"]) is int and bool(SHA.fullmatch(pr["headRefOid"])) and pr["isCrossRepository"] is False
+                and fp.login(pr["headRepositoryOwner"]) == dono and bool(BRANCH.fullmatch(pr["headRefName"]))
+                and pr["baseRefName"] in BASES and pr["state"] == "OPEN" and type(pr["isDraft"]) is bool)
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
+def pedido_da_branch(branch, pedidos):
+    """A7: o maior pedido existente em `docs/pedidos/` que a branch `melhoria/<pedido>-...` nomeia; nenhum: None."""
+    achados = [p.stem for p in (pedidos / "docs" / "pedidos").glob("*.md")
+               if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,60}", p.stem) and branch.lower().startswith(f"melhoria/{p.stem.lower()}-")]
+    return max(achados, key=len, default=None)
+
+
+def vivos(raiz):
+    """A8: {(branch, papel)} dos agentes vivos de `forge-status --agentes`, o registro do hook sem escrever; ilegível: vazio."""
+    cmd = [sys.executable, "-I", str(Path(__file__).resolve().parent / "forge-status"), "--agentes", "--raiz", str(raiz)]
+    saida = subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
+    achados = re.findall(r"^agente vivo: \S+ · forge:([a-z][a-z-]*) · ([^\n·]+) · há [0-9]+ min", saida, re.M)
+    return {(b, papel) for papel, branches in achados for b in branches.split(", ")}
+
+
+def reprovado(raiz, n, head, pedido):
+    """O parecer vigente do head tem `reprovado`; sem parecer ou parecer que não confere não é reprovado (B4)."""
+    return any(v[0] == "reprovado" for v in fp.vigentes(raiz, n, head, pedido).values())
+
+
+def reler(raiz, n, lido, dono):
+    """D1 e D2: o PR relido logo antes de escrever segue aberto, fora de rascunho, na `develop` e com o mesmo head."""
+    pr = fp.gh(raiz, ["pr", "view", str(n), "--json", CAMPOS, "-R", alvo(raiz)])
+    return isinstance(pr, dict) and do_time(pr, dono) and pr["baseRefName"] == "develop" and not pr["isDraft"] \
+        and pr["headRefOid"] == lido
+
+
+def vigiar(raiz, pedidos, dono, saida, escrever=desfazer):
+    """Acrescenta as linhas do relatório a `saida`. Lê tudo antes de escrever (B4); só escreve com `reprovado` vigente relido (D1, D2)."""
+    prs = fp.gh(raiz, ["pr", "list", "--state", "open", "--limit", str(TETO_PRS), "--json", CAMPOS, "-R", alvo(raiz)])
+    if not isinstance(prs, list) or len(prs) >= TETO_PRS:  # lista cheia (fork incluído) pode estar cortada (C2): ambígua
+        raise fp.Recusa("lista de PRs fora do contrato ou cheia")
+    candidatos, ativos = [], vivos(raiz)
+    meus = [p for p in prs if do_time(p, dono)]
+    for p in meus:
+        if p["baseRefName"] != "develop":
+            saida.append(f"aviso pr={p['number']} base={p['baseRefName']}")  # B2: nunca escrita
+    meus = [p for p in meus if p["baseRefName"] == "develop" and pedido_da_branch(p["headRefName"], pedidos)]
+    if len(meus) > TETO_COM_PARECER:
+        raise fp.Recusa("PRs do time acima do teto por volta")
+    for p in meus:
+        pedido, n, head = pedido_da_branch(p["headRefName"], pedidos), p["number"], p["headRefOid"]
+        texto = (pedidos / "docs" / "pedidos" / f"{pedido}.md").read_text(encoding="utf-8", errors="replace")
+        secao = texto.partition("\n## Etapas\n")[2].partition("\n## ")[0]
+        for etapa, papel, branch in ETAPA.findall(secao):
+            if branch == p["headRefName"] and (branch, papel) not in ativos:
+                saida.append(f"sem-agente pedido={pedido} etapa={etapa} papel={papel} pr={n}")
+        if not p["isDraft"] and reprovado(raiz, n, head, pedido):
+            candidatos.append((n, head, pedido))
+    for n, head, pedido in candidatos:
+        if not reler(raiz, n, head, dono) or not reprovado(raiz, n, head, pedido):
+            saida.append(f"head-mudou pr={n}")
+        else:
+            saida.append(f"rascunho pr={n} head={head}" if escrever(raiz, n) else f"falhou pr={n}")
+
+
+def principal(argv=None):
+    ap = argparse.ArgumentParser(prog="forge-vigia", description=__doc__.split("\n")[0])
+    ap.add_argument("--raiz", default=".")
+    ap.add_argument("--raiz-pedidos", default=None)
+    a = ap.parse_args(argv)
+    raiz = Path(a.raiz).resolve()
+    pedidos = Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else raiz
+
+    def estouro(*_):
+        raise Prazo()
+    signal.signal(signal.SIGALRM, estouro)
+    signal.alarm(PRAZO_S)
+    linhas, antes = [], os.environ.get("GH_REPO")
+    try:
+        os.environ["GH_REPO"] = alvo(raiz)  # as leituras do `forge_pareceres` seguem o `origin`, como a escrita
+        vigiar(raiz, pedidos, fp.repositorio_do_remoto(raiz)[1], linhas)
+        fim, rc = ("fim=erro", 2) if any(x.startswith("falhou") for x in linhas) else ("fim=ok", 0)
+    except (fp.Recusa, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, Prazo):
+        fim, rc = "fim=erro", 2
+    signal.alarm(0)
+    os.environ.pop("GH_REPO", None)
+    if antes is not None:
+        os.environ["GH_REPO"] = antes
+    print("\n".join([*linhas, fim]))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(principal())

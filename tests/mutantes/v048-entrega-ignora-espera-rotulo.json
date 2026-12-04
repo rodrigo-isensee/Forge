@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "E14.875: o gerar --volta recusa sem entrega conferida da branch",
       "arquivo": "bin/forge-check",
-      "de": "    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):",
-      "para": "    if False:",
+      "de": "    if not conferida and not reprovado_conferido_no_head(",
+      "para": "    if False and not reprovado_conferido_no_head(",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSemEntregaConferida.test_volta_sem_entrega_conferida_da_branch_recusa"
       ]

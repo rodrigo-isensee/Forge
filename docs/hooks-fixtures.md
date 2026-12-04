@@ -181,6 +181,12 @@ O corpus de `tests/hooks/<hook>/<caso>.json` roda em `tests/test_hooks.py` (ADR 
 - `outro-*`
 - `sem-*`
 
+## `medir-maquina`
+
+- `amostra-*`
+- `erro-*`
+- `sem-*`
+
 ## `meta`
 
 - `ainda-*`

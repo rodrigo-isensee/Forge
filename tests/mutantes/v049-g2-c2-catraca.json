@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-g2-c2-catraca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "C1-EXCECAO-CATRACA: matriz no job conferencia multiplica as rodadas no ready_for_review",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "    timeout-minutes: 10\n",
+      "para": "    timeout-minutes: 10\n    strategy:\n      matrix:\n        n: [1, 2, 3, 4, 5, 6, 7, 8]\n",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_c1_excecao_ready_for_review_so_na_catraca_leve"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "C1-EXCECAO-CATRACA: matriz no job catraca (agregador) tambem e recusada",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "    timeout-minutes: 5\n",
+      "para": "    timeout-minutes: 5\n    strategy:\n      matrix:\n        n: [1, 2, 3, 4, 5, 6, 7, 8]\n",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_c1_excecao_ready_for_review_so_na_catraca_leve"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "C1-EXCECAO-CATRACA: matriz com a chave entre aspas (grafia alternativa de strategy) tambem e recusada",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "    timeout-minutes: 10\n",
+      "para": "    timeout-minutes: 10\n    \"strategy\":\n      matrix:\n        n: [1, 2, 3, 4, 5, 6, 7, 8]\n",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_c1_excecao_ready_for_review_so_na_catraca_leve"
+      ]
+    }
+  ]
+}

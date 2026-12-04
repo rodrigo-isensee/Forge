@@ -607,21 +607,31 @@ def condicoes(texto):
 
 
 def por_que_nao_cobre(m, arquivo, depois, ini, fim):
-    """None quando o mutante `m` cobre a condição que ocupa os bytes [ini, fim] de `arquivo` (texto `depois`); senão o
+    """None quando alguma troca do mutante `m` cobre a condição que ocupa os bytes [ini, fim] de `arquivo` (texto
+    `depois`); senão o motivo da primeira troca que toca o nó, ou "" quando nenhuma toca. Cada par de `trocas(m)` (a
+    forma em listas de MUTANTE-VARIAS-TROCAS também) é conferido por `por_que_a_troca_nao_cobre`."""
+    if m["arquivo"] != arquivo:
+        return ""
+    motivos = [por_que_a_troca_nao_cobre(de, para, depois, ini, fim) for de, para in trocas(m)]
+    return None if None in motivos else next(filter(None, motivos), "")
+
+
+def por_que_a_troca_nao_cobre(texto_de, texto_para, depois, ini, fim):
+    """None quando a troca `texto_de` -> `texto_para` cobre a condição dos bytes [ini, fim] do texto `depois`; senão o
     motivo, ou "" quando nenhuma ocorrência do `de` toca o nó. Cobrir: o `de` único no arquivo, com 8+ caracteres não
     brancos, e o trecho entre o prefixo e o sufixo comuns de `de` e `para` dentro do nó. Prefixo e sufixo sobrepostos
     (o espaço junto da condição está nos dois) deixam o trecho deslizar entre o início do sufixo e o fim do prefixo;
     basta um alinhamento em que o trecho mudado inteiro fique dentro do nó."""
-    de, para = m["de"].encode("utf-8"), m["para"].encode("utf-8")
+    de, para = texto_de.encode("utf-8"), texto_para.encode("utf-8")
     dados = depois.encode("utf-8")
     onde = [dados.find(de)]
     while onde[-1] >= 0:
         onde.append(dados.find(de, onde[-1] + 1))
-    if m["arquivo"] != arquivo or not any(0 <= p < fim and p + len(de) > ini for p in onde):
+    if not any(0 <= p < fim and p + len(de) > ini for p in onde):
         return ""
     if dados.count(de) != 1:
         return f"o `de` aparece {dados.count(de)} vezes no arquivo (precisa de uma)"
-    if len("".join(m["de"].split())) < 8:
+    if len("".join(texto_de.split())) < 8:
         return "o `de` tem menos de 8 caracteres não brancos"
     prefixo = len(os.path.commonprefix([de, para]))
     sufixo = len(os.path.commonprefix([de[::-1], para[::-1]]))
@@ -634,13 +644,14 @@ def por_que_nao_cobre(m, arquivo, depois, ini, fim):
 
 
 def casa(m, arquivo, depois, ini, fim):
-    """O mutante `m` cobre a condição dos bytes [ini, fim] (`por_que_nao_cobre` sem motivo)? Em Python, a troca que não
-    muda o `ast` é mutante de fachada: ValueError."""
-    if por_que_nao_cobre(m, arquivo, depois, ini, fim) is not None:
-        return False
-    if ast.dump(ast.parse(depois.replace(m["de"], m["para"]))) == ast.dump(ast.parse(depois)):
-        raise ValueError(f"{m['id']}: a troca não muda o ast de {arquivo} (mutante equivalente)")
-    return True
+    """O mutante `m` cobre a condição dos bytes [ini, fim] (alguma troca sem motivo em `por_que_nao_cobre`)? Em Python, a
+    troca que cobre e não muda o `ast` é mutante de fachada: ValueError."""
+    cobrem = [(de, para) for de, para in trocas(m) if m["arquivo"] == arquivo
+              and por_que_a_troca_nao_cobre(de, para, depois, ini, fim) is None]
+    for de, para in cobrem:
+        if ast.dump(ast.parse(depois.replace(de, para))) == ast.dump(ast.parse(depois)):
+            raise ValueError(f"{m['id']}: a troca não muda o ast de {arquivo} (mutante equivalente)")
+    return bool(cobrem)
 
 
 def toca(condicao, linhas):

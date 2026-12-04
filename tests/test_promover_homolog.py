@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+import test_fechar_lote as lote  # noqa: E402  (o módulo: o ambiente do --promover do bin/forge-fechar, sem herdar os testes dele)
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "promover-homolog.py"
@@ -677,6 +678,77 @@ class ConferirRefSaida(unittest.TestCase):
                 self.assertEqual((type(e), getattr(e, "code", None)), (SystemExit, 1), (argv, efeito))
         self.assertIsInstance(self.saida(["--dry-run"], RuntimeError("x")), RuntimeError)
         self.assertEqual(self.saida(["--dry-run"], SystemExit(3)).code, 3)
+
+
+class PromocaoP6Cancelado(lote.Ambiente):
+    """PROMOCAO-P6-CANCELADO (v049 E1.13): no P6 do `bin/forge-fechar --promover`, a execução superada por outra mais nova do mesmo nome
+    em success ou skipped sai da conta se terminou cancelled, ou em qualquer conclusão fora de success se o P3 achou cancelado o CI do push
+    da marca. A forma é a do caso real da 0.48.4 (run 46491875052): jobs do push em cancelled e a checagem rápida em failure, o PR de
+    promoção com os mesmos nomes em skipped e ids maiores. Falha ou cancelado sem execução mais nova verde ou pulada seguem parando."""
+    ARVORE, RAPIDA = "árvore do PR já provada (push na develop)", "checagem rápida (push na develop)"
+    VERDES_PR = ("bateria\t30\tcompleted\tsuccess", "bateria (python 3.14)\t31\tcompleted\tsuccess", "catraca\t32\tcompleted\tsuccess")
+
+    def setUp(self):
+        super().setUp()
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "version": "0.9.0"\n}\n')
+        self.git("commit", "-q", "-am", "chore(release): 0.9.0")
+        self.marca = self.git("rev-parse", "HEAD")
+        self.git("push", "-q", "origin", "develop")
+        (self.estado / "base_final").write_text("homolog")
+
+    def promover(self, push, linhas, verdes=VERDES_PR, **env):
+        """push: a conclusão do run do push na develop no commit da marca (o que o P3 lê); linhas: os check-runs da marca."""
+        (self.estado / f"runs_{self.marca}").write_text(f"46491875052\tcompleted\t{push}\n")
+        (self.estado / f"check_runs_{self.marca}").write_text("".join(f"{l}\n" for l in (*linhas, *verdes)))
+        return self.fechar("release-0.9.0", "--promover", self.marca, "--espera", "0", **env)
+
+    def assert_promoveu(self, r):
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(len(self.merges()), 1, r.stdout)
+        self.assertIn("promovida: a homolog recebeu o commit da marca", r.stdout)
+
+    def assert_parou(self, r, texto):
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn(f"parou no passo P6: {texto}", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove(self):
+        r = self.promover("cancelled", [f"{self.RAPIDA}\t5\tcompleted\tskipped",  # vale a mais nova das verdes ou puladas, não a primeira lida
+                                        f"{self.ARVORE}\t10\tcompleted\tcancelled", f"{self.RAPIDA}\t11\tcompleted\tfailure",
+                                        f"{self.ARVORE}\t20\tcompleted\tskipped", f"{self.RAPIDA}\t21\tcompleted\tskipped",
+                                        "bateria\t40\tcompleted\tskipped"])  # o exigido verde segue verde ao lado do skipped mais novo
+        self.assertIn("sem a prova da develop, decide o CI do PR de promoção", r.stderr)
+        self.assert_promoveu(r)
+
+    def test_cancelado_superado_promove_mesmo_com_o_push_verde(self):
+        self.assert_promoveu(self.promover("success", [f"{self.ARVORE}\t10\tcompleted\tcancelled", f"{self.ARVORE}\t20\tcompleted\tskipped"]))
+
+    def test_falha_de_verdade_para(self):
+        casos = {
+            "push verde: a falha superada fica": ("success", [f"{self.RAPIDA}\t11\tcompleted\tfailure", f"{self.RAPIDA}\t21\tcompleted\tskipped"]),
+            "falha mais nova que o skipped": ("cancelled", [f"{self.RAPIDA}\t20\tcompleted\tskipped", f"{self.RAPIDA}\t25\tcompleted\tfailure"]),
+            "falha sem execução mais nova": ("cancelled", [f"{self.RAPIDA}\t11\tcompleted\tfailure"]),
+        }
+        for caso, (push, linhas) in casos.items():
+            with self.subTest(caso):
+                self.setUp()
+                self.assert_parou(self.promover(push, linhas), f"o check-run {self.RAPIDA} do head {self.marca[:12]} terminou em failure")
+
+    def test_cancelado_sem_execucao_mais_nova_verde_ou_pulada_para(self):
+        parte = "suíte (push na develop, python 3.12, parte 1/5)"  # a parte expandida não tem o mesmo nome no PR
+        for linhas in ([f"{parte}\t10\tcompleted\tcancelled"], [f"{parte}\t10\tcompleted\tcancelled", f"{parte}\t20\tcompleted\tfailure"]):
+            with self.subTest(linhas=linhas):
+                self.setUp()
+                self.assert_parou(self.promover("cancelled", linhas), f"o check-run {parte} do head {self.marca[:12]} terminou em")
+
+    def test_exigido_so_cancelado_e_pulado_fica_ausente_e_para(self):
+        r = self.promover("cancelled", ["catraca\t40\tcompleted\tcancelled", "catraca\t41\tcompleted\tskipped"], verdes=self.VERDES_PR[:2])
+        self.assert_parou(r, f"o check obrigatório catraca do head {self.marca[:12]} não está verde (completed/success) na execução mais "
+                             "recente (lida: ausente)")
+
+    def test_o_ambiente_nao_liga_o_p3_cancelado(self):
+        r = self.promover("success", [f"{self.RAPIDA}\t11\tcompleted\tfailure", f"{self.RAPIDA}\t21\tcompleted\tskipped"], p3_cancelado="1")
+        self.assert_parou(r, f"o check-run {self.RAPIDA} do head {self.marca[:12]} terminou em failure")
 
 
 class Executavel(unittest.TestCase):
