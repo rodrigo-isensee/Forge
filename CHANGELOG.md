@@ -15,6 +15,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check: desde_valido e base_sha_como_desde perguntam ao git pelo trabalho da branch num rev-list só, não 3 a 4 processos por linha do Histórico (FORGE-CHECK-GIT-EM-LOTE, E14.1499)
 - forge-check pr junta numa linha só (o 1.º sha e a contagem) os parecer conferido que o git não lê, no lugar de uma linha por sha (VOLTAS-REVISOR-WT-RUIDO, v048 E14.1512).
 - Catraca: roda também quando o PR sai do rascunho (`ready_for_review`), para o portão por status ter a conferência sem commit novo; o CI pesado não roda nesse evento (v049 E1.8, corte C2 do G2).
+- forge-check pr e parecer agregar: o status de parecer do papel que é autor do código da branch (Agente destino de brief de código selado; sem autor lido, falha fechada) só vale com o sha256 do último parecer conferido do Histórico (M9.3)
 ### Corrigido
 - forge-check pr contra a main não esgota mais os 5 s do git em versoes_que_citam: cada árvore e cada blob distinto das pastas de parecer se leem uma vez e o git grep recebe só os caminhos que citam o veredito e a branch (a mesma saída); a mensagem de tempo esgotado mostra o subcomando do git (E14.1473)
 - forge-mutante: a cobertura (e a catraca modo regras, que usa a mesma análise) aceita o mutante de várias trocas com `de` e `para` em lista, sem AttributeError; cobre quando alguma troca cobre o nó (E14.1506)
