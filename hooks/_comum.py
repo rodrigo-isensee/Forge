@@ -13,6 +13,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
+import math
 import os
 import re
 import shlex
@@ -2842,6 +2843,37 @@ PRAZO_DO_MERGE_S = 7.5
 # ao que resta do teto (prazo do hook + 0,5 + 0,5), e todos contam da partida do processo (`idade_do_processo`), e não de
 # depois do Python e dos imports: sob carga, essa parte passava da folga e o corte de 10 s liberava (A6 e A1 no #888).
 PRAZO_DA_SESSAO_S = 0.5
+# HOOK-PRAZO-SOB-CARGA (v049 E1.195): sob carga alta os 3 s venciam e recusavam chamada legítima. O prazo da decisão cresce
+# com a carga de 1 min por núcleo, lida do kernel (`os.getloadavg`, sem ambiente nem rede: nada de fora o alonga), até
+# `PRAZO_DO_MERGE_S`, cujo teto (mais os dois vigias de `PRAZO_DA_SESSAO_S`) já cabe no `timeout` de 10 s com folga.
+# Sem a leitura (Windows, `/proc` ilegível) ou com valor inválido, fica o prazo comum.
+
+
+def carga_por_nucleo():
+    """A carga de 1 min dividida pelos núcleos que o processo pode usar; 0.0 sem a leitura ou com valor inválido."""
+    try:
+        nucleos = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
+        carga = os.getloadavg()[0] / max(nucleos or 1, 1)
+    except (AttributeError, OSError, TypeError, ValueError):
+        return 0.0
+    return carga if math.isfinite(carga) and carga > 0 else 0.0
+
+
+def prazo_da_decisao():
+    """`PRAZO_DA_DECISAO_S` vezes a carga por núcleo acima de 1, em décimos, nunca abaixo dele nem acima do maior entre
+    ele e `PRAZO_DO_MERGE_S` (o prazo largo dos testes fica como está)."""
+    return min(round(PRAZO_DA_DECISAO_S * max(carga_por_nucleo(), 1.0), 1), max(PRAZO_DA_DECISAO_S, PRAZO_DO_MERGE_S))
+
+
+def alongar_pela_carga(hook, inicio, relogio, armar):
+    """Com o vigia já armado no prazo comum (quem chama confere), troca o prazo por `prazo_da_decisao()` contado de
+    `inicio`, rearmando por `armar`; nunca o encurta. A leitura da carga roda sob o vigia: se demorar, o prazo comum
+    vence e recusa, em vez de o corte de 10 s liberar."""
+    prazo = prazo_da_decisao()
+    if prazo <= hook.prazo_s:
+        return
+    hook.prazo_s = prazo
+    armar(signal.ITIMER_REAL, max(prazo - (relogio() - inicio), 0.001))
 
 
 class PrazoVencido(BaseException):
@@ -2958,7 +2990,8 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
     """Lê o JSON do stdin, chama `funcao(hook)` e sai com 0; `bloquear` sai com 2. `critico` (regex) liga a falha
     fechada seletiva (`clone_do_forge`: também no clone do Forge); `FORGE_GUARDA_ABERTA=1` no ambiente do processo
     (só o dono) abre a guarda desses hooks. `regra_do_prazo` (a regra que o hook cita ao recusar) liga o vigia de prazo:
-    o marcador se calcula primeiro, e a decisão toda roda sob `PRAZO_DA_DECISAO_S`; com a linha casando `prazo_longo`
+    o marcador se calcula primeiro, e a decisão toda roda sob `PRAZO_DA_DECISAO_S`, alongado pela carga da máquina
+    (`alongar_pela_carga`); com a linha casando `prazo_longo`
     (regex), sob `PRAZO_DO_MERGE_S` (`estender_prazo`). `relogio` e `armar` (BP1, só por palavra-chave): o relógio e o
     alarme do vigia; só um teste em processo os troca (relógio falso), e nenhum hook nem o driver do lote os passa.
     VIGIA-AGENTES-PESADO (decisão do dono, 24/11): o vigia arma também sem `critico` (`agentes`, `pesado`); lá o prazo
@@ -2977,6 +3010,8 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
     try:
         hook.prazo_s = max(prazo_do_hook or 0, PRAZO_DA_DECISAO_S) if regra_do_prazo else None
         with vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar) as armado:
+            if armado:
+                alongar_pela_carga(hook, inicio, relogio, armar)
             entrada = json.loads(bruto or "{}")
             if isinstance(entrada, dict):
                 hook.entrada = entrada
