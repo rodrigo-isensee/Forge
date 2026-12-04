@@ -87,6 +87,9 @@ class ChecksDoHead(unittest.TestCase):
         regras = [{"type": "pull_request", "parameters": {"required_status_checks": [{"context": "outro"}]}}]
         self.assertEqual(self.rodar([ck("testes", "pass")], regras=regras), [])
 
+    def test_resposta_de_404_nao_acrescenta(self):  # o 404 da proteção clássica (token sem admin) não acrescenta exigido
+        self.assertEqual(self.rodar([ck("testes", "pass")], protecao={"message": "Not Found"}), [])
+
     def test_regras_404_reprova(self):  # VERDE-CONTA-OBRIGATORIO-AUSENTE (v049 E1.232): o corpo do 404 não é a branch sem regra
         self.reprova(self.rodar([ck("testes", "pass")], regras={"message": "Not Found"}),
                      "regras de develop não lidas (gh api rules: corpo fora da forma); exigidos não conferidos")
@@ -173,7 +176,7 @@ class ChecksDoHead(unittest.TestCase):
                 self.assertEqual(self.rodar([ck("testes", "pending")], erro_pr=erro), [])
                 self.assertEqual((self.nao_conferidos, self.stderr), ([], ""))
 
-    def test_destino_fora_do_padrao_nao_vai_a_api_e_reprova(self):  # A6
+    def test_destino_fora_do_padrao_nao_vai_a_api(self):  # A6 (v049 E1.232): e reprova, sem a lista lida
         for destino in ("dev#x", ""):
             with self.subTest(destino=destino):
                 pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": destino}

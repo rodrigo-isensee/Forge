@@ -9,7 +9,7 @@
       "de": "return sorted(exigidos), f\"regras de {nome_seguro(destino)} não lidas (destino fora da forma); exigidos não conferidos\"",
       "para": "return sorted(exigidos), None",
       "testes": [
-        "tests.test_forge_check_pr.ChecksDoHead.test_destino_fora_do_padrao_nao_vai_a_api_e_reprova"
+        "tests.test_forge_check_pr.ChecksDoHead.test_destino_fora_do_padrao_nao_vai_a_api"
       ]
     },
     {
