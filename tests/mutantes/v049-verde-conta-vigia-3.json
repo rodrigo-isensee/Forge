@@ -22,5 +22,12 @@
         "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-vigiar-ci",
+      "trecho": "a.exige or tuple(ESPERA)",
+      "motivo": "linha apagada: o --exige deixou de trocar a lista e agora soma (exigidos |= set(a.exige)), guarda nova provada pelo M25 realinhado de v048-vigiar-ci-4.json (test_exige_soma_aos_do_ruleset)"
+    }
   ]
 }
