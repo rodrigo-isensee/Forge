@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-trava-pr
-commit: d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364
+commit: ac706fb5f0dec32deec3c6e52ec0cd65068a8772
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,9 +14,9 @@ data: 2026-12-04
 ---
 # QA: v049 trava por PR no forge-fechar (E1.185, PR 1176, I-152)
 
-- ci: d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364 verde
+- ci: ac706fb5f0dec32deec3c6e52ec0cd65068a8772 verde
 
-`gh pr checks 1176`: todos os checks do head concluídos e verdes (suíte 1/10 a 10/10, instalação, pareceres, passos, catraca, teto de pulados); só pulam os de push na develop. Suíte inteira não rodada aqui (ordem do dono).
+`gh pr checks 1176` no head ac706fb5: todos os checks concluídos e verdes (suíte 1/10 a 10/10, instalação, pareceres, passos, catraca, teto de pulados); só pulam os de push na develop. Suíte inteira não rodada aqui (ordem do dono).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -51,3 +51,22 @@ Nenhum sobrevivente. `--cobertura --base` devolve "não coberto: bin/forge-fecha
 
 ## Observação
 Não encontrei defeito. Sem HOME, a trava cai no git-common-dir, onde clones distintos não se veem (limite descrito no cabeçalho do script, como o de máquinas distintas).
+
+## Revalidação (volta 1, delta d0200514..ac706fb5)
+Delta lido: `bin/forge-fechar` (início do pid pelo campo 22 do /proc só quando o /proc é do próprio espaço de pids; `trava` e `trava_minha` vazias antes do trap), dois testes novos e a spec `-3` (M16, M17). Suíte inteira não rodada (ordem do dono); carga 2,3 a 3,2 antes de cada rodada.
+
+Vermelho: `bin/forge-testes --vermelho d0200514 --modulos test_fechar_trava_pr`, saída 0 (`base=d0200514d008 head=ac706fb5f0de`; reverte `bin/forge-fechar` à base):
+```
+test_trava_e_trava_minha_do_ambiente_nao_apagam_arquivo · H=ok · B=falha · prova (asserção)
+test_pid_vivo_pelo_campo_22_para_com_qualquer_tz_e_locale · H=ok · B=ok · não prova (passa na base)
+contagem: não prova (passa na base)=13; prova (asserção)=1
+```
+O teste do campo 22 não prova nesta máquina: o /proc do sandbox é de outro espaço de pids, o teste cai no ramo `vivo` (pid 1), que a base também grava. O ramo do /proc próprio (início numérico contra o `ps -o lstart` da base) só roda no CI, onde a suíte do head passou; aqui o ramo é guardado pelo mutante M17. Vermelho do ramo próprio: não observado nesta máquina.
+
+Mutantes: `bin/forge-mutante tests/mutantes/v049-fechar-trava-pr-3.json --base d0200514`, saída 0:
+```
+base=d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364 mb=d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364 rev=ac706fb5f0dec32deec3c6e52ec0cd65068a8772
+M16 · morreu · bin/forge-fechar:193
+M17 · morreu · bin/forge-fechar:2010
+```
+Linhas de guarda mudadas no delta (declaração das variáveis; condição `$p = $BASHPID`): cada uma tem mutante, nenhum sobrevivente. Os testes antigos passam no head. Sem defeito novo.
