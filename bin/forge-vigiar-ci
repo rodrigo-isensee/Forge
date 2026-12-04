@@ -8,8 +8,9 @@ destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, 
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
 pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
-O nome de espera que o workflow dá ao agregador sem o parecer ou o rótulo (`bateria (espera parecer)`, `catraca (espera
-rótulo)`) nunca cobre o exigido: com ele no rollup, concluído ou pendente, e o exigido ausente, `fim=espera: <nomes>` e 3. Saída: `fim=verde` e 0
+O nome de espera do agregador sem o parecer ou o rótulo (`bateria (suíte verde, falta parecer)`, lido do `espera=` do ci.yml
+e do catraca.yml) nunca cobre o exigido: com ele no rollup e o exigido ausente, `fim=espera: <nomes>` e 3; o status pendente
+`bateria (espera parecer)` do espera.yml não segura o vigia. Saída: `fim=verde` e 0
 com todos concluídos sem vermelho; `fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com
 controle sai escapado); `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado
 desconhecido, `fim=erro` e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003,
@@ -29,8 +30,23 @@ from pathlib import Path
 
 QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
-# Sufixo que .github/workflows/ci.yml e catraca.yml dão ao agregador exigido sem o parecer ou o rótulo; nunca o cobre.
-ESPERA = {"bateria": " (espera parecer)", "catraca": " (espera rótulo)"}
+WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+
+
+def nomes_de_espera():
+    """(ESPERA, SINAIS) lidos dos workflows, a fonte única: ESPERA é {exigido: sufixo} do `espera=` que o ci.yml e o
+    catraca.yml dão ao agregador sem o parecer ou o rótulo (nome do job no rollup, que nunca cobre o exigido); SINAIS são os
+    contextos de status que o espera.yml grava (`bateria (espera parecer)`), que não seguram o vigia. Ilegível: ({}, set())."""
+    try:
+        sufixos = {e: re.findall(r'echo "espera=( \([^"]*\))"', (WORKFLOWS / f).read_text(encoding="utf-8"))
+                   for e, f in (("bateria", "ci.yml"), ("catraca", "catraca.yml"))}
+        sinais = re.findall(r'export CONTEXTO="([^"]+)"', (WORKFLOWS / "espera.yml").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return {}, set()
+    return {e: v[0] for e, v in sufixos.items() if len(v) == 1}, set(sinais)
+
+
+ESPERA, SINAIS = nomes_de_espera()
 ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 DESTINO = re.compile(r"[A-Za-z0-9._/-]{1,200}")
 BATIMENTO = "vigia-ci.json"
@@ -149,10 +165,13 @@ def veredito(pr, exigidos):
     conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
     nomes = {nome(c) for c in checks}
     ausentes = sorted(e for e in exigidos if e not in nomes)
+    if not ESPERA:
+        return "fim=erro: nomes de espera não lidos de .github/workflows", 2
     espera = [e + ESPERA[e] for e in ausentes if e in ESPERA and e + ESPERA[e] in nomes]
     if not checks or len(espera) < len(ausentes):
         return None
-    if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in espera for c in checks):
+    if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in SINAIS
+           and nome(c) not in espera for c in checks):
         return None
     vermelhos = {escapar(nome(c)) for c in checks if conclusao(c) in QUEBRADO}
     vermelhos |= {f"{escapar(nome(c))} ({escapar(conclusao(c))})" for c in checks

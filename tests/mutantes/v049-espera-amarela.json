@@ -57,6 +57,22 @@
       "de": "    name: bateria (passos)",
       "para": "    name: bateria (espera parecer)",
       "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_nenhum_job_estatico_imita_o_exigido_nem_o_status_pendente"]
+    },
+    {
+      "id": "M8",
+      "guarda": "o status pendente do espera.yml volta a segurar o vigia (S2 e S4)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": " and nome(c) not in SINAIS",
+      "para": "",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_pendente_nao_segura_a_espera"]
+    },
+    {
+      "id": "M9",
+      "guarda": "o vigia deixa de casar o job de espera pelo sufixo do espera= do ci.yml (S1 e S3)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if e in ESPERA and e + ESPERA[e] in nomes]",
+      "para": "if False]",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"]
     }
   ]
 }
