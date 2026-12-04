@@ -74,12 +74,12 @@
     },
     {
       "id": "M8",
-      "guarda": "exigido pendente não segura a espera quando o agregador de espera está no rollup",
+      "guarda": "variante de espera só conta com o exigido ausente e o nome de espera no rollup",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": " and nome(c) not in em_espera for c in checks):",
-      "para": " for c in checks):",
+      "de": "if e in ESPERA and e + ESPERA[e] in nomes]",
+      "para": "if e in ESPERA]",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_agregador_em_espera_de_parecer_nao_segura_a_espera"
+        "tests.test_vigiar_ci.VigiarCi.test_rollup_sem_os_exigidos_segue_esperando"
       ]
     }
   ]

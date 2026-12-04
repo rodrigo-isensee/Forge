@@ -4,6 +4,7 @@ verdade num repositório descartável, com um `gh` falso que confere a consulta 
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -203,6 +204,60 @@ class CatracaNoReadyForReview(unittest.TestCase):
 
     def test_p5_ci_nao_roda_no_ready_for_review(self):
         self.assertNotIn("ready_for_review", self.tipos(CI))
+
+
+WF = RAIZ / ".github" / "workflows"
+AGREGADOR = {"ci.yml": "bateria", "catraca.yml": "catraca"}  # os exigidos do ruleset que o agregador carrega (o terceiro é o 3.14)
+
+
+def ler_wf(nome):
+    """O workflow pelo nome (sem `WF / nome`: o mapa do forge-testes leria a pasta toda e mandaria a suíte inteira)."""
+    return Path(os.path.join(WF, nome)).read_text(encoding="utf-8")
+
+
+def sufixo_da_espera(texto):
+    achados = re.findall(r'echo "espera=([^"]*)" >> ', texto)
+    assert len(achados) == 1, achados
+    return achados[0]
+
+
+class EsperaAmarelaSemNomeIgual(unittest.TestCase):
+    """ESPERA-AMARELA-RECOMENDADOS (v049 E1.83): o agregador em espera tem nome diferente do status pendente do espera.yml, e o que o
+    ruleset exige segue com o nome de hoje; o gatilho do pending no espera.yml é o nome do job, então os dois andam juntos."""
+
+    espera = (WF / "espera.yml").read_text(encoding="utf-8")
+
+    def test_agregador_em_espera_nunca_tem_o_nome_do_status_pendente(self):
+        contextos = re.findall(r'CONTEXTO="([^"]*)"', self.espera)
+        self.assertEqual(len(contextos), 2, contextos)
+        for arquivo, check in AGREGADOR.items():
+            with self.subTest(arquivo):
+                nome = check + sufixo_da_espera(ler_wf(arquivo))
+                self.assertNotIn(nome, contextos, "dois checks de mesmo nome (pendente e verde) enganam quem lê o PR")
+                self.assertNotEqual(nome, check)
+
+    def test_o_pending_so_nasce_do_job_com_o_nome_que_o_agregador_recebe(self):
+        """Se os dois nomes divergissem o pending sumiria (o exigido ficaria ausente e barrando, sem o amarelo)."""
+        jobs = re.findall(r'\bjob="([^"]*)"', self.espera)
+        esperados = [check + sufixo_da_espera(ler_wf(arq)) for arq, check in AGREGADOR.items()]
+        self.assertEqual(jobs, esperados)
+        self.assertIn('grep -qxF "$job"; then\n            novo=pending', self.espera)
+
+    def test_exigidos_do_ruleset_seguem_com_o_nome_de_hoje(self):
+        ci = (WF / "ci.yml").read_text(encoding="utf-8")
+        cat = (WF / "catraca.yml").read_text(encoding="utf-8")
+        for texto, check in ((ci, "bateria"), (cat, "catraca")):  # sem sufixo o nome renderizado é exatamente o exigido
+            padrao = rf"(?m)^    name: {check}\$\{{\{{ .*&& needs\.[\w-]+\.outputs\.espera \|\| '' \}}\}}$"
+            self.assertEqual(len(re.findall(padrao, texto)), 1)
+        self.assertIn("\n    name: bateria (python 3.14)\n", ci)
+        self.assertIn("\n  agregador:\n    name: bateria${{", ci)
+        self.assertIn("\n  catraca:\n    name: catraca${{", cat)
+
+    def test_nenhum_job_estatico_imita_o_exigido_nem_o_status_pendente(self):
+        proibidos = {"bateria", "catraca", "bateria (espera parecer)", "catraca (espera rótulo)"}
+        for arq in sorted(f for f in os.listdir(WF) if f.endswith(".yml")):
+            for nome in re.findall(r"(?m)^    name: (.+?)\s*$", ler_wf(arq)):
+                self.assertNotIn(nome, proibidos, f"{arq}: job com o nome {nome!r}")
 
 
 if __name__ == "__main__":

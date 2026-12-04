@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "AUTORIZACAO-FRENTE-CRLF: o CRLF lê como LF (sem a troca, a frente com CRLF volta a ler vazio)",
+      "arquivo": "bin/forge_autorizacao.py",
+      "de": "    linhas = texto.replace(\"\\r\\n\", \"\\n\").split(\"\\n\")",
+      "para": "    linhas = texto.split(\"\\n\")",
+      "testes": [
+        "tests.test_autorizacao.Frente.test_crlf_ou_mistura_de_fins_de_linha_le_como_lf"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "AUTORIZACAO-FRENTE-CRLF: o \\r solto não quebra linha (não forja campo escondido no valor de outro)",
+      "arquivo": "bin/forge_autorizacao.py",
+      "de": "    linhas = texto.replace(\"\\r\\n\", \"\\n\").split(\"\\n\")",
+      "para": "    linhas = texto.replace(\"\\r\", \"\\n\").split(\"\\n\")",
+      "testes": [
+        "tests.test_autorizacao.Frente.test_crlf_malformado_segue_recusado_e_cr_solto_nao_quebra_linha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "AUTORIZACAO-FRENTE-CRLF: só o fim de linha \\n separa linhas (splitlines quebraria em \\r, \\v e U+2028)",
+      "arquivo": "bin/forge_autorizacao.py",
+      "de": "    linhas = texto.replace(\"\\r\\n\", \"\\n\").split(\"\\n\")",
+      "para": "    linhas = texto.splitlines() or [\"\"]",
+      "testes": [
+        "tests.test_autorizacao.Frente.test_crlf_malformado_segue_recusado_e_cr_solto_nao_quebra_linha"
+      ]
+    }
+  ]
+}
