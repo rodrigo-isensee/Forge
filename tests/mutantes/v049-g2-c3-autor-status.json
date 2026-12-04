@@ -1,0 +1,78 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C3-M1",
+      "guarda": "o status do autor sem o conferido reprova no pr e no agregado",
+      "arquivo": "bin/forge-check",
+      "de": "    if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):",
+      "para": "    if False and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_autor_do_codigo_publica_review_nao_vale",
+        "tests.test_forge_pareceres.Agregar.test_c11_autor_do_codigo_fica_pending"
+      ]
+    },
+    {
+      "id": "C3-M2",
+      "guarda": "sem o pedido, nenhum autor nem conferido: falha fechada",
+      "arquivo": "bin/forge-check",
+      "de": "    if texto is None:\n        return False\n    autores = autores_da_volta(",
+      "para": "    if texto is not None:\n        return False\n    autores = autores_da_volta(",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_autor_do_codigo_publica_review_nao_vale"
+      ]
+    },
+    {
+      "id": "C3-M3",
+      "guarda": "sem autor lido (selo que não confere): falha fechada",
+      "arquivo": "bin/forge-check",
+      "de": "    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:\n        return True",
+      "para": "    if PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:\n        return True",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_sem_autores_legiveis_falha_fechada"
+      ]
+    },
+    {
+      "id": "C3-M4",
+      "guarda": "o papel do tipo entre os autores não passa direto",
+      "arquivo": "bin/forge-check",
+      "de": "    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:\n        return True",
+      "para": "    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores:\n        return True",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_autor_do_codigo_publica_review_nao_vale"
+      ]
+    },
+    {
+      "id": "C3-M5",
+      "guarda": "o review de papel não autor passa (legítimo)",
+      "arquivo": "bin/forge-check",
+      "de": "    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:\n        return True",
+      "para": "    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:\n        return False",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_autor_do_codigo_publica_review_nao_vale"
+      ]
+    },
+    {
+      "id": "C3-M6",
+      "guarda": "só o conferido da pasta do tipo vale",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(n.startswith(f\"{pasta}/\") and hashlib.sha256(",
+      "para": "    return any(True and hashlib.sha256(",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_conferido_com_outro_texto_ou_pasta_nao_vale"
+      ]
+    },
+    {
+      "id": "C3-M7",
+      "guarda": "o sha256 da descrição tem de ser o do texto conferido",
+      "arquivo": "bin/forge-check",
+      "de": ".decode(\"utf-8\", \"replace\")).encode()).hexdigest() == sha256\n",
+      "para": ".decode(\"utf-8\", \"replace\")).encode()).hexdigest() != sha256\n",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_autor_do_codigo_publica_review_nao_vale",
+        "tests.test_forge_pareceres.PrPeloStatus.test_c11_conferido_com_outro_texto_ou_pasta_nao_vale"
+      ]
+    }
+  ]
+}

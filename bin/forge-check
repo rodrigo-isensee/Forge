@@ -2356,7 +2356,28 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
     if veredito is None:
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
     campo, motivo = veredito_do_parecer(raiz, pedido, {"parecer": veredito, "commit": origem}, tipo, ref, base, ()) or (None, None)
+    if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
+        campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
+                                  "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
     return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} ({url}): {campo}: {motivo} ({rid})"] if motivo else []
+
+
+def status_do_conferido(raiz, pedido, tipo, branch, sha256):
+    """C3 (M9.3, a regra do E50.6 no status): True se o papel do `tipo` não está entre os autores da branch (`autores_da_volta`)
+    ou se o `sha256` da descrição é o do texto do último `parecer conferido` do Histórico de um parecer da pasta do tipo (a branch
+    vem no texto, que o status confere: M8.1). Sem o pedido ou sem autor lido: só o conferido vale (falha fechada); o autor não
+    aprova a si mesmo pelo status."""
+    caminho, texto, _ = pedido_da_conferencia(raiz, pedido, branch)
+    if texto is None:
+        return False
+    autores = autores_da_volta(raiz, caminho, texto, branch, id_do_pedido_no_texto(texto, caminho))
+    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:
+        return True
+    normalizar, pasta = modulo_do_bin("forge_pareceres").normalizar, PASTA_E_REGRA[tipo][0]
+    ultimos = ultimos_do_historico(raiz, texto)[0]  # o P que o git não lê fica de fora: não prova o texto
+    return any(n.startswith(f"{pasta}/") and hashlib.sha256(normalizar(git(
+        raiz, "cat-file", "blob", f"{p}:{n}", bruto=True)[1].decode("utf-8", "replace")).encode()).hexdigest() == sha256
+               for n, p in ultimos.items())
 
 
 def parecer_que_aprova(campos):

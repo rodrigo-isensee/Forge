@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "C5: a liberação só tira o registro dentro de vigentes()",
       "arquivo": "hooks/agentes.py",
-      "de": "if sessao_morta(a) or morto(a):",
-      "para": "if sessao_morta(a):",
+      "de": "if sessao_morta(a, agora) or morto(a):",
+      "para": "if sessao_morta(a, agora):",
       "testes": ["tests.test_trava_agente_morto.C1NotificacaoDoClaudeCode.test_notificacao_terminal_libera"]
     },
     {
