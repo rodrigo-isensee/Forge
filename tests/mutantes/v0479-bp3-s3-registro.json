@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "S3: só a sessão provadamente morta vira interrompido",
       "arquivo": "hooks/agentes.py",
-      "de": "dentro_do_prazo(a, agora, expira_s) and sessao_morta(a) and caminhos_dos_briefs(a)",
+      "de": "dentro_do_prazo(a, agora, expira_s) and sessao_morta(a, agora) and caminhos_dos_briefs(a)",
       "para": "dentro_do_prazo(a, agora, expira_s) and caminhos_dos_briefs(a)",
       "testes": [
         "tests.test_agentes_interrompidos.Interrupcao.test_sessao_viva_outro_namespace_e_pid_ausente_ficam_nos_agentes"
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "S3: sem briefs válidos o registro sai como sempre",
       "arquivo": "hooks/agentes.py",
-      "de": "and sessao_morta(a) and caminhos_dos_briefs(a)",
-      "para": "and sessao_morta(a)",
+      "de": "and sessao_morta(a, agora) and caminhos_dos_briefs(a)",
+      "para": "and sessao_morta(a, agora)",
       "testes": [
         "tests.test_agentes_interrompidos.Interrupcao.test_sem_briefs_o_registro_sai_como_sempre"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "S3: o registro fora do prazo não vira interrompido",
       "arquivo": "hooks/agentes.py",
-      "de": "if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a)",
-      "para": "if sessao_morta(a)",
+      "de": "if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a, agora)",
+      "para": "if sessao_morta(a, agora)",
       "testes": [
         "tests.test_agentes_interrompidos.Interrupcao.test_reserva_fora_do_prazo_que_nunca_comecou_nao_vira_interrompido"
       ]
