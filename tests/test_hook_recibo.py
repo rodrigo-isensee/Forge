@@ -19,6 +19,7 @@ LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(s
 LINHA = "0.48.5: 7 de 20 · para fazer: 59"
 SAIDA_DO_CONTADOR = ("0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\n"
                      "backlog: 72 abertos (Pronto para fazer 59 · Em andamento 13) · versões que faltam: 4")
+VAZIO = "0.48.5: 7 de 20\nbacklog: 0 abertos (nenhum) · versões que faltam: 0"
 CORPO = "Terminei a conferência e não ficou nada pendente; o quadro está em dia e já pode ver."
 EM_INGLES = "I finished the review and it is ready; you can check the branch now, that was the plan."
 
@@ -121,6 +122,23 @@ class HookRecibo(unittest.TestCase):
         self.assertCala(self.rodar(f"0.48.5: 7 de 20 · para fazer: 0\n\n{CORPO}", [dono(), *contador(saida)]))
         r = self.rodar(f"0.48.5: 7 de 20 · para fazer: 3\n\n{CORPO}", [dono(), *contador(saida)])
         self.assertVolta(r, "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: 0")
+
+    # quadro sem cartões (v049 E1.287): um quadro velho de 1 linha deu "0 abertos" e o hook impôs "para fazer: 0"
+    def test_quadro_sem_cartoes_nao_impoe_o_para_fazer(self):
+        for fazer in ("0", "59"):
+            with self.subTest(fazer=fazer):
+                r = self.rodar(f"0.48.5: 7 de 20 · para fazer: {fazer}\n\n{CORPO}", [dono(), *contador(VAZIO)])
+                self.assertCala(r)
+
+    def test_quadro_sem_cartoes_ainda_impoe_a_versao_e_a_forma(self):
+        for primeira in ("0.48.5: 6 de 20 · para fazer: 59", "0.48.5: 7 de 20 · para fazer: x", CORPO):
+            with self.subTest(primeira=primeira):
+                r = self.rodar(f"{primeira}\n\n{CORPO}", [dono(), *contador(VAZIO)])
+                self.assertVolta(r, "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: P (o quadro lido")
+
+    def test_quadro_sem_cartoes_depois_do_bom_tambem_nao_impoe(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), *contador(VAZIO, id_="c2")]
+        self.assertCala(self.rodar(f"0.48.5: 7 de 20 · para fazer: 3\n\n{CORPO}", registros))
 
     def test_vale_a_ultima_saida_do_contador_da_rodada(self):
         velha = SAIDA_DO_CONTADOR.replace("Pronto para fazer 59", "Pronto para fazer 60")

@@ -6,6 +6,7 @@ Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`): lidos a rodada desde 
 1. agente (Agent ou Task) acionado sem antes um texto do turno que abra com a linha do contador (o recibo);
 2. fala final que não abre com `<versão>: N de T · para fazer: P` da saída do Bash da rodada que chama o
    `forge-contador --quadro` (a versão e o "Pronto para fazer" do `backlog:`); sem ela, a volta pede o contador;
+   quadro lido sem cartões (`0 abertos`) não dita o P, só a versão e a forma (v049 E1.287);
 3. texto do turno ou fala final em outro idioma que o do dono (`idioma_da_mensagem` e `idioma_do_dono` do `meta`).
 Falha: saída 2, uma linha no stderr (ADR 0003, item 1). Silêncio com `stop_hook_active`, fora do Forge ou do Jarvis,
 sem fala final ou em erro interno (linha no erros.log, `executar`). Só disco, sem git, rede nem execução (item 2)."""
@@ -21,10 +22,11 @@ TETO_DA_LEITURA = 20000  # caracteres de cada texto, como o do `decisao`
 AGENTES = ("Agent", "Task")  # o matcher do R-TETO no hooks.json
 LINHA = re.compile(r"\d+\.\d+\.\d+: \d+ de \d+ · para fazer: \d+")
 DO_CONTADOR = re.compile(r"^(\d+\.\d+\.\d+): (\d+) de (\d+)(?: \(.*\))?$", re.M)
-BACKLOG = re.compile(r"^backlog: \d+ abertos \(([^)]*)\)", re.M)
+BACKLOG = re.compile(r"^backlog: (\d+) abertos \(([^)]*)\)", re.M)
 PRONTO = re.compile(r"(?:^| · )Pronto para fazer (\d+)(?= · |$)")
 CONTADOR = re.compile(r"\bforge-contador\b[^;&|\n]*\s--quadro\b")
 MARCA = re.compile(r"is[A-Z]")
+SEM_CARTOES = "P (o quadro lido não tem cartões)"  # 0 abertos: quadro velho ou errado, não dita o P
 
 
 def rodada(transcrito):
@@ -76,8 +78,10 @@ def linha_do_contador(registros):
             texto = texto_do_resultado(bloco)
             versoes, backlogs = DO_CONTADOR.findall(texto), BACKLOG.findall(texto)
             if versoes and backlogs:
-                pronto = PRONTO.search(backlogs[-1])
-                esperada = "{}: {} de {}".format(*versoes[-1]) + f" · para fazer: {pronto.group(1) if pronto else 0}"
+                abertos, colunas = backlogs[-1]
+                pronto = PRONTO.search(colunas)
+                fazer = SEM_CARTOES if int(abertos) == 0 else f"{pronto.group(1) if pronto else 0}"
+                esperada = "{}: {} de {}".format(*versoes[-1]) + f" · para fazer: {fazer}"
     return esperada
 
 
@@ -95,7 +99,10 @@ def falhas(hook, raiz):
                 recibo = recibo or bool(LINHA.match(bloco["text"].lstrip()))
             elif bloco.get("name") in AGENTES and not recibo and not motivos:
                 motivos.append("recibo (texto que abre com a linha do contador) antes de acionar o agente")
-    esperada = linha_do_contador(registros)
+    esperada, primeira = linha_do_contador(registros), final.strip().split("\n", 1)[0].strip()
+    if esperada is not None and esperada.endswith(SEM_CARTOES) and LINHA.fullmatch(primeira) \
+            and primeira.startswith(esperada.removesuffix(SEM_CARTOES)):
+        esperada = primeira  # quadro sem cartões: vale o P que a fala der
     if esperada is None:
         motivos.insert(0, "rode forge-contador --quadro e abra com a linha dele")
     elif final.strip().split("\n", 1)[0].strip() != esperada:
