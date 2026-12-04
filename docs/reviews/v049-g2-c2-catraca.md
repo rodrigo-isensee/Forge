@@ -14,6 +14,9 @@ Diff revisado: `88c4886e..cf9d92f7` (2 commits, 3 arquivos, +19 −1).
 
 ## CI
 - ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde
+- suíte: cf9d92f79fc2a8c9deba7036a253126b151f00fb rc=0 módulos=test_ambiente_git,test_apoio_sandbox,test_arvore_testada,test_catraca,test_catraca_limpeza_nao_cancela,test_catraca_rotulo_nao_cancela,test_changelog,test_ci_local,test_ci_workflow,test_cobertura,test_comparar,test_doutor,test_espera_amarela,test_fechar,test_forge,test_forge_mutante,test_forge_pareceres,test_forge_testes,test_hook_erro_libera,test_hooks,test_hooks_volta_corpus,test_modelo_ci,test_modelos_projeto,test_oraculo_sempre_atual,test_oraculo_v047,test_pre_envio_brief,test_pre_push_afetados,test_pre_push_trava,test_revisor_wt,test_suite_partes,test_testes_tocados,test_validar_yaml_workflow,test_vigiar_ci
+
+Suíte dos afetados: `bin/forge-testes --base 88c4886e` no checkout de cf9d92f7, 3109 testes em 33 módulos, 4 processos com rc 0, `OK (skipped=16)` (pulos do sandbox). O `forge-testes` saiu com 1 só pelo passo da catraca (R-CONFORMIDADE: o `catraca.yml` pede o rótulo `afrouxa-regra` do dono), fora dos testes.
 
 `gh pr checks 1160` no head cf9d92f7: runs 47204235518 (CI) e 47204235153 (Catraca), `headSha` cf9d92f7, `conclusion: success`; suíte 10/10, instalação (python 3.14), teto de pulados, verificações longas e `catraca (conferência)` em pass. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo (PARECER-LE-O-CI); a suíte inteira não foi rodada aqui.
 
