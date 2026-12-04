@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fila-voltas-revisor-wt-ruido
-commit: d0e9eb5060f78584373d73ae5cbba3d1e4de2f12
+commit: 65d4b010bb6ad8dfddafc21323d089f256b206ba
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,8 @@ data: 2026-12-03
 ---
 # QA: v048 VOLTAS-REVISOR-WT-RUIDO (E14.1535)
 
-- ci: d0e9eb5060f78584373d73ae5cbba3d1e4de2f12 verde
+- ci: 65d4b010bb6ad8dfddafc21323d089f256b206ba verde
+- suíte: 65d4b010bb6ad8dfddafc21323d089f256b206ba rc=0 módulos=test_testes_tocados,test_voltas_revisor_wt_ruido,test_forge_check_volta
 
 Escopo: diff de `bin/forge-check` (`cmd_pr`), a linha em `FORGE_CHECK` de `bin/forge-testes`, o teste novo e a spec de mutantes. Suíte inteira não rodada aqui (carga da máquina); vale o CI do head. `bateria (espera parecer)`, `bateria` e `catraca` esperam o parecer e não reprovam.
 
@@ -33,3 +34,9 @@ Escopo: diff de `bin/forge-check` (`cmd_pr`), a linha em `FORGE_CHECK` de `bin/f
   - `VR-M3 · morreu · bin/forge-check:2231`
   - rc=0, sem sobrevivente.
 - CI do head d0e9eb50: tudo verde (suíte 10 partes, instalação, verificações longas, catraca) fora `bateria (espera parecer)` pendente, que espera este parecer.
+
+## Revalidação no head 65d4b010 (só o delta)
+- Delta: merge da develop 9b5679d6; o `forge-check parecer delta` lista no domínio bin/forge-check e bin/forge-testes (sem o que veio da base). A resolução do conflito em bin/forge-testes:166 mantém test_forge_check_volta e test_voltas_revisor_wt_ruido na tupla FORGE_CHECK (lido no head); o código de cmd_pr do item não mudou.
+- Testes rodados: unittest tests.test_testes_tocados, 217 testes OK (skipped=1, /proc de outro namespace no sandbox, alheio ao item); tests.test_voltas_revisor_wt_ruido e tests.test_forge_check_volta, 8 testes OK.
+- Mutantes não repetidos: o código guardado pelo item não mudou no delta (os de d0e9eb50 seguem válidos); o merge só traz linhas da develop.
+- CI do head 65d4b010 (gh pr checks 1156): suíte 1 a 10 de 10, instalação, passos, verificações longas, catraca e árvore provada pass; teto de pulados pendia na leitura; bateria e catraca esperam este parecer.
