@@ -167,15 +167,16 @@ class TravaPorPr(unittest.TestCase):
         self.assert_fechou(r)
 
     def test_pid_vivo_pelo_campo_22_para_com_qualquer_tz_e_locale(self):
-        # A1 da segurança: o início lido do /proc não muda com TZ nem locale (o `ps -o lstart` mudava e soltava a trava viva)
-        if not proc_proprio():
-            self.skipTest("o /proc é de outro espaço de pids (sandbox do Bash): o campo 22 só se lê no CI")
-        ini = inicio_do_pid(os.getpid())
-        self.assertRegex(ini, r"^[0-9]+$")
+        # A1 da segurança: o início lido do /proc não muda com TZ nem locale (o `ps -o lstart` mudava e soltava a trava viva).
+        # Com o /proc deste espaço de pids: o pid deste processo e o campo 22 dele. No sandbox do Bash (o /proc é de outro espaço): o pid 1,
+        # vivo aqui e com /proc/1/stat de outro processo lá; o script não o lê (seria um início alheio) e grava `vivo` pelo kill -0.
+        pid = os.getpid() if proc_proprio() else 1
+        ini = inicio_do_pid(pid)
+        self.assertRegex(ini, r"^[0-9]+$" if proc_proprio() else r"^vivo$")
         for tz, lc in (("UTC0", "C"), ("Asia/Tokyo", "C.UTF-8"), ("America/Sao_Paulo", "pt_BR.UTF-8")):
             with self.subTest(tz=tz):
                 self.registro.write_text("")
-                self.gravar_trava(f"rodando {os.getpid()} {ini} {self.ns()} {int(time.time())} melhoria/x")
+                self.gravar_trava(f"rodando {pid} {ini} {self.ns()} {int(time.time())} melhoria/x")
                 self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", TZ=tz, LC_ALL=lc), "outra sessão (pid ")
 
     def test_trava_e_trava_minha_do_ambiente_nao_apagam_arquivo(self):
