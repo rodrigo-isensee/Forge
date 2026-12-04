@@ -44,13 +44,14 @@ def descende_de(pid, ate, pai_e_nome):
     return False
 
 
-def no_proc(ate):
+def no_proc(ate, proc="/proc"):
     """O pid `ate` (do namespace do teste) como o /proc o vê, pela linha NSpid dos ancestrais deste processo: no sandbox do Bash o
-    /proc pode ser de outro namespace de pid, e o `dentro_do_claude` sobe pelos pids dele (a partir de /proc/self). Sem achar: `ate`."""
+    /proc pode ser de outro namespace de pid, e o `dentro_do_claude` sobe pelos pids dele (a partir de /proc/self). Sem achar: `ate`.
+    `proc`: a pasta do /proc (o teste monta uma)."""
     pid = "self"
     for _ in range(256):
         try:
-            campos = dict(l.split(":", 1) for l in Path(f"/proc/{pid}/status").read_text(encoding="utf-8").splitlines() if ":" in l)
+            campos = dict(l.split(":", 1) for l in Path(proc, str(pid), "status").read_text(encoding="utf-8").splitlines() if ":" in l)
             nspid, pid = campos.get("NSpid", "").split(), int(campos.get("PPid", "0"))
         except (OSError, ValueError):
             return ate

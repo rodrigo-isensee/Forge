@@ -330,6 +330,17 @@ class DentroDoClaude(unittest.TestCase):
         self.assertIs(self.dentro({"self": (7, "python3"), 7: (1, "bwrap"), 5: (1, "bash"), 1: (0, "coder")}), True)
         self.assertIs(self.dentro({"self": (0, ""), 5: (1, "bwrap"), 1: (0, "coder")}), True)  # /proc/self não abre: o getppid
 
+    def test_lancador_acha_o_pid_do_teste_no_namespace_do_proc(self):  # I-130: o /proc de fora, o teste no namespace de dentro
+        proc = Path(tempfile.mkdtemp(prefix="forge-proc-"))
+        self.addCleanup(shutil.rmtree, proc, ignore_errors=True)
+        for pid, texto in (("self", "lixo\nPPid:\t20\nNSpid:\t30\t3\n"), ("20", "PPid:\t0\nNSpid:\t20\t2\n"),
+                           ("0", "PPid:\t0\nNSpid:\t7\t9\n")):  # o 0 não é processo: a subida para antes dele
+            (proc / pid).mkdir()
+            (proc / pid / "status").write_text(texto, encoding="utf-8")
+        sys.path.insert(0, str(RAIZ / "tests"))
+        import sem_claude_ancestral
+        self.assertEqual([sem_claude_ancestral.no_proc(ate, str(proc)) for ate in (2, 9)], [20, 9])
+
     def test_pai_bwrap_conta_com_outro_pid_1(self):
         self.assertIs(self.dentro({5: (1, "bwrap"), 1: (0, "systemd")}), True)
         self.assertIs(self.dentro({5: (1, "bash"), 1: (0, "systemd")}), False)

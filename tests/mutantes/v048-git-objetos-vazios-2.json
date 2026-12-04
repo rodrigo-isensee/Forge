@@ -55,7 +55,7 @@
     },
     {
       "id": "OV-M14",
-      "guarda": "tests/sem_claude_ancestral.py:80 o lançador dos testes corta o pid 1, acima do teste",
+      "guarda": "tests/sem_claude_ancestral.py:81 o lançador dos testes corta o pid 1, acima do teste",
       "arquivo": "tests/sem_claude_ancestral.py",
       "de": "cortes = (ate, no_proc(ate), 1)",
       "para": "cortes = (ate, no_proc(ate))",
