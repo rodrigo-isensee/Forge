@@ -9,7 +9,7 @@
       "de": "            if armado and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "para": "            if armado:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "testes": [
-        "tests.test_hook_prazo_carga.PrazoSobCargaNoVigia.test_prazo_no_teto_do_merge_nao_le_a_carga"
+        "tests.test_pr_hook_prazo.PrazoSobCargaNoVigia.test_prazo_no_teto_do_merge_nao_le_a_carga"
       ]
     }
   ]

@@ -9,8 +9,8 @@
       "de": "    except (AttributeError, OSError, TypeError, ValueError):\n        return 0.0\n    return carga if",
       "para": "    except ZeroDivisionError:\n        return 0.0\n    return carga if",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_leitura_que_falha_ou_valor_invalido_fica_no_prazo_comum",
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_leitura_que_falha_ou_valor_invalido_fica_no_prazo_comum",
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
       ]
     },
     {
@@ -20,7 +20,7 @@
       "de": "    return carga if math.isfinite(carga) else 0.0",
       "para": "    return carga if True else 0.0",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_leitura_que_falha_ou_valor_invalido_fica_no_prazo_comum"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_leitura_que_falha_ou_valor_invalido_fica_no_prazo_comum"
       ]
     },
     {
@@ -30,8 +30,8 @@
       "de": "    return min(round(PRAZO_DA_DECISAO_S * max(carga_por_nucleo(), 1.0), 1), max(PRAZO_DA_DECISAO_S, PRAZO_DO_MERGE_S))",
       "para": "    return round(PRAZO_DA_DECISAO_S * max(carga_por_nucleo(), 1.0), 1)",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_teto_cabe_no_timeout_do_hooks_json_com_folga",
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_carga_forjada_pelo_ambiente_nao_alonga"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_teto_cabe_no_timeout_do_hooks_json_com_folga",
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_carga_forjada_pelo_ambiente_nao_alonga"
       ]
     },
     {
@@ -41,7 +41,7 @@
       "de": "    return min(round(PRAZO_DA_DECISAO_S * max(carga_por_nucleo(), 1.0), 1), max(PRAZO_DA_DECISAO_S, PRAZO_DO_MERGE_S))",
       "para": "    return min(round(PRAZO_DA_DECISAO_S * carga_por_nucleo(), 1), max(PRAZO_DA_DECISAO_S, PRAZO_DO_MERGE_S))",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_nunca_encurta_nem_o_prazo_largo_dos_testes"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_nunca_encurta_nem_o_prazo_largo_dos_testes"
       ]
     },
     {
@@ -62,7 +62,7 @@
       "de": "            if armado and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "para": "            if False and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "testes": [
-        "tests.test_hook_prazo_carga.PrazoSobCargaNoVigia.test_carga_alta_libera_o_que_cabe_e_recusa_o_vencido"
+        "tests.test_pr_hook_prazo.PrazoSobCargaNoVigia.test_carga_alta_libera_o_que_cabe_e_recusa_o_vencido"
       ]
     },
     {
@@ -72,7 +72,7 @@
       "de": "        nucleos = len(os.sched_getaffinity(0)) if hasattr(os, \"sched_getaffinity\") else os.cpu_count()",
       "para": "        nucleos = len(os.sched_getaffinity(0)) if False else os.cpu_count()",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_cresce_com_a_carga_por_nucleo_ate_o_teto"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_cresce_com_a_carga_por_nucleo_ate_o_teto"
       ]
     },
     {
@@ -82,7 +82,7 @@
       "de": "        carga = os.getloadavg()[0] / (nucleos or 1)",
       "para": "        carga = os.getloadavg()[0] / (nucleos or 0)",
       "testes": [
-        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
+        "tests.test_pr_hook_prazo.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
       ]
     }
   ]
