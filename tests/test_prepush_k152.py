@@ -85,7 +85,8 @@ class Base(unittest.TestCase):
 
     def ferramentas(self, rc=None, diff_falha=False):
         """PATH só com o bash, o dirname, o git e os programas falsos de `rc` ({nome: código de saída}), que anotam a chamada.
-        Com `diff_falha`, o git sai 128 em `git diff` (E14.1161: o pronto rápido barra, nunca passa sem conferir)."""
+        Com `diff_falha`, o git sai 128 em `git diff`, também com opção antes do subcomando (`git -c core.quotePath=false
+        diff`, cartão I-151) (E14.1161: o pronto rápido barra, nunca passa sem conferir)."""
         pasta = self.tmp / "ferramentas"
         shutil.rmtree(pasta, ignore_errors=True)
         pasta.mkdir()
@@ -93,7 +94,8 @@ class Base(unittest.TestCase):
             (pasta / nome).symlink_to(shutil.which(nome))
         if diff_falha:
             (pasta / "git").unlink()
-            (pasta / "git").write_text(f'#!{BASH}\n[ "$1" = diff ] && exit 128\nexec {shutil.which("git")} "$@"\n',
+            (pasta / "git").write_text(f'#!{BASH}\nfor a in "$@"; do [ "$a" = diff ] && exit 128; done\n'
+                                       f'exec {shutil.which("git")} "$@"\n',
                                        encoding="utf-8")
             (pasta / "git").chmod(0o755)
         for nome, codigo in (rc or {}).items():

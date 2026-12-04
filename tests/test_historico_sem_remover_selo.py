@@ -133,6 +133,58 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
             with self.subTest(caso=nome):
                 self.assertEqual(codigo, 0, erro)
 
+    def test_caminho_nao_normalizado_nao_tira_a_linha(self):
+        """I-213 (v049 E1.113): as sondas S3 (Edit que tira a linha `brief selado` com o fim de linha) e S5 (Edit com
+        `new_string` vazio sobre ela) e o Write sem a linha, pelo `file_path` com barra dupla, `./` ou `../`: o regex do
+        pedido não casava o caminho cru, e a linha saía. O acréscimo pelo mesmo caminho segue livre."""
+        formas = {"barra-dupla": "{raiz}/docs//pedidos/p1.md", "ponto": "{raiz}/docs/pedidos/./p1.md",
+                  "ponto-ponto": "{raiz}/docs/pedidos/../pedidos/p1.md"}
+        casos, livres = {}, set()
+        for forma, caminho in formas.items():
+            casos[f"S3-{forma}"] = ("Edit", {"file_path": caminho, "old_string": SELO + "\n", "new_string": ""})
+            casos[f"S5-{forma}"] = ("Edit", {"file_path": caminho, "old_string": SELO, "new_string": ""})
+            casos[f"write-{forma}"] = ("Write", {"file_path": caminho, "content": PEDIDO.replace(SELO + "\n", "")})
+            casos[f"acrescenta-{forma}"] = ("Edit", {"file_path": caminho, "old_string": PARECER + "\n",
+                                                     "new_string": PARECER + "\n- 2026-11-09 13:00: nota\n"})
+            livres.add(f"acrescenta-{forma}")
+        self.assertEqual(len(casos), 12)
+        for nome, (codigo, erro) in self.rodar_todos({n: dados(*c) for n, c in casos.items()}).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0 if nome in livres else 2, erro)
+                if codigo:
+                    self.assertIn(MOTIVO, erro)
+
+    def test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha(self):
+        """A1 da segurança no PR 1171 (v049 E1.113): o Write e o Edit pelo link para o pedido (S1, S4), pela pasta link
+        para `docs/pedidos` (S2), nas duas sessões (S14, S15), e pelo caminho relativo ao `cwd` do hook (A1 do review)
+        recusam; a guarda irmã do acréscimo (`brief selado` à mão) também. O link para fora do pedido segue livre."""
+        links = {"src/link.md": "../docs/pedidos/p1.md", "src/pp": "../docs/pedidos", "src/fora.md": "../docs/briefs/copia.md"}
+        tira = {"old_string": SELO + "\n", "new_string": ""}
+        poe = {"old_string": PARECER + "\n", "new_string": PARECER + "\n" + SELO.replace("p1-dev-1", "p1-dev-2") + "\n"}
+        nota = {"old_string": PARECER + "\n", "new_string": PARECER + "\n- 2026-11-09 13:00: nota\n"}
+        projeto = {"S1": ("Edit", "src/link.md", tira), "S2": ("Edit", "src/pp/p1.md", tira),
+                   "S4": ("Write", "src/link.md", {"content": "x"}), "poe-link": ("Edit", "src/link.md", poe),
+                   "poe-pasta-link": ("Edit", "src/pp/p1.md", poe), "relativo": ("Edit", "../docs/pedidos/p1.md", tira),
+                   "poe-relativo": ("Edit", "p1.md", poe), "livre-fora": ("Edit", "src/fora.md", tira),
+                   "livre-nota-link": ("Edit", "src/link.md", nota)}
+        casos = {}
+        for nome, (ferramenta, caminho, extra) in projeto.items():
+            relativo = not caminho.startswith("src/")
+            casos[nome] = dados(ferramenta, {"file_path": caminho if relativo else "{raiz}/" + caminho, **extra})
+            casos[nome]["links"] = links
+            if relativo:  # o hook roda com o processo na raiz; o `cwd` da entrada é outra pasta
+                casos[nome]["entrada"]["cwd"] = "{raiz}/" + ("src" if caminho.startswith("../") else "docs/pedidos")
+        for nome, caminho in (("S14", "link.md"), ("S15", "pp/p1.md")):
+            casos[nome] = na_sessao_do_forge("Edit", tira | {"file_path": P1})
+            casos[nome]["entrada"]["tool_input"]["file_path"] = "{tmp}/home/.forge-contrib/" + caminho
+            casos[nome]["repos"]["home/.forge-contrib"]["links"] = {"link.md": "docs/pedidos/p1.md", "pp": "docs/pedidos"}
+        self.assertEqual(len(casos), 11)
+        for nome, (codigo, erro) in self.rodar_todos(casos).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0 if nome.startswith("livre") else 2, erro)
+                if codigo:
+                    self.assertIn("escrita à mão" if nome.startswith("poe") else MOTIVO, erro)
+
     def test_na_sessao_do_forge_vale_como_trava(self):
         casos = {n: na_sessao_do_forge(*ABUSOS[n]) for n in ("edit-tira-o-selo", "write-muda-a-decisao", "sed-i",
                                                               "python-c", "rm")}

@@ -1695,8 +1695,9 @@ def linhas_de_portao(texto):
 def acrescenta_linha_de_portao(caminho, entrada, pasta):
     """M1: True se o Write/Edit/MultiEdit em `docs/pedidos/*.md` deixa alguma linha de `LINHA_DE_PORTAO` que não havia (o
     multiconjunto: trocar o arquivo, o hash ou o tipo da linha também conta; no Write, contra o arquivo de hoje; no Edit e no
-    MultiEdit, `new_string` contra `old_string`). Arquivo ilegível vale vazio (falha fechada)."""
-    alvo = os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho)))
+    MultiEdit, `new_string` contra `old_string`). Arquivo ilegível vale vazio (falha fechada). O alvo é o real (link de
+    arquivo ou de pasta resolvido pela pasta do hook, como no `checar_escrita`; v049 E1.113, A1 da segurança no PR 1171)."""
+    alvo = realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho)))
     if not re.search(r"(^|/)docs/pedidos/[^/]+\.md$", alvo):
         return False
     if "content" in entrada:
@@ -1745,11 +1746,12 @@ def pedidos_no_alvo(alvo, remocao=False):
     return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
-def remove_linha_protegida(caminho, entrada):
+def remove_linha_protegida(caminho, entrada, pasta):
     """HISTORICO-SEM-REMOVER-SELO: True se o Write/Edit/MultiEdit tira ou muda uma linha de `LINHA_PROTEGIDA` do pedido
     (pelo caminho dado, como o `acrescenta_linha_de_portao`): o Write pelo `content`, o Edit e o MultiEdit aplicados em
-    ordem ao arquivo de hoje."""
-    antes = texto_do_pedido(caminho)  # o `file_path` do Write e do Edit é absoluto; sem realpath (custo do corpus)
+    ordem ao arquivo de hoje. I-213 (v049 E1.113): o regex do pedido lê o caminho real (barra dupla, `./`, `../`, link
+    de arquivo ou de pasta resolvidos pela pasta do hook, como no `checar_escrita`; A1 da segurança no PR 1171)."""
+    antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))
     protegidas = linhas_protegidas(antes)
     if not protegidas:
         return False
@@ -2520,7 +2522,7 @@ class Guarda:
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
                             "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
-            if remove_linha_protegida(caminho, entrada):
+            if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
 
