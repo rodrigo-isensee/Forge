@@ -14,8 +14,9 @@ data: 2026-12-04
 ---
 # QA: v049-pesado-espera-relogio (E1.68, PR 1162, revalidação do delta da volta 2 E1.65, head 313f9b1e)
 
-- ci: 313f9b1e31a2c814fe9ea82f89f4a6835707382f verde (run 47243268813 concluído com sucesso no head 313f9b1e; a parte 2/10 da suíte caiu na primeira passada e passou no rerun do mesmo run, sem mudança de código; `bateria` e `catraca` ficam fora da conta). O descendente 48428e57 só toca docs/reviews e docs/security.
-- suíte: não rodada aqui (ordem do dono); vale o CI acima. Os testes de `tests/test_hooks_pesado.py` já passaram no parecer anterior (e22da1dc, rc=0, 17 testes) e o delta desta volta só toca a spec de mutantes.
+- ci: 313f9b1e31a2c814fe9ea82f89f4a6835707382f verde
+Nota do CI: run 47243268813 concluído com sucesso no head 313f9b1e; a parte 2/10 da suíte caiu na primeira passada e passou no rerun do mesmo run, sem mudança de código; `bateria` e `catraca` ficam fora da conta. O descendente 48428e57 só toca docs/reviews e docs/security.
+Suíte: não rodada aqui (ordem do dono); vale o CI acima. O delta só toca a spec de mutantes.
 
 Delta lido por `forge-check parecer delta` (e22da1dc..313f9b1e): só `tests/mutantes/v049-pesado-espera-relogio-2.json`, com M19 a M22 sobre as guardas de `texto_do_c` (E1.20). O código de produção e os testes não mudaram; os critérios e a tabela critério → teste → resultado do parecer anterior seguem valendo (casca com opção antes do `-c` pesa; sem texto do `-c` segue leve; script segue leve; ids de mutante únicos nas specs).
 
