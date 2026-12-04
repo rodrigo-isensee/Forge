@@ -39,8 +39,8 @@ class Livre(unittest.TestCase):
         self.assertTrue(pesado.livre(self.proc(8.99, 18.0), vivas=1, nproc=12))
 
     def test_memoria_no_piso_mais_folga_admite_e_abaixo_espera(self):
-        self.assertTrue(pesado.livre(self.proc(1.0, 6.0), vivas=1, nproc=12))
-        self.assertFalse(pesado.livre(self.proc(1.0, 5.9), vivas=1, nproc=12))
+        self.assertTrue(pesado.livre(self.proc(1.0, 5.0), vivas=1, nproc=12))
+        self.assertFalse(pesado.livre(self.proc(1.0, 4.9), vivas=1, nproc=12))
 
     def test_carga_alta_com_memoria_sobrando_espera(self):
         self.assertFalse(pesado.livre(self.proc(37.0, 18.0), vivas=1, nproc=12))

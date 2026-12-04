@@ -172,7 +172,7 @@ def vagas():
 
 
 CARGA_MAXIMA = 0.75  # O7: load de 1 min por núcleo abaixo do qual a máquina está livre
-FOLGA_GB = 4.0  # O7: MemAvailable exigida acima do piso de memória (2 GB), ou seja, 6 GB livres
+FOLGA_GB = 3.0  # O7 (E1.272, ordem do dono 04/12): memória livre do container exigida acima do piso (2 GB), ou seja, 5 GB
 
 
 def livre(proc=None, vivas=0, nproc=None, piso=None):
