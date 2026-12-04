@@ -146,6 +146,22 @@ class VigiarCi(ComGhFalso):
         sufixos, sinais = agregadores_dos_workflows()
         self.assertEqual((ferramenta.ESPERA, sorted(ferramenta.SINAIS)), (sufixos, sorted(sinais)))
 
+    def test_nome_de_espera_ambiguo_ou_ilegivel_nao_vale(self):
+        """O `espera=` duplicado no workflow não vale (o exigido fica ausente); sem os workflows o vigia sai `fim=erro`, rc 2."""
+        ferramenta = carregar_ferramenta()
+        with tempfile.TemporaryDirectory() as pasta:
+            workflows = Path(pasta)
+            (workflows / "ci.yml").write_text('echo "espera= (a)"\necho "espera= (b)"\n', encoding="utf-8")
+            (workflows / "catraca.yml").write_text('echo "espera= (c)"\n', encoding="utf-8")
+            (workflows / "espera.yml").write_text('export CONTEXTO="bateria (x)"\n', encoding="utf-8")
+            ferramenta.WORKFLOWS = workflows
+            self.assertEqual(ferramenta.nomes_de_espera(), ({"catraca": " (c)"}, {"bateria (x)"}))
+            ferramenta.WORKFLOWS = workflows / "nada"
+            self.assertEqual(ferramenta.nomes_de_espera(), ({}, set()))
+        ferramenta.ESPERA = {}
+        self.assertEqual(ferramenta.veredito(pr(run("testes")), {"bateria"}),
+                         ("fim=erro: nomes de espera não lidos de .github/workflows", 2))
+
     def rollup_real_em_espera(self, *extra):
         """O rollup do PR com os nomes reais dos jobs do ci.yml e do catraca.yml, sem parecer nem rótulo."""
         nomes = ["cancela runs obsoletos do PR", "bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)",

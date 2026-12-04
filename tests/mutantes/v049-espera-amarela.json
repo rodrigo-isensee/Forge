@@ -59,6 +59,22 @@
       "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_nenhum_job_estatico_imita_o_exigido_nem_o_status_pendente"]
     },
     {
+      "id": "M10",
+      "guarda": "o espera= duplicado no workflow deixa de ser descartado",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if len(v) == 1}",
+      "para": "if len(v) >= 1}",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_ambiguo_ou_ilegivel_nao_vale"]
+    },
+    {
+      "id": "M11",
+      "guarda": "sem os nomes de espera dos workflows o vigia deixa de sair com erro",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if not ESPERA:",
+      "para": "if False:",
+      "testes": ["tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_ambiguo_ou_ilegivel_nao_vale"]
+    },
+    {
       "id": "M8",
       "guarda": "o status pendente do espera.yml volta a segurar o vigia (S2 e S4)",
       "arquivo": "bin/forge-vigiar-ci",
