@@ -280,8 +280,10 @@ if _pasta:
 # AUTORIA-JSONL-TRAVA (v049 E1.7, M9.2: cada alvo de escrita conferido contra o registro de autoria no hook `conformidade`):
 # 6723944 -> 6724158 (+214, medido no CI, run 47208486394, parte 3/10, tmp a 3 níveis: 6724618 - 460; +0,003%),
 # subprocessos iguais. Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "AUTORIA-JSONL-TRAVA".
+# Volta 1 (o ancestral, o elo e o `git clean -x` conferidos contra o registro): 6724158 -> 6725058 (+900, a diferença
+# entre os heads d034443e e e8221bee na máquina do autor; +0,013%), subprocessos iguais. Decisão do time, mesma prova.
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6724158}
+                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6725058}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

@@ -542,3 +542,10 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   'sono': 0, 'interpretador': 6724618, 'ambiente': 256}`, 214 passos acima do teto de 6724404 (6723944 + 460 do nível a mais)
 - medida nova: 6723944 + 214 = 6724158 (+0,003%), as chamadas da conferência nova; subprocessos iguais
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+- volta 1 (A1 e A2 dos pareceres no d034443, A3 da segurança): o destino que recebe pasta (`registro_abaixo`), o elo com
+  o registro como origem, o elo físico que já existe (`elo_do_registro`, um `stat` a mais por alvo) e o `git clean -x`
+- máquina do autor (Python 3.14, tmp a 2 níveis; sem o 3.12 na máquina): o head d034443e mede `{'execucoes': 557,
+  'subprocessos': 6047, 'sono': 0, 'interpretador': 6752146, 'ambiente': 256}`; o e8221bee, `{'execucoes': 557,
+  'subprocessos': 6047, 'sono': 0, 'interpretador': 6753046, 'ambiente': 256}`
+- medida nova: 6724158 + 900 = 6725058 (+0,013%), subprocessos iguais; o CI do PR (Python 3.12) confere o número
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
