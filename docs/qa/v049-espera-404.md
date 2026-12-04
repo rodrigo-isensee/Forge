@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-espera-404
-commit: b5fa5f2246a10b4b3b4d07a5b91fd46bbecba72a
-parecer: reprovado
-escopo: completo
+commit: 0d16d89bee67b35a51af861b28f63ec6baaf6225
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,10 +14,9 @@ data: 2026-12-04
 ---
 # QA: v049-espera-404 (PR 1178, E1.192)
 
-- ci: b5fa5f2246a10b4b3b4d07a5b91fd46bbecba72a verde
+- ci: 0d16d89bee67b35a51af861b28f63ec6baaf6225 verde
 
 ## Achados
-- A1 (bloqueante) skills/esperar-estado/SKILL.md:22 · o reset `*) sem=0;;` (requisito "4 voltas seguidas") não tem teste: removido nos dois laços (SKILL.md e envio-longo.md:43), `tests.test_esperar_estado.LacoDoPr` passa 8/8. Falta caso que alterne sem-checks, pendente, sem-checks.
 - A2 (recomendado) .github/workflows/espera.yml:78 · a leitura dos statuses usa `ler`, mas nenhum teste ou mutante cobre o 404 nela: trocar `ler` por chamada direta da API deixa `test_espera_amarela` 20/20 verde.
 
 ## Critério → teste → resultado
@@ -28,7 +27,7 @@ data: 2026-12-04
 | outro erro da API não tem nova tentativa | `EsperaRoda.test_erro_que_nao_e_404_nao_tem_nova_tentativa` | falha fechada | passou |
 | só a repetição declarada (for 1 2 3, sleep 5) | `EsperaRoda.test_nenhum_job_fica_em_laco_de_espera` | sem laço de espera | passou |
 | opened sem rodada: 4 voltas seguidas saem com fim=sem-ci (curto e longo) | `LacoDoPr.test_pr_recem_aberto_sem_checks_espera_e_sem_rodada_sai_com_sem_ci` | 4 voltas; MERGED na 3ª; erro de outro texto | passou |
-| "seguidas": a sequência interrompida zera o contador | nenhum | contador consecutivo | sem teste (A1) |
+| "seguidas": a sequência interrompida zera o contador | `LacoDoPr.test_pendente_no_meio_zera_a_contagem_de_voltas_sem_rodada` | contador consecutivo | passou (A1 da volta 0 fechado) |
 | pendente de verdade não vira sem-ci | `LacoDoPr.test_checks_pendentes_de_verdade_nao_viram_sem_ci` | teto | passou |
 
 ## Cenários e resultado real
@@ -52,3 +51,10 @@ Mutantes meus, à mão, sobreviventes (árvore restaurada com `git checkout`): s
 CI do head: todos os checks verdes fora `catraca` e `catraca (conferência)` (esperam o rótulo `afrouxa-regra`) e `bateria`, que esperam parecer; suíte em 10 partes, python 3.14, instalação e teto de pulados verdes. Suíte inteira não rodada aqui (ordem do dono).
 
 Observação: a nota "sem rodada em 2 min" da tabela do SKILL.md vale 90 s (a 4ª volta sai antes do sleep).
+
+## Revalidação (volta 1, delta 5f09d80b..0d16d89b, só tests/)
+
+- A1 fechado: com o reset trocado por um no-op à mão nos dois laços (SKILL.md:22 e envio-longo.md:43), `LacoDoPr` cai de 9/9 para 1 falha (obtido `fim=sem-ci`, esperado `fim=teto`); restaurado com `git checkout skills`, 9/9 verde.
+- Mutantes (carga 1,06; `bin/forge-mutante tests/mutantes/v049-espera-404.json --base 5f09d80b`, `base=5f09d80b2b21 ... rev=0d16d89bee67`): M1 a M8 morreram; M7 (SKILL.md:22) e M8 (envio-longo.md:43) são os novos, um por linha de guarda do reset.
+- CI do head 0d16d89b (`gh pr checks 1178`): tudo verde fora `catraca` e `catraca (conferência)`, que esperam o rótulo `afrouxa-regra`. Suíte inteira não rodada aqui.
+- A2 segue recomendado, fora do delta: vira cartão depois do merge.
