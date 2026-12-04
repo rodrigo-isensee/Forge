@@ -153,6 +153,8 @@ NAO_LIBERAVEL = "o rótulo não libera esta violação"  # marca comum das viola
 # F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): rc 3 = só falta parecer ou rótulo; o workflow deixa o check exigido pendente
 # (amarelo, ainda barrando a junção). Defeito (teste, conflito, regra quebrada, parecer que reprova) segue no rc 1.
 # O1-ESPERA-PENDENTE (v048 E14.161): só mudança em arquivo protegido é espera do rótulo, com ou sem a marca no título.
+# I-230 (v049 E1.223): a marca põe em espera e o rótulo libera só as regras cujo ID o `[afrouxa-regra: ...]` do título declara;
+# a marca sem ID (ou sem marca) declara só R-CONFORMIDADE, e a violação de regra não declarada segue no rc 1.
 ESPERA = 3
 SO_ESPERA_PARECER = "espera: só falta o parecer"  # texto para quem lê; a decisão é o booleano de pareceres_e_espera (E47.6)
 LINHA_DE_ESPERA = re.compile(r"^(?:(docs/[a-z]+): [a-z-]+: sem parecer (?:para o pedido|da branch) |(docs/[a-z]+/[^:\s]+\.md): commit: desatualizado)")
@@ -1069,7 +1071,7 @@ def forge_mutante():
 def msg_guarda(oque):
     return msg("R-QA", oque, "mudar a guarda de um hook sem mutante declarado deixa o ramo de falha sem prova (2 dos 4 escapes do P7)",
                "declare um mutante por condição mudada em tests/mutantes/<pedido>.json (`bin/forge-mutante --cobertura --base <base>` "
-               f"lista as que faltam), ou a isenta com motivo, ou peça o rótulo `{ROTULO}` ao dono", "docs/regras/R-QA.md")
+               f"lista as que faltam), ou a isenta com motivo, ou declare `R-QA` no `[{ROTULO}: ...]` do título e peça o rótulo ao dono", "docs/regras/R-QA.md")
 
 
 def _texto_no(raiz, ref, arq):
@@ -2598,6 +2600,12 @@ def _main(a):
             cfg = json_de(raiz, base_efetiva(raiz, a.base, a.head), "tests/config.json")  # só a base: o head é do autor
             cfg = cfg if isinstance(cfg, dict) else {}
             custo = [x for x in viol if x.startswith("R-CUSTO:") or NAO_LIBERAVEL in x]  # só `custo_permitido` abre exceção de custo; o rótulo não vale nem com o git falho
+            # I-230: os IDs dentro do `[afrouxa-regra: ...]` do título, sem constante no módulo (o hook `parecer` carrega a catraca
+            # inteira e o corpus conta os passos da carga); a marca sem ID, ou sem marca, declara só R-CONFORMIDADE
+            declaradas = {i for m in re.finditer(r"\[afrouxa-regra\b([^\]]*)", os.environ.get("PR_TITULO", ""))
+                          for i in re.findall(r"\bR-[A-Z]+(?:-[A-Z]+)*\b", m.group(1))}
+            declaradas = declaradas or {"R-CONFORMIDADE"}
+            custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
             if not custo and eventos is not None:
                 if push and rotulo_liberado(eventos, dono, push):
