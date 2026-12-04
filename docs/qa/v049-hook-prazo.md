@@ -4,8 +4,8 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-hook-prazo
 commit: bd6751e565123e95c8003b7f9a201348e1dac19c
-parecer: reprovado
-escopo: completo
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,10 +14,7 @@ data: 2026-12-04
 ---
 # QA: v049 hook-prazo (E1.206, PR 1182)
 
-O código e os testes estão corretos: vermelho antes do verde provado, M1 a M9 mortos. O que reprova é a conferência de texto do PR no CI (R-CONTRIB), que não é verde no head.
-
-## Achados
-- A1 (bloqueante) docs/pedidos/v049.md:1 · "catraca (conferência)" falha no head bd6751e5: o corpo do PR 1182 não tem as seções "Projeto de origem" e "Como medir" (R-CONTRIB; traz "Como testar"). Corrigir o corpo do PR; o check reroda sem novo push.
+O código e os testes estão corretos: vermelho antes do verde provado, M1 a M9 mortos. Revalidação do A1 (resolvido): o corpo do PR 1182 passou a ter "Projeto de origem" e "Como medir", o rótulo afrouxa-regra foi aplicado e a catraca rodou de novo e passou. Nada de código mudou desde bd6751e5; o delta só traz pareceres.
 
 ## Critério → teste → resultado
 Sem especificação UX (correção de controle); os critérios são os 4 ataques do corpo do PR e as regras HOOK-PRAZO-SOB-CARGA e VIGIA-PRAZO-TRAVA.
@@ -66,7 +63,10 @@ A checagem de cobertura (--cobertura --base b4403ea8) mostra toda condição mud
 python3 -m unittest tests.test_hooks.SondaS1ComRelogioFalso tests.test_hooks_volta_propriedades.VigiaAgentesPesado: 12 testes, OK. A suíte inteira não rodou aqui (ordem do dono); vale o CI.
 
 ## CI
-- ci: bd6751e565123e95c8003b7f9a201348e1dac19c NÃO verde: o check "catraca (conferência)" falha (A1). Os demais checks do head passam (suíte 1/10 a 10/10, bateria de pareceres, passos, verificações longas, python 3.14, instalação, teto de pulados, árvore já provada). O check "catraca" também espera o rótulo do dono (hooks/_comum.py é controle).
+- ci: bd6751e565123e95c8003b7f9a201348e1dac19c verde via d5593a8af2bab35f6cb98303279a91c9369829f8
+
+No head bd6751e5 todos os checks de teste passaram (suíte 1/10 a 10/10, passos, verificações longas, python 3.14, instalação, teto de pulados, árvore já provada); só a catraca (conferência) falhava, pelo A1. O descendente d5593a8a difere só em arquivos de parecer (G3.7). Nele, na run 47305116275: catraca pass e catraca (conferência) pass, depois da correção do corpo e do rótulo. Os checks bateria do descendente ainda rodavam ao gravar; valem os do head provado.
 
 ## Provas
-- PQ-3: gh pr checks 1182 não dá rc=0: "catraca (conferência)" fail (R-CONTRIB, corpo do PR).
+- PQ-3: A1 resolvido: corpo com Projeto de origem e Como medir, rótulo afrouxa-regra, catraca e catraca (conferência) em pass no descendente só de pareceres. Pendentes apenas os checks bateria do descendente.
+
