@@ -31,6 +31,10 @@ novo), sem commit fora das refs do origin e, no clone, sem stash nem worktree li
 apaga branch (local ou remota) nem força: a worktree sai por `git worktree remove`.
 COPIA-LIMPAR-PR-MESCLADO: com a branch remota apagada, o commit contido no refs/pull/<n>/head de um PR MERGED da branch (do próprio
 repositório, pelo gh com --state merged) conta como na origem; o resto da conferência fica igual.
+FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pode ser link), conferido pelo caminho real; o limpar
+resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apaga o clone em --detach do fechamento (o --d2, ou o
+da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
+na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import json
@@ -290,22 +294,47 @@ def head_do_pr_mesclado(g, real, branch):
 
 
 def sujeira(g, real, worktree, branch):
-    """Motivo para a cópia ficar (mudança, stash, commit fora da origem, worktree ligada) ou None se ela está limpa. O commit que só
-    o head de um PR mesclado da branch tem (branch remota apagada) conta como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
-    conferir = [(["status", "--porcelain"], "mudança ou arquivo novo")]
+    """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
+    worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
+    como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
+    conferir = [(["status", "--porcelain", "--ignored"], "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
-        conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--not", "--remotes"], "commit fora da origem")]
+        conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
         rc, saida = ler([*g, *cmd])
         if not rc and saida.strip() and cmd[0] == "rev-list":
-            pr = head_do_pr_mesclado(g, real, branch)
+            pr = head_do_pr_mesclado(g, real, branch) if branch else None  # o clone em --detach não tem PR: vale só a origem
             rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
         if rc or saida.strip():
             return f"a cópia {real} tem {motivo}; ela fica"
     if not worktree and ler([*g, "worktree", "list", "--porcelain"])[1].count("worktree ") != 1:
         return f"o clone {real} tem worktree ligada; ele fica"
+    return None
+
+
+def url_normal(url):
+    """A URL sem a barra final e depois sem o `.git` final, como o url_normal do forge-fechar (FECHAR-LIMPAR-URL-GIT)."""
+    u = url.strip().removesuffix("/")
+    return u.removesuffix(".git")
+
+
+def fora_do_fechamento(g, real, worktree, base):
+    """FORGE-COPIA-CAMINHO-REAL: None se a cópia em --detach é o clone do fechamento (o --d2, ou o da develop que o forge-fechar pede):
+    clone, não worktree, do mesmo origin da pasta de onde o limpar roda, sem branch local além da padrão do clone e com o HEAD contido
+    na base; senão o motivo para ela ficar."""
+    if worktree:
+        return "a cópia não está numa branch (só o clone em --detach do fechamento sai; a worktree fica)"
+    aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
+    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):
+        return "a cópia não está numa branch e o origin dela não é o desta pasta (clone de outro repositório fica)"
+    padrao = "refs/heads/" + ler([*g, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])[1].strip().removeprefix("refs/remotes/origin/")
+    rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
+    if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
+        return "a cópia não está numa branch e tem branch local além da padrão do clone (clone de item fica)"
+    if not any(ler([*g, "merge-base", "--is-ancestor", "HEAD", ref])[0] == 0 for ref in candidatas(base)):
+        return f"a cópia não está numa branch e o HEAD dela não está em {base}"
     return None
 
 
@@ -319,13 +348,15 @@ def limpar(destino, base):
     if rc or os.path.realpath(topo.strip()) != real:
         return recusa("o destino não é a raiz de uma cópia git")
     rc, ref = ler([*g, "symbolic-ref", "-q", "HEAD"])
-    if rc or not ref.startswith("refs/heads/"):
-        return recusa("a cópia não está numa branch")
-    branch, worktree = ref.strip()[len("refs/heads/"):], os.path.isfile(os.path.join(real, ".git"))
+    solto, worktree = rc != 0 or not ref.startswith("refs/heads/"), os.path.isfile(os.path.join(real, ".git"))
+    motivo = fora_do_fechamento(g, real, worktree, base) if solto else None
+    if motivo:
+        return recusa(motivo)
+    branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     antes = sujeira(g, real, worktree, branch)
     if antes:
         return recusa(antes)
-    motivo = fim_do_item(real, branch, base)
+    motivo = None if solto else fim_do_item(real, branch, base)  # o clone em --detach não é de item: basta estar limpo e na origem
     if motivo:
         return recusa(f"o item de {branch} não acabou: {motivo}; a cópia fica")
     depois = sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
@@ -340,7 +371,8 @@ def limpar(destino, base):
         except OSError as e:
             print(f"forge-copia: não consegui apagar {real}: {e.strerror}", file=sys.stderr)
             return 1
-    print(f"forge-copia: apaguei a cópia {real} da branch {branch} (item acabou; limpa e com tudo na origem; a branch fica)")
+    de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
+    print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
 
 
@@ -395,6 +427,7 @@ def main(argv=None):
     origem, motivo = origem_real(a.origem)
     if motivo:
         return recusa(motivo)
+    real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
     if git("clone", "--", origem, real):
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
@@ -405,7 +438,7 @@ def main(argv=None):
               file=sys.stderr)
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
-    print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')})", file=sys.stderr)
+    print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
     return instalar(real) if a.instalar else 0
 
 

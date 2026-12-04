@@ -1,0 +1,70 @@
+{
+  "pedido": "v049-reserva-sessao-morta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-241: sem namespace atual, nenhum outro namespace se dá por morto",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not atual or not caiu_em_finito(vida) or isinstance(vida, bool):",
+      "para": "    if not caiu_em_finito(vida) or isinstance(vida, bool):",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_sem_namespace_atual_nada_sai"]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-241: vida booleana não é hora",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if not atual or not caiu_em_finito(vida) or isinstance(vida, bool):",
+      "para": "    if not atual or not caiu_em_finito(vida):",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_sem_vida_ou_vida_fora_da_forma_fica"]
+    },
+    {
+      "id": "M3",
+      "guarda": "I-241: no sandbox do Bash (o /proc de fora) outro namespace nunca sai",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return agora - vida >= VIDA_S and proc_proprio()",
+      "para": "    return agora - vida >= VIDA_S",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_no_sandbox_do_bash_outro_namespace_nunca_sai"]
+    },
+    {
+      "id": "M4",
+      "guarda": "I-241: a vida mais nova que VIDA_S segura o registro",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return agora - vida >= VIDA_S and proc_proprio()",
+      "para": "    return agora - vida >= 0 and proc_proprio()",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_vida_recente_de_outro_namespace_fica"]
+    },
+    {
+      "id": "M5",
+      "guarda": "I-241: o evento regrava a vida só do próprio namespace",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if atual and isinstance(a, dict) and a.get(\"pidns\") == atual:",
+      "para": "        if atual and isinstance(a, dict):",
+      "testes": ["tests.test_agentes_namespace_morto.Carimbo.test_o_evento_regrava_a_vida_so_do_proprio_namespace"]
+    },
+    {
+      "id": "M6",
+      "guarda": "I-241: registro sem namespace gravado não se prova morto",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if os.name == \"nt\" or not pid_valido(pid) or not isinstance(gravado, str):",
+      "para": "        if os.name == \"nt\" or not pid_valido(pid):",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_registro_sem_namespace_gravado_fica"]
+    },
+    {
+      "id": "M7",
+      "guarda": "I-241: o pid de outro namespace não se confere com o kill daqui",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if gravado != atual:\n            return namespace_extinto(",
+      "para": "        if False:\n            return namespace_extinto(",
+      "testes": ["tests.test_agentes_namespace_morto.OutroNamespace.test_vida_recente_de_outro_namespace_fica"]
+    },
+    {
+      "id": "M8",
+      "guarda": "I-241: o /proc é do próprio namespace só com o pid lido igual ao do processo",
+      "arquivo": "hooks/agentes.py",
+      "de": "\"utf-8\").split(\" \", 1)[0]) == os.getpid()",
+      "para": "\"utf-8\").split(\" \", 1)[0]) != os.getpid()",
+      "testes": ["tests.test_agentes_namespace_morto.ProcProprio.test_pid_do_proc_diferente_e_o_sandbox"]
+    }
+  ]
+}

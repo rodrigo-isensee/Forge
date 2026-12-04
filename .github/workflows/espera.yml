@@ -1,7 +1,9 @@
 name: Espera
 
-# PARECERES-ESPERA-AMARELA (v048 E14.620, B2 do parecer de desenho E14.651): o agregador renomeado ("bateria (espera parecer)",
-# "catraca (espera rótulo)") sai verde, e verde na lista enganava (o PR bloqueado parecia pronto). Este workflow grava, no head do PR,
+# ESPERA-AMARELA-RECOMENDADOS (v049 E1.83): o agregador em espera tem nome proprio ("bateria (suíte verde, falta parecer)",
+# "catraca (conferência verde, falta rótulo)"), nunca o do status gravado aqui ("bateria (espera parecer)", "catraca (espera
+# rótulo)"): dois checks de mesmo nome, um pendente e um verde, enganavam quem lia o PR. O job de espera é o gatilho do pending.
+# PARECERES-ESPERA-AMARELA (v048 E14.620, B2 do parecer de desenho E14.651): o agregador renomeado sai verde, e verde na lista enganava (o PR bloqueado parecia pronto). Este workflow grava, no head do PR,
 # o status de mesmo nome como `pending` (amarelo) enquanto a espera dura e `success` quando ela acaba. Fica fora do ci.yml e do
 # catraca.yml de proposito: o statuses: write nao divide arquivo com o codigo do PR (as guardas sem escrita nos dois seguem valendo;
 # tests/test_espera_amarela.py as estende ao catraca.yml).
@@ -51,12 +53,12 @@ jobs:
         run: |
           set -euo pipefail
           case "$FLUXO" in
-            CI) export CONTEXTO="bateria (espera parecer)"; exato="bateria"; descricao="Falta o parecer: o check exigido bateria só passa depois dele" ;;
-            Catraca) export CONTEXTO="catraca (espera rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
+            CI) export CONTEXTO="bateria (espera parecer)"; job="bateria (suíte verde, falta parecer)"; exato="bateria"; descricao="Falta o parecer: o check exigido bateria só passa depois dele" ;;
+            Catraca) export CONTEXTO="catraca (espera rótulo)"; job="catraca (conferência verde, falta rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
             *) echo "fluxo desconhecido: nada a gravar"; exit 0 ;;
           esac
           jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
-          if printf '%s\n' "$jobs" | grep -qxF "$CONTEXTO"; then
+          if printf '%s\n' "$jobs" | grep -qxF "$job"; then
             novo=pending
           elif [ "$CONCLUSAO" != success ]; then
             echo "run $CONCLUSAO: o sinal de espera fica como está"; exit 0

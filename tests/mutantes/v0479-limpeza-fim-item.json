@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "LIMPEZA-AO-FIM-DO-ITEM: HEAD solto fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc or not ref.startswith(\"refs/heads/\"):",
-      "para": "    if False:",
+      "de": "    solto, worktree = rc != 0 or not ref.startswith(\"refs/heads/\"), ",
+      "para": "    solto, worktree = False, ",
       "testes": [
         "tests.test_forge_copia.Limpar.test_head_solto_fica"
       ]
