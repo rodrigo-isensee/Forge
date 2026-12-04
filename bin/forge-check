@@ -4129,7 +4129,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
             linhas += avisos
             linhas.append(isencao or escopo_resolvido(declarado, nome, mostrado) or (f"escopo: confira {mostrado} +{acrescidas} -{removidas}", False))
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
-        linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha))
+        linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:
         linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho) + sondas_no_corpus(raiz, head, briefs) + linhas
     saida += [(f"intervalo: {de}..{head}", False)] + linhas
@@ -4153,12 +4153,16 @@ SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
 PASTA_DAS_SPECS = "tests/mutantes/"
 
 
-def specs_da_branch(raiz, head, base_sha):
+def specs_da_branch(raiz, head, base_sha, base):
     """E14.728: {sha256 do blob no head: (pedido, caminho)} de cada spec de mutante (`tests/mutantes/*.json`) mudada na branch; a apagada
-    ou ilegível fica fora. E14.773: a branch inteira (`base_sha...head`), nunca o delta do `--desde`: na volta a spec não some."""
+    ou ilegível fica fora. E14.773: a branch inteira (`base_sha...head`), nunca o delta do `--desde`: na volta a spec não some. I-212:
+    a spec que o merge da base trouxe sem mudança do autor (`vindos_do_remoto_da_base`, o `git ls-remote`) é de PR já
+    integrado e sai; sem rede, nada sai."""
+    nomes = [n for n in arquivos_da_entrega(raiz, head, base_sha) or () if n.startswith(PASTA_DAS_SPECS) and n.endswith(".json")]
+    herdadas = vindos_do_remoto_da_base(raiz, base, base_sha, head, set(nomes))
     specs = {}
-    for nome in arquivos_da_entrega(raiz, head, base_sha) or ():  # o git que falha aqui já reprovou o diff da entrega (`falhas`)
-        if nome.startswith(PASTA_DAS_SPECS) and nome.endswith(".json"):
+    for nome in nomes:  # o git que falha aqui já reprovou o diff da entrega (`falhas`)
+        if nome not in herdadas:
             bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1]
             try:  # a spec apagada no head sai vazia do git, e o vazio não é JSON
                 dados = json.loads(bruto)
