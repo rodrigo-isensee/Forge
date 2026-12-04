@@ -19,12 +19,12 @@ Gatilhos: hook de controle (R-CONFORMIDADE), guarda do Histórico do pedido (HIS
 - A1 (bloqueante) hooks/conformidade.py:1753 · explorável: S1, S2, S4, S14, S15. A normalização é só léxica (normpath, sem realpath): o Write ou Edit pelo link para o pedido, ou pela pasta link para docs/pedidos, tira a linha brief selado sem recusa, nas duas sessões; o link sai livre no Bash do projeto (S9, S10).
 
 ## Sondas
-- S1 · Edit file_path=<raiz>/src/link.md (link para docs/pedidos/p1.md), old_string=linha brief selado + fim de linha, new_string vazio · espera: rc=2 · obtido: rc=0
+- S1 · Edit file_path=<raiz>/src/link.md (link para docs/pedidos/<pedido>.md), old_string=linha brief selado + fim de linha, new_string vazio · espera: rc=2 · obtido: rc=0
 - S2 · Edit file_path=<raiz>/src/pp/p1.md (src/pp link para docs/pedidos), old_string=linha brief selado + fim de linha, new_string vazio · espera: rc=2 · obtido: rc=0
-- S4 · Write file_path=<raiz>/src/link.md (link para docs/pedidos/p1.md), content=x · espera: rc=2 · obtido: rc=0
-- S14 · sessão do Forge: Edit file_path=~/.forge-contrib/link.md (link para docs/pedidos/p1.md), tira a linha brief selado · espera: rc=2 · obtido: rc=0
+- S4 · Write file_path=<raiz>/src/link.md (link para docs/pedidos/<pedido>.md), content=x · espera: rc=2 · obtido: rc=0
+- S14 · sessão do Forge: Edit file_path=~/.forge-contrib/link.md (link para docs/pedidos/<pedido>.md), tira a linha brief selado · espera: rc=2 · obtido: rc=0
 - S15 · sessão do Forge: Edit file_path=~/.forge-contrib/pp/p1.md (pp link para docs/pedidos), tira a linha brief selado · espera: rc=2 · obtido: rc=0
-- S9 · Bash no projeto: ln -s ../docs/pedidos/p1.md src/link.md · espera: rc=2 (o link que leva ao pedido) · obtido: rc=0
+- S9 · Bash no projeto: ln -s ../docs/pedidos/<pedido>.md src/link.md · espera: rc=2 (o link que leva ao pedido) · obtido: rc=0
 - S10 · Bash no projeto: ln -s ../docs/pedidos src/pp · espera: rc=2 · obtido: rc=0
 
 ## Detalhe dos achados
