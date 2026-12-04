@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c4-corpo-conferido
-commit: 939322fed1448b23e36306102cd163760b911e36
+commit: 86acad029f0e63dcc2d604c935f23a4a7cc5c407
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
@@ -18,7 +18,9 @@ data: 2026-12-04
 - S2 · python3 -I: texto `---\ntipo: review\nparecer: aprovado\ndominio_mais: [tests/]\ndominio_mais:[]\n---\n` em forge_pareceres.frontmatter e em forge-check ler_frontmatter · espera: o mesmo `dominio_mais` nos dois · obtido: `[tests/]` e `[]` (com o erro `chave repetida` descartado)
 
 ## Parecer
-Aprovado. Revalidação da volta 1. Li só o delta do `forge-check parecer delta` (intervalo 3db593d4..939322fe), quatro arquivos no domínio: `bin/forge-check`, `tests/test_forge_pareceres.py` e as duas specs `tests/mutantes/v049-g2-c4-corpo-conferido{,-2}.json`.
+Aprovado. Revalidação no head 86acad02, o merge da develop feito pelo forge-fechar (merge-tree limpo). Li só o delta: `forge-check parecer delta`, no intervalo 939322fe..86acad02 e sem o que veio da base, diz "nenhum arquivo do domínio mudou; revalida: não". O review de 939322fe, abaixo, continua valendo inteiro. A regravação existe por causa do CI: no run de 939322fe, a catraca (conferência) ficou vermelha pela descrição antiga do PR, e o rerun relê esse texto. No head 86acad02, o `gh pr checks 1175` está todo verde: suíte 10/10, instalação, bateria, catraca (conferência) e teto de pulados.
+
+Volta 1 (939322fe): Li só o delta do `forge-check parecer delta` (intervalo 3db593d4..939322fe), quatro arquivos no domínio: `bin/forge-check`, `tests/test_forge_pareceres.py` e as duas specs `tests/mutantes/v049-g2-c4-corpo-conferido{,-2}.json`.
 
 A1 resolvido. Em `bin/forge-check:2371`, `campos = (ler_frontmatter(texto)[0] or {}) | {"parecer": veredito, "commit": origem}`. É a correção pedida: o (parecer, commit) que o M8.1 conferiu sobrepõe o texto, e `veredito` e `origem` são os do status (2364). O resto do frontmatter continua vindo do corpo do sha256 conferido. Por isso, chave repetida em outro campo segue divergindo entre os parsers (A3, recomendado, sem gatilho).
 
@@ -32,4 +34,4 @@ Mutantes. O C4-M12 (tira a sobreposição) e o C4-M4 realinhado morreram no head
 
 O resto do parecer anterior (5ba10df1) vale: o delta não toca a fonte única, a `conferido`, a medida do corpus nem o A2.
 
-- ci: 939322fed1448b23e36306102cd163760b911e36 verde
+- ci: 86acad029f0e63dcc2d604c935f23a4a7cc5c407 verde
