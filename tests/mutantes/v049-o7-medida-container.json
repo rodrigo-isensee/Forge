@@ -102,5 +102,12 @@
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aviso_sem_cgroup_uma_vez"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/agentes.py",
+      "trecho": "livre is not None and memoria is not None",
+      "motivo": "E1.272: a guarda de min(memoria do /proc, cgroup) foi removida de proposito; o cgroup legivel agora decide sozinho em medir (M4)"
+    }
   ]
 }
