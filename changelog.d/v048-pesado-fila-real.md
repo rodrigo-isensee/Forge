@@ -1,2 +1,0 @@
-### Corrigido
-- A fila do teste pesado passa a ser fila: o forge-mutante e o forge-testes (fora das formas leves), vencido o teto de espera, recusam com a posição e "tente de novo" em vez de seguir sem a vez; `forge-pesado status` lê também a vez viva de outro clone no `pesado.json` da máquina e diz o clone; `hooks/pesado.py --rodada` no sandbox sai com rc 3 e diz a causa; o hook reconhece `forge-mutante` pelo PATH, `python3 bin/forge-mutante` e `bash -c "…"` (E14.1511)
