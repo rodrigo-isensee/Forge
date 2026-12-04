@@ -33,6 +33,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - hook conformidade: o Write e o Edit que tiram ou trocam a linha brief selado (ou outra linha protegida) do Histórico do pedido recusam também pelo file_path com barra dupla, ./, ../, relativo à pasta do hook ou por link simbólico de arquivo ou de pasta (o regex do pedido lê o caminho real, como a guarda irmã do acréscimo da linha à mão) (I-213, v049 E1.113).
 - Stack node-react: o pronto rápido lê a lista do `git diff` com `-c core.quotePath=false`, e nome de arquivo acentuado chega como está ao eslint e ao prettier, sem barrar o envio por engano (cartão I-151, v049 E1.134).
 - Stack python: o Pronto rápido lê a lista do `git diff` com `-c core.quotePath=false`; nome de arquivo acentuado chega certo ao ruff e ao mypy e não barra o envio por engano (defeito irmão do I-151, v049 E1.146).
+- A spec de mutantes do `forge-vigia` (rascunho) troca o mutante de troca múltipla por dois simples, um por guarda de rascunho, e dois testes do vigia passam a matar cada um sozinho: a catraca da homolog, que ainda não lê `de` em lista, volta a passar na promoção (v049 E3.2).
 
 ## [0.48.7] - 2026-12-02
 ### Adicionado
