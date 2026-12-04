@@ -1552,6 +1552,20 @@ class Conferir(unittest.TestCase):
         r = self.conferir("--base", self.base, "--rev", "HEAD")  # o commit não tem a spec: nada a conferir
         self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
 
+    def test_rev_head_le_a_spec_quebrada_do_commit_mesmo_corrigida_ou_apagada_na_arvore(self):  # sondas S1 a S3, v049
+        self.salvar(self.spec(de="if x > 99:"))
+        spec = self.dir / "tests" / "mutantes" / "x.json"
+        casos = {"S1: árvore limpa": lambda: None,
+                 "S2: corrigida só na árvore": lambda: spec.write_text(self.spec()["tests/mutantes/x.json"], encoding="utf-8"),
+                 "S3: apagada só na árvore": spec.unlink}
+        for nome, mexer in casos.items():
+            with self.subTest(nome):
+                git(self.dir, "checkout", "--", "tests")
+                mexer()
+                r = self.conferir("--base", self.base, "--rev", "HEAD")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+
     def test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore(self):  # I-074: a árvore só troca a fonte, não o diff
         self.salvar(self.spec())
         base = git(self.dir, "rev-parse", "HEAD").strip()

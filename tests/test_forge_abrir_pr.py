@@ -142,13 +142,9 @@ class AbrirPr(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
     def test_spec_quebrada_no_commit_e_mexida_so_na_arvore_sai_1_sem_gh(self):
-        """Sondas S1 a S3 da segurança (v049): o portão julga o commit do PR (--rev HEAD), não a árvore de trabalho."""
+        """Sondas S2 e S3 da segurança (v049): o portão julga o commit do PR (--rev HEAD), não a árvore de trabalho."""
         self.salvar("if x > 8:")
-        spec = self.dir / "tests" / "mutantes" / "x.json"
-        s1 = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-mutante"), "--conferir", "--base", "develop",
-                             "--rev", "HEAD"], cwd=self.dir, env=self.env, capture_output=True, text=True, timeout=300)
-        self.assertEqual(s1.returncode, 1, s1.stdout + s1.stderr)  # S1: o commit tem a spec quebrada
-        self.assertIn("M1 · o trecho aparece 0 vezes em lib.py", s1.stdout + s1.stderr)
+        spec = self.dir / "tests" / "mutantes" / "x.json"  # S1 (o --rev HEAD do forge-mutante): Conferir, test_forge_mutante
         casos = {"S2: spec corrigida só na árvore": lambda: spec.write_text(spec.read_text(encoding="utf-8").replace(
                      "if x > 8:", "if x > 9:"), encoding="utf-8"),
                  "S3: spec apagada só na árvore": spec.unlink}
