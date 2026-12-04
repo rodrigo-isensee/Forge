@@ -101,6 +101,47 @@
       "testes": [
         "tests.test_hooks_pesado.EsperaPeloRelogio.test_a_volta_lenta_nao_estende_o_prazo"
       ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E1.20 o laço da `texto_do_c` lê até a última palavra (o texto pode ser a última)",
+      "arquivo": "hooks/pesado.py",
+      "de": "    while j < len(palavras):\n        p = palavras[j]",
+      "para": "    while j + 1 < len(palavras):\n        p = palavras[j]",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_junta_ou_longa_pesa"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "E1.20 só o `--` isolado encerra as opções da casca",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if p == \"--\":",
+      "para": "        if p != \"--\":",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa",
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E1.20 sem `c` a palavra que não é opção não é texto (script, `bash -e run.sh`)",
+      "arquivo": "hooks/pesado.py",
+      "de": "            return j if c else None\n        j += 1",
+      "para": "            return j if not c else None\n        j += 1",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E1.20 as opções longas (`--rcfile x`) são lidas à parte das curtas",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if p.startswith(\"--\"):",
+      "para": "        if p.startswith(\"---\"):",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa"
+      ]
     }
   ]
 }
