@@ -25,4 +25,6 @@ Etapa E1.229. Lidos o documento de ataques `docs/security/v049-catraca-afrouxa-r
 - Tamanho: 8 linhas de código em `tests/catraca.py` (as demais são teste, spec e changelog), um comportamento só, dentro do H1.
 - Testes (a), (b), (c) e (e) em `EsperaNaoEVermelho`: (b) sonda o ID fora da marca e colado a outra palavra (`XR-QA`, `R-QAx`); (c) prova o corpus legítimo (rc 0 com o rótulo, rc 3 sem ele). As duas trocas de literal (`R-CONTRIB ADR 0003`, `test_catraca.py:5136` e `:5503`, e o `PR_TITULO` do `LinhaDeComando`, `:2481`) só acompanham a regra nova, sem asserção afrouxada.
 - Rodados à mão: os 5 testes tocados de `EsperaNaoEVermelho` deram `Ran 5 tests ... OK`. `bin/forge-mutante tests/mutantes/v049-catraca-afrouxa-rqa-2.json`, rodado com a carga abaixo de 8, deu M1 `morreu` (`:2607`), M2 `morreu` (`:2608`) e M3 `morreu` (`:2608`), rc 0. O `--cobertura --base 58124e9e` mostra as duas guardas `coberta`.
-- ci: 3d795a19cd91c5f47cdcb6278729c0111688ab4d verde (run 47317280610 `success`, suíte 10/10, instalação e verificações longas verdes; catraca (conferência) run 47319888175 `success`; só `bateria (espera parecer)` pendente, como se espera).
+- CI do head: run 47317280610 `success`, suíte 10/10, instalação e verificações longas verdes; catraca (conferência) run 47319888175 `success`; só `bateria (espera parecer)` pendente, como se espera.
+
+- ci: 3d795a19cd91c5f47cdcb6278729c0111688ab4d verde
