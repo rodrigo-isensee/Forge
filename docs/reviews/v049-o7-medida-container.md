@@ -3,56 +3,46 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-o7-medida-container
-commit: 68ba8c417f14035191dbc13be9c8652e2667eec7
-parecer: reprovado
+commit: 5a4bdb8b261f717d4a28f25ccef991965aeef9b3
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
 ---
 # Review: v049, O7: o semáforo e o hook pesado medem o container pelo cgroup v2 (PR #1195, E1.283)
 
-Primeira rodada, com o diff inteiro `7a1469ee..68ba8c41`. São 8 commits e 9 arquivos: `hooks/agentes.py` (+30 −4), `hooks/pesado.py` (+3 −3), o teste novo `tests/test_agentes_medida_cgroup.py`, os ajustes em `tests/test_pesado_livre.py` e `tests/test_maquina.py`, as specs `tests/mutantes/v049-o7-medida-container.json` (nova), `v048-piso-pelo-cgroup.json` e `v048-semaforo-livre.json`, e o fragmento do changelog.
+Segunda rodada, só o delta. O delta foi lido por `forge-check parecer delta docs/reviews/v049-o7-medida-container.md`, no intervalo `68ba8c41..5a4bdb8b`. No domínio do review entram `hooks/agentes.py`, `tests/test_agentes_medida_cgroup.py` e as três specs `tests/mutantes/v049-o7-medida-container{,-2,-3}.json`. A primeira rodada, reprovada no `68ba8c417f14035191dbc13be9c8652e2667eec7`, está no histórico deste arquivo.
 
-- ci: 68ba8c417f14035191dbc13be9c8652e2667eec7 verde
+- ci: 5a4bdb8b261f717d4a28f25ccef991965aeef9b3 verde
 
-Os check-runs do head `68ba8c41` foram lidos pela API pública do GitHub, porque o `gh` está sem login nesta sessão. Todos estão em `success`: as 10 partes da suíte, `instalação (python 3.14)` (e2e), `bateria (verificações longas)`, `bateria (python 3.14)`, `bateria (passos)` e `teto de pulados`. Ficam fora os dois `catraca` em `failure`, que esperam o parecer e o rótulo. Os `skipped` são os jobs de push na develop.
+Fonte: `gh pr checks 1195`, run 47416353466, com `headSha` 5a4bdb8b e `conclusion` success. Passaram as 10 partes da suíte, `instalação (python 3.14)` (e2e), `bateria (verificações longas)`, `bateria (python 3.14)`, `bateria (passos)`, `teto de pulados` e `catraca (conferência)`. Só `bateria (espera parecer)` aguardava, e é ela que espera este parecer. Depois do run, o único commit na branch é o parecer de segurança (b0c01c09), que mexe só em `docs/security/`.
 
-## O que foi conferido
-1. **Faz o que o cartão pede.** O cartão é E1.272, pela ordem do dono de 04/12.
-   - `medir` lê `memory.max` menos o uso quando o cgroup tem um limite numérico, e aí não lê o `/proc`.
-   - A carga vem do aperto em `cpu.stat`: o `nr_throttled` subiu desde a leitura anterior. A carga cheia é o `cpu.max`.
-   - Sem cgroup legível, `medir` cai no `loadavg` e no `MemAvailable` e avisa uma vez por processo.
-   - Em `pesado.livre`, a folga é `max(piso, FOLGA_GB=3)`, ou seja, 3 GB livres no total. Isso bate com a decisão do time registrada no histórico (16:19). O piso do projeto, quando maior, continua valendo (`test_piso_do_projeto_maior_que_a_folga_continua_valendo`, `test_maquina` com piso 4).
-2. **Escopo das specs fora do brief do autor: ficam.**
-   - `v048-piso-pelo-cgroup.json`: o M3 e o M10 apontavam para o `min(memoria, livre)` e para o `if livre is not None and memoria is not None`. O item removeu essas linhas de propósito, porque o cgroup legível passou a decidir sozinho. Sem a fonte, a spec quebrava o CI.
-   - O M8 da mesma spec ganhou o fim da docstring de `limites_do_cgroup` como contexto. Era preciso: `aperto_da_cpu` repete a mesma linha de guarda. A guarda e o teste continuam os mesmos, sem afrouxar. Rodei o M8 só: morreu em `hooks/agentes.py:103`.
-   - O M3 de `v048-semaforo-livre.json` acompanha o `max`: morreu em `hooks/pesado.py:189`.
-   - A spec `v049-o7-medida-container.json` é a declaração exigida para as guardas novas.
-3. **Guardas e mutantes.** As guardas mudadas são `agentes.py` 135, 139, 143, 153, 155 e 156, e `pesado.py:189`.
-   - `forge-mutante --processos 1 tests/mutantes/v049-o7-medida-container.json`: os 10 morreram. O M3 morreu por erro do teste sob o mutante.
-   - `--conferir --base 7a1469ee`: os trechos estão no lugar.
-   - `--cobertura --base 7a1469ee`: tudo coberto. A isenta da guarda removida está registrada.
-4. **Testes afetados.** Foram só os afetados, pela ordem do dono de 04/12.
-   - `tests.test_agentes_medida_cgroup` e `tests.test_pesado_livre`: 18 OK.
-   - Os 2 testes mudados de `tests.test_maquina.FilaPesada`: OK.
-5. **Tamanho e regras.**
-   - Cerca de 37 linhas de código, um comportamento só (H1).
-   - `R-CUSTO`: nada pago.
-   - `R-NEUTRO`: nada de projeto.
-   - Commits em Conventional Commits, em português.
+## Delta conferido
+1. **A1 (bloqueante): resolvido.** `cgroup()` agora grava bytes inteiros, com `int(limite_gb * GB)`.
+   - `test_fronteira_da_folga_3_gb_livres_com_bytes_inteiros` (linha 65) confere que 3,1 GB livres admitem e 2,9 GB esperam. Também afirma que `medir()[1]` vale 3,1, o que prova a leitura pelo cgroup, sem cair no `/proc`.
+   - `test_com_4_5_gb_livres_a_folga_e_3_e_nao_5` (linha 72) refaz a S1 e obtém `(0.0, 4.5, 8.0)` com livre True.
+   - O teste antigo passou a afirmar a regra `max(piso, 3)`, que é a que vale.
+2. **A2 (recomendado, entrou junto com o A1 do parecer de segurança): resolvido.**
+   - `aperto_da_cpu` grava a leitura em `cpu-anterior.json`, na pasta da máquina. Um processo novo usa essa leitura como base se ela tiver menos de 60 s.
+   - Sem base nenhuma, conta como estrangulado quando `nr_throttled/nr_periods` fica em 0,5 ou mais.
+   - Sem `nr_throttled`, a carga vira None, sai um aviso de uma linha e a máquina recusa. Isso nunca vira carga 0.
+   - A S2 foi refeita em `test_sem_base_a_razao_de_estrangulamento_pesa` (linha 109): carga 4,0 e livre False.
+   - Neste container, `cpu.stat` marca 3848/20802, ou seja, 0,18. A razão não trava o uso normal.
+3. **A3 (recomendado): resolvido.** As três specs têm 8, 7 e 8 mutantes, todos dentro do teto de 8. As guardas novas do delta estão declaradas, uma por linha.
+4. **A4:** cortado por DECISÃO TÉCNICA de 04/12 17:01 e mandado a ideias. Não foi conferido.
+5. **Segurança A2 (`FORGE_CGROUP`):** agora só aperta a memória, pelo `min` com o `MemAvailable` do nó, e entra na lista de escapes. Cito o parecer do `security-engineer` aprovado no 5a4bdb8b e não o refaço.
+6. **Mutantes e testes**, só os afetados, um módulo por vez, pela ordem do dono de 04/12.
+   - `bin/forge-mutante --processos 1` nas três specs: 23 de 23 morreram, com rc 0 em cada uma. O M5 da `-3` morreu por erro do teste sob o mutante.
+   - `--conferir --base 68ba8c41`: os trechos estão no lugar.
+   - `--cobertura --base 68ba8c41`: as 7 guardas do delta estão cobertas.
+   - `tests.test_agentes_medida_cgroup` (18 testes) e `tests.test_pesado_livre`: OK.
+7. **Tamanho:** 63 linhas a mais e 9 a menos em `hooks/` contra a base `7a1469ee`, dentro do teto de 150 (H1). É um comportamento só.
 
 ## Achados
-- A1 (bloqueante) tests/test_agentes_medida_cgroup.py:53 · Com 4,5 GB livres, o teste exige espera, a regra antiga (piso 2 + folga 3), que a volta 1 trocou por max(piso, 3). Passa por acaso: 3.5*GB grava "3758096384.0", o int() falha e o medir cai no /proc com load 99 (S1). Use bytes inteiros e a fronteira 3,1/2,9 GB livres.
-- A2 (recomendado) hooks/agentes.py:143 · O aperto só conta a partir da 2.ª leitura no mesmo processo, e cada hook é um processo novo. A 1.ª decisão de esperar_a_vez ignora a CPU, mesmo com o container estrangulado (S2). Sugestão: cpu.pressure (PSI avg10, sem base) ou a leitura anterior gravada na pasta da máquina.
-- A3 (recomendado) tests/mutantes/v049-o7-medida-container.json:96 · A spec tem 10 mutantes. Acima de 8, a prática do item pede uma segunda spec (-2.json) com o M9 e o M10.
-- A4 (recomendado) hooks/agentes.py:158 · Com memory.max "max" (cgroup legível, sem limite), o aviso diz "sem cgroup v2 legível", o que é impreciso. O aviso sai uma vez por processo, logo em todo hook, forge-status e forge-check fora de Linux. Sugestão: texto que separe "sem limite" de "ilegível".
-
-## Sondas
-- S1 · FORGE_CGROUP simulado com memory.max 8 GB, memory.current f"{3.5*GB}" e FORGE_PROC com loadavg 99; agentes.medir() · espera: (0.0, 4.5, 8.0) e livre True pela regra max(piso, 3) · obtido: (99.0, 953.67, 953.67), o /proc; com loadavg 0.1, livre True
-- S2 · processo novo, cgroup com memory.max 12 GB, current 2 GB, cpu.max 4 núcleos, cpu.stat nr_throttled 999 de 1000; pesado.livre(vivas=1, nproc=4) · espera: a CPU pesar na decisão · obtido: True, a CPU não conta na 1.ª leitura
+- A5 (recomendado) tests/test_agentes_medida_cgroup.py:136 · O teste do escape FORGE_CGROUP lê o texto da fonte, e é o único que mata o M1 da spec -3. Sugestão: um teste de comportamento que chame lancar com FORGE_CGROUP no ambiente e confira o registrar_escape.
 
 ## Parecer
-**Reprovado** no head `68ba8c417f14035191dbc13be9c8652e2667eec7`. O código de produção faz o que o cartão pede, e os mutantes e o CI estão verdes. Um teste do caminho do cgroup, porém, afirma a regra de folga que a volta 1 removeu e só passa porque cai no `/proc` (A1, S1). Com isso, a fronteira dos 3 GB no total fica sem teste nesse caminho. A correção fica no teste, sem mexer no código.
+**Aprovado** no head `5a4bdb8b261f717d4a28f25ccef991965aeef9b3`.
 
-- A1 bloqueia: gravar bytes inteiros e conferir 3,1 GB livres admite e 2,9 GB espera.
-- A2, A3 e A4 são recomendados e viram cartão depois do merge.
-- O A2 é o mais relevante: na prática, o aperto da CPU só pesa depois que uma tentativa já esperou por outro motivo. Se o time quiser trazê-lo para este item, ele precisa ser promovido com `critério mudou:`.
+- O A1, que bloqueava, foi corrigido e tem teste de fronteira no caminho do cgroup.
+- O A2 e o A3 entraram nesta volta.
+- O A5 é recomendado e vira cartão depois do merge, nas ideias.
