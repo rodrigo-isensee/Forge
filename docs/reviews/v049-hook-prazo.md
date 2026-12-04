@@ -13,7 +13,8 @@ data: 2026-12-04
 Instância diferente do autor. Diff lido contra o `Base-sha` b4403ea8: `hooks/_comum.py` (+37/-1), `tests/test_pr_hook_prazo.py`, `tests/test_hooks.py`, `tests/test_hooks_volta_propriedades.py`, specs `tests/mutantes/v049-hook-prazo.json` (M1 a M8) e `-2.json` (M9), fragmento `changelog.d/v049-hook-prazo.md`.
 
 ## Verificação
-- ci: bd6751e565123e95c8003b7f9a201348e1dac19c verde (`gh pr checks 1182`, run 47302368243 do head: suíte 1/10 a 10/10, bateria (passos, python 3.14, verificações longas, suíte verde), instalação, teto de pulados e árvore já provada, todos `pass`; fora `bateria (pareceres)`, `bateria` e `catraca`, como manda o G3).
+- ci: bd6751e565123e95c8003b7f9a201348e1dac19c verde
+- CI lido em `gh pr checks 1182`, run 47302368243 do head (suíte 1/10 a 10/10, bateria (passos, python 3.14, verificações longas, suíte verde), instalação, teto de pulados e árvore já provada, todos `pass`; fora `bateria (pareceres)`, `bateria` e `catraca`, como manda o G3).
 - Testes do item, à mão (carga 1,70 em `/proc/loadavg`, abaixo de 8): `python3 -m unittest tests.test_pr_hook_prazo.CalculoDoPrazo tests.test_pr_hook_prazo.PrazoSobCargaNoVigia tests.test_pr_hook_prazo.LancadorDosTestes`: 12 testes, OK.
 - Mutantes: `bin/forge-mutante --processos 1` nas duas specs, rc=0: M1 a M9 morreram (M1 e M8 por erro do teste declarado, o que conta como morte: a exceção escaparia e derrubaria o hook). `bin/forge-mutante --cobertura --base b4403ea8`: rc=0, toda condição mudada do diff coberta por mutante declarado (2855, 2856, 2859, 2873, 3014).
 - Tamanho (H1): 37 linhas de código em `hooks/_comum.py`, um comportamento só; dentro do teto.
