@@ -27,10 +27,21 @@
       "id": "M3",
       "guarda": "M9.2 (A3 do review no 57f20a0): o registro real sob o destino recusa em qualquer altura, não só até a raiz do projeto",
       "arquivo": "hooks/conformidade.py",
-      "de": "if Path(os.path.realpath(pasta)) in registro.parents else None",
-      "para": "if Path(os.path.realpath(pasta)) in registro.parents[:3] else None",
+      "de": "Path(os.path.realpath(pasta)) in registro.parents else None",
+      "para": "Path(os.path.realpath(pasta)) in registro.parents[:3] else None",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_acima_da_raiz"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "M9.2 (C1 do G2): só o registro que existe recusa a cópia e a limpeza sob ele; antes do primeiro registro o git clean -fdx pergunta e o tar na raiz do clone segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if registro.is_file() and Path(os.path.realpath(pasta)) in registro.parents",
+      "para": "if True and Path(os.path.realpath(pasta)) in registro.parents",
+      "testes": [
+        "tests.test_conformidade_verde.EstadoDoAgentesNoClone.test_opcoes_do_catalogo_fora_do_estado_seguem_livres",
+        "tests.test_conformidade_verde.EstadoDoAgentesNoClone.test_extrator_e_tar_por_opcao_recusam"
       ]
     },
     {

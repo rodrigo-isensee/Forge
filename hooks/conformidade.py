@@ -2155,11 +2155,11 @@ class Guarda:
             self.barrar(*achado)
 
     def registro_sob(self, pasta):
-        """M9.2 (A3 e A4 do review no 57f20a0): a tupla da recusa se o registro real (`run()`) fica sob a pasta resolvida, em
-        qualquer altura (`.forge/`, a raiz, `..`), pelo caminho e exista ele ou não (`cp -r x/.forge .` o criaria); a pasta
-        `run/` ou `forge/` que não é a do registro segue livre."""
+        """M9.2 (A3 e A4 do review no 57f20a0): a tupla da recusa se o registro real (`run()/autoria.jsonl`, que existe) fica
+        sob a pasta resolvida, em qualquer altura (`.forge/`, a raiz, `..`); a pasta `run/` ou `forge/` que não é a do
+        registro, e a cópia ou a limpeza antes do primeiro registro, seguem livres (o `git clean -fdx` pergunta)."""
         registro = Path(os.path.realpath(self.h.run())) / "autoria.jsonl"
-        return autoria_a_mao(registro) if Path(os.path.realpath(pasta)) in registro.parents else None
+        return autoria_a_mao(registro) if registro.is_file() and Path(os.path.realpath(pasta)) in registro.parents else None
 
     def elo_do_registro(self, alvo):
         """M9.2 (A2 do review no d034443): o link físico que já existe (criado pelo interpretador ou antes da trava) é outro
