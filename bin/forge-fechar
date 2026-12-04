@@ -1987,7 +1987,9 @@ if [ "$seco" = 1 ]; then
   # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
     || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
-  conferir_1c "$sha_dry" "
+  merge_para_o_1c "$sha_dry"  # I-216: a mesma árvore do passo real (o merge com a base, se ela não está no head), não só o head
+  echo "1c: confiro $arvore_1c."
+  conferir_1c "$sha_1c" "
 --dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
@@ -2132,6 +2134,18 @@ if sha_conferido="$(git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/
     git branch --no-track "$ref" "$sha_conferido" >/dev/null 2>&1 || die "parou no passo 1: não consegui criar a branch local $ref no $sha_conferido (nada foi aberto)"
     echo "registro: criei a branch local $ref no head do servidor ($sha_conferido)"
     so_remota=0 ref_check="refs/heads/$ref" branch_criada="$sha_conferido"
+  fi
+fi
+# FECHAR-LOCAL-ATRAS-AVANCA (I-194): a branch local que ficou atrás do servidor (clone de fechar reaproveitado) e que nenhuma árvore usa
+# avança para o head do servidor (só fast-forward, preso ao sha lido); senão o 1c conferiria o sha velho e o passo 2 pediria um push à toa.
+if [ "$so_remota" = 0 ] && srv_ref="$(remoto_exato "$ref")" && [ -n "$srv_ref" ] && [ "$srv_ref" != "$sha_conferido" ] \
+  && ! git worktree list --porcelain | grep -qxF "branch refs/heads/$ref"; then
+  git cat-file -e "$srv_ref^{commit}" 2>/dev/null || buscar_de origin "$srv_ref"
+  if git merge-base --is-ancestor "$sha_conferido" "$srv_ref" 2>/dev/null; then
+    git update-ref -m "forge-fechar: $ref atrás do servidor" "refs/heads/$ref" "$srv_ref" "$sha_conferido" \
+      || die "parou no passo 1: não consegui avançar a branch local $ref para o head do servidor ($srv_ref); nada foi aberto"
+    echo "registro: a branch local $ref estava atrás do servidor (${sha_conferido:0:12}); avancei para o head dele ($srv_ref)"
+    sha_conferido="$srv_ref"
   fi
 fi
 # head_atual: o head de $ref onde ele vale (a branch local; no modo só remota, o servidor). Falha de leitura sai com rc 1.

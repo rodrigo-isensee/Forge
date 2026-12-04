@@ -575,6 +575,7 @@ class Fechar(AmbienteFechar, unittest.TestCase):
         self.git("push", "-q", "origin", "melhoria/x")
         self.git("reset", "-q", "--hard", sha)  # o clone ficou no head mesclado; o servidor tem um commit além dele
         self.git("switch", "-q", "develop")
+        self.git("worktree", "add", "-q", str(self.tmp / "wt-x"), "melhoria/x")  # usada por uma árvore: não avança (FECHAR-LOCAL-ATRAS-AVANCA)
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("parou no passo 2: o head local", r.stderr)
