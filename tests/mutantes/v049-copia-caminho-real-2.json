@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-caminho-real-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a mensagem do apagado diz que era o clone em --detach",
+      "arquivo": "bin/forge-copia",
+      "de": "\"em --detach (clone do fechamento\" if solto else",
+      "para": "\"em --detach (clone do fechamento\" if False else",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh"
+      ]
+    }
+  ]
+}

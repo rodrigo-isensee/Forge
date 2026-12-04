@@ -340,7 +340,7 @@ def limpar(destino, base):
     motivo = fora_do_fechamento(g, real, worktree, base) if solto else None
     if motivo:
         return recusa(motivo)
-    branch = "" if solto else ref.strip()[len("refs/heads/"):]
+    branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     antes = sujeira(g, real, worktree, branch)
     if antes:
         return recusa(antes)
@@ -359,8 +359,8 @@ def limpar(destino, base):
         except OSError as e:
             print(f"forge-copia: não consegui apagar {real}: {e.strerror}", file=sys.stderr)
             return 1
-    de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou"
-    print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem{'' if solto else '; a branch fica'})")
+    de = "em --detach (clone do fechamento" if solto else f"da branch {branch} (item acabou; a branch fica"
+    print(f"forge-copia: apaguei a cópia {real} {de}; limpa e com tudo na origem)")
     return 0
 
 

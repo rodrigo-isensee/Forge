@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "a cópia em --detach passa pela conferência do fechamento",
       "arquivo": "bin/forge-copia",
-      "de": "motivo = fora_do_fechamento(g, real, worktree, base) if solto else None",
-      "para": "motivo = None",
+      "de": "if solto else None\n",
+      "para": "if False else None\n",
       "testes": [
         "tests.test_forge_copia.Limpar.test_head_solto_fica",
         "tests.test_forge_copia.Limpar.test_worktree_em_detach_fica"
@@ -57,8 +57,8 @@
       "id": "M6",
       "guarda": "o clone em --detach não lê o gh",
       "arquivo": "bin/forge-copia",
-      "de": "motivo = None if solto else fim_do_item(real, branch, base)",
-      "para": "motivo = fim_do_item(real, branch, base)",
+      "de": "motivo = None if solto else fim_do_item",
+      "para": "motivo = None if False else fim_do_item",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh"
       ]
@@ -71,6 +71,16 @@
       "para": "    real = real",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_pelo_link_fica_no_caminho_pedido_e_o_limpar_aceita_os_dois"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o motivo da conferência do fechamento recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return recusa(motivo)\n    branch = ",
+      "para": "    if False:\n        return recusa(motivo)\n    branch = ",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_head_solto_fica"
       ]
     }
   ]
