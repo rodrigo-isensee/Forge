@@ -165,15 +165,15 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
         projeto = {"S1": ("Edit", "src/link.md", tira), "S2": ("Edit", "src/pp/p1.md", tira),
                    "S4": ("Write", "src/link.md", {"content": "x"}), "poe-link": ("Edit", "src/link.md", poe),
                    "poe-pasta-link": ("Edit", "src/pp/p1.md", poe), "relativo": ("Edit", "../docs/pedidos/p1.md", tira),
-                   "poe-relativo": ("Edit", "../docs/pedidos/p1.md", poe), "livre-fora": ("Edit", "src/fora.md", tira),
+                   "poe-relativo": ("Edit", "p1.md", poe), "livre-fora": ("Edit", "src/fora.md", tira),
                    "livre-nota-link": ("Edit", "src/link.md", nota)}
         casos = {}
         for nome, (ferramenta, caminho, extra) in projeto.items():
-            relativo = caminho.startswith("../")
+            relativo = not caminho.startswith("src/")
             casos[nome] = dados(ferramenta, {"file_path": caminho if relativo else "{raiz}/" + caminho, **extra})
             casos[nome]["links"] = links
-            if relativo:  # o hook roda com o processo na raiz; o `cwd` da entrada é `src`
-                casos[nome]["entrada"]["cwd"] = "{raiz}/src"
+            if relativo:  # o hook roda com o processo na raiz; o `cwd` da entrada é outra pasta
+                casos[nome]["entrada"]["cwd"] = "{raiz}/" + ("src" if caminho.startswith("../") else "docs/pedidos")
         for nome, caminho in (("S14", "link.md"), ("S15", "pp/p1.md")):
             casos[nome] = na_sessao_do_forge("Edit", tira | {"file_path": P1})
             casos[nome]["entrada"]["tool_input"]["file_path"] = "{tmp}/home/.forge-contrib/" + caminho
