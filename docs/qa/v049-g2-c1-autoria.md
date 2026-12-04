@@ -3,40 +3,42 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c1-autoria
-commit: 7ae428fe13c1c0b56a27f756658972508ad1b145
+commit: 6530a46247371908175a93bd736b969157794eea
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-03
+data: 2026-12-04
 ---
-# QA: v049-g2-c1-autoria (PR 1161, E1.80, revalidação da volta 1)
+# QA: v049-g2-c1-autoria (PR 1161, E1.101, revalidação da volta 2)
 
-- ci: 7ae428fe13c1c0b56a27f756658972508ad1b145 verde
+- ci: 6530a46247371908175a93bd736b969157794eea verde
 
-Revalidação só do delta `300ad7e8..7ae428fe` (`forge-check parecer delta`: `hooks/conformidade.py`, `tests/test_conformidade_pareceres.py`, `tests/apoio_volta_unica.py`, specs de mutantes, prova do corpus). O A1 da 1.ª rodada (ancestral como destino) está corrigido; o bug `docs/qa/bugs/v049-c1-cp-diretorio-acima.md` está resolvido.
+Revalidação só do delta `7ae428fe..6530a462` (`forge-check parecer delta`: `hooks/conformidade.py` com `Guarda.registro_sob`, `tests/test_conformidade_pareceres.py`, `tests/apoio_volta_unica.py`, specs de mutantes, prova do corpus, changelog). O A3 (registro real sob o destino em qualquer altura) e o A4 (saída do parâmetro `acima`) do review estão fechados.
 
-## Critério → teste → resultado
+## Critério -> teste -> resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| A1: `cp -r`/`-a`/`-rT`, `rsync`, `tar -C` com destino ancestral de `run/` recusam | `PeloTerminal` e `PeloTerminalNoForge.test_autoria_jsonl_ancestral_como_destino` | pai de `run/`, pasta com `.forge/run` | passou; vermelho na base |
-| A2: link, `cp -l`, link simbólico e `link` com o registro como origem recusam para todo papel (jarvis incluso) | `PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro` | origem do link | passou; vermelho na base |
-| A2: escrita por elo físico preexistente recusa (`>>`, `tee -a`, Write); outro arquivo com 2 nomes segue livre | mesmo teste | mesmo inode; `st_nlink` | passou |
-| A3: `git clean -x`/`-X` que alcança o registro recusa; `-fd` e `-fdx notas` livres | `test_autoria_jsonl_ancestral_como_destino` | `-x` e pasta alcançada | passou |
-| Alvo ilegível não vira erro interno | `test_autoria_jsonl_trava_na_sessao_do_forge`, `test_hooks...falha_fechado` (M17) | `OSError` do stat | passou |
-| Escrita direta no registro segue barrada (1.ª rodada) | `test_autoria_jsonl_trava_na_sessao_do_forge` | destino resolvido | passou |
-
-## Sondas (nos testes)
-Cada sonda do d034443 está citada em comentário no teste (review S1 a S3, segurança S1 a S4) e entra na lista `barra` ou `libera`; os 4 testes do delta e o da 1.ª rodada rodam verdes (4 testes, OK, 9 s). Os contornos que o meu parecer anterior listou (`cp -r notas/run .forge/`, `cp -a`, `cp -r notas/. .forge/`, `rsync -a notas/ .forge/`, `.forge/../.forge/`) estão todos na lista `barra`. Mutante manual extra: tirar só a chamada `registro_abaixo` da extração (`tar -C`) derruba o teste (morreu; árvore restaurada).
+| A3: `cp -r`/`rsync -a` de pasta com o registro para `..` (pai da raiz) recusa, e o efeito fora do hook deixa o registro intacto (S1 a S3) | `PeloTerminalNoForge.test_autoria_jsonl_acima_da_raiz` | ancestral acima da raiz | passou; vermelho na base |
+| A3: `git clean -f -x` e `git clean -fdx ..` que alcançam o registro recusam (S5, S6) | mesmo teste | `-x` e pasta acima | passou; vermelho na base |
+| Livres: `cp -r notas/x notas/forge/` (pasta `forge/` sem registro, S4), `rsync`, `git clean -fdxn` simulado (S7) | mesmo teste | `forge/` sem registro; só simulação | passou |
+| Antes do primeiro registro o `tar` na raiz e as opções do catálogo seguem livres; extrator por opção recusa | `EstadoDoAgentesNoClone` (13 testes com os dois acima, OK, 31 s) | registro inexistente | passou |
+| A1 e A2 da volta 1 seguem (sem o parâmetro `acima`) | `PeloTerminal*.test_autoria_jsonl_ancestral_como_destino` | pai de `run/` | passou |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 300ad7e8 --modulos tests.test_conformidade_pareceres`: os 3 testes novos `prova (asserção)` na base (`PeloTerminal.test_autoria_jsonl_ancestral_como_destino`, `PeloTerminalNoForge.test_autoria_jsonl_ancestral_como_destino`, `PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro`), todos `H=ok`; contagem: não prova (passa na base)=54; prova (asserção)=3. Os 54 são testes que já existiam, sem relação com o delta.
+`bin/forge-testes --vermelho 7ae428fe13c1c0b56a27f756658972508ad1b145 --modulos tests.test_conformidade_pareceres` (rc=0): `vermelho: base=7ae428fe13c1 head=f7fbfc237b28 módulos=test_conformidade_pareceres`; `PeloTerminal.test_autoria_jsonl_acima_da_raiz` e `PeloTerminalNoForge.test_autoria_jsonl_acima_da_raiz` saem `H=ok · B=falha · prova (asserção)`; os demais, `não prova (passa na base)` (já existiam). A fixture `trava-clean-pergunta-iniciante` não existe como nome no repositório; a obrigação (limpeza antes do primeiro registro pergunta, não recusa) está no mutante M4 e em `EstadoDoAgentesNoClone`, que passam.
 
 ## Mutantes
-Carga 3,3 a 4,4 (menor que 8). `bin/forge-mutante --cobertura --base 88c4886e...`: todas as condições mudadas estão `coberta` (linhas 2142, 2154, 2165, 2352, 3539, 3540, 4560, 4562, 4563, 4565), nenhuma sem mutante.
-`bin/forge-mutante tests/mutantes/v049-g2-c1-autoria.json tests/mutantes/v049-g2-c1-autoria-2.json tests/mutantes/v049-g2-c1-autoria-3.json` (rev=7ae428fe13c1), rc=0: M1 a M17 todos `morreu`, nenhum sobrevivente, nenhum sem veredito.
+Carga 4,2 a 5,6 (menor que 8). `bin/forge-mutante --cobertura --base 57f20a07...`: toda condição mudada está `coberta` (2154 M16, 2162 M3 e M4, 3547 M13 e M14); as `apagada` (4560 e 4562) são a remoção de `acima` e do `is_dir`, sem linha de guarda restante.
+`bin/forge-mutante tests/mutantes/v049-g2-c1-autoria.json tests/mutantes/v049-g2-c1-autoria-2.json tests/mutantes/v049-g2-c1-autoria-3.json --base 7ae428fe13c1c0b56a27f756658972508ad1b145` (`base=7ae428fe13c1c0b56a27f756658972508ad1b145`, rev=f7fbfc237b28, mesmo código do `commit:`), rc=0: M2, M3, M4, M6 a M14, M16, M17 todos `morreu`; nenhum sobrevivente nem sem veredito. O M3 (`registro.parents[:3]`) prova a altura arbitrária; o M4 (`if True`) prova que só o registro que existe recusa.
 
 ## Suíte
-Não rodei a suíte inteira (ordem do dono); vale o CI do head (`gh pr checks 1161`): suíte 1 a 10/10, python 3.14, instalação, verificações longas, passos, pareceres e teto de pulados verdes no head; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam este parecer e o rótulo.
+Não rodei a suíte inteira (ordem do dono); só os afetados acima. Vale o CI: `gh run list --commit 6530a462...`: CI e Obsoletas `success`; o `Catraca` com `failure` é o que espera o rótulo. No head do PR, suíte 1 a 10/10, python 3.14, instalação, verificações longas, passos, pareceres e teto de pulados verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam os pareceres e o rótulo.
+
+## Risco aceito
+Cópia para ancestral antes do primeiro registro segue livre (registrado no PR; decisão do time, fora do meu domínio de bloqueio).
+
+## Bugs
+Nenhum aberto; `docs/qa/bugs/v049-c1-cp-diretorio-acima.md` segue resolvido.
