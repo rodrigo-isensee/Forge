@@ -3,32 +3,36 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c1-autoria
-commit: 300ad7e8312c94bbb4f71ed0580608b1cf796730
+commit: 7ae428fe13c1c0b56a27f756658972508ad1b145
 parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-03
 ---
-# Review: v049 (melhoria/v049-g2-c1-autoria, #1161, E1.24)
+# Review: v049 (melhoria/v049-g2-c1-autoria, #1161, E1.79)
 
-1.ª rodada, instância diferente da autora. Diff `88c4886e..300ad7e8`: 4 commits, 6 arquivos (+129 −1); código só em `hooks/conformidade.py` (+14), dentro do teto H1, um comportamento (M9.2, C1 do G2).
+Revalidação da volta 1, instância diferente da autora. Delta lido: `forge-check parecer delta docs/reviews/v049-g2-c1-autoria.md`, intervalo `300ad7e8..7ae428fe`, no domínio `changelog.d/v049-g2-c1-autoria.md`, `hooks/conformidade.py` (+45 −6), `tests/apoio_volta_unica.py`, `tests/mutantes/v049-g2-c1-autoria{,-2,-3}.json`, `tests/provas/v0479-corpus-custo.md` e `tests/test_conformidade_pareceres.py`. Código do item somado: cerca de 55 linhas, dentro do teto H1, um comportamento (M9.2).
 
-- ci: 300ad7e8312c94bbb4f71ed0580608b1cf796730 verde (`gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, árvore já provada e catraca (conferência) em `pass`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo).
-- Mutantes declarados (`tests/mutantes/v049-g2-c1-autoria.json`, 6, um por linha de guarda): `bin/forge-mutante --processos 1` no 300ad7e8, com carga < 8: M1 a M6 morreram.
-- Suíte inteira não rodada aqui (trabalho leve, ordem do dono 03/12); o teste novo roda no CI (parte da suíte) e nas sondas abaixo, pela classe `PeloTerminalNoForge` do próprio teste.
+- ci: 7ae428fe13c1c0b56a27f756658972508ad1b145 verde (`gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, python 3.14, verificações longas, teto de pulados, árvore já provada e catraca (conferência) em `pass`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`).
+- Mutantes declarados M1 a M17 (`tests/mutantes/v049-g2-c1-autoria.json`, `-2.json`, `-3.json`): `bin/forge-mutante --processos 1` no 7ae428fe, com carga < 8: os 17 morreram. `--cobertura --base 300ad7e8`: toda guarda mudada coberta.
+- Suíte inteira não rodada aqui (trabalho leve, ordem do dono 03/12).
 
-## A2 da segurança do #1159: diretório acima e hard link
-Sondado no hook do 300ad7e8, sessão do Forge (a classe do teste novo, `PeloTerminalNoForge`):
-- **Diretório acima: não coberto.** `autoria_a_mao` só olha o alvo como o próprio `autoria.jsonl` ou como a pasta `run/`. Copiar uma pasta `run/` para dentro de `.forge/` (o alvo é `.forge`) passa e troca o registro inteiro: `cp -r falso/run .forge/`, `cp -r falso/run .forge`, `cp -rT falso/ .forge/`, `cp -r falso/.forge .`, `rsync -a falso/ .forge/` e `rsync -a falso/run .forge/` saem com rc 0. Pela mesma lógica do código, o recuo `<diretório comum do git>/forge/` como alvo também escaparia (não sondado). O Write com `file_path` em `.forge` também sai com rc 0 (sem efeito real, o Write não grava em pasta). O `mv` e o `ln` já são recusados pela regra geral "o hook não modela o caminho". Bloqueante A1.
-- **Hard link: coberto no shell, não no inode.** Criar o elo pelo terminal já recusa (`ln`, `cp -l`, `cp --link`, `cp -al`: rc 2, regra geral). Mas um elo que já exista (criado pelo interpretador, livre pela ADR 0009 seção 6, ou antes da trava) é escrito sem recusa: `echo x >> elo.jsonl` e o Write em `elo.jsonl` saem com rc 0, porque o hook confere o caminho resolvido e não `st_nlink`/`st_ino`. O gatilho depende de criar o elo pelo interpretador, que a ADR deixa livre: recomendado A2.
+## Achados da 1.ª rodada
+- A1 (ancestral como destino): os casos S1 a S3 e os da segurança agora recusam (teste `test_autoria_jsonl_ancestral_como_destino`, M3 a M5, M15, M16). A cobertura vai só até o pai de `.forge` (a pasta com `.forge/run`); o ancestral acima dele escapa: ver A3.
+- A2 (elo físico): resolvido. `elo_do_registro` confere `st_nlink` e `samefile` contra `self.h.run()/autoria.jsonl`; o `stat` que falha não vira erro interno (M17). O registro como origem de `ln`/`cp -l` recusa para todo papel (M11).
+- `git clean -x`/`-X` (A3 da segurança): recusa sem pathspec, com `.forge/run`, com o arquivo e com `..` de uma subpasta; `-n` segue livre (S5 a S7).
 
 ## Achados
-- A1 (bloqueante) hooks/conformidade.py:4529 · Diretório acima não é trava (A2 da segurança do #1159): `cp -r falso/run .forge/`, `cp -r falso/.forge .` e `rsync -a falso/ .forge/` trocam o registro com rc 0 (S1 a S3). Trave o alvo ancestral de `.forge/run/autoria.jsonl` (e de `forge/run/`), com teste e mutante.
-- A2 (recomendado) hooks/conformidade.py:4530 · Hard link já existente para o registro escapa: `echo x >> elo.jsonl` e Write em `elo.jsonl` (mesmo inode) saem rc 0. Conferir `st_ino`/`st_dev` do destino existente contra o do registro fecharia o caso; criar o elo pelo shell já é recusado.
+- A3 (bloqueante) hooks/conformidade.py:4560 · Ancestral acima da pasta com `.forge/run` escapa: `cp -r falso/<projeto> ..` e `rsync -a falso/<projeto> ..` saem rc 0 e trocam o registro (S1 a S3). Confira se `self.h.run()/autoria.jsonl` fica sob o alvo resolvido.
+- A4 (recomendado) hooks/conformidade.py:4561 · `alvo/run/autoria.jsonl` sem conferir existência: toda pasta `forge` como destino de `cp -r`/`rsync` vira trava sem registro ali (S4). A conferência pelo registro real (A3) fecha os dois.
 
 ## Sondas
-- S1 · `cp -r falso/run .forge/` (PeloTerminalNoForge, `.forge/run/autoria.jsonl` existente) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
-- S2 · `rsync -a falso/ .forge/` (mesma montagem) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
-- S3 · `cp -r falso/.forge .` (mesma montagem) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
+- S1 · `cp -r falso/<projeto> ..` (PeloTerminalNoForge, `.forge/run/autoria.jsonl` existente, `falso/<projeto>/.forge/run/`) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
+- S2 · `rsync -a falso/<projeto> ..` (mesma montagem) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
+- S3 · efeito do S1 fora do hook (pasta de rascunho, `cp -r falso/proj ..` dentro de `proj/`) · espera: registro intacto · obtido: `.forge/run/autoria.jsonl` passa de `original` a `forjado`
+- S4 · `cp -r notas/x notas/forge/` (sem registro em `notas/forge/`) · espera: rc 0 · obtido: rc 2, R-REVIEW "escrita em forge/run/autoria.jsonl"
+- S5 · `git clean -f -x` · espera: rc 2 · obtido: rc 2, R-REVIEW M9.2
+- S6 · `cd notas && git clean -fdx ..` · espera: rc 2 · obtido: rc 2, R-REVIEW M9.2
+- S7 · `git clean -fdxn` · espera: rc 0 · obtido: rc 0
 
 ## Parecer
-Reprovado. A trava faz o que promete no caminho do arquivo (Write, Edit, `>>`, `tee -a`, `cp` para `run/`, `sed -i`, `truncate`, `dd of=`, `rm`, recuos `..`, `cd`) e no recuo do diretório comum; o código é curto, legível, fica depois da política como o comentário diz, e os 6 mutantes morrem. Falta o diretório acima, que o A2 da segurança do #1159 e as etapas E1.25/E1.26 pedem: hooks/conformidade.py:4529 · copiar `run/` ou `.forge/` inteiros para o ancestral troca o registro sem recusa · conferir se `.forge/run/autoria.jsonl` (ou `forge/run/autoria.jsonl`) fica sob o alvo e o alvo é diretório que existe ou recebe pasta (`cp -r`, `rsync`), com caso no teste e mutante declarado · bloqueia. O hard link (A2) não bloqueia: criar o elo pelo shell já é recusado, e pelo interpretador é livre pela ADR 0009 seção 6.
+Reprovado. A volta fecha o elo físico, o registro como origem, o `git clean -x` e os casos de ancestral sondados na 1.ª rodada, com teste e os 17 mutantes mortos; o código continua curto e depois da política. Falta o ancestral acima da pasta do projeto (A3), da mesma classe do A1: hooks/conformidade.py:4560 · `cp -r falso/<projeto> ..` troca o registro com rc 0 · conferir o registro real sob o alvo resolvido, com o caso no teste e mutante · bloqueia. O A4 não bloqueia e cai junto com a correção sugerida.
