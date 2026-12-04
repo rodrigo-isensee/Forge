@@ -3,32 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c1-autoria
-commit: 7ae428fe13c1c0b56a27f756658972508ad1b145
+commit: 6530a46247371908175a93bd736b969157794eea
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-03
+data: 2026-12-04
 ---
-# Review de segurança: v049 (PR 1161, corte C1 do G2, M9.2), volta 1, reemissão
+# Review de segurança: v049 (PR 1161, corte C1 do G2, M9.2), volta 2
 
-- ci: 7ae428fe13c1c0b56a27f756658972508ad1b145 verde (suíte 1 a 10, teto de pulados, bateria, instalação e catraca com sucesso)
+- ci: 6530a46247371908175a93bd736b969157794eea verde (suíte 1 a 10, teto de pulados, bateria, instalação e catraca (conferência) com sucesso; `catraca` e `bateria (espera parecer)` aguardam o rótulo do dono e os pareceres)
 
 Gatilhos: controles-do-forge, autorizacao (quem grava o registro de autoria que o M9.1 lê).
 
-Afrouxa: não. O delta só acrescenta recusas (`hooks/conformidade.py:2142`, `:2151-2168`, `:2352-2353`, `:3539-3542`, `:4551-4568`).
+Afrouxa: não para o registro que existe; o caso sem registro é o risco declarado no PR (abaixo).
 
 ## Delta lido
-Reemissão de c8e1fc9b no mesmo head, pela ordem do dono de 03/12: trava que lê grafia de comando vai a ideias; a proteção real é o ambiente ou o GitHub. `forge-check parecer delta` de 7ae428fe a 0a919370: nenhum arquivo do domínio mudou (só os três pareceres). Sem nova análise: confirmei só que nada fora de grafia de comando ficou aberto.
+`forge-check parecer delta` de 7ae428fe a 6530a462: no domínio, `hooks/conformidade.py` e `tests/test_conformidade_pareceres.py`.
+- `Guarda.registro_sob` (`hooks/conformidade.py:2157`): recusa quando o `realpath` da pasta é ancestral do `realpath` de `run()/autoria.jsonl` e o registro existe. Usado no destino que recebe pasta (`:2154`) e no `git clean -x` (`:3548`). Cobre qualquer altura (`.forge/`, a raiz, `..`), o recuo `<diretório comum do git>/forge/run/` e link simbólico na pasta, porque compara caminhos resolvidos e não nomes.
+- `autoria_a_mao` perde `acima` (`:4558`): o destino que é o próprio registro ou a pasta `run/` segue nas regras do caminho, que falam antes do `registro_abaixo`.
+- Teste `PeloTerminal.test_autoria_jsonl_acima_da_raiz` (sondas S1 a S7 do review anterior): rodei, OK (1 teste, 1,5 s).
 
 ## Achados anteriores
-- A1 (ancestral como destino): fechado (c8e1fc9b).
-- A2 (link com o registro como origem): fechado para o arquivo e a pasta `run/` (c8e1fc9b).
-- A3 (`git clean -x`/`-X`): fechado nas formas lidas (c8e1fc9b).
-- A4 (ancestral como origem do link, `hooks/conformidade.py:2352`): achado de grafia de comando. `cp -rl`/`-al`/`-rs` de `.forge` ou `rsync --link-dest` com escrita pelo novo nome na mesma linha forjam o registro (sondas S1 a S4 de c8e1fc9b). Reclassificado como ideia I-C1-LINK-ANCESTRAL-MESMA-LINHA, sem segurar o merge.
-- A5 (pathspec mágica no `git clean`, `hooks/conformidade.py:3539`): achado de grafia de comando, não explorável para forjar (só apaga o registro). Reclassificado como ideia I-C1-GIT-CLEAN-PATHSPEC, sem segurar o merge.
-- Fora de grafia de comando, nada ficou aberto no domínio: A1 a A3 fechados; a recusa do `publicar` sem registro e o M9.1 seguem como no head lido.
+- A1 a A3: fechados. O A3 agora vale pelo registro real em qualquer altura (`cp -r`/`rsync -a` para `..`, `git clean -f -x`, `git clean -fdx ..`).
+- A4 e A5: seguem como ideias (I-C1-LINK-ANCESTRAL-MESMA-LINHA, I-C1-GIT-CLEAN-PATHSPEC), por ordem do dono (trava que lê grafia de comando). Este delta não muda isso.
+
+## Achados
+
+## Sondas
 
 ## Detalhe dos achados
-As duas ideias seguem com a correção mínima registrada em c8e1fc9b (`acima=True` para `cp` recursivo com link em `link_em_protegido`; `--link-dest`, `--copy-dest` e `--compare-dest` com o registro abaixo em `rsync_link_dest`; pathspec com `:` ou glob tratada como a raiz em `:3539`). A proteção real do registro contra o próprio autor é de ambiente ou do GitHub, fora deste PR. Dono das ideias: tech-lead.
+Risco declarado no PR (cópia para ancestral antes do primeiro registro). Sonda local, fora do bloco porque não prova bloqueante: num projeto sem `autoria.jsonl`, com `.forge/run/` criado pelo `run()`, `cp -r falso/run .forge/` passa (rc 0) e cria um registro forjado. A escrita direta (`echo x > .forge/run/autoria.jsonl`) continua barrada (rc 2). Na cabeça anterior, `acima` também barrava o primeiro caso sem registro, então há um afrouxamento só nesse estado. Ganho do atacante: antes do primeiro registro o `forge-check pr` não exige autoria (`bin/forge-check:170`, "se existir"), mas as linhas forjadas continuam valendo depois que o M9.1 passa a ser exigido. Quem pode fazer isso é o próprio agente, na máquina dele. É trava que lê grafia de comando, e a proteção real é o ambiente ou o GitHub. Pela ordem do dono, vai a ideia (I-C1-ANTES-DO-PRIMEIRO-REGISTRO) e não segura o merge. Correção mínima, se a ideia for adiante: no `registro_sob` sem o registro, recusar quando a pasta resolvida é `run()` ou o pai dele (o candidato `run/autoria.jsonl` do antigo `acima`). A raiz fica de fora, para não barrar toda cópia para ela; `cp -r x/.forge .` antes do primeiro registro continua livre e é o resto da ideia. Esforço P. Dono: tech-lead.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco de segurança aceito: A4 e A5 viram ideias por ordem do dono, não por aceite de risco. Sem nova sonda nem mutante nesta reemissão (o brief limita a confirmar o que ficou aberto); a suíte e a bateria do head estão verdes no CI. Varredura de segredo, de dependência e de workflow não se aplica: o delta não toca nenhum dos três.
+Nenhum risco de segurança aceito pelo usuário neste parecer: o caso sem registro e A4/A5 viram ideias por ordem do dono, não por aceite de risco (por isso o veredito é `aprovado`, não `riscos-aceitos`). Mutante não rodou: o brief pede trabalho leve, e o teste novo e a sonda acima bastaram para o delta. Varredura de segredo, de dependência e de workflow não se aplica: o delta não toca nenhum dos três.
