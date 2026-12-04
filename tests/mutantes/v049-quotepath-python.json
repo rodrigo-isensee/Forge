@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-quotepath-python",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pronto rápido python: a lista do ruff check sai com core.quotePath=false (nome acentuado chega como está)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "&& ruff check $(git -c core.quotePath=false diff --name-only",
+      "para": "&& ruff check $(git diff --name-only",
+      "testes": [
+        "tests.test_python_quotepath.NomeAcentuadoPython.test_nome_acentuado_chega_como_esta_ao_ruff_e_ao_mypy"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pronto rápido python: a lista do ruff format sai com core.quotePath=false (nome acentuado chega como está)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "&& ruff format --check $(git -c core.quotePath=false diff --name-only",
+      "para": "&& ruff format --check $(git diff --name-only",
+      "testes": [
+        "tests.test_python_quotepath.NomeAcentuadoPython.test_nome_acentuado_chega_como_esta_ao_ruff_e_ao_mypy"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pronto rápido python: a lista do mypy sai com core.quotePath=false (nome acentuado chega como está)",
+      "arquivo": "stacks/python/pronto.md",
+      "de": "&& mypy $(git -c core.quotePath=false diff --name-only",
+      "para": "&& mypy $(git diff --name-only",
+      "testes": [
+        "tests.test_python_quotepath.NomeAcentuadoPython.test_nome_acentuado_chega_como_esta_ao_ruff_e_ao_mypy"
+      ]
+    }
+  ]
+}
