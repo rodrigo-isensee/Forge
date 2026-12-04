@@ -1,0 +1,62 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o agregador do CI em espera volta a ter o nome do status pendente (dois checks iguais, um verde e um pendente)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "echo \"espera= (suíte verde, falta parecer)\"",
+      "para": "echo \"espera= (espera parecer)\"",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_agregador_em_espera_nunca_tem_o_nome_do_status_pendente"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o agregador da catraca em espera volta a ter o nome do status pendente",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "echo \"espera= (conferência verde, falta rótulo)\"",
+      "para": "echo \"espera= (espera rótulo)\"",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_agregador_em_espera_nunca_tem_o_nome_do_status_pendente"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o pending deixa de nascer do job de nome próprio (o pendente sumiria)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "grep -qxF \"$job\"; then",
+      "para": "grep -qxF \"$CONTEXTO\"; then",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_o_pending_so_nasce_do_job_com_o_nome_que_o_agregador_recebe", "tests.test_espera_amarela.EsperaRoda.test_job_de_espera_verde_grava_pending_seja_qual_for_a_conclusao_do_run"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome do job da catraca no espera.yml diverge do que o agregador recebe (o pending sumiria)",
+      "arquivo": ".github/workflows/espera.yml",
+      "de": "job=\"catraca (conferência verde, falta rótulo)\"",
+      "para": "job=\"catraca (espera rótulo)\"",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_o_pending_so_nasce_do_job_com_o_nome_que_o_agregador_recebe"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o exigido bateria deixa de ter o nome de hoje (coberto por outro nome)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "    name: bateria${{ (needs.bateria.result",
+      "para": "    name: bateria-x${{ (needs.bateria.result",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_exigidos_do_ruleset_seguem_com_o_nome_de_hoje"]
+    },
+    {
+      "id": "M6",
+      "guarda": "o exigido catraca deixa de ter o nome de hoje",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "    name: catraca${{ (needs.conferencia.result",
+      "para": "    name: catraca-x${{ (needs.conferencia.result",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_exigidos_do_ruleset_seguem_com_o_nome_de_hoje"]
+    },
+    {
+      "id": "M7",
+      "guarda": "um job estático imita o nome do status pendente",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "    name: bateria (passos)",
+      "para": "    name: bateria (espera parecer)",
+      "testes": ["tests.test_ci_workflow.EsperaAmarelaSemNomeIgual.test_nenhum_job_estatico_imita_o_exigido_nem_o_status_pendente"]
+    }
+  ]
+}
