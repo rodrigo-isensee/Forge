@@ -2,14 +2,18 @@
 """Forge: espera os checks do head de um PR terminarem e avisa o resultado (O6-VIGIA-CI-POR-PR, PR-2).
 
 Uso: forge-vigiar-ci <número do PR ou branch> [--intervalo S] [--exige CHECK ...]
-A cada volta, um `gh pr view --json state,statusCheckRollup` (leitura só, nenhum run de CI: custo zero, R-CUSTO). Espera
-sem teto fixo enquanto houver check pendente ou faltar no rollup um check exigido (rollup vazio é pendente). Exigidos por
-padrão: os agregadores do CI do Forge, `bateria` e `catraca`; cada um vale também com o nome de espera que o workflow lhe
-dá sem o parecer ou o rótulo (`bateria (espera parecer)`, `catraca (espera rótulo)`), e aí o exigido pendente não segura
-a espera. Projeto com outro CI passa os seus com `--exige`. Saída: `fim=verde` e 0 com todos concluídos sem vermelho;
-`fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com controle sai escapado);
-`fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado desconhecido, `fim=erro`
-e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003, hook sem rede).
+A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName` (leitura só, nenhum run de CI: custo zero, R-CUSTO).
+Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
+destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. Ruleset que não é lista JSON, regra
+fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
+ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
+pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
+O nome de espera que o workflow dá ao agregador sem o parecer ou o rótulo (`bateria (espera parecer)`, `catraca (espera
+rótulo)`) nunca cobre o exigido: com ele concluído e o exigido ausente, `fim=espera: <nomes>` e 3. Saída: `fim=verde` e 0
+com todos concluídos sem vermelho; `fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com
+controle sai escapado); `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado
+desconhecido, `fim=erro` e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003,
+hook sem rede).
 Batimento (PR-3): a cada leitura, `vigia-ci.json` (`versao`, `gravado_em`, `alvo`; modo 0600) ao lado do `agentes.json`
 da cópia em uso, para o hook `vigia` saber sem rede se o último envio tem vigia; fora de repositório, sem a pasta de
 estado ou com erro de escrita, nada é gravado e a saída não muda.
@@ -25,16 +29,17 @@ from pathlib import Path
 
 QUEBRADO = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 PENDENTE = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EXPECTED"}
-# Sufixo que .github/workflows/ci.yml e catraca.yml dão ao agregador exigido quando só falta o parecer ou o rótulo.
+# Sufixo que .github/workflows/ci.yml e catraca.yml dão ao agregador exigido sem o parecer ou o rótulo; nunca o cobre.
 ESPERA = {"bateria": " (espera parecer)", "catraca": " (espera rótulo)"}
 ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+DESTINO = re.compile(r"[A-Za-z0-9._/-]{1,200}")
 BATIMENTO = "vigia-ci.json"
 
 
 def ler_pr(alvo):
     """O PR lido pelo gh, ou None se o gh falha ou devolve o que não é objeto."""
     try:
-        r = subprocess.run(["gh", "pr", "view", alvo, "--json", "state,statusCheckRollup"],
+        r = subprocess.run(["gh", "pr", "view", alvo, "--json", "state,statusCheckRollup,baseRefName"],
                            capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -45,6 +50,58 @@ def ler_pr(alvo):
     except ValueError:
         return None
     return pr if isinstance(pr, dict) else None
+
+
+def gh_api(caminho):
+    """(código, JSON da saída ou None) do `gh api <caminho>` (leitura REST grátis, R-CUSTO), ou None se o gh não roda."""
+    try:
+        r = subprocess.run(["gh", "api", caminho], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
+    except (subprocess.TimeoutExpired, OSError):  # sem gh ou sem resposta: não lido
+        return None
+    try:
+        return r.returncode, json.loads(r.stdout)
+    except ValueError:
+        return r.returncode, None
+
+
+def contextos_da_regra(regra):
+    """Os contextos exigidos por uma regra do ruleset ([] se é de outro tipo), ou None se ela foge da forma."""
+    if not isinstance(regra, dict) or not isinstance(regra.get("type"), str):
+        return None
+    if regra["type"] != "required_status_checks":
+        return []
+    parametros = regra.get("parameters")
+    lista = parametros.get("required_status_checks") if isinstance(parametros, dict) else None
+    if not isinstance(lista, list) or not all(isinstance(c, dict) and isinstance(c.get("context"), str) for c in lista):
+        return None
+    return [c["context"] for c in lista]
+
+
+def exigidos_do_destino(destino):
+    """Os contextos exigidos pelo ruleset e pela proteção clássica da branch `destino`, ou None se não lidos (lista positiva:
+    o ruleset só como lista JSON de regras na forma; a proteção como objeto com `contexts` ou o 404 `Branch not protected`;
+    o 403 ou outro 404 da proteção, o token sem admin, só avisa)."""
+    if not isinstance(destino, str) or not DESTINO.fullmatch(destino):
+        return None
+    ruleset = gh_api(f"repos/{{owner}}/{{repo}}/rules/branches/{destino}?per_page=100")
+    if ruleset is None or ruleset[0] != 0 or not isinstance(ruleset[1], list):
+        return None
+    por_regra = [contextos_da_regra(r) for r in ruleset[1]]
+    if None in por_regra:
+        return None
+    exigidos = {c for contextos in por_regra for c in contextos}
+    protecao = gh_api(f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")
+    if protecao is None or not isinstance(protecao[1], dict):
+        return None
+    codigo, corpo = protecao
+    if codigo == 0 and isinstance(corpo.get("contexts"), list) and all(isinstance(c, str) for c in corpo["contexts"]):
+        return exigidos | set(corpo["contexts"])
+    if codigo == 0 or corpo.get("status") not in ("403", "404"):
+        return None
+    if corpo.get("message") != "Branch not protected":
+        print(f"forge-vigiar-ci: aviso: proteção clássica de {destino} não lida ({escapar(corpo.get('message'))[:120]}); "
+              "valem o ruleset e o --exige", file=sys.stderr)
+    return exigidos
 
 
 def forge_estado():
@@ -79,8 +136,9 @@ def escapar(texto):
     return "".join(ch if ch.isprintable() else f"\\u{ord(ch):04x}" for ch in str(texto))
 
 
-def veredito(pr, exigidos=tuple(ESPERA)):
-    """(linha, código) quando o PR terminou; None enquanto há check pendente ou falta um exigido no rollup."""
+def veredito(pr, exigidos):
+    """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
+    variante de espera dele concluída (a variante dá `fim=espera`, nunca verde)."""
     estado = pr.get("state")
     if estado not in ("OPEN", "MERGED", "CLOSED"):
         return f"fim=erro: estado desconhecido do PR: {escapar(estado)}", 2
@@ -88,15 +146,21 @@ def veredito(pr, exigidos=tuple(ESPERA)):
         return f"fim={estado}", 0 if estado == "MERGED" else 1
     checks = [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
     nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
+    conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
     nomes = {nome(c) for c in checks}
-    em_espera = {e for e in exigidos if e + ESPERA.get(e, "") in nomes - {e}}
-    if any(e not in nomes and e not in em_espera for e in exigidos):
+    ausentes = sorted(e for e in exigidos if e not in nomes)
+    espera = [e + ESPERA[e] for e in ausentes if e in ESPERA and e + ESPERA[e] in nomes]
+    if not checks or len(espera) < len(ausentes):
         return None
-    if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in em_espera for c in checks):
+    if any((c.get("status") or c.get("state")) in PENDENTE for c in checks):
         return None
-    vermelhos = sorted({escapar(nome(c)) for c in checks if (c.get("conclusion") or c.get("state")) in QUEBRADO})
+    vermelhos = {escapar(nome(c)) for c in checks if conclusao(c) in QUEBRADO}
+    vermelhos |= {f"{escapar(nome(c))} ({escapar(conclusao(c))})" for c in checks
+                  if nome(c) in exigidos and conclusao(c) not in QUEBRADO | {"SUCCESS"}}
     if vermelhos:
-        return "fim=vermelho: " + ", ".join(vermelhos), 1
+        return "fim=vermelho: " + ", ".join(sorted(vermelhos)), 1
+    if espera:
+        return "fim=espera: " + ", ".join(escapar(n) for n in espera), 3
     return "fim=verde", 0
 
 
@@ -104,12 +168,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("alvo", help="número do PR ou nome da branch")
     ap.add_argument("--intervalo", type=float, default=30.0, help="segundos entre as leituras (padrão 30)")
-    ap.add_argument("--exige", action="append", metavar="CHECK", help="check que precisa estar no rollup (padrão: "
-                    "bateria e catraca, os agregadores do CI do Forge); repita para mais de um")
+    ap.add_argument("--exige", action="append", default=[], metavar="CHECK", help="check exigido além dos do ruleset e "
+                    "da proteção da branch de destino (soma); repita para mais de um")
     a = ap.parse_args(argv)
     if not ALVO.fullmatch(a.alvo):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
     batimento = caminho_do_batimento()
+    exigidos = None
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
@@ -117,7 +182,13 @@ def main(argv=None):
             return 2
         if batimento is not None:
             gravar_batimento(batimento, a.alvo)
-        fim = veredito(pr, a.exige or tuple(ESPERA))
+        if exigidos is None and pr.get("state") == "OPEN":  # lidos uma vez, do destino do PR aberto
+            exigidos = exigidos_do_destino(pr.get("baseRefName"))
+            if exigidos is None:
+                print(f"fim=erro: regras de {escapar(pr.get('baseRefName'))} não lidas; exigidos não conferidos", flush=True)
+                return 2
+            exigidos |= set(a.exige)
+        fim = veredito(pr, exigidos or set())
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

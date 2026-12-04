@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-verde-conta-vigia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "regra do ruleset sem tipo de texto foge da forma (não lida)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if not isinstance(regra, dict) or not isinstance(regra.get(\"type\"), str):",
+      "para": "if not isinstance(regra, dict):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "regra de outro tipo não traz contexto exigido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if regra[\"type\"] != \"required_status_checks\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_pendente_e_depois_verde_sai_com_0"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "contexto exigido que não é texto foge da forma (não lida)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if not isinstance(lista, list) or not all(isinstance(c, dict) and isinstance(c.get(\"context\"), str) for c in lista):",
+      "para": "if not isinstance(lista, list):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "destino fora da forma não chama a API",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if not isinstance(destino, str) or not DESTINO.fullmatch(destino):",
+      "para": "if not isinstance(destino, str):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_destino_fora_da_forma_sai_erro_2_sem_ler_as_regras"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "ruleset com o gh saindo com erro é não lido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if ruleset is None or ruleset[0] != 0 or not isinstance(ruleset[1], list):",
+      "para": "if ruleset is None or not isinstance(ruleset[1], list):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "uma regra fora da forma torna o ruleset não lido",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if None in por_regra:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "proteção que não é objeto JSON é não lida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if protecao is None or not isinstance(protecao[1], dict):",
+      "para": "if protecao is None:",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "proteção com contexto que não é texto é não lida",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if codigo == 0 and isinstance(corpo.get(\"contexts\"), list) and all(isinstance(c, str) for c in corpo[\"contexts\"]):",
+      "para": "if codigo == 0 and isinstance(corpo.get(\"contexts\"), list):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
+    }
+  ]
+}

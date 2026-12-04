@@ -18,14 +18,36 @@ from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-vigiar-ci"
-# gh falso: a n-ésima chamada devolve resp/<n>.json (a última se repete); com resp/rc, sai com esse código depois.
+# gh falso, casado pelo comando inteiro (sem rede, R-CUSTO): o `pr view` n devolve resp/<n>.json (o último se repete; com
+# resp/rc, sai com esse código depois); o ruleset e a proteção da develop devolvem resp/regras.json e resp/protecao.json, com o
+# código de resp/regras.rc e resp/protecao.rc; outro comando sai 99. Com resp/apagar, o `pr view` apaga o gh falso.
 GH_FALSO = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_DIR/log"
-n=$(( $(cat "$GH_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$GH_DIR/n"
-[ -f "$GH_DIR/$n.json" ] || n=$(ls "$GH_DIR" | grep -c '^[0-9]*\\.json$')
-cat "$GH_DIR/$n.json"
-exit "$(cat "$GH_DIR/rc" 2>/dev/null || echo 0)"
+case "$*" in
+  "api repos/{owner}/{repo}/rules/branches/develop?per_page=100") f=regras ;;
+  "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks") f=protecao ;;
+  "pr view "*" --json state,statusCheckRollup,baseRefName")
+    n=$(( $(cat "$GH_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$GH_DIR/n"
+    [ -f "$GH_DIR/$n.json" ] || n=$(ls "$GH_DIR" | grep -c '^[0-9]*\\.json$')
+    cat "$GH_DIR/$n.json"
+    [ ! -f "$GH_DIR/apagar" ] || rm -f "$0"
+    exit "$(cat "$GH_DIR/rc" 2>/dev/null || echo 0)" ;;
+  *) exit 99 ;;
+esac
+cat "$GH_DIR/$f.json"
+exit "$(cat "$GH_DIR/$f.rc" 2>/dev/null || echo 0)"
 """
+LEITURA_DO_PR = "pr view 123 --json state,statusCheckRollup,baseRefName"
+REGRAS = "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"
+PROTECAO = "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks"
+NAO_PROTEGIDA = {"message": "Branch not protected", "status": "404"}
+ERRO_DAS_REGRAS = "fim=erro: regras de develop não lidas; exigidos não conferidos\n"
+
+
+def ruleset(*contextos):
+    """O corpo do `gh api rules/branches/<base>` com os contextos exigidos e uma regra de outro tipo."""
+    return [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": c} for c in contextos]}},
+            {"type": "deletion"}]
 
 
 def run(nome, status="COMPLETED", conclusao="SUCCESS"):
@@ -34,7 +56,8 @@ def run(nome, status="COMPLETED", conclusao="SUCCESS"):
 
 def pr(*checks, estado="OPEN", exigidos=True):
     """O PR com os checks; por padrão, com os agregadores exigidos (bateria e catraca) já verdes."""
-    return {"state": estado, "statusCheckRollup": list(checks) + ([run("bateria"), run("catraca")] if exigidos else [])}
+    return {"state": estado, "baseRefName": "develop",
+            "statusCheckRollup": list(checks) + ([run("bateria"), run("catraca")] if exigidos else [])}
 
 
 def carregar_ferramenta():
@@ -73,6 +96,13 @@ class ComGhFalso(unittest.TestCase):
         self.tmp = Path(t.name)
         self.cwd = self.tmp / "fora"  # fora de repositório: sem batimento, como antes do PR-3
         self.cwd.mkdir()
+        self.regras(ruleset("bateria", "catraca"))  # o ruleset da develop do Forge exige os dois agregadores
+
+    def regras(self, corpo_do_ruleset, rc_do_ruleset=0, protecao=NAO_PROTEGIDA, rc_da_protecao=1):
+        """As respostas do gh falso ao ruleset e à proteção clássica (texto cru se `str`)."""
+        for nome, corpo, rc in (("regras", corpo_do_ruleset, rc_do_ruleset), ("protecao", protecao, rc_da_protecao)):
+            (self.resp / f"{nome}.json").write_text(corpo if isinstance(corpo, str) else json.dumps(corpo), encoding="utf-8")
+            (self.resp / f"{nome}.rc").write_text(str(rc), encoding="utf-8")
 
     def respostas(self, *prs):
         for i, p in enumerate(prs, 1):
@@ -85,6 +115,9 @@ class ComGhFalso(unittest.TestCase):
     def chamadas(self):
         return (self.resp / "log").read_text(encoding="utf-8").splitlines()
 
+    def leituras_do_pr(self):
+        return [c for c in self.chamadas() if c.startswith("pr view ")]
+
 
 class VigiarCi(ComGhFalso):
 
@@ -93,7 +126,7 @@ class VigiarCi(ComGhFalso):
         self.respostas(pendente, pendente, pr(run("testes"), run("catraca")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(self.chamadas(), ["pr view 123 --json state,statusCheckRollup"] * 3)
+        self.assertEqual(self.chamadas(), [LEITURA_DO_PR, REGRAS, PROTECAO, LEITURA_DO_PR, LEITURA_DO_PR])  # regras lidas 1 vez
 
     def test_um_vermelho_sai_com_1_e_o_nome(self):
         self.respostas(pr(run("testes", conclusao="FAILURE"), run("catraca"), {"context": "lint", "state": "ERROR"}))
@@ -105,7 +138,7 @@ class VigiarCi(ComGhFalso):
         self.respostas(*[pendente] * 40, pr(run("testes")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(len(self.chamadas()), 41)
+        self.assertEqual(len(self.leituras_do_pr()), 41)
 
     def test_agregadores_do_vigia_sao_os_dos_workflows(self):
         self.assertEqual(carregar_ferramenta().ESPERA, agregadores_dos_workflows())
@@ -118,13 +151,144 @@ class VigiarCi(ComGhFalso):
         return pr(*[run(n) for n in nomes], *extra, exigidos=False)
 
     def test_agregador_em_espera_de_parecer_nao_segura_a_espera(self):
+        """V1: o nome de espera não segura o vigia, mas nunca é verde (`fim=espera`, rc 3); o exigido presente e pendente, que
+        chegou depois do parecer, segura a espera até concluir."""
         self.respostas(self.rollup_real_em_espera())
         r = self.vigiar(timeout=15)
-        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.respostas(self.rollup_real_em_espera(run("bateria", "IN_PROGRESS", ""), run("catraca", "QUEUED", "")))
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer), catraca (espera rótulo)\n"),
+                         r.stderr)
+        rodando = self.rollup_real_em_espera(run("bateria", "IN_PROGRESS", ""), run("catraca", "QUEUED", ""))
+        self.respostas(rodando, self.rollup_real_em_espera(run("bateria"), run("catraca")))
         (self.resp / "n").unlink()
         r = self.vigiar(timeout=15)
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
+
+    def test_espera_de_parecer_sem_o_exigido_sai_espera_rc3(self):
+        """Critério de parada (espera-cobre): o rollup de #1132 em 0d5f9f37, com `bateria (espera parecer)` em success e sem o
+        `bateria` exigido, era `fim=verde`; agora é `fim=espera`, rc 3."""
+        nomes = ["bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)", "bateria (espera parecer)", "catraca"]
+        self.respostas(pr(*[run(n) for n in nomes], exigidos=False))
+        r = self.vigiar(timeout=15)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+
+    def test_nome_de_espera_fixo_no_job_nao_e_verde(self):
+        """A2: o job exigido renomeado no `ci.yml` do head para o nome de espera, fixo, nunca dá verde, nem com o ruleset que
+        exige a matriz e todo o resto em success."""
+        self.regras(ruleset("bateria", "bateria (python 3.14)", "catraca"))
+        fixo = pr(run("bateria (espera parecer)"), run("bateria (python 3.14)"), run("catraca"), exigidos=False)
+        self.respostas(fixo)
+        r = self.vigiar(timeout=15)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+
+    def test_exigido_do_ruleset_ausente_segura_a_espera(self):
+        """A1: o job exigido pelo ruleset, sem nome de espera, removido do `ci.yml` do head: o vigia segue esperando."""
+        self.regras(ruleset("bateria", "catraca", "lint"))
+        sem_lint = pr(run("testes"))
+        self.respostas(sem_lint, sem_lint, pr(run("testes"), run("lint")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
+
+    def test_sufixo_de_matriz_nao_cobre_o_exigido(self):
+        """A6: `bateria (python 3.14)` e `bateria (passos)` presentes não cobrem o `bateria` ausente (igualdade exata)."""
+        so_matriz = pr(run("bateria (python 3.14)"), run("bateria (passos)"), run("catraca"), exigidos=False)
+        self.respostas(so_matriz, pr(run("bateria (python 3.14)"), run("bateria (passos)")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 2)
+
+    def test_exigido_em_skipped_ou_neutral_e_vermelho(self):
+        """A3 (critério pulado-verde): o exigido só conta em SUCCESS; o pulado ou neutro sai vermelho, com a conclusão."""
+        for conclusao in ("SKIPPED", "NEUTRAL"):
+            with self.subTest(conclusao=conclusao):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.respostas(pr(run("bateria", conclusao=conclusao), run("catraca"), run("testes"), exigidos=False))
+                r = self.vigiar(timeout=15)
+                self.assertEqual((r.returncode, r.stdout), (1, f"fim=vermelho: bateria ({conclusao})\n"), r.stderr)
+        (self.resp / "n").unlink()
+        self.respostas(pr(run("testes", conclusao="SKIPPED")))  # o pulado que não é exigido segue valendo
+        self.assertEqual(self.vigiar(timeout=15).stdout, "fim=verde\n")
+
+    def test_regras_sem_rede_sai_erro_2(self):
+        """A4 (critério regras-sem-rede): o ruleset ou a proteção sem resposta (o gh sai com erro e saída vazia) dão fim=erro,
+        rc 2, sem esperar pelo PR."""
+        for qual in ("regras", "protecao"):
+            with self.subTest(qual=qual):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.regras(ruleset("bateria", "catraca"))
+                (self.resp / f"{qual}.json").write_text("", encoding="utf-8")
+                (self.resp / f"{qual}.rc").write_text("1", encoding="utf-8")
+                self.respostas(pr())
+                r = self.vigiar(timeout=15)
+                self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
+        (self.resp / "n").unlink()
+        self.regras(ruleset("bateria", "catraca"))
+        (self.resp / "apagar").touch()  # o gh some depois da leitura do PR: o OSError da leitura das regras é não lido
+        self.respostas(pr())
+        r = self.vigiar(timeout=15)
+        self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
+
+    def test_regras_404_ou_fora_da_forma_sai_erro_2(self):
+        """A4: só a lista JSON de regras na forma e a proteção com `contexts` (ou o `Branch not protected`) contam como lidas."""
+        nao_encontrado = {"message": "Not Found", "status": "404"}
+        casos = {
+            "ruleset 404": (nao_encontrado, 1, NAO_PROTEGIDA, 1),
+            "ruleset objeto com rc 0": ({"message": "x"}, 0, NAO_PROTEGIDA, 1),
+            "ruleset ilegível": ("nao e json", 0, NAO_PROTEGIDA, 1),
+            "ruleset com lista e rc 1": ([], 1, NAO_PROTEGIDA, 1),
+            "regra que não é objeto": (["x"], 0, NAO_PROTEGIDA, 1),
+            "regra sem tipo": ([{"parameters": {}}], 0, NAO_PROTEGIDA, 1),
+            "checks exigidos sem parâmetros": ([{"type": "required_status_checks"}], 0, NAO_PROTEGIDA, 1),
+            "contexto que não é texto": ([{"type": "required_status_checks",
+                                           "parameters": {"required_status_checks": [{"context": 1}]}}], 0, NAO_PROTEGIDA, 1),
+            "proteção 500": ([], 0, {"message": "Server Error", "status": "500"}, 1),
+            "proteção ilegível": ([], 0, "nao e json", 1),
+            "proteção com contexts que não é lista": ([], 0, {"contexts": "bateria"}, 0),
+            "proteção com contexto que não é texto": ([], 0, {"contexts": [1]}, 0),
+        }
+        for caso, (regras, rc_regras, protecao, rc_protecao) in casos.items():
+            with self.subTest(caso=caso):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.regras(regras, rc_regras, protecao, rc_protecao)
+                self.respostas(pr())
+                r = self.vigiar(timeout=15)
+                self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
+
+    def test_destino_fora_da_forma_sai_erro_2_sem_ler_as_regras(self):
+        for destino in (None, "x;rm", "a" * 201):
+            with self.subTest(destino=destino):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas({**pr(), "baseRefName": destino})
+                r = self.vigiar(timeout=15)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertTrue(r.stdout.startswith("fim=erro: regras de "), r.stdout)
+                self.assertEqual(self.chamadas(), [LEITURA_DO_PR])
+
+    def test_protecao_sem_permissao_avisa_e_segue(self):
+        """D-a (Histórico 22:50): a proteção clássica que o token não lê (403, ou 404 que não é `Branch not protected`) só avisa
+        em stderr; valem o ruleset e o --exige."""
+        for corpo in ({"message": "Must have admin rights to Repository.", "status": "403"}, {"message": "Not Found", "status": "404"}):
+            with self.subTest(corpo=corpo):
+                (self.resp / "n").unlink(missing_ok=True)
+                self.regras(ruleset("bateria", "catraca"), protecao=corpo)
+                self.respostas(pr(run("testes")))
+                r = self.vigiar(timeout=15)
+                self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+                self.assertIn(f"aviso: proteção clássica de develop não lida ({corpo['message']})", r.stderr)
+        (self.resp / "n").unlink()
+        self.regras(ruleset("bateria", "catraca"))
+        self.respostas(pr(run("testes")))
+        self.assertEqual(self.vigiar(timeout=15).stderr, "")  # o `Branch not protected` é lido: sem aviso
+
+    def test_sem_exigidos_rollup_vazio_segue_esperando(self):
+        """Sem regra nem --exige, o rollup vazio ainda é pendente: nenhum check concluído não é verde."""
+        self.regras([])
+        self.respostas(pr(exigidos=False), pr(run("testes"), exigidos=False))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 2)
 
     def test_agregador_sem_espera_e_pendente_segura_a_espera(self):
         reais = self.rollup_real_em_espera()["statusCheckRollup"]
@@ -133,15 +297,16 @@ class VigiarCi(ComGhFalso):
         self.respostas(rodando, rodando, pr(*sem_espera, run("bateria"), run("catraca"), exigidos=False))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(len(self.chamadas()), 3)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
 
     # Sonda S1 do review (2c041c9): gh falso com {"state":"OPEN","statusCheckRollup":[]}; python3 -I bin/forge-vigiar-ci 123 --intervalo 0
     # Sonda S1 da segurança (2c041c9): gh falso que imprime {"state":"OPEN","statusCheckRollup":[]} e depois {"state":"OPEN"}; python3 -I bin/forge-vigiar-ci 123 --intervalo 0
     def test_rollup_vazio_ou_ausente_segue_esperando(self):
-        self.respostas({"state": "OPEN", "statusCheckRollup": []}, {"state": "OPEN"}, pr(run("testes")))
+        self.respostas({"state": "OPEN", "baseRefName": "develop", "statusCheckRollup": []}, {"state": "OPEN"},
+                       pr(run("testes")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(len(self.chamadas()), 3)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
 
     # Sonda S2 do review (2c041c9): gh falso com rollup só de "cancela runs obsoletos do PR" COMPLETED/SUCCESS (o 1.º check a registrar no PR #991)
     def test_rollup_sem_os_exigidos_segue_esperando(self):
@@ -150,13 +315,18 @@ class VigiarCi(ComGhFalso):
                        pr(run("cancela runs obsoletos do PR")))
         r = self.vigiar()
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(len(self.chamadas()), 3)
+        self.assertEqual(len(self.leituras_do_pr()), 3)
 
-    def test_exige_troca_os_checks_exigidos(self):
-        self.respostas(pr(run("suíte"), exigidos=False), pr(run("suíte"), run("ci"), exigidos=False))
+    def test_exige_soma_aos_do_ruleset(self):
+        """V1: o --exige soma aos exigidos do ruleset e da proteção clássica, não os troca."""
+        self.regras(ruleset("bateria"), protecao={"contexts": ["lint"]}, rc_da_protecao=0)
+        self.respostas(pr(run("suíte"), run("ci"), run("lint"), exigidos=False),
+                       pr(run("suíte"), run("bateria"), run("lint"), exigidos=False),
+                       pr(run("suíte"), run("bateria"), run("ci"), exigidos=False),
+                       pr(run("suíte"), run("bateria"), run("ci"), run("lint"), exigidos=False))
         r = self.vigiar("123", "--exige", "ci")
         self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
-        self.assertEqual(len(self.chamadas()), 2)
+        self.assertEqual(len(self.leituras_do_pr()), 4)
 
     def test_stale_e_reprovado(self):
         self.respostas(pr(run("testes", conclusao="STALE")))
@@ -182,9 +352,11 @@ class VigiarCi(ComGhFalso):
         for estado, rc in (("MERGED", 0), ("CLOSED", 1)):
             with self.subTest(estado=estado):
                 (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
                 self.respostas(pr(run("testes", "IN_PROGRESS", ""), estado=estado), pr(run("testes")))
                 r = self.vigiar()
                 self.assertEqual((r.returncode, r.stdout), (rc, f"fim={estado}\n"), r.stderr)
+                self.assertEqual(self.chamadas(), [LEITURA_DO_PR])  # PR fora de OPEN: as regras nem são lidas
 
     def test_gh_que_falha_ou_resposta_ilegivel_sai_com_2(self):
         self.respostas(pr(run("testes")))  # o gh que falha com JSON legível na saída ainda é erro
