@@ -121,7 +121,9 @@ class ProcFalso(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def processo(self, pid, comm, cwd, cmdline=""):
-        pasta = self.proc / str(pid)
+        """Processo fictício `pid` acima do nosso: no namespace de pid do sandbox o teste roda com pid pequeno (10, 20) e o
+        fictício colidia com a pasta do próprio processo (I-186). Devolve a pasta."""
+        pasta = self.proc / str(os.getpid() + pid)
         pasta.mkdir()
         (pasta / "comm").write_text(comm + "\n")
         (pasta / "cmdline").write_bytes(cmdline.replace(" ", "\0").encode())
@@ -129,6 +131,7 @@ class ProcFalso(unittest.TestCase):
             (pasta / "cwd").mkdir()  # readlink de pasta: erro que não é "sumiu"
         else:
             os.symlink(cwd, pasta / "cwd")
+        return pasta
 
     def test_coerente_le_claude_fechar_e_gh_de_merge(self):
         """S2/S6 · claude, forge-fechar e gh pr merge entram; gh de outro subcomando e outros nomes não"""
@@ -153,14 +156,23 @@ class ProcFalso(unittest.TestCase):
 
     def test_cwd_ilegivel_de_claude_e_duvida_e_processo_que_sumiu_nao(self):
         """decisão do Jarvis · claude cujo cwd não se lê é dúvida; o que sumiu entre a listagem e a leitura é ignorado"""
-        self.processo(20, "claude", None)
+        pasta = self.processo(20, "claude", None)
         self.assertTrue(fsa.processos_de_interesse()["duvida"])
-        shutil.rmtree(self.proc / "20")
-        self.processo(21, "claude", "/p/a")
-        shutil.rmtree(self.proc / "21" / "cwd") if (self.proc / "21" / "cwd").is_dir() else (self.proc / "21" / "cwd").unlink()
+        shutil.rmtree(pasta)
+        (self.processo(21, "claude", "/p/a") / "cwd").unlink()
         achados = fsa.processos_de_interesse()
         self.assertFalse(achados["duvida"])
         self.assertEqual(achados["claude"], [])
+
+
+class ProcFalsoComPidPequeno(ProcFalso):
+    """I-186 · os mesmos casos com o pid do teste igual a um fictício (o namespace de pid do sandbox dá pid 10 ao teste)."""
+
+    def setUp(self):
+        patcher = mock.patch("os.getpid", return_value=10)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
 
 
 class Ocupacao(Dentro):
@@ -1103,16 +1115,34 @@ class Entradas(Mundo):
 class EmProcesso:
     """As classes do oráculo com a ferramenta (`fsa.main`) rodada dentro do processo e o `/proc` dublado livre (E1.62): no sandbox
     o `/proc` é de outro namespace e a rodada de verdade sai `adiado:duvida:proc`; aqui os mutantes da rodada se provam também
-    localmente. Mesmos argumentos, ambiente (`clear=True`) e saída (`CompletedProcess`) de `Mundo.rodar`."""
+    localmente. Mesmos argumentos, ambiente (`clear=True`) e saída (`CompletedProcess`) de `Mundo.rodar`.
+    I-186: a guarda `dentro_do_claude` do `main` sobe os ancestrais do processo do teste; o `claude` que roda a suíte (ou o
+    `bwrap` no pid 1 do sandbox) a fazia recusar com 2 e registro vazio. A subida para no teste, como no lançador
+    `sem_claude_ancestral.py` do `Mundo.rodar`; a variável do Claude Code no ambiente segue contando."""
 
     def rodar(self, projeto=None, gatilho="atalho", orcamento=None, stdin=None, env=None, timeout=90, direto=False):
         args = ["--gatilho", gatilho] + (["--projeto", str(projeto)] if projeto else [])
         args += ["--orcamento", str(orcamento)] if orcamento is not None else []
         saida, erro = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, env or self.env(), clear=True), mock.patch.object(fsa, "processos_de_interesse", lambda: LIVRE), \
+                mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (0, "")), \
                 contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
             rc = fsa.main(args)
         return subprocess.CompletedProcess(args, rc, saida.getvalue(), erro.getvalue())
+
+
+class AncestralDaMaquina(EmProcesso, Dentro):
+    """I-186: a rodada em processo não depende de quem está acima do processo do teste."""
+
+    def test_claude_acima_do_teste_nao_recusa_a_rodada_e_a_guarda_segue_valendo_fora(self):
+        """I-186 · com um `claude` acima do teste a rodada em processo atualiza; fora dela a guarda recusa e o ambiente conta"""
+        p = self.cenario_atualiza()
+        with mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (1, "claude")):
+            r = self.rodar(p)
+            self.assertTrue(fsa.fv.dentro_do_claude())
+        self.assertEqual((r.returncode, self.versoes()[("project", str(p))]), (0, "0.47.2"), r.stderr)
+        r = self.rodar(p, env={**self.env(), "CLAUDECODE": "1"})
+        self.assertEqual(r.returncode, 2, r.stderr)
 
 
 class EscoposDentro(EmProcesso, oraculo.Escopos):
@@ -1380,10 +1410,10 @@ class ProcessoDeOutraParteDaSuite(unittest.TestCase):
         teste = ProcFalso("test_coerente_le_claude_fechar_e_gh_de_merge")
         teste.setUp()
         self.addCleanup(teste.doCleanups)
-        teste.processo(10, "claude", "/p/a")
-        teste.processo(11, "forge-fechar", "/p/b")
-        self.assertEqual(sorted(fsa.pids_do_proc()), sorted([str(os.getpid()), "10", "11"]))
+        claude = teste.processo(10, "claude", "/p/a").name
+        fechar = teste.processo(11, "forge-fechar", "/p/b").name
+        self.assertEqual(sorted(fsa.pids_do_proc()), sorted([str(os.getpid()), claude, fechar]))
         self.assertEqual(fsa.processos_de_interesse()["fechar"], ["/p/b"])
-        with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), "10"]):
+        with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), claude]):
             achados = fsa.processos_de_interesse()
         self.assertEqual((achados["claude"], achados["fechar"], achados["duvida"]), (["/p/a"], [], False))
