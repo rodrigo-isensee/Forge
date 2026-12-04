@@ -223,11 +223,19 @@ class VigiarCi(ComGhFalso):
                 r = self.vigiar(timeout=15)
                 self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
         (self.resp / "n").unlink()
+        (self.resp / "log").unlink()
         self.regras(ruleset("bateria", "catraca"))
         (self.resp / "apagar").touch()  # o gh some depois da leitura do PR: o OSError da leitura das regras é não lido
+        so_gh = self.tmp / "so-gh"  # PATH sem outro gh (o da máquina responderia no lugar do falso apagado)
+        so_gh.mkdir()
+        (so_gh / "gh").symlink_to(self.tmp / "falsos" / "gh")
+        for util in ("cat", "ls", "grep", "rm"):
+            (so_gh / util).symlink_to(next(Path(d, util) for d in ("/usr/bin", "/bin") if Path(d, util).exists()))
+        self.env["PATH"] = str(so_gh)
         self.respostas(pr())
         r = self.vigiar(timeout=15)
         self.assertEqual((r.returncode, r.stdout), (2, ERRO_DAS_REGRAS), r.stderr)
+        self.assertEqual((self.chamadas(), (so_gh / "gh").is_symlink()), ([LEITURA_DO_PR], False))
 
     def test_regras_404_ou_fora_da_forma_sai_erro_2(self):
         """A4: só a lista JSON de regras na forma e a proteção com `contexts` (ou o `Branch not protected`) contam como lidas."""
