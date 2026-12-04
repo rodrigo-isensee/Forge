@@ -3,18 +3,18 @@ tipo: qa
 contrato: 1
 pedido: v048
 branch: melhoria/v048-fila-f5-tamanho-volta
-commit: 7c0188c534b631af80f743d3e66c7b56a39ccc67
+commit: a5c51eb864dfbd6f2cd5854a9972f7e04f23b790
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-03
+data: 2026-12-04
 ---
 # QA: v048 F5-TAMANHO-PELA-FERRAMENTA (brief gerar --volta), PR 1158
 
-- ci: 7c0188c534b631af80f743d3e66c7b56a39ccc67 verde
+- ci: a5c51eb864dfbd6f2cd5854a9972f7e04f23b790 verde
 
 `gh pr checks 1158` no head: todos os checks concluídos passam (suíte 1 a 10/10, python 3.14, instalação, verificações longas, teto de pulados, passos, pareceres, conferência da catraca); pendentes só "bateria (espera parecer)" e "catraca (espera rótulo)", que esperam parecer e rótulo.
 
@@ -34,3 +34,8 @@ data: 2026-12-03
 ## Observações
 - O aviso só avisa e não para a geração, conforme o docstring e o teste; quem barra é a abertura do PR e o pr-texto.
 - A pilha traz também o git em lote, o ruído de VOLTAS-REVISOR-WT e specs de mutantes editadas de outros cartões; fora do escopo desta etapa, cobertos por seus próprios pareceres.
+
+## Revalidação no head a5c51eb8 (E14.1556, só o delta do merge da base)
+- Delta: `git diff 629e298e a5c51eb8` em `bin/forge-testes` é uma linha, a tupla `FORGE_CHECK`, que mantém `test_voltas_revisor_wt_ruido` (do PR 1156, já na develop) e `test_f5_tamanho_na_volta` (deste PR); os dois módulos existem em `tests/`. A tupla tem 191 nomes na base e 192 no head (+1), com as mesmas duplicatas já herdadas da base (163 e 164 únicos); nenhuma regressão da união. O resto do merge veio da base e fica fora do domínio.
+- Os 3 testes e os 4 mutantes da 1.ª rodada não mudaram (`bin/forge-check` e `tests/test_f5_tamanho_na_volta.py` iguais); valem o vermelho e os mutantes acima. Mutante não rerrodado: o delta não toca o código dele, e a carga da máquina estava em 9,88 (acima de 8).
+- Check-runs do commit a5c51eb8 (API do GitHub): suíte 1 a 10/10, bateria (pareceres, passos, python 3.14, verificações longas), instalação, teto de pulados, catraca (conferência) e árvore já provada na develop, todos `success`; o head atual do PR (ecc47444) só soma o parecer do review.
