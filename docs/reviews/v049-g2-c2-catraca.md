@@ -3,40 +3,65 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c2-catraca
-commit: 47fe547daf1869bb8de6d67f17f99ee983020194
-parecer: reprovado
+commit: 1f689684b983c72da5dc4cd6ce72985dbf150982
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-03
 ---
-# Review: v049 (E1.53, PR 1160, revalidação da volta E1.52)
+# Review: v049 (E1.61, PR 1160, revalidação da volta E1.60)
+
+Delta lido (`forge-check parecer delta`, intervalo `47fe547d..1f689684`): no domínio só `tests/test_forge_vigia.py` (+3 −1) e `tests/mutantes/v049-g2-c2-catraca.json` (novo). O resto segue como no parecer E1.53 e no aprovado E1.35 (abaixo). Instância diferente da autora.
+
+## CI
+- ci: 1f689684b983c72da5dc4cd6ce72985dbf150982 verde
+- suíte: 1f689684b983c72da5dc4cd6ce72985dbf150982 rc=0 módulos=test_forge_vigia,test_ci_workflow
+
+`gh pr checks 1160` no head 1f689684: CI run 47240529541 e Catraca run 47240529598, checks concluídos em pass, fora os que esperam parecer ou rótulo (PARECER-LE-O-CI). Afetados à mão: `python3 -m unittest tests.test_forge_vigia tests.test_ci_workflow`, 48 testes, OK; a suíte inteira não foi rodada aqui.
+
+## Leitura do delta
+- `tests/test_forge_vigia.py:443`: `assertEqual(re.findall(r"^    strategy:", jobs, re.M), [])` barra `strategy:` no nível de job dos dois jobs, em bloco ou na forma `{matrix: ...}`. Fecha o A1 da E1.53: a sonda S5 de lá é o mutante M2, que agora morre.
+- `tests/test_forge_vigia.py:433-436`: a docstring diz "somando até 15" e cita `strategy`/`matrix`, igual às asserções. Fecha o A2.
+- `tests/mutantes/v049-g2-c2-catraca.json`: M1 (matriz no job `conferencia`, âncora `timeout-minutes: 10`) e M2 (no job `catraca`, âncora `timeout-minutes: 5`); cada âncora aparece uma vez no `catraca.yml` (linhas 34 e 100), um mutante por job, os dois ligados ao teste da exceção.
+- Commit: Conventional Commits em português, um por mudança.
+- Segurança: o parecer do `security-engineer` (E1.63, mesmo head) reprova pela grafia alternativa da chave (`"strategy":`, `strategy :`); fica com aquele portão, citado e não refeito.
+
+## Mutantes
+Carga 7.20 (< 8). `bin/forge-mutante --processos 1 tests/mutantes/v049-g2-c2-catraca.json` no head: `M1 · morreu · .github/workflows/catraca.yml:34`, `M2 · morreu · .github/workflows/catraca.yml:100`, rc=0. Nada gravado na árvore.
+
+## Parecer
+Aprovado. A1 e A2 da E1.53 corrigidos; a exceção do C1 fica presa ao arquivo leve, sem matriz, e os dois mutantes declarados morrem.
+
+---
+
+# Review anterior (E1.53, PR 1160, revalidação da volta E1.52)
 
 Delta lido (`forge-check parecer delta`: `tests/test_forge_vigia.py` mudou depois do parecer): commit 47fe547d, só `tests/test_forge_vigia.py` (+16). O resto segue aprovado no head cf9d92f7 (E1.35, abaixo). Instância diferente da autora.
 
-## CI
-- ci: 47fe547daf1869bb8de6d67f17f99ee983020194 verde
-- suíte: 47fe547daf1869bb8de6d67f17f99ee983020194 rc=0 módulos=test_forge_vigia,test_ci_workflow
+### CI (47fe547d)
+ci: 47fe547daf1869bb8de6d67f17f99ee983020194 verde; suíte rc=0, módulos=test_forge_vigia,test_ci_workflow
 
 Runs do head 47fe547d: CI 47235479647, Catraca 47235479605 e Obsoletas 47235479626, todos `completed success`. Afetados à mão: `python3 -m unittest tests.test_forge_vigia tests.test_ci_workflow`, 48 testes, OK; a suíte inteira não foi rodada aqui.
 
-## Leitura do delta
+### Leitura do delta
 - `tests/test_forge_vigia.py:428-429`: a exceção do C1 vale só para `ready_for_review` em `catraca.yml`; `converted_to_draft` segue proibido nela (S1) e `ready_for_review` nos outros workflows (S4). Sem a exceção, o C1 fica vermelho no head (S2): a guarda tem efeito.
 - `tests/test_forge_vigia.py:432-444`: o teste novo prende a lista de jobs, os dois `timeout-minutes` (soma até 15), `runs-on` fixo, sem `uses:` de job e o `needs` único; terceiro job pesado cai (S3). Mas `strategy:`/`matrix:` num job existente passa (S5), e o corpo do PR declara a matriz coberta: A1.
 - Docstring (linha 435) diz "cada um até 10"; a asserção é a soma até 15 (10 e 5 hoje): A2.
 - Rótulo `afrouxa-regra`: o C1 fica mais largo num arquivo, sem item de `invariantes` tocado; com A1 corrigido, a exceção fica presa ao arquivo leve e não pede o rótulo.
 - Commit: Conventional Commits em português, um por mudança. Segurança: o parecer do `security-engineer` (E1.55) reprova pelo mesmo ponto; citado, não refeito.
 
-## Achados
-- A1 (bloqueante) tests/test_forge_vigia.py:438 · A exceção do C1 não barra `strategy:`/`matrix:` num job existente da catraca.yml: a matriz multiplica a conferência no ready_for_review e o teste passa (S5), contra o ataque "matriz" que o corpo diz coberto. Correção: exigir zero `^    strategy:` nos jobs.
-- A2 (recomendado) tests/test_forge_vigia.py:435 · A docstring diz `timeout-minutes` até 10 em cada job; a asserção confere a soma até 15. Alinhar o texto à asserção, ou asserir cada um até 10.
+### Achados da E1.53 (corrigidos na E1.60)
+A1 (bloqueante) tests/test_forge_vigia.py:438 · A exceção do C1 não barra `strategy:`/`matrix:` num job existente da catraca.yml: a matriz multiplica a conferência no ready_for_review e o teste passa (S5), contra o ataque "matriz" que o corpo diz coberto. Correção: exigir zero `^    strategy:` nos jobs.
 
-## Sondas
+A2 (recomendado) tests/test_forge_vigia.py:435 · A docstring diz `timeout-minutes` até 10 em cada job; a asserção confere a soma até 15. Alinhar o texto à asserção, ou asserir cada um até 10.
+
+### Sondas
 - S1 · `converted_to_draft` somado aos tipos do catraca.yml · espera: C1 falha · obtido: FAILED (failures=1)
 - S2 · mutante: `if t == "ready_for_review" and arq.name == "catraca.yml":` trocado por `if False:` · espera: C1 falha no head · obtido: FAILED (failures=1), morto
 - S3 · terceiro job `pesado` com `timeout-minutes: 360` no catraca.yml · espera: teste novo falha · obtido: FAILED (failures=1)
 - S4 · `ready_for_review` nos tipos do ci.yml · espera: C1 falha · obtido: FAILED (failures=1)
 - S5 · `strategy: matrix: n: [1..8]` no job `catraca`, depois do `timeout-minutes` · espera: teste novo falha · obtido: OK (passa)
 
-## Parecer
+### Parecer
 Sondas numa cópia em `$TMPDIR` (`git archive` do head), carga 2.27 (< 8); nada gravado na árvore.
 
 Reprovado pelo A1: a guarda de R-CUSTO que justifica a exceção deixa passar a matriz, que o próprio corpo do PR diz cobrir. Correção de uma asserção; na volta, revalido só o delta.
