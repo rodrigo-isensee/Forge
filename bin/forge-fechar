@@ -42,6 +42,8 @@
 # (a cada FORGE_FECHAR_INTERVALO, até --espera) e segue para o merge preso ao head quando o rótulo está no PR e a Catraca verde. Nessa
 # espera o check `catraca` vermelho conta como pendente (é ele que pede o rótulo); qualquer outro check vermelho para. O head do PR
 # mudar durante a espera para. Prazo esgotado para como sem a opção. O script nunca aplica rótulo nem marca item do checklist.
+# I-013: sem --esperar-rotulo, a catraca parada no rótulo (nada dela rodando) para o passo 4 na hora (FECHAR-ROTULO-PERDIDO-PARA); o 2b não
+# envia o merge da base para PR aberto que já tem o rótulo, que o head novo invalidaria na catraca (FECHAR-2B-SEM-ROTULO-PERDIDO).
 # Sem a branch local, --ref vale com a branch só no origin (FECHAR-BRANCH-LOCAL): o sha conferido vem do servidor (ls-remote), o commit
 # que falta aqui é buscado só por leitura e a branch local nasce nesse sha (FECHAR-CRIA-BRANCH).
 # Antes do merge (6a), a base é relida: se andou durante os checks, para só com conflito real; sem ele segue (E8). Base local velha:
@@ -638,6 +640,11 @@ tira_c1() {
 # O rótulo vale depois do último push: com outro check vermelho, pedi-lo agora não ajuda. Só a catraca vermelha pode ser o pedido do rótulo, e a falha
 # fechada dela não se resolve com ele, então manda ler o motivo antes. Os nomes que o script monta na frase passam sem caractere de controle
 # (C0, DEL e C1 em UTF-8).
+# catraca_parada_no_rotulo <checks em tsv> (FECHAR-ROTULO-PERDIDO-PARA, I-013): a catraca espera o rótulo (o nome com o sufixo), sem `catraca`
+# verde e sem `catraca` nem `catraca (conferência)` pendente: nada dela roda (sem o rótulo, ou com ele aplicado antes do último push).
+catraca_parada_no_rotulo() {
+  printf '%s\n' "$1" | awk -F'\t' '$1 ~ /^catraca \((conferência verde, falta rótulo|espera rótulo)\)$/ {f = 1} $1 == "catraca" && $2 == "pass" {anda = 1} $1 ~ /^catraca( \(conferência\))?$/ && $2 ~ /^(pending|queued|in_progress)$/ {anda = 1} END {exit !(f && !anda)}'
+}
 aviso_do_rotulo() {
   local ruins outros
   ruins="$(printf '%s\n' "$saida" | awk -F'\t' 'NF>=2 && $2 !~ /^(pass|skipping|pending|queued|in_progress)$/ {print $1}' | tr -d '\000-\010\013-\037\177')"
@@ -1349,9 +1356,21 @@ conferir_base() {
   msg="a base andou $n commit$([ "$n" = 1 ] || echo s) sem conflito com $ref"
   case "$ref" in
     melhoria/*)
-      if [ "$trazida" = 0 ]; then echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"; fi ;;
+      if [ "$trazida" = 0 ]; then
+        rotulo_no_pr_aberto && die "parou no passo 2b: $msg, mas o PR aberto já tem o rótulo afrouxa-regra: trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
+        echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"
+      fi ;;
   esac
   echo "$msg; não trago a base (E8): o CI do PR confere o merge com ela."
+}
+# rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3) já tem o rótulo afrouxa-regra? A
+# catraca só aceita o rótulo aplicado depois do último push, e o 2b que envia o merge da base o invalida. Leitura que falha para.
+rotulo_no_pr_aberto() {
+  local n_pr rotulos_pr
+  n_pr="$(printf '%s\n' "$lista" | awk '$2=="OPEN" {print $1; exit}')"
+  [[ "$n_pr" =~ ^[0-9]{1,9}$ ]] || return 1
+  rotulos_pr="$(ler "$gh" pr view "$n_pr" --json labels --jq '.labels[].name')" || die "parou no passo 2b: não consegui ler os rótulos do PR #$n_pr; nada foi enviado nem aberto"
+  grep -qxF afrouxa-regra <<<"$rotulos_pr"
 }
 
 # conferir_base_no_merge (passo 6a, CONFLITO-SEMANTICO-ANTES-DO-PR): com o ruleset sem "exigir branch atualizada" (strict=false), outro PR
@@ -2306,6 +2325,10 @@ if [ "$ja_mesclado" = 0 ]; then
       printf '%s\n' "$saida" >&2
       dicas_de_log
       die "parou no passo 4: há check vermelho ou desconhecido; corrija e rode de novo"
+    fi
+    # FECHAR-ROTULO-PERDIDO-PARA (I-013): sem --esperar-rotulo, a catraca parada no rótulo não anda sozinha: para na hora, sem gastar o --espera.
+    if [ "$esperar" = 0 ] && catraca_parada_no_rotulo "$saida"; then
+      die "parou no passo 4: a catraca espera o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12} e nada dela está rodando (sem o rótulo, ou com ele aplicado antes do último push, que não vale); nada foi mesclado; peça ao dono que aplique (ou reaplique) o rótulo e rode de novo com --esperar-rotulo"
     fi
     # Uma linha no log por mudança de contagem (não enche o log na espera longa).
     resumo="checks: pass=$(printf '%s\n' "$estados" | grep -cE '^(pass|skipping)$' || true) pendentes=$(printf '%s\n' "$estados" | grep -cE '^(pending|queued|in_progress)$' || true)"
