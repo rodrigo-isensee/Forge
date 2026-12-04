@@ -56,30 +56,22 @@
       "id": "M14",
       "guarda": "M9.2 (C1 do G2): git clean -x que alcança o registro de autoria é trava (A3 da segurança no d034443)",
       "arquivo": "hooks/conformidade.py",
-      "de": "registro := next(filter(None, (autoria_a_mao(p, acima=True) for p in pastas)), None)):",
+      "de": "registro := next(filter(None, map(self.registro_sob, pastas)), None)):",
       "para": "registro := None):",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
-      ]
-    },
-    {
-      "id": "M15",
-      "guarda": "M9.2 (C1 do G2): o ancestral só se confere no destino que recebe pasta (acima=True)",
-      "arquivo": "hooks/conformidade.py",
-      "de": "    if acima:\n",
-      "para": "    if False:\n",
-      "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino",
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_acima_da_raiz"
       ]
     },
     {
       "id": "M16",
       "guarda": "M9.2 (C1 do G2): o destino de cp, rsync e extração com o registro abaixo dele recusa, depois das regras do caminho e da remoção",
       "arquivo": "hooks/conformidade.py",
-      "de": "if achado := next(filter(None, (autoria_a_mao(a, acima=True) for a in self.alvos_da_escrita(caminho, pasta))), None):",
+      "de": "if achado := next(filter(None, map(self.registro_sob, self.alvos_da_escrita(caminho, pasta))), None):",
       "para": "if achado := None:",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino",
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_acima_da_raiz"
       ]
     }
   ]

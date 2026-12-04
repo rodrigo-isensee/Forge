@@ -2151,8 +2151,15 @@ class Guarda:
     def registro_abaixo(self, caminho, pasta):
         """M9.2 (A1 do d034443): o destino que recebe pasta (`cp -r`, `rsync`, `tar -C`) com o registro de autoria abaixo dele
         recusa, depois das regras do caminho e da remoção, que falam primeiro."""
-        if achado := next(filter(None, (autoria_a_mao(a, acima=True) for a in self.alvos_da_escrita(caminho, pasta))), None):
+        if achado := next(filter(None, map(self.registro_sob, self.alvos_da_escrita(caminho, pasta))), None):
             self.barrar(*achado)
+
+    def registro_sob(self, pasta):
+        """M9.2 (A3 e A4 do review no 57f20a0): a tupla da recusa se o registro real (`run()`) fica sob a pasta resolvida, em
+        qualquer altura (`.forge/`, a raiz, `..`), pelo caminho e exista ele ou não (`cp -r x/.forge .` o criaria); a pasta
+        `run/` ou `forge/` que não é a do registro segue livre."""
+        registro = Path(os.path.realpath(self.h.run())) / "autoria.jsonl"
+        return autoria_a_mao(registro) if Path(os.path.realpath(pasta)) in registro.parents else None
 
     def elo_do_registro(self, alvo):
         """M9.2 (A2 do review no d034443): o link físico que já existe (criado pelo interpretador ou antes da trava) é outro
@@ -3538,7 +3545,7 @@ class Guarda:
                                  and not any(a == "--dry-run" or re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", a) for a in args)):
             pastas = [self.resolver(a, pasta) for a in parecer.posicionais(args, ("-e", "--exclude"))] or [Path(pasta)]
             if any(re.fullmatch(r"-[a-zA-Z]*[xX][a-zA-Z]*", a) for a in args) and (
-                    registro := next(filter(None, (autoria_a_mao(p, acima=True) for p in pastas)), None)):
+                    registro := next(filter(None, map(self.registro_sob, pastas)), None)):
                 self.barrar(*registro)  # M9.2 (A3): `git clean -x` apaga o registro de autoria, que é ignorado
             self.perguntar("limpar")
         elif sub == "checkout" and "." in args and "-b" not in args:
@@ -4548,18 +4555,14 @@ PASTAS_DE_AUTORIA = (("docs", "reviews"), ("docs", "qa"), ("docs", "devops"), ("
 PARECER_A_PUBLICAR = re.compile(r"\.forge/pareceres/[A-Za-z0-9][A-Za-z0-9._-]*/[a-z-]+\.md")
 
 
-def autoria_a_mao(alvo, acima=False):
+def autoria_a_mao(alvo):
     """M9.2 (C1 do G2): o destino resolvido é o registro de autoria (`.forge/run/autoria.jsonl` ou o recuo
     `<diretório comum do git>/forge/run/autoria.jsonl`, `run()` de `_comum.py`): a tupla da recusa, trava de todo papel,
     também na sessão do Forge, pelo caminho e não pelo texto da linha (AR-15); só o PostToolUse do hook (`autoria`) grava.
     A pasta `run/` como destino também: o `cp x/autoria.jsonl .forge/run/` grava pelo nome da origem, que o alvo não traz.
-    `acima` (A1 do d034443, só o destino que recebe pasta: `cp`, `rsync`, extração, `git clean -x`): o ancestral também,
-    `.forge` ou `forge` (`cp -r x/run .forge/`) e a pasta com `.forge/run` ou `forge/run` (`cp -r x/.forge .`, `rsync -a x/
-    .`), que recebem a pasta inteira com o registro dentro; o `rm` e o `find` seguem nas regras de remoção."""
+    O ancestral que recebe pasta (`cp -r`, `rsync`, extração, `git clean -x`) é o `Guarda.registro_sob`; o `rm` e o `find`
+    seguem nas regras de remoção."""
     candidatos = [alvo, alvo / "autoria.jsonl"]
-    if acima:
-        candidatos += [alvo / "run" / "autoria.jsonl"] + [alvo / p / "run" / "autoria.jsonl" for p in (".forge", "forge")
-                                                          if (alvo / p / "run").is_dir()]
     registro = next((c for c in candidatos if c.name == "autoria.jsonl" and c.parent.name == "run"
                      and c.parent.parent.name in (".forge", "forge")), None)
     if registro is None:

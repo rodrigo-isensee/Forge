@@ -551,3 +551,11 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - o `stat` do elo num `try` (1ff52ee4, o `PermissionError` do 3.12): `'interpretador': 6753050` na mesma máquina, +4 sobre
   o e8221bee; medida nova: 6725058 + 4 = 6725062 (+904 na volta, +0,013%)
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+- volta 2 (A3 e A4 do review no 57f20a07): o destino que recebe pasta e o `git clean -x` conferem o registro real
+  (`registro_sob`, pelo `run()`) em qualquer altura; a busca de `run/autoria.jsonl` abaixo do destino sai
+- máquina do autor (Python 3.14, tmp a 2 níveis): o head 57f20a07 mede `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6753050, 'ambiente': 256}`; a volta, `{'execucoes': 557, 'subprocessos': 6048, 'sono': 0,
+  'interpretador': 6753570, 'ambiente': 256}`
+- medida nova: 6725062 + 520 = 6725582 (+0,008%) e 6047 + 1 = 6048 subprocessos (+0,017%, o `git rev-parse` da
+  `copia_principal` no primeiro `run()` da execução que copia pasta)
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)

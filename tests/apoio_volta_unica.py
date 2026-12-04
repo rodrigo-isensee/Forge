@@ -282,8 +282,11 @@ if _pasta:
 # subprocessos iguais. Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md, "AUTORIA-JSONL-TRAVA".
 # Volta 1 (o ancestral, o elo e o `git clean -x` conferidos contra o registro): 6724158 -> 6725062 (+904, a diferença
 # entre os heads d034443e e 1ff52ee4 na máquina do autor; +0,013%), subprocessos iguais. Decisão do time, mesma prova.
+# Volta 2 (o registro real sob o destino que recebe pasta, `run()`): 6725062 -> 6725582 (+520, a diferença entre o head
+# 57f20a07 e a volta na máquina do autor; +0,008%) e 6047 -> 6048 subprocessos (+1, o `git rev-parse` do `run()` no
+# caso do corpus que copia pasta; +0,017%). Decisão do time, mesma prova.
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6047, "interpretador": 6725062}
+                    "execucoes": 557, "subprocessos": 6048, "interpretador": 6725582}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

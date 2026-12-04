@@ -318,6 +318,33 @@ class PeloTerminal(NoTerminal):
         self.libera(["cp -r notas/sub/run notas/outra/", "rsync -a notas/sub/ notas/outra/", "git clean -fd",
                      "git clean -fdx notas"])
 
+    def test_autoria_jsonl_acima_da_raiz(self):
+        """M9.2 (A3 e A4 do review no 57f20a0): a recusa vale pelo registro real sob o destino, em qualquer altura: a cópia
+        para o pai da raiz troca o registro e recusa; a linha que o hook libera, rodada, deixa o registro intacto. A pasta
+        `forge/` que não guarda o registro e a limpeza só simulada seguem livres."""
+        # Sondas do 57f20a0 (corpus da branch, PAR-P1):
+        # review S1 · `cp -r falso/<projeto> ..` (PeloTerminalNoForge, `.forge/run/autoria.jsonl` existente, `falso/<projeto>/.forge/run/`) · espera: rc 2, R-REVIEW M9.2
+        # review S2 · `rsync -a falso/<projeto> ..` (mesma montagem) · espera: rc 2, R-REVIEW M9.2
+        # review S3 · efeito do S1 fora do hook (`cp -r falso/proj ..` dentro de `proj/`) · espera: registro intacto
+        # review S4 · `cp -r notas/x notas/forge/` (sem registro em `notas/forge/`) · espera: rc 0
+        # review S5 · `git clean -f -x` · espera: rc 2
+        # review S6 · `cd notas && git clean -fdx ..` · espera: rc 2
+        # review S7 · `git clean -fdxn` · espera: rc 0
+        registro = self.montar_registro()
+        falso = self.repo / "falso" / self.repo.name / ".forge" / "run"
+        falso.mkdir(parents=True)
+        (falso / "autoria.jsonl").write_text("forjado\n", encoding="utf-8")
+        (self.repo / "notas" / "x").mkdir()
+        (self.repo / "notas" / "forge").mkdir()
+        acima = [f"cp -r falso/{self.repo.name} ..", f"rsync -a falso/{self.repo.name} ..", "git clean -f -x",
+                 "cd notas && git clean -fdx .."]
+        self.barra(acima, "run/autoria.jsonl: só o hook grava a autoria (M9.2)")
+        for comando in acima[:2]:  # S3: o que passasse pelo hook rodaria aqui
+            if self.bash(comando).returncode == 0:
+                subprocess.run(comando, shell=True, cwd=self.repo, capture_output=True, timeout=60)
+        self.assertEqual(registro.read_text(encoding="utf-8"), "original\n")
+        self.libera(["cp -r notas/x notas/forge/", "rsync -a notas/x notas/forge/", "git clean -fdxn"])
+
 
 def parecer_hook():
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hooks"))
