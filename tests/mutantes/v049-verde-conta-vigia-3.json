@@ -21,6 +21,16 @@
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
       ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o nome de espera pendente não segura a espera (fim=espera)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": " and nome(c) not in espera for c in checks):",
+      "para": " for c in checks):",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_pendente_nao_segura_a_espera"
+      ]
     }
   ],
   "isentas": [

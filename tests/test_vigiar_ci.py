@@ -172,6 +172,16 @@ class VigiarCi(ComGhFalso):
         r = self.vigiar(timeout=15)
         self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
 
+    def test_nome_de_espera_pendente_nao_segura_a_espera(self):
+        """ESPERA-AMARELA: o CI deixa o nome de espera pendente até o parecer; ele não segura o vigia (`fim=espera`, rc 3,
+        nunca verde), mas outro check pendente segura."""
+        amarela = {"context": "bateria (espera parecer)", "state": "PENDING"}
+        self.respostas(pr(amarela, run("testes", "IN_PROGRESS", ""), run("catraca"), exigidos=False),
+                       pr(amarela, run("testes"), run("catraca"), exigidos=False))
+        r = self.vigiar(timeout=15)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 2)
+
     def test_nome_de_espera_fixo_no_job_nao_e_verde(self):
         """A2: o job exigido renomeado no `ci.yml` do head para o nome de espera, fixo, nunca dá verde, nem com o ruleset que
         exige a matriz e todo o resto em success."""

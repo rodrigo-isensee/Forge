@@ -9,7 +9,7 @@ fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> nã
 ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto fixo enquanto o rollup está vazio, há check
 pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
 O nome de espera que o workflow dá ao agregador sem o parecer ou o rótulo (`bateria (espera parecer)`, `catraca (espera
-rótulo)`) nunca cobre o exigido: com ele concluído e o exigido ausente, `fim=espera: <nomes>` e 3. Saída: `fim=verde` e 0
+rótulo)`) nunca cobre o exigido: com ele no rollup, concluído ou pendente, e o exigido ausente, `fim=espera: <nomes>` e 3. Saída: `fim=verde` e 0
 com todos concluídos sem vermelho; `fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com
 controle sai escapado); `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado
 desconhecido, `fim=erro` e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003,
@@ -138,7 +138,7 @@ def escapar(texto):
 
 def veredito(pr, exigidos):
     """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
-    variante de espera dele concluída (a variante dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
+    variante de espera dele no rollup (a variante, concluída ou pendente, dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
     estado = pr.get("state")
     if estado not in ("OPEN", "MERGED", "CLOSED"):
         return f"fim=erro: estado desconhecido do PR: {escapar(estado)}", 2
@@ -152,7 +152,7 @@ def veredito(pr, exigidos):
     espera = [e + ESPERA[e] for e in ausentes if e in ESPERA and e + ESPERA[e] in nomes]
     if not checks or len(espera) < len(ausentes):
         return None
-    if any((c.get("status") or c.get("state")) in PENDENTE for c in checks):
+    if any((c.get("status") or c.get("state")) in PENDENTE and nome(c) not in espera for c in checks):
         return None
     vermelhos = {escapar(nome(c)) for c in checks if conclusao(c) in QUEBRADO}
     vermelhos |= {f"{escapar(nome(c))} ({escapar(conclusao(c))})" for c in checks

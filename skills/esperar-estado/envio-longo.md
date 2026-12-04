@@ -31,9 +31,9 @@ vazio é pendente). Exigidos: os do ruleset e da proteção da branch de destino
 `--exige <check>`, que soma. Um exigido só conta em success. O nome de espera (`bateria (espera parecer)`, `catraca
 (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho: <checks>` (1, os reprovados, STALE
 inclusive, e o exigido pulado ou neutro), `fim=espera: <nomes>` (3, só falta o exigido que tem o nome de espera
-concluído: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`, e
-`fim=erro` (2) se o `gh` não lê o PR, as regras do destino ou o estado é desconhecido. O aviso é a saída da tarefa. Só
-leitura (`gh pr view`, `gh api`), sem custo; nunca dentro de hook (ADR 0003).
+no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou `fim=CLOSED` (1) se o
+PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino ou o estado é desconhecido. O aviso é
+a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem custo; nunca dentro de hook (ADR 0003).
 
 ## O laço do PR sem teto, à mão
 Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_background`; a mesma saída do laço com
