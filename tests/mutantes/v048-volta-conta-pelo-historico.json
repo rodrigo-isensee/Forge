@@ -29,7 +29,7 @@
       "id": "M3",
       "guarda": "o próprio brief conferido fica fora da contagem",
       "arquivo": "bin/forge-check",
-      "de": "        if not arq.is_symlink() and arq.resolve() == proprio:",
+      "de": "        if not arq.is_symlink() and identidade == proprio:",
       "para": "        if False:",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
@@ -49,8 +49,8 @@
       "id": "M5",
       "guarda": "segurança A1 (S4): o link simbólico para o próprio brief não sai da contagem",
       "arquivo": "bin/forge-check",
-      "de": "        if not arq.is_symlink() and arq.resolve() == proprio:",
-      "para": "        if arq.resolve() == proprio:",
+      "de": "        if not arq.is_symlink() and identidade == proprio:",
+      "para": "        if identidade == proprio:",
       "testes": [
         "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_link_para_o_proprio_nao_sai_da_contagem"
       ]

@@ -26,7 +26,7 @@
       "id": "M19",
       "guarda": "a conferência não conta o próprio brief",
       "arquivo": "bin/forge-check",
-      "de": "        if not arq.is_symlink() and arq.resolve() == proprio:  # segurança A4",
+      "de": "        if not arq.is_symlink() and identidade == proprio:  # segurança A4",
       "para": "        if False:  # segurança A4",
       "testes": [
         "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
