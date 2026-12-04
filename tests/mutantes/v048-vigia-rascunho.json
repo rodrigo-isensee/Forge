@@ -57,19 +57,12 @@
     },
     {
       "id": "M6",
-      "guarda": "B3: PR em rascunho não recebe escrita (a leitura e a releitura guardam a mesma condição, as duas trocas juntas)",
+      "guarda": "B3: PR em rascunho na leitura não vira candidato (nem chega à releitura)",
       "arquivo": "bin/forge-vigia",
-      "de": [
-        "if not p[\"isDraft\"] and reprovado(",
-        " and not pr[\"isDraft\"] \\\n"
-      ],
-      "para": [
-        "if reprovado(",
-        " \\\n"
-      ],
+      "de": "if not p[\"isDraft\"] and reprovado(",
+      "para": "if reprovado(",
       "testes": [
-        "tests.test_forge_vigia.Sozinho.test_b3_mesclado_fechado_ou_rascunho_nao_recebem_escrita_e_a_segunda_volta_nao_repete",
-        "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados"
+        "tests.test_forge_vigia.Sozinho.test_b3_mesclado_fechado_ou_rascunho_nao_recebem_escrita_e_a_segunda_volta_nao_repete"
       ]
     },
     {
