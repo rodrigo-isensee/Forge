@@ -80,7 +80,7 @@
       "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): o cpu_count desconhecido (None) vale 1 núcleo",
       "arquivo": "hooks/_comum.py",
       "de": "        carga = os.getloadavg()[0] / (nucleos or 1)",
-      "para": "        carga = os.getloadavg()[0] / nucleos",
+      "para": "        carga = os.getloadavg()[0] / (nucleos or 0)",
       "testes": [
         "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
       ]
