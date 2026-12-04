@@ -1669,7 +1669,7 @@ def checks_exigidos(raiz, destino):
             print(f"aviso: proteção de {destino} não lida ({sem_controle(protecao['message'])[:80]}); valem o ruleset e o piso (D-a)",
                   file=sys.stderr)
     else:
-        motivo = sem_controle(erro.strip())[:120] or "corpo fora da forma"
+        motivo = sem_controle(erro.strip())[:120] or "resposta fora da forma"
         return sorted(exigidos), f"proteção de {destino} não lida (gh api protection: {motivo}); exigidos não conferidos"
     return sorted(exigidos | {f"*/{c}" for c in contextos}), None
 

@@ -104,7 +104,8 @@ class ChecksDoHead(unittest.TestCase):
                 self.reprova(self.rodar([ck("testes", "pass")], regras=regras), "regras de develop não lidas")
 
     def test_protecao_sem_rede_reprova(self):  # A4
-        self.reprova(self.rodar([ck("testes", "pass")], protecao=None), "proteção de develop não lida")
+        self.reprova(self.rodar([ck("testes", "pass")], protecao=None),
+                     "proteção de develop não lida (gh api protection: resposta fora da forma); exigidos não conferidos")
 
     def test_protecao_branch_not_protected_aprova(self):
         self.assertEqual(self.rodar([ck("testes", "pass")]), [])
