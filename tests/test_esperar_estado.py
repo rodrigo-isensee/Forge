@@ -113,15 +113,22 @@ class LacoDoPr(unittest.TestCase):
         r, vistas = self.rodar(["OPEN"], falha=True, bloco=laco_longo())
         self.assertEqual((r.stdout, r.stderr, r.returncode, vistas), ("fim=erro\n", "", 0, 0))
 
-    def test_pr_recem_aberto_sem_checks_e_pendente(self):  # v0478 E96.1: `no checks reported` sai com 1 no gh
+    def test_pr_recem_aberto_sem_checks_espera_e_sem_rodada_sai_com_sem_ci(self):
+        """v0478 E96.1: `no checks reported` (código 1) é pendente; ESPERA-404-NA-ABERTURA (v049 E1.171): 4 voltas seguidas
+        sem rodada saem com `fim=sem-ci`, sem esperar até o teto; outro texto de erro com código 1 segue sendo falha."""
         sem_checks = "no checks reported on the 'melhoria/x' branch"
-        r, vistas = self.rodar(["OPEN"], checks=1, saida=sem_checks)
+        for bloco in (None, laco_longo()):
+            with self.subTest(longo=bloco is not None):
+                r, vistas = self.rodar(["OPEN"], checks=1, saida=sem_checks, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=sem-ci\n", 0, 4))
+                r, vistas = self.rodar(["OPEN"] * 2 + ["MERGED"], checks=1, saida=sem_checks, bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 3))
+                r, vistas = self.rodar(["OPEN"], checks=1, saida="X  fail", bloco=bloco)
+                self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:1\n", 0, 1))
+
+    def test_checks_pendentes_de_verdade_nao_viram_sem_ci(self):
+        r, vistas = self.rodar(["OPEN"], checks=8, saida="bateria  pending")
         self.assertEqual((r.stdout, vistas), ("fim=teto\n", VOLTAS))
-        self.assertNotEqual(r.returncode, 0)
-        r, vistas = self.rodar(["OPEN"] * 3 + ["MERGED"], checks=1, saida=sem_checks, bloco=laco_longo())
-        self.assertEqual((r.stdout, r.returncode, vistas), ("fim=MERGED\n", 0, 4))
-        r, vistas = self.rodar(["OPEN"], checks=1, saida="X  fail", bloco=laco_longo())
-        self.assertEqual((r.stdout, r.returncode, vistas), ("fim=checks:1\n", 0, 1))
 
     def test_laco_longo_espera_alem_de_5_leituras_e_sai_no_estado(self):  # CI de ~20 min: sem o teto de 170 s
         estados = ["OPEN"] * 12 + ["MERGED"]
