@@ -6,7 +6,6 @@ Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e
 """
 import hashlib
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -36,10 +35,16 @@ exec "$REAL_MV" "$@"
 '''
 
 
+def proc_proprio():
+    """O /proc é deste espaço de pids (o pid de /proc/self/stat é o deste processo); no sandbox do Bash, não."""
+    return int(Path("/proc/self/stat").read_text(encoding="ascii").split(" ", 1)[0]) == os.getpid()
+
+
 def inicio_do_pid(pid):
-    """A hora de início do pid como o script a grava (`ps -o lstart=` com os brancos trocados por `_`; sem leitura, `vivo`)."""
-    saida = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True).stdout.rstrip("\n")
-    return re.sub(" +", "_", saida) or "vivo"
+    """O início do pid como o script o grava: o campo 22 do /proc/<pid>/stat; com o /proc de outro espaço de pids, `vivo`."""
+    if not proc_proprio():
+        return "vivo"
+    return Path(f"/proc/{pid}/stat").read_text(encoding="ascii").rpartition(")")[2].split()[19]
 
 
 class TravaPorPr(unittest.TestCase):
@@ -160,6 +165,26 @@ class TravaPorPr(unittest.TestCase):
         self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", "--trazida"), "outra sessão (pid ")
         r = self.fechar("p1", "--ref", "melhoria/x", "--trazida", FORGE_FECHAR_LOTE_PAI=str(os.getpid()))
         self.assert_fechou(r)
+
+    def test_pid_vivo_pelo_campo_22_para_com_qualquer_tz_e_locale(self):
+        # A1 da segurança: o início lido do /proc não muda com TZ nem locale (o `ps -o lstart` mudava e soltava a trava viva)
+        if not proc_proprio():
+            self.skipTest("o /proc é de outro espaço de pids (sandbox do Bash): o campo 22 só se lê no CI")
+        ini = inicio_do_pid(os.getpid())
+        self.assertRegex(ini, r"^[0-9]+$")
+        for tz, lc in (("UTC0", "C"), ("Asia/Tokyo", "C.UTF-8"), ("America/Sao_Paulo", "pt_BR.UTF-8")):
+            with self.subTest(tz=tz):
+                self.registro.write_text("")
+                self.gravar_trava(f"rodando {os.getpid()} {ini} {self.ns()} {int(time.time())} melhoria/x")
+                self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", TZ=tz, LC_ALL=lc), "outra sessão (pid ")
+
+    def test_trava_e_trava_minha_do_ambiente_nao_apagam_arquivo(self):
+        # A2 da segurança: as duas nascem vazias antes do trap; o fim() do --dry-run (que sai antes da trava) não apaga o apontado
+        alheio = self.tmp / "alheio"
+        alheio.write_text("rodando 1\n")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", trava=str(alheio), trava_minha="rodando 1")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertTrue(alheio.exists(), "o fim() apagou o arquivo apontado pelo ambiente")
 
     def mv_falso(self, modo):
         (self.tmp / "bin" / "mv").write_text(MV_FALSO)

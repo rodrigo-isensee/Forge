@@ -22,8 +22,8 @@
 # 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR).
 # FECHAR-TRAVA-POR-PR (v049 E1.158, cartão I-152): antes do passo 1 (e do --limpar), uma trava por PR (origin e branch) em
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
-# `rodando` de processo vivo (pid com a mesma hora de início no mesmo espaço de pids; de outro espaço, até 6 h) para com 4; pid que não existe
-# ou foi reciclado (outra hora de início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
+# `rodando` de processo vivo (pid com o mesmo início, campo 22 do /proc, no mesmo espaço de pids; de outro, até 6 h) para com 4; pid que não existe
+# ou foi reciclado (outro início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
 # para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
 # efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
@@ -190,6 +190,7 @@ sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem va
 args_originais=("$@")  # H4: o recomeço da cadeia depois do merge da base (passo 2b) roda o mesmo comando com `--trazida`
 cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para_cartao=Pronto  # FECHAR-MOVE-CARTAO
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
+trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) sed -n '2,/^set -euo pipefail$/{/^set -euo pipefail$/d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 0 ;;
@@ -2002,11 +2003,13 @@ fi
 
 # FECHAR-TRAVA-POR-PR (ver o cabeçalho). Linha da trava: <estado> <pid> <início do pid> <espaço de pids> <segundos desde 1970> <PR ou branch>.
 readonly TETO_TRAVA_OUTRO_NS=21600 TETO_TRAVA_MESCLADO=86400
-trava="" trava_minha=""
-# inicio_do_pid <pid>: a hora de início (ps); sem o ps ou com o /proc de outro espaço de pids (sandbox), `vivo` pelo kill -0; morto, `-`.
+# inicio_do_pid <pid>: o início em tiques desde o boot (campo 22 do /proc/<pid>/stat: sem TZ, locale nem relógio); com o /proc de outro
+# espaço de pids (sandbox: o pid de /proc/self/stat não é o deste processo), `vivo` pelo kill -0; morto, `-`.
 inicio_do_pid() {
-  local s
-  s="$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' '_' || true)"
+  local s="" p st c
+  if read -r p _ </proc/self/stat 2>/dev/null && [ "$p" = "$BASHPID" ] && st="$(cat "/proc/$1/stat" 2>/dev/null)"; then
+    read -r -a c <<<"${st##*)}"; s="${c[19]:-}"  # depois do `)` do comm, o 1.º campo é o 3; o 22 é o índice 19
+  fi
   [ -n "$s" ] || ! kill -0 "$1" 2>/dev/null || s=vivo
   printf '%s' "${s:--}"
 }

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-fechar-trava-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158, A2 da segurança): trava e trava_minha nascem vazias antes do trap; o fim() não apaga pelo ambiente",
+      "arquivo": "bin/forge-fechar",
+      "de": "trava=\"\" trava_minha=\"\"  # FECHAR-TRAVA-POR-PR: nascem vazias",
+      "para": "true  # FECHAR-TRAVA-POR-PR: nascem vazias",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_e_trava_minha_do_ambiente_nao_apagam_arquivo"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158, A1 da segurança): o início do pid sai do campo 22 do /proc do mesmo espaço de pids (no sandbox o teste pula: sem veredito; morre no CI)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if read -r p _ </proc/self/stat 2>/dev/null && [ \"$p\" = \"$BASHPID\" ] && st=\"$(cat \"/proc/$1/stat\" 2>/dev/null)\"; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_pid_vivo_pelo_campo_22_para_com_qualquer_tz_e_locale"
+      ]
+    }
+  ]
+}
