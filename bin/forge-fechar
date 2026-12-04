@@ -42,6 +42,8 @@
 # (a cada FORGE_FECHAR_INTERVALO, até --espera) e segue para o merge preso ao head quando o rótulo está no PR e a Catraca verde. Nessa
 # espera o check `catraca` vermelho conta como pendente (é ele que pede o rótulo); qualquer outro check vermelho para. O head do PR
 # mudar durante a espera para. Prazo esgotado para como sem a opção. O script nunca aplica rótulo nem marca item do checklist.
+# I-013: sem --esperar-rotulo, a catraca parada no rótulo (nada dela rodando) para o passo 4 na hora (FECHAR-ROTULO-PERDIDO-PARA); o 2b não
+# envia o merge da base para PR aberto que já tem o rótulo, que o head novo invalidaria na catraca (FECHAR-2B-SEM-ROTULO-PERDIDO).
 # Sem a branch local, --ref vale com a branch só no origin (FECHAR-BRANCH-LOCAL): o sha conferido vem do servidor (ls-remote), o commit
 # que falta aqui é buscado só por leitura e a branch local nasce nesse sha (FECHAR-CRIA-BRANCH).
 # Antes do merge (6a), a base é relida: se andou durante os checks, para só com conflito real; sem ele segue (E8). Base local velha:
@@ -638,6 +640,11 @@ tira_c1() {
 # O rótulo vale depois do último push: com outro check vermelho, pedi-lo agora não ajuda. Só a catraca vermelha pode ser o pedido do rótulo, e a falha
 # fechada dela não se resolve com ele, então manda ler o motivo antes. Os nomes que o script monta na frase passam sem caractere de controle
 # (C0, DEL e C1 em UTF-8).
+# catraca_parada_no_rotulo <checks em tsv> (FECHAR-ROTULO-PERDIDO-PARA, I-013): a catraca espera o rótulo (o nome com o sufixo), sem `catraca`
+# verde e sem `catraca` nem `catraca (conferência)` pendente: nada dela roda (sem o rótulo, ou com ele aplicado antes do último push).
+catraca_parada_no_rotulo() {
+  printf '%s\n' "$1" | awk -F'\t' '$1 ~ /^catraca \((conferência verde, falta rótulo|espera rótulo)\)$/ {f = 1} $1 == "catraca" && $2 == "pass" {anda = 1} $1 ~ /^catraca( \(conferência\))?$/ && $2 ~ /^(pending|queued|in_progress)$/ {anda = 1} END {exit !(f && !anda)}'
+}
 aviso_do_rotulo() {
   local ruins outros
   ruins="$(printf '%s\n' "$saida" | awk -F'\t' 'NF>=2 && $2 !~ /^(pass|skipping|pending|queued|in_progress)$/ {print $1}' | tr -d '\000-\010\013-\037\177')"
@@ -1349,9 +1356,24 @@ conferir_base() {
   msg="a base andou $n commit$([ "$n" = 1 ] || echo s) sem conflito com $ref"
   case "$ref" in
     melhoria/*)
-      if [ "$trazida" = 0 ]; then echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"; fi ;;
+      if [ "$trazida" = 0 ]; then
+        # as recusas do passo 3 antecipadas: com mais de um PR aberto, um de fork ou um para outra base, o rótulo lido seria de outro PR
+        printf '%s\n' "$lista" | awk -v b="$alvo" '$2=="OPEN" {n++; if ($3!=b || $5!="false") o=1} END {exit !(n>1 || o)}' \
+          && die "parou no passo 2b: $msg, mas $ref tem mais de um PR aberto, um de fork ou um com base diferente de $alvo, e o rótulo lido seria de outro PR; nada foi enviado nem mesclado. Feche os outros (o fechamento só reusa um PR do próprio repositório para $alvo) e rode de novo"
+        rotulo_no_pr_aberto && die "parou no passo 2b: $msg, mas o PR aberto já tem o rótulo afrouxa-regra: trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
+        echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"
+      fi ;;
   esac
   echo "$msg; não trago a base (E8): o CI do PR confere o merge com ela."
+}
+# rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3, já sem fork, outra base nem 2.º aberto) já tem o rótulo afrouxa-regra? A
+# catraca só aceita o rótulo aplicado depois do último push, e o 2b que envia o merge da base o invalida. Leitura que falha para.
+rotulo_no_pr_aberto() {
+  local n_pr rotulos_pr
+  n_pr="$(printf '%s\n' "$lista" | awk '$2=="OPEN" {print $1; exit}')"
+  [[ "$n_pr" =~ ^[0-9]{1,9}$ ]] || return 1
+  rotulos_pr="$(ler "$gh" pr view "$n_pr" --json labels --jq '.labels[].name')" || die "parou no passo 2b: não consegui ler os rótulos do PR #$n_pr; nada foi enviado nem aberto"
+  grep -qxF afrouxa-regra <<<"$rotulos_pr"
 }
 
 # conferir_base_no_merge (passo 6a, CONFLITO-SEMANTICO-ANTES-DO-PR): com o ruleset sem "exigir branch atualizada" (strict=false), outro PR
@@ -1968,7 +1990,9 @@ if [ "$seco" = 1 ]; then
   # FECHAR-DRYRUN-HOMOLOG-VELHA (v048 E14.702): sem a origin/homolog local, o --conferir-ref sairia com o fatal do git; para antes, claro.
   homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
     || die "parou no passo 1c do --dry-run: sem a origin/homolog neste clone, o 1c não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
-  conferir_1c "$sha_dry" "
+  merge_para_o_1c "$sha_dry"  # I-216: a mesma árvore do passo real (o merge com a base, se ela não está no head), não só o head
+  echo "1c: confiro $arvore_1c."
+  conferir_1c "$sha_1c" "
 --dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
@@ -2113,6 +2137,18 @@ if sha_conferido="$(git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/
     git branch --no-track "$ref" "$sha_conferido" >/dev/null 2>&1 || die "parou no passo 1: não consegui criar a branch local $ref no $sha_conferido (nada foi aberto)"
     echo "registro: criei a branch local $ref no head do servidor ($sha_conferido)"
     so_remota=0 ref_check="refs/heads/$ref" branch_criada="$sha_conferido"
+  fi
+fi
+# FECHAR-LOCAL-ATRAS-AVANCA (I-194): a branch local que ficou atrás do servidor (clone de fechar reaproveitado) e que nenhuma árvore usa
+# avança para o head do servidor (só fast-forward, preso ao sha lido); senão o 1c conferiria o sha velho e o passo 2 pediria um push à toa.
+if [ "$so_remota" = 0 ] && srv_ref="$(remoto_exato "$ref")" && [ -n "$srv_ref" ] && [ "$srv_ref" != "$sha_conferido" ] \
+  && ! git worktree list --porcelain | grep -qxF "branch refs/heads/$ref"; then
+  git cat-file -e "$srv_ref^{commit}" 2>/dev/null || buscar_de origin "$srv_ref"
+  if git merge-base --is-ancestor "$sha_conferido" "$srv_ref" 2>/dev/null; then
+    git update-ref -m "forge-fechar: $ref atrás do servidor" "refs/heads/$ref" "$srv_ref" "$sha_conferido" \
+      || die "parou no passo 1: não consegui avançar a branch local $ref para o head do servidor ($srv_ref); nada foi aberto"
+    echo "registro: a branch local $ref estava atrás do servidor (${sha_conferido:0:12}); avancei para o head dele ($srv_ref)"
+    sha_conferido="$srv_ref"
   fi
 fi
 # head_atual: o head de $ref onde ele vale (a branch local; no modo só remota, o servidor). Falha de leitura sai com rc 1.
@@ -2306,6 +2342,10 @@ if [ "$ja_mesclado" = 0 ]; then
       printf '%s\n' "$saida" >&2
       dicas_de_log
       die "parou no passo 4: há check vermelho ou desconhecido; corrija e rode de novo"
+    fi
+    # FECHAR-ROTULO-PERDIDO-PARA (I-013): sem --esperar-rotulo, a catraca parada no rótulo não anda sozinha: para na hora, sem gastar o --espera.
+    if [ "$esperar" = 0 ] && catraca_parada_no_rotulo "$saida"; then
+      die "parou no passo 4: a catraca espera o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12} e nada dela está rodando (sem o rótulo, ou com ele aplicado antes do último push, que não vale); nada foi mesclado; peça ao dono que aplique (ou reaplique) o rótulo e rode de novo com --esperar-rotulo"
     fi
     # Uma linha no log por mudança de contagem (não enche o log na espera longa).
     resumo="checks: pass=$(printf '%s\n' "$estados" | grep -cE '^(pass|skipping)$' || true) pendentes=$(printf '%s\n' "$estados" | grep -cE '^(pending|queued|in_progress)$' || true)"
