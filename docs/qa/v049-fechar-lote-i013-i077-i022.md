@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-lote-i013-i077-i022
-commit: 22ae29f985a1b80615d7a34768e2462f1fc6ec74
+commit: 4b8386690dae904c6931003e7adb31b7264bb7dc
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -45,3 +45,23 @@ I077-M1..M6 · morreu (bin/forge-fechar:1990,2141,2142,2143,2144,2146) · rc=0
 Conferi as guardas do diff contra a lista (2b com rótulo, n_pr, leitura, grep exato, passo 4, `--esperar`, awk f/anda, dry-run, srv_ref, worktree, fetch, ancestralidade, update-ref): todas têm mutante. `forge-mutante --cobertura` só lê Python e responde "não coberto: bin/forge-fechar" (script shell), por isso a conferência foi manual. As duas specs antigas editadas (`v047-h4-atualiza-branch`, `v0478-fechar-lote-2`) só ajustaram o trecho `de` ao código novo, com o mesmo teste alvo.
 
 Observação sem achado: `test_fechar_1c_branch_aberta` leva 220 s no HEAD contra 50 s na base; custo de CI, não defeito.
+
+## Revalidação (delta 22ae29f9..4b838669, A1 da segurança)
+- ci: 4b8386690dae904c6931003e7adb31b7264bb7dc verde via 398209b9aab697347e4a69b130645cc0973b4816
+
+`gh pr checks 1191`: todos os checks do run do 398209b9 passam (bateria, suíte 1..10/10, catraca, instalação, teto de pulados); o diff 4b838669..398209b9 é só `docs/reviews/` (G3.7).
+
+Delta no meu domínio: `bin/forge-fechar` (o 2b antecipa as recusas do passo 3: mais de um OPEN, fork ou base diferente), `tests/test_fechar.py` (mock `rotulos_<n>`), `tests/test_fechar_rotulo_perdido.py` (teste novo) e o mutante I013-M8.
+
+Vermelho do teste novo: `bin/forge-testes --vermelho 22ae29f9 --modulos test_fechar_rotulo_perdido`
+```
+vermelho: base=22ae29f985a1 head=ee04a33edde2 módulos=test_fechar_rotulo_perdido (restrito por --modulos)
+...test_pr_de_fork_ou_de_outra_base_na_frente_para_o_2b_sem_enviar · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=7; prova (asserção)=1
+```
+Mutação do delta: `bin/forge-mutante tests/mutantes/v049-fechar-i013.json --base 22ae29f9` (base=22ae29f985a1): I013-M1..M8 todos `morreu` (M8 em bin/forge-fechar:1361). A linha de guarda nova (`awk ... exit !(n>1 || o)`) tem mutante.
+
+Lacuna julgada: o ramo "um OPEN só, de fork ou de outra base" (condição `o` sem `n>1`) não tem teste, pois os dois casos do teste novo põem um 2.º PR aberto e o `n>1` já dispara. O mutante `n>1 || o` para `n>1` sobreviveria; o M8 (`exit 1`) não o pega. É lacuna de QA, de baixo risco (o passo 3 recusa o mesmo PR depois): recomendado, vira cartão.
+
+## Achados
+- A1 (recomendado) tests/test_fechar_rotulo_perdido.py:46 · falta caso com um OPEN só, de fork ou de outra base (sem 2.º PR) e mutante `n>1 || o` para `n>1`; hoje só o ramo n>1 é provado. Vira cartão depois do merge.
