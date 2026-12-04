@@ -115,22 +115,23 @@ class Carimbo(Cenario):
 
 
 class ProcProprio(unittest.TestCase):
-    def pid_do_proc(self):
-        return int(Path("/proc/self/stat").read_text(encoding="utf-8").split(" ", 1)[0])
+    """O `/proc/self/stat` falso: o pid lido (123) contra o `os.getpid()` do processo."""
 
-    @unittest.skipUnless(Path("/proc/self/stat").exists(), "sem /proc")
+    def proprio(self, pid_do_processo):
+        with mock.patch.object(agentes.Path, "read_text", return_value="123 (python3) S 1 123 123 0 -1"), \
+                mock.patch.object(agentes.os, "getpid", return_value=pid_do_processo):
+            return agentes.proc_proprio()
+
     def test_pid_do_proc_igual_ao_do_processo(self):
-        with mock.patch.object(agentes.os, "getpid", return_value=self.pid_do_proc()):
-            self.assertTrue(agentes.proc_proprio())
+        self.assertTrue(self.proprio(123))
 
-    @unittest.skipUnless(Path("/proc/self/stat").exists(), "sem /proc")
     def test_pid_do_proc_diferente_e_o_sandbox(self):
-        with mock.patch.object(agentes.os, "getpid", return_value=self.pid_do_proc() + 1):
-            self.assertFalse(agentes.proc_proprio())
+        self.assertFalse(self.proprio(7))
 
     def test_proc_ilegivel_nao_prova(self):
-        with mock.patch.object(agentes.Path, "read_text", side_effect=OSError("sem /proc")):
-            self.assertFalse(agentes.proc_proprio())
+        for erro in (OSError("sem /proc"), ValueError("lixo")):
+            with self.subTest(erro=erro), mock.patch.object(agentes.Path, "read_text", side_effect=erro):
+                self.assertFalse(agentes.proc_proprio())
 
 
 if __name__ == "__main__":
