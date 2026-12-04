@@ -661,9 +661,82 @@ class Limpar(Base):
         self.fica(d / "sub", "raiz de uma cópia git")
 
     def test_head_solto_fica(self):
-        d = self.clone()
-        self.git(d, "switch", "-q", "--detach")
-        self.fica(d, "não está numa branch")
+        """FORGE-COPIA-CAMINHO-REAL: em --detach fora da base (num commit que só a branch remota tem), o clone não é o do fechamento."""
+        quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+        self.git(self.origem, "switch", "-q", "-c", "melhoria/y")
+        self.git(self.origem, *quem, "commit", "-q", "--allow-empty", "-m", "y")
+        self.git(self.origem, "switch", "-q", "develop")
+        d = self.d2()
+        self.git(d, "switch", "-q", "--detach", "origin/melhoria/y")
+        self.fica(d, "não está em origin/develop")
+
+    def d2(self):
+        d = self.pasta / "wt" / "fechar"
+        r = self.copia("clone", str(d), "--origem", str(self.origem), "--d2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return d
+
+    def test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh(self):
+        self.estados.write_text("OPEN false\n")  # o clone em --detach não é de item: o PR aberto da branch não o segura
+        d = self.d2()
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("em --detach", r.stdout)
+        self.assertFalse(d.exists())
+
+    def test_clone_em_detach_sujo_ou_com_stash_fica(self):
+        for nome, motivo in (("novo", "mudança ou arquivo novo"), ("stash", "stash")):
+            with self.subTest(nome=nome):
+                d = self.d2()
+                (d / "s").write_text("x\n")
+                if nome == "stash":
+                    self.git(d, "add", "s")
+                    self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "stash", "-q")
+                self.fica(d, motivo)
+                shutil.rmtree(d)
+
+    def test_clone_em_detach_com_commit_numa_branch_local_fica_mesmo_com_pr_mesclado(self):
+        """O commit de uma branch local do clone em --detach não conta como na origem por um PR mesclado (o clone não tem branch de item)."""
+        d = self.d2()
+        self.git(d, "switch", "-q", "-c", "extra")
+        self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "so local")
+        self.git(d, "push", "-q", "origin", "extra:refs/pull/7/head")
+        self.git(d, "switch", "-q", "--detach", "origin/develop")
+        self.mesclados.write_text("7 false\n")
+        self.fica(d, "commit fora da origem")
+
+    def test_worktree_em_detach_fica(self):
+        d = self.pasta / "wt" / "wd"
+        self.git(self.origem, "worktree", "add", "-q", "--detach", str(d), "origin/develop")
+        self.fica(d, "a worktree fica")
+
+    def test_clone_em_detach_de_outro_repositorio_fica(self):
+        d = self.d2()
+        outro = self.fora / "outro"
+        self.git(self.fora, "init", "-q", str(outro))
+        self.git(outro, "remote", "add", "origin", "https://example.invalid/outro.git")
+        r = self.copia("limpar", str(d), cwd=outro)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("clone de outro repositório fica", r.stderr)
+        self.assertTrue(d.is_dir())
+
+    def test_clone_pelo_link_fica_no_caminho_pedido_e_o_limpar_aceita_os_dois(self):
+        """FORGE-COPIA-CAMINHO-REAL: o ~/.forge-contrib é link para a pasta real; o clone fica no caminho pedido e o limpar o acha por
+        qualquer um dos dois."""
+        casa = self.home.parent / "casa"
+        casa.mkdir()
+        (casa / ".forge-contrib").symlink_to(self.pasta)
+        self.env["HOME"] = str(casa)
+        for i, limpo_por in enumerate(("pedido", "real")):
+            with self.subTest(limpo_por=limpo_por):
+                pedido = casa / ".forge-contrib" / "wt" / f"l{i}"
+                r = self.copia("clone", str(pedido), "--branch", f"melhoria/l{i}", "--origem", str(self.origem))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"em {pedido}\n", r.stderr)
+                self.assertNotIn(str(self.pasta / "wt"), r.stderr)
+                r = self.copia("limpar", str(pedido if limpo_por == "pedido" else self.pasta / "wt" / f"l{i}"))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertFalse(pedido.exists())
 
     def test_criar_sem_branch_e_recusado(self):
         r = self.copia("clone", str(self.pasta / "c9"), "--origem", str(self.origem))
