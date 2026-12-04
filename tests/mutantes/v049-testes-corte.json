@@ -1,0 +1,98 @@
+{
+  "pedido": "v049-testes-corte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a regra do mapa entra só enquanto cabe no limite local",
+      "arquivo": "bin/forge-testes",
+      "de": "is_file() and total + (n := contar_testes([modulo], raiz)) <= LIMITE_LOCAL:",
+      "para": "is_file() and (n := contar_testes([modulo], raiz)) >= 0:",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_corte_cabe_no_limite_e_diz_o_modulo_cortado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o test_forge da regra do mapa fica para o CI, mesmo cabendo",
+      "arquivo": "bin/forge-testes",
+      "de": "for m in regra if m != \"test_forge\" and m not in plano)",
+      "para": "for m in regra if m not in plano)",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_corte_cabe_no_limite_e_diz_o_modulo_cortado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "módulo da regra sem arquivo não entra no corte",
+      "arquivo": "bin/forge-testes",
+      "de": "        if arquivo_do_modulo(modulo, raiz).is_file() and total",
+      "para": "        if True and total",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_corte_cabe_no_limite_e_diz_o_modulo_cortado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o núcleo só leva módulo que existe",
+      "arquivo": "bin/forge-testes",
+      "de": "    plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}",
+      "para": "    plano = {m for m in nucleo.union(extra) if True}",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_corte_cabe_no_limite_e_diz_o_modulo_cortado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a marca é a NAO_LIBERAVEL, não a primeira atribuição da catraca",
+      "arquivo": "bin/forge-testes",
+      "de": "no.targets] == [\"NAO_LIBERAVEL\"]:\n            valor = getattr",
+      "para": "no.targets] != [\"NAO_LIBERAVEL!\"]:\n            valor = getattr",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_so_falta_o_rotulo_sai_3_e_diz_espera"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "marca que não é texto vale como ilegível (falha fechada)",
+      "arquivo": "bin/forge-testes",
+      "de": "            return valor if isinstance(valor, str) and valor else None",
+      "para": "            return valor if True and valor else None",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_catraca_sem_a_marca_legivel_segue_vermelha"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "catraca ilegível não derruba o forge-testes: a marca fica None",
+      "arquivo": "bin/forge-testes",
+      "de": "    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):\n        return None\n    for no in arvore.body:\n        if isinstance(no, ast.Assign) and [getattr(alvo, \"id\", None) for alvo in no.targets] == [\"NAO_LIBERAVEL\"]:",
+      "para": "    except ():\n        return None\n    for no in arvore.body:\n        if isinstance(no, ast.Assign) and [getattr(alvo, \"id\", None) for alvo in no.targets] == [\"NAO_LIBERAVEL\"]:",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_catraca_sem_a_marca_legivel_segue_vermelha"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem violação legível a catraca vermelha não é espera do rótulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    return bool(violacoes and marca) and not any(",
+      "para": "    return bool(marca) and not any(",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_que_o_rotulo_nao_libera_segue_vermelho"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "codigo or da_catraca",
+      "motivo": "o rc virou desfecho(testes, catraca): coberto pelos M11 a M14 da -2 e pelo M22 da v048-afetados-catraca-custo-3"
+    },
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "nome := nome_do_modulo(caminho)",
+      "motivo": "virou filter(None, map(nome_do_modulo, caminhos)) em partes_do_arquivo: coberto pelo M27 da v048-afetados-catraca-custo-4"
+    }
+  ]
+}

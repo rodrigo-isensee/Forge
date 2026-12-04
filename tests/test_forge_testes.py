@@ -1,13 +1,19 @@
 """`bin/forge-testes`: o módulo de teste no diff roda o plano dele, não a suíte inteira (AFETADOS-LOCAIS, ordem do dono
-de 27/11). Os demais comportamentos do script ficam em tests/test_testes_tocados.py."""
+de 27/11); acima do limite local o `--afetados` roda só o corte que anuncia, e o rc separa o teste vermelho da falta
+de rótulo (E1.170, FORGE-TESTES-CORTE-NAO-ACONTECE). Os demais comportamentos do script ficam em
+tests/test_testes_tocados.py e tests/test_afetados_catraca_custo.py."""
 import importlib.machinery
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-testes"
@@ -108,6 +114,105 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
         self.assertNotIn("suíte completa", r.stdout)
         plano = r.stdout.split("dirigido (", 1)[1].split(")", 1)[0].split(", ")
         self.assertLessEqual({"test_forge_contador", "test_forge", "test_testes_tocados"}, set(plano))
+
+
+def modulo_com(testes, falha=False):
+    corpo = "".join(f"    def test_{i}(self):\n        {'self.fail()' if falha else 'pass'}\n\n" for i in range(testes))
+    return f"import unittest\n\n\nclass T(unittest.TestCase):\n{corpo}"
+
+
+CATRACA = ('import sys\nPROTEGIDOS = (".githooks/",)\nNAO_LIBERAVEL = "o rótulo não libera esta violação"\n'
+           'print(open("catraca-texto", encoding="utf-8").read(), end="")\nsys.exit(int(open("catraca-rc").read()))\n')
+ROTULO = "R-CONFORMIDADE: invariante removido de tests/config.json: x. Por quê: y. Corrigir: peça o rótulo ao dono\n"
+
+
+class CorteEDesfecho(unittest.TestCase):
+    """E1.170: o comando inteiro num repositório de brinquedo, com a catraca e o teste de custo de brinquedo."""
+
+    def setUp(self):
+        self.raiz = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.raiz, True)
+        (self.raiz / "bin").mkdir()
+        (self.raiz / "tests").mkdir()
+        shutil.copy2(FERRAMENTA, self.raiz / "bin" / "forge-testes")
+        shutil.copy2(RAIZ / "bin" / "forge_apoio_testes.py", self.raiz / "bin" / "forge_apoio_testes.py")
+        self.escrever({"tests/catraca.py": CATRACA, "catraca-texto": "", "catraca-rc": "0",
+                       "tests/test_hooks_volta_corpus.py": modulo_com(1), "tests/test_x.py": modulo_com(1)})
+        self.env = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "FORGE_"))},
+                                        "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        subprocess.run(["git", "init", "-q"], cwd=self.raiz, env=self.env, check=True)
+
+    def escrever(self, arquivos):
+        for nome, texto in arquivos.items():
+            (self.raiz / nome).write_text(texto, encoding="utf-8")
+
+    def rodar(self, *args):
+        return subprocess.run([sys.executable, "-I", "bin/forge-testes", "--afetados", *args], cwd=self.raiz,
+                              env=self.env, capture_output=True, text=True, timeout=120)
+
+    def plano(self, r):
+        return r.stdout.splitlines()[0].split("dirigido (", 1)[1].split(")", 1)[0].split(", ")
+
+    def test_o_corte_cabe_no_limite_e_diz_o_modulo_cortado(self):  # I-236: o corte anunciado lançava 4.260 testes
+        # A regra do MAPA de bin/forge-testes: test_testes_tocados (aqui sem arquivo), test_forge (fica para o CI, mesmo
+        # cabendo) e test_semaforo_rodada (entra se cabe); o test_grande só cita o caminho.
+        self.escrever({"tests/test_forge.py": modulo_com(1),
+                       "tests/test_grande.py": modulo_com(500).replace("import unittest", 'import unittest\nX = "bin/forge-testes"')})
+        for semaforo, plano, fica in ((600, ["test_hooks_volta_corpus", "test_semaforo_rodada"],
+                                       "plano de 1102 testes passa do limite local de 1000: roda só a catraca, o teste de custo e"
+                                       " os testes do arquivo mudado (601 testes; a regra do mapa até o limite); 501 testes ficam"
+                                       " para o CI do PR, em 2 módulos cortados: test_forge, test_grande."),
+                                      (1000, ["test_hooks_volta_corpus"], "1501 testes ficam para o CI do PR, em 3 módulos"
+                                       " cortados: test_forge, test_grande, test_semaforo_rodada.")):
+            with self.subTest(semaforo=semaforo):
+                self.escrever({"tests/test_semaforo_rodada.py": modulo_com(semaforo)})
+                r = self.rodar("--listar", "bin/forge-testes")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.plano(r), plano)
+                self.assertIn(fica, r.stderr)
+
+    def test_o_corte_nunca_tira_o_teste_do_diff(self):  # nem o test_forge, nem acima do limite
+        self.escrever({"tests/test_semaforo_rodada.py": modulo_com(600), "tests/test_forge.py": modulo_com(1),
+                       "tests/test_grande.py": modulo_com(1200)})
+        r = self.rodar("--listar", "bin/forge-testes", "tests/test_forge.py", "tests/test_grande.py")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.plano(r), ["test_forge", "test_grande", "test_hooks_volta_corpus"])
+        self.assertIn("test_semaforo_rodada", r.stderr.split("módulos cortados:", 1)[1])
+
+    def desfecho(self, texto, rc, falha=False):
+        self.escrever({"catraca-texto": texto, "catraca-rc": str(rc), "tests/test_x.py": modulo_com(1, falha)})
+        r = self.rodar("bin/forge-x")
+        return r.returncode, r.stdout.splitlines()[-1]
+
+    def test_so_falta_o_rotulo_sai_3_e_diz_espera(self):
+        rc, linha = self.desfecho(ROTULO + "catraca: 1 violação\n", 1)
+        self.assertEqual(rc, 3, linha)
+        self.assertTrue(linha.startswith("forge-testes: espera: testes verdes; a catraca só pede o rótulo"), linha)
+        self.assertEqual(self.desfecho("catraca: espera (falta o rótulo do dono)\n", 3), (3, linha))  # a espera da catraca no CI
+
+    def test_teste_vermelho_sai_1_mesmo_com_a_catraca_so_pedindo_o_rotulo(self):
+        self.assertEqual(self.desfecho(ROTULO, 1, falha=True), (1, "forge-testes: vermelho: teste (rc=1); catraca rc=1"))
+
+    def test_o_que_o_rotulo_nao_libera_segue_vermelho(self):
+        vermelho = (1, "forge-testes: vermelho: catraca (rc=1); testes verdes")
+        for texto in (ROTULO + "R-CUSTO: chamada paga. Por quê: y. Corrigir: z\n",
+                      ROTULO + "R-CONFORMIDADE: falha do git (o rótulo não libera esta violação)\n",
+                      "Traceback (most recent call last):\n", ""):
+            with self.subTest(texto=texto):
+                self.assertEqual(self.desfecho(texto, 1), vermelho)
+        self.assertEqual(self.desfecho("", 2), (2, "forge-testes: vermelho: catraca (rc=2); testes verdes"))
+
+    def test_catraca_sem_a_marca_legivel_segue_vermelha(self):  # falha fechada
+        for catraca in (CATRACA.replace("NAO_LIBERAVEL", "OUTRA"), CATRACA.replace('"o rótulo não libera esta violação"', "5"),
+                        CATRACA + "def (\n"):
+            with self.subTest(catraca=catraca):
+                self.escrever({"tests/catraca.py": catraca})
+                rc, linha = self.desfecho(ROTULO, 1)
+                self.assertEqual(rc, 1, linha)
+                self.assertEqual(linha, "forge-testes: vermelho: catraca (rc=1); testes verdes")
+
+    def test_tudo_verde_sai_0(self):
+        self.assertEqual(self.desfecho("", 0), (0, "forge-testes: verde: testes e catraca"))
 
 
 if __name__ == "__main__":
