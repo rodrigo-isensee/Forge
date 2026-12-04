@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "E1.272: a leitura anterior vem de _THROTTLED",
       "arquivo": "hooks/agentes.py",
-      "de": "(_THROTTLED or [None])[0]",
-      "para": "[None][0]",
+      "de": "_THROTTLED or [None]",
+      "para": "[None]",
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "E1.272: simulado sem FORGE_CGROUP nao le o cgroup real",
       "arquivo": "hooks/agentes.py",
-      "de": "if simulado and not os.environ.get(\"FORGE_CGROUP\"):",
-      "para": "if False and not os.environ.get(\"FORGE_CGROUP\"):",
+      "de": "    if simulado and not os.environ.get(\"FORGE_CGROUP\"):\n        return None",
+      "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None",
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_simulado_sem_forge_cgroup_nao_le_o_real"
       ]
