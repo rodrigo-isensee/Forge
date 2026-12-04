@@ -34,8 +34,8 @@
       "id": "M3",
       "guarda": "so o comando simples que comeca pela ferramenta conta (citar nao conta)",
       "arquivo": "hooks/pesado.py",
-      "de": "return comeca_com(inicio, padrao) and not leve_pelos_argumentos(inicio, padrao)",
-      "para": "return padrao in inicio and not leve_pelos_argumentos(inicio, padrao)",
+      "de": "return (comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)",
+      "para": "return (padrao in inicio or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)",
       "testes": [
         "tests.test_hooks.PesadoClassePelosArgumentos.test_formas_leves_e_citacoes_nao_sao_pesadas"
       ]

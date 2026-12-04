@@ -886,7 +886,7 @@ class Hooks(unittest.TestCase):
             self.assertEqual((saida["hookEventName"], saida["permissionDecision"]), ("PreToolUse", "ask"))
             self.assertNotIn("\n", saida["permissionDecisionReason"], "uma linha só")
             self.assertIn(esperado["pergunta"], saida["permissionDecisionReason"])
-        elif "aviso" in esperado:  # H2 (v047), E14.306 e E14.588 (v048): `agentes`, `parecer` e `pesado` avisam sem recusar, uma linha no stderr e no systemMessage
+        elif "aviso" in esperado:  # H2 (v047), E14.306 e E14.588 (v048): `agentes`, `parecer` e `pesado` avisam, uma linha no stderr e no systemMessage
             self.assertIn((f.hook, esperado["codigo"]), (("agentes", 0), ("parecer", 0), ("pesado", 0)))
             self.assertTrue(r.stdout.strip(), f"o aviso sai no `systemMessage` do stdout: {esperado['aviso']}")
             saida = json.loads(r.stdout)
@@ -1536,7 +1536,7 @@ class Hooks(unittest.TestCase):
             codigos = {f.dados["esperado"]["codigo"] for f in self.fixtures if f.hook == hook}
             nomes = {f.caminho.stem for f in self.fixtures if f.hook == hook}
             with self.subTest(hook=hook):
-                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "pesado", "aviso_segredo", "medir-maquina") else {0, 2})  # o aviso_segredo (BP10, item 21: só systemMessage), o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: espera e segue) avisam, nunca bloqueiam; o salvar (D6 a) só grava na cópia
+                self.assertEqual(codigos, {0} if hook in ("vigia", "doutor", "ambiente", "ordens", "decisao", "salvar", "estado", "aviso_segredo", "medir-maquina") else {0, 2})  # o aviso_segredo (BP10, item 21: só systemMessage), o vigia, o doutor, o ambiente, o ordens (emenda "ordens em vigor" da ADR 0003), o estado (emenda "estado na pergunta do dono"), o decisao (R-DECISAO, fatia L28a) e o pesado (E14.588: a tarefa comum espera e segue com o aviso; o mutante e a suíte dirigida recusam, código 2, no teto da fila) avisam; o salvar (D6 a) só grava na cópia
                 self.assertIn("sem-forge-versao", nomes)
                 self.assertIn("erro-interno", nomes)
                 if hook == "ordens":  # a emenda pede também os casos do teto e do arquivo ausente
@@ -2812,7 +2812,7 @@ class Hooks(unittest.TestCase):
 
     def test_t2_cada_familia_de_recusa_recusa_com_cada_mecanismo(self):  # HOOK-COMENTARIO-SHLEX, ADR 0013
         """T2, ligação leitor → recusa, pelo hook real: uma fixture por família de recusa, com uma variante por mecanismo
-        do comentário, sai 2 (qualquer recusa `R-`). O `pesado` nunca recusa (E14.588, dono 29/11, opção 1b): a família
+        do comentário, sai 2 (qualquer recusa `R-`). O `pesado` comum não recusa (E14.588, dono 29/11, opção 1b; o mutante e a suíte dirigida recusam no teto, E14.1511): a família
         dele prova a mesma ligação pelo aviso de quem esperou e segue sem a vez."""
         casos = []
         for nome, motivo in FAMILIAS_DE_RECUSA.items():
@@ -5323,7 +5323,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e nunca recusa
+class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e a tarefa comum segue sem recusa; o mutante e a suíte dirigida recusam no teto (E14.1511)
     """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
     e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
 

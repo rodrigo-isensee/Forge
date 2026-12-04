@@ -189,5 +189,21 @@ class ReaproveitaSoDeEnvioSoDeParecer(unittest.TestCase):
         self.assertIn("tests.test_forge.Neutralidade", passo)
 
 
+class CatracaNoReadyForReview(unittest.TestCase):
+    """P5 (C2 do plano do G2): a catraca roda quando o PR sai do rascunho; o CI pesado não."""
+
+    @staticmethod
+    def tipos(texto):
+        linha = texto.split("  pull_request:\n", 1)[1].split("\n", 1)[0].strip()
+        return linha[linha.index("[") + 1:linha.index("]")].replace(" ", "").split(",")
+
+    def test_p5_catraca_roda_no_ready_for_review(self):
+        catraca = (RAIZ / ".github" / "workflows" / "catraca.yml").read_text(encoding="utf-8")
+        self.assertIn("ready_for_review", self.tipos(catraca))
+
+    def test_p5_ci_nao_roda_no_ready_for_review(self):
+        self.assertNotIn("ready_for_review", self.tipos(CI))
+
+
 if __name__ == "__main__":
     unittest.main()
