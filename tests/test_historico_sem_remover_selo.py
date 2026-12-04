@@ -154,6 +154,37 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
                 if codigo:
                     self.assertIn(MOTIVO, erro)
 
+    def test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha(self):
+        """A1 da segurança no PR 1171 (v049 E1.113): o Write e o Edit pelo link para o pedido (S1, S4), pela pasta link
+        para `docs/pedidos` (S2), nas duas sessões (S14, S15), e pelo caminho relativo ao `cwd` do hook (A1 do review)
+        recusam; a guarda irmã do acréscimo (`brief selado` à mão) também. O link para fora do pedido segue livre."""
+        links = {"src/link.md": "../docs/pedidos/p1.md", "src/pp": "../docs/pedidos", "src/fora.md": "../docs/briefs/copia.md"}
+        tira = {"old_string": SELO + "\n", "new_string": ""}
+        poe = {"old_string": PARECER + "\n", "new_string": PARECER + "\n" + SELO.replace("p1-dev-1", "p1-dev-2") + "\n"}
+        nota = {"old_string": PARECER + "\n", "new_string": PARECER + "\n- 2026-11-09 13:00: nota\n"}
+        projeto = {"S1": ("Edit", "src/link.md", tira), "S2": ("Edit", "src/pp/p1.md", tira),
+                   "S4": ("Write", "src/link.md", {"content": "x"}), "poe-link": ("Edit", "src/link.md", poe),
+                   "poe-pasta-link": ("Edit", "src/pp/p1.md", poe), "relativo": ("Edit", "../docs/pedidos/p1.md", tira),
+                   "poe-relativo": ("Edit", "../docs/pedidos/p1.md", poe), "livre-fora": ("Edit", "src/fora.md", tira),
+                   "livre-nota-link": ("Edit", "src/link.md", nota)}
+        casos = {}
+        for nome, (ferramenta, caminho, extra) in projeto.items():
+            relativo = caminho.startswith("../")
+            casos[nome] = dados(ferramenta, {"file_path": caminho if relativo else "{raiz}/" + caminho, **extra})
+            casos[nome]["links"] = links
+            if relativo:  # o hook roda com o processo na raiz; o `cwd` da entrada é `src`
+                casos[nome]["entrada"]["cwd"] = "{raiz}/src"
+        for nome, caminho in (("S14", "link.md"), ("S15", "pp/p1.md")):
+            casos[nome] = na_sessao_do_forge("Edit", tira | {"file_path": P1})
+            casos[nome]["entrada"]["tool_input"]["file_path"] = "{tmp}/home/.forge-contrib/" + caminho
+            casos[nome]["repos"]["home/.forge-contrib"]["links"] = {"link.md": "docs/pedidos/p1.md", "pp": "docs/pedidos"}
+        self.assertEqual(len(casos), 11)
+        for nome, (codigo, erro) in self.rodar_todos(casos).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0 if nome.startswith("livre") else 2, erro)
+                if codigo:
+                    self.assertIn("escrita à mão" if nome.startswith("poe") else MOTIVO, erro)
+
     def test_na_sessao_do_forge_vale_como_trava(self):
         casos = {n: na_sessao_do_forge(*ABUSOS[n]) for n in ("edit-tira-o-selo", "write-muda-a-decisao", "sed-i",
                                                               "python-c", "rm")}

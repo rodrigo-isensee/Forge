@@ -6,7 +6,7 @@
       "id": "HN-M1",
       "guarda": "o caminho do Write e do Edit sai normalizado antes do regex do pedido",
       "arquivo": "hooks/conformidade.py",
-      "de": "    antes = texto_do_pedido(os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho))))",
+      "de": "    antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))",
       "para": "    antes = texto_do_pedido(caminho)",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_caminho_nao_normalizado_nao_tira_a_linha"
@@ -20,6 +20,46 @@
       "para": "            if False:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_caminho_nao_normalizado_nao_tira_a_linha"
+      ]
+    },
+    {
+      "id": "HN-M3",
+      "guarda": "a remoção lê o caminho real (link de arquivo ou de pasta), não só o léxico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))",
+      "para": "    antes = texto_do_pedido(os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho))))",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha"
+      ]
+    },
+    {
+      "id": "HN-M4",
+      "guarda": "a remoção resolve o caminho relativo pela pasta do hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    antes = texto_do_pedido(realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho))))",
+      "para": "    antes = texto_do_pedido(realpath_pela_pasta(os.path.expanduser(caminho)))",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha"
+      ]
+    },
+    {
+      "id": "HN-M5",
+      "guarda": "o acréscimo lê o caminho real (link de arquivo ou de pasta), não só o léxico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    alvo = realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho)))",
+      "para": "    alvo = os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho)))",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha"
+      ]
+    },
+    {
+      "id": "HN-M6",
+      "guarda": "o acréscimo resolve o caminho relativo pela pasta do hook",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    alvo = realpath_pela_pasta(os.path.join(str(pasta), os.path.expanduser(caminho)))",
+      "para": "    alvo = realpath_pela_pasta(os.path.expanduser(caminho))",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_link_e_caminho_relativo_nao_tiram_nem_acrescentam_a_linha"
       ]
     }
   ]
