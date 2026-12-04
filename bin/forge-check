@@ -1616,6 +1616,9 @@ def tamanho_na_abertura(raiz, base, head, corpo):
 # E3.45 (v0474): o merge só com os checks do head concluídos e verdes; num projeto, um PR mesclado com o CI rodando deixou a integração
 # vermelha 74 min. Os pares de bin/forge-fechar (CHECKS_EXIGIDOS), que valem só no Forge; num projeto, os do ruleset e da proteção.
 CHECKS_EXIGIDOS_DO_FORGE = ("CI/bateria", "CI/bateria (python 3.14)", "Catraca/catraca")
+# A1 da segurança (v049 E1.245): a `message` da proteção clássica que conta como lida: a branch sem proteção e as três do token sem
+# admin (D-a, só avisa); outra (limite de taxa, 5xx, credencial) é não lida e reprova.
+PROTECAO_SEM_PERMISSAO = ("Not Found", "Resource not accessible by integration", "Must have admin rights to Repository.")
 GH_AUSENTE = "gh não encontrado"
 # A1 da segurança e do QA (E3.80): o stderr do `gh pr view` que quer dizer "sem PR a conferir": a branch sem PR ou o clone sem remoto do
 # GitHub (ali o `gh pr merge` também não roda). Sem gh ou sem login nele, idem; no GitHub Actions sem GH_TOKEN, o gh troca o "gh auth login"
@@ -1643,23 +1646,35 @@ def gh_json(raiz, *args):
 
 
 def checks_exigidos(raiz, destino):
-    """Os pares `workflow/nome` que o merge em `destino` exige: os contextos do ruleset e da proteção da branch (`*/<contexto>`, de
-    qualquer workflow, como o GitHub os casa) e, só no Forge, CHECKS_EXIGIDOS_DO_FORGE. Leitura que falha não acrescenta nada."""
+    """(pares, falha): os pares `workflow/nome` que o merge em `destino` exige, os contextos do ruleset e da proteção da branch
+    (`*/<contexto>`, de qualquer workflow, como o GitHub os casa) e, só no Forge, CHECKS_EXIGIDOS_DO_FORGE; `falha` é None ou o motivo
+    de as regras não estarem lidas, que não aprova (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 E1.232). Lista positiva do lido: o ruleset
+    é a lista JSON (`[]`, a branch sem regra); a proteção, o objeto com `contexts` ou com `message` (o 404 `Branch not protected`;
+    as de PROTECAO_SEM_PERMISSAO, o token sem admin, só avisam, D-a; outra mensagem não é lida). Sem rede, teto, corpo fora da forma ou destino fora da forma: não lidas."""
     exigidos = set(CHECKS_EXIGIDOS_DO_FORGE) if e_o_forge(Path(raiz)) else set()
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", destino or ""):
-        return sorted(exigidos)
-    regras = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/rules/branches/{destino}")[0]
-    protecao = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")[0]
-    contextos = []
-    try:  # resposta de forma inesperada (o corpo do 404, sem rede: None) não acrescenta nada
-        contextos += [c["context"] for r in regras if r.get("type") == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
-    except (AttributeError, KeyError, TypeError):
-        pass
+        return sorted(exigidos), f"regras de {nome_seguro(destino)} não lidas (destino fora da forma); exigidos não conferidos"
+    regras, erro = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/rules/branches/{destino}")
     try:
-        contextos += list(protecao["contexts"])
-    except (KeyError, TypeError):
-        pass
-    return sorted(exigidos | {f"*/{c}" for c in contextos})
+        if not isinstance(regras, list):
+            raise TypeError
+        contextos = [c["context"] for r in regras if r.get("type") == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
+        if not all(isinstance(c, str) for c in contextos):
+            raise TypeError
+    except (AttributeError, KeyError, TypeError):
+        motivo = sem_controle(erro.strip())[:120] or "corpo fora da forma"
+        return sorted(exigidos), f"regras de {destino} não lidas (gh api rules: {motivo}); exigidos não conferidos"
+    protecao, erro = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")
+    if isinstance(protecao, dict) and isinstance(protecao.get("contexts"), list):
+        contextos += [str(c) for c in protecao["contexts"]]
+    elif isinstance(protecao, dict) and protecao.get("message") in ("Branch not protected", *PROTECAO_SEM_PERMISSAO):
+        if protecao["message"] != "Branch not protected":
+            print(f"aviso: proteção de {destino} não lida ({sem_controle(protecao['message'])[:80]}); valem o ruleset e o piso (D-a)",
+                  file=sys.stderr)
+    else:
+        motivo = sem_controle(erro.strip())[:120] or "resposta fora da forma"
+        return sorted(exigidos), f"proteção de {destino} não lida (gh api protection: {motivo}); exigidos não conferidos"
+    return sorted(exigidos | {f"*/{c}" for c in contextos}), None
 
 
 def checks_do_head(raiz, ref, branch, previo=False):
@@ -1700,7 +1715,10 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
         return None, None
     lidos = [c for c in lidos if c.get("name") not in fora]
     ruins = [f"{c.get('workflow')}/{c.get('name')} ({c.get('bucket')})" for c in lidos if c.get("bucket") not in ("pass", "skipping")]
-    for par in dict.fromkeys([*checks_exigidos(raiz, str(pr.get("baseRefName") or "")), *mais]):
+    pares, falha = checks_exigidos(raiz, str(pr.get("baseRefName") or ""))
+    if falha:  # VERDE-CONTA-OBRIGATORIO-AUSENTE: regras não lidas nunca contam como sem exigido
+        ruins.append(falha)
+    for par in dict.fromkeys([*pares, *mais]):
         wf, nome = par.split("/", 1)
         if nome in fora:
             continue
