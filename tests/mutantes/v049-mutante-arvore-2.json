@@ -12,6 +12,16 @@
         "tests.test_forge_mutante.ConferirTodas.test_arvore_limpa_nao_avisa_e_trecho_so_na_arvore_conta",
         "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit"
       ]
+    },
+    {
+      "id": "AT10",
+      "guarda": "sem --rev, a execução, a --cobertura e o --conferir resolvem o HEAD",
+      "arquivo": "bin/forge-mutante",
+      "de": "args.rev or \"HEAD\"  # I-074",
+      "para": "args.rev  # I-074",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit"
+      ]
     }
   ]
 }
