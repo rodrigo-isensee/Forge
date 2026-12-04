@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-g2-c1-autoria",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "M9.2 (C1 do G2): o alvo que não existe ou não se lê não é elo do registro, e o hook segue (o erro do stat não vira erro interno)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        except OSError:\n            return None\n        if stat.S_ISREG(info.st_mode)",
+      "para": "        except OSError:\n            raise\n        if stat.S_ISREG(info.st_mode)",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge",
+        "tests.test_hooks.Hooks.test_erro_interno_com_lista_de_permissao_falha_fechado"
+      ]
+    }
+  ]
+}

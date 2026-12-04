@@ -4,12 +4,12 @@
   "mutantes": [
     {
       "id": "M25",
-      "guarda": "--exige troca os checks exigidos",
+      "guarda": "--exige soma aos exigidos do destino",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "veredito(pr, a.exige or tuple(ESPERA))",
-      "para": "veredito(pr, tuple(ESPERA))",
+      "de": "exigidos |= set(a.exige)",
+      "para": "exigidos |= set()",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_exige_troca_os_checks_exigidos"
+        "tests.test_vigiar_ci.VigiarCi.test_exige_soma_aos_do_ruleset"
       ]
     }
   ]
