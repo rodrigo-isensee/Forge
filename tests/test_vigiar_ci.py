@@ -68,15 +68,16 @@ def carregar_ferramenta():
 
 
 def agregadores_dos_workflows():
-    """{agregador: sufixo de espera} lido de .github/workflows: o job cujo nome soma `outputs.espera` e o `espera=`."""
-    achados = {}
-    for wf in ("ci.yml", "catraca.yml"):
-        texto = (RAIZ / ".github" / "workflows" / wf).read_text(encoding="utf-8")
-        base = re.findall(r"^    name: ([a-z]+)\$\{\{ .*outputs\.espera \|\| '' \}\}$", texto, re.M)
-        sufixo = re.findall(r'echo "espera=( \([^)]*\))" >> "\$GITHUB_OUTPUT"', texto)
-        assert len(base) == 1 and len(sufixo) == 1, (wf, base, sufixo)
-        achados[base[0]] = sufixo[0]
-    return achados
+    """({exigido: sufixo do job em espera}, status pendente do espera.yml): o job que o ci.yml e o catraca.yml nomeiam pelo
+    `espera=` e o contexto que o espera.yml grava, os dois no rollup real de um PR esperando o parecer ou o rótulo."""
+    pasta = RAIZ / ".github" / "workflows"
+    ler = lambda f: (pasta / f).read_text(encoding="utf-8")  # noqa: E731
+    sufixos = {"bateria": re.findall(r'echo "espera=( \([^"]*\))"', ler("ci.yml")),
+               "catraca": re.findall(r'echo "espera=( \([^"]*\))"', ler("catraca.yml"))}
+    assert all(len(v) == 1 for v in sufixos.values()), sufixos
+    sinais = re.findall(r'export CONTEXTO="([^"]+)"', ler("espera.yml"))
+    assert sinais == ["bateria (espera parecer)", "catraca (espera rótulo)"], sinais
+    return {e: v[0] for e, v in sufixos.items()}, sinais
 
 
 class ComGhFalso(unittest.TestCase):
@@ -141,21 +142,42 @@ class VigiarCi(ComGhFalso):
         self.assertEqual(len(self.leituras_do_pr()), 41)
 
     def test_agregadores_do_vigia_sao_os_dos_workflows(self):
-        self.assertEqual(carregar_ferramenta().ESPERA, agregadores_dos_workflows())
+        ferramenta = carregar_ferramenta()
+        sufixos, sinais = agregadores_dos_workflows()
+        self.assertEqual((ferramenta.ESPERA, sorted(ferramenta.SINAIS)), (sufixos, sorted(sinais)))
+
+    def test_nome_de_espera_ambiguo_ou_ilegivel_nao_vale(self):
+        """O `espera=` duplicado no workflow não vale (o exigido fica ausente); sem os workflows o vigia sai `fim=erro`, rc 2."""
+        ferramenta = carregar_ferramenta()
+        with tempfile.TemporaryDirectory() as pasta:
+            workflows = Path(pasta)
+            (workflows / "ci.yml").write_text('echo "espera= (a)"\necho "espera= (b)"\n', encoding="utf-8")
+            (workflows / "catraca.yml").write_text('echo "espera= (c)"\n', encoding="utf-8")
+            (workflows / "espera.yml").write_text('export CONTEXTO="bateria (x)"\n', encoding="utf-8")
+            ferramenta.WORKFLOWS = workflows
+            self.assertEqual(ferramenta.nomes_de_espera(), ({"catraca": " (c)"}, {"bateria (x)"}))
+            ferramenta.WORKFLOWS = workflows / "nada"
+            self.assertEqual(ferramenta.nomes_de_espera(), ({}, set()))
+        ferramenta.ESPERA = {}
+        self.assertEqual(ferramenta.veredito(pr(run("testes")), {"bateria"}),
+                         ("fim=erro: nomes de espera não lidos de .github/workflows", 2))
 
     def rollup_real_em_espera(self, *extra):
         """O rollup do PR com os nomes reais dos jobs do ci.yml e do catraca.yml, sem parecer nem rótulo."""
         nomes = ["cancela runs obsoletos do PR", "bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)",
                  "suíte (python 3.12, parte 1/10)", "catraca (conferência)"]
-        nomes += [base + sufixo for base, sufixo in agregadores_dos_workflows().items()]
-        return pr(*[run(n) for n in nomes], *extra, exigidos=False)
+        sufixos, sinais = agregadores_dos_workflows()
+        nomes += [base + sufixo for base, sufixo in sufixos.items()]
+        pendentes = [{"__typename": "StatusContext", "context": c, "state": "PENDING"} for c in sinais]
+        return pr(*[run(n) for n in nomes], *pendentes, *extra, exigidos=False)
 
     def test_agregador_em_espera_de_parecer_nao_segura_a_espera(self):
-        """V1: o nome de espera não segura o vigia, mas nunca é verde (`fim=espera`, rc 3); o exigido presente e pendente, que
+        """V1 e A1: o rollup real (job de espera verde e status pendente, sem o parecer) chega a `fim=espera`; nunca é verde (`fim=espera`, rc 3); o exigido presente e pendente, que
         chegou depois do parecer, segura a espera até concluir."""
         self.respostas(self.rollup_real_em_espera())
         r = self.vigiar(timeout=15)
-        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer), catraca (espera rótulo)\n"),
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer), "
+                                                  "catraca (conferência verde, falta rótulo)\n"),
                          r.stderr)
         rodando = self.rollup_real_em_espera(run("bateria", "IN_PROGRESS", ""), run("catraca", "QUEUED", ""))
         self.respostas(rodando, self.rollup_real_em_espera(run("bateria"), run("catraca")))
@@ -165,31 +187,33 @@ class VigiarCi(ComGhFalso):
         self.assertEqual(len(self.leituras_do_pr()), 3)
 
     def test_espera_de_parecer_sem_o_exigido_sai_espera_rc3(self):
-        """Critério de parada (espera-cobre): o rollup de #1132 em 0d5f9f37, com `bateria (espera parecer)` em success e sem o
-        `bateria` exigido, era `fim=verde`; agora é `fim=espera`, rc 3."""
-        nomes = ["bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)", "bateria (espera parecer)", "catraca"]
+        """Critério de parada (espera-cobre): o job em espera em success e sem o `bateria` exigido nunca é verde, é `fim=espera`
+        (rc 3), mesmo sem o status pendente (S3)."""
+        nomes = ["bateria (passos)", "bateria (pareceres)", "bateria (python 3.14)",
+                 "bateria (suíte verde, falta parecer)", "catraca"]
         self.respostas(pr(*[run(n) for n in nomes], exigidos=False))
         r = self.vigiar(timeout=15)
-        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer)\n"), r.stderr)
 
     def test_nome_de_espera_pendente_nao_segura_a_espera(self):
-        """ESPERA-AMARELA: o CI deixa o nome de espera pendente até o parecer; ele não segura o vigia (`fim=espera`, rc 3,
-        nunca verde), mas outro check pendente segura."""
+        """A2 (S2, S4): o status pendente do espera.yml não segura o vigia (`fim=espera`, rc 3, nunca verde); outro check
+        pendente segura."""
         amarela = {"context": "bateria (espera parecer)", "state": "PENDING"}
-        self.respostas(pr(amarela, run("testes", "IN_PROGRESS", ""), run("catraca"), exigidos=False),
-                       pr(amarela, run("testes"), run("catraca"), exigidos=False))
+        espera = run("bateria (suíte verde, falta parecer)")
+        self.respostas(pr(amarela, espera, run("testes", "IN_PROGRESS", ""), run("catraca"), exigidos=False),
+                       pr(amarela, espera, run("testes"), run("catraca"), exigidos=False))
         r = self.vigiar(timeout=15)
-        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer)\n"), r.stderr)
         self.assertEqual(len(self.leituras_do_pr()), 2)
 
     def test_nome_de_espera_fixo_no_job_nao_e_verde(self):
         """A2: o job exigido renomeado no `ci.yml` do head para o nome de espera, fixo, nunca dá verde, nem com o ruleset que
         exige a matriz e todo o resto em success."""
         self.regras(ruleset("bateria", "bateria (python 3.14)", "catraca"))
-        fixo = pr(run("bateria (espera parecer)"), run("bateria (python 3.14)"), run("catraca"), exigidos=False)
+        fixo = pr(run("bateria (suíte verde, falta parecer)"), run("bateria (python 3.14)"), run("catraca"), exigidos=False)
         self.respostas(fixo)
         r = self.vigiar(timeout=15)
-        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (espera parecer)\n"), r.stderr)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer)\n"), r.stderr)
 
     def test_exigido_do_ruleset_ausente_segura_a_espera(self):
         """A1: o job exigido pelo ruleset, sem nome de espera, removido do `ci.yml` do head: o vigia segue esperando."""
@@ -310,7 +334,7 @@ class VigiarCi(ComGhFalso):
 
     def test_agregador_sem_espera_e_pendente_segura_a_espera(self):
         reais = self.rollup_real_em_espera()["statusCheckRollup"]
-        sem_espera = [c for c in reais if "(espera" not in c["name"]]
+        sem_espera = [c for c in reais if "falta" not in c.get("name", "") and "(espera" not in c.get("context", "")]
         rodando = pr(*sem_espera, run("bateria", "IN_PROGRESS", ""), run("catraca"), exigidos=False)
         self.respostas(rodando, rodando, pr(*sem_espera, run("bateria"), run("catraca"), exigidos=False))
         r = self.vigiar()

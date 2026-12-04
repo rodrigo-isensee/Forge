@@ -21,6 +21,8 @@ CATRACA = (WF / "catraca.yml").read_text(encoding="utf-8")
 SHA = "a" * 40
 BATERIA = "bateria (espera parecer)"
 CATRACA_ESPERA = "catraca (espera rótulo)"
+BATERIA_JOB = "bateria (suíte verde, falta parecer)"  # o job agregador em espera (E1.83): nome próprio, nunca o do status
+CATRACA_JOB = "catraca (conferência verde, falta rótulo)"
 # o gh falso anota cada chamada; os jobs e o status vêm já filtrados (o filtro jq é do gh e a chamada guarda o texto dele)
 GH = ('#!/bin/sh\necho "$*" >> "$FALSO_LOG"\ncase "$*" in\n'
       '  *"-f state="*) exit 0 ;;\n'
@@ -54,11 +56,11 @@ class EsperaRoda(unittest.TestCase):
             return r.returncode, [c for c in chamadas if "-f state=" in c], chamadas
 
     def test_job_de_espera_verde_grava_pending_seja_qual_for_a_conclusao_do_run(self):
-        for fluxo, contexto, exato in (("CI", BATERIA, "bateria"), ("Catraca", CATRACA_ESPERA, "catraca")):
+        for fluxo, contexto, exato, job in (("CI", BATERIA, "bateria", BATERIA_JOB), ("Catraca", CATRACA_ESPERA, "catraca", CATRACA_JOB)):
             for atual in ("nenhum", "pending", "success"):
                 for conclusao in ("success", "failure"):
                     with self.subTest(fluxo=fluxo, atual=atual, conclusao=conclusao):
-                        rc, posts, _ = self.roda(fluxo, conclusao, ["lint", contexto], atual)
+                        rc, posts, _ = self.roda(fluxo, conclusao, ["lint", job], atual)
                         self.assertEqual((rc, len(posts)), (0, 1), posts)
                         self.assertIn("state=pending", posts[0])
                         self.assertIn(f"context={contexto}", posts[0])
@@ -82,7 +84,7 @@ class EsperaRoda(unittest.TestCase):
             with self.subTest(conclusao=conclusao):
                 rc, posts, _ = self.roda("CI", conclusao, ["bateria"], "pending")
                 self.assertEqual((rc, posts), (0, []))
-        self.assertEqual(self.roda("Release", "success", [BATERIA, "bateria"], "pending"), (0, [], []))
+        self.assertEqual(self.roda("Release", "success", [BATERIA_JOB, "bateria"], "pending"), (0, [], []))
 
     def test_api_que_nao_le_jobs_ou_status_e_vermelho_e_nao_grava(self):
         for falha in ("jobs", "status"):
@@ -91,14 +93,14 @@ class EsperaRoda(unittest.TestCase):
                 self.assertEqual((rc, posts), (1, []))
 
     def test_a_consulta_e_so_dos_jobs_verdes_do_run_que_disparou_o_evento(self):
-        _, _, chamadas = self.roda("CI", "success", [BATERIA])
+        _, _, chamadas = self.roda("CI", "success", [BATERIA_JOB])
         consulta = next(c for c in chamadas if "/jobs" in c)
         self.assertIn("repos/o/r/actions/runs/77/jobs", consulta)
         self.assertIn('select(.conclusion == "success")', consulta)
 
     def test_nenhum_job_fica_em_laco_de_espera(self):
         """E14.1151: o script não dorme nem consulta a lista de runs, em nenhum caminho, e o YAML não tem laço."""
-        casos = (("CI", "success", [BATERIA], "nenhum"), ("CI", "success", ["bateria"], "pending"), ("Catraca", "failure", [], "pending"),
+        casos = (("CI", "success", [BATERIA_JOB], "nenhum"), ("CI", "success", ["bateria"], "pending"), ("Catraca", "failure", [], "pending"),
                  ("CI", "success", ["lint"], "pending"))
         for fluxo, conclusao, jobs, atual in casos:
             with self.subTest(fluxo=fluxo, jobs=jobs):
@@ -110,7 +112,7 @@ class EsperaRoda(unittest.TestCase):
             self.assertNotRegex(run, laco)
         self.assertNotIn("actions/runs?", run)
         self.assertNotRegex(yml, r"(?m)^\s+(matrix|strategy):")
-        self.assertEqual(self.roda("CI", "success", [BATERIA])[2].count("dormiu"), 0)
+        self.assertEqual(self.roda("CI", "success", [BATERIA_JOB])[2].count("dormiu"), 0)
         self.assertLessEqual(int(re.findall(r"timeout-minutes: (\d+)", yml)[0]), 5)  # um passe curto, não os 45 min da espera
 
 

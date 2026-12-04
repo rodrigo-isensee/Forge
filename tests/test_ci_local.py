@@ -1126,7 +1126,7 @@ class EsperaAmarelaNosWorkflows(unittest.TestCase):
     """F1-ESPERA-NAO-E-VERMELHO (v0481 E47.1): rc 3 do script grava o sufixo que renomeia o check exigido (pendente); rc 1,
     API fora do ar ou o check exigido já verde no head ficam vermelhos; o agregador da catraca só passa com a conferência verde."""
 
-    CASOS = {"ci.yml": ("pareceres", "bateria", " (espera parecer)"), "catraca.yml": ("conferencia", "catraca", " (espera rótulo)")}
+    CASOS = {"ci.yml": ("pareceres", "bateria", " (suíte verde, falta parecer)"), "catraca.yml": ("conferencia", "catraca", " (conferência verde, falta rótulo)")}
 
     def jobs(self, arquivo):
         return {j["id"]: j for j in ci.ler_jobs((RAIZ / ".github" / "workflows" / arquivo).read_text(encoding="utf-8"))}
