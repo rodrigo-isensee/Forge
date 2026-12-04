@@ -14,6 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_brief_volta_selada  # noqa: E402
+from test_forge import ambiente_limpo  # noqa: E402
 from test_volta_por_delta import carregar_forge_check, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -268,7 +269,7 @@ class AtaquesDaContagem(ProprioPelosBytesConferidos):
 
     def rodar(self, troca, *args, lidos=None):
         """(rc, saída) do forge-check no processo; `troca` roda antes da contagem, e `lidos` guarda o sha256 conferido de cada uma."""
-        with mock.patch.dict(os.environ, HOME=str(self.home)):  # RAIZES_DE_BRIEF sai do HOME na carga
+        with mock.patch.dict(os.environ, dict(ambiente_limpo(), HOME=str(self.home)), clear=True):  # AR-4; RAIZES_DE_BRIEF sai do HOME
             modulo = carregar_forge_check()
             contar = modulo.voltas_da_branch
 
