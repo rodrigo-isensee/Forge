@@ -12,7 +12,8 @@ data: 2026-12-04
 
 Escopo lido: diff `c23c9891..71c88ed2` (bin/forge-testes, 11 linhas de código; teste em tests/test_forge_testes.py; specs tests/mutantes/v049-testes-modulos-rapido-2.json e v048-faixa-forge-testes.json; fragmento em changelog.d/). Teto H1 cumprido.
 
-- ci: 71c88ed2b631d061dfc87babe27f0db0d83c87e5 verde (run CI 47320165015: suíte 1-10/10, bateria, instalação 3.14, teto de pulados, todos success; Catraca 47320164959 success)
+- ci: 71c88ed2b631d061dfc87babe27f0db0d83c87e5 verde
+- runs do head: CI 47320165015 (suíte 1-10/10, bateria, instalação 3.14, teto de pulados, todos success) e Catraca 47320164959 success
 - testes do item: `python3 -m unittest tests.test_forge_testes.PlanoSemVarreduraQuadratica tests.test_forge_testes.ModuloDeTesteNoDiff` · Ran 14 tests, OK
 - mutantes: `bin/forge-mutante tests/mutantes/v049-testes-modulos-rapido-2.json` · M1-M4 morreu; `bin/forge-mutante tests/mutantes/v048-faixa-forge-testes.json` (M3 com o `de` atualizado) · M1-M8 morreu
 
