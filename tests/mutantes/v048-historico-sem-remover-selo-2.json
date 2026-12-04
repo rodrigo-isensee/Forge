@@ -16,7 +16,7 @@
       "id": "HS-M10",
       "guarda": "Write, Edit e MultiEdit que tiram ou mudam a linha recusam",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if remove_linha_protegida(caminho, entrada):",
+      "de": "            if remove_linha_protegida(caminho, entrada, self.h.cwd()):",
       "para": "            if False:",
       "testes": [
         "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_cada_caminho_de_escrita_que_tira_a_linha_recusa"
