@@ -18,15 +18,17 @@ _comum = modulos_dos_hooks()[0]
 
 
 def com_carga(carga, nucleos=4):
-    """Os patches de `os` que fazem a leitura da carga devolver `carga` (1 min) sobre `nucleos` núcleos."""
+    """Os patches de `os` que fazem a leitura da carga devolver `carga` (1 min) sobre `nucleos` núcleos da afinidade do
+    processo (o `cpu_count` da máquina, 1000, não conta onde há afinidade)."""
     return (mock.patch.object(_comum.os, "getloadavg", lambda: (carga, 0.0, 0.0)),
-            mock.patch.object(_comum.os, "sched_getaffinity", lambda _pid: set(range(nucleos)), create=True))
+            mock.patch.object(_comum.os, "sched_getaffinity", lambda _pid: set(range(nucleos)), create=True),
+            mock.patch.object(_comum.os, "cpu_count", lambda: 1000))
 
 
 class CalculoDoPrazo(unittest.TestCase):
     def prazo(self, carga, nucleos=4):
-        leitura, afinidade = com_carga(carga, nucleos)
-        with leitura, afinidade:
+        leitura, afinidade, maquina = com_carga(carga, nucleos)
+        with leitura, afinidade, maquina:
             return _comum.prazo_da_decisao()
 
     def test_cresce_com_a_carga_por_nucleo_ate_o_teto(self):

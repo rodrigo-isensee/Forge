@@ -2850,13 +2850,13 @@ PRAZO_DA_SESSAO_S = 0.5
 
 
 def carga_por_nucleo():
-    """A carga de 1 min dividida pelos núcleos que o processo pode usar; 0.0 sem a leitura ou com valor inválido."""
+    """A carga de 1 min dividida pelos núcleos que o processo pode usar; 0.0 sem a leitura ou com valor não finito."""
     try:
         nucleos = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
-        carga = os.getloadavg()[0] / max(nucleos or 1, 1)
+        carga = os.getloadavg()[0] / (nucleos or 1)
     except (AttributeError, OSError, TypeError, ValueError):
         return 0.0
-    return carga if math.isfinite(carga) and carga > 0 else 0.0
+    return carga if math.isfinite(carga) else 0.0
 
 
 def prazo_da_decisao():

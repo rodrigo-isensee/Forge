@@ -15,10 +15,10 @@
     },
     {
       "id": "M2",
-      "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): carga NaN, infinita ou negativa vale 0, e o prazo fica no comum",
+      "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): carga NaN ou infinita vale 0, e o prazo fica no comum",
       "arquivo": "hooks/_comum.py",
-      "de": "    return carga if math.isfinite(carga) and carga > 0 else 0.0",
-      "para": "    return carga",
+      "de": "    return carga if math.isfinite(carga) else 0.0",
+      "para": "    return carga if True else 0.0",
       "testes": [
         "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_leitura_que_falha_ou_valor_invalido_fica_no_prazo_comum"
       ]
@@ -63,6 +63,26 @@
       "para": "            if False:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "testes": [
         "tests.test_hook_prazo_carga.PrazoSobCargaNoVigia.test_carga_alta_libera_o_que_cabe_e_recusa_o_vencido"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): os núcleos são os da afinidade do processo quando ela existe; sem ela (macOS), o cpu_count",
+      "arquivo": "hooks/_comum.py",
+      "de": "        nucleos = len(os.sched_getaffinity(0)) if hasattr(os, \"sched_getaffinity\") else os.cpu_count()",
+      "para": "        nucleos = len(os.sched_getaffinity(0)) if False else os.cpu_count()",
+      "testes": [
+        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_cresce_com_a_carga_por_nucleo_ate_o_teto"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): o cpu_count desconhecido (None) vale 1 núcleo",
+      "arquivo": "hooks/_comum.py",
+      "de": "        carga = os.getloadavg()[0] / (nucleos or 1)",
+      "para": "        carga = os.getloadavg()[0] / nucleos",
+      "testes": [
+        "tests.test_hook_prazo_carga.CalculoDoPrazo.test_ataque_windows_sem_a_leitura_da_carga_nem_a_afinidade"
       ]
     }
   ]
