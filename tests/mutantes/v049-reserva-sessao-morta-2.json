@@ -1,0 +1,22 @@
+{
+  "pedido": "v049-reserva-sessao-morta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "I-241: o /proc ilegível não prova o próprio namespace",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError):\n        return False\n\n\ndef namespace_extinto",
+      "para": "    except (OSError, ValueError):\n        return True\n\n\ndef namespace_extinto",
+      "testes": ["tests.test_agentes_namespace_morto.ProcProprio.test_proc_ilegivel_nao_prova"]
+    },
+    {
+      "id": "M10",
+      "guarda": "I-241: o hook carimba a vida antes de gravar o estado",
+      "arquivo": "hooks/agentes.py",
+      "de": "        carimbar_vida(agentes, agora)  # I-241",
+      "para": "        pass  # I-241",
+      "testes": ["tests.test_agentes_namespace_morto.Carimbo.test_o_evento_regrava_a_vida_so_do_proprio_namespace"]
+    }
+  ]
+}
