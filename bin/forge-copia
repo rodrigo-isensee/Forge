@@ -294,13 +294,14 @@ def head_do_pr_mesclado(g, real, branch):
 
 
 def sujeira(g, real, worktree, branch):
-    """Motivo para a cópia ficar (mudança, stash, commit fora da origem, worktree ligada) ou None se ela está limpa. O commit que só
-    o head de um PR mesclado da branch tem (branch remota apagada) conta como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
-    conferir = [(["status", "--porcelain"], "mudança ou arquivo novo")]
+    """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
+    worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
+    como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
+    conferir = [(["status", "--porcelain", "--ignored"], "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
-        conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--not", "--remotes"], "commit fora da origem")]
+        conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
         rc, saida = ler([*g, *cmd])
         if not rc and saida.strip() and cmd[0] == "rev-list":
@@ -313,14 +314,25 @@ def sujeira(g, real, worktree, branch):
     return None
 
 
+def url_normal(url):
+    """A URL sem a barra final e depois sem o `.git` final, como o url_normal do forge-fechar (FECHAR-LIMPAR-URL-GIT)."""
+    u = url.strip().removesuffix("/")
+    return u.removesuffix(".git")
+
+
 def fora_do_fechamento(g, real, worktree, base):
     """FORGE-COPIA-CAMINHO-REAL: None se a cópia em --detach é o clone do fechamento (o --d2, ou o da develop que o forge-fechar pede):
-    clone, não worktree, do mesmo origin da pasta de onde o limpar roda e com o HEAD contido na base; senão o motivo para ela ficar."""
+    clone, não worktree, do mesmo origin da pasta de onde o limpar roda, sem branch local além da padrão do clone e com o HEAD contido
+    na base; senão o motivo para ela ficar."""
     if worktree:
         return "a cópia não está numa branch (só o clone em --detach do fechamento sai; a worktree fica)"
     aqui, dela = ler(["git", "remote", "get-url", "origin"]), ler([*g, "remote", "get-url", "origin"])
-    if aqui[0] or dela[0] or not aqui[1].strip() or aqui[1].strip() != dela[1].strip():
+    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):
         return "a cópia não está numa branch e o origin dela não é o desta pasta (clone de outro repositório fica)"
+    padrao = "refs/heads/" + ler([*g, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"])[1].strip().removeprefix("refs/remotes/origin/")
+    rc, locais = ler([*g, "for-each-ref", "--format=%(refname)", "refs/heads/"])
+    if rc or any(b != padrao for b in locais.split()):  # o clone de item (--branch) posto em --detach não é o do fechamento
+        return "a cópia não está numa branch e tem branch local além da padrão do clone (clone de item fica)"
     if not any(ler([*g, "merge-base", "--is-ancestor", "HEAD", ref])[0] == 0 for ref in candidatas(base)):
         return f"a cópia não está numa branch e o HEAD dela não está em {base}"
     return None

@@ -11,6 +11,47 @@
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o clone de item (--branch) em --detach, com branch local além da padrão, fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc or any(b != padrao for b in locais.split()):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_de_item_em_detach_com_pr_aberto_fica"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o commit que só o reflog do clone guarda conta como fora da origem",
+      "arquivo": "bin/forge-copia",
+      "de": "\"rev-list\", \"--all\", \"--reflog\", \"--not\"",
+      "para": "\"rev-list\", \"--all\", \"--not\"",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_com_commit_so_no_reflog_fica",
+        "tests.test_forge_copia.Limpar.test_clone_de_branch_com_commit_so_no_reflog_fica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o arquivo ignorado segura o clone",
+      "arquivo": "bin/forge-copia",
+      "de": "[\"status\", \"--porcelain\", \"--ignored\"]",
+      "para": "[\"status\", \"--porcelain\"]",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_com_arquivo_ignorado_fica"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o origin com a barra final é o mesmo repositório (url_normal)",
+      "arquivo": "bin/forge-copia",
+      "de": "    u = url.strip().removesuffix(\"/\")",
+      "para": "    u = url.strip()",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_com_origin_escrito_de_outro_jeito_e_apagado"
+      ]
     }
   ]
 }

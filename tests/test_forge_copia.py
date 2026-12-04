@@ -695,15 +695,52 @@ class Limpar(Base):
                 self.fica(d, motivo)
                 shutil.rmtree(d)
 
-    def test_clone_em_detach_com_commit_numa_branch_local_fica_mesmo_com_pr_mesclado(self):
-        """O commit de uma branch local do clone em --detach não conta como na origem por um PR mesclado (o clone não tem branch de item)."""
+    def test_clone_em_detach_com_commit_so_no_reflog_fica_mesmo_com_pr_mesclado(self):
+        """O commit que só o reflog do clone em --detach guarda não conta como na origem por um PR mesclado (sem branch de item)."""
         d = self.d2()
-        self.git(d, "switch", "-q", "-c", "extra")
         self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "so local")
-        self.git(d, "push", "-q", "origin", "extra:refs/pull/7/head")
+        self.git(d, "push", "-q", "origin", "HEAD:refs/pull/7/head")
         self.git(d, "switch", "-q", "--detach", "origin/develop")
         self.mesclados.write_text("7 false\n")
         self.fica(d, "commit fora da origem")
+
+    def test_clone_em_detach_com_commit_so_no_reflog_fica(self):
+        """Sonda S1 da segurança (a38c417): o commit no HEAD solto que a volta à base deixa só no reflog não se perde."""
+        d = self.d2()
+        self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "so local")
+        self.git(d, "switch", "-q", "--detach", "origin/develop")
+        self.fica(d, "commit fora da origem")
+
+    def test_clone_de_branch_com_commit_so_no_reflog_fica(self):
+        """O commit que saiu da branch por reset e ficou só no reflog não se perde (mesmo com o PR fechado)."""
+        d = self.clone()
+        self.git(d, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "so local")
+        self.git(d, "reset", "-q", "--hard", "HEAD~1")
+        self.fica(d, "commit fora da origem")
+
+    def test_clone_com_arquivo_ignorado_fica(self):
+        """Achado do QA (a38c417): o arquivo ignorado (.git/info/exclude) some com a pasta; o clone fica, em --detach ou na branch."""
+        for nome, d in (("detach", self.d2()), ("branch", self.clone())):
+            with self.subTest(nome=nome):
+                (d / ".git" / "info" / "exclude").write_text(".env.local\n")
+                (d / ".env.local").write_text("x\n")
+                self.fica(d, "ou ignorado")
+
+    def test_clone_de_item_em_detach_com_pr_aberto_fica(self):
+        """Sonda S1 do review (a38c417): o clone de item posto em --detach na base não é o do fechamento; o item não acabou."""
+        self.estados.write_text("OPEN false\n")
+        d = self.clone()
+        self.git(d, "push", "-q", "origin", "melhoria/x")
+        self.git(d, "switch", "-q", "--detach", "origin/develop")
+        self.fica(d, "clone de item fica")
+
+    def test_clone_em_detach_com_origin_escrito_de_outro_jeito_e_apagado(self):
+        """Achado A2 do review (a38c417): o origin com a barra final é o mesmo repositório, como no url_normal do forge-fechar."""
+        d = self.d2()
+        self.git(d, "remote", "set-url", "origin", f"{self.origem}/")
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists())
 
     def test_worktree_em_detach_fica(self):
         d = self.pasta / "wt" / "wd"

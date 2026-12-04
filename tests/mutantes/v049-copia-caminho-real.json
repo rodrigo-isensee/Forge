@@ -9,7 +9,7 @@
       "de": "pr = head_do_pr_mesclado(g, real, branch) if branch else None",
       "para": "pr = head_do_pr_mesclado(g, real, branch) if True else None",
       "testes": [
-        "tests.test_forge_copia.Limpar.test_clone_em_detach_com_commit_numa_branch_local_fica_mesmo_com_pr_mesclado"
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_com_commit_so_no_reflog_fica_mesmo_com_pr_mesclado"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "clone em --detach de outro origin fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if aqui[0] or dela[0] or not aqui[1].strip() or aqui[1].strip() != dela[1].strip():",
+      "de": "    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_em_detach_de_outro_repositorio_fica"
