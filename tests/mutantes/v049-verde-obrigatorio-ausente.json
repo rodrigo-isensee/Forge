@@ -54,12 +54,12 @@
     },
     {
       "id": "M6",
-      "guarda": "o corpo com message da proteção é lido (Branch not protected ou sem permissão)",
+      "guarda": "só a message de Branch not protected ou de falta de permissão é lida; outra (limite de taxa) reprova (A1, E1.245)",
       "arquivo": "bin/forge-check",
-      "de": "elif isinstance(protecao, dict) and isinstance(protecao.get(\"message\"), str):",
-      "para": "elif False:",
+      "de": "elif isinstance(protecao, dict) and protecao.get(\"message\") in (\"Branch not protected\", *PROTECAO_SEM_PERMISSAO):",
+      "para": "elif isinstance(protecao, dict) and isinstance(protecao.get(\"message\"), str):",
       "testes": [
-        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_branch_not_protected_aprova"
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_com_outra_mensagem_reprova"
       ]
     },
     {

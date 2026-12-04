@@ -1616,6 +1616,9 @@ def tamanho_na_abertura(raiz, base, head, corpo):
 # E3.45 (v0474): o merge só com os checks do head concluídos e verdes; num projeto, um PR mesclado com o CI rodando deixou a integração
 # vermelha 74 min. Os pares de bin/forge-fechar (CHECKS_EXIGIDOS), que valem só no Forge; num projeto, os do ruleset e da proteção.
 CHECKS_EXIGIDOS_DO_FORGE = ("CI/bateria", "CI/bateria (python 3.14)", "Catraca/catraca")
+# A1 da segurança (v049 E1.245): a `message` da proteção clássica que conta como lida: a branch sem proteção e as três do token sem
+# admin (D-a, só avisa); outra (limite de taxa, 5xx, credencial) é não lida e reprova.
+PROTECAO_SEM_PERMISSAO = ("Not Found", "Resource not accessible by integration", "Must have admin rights to Repository.")
 GH_AUSENTE = "gh não encontrado"
 # A1 da segurança e do QA (E3.80): o stderr do `gh pr view` que quer dizer "sem PR a conferir": a branch sem PR ou o clone sem remoto do
 # GitHub (ali o `gh pr merge` também não roda). Sem gh ou sem login nele, idem; no GitHub Actions sem GH_TOKEN, o gh troca o "gh auth login"
@@ -1647,7 +1650,7 @@ def checks_exigidos(raiz, destino):
     (`*/<contexto>`, de qualquer workflow, como o GitHub os casa) e, só no Forge, CHECKS_EXIGIDOS_DO_FORGE; `falha` é None ou o motivo
     de as regras não estarem lidas, que não aprova (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 E1.232). Lista positiva do lido: o ruleset
     é a lista JSON (`[]`, a branch sem regra); a proteção, o objeto com `contexts` ou com `message` (o 404 `Branch not protected`;
-    outra mensagem, o token sem admin, só avisa, D-a). Sem rede, teto, corpo fora da forma ou destino fora da forma: não lidas."""
+    as de PROTECAO_SEM_PERMISSAO, o token sem admin, só avisam, D-a; outra mensagem não é lida). Sem rede, teto, corpo fora da forma ou destino fora da forma: não lidas."""
     exigidos = set(CHECKS_EXIGIDOS_DO_FORGE) if e_o_forge(Path(raiz)) else set()
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", destino or ""):
         return sorted(exigidos), f"regras de {nome_seguro(destino)} não lidas (destino fora da forma); exigidos não conferidos"
@@ -1664,7 +1667,7 @@ def checks_exigidos(raiz, destino):
     protecao, erro = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")
     if isinstance(protecao, dict) and isinstance(protecao.get("contexts"), list):
         contextos += [str(c) for c in protecao["contexts"]]
-    elif isinstance(protecao, dict) and isinstance(protecao.get("message"), str):
+    elif isinstance(protecao, dict) and protecao.get("message") in ("Branch not protected", *PROTECAO_SEM_PERMISSAO):
         if protecao["message"] != "Branch not protected":
             print(f"aviso: proteção de {destino} não lida ({sem_controle(protecao['message'])[:80]}); valem o ruleset e o piso (D-a)",
                   file=sys.stderr)

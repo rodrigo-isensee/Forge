@@ -117,6 +117,17 @@ class ChecksDoHead(unittest.TestCase):
     def test_protecao_sem_permissao_avisa_e_nao_reprova(self):  # A5 (D-a do desenho): só admin lê a proteção clássica
         self.assertEqual(self.rodar([ck("testes", "pass")], protecao={"message": "Not Found"}), [])
         self.assertIn("aviso: proteção de develop não lida (Not Found)", self.stderr)
+        for mensagem in ("Resource not accessible by integration", "Must have admin rights to Repository."):
+            with self.subTest(mensagem=mensagem):
+                self.assertEqual(self.rodar([ck("testes", "pass")], protecao={"message": mensagem}), [])
+                self.assertIn(f"aviso: proteção de develop não lida ({mensagem})", self.stderr)
+
+    def test_protecao_com_outra_mensagem_reprova(self):  # A1 da segurança (v049 E1.245): o limite de taxa não é falta de permissão
+        for mensagem in ("API rate limit exceeded for installation ID 1.", "Server Error", "Bad credentials"):
+            with self.subTest(mensagem=mensagem):
+                self.reprova(self.rodar([ck("testes", "pass")], protecao={"message": mensagem}),
+                             "proteção de develop não lida (gh api protection: resposta fora da forma); exigidos não conferidos")
+                self.assertNotIn("aviso:", self.stderr)
 
     def test_exigido_da_protecao_em_skipping_reprova(self):
         self.reprova(self.rodar([ck("testes", "skipping")], protecao={"contexts": ["testes"]}), "*/testes (exigido, fora de pass)")
