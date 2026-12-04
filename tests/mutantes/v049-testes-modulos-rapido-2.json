@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-testes-modulos-rapido-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "texto sem o nome sai antes da regex (custo)",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulo not in texto:  # E1.226",
+      "para": "    if False:  # E1.226",
+      "testes": [
+        "tests.test_forge_testes.PlanoSemVarreduraQuadratica.test_texto_sem_o_nome_nao_chega_a_regex"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "texto sem o nome não cita o módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulo not in texto:  # E1.226: todo casamento contém o nome; a substring descarta o texto antes da regex (custo)\n        return False\n",
+      "para": "    if modulo not in texto:  # E1.226: todo casamento contém o nome; a substring descarta o texto antes da regex (custo)\n        return True\n",
+      "testes": [
+        "tests.test_forge_testes.PlanoSemVarreduraQuadratica.test_texto_sem_o_nome_nao_chega_a_regex"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o varrem sai uma vez por texto",
+      "arquivo": "bin/forge-testes",
+      "de": "@functools.lru_cache(maxsize=None)  # E1.226: o plano de cada tocado",
+      "para": "@functools.lru_cache(maxsize=0)  # E1.226: o plano de cada tocado",
+      "testes": [
+        "tests.test_forge_testes.PlanoSemVarreduraQuadratica.test_varrem_e_importados_saem_uma_vez_por_texto_em_dois_planos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "entra no varrem só o texto que varre tests/",
+      "arquivo": "bin/forge-testes",
+      "de": "    return VARRE_A_PASTA_DE_TESTES.search(texto) is not None",
+      "para": "    return VARRE_A_PASTA_DE_TESTES.search(texto) is None",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
+      ]
+    }
+  ]
+}

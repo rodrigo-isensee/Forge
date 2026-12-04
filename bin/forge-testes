@@ -466,11 +466,17 @@ def modulos_do_teste(caminho, raiz=Path(".")):
     nome, textos = nome_do_modulo(caminho), textos_dos_testes(raiz)
     if not nome or nome not in textos:
         return None
-    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}
+    varrem = {m for m, texto in textos.items() if varre_a_pasta_de_testes(texto)}
     importam = fecho_de_importacao((nome, nome.rsplit(".", 1)[-1]), raiz, textos)
     citam_o_caminho = citam(textos, {caminho})  # quem lê o arquivo pelo caminho (MapaCobreOQueOsTestesLeem)
     citam_o_nome = {m for m, texto in textos.items() if cita_o_nome(nome.rsplit(".", 1)[-1], texto)}
     return tuple(sorted({nome, *JUNTO_DO_MODULO.get(nome, ()), *varrem, *importam, *citam_o_caminho, *citam_o_nome}))
+
+
+@functools.lru_cache(maxsize=None)  # E1.226: o plano de cada tocado relia a regex em todo texto de tests/ (O(N²))
+def varre_a_pasta_de_testes(texto):
+    """Se o texto varre tests/ (`glob("test_*.py")`, `rglob("*.py")`); calculado uma vez por texto."""
+    return VARRE_A_PASTA_DE_TESTES.search(texto) is not None
 
 
 def cita_o_nome(modulo, texto):
@@ -479,6 +485,8 @@ def cita_o_nome(modulo, texto):
     no código (E14.506: o ponto final de frase em comentário ou docstring não conta). O test_x.py fica com o
     citam_o_caminho."""
     nome = re.escape(modulo)
+    if modulo not in texto:  # E1.226: todo casamento contém o nome; a substring descarta o texto antes da regex (custo)
+        return False
     padrao = re.compile(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']")
     # o so_codigo só troca caracteres por espaço, então não cria casamento: tokeniza só o texto que já casa cru (custo)
     return padrao.search(texto) is not None and padrao.search(so_codigo(texto)) is not None
@@ -507,12 +515,13 @@ def so_codigo(texto):
     return texto
 
 
+@functools.lru_cache(maxsize=None)  # E1.226: o fecho de cada tocado relia o findall em todo texto (O(N²))
 def importados(texto):
     """Os módulos que o texto importa (IMPORTA), sem o `as`."""
     nomes = set()
     for de, lista in IMPORTA.findall(texto):
         nomes |= {de} if de else {parte.split()[0] for parte in lista.split(",")}
-    return nomes
+    return frozenset(nomes)
 
 
 def quem_importa(caminho, raiz=Path("."), junto=()):
