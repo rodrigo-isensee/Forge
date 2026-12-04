@@ -1,0 +1,106 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.272: aperto: carga cheia so quando apertou",
+      "arquivo": "hooks/agentes.py",
+      "de": "if apertou else 0.0",
+      "para": "if not apertou else 0.0",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.272: aperto: nr_throttled precisa subir (igual nao aperta)",
+      "arquivo": "hooks/agentes.py",
+      "de": "atual > antes",
+      "para": "atual >= antes",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.272: aperto: sem leitura anterior nao ha aperto",
+      "arquivo": "hooks/agentes.py",
+      "de": "None if antes is None else",
+      "para": "None if antes is not None else",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.272: cgroup legivel usa a medida do container",
+      "arquivo": "hooks/agentes.py",
+      "de": "if livre is not None:\n        apertou",
+      "para": "if livre is None:\n        apertou",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.272: a linha lida e nr_throttled",
+      "arquivo": "hooks/agentes.py",
+      "de": "l.startswith(\"nr_throttled \")",
+      "para": "l.startswith(\"usage_usec \")",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.272: carga cheia e o limite de nucleos de cpu.max",
+      "arquivo": "hooks/agentes.py",
+      "de": "float(cpus or nucleos() or 1) if apertou",
+      "para": "float(1) if apertou",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.272: a leitura anterior vem de _THROTTLED",
+      "arquivo": "hooks/agentes.py",
+      "de": "(_THROTTLED or [None])[0]",
+      "para": "[None][0]",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.272: simulado sem FORGE_CGROUP nao le o cgroup real",
+      "arquivo": "hooks/agentes.py",
+      "de": "if simulado and not os.environ.get(\"FORGE_CGROUP\"):",
+      "para": "if False and not os.environ.get(\"FORGE_CGROUP\"):",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_simulado_sem_forge_cgroup_nao_le_o_real"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E1.272: a raiz padrao e /sys/fs/cgroup",
+      "arquivo": "hooks/agentes.py",
+      "de": "or \"/sys/fs/cgroup\") / \"cpu.stat\"",
+      "para": "or \"/nao\") / \"cpu.stat\"",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_raiz_padrao_e_sys_fs_cgroup"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.272: aviso de sem cgroup so uma vez e so fora do simulado",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not simulado and not _AVISADO:",
+      "para": "if simulado and not _AVISADO:",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aviso_sem_cgroup_uma_vez"
+      ]
+    }
+  ]
+}
