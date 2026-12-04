@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "M9.2 (C1 do G2): o elo só se confere no arquivo com mais de um nome",
       "arquivo": "hooks/conformidade.py",
-      "de": "alvo.stat().st_nlink > 1",
-      "para": "alvo.stat().st_nlink > 2",
+      "de": "info.st_nlink > 1",
+      "para": "info.st_nlink > 2",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro"
       ]

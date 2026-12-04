@@ -2156,8 +2156,13 @@ class Guarda:
 
     def elo_do_registro(self, alvo):
         """M9.2 (A2 do review no d034443): o link físico que já existe (criado pelo interpretador ou antes da trava) é outro
-        nome do registro de autoria; o mesmo inode recusa como o registro. Só o arquivo com mais de um nome lê o `run()`."""
-        if alvo.is_file() and alvo.stat().st_nlink > 1 and (registro := self.h.run() / "autoria.jsonl").is_file() and (
+        nome do registro de autoria; o mesmo inode recusa como o registro. Só o arquivo com mais de um nome lê o `run()`.
+        O alvo que não existe ou não se lê (pasta sem permissão: o `PermissionError` do 3.12) não é elo de nada."""
+        try:
+            info = os.stat(alvo)
+        except OSError:
+            return None
+        if stat.S_ISREG(info.st_mode) and info.st_nlink > 1 and (registro := self.h.run() / "autoria.jsonl").is_file() and (
                 os.path.samefile(alvo, registro)):
             return autoria_a_mao(registro)
         return None
