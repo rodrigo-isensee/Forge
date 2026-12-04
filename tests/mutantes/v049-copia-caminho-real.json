@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-caminho-real",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o clone em --detach não usa o PR mesclado de branch nenhuma",
+      "arquivo": "bin/forge-copia",
+      "de": "pr = head_do_pr_mesclado(g, real, branch) if branch else None",
+      "para": "pr = head_do_pr_mesclado(g, real, branch) if True else None",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_com_commit_so_no_reflog_fica_mesmo_com_pr_mesclado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a worktree em --detach fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree:\n        return \"a cópia não está numa branch (só",
+      "para": "    if False:\n        return \"a cópia não está numa branch (só",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_worktree_em_detach_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "clone em --detach de outro origin fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if aqui[0] or dela[0] or not aqui[1].strip() or url_normal(aqui[1]) != url_normal(dela[1]):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_de_outro_repositorio_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "clone em --detach fora da base fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not any(ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref])[0] == 0",
+      "para": "    if False and not any(ler([*g, \"merge-base\", \"--is-ancestor\", \"HEAD\", ref])[0] == 0",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_head_solto_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a cópia em --detach passa pela conferência do fechamento",
+      "arquivo": "bin/forge-copia",
+      "de": "if solto else None\n",
+      "para": "if False else None\n",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_head_solto_fica",
+        "tests.test_forge_copia.Limpar.test_worktree_em_detach_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o clone em --detach não lê o gh",
+      "arquivo": "bin/forge-copia",
+      "de": "motivo = None if solto else fim_do_item",
+      "para": "motivo = None if False else fim_do_item",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o clone fica no caminho pedido",
+      "arquivo": "bin/forge-copia",
+      "de": "    real = os.path.abspath(os.path.expanduser(a.destino))",
+      "para": "    real = real",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_pelo_link_fica_no_caminho_pedido_e_o_limpar_aceita_os_dois"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o motivo da conferência do fechamento recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return recusa(motivo)\n    branch = ",
+      "para": "    if False:\n        return recusa(motivo)\n    branch = ",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_head_solto_fica"
+      ]
+    }
+  ]
+}

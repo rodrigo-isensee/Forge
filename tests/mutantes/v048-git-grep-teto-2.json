@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GT-M9",
+      "guarda": "o cabeçalho do lote fora do pedido dá None",
+      "arquivo": "bin/forge-check",
+      "de": "        if cabecalho[:2] != [objeto, tipo] or len(cabecalho) != 3:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_lote_fora_do_pedido_da_2"
+      ]
+    },
+    {
+      "id": "GT-M10",
+      "guarda": "o conteúdo mais curto que o cabeçalho dá None",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(lidos[objeto]) != tamanho:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.LoteDoGit.test_conteudo_mais_curto_que_o_cabecalho_da_none"
+      ]
+    },
+    {
+      "id": "GT-M11",
+      "guarda": "o batch-check que falha ou responde com outro número de linhas dá None",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod or len(linhas) != len(nomes):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_batch_check_que_falha_da_2"
+      ]
+    },
+    {
+      "id": "GT-M12",
+      "guarda": "só a pasta que é árvore no commit entra na leitura",
+      "arquivo": "bin/forge-check",
+      "de": "if len(partes) == 3 and partes[1] == \"tree\":",
+      "para": "if len(partes) == 3:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_pasta_que_e_arquivo_da_1_como_o_grep"
+      ]
+    },
+    {
+      "id": "GT-M13",
+      "guarda": "a linha do batch-check fora do pedido dá None",
+      "arquivo": "bin/forge-check",
+      "de": "        elif partes[-1:] != [\"missing\"] and len(partes) != 3:",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_batch_check_fora_do_pedido_da_2"
+      ]
+    },
+    {
+      "id": "GT-M14",
+      "guarda": "a leitura de um nível de árvores que falha dá None",
+      "arquivo": "bin/forge-check",
+      "de": "        if lidas is None:\n            return None",
+      "para": "        if False:\n            return None",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_lote_fora_do_pedido_da_2"
+      ]
+    },
+    {
+      "id": "GT-M15",
+      "guarda": "as árvores se leem nível a nível até a última",
+      "arquivo": "bin/forge-check",
+      "de": "    while novas:",
+      "para": "    while False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_mesma_saida_do_grep_sobre_as_arvores_inteiras"
+      ]
+    },
+    {
+      "id": "GT-M16",
+      "guarda": "cada entrada da árvore lida entra",
+      "arquivo": "bin/forge-check",
+      "de": "            while pos < len(corpo):",
+      "para": "            while False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_mesma_saida_do_grep_sobre_as_arvores_inteiras"
+      ]
+    }
+  ]
+}

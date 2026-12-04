@@ -26,8 +26,8 @@
       "id": "EPC-M37",
       "guarda": "escondidos: o rev-list que falha conta como escondido",
       "arquivo": "bin/forge-check",
-      "de": "    return (2, \"\") if cod else git(raiz, \"grep\"",
-      "para": "    return (2, \"\") if False else git(raiz, \"grep\"",
+      "de": "    if cod:\n        return 2, \"\"\n    if len(shas.split()) <=",
+      "para": "    if False:\n        return 2, \"\"\n    if len(shas.split()) <=",
       "testes": [
         "tests.test_conferencia_dois_pedidos.ReprovadoEscondido.test_git_que_falha_conta_como_escondido"
       ]

@@ -1,0 +1,46 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "F5V-M1",
+      "guarda": "o git que não lê o diff dá o aviso de não conferido, sem derrubar o gerador",
+      "arquivo": "bin/forge-check",
+      "de": "    if numstat is None:\n        return [\"tamanho: não conferido: o git não leu o diff --numstat (H1)\"]",
+      "para": "    if False:\n        return [\"tamanho: não conferido: o git não leu o diff --numstat (H1)\"]",
+      "testes": [
+        "tests.test_f5_tamanho_na_volta.TamanhoNaVolta.test_diff_que_o_git_nao_le_avisa_nao_conferido"
+      ]
+    },
+    {
+      "id": "F5V-M2",
+      "guarda": "o item dentro do teto não avisa na volta",
+      "arquivo": "bin/forge-check",
+      "de": "    aviso = tamanho.aviso_de_linhas(tamanho.linhas_de_codigo(numstat, e_codigo))\n    if not aviso:",
+      "para": "    aviso = tamanho.aviso_de_linhas(tamanho.linhas_de_codigo(numstat, e_codigo))\n    if False:",
+      "testes": [
+        "tests.test_f5_tamanho_na_volta.TamanhoNaVolta.test_item_dentro_do_teto_nao_avisa"
+      ]
+    },
+    {
+      "id": "F5V-M3",
+      "guarda": "o aviso acima do teto traz o corte sugerido",
+      "arquivo": "bin/forge-check",
+      "de": "    return [aviso] + ([f\"tamanho: {tamanho.texto_do_corte(corte)}\"] if corte else [])",
+      "para": "    return [aviso] + ([f\"tamanho: {tamanho.texto_do_corte(corte)}\"] if False else [])",
+      "testes": [
+        "tests.test_f5_tamanho_na_volta.TamanhoNaVolta.test_item_acima_do_teto_avisa_na_volta_com_o_corte"
+      ]
+    },
+    {
+      "id": "F5V-M4",
+      "guarda": "a volta mede o tamanho (o laço do aviso no gerar_volta)",
+      "arquivo": "bin/forge-check",
+      "de": "    for aviso in tamanho_na_volta(raiz, sha_base, ref):  # F5-TAMANHO-PELA-FERRAMENTA",
+      "para": "    for aviso in ():  # F5-TAMANHO-PELA-FERRAMENTA",
+      "testes": [
+        "tests.test_f5_tamanho_na_volta.TamanhoNaVolta.test_item_acima_do_teto_avisa_na_volta_com_o_corte"
+      ]
+    }
+  ]
+}

@@ -24,6 +24,8 @@ em <diretório comum do git>/forge/run/agentes.json: protegido pela conformidade
 papel (AGENTES-JSON-SEM-GUARDA, v0478: a `GuardaDaProva` deixa valer a recusa de `.git/forge/`); `hooks_desligados` não vale no clone. Registros expiram (reserva sem início: 5 min; agente: expiracao_horas).
 O registro leva o PID da sessão do Claude Code, o namespace de PID e o session_id: com a sessão morta (PID inexistente, no mesmo
 namespace) a vaga sai na hora, sem esperar o prazo. Qualquer dúvida (tipo, faixa, namespace, erro) mantém o registro.
+I-241 (v049): o registro de outro namespace (container recriado) sai quando a `vida` dele, regravada a cada evento do hook no
+namespace dono, passou de meia hora; no sandbox do Bash (o `/proc` de fora) não sai.
 AG-1a (E10): a reserva grava em `branches` as `Branch:` do cabeçalho dos briefs citados no prompt.
 Z10 (0.43.2, AG-1b): uma delegação de escrita vigente por branch (R-TETO). A reserva grava também em `escrita` as branches dos briefs
 de escrita (`Etapa:` fora de review, seguranca e qa; sem `Etapa:`, escrita); a segunda delegação de escrita numa branch que outra
@@ -67,6 +69,7 @@ AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente
 pelo histórico na volta, e cala com o autor de outra sessão (o histórico se perdeu: agente novo com a mesma tarefa).
 """
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -95,6 +98,20 @@ GB_KB = 1024 * 1024
 PISO_GB_PADRAO = 2.0  # R-TETO-DISPONIBILIDADE (dono, 2026-11-06 14:26): só o piso de memória disponível; o load não trava
 
 
+def limites_do_cgroup(simulado=False):
+    """E14.1478: (GB livres no limite, GB do limite, CPUs) do container, de bin/forge_apoio_testes.py (carregado pelo arquivo);
+    sem o módulo ou sem cgroup, tudo None e vale o nó. Com /proc simulado (testes) o cgroup real não entra, só o FORGE_CGROUP."""
+    if simulado and not os.environ.get("FORGE_CGROUP"):
+        return None, None, None
+    try:
+        spec = importlib.util.spec_from_file_location("forge_apoio_testes", Path(__file__).resolve().parent.parent / "bin" / "forge_apoio_testes.py")
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        return modulo.limites_do_cgroup()
+    except (OSError, ImportError, AttributeError, SyntaxError):
+        return None, None, None
+
+
 def nucleos():
     """nproc: os.sched_getaffinity(0) (respeita afinidade e cpuset) quando existir, senão os.cpu_count();
     FORGE_NPROC o substitui (usado nos testes). None se não der."""
@@ -103,7 +120,7 @@ def nucleos():
             padrao = len(os.sched_getaffinity(0))
         else:
             padrao = os.cpu_count() or 0
-        return int(os.environ.get("FORGE_NPROC") or padrao or 0) or None
+        return int(os.environ.get("FORGE_NPROC") or min(padrao, limites_do_cgroup(bool(os.environ.get("FORGE_PROC")))[2] or padrao) or 0) or None
     except (ValueError, OSError):
         return None
 
@@ -123,6 +140,9 @@ def medir(proc=None):
         total = int(next(l for l in linhas if l.startswith("MemTotal:")).split()[1]) / GB_KB
     except (OSError, ValueError, IndexError, StopIteration):
         memoria = total = None
+    livre, teto, _ = limites_do_cgroup(bool(proc != Path("/proc")))  # E14.1478: o limite do container vale quando menor que o do nó
+    if livre is not None and memoria is not None:
+        memoria, total = min(memoria, livre), min(total, teto)
     return carga, memoria, total
 
 
@@ -335,14 +355,49 @@ def pid_valido(pid):
     return isinstance(pid, int) and not isinstance(pid, bool) and 1 <= pid <= pid_max()
 
 
-def sessao_morta(registro):
+# I-241: meia hora sem evento do hook no namespace dono, a mesma do batimento da máquina (`_maquina`, MP2).
+VIDA_S = _maquina.BATIMENTO_S
+
+
+def proc_proprio():
+    """I-241: o `/proc` é do namespace de PID deste processo. No sandbox do Bash o `/proc` é o de fora (o pid lido difere do
+    `os.getpid()`): lá nenhum leitor (`--limpar`, `forge-check`, `forge-status`) dá outro namespace por morto."""
+    try:
+        return int(Path("/proc/self/stat").read_text(encoding="utf-8").split(" ", 1)[0]) == os.getpid()
+    except (OSError, ValueError):
+        return False
+
+
+def namespace_extinto(registro, atual, agora):
+    """I-241: o registro de outro namespace de PID (o container recriado) conta como de sessão morta quando a última vida do
+    namespace dono (`vida`, regravada a cada evento do hook nele, `carimbar_vida`) passou de VIDA_S, com o `/proc` deste
+    processo no próprio namespace. Sem `vida` (registro antigo), `vida` fora da forma ou no futuro: o registro segue o prazo."""
+    vida = registro.get("vida")
+    if not atual or not caiu_em_finito(vida) or isinstance(vida, bool):
+        return False
+    return agora - vida >= VIDA_S and proc_proprio()
+
+
+def carimbar_vida(agentes, agora):
+    """I-241: a última vida do namespace: todo registro do namespace deste evento ganha `vida` = agora."""
+    atual = namespace_de_pid()
+    for a in agentes:
+        if atual and isinstance(a, dict) and a.get("pidns") == atual:
+            a["vida"] = agora
+
+
+def sessao_morta(registro, agora=None):
     """True só com a prova de que a sessão que fez o registro não existe mais: `pid` inteiro na faixa do sistema, o mesmo
-    namespace de PID gravado e `os.kill(pid, 0)` com ProcessLookupError. Qualquer outro caso (registro antigo sem pid, tipo
-    errado, outro namespace, PermissionError, erro de leitura, Windows) é False: o registro fica e segue o prazo (R-TETO)."""
+    namespace de PID gravado e `os.kill(pid, 0)` com ProcessLookupError, ou outro namespace extinto (`namespace_extinto`,
+    I-241). Qualquer outro caso (registro antigo sem pid, tipo errado, PermissionError, erro de leitura, Windows) é False:
+    o registro fica e segue o prazo (R-TETO)."""
     try:
         pid, gravado = registro.get("pid"), registro.get("pidns")
-        if os.name == "nt" or not pid_valido(pid) or not isinstance(gravado, str) or gravado != namespace_de_pid():
+        if os.name == "nt" or not pid_valido(pid) or not isinstance(gravado, str):
             return False
+        atual = namespace_de_pid()
+        if gravado != atual:
+            return namespace_extinto(registro, atual, time.time() if agora is None else agora)
         os.kill(pid, 0)
     except ProcessLookupError:
         return True
@@ -390,7 +445,7 @@ def vigentes(agentes, agora, expira_s, morto=nenhum_morto):
         try:
             if not dentro_do_prazo(a, agora, expira_s):
                 continue
-            if sessao_morta(a) or morto(a):
+            if sessao_morta(a, agora) or morto(a):
                 continue
         except Exception:  # noqa: BLE001 - dúvida mantém o registro (falha para o lado seguro)
             pass
@@ -662,7 +717,7 @@ def caidos_da_sessao(agentes, agora, expira_s):
     saida = []
     for a in agentes:
         try:
-            if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a) and caminhos_dos_briefs(a):
+            if dentro_do_prazo(a, agora, expira_s) and sessao_morta(a, agora) and caminhos_dos_briefs(a):
                 saida.append(interrompido(a, agora))
         except Exception:  # noqa: BLE001 - sem prova, nada vira interrompido; o registro segue o caminho de sempre
             pass
@@ -1637,6 +1692,7 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
             interrompidos = fechar_por_retomada(interrompidos, aid)  # M2-REFILA-POR-TEMPO: o fim do agente que caiu por tempo o fecha
             autores = guardar_autores(autores, parados, agora, sessao_do_evento(hook))
             agentes = [a for a in agentes if not any(a is p for p in parados)]
+        carimbar_vida(agentes, agora)  # I-241: a última vida deste namespace
         gravar_json(arquivo, {"agentes": agentes, "lapides": lapides, "autores": autores, "interrompidos": interrompidos})
         registrar_vencidos(hook, vencidos)  # BP3-S3: depois do estado gravado
         try:  # MP3: o uso deste projeto na máquina depois do evento; o erro não muda o evento

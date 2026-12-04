@@ -74,6 +74,28 @@ def parecer(commit, veredito="aprovado", tipo="review", achados="", pedido=PEDID
             f"revisor: forge:tech-lead\ndata: 2026-11-24\n---\n# Review: {pedido}\n\n{achados}## Parecer\nSíntese.\n")
 
 
+def autoria(caso, destino, conferido=None, arquivo=f"docs/reviews/{PEDIDO}.md"):
+    """C3 (M9.3): o pedido `v9` na raiz de `caso.repo` com um brief selado de código da branch para `destino` e, com `conferido`
+    (o texto de `arquivo`), a linha `parecer conferido <P>` de um commit P, filho de `caso.a`, que grava esse texto."""
+    git = functools.partial(subprocess.run, cwd=caso.repo, capture_output=True, text=True, check=True)
+    (caso.repo / "docs" / "briefs").mkdir(parents=True, exist_ok=True), (caso.repo / "docs" / "pedidos").mkdir(exist_ok=True)
+    brief = (f"Agente destino: {destino}\nPedido: {PEDIDO}\nTipo: codigo\nBranch: {BRANCH}   Base: develop\nEtapa: codigo\n\n"
+             "## Objetivo\nO código.\n").encode()
+    (caso.repo / "docs" / "briefs" / "v9-codigo.md").write_bytes(brief)
+    linhas = [f"- 2026-12-03 10:00: brief selado docs/briefs/v9-codigo.md {hashlib.sha256(brief).hexdigest()}"]
+    if conferido is not None:
+        indice = {**caso.env, "GIT_INDEX_FILE": str(caso.tmp / "indice-p")}
+        blob = git(["git", "hash-object", "-w", "--stdin"], input=conferido, env=caso.env).stdout.strip()
+        git(["git", "read-tree", caso.a], env=indice)
+        git(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{arquivo}"], env=indice)
+        arvore = git(["git", "write-tree"], env=indice).stdout.strip()
+        p = git(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", arvore, "-p", caso.a, "-m", "parecer"],
+                env=caso.env).stdout.strip()
+        linhas.append(f"- 2026-12-03 11:00: parecer conferido {p} {arquivo}")
+    (caso.repo / "docs" / "pedidos" / f"{PEDIDO}.md").write_text(f"# {PEDIDO}\n\n## Histórico\n" + "\n".join(linhas) + "\n",
+                                                                encoding="utf-8")
+
+
 class GhFalso(unittest.TestCase):
     """Um clone do Forge em `~/.forge-contrib/wt/` com um commit, a pasta de controle da máquina (M4.1) e o `gh` falso no PATH; o
     ambiente herdado não chega ao `gh`. A conta aceita é a dona do `origin` (`dono`, M1.4)."""
@@ -795,6 +817,18 @@ class Descricao(unittest.TestCase):
             fp().descricao("reprovado", "texto", 10 ** 20, 10 ** 20)
 
 
+class Frontmatter(unittest.TestCase):
+    """S5 (estudo-siegard-2511): `---` dentro de um valor não fecha o cabeçalho; só a linha inteira `---` fecha."""
+
+    def test_tracos_no_meio_do_valor(self):
+        f = fp().frontmatter("---\nresumo: antes --- depois\nparecer: aprovado\n---\n# Corpo\n")
+        self.assertEqual(f, {"resumo": "antes --- depois", "parecer": "aprovado"})
+
+    def test_tracos_como_valor_inteiro(self):
+        f = fp().frontmatter("---\nseparador: ---\nparecer: aprovado\n---\n---\n# Corpo\n")
+        self.assertEqual(f, {"separador": "---", "parecer": "aprovado"})
+
+
 class Comando(GhFalso):
     """`forge-check parecer publicar`: a conferência do arquivo local antes de qualquer chamada ao `gh`."""
 
@@ -952,7 +986,39 @@ class PrPeloStatus(GhFalso):
         self.assertEqual(self.chamadas(), [])
 
     def test_pr_da_lista_com_status_aprovado_e_dominio_intacto_passa(self):
+        autoria(self, "forge:dev")
         self.assertEqual(self.pr(self.b, frozenset({7}), self.em(self.a, 1)), [])
+
+    def reprova_autor(self, linhas):
+        self.assertEqual([x.split(" (https://")[0] for x in linhas], [f"docs/reviews: review: status parecer-review de {self.a[:7]}"])
+        self.assertIn("autor: o tech-lead é autor do código da branch", linhas[0])
+
+    def test_c11_autor_do_codigo_publica_review_nao_vale(self):
+        """M9.3 (E50.6 no status): o tech-lead é `Agente destino` do brief de código da branch e o status `parecer-review` íntegro
+        dele não tem `parecer conferido`: reprova. Legítimos: o mesmo status com o conferido passa; o review de papel não autor passa."""
+        autoria(self, "forge:tech-lead")
+        self.reprova_autor(self.pr(self.b, frozenset(), self.em(self.a, 1)))
+        autoria(self, "forge:tech-lead", conferido=parecer(self.a))
+        self.assertEqual(self.pr(self.b, frozenset(), self.em(self.a, 1)), [])
+        autoria(self, "forge:dev")
+        self.assertEqual(self.pr(self.b, frozenset(), self.em(self.a, 1)), [])
+
+    def test_c11_conferido_com_outro_texto_ou_pasta_nao_vale(self):
+        """O sha256 da descrição tem de ser o do texto conferido de um parecer da pasta do tipo."""
+        autoria(self, "forge:tech-lead", conferido=parecer(self.a, achados="Outro texto.\n"))
+        self.reprova_autor(self.pr(self.b, frozenset(), self.em(self.a, 1)))
+        autoria(self, "forge:tech-lead", conferido=parecer(self.a), arquivo=f"docs/qa/{PEDIDO}.md")
+        self.reprova_autor(self.pr(self.b, frozenset(), self.em(self.a, 1)))
+
+    def test_c11_sem_autores_legiveis_falha_fechada(self):
+        """Sem o pedido, ou com o pedido sem brief de código selado, não há como ler os autores: só o conferido vale."""
+        self.reprova_autor(self.pr(self.b, frozenset(), self.em(self.a, 1)))
+        autoria(self, "forge:dev")
+        (self.repo / "docs" / "briefs" / "v9-codigo.md").write_text("adulterado\n", encoding="utf-8")  # o selo não confere
+        self.reprova_autor(self.pr(self.b, frozenset(), self.em(self.a, 1)))
+        autoria(self, "forge:dev", conferido=parecer(self.a))
+        (self.repo / "docs" / "briefs" / "v9-codigo.md").write_text("adulterado\n", encoding="utf-8")
+        self.assertEqual(self.pr(self.b, frozenset(), self.em(self.a, 1)), [])
 
     def test_dominio_mexido_depois_da_origem_recusa(self):
         """M12.1: a origem a, não o head, é o ponto de partida: bin/x.py mudou em d depois do status de a."""
@@ -1004,6 +1070,7 @@ class PrPeloStatus(GhFalso):
     def test_forge_check_pr_le_o_status(self):
         """O `pr_da_cli` (o `forge-check pr` e o `forge-fechar`) liga o status nos dois caminhos: o diff literal (o head a já
         está na develop, sem base) e a base da develop (o head b fora dela, sem e com `--base`)."""
+        autoria(self, "forge:dev")
         for head, base in ((self.a, None), (self.b, None), (self.b, "develop")):
             with self.subTest(head=head, base=base):
                 self.assertEqual(self.pr(head, frozenset({7}), self.em(self.a, 1), chamar=lambda: fc().pr_da_cli(
@@ -1222,14 +1289,23 @@ class Agregar(GhFalso):
 
     def test_aprovado_vigente_grava_success_e_imprime_as_linhas(self):
         """M15.1: `Parecer: <contexto> <estado> <sha40> sha256 <64> <url>`, com a origem do status e o sha256 do comentário."""
+        autoria(self, "forge:dev")
         rc, saida, _ = self.agregar(self.b, frozenset(), self.em(self.a, 1))
         self.assertEqual(rc, 0)
         self.assertEqual(saida, f"Parecer: parecer-review success {self.a} sha256 {self.hash_do_comentario(601)} {self.URL.format(601)}\n")
         self.assertEqual(self.agregados(), [("success", "todos os exigidos")])
         self.assertIn(f"/statuses/{self.b}", self.gravou_status()[0][3])  # no head do PR, não na origem
 
+    def test_c11_autor_do_codigo_fica_pending(self):
+        """M9.3: o status do autor do código sem `parecer conferido` não vira `success` no agregado."""
+        autoria(self, "forge:tech-lead")
+        rc, saida, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1))
+        self.assertEqual((rc, saida, self.agregados()), (1, "", [("pending", "1 exigido(s) sem valer")]))
+        self.assertIn("autor: o tech-lead é autor do código da branch", erro)
+
     def test_m13_1_exigido_sem_status_fica_pending(self):
         """M13.1: os exigidos são os do `forge-check` (review e QA), não os que o portão publicou: só o review aprovado não basta."""
+        autoria(self, "forge:dev")
         rc, saida, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1), exigidos=("review", "qa"))
         self.assertEqual((rc, saida), (1, ""))
         self.assertEqual(self.agregados(), [("pending", "1 exigido(s) sem valer")])

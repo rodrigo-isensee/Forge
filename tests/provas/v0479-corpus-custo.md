@@ -525,3 +525,37 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - decisão do time (autor; o tech-lead confere no review da volta), na alçada do time (até +0,5%), registrando o aumento
   como a autorização do dono de 27/11 às 15:39 pede
 - vermelho antes do verde: o head c1b16d36 com a medida antiga falha no CI (6722891 passos acima do teto de 6720500)
+
+## GIT-GREP-TETO (v048 E14.1473, a leitura por blob de `versoes_que_citam` sobre a develop em 800ed5e4)
+- o hook `parecer` chama o `forge-check pr`, que chama `versoes_que_citam`; a leitura por blob sempre ligada custava
+  `{'subprocessos': 7007, 'interpretador': 7259720}` no corpus (+960 subprocessos, +536736 passos, acima da alçada do time);
+  o corte `GREP_DIRETO_ATE = 50` deixa o corpus (levas curtas) no grep direto de antes
+- máquina do autor (Python 3.12.3, tmp a 2 níveis): a develop em 800ed5e4 mede `{'execucoes': 557, 'subprocessos': 6047,
+  'interpretador': 6722984}`; a branch, `{'execucoes': 557, 'subprocessos': 6047, 'sono': 0, 'interpretador': 6723944,
+  'ambiente': 256}`
+- medida nova: 6722984 + 960 = 6723944 (+0,014%), o carregamento do módulo com as funções novas; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## AUTORIA-JSONL-TRAVA (v049 E1.7, M9.2 do G2, o PR 1161 sobre a develop em 88c4886e)
+- o hook `conformidade` confere cada alvo de escrita contra o registro de autoria (`autoria_a_mao`, depois da política)
+- CI (run 47208486394, parte 3/10, Python 3.12, tmp a 3 níveis): a branch mede `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6724618, 'ambiente': 256}`, 214 passos acima do teto de 6724404 (6723944 + 460 do nível a mais)
+- medida nova: 6723944 + 214 = 6724158 (+0,003%), as chamadas da conferência nova; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+- volta 1 (A1 e A2 dos pareceres no d034443, A3 da segurança): o destino que recebe pasta (`registro_abaixo`), o elo com
+  o registro como origem, o elo físico que já existe (`elo_do_registro`, um `stat` a mais por alvo) e o `git clean -x`
+- máquina do autor (Python 3.14, tmp a 2 níveis; sem o 3.12 na máquina): o head d034443e mede `{'execucoes': 557,
+  'subprocessos': 6047, 'sono': 0, 'interpretador': 6752146, 'ambiente': 256}`; o e8221bee, `{'execucoes': 557,
+  'subprocessos': 6047, 'sono': 0, 'interpretador': 6753046, 'ambiente': 256}`
+- medida nova: 6724158 + 900 = 6725058 (+0,013%), subprocessos iguais; o CI do PR (Python 3.12) passou no 8a0012de
+- o `stat` do elo num `try` (1ff52ee4, o `PermissionError` do 3.12): `'interpretador': 6753050` na mesma máquina, +4 sobre
+  o e8221bee; medida nova: 6725058 + 4 = 6725062 (+904 na volta, +0,013%)
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+- volta 2 (A3 e A4 do review no 57f20a07): o destino que recebe pasta e o `git clean -x` conferem o registro real
+  (`registro_sob`, pelo `run()`) em qualquer altura; a busca de `run/autoria.jsonl` abaixo do destino sai
+- máquina do autor (Python 3.14, tmp a 2 níveis): o head 57f20a07 mede `{'execucoes': 557, 'subprocessos': 6047,
+  'sono': 0, 'interpretador': 6753050, 'ambiente': 256}`; a volta, `{'execucoes': 557, 'subprocessos': 6048, 'sono': 0,
+  'interpretador': 6753570, 'ambiente': 256}`
+- medida nova: 6725062 + 520 = 6725582 (+0,008%) e 6047 + 1 = 6048 subprocessos (+0,017%, o `git rev-parse` da
+  `copia_principal` no primeiro `run()` da execução que copia pasta)
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)

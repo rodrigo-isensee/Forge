@@ -63,6 +63,12 @@ def estado(run, validade):
     desde = trava.get("desde") if isinstance(trava, dict) else None
     if not isinstance(desde, (int, float)) or time.time() - desde >= validade:
         trava = None
+    if trava is None:  # E14.1511 C2: a vez viva de outro clone está no `pesado.json` da máquina, não neste `run/`
+        for chave, vez in pesado._maquina.ler("pesado.json").items():
+            if pesado.vez_viva(vez, time.time(), validade):
+                dono = Path(chave).parent.parent
+                trava = {**vez, "clone": (dono.parent if dono.name == ".git" else dono).name}
+                break
     return trava, esperando(pesado._maquina.caminho_da_pasta() / "pesado.fila")  # MP4: a fila é da máquina
 
 
@@ -72,7 +78,8 @@ def descrever(trava, fila):
     desde = datetime.datetime.fromtimestamp(trava["desde"]).astimezone().isoformat(timespec="seconds")
     vivo = "vivo" if pesado.pid_vivo(trava.get("pid")) else "não visto (morto ou de outro namespace)"
     # json.dumps escapa o caractere de controle: o texto gravado não mexe no terminal.
-    return (f"pesado: ocupada · agente: {json.dumps(trava.get('agente'), ensure_ascii=False)} · "
+    clone = f"clone: {json.dumps(trava['clone'], ensure_ascii=False)} · " if "clone" in trava else ""
+    return (f"pesado: ocupada · {clone}agente: {json.dumps(trava.get('agente'), ensure_ascii=False)} · "
             f"comando: {json.dumps(str(trava.get('comando'))[:80], ensure_ascii=False)} · desde: {desde} "
             f"(há {int(time.time() - trava['desde'])} s) · pid {json.dumps(trava.get('pid'))}: {vivo} · fila: {fila}")
 

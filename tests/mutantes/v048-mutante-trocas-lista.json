@@ -1,0 +1,94 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E14.1506 por_que_nao_cobre: mutante de outro arquivo não cobre nem dá motivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if m[\"arquivo\"] != arquivo:\n        return \"\"\n    motivos",
+      "para": "    if m[\"arquivo\"] == arquivo:\n        return \"\"\n    motivos",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
+        "tests.test_forge_mutante.Cobertura.test_forma_texto_segue_com_o_mesmo_motivo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E14.1506 por_que_nao_cobre: cobre quando alguma troca cobre (não todas)",
+      "arquivo": "bin/forge-mutante",
+      "de": "return None if None in motivos else",
+      "para": "return None if set(motivos) == {None} else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E14.1506 por_que_a_troca_nao_cobre: o de que não toca o nó não cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if not any(0 <= p < fim and p + len(de) > ini for p in onde):",
+      "para": "    if any(0 <= p < fim and p + len(de) > ini for p in onde):",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_forma_texto_segue_com_o_mesmo_motivo",
+        "tests.test_forge_mutante.Cobertura.test_casamento_pelo_intervalo_do_no_e_as_travas_do_de"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E14.1506 por_que_a_troca_nao_cobre: de com menos de 8 não brancos não cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(\"\".join(texto_de.split())) < 8:",
+      "para": "if len(\"\".join(texto_de.split())) < 7:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_forma_texto_segue_com_o_mesmo_motivo",
+        "tests.test_forge_mutante.Cobertura.test_casamento_pelo_intervalo_do_no_e_as_travas_do_de"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E14.1506 casa: troca de outro arquivo não cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "trocas(m) if m[\"arquivo\"] == arquivo",
+      "para": "trocas(m) if m[\"arquivo\"] != arquivo",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
+        "tests.test_forge_mutante.Cobertura.test_casamento_pelo_intervalo_do_no_e_as_travas_do_de"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E14.1506 casa: só a troca sem motivo cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "and por_que_a_troca_nao_cobre(de, para, depois, ini, fim) is None]",
+      "para": "and por_que_a_troca_nao_cobre(de, para, depois, ini, fim) is not None]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
+        "tests.test_forge_mutante.Cobertura.test_casamento_pelo_intervalo_do_no_e_as_travas_do_de"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E14.1506 casa: troca que cobre e não muda o ast é fachada",
+      "arquivo": "bin/forge-mutante",
+      "de": "if ast.dump(ast.parse(depois.replace(de, para))) == ast.dump",
+      "para": "if ast.dump(ast.parse(depois.replace(de, para))) != ast.dump",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
+        "tests.test_forge_mutante.Cobertura.test_troca_que_nao_muda_o_ast_e_mutante_de_fachada"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E14.1506 casa: sem troca que cobre, não casa",
+      "arquivo": "bin/forge-mutante",
+      "de": "    return bool(cobrem)",
+      "para": "    return not cobrem",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
+        "tests.test_forge_mutante.Cobertura.test_analise_com_mutante_em_lista_sem_desdobrar_cobre_a_guarda",
+        "tests.test_forge_mutante.Cobertura.test_casamento_pelo_intervalo_do_no_e_as_travas_do_de"
+      ]
+    }
+  ]
+}
