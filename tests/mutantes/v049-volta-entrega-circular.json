@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VEC-M1",
+      "guarda": "sem entrega conferida e sem parecer reprovado conferido, a volta é recusada",
+      "arquivo": "bin/forge-check",
+      "de": "if not conferida and not reprovado_conferido_no_head(raiz, pedido_txt, ref, branch, pareceres):",
+      "para": "if not conferida and False:",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_sem_parecer_conferido_recusa"
+      ]
+    },
+    {
+      "id": "VEC-M2",
+      "guarda": "só o parecer reprovado abre a volta sem entrega conferida",
+      "arquivo": "bin/forge-check",
+      "de": "return any(p[\"campos\"].get(\"parecer\") == \"reprovado\" and",
+      "para": "return any(True and",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_parecer_conferido_aprovado_recusa"
+      ]
+    },
+    {
+      "id": "VEC-M3",
+      "guarda": "só o parecer da própria branch abre a volta sem entrega conferida",
+      "arquivo": "bin/forge-check",
+      "de": "and p[\"campos\"].get(\"branch\") == branch\n",
+      "para": "and True\n",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_parecer_conferido_de_outra_branch_recusa"
+      ]
+    },
+    {
+      "id": "VEC-M4",
+      "guarda": "o parecer na ref vale só com o blob do último parecer conferido",
+      "arquivo": "bin/forge-check",
+      "de": "or parecer_trazido(raiz, ultimos, ref, p[\"rel\"])) for p in pareceres)",
+      "para": "or True) for p in pareceres)",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_parecer_editado_depois_da_conferencia_recusa"
+      ]
+    },
+    {
+      "id": "VEC-M5",
+      "guarda": "o parecer lido de fora da ref vale só se for o P do último parecer conferido",
+      "arquivo": "bin/forge-check",
+      "de": "(ultimos.get(p[\"rel\"]) == p[\"commit\"] or parecer_trazido",
+      "para": "(True or parecer_trazido",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_sem_parecer_conferido_recusa"
+      ]
+    },
+    {
+      "id": "VEC-M6",
+      "guarda": "sem entrega conferida, o Entregar não diz já conferido e marca a origem da volta",
+      "arquivo": "bin/forge-check",
+      "de": "    if not conferida:  # E1.34",
+      "para": "    if False:  # E1.34",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_reprovado_conferido_no_head_gera_a_volta_sem_entrega_conferida"
+      ]
+    },
+    {
+      "id": "VEC-M7",
+      "guarda": "o que está fora do brief anterior vai ao Entregar como PREENCHER",
+      "arquivo": "bin/forge-check",
+      "de": "if fora_do_anterior := fora_do_brief(raiz, anterior, branch, sha_base, ref, a.base):",
+      "para": "if fora_do_anterior := []:",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_reprovado_conferido_no_head_gera_a_volta_sem_entrega_conferida"
+      ]
+    },
+    {
+      "id": "VEC-M8",
+      "guarda": "o parecer dos portões não entra na lista do fora",
+      "arquivo": "bin/forge-check",
+      "de": "if n.rpartition(\"/\")[0] not in PASTAS_DE_PARECER and not declarado(n)]",
+      "para": "if True and not declarado(n)]",
+      "testes": [
+        "tests.test_forge_check_volta.VoltaSemEntregaConferida.test_reprovado_conferido_no_head_gera_a_volta_sem_entrega_conferida"
+      ]
+    }
+  ]
+}
