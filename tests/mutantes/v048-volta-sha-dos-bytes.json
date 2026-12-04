@@ -19,7 +19,7 @@
       "de": "cobradas, identidade, hashlib.sha256(conteudo).hexdigest())",
       "para": "cobradas, identidade, None)",
       "testes": [
-        "tests.test_volta_conta_pelo_historico.ProprioPelosBytesConferidos.test_selado_conferido_segue_fora_da_contagem"
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
       ]
     }
   ]
