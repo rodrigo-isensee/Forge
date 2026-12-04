@@ -1,0 +1,137 @@
+{
+  "pedido": "v048-vigia-rascunho-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "C3: prazo total do vigia",
+      "arquivo": "bin/forge-vigia",
+      "de": "signal.alarm(PRAZO_S)",
+      "para": "signal.alarm(0)",
+      "testes": [
+        "tests.test_forge_vigia.Custo.test_c3_gh_lento_termina_no_prazo_sem_escrita_e_sem_filho_vivo"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "B4: toda leitura vem antes da primeira escrita",
+      "arquivo": "bin/forge-vigia",
+      "de": "candidatos.append((n, head, pedido))",
+      "para": "candidatos.append((n, head, pedido)) or escrever(raiz, n)",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b4_leitura_com_erro_num_pr_impede_a_escrita_no_outro"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "B6: número do PR inteiro de verdade, nunca texto nem bool",
+      "arquivo": "bin/forge-vigia",
+      "de": "type(pr[\"number\"]) is int",
+      "para": "pr[\"number\"] is not None",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b6_numero_ou_head_fora_da_forma_nunca_vira_argumento"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "B5 e B6: head de 40 hexadecimais",
+      "arquivo": "bin/forge-vigia",
+      "de": "bool(SHA.fullmatch(pr[\"headRefOid\"]))",
+      "para": "isinstance(pr[\"headRefOid\"], str)",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b6_numero_ou_head_fora_da_forma_nunca_vira_argumento"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "B4: só o veredito `reprovado` conta",
+      "arquivo": "bin/forge-vigia",
+      "de": "v[0] == \"reprovado\"",
+      "para": "v[0] is not None",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a4_reprovado_velho_ou_de_outro_pr_nao_vale",
+        "tests.test_forge_vigia.Sozinho.test_b1_toda_chamada_e_leitura_ou_pr_ready_undo_no_gerador_de_estados"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "A6: só o PR do time entra na conta (fork, dono de fora, forma fora do contrato)",
+      "arquivo": "bin/forge-vigia",
+      "de": "meus = [p for p in prs if do_time(p, dono)]",
+      "para": "meus = [p for p in prs if isinstance(p, dict)]",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a6_pr_de_fork_com_nome_da_casa_e_ignorado"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "B2: PR da homolog ou da main só gera aviso",
+      "arquivo": "bin/forge-vigia",
+      "de": "if p[\"baseRefName\"] != \"develop\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b2_pr_da_homolog_ou_da_main_so_gera_aviso"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "A7: branch de pedido que não existe fica de fora",
+      "arquivo": "bin/forge-vigia",
+      "de": " and pedido_da_branch(p[\"headRefName\"], pedidos)]",
+      "para": "]",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_a7_branch_de_pedido_que_nao_existe_e_ignorada_sem_erro"
+      ]
+    },
+    {
+      "id": "M25",
+      "guarda": "B2: só o PR da develop entra na conta dos agentes e do parecer",
+      "arquivo": "bin/forge-vigia",
+      "de": "p[\"baseRefName\"] == \"develop\" and pedido_da_branch(p[\"headRefName\"], pedidos)]",
+      "para": "pedido_da_branch(p[\"headRefName\"], pedidos)]",
+      "testes": [
+        "tests.test_forge_vigia.Sozinho.test_b2_pr_da_homolog_ou_da_main_so_gera_aviso"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "D2: a escrita que falha vira `falhou`",
+      "arquivo": "bin/forge-vigia",
+      "de": "if escrever(raiz, n) else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "A7: a pasta dos pedidos é a do argumento",
+      "arquivo": "bin/forge-vigia",
+      "de": "if a.raiz_pedidos else raiz",
+      "para": "if False else raiz",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_controle_o_caso_legitimo_escreve_uma_vez"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "D2: a escrita que falha dá saída não zero",
+      "arquivo": "bin/forge-vigia",
+      "de": "if any(x.startswith(\"falhou\") for x in linhas) else",
+      "para": "if False else",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "C3: o comando só roda como comando, nunca ao ser importado",
+      "arquivo": "bin/forge-vigia",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_vigia.Forjar.test_controle_o_caso_legitimo_escreve_uma_vez"
+      ]
+    }
+  ]
+}
