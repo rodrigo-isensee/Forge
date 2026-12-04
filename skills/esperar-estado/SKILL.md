@@ -10,7 +10,7 @@ Espere o PR, não os checks. Um check antigo pode seguir "em andamento" depois d
 ## Regras
 1. **Espere o estado do objeto, não o processo.** O PR fica `MERGED` ou `CLOSED`; o envio grava a linha `rc=` no log. O laço sai no primeiro estado terminal que ler.
 2. **Uma chamada do Bash, em primeiro plano, de no máximo 170 s** (aos 180 s a ferramenta a manda ao segundo plano): 5 voltas de 30 s. Não use `timeout` com `sh -c`, nem `--watch`, nem `run_in_background` para esperar, salvo a regra 6. Se o teto chega antes do estado terminal, a chamada imprime `fim=teto` e sai com código 1; repita-a, que relê o estado.
-3. **PR:** a cada volta, leia o estado (`gh pr view <n> --json state --jq .state`); fora de `OPEN`, saia. Em `OPEN`, leia `gh pr checks <n>`: o código 8 quer dizer checks pendentes (`gh pr checks --help`, "Additional exit codes"), e `no checks reported` (código 1, PR recém-aberto) também, até 4 voltas seguidas (2 min): sem rodada por mais que isso, o laço sai com `fim=sem-ci`; outro código encerra a espera com ele.
+3. **PR:** a cada volta, leia o estado (`gh pr view <n> --json state --jq .state`); fora de `OPEN`, saia. Em `OPEN`, leia `gh pr checks <n>`: o código 8 quer dizer checks pendentes (`gh pr checks --help`, "Additional exit codes"), e `no checks reported` (código 1, PR recém-aberto) também (4 voltas seguidas: `fim=sem-ci`); outro código encerra a espera.
 4. **Envio longo (ou comando de mais de 170 s) num subagente:** o segundo plano morre quando o turno acaba. Lance-o com o `run_in_background`, com log de caminho literal que termina na linha `rc=`; no mesmo turno, espere com o laço da regra 2 sobre `grep -q '^rc=' <log>`. **Nunca encerre o turno nem devolva o relatório com um processo em segundo plano pendente.**
 5. **Trava `pesado` (R-TETO):** espere o sumiço de `.forge/run/pesado.json` ou o `desde` gravado nele mais o teto da trava, lendo o arquivo; nunca por `kill -0` no pid gravado (o pid de outro namespace não aparece e a espera acaba cedo).
 6. **CI longo (uns 20 min) na sessão principal:** lance o laço sem teto de `envio-longo.md` nesta skill com o `run_in_background` e siga com outro trabalho; o aviso chega quando o laço sai. O subagente não tem essa saída (regra 4): segue a regra 2 e repete a chamada de 170 s até o estado terminal.
@@ -29,7 +29,7 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 | `fim=CLOSED` | 0 | Fechado sem integrar: relate; não reabra por conta própria. |
 | `fim=checks:0` | 0 | PR aberto com todos os checks verdes. |
 | `fim=checks:<outro>` | 0 | Check reprovado (1) ou outro erro: leia `gh pr checks <n>`. |
-| `fim=sem-ci` | 0 | O PR não gerou rodada em 2 min: confira as rodadas do repositório (`gh run list --branch <branch>`) antes de seguir; não espere até o teto. |
+| `fim=sem-ci` | 0 | Sem rodada em 2 min: `gh run list --branch <branch>`. |
 | `fim=erro` | 0 | O `gh` não leu o estado (rede, credencial, número): relate. |
 | `fim=teto` | 1 | Teto com o PR aberto e checks pendentes: repita. |
 
