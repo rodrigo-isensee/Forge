@@ -5,6 +5,14 @@
     {"id": "M1", "guarda": "I-261 (E1.299): com o rótulo do dono anterior ao head, a espera diz por quê e manda repor; sem ele, falta o rótulo", "arquivo": "tests/catraca.py",
      "de": "\"execução do head: tire e ponha de novo\" if cedo else f\"{motivo} e falta o rótulo do dono\"",
      "para": "\"execução do head: tire e ponha de novo\" if False else f\"{motivo} e falta o rótulo do dono\"",
-     "testes": ["tests.test_catraca.EsperaNaoEVermelho.test_rotulo_do_dono_anterior_ao_head_espera_e_manda_repor"]}
+     "testes": ["tests.test_catraca.EsperaNaoEVermelho.test_rotulo_do_dono_anterior_ao_head_espera_e_manda_repor"]},
+    {"id": "M2", "guarda": "I-007 (E1.299): sem merge limpo da versão aprovada com a base, a volta mede contra a aprovada crua (mais estrito)", "arquivo": "tests/catraca.py",
+     "de": "    return saida.split(\"\\n\", 1)[0].strip() if cod == 0 else aprovado",
+     "para": "    return saida.split(\"\\n\", 1)[0].strip() if True else aprovado",
+     "testes": ["tests.test_catraca.TestesAfrouxados.test_conflito_com_a_base_mede_contra_a_versao_aprovada"]},
+    {"id": "M3", "guarda": "I-007 (E1.299): a volta mede contra a versão aprovada com a base mesclada; a troca da base no mesmo teste não barra", "arquivo": "tests/catraca.py",
+     "de": "perdas_dos_testes(raiz, aprovado_com_a_base(raiz, aprovado, b), h)",
+     "para": "perdas_dos_testes(raiz, aprovado, h)",
+     "testes": ["tests.test_catraca.TestesAfrouxados.test_valor_que_a_base_trocou_no_mesmo_teste_depois_da_aprovacao_nao_barra"]}
   ]
 }

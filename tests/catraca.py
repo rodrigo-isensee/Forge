@@ -861,8 +861,16 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
     if aprovado:  # só o que a branch trocou: o valor que a base mudou e entrou por merge depois da aprovação não conta
         da_branch = {(arq, nome) for arq, nome, perdas in contra_a_base if VALOR_TROCADO in perdas}
         v += [_msg_afrouxado(arq, nome, [f"{VALOR_TROCADO} depois da versão aprovada {aprovado[:12]}"])
-              for arq, nome, perdas in perdas_dos_testes(raiz, aprovado, h) if VALOR_TROCADO in perdas and (arq, nome) in da_branch]
+              for arq, nome, perdas in perdas_dos_testes(raiz, aprovado_com_a_base(raiz, aprovado, b), h)
+              if VALOR_TROCADO in perdas and (arq, nome) in da_branch]
     return v
+
+
+def aprovado_com_a_base(raiz, aprovado, b):
+    """A árvore da versão `aprovado` com a base `b` mesclada (`git merge-tree`): a troca que a base fez no mesmo teste depois da
+    aprovação não é da branch (I-007). Com conflito ou erro do git, a própria versão aprovada (a medida de antes, mais estrita)."""
+    cod, saida = git(raiz, "merge-tree", "--write-tree", aprovado, b)
+    return saida.split("\n", 1)[0].strip() if cod == 0 else aprovado
 
 
 def valores_para_conferir(raiz, base, head="HEAD"):

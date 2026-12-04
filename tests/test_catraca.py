@@ -647,6 +647,47 @@ class TestesAfrouxados(Base):
         self.assertIsNotNone(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"))
         self.assertEqual([v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v], [])
 
+    # I-007 (v049 E1.299; #1082, run 46570323482): a develop troca outro valor do MESMO teste depois da aprovação; o merge não é
+    # mudança da branch. A volta mede contra a versão aprovada com a base mesclada, não contra a aprovada crua.
+    ESPACADO = Y.replace('msg="m")\n', 'msg="m")\n        x = 1\n        y = 2\n        z = 3\n')
+
+    def volta_com_a_base(self, da_branch, da_develop, resolve=None):
+        """Base espaçada (hunks sem conflito); a branch troca `), 3,` e é aprovada; a develop aplica `da_develop`; a branch faz o
+        merge (com `resolve`, o conflito sai com esse texto) e depois aplica `da_branch` ao arquivo. Devolve as violações dos testes."""
+        self.afrouxados(self.ESPACADO)
+        self.repo.git("tag", "-f", "base")
+        self.afrouxados(self.ESPACADO.replace("), 3,", "), 4,"))
+        aprovado = self.head()
+        self.aprova(aprovado)
+        self.repo.git("checkout", "-q", "-B", "develop", "base")
+        self.afrouxados(da_develop(self.ESPACADO))
+        self.repo.git("checkout", "-q", "pr")
+        if resolve is None:
+            self.repo.git("merge", "-q", "--no-edit", "develop")
+        else:
+            subprocess.run(["git", "-C", str(self.repo.dir), "merge", "-q", "--no-edit", "develop"], capture_output=True, env=ambiente_de_git())
+            self.afrouxados(resolve)
+        atual = (self.repo.dir / "tests/test_y.py").read_text(encoding="utf-8")
+        self.afrouxados(da_branch(atual))
+        self.assertEqual(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"), aprovado)
+        return [v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v], aprovado
+
+    def test_valor_que_a_base_trocou_no_mesmo_teste_depois_da_aprovacao_nao_barra(self):
+        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: t.replace("== 4", "== 5"))
+        self.assertEqual(achadas, [])
+
+    def test_valor_que_a_branch_troca_no_teste_que_a_base_tambem_trocou_barra(self):
+        achadas, aprovado = self.volta_com_a_base(lambda t: t.replace("), 4,", "), 6,"), lambda t: t.replace("== 4", "== 5"))
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
+    def test_conflito_com_a_base_mede_contra_a_versao_aprovada(self):
+        """Sem merge limpo da versão aprovada com a base, a medida é a de antes (contra a aprovada crua): mais estrito."""
+        resolvido = self.ESPACADO.replace("), 3,", "), 6,")
+        achadas, aprovado = self.volta_com_a_base(lambda t: t, lambda t: t.replace("), 3,", "), 5,"), resolve=resolvido)
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
     def test_volta_que_restaura_o_valor_da_base_barra_so_pela_perda_dura(self):
         self.afrouxados(self.Y.replace("== 4", "== 5"))
         self.aprova(self.head())
