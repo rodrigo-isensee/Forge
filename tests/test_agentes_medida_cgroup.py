@@ -67,6 +67,35 @@ class MedidaDoCgroup(unittest.TestCase):
         (self.proc / "loadavg").write_text("2.5 0 0 1/1 1\n", encoding="utf-8")
         self.assertEqual(agentes.medir()[0], 2.5)
 
+    def test_simulado_sem_forge_cgroup_nao_le_o_real(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("FORGE_CGROUP")
+            self.assertIsNone(agentes.aperto_da_cpu(simulado=True))
+
+    def test_raiz_padrao_e_sys_fs_cgroup(self):
+        lidos = []
+
+        def ler(caminho, **_):
+            lidos.append(str(caminho))
+            return "nr_throttled 1\n"
+        with mock.patch.dict(os.environ):
+            os.environ.pop("FORGE_CGROUP")
+            with mock.patch.object(Path, "read_text", ler):
+                agentes.aperto_da_cpu()
+        self.assertEqual(lidos, ["/sys/fs/cgroup/cpu.stat"])
+
+    def test_aviso_sem_cgroup_uma_vez(self):
+        import contextlib
+        import io
+        agentes._AVISADO.clear()
+        self.addCleanup(agentes._AVISADO.clear)
+        err = io.StringIO()
+        with mock.patch.object(agentes, "limites_do_cgroup", return_value=(None, None, None)), contextlib.redirect_stderr(err):
+            agentes.medir(Path("/proc"))
+            agentes.medir(Path("/proc"))
+            agentes.medir(self.proc)
+        self.assertEqual(err.getvalue().count("sem cgroup v2 legível"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
