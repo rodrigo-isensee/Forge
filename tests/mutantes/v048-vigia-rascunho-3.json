@@ -62,6 +62,16 @@
       "testes": [
         "tests.test_forge_vigia.Custo.test_a2_toda_chamada_ao_gh_mira_o_repositorio_do_origin_mesmo_com_gh_repo_de_fora"
       ]
+    },
+    {
+      "id": "M36",
+      "guarda": "B3 e D2: PR que virou rascunho na releitura não recebe escrita",
+      "arquivo": "bin/forge-vigia",
+      "de": " and not pr[\"isDraft\"] \\\n",
+      "para": " \\\n",
+      "testes": [
+        "tests.test_forge_vigia.Corrida.test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete"
+      ]
     }
   ]
 }
