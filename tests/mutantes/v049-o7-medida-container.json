@@ -24,12 +24,13 @@
     },
     {
       "id": "M3",
-      "guarda": "E1.272: aperto: sem leitura anterior nao ha aperto",
+      "guarda": "E1.272: sem base, a razao de estrangulamento decide",
       "arquivo": "hooks/agentes.py",
-      "de": "None if antes is None else",
-      "para": "None if antes is not None else",
+      "de": "atual / periodos >= CPU_RAZAO",
+      "para": "atual / periodos <= CPU_RAZAO",
       "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor",
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_base_a_razao_de_estrangulamento_pesa"
       ]
     },
     {
@@ -46,10 +47,10 @@
       "id": "M5",
       "guarda": "E1.272: a linha lida e nr_throttled",
       "arquivo": "hooks/agentes.py",
-      "de": "l.startswith(\"nr_throttled \")",
-      "para": "l.startswith(\"usage_usec \")",
+      "de": "campos[\"nr_throttled\"]",
+      "para": "campos[\"nr_periods\"]",
       "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
       ]
     },
     {
@@ -80,26 +81,6 @@
       "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        linhas",
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_simulado_sem_forge_cgroup_nao_le_o_real"
-      ]
-    },
-    {
-      "id": "M9",
-      "guarda": "E1.272: a raiz padrao e /sys/fs/cgroup",
-      "arquivo": "hooks/agentes.py",
-      "de": "or \"/sys/fs/cgroup\") / \"cpu.stat\"",
-      "para": "or \"/nao\") / \"cpu.stat\"",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_raiz_padrao_e_sys_fs_cgroup"
-      ]
-    },
-    {
-      "id": "M10",
-      "guarda": "E1.272: aviso de sem cgroup so uma vez e so fora do simulado",
-      "arquivo": "hooks/agentes.py",
-      "de": "if not simulado and not _AVISADO:",
-      "para": "if simulado and not _AVISADO:",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aviso_sem_cgroup_uma_vez"
       ]
     }
   ],

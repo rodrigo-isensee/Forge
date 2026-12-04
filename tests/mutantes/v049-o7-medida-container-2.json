@@ -1,0 +1,96 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.272: a raiz padrao e /sys/fs/cgroup",
+      "arquivo": "hooks/agentes.py",
+      "de": "or \"/sys/fs/cgroup\") / \"cpu.stat\"",
+      "para": "or \"/nao\") / \"cpu.stat\"",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_raiz_padrao_e_sys_fs_cgroup"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.272: aviso de sem cgroup so uma vez e so fora do simulado",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not simulado and not _AVISADO:",
+      "para": "if simulado and not _AVISADO:",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aviso_sem_cgroup_uma_vez"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.272: a medida entre processos vem do arquivo gravado",
+      "arquivo": "hooks/agentes.py",
+      "de": "antes = gravado[\"nr\"]",
+      "para": "antes = None",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_vale_em_processo_novo_pela_leitura_gravada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.272: leitura gravada velha nao serve de base",
+      "arquivo": "hooks/agentes.py",
+      "de": "0 <= agora - gravado[\"t\"] < CPU_VALIDADE_S",
+      "para": "0 <= agora - gravado[\"t\"]",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_leitura_gravada_velha_nao_serve_de_base"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.272: a leitura e gravada para o proximo processo",
+      "arquivo": "hooks/agentes.py",
+      "de": "_maquina.gravar(CPU_ARQUIVO, ",
+      "para": "_maquina.gravar(\"outro.json\", ",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_vale_em_processo_novo_pela_leitura_gravada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.272: sem nr_throttled a carga nao e medida",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if apertou is None:\n            if not _AVISADO:",
+      "para": "        if apertou is False:\n            if not _AVISADO:",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_nr_throttled_avisa_uma_linha_e_nao_mede_a_carga"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.272: FORGE_CGROUP so aperta a memoria",
+      "arquivo": "hooks/agentes.py",
+      "de": "livre = min(livre, int(",
+      "para": "livre = max(livre, int(",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_so_aperta_a_memoria"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.272: FORGE_CGROUP entra na lista de escapes",
+      "arquivo": "hooks/agentes.py",
+      "de": "\"FORGE_PROC\", \"FORGE_CGROUP\"):",
+      "para": "\"FORGE_PROC\"):",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_entra_na_lista_de_escapes"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E1.272: folga: 3,0 GB livres admite (>=)",
+      "arquivo": "hooks/pesado.py",
+      "de": "memoria >= max(",
+      "para": "memoria > max(",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_fronteira_exata_3_gb_e_piso_exato_admitem"
+      ]
+    }
+  ]
+}
