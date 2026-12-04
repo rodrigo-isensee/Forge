@@ -70,7 +70,9 @@ class MedidaDoCgroup(unittest.TestCase):
     def test_simulado_sem_forge_cgroup_nao_le_o_real(self):
         with mock.patch.dict(os.environ):
             os.environ.pop("FORGE_CGROUP")
-            self.assertIsNone(agentes.aperto_da_cpu(simulado=True))
+            with mock.patch.object(Path, "read_text", return_value="nr_throttled 1\n"):
+                agentes.aperto_da_cpu(simulado=True)
+                self.assertEqual(agentes._THROTTLED, [], "simulado sem FORGE_CGROUP não lê cgroup nenhum")
 
     def test_raiz_padrao_e_sys_fs_cgroup(self):
         lidos = []
@@ -93,6 +95,7 @@ class MedidaDoCgroup(unittest.TestCase):
         with mock.patch.object(agentes, "limites_do_cgroup", return_value=(None, None, None)), contextlib.redirect_stderr(err):
             agentes.medir(Path("/proc"))
             agentes.medir(Path("/proc"))
+            self.assertEqual(err.getvalue().count("sem cgroup v2 legível"), 1)
             agentes.medir(self.proc)
         self.assertEqual(err.getvalue().count("sem cgroup v2 legível"), 1)
 
