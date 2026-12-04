@@ -22,6 +22,16 @@
       "testes": [
         "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit"
       ]
+    },
+    {
+      "id": "AT11",
+      "guarda": "o portão do forge-abrir-pr confere as specs do commit do PR (--rev HEAD), não da árvore",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"--base\", mb, \"--rev\", \"HEAD\"]",
+      "para": "\"--base\", mb]",
+      "testes": [
+        "tests.test_forge_abrir_pr.AbrirPr.test_spec_quebrada_no_commit_e_mexida_so_na_arvore_sai_1_sem_gh"
+      ]
     }
   ]
 }
