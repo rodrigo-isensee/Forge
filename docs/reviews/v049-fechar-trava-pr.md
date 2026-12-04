@@ -3,12 +3,12 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-trava-pr
-commit: d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364
+commit: ac706fb5f0dec32deec3c6e52ec0cd65068a8772
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
 ---
-# Review: v049, PR 1176 (trava por PR no forge-fechar), E1.184
+# Review: v049, PR 1176 (trava por PR no forge-fechar), E1.184 e revalidação E1.196
 
 ## Achados
 - A1 (recomendado) bin/forge-fechar:2059 · corrida de 3 sessões na liberação: se C cria a trava entre o `mv` de B e a volta por `ln`, a volta falha, B apaga a morta (que é a trava de A) e A e C seguem juntas. Precisa de trava morta e 3 sessões no mesmo instante; registrar no PR como risco ou recusar a volta sem o `ln`.
@@ -40,4 +40,19 @@ Testes: os 12 testes exercitam o script de verdade (duas sessões reais com o `f
 
 CI do head lido em `gh pr checks 1176`: todos os checks concluídos e verdes no `d0200514`, inclusive suíte 1/10 a 10/10, instalação, verificações longas e catraca (conferência). Os ignorados são só os jobs de push na develop.
 
-- ci: d0200514d008aa7aa5cc13f0b3ffd08f4b2aa364 verde
+## Revalidação (E1.196, volta 1)
+Aprovado. Instância diferente do autor. Delta lido só por `forge-check parecer delta docs/reviews/v049-fechar-trava-pr.md`: intervalo `d0200514..ac706fb5`, no domínio `bin/forge-fechar`, `tests/mutantes/v049-fechar-trava-pr-3.json` e `tests/test_fechar_trava_pr.py` (os pareceres de QA e segurança ficam fora do domínio). Os achados A1 a A4 da 1.ª rodada seguem `recomendado`, sem mudança no delta; viram cartão depois do merge.
+
+- `inicio_do_pid` (linhas 2008-2014): o início sai do campo 22 do `/proc/<pid>/stat`, que não depende de TZ, locale nem relógio. O índice 19 depois do último `)` está certo: o 1.º campo depois do comm é o 3, e o `##*)` aguenta comm com espaço ou `)`. A leitura só ocorre quando o `/proc` é do próprio espaço de pids (`read` de `/proc/self/stat` igual ao `$BASHPID`, os dois do mesmo subshell da substituição). No sandbox cai em `vivo` pelo `kill -0`, como antes, e a comparação entre espaços diferentes continua pelo campo de espaço de pids e pelo teto de 6 h.
+- `trava="" trava_minha=""` subiu para a linha 193, antes do `trap fim EXIT` (577). O `fim()` já não apaga um arquivo apontado pelo ambiente nos caminhos que saem antes de `travar_pr`, como o `--dry-run`.
+- Guardas mudadas: a atribuição da 193 (M16) e o `if` da 2010 (M17), um mutante cada. Os dois testes novos rodam o script, sem ler a fonte. O do campo 22 vale nos dois contextos: no CI, com o `/proc` próprio, usa o início numérico do próprio pid; no sandbox, o pid 1 com `vivo`. Por isso o M17 morre nos dois contextos.
+- Tamanho: `bin/forge-fechar` +8/-7 no delta, um comportamento só.
+
+Rodei um por vez, com a carga abaixo de 8 (3,57 na partida):
+- `python3 -m unittest tests.test_fechar_trava_pr`: 14 testes, OK.
+- `bin/forge-mutante tests/mutantes/v049-fechar-trava-pr-3.json`: M16 morreu (bin/forge-fechar:193), M17 morreu (bin/forge-fechar:2010), aqui no sandbox.
+- `shellcheck -x bin/forge-fechar`: sem saída.
+
+CI do head lido em `gh pr checks 1176` (rc=0). Os runs CI, Catraca e Obsoletas de `ac706fb5` terminaram com `success`: suíte 1/10 a 10/10, instalação, verificações longas, passos, catraca e conferência. Os ignorados são só os jobs de push na develop.
+
+- ci: ac706fb5f0dec32deec3c6e52ec0cd65068a8772 verde
