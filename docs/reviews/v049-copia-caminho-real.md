@@ -3,32 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-caminho-real
-commit: 101f5f700028c8477426fc603b619ac599f29468
-parecer: reprovado
+commit: 25b2518a131a3ab03f3cded25b2481ea3713af25
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
 ---
 # Review: v049 (PR 1168, FORGE-COPIA-CAMINHO-REAL, entrega E1.98)
 
-1.ª rodada no head 101f5f70 (E1.110), instância diferente do autor. Diff lido: `37d3e976...101f5f70` (bin/forge-copia, tests/test_forge_copia.py, as specs `v049-copia-caminho-real.json` e `-2.json`, o M7 da v0479-limpeza-fim-item e o fragmento changelog.d). O A1 da segurança (reflog, commit c67a7066) não é repetido aqui.
+Revalidação no head 25b2518a (E1.126), instância diferente do autor e da 1.ª rodada. Li só o delta: `forge-check parecer delta docs/reviews/v049-copia-caminho-real.md` (101f5f70...25b2518a, `revalida: sim`), o commit 25b2518a (bin/forge-copia, tests/test_forge_copia.py, as specs `v049-copia-caminho-real.json` e `-2.json`, o fragmento changelog.d). O A1 da segurança (reflog) e o A1 do QA (ignorado) são dos pareceres deles e não os revalido aqui.
 
-- ci: 101f5f700028c8477426fc603b619ac599f29468 verde
+- ci: 25b2518a131a3ab03f3cded25b2481ea3713af25 verde
 
 ## O que conferi
-- CI do head 101f5f70 (run 47261742503): todos os jobs concluídos e verdes, suíte 1 a 10, instalação, bateria (python 3.14, passos, verificações longas). Não rerrodei a suíte.
-- Testes afetados, à mão no 101f5f70: `python3 -m unittest tests.test_forge_copia.Limpar`, 34 testes, OK.
-- Mutantes das duas specs do item (`bin/forge-mutante --processos 1`, carga abaixo de 8): M1 a M9 mortos.
-- Troca do valor esperado em `Limpar.test_head_solto_fica`: o caso novo (clone `--d2` em --detach num commit que só a `origin/melhoria/y` tem) recusa com "não está em origin/develop", e o caso antigo (HEAD solto na base, limpo) passa a ser apagado de propósito (`test_clone_em_detach_do_fechamento_e_apagado_sem_ler_o_gh`). Para o clone do fechamento, a troca é o que o cartão pede. Mas o teste antigo partia de um clone de item (`--branch melhoria/x`) e travava também esse caso, que nenhum teste trava agora: é o A1 abaixo. O M7 da v0479 realinhado mata com o mesmo teste.
-- Caminho pedido: `destino_dentro` confere o caminho real antes, e o clone grava no caminho pedido (bin/forge-copia:418). O limpar resolve o caminho e acha o clone pelos dois (subtestes do `test_clone_pelo_link_...`, M7).
-- Tamanho (H1): 35 linhas no bin, um comportamento.
-- Regras de leitura do `praticas.md` (nomes, funções, duplicação, regras com ID): `fora_do_fechamento` é curta e tem nome claro. A comparação de origin repete a do forge-fechar, mas sem a normalização (A2).
-
-## Achados
-- A1 (bloqueante) bin/forge-copia:339 · clone de item (`--branch`) com PR aberto, posto em --detach na base, é apagado sem fim_do_item e com a mensagem "clone do fechamento". Antes ficava (LIMPEZA-AO-FIM-DO-ITEM). Reconheça o clone do fechamento: sem branch local além da padrão do clone, senão vale o fim_do_item (S1)
-- A2 (recomendado) bin/forge-copia:322 · o origin é comparado cru, e o forge-fechar compara sem a barra e o `.git` finais (url_normal, #851). Um clone do mesmo repositório com a URL escrita de outro jeito fica sem motivo (sonda: barra final, rc=2 "clone de outro repositório fica"). Use a mesma normalização
-
-## Sondas
-- S1 · clone `--branch melhoria/x`, push da branch, gh com `OPEN false`, `git switch --detach origin/develop`, `forge-copia limpar <clone>` · espera: rc=2, o clone fica (o item não acabou) · obtido: rc=0, "apaguei a cópia ... em --detach (clone do fechamento; ...)", a pasta some
+- CI do head 25b2518a (run 47268225294, headSha 25b2518a, conclusion success): suíte 1 a 10, instalação, bateria (python 3.14, passos, verificações longas), teto de pulados, árvore já provada, catraca (conferência), todos verdes. Pendente só `bateria (espera parecer)`, que espera os pareceres. Não rerrodei a suíte.
+- A1 da 1.ª rodada (clone de item em --detach): resolvido. `fora_do_fechamento` (bin/forge-copia:332-335) recusa o clone com branch local fora da padrão do `origin/HEAD`. O `--d2` (que o forge-fechar também usa como "clone da develop", bin/forge-fechar:2058) tem só a branch padrão local, e sai. Sem `origin/HEAD`, `padrao` vira `refs/heads/` e qualquer branch local segura a cópia: o erro cai do lado seguro. A sonda S1 da 1.ª rodada virou o teste `test_clone_de_item_em_detach_com_pr_aberto_fica` (rc=2, "clone de item fica"), e o M10 o mata.
+- A2 da 1.ª rodada (origin cru): resolvido com `url_normal` (bin/forge-copia:317), igual ao do forge-fechar (barra final, depois `.git` final). O teste `test_clone_em_detach_com_origin_escrito_de_outro_jeito_e_apagado` trava o caso, e o M13 o mata. O M3 foi realinhado à linha nova.
+- Testes afetados, à mão no 25b2518a: `python3 -m unittest tests.test_forge_copia.Limpar`, 39 testes, OK.
+- Mutantes (`bin/forge-mutante --processos 1`, carga abaixo de 8): `-2.json` M9 a M13 mortos; `v049-copia-caminho-real.json --ids M1,M3` mortos (os dois realinhados).
+- Tamanho (H1): 24 linhas mudadas no bin nesta volta, mais as 35 da 1.ª: abaixo do teto, um comportamento só.
+- Regras de leitura do `praticas.md` que o diff alcança: `url_normal` é curta, com nome claro e a referência ao forge-fechar; a guarda nova tem comentário de motivo e mensagem própria. Uma guarda por linha, um mutante por linha (M10 a M13).
 
 ## Parecer
-Reprovado por A1. A troca do valor esperado do `test_head_solto_fica` está certa para o clone `--d2`. Só que ela tirou a única trava do clone de item em --detach: quem sai da branch por um momento (`switch --detach origin/develop`) perde a cópia de um item com PR aberto. O git não perde nada (a branch está no origin), mas somem os arquivos ignorados, a instalação e o estado da cópia, e a mensagem diz que era o clone do fechamento. Sugestão: em `fora_do_fechamento`, recusar o clone que tem branch local fora da que o `git clone` cria (a padrão do origin), ou rodar o `fim_do_item` de cada uma dessas branches. Trave isso com um teste do ramo de falha (o S1) e um mutante na guarda nova. O A2 vira cartão depois do merge.
+Aprovado no head 25b2518a. Os dois achados da 1.ª rodada (A1 bloqueante e A2 recomendado) foram corrigidos, com teste do ramo de falha e mutante morto em cada guarda nova. O CI do head está verde.
