@@ -5,10 +5,12 @@ tests/test_testes_tocados.py e tests/test_afetados_catraca_custo.py."""
 import importlib.machinery
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -114,6 +116,60 @@ class ModuloDeTesteNoDiff(unittest.TestCase):
         self.assertNotIn("suíte completa", r.stdout)
         plano = r.stdout.split("dirigido (", 1)[1].split(")", 1)[0].split(", ")
         self.assertLessEqual({"test_forge_contador", "test_forge", "test_testes_tocados"}, set(plano))
+
+
+class PlanoSemVarreduraQuadratica(unittest.TestCase):
+    """E1.226 (TESTES-TOCADOS-LENTO-NO-SANDBOX): o plano do módulo de teste filtra por substring antes da regex e
+    calcula o varrem e os importados uma vez por texto, sem mudar o plano (60 planos: 26,3 s para 3,0 s na medição)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def test_o_plano_de_tocados_reais_e_o_mesmo_da_varredura_antiga(self):
+        tocados = ["tests/test_forge.py", "tests/test_hooks.py", "tests/test_fechar.py", "tests/test_ambiente_git.py",
+                   "tests/test_forge_testes.py", "tests/test_testes_tocados.py"]
+        self.assertTrue(all((RAIZ / t).is_file() for t in tocados))
+        novos = {t: self.f.planejar([t], RAIZ) for t in tocados}
+        f, padroes = self.f, {}
+
+        def cita_o_nome_antigo(modulo, texto):  # o corpo de antes da E1.226: a regex em todo texto
+            nome = re.escape(modulo)
+            padrao = padroes.setdefault(nome, re.compile(rf"(?<!\w){nome}\.(?!py\b)(?=[A-Za-z_])|[\"']{nome}[\"']"))
+            return padrao.search(texto) is not None and padrao.search(f.so_codigo(texto)) is not None
+
+        trocas = {"cita_o_nome": cita_o_nome_antigo, "importados": self.f.importados.__wrapped__,
+                  "varre_a_pasta_de_testes": lambda texto: f.VARRE_A_PASTA_DE_TESTES.search(texto) is not None}
+        for nome, antigo in trocas.items():
+            self.addCleanup(setattr, self.f, nome, getattr(self.f, nome))
+            setattr(self.f, nome, antigo)
+        self.assertEqual({t: self.f.planejar([t], RAIZ) for t in tocados}, novos)
+        self.assertGreater(len(novos["tests/test_forge.py"][1]), 3)
+
+    def test_texto_sem_o_nome_nao_chega_a_regex(self):
+        original = self.f.re
+        self.f.re = types.SimpleNamespace(escape=re.escape, compile=lambda *_: self.fail("regex sem o nome no texto"))
+        self.addCleanup(setattr, self.f, "re", original)
+        self.assertFalse(self.f.cita_o_nome("test_a", 'x = "test_b.C"  # nada aqui\n'))
+
+    def test_varrem_e_importados_saem_uma_vez_por_texto_em_dois_planos(self):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        raiz = Path(pasta.name)
+        (raiz / "tests").mkdir()
+        for nome, texto in {"test_a": "x = 11\n", "test_b": "import test_a\n", "test_d": "y = 22\n",
+                            "test_c": 'from pathlib import Path\nPath("t").glob("test_*.py")  # e1226\n'}.items():
+            (raiz / "tests" / f"{nome}.py").write_text(texto, encoding="utf-8")
+        buscas, original = [], self.f.VARRE_A_PASTA_DE_TESTES
+        self.f.VARRE_A_PASTA_DE_TESTES = types.SimpleNamespace(search=lambda t: buscas.append(t) or original.search(t))
+        self.addCleanup(setattr, self.f, "VARRE_A_PASTA_DE_TESTES", original)
+        self.f.varre_a_pasta_de_testes.cache_clear()
+        self.f.importados.cache_clear()
+        planos = [self.f.planejar([f"tests/{n}.py"], raiz) for n in ("test_a", "test_d")]
+        self.assertEqual(planos, [("dirigido", ["test_a", "test_b", "test_c"]), ("dirigido", ["test_c", "test_d"])])
+        self.assertEqual(len(buscas), 4)
+        self.assertEqual(len(set(buscas)), 4)
+        self.assertEqual(self.f.importados.cache_info().misses, 4)
 
 
 def modulo_com(testes, falha=False):
