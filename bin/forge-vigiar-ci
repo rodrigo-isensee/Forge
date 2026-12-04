@@ -138,7 +138,7 @@ def escapar(texto):
 
 def veredito(pr, exigidos):
     """(linha, código) quando o PR terminou; None enquanto o rollup está vazio, há check pendente ou falta um exigido sem a
-    variante de espera dele concluída (a variante dá `fim=espera`, nunca verde)."""
+    variante de espera dele concluída (a variante dá `fim=espera`, nunca verde). `exigidos` é None só com o PR fora de OPEN."""
     estado = pr.get("state")
     if estado not in ("OPEN", "MERGED", "CLOSED"):
         return f"fim=erro: estado desconhecido do PR: {escapar(estado)}", 2
@@ -188,7 +188,7 @@ def main(argv=None):
                 print(f"fim=erro: regras de {escapar(pr.get('baseRefName'))} não lidas; exigidos não conferidos", flush=True)
                 return 2
             exigidos |= set(a.exige)
-        fim = veredito(pr, exigidos or set())
+        fim = veredito(pr, exigidos)
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

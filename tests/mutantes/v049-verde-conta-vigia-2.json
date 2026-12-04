@@ -73,6 +73,16 @@
         "tests.test_vigiar_ci.VigiarCi.test_destino_fora_da_forma_sai_erro_2_sem_ler_as_regras",
         "tests.test_vigiar_ci.VigiarCi.test_regras_sem_rede_sai_erro_2"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "regra de checks exigidos sem parameters objeto foge da forma (não lida)",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "if isinstance(parametros, dict) else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_regras_404_ou_fora_da_forma_sai_erro_2"
+      ]
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-verde-conta-vigia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "só o exigido que falta no rollup é ausente",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "ausentes = sorted(e for e in exigidos if e not in nomes)",
+      "para": "ausentes = sorted(e for e in exigidos if True)",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_espera_de_parecer_sem_o_exigido_sai_espera_rc3"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "check em conclusão quebrada é vermelho",
+      "arquivo": "bin/forge-vigiar-ci",
+      "de": "vermelhos = {escapar(nome(c)) for c in checks if conclusao(c) in QUEBRADO}",
+      "para": "vermelhos = {escapar(nome(c)) for c in checks if False}",
+      "testes": [
+        "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
+      ]
+    }
+  ]
+}
