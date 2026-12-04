@@ -29,6 +29,8 @@ REGRAS = ("api", "repos/{owner}/{repo}/rules/branches/develop")
 PROTECAO = ("api", "repos/{owner}/{repo}/branches/develop/protection/required_status_checks")
 FORGE_OK = [{"name": "bateria", "bucket": "pass", "workflow": "CI"}, {"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
             {"name": "catraca", "bucket": "pass", "workflow": "Catraca"}]
+SEM_REGRA = []  # o ruleset lido de uma branch sem regra
+NAO_PROTEGIDA = {"message": "Branch not protected"}  # o corpo do 404 da proteção clássica de uma branch sem proteção
 
 
 def ck(nome, bucket, workflow="CI"):
@@ -36,9 +38,10 @@ def ck(nome, bucket, workflow="CI"):
 
 
 class ChecksDoHead(unittest.TestCase):
-    def rodar(self, checks=None, pr=None, regras=None, protecao=None, forge=False, previo=False, branch="melhoria/x", erro_checks="",
-              erro_pr=None):
+    def rodar(self, checks=None, pr=None, regras=SEM_REGRA, protecao=NAO_PROTEGIDA, forge=False, previo=False, branch="melhoria/x",
+              erro_checks="", erro_pr=None):
         """`checks_do_head` com as respostas do `gh` por comando exato; comando sem resposta devolve (None, "") como o gh sem rede.
+        `regras` e `protecao` por omissão são a develop sem regra e sem proteção, lidas; None é a leitura sem rede.
         `erro_pr`: o `gh pr view` sem JSON e com este stderr. Guarda o stderr em `self.stderr` e as falhas de leitura do PR
         (CHECKS_NAO_CONFERIDOS) em `self.nao_conferidos`."""
         pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": "develop"} if pr is None else pr
@@ -84,8 +87,32 @@ class ChecksDoHead(unittest.TestCase):
         regras = [{"type": "pull_request", "parameters": {"required_status_checks": [{"context": "outro"}]}}]
         self.assertEqual(self.rodar([ck("testes", "pass")], regras=regras), [])
 
-    def test_resposta_de_404_nao_acrescenta(self):
-        self.assertEqual(self.rodar([ck("testes", "pass")], regras={"message": "Not Found"}, protecao={"message": "Not Found"}), [])
+    def test_regras_404_reprova(self):  # VERDE-CONTA-OBRIGATORIO-AUSENTE (v049 E1.232): o corpo do 404 não é a branch sem regra
+        self.reprova(self.rodar([ck("testes", "pass")], regras={"message": "Not Found"}),
+                     "regras de develop não lidas (gh api rules: corpo fora da forma); exigidos não conferidos")
+
+    def test_regras_sem_rede_reprova(self):  # A1: sem a lista, o PR sem o exigido aprovava
+        self.reprova(self.rodar([ck("testes", "pass")], regras=None), "regras de develop não lidas")
+
+    def test_no_forge_regras_nao_lidas_reprova_com_o_piso_verde(self):
+        self.reprova(self.rodar(FORGE_OK, regras=None, forge=True), "regras de develop não lidas")
+
+    def test_regras_fora_da_forma_reprova(self):  # A3
+        for regras in ([{"type": "required_status_checks"}], [{"type": "required_status_checks",
+                                                                "parameters": {"required_status_checks": [{"context": 7}]}}], ["x"], {}):
+            with self.subTest(regras=regras):
+                self.reprova(self.rodar([ck("testes", "pass")], regras=regras), "regras de develop não lidas")
+
+    def test_protecao_sem_rede_reprova(self):  # A4
+        self.reprova(self.rodar([ck("testes", "pass")], protecao=None), "proteção de develop não lida")
+
+    def test_protecao_branch_not_protected_aprova(self):
+        self.assertEqual(self.rodar([ck("testes", "pass")]), [])
+        self.assertEqual(self.stderr, "")
+
+    def test_protecao_sem_permissao_avisa_e_nao_reprova(self):  # A5 (D-a do desenho): só admin lê a proteção clássica
+        self.assertEqual(self.rodar([ck("testes", "pass")], protecao={"message": "Not Found"}), [])
+        self.assertIn("aviso: proteção de develop não lida (Not Found)", self.stderr)
 
     def test_exigido_da_protecao_em_skipping_reprova(self):
         self.reprova(self.rodar([ck("testes", "skipping")], protecao={"contexts": ["testes"]}), "*/testes (exigido, fora de pass)")
@@ -145,10 +172,42 @@ class ChecksDoHead(unittest.TestCase):
                 self.assertEqual(self.rodar([ck("testes", "pending")], erro_pr=erro), [])
                 self.assertEqual((self.nao_conferidos, self.stderr), ([], ""))
 
-    def test_destino_fora_do_padrao_nao_vai_a_api(self):
-        pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": "dev#x"}
-        self.assertEqual(self.rodar([ck("testes", "pass")], pr=pr), [])
-        self.assertFalse([c for c in self.chamadas if c[0] == "api"], self.chamadas)
+    def test_destino_fora_do_padrao_nao_vai_a_api_e_reprova(self):  # A6
+        for destino in ("dev#x", ""):
+            with self.subTest(destino=destino):
+                pr = {"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": HEAD, "baseRefName": destino}
+                self.reprova(self.rodar([ck("testes", "pass")], pr=pr), "não lidas (destino fora da forma)")
+                self.assertFalse([c for c in self.chamadas if c[0] == "api"], self.chamadas)
+
+
+class RegrasNaoLidasNaEntregaENoParecer(unittest.TestCase):
+    """A7 (v049 E1.232): a falha da leitura das regras não tem nome de check e o `fora` da entrega não a esconde; o `ci_verde_no_head`
+    do parecer também não dá verde sem as regras."""
+    regras = None  # None: o `gh api` sem rede; lista: o ruleset lido
+
+    def gh_json(self, _raiz, *args):
+        if args[:2] == ("pr", "view"):
+            return {"number": 7, "headRefOid": HEAD, "baseRefName": "develop", "title": "fix(x): conserto"}, ""
+        if args[:2] == ("pr", "checks"):
+            return [ck("testes", "pass"), ck("bateria", "pass")], ""
+        if self.regras is not None:
+            return (self.regras, "") if args[1].endswith("rules/branches/develop") else (NAO_PROTEGIDA, "")
+        return None, "error connecting to api.github.com\n"
+
+    def rodar(self, funcao):
+        with mock.patch.object(fc, "gh_json", self.gh_json), mock.patch.object(fc, "e_o_forge", lambda _r: False):
+            return funcao(Path("/nao-existe"), "melhoria/x", HEAD)
+
+    def test_prova_do_ci_regras_nao_lidas_pendente(self):
+        linhas = self.rodar(fc.prova_do_ci)
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertTrue(linhas[0][1], linhas)
+        self.assertIn("regras de develop não lidas (gh api rules: error connecting to api.github.com)", linhas[0][0])
+
+    def test_ci_verde_no_head_regras_nao_lidas_false(self):
+        self.assertFalse(self.rodar(fc.ci_verde_no_head))
+        self.regras = []
+        self.assertTrue(self.rodar(fc.ci_verde_no_head))
 
 
 class GhJson(unittest.TestCase):
@@ -229,9 +288,10 @@ PR_VIEW_CI = ("pr", "view", "melhoria/x", "--json", "number,headRefOid,baseRefNa
 
 
 def gh_do_ci(head, checks, pr_ok=True):
-    """O `gh_json` com o PR de melhoria/x no `head` e os `checks`; `pr_ok=False` imita o gh sem rede; o resto, sem resposta."""
+    """O `gh_json` com o PR de melhoria/x no `head` e os `checks`, e a develop sem regra e sem proteção, lidas; `pr_ok=False` imita
+    o gh sem rede; o resto, sem resposta."""
     respostas = {PR_VIEW_CI: ({"number": 7, "headRefOid": head, "baseRefName": "develop"}, "") if pr_ok else (None, "error connecting"),
-                 PR_CHECKS: (checks, "")}
+                 PR_CHECKS: (checks, ""), REGRAS: (SEM_REGRA, ""), PROTECAO: (NAO_PROTEGIDA, "")}
     return lambda _raiz, *args: respostas.get(args, (None, "sem rede"))
 
 
