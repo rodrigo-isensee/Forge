@@ -3,58 +3,98 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
-      "guarda": "E1.20 hooks/pesado.py:335 texto_do_c lê só até o fim das palavras",
+      "id": "M9",
+      "guarda": "E1.20 a casca sem `c` antes lê a palavra como script, não como texto",
       "arquivo": "hooks/pesado.py",
-      "de": "    while j < len(palavras):\n        if not palavras[j].startswith",
-      "para": "    while True:\n        if not palavras[j].startswith",
+      "de": "    c = False\n    while j",
+      "para": "    c = True\n    while j",
       "testes": [
-        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_o_legitimo_segue_leve"
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
       ]
     },
     {
-      "id": "M2",
-      "guarda": "E1.20 :336 a palavra que não é opção encerra a leitura do texto do -c (`bash run.sh -c ...`)",
+      "id": "M10",
+      "guarda": "E1.20 `+` abre opção da casca (`bash +o posix -c`)",
       "arquivo": "hooks/pesado.py",
-      "de": "if not palavras[j].startswith(\"-\") or palavras[j] == \"--\":",
-      "para": "if palavras[j] == \"--\":",
+      "de": "if len(p) < 2 or p[0] not in \"-+\":",
+      "para": "if len(p) < 2 or p[0] not in \"-\":",
       "testes": [
-        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_o_legitimo_segue_leve"
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa"
       ]
     },
     {
-      "id": "M3",
-      "guarda": "E1.20 :336 o `--` encerra as opções da casca (`bash -- -c ...` não roda texto)",
+      "id": "M11",
+      "guarda": "E1.20 o `--` sem `c` antes encerra: não há texto (`bash -- -c`)",
       "arquivo": "hooks/pesado.py",
-      "de": "if not palavras[j].startswith(\"-\") or palavras[j] == \"--\":",
-      "para": "if not palavras[j].startswith(\"-\"):",
+      "de": "return j + 1 if c and j + 1 < len(palavras) else None",
+      "para": "return j + 1 if j + 1 < len(palavras) else None",
       "testes": [
-        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_o_legitimo_segue_leve"
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
       ]
     },
     {
-      "id": "M4",
-      "guarda": "E1.20 :340 o ramo do texto ausente (`bash -ec`) é decidido pela condição, não sempre",
+      "id": "M12",
+      "guarda": "E1.20 o `--` no fim, sem texto, devolve None (`bash -c --`)",
       "arquivo": "hooks/pesado.py",
-      "de": "return j + 1 if j + 1 < len(palavras) else None",
-      "para": "return j + 1 if True else None",
+      "de": "return j + 1 if c and j + 1 < len(palavras) else None",
+      "para": "return j + 1 if c else None",
       "testes": [
-        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_o_legitimo_segue_leve"
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
       ]
     },
     {
-      "id": "M5",
-      "guarda": "E1.20 :341 só as opções da tabela levam argumento (`-o pipefail`)",
+      "id": "M13",
+      "guarda": "E1.20 `O` (shopt) também leva argumento (`+O extglob`)",
       "arquivo": "hooks/pesado.py",
-      "de": "j += 2 if palavras[j] in OPCOES_COM_ARGUMENTO_DA_CASCA else 1",
-      "para": "j += 2 if False else 1",
+      "de": "j += sum(letra in \"oO\" for letra in p[1:])",
+      "para": "j += sum(letra in \"o\" for letra in p[1:])",
       "testes": [
-        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_junta_ou_longa_pesa"
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa"
       ]
     },
     {
-      "id": "M6",
-      "guarda": "E1.20 :517 o laço da espera termina pelo relógio e roda a volta seguinte enquanto resta prazo",
+      "id": "M14",
+      "guarda": "E1.20 a casca lê as palavras na caixa original (`-C` não é `-c`)",
+      "arquivo": "hooks/pesado.py",
+      "de": "texto_do_c(originais, i + 1)",
+      "para": "texto_do_c(palavras, i + 1)",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.20 `--check-hash-based-pycs` leva argumento no python",
+      "arquivo": "hooks/pesado.py",
+      "de": "\"-Q\", \"--check-hash-based-pycs\"}",
+      "para": "\"-Q\"}",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.20 só `-` traz o `c` (`+c` o desliga)",
+      "arquivo": "hooks/pesado.py",
+      "de": "c = c or (p[0] == \"-\" and \"c\" in p[1:])",
+      "para": "c = c or (\"c\" in p[1:])",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_sem_texto_do_c_segue_leve"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E1.20 cada `o`/`O` da junta leva um argumento (`-oO a b`)",
+      "arquivo": "hooks/pesado.py",
+      "de": "j += sum(letra in \"oO\" for letra in p[1:])",
+      "para": "j += any(letra in \"oO\" for letra in p[1:])",
+      "testes": [
+        "tests.test_hooks_pesado.FormasComOpcaoComArgumento.test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E1.20 o laço da espera termina pelo relógio e roda a volta seguinte enquanto resta prazo",
       "arquivo": "hooks/pesado.py",
       "de": "        while True:\n            if pid_da_sessao() != dono:",
       "para": "        while time.monotonic() < fim:\n            if pid_da_sessao() != dono:",

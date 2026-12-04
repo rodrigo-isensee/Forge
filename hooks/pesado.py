@@ -21,7 +21,8 @@ um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da
 FILA-DE-VERDADE (E14.1511, ordem do dono 03/12: um por vez, os outros em fila): para o mutante e a suíte dirigida
 (PELOS_ARGUMENTOS) o teto vencido recusa (exit 2, posição na fila, "tente de novo"), não libera; a espera continua pela vez.
 E1.12 (v049): o prazo da espera se mede pelo relógio (`time.monotonic`), com MARGEM_S abaixo do timeout do hooks.json: a
-recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem a vez.
+recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem a vez. Limite: os flocks bloqueantes
+(`hook.trava`, `_maquina.trava`) não têm prazo; preso neles além do timeout, o runtime mata o hook e o comando roda.
 """
 import fcntl
 import io
@@ -48,8 +49,8 @@ LANCADORES = {"sudo", "env", "time", "nice", "nohup", "exec", "command", "npx", 
 GERENCIADORES = {"npm", "pnpm", "yarn", "bun", "uv", "poetry"}
 SUBCOMANDOS_DE_LANCE = {"exec", "run", "dlx", "x"}
 # E1.12 (A2 da segurança): opções que levam um argumento separado e não podem ser lidas como o script
-OPCOES_COM_ARGUMENTO_DO_PYTHON = {"-W", "-X", "-Q"}
-OPCOES_COM_ARGUMENTO_DA_CASCA = {"-o", "+o", "--rcfile", "--init-file"}
+OPCOES_COM_ARGUMENTO_DO_PYTHON = {"-W", "-X", "-Q", "--check-hash-based-pycs"}
+OPCOES_LONGAS_COM_ARGUMENTO_DA_CASCA = {"--rcfile", "--init-file"}  # as curtas `o`/`O` são lidas em `texto_do_c`
 # A suíte completa do Forge é tarefa pesada (R-TETO): o `.forge/` do clone é protegido e não traz esta lista.
 # scripts/suite-paralela.py é a mesma suíte dividida em processos (D4), que o pre-push e o CI chamam.
 # MAQ-A1b (C-5): a classe de PELOS_ARGUMENTOS depende dos argumentos; leves só nas formas de `leve_pelos_argumentos`.
@@ -330,15 +331,22 @@ def inicios(palavras):
 
 
 def texto_do_c(palavras, j):
-    """O índice do texto de `bash -c "…"` a partir de `palavras[j]`, pulando as opções da casca (`--norc`, `-e`, `-o pipefail`)
-    até a curta que traz o `c` (`-c`, `-lc`, `-ec`); None se a casca não roda texto. A forma `--` ou outra palavra encerra."""
+    """O índice do texto de `bash -c "…"` a partir de `palavras[j]` (na caixa original: `-C` não é `-c`); None se a casca
+    não roda texto. Lê as opções `-` e `+`, a curta junta (`-euc`; cada `o`/`O` leva um argumento: `-eo pipefail`, `+o
+    posix`) e as longas com argumento; o texto é a primeira palavra que não é opção (ou a depois do `--`) já com o `c`."""
+    c = False
     while j < len(palavras):
-        if not palavras[j].startswith("-") or palavras[j] == "--":
-            return None
-        curta = not palavras[j].startswith("--")
-        if curta and "c" in palavras[j]:
-            return j + 1 if j + 1 < len(palavras) else None
-        j += 2 if palavras[j] in OPCOES_COM_ARGUMENTO_DA_CASCA else 1
+        p = palavras[j]
+        if p == "--":
+            return j + 1 if c and j + 1 < len(palavras) else None
+        if len(p) < 2 or p[0] not in "-+":
+            return j if c else None
+        j += 1
+        if p.startswith("--"):
+            j += p in OPCOES_LONGAS_COM_ARGUMENTO_DA_CASCA
+        else:
+            c = c or (p[0] == "-" and "c" in p[1:])
+            j += sum(letra in "oO" for letra in p[1:])
     return None
 
 
@@ -355,7 +363,7 @@ def inicios_sem_lancador(palavras):
                 j += 2 if originais[j] in OPCOES_COM_ARGUMENTO_DO_PYTHON else 1  # `-W ignore`, `-X dev`
             saida.append(" ".join(palavras[j:]))
             break
-        elif palavras[i] in CASCAS and (j := texto_do_c(palavras, i + 1)) is not None:
+        elif palavras[i] in CASCAS and (j := texto_do_c(originais, i + 1)) is not None:
             saida += [t for leitura in leituras(palavras[j]).partes for ps, _, _ in leitura for t in inicios(ps)]  # `bash -c "…"`
             break
         elif palavras[i] in GERENCIADORES and palavras[i + 1: i + 2] and palavras[i + 1] in SUBCOMANDOS_DE_LANCE:

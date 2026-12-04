@@ -101,6 +101,26 @@ class FormasComOpcaoComArgumento(unittest.TestCase):
             with self.subTest(comando=comando):
                 self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
 
+    def test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa(self):
+        """Review e QA A1, segurança A1-A4 (S1-S6): `+o`, `+e`, `-eo`, `-euo`, `-C`, `-c --` e `-c -e` rodam o texto."""
+        for comando in ('bash +o posix -c "bin/forge-mutante x.json"', 'bash +o pipefail -c "bin/forge-mutante x.json"',
+                        'bash +O extglob -c "bin/forge-mutante x.json"', 'bash +e -c "bin/forge-mutante x.json"',
+                        'bash -euo pipefail -c "bin/forge-mutante x.json"', 'bash -eo pipefail -c "bin/forge-mutante x.json"',
+                        'bash -C -c "bin/forge-mutante x.json"', 'bash -c -- "bin/forge-mutante x.json"',
+                        'bash -c -e "bin/forge-mutante x.json"', 'bash -oO pipefail extglob -c "bin/forge-mutante x.json"',
+                        'bash --rcfile /dev/null -c "bin/forge-mutante x.json"',
+                        "python3 --check-hash-based-pycs default bin/forge-mutante x.json"):
+            with self.subTest(comando=comando):
+                self.assertTrue(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+
+    def test_casca_sem_texto_do_c_segue_leve(self):
+        for comando in ("bash +c 'forge-mutante x.json'", "bash -e 'forge-mutante x.json'", "bash -C 'forge-mutante x.json'",
+                        "bash -- 'forge-mutante x.json'", "echo x; bash -c --", "echo x; bash -c -e", "bash +o posix run.sh"):
+            with self.subTest(comando=comando):
+                self.assertFalse(pesado.pesado(comando, pesado.PESADOS_DO_FORGE))
+        self.assertIsNone(pesado.texto_do_c(["-c", "--"], 0))
+        self.assertIsNone(pesado.texto_do_c(["-c"], 0))
+
     def test_o_legitimo_segue_leve(self):
         for comando in ("python3 -W ignore bin/forge-mutante --listar", "python3 -X dev bin/forge-testes --afetados",
                         "python3 -W ignore -c 'print(1)'", "python3 -X dev -m unittest tests.test_forge",
