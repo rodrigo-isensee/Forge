@@ -3,41 +3,35 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pesado-espera-relogio
-commit: 2fdbab2cf52e529c12aa4a2b3ac34fdb171465a2
-parecer: reprovado
-escopo: completo
+commit: e22da1dc2fae24d38e02232f899855df1af715d4
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-03
 ---
-# QA: v049-pesado-espera-relogio (E1.28, PR 1162)
+# QA: v049-pesado-espera-relogio (E1.58, PR 1162, revalidação do delta da volta E1.32)
 
-- ci: 2fdbab2cf52e529c12aa4a2b3ac34fdb171465a2 verde
+- ci: pendente no momento da leitura (head e22da1dc2fae24d38e02232f899855df1af715d4: `bateria (pareceres)` e `árvore já provada na develop` verdes; instalação, bateria (passos), suíte e `catraca (conferência)` em andamento ou na fila). A linha `- ci: <sha40> verde` entra quando o `gh pr checks 1162` fechar verde; o aprovado vale só com ela (PQ-3).
+- suíte: e22da1dc2fae24d38e02232f899855df1af715d4 rc=0 módulos=test_hooks_pesado (17 testes, `bin/forge-testes tests/test_hooks_pesado.py`; suíte inteira não rodada, ordem do dono)
 
-CI lido por `gh pr checks 1162`: suíte 1 a 10, teto de pulados, instalação, bateria (passos, pareceres, verificações longas, python 3.14), catraca e conferência, todos pass; só `bateria (espera parecer)` pendente (espera este parecer). Suíte não rerrodada aqui (ordem do dono).
+Delta lido por `forge-check parecer delta` (2fdbab2c..e22da1dc): `hooks/pesado.py`, `tests/test_hooks_pesado.py`, três specs de mutantes. A1 e A2 do parecer anterior estão fechados.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Espera pelo relógio, volta lenta não estende o prazo | `EsperaPeloRelogio.test_a_volta_lenta_nao_estende_o_prazo` | prazo vencido | ok (mutantes M1 da spec 1 e M6 da spec 2 morreram) |
-| Prazo abaixo do timeout do hook | `test_o_prazo_nunca_passa_do_timeout_menos_a_margem`, `test_o_espelho_do_timeout_e_o_do_hooks_json` | teto de 270 s | ok (M2) |
-| Vencido: mutante e suíte dirigida recusam (exit 2); comum segue | `test_prazo_vencido_recusa_pelo_hook_e_o_comum_segue` | PELOS_ARGUMENTOS | ok |
-| `python3 -W/-X` pesam | `test_python_com_opcao_que_leva_argumento_pesa` | opção com argumento | ok (M3, M4) |
-| `bash -ec` e `--norc -c` pesam | `test_casca_com_opcao_junta_ou_longa_pesa` | opção junta e longa | ok (M5, M6) |
-| `bash +o/+O ... -c` pesa | nenhum | opção com `+` | FALHA (A1) |
-| O legítimo segue leve | `test_o_legitimo_segue_leve` | `--`, script antes do -c, texto ausente | ok |
+| `+o`, `+O`, `+e`, `-eo`, `-euo`, `-C`, `-c --`, `-c -e`, `-oO`, `--rcfile` antes do `-c` pesam; `python3 --check-hash-based-pycs` pesa (S1 a S7) | `test_casca_com_opcao_mais_ou_junta_antes_do_c_pesa` | `+`, opção junta, caixa original, `--`, longa com argumento | ok (A1 fechado) |
+| Sem texto do `-c`, a casca segue leve | `test_casca_sem_texto_do_c_segue_leve` (`+c`, `-e`, `-C` sem `-c`, `--`, `-c --`, `-c -e` no fim) | texto ausente | ok |
+| Casos leves seguem leves | `test_o_legitimo_segue_leve` e os de cima | script em vez de `-c` | ok |
+| Specs numa só rodada (A2) | ids M1 a M18 únicos | ids repetidos | ok |
 
-## Mutantes (carga 7,80 abaixo de 8 na hora; as duas specs rodadas uma por vez)
-Juntas, `bin/forge-mutante` das duas specs recusa: `spec inválida; nada foi executado. - id de mutante repetido entre as specs: M1, M2, M3, M4, M5, M6` (A2).
-Spec 1 (rc=0): M1 a M8 morreram (M8 por erro do teste declarado, com o controle verde).
-Spec 2 (rc=0): M1 a M6 morreram (M1 e M4 por erro do teste declarado).
-Vermelho antes do verde (`forge-testes --vermelho`): não rodado, máquina carregada (ordem do dono); os mutantes mortos provam que os testes falham sem o código.
+Sondas extras minhas, `pesado.pesado(cmd, PESADOS_DO_FORGE)`: pesam `bash -lc`, `sh -eu -c`, `sudo bash +o posix -c`, `bash -co pipefail "…"`, `bash --init-file /dev/null -c`, `bash +eu -c`, `env FOO=1 bash -C -c`, `bash -x -v -c`, `bash -O extglob +O nullglob -c`, `BASH -c`, `python3 -W error -X dev …`; seguem leves `bash -C x.sh`, `bash +e script.sh`, `bash -o pipefail run.sh`, `bash --norc run.sh`, `bash -c "echo oi"`, `bash +o posix -c "echo oi"`, `bash -c --`, `bash -- run.sh`, `echo bash -c bin/forge-mutante`. Nenhuma divergência.
 
-## Achados
-- A1 (bloqueante) hooks/pesado.py:336 · `bash +o pipefail -c "bin/forge-mutante x.json"` e `+O extglob` voltam não pesados: `+o` está na tabela da casca (linha 52), mas `texto_do_c` para em palavra sem `-`; sem teste. Bug: docs/qa/bugs/v049-casca-mais-o-fura-o-pesado.md.
-- A2 (bloqueante) tests/mutantes/v049-pesado-espera-relogio-2.json:1 · os ids M1 a M6 repetem os da spec 1; as duas specs do pedido não passam numa só rodada; renumerar (M9 em diante).
+## Mutantes (carga 3,64 na hora, abaixo de 8; as duas specs numa rodada)
+`bin/forge-mutante tests/mutantes/v049-pesado-espera-relogio.json tests/mutantes/v049-pesado-espera-relogio-2.json`: rc=0, M1 a M18 morreram (linhas 337, 341-343, 346-349, 363 e 366 de `texto_do_c` e `inicios_sem_lancador` cobertas; 52, 86, 523 e 534 do resto). Lista conferida contra o diff: toda condição mudada tem mutante.
+Vermelho antes do verde: não rodado (máquina pesada, ordem do dono); os mutantes mortos provam que os testes novos caem sem o código.
 
-## Fora do escopo, só registro
-`python3 -I -m unittest discover` não pesa (a opção é pulada e sobra `-m unittest discover`); anterior ao PR.
+## Corpo do PR
+O corpo ainda não traz os ataques desta volta: não bloqueia o QA (fora do domínio do parecer); o review o confere.
