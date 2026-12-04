@@ -12,7 +12,8 @@ data: 2026-12-04
 
 Revalidação da volta 2, instância diferente da autora. Delta lido: `forge-check parecer delta docs/reviews/v049-g2-c1-autoria.md`, intervalo `7ae428fe..6530a462`, no domínio `changelog.d/v049-g2-c1-autoria.md`, `hooks/conformidade.py` (+12 −9), `tests/apoio_volta_unica.py`, `tests/mutantes/v049-g2-c1-autoria{,-2}.json`, `tests/provas/v0479-corpus-custo.md` e `tests/test_conformidade_pareceres.py`. Código do item somado com a volta segue dentro do teto H1, um comportamento (M9.2).
 
-- ci: 6530a46247371908175a93bd736b969157794eea verde (`gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, python 3.14, verificações longas, teto de pulados, árvore já provada e catraca (conferência) em `pass`; fora da conta, `catraca`, `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo).
+- ci: 6530a46247371908175a93bd736b969157794eea verde
+- CI lido em `gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, python 3.14, verificações longas, teto de pulados, árvore já provada e catraca (conferência) em `pass`; fora da conta, `catraca`, `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo).
 - Testes do delta rodados um por vez, carga < 8: `test_autoria_jsonl_acima_da_raiz` e `test_autoria_jsonl_ancestral_como_destino`, em `PeloTerminal` e `PeloTerminalNoForge`: 4 OK.
 - Mutantes mudados na volta: `bin/forge-mutante --processos 1 --ids M3,M4` e `--ids M14,M16` no 6530a462: os 4 morreram. `--cobertura --base 7ae428fe`: as guardas mudadas (2154, 2162, 3547) cobertas; M5 e M15 saem com o ramo `acima`, apagado.
 - Suíte inteira não rodada aqui (trabalho leve, ordem do dono 03/12).
