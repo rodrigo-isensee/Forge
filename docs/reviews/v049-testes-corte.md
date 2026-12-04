@@ -12,7 +12,9 @@ data: 2026-12-04
 
 Instância diferente do autor. Diff lido: `829e6f4..d1b18594` (2 commits, `bin/forge-testes` com 101 linhas no diff, abaixo do teto H1, mais testes, specs e fragmento).
 
-- ci: d1b185949bd4c72024ab0063c1c4e5cea011447c verde (`gh pr checks 1180` rc=0: 10 partes da suíte, instalação, bateria e catraca verdes; só os skips de push na develop e a cobertura informativa)
+- ci: d1b185949bd4c72024ab0063c1c4e5cea011447c verde
+
+Linha acima lida em `gh pr checks 1180` (rc=0): as 10 partes da suíte, a instalação, a bateria e a catraca estão verdes. Ficaram de fora só os skips do push na develop e a cobertura informativa.
 
 ## O que foi conferido
 - **Núcleo que nunca sai do corte:** `corte_local` (bin/forge-testes:738) põe no plano o módulo de teste do diff e o `test_<nome>` antes de qualquer conta, sem tirar o `test_forge` do diff. `test_o_corte_nunca_tira_o_teste_do_diff` prova isso com o núcleo acima do limite (1.201 testes), e o M4 morre.
