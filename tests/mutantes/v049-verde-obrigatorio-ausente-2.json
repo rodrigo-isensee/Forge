@@ -1,0 +1,38 @@
+{
+  "pedido": "v049-verde-obrigatorio-ausente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a falha da leitura das regras entra nos ruins (entrega, parecer e pr), sem nome que o fora esconda",
+      "arquivo": "bin/forge-check",
+      "de": "if falha:  # VERDE-CONTA-OBRIGATORIO-AUSENTE",
+      "para": "if False:  # VERDE-CONTA-OBRIGATORIO-AUSENTE",
+      "testes": [
+        "tests.test_forge_check_pr.RegrasNaoLidasNaEntregaENoParecer.test_prova_do_ci_regras_nao_lidas_pendente",
+        "tests.test_forge_check_pr.RegrasNaoLidasNaEntregaENoParecer.test_ci_verde_no_head_regras_nao_lidas_false",
+        "tests.test_forge_check_pr.ChecksDoHead.test_regras_sem_rede_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o ruleset não lido sem stderr ainda diz o motivo",
+      "arquivo": "bin/forge-check",
+      "de": "or \"corpo fora da forma\"",
+      "para": "or \"\"",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_regras_404_reprova"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a proteção não lida sem stderr ainda diz o motivo",
+      "arquivo": "bin/forge-check",
+      "de": "or \"resposta fora da forma\"",
+      "para": "or \"\"",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_sem_rede_reprova"
+      ]
+    }
+  ]
+}
