@@ -78,8 +78,8 @@
       "id": "M16",
       "guarda": "reprovado pela conclusion do check run ou pelo state do status",
       "arquivo": "bin/forge-vigiar-ci",
-      "de": "(c.get(\"conclusion\") or c.get(\"state\")) in QUEBRADO",
-      "para": "(c.get(\"conclusion\") and c.get(\"state\")) in QUEBRADO",
+      "de": "conclusao = lambda c: c.get(\"conclusion\") or c.get(\"state\")",
+      "para": "conclusao = lambda c: c.get(\"conclusion\")",
       "testes": [
         "tests.test_vigiar_ci.VigiarCi.test_um_vermelho_sai_com_1_e_o_nome"
       ]
