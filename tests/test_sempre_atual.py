@@ -1135,9 +1135,11 @@ class AncestralDaMaquina(EmProcesso, Dentro):
     def test_claude_acima_do_teste_nao_recusa_a_rodada_e_a_guarda_segue_valendo_fora(self):
         """I-186 · com um `claude` acima do teste a rodada em processo atualiza; fora dela a guarda recusa e o ambiente conta"""
         p = self.cenario_atualiza()
-        with mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (1, "claude")):
+        # pai 2 chamado claude: a subida começa em /proc/self (I-130) e só anda com pid > 1; ambiente limpo, que só o ancestral conte
+        with mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (2, "claude")):
             r = self.rodar(p)
-            self.assertTrue(fsa.fv.dentro_do_claude())
+            with mock.patch.dict(os.environ, self.env(), clear=True):
+                self.assertEqual(fsa.fv.motivo_dentro_do_claude(), "claude")
         self.assertEqual((r.returncode, self.versoes()[("project", str(p))]), (0, "0.47.2"), r.stderr)
         r = self.rodar(p, env={**self.env(), "CLAUDECODE": "1"})
         self.assertEqual(r.returncode, 2, r.stderr)
