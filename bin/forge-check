@@ -1587,6 +1587,21 @@ def corte_do_intervalo(raiz, base, head, numstat):
     return tamanho.corte_sugerido(unidades)
 
 
+def tamanho_na_volta(raiz, base_sha, ref):
+    """F5-TAMANHO-PELA-FERRAMENTA: a medida do H1 a cada volta (`brief gerar --volta`), no diff `base_sha...ref`: acima do teto, o aviso
+    e o corte sugerido, para o item que cresce nas voltas aparecer antes do PR; [] dentro do teto. Só avisa: quem barra é a abertura
+    (`tamanho_na_abertura`) e o `pr-texto` da catraca; o git que não lê o diff dá o aviso de não conferido."""
+    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True)
+    if numstat is None:
+        return ["tamanho: não conferido: o git não leu o diff --numstat (H1)"]
+    tamanho = modulo_do_bin("forge_tamanho")
+    aviso = tamanho.aviso_de_linhas(tamanho.linhas_de_codigo(numstat, e_codigo))
+    if not aviso:
+        return []
+    corte = corte_do_intervalo(raiz, base_sha, ref, numstat)
+    return [aviso] + ([f"tamanho: {tamanho.texto_do_corte(corte)}"] if corte else [])
+
+
 def tamanho_na_abertura(raiz, base, head, corpo):
     """F5 (v0481 E38.2): a recusa da abertura do PR `base...head` com mais linhas de código que o teto do H1 e sem a exceção no `corpo`,
     com o corte sugerido, ou None. O git que não lê o diff recusa (falha fechada, ADR 0009 seção 7)."""
@@ -5402,6 +5417,8 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
                          "antes (`forge-check entrega --pedido`) ou o parecer reprovado e gere de novo; nada gerado"]
     if recusa := recusa_do_desde(raiz, pedido_txt, ref, sha_base, a.base):
         return None, 1, [recusa]
+    for aviso in tamanho_na_volta(raiz, sha_base, ref):  # F5-TAMANHO-PELA-FERRAMENTA (o Base-sha PREENCHER: não conferido)
+        print(f"brief gerar: aviso: {aviso}", file=sys.stderr)
     saida.append(f"Branch: {branch}   Base: {a.base}   Base-sha: {sha_base}\n")
     etapa_anterior = getattr(a, "etapa", None) or grupo(ETAPA_DO_CABECALHO, cabecalho_do_brief(anterior))  # LOTE E5: sem `Etapa:` o `brief mensagem --entrega` recusa
     cobre_anterior = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(anterior))
