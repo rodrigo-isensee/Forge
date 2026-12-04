@@ -440,7 +440,8 @@ class Custo(Cenario):
         tempos = [int(x) for x in re.findall(r"^    timeout-minutes: (\d+)\s*$", jobs, re.M)]
         self.assertEqual(len(tempos), 2)
         self.assertLessEqual(sum(tempos), 15)
-        self.assertEqual(re.findall(r"^    strategy:", jobs, re.M), [])
+        for chave in ("strategy", "matrix"):  # em qualquer grafia (aspas, espaço antes dos dois pontos): ausente do texto
+            self.assertNotIn(chave, jobs)
         self.assertEqual(re.findall(r"^    uses:", jobs, re.M), [])
         self.assertEqual(re.findall(r"^    runs-on: (\S+)", jobs, re.M), ["ubuntu-26.04"] * 2)
         self.assertEqual(re.findall(r"^    needs:\s*(.*)$", jobs, re.M), ["[conferencia]"])
