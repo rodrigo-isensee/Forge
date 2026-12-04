@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c2-catraca
-commit: 47fe547daf1869bb8de6d67f17f99ee983020194
+commit: 1f689684b983c72da5dc4cd6ce72985dbf150982
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,8 +14,8 @@ data: 2026-12-03
 ---
 # QA: v049 (E1.36, PR 1160, corte C2 do G2)
 
-- ci: 47fe547daf1869bb8de6d67f17f99ee983020194 verde
-- suíte: 47fe547daf1869bb8de6d67f17f99ee983020194 rc=0 módulos=test_forge_vigia,test_ci_workflow
+- ci: 1f689684b983c72da5dc4cd6ce72985dbf150982 verde
+- suíte: 1f689684b983c72da5dc4cd6ce72985dbf150982 rc=0 módulos=test_forge_vigia,test_ci_workflow
 
 Diff testado: `88c4886e..cf9d92f7` (3 arquivos: `.github/workflows/catraca.yml`, `tests/test_ci_workflow.py`, `changelog.d/v049-g2-c2-catraca.md`). CI do head lido por `gh api .../commits/cf9d92f7/check-runs`: todos `success` (suíte 1 a 10 de 10, teto de pulados, bateria 3.14, verificações longas, passos, pareceres, instalação 3.14, árvore já provada, conferência da catraca); `skipped` só os jobs de push na develop e a cobertura informativa. "bateria (espera parecer)" e "catraca (espera rótulo)" também `success` neste head.
 
@@ -59,3 +59,18 @@ Mutantes à mão em cópia descartável (`git checkout -- .github` entre eles; �
 | `ready_for_review` em `espera.yml` (`workflow_run`, sem `pull_request:`) | n/a | sobreviveu; equivalente: o C1 só lê blocos `pull_request:`, e `workflow_run` não reage a esse evento |
 
 Conclusão: a exceção é estreita; o resto do C1 segue barrando. Sem bug novo.
+
+## Revalidação no head 1f689684 (E1.62, delta da volta 2 / E1.60)
+Delta (forge-check parecer delta): `tests/test_forge_vigia.py` (asserção de `strategy:` vazio nos jobs da catraca; docstring alinhada à soma de 15 min) e `tests/mutantes/v049-g2-c2-catraca.json` (M1: matriz no job `conferencia`; M2: matriz no job `catraca`). O descendente `e3a0d540` difere só em `docs/security/`.
+
+CI do head `1f689684`: check-runs lidos por `gh api .../check-runs`, todos `success` ou `skipped` (suíte 1 a 10 de 10, teto de pulados, bateria 3.14, verificações longas, passos, pareceres, instalação 3.14, conferência da catraca).
+
+Rodada local (carga baixa, um por vez): `python3 -m unittest tests.test_forge_vigia tests.test_ci_workflow`: 48 testes, OK.
+
+`bin/forge-mutante tests/mutantes/v049-g2-c2-catraca.json` (teste que deve cair: `test_c1_excecao_ready_for_review_so_na_catraca_leve`):
+
+    forge-mutante: pedido=v049-g2-c2-catraca rev=1f689684b983 spec=7560e74827610b10591db1c3a0f4e39294dbf519c6f082762bc1e2bb9c89d643
+    M1 · morreu · .github/workflows/catraca.yml:34
+    M2 · morreu · .github/workflows/catraca.yml:100
+
+Os dois mutantes morrem; sem sobrevivente. Sem bug novo.
