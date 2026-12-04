@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "pronto rápido: arquivo apagado não entra na lista conferida",
       "arquivo": "stacks/python/pronto.md",
-      "de": "&& ruff check $(git diff --name-only --diff-filter=d ",
-      "para": "&& ruff check $(git diff --name-only ",
+      "de": "&& ruff check $(git -c core.quotePath=false diff --name-only --diff-filter=d ",
+      "para": "&& ruff check $(git -c core.quotePath=false diff --name-only ",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_confere_so_os_arquivos_mudados_desde_o_merge_base"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "pronto rápido: sem merge-base confere o repositório inteiro (árvore vazia), nunca menos",
       "arquivo": "stacks/python/pronto.md",
-      "de": "&& ruff check $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD",
-      "para": "&& ruff check $(git diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null)\" HEAD",
+      "de": "&& ruff check $(git -c core.quotePath=false diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null || git hash-object -t tree /dev/null)\" HEAD",
+      "para": "&& ruff check $(git -c core.quotePath=false diff --name-only --diff-filter=d \"$(git merge-base HEAD origin/develop 2>/dev/null)\" HEAD",
       "testes": [
         "tests.test_prepush_k152.PrePushLocalSoMudados.test_sem_merge_base_confere_o_repositorio_inteiro"
       ]
