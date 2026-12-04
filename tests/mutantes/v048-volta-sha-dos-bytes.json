@@ -16,10 +16,10 @@
       "id": "M2",
       "guarda": "E14.1292: a conferência passa o sha256 dos bytes que leu; sem ele, o próprio selado não sai da contagem",
       "arquivo": "bin/forge-check",
-      "de": "    conferido = hashlib.sha256(texto.encode(\"utf-8\")).hexdigest()",
-      "para": "    conferido = None",
+      "de": "cobradas, identidade, hashlib.sha256(conteudo).hexdigest())",
+      "para": "cobradas, identidade, None)",
       "testes": [
-        "tests.test_volta_conta_pelo_historico.ProprioPelosBytesConferidos.test_selado_conferido_segue_fora_da_contagem"
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
       ]
     }
   ]
