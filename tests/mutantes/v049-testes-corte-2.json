@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-testes-corte-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "violação de R-CUSTO não é liberada pelo rótulo",
+      "arquivo": "bin/forge-testes",
+      "de": "not any(v.startswith(\"R-CUSTO:\") or marca in v for v in violacoes)",
+      "para": "not any(marca in v for v in violacoes)",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_que_o_rotulo_nao_libera_segue_vermelho"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "só linha de violação (R-ID:) conta; traceback não",
+      "arquivo": "bin/forge-testes",
+      "de": "for linha in saida.splitlines() if VIOLACAO.match(linha)]",
+      "para": "for linha in saida.splitlines() if True]",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_que_o_rotulo_nao_libera_segue_vermelho"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "teste vermelho sai 1, antes da catraca",
+      "arquivo": "bin/forge-testes",
+      "de": "    if testes:\n        return 1,",
+      "para": "    if False:\n        return 1,",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_teste_vermelho_sai_1_mesmo_com_a_catraca_so_pedindo_o_rotulo"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "0 só com testes e catraca verdes",
+      "arquivo": "bin/forge-testes",
+      "de": "    if catraca == 0:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_tudo_verde_sai_0"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "catraca rc 1 é espera só quando só falta o rótulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    if catraca == 3 or (catraca == 1 and so_falta_rotulo(saida, marca)):",
+      "para": "    if catraca == 3 or catraca == 1:",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_o_que_o_rotulo_nao_libera_segue_vermelho"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a espera da própria catraca (rc 3) segue espera",
+      "arquivo": "bin/forge-testes",
+      "de": "    if catraca == 3 or (catraca == 1 and",
+      "para": "    if (catraca == 1 and",
+      "testes": [
+        "tests.test_forge_testes.CorteEDesfecho.test_so_falta_o_rotulo_sai_3_e_diz_espera"
+      ]
+    }
+  ]
+}

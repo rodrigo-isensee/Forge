@@ -138,8 +138,8 @@
       "id": "Q13",
       "guarda": "bin/forge-check:1532 tipo == 'qa' (negada)",
       "arquivo": "bin/forge-check",
-      "de": "        saida += viol + extra + (aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == \"qa\" else [])  # QA-ACEITE-FALSO",
-      "para": "        saida += viol + extra + (aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if not (tipo == \"qa\") else [])  # QA-ACEITE-FALSO",
+      "de": "    saida += aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == \"qa\" else []  # QA-ACEITE-FALSO",
+      "para": "    saida += aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if not (tipo == \"qa\") else []  # QA-ACEITE-FALSO",
       "testes": [
         "tests.test_qa_lote_l08",
         "tests.test_sobreposicao_quadro"

@@ -1115,18 +1115,16 @@ class Entradas(Mundo):
 class EmProcesso:
     """As classes do oráculo com a ferramenta (`fsa.main`) rodada dentro do processo e o `/proc` dublado livre (E1.62): no sandbox
     o `/proc` é de outro namespace e a rodada de verdade sai `adiado:duvida:proc`; aqui os mutantes da rodada se provam também
-    localmente. Mesmos argumentos, ambiente (`clear=True`) e saída (`CompletedProcess`) de `Mundo.rodar`.
-    I-186: a guarda `dentro_do_claude` do `main` sobe os ancestrais do processo do teste; o `claude` que roda a suíte (ou o
-    `bwrap` no pid 1 do sandbox) a fazia recusar com 2 e registro vazio. A subida para no teste, como no lançador
-    `sem_claude_ancestral.py` do `Mundo.rodar`; a variável do Claude Code no ambiente segue contando."""
+    localmente. Mesmos argumentos, ambiente (`clear=True`) e saída (`CompletedProcess`) de `Mundo.rodar`. A subida dos processos
+    acima do teste não conta (a pessoa no terminal, como no `sem_claude_ancestral`): o `dentro_do_claude` sobe pelo /proc a partir
+    de /proc/self e, no sandbox, acharia o bwrap e o `claude` que rodam a suíte (I-130); a variável do Claude Code ainda conta."""
 
     def rodar(self, projeto=None, gatilho="atalho", orcamento=None, stdin=None, env=None, timeout=90, direto=False):
         args = ["--gatilho", gatilho] + (["--projeto", str(projeto)] if projeto else [])
         args += ["--orcamento", str(orcamento)] if orcamento is not None else []
         saida, erro = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, env or self.env(), clear=True), mock.patch.object(fsa, "processos_de_interesse", lambda: LIVRE), \
-                mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (0, "")), \
-                contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
+                mock.patch.object(fsa.fv, "_pai_e_nome", lambda pid: (0, "")), contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
             rc = fsa.main(args)
         return subprocess.CompletedProcess(args, rc, saida.getvalue(), erro.getvalue())
 

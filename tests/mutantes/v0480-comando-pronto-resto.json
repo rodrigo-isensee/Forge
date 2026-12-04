@@ -6,9 +6,9 @@
       "id": "M1",
       "guarda": "laço do PR com teto: `no checks reported` (PR recém-aberto, código 1) é pendente, não fim=checks:1 (E96.1 f)",
       "arquivo": "skills/esperar-estado/SKILL.md",
-      "de": "c=$?; case $s in *\"no checks reported\"*) c=8;; esac; [ \"$c\" -eq 8 ] || { fim=",
+      "de": "c=$?; case $s in *\"no checks reported\"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ \"$sem\" -lt 4 ] || { fim=sem-ci; break; }; [ \"$c\" -eq 8 ] || { fim=",
       "para": "c=$?; [ \"$c\" -eq 8 ] || { fim=",
-      "testes": ["tests.test_esperar_estado.LacoDoPr.test_pr_recem_aberto_sem_checks_e_pendente"]
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_pr_recem_aberto_sem_checks_espera_e_sem_rodada_sai_com_sem_ci"]
     },
     {
       "id": "M2",
@@ -22,9 +22,9 @@
       "id": "M3",
       "guarda": "laço do PR sem teto: `no checks reported` é pendente (E96.1 f)",
       "arquivo": "skills/esperar-estado/envio-longo.md",
-      "de": "c=$?; case $s in *\"no checks reported\"*) c=8;; esac; [ \"$c\" -eq 8 ] || { echo",
+      "de": "c=$?; case $s in *\"no checks reported\"*) c=8; sem=$((sem+1));; *) sem=0;; esac; [ \"$sem\" -lt 4 ] || { echo \"fim=sem-ci\"; break; }; [ \"$c\" -eq 8 ] || { echo",
       "para": "c=$?; [ \"$c\" -eq 8 ] || { echo",
-      "testes": ["tests.test_esperar_estado.LacoDoPr.test_pr_recem_aberto_sem_checks_e_pendente"]
+      "testes": ["tests.test_esperar_estado.LacoDoPr.test_pr_recem_aberto_sem_checks_espera_e_sem_rodada_sai_com_sem_ci"]
     },
     {
       "id": "M4",

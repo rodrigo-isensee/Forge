@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-hook-prazo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195), CORPUS-CUSTO-CONTADOR: a carga só se lê quando o prazo do hook está abaixo do teto do merge",
+      "arquivo": "hooks/_comum.py",
+      "de": "            if armado and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
+      "para": "            if armado:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
+      "testes": [
+        "tests.test_pr_hook_prazo.PrazoSobCargaNoVigia.test_prazo_no_teto_do_merge_nao_le_a_carga"
+      ]
+    }
+  ]
+}

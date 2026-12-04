@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "a PROTEGIDOS ilegivel (sintaxe) conta como tocada",
       "arquivo": "bin/forge-testes",
-      "de": "        return None\n    for no in arvore.body:",
-      "para": "        return ()\n    for no in arvore.body:",
+      "de": "    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):\n        return None\n    for no in arvore.body:\n        if isinstance(no, ast.Assign) and [getattr(alvo, \"id\", None) for alvo in no.targets] == [\"PROTEGIDOS\"]:",
+      "para": "    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):\n        return ()\n    for no in arvore.body:\n        if isinstance(no, ast.Assign) and [getattr(alvo, \"id\", None) for alvo in no.targets] == [\"PROTEGIDOS\"]:",
       "testes": [
         "tests.test_afetados_catraca_custo.CustoECatraca.test_protegidos_ilegiveis_contam_como_tocados"
       ]

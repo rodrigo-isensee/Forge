@@ -55,7 +55,7 @@ def carregar(nome, caminho):
 
 
 def conferir_mutantes(raiz, mb):
-    r = subprocess.run([sys.executable, "-I", str(AQUI / "forge-mutante"), "--conferir", "--base", mb], cwd=raiz,
+    r = subprocess.run([sys.executable, "-I", str(AQUI / "forge-mutante"), "--conferir", "--base", mb, "--rev", "HEAD"], cwd=raiz,
                        capture_output=True, text=True, timeout=300)
     if r.returncode == 0:
         return []

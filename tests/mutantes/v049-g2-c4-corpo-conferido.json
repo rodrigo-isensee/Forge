@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C4-M1",
+      "guarda": "o vigente que não vale não traz a rodada anterior",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro) if lido[0] else None)",
+      "para": "rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro) if True else None)",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_p1_vigente_que_nao_vale_sem_corpo_nem_anterior"
+      ]
+    },
+    {
+      "id": "C4-M2",
+      "guarda": "a rodada anterior é de outro commit do PR, não o da origem do vigente",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if origem != dela[0][1] and (lido",
+      "para": "if True and (lido",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_p1_rodada_anterior_e_de_outro_commit"
+      ]
+    },
+    {
+      "id": "C4-M3",
+      "guarda": "o status anterior que não confere (M4.1, M5.1) não é a rodada anterior",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "registro))[0]:\n            return lido[2]",
+      "para": "registro)):\n            return lido[2]",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_p1_anterior_que_nao_confere_fica_de_fora"
+      ]
+    },
+    {
+      "id": "C4-M4",
+      "guarda": "os campos do status saem do frontmatter do corpo conferido",
+      "arquivo": "bin/forge-check",
+      "de": "campos = (ler_frontmatter(texto)[0] or {}) |",
+      "para": "campos = ({}) |",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_pr_da_lista_com_status_aprovado_e_dominio_intacto_passa",
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_dominio_mais_do_comentario_vale"
+      ]
+    },
+    {
+      "id": "C4-M5",
+      "guarda": "com os textos do status, a rodada anterior não sai da história do arquivo",
+      "arquivo": "bin/forge-check",
+      "de": "    if textos is None:\n        cod, saida = git(raiz, \"log\"",
+      "para": "    if True:\n        cod, saida = git(raiz, \"log\"",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_bloqueante_fora_do_delta"
+      ]
+    },
+    {
+      "id": "C4-M6",
+      "guarda": "a linha Parecer: do agregado usa só os 4 primeiros itens do vigente",
+      "arquivo": "bin/forge-check",
+      "de": "*publicados[1][t][:4])",
+      "para": "*publicados[1][t])",
+      "testes": [
+        "tests.test_forge_pareceres.Agregar.test_aprovado_vigente_grava_success_e_imprime_as_linhas"
+      ]
+    },
+    {
+      "id": "C4-M7",
+      "guarda": "o agregado cobra a linha - ci: do texto do status (suite adiado)",
+      "arquivo": "bin/forge-check",
+      "de": "faltas.append, True, {})",
+      "para": "faltas.append, None, {})",
+      "testes": [
+        "tests.test_forge_pareceres.Agregar.test_p1_agregado_sem_linha_ci_fica_pending"
+      ]
+    },
+    {
+      "id": "C4-M8",
+      "guarda": "as pendências do texto do status vão à saída do pr",
+      "arquivo": "bin/forge-check",
+      "de": "    return saida + ([f\"{rotulo} ({url})",
+      "para": "    return ([f\"{rotulo} ({url})",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_criterio_reprova"
+      ]
+    }
+  ]
+}

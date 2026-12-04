@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "o mais novo de cada tipo vale (C0-1)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "max(dela, key=lambda x: x[0])",
-      "para": "min(dela, key=lambda x: x[0])",
+      "de": "key=lambda x: x[0], reverse=True)",
+      "para": "key=lambda x: x[0], reverse=False)",
       "testes": [
         "tests.test_forge_pareceres.Vigentes.test_c13_failure_mais_novo_barra_success_antigo",
         "tests.test_forge_pareceres.Vigentes.test_mais_novo_pelo_tempo_nao_pelo_commit"

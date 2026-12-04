@@ -70,8 +70,8 @@
       "id": "M28",
       "guarda": "cmd_pr: os testes do QA aprovado dispensados no review (mutante: nunca dispensa)",
       "arquivo": "bin/forge-check",
-      "de": "                       if tipo == \"review\" and parecer_que_aprova(campos) and COMMIT.match(campos.get(\"commit\") or \"\") else ())",
-      "para": "                       if False else ())",
+      "de": "                   if tipo == \"review\" and parecer_que_aprova(campos) and COMMIT.match(campos.get(\"commit\") or \"\") else ())",
+      "para": "                   if False else ())",
       "testes": [
         "tests.test_parecer_conteudo.TesteDoQaNaoDerrubaOReview.test_teste_do_qa_aprovado_nao_derruba"
       ]
@@ -80,8 +80,8 @@
       "id": "M29",
       "guarda": "cmd_pr: o veredito vem do veredito_do_parecer (mutante: ignora o veredito)",
       "arquivo": "bin/forge-check",
-      "de": "        campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)",
-      "para": "        campo, motivo = (None, None)",
+      "de": "    campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)",
+      "para": "    campo, motivo = (None, None)",
       "testes": [
         "tests.test_forge.ForgeCheck.test_riscos_aceitos_sem_o_arquivo_de_aceite_reprova",
         "tests.test_forge.ForgeCheck.test_pr_commit_desatualizado"
