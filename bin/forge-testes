@@ -21,8 +21,10 @@ Uso: forge-testes [--base REF] [--listar] [--completa | --afetados] [-k PADRAO .
                 tests/catraca.py) leva também o teste de custo (test_hooks_volta_corpus) e a catraca no modo do diff
                 (`tests/catraca.py --base REF`, depois dos módulos; a saída do comando é a primeira vermelha) (E9.1).
                 Plano com mais de LIMITE_LOCAL (1.000) testes roda só a catraca, o teste de custo e os testes do
-                arquivo mudado (o módulo de teste no diff, a regra do MAPA e o test_<nome>, sem o test_forge) e diz
-                quantos ficam para o CI do PR (E9.2)
+                arquivo mudado (o módulo de teste no diff e o test_<nome> sempre; a regra do MAPA só até o limite, sem o
+                test_forge) e diz quantos testes e quais módulos ficam para o CI do PR (E9.2, E1.170). Com a catraca, a
+                última linha diz o desfecho: saída 1 = teste vermelho, 3 = testes verdes e a catraca só pede o rótulo do
+                dono (R-CONFORMIDADE), outra = a saída da catraca vermelha
   --texto      o pré-envio de texto (PRE-ENVIO-RAPIDO, mp1311): o mapa de testes e os testes de tamanho de texto
                 (`TESTES_DE_TEXTO`), num `unittest` só, com o código de saída dele e uma linha de resumo; não combina com nada
   --registros  a conferência de registros (PR-VERDE B1), só leitura e em segundos: roda, em paralelo, os mesmos testes do CI
@@ -237,7 +239,8 @@ MAPA = [
                            "test_pre_push_afetados", "test_qa_lote_l08", "test_revisor_wt", "test_docs_metodo_merge")),
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
-                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada")),
+                                     "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada",
+                                     "test_forge_testes")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
@@ -711,19 +714,74 @@ def contar_testes(modulos, raiz=Path(".")):
     return total
 
 
-def testes_do_arquivo(caminhos, raiz=Path(".")):
-    """Os módulos de teste do próprio arquivo mudado, se existem: o módulo de teste no diff, a regra do MAPA e o
-    tests/test_<nome>.py de bin/, hooks/ ou scripts/ (convenção O2 ou subcomando forge-<nome>). Sem o test_forge, que
-    varre as pastas (PASTAS_VARRIDAS) e sozinho passa de 600 testes: ele fica para o CI."""
-    candidatos = set()
+def partes_do_arquivo(caminhos):
+    """(núcleo, regra) dos testes do próprio arquivo mudado: o núcleo é o módulo de teste no diff e o tests/test_<nome>.py
+    de bin/, hooks/ ou scripts/ (convenção O2 ou subcomando forge-<nome>); a regra, os destinos do MAPA, na ordem dele."""
+    nucleo, regra = set(filter(None, map(nome_do_modulo, caminhos))), []
     for caminho in caminhos:
-        if nome := nome_do_modulo(caminho):
-            candidatos.add(nome)
-        candidatos.update(next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), ()))
+        regra += next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), ())
         for padrao, grupo in ((CONVENCAO, 2), (SUBCOMANDO, 1)):
             if achado := padrao.fullmatch(caminho):
-                candidatos.add("test_" + achado.group(grupo).replace("-", "_"))
-    return {m for m in candidatos - {"test_forge"} if arquivo_do_modulo(m, raiz).is_file()}
+                nucleo.add("test_" + achado.group(grupo).replace("-", "_"))
+    return nucleo, regra
+
+
+def testes_do_arquivo(caminhos, raiz=Path(".")):
+    """Os módulos de teste do próprio arquivo mudado que existem (o núcleo e a regra do MAPA). Sem o test_forge, que
+    varre as pastas (PASTAS_VARRIDAS) e sozinho passa de 600 testes: ele fica para o CI."""
+    nucleo, regra = partes_do_arquivo(caminhos)
+    return {m for m in nucleo.union(regra) - {"test_forge"} if arquivo_do_modulo(m, raiz).is_file()}
+
+
+def corte_local(caminhos, extra, raiz=Path(".")):
+    """E1.170 (FORGE-TESTES-CORTE-NAO-ACONTECE): o plano acima do limite, cortado de fato. Fica sempre o núcleo, mesmo
+    acima do limite (o corte nunca esconde o teste do diff, nem o test_forge do diff) e o teste de custo (`extra`); os
+    módulos da regra do MAPA entram na ordem dela, cada um se ainda cabe no LIMITE_LOCAL (o FORGE_CHECK sozinho passa
+    de 4.000 testes), sem o test_forge, que varre as pastas."""
+    nucleo, regra = partes_do_arquivo(caminhos)
+    plano = {m for m in nucleo.union(extra) if arquivo_do_modulo(m, raiz).is_file()}
+    total = contar_testes(plano, raiz)
+    for modulo in dict.fromkeys(m for m in regra if m != "test_forge" and m not in plano):
+        if arquivo_do_modulo(modulo, raiz).is_file() and total + (n := contar_testes([modulo], raiz)) <= LIMITE_LOCAL:
+            plano.add(modulo)
+            total += n
+    return sorted(plano)
+
+
+def marca_nao_liberavel(arquivo):
+    """A NAO_LIBERAVEL da catraca (a marca da violação que o rótulo não libera), lida sem importar; None se ilegível."""
+    try:
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    for no in arvore.body:
+        if isinstance(no, ast.Assign) and [getattr(alvo, "id", None) for alvo in no.targets] == ["NAO_LIBERAVEL"]:
+            valor = getattr(no.value, "value", None)
+            return valor if isinstance(valor, str) and valor else None
+    return None
+
+
+VIOLACAO = re.compile(r"R-[A-Z0-9-]+: ")
+
+
+def so_falta_rotulo(saida, marca):
+    """A catraca local reprovou só pelo que o rótulo do dono libera: há violação e nenhuma é de R-CUSTO nem traz a
+    marca NAO_LIBERAVEL. Sem violação legível (erro, traceback) ou sem a marca, é vermelho (falha fechada)."""
+    violacoes = [linha for linha in saida.splitlines() if VIOLACAO.match(linha)]
+    return bool(violacoes and marca) and not any(v.startswith("R-CUSTO:") or marca in v for v in violacoes)
+
+
+def desfecho(testes, catraca, saida, marca):
+    """(rc, última linha) do plano (E1.170, I-236): 1 = teste vermelho, 3 = testes verdes e a catraca só espera o
+    rótulo (R-CONFORMIDADE), a saída da catraca noutro vermelho dela; 0 só com os dois verdes."""
+    if testes:
+        return 1, f"forge-testes: vermelho: teste (rc={testes}); catraca rc={catraca}"
+    if catraca == 0:
+        return 0, "forge-testes: verde: testes e catraca"
+    if catraca == 3 or (catraca == 1 and so_falta_rotulo(saida, marca)):
+        return 3, ("forge-testes: espera: testes verdes; a catraca só pede o rótulo `afrouxa-regra` do dono"
+                   " (R-CONFORMIDADE), que só o dono aplica, no PR")
+    return catraca, f"forge-testes: vermelho: catraca (rc={catraca}); testes verdes"
 
 
 def comando_dirigido(modulos, filtros, raiz=Path(".")):
@@ -1471,10 +1529,12 @@ def main(argv=None):
         extra, catraca = custo_e_catraca(caminhos)
         detalhe = sorted({*detalhe, *extra})
     if args.afetados and (total := contar_testes(detalhe)) > LIMITE_LOCAL:  # E9.2: acima do limite, só o essencial
-        detalhe = sorted({*testes_do_arquivo(caminhos), *extra})
+        plano = corte_local(caminhos, extra)
+        cortados, detalhe = sorted(set(detalhe) - set(plano)), plano
         print(f"forge-testes: plano de {total} testes passa do limite local de {LIMITE_LOCAL}: roda só a catraca, o teste"
-              f" de custo e os testes do arquivo mudado; {total - contar_testes(detalhe)} testes ficam para o CI do PR.",
-              file=sys.stderr)
+              f" de custo e os testes do arquivo mudado ({contar_testes(detalhe)} testes; a regra do mapa até o limite);"
+              f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
+              f" {', '.join(cortados)}.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
         print("forge-testes: nada a rodar (nenhum teste afetado). O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada alterado; nada a rodar.")
@@ -1503,11 +1563,16 @@ def main(argv=None):
     if modulos or modo == "completo":
         esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
+    sys.stdout.flush()
     codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
     if catraca:
         rodavel = catraca_rodavel()
-        da_catraca = subprocess.run([sys.executable, "-I", CATRACA, "--base", args.base]).returncode if rodavel else 1
-        codigo = codigo or da_catraca
+        da_catraca = (subprocess.run([sys.executable, "-I", CATRACA, "--base", args.base], capture_output=True, text=True)
+                      if rodavel else subprocess.CompletedProcess((), 1, "", ""))
+        print(da_catraca.stdout, end="")
+        print(da_catraca.stderr, end="", file=sys.stderr)
+        codigo, linha = desfecho(codigo, da_catraca.returncode, da_catraca.stdout, marca_nao_liberavel(Path(CATRACA)))
+        print(linha, flush=True)
     anotar(modo, modulos, time.monotonic() - inicio, codigo)
     return codigo
 
