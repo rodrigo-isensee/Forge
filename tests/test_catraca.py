@@ -5183,10 +5183,12 @@ class EsperaNaoEVermelho(Base):
 
     def test_b_rotulo_nao_libera_o_r_qa_nao_declarado(self):
         self.guarda_sem_mutante_e_protegido()
-        r = self.cli(titulo="feat(x): y [afrouxa-regra: R-CONFORMIDADE x]", eventos=self.ROTULO_DA_DONA)
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("R-QA: guarda de hooks/x.py", r.stdout)
-        self.assertNotIn("liberada:", r.stdout)
+        for titulo in ("feat(x): y [afrouxa-regra: R-CONFORMIDADE x]", "fix(R-QA): y [afrouxa-regra: R-CONFORMIDADE XR-QA R-QAx] R-QA"):
+            with self.subTest(titulo):  # o ID fora da marca, ou colado a outra palavra, não declara
+                r = self.cli(titulo=titulo, eventos=self.ROTULO_DA_DONA)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("R-QA: guarda de hooks/x.py", r.stdout)
+                self.assertNotIn("liberada:", r.stdout)
 
     def test_c_r_qa_declarado_com_rotulo_passa(self):
         self.guarda_sem_mutante_e_protegido()
@@ -5200,15 +5202,6 @@ class EsperaNaoEVermelho(Base):
         r = self.cli(titulo="feat(x): y [afrouxa-regra]", eventos=self.ROTULO_DA_DONA)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("catraca: liberada: R-CONFORMIDADE: mudança em bin/forge-check", r.stdout)
-
-    def test_regras_declaradas_le_so_os_ids_dentro_da_marca(self):
-        casos = {"fix(x): y": {"R-CONFORMIDADE"}, "fix(x): y [afrouxa-regra]": {"R-CONFORMIDADE"},
-                 "fix(R-QA): y [afrouxa-regra: ADR 0003]": {"R-CONFORMIDADE"},
-                 "fix(x): y [afrouxa-regra: R-QA] R-NEUTRO": {"R-QA"}, "[afrouxa-regra: R-QA, R-CUSTO-X x]": {"R-QA", "R-CUSTO-X"},
-                 "[afrouxa-regra: XR-QA R-QAx]": {"R-CONFORMIDADE"}}
-        for titulo, esperado in casos.items():
-            with self.subTest(titulo):
-                self.assertEqual(catraca.regras_declaradas(titulo), esperado)
 
     # E47.6 (volta 1 do #948, A2 da segurança): a espera dos pareceres se decide por dado, não por texto
     def test_desatualizado_segue_espera(self):

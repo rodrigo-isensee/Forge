@@ -159,14 +159,6 @@ ESPERA = 3
 SO_ESPERA_PARECER = "espera: só falta o parecer"  # texto para quem lê; a decisão é o booleano de pareceres_e_espera (E47.6)
 LINHA_DE_ESPERA = re.compile(r"^(?:(docs/[a-z]+): [a-z-]+: sem parecer (?:para o pedido|da branch) |(docs/[a-z]+/[^:\s]+\.md): commit: desatualizado)")
 TITULO_AFROUXA = re.compile(r"\[afrouxa-regra\b")
-DECLARADAS = re.compile(r"\[afrouxa-regra\b([^\]]*)")
-ID_DE_REGRA = re.compile(r"\bR-[A-Z]+(?:-[A-Z]+)*\b")
-
-
-def regras_declaradas(titulo):
-    """IDs de regra dentro do `[afrouxa-regra: ...]` do título; sem ID, ou sem a marca, só R-CONFORMIDADE (I-230)."""
-    ids = {i for m in DECLARADAS.finditer(titulo) for i in ID_DE_REGRA.findall(m.group(1))}
-    return ids or {"R-CONFORMIDADE"}
 
 
 def msg_falha_git(detalhe):
@@ -2608,8 +2600,12 @@ def _main(a):
             cfg = json_de(raiz, base_efetiva(raiz, a.base, a.head), "tests/config.json")  # só a base: o head é do autor
             cfg = cfg if isinstance(cfg, dict) else {}
             custo = [x for x in viol if x.startswith("R-CUSTO:") or NAO_LIBERAVEL in x]  # só `custo_permitido` abre exceção de custo; o rótulo não vale nem com o git falho
-            declaradas = regras_declaradas(os.environ.get("PR_TITULO", ""))
-            custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # I-230: regra não declarada no título
+            # I-230: os IDs dentro do `[afrouxa-regra: ...]` do título, sem constante no módulo (o hook `parecer` carrega a catraca
+            # inteira e o corpus conta os passos da carga); a marca sem ID, ou sem marca, declara só R-CONFORMIDADE
+            declaradas = {i for m in re.finditer(r"\[afrouxa-regra\b([^\]]*)", os.environ.get("PR_TITULO", ""))
+                          for i in re.findall(r"\bR-[A-Z]+(?:-[A-Z]+)*\b", m.group(1))}
+            declaradas = declaradas or {"R-CONFORMIDADE"}
+            custo += [x for x in viol if x.split(":", 1)[0] not in declaradas]  # regra não declarada no título
             dono, liberado, falhas = cfg.get("dono"), None, []  # E47.6: consulta sem resposta tira a espera do rótulo
             if not custo and eventos is not None:
                 if push and rotulo_liberado(eventos, dono, push):

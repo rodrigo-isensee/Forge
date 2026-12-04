@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {"id": "M1", "guarda": "a marca sem ID, ou sem marca, declara R-CONFORMIDADE (o protegido segue liberável pelo rótulo)", "arquivo": "tests/catraca.py",
-     "de": "    return ids or {\"R-CONFORMIDADE\"}", "para": "    return ids",
+     "de": "            declaradas = declaradas or {\"R-CONFORMIDADE\"}", "para": "            declaradas = declaradas",
      "testes": ["tests.test_catraca.EsperaNaoEVermelho.test_e_marca_sem_id_so_protegido_com_rotulo_passa"]},
     {"id": "M2", "guarda": "violação de regra não declarada no título não espera nem é liberada pelo rótulo (T1, T2)", "arquivo": "tests/catraca.py",
      "de": "            custo += [x for x in viol if x.split(\":\", 1)[0] not in declaradas]", "para": "            custo += [x for x in viol if False]",
