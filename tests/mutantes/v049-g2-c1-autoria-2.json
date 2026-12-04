@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-g2-c1-autoria",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "M9.2 (C1 do G2): o elo só se confere no arquivo com mais de um nome",
+      "arquivo": "hooks/conformidade.py",
+      "de": "alvo.stat().st_nlink > 1",
+      "para": "alvo.stat().st_nlink > 2",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "M9.2 (C1 do G2): o arquivo com dois nomes que não é o registro segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                os.path.samefile(alvo, registro)):",
+      "para": "                True):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "M9.2 (C1 do G2): o link com o registro como origem é trava de todo papel, o jarvis incluso (A2 da segurança no d034443)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if registro := next(filter(None, map(autoria_a_mao, alvos)), None):",
+      "para": "if registro := None:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "M9.2 (C1 do G2): git clean -x sem pathspec limpa a pasta atual, que pode ter .forge/run",
+      "arquivo": "hooks/conformidade.py",
+      "de": "(\"-e\", \"--exclude\"))] or [Path(pasta)]",
+      "para": "(\"-e\", \"--exclude\"))] or []",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "M9.2 (C1 do G2): git clean -X (só os ignorados) também apaga o registro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if any(re.fullmatch(r\"-[a-zA-Z]*[xX][a-zA-Z]*\", a) for a in args) and (",
+      "para": "if any(re.fullmatch(r\"-[a-zA-Z]*[x][a-zA-Z]*\", a) for a in args) and (",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "M9.2 (C1 do G2): git clean -x que alcança o registro de autoria é trava (A3 da segurança no d034443)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "registro := next(filter(None, (autoria_a_mao(p, acima=True) for p in pastas)), None)):",
+      "para": "registro := None):",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "M9.2 (C1 do G2): o ancestral só se confere no destino que recebe pasta (acima=True)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if acima:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "M9.2 (C1 do G2): o destino de cp, rsync e extração com o registro abaixo dele recusa, depois das regras do caminho e da remoção",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if achado := next(filter(None, (autoria_a_mao(a, acima=True) for a in self.alvos_da_escrita(caminho, pasta))), None):",
+      "para": "if achado := None:",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    }
+  ]
+}

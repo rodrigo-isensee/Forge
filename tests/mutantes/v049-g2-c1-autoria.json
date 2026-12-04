@@ -6,60 +6,82 @@
       "id": "M1",
       "guarda": "M9.2 (C1 do G2): checar_escrita confere o destino contra o registro de autoria depois da política",
       "arquivo": "hooks/conformidade.py",
-      "de": "            if achado := autoria_a_mao(alvo):",
+      "de": "            if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):",
       "para": "            if achado := None:",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge",
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
       ]
     },
     {
       "id": "M2",
-      "guarda": "M9.2 (C1 do G2): o destino em .forge/run/ ou forge/run/ chamado autoria.jsonl é a trava",
+      "guarda": "M9.2 (C1 do G2): o link físico que já existe para o registro (mesmo inode) também é trava (A2 do review no d034443)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if registro.parent.name != \"run\" or registro.parent.parent.name not in (\".forge\", \"forge\"):",
-      "para": "    if True:",
+      "de": "if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):",
+      "para": "if achado := autoria_a_mao(alvo):",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_link_com_o_registro"
       ]
     },
     {
       "id": "M3",
-      "guarda": "M9.2 (C1 do G2): o recuo <diretório comum do git>/forge/run/ também é trava",
+      "guarda": "M9.2 (C1 do G2): a pasta .forge ou forge como destino recebe run/ com o registro (A1 do d034443)",
       "arquivo": "hooks/conformidade.py",
-      "de": "registro.parent.parent.name not in (\".forge\", \"forge\"):",
-      "para": "registro.parent.parent.name not in (\".forge\",):",
+      "de": "candidatos += [alvo / \"run\" / \"autoria.jsonl\"] + [",
+      "para": "candidatos += [",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
       ]
     },
     {
       "id": "M4",
-      "guarda": "M9.2 (C1 do G2): o destino chamado autoria.jsonl é o registro; a pasta run/ como destino recebe o nome (cp x .forge/run/)",
+      "guarda": "M9.2 (C1 do G2): a pasta que tem .forge/run ou forge/run conta como ancestral só se a pasta existe",
       "arquivo": "hooks/conformidade.py",
-      "de": "registro = alvo if alvo.name == \"autoria.jsonl\" else",
-      "para": "registro = alvo if alvo.name != \"autoria.jsonl\" else",
+      "de": "if (alvo / p / \"run\").is_dir()]",
+      "para": "if True]",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
       ]
     },
     {
       "id": "M5",
-      "guarda": "M9.2 (C1 do G2): só o registro é trava; o mesmo nome fora do estado dos hooks segue livre",
+      "guarda": "M9.2 (C1 do G2): a pasta com .forge/run como destino (cp -r x/.forge ., rsync -a x/ .) é trava",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if registro.parent.name != \"run\" or registro.parent.parent.name not in (\".forge\", \"forge\"):",
-      "para": "    if False:",
+      "de": "\"autoria.jsonl\" for p in (\".forge\", \"forge\")",
+      "para": "\"autoria.jsonl\" for p in (\"forge\",)",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "M9.2 (C1 do G2): só o arquivo chamado autoria.jsonl é o registro; outro nome em .forge/run/ segue livre",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if c.name == \"autoria.jsonl\" and c.parent.name == \"run\"",
+      "para": "if c.parent.name == \"run\"",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
       ]
     },
     {
-      "id": "M6",
-      "guarda": "M9.2 (C1 do G2): a pasta run/ como destino (cp x/autoria.jsonl .forge/run/) também é trava",
+      "id": "M7",
+      "guarda": "M9.2 (C1 do G2): o recuo <diretório comum do git>/forge/run/ também é trava",
       "arquivo": "hooks/conformidade.py",
-      "de": "    registro = alvo if alvo.name == \"autoria.jsonl\" else alvo / \"autoria.jsonl\"",
-      "para": "    registro = alvo",
+      "de": "and c.parent.parent.name in (\".forge\", \"forge\")), None)",
+      "para": "and c.parent.parent.name in (\".forge\",)), None)",
       "testes": [
         "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "M9.2 (C1 do G2): sem registro entre os candidatos, autoria_a_mao não recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if registro is None:\n        return None\n    return (\"R-REVIEW\"",
+      "para": "    if True:\n        return None\n    return (\"R-REVIEW\"",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_trava_na_sessao_do_forge",
+        "tests.test_conformidade_pareceres.PeloTerminal.test_autoria_jsonl_ancestral_como_destino"
       ]
     }
   ]

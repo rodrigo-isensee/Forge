@@ -2139,7 +2139,7 @@ class Guarda:
                                      f"literal se não for): {achado[1]}", *achado[2:])
             if achado:
                 self.barrar(*achado, alvo=alvo)
-            if achado := autoria_a_mao(alvo):  # M9.2 (C1 do G2): depois da política, que fala primeiro no projeto
+            if achado := autoria_a_mao(alvo) or self.elo_do_registro(alvo):  # M9.2 (C1 do G2): depois da política
                 self.barrar(*achado, alvo=alvo)
             if self.texto_da_linha is not None and "pedidos" in alvo.parts:  # só o Bash: o Write e o Edit, em `arquivo`
                 self.historico_pelo_bash(alvo)
@@ -2147,6 +2147,20 @@ class Guarda:
         for alvo in alvos:  # o Bash recusa no fim da linha (`parecer_pelo_bash`), depois das regras específicas dela
             if parecer_conta and e_parecer(alvo):
                 self.parecer_pelo_bash = alvo
+
+    def registro_abaixo(self, caminho, pasta):
+        """M9.2 (A1 do d034443): o destino que recebe pasta (`cp -r`, `rsync`, `tar -C`) com o registro de autoria abaixo dele
+        recusa, depois das regras do caminho e da remoção, que falam primeiro."""
+        if achado := next(filter(None, (autoria_a_mao(a, acima=True) for a in self.alvos_da_escrita(caminho, pasta))), None):
+            self.barrar(*achado)
+
+    def elo_do_registro(self, alvo):
+        """M9.2 (A2 do review no d034443): o link físico que já existe (criado pelo interpretador ou antes da trava) é outro
+        nome do registro de autoria; o mesmo inode recusa como o registro. Só o arquivo com mais de um nome lê o `run()`."""
+        if alvo.is_file() and alvo.stat().st_nlink > 1 and (registro := self.h.run() / "autoria.jsonl").is_file() and (
+                os.path.samefile(alvo, registro)):
+            return autoria_a_mao(registro)
+        return None
 
     def fim_do_opaco(self, caminho, pasta):
         """A9: (expandido, fim da última parte opaca) se o valor do caminho, no Bash, depende de `$(…)`, crase ou variável
@@ -2330,6 +2344,8 @@ class Guarda:
         if not achado and any(self.fim_do_opaco(a, pasta) and any(map(cita_o_dir_do_git, self.textos_do_valor(a)[1]))
                               for a in caminhos):  # A10: opaco (com ou sem resto) que cita o diretório do git
             achado = ("R-CONFORMIDADE", "valor de $(…), crase ou variável que o hook não lê e que cita o diretório do git")
+        if registro := next(filter(None, map(autoria_a_mao, alvos)), None):  # M9.2: o registro como origem, todo papel
+            self.barrar(*registro)
         if achado:
             motivo = achado[1].replace(" (papel: -)", "")
             self.barrar("R-CONFORMIDADE", f"link com caminho protegido ({motivo}): o link dá outro nome ao arquivo",
@@ -2942,6 +2958,7 @@ class Guarda:
             alvo = alvo or next((a for a in reversed(args) if not a.startswith("-") or "`" in a), None)  # A3: `x --y`/config
             if alvo:
                 self.checar_escrita(alvo, pasta)
+                self.registro_abaixo(alvo, pasta)
             # N3: depois da escrita no destino, para a regra do papel falar primeiro
             if prog in ("ln", "link") or prog == "cp" and any(re.fullmatch(LINK_DO_CP, a) for a in args):
                 self.link_em_protegido(args, pasta)
@@ -2963,6 +2980,7 @@ class Guarda:
             for d in alvos.pastas:
                 self.checar_escrita(d, pasta, parecer_conta=False)
                 self.checar_remocao(d, pasta, "extrair em")
+                self.registro_abaixo(d, pasta)
             for c in alvos.executados:
                 self.aninhado(c, pasta, nivel, atribuicoes)
         elif prog in MUDA_ATRIBUTO:
@@ -3513,6 +3531,10 @@ class Guarda:
             self.perguntar("descartar")
         elif sub == "clean" and (any(a == "--force" or re.fullmatch(r"-[a-zA-Z]*f[a-zA-Z]*", a) for a in args)
                                  and not any(a == "--dry-run" or re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", a) for a in args)):
+            pastas = [self.resolver(a, pasta) for a in parecer.posicionais(args, ("-e", "--exclude"))] or [Path(pasta)]
+            if any(re.fullmatch(r"-[a-zA-Z]*[xX][a-zA-Z]*", a) for a in args) and (
+                    registro := next(filter(None, (autoria_a_mao(p, acima=True) for p in pastas)), None)):
+                self.barrar(*registro)  # M9.2 (A3): `git clean -x` apaga o registro de autoria, que é ignorado
             self.perguntar("limpar")
         elif sub == "checkout" and "." in args and "-b" not in args:
             self.perguntar("descartar")
@@ -4521,13 +4543,21 @@ PASTAS_DE_AUTORIA = (("docs", "reviews"), ("docs", "qa"), ("docs", "devops"), ("
 PARECER_A_PUBLICAR = re.compile(r"\.forge/pareceres/[A-Za-z0-9][A-Za-z0-9._-]*/[a-z-]+\.md")
 
 
-def autoria_a_mao(alvo):
+def autoria_a_mao(alvo, acima=False):
     """M9.2 (C1 do G2): o destino resolvido é o registro de autoria (`.forge/run/autoria.jsonl` ou o recuo
     `<diretório comum do git>/forge/run/autoria.jsonl`, `run()` de `_comum.py`): a tupla da recusa, trava de todo papel,
     também na sessão do Forge, pelo caminho e não pelo texto da linha (AR-15); só o PostToolUse do hook (`autoria`) grava.
-    A pasta `run/` como destino também: o `cp x/autoria.jsonl .forge/run/` grava pelo nome da origem, que o alvo não traz."""
-    registro = alvo if alvo.name == "autoria.jsonl" else alvo / "autoria.jsonl"
-    if registro.parent.name != "run" or registro.parent.parent.name not in (".forge", "forge"):
+    A pasta `run/` como destino também: o `cp x/autoria.jsonl .forge/run/` grava pelo nome da origem, que o alvo não traz.
+    `acima` (A1 do d034443, só o destino que recebe pasta: `cp`, `rsync`, extração, `git clean -x`): o ancestral também,
+    `.forge` ou `forge` (`cp -r x/run .forge/`) e a pasta com `.forge/run` ou `forge/run` (`cp -r x/.forge .`, `rsync -a x/
+    .`), que recebem a pasta inteira com o registro dentro; o `rm` e o `find` seguem nas regras de remoção."""
+    candidatos = [alvo, alvo / "autoria.jsonl"]
+    if acima:
+        candidatos += [alvo / "run" / "autoria.jsonl"] + [alvo / p / "run" / "autoria.jsonl" for p in (".forge", "forge")
+                                                          if (alvo / p / "run").is_dir()]
+    registro = next((c for c in candidatos if c.name == "autoria.jsonl" and c.parent.name == "run"
+                     and c.parent.parent.name in (".forge", "forge")), None)
+    if registro is None:
         return None
     return ("R-REVIEW", f"escrita em {registro.parent.parent.name}/run/autoria.jsonl: só o hook grava a autoria (M9.2)",
             CORRIGIR_PUBLICAR, None, TRAVA)  # a mensagem tem 200 caracteres: o caminho inteiro cortaria o `Corrigir`
