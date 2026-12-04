@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-r1-adr-vigente
-commit: 7819d4ac2bd37f85da7b9634535fb02dade46b0a
+commit: 6e0a0f54edead3d1dc34e62e2050ba1b8d4fa995
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,7 @@ data: 2026-12-04
 ---
 # QA: v049, R1 do G2 (PR 1190, ADR 0019 e Emenda S1 passam a vigentes)
 
-- ci: 7819d4ac2bd37f85da7b9634535fb02dade46b0a verde
+- ci: 6e0a0f54edead3d1dc34e62e2050ba1b8d4fa995 verde
 
 ## Critério → teste → resultado
 Diff contra `cc4aec78`: 2 arquivos, só texto (`docs/adr/0019-parecer-como-status.md`, `changelog.d/v049-g2-r1-adr-vigente.md`). Sem código e sem spec de UX; a obrigação é a E1.254 (mudar o estado, sem adiantar nenhum ponto).
@@ -29,4 +29,5 @@ Diff contra `cc4aec78`: 2 arquivos, só texto (`docs/adr/0019-parecer-como-statu
 ## Cenários e resultado real
 - CI do head (`gh pr checks 1190`): todos verdes (suíte 1/10 a 10/10, pareceres, passos, verificações longas, instalação 3.14, catraca, teto de pulados, árvore já provada); só `bateria (espera parecer)` pendente, que espera este parecer.
 - Vermelho antes do verde e mutação: não se aplicam, sem teste novo nem código alterado.
-- Observação sem bloqueio: o texto de Estado manteve o trecho antigo ("passa a `vigente` só depois dele"), redundante com o novo; a emenda diz o mesmo.
+- Revalidação (E1.262, delta 89e0cdf9..6e0a0f54, volta da E1.258): 2 arquivos, só texto. `docs/adr/README.md` passa a "vigente desde 2026-12-04" e duas frases de Estado da ADR 0019 tratam a condição como cumprida. Nenhuma linha nova libera ponto. `python3 -m unittest tests.test_forge.NotaSquashNaDevelop`: Ran 1 test, OK. CI: o run 47380763231 é do sha 6e0a0f54, tudo verde (suíte 1/10 a 10/10, pareceres, passos, verificações longas, instalação 3.14, catraca, teto de pulados, árvore já provada); só `bateria (espera parecer)` pendente. Sem vermelho nem mutação (sem teste novo nem código).
+- Observação sem bloqueio (tratada na E1.258): o texto de Estado manteve o trecho antigo ("passa a `vigente` só depois dele"), redundante com o novo; a emenda diz o mesmo.
