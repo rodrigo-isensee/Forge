@@ -3010,7 +3010,8 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
     try:
         hook.prazo_s = max(prazo_do_hook or 0, PRAZO_DA_DECISAO_S) if regra_do_prazo else None
         with vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar) as armado:
-            if armado:
+            # CORPUS-CUSTO-CONTADOR: só lê a carga quando ela pode alongar (o prazo do hook abaixo do teto do merge)
+            if armado and hook.prazo_s < PRAZO_DO_MERGE_S:
                 alongar_pela_carga(hook, inicio, relogio, armar)
             entrada = json.loads(bruto or "{}")
             if isinstance(entrada, dict):

@@ -59,8 +59,8 @@
       "id": "M6",
       "guarda": "HOOK-PRAZO-SOB-CARGA (v049 E1.195): o executar alonga o vigia armado pela carga da máquina",
       "arquivo": "hooks/_comum.py",
-      "de": "            if armado:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
-      "para": "            if False:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
+      "de": "            if armado and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
+      "para": "            if False and hook.prazo_s < PRAZO_DO_MERGE_S:\n                alongar_pela_carga(hook, inicio, relogio, armar)",
       "testes": [
         "tests.test_hook_prazo_carga.PrazoSobCargaNoVigia.test_carga_alta_libera_o_que_cabe_e_recusa_o_vencido"
       ]

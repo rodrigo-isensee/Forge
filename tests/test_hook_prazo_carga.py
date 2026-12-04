@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_hooks  # noqa: E402
-from test_hooks import FOLGA_DE_PAREDE_S, HOOKS, RelogioFalso, SondaS1ComRelogioFalso, modulos_dos_hooks  # noqa: E402
+from test_hooks import FOLGA_DE_PAREDE_S, HOOKS, RelogioFalso, modulos_dos_hooks  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 _comum = modulos_dos_hooks()[0]
@@ -86,8 +86,9 @@ class CalculoDoPrazo(unittest.TestCase):
 
 class PrazoSobCargaNoVigia(unittest.TestCase):
     """O `executar` com o relógio falso (BP1): a carga alonga o vigia já armado no prazo comum, e o vencido recusa."""
-    setUp = SondaS1ComRelogioFalso.setUp
-    decidir = SondaS1ComRelogioFalso.decidir
+    # pelo módulo, e não pelo nome: a classe importada no módulo rodaria aqui também (a soma do discover)
+    setUp = test_hooks.SondaS1ComRelogioFalso.setUp
+    decidir = test_hooks.SondaS1ComRelogioFalso.decidir
     CREATE = "gh pr create --draft --base develop --title x --body y"
 
     def test_carga_alta_libera_o_que_cabe_e_recusa_o_vencido(self):
@@ -117,6 +118,15 @@ class PrazoSobCargaNoVigia(unittest.TestCase):
                 saiu, erro, relogio = self.decidir("gh pr merge feature/x --squash", (_comum.PRAZO_DO_MERGE_S - 0.1,), carga=carga)
                 self.assertEqual((saiu, erro), (0, ""))
                 self.assertEqual(relogio.armados[-2:], [_comum.PRAZO_DO_MERGE_S, 0])
+
+    def test_prazo_no_teto_do_merge_nao_le_a_carga(self):
+        """CORPUS-CUSTO-CONTADOR: com o prazo do hook já no teto do merge (o largo dos testes), a carga não alonga e não
+        se lê; logo abaixo dele, lê."""
+        for prazo, lidas in ((_comum.PRAZO_DO_MERGE_S, 0), (120.0, 0), (_comum.PRAZO_DO_MERGE_S - 0.1, 1)):
+            chamadas = []
+            with self.subTest(prazo=prazo), mock.patch.object(_comum, "PRAZO_DA_DECISAO_S", prazo):
+                saiu, erro, _ = self.decidir(self.CREATE, (), carga=lambda: chamadas.append(1) or 0.0)
+                self.assertEqual((saiu, erro, len(chamadas)), (0, "", lidas))
 
     def test_ataque_leitura_da_carga_que_demora_recusa_no_prazo_comum(self):
         """A leitura que trava (um `/proc` lento) roda sob o vigia já armado: o prazo comum vence e recusa, em vez de o
