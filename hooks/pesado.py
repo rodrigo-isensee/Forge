@@ -172,12 +172,12 @@ def vagas():
 
 
 CARGA_MAXIMA = 0.75  # O7: load de 1 min por núcleo abaixo do qual a máquina está livre
-FOLGA_GB = 3.0  # O7 (E1.272, ordem do dono 04/12): memória livre do container exigida acima do piso (2 GB), ou seja, 5 GB
+FOLGA_GB = 3.0  # O7 (E1.272, ordem do dono 04/12): GB livres no total (memory.max menos memory.current) para admitir; o piso do projeto maior que isso vale
 
 
 def livre(proc=None, vivas=0, nproc=None, piso=None):
     """O7-SEMAFORO-PESADO: a máquina admite uma tarefa pesada agora? Sim quando não há vez viva (`vivas` == 0: nunca morre
-    de fome) ou quando load1/nproc < CARGA_MAXIMA e MemAvailable >= piso + FOLGA_GB (`piso`: o `piso_memoria_gb` do projeto, padrão 2 GB). Medida que não dá (sem /proc, sem
+    de fome) ou quando load1/nproc < CARGA_MAXIMA e a memória livre >= max(piso, FOLGA_GB) (`piso`: o `piso_memoria_gb` do projeto, padrão 2 GB; a folga de 3 GB é no total, não somada ao piso). Medida que não dá (sem /proc, sem
     nproc) não admite com vez viva: espera, nunca falha. `proc` aponta para outra raiz de /proc (teste); lê por agentes.medir."""
     if vivas <= 0:
         return True
@@ -186,7 +186,7 @@ def livre(proc=None, vivas=0, nproc=None, piso=None):
     nproc = agentes.nucleos() if nproc is None else nproc
     if carga is None or memoria is None or not nproc:
         return False
-    return carga / nproc < CARGA_MAXIMA and memoria >= (agentes.PISO_GB_PADRAO if piso is None else piso) + FOLGA_GB
+    return carga / nproc < CARGA_MAXIMA and memoria >= max(agentes.PISO_GB_PADRAO if piso is None else piso, FOLGA_GB)
 
 
 def outras_vezes(hook, uso, agora, vezes=None):
