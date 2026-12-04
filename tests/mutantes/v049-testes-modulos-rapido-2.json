@@ -27,9 +27,19 @@
       "guarda": "o varrem sai uma vez por texto",
       "arquivo": "bin/forge-testes",
       "de": "@functools.lru_cache(maxsize=None)  # E1.226: o plano de cada tocado",
-      "para": "# sem lru_cache  # E1.226: o plano de cada tocado",
+      "para": "@functools.lru_cache(maxsize=0)  # E1.226: o plano de cada tocado",
       "testes": [
         "tests.test_forge_testes.PlanoSemVarreduraQuadratica.test_varrem_e_importados_saem_uma_vez_por_texto_em_dois_planos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "entra no varrem só o texto que varre tests/",
+      "arquivo": "bin/forge-testes",
+      "de": "    return VARRE_A_PASTA_DE_TESTES.search(texto) is not None",
+      "para": "    return VARRE_A_PASTA_DE_TESTES.search(texto) is None",
+      "testes": [
+        "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"
       ]
     }
   ]
