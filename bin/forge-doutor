@@ -284,7 +284,8 @@ def conferir_cache():
     texto = (f"O cache do plugin guarda {len(antigas)} {'versão antiga' if len(antigas) == 1 else 'versões antigas'} do Forge "
              f"({nomes}{total}) que nenhuma instalação usa.")
     if forge_versoes.dentro_do_claude():
-        return [Problema(texto + " Para apagar, rode `forge doutor` no seu terminal, fora do Claude, e responda s.")]
+        return [Problema(texto + " Para apagar, rode `forge doutor` no seu terminal, fora do Claude, e responda s."
+                         + forge_versoes.aviso_do_flatpak())]
 
     def limpar():
         apagadas, puladas = forge_versoes.remover_do_cache(antigas, casa())

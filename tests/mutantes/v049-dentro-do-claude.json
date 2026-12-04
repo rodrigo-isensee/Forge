@@ -1,0 +1,70 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "DC-M1",
+      "guarda": "bin/forge_versoes.py:545 a subida começa no pai lido em /proc/self/stat (o namespace do /proc), não no getppid",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    pid, vistos = _pai_e_nome(\"self\")[0] or os.getppid(), set()",
+      "para": "    pid, vistos = os.getppid(), set()",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_subida_comeca_no_pai_do_proc_self"
+      ]
+    },
+    {
+      "id": "DC-M2",
+      "guarda": "bin/forge_versoes.py:545 /proc/self que não abre cai no getppid",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    pid, vistos = _pai_e_nome(\"self\")[0] or os.getppid(), set()",
+      "para": "    pid, vistos = _pai_e_nome(\"self\")[0], set()",
+      "testes": [
+        "tests.test_doutor_objetos_vazios.DentroDoClaude.test_subida_comeca_no_pai_do_proc_self"
+      ]
+    },
+    {
+      "id": "DC-M3",
+      "guarda": "bin/forge_versoes.py:549 ancestral claude conta como dentro, com o motivo claude",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if nome.lower() in (\"claude\", \"claude.exe\"):",
+      "para": "        if nome.lower() in (\"claudex\",):",
+      "testes": [
+        "tests.test_doutor.DentroNoAtualizar.test_dentro_pelo_claude_recusa_sem_falar_de_flatpak",
+        "tests.test_doutor.DentroNaLimpezaDoCache.test_dentro_pelo_claude_so_avisa_sem_falar_de_flatpak",
+        "tests.test_doutor.DentroSubidaDeVerdade.test_pai_bwrap_ou_claude_conta_sem_as_variaveis"
+      ]
+    },
+    {
+      "id": "DC-M4",
+      "guarda": "bin/forge_versoes.py:551 ancestral bwrap conta como dentro, com o motivo bwrap",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "        if nome.lower() == \"bwrap\":\n            return \"bwrap\"",
+      "para": "        if nome.lower() == \"bwrap\":\n            return \"claude\"",
+      "testes": [
+        "tests.test_doutor.DentroNoAtualizar.test_dentro_pelo_bwrap_recusa_e_diz_a_saida_do_flatpak",
+        "tests.test_doutor.DentroNaLimpezaDoCache.test_dentro_pelo_bwrap_so_avisa_e_diz_a_saida_do_flatpak"
+      ]
+    },
+    {
+      "id": "DC-M5",
+      "guarda": "bin/forge_versoes.py:568 a saída do Flatpak só quando o bwrap decidiu",
+      "arquivo": "bin/forge_versoes.py",
+      "de": "    if motivo_dentro_do_claude() == \"bwrap\":",
+      "para": "    if motivo_dentro_do_claude() != \"bwrap\":",
+      "testes": [
+        "tests.test_doutor.DentroNoAtualizar.test_dentro_pelo_bwrap_recusa_e_diz_a_saida_do_flatpak",
+        "tests.test_doutor.DentroNoAtualizar.test_dentro_pelo_claude_recusa_sem_falar_de_flatpak"
+      ]
+    },
+    {
+      "id": "DC-M6",
+      "guarda": "bin/forge-doutor:288 a limpeza do cache dentro do Claude diz a saída do Flatpak",
+      "arquivo": "bin/forge-doutor",
+      "de": "                         + forge_versoes.aviso_do_flatpak())]",
+      "para": "                         + \"\")]",
+      "testes": [
+        "tests.test_doutor.DentroNaLimpezaDoCache.test_dentro_pelo_bwrap_so_avisa_e_diz_a_saida_do_flatpak"
+      ]
+    }
+  ]
+}
