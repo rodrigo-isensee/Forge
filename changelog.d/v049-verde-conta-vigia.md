@@ -1,2 +1,0 @@
-### Corrigido
-- forge-vigiar-ci: os checks exigidos vêm do ruleset e da proteção clássica da branch de destino do PR, lidos uma vez, e o --exige soma em vez de trocar; o exigido só conta em success (pulado ou neutro sai vermelho), e o nome de espera (`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido: a nova saída `fim=espera` (rc 3) substitui o verde falso de #1132 e #1135; regras do destino não lidas dão `fim=erro` (rc 2) (VERDE-CONTA-OBRIGATORIO-AUSENTE, corte V1, v049 E1.74)

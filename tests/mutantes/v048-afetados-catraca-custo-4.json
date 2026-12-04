@@ -36,8 +36,8 @@
       "id": "M27",
       "guarda": "o módulo de teste no diff é teste do arquivo",
       "arquivo": "bin/forge-testes",
-      "de": "        if nome := nome_do_modulo(caminho):\n            candidatos.add(nome)",
-      "para": "        if False:\n            candidatos.add(nome)",
+      "de": "    nucleo, regra = set(filter(None, map(nome_do_modulo, caminhos))), []",
+      "para": "    nucleo, regra = set(), []",
       "testes": [
         "tests.test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado"
       ]
@@ -56,8 +56,8 @@
       "id": "M29",
       "guarda": "o test_forge fica para o CI",
       "arquivo": "bin/forge-testes",
-      "de": "candidatos - {\"test_forge\"} if",
-      "para": "candidatos - set() if",
+      "de": "nucleo.union(regra) - {\"test_forge\"} if",
+      "para": "nucleo.union(regra) - set() if",
       "testes": [
         "tests.test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado"
       ]
@@ -76,8 +76,8 @@
       "id": "M31",
       "guarda": "a regra do MAPA do arquivo mudado entra",
       "arquivo": "bin/forge-testes",
-      "de": "re.fullmatch(padrao, caminho)), ()))",
-      "para": "False), ()))",
+      "de": "        regra += next((destino for padrao, destino in MAPA if re.fullmatch(padrao, caminho)), ())",
+      "para": "        regra += next((destino for padrao, destino in MAPA if False), ())",
       "testes": [
         "tests.test_afetados_catraca_custo.LimiteLocal.test_testes_do_arquivo_mudado"
       ]

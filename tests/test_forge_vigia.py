@@ -338,8 +338,8 @@ class Sozinho(Cenario):
             with self.subTest(mudar):
                 self.montar(prs=[self.pr(**mudar)])
                 self.limpar()
-                self.rodar()
-                self.assertEqual(self.escritas(), [])
+                linhas = self.rodar()[1]
+                self.assertEqual((self.escritas(), [x for x in linhas if x.startswith("head-mudou")]), ([], []))  # nem chega à releitura
         self.montar()
         self.limpar()
         self.rodar()
@@ -525,7 +525,7 @@ class Corrida(Cenario):
         self.assertEqual((self.escritas(), "head-mudou pr=7" in linhas), ([], True))
 
     def test_d2_merge_ou_troca_de_base_na_releitura_nao_escreve_e_falha_422_nao_repete(self):
-        for mudar in ({"state": "MERGED"}, {"baseRefName": "main"}):
+        for mudar in ({"state": "MERGED"}, {"baseRefName": "main"}, {"isDraft": True}):
             with self.subTest(mudar):
                 self.montar()
                 self.estado(releituras={"7": [self.pr(**mudar)]})
