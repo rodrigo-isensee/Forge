@@ -12,6 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-testes"
 
@@ -135,9 +138,9 @@ class CorteEDesfecho(unittest.TestCase):
         shutil.copy2(RAIZ / "bin" / "forge_apoio_testes.py", self.raiz / "bin" / "forge_apoio_testes.py")
         self.escrever({"tests/catraca.py": CATRACA, "catraca-texto": "", "catraca-rc": "0",
                        "tests/test_hooks_volta_corpus.py": modulo_com(1), "tests/test_x.py": modulo_com(1)})
-        self.ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "FORGE_"))}
-        self.ambiente.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
-        subprocess.run(["git", "init", "-q"], cwd=self.raiz, env=self.ambiente, check=True)
+        self.env = sem_manutencao({**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTHON", "FORGE_"))},
+                                        "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        subprocess.run(["git", "init", "-q"], cwd=self.raiz, env=self.env, check=True)
 
     def escrever(self, arquivos):
         for nome, texto in arquivos.items():
@@ -145,7 +148,7 @@ class CorteEDesfecho(unittest.TestCase):
 
     def rodar(self, *args):
         return subprocess.run([sys.executable, "-I", "bin/forge-testes", "--afetados", *args], cwd=self.raiz,
-                              env=self.ambiente, capture_output=True, text=True, timeout=120)
+                              env=self.env, capture_output=True, text=True, timeout=120)
 
     def plano(self, r):
         return r.stdout.splitlines()[0].split("dirigido (", 1)[1].split(")", 1)[0].split(", ")
