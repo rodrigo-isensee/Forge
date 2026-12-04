@@ -384,6 +384,22 @@ class Frente(unittest.TestCase):
             with self.subTest(texto=texto):
                 self.assertEqual(fa.frente(texto), {})
 
+    def test_crlf_ou_mistura_de_fins_de_linha_le_como_lf(self):
+        """Cartão AUTORIZACAO-FRENTE-CRLF (sonda S3 da E14.1424): com CRLF a frente lia `{}` e a autorização sumia."""
+        esperado = {"tipo": "review", "parecer": "aprovado"}
+        for texto in ("---\r\ntipo: review\r\nparecer: aprovado\r\n---\r\nparecer: reprovado\r\n",
+                      "---\r\ntipo: review\nparecer: aprovado\r\n---\nparecer: reprovado\n"):
+            with self.subTest(texto=texto):
+                self.assertEqual(fa.frente(texto), esperado)
+
+    def test_crlf_malformado_segue_recusado_e_cr_solto_nao_quebra_linha(self):
+        for texto in ("---\r\nparecer: aprovado\r\n", "---\rparecer: aprovado\r---\r\n", "---\r\r\nparecer: aprovado\r\n---\r\n",
+                      "---\u2028parecer: aprovado\u2028---\n", "---\x0bparecer: aprovado\x0b---\n"):
+            with self.subTest(texto=texto):
+                self.assertEqual(fa.frente(texto), {})
+        forjada = "---\nparecer: reprovado\rparecer: aprovado\n---\n"  # o terminal mostra `aprovado` por cima
+        self.assertEqual(fa.frente(forjada), {"parecer": "reprovado\rparecer: aprovado"})
+
 
 FIXA = {"Validade": "fixa", "Validade-utc": "fixa", "Origem-da-validade": "sem prazo", "Alvos": "fixo"}
 UNICO = {"Validade": "uso-unico", "Validade-utc": "uso-unico"}

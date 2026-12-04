@@ -107,5 +107,36 @@ class TravaDeVinteMinutos(unittest.TestCase):
         self.assertIn("toolu_9", trava)
 
 
+class FilaDeVerdade(unittest.TestCase):
+    """E14.1511 C1 (ordem do dono 03/12): o mutante e a suíte dirigida, vencido o teto, recusam (exit 2, com a posição); não passam."""
+
+    def rodar(self, comando):
+        import tempfile
+        outro = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(60)"], env=ambiente_limpo())
+        self.addCleanup(outro.wait)
+        self.addCleanup(outro.kill)
+        caminho = RAIZ / "tests/hooks/pesado/teto-diz-a-posicao.json"
+        dados = json.loads(caminho.read_text(encoding="utf-8"))
+        dados["config"] = {"pesados": ["bin/forge-mutante", "npx playwright"]}
+        dados["entrada"]["tool_input"]["command"] = comando
+        raiz, entrada = Fixture(caminho, dados).montar(Path(tempfile.mkdtemp(prefix="forge-pesado-fila-")), outro.pid)
+        env = dict(ambiente_limpo(), FORGE_PESADO_ESPERA_S="1")
+        return subprocess.run(lancador("pesado"), input=json.dumps(entrada), cwd=raiz, env=env, capture_output=True, text=True, timeout=60)
+
+    def test_mutante_na_fila_recusa_no_teto(self):
+        r = self.rodar("bin/forge-mutante x.json")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("R-TETO: na fila, posição 1 de 1", r.stderr)
+        self.assertIn("tente de novo", r.stderr)
+
+    def test_mutante_pelo_path_tambem_recusa(self):
+        self.assertEqual(self.rodar("forge-mutante x.json").returncode, 2)
+
+    def test_outra_tarefa_pesada_segue_com_o_aviso(self):
+        r = self.rodar("npx playwright test")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("segue sem a vez", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

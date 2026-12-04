@@ -1,0 +1,76 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GT-M17",
+      "guarda": "a pasta ausente no commit (missing) não falha",
+      "arquivo": "bin/forge-check",
+      "de": "        elif partes[-1:] != [\"missing\"] and len(partes) != 3:",
+      "para": "        elif len(partes) != 3:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_pasta_ausente_na_base_nao_falha"
+      ]
+    },
+    {
+      "id": "GT-M18",
+      "guarda": "só a subpasta (modo 40000) se lê como árvore",
+      "arquivo": "bin/forge-check",
+      "de": "if modo == b\"40000\" and o not in filhos",
+      "para": "if o not in filhos",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_mesma_saida_do_grep_sobre_as_arvores_inteiras"
+      ]
+    },
+    {
+      "id": "GT-M19",
+      "guarda": "cada árvore da pilha se percorre",
+      "arquivo": "bin/forge-check",
+      "de": "    while pilha:\n        arvore, prefixo = pilha.pop()",
+      "para": "    while False:\n        arvore, prefixo = pilha.pop()",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_mesma_saida_do_grep_sobre_as_arvores_inteiras"
+      ]
+    },
+    {
+      "id": "GT-M20",
+      "guarda": "a subpasta entra na leitura",
+      "arquivo": "bin/forge-check",
+      "de": "            if modo == b\"40000\":\n                pilha.append",
+      "para": "            if False:\n                pilha.append",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_mesma_saida_do_grep_sobre_as_arvores_inteiras"
+      ]
+    },
+    {
+      "id": "GT-M22",
+      "guarda": "o lote sem a quebra de linha do cabeçalho dá None",
+      "arquivo": "bin/forge-check",
+      "de": ".split() if fim >= 0 else []\n        if cabecalho",
+      "para": ".split() if True else []\n        if cabecalho",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.LoteDoGit.test_cabecalho_sem_quebra_de_linha_da_none"
+      ]
+    },
+    {
+      "id": "GT-M23",
+      "guarda": "a leva até GREP_DIRETO_ATE commits, inclusive, vai ao grep direto",
+      "arquivo": "bin/forge-check",
+      "de": "if len(shas.split()) <= GREP_DIRETO_ATE:",
+      "para": "if len(shas.split()) < GREP_DIRETO_ATE:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_leva_ate_o_limite_vai_ao_grep_direto_e_acima_dele_por_blob"
+      ]
+    },
+    {
+      "id": "GT-M21",
+      "guarda": "o submódulo (gitlink) fica de fora, como no grep",
+      "arquivo": "bin/forge-check",
+      "de": "modo != b\"160000\"",
+      "para": "modo is not None",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_submodulo_na_pasta_fica_de_fora"
+      ]
+    }
+  ]
+}

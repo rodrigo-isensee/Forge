@@ -655,6 +655,15 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
     return r.returncode, (r.stdout if bruto else r.stdout.strip())
 
 
+def subcomando_do_git(cmd):
+    """E14.1473 (v048): o subcomando do `git` (com o 1.º argumento) de uma linha de comando do `git()`, sem o `-C <raiz>` nem as
+    opções globais (`-c <chave=valor>` de `GIT_NEUTRO` e os `--config-env=` dos filtros), para a mensagem de tempo esgotado."""
+    partes = [str(p) for p in cmd[1:]]
+    while partes and partes[0].startswith("-"):
+        partes = partes[2:] if partes[0] in ("-C", "-c") else partes[1:]
+    return " ".join(partes[:2])
+
+
 def nomes_z(saida):
     """Caminhos de uma saída `-z` do git (separados por NUL; nunca por quebra de linha, que pode estar no nome)."""
     return [n.decode("utf-8", "surrogateescape") for n in saida.split(b"\0") if n]
@@ -1578,6 +1587,21 @@ def corte_do_intervalo(raiz, base, head, numstat):
     return tamanho.corte_sugerido(unidades)
 
 
+def tamanho_na_volta(raiz, base_sha, ref):
+    """F5-TAMANHO-PELA-FERRAMENTA: a medida do H1 a cada volta (`brief gerar --volta`), no diff `base_sha...ref`: acima do teto, o aviso
+    e o corte sugerido, para o item que cresce nas voltas aparecer antes do PR; [] dentro do teto. Só avisa: quem barra é a abertura
+    (`tamanho_na_abertura`) e o `pr-texto` da catraca; o git que não lê o diff dá o aviso de não conferido."""
+    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True)
+    if numstat is None:
+        return ["tamanho: não conferido: o git não leu o diff --numstat (H1)"]
+    tamanho = modulo_do_bin("forge_tamanho")
+    aviso = tamanho.aviso_de_linhas(tamanho.linhas_de_codigo(numstat, e_codigo))
+    if not aviso:
+        return []
+    corte = corte_do_intervalo(raiz, base_sha, ref, numstat)
+    return [aviso] + ([f"tamanho: {tamanho.texto_do_corte(corte)}"] if corte else [])
+
+
 def tamanho_na_abertura(raiz, base, head, corpo):
     """F5 (v0481 E38.2): a recusa da abertura do PR `base...head` com mais linhas de código que o teto do H1 e sem a exceção no `corpo`,
     com o corte sugerido, ou None. O git que não lê o diff recusa (falha fechada, ADR 0009 seção 7)."""
@@ -2218,8 +2242,11 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     exigidos, gatilhos_de_seguranca = exigidos_do_pr(raiz, pedido, ref, base)
     conferidos, ilegiveis = pareceres_conferidos(raiz, pedido, branch, ref or "HEAD") if de_trabalho else ({}, [])
     publicados = pareceres_publicados(raiz, pedido, branch, ref) if de_trabalho and pelo_status else None  # C2b: None, dormente
-    saida += [f"docs/pedidos: parecer conferido {p[:7]}: o git não lê o commit nem o pai dele; rode git fetch (VOLTAS-REVISOR-WT)"
-              for p in ilegiveis]
+    if ilegiveis:  # VOLTAS-REVISOR-WT-RUIDO: uma linha só (o 1.º sha e a contagem), não uma por sha; sem eles, nenhum passo a mais
+        ilegiveis = list(dict.fromkeys(ilegiveis))
+        mais = f" e mais {len(ilegiveis) - 1}" if len(ilegiveis) > 1 else ""
+        saida.append(f"docs/pedidos: parecer conferido {ilegiveis[0][:7]}{mais}: o git não lê o commit nem o pai dele; "
+                     "rode git fetch (VOLTAS-REVISOR-WT)")
     for tipo in exigidos:
         pasta, rid = PASTA_E_REGRA[tipo]
         if publicados is not None and (not publicados[0] or tipo in publicados[1]):  # o status vale; fora da lista, só ele
@@ -2329,7 +2356,28 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
     if veredito is None:
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
     campo, motivo = veredito_do_parecer(raiz, pedido, {"parecer": veredito, "commit": origem}, tipo, ref, base, ()) or (None, None)
+    if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
+        campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
+                                  "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
     return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} ({url}): {campo}: {motivo} ({rid})"] if motivo else []
+
+
+def status_do_conferido(raiz, pedido, tipo, branch, sha256):
+    """C3 (M9.3, a regra do E50.6 no status): True se o papel do `tipo` não está entre os autores da branch (`autores_da_volta`)
+    ou se o `sha256` da descrição é o do texto do último `parecer conferido` do Histórico de um parecer da pasta do tipo (a branch
+    vem no texto, que o status confere: M8.1). Sem o pedido ou sem autor lido: só o conferido vale (falha fechada); o autor não
+    aprova a si mesmo pelo status."""
+    caminho, texto, _ = pedido_da_conferencia(raiz, pedido, branch)
+    if texto is None:
+        return False
+    autores = autores_da_volta(raiz, caminho, texto, branch, id_do_pedido_no_texto(texto, caminho))
+    if autores and PAPEL_DO_BRIEF_DO_PARECER[tipo] not in autores:
+        return True
+    normalizar, pasta = modulo_do_bin("forge_pareceres").normalizar, PASTA_E_REGRA[tipo][0]
+    ultimos = ultimos_do_historico(raiz, texto)[0]  # o P que o git não lê fica de fora: não prova o texto
+    return any(n.startswith(f"{pasta}/") and hashlib.sha256(normalizar(git(
+        raiz, "cat-file", "blob", f"{p}:{n}", bruto=True)[1].decode("utf-8", "replace")).encode()).hexdigest() == sha256
+               for n, p in ultimos.items())
 
 
 def parecer_que_aprova(campos):
@@ -2937,13 +2985,26 @@ def ja_na_base(raiz, sha, base_sha, base_ref=None):
     return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)
 
 
+def trabalho_da_branch(raiz, head, base_sha, base_ref=None):
+    """FORGE-CHECK-GIT-EM-LOTE: os sha40 ancestrais do head (ele incluso) e fora da base (`ja_na_base`) num `rev-list` só, no lugar
+    de 3 a 4 processos do git por linha do `## Histórico`. A base que não resolve não tira nada (como o `e_ancestral` que falha);
+    o head que não resolve ou o git que falha dão o conjunto vazio (nenhuma candidata, como antes)."""
+    topo = sha_do_commit(raiz, head)
+    if topo is None:
+        return set()
+    fora = [s for s in (sha_do_commit(raiz, base_sha), sha_do_commit(raiz, base_ref)) if s]
+    cod, saida = git(raiz, "rev-list", topo, *(f"^{s}" for s in fora))
+    return set() if cod else set(saida.split())
+
+
 def desde_valido(raiz, texto, head, base_sha, base_ref=None):
     """O único `--desde` aceito: (sha40, origem) da linha mais recente do pedido (`conferida` ou base fixada pelo dono) que é
     ancestral do head e trabalho da branch (não está na base, `ja_na_base`: o Base-sha regravado depois de um merge da base fica
     adiante de uma entrega conferida antes dele); (None, None) se nenhuma serve."""
-    candidatas = [(c, o) for c, o in bases_do_pedido(texto)
-                  if sha_do_commit(raiz, c) == c and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)
-                  and not (o == "dono" and c == head)]  # base do dono igual ao head zeraria o delta sem aviso
+    bases = bases_do_pedido(texto)
+    da_branch = trabalho_da_branch(raiz, head, base_sha, base_ref) if bases else set()
+    candidatas = [(c, o) for c, o in bases
+                  if c in da_branch and not (o == "dono" and c == head)]  # base do dono igual ao head zeraria o delta sem aviso
     return candidatas[-1] if candidatas else (None, None)
 
 
@@ -2952,8 +3013,9 @@ def base_sha_como_desde(raiz, texto, base_sha, head, base_ref=None):
     `## Histórico` sem linha `conferida` ou com a última fora do head (branch nova depois de um squash). A última `conferida`
     ancestral do head segue sendo o Desde; a branch que não nasce do Base-sha segue recusada (R-PROVA). Regra única do
     `entrega` (`desde_e_a_base`) e da mensagem de entrega (`mensagem_de_entrega`)."""
-    da_branch = [c for c, o in bases_do_pedido(texto)  # E12: só a conferida da própria branch conta; a de outra branch do pedido, não
-                 if o == "conferida" and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]
+    conferidas = [c for c, o in bases_do_pedido(texto) if o == "conferida"]
+    trabalho = trabalho_da_branch(raiz, head, base_sha, base_ref) if conferidas else set()
+    da_branch = [c for c in conferidas if c in trabalho]  # E12: só a conferida da própria branch conta; a de outra branch do pedido, não
     return not da_branch and e_ancestral(raiz, base_sha, head)
 
 
@@ -3566,13 +3628,88 @@ def supera_o_reprovado(raiz, registros, head, nome, novo, tipo, reprovado):
     return not (cod_log or antes)
 
 
+# E14.1473 (v048): até tantos commits, o grep direto nas árvores fica bem abaixo dos 5 s do git e custa 2 subprocessos (o corpus
+# dos hooks); acima, a leitura por blob distinto (a leva contra a main, ~230 commits: 7 s no grep direto, 0,6 s por blob).
+GREP_DIRETO_ATE = 50
+
+
 def versoes_que_citam(raiz, base_sha, head, branch, *pastas):
     """(código do `git grep`, saída): as versões `<commit>:<caminho>` das `pastas` (na árvore do `base_sha` ou de um commit de
     `base_sha..head` que toca uma delas) que citam o veredito `reprovado` e a `branch`, do commit mais novo ao `base_sha`. O código 1
-    é "nenhuma"; o `rev-list` que falha dá 2 (falha fechada)."""
+    é "nenhuma"; o `rev-list` ou o `cat-file` que falha dá 2 (falha fechada). E14.1473 (v048): o grep sobre as ~230 árvores da leva
+    contra a main esgotava os 5 s do git; acima de `GREP_DIRETO_ATE` commits, cada árvore e cada blob distinto se leem uma vez, e o
+    grep recebe só os caminhos com um blob que cite os dois textos (a mesma saída, na mesma ordem)."""
     cod, shas = git(raiz, "rev-list", "--full-history", f"{base_sha}..{head}", "--", *pastas)
-    return (2, "") if cod else git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
-                                   "--", *pastas)
+    if cod:
+        return 2, ""
+    if len(shas.split()) <= GREP_DIRETO_ATE:
+        return git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha, "--", *pastas)
+    blobs = blobs_das_pastas(raiz, [*shas.split(), base_sha], pastas)
+    textos = None if blobs is None else lote_do_git(raiz, list(blobs), "blob")
+    if textos is None:
+        return 2, ""
+    citam = sorted({c for blob, texto in textos.items() if b"reprovado" in texto and branch.encode() in texto for c in blobs[blob]})
+    if not citam:
+        return 1, ""
+    return git(raiz, "grep", "-l", "--all-match", "-F", "-e", "reprovado", "-e", branch, *shas.split(), base_sha,
+               "--", *(f":(literal){c}" for c in citam))
+
+
+def lote_do_git(raiz, objetos, tipo):
+    """{id: bytes} dos `objetos` do `tipo` por um `cat-file --batch`; None se o git falha ou responde fora do pedido."""
+    cod, lote = git(raiz, "cat-file", "--batch", bruto=True, entrada="".join(f"{o}\n" for o in objetos).encode())
+    if cod:
+        return None
+    lidos, pos = {}, 0
+    for objeto in objetos:
+        fim = lote.find(b"\n", pos)
+        cabecalho = lote[pos:fim].decode("ascii", "replace").split() if fim >= 0 else []
+        if cabecalho[:2] != [objeto, tipo] or len(cabecalho) != 3:
+            return None
+        tamanho = int(cabecalho[2])
+        lidos[objeto], pos = lote[fim + 1:fim + 1 + tamanho], fim + 2 + tamanho
+        if len(lidos[objeto]) != tamanho:
+            return None
+    return lidos
+
+
+def blobs_das_pastas(raiz, commits, pastas):
+    """E14.1473 (v048): {blob: {caminho}} dos arquivos das `pastas` (com as subpastas) nas árvores dos `commits`, cada árvore lida
+    uma vez (`cat-file` em lote, um nível por vez); None se o git falha ou responde fora do pedido (falha fechada)."""
+    nomes = [(c, p.rstrip("/")) for c in commits for p in pastas]
+    cod, saida = git(raiz, "cat-file", "--batch-check", entrada="".join(f"{c}:{p}\n" for c, p in nomes))
+    linhas = saida.splitlines()
+    if cod or len(linhas) != len(nomes):
+        return None
+    raizes = {}
+    for (_, pasta), partes in zip(nomes, (linha.split() for linha in linhas)):
+        if len(partes) == 3 and partes[1] == "tree":
+            raizes.setdefault(partes[0], set()).add(pasta)
+        elif partes[-1:] != ["missing"] and len(partes) != 3:
+            return None  # fora do pedido; a pasta ausente no commit (missing) ou que é arquivo não tem o que o grep leia
+    filhos, novas = {}, list(raizes)
+    while novas:
+        lidas = lote_do_git(raiz, novas, "tree")
+        if lidas is None:
+            return None
+        for arvore, corpo in lidas.items():
+            filhos[arvore], pos, tam = [], 0, len(arvore) // 2
+            while pos < len(corpo):
+                esp = corpo.index(b" ", pos)
+                nul = corpo.index(b"\0", esp)
+                filhos[arvore].append((corpo[pos:esp], corpo[esp + 1:nul].decode("utf-8", "surrogateescape"),
+                                       corpo[nul + 1:nul + 1 + tam].hex()))
+                pos = nul + 1 + tam
+        novas = list(dict.fromkeys(o for a in lidas for modo, _, o in filhos[a] if modo == b"40000" and o not in filhos))
+    blobs, pilha = {}, [(a, p) for a, ps in raizes.items() for p in ps]
+    while pilha:
+        arvore, prefixo = pilha.pop()
+        for modo, nome, oid in filhos[arvore]:
+            if modo == b"40000":
+                pilha.append((oid, f"{prefixo}/{nome}"))
+            elif modo != b"160000":  # o submódulo (gitlink) o grep não lê
+                blobs.setdefault(oid, set()).add(f"{prefixo}/{nome}")
+    return blobs
 
 
 def reprovados_escondidos(raiz, base_sha, head, tipo, branch, aceitos, registros, vistos=None):
@@ -5094,6 +5231,22 @@ TRABALHO_EM_DUPLA = "o tech-lead e o revisor que reprovou trabalham juntos no it
 TIPOS_DE_PORTAO = ("review", "qa", "merge", "ato-github")  # R-QA: brief de outro tipo numa branch reprovada é volta
 
 
+def reprovado_conferido_no_head(raiz, pedido_txt, ref, branch, pareceres):
+    """E1.34 (VOLTA-ENTREGA-CIRCULAR): um dos `pareceres` lidos é `reprovado`, da `branch`, e é o do último `parecer conferido` do
+    `## Histórico` que o altera: lido do P fora da ref (`conferidos_fora_da_ref`) ou com o blob do P na ref (`parecer_trazido`). O
+    parecer escrito ou editado na branch sem a conferência do Jarvis não abre a volta sem entrega conferida."""
+    ultimos = ultimos_do_historico(raiz, pedido_txt, branch, ref)[0]
+    return any(p["campos"].get("parecer") == "reprovado" and p["campos"].get("branch") == branch
+               and (ultimos.get(p["rel"]) == p["commit"] or parecer_trazido(raiz, ultimos, ref, p["rel"])) for p in pareceres)
+
+
+def fora_do_brief(raiz, brief, branch, base_sha, ref, base):
+    """E1.34: os arquivos de `base_sha..ref` fora do escopo declarado no `brief` (`escopo_declarado`), sem os pareceres dos portões,
+    para o Jarvis decidir na volta o que entra em `- arquivos:` e o que sai do diff."""
+    declarado = escopo_declarado(brief, branch, raiz, ref, base)
+    return [n for n in nomes_do_intervalo(raiz, base_sha, ref) if n.rpartition("/")[0] not in PASTAS_DE_PARECER and not declarado(n)]
+
+
 def reprovados_da_branch(raiz, branch, ref=None):
     """R-QA (contagem das voltas): os pareceres `reprovado` com `branch: <branch>` na ponta dela (a `ref` ou `origin/<branch>`);
     brief que não é de portão numa branch assim é volta e sai por `brief gerar --volta`, para contar as voltas."""
@@ -5277,12 +5430,16 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         sha_base = sha_anterior  # P5: o Base-sha do brief anterior vale enquanto for ancestral da entrega
     else:
         sha_base = base_sha_real(raiz, a.base, branch) or sha_anterior or PREENCHER
-    if not conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base)):  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+    conferida = conferida_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base))  # E14.875 (VOLTA-SEM-ENTREGA-CONFERIDA)
+    if not conferida and not reprovado_conferido_no_head(raiz, pedido_txt, ref, branch, pareceres):  # E1.34 (VOLTA-ENTREGA-CIRCULAR)
         return None, 1, [f"brief gerar --volta: recusado: nenhuma linha `entrega conferida <sha40>` do ## Histórico é da branch "
-                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha); a volta copia o escopo como já "
-                         "conferido; Corrigir: confira a entrega antes (`forge-check entrega --pedido`) e gere de novo; nada gerado"]
+                         f"{nome_seguro(branch)} (ancestral da ref {ref[:7]}, fora do Base-sha) nem parecer reprovado da branch com "
+                         "`parecer conferido <sha40>` no head; Corrigir: confira a entrega "
+                         "antes (`forge-check entrega --pedido`) ou o parecer reprovado e gere de novo; nada gerado"]
     if recusa := recusa_do_desde(raiz, pedido_txt, ref, sha_base, a.base):
         return None, 1, [recusa]
+    for aviso in tamanho_na_volta(raiz, sha_base, ref):  # F5-TAMANHO-PELA-FERRAMENTA (o Base-sha PREENCHER: não conferido)
+        print(f"brief gerar: aviso: {aviso}", file=sys.stderr)
     saida.append(f"Branch: {branch}   Base: {a.base}   Base-sha: {sha_base}\n")
     etapa_anterior = getattr(a, "etapa", None) or grupo(ETAPA_DO_CABECALHO, cabecalho_do_brief(anterior))  # LOTE E5: sem `Etapa:` o `brief mensagem --entrega` recusa
     cobre_anterior = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(anterior))
@@ -5301,7 +5458,13 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     anteriores = " ".join(blocos.get("Entregar", []))
     entregar = [f"## Entregar (volta {n})\n"]
     cobertos = sorted(ids_em_citacao(anteriores), key=ordem_do_id)
-    if cobertos:
+    if not conferida:  # E1.34: sem entrega conferida, nada é "já conferido"; o fora do brief anterior é decisão do Jarvis, nunca automático
+        entregar.append("- Escopo da entrega original sem entrega conferida da branch (VOLTA-ENTREGA-CIRCULAR): a volta parte do parecer "
+                        f"reprovado conferido e a conferência dela lê o diff inteiro desde o Base-sha; etapas do brief anterior: [{', '.join(cobertos)}].\n")
+        if fora_do_anterior := fora_do_brief(raiz, anterior, branch, sha_base, ref, a.base):
+            entregar.append(f"- {PREENCHER}: fora do brief anterior: {', '.join(map(caminho_impresso, fora_do_anterior))}; cada um entra "
+                            "numa linha `- arquivos:` com o achado que o pede ou sai do diff\n")
+    elif cobertos:
         entregar.append(f"- Escopo da entrega original, já conferido e inalterado; esta volta só corrige os achados abaixo ({', '.join(cobertos)}).\n")
     if n >= VOLTA_SO_DO_APONTADO:  # R-QA: a conferência da entrega recusa teste removido ou enfraquecido no diff da volta
         entregar.append(f"- Restrição da volta {n} (R-QA): {RESTRICAO_DA_VOLTA}; teste removido ou enfraquecido no diff da volta reprova a entrega.\n")
@@ -12418,7 +12581,7 @@ def main():
     try:
         return executar(a, raiz)
     except subprocess.TimeoutExpired as e:
-        print(f"git: tempo esgotado ({GIT_TIMEOUT_S} s) em `{' '.join(map(str, e.cmd[3:5]))}`; tente de novo")
+        print(f"git: tempo esgotado ({GIT_TIMEOUT_S} s) em `{subcomando_do_git(e.cmd)}`; tente de novo")
         return 1
     except PedidoFora as e:  # C-2: entrada ilegível em todo chamador, nunca "sem pedido"
         print(f"forge-check: --pedido fora de docs/pedidos/ das raízes: {nome_seguro(sem_controle(e))}")

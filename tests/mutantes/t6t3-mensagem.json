@@ -97,8 +97,8 @@
       "id": "M10",
       "guarda": "o Desde vem so das linhas conferida (a base do dono tambem vale)",
       "arquivo": "bin/forge-check",
-      "de": "candidatas = [(c, o) for c, o in bases_do_pedido(texto)\n                  if sha_do_commit(raiz, c) == c",
-      "para": "candidatas = [(c, o) for c, o in bases_do_pedido(texto)\n                  if o == \"conferida\" and sha_do_commit(raiz, c) == c",
+      "de": "if c in da_branch and not (o == \"dono\"",
+      "para": "if o == \"conferida\" and c in da_branch and not (o == \"dono\"",
       "testes": [
         "tests.test_mensagem_conferente.MensagemPelaEtapaDoBrief.test_desde_e_a_linha_mais_recente_entre_conferida_e_base_do_dono", "tests.test_mensagem_conferente.MensagemPelaEtapaDoBrief.test_desde_real_e_a_linha_mais_recente_valida_com_commits_da_branch"
       ]

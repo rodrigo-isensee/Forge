@@ -33,6 +33,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge-sugerir` | sugestão de melhoria ao Forge, sem dados do projeto (primeiro uso, F6). Rode no terminal, dentro do projeto. |
 | `forge-testes` | teste dirigido durante a iteração do autor (TA-3). Só biblioteca padrão. |
 | `forge-upgrade` | traz um projeto para a versão atual do plugin (ADR 0005). Rode NO projeto, quando quiser. |
+| `forge-vigia` | o vigia por comando, que volta a rascunho o PR com parecer reprovado vigente e aponta o pedido sem agente (v048 E14.1495). |
 | `forge-vigiar-ci` | espera os checks do head de um PR terminarem e avisa o resultado (O6-VIGIA-CI-POR-PR, PR-2). |
 | `forge-voltar-versao` | volta para a versão do Forge de antes da última atualização (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge_apoio_testes.py` | o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras |
@@ -81,6 +82,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `doutor.py` | doutor (primeiro uso, F3) - roda as conferências rápidas do `forge doutor` ao abrir a sessão e uma vez por dia. |
 | `estado.py` | estado (S1 segunda parte, v0481 E20.11; emenda "estado na pergunta do dono" da ADR 0003) - o estado pela ferramenta. |
 | `hooks.json` | — |
+| `medir-maquina.py` | medir-maquina (v048 E14.1484, decisão do dono de 03/12 (a)) - o que a máquina tinha antes de cada queda do container. |
 | `meta.py` | objetivo armado no Stop (S4) e medida da mensagem ao dono (S6), 0.44.2. Só biblioteca padrão. |
 | `ordens.py` | ordens (ORDENS-EM-VIGOR, v0478 E123.1; emenda "ordens em vigor" da ADR 0003) - reinjeta as ordens do dono. |
 | `ordens_teto.py` | ordens_teto (RECIBO-CONTADOR-PELO-HOOK, item 4; v0481 E20.11) - recusa gravar as ordens em vigor acima do teto. |

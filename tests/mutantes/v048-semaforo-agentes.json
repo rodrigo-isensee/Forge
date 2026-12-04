@@ -1,0 +1,153 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SR-M1",
+      "guarda": "o forge-testes dirigido pede a vez ao semáforo antes de rodar",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modulos or modo == \"completo\":\n        esperar_a_vez(",
+      "para": "    if False:\n        esperar_a_vez(",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_testes_pede_a_vez_antes_do_teste"
+      ]
+    },
+    {
+      "id": "SR-M2",
+      "guarda": "o forge-mutante pede a vez ao semáforo",
+      "arquivo": "bin/forge-mutante",
+      "de": "    esperar_a_vez(Path(__file__)",
+      "para": "    (lambda *a: None)(Path(__file__)",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_mutante_pede_a_vez_antes_da_rodada"
+      ]
+    },
+    {
+      "id": "SR-M3",
+      "guarda": "sob o envio a rodada não pede a vez de novo",
+      "arquivo": "bin/forge-testes",
+      "de": "os.environ.get(\"FORGE_ENTRADA\") == \"push\" or ",
+      "para": "",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_sob_o_envio_nao_pede_de_novo"
+      ]
+    },
+    {
+      "id": "SR-M4",
+      "guarda": "o semáforo que passa do teto é encerrado",
+      "arquivo": "bin/forge-testes",
+      "de": "timeout=float(os.environ.get(\"FORGE_SEMAFORO_ESPERA_S\", 300))",
+      "para": "timeout=None",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_semaforo_que_passa_do_teto_e_encerrado_e_a_rodada_segue"
+      ]
+    },
+    {
+      "id": "SR-M5",
+      "guarda": "pasta da máquina não gravável não pede a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "        gravavel = os.access(maq, os.W_OK)",
+      "para": "        gravavel = True",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_so_leitura_nao_pede_a_vez"
+      ]
+    },
+    {
+      "id": "SR-M6",
+      "guarda": "hook ausente ou symlink não roda (forge-testes)",
+      "arquivo": "bin/forge-testes",
+      "de": "if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_hook_ausente_ou_symlink_nao_barra_a_rodada"
+      ]
+    },
+    {
+      "id": "SR-M7",
+      "guarda": "hook ausente ou symlink não roda (forge-mutante)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if os.environ.get(\"FORGE_ENTRADA\") == \"push\" or hook.is_symlink() or not hook.is_file():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_mutante_com_symlink_nao_roda_o_hook"
+      ]
+    },
+    {
+      "id": "SR-M8",
+      "guarda": "o hook só lê o evento da rodada com --rodada",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if RODADA:\n        if (evento",
+      "para": "    if False:\n        if (evento",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
+      ]
+    },
+    {
+      "id": "SR-M9",
+      "guarda": "sem evento da rodada o hook sai sem pegar a vez",
+      "arquivo": "hooks/pesado.py",
+      "de": "(evento := evento_da_rodada(os.getcwd())) is None",
+      "para": "(evento := evento_da_rodada(os.getcwd())) is not None",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
+      ]
+    },
+    {
+      "id": "SR-M10",
+      "guarda": "pasta não gravável: o hook devolve sem evento",
+      "arquivo": "hooks/pesado.py",
+      "de": "    if not gravavel:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_pasta_da_maquina_so_leitura_nao_pede_a_vez"
+      ]
+    },
+    {
+      "id": "SR-M11",
+      "guarda": "a sessão que lançou a rodada é achada na cadeia de pais",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if atual == pid:",
+      "para": "        if atual != pid:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_ancestral_segue_os_pais_do_proc"
+      ]
+    },
+    {
+      "id": "SR-M12",
+      "guarda": "o --rodada não espera a vez que a sessão que o lançou já pegou",
+      "arquivo": "hooks/pesado.py",
+      "de": "if RODADA and isinstance(trava, dict)",
+      "para": "if False and isinstance(trava, dict)",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera"
+      ]
+    },
+    {
+      "id": "SR-M13",
+      "guarda": "a cadeia de pais acaba no init, sem seguir além",
+      "arquivo": "hooks/pesado.py",
+      "de": "        if atual <= 1:",
+      "para": "        if atual < 1:",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_ancestral_segue_os_pais_do_proc"
+      ]
+    },
+    {
+      "id": "SR-M14",
+      "guarda": "o hook só entra no modo rodada com exatamente --rodada",
+      "arquivo": "hooks/pesado.py",
+      "de": "RODADA = sys.argv[1:] == [\"--rodada\"]",
+      "para": "RODADA = sys.argv[1:] != [\"--rodada\"]",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoDaRodada.test_o_hook_com_rodada_pega_a_vez"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/pesado.py",
+      "trecho": "os.environ.get(\"FORGE_MAQUINA\") or Path.home()",
+      "motivo": "a pasta padrão da máquina é a mesma do _maquina.pasta e o teste a troca por FORGE_MAQUINA; o ramo padrão só aponta para o HOME real"
+    }
+  ]
+}

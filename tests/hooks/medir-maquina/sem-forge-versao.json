@@ -1,0 +1,19 @@
+{
+  "descricao": "E14.1484: pasta sem .forge/versao nem manifesto do Forge: o medir-maquina anota a amostra no arquivo das medidas (não depende do projeto), sai 0 sem saída e não cria .forge/run/.",
+  "forge": false,
+  "env": {
+    "FORGE_MEDIDAS": "{tmp}/m/medidas.tsv",
+    "FORGE_CGROUP": "{tmp}/sem-cgroup"
+  },
+  "entrada": {
+    "hook_event_name": "PostToolUse",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "tool_name": "Bash",
+    "tool_input": {"command": "ls"}
+  },
+  "esperado": {
+    "codigo": 0,
+    "sem_run": true
+  }
+}

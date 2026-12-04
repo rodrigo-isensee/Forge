@@ -1,5 +1,5 @@
 {
-  "descricao": "PESADO-VERSOES-FORA-DA-FILA: opção fora da lista fechada das formas leves do forge-testes pesa (espera a vez; no teto, segue com o aviso).",
+  "descricao": "PESADO-VERSOES-FORA-DA-FILA: opção fora da lista fechada das formas leves do forge-testes pesa (espera a vez; no teto, recusa: FILA-DE-VERDADE).",
   "config": {
     "pesados": [
       "bin/forge-testes"
@@ -22,15 +22,8 @@
     }
   },
   "esperado": {
-    "codigo": 0,
-    "aviso": "R-TETO: aviso: segue sem a vez",
-    "estado": {
-      "pesado.json": {
-        "ausente": [
-          "toolu_9"
-        ]
-      }
-    }
+    "codigo": 2,
+    "stderr": "R-TETO: na fila, posição 1 de 1"
   },
   "env": {
     "FORGE_PESADO_ESPERA_S": "0"

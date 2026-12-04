@@ -1,0 +1,20 @@
+{
+  "descricao": "HOOK-ERRO-LIBERA: erro ao anotar (a pasta do arquivo das medidas é um arquivo): o medir-maquina sai 0, sem saída, e nunca bloqueia a chamada de ferramenta.",
+  "env": {
+    "FORGE_MEDIDAS": "{tmp}/t.jsonl/medidas.tsv",
+    "FORGE_CGROUP": "{tmp}/sem-cgroup"
+  },
+  "passos": [
+    {"gravar": {"{tmp}/t.jsonl": "x\n"}}
+  ],
+  "entrada": {
+    "hook_event_name": "PostToolUse",
+    "session_id": "s1",
+    "transcript_path": "{tmp}/t.jsonl",
+    "tool_name": "Bash",
+    "tool_input": {"command": "ls"}
+  },
+  "esperado": {
+    "codigo": 0
+  }
+}

@@ -6,8 +6,8 @@
    "id": "M1",
    "guarda": "espera a vez em vez de recusar",
    "arquivo": "hooks/pesado.py",
-   "de": "        for _ in range(int(espera_s() / PASSO_S) + 1):",
-   "para": "        for _ in range(1):",
+   "de": "            if restante <= 0:",
+   "para": "            if restante <= 1e9:",
    "testes": [
     "tests.test_pesado_fila.Fila.test_espera_a_vez_e_pega_quando_solta"
    ]

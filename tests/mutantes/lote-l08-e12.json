@@ -6,8 +6,8 @@
       "id": "M10",
       "guarda": "só a conferida ancestral do head é da branch",
       "arquivo": "bin/forge-check",
-      "de": "if o == \"conferida\" and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]",
-      "para": "if o == \"conferida\" and not ja_na_base(raiz, c, base_sha, base_ref)]",
+      "de": "da_branch = [c for c in conferidas if c in trabalho]",
+      "para": "da_branch = [c for c in conferidas if not ja_na_base(raiz, c, base_sha, base_ref)]",
       "testes": [
         "tests.test_conferencia_base_dono.DesdeNoBaseSha.test_conferida_de_branch_anterior_fora_do_head_aceita_o_base_sha"
       ]
@@ -16,8 +16,8 @@
       "id": "M11",
       "guarda": "a conferida já na base não é da branch",
       "arquivo": "bin/forge-check",
-      "de": "if o == \"conferida\" and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]",
-      "para": "if o == \"conferida\" and e_ancestral(raiz, c, head)]",
+      "de": "da_branch = [c for c in conferidas if c in trabalho]",
+      "para": "da_branch = [c for c in conferidas if e_ancestral(raiz, c, head)]",
       "testes": [
         "tests.test_conferencia_base_dono.DesdeNoBaseSha.test_conferida_ja_na_base_nao_e_da_branch"
       ]

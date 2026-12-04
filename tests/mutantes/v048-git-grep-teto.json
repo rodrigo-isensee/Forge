@@ -1,0 +1,86 @@
+{
+  "pedido": "v048",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GT-M1",
+      "guarda": "a mensagem de tempo esgotado pula as opções globais do git",
+      "arquivo": "bin/forge-check",
+      "de": "while partes and partes[0].startswith(\"-\"):",
+      "para": "while False:",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.TempoEsgotado.test_mensagem_mostra_o_subcomando_do_git"
+      ]
+    },
+    {
+      "id": "GT-M2",
+      "guarda": "o `-C <raiz>` e o `-c <chave=valor>` levam o valor junto",
+      "arquivo": "bin/forge-check",
+      "de": "partes[0] in (\"-C\", \"-c\")",
+      "para": "partes[0] == \"-c\"",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.TempoEsgotado.test_mensagem_mostra_o_subcomando_do_git"
+      ]
+    },
+    {
+      "id": "GT-M3",
+      "guarda": "o rev-list que falha dá 2 (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return 2, \"\"\n    if len(shas.split()) <=",
+      "para": "    if False:\n        return 2, \"\"\n    if len(shas.split()) <=",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_rev_list_que_falha_da_2"
+      ]
+    },
+    {
+      "id": "GT-M4",
+      "guarda": "a leitura das árvores que falha não lê blob",
+      "arquivo": "bin/forge-check",
+      "de": "textos = None if blobs is None else",
+      "para": "textos = None if False else",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_cat_file_que_falha_da_2"
+      ]
+    },
+    {
+      "id": "GT-M5",
+      "guarda": "a leitura que falha dá 2 (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if textos is None:\n        return 2, \"\"",
+      "para": "    if False:\n        return 2, \"\"",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_cat_file_que_falha_da_2"
+      ]
+    },
+    {
+      "id": "GT-M6",
+      "guarda": "o grep recebe só o caminho de blob que cita o veredito e a branch",
+      "arquivo": "bin/forge-check",
+      "de": "if b\"reprovado\" in texto and branch.encode() in texto",
+      "para": "if branch.encode() in texto",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_grep_recebe_so_os_caminhos_que_citam"
+      ]
+    },
+    {
+      "id": "GT-M7",
+      "guarda": "nenhum blob que cite dá 1 sem rodar o grep",
+      "arquivo": "bin/forge-check",
+      "de": "    if not citam:\n        return 1, \"\"",
+      "para": "    if False:\n        return 1, \"\"",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.VersoesQueCitam.test_nenhum_blob_que_cite_da_1_sem_rodar_o_grep"
+      ]
+    },
+    {
+      "id": "GT-M8",
+      "guarda": "o cat-file --batch que falha dá None",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return None\n    lidos, pos = {}, 0",
+      "para": "    if False:\n        return None\n    lidos, pos = {}, 0",
+      "testes": [
+        "tests.test_forge_check_versoes_citam.LoteDoGit.test_git_que_falha_da_none"
+      ]
+    }
+  ]
+}

@@ -16,10 +16,16 @@ leva a chave do projeto: a de projeto cuja vez já está tomada não anda agora 
 Orkastery 5 (0.44.2): ocupado, o PreToolUse ESPERA a vez numa fila flock (a mesma ideia do .githooks/pre-push: senha presa
 por flock em .forge/run/pesado.fila/, a de processo morto se descarta) até ESPERA_S; a fila anda pela versão da branch (a
 versão em curso, a menor, primeiro) e depois pela chegada.
-REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): o hook nunca recusa. Passado o teto, a tarefa segue sem pegar a
-vez, com um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
+REMOVER-TRAVA-PESADO (decisão do dono, 29/11, opção 1b): passado o teto, a tarefa pesada comum segue sem pegar a vez, com
+um aviso que diz o motivo e a posição na fila; a sessão que acabou só sai da fila.
+FILA-DE-VERDADE (E14.1511, ordem do dono 03/12: um por vez, os outros em fila): para o mutante e a suíte dirigida
+(PELOS_ARGUMENTOS) o teto vencido recusa (exit 2, posição na fila, "tente de novo"), não libera; a espera continua pela vez.
+E1.12 (v049): o prazo da espera se mede pelo relógio (`time.monotonic`), com MARGEM_S abaixo do timeout do hooks.json: a
+recusa sai pelo hook, nunca pelo runtime que o mata e deixa o comando rodar sem a vez. Limite: os flocks bloqueantes
+(`hook.trava`, `_maquina.trava`) não têm prazo; preso neles além do timeout, o runtime mata o hook e o comando roda.
 """
 import fcntl
+import io
 import json
 import os
 import re
@@ -29,7 +35,7 @@ import time
 from pathlib import Path
 
 import _maquina
-from _comum import (e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
+from _comum import (bloquear, e_clone_do_forge, executar, git, gravar_json, ler_json, ler_trava, leituras, mensagem, sem_atribuicoes,
                     separar_lancadores)
 
 CASCAS = {"sh", "bash", "dash", "zsh"}
@@ -42,6 +48,9 @@ TRAVA_S = 1200
 LANCADORES = {"sudo", "env", "time", "nice", "nohup", "exec", "command", "npx", "pnpx", "bunx", "uvx"}
 GERENCIADORES = {"npm", "pnpm", "yarn", "bun", "uv", "poetry"}
 SUBCOMANDOS_DE_LANCE = {"exec", "run", "dlx", "x"}
+# E1.12 (A2 da segurança): opções que levam um argumento separado e não podem ser lidas como o script
+OPCOES_COM_ARGUMENTO_DO_PYTHON = {"-W", "-X", "-Q", "--check-hash-based-pycs"}
+OPCOES_LONGAS_COM_ARGUMENTO_DA_CASCA = {"--rcfile", "--init-file"}  # as curtas `o`/`O` são lidas em `texto_do_c`
 # A suíte completa do Forge é tarefa pesada (R-TETO): o `.forge/` do clone é protegido e não traz esta lista.
 # scripts/suite-paralela.py é a mesma suíte dividida em processos (D4), que o pre-push e o CI chamam.
 # MAQ-A1b (C-5): a classe de PELOS_ARGUMENTOS depende dos argumentos; leves só nas formas de `leve_pelos_argumentos`.
@@ -55,6 +64,8 @@ PESADOS_DO_FORGE = ["python3 -m unittest discover", "python -m unittest discover
 # Orkastery 5: espera na fila; vencido o teto, segue (REMOVER-TRAVA-PESADO). O timeout do PreToolUse do pesado em
 # hooks.json fica acima deste teto.
 ESPERA_S = 240
+TIMEOUT_DO_HOOK_S = 300  # o `timeout` do PreToolUse do pesado em hooks.json (um teste amarra os dois)
+MARGEM_S = 30  # o que sobra para a última volta e a saída do processo antes de o runtime matar o hook
 NUCLEOS_POR_VAGA = 6  # só o `forge-status` mostra as vagas; a admissão é por `livre`
 INTERVALO_S = 15  # O7: a admissão seguinte espera a carga assentar depois da anterior
 PASSO_S = 0.5
@@ -68,6 +79,11 @@ def espera_s():
         return max(0, min(ESPERA_S, int(os.environ.get("FORGE_PESADO_ESPERA_S", ESPERA_S))))
     except ValueError:
         return ESPERA_S
+
+
+def prazo_s():
+    """O prazo da espera pelo relógio: `espera_s()`, nunca acima de TIMEOUT_DO_HOOK_S - MARGEM_S."""
+    return min(espera_s(), TIMEOUT_DO_HOOK_S - MARGEM_S)
 
 
 def branch_de(pasta):
@@ -245,6 +261,21 @@ def pid_da_sessao():
     return pid
 
 
+def e_ancestral(pid):
+    """O `pid` é ancestral deste processo (a sessão que lançou o comando); sem `/proc` legível, não."""
+    atual = os.getpid()
+    for _ in range(64):
+        try:
+            atual = int(Path(f"/proc/{atual}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if atual == pid:
+            return True
+        if atual <= 1:
+            return False
+    return False
+
+
 def processo(pid):
     """(estado, início em tiques desde o boot) do `/proc/<pid>/stat`, ou None se ele não se lê ou se o `/proc` é de outro
     namespace de pid (o do sandbox do Bash: lá o `/proc/<pid>` é de outro processo)."""
@@ -299,12 +330,42 @@ def inicios(palavras):
     return [texto for comando in simples for texto in inicios_sem_lancador(comando)]
 
 
+def texto_do_c(palavras, j):
+    """O índice do texto de `bash -c "…"` a partir de `palavras[j]` (na caixa original: `-C` não é `-c`); None se a casca
+    não roda texto. Lê as opções `-` e `+`, a curta junta (`-euc`; cada `o`/`O` leva um argumento: `-eo pipefail`, `+o
+    posix`) e as longas com argumento; o texto é a primeira palavra que não é opção (ou a depois do `--`) já com o `c`."""
+    c = False
+    while j < len(palavras):
+        p = palavras[j]
+        if p == "--":
+            return j + 1 if c and j + 1 < len(palavras) else None
+        if len(p) < 2 or p[0] not in "-+":
+            return j if c else None
+        j += 1
+        if p.startswith("--"):
+            j += p in OPCOES_LONGAS_COM_ARGUMENTO_DA_CASCA
+        else:
+            c = c or (p[0] == "-" and "c" in p[1:])
+            j += sum(letra in "oO" for letra in p[1:])
+    return None
+
+
 def inicios_sem_lancador(palavras):
+    originais = sem_atribuicoes(list(palavras))  # a caixa original, do mesmo tamanho (mesma regex de atribuição): `-W` leva argumento e `-w` não existe (E1.12)
     palavras, saida, i = sem_atribuicoes([p.lower() for p in palavras]), [], 0
     while i < len(palavras):
         saida.append(" ".join(palavras[i:]))
         if palavras[i] in LANCADORES or re.match(r"^[a-z_][a-z0-9_]*=", palavras[i]):
             i += 1
+        elif re.fullmatch(r"(?:.*/)?python[\d.]*", palavras[i]):  # E14.1511 C4: `python3 -I bin/forge-mutante x.json`
+            j = i + 1
+            while j < len(palavras) and palavras[j].startswith("-") and palavras[j] not in ("-c", "-m"):
+                j += 2 if originais[j] in OPCOES_COM_ARGUMENTO_DO_PYTHON else 1  # `-W ignore`, `-X dev`
+            saida.append(" ".join(palavras[j:]))
+            break
+        elif palavras[i] in CASCAS and (j := texto_do_c(originais, i + 1)) is not None:
+            saida += [t for leitura in leituras(palavras[j]).partes for ps, _, _ in leitura for t in inicios(ps)]  # `bash -c "…"`
+            break
         elif palavras[i] in GERENCIADORES and palavras[i + 1: i + 2] and palavras[i + 1] in SUBCOMANDOS_DE_LANCE:
             i += 2
         else:
@@ -352,7 +413,8 @@ def comeca_com(inicio, padrao):
 
 def casa(inicio, padrao):
     if padrao in PELOS_ARGUMENTOS:
-        return comeca_com(inicio, padrao) and not leve_pelos_argumentos(inicio, padrao)
+        pelo_path = padrao.removeprefix("./").removeprefix("bin/")  # E14.1511 C4: `forge-mutante x.json`, a forma do PATH
+        return (comeca_com(inicio, padrao) or inicio.split()[:1] == [pelo_path]) and not leve_pelos_argumentos(inicio, padrao)
     return comeca_com(inicio, padrao)
 
 
@@ -360,7 +422,7 @@ def pesado(comando, padroes):
     """O comando tem um comando simples que começa com um dos padrões (citar a ferramenta não conta)."""
     texto = normalizar(comando)
     padroes = [normalizar(p) for p in padroes]
-    if not any(all(m in texto for m in p.split()) for p in padroes):
+    if not any(all(m.rsplit("/", 1)[-1] in texto for m in p.split()) for p in padroes):
         return False  # pré-filtro barato: a maioria dos comandos para aqui
     # ADR 0013, tabela 2.4: pesado se qualquer leitura (a fiel e, se diferir, a da develop) for; se nenhuma fecha,
     # libera, como na develop (a trava de recurso fica aberta na dúvida).
@@ -413,6 +475,8 @@ def principal(hook):
     with hook.trava(), _maquina.trava():
         arquivo = hook.run() / "pesado.json"
         trava = ler_trava(arquivo)
+        if RODADA and isinstance(trava, dict) and e_ancestral(trava.get("pid")) and vez_viva(trava, time.time()):
+            return  # a vez é da sessão que lançou a rodada (o PreToolUse do mesmo comando a pegou): não espera por si mesma
         if evento != "PreToolUse":
             if solta(trava, uso):
                 gravar_json(arquivo, None)  # `null`, não apaga: o arquivo negado ao Bash precisa existir (o runtime o criaria vazio)
@@ -447,14 +511,16 @@ def descricao(trava, agora):
 
 
 def esperar_a_vez(hook, arquivo, comando, uso):
-    """Orkastery 5: ocupado, espera na fila até o teto; vencido, segue sem a vez e avisa (REMOVER-TRAVA-PESADO, opção 1b)."""
+    """Orkastery 5: ocupado, espera na fila até o prazo (relógio, `prazo_s`); vencido, o mutante e a suíte dirigida recusam
+    (FILA-DE-VERDADE) e o resto segue sem a vez e avisa (REMOVER-TRAVA-PESADO, opção 1b)."""
     branch = branch_de(hook.cwd())
     pasta = pasta_da_fila()
     senha, preso = entrar_na_fila(pasta, prioridade(branch), str(hook.run()))
     dono = pid_da_sessao()
     inicio = inicio_de(dono)  # lidos uma vez: a vez grava o dono já checado, não um pid relido depois da checagem
     try:
-        for _ in range(int(espera_s() / PASSO_S) + 1):
+        fim = time.monotonic() + prazo_s()  # E1.12: o relógio, não a conta de voltas (o flock e a carga alongam cada uma)
+        while True:
             if pid_da_sessao() != dono:  # PROCESSO-ORFAO (v046): a sessão acabou; a senha sai da fila e a vez não é pega
                 return
             with hook.trava(), _maquina.trava():
@@ -464,8 +530,14 @@ def esperar_a_vez(hook, arquivo, comando, uso):
                         and frente_parada(vivas, agora, senha):
                     gravar_a_vez(hook, arquivo, dono, inicio, comando, agora, uso)
                     return
-            time.sleep(PASSO_S)
-        aviso = mensagem("R-TETO", f"aviso: segue sem a vez após {espera_s()} s, posição {vivas.index(senha) + 1} de "
+            restante = fim - time.monotonic()
+            if restante <= 0:
+                break
+            time.sleep(min(PASSO_S, restante))
+        if pesado(comando, PELOS_ARGUMENTOS):  # FILA-DE-VERDADE: o mutante e a suíte dirigida não passam sem a vez
+            bloquear("R-TETO", f"na fila, posição {vivas.index(senha) + 1} de {len(vivas)} após {prazo_s()} s: "
+                               f"{motivo(hook, trava, uso, agora)}; tente de novo.")
+        aviso = mensagem("R-TETO", f"aviso: segue sem a vez após {prazo_s()} s, posição {vivas.index(senha) + 1} de "
                                    f"{len(vivas)} na fila: {motivo(hook, trava, uso, agora)}.")
         print(aviso, file=sys.stderr)
         print(json.dumps({"systemMessage": aviso}, ensure_ascii=False))  # o aviso ao usuário, como o do `agentes`
@@ -474,5 +546,28 @@ def esperar_a_vez(hook, arquivo, comando, uso):
         senha.unlink(missing_ok=True)
 
 
+def evento_da_rodada(cwd):
+    """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (a suíte dirigida,
+    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
+    maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
+    try:
+        maq.mkdir(mode=0o700, parents=True, exist_ok=True)
+        gravavel = os.access(maq, os.W_OK)
+    except OSError:
+        gravavel = False
+    if not gravavel:
+        return None
+    return json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": f"rodada-{os.getppid()}",
+                       "tool_input": {"command": ".githooks/pre-push --suite"}, "cwd": cwd})
+
+
+RODADA = sys.argv[1:] == ["--rodada"]
+
 if __name__ == "__main__":
-    executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: o hook nunca recusa (REMOVER-TRAVA-PESADO)
+    if RODADA:
+        if (evento := evento_da_rodada(os.getcwd())) is None:  # E14.1511 C3: rc 3 e a causa, não 0 mudo
+            print("pesado: semáforo indisponível no sandbox (pasta da máquina não grava): a vez é do PreToolUse da chamada externa; "
+                  "confira `forge-pesado status` antes de rodar", file=sys.stderr)
+            sys.exit(3)
+        sys.stdin = io.StringIO(evento)
+    executar("pesado", principal, clone_do_forge=True)  # sem vigia de prazo: a espera se mede pelo relógio (prazo_s) e recusa ou segue antes do timeout
