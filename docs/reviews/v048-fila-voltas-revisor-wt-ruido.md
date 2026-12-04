@@ -20,7 +20,7 @@ Revalidação no head 65d4b010, feita por uma instância diferente da autora. A 
 ## Verificação
 - ci: 65d4b010bb6ad8dfddafc21323d089f256b206ba verde
 - run 47237142575 (CI do head 65d4b010): `completed success`, com as 10 partes da suíte, instalação, passos, verificações longas, python 3.14 e árvore provada; a Catraca (run 47237142439) também `success`
-- suíte: 65d4b010bb6ad8dfddafc21323d089f256b206ba rc=0 módulos=test_testes_tocados
+- suíte: 65d4b010bb6ad8dfddafc21323d089f256b206ba rc=0 módulos=test_testes_tocados,test_voltas_revisor_wt_ruido
 - `python3 -m unittest tests.test_testes_tocados`: 217 testes, OK (1 pulado), 226 s
 - mutantes não repetidos: as guardas do item (VR-M1 a VR-M3) não mudaram no delta; já tinham morrido em d0e9eb50
 
