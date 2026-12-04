@@ -45,14 +45,11 @@ def carregar_ferramenta():
 
 
 def agregadores_dos_workflows():
-    """{agregador: sufixo de espera} lido de .github/workflows: o job cujo nome soma `outputs.espera` e o `espera=`."""
-    achados = {}
-    for wf in ("ci.yml", "catraca.yml"):
-        texto = (RAIZ / ".github" / "workflows" / wf).read_text(encoding="utf-8")
-        base = re.findall(r"^    name: ([a-z]+)\$\{\{ .*outputs\.espera \|\| '' \}\}$", texto, re.M)
-        sufixo = re.findall(r'echo "espera=( \([^)]*\))" >> "\$GITHUB_OUTPUT"', texto)
-        assert len(base) == 1 and len(sufixo) == 1, (wf, base, sufixo)
-        achados[base[0]] = sufixo[0]
+    """{exigido: sufixo do status de espera} lido do espera.yml: o contexto `pending` que ele grava. Desde a E1.83 o job agregador em
+    espera tem nome próprio no ci.yml e no catraca.yml, e o nome de espera que o vigia lê no rollup é o do status."""
+    texto = (RAIZ / ".github" / "workflows" / "espera.yml").read_text(encoding="utf-8")
+    achados = dict(re.findall(r'export CONTEXTO="([a-z]+)( \([^)]*\))"', texto))
+    assert sorted(achados) == ["bateria", "catraca"], achados
     return achados
 
 
