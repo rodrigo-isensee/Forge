@@ -3,46 +3,24 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c4-corpo-conferido
-commit: 3db593d4dfb73a69675c326f1a2a7ded9ddc61e7
-parecer: reprovado
+commit: 939322fed1448b23e36306102cd163760b911e36
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-04
 ---
-# Review de segurança: v049 (E1.165, PR 1175, corte C4 do G2, D-A)
+# Review de segurança: v049 (E1.183, PR 1175, corte C4 do G2, volta 1)
 
-Gatilhos: controle de portão no `bin/forge-check` e no `bin/forge_pareceres.py` (leitura do status de parecer: `vigentes`, `publicado_no_pr`, `parecer agregar`).
+Gatilhos: controle de portão no `bin/forge-check` (`publicado_no_pr`, leitura do status de parecer).
 
-CI do head 3db593d4: suíte 10/10, instalação e baterias verdes; o check `catraca` (run 47278491061) está vermelho, com a conferência em `failure`. O CI não está todo verde, e o parecer reprova pelo A1 de qualquer forma.
+Revalidação por delta: `forge-check parecer delta` de 3db593d4..939322fe. No domínio, só `bin/forge-check` (uma linha em `publicado_no_pr`). Os testes e as specs de mutante do delta foram lidos como prova do A1.
 
-## O que confere
-- M5.1: o corpo devolvido por `conferido` (`bin/forge_pareceres.py:210`) é o mesmo `str(c.get("body"))` do comentário lido pelo id na API, cujo sha256 foi comparado com a descrição (`:204`). O `target_url` só dá o id e a igualdade do `html_url`; nunca é seguido. Corpo de status que não confere sai `None` (teste `test_p1_vigente_que_nao_vale_sem_corpo_nem_anterior`).
-- A rodada anterior (`rodada_anterior`, `bin/forge_pareceres.py:306-313`) passa pela mesma `conferido` (M4.1, M5.1, M5.2, M8.1). Ela só afrouxa ou aperta o G1.2 do revisor e não abre caminho de aprovação.
-- `parecer agregar`: `reprovados` segue lendo o veredito do status (`bin/forge-check:4567`), então um `failure` nunca vira `success` ali.
-- Mutantes da spec do item, com `--processos 1` e carga entre 2,8 e 4,0: `v049-g2-c4-corpo-conferido.json` 8/8 mortos e `-2.json` 3/3 mortos.
+## Achados anteriores
+- A1 (bloqueante) bin/forge-check:2371 · fechado em 939322fe. Os campos agora são `(ler_frontmatter(texto)[0] or {}) | {"parecer": veredito, "commit": origem}`, a correção mínima 1 do parecer anterior. O (parecer, commit) que decide é o conferido no M8.1, e o texto não sobrepõe mais. As outras chaves do texto (`dominio_mais`, critério) continuam do autor do corpo, como no arquivo, e não dão caminho novo: duplicá-las só troca o que ele já escreve.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:2371 · publicado_no_pr decide com campos de ler_frontmatter sem os erros, não com o (parecer, commit) conferido no M8.1 pela frontmatter() de forge_pareceres: `commit:<sha>` sem espaço ou chave repetida troca o commit do domínio e o veredito (S1, S2)
-
-## Sondas
-- S1 · status `parecer-seguranca` de d com `dominio_mais: [tests/]`, `tests/test_tela.py` mudado em e (head), corpo com `commit: <d>` e depois `commit:<e>` · espera: `commit: desatualizado: tests/test_tela.py mudou` · obtido: `[]` (sem a linha `commit:<e>`, a mesma montagem dá o desatualizado)
-- S2 · status `failure` `reprovado` de d, corpo `parecer: reprovado` e depois `parecer:aprovado`, review exigido · espera: `parecer: o último parecer não é aprovado` · obtido: `[]` (o `forge-check pr` conta o review como aprovado)
-
-## Detalhe dos achados
-**A1 (média).** Na base, `publicado_no_pr` passava a `veredito_do_parecer` só `{"parecer": veredito, "commit": origem}`, valores que a leitura tinha conferido. Agora passa `ler_frontmatter(texto)[0]` (`bin/forge-check:2371`) e descarta a lista de erros. Os dois leitores divergem:
-- `frontmatter()` (`bin/forge_pareceres.py:177-182`) só aceita `chave: valor` com espaço.
-- `ler_frontmatter` (`bin/forge-check:260-281`) aceita `chave:valor`, e a última chave repetida vence (o erro "chave repetida" fica na lista descartada).
-
-O M8.1 confere um texto, e a decisão do `pr` usa outro.
-
-Caminho de ataque: quem publica pela conta aceita, com registro M4.1, sem ser autor do código (o M9.3 segue valendo depois), grava o corpo com uma segunda linha sem espaço. Com isso:
-- um `failure` (C0-1: "o failure mais novo barra") passa a contar como aprovado no `forge-check pr` (S2);
-- o domínio de um aprovado passa a ser medido de um commit escolhido no texto, não da origem conferida, o que fura o M11.1 e o M12.1 (S1).
-
-O caminho do arquivo recusa a mesma chave repetida como violação. O do status a aceita calado, e fica mais fraco que o arquivo, o contrário do que o plano exige na seção 3.
-
-Correção mínima (P), do dono `tech-lead` (E1.139):
-1. Em `publicado_no_pr`, usar `campos = (ler_frontmatter(texto)[0] or {}) | {"parecer": veredito, "commit": origem}`, ou recusar o status quando os erros de `ler_frontmatter` não estiverem vazios ou quando o seu (commit, branch, pedido, tipo, parecer) diferir do conferido.
-2. Levar S1 e S2 como testes de regressão em `tests/test_forge_pareceres.py` (classe `PrPeloStatus`) e um mutante que tire a sobreposição.
+## Provas do fechamento
+- S1 e S2 viraram os testes `PrPeloStatus.test_sonda_seguranca_s1_commit_sem_espaco_nao_troca_a_origem` e `test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure` (`tests/test_forge_pareceres.py:1235` e `:1228`). Junto com a S1 do review, os 3 passam aqui ("Ran 3 tests ... OK").
+- Os mutantes C4-M12 (tira a sobreposição) e C4-M4 (realinhado ao `or`) foram rodados com `--processos 1` e carga de 2,6 a 3,0. Os dois morreram em `bin/forge-check:2371`.
+- CI do head 939322fe: run 47290425513 com suíte 10/10, baterias, instalação e teto de pulados verdes. O run de catraca 47290433641 está em `success`, com a conferência verde e a espera do rótulo. O `catraca` vermelho vem do run 47290425531, obsoleto no mesmo head, que registra "há 1 rodada(s) mais nova(s) da catraca neste head; esta não decide".
 
 ## Riscos aceitos e ferramentas
-Sem risco aceito. Rodados aqui: S1 e S2 (sondas sobre `PrPeloStatus`, fora da árvore) e o forge-mutante das duas specs do item. A suíte inteira não rodou aqui (ordem do dono): vale o CI do head. As ferramentas de segredos e de workflow da skill não estão no PATH (lacuna). O delta não as pede: sem workflow e sem segredo.
+Sem risco aceito. A suíte inteira não rodou aqui (ordem do dono): vale o CI do head. As ferramentas de segredos e de workflow da skill não estão no PATH (lacuna). O delta não as pede, porque não tem workflow nem segredo.
