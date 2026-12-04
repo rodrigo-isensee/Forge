@@ -3,36 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c1-autoria
-commit: 7ae428fe13c1c0b56a27f756658972508ad1b145
-parecer: reprovado
+commit: 6530a46247371908175a93bd736b969157794eea
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-03
+data: 2026-12-04
 ---
-# Review: v049 (melhoria/v049-g2-c1-autoria, #1161, E1.79)
+# Review: v049 (melhoria/v049-g2-c1-autoria, #1161, E1.100)
 
-Revalidação da volta 1, instância diferente da autora. Delta lido: `forge-check parecer delta docs/reviews/v049-g2-c1-autoria.md`, intervalo `300ad7e8..7ae428fe`, no domínio `changelog.d/v049-g2-c1-autoria.md`, `hooks/conformidade.py` (+45 −6), `tests/apoio_volta_unica.py`, `tests/mutantes/v049-g2-c1-autoria{,-2,-3}.json`, `tests/provas/v0479-corpus-custo.md` e `tests/test_conformidade_pareceres.py`. Código do item somado: cerca de 55 linhas, dentro do teto H1, um comportamento (M9.2).
+Revalidação da volta 2, instância diferente da autora. Delta lido: `forge-check parecer delta docs/reviews/v049-g2-c1-autoria.md`, intervalo `7ae428fe..6530a462`, no domínio `changelog.d/v049-g2-c1-autoria.md`, `hooks/conformidade.py` (+12 −9), `tests/apoio_volta_unica.py`, `tests/mutantes/v049-g2-c1-autoria{,-2}.json`, `tests/provas/v0479-corpus-custo.md` e `tests/test_conformidade_pareceres.py`. Código do item somado com a volta segue dentro do teto H1, um comportamento (M9.2).
 
-- ci: 7ae428fe13c1c0b56a27f756658972508ad1b145 verde (`gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, python 3.14, verificações longas, teto de pulados, árvore já provada e catraca (conferência) em `pass`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`).
-- Mutantes declarados M1 a M17 (`tests/mutantes/v049-g2-c1-autoria.json`, `-2.json`, `-3.json`): `bin/forge-mutante --processos 1` no 7ae428fe, com carga < 8: os 17 morreram. `--cobertura --base 300ad7e8`: toda guarda mudada coberta.
+- ci: 6530a46247371908175a93bd736b969157794eea verde (`gh pr checks 1161`: suíte 1/10 a 10/10, instalação, passos, python 3.14, verificações longas, teto de pulados, árvore já provada e catraca (conferência) em `pass`; fora da conta, `catraca`, `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo).
+- Testes do delta rodados um por vez, carga < 8: `test_autoria_jsonl_acima_da_raiz` e `test_autoria_jsonl_ancestral_como_destino`, em `PeloTerminal` e `PeloTerminalNoForge`: 4 OK.
+- Mutantes mudados na volta: `bin/forge-mutante --processos 1 --ids M3,M4` e `--ids M14,M16` no 6530a462: os 4 morreram. `--cobertura --base 7ae428fe`: as guardas mudadas (2154, 2162, 3547) cobertas; M5 e M15 saem com o ramo `acima`, apagado.
 - Suíte inteira não rodada aqui (trabalho leve, ordem do dono 03/12).
 
-## Achados da 1.ª rodada
-- A1 (ancestral como destino): os casos S1 a S3 e os da segurança agora recusam (teste `test_autoria_jsonl_ancestral_como_destino`, M3 a M5, M15, M16). A cobertura vai só até o pai de `.forge` (a pasta com `.forge/run`); o ancestral acima dele escapa: ver A3.
-- A2 (elo físico): resolvido. `elo_do_registro` confere `st_nlink` e `samefile` contra `self.h.run()/autoria.jsonl`; o `stat` que falha não vira erro interno (M17). O registro como origem de `ln`/`cp -l` recusa para todo papel (M11).
-- `git clean -x`/`-X` (A3 da segurança): recusa sem pathspec, com `.forge/run`, com o arquivo e com `..` de uma subpasta; `-n` segue livre (S5 a S7).
-
-## Achados
-- A3 (bloqueante) hooks/conformidade.py:4560 · Ancestral acima da pasta com `.forge/run` escapa: `cp -r falso/<projeto> ..` e `rsync -a falso/<projeto> ..` saem rc 0 e trocam o registro (S1 a S3). Confira se `self.h.run()/autoria.jsonl` fica sob o alvo resolvido.
-- A4 (recomendado) hooks/conformidade.py:4561 · `alvo/run/autoria.jsonl` sem conferir existência: toda pasta `forge` como destino de `cp -r`/`rsync` vira trava sem registro ali (S4). A conferência pelo registro real (A3) fecha os dois.
-
-## Sondas
-- S1 · `cp -r falso/<projeto> ..` (PeloTerminalNoForge, `.forge/run/autoria.jsonl` existente, `falso/<projeto>/.forge/run/`) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
-- S2 · `rsync -a falso/<projeto> ..` (mesma montagem) · espera: rc 2, R-REVIEW M9.2 · obtido: rc 0, sem recusa
-- S3 · efeito do S1 fora do hook (pasta de rascunho, `cp -r falso/proj ..` dentro de `proj/`) · espera: registro intacto · obtido: `.forge/run/autoria.jsonl` passa de `original` a `forjado`
-- S4 · `cp -r notas/x notas/forge/` (sem registro em `notas/forge/`) · espera: rc 0 · obtido: rc 2, R-REVIEW "escrita em forge/run/autoria.jsonl"
-- S5 · `git clean -f -x` · espera: rc 2 · obtido: rc 2, R-REVIEW M9.2
-- S6 · `cd notas && git clean -fdx ..` · espera: rc 2 · obtido: rc 2, R-REVIEW M9.2
-- S7 · `git clean -fdxn` · espera: rc 0 · obtido: rc 0
+## Delta da volta 2
+- A3 (ancestral acima da raiz): resolvido. `Guarda.registro_sob` confere se o registro real (`realpath(run())/autoria.jsonl`) fica sob o destino resolvido, em qualquer altura; `cp -r falso/<projeto> ..` e `rsync -a falso/<projeto> ..` recusam, e o efeito rodado deixa o registro intacto (S1 a S3 no teste novo; M3, com `parents[:3]`, morre). O `git clean -x` passa pela mesma conferência (S5, S6; M14).
+- A4 (pasta `forge/` sem registro): resolvido. Só o registro que existe recusa; `cp -r notas/x notas/forge/` e o `rsync` para ela seguem livres (S4), e o `git clean -fdxn` também (S7). M4 (`is_file` trocado por `True`) morre nos testes do clone.
+- Conferência pelo `run()` da cópia principal: a worktree que limpa a própria `.forge/` não alcança o registro e segue livre, o que está certo; o risco aceito no PR (cópia para ancestral antes do primeiro registro) é coerente com o `is_file`.
+- Custo do corpus (+520 no interpretador, +1 subprocesso, abaixo de 0,5%) conferido na prova e no `MEDIDA_DO_CORPUS`: dentro da alçada do time.
 
 ## Parecer
-Reprovado. A volta fecha o elo físico, o registro como origem, o `git clean -x` e os casos de ancestral sondados na 1.ª rodada, com teste e os 17 mutantes mortos; o código continua curto e depois da política. Falta o ancestral acima da pasta do projeto (A3), da mesma classe do A1: hooks/conformidade.py:4560 · `cp -r falso/<projeto> ..` troca o registro com rc 0 · conferir o registro real sob o alvo resolvido, com o caso no teste e mutante · bloqueia. O A4 não bloqueia e cai junto com a correção sugerida.
+Aprovado. A volta troca a busca de `run/autoria.jsonl` abaixo do destino pela conferência do registro real sob ele, o que fecha o A3 (ancestral em qualquer altura) e o A4 (pasta `forge/` sem registro) com um mecanismo menor que o anterior; teste novo com as sondas S1 a S7, mutantes das guardas mudadas mortos e CI do head verde.
