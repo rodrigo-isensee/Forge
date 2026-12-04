@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-mutante-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AT9",
+      "guarda": "o aviso de árvore suja só sai no modo árvore e com a árvore suja",
+      "arquivo": "bin/forge-mutante",
+      "de": "if arvore and git(\"status\", \"--porcelain\"):",
+      "para": "if arvore or git(\"status\", \"--porcelain\"):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_arvore_limpa_nao_avisa_e_trecho_so_na_arvore_conta",
+        "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit"
+      ]
+    }
+  ]
+}
