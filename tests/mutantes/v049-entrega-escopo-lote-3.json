@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EA-M9",
+      "guarda": "ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO: o git que falha no rev-list não isenta (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    cod, shas = git(raiz, \"rev-list\", f\"{base_sha}..{head}\", \"--\", nome)\n    if cod:",
+      "para": "    cod, shas = git(raiz, \"rev-list\", f\"{base_sha}..{head}\", \"--\", nome)\n    if False:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_git_que_falha_nao_isenta"
+      ]
+    }
+  ]
+}

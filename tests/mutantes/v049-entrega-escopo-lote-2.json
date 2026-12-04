@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EA-M1",
+      "guarda": "ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO: o aceite do usuário nunca é anexo do portão",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome.startswith(ACEITES_DO_USUARIO):\n        return None\n    if any(",
+      "para": "    if False:\n        return None\n    if any(",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_aceite_do_usuario_nunca_e_anexo"
+      ]
+    },
+    {
+      "id": "EA-M2",
+      "guarda": "o parecer na raiz da pasta de parecer segue as regras de parecer, não a do anexo",
+      "arquivo": "bin/forge-check",
+      "de": "for pasta in PASTAS_DE_PARECER):  # o parecer tem regra própria",
+      "para": "for pasta in ()):  # o parecer tem regra própria",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.ParecerMandadoPeloPortao.test_parecer_sem_frontmatter_segue_fora"
+      ]
+    },
+    {
+      "id": "EA-M3",
+      "guarda": "só o brief do papel do portão (Agente destino) declara o anexo",
+      "arquivo": "bin/forge-check",
+      "de": "cabecalho)) == PAPEL_DO_BRIEF_DO_PARECER[tipo] \\",
+      "para": "cabecalho)) or PAPEL_DO_BRIEF_DO_PARECER[tipo] \\",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_brief_de_outro_papel_nao_vale"
+      ]
+    },
+    {
+      "id": "EA-M4",
+      "guarda": "só o brief do mesmo pedido em que foi selado declara o anexo",
+      "arquivo": "bin/forge-check",
+      "de": "        and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Pedido\"], cabecalho), outro, caminho) \\",
+      "para": "        and True \\",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_brief_selado_no_pedido_errado_nao_vale"
+      ]
+    },
+    {
+      "id": "EA-M5",
+      "guarda": "o arquivo precisa estar no declarado do brief do portão",
+      "arquivo": "bin/forge-check",
+      "de": "        and declarado(nome) \\",
+      "para": "        and True \\",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_arquivo_fora_do_declarado_sem_commit_no_intervalo_nao_e_anexo"
+      ]
+    },
+    {
+      "id": "EA-M6",
+      "guarda": "todo commit que muda o anexo é do portão (só o declarado dele)",
+      "arquivo": "bin/forge-check",
+      "de": "and all(so_o_declarado(raiz, sha, declarado) for sha in shas.split()):",
+      "para": "and True:",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_commit_que_muda_o_anexo_com_codigo_segue_fora"
+      ]
+    },
+    {
+      "id": "EA-M7",
+      "guarda": "o commit com arquivo fora do declarado do portão não é do portão",
+      "arquivo": "bin/forge-check",
+      "de": "return not cod and bool(nomes := nomes_z(saida)) and all(declarado(n) for n in nomes)",
+      "para": "return True",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_commit_que_muda_o_anexo_com_codigo_segue_fora"
+      ]
+    },
+    {
+      "id": "EA-M8",
+      "guarda": "a conferência soma o anexo do portão ao declarado do autor",
+      "arquivo": "bin/forge-check",
+      "de": "do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)",
+      "para": "do_autor(nome)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_arquivo_declarado_no_brief_do_portao_e_anexo"
+      ]
+    }
+  ]
+}

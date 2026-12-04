@@ -3,7 +3,8 @@
 1. `pedido_da_conferencia`: sem arquivo do pedido do argumento (a release) e com briefs de dois pedidos na branch, a conferência é do único
    pedido com brief de `Etapa: codigo` na branch; sem esse um só, segue a falha fechada.
 2. `entrega --etapa codigo`: o parecer de portão gravado na branch é anexo quando um brief selado do portão (deste pedido ou de outro
-   que cita a branch) manda gravá-lo: declara o arquivo, e o `pedido:` e o `commit:` do frontmatter são os do brief."""
+   que cita a branch) manda gravá-lo: declara o arquivo, e o `pedido:` e o `commit:` do frontmatter são os do brief.
+3. ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO: o arquivo que não é parecer, declarado no `arquivos:` do brief selado do portão, é anexo dele."""
 import json
 import os
 import shutil
@@ -994,6 +995,103 @@ class ReprovadoNaBase(ComRegistro, PareceresDaBranch):
         self.git("checkout", self.base, "--", "docs/devops/x.md")
         self.commit("docs: devolve a versão da base")
         self.assert_escondido()
+
+
+# ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO (v049 E1.298, PR 1159).
+AMEACA = "docs/security/ameacas/m.md"
+ANEXO_OK = f'escopo: ok (declarado no brief: {AMEACA} (arquivos: do brief selado do portão de security-engineer)) "{AMEACA}"'
+ANEXO_FORA = f'escopo: fora do declarado no brief "{AMEACA}"'
+
+
+class AnexoDoBriefDoPortao(base.Conferencia):
+    """ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO (v049 E1.298, PR 1159): na conferência da entrega, o arquivo que não é parecer, declarado no
+    `arquivos:` do brief selado de um portão da branch e mudado só em commits do declarado desse brief, é anexo do portão (o modelo de
+    ameaças que a segurança emenda junto do parecer); o mesmo arquivo mudado pelo autor, num brief de outro papel ou de outro pedido,
+    fora do declarado do portão, ou o aceite do usuário seguem fora."""
+
+    RELEASE = ParecerMandadoPeloPortao.RELEASE
+    portao = ParecerMandadoPeloPortao.portao
+
+    def setUp(self):
+        super().setUp()
+        self.brief()
+        self.assertEqual(self.selar()[0], 0)
+        self.entregar()
+        self.revisado = self.git("rev-parse", "HEAD")
+        self.n = 10
+
+    def seguranca(self, arquivos=f"docs/security/x.md, {AMEACA}", **kw):
+        self.portao(papel=kw.pop("papel", "security-engineer"), etapa="seguranca", arquivos=arquivos,
+                    manda=f"pedido: exemplo, commit: {self.revisado}", **kw)
+
+    def gravar_portao(self, rel=AMEACA, extra=()):
+        """O commit do portão: o parecer de segurança e o `rel` juntos (mais os `extra`)."""
+        self.gravar("docs/security/x.md", f"---\ntipo: revisao-seguranca\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\n"
+                                          f"commit: {self.revisado}\nparecer: aprovado\n---\n# parecer\n")
+        self.gravar(rel, "# modelo de ameaças\n")
+        for nome in extra:
+            self.gravar(nome, "z\n")
+        self.git("add", "docs/security/x.md", rel, *extra)
+        self.commit("docs(security): parecer e modelo de ameaças")
+
+    def test_arquivo_declarado_no_brief_do_portao_e_anexo(self):
+        self.seguranca()
+        self.gravar_portao()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(ANEXO_OK, saida)
+        self.assertIn('escopo: ok (anexo do portão: parecer de seguranca mandado por brief selado do portão da branch) '
+                      '"docs/security/x.md"', saida)
+
+    def assert_fora(self):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(ANEXO_FORA, saida)
+
+    def test_commit_que_muda_o_anexo_com_codigo_segue_fora(self):
+        self.seguranca()
+        self.gravar_portao(extra=("bin/app",))
+        self.assert_fora()
+
+    def test_arquivo_fora_do_declarado_do_portao_segue_fora(self):
+        self.seguranca(arquivos="docs/security/x.md")
+        self.gravar_portao()
+        self.assert_fora()
+
+    def test_arquivo_fora_do_declarado_sem_commit_no_intervalo_nao_e_anexo(self):
+        """Sem commit que o mude, o `all` dos commits é vazio: só o declarado do portão decide (chamada direta, o arquivo fora do diff)."""
+        self.seguranca(arquivos="docs/security/x.md")
+        self.gravar_portao()
+        with mock.patch.object(base.fc, "RAIZES_DE_BRIEF", ()):
+            achado = base.fc.anexo_do_brief_do_portao(self.proj, self.base, self.git("rev-parse", "HEAD"), "docs/security/ameacas/nada.md",
+                                                       "melhoria/x", "exemplo")
+        self.assertIsNone(achado)
+
+    def test_git_que_falha_nao_isenta(self):
+        """O `rev-list` que falha (Base-sha que o repositório não tem) devolve None, mesmo com o arquivo declarado pelo portão."""
+        self.seguranca()
+        self.gravar_portao()
+        with mock.patch.object(base.fc, "RAIZES_DE_BRIEF", ()):
+            achado = base.fc.anexo_do_brief_do_portao(self.proj, "f" * 40, self.git("rev-parse", "HEAD"), AMEACA, "melhoria/x", "exemplo")
+        self.assertIsNone(achado)
+
+    def test_brief_de_outro_papel_nao_vale(self):
+        self.seguranca(papel="tech-lead")
+        self.gravar_portao()
+        self.assert_fora()
+
+    def test_brief_selado_no_pedido_errado_nao_vale(self):
+        self.seguranca(pedido="outro", selo_em="exemplo")
+        self.gravar_portao()
+        self.assert_fora()
+
+    def test_aceite_do_usuario_nunca_e_anexo(self):
+        aceite = "docs/security/aceites/a.md"
+        self.seguranca(arquivos=f"docs/security/x.md, {aceite}")
+        self.gravar_portao(rel=aceite)
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f'escopo: fora do declarado no brief "{aceite}"', saida)
 
 
 if __name__ == "__main__":
