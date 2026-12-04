@@ -36,8 +36,8 @@
       "id": "OV-M12",
       "guarda": "bin/forge_versoes.py:551 ancestral bwrap conta como dentro do Claude",
       "arquivo": "bin/forge_versoes.py",
-      "de": "        if nome.lower() in (\"claude\", \"claude.exe\", \"bwrap\"):",
-      "para": "        if nome.lower() in (\"claude\", \"claude.exe\"):",
+      "de": "        if nome.lower() == \"bwrap\":",
+      "para": "        if nome.lower() == \"bwrapx\":",
       "testes": [
         "tests.test_doutor_objetos_vazios.DentroDoClaude.test_pai_bwrap_conta_com_outro_pid_1",
         "tests.test_doutor_objetos_vazios.DentroDoClaude.test_ancestral_bwrap_sem_as_variaveis_conta_como_dentro"
@@ -47,18 +47,18 @@
       "id": "OV-M13",
       "guarda": "bin/forge_versoes.py:554 o pid 1 bwrap conta como dentro mesmo com a subida cortada",
       "arquivo": "bin/forge_versoes.py",
-      "de": "    return _pai_e_nome(1)[1].lower() == \"bwrap\"",
-      "para": "    return False",
+      "de": "    return \"bwrap\" if _pai_e_nome(1)[1].lower() == \"bwrap\" else \"\"",
+      "para": "    return \"\"",
       "testes": [
         "tests.test_doutor_objetos_vazios.DentroDoClaude.test_pid_1_bwrap_conta_mesmo_com_a_subida_cortada"
       ]
     },
     {
       "id": "OV-M14",
-      "guarda": "tests/sem_claude_ancestral.py:63 o lançador dos testes corta o pid 1, acima do teste",
+      "guarda": "tests/sem_claude_ancestral.py:80 o lançador dos testes corta o pid 1, acima do teste",
       "arquivo": "tests/sem_claude_ancestral.py",
-      "de": "lambda pid: (0, \"\") if pid in (ate, 1) else original(pid)",
-      "para": "lambda pid: (0, \"\") if pid == ate else original(pid)",
+      "de": "cortes = (ate, no_proc(ate), 1)",
+      "para": "cortes = (ate, no_proc(ate))",
       "testes": [
         "tests.test_doutor_objetos_vazios.DentroDoClaude.test_lancador_dos_testes_corta_o_pid_1"
       ]
