@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c4-corpo-conferido
-commit: 939322fed1448b23e36306102cd163760b911e36
+commit: 86acad029f0e63dcc2d604c935f23a4a7cc5c407
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -16,7 +16,7 @@ data: 2026-12-04
 
 Sem especificação de UX: os critérios vêm do brief (CA-1 a CA-5 abaixo). Diff lido contra a base `4193061f`: `bin/forge_pareceres.py` (`conferido`, `vigentes` com corpo e rodada anterior, `rodada_anterior`), `bin/forge-check` (`pendencias_do_texto` como fonte única do arquivo e do status, `publicado_no_pr`, `cmd_parecer_agregar`, `parecer_anterior`, `fora_do_delta` com `anteriores`), `tests/test_forge_pareceres.py` (+162), duas specs de mutantes (11), medida do corpus e fragmento do changelog.
 
-- ci: 939322fed1448b23e36306102cd163760b911e36 verde
+- ci: 86acad029f0e63dcc2d604c935f23a4a7cc5c407 verde
 
 `gh pr checks 1175` no head: suíte 10/10, instalação, verificações longas, `bateria (pareceres/passos/python 3.14/suíte verde, falta parecer/verificações longas)`, teto de pulados, árvore provada e `catraca (conferência)` verdes; os de push na develop `skipping`. Fora da leitura, como manda o brief: `bateria (pareceres)` à espera do parecer, `bateria` e o `catraca` (fail, espera o parecer ou o rótulo).
 
@@ -49,3 +49,5 @@ Delta desde o parecer aprovado em 8eed0ec8 (`forge-check parecer delta`): `bin/f
 - Mutantes (`bin/forge-mutante --base 8eed0ec8` com as duas specs; `base=8eed0ec8a27039284bd7fef481310f8e2e42974f mb=8eed0ec8a27039284bd7fef481310f8e2e42974f rev=939322fed1448b23e36306102cd163760b911e36`; `apoio de teste no diff: tests/test_forge_pareceres.py · todos os mutantes entram`): C4-M1 a C4-M12 todos `morreu`, com `C4-M12 · morreu · bin/forge-check:2371` e `C4-M4 · morreu · bin/forge-check:2371` (spec reajustada); C4-M6 segue morrendo por erro sob o mutante, com o teste verde sem ele. Nenhum sobrevivente.
 - Linha de guarda mudada no diff (`campos = ... | {...}`): tem mutante (C4-M12 corta a união; C4-M4 troca o frontmatter por `{}`).
 - Suíte inteira não rodada aqui, como manda o brief; roda no CI do PR (verde no head, ver `- ci:` acima).
+
+- Revalidação E1.225: head 86acad02 (merge limpo da develop sobre 939322fe); forge-check parecer delta: nenhum arquivo do domínio mudou, revalida não; CI do head verde (bateria, pareceres, passos, suíte 1 a 10, instalação, teto de pulados, catraca conferência). Veredito mantido: aprovado.
