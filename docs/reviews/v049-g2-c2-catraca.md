@@ -3,12 +3,35 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c2-catraca
-commit: 1f689684b983c72da5dc4cd6ce72985dbf150982
+commit: 9cfda302a9e4597bea6597182d3aef707268d9de
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-03
 ---
-# Review: v049 (E1.61, PR 1160, revalidação da volta E1.60)
+# Review: v049 (E1.72, PR 1160, revalidação da volta E1.66)
+
+Delta lido (`forge-check parecer delta`, intervalo `1f689684..2ca602f3`): no domínio só `tests/test_forge_vigia.py` (+2 −1) e `tests/mutantes/v049-g2-c2-catraca.json` (+10, M3), ambos do commit 9cfda302; o 2ca602f3 só toca `docs/security/`. O resto segue como no aprovado E1.61 (abaixo). Instância diferente da autora.
+
+## CI
+- ci: 9cfda302a9e4597bea6597182d3aef707268d9de verde
+
+`gh run list --commit 9cfda302`: CI 47244265278, Catraca 47244265136 e Obsoletas 47244265149, todos `completed success`. No head 2ca602f3 (descendente só com o parecer da segurança), `gh pr checks 1160` com tudo em pass fora `bateria (espera parecer)`, que espera o parecer (PARECER-LE-O-CI). A suíte inteira não foi rodada aqui.
+
+## Leitura do delta
+- `tests/test_forge_vigia.py:443-444`: `assertNotIn` de `strategy` e `matrix` no texto inteiro dos jobs troca a âncora de linha `^    strategy:`. Pega a grafia entre aspas, o espaço antes dos dois pontos e a forma em fluxo, que a asserção anterior deixava passar (o A2 da segurança na E1.63). O lado ruim é só falso vermelho se um comentário nos jobs citar a palavra, o lado seguro para uma guarda de R-CUSTO; hoje o texto dos jobs não traz nenhuma das duas.
+- `tests/mutantes/v049-g2-c2-catraca.json`: M3 põe `"strategy":` entre aspas após `timeout-minutes: 10` (âncora única, linha 34), ligado ao teste da exceção; uma guarda mudada, um mutante a mais, total 3 (abaixo de 8).
+- Commit: Conventional Commits em português, um por mudança.
+- Segurança: o parecer do `security-engineer` (E1.70, head 9cfda302) fecha o A2 pelo `assertNotIn`; citado, não refeito.
+
+## Mutantes
+Carga 7.79 (< 8). `bin/forge-mutante --processos 1 tests/mutantes/v049-g2-c2-catraca.json` na cópia (árvore de código igual à do 9cfda302): `M1 · morreu · .github/workflows/catraca.yml:34`, `M2 · morreu · .github/workflows/catraca.yml:100`, `M3 · morreu · .github/workflows/catraca.yml:34`, rc=0. Nada gravado na árvore.
+
+## Parecer
+Aprovado. A guarda da exceção do C1 agora recusa `strategy`/`matrix` em qualquer grafia, e os três mutantes declarados morrem com o CI do head verde.
+
+---
+
+# Review anterior (E1.61, PR 1160, revalidação da volta E1.60)
 
 Delta lido (`forge-check parecer delta`, intervalo `47fe547d..1f689684`): no domínio só `tests/test_forge_vigia.py` (+3 −1) e `tests/mutantes/v049-g2-c2-catraca.json` (novo). O resto segue como no parecer E1.53 e no aprovado E1.35 (abaixo). Instância diferente da autora.
 
