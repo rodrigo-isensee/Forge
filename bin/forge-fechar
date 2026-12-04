@@ -2022,7 +2022,8 @@ travar_pr() {
   pasta="${HOME:+$HOME/.forge-contrib/run/fechar-trava}"
   pasta="${pasta:-$comum/forge-fechar-trava}"
   { mkdir -p "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || die "parou antes do passo 1: não criei a pasta da trava por PR $pasta (nada foi feito)"
-  trava="$pasta/$(printf '%s %s' "$(url_normal "$(git remote get-url origin)")" "$ref" | git hash-object --stdin)"
+  # a chave sai do sha256 do Python, não do git hash-object (que leria a config de filtros da cópia, GIT-NEUTRO)
+  trava="$pasta/$(python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest())' "$(url_normal "$(git remote get-url origin)") $ref")"
   agora="$(date +%s)"
   trava_minha="rodando $$ $(inicio_do_pid $$) $(ns_pid) $agora $ref"
   printf '%s\n' "$trava_minha" > "$trava.$$"

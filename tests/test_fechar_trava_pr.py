@@ -4,6 +4,7 @@ A segunda sessão que tenta fechar o mesmo PR enquanto a primeira roda, ou depoi
 enviar, mesclar nem limpar; a trava de sessão morta (pid que não existe, pid reciclado, outro espaço de pids vencido) é liberada.
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -51,8 +52,7 @@ class TravaPorPr(unittest.TestCase):
     def trava(self):
         url = self.git("remote", "get-url", "origin").rstrip("/")
         url = url[:-4] if url.endswith(".git") else url
-        chave = subprocess.run(["git", "hash-object", "--stdin"], input=f"{url} melhoria/x", capture_output=True, text=True,
-                               env=self.env, check=True).stdout.strip()
+        chave = hashlib.sha256(f"{url} melhoria/x".encode()).hexdigest()
         return self.tmp / ".forge-contrib" / "run" / "fechar-trava" / chave
 
     def gravar_trava(self, linha):
