@@ -1214,6 +1214,38 @@ class PrPeloStatus(GhFalso):
                 self.assertEqual([x for x in linhas if "desatualizado: tests/test_tela.py mudou" in x] != [], desatualiza, linhas)
                 self.assertEqual(len(linhas), int(desatualiza), linhas)
 
+    # Volta 1 do C4 (A1 do review e da segurança em 5ba10df): decide o (parecer, commit) que o M8.1 conferiu, não o texto.
+    def test_sonda_review_s1_o_parecer_que_decide_e_o_conferido(self):
+        """Sonda S1 do review: `parecer:aprovado` sem espaço depois de `parecer: reprovado`: a `frontmatter()` do M8.1 lê
+        `reprovado` e o `ler_frontmatter`, `aprovado`; os campos que chegam à `pendencias_do_texto` trazem o do M8.1."""
+        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        lidos, real = [], fc().pendencias_do_texto
+        with mock.patch.object(fc(), "pendencias_do_texto", side_effect=lambda *a: lidos.append(a[5]) or real(*a)):
+            self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
+        self.assertEqual([c["parecer"] for c in lidos], [fp().frontmatter(texto)["parecer"]])
+        self.assertEqual(lidos[0]["parecer"], "reprovado")
+
+    def test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure(self):
+        """Sonda S2 da segurança: status `failure` `reprovado` com `parecer:aprovado` sem espaço no corpo barra (C0-1)."""
+        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        linhas = self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn("parecer: o último parecer não é aprovado", linhas[0])
+
+    def test_sonda_seguranca_s1_commit_sem_espaco_nao_troca_a_origem(self):
+        """Sonda S1 da segurança: `commit:<e>` sem espaço depois de `commit: <d>` não move a origem do domínio de d ao head e:
+        `tests/test_tela.py`, mudado em e e do `dominio_mais`, desatualiza o status de d."""
+        autoria(self, "forge:dev")
+        e = self.commitar({"tests/test_tela.py": "x = 1\n"})
+        texto = parecer(self.d, tipo="revisao-seguranca").replace("data:", "dominio_mais: [tests/]\ndata:").replace(
+            f"commit: {self.d}\n", f"commit: {self.d}\ncommit:{e}\n")
+        exigido = mock.patch.object(fc(), "exigidos_do_pr", return_value=(["revisao-seguranca"], ["gatilho"]))
+        exigido.start(), self.addCleanup(exigido.stop)
+        linhas = self.pr(e, frozenset(), self.em(self.d, 1, texto=texto, contexto="parecer-seguranca"), meio=(self.d,),
+                         pasta="docs/security")
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn("commit: desatualizado: tests/test_tela.py mudou", linhas[0])
+
 
 class ListaFechada(unittest.TestCase):
     """C2b (M20.1, M10.1): a lista fechada sai da develop do `origin` pelo commit do `git ls-remote`, nunca do head nem de um ref

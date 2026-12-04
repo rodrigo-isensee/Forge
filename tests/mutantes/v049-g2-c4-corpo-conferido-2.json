@@ -32,6 +32,18 @@
         "tests.test_forge_pareceres.Vigentes.test_c14_aprovado_herdado_traz_a_origem",
         "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_criterio_reprova"
       ]
+    },
+    {
+      "id": "C4-M12",
+      "guarda": "o status decide com o (parecer, commit) conferido no M8.1, não com o texto (A1 de 5ba10df)",
+      "arquivo": "bin/forge-check",
+      "de": "campos = (ler_frontmatter(texto)[0] or {}) | {\"parecer\": veredito, \"commit\": origem}",
+      "para": "campos = (ler_frontmatter(texto)[0] or {})",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_review_s1_o_parecer_que_decide_e_o_conferido",
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure",
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_seguranca_s1_commit_sem_espaco_nao_troca_a_origem"
+      ]
     }
   ]
 }

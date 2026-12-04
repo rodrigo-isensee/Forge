@@ -2368,7 +2368,8 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, 
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
     corpo, anterior = publicados[1][tipo][4:6]  # o texto do sha256 conferido (M5.1) e o da rodada anterior
     texto, rotulo = modulo_do_bin("forge_pareceres").normalizar(corpo), f"{pasta}: {tipo}: status {contexto} de {origem[:7]}"
-    saida, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rotulo, texto, ler_frontmatter(texto)[0] or {}, ref, base,
+    campos = (ler_frontmatter(texto)[0] or {}) | {"parecer": veredito, "commit": origem}  # M8.1: decide o conferido, não o texto
+    saida, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rotulo, texto, campos, ref, base,
                                                branch, True, suite, ci, [anterior])  # sem rodada anterior, [None]: nenhuma
     if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
         campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "

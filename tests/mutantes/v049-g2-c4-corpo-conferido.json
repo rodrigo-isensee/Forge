@@ -36,8 +36,8 @@
       "id": "C4-M4",
       "guarda": "os campos do status saem do frontmatter do corpo conferido",
       "arquivo": "bin/forge-check",
-      "de": "texto, ler_frontmatter(texto)[0] or {}, ref, base,",
-      "para": "texto, {}, ref, base,",
+      "de": "campos = (ler_frontmatter(texto)[0] or {}) |",
+      "para": "campos = ({}) |",
       "testes": [
         "tests.test_forge_pareceres.PrPeloStatus.test_pr_da_lista_com_status_aprovado_e_dominio_intacto_passa",
         "tests.test_forge_pareceres.PrPeloStatus.test_p1_dominio_mais_do_comentario_vale"
