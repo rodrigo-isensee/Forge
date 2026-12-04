@@ -1357,13 +1357,16 @@ conferir_base() {
   case "$ref" in
     melhoria/*)
       if [ "$trazida" = 0 ]; then
+        # as recusas do passo 3 antecipadas: com mais de um PR aberto, um de fork ou um para outra base, o rótulo lido seria de outro PR
+        printf '%s\n' "$lista" | awk -v b="$alvo" '$2=="OPEN" {n++; if ($3!=b || $5!="false") o=1} END {exit !(n>1 || o)}' \
+          && die "parou no passo 2b: $msg, mas $ref tem mais de um PR aberto, um de fork ou um com base diferente de $alvo, e o rótulo lido seria de outro PR; nada foi enviado nem mesclado. Feche os outros (o fechamento só reusa um PR do próprio repositório para $alvo) e rode de novo"
         rotulo_no_pr_aberto && die "parou no passo 2b: $msg, mas o PR aberto já tem o rótulo afrouxa-regra: trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
         echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"
       fi ;;
   esac
   echo "$msg; não trago a base (E8): o CI do PR confere o merge com ela."
 }
-# rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3) já tem o rótulo afrouxa-regra? A
+# rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3, já sem fork, outra base nem 2.º aberto) já tem o rótulo afrouxa-regra? A
 # catraca só aceita o rótulo aplicado depois do último push, e o 2b que envia o merge da base o invalida. Leitura que falha para.
 rotulo_no_pr_aberto() {
   local n_pr rotulos_pr

@@ -43,6 +43,21 @@ class RotuloNo2b(Ambiente):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertIn("trago a base por merge (H4)", r.stdout)
 
+    def test_pr_de_fork_ou_de_outra_base_na_frente_para_o_2b_sem_enviar(self):
+        # sonda S1 da segurança (b2d0c01): o PR alheio sem rótulo vem antes do próprio, que tem o afrouxa-regra
+        antigo = self.git("rev-parse", "melhoria/x")
+        casos = {"fork": f"8 OPEN develop {antigo} true\n", "outra base": f"8 OPEN main {antigo} false\n"}
+        self.base_anda({"outro.md": "x\n"})
+        for nome, alheio in casos.items():
+            with self.subTest(caso=nome):
+                (self.estado / "lista_extra").write_text(alheio + f"7 OPEN develop {antigo} false\n")
+                (self.estado / "rotulos_7").write_text("afrouxa-regra\n")
+                r = self.fechar("p1", "--ref", "melhoria/x")
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("parou no passo 2b: a base andou 1 commit sem conflito com melhoria/x, mas melhoria/x tem mais de um PR aberto", r.stderr)
+                self.assertIn(antigo, self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
+                self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
     def test_leitura_dos_rotulos_que_falha_para_o_2b(self):
         antigo = self.git("rev-parse", "melhoria/x")
         (self.estado / "aberto").write_text("7 develop\n")
