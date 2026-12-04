@@ -16,6 +16,8 @@ data: 2026-12-04
 
 Mudança só de texto (README, `templates/projeto/CLAUDE.md`, `scripts/jarvis-forge`, `scripts/preparar-estacao.sh`, `skills/falar-com-o-dono/nao-trava.md`). Sem PR: o CI da suíte inteira fica para o PR, e este parecer não afirma CI verde.
 
+- suíte: 37e2a75d4f354f5a6f8d8619ec86644a009e2dbb rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao
+
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
