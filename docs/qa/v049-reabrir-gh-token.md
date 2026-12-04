@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-reabrir-gh-token
-commit: 37e2a75d4f354f5a6f8d8619ec86644a009e2dbb
+commit: 8d5642e7dc2cbe3474ee0bd6232414be3365743a
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,7 +16,7 @@ data: 2026-12-04
 
 Mudança só de texto (README, `templates/projeto/CLAUDE.md`, `scripts/jarvis-forge`, `scripts/preparar-estacao.sh`, `skills/falar-com-o-dono/nao-trava.md`). Sem PR: o CI da suíte inteira fica para o PR, e este parecer não afirma CI verde.
 
-- suíte: 37e2a75d4f354f5a6f8d8619ec86644a009e2dbb rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao
+- suíte: 8d5642e7dc2cbe3474ee0bd6232414be3365743a rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -30,3 +30,9 @@ Mudança só de texto (README, `templates/projeto/CLAUDE.md`, `scripts/jarvis-fo
 - CT-02: nas três mensagens o `$(gh auth token)` vai escapado, então sai como texto e o gh não roda ao avisar.
 - CT-03 e CT-04 rodados um por vez, só os módulos afetados, sem suíte nem mutação (ordem do dono). Sem `-I`, porque o módulo `tests` depende do diretório atual.
 - Vermelho antes do verde e mutação: não se aplicam, pois não há teste novo nem regra de código no diff.
+
+## Revalidação do delta (37e2a75d..8d5642e7)
+`forge-check parecer delta` lista README.md, scripts/preparar-estacao.sh, skills/falar-com-o-dono/nao-trava.md e templates/projeto/CLAUDE.md: cada um ganhou só a frase "o gh deve estar logado na conta do bot, papel Write e sem Admin, ADR 0009" junto do export do GH_TOKEN, sem mudar lógica. `bash -n scripts/preparar-estacao.sh`: ok. `git grep 'gh auth token'` fora de histórico e pareceres: toda orientação de reabrir traz a frase; o resto são os `echo` do jarvis-forge (atualização, sem relação) e código do ci-local.
+- CT-03 de novo: `tests.test_jarvis_nucleo`, 47 testes, OK.
+- CT-04 de novo: `tests.test_orcamento_instrucao`, 11 testes, OK.
+- Sem PR: CI da suíte inteira não afirmado. Sem teste novo nem regra de código: vermelho e mutação não se aplicam.
