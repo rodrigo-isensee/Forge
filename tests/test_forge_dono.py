@@ -579,7 +579,27 @@ class Pendencias(unittest.TestCase):  # E8: a regra que o selar aplica, linha a 
         self.assertEqual(dono.ENTRADA_DA_CONFERENCIA, self.ENTRADA)
 
 
+def pasta_temporaria_fora_das_copias():
+    """Sem TMPDIR e com /tmp só leitura (o sandbox), o tempfile cai na pasta corrente; numa cópia em ~/.forge-contrib/wt/<nome>, o
+    brief gerado cita `.forge-contrib/wt/<nome>` (a cópia sugerida e os logs em $TMPDIR) e o EJ 34 do selar o lê como worktree de
+    outra branch (I-186). Aí a raiz do teste vai para `.forge-contrib/tmp-testes`, irmã de wt/; fora de wt/ (o CI), nada muda."""
+    atual = Path(tempfile.gettempdir()).resolve()
+    partes = atual.parts
+    for i in range(len(partes) - 1):
+        if partes[i:i + 2] == (".forge-contrib", "wt"):
+            pasta = Path(*partes[:i + 1]) / "tmp-testes"
+            pasta.mkdir(mode=0o700, exist_ok=True)
+            return pasta
+    return atual
+
+
 class SelarConfere(Repositorio):  # E8 no `brief selar`, numa raiz de projeto com git
+    def setUp(self):
+        pasta = pasta_temporaria_fora_das_copias()
+        with unittest.mock.patch.object(tempfile, "tempdir", str(pasta)):
+            super().setUp()
+        self.env["TMPDIR"] = str(pasta)  # o forge-check também gera os caminhos do brief a partir do $TMPDIR
+
     def com_decisoes(self, *linhas, pedido=PEDIDO_DO_SELO):
         (self.proj / "docs" / "briefs" / "exemplo-node-backend-1.md").unlink(missing_ok=True)  # o brief seguinte nasce do pedido novo
         return self.gravar("docs/pedidos/exemplo.md", pedido.replace("\n\n## Histórico", "\n" + "\n".join(linhas) + "\n\n## Histórico"))
@@ -656,7 +676,7 @@ class ModeloDeProjeto(SelarConfere):  # CT-E6-19, CT-E7-10, CT-E8-18: as três c
 
     def rodar(self, *args):
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1",
-               "GIT_CONFIG_GLOBAL": os.devnull}
+               "GIT_CONFIG_GLOBAL": os.devnull, "TMPDIR": self.env["TMPDIR"]}
         r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.proj), *map(str, args)], capture_output=True,
                            text=True, env=env, timeout=300)
         return r.returncode, r.stdout + r.stderr
