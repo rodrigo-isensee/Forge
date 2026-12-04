@@ -547,5 +547,7 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - máquina do autor (Python 3.14, tmp a 2 níveis; sem o 3.12 na máquina): o head d034443e mede `{'execucoes': 557,
   'subprocessos': 6047, 'sono': 0, 'interpretador': 6752146, 'ambiente': 256}`; o e8221bee, `{'execucoes': 557,
   'subprocessos': 6047, 'sono': 0, 'interpretador': 6753046, 'ambiente': 256}`
-- medida nova: 6724158 + 900 = 6725058 (+0,013%), subprocessos iguais; o CI do PR (Python 3.12) confere o número
+- medida nova: 6724158 + 900 = 6725058 (+0,013%), subprocessos iguais; o CI do PR (Python 3.12) passou no 8a0012de
+- o `stat` do elo num `try` (1ff52ee4, o `PermissionError` do 3.12): `'interpretador': 6753050` na mesma máquina, +4 sobre
+  o e8221bee; medida nova: 6725058 + 4 = 6725062 (+904 na volta, +0,013%)
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
