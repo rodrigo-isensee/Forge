@@ -133,6 +133,27 @@ class HistoricoSemRemoverSelo(unittest.TestCase):
             with self.subTest(caso=nome):
                 self.assertEqual(codigo, 0, erro)
 
+    def test_caminho_nao_normalizado_nao_tira_a_linha(self):
+        """I-213 (v049 E1.113): as sondas S3 (Edit que tira a linha `brief selado` com o fim de linha) e S5 (Edit com
+        `new_string` vazio sobre ela) e o Write sem a linha, pelo `file_path` com barra dupla, `./` ou `../`: o regex do
+        pedido não casava o caminho cru, e a linha saía. O acréscimo pelo mesmo caminho segue livre."""
+        formas = {"barra-dupla": "{raiz}/docs//pedidos/p1.md", "ponto": "{raiz}/docs/pedidos/./p1.md",
+                  "ponto-ponto": "{raiz}/docs/pedidos/../pedidos/p1.md"}
+        casos, livres = {}, set()
+        for forma, caminho in formas.items():
+            casos[f"S3-{forma}"] = ("Edit", {"file_path": caminho, "old_string": SELO + "\n", "new_string": ""})
+            casos[f"S5-{forma}"] = ("Edit", {"file_path": caminho, "old_string": SELO, "new_string": ""})
+            casos[f"write-{forma}"] = ("Write", {"file_path": caminho, "content": PEDIDO.replace(SELO + "\n", "")})
+            casos[f"acrescenta-{forma}"] = ("Edit", {"file_path": caminho, "old_string": PARECER + "\n",
+                                                     "new_string": PARECER + "\n- 2026-11-09 13:00: nota\n"})
+            livres.add(f"acrescenta-{forma}")
+        self.assertEqual(len(casos), 12)
+        for nome, (codigo, erro) in self.rodar_todos({n: dados(*c) for n, c in casos.items()}).items():
+            with self.subTest(caso=nome):
+                self.assertEqual(codigo, 0 if nome in livres else 2, erro)
+                if codigo:
+                    self.assertIn(MOTIVO, erro)
+
     def test_na_sessao_do_forge_vale_como_trava(self):
         casos = {n: na_sessao_do_forge(*ABUSOS[n]) for n in ("edit-tira-o-selo", "write-muda-a-decisao", "sed-i",
                                                               "python-c", "rm")}

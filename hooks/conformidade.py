@@ -1745,11 +1745,12 @@ def pedidos_no_alvo(alvo, remocao=False):
     return [p for lista in pastas if lista.is_dir() for p in sorted(lista.glob("*.md"))]
 
 
-def remove_linha_protegida(caminho, entrada):
+def remove_linha_protegida(caminho, entrada, pasta):
     """HISTORICO-SEM-REMOVER-SELO: True se o Write/Edit/MultiEdit tira ou muda uma linha de `LINHA_PROTEGIDA` do pedido
     (pelo caminho dado, como o `acrescenta_linha_de_portao`): o Write pelo `content`, o Edit e o MultiEdit aplicados em
-    ordem ao arquivo de hoje."""
-    antes = texto_do_pedido(caminho)  # o `file_path` do Write e do Edit é absoluto; sem realpath (custo do corpus)
+    ordem ao arquivo de hoje. I-213 (v049 E1.113): o caminho sai normalizado antes do regex do pedido; sem isso, a
+    barra dupla, o `./` e o `../` no `file_path` tiravam a linha (sem realpath: custo do corpus)."""
+    antes = texto_do_pedido(os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho))))
     protegidas = linhas_protegidas(antes)
     if not protegidas:
         return False
@@ -2520,7 +2521,7 @@ class Guarda:
             if acrescenta_linha_de_portao(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", "linha `brief selado` ou `entrega conferida` escrita à mão no pedido",
                             "quem grava é a ferramenta: `forge-check brief selar` e `forge-check entrega --pedido`")
-            if remove_linha_protegida(caminho, entrada):
+            if remove_linha_protegida(caminho, entrada, self.h.cwd()):
                 self.barrar("R-CONFORMIDADE", f"{LINHA_QUE_NAO_SAI} tirada ou mudada no pedido", HISTORICO_SO_CRESCE,
                             trava=TRAVA, alvo=caminho)
 

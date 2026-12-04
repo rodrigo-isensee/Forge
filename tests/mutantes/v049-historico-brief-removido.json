@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HN-M1",
+      "guarda": "o caminho do Write e do Edit sai normalizado antes do regex do pedido",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    antes = texto_do_pedido(os.path.normpath(os.path.join(str(pasta), os.path.expanduser(caminho))))",
+      "para": "    antes = texto_do_pedido(caminho)",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_caminho_nao_normalizado_nao_tira_a_linha"
+      ]
+    },
+    {
+      "id": "HN-M2",
+      "guarda": "Write e Edit pelo caminho não normalizado que tiram a linha recusam",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if remove_linha_protegida(caminho, entrada, self.h.cwd()):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_historico_sem_remover_selo.HistoricoSemRemoverSelo.test_caminho_nao_normalizado_nao_tira_a_linha"
+      ]
+    }
+  ]
+}
