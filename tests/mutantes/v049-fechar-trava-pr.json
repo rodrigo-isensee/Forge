@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-trava-pr",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): o fim() solta só a trava que ainda é a própria",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"${trava_minha:-}\" ] || [ \"$(cat \"$trava\" 2>/dev/null)\" != \"$trava_minha\" ] || rm -f \"$trava\"",
+      "para": "[ -z \"${trava_minha:-}\" ] || true || rm -f \"$trava\"",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_parada_solta_a_propria_trava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): sem a hora do ps, o pid morto não vira `vivo`",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$s\" ] || ! kill -0 \"$1\" 2>/dev/null || s=vivo",
+      "para": "[ -n \"$s\" ] || s=vivo",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_de_pid_que_nao_existe_e_liberada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): a parada pela trava sai com o código próprio 4",
+      "arquivo": "bin/forge-fechar",
+      "de": "  exit 4\n}\ntravar_pr() {",
+      "para": "  exit 1\n}\ntravar_pr() {",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_mesclado_recente_para_e_o_limpar_segue_e_apaga"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): pasta da trava que não se cria para com 1, antes do passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "{ mkdir -p \"$pasta\" && chmod 700 \"$pasta\"; } 2>/dev/null || die",
+      "para": "{ mkdir -p \"$pasta\" && chmod 700 \"$pasta\"; } 2>/dev/null || true || die",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_pasta_da_trava_que_nao_cria_para_com_1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): a trava nasce por ln atômico, que falha se outra existe",
+      "arquivo": "bin/forge-fechar",
+      "de": "if ln \"$trava.$$\" \"$trava\" 2>/dev/null; then",
+      "para": "if ln -f \"$trava.$$\" \"$trava\" 2>/dev/null; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_segunda_sessao_ao_mesmo_tempo_para_com_4_e_depois_do_merge_tambem"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): trava ilegível (pid ou data fora da forma) para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[[ \"${pid:-}\" =~ ^[0-9]{1,10}$ && \"${ep:-}\" =~ ^[0-9]{1,12}$ ]] || parar_trava",
+      "para": "true || parar_trava",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_ilegivel_para"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): o recomeço do 2b herda a trava do pai",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$trazida\" = 1 ] && [ \"$pid\" = \"$PPID\" ] && [ \"${FORGE_FECHAR_LOTE_PAI:-}\" = \"$PPID\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_recomeco_do_2b_herda_a_trava_do_pai"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): no mesmo espaço de pids, a vida do pid decide",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$ns\" = \"$(ns_pid)\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_trava_de_pid_que_nao_existe_e_liberada"
+      ]
+    }
+  ]
+}

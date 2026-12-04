@@ -18,7 +18,13 @@
 # --armar: recusado (código 1, sem nada feito): o merge automático é proibido pelo dono; rode sem ele, que o script espera os checks e mescla.
 # FECHAR-NUNCA-AUTO (decisão do dono de 24/11): antes de tudo (também --dry-run e --limpar), busca a origin/develop e recusa (código 1, nada feito)
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
-# Código de saída: 0 fechado e limpo; 1 parou; 3 fechado (o merge ocorreu) com limpeza pendente (o resumo "limpeza: ..." lista o comando de cada parte).
+# Código de saída: 0 fechado e limpo; 1 parou; 3 fechado (o merge ocorreu) com limpeza pendente (o resumo "limpeza: ..." lista o comando de cada parte);
+# 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR).
+# FECHAR-TRAVA-POR-PR (v049 E1.158, cartão I-152): antes do passo 1 (e do --limpar), uma trava por PR (origin e branch) em
+# ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
+# `rodando` de processo vivo (pid com a mesma hora de início no mesmo espaço de pids; de outro espaço, até 6 h) para com 4; pid que não existe
+# ou foi reciclado (outra hora de início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
+# para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
 # efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
 # LIMPEZA-AO-FIM-DO-ITEM: --limpar sem PR MERGED nem aberto passa as cópias de $ref ao `forge-copia limpar` (PR fechado ou `vazio: sim`;
@@ -558,6 +564,7 @@ fim() {
   # FECHAR-CRIA-BRANCH: parou antes do passo 3, a branch criada no passo 1 sai (só se segue no sha criado); a próxima rodada relê o servidor.
   [ -z "${branch_criada:-}" ] || ! git update-ref -d "refs/heads/$ref" "$branch_criada" 2>/dev/null \
     || echo "registro: apaguei a branch local $ref que o passo 1 criou; a próxima rodada a lê do servidor" >&2
+  [ -z "${trava_minha:-}" ] || [ "$(cat "$trava" 2>/dev/null)" != "$trava_minha" ] || rm -f "$trava"  # FECHAR-TRAVA-POR-PR: só a própria
   exec 2>&-
   wait "$pid_err" 2>/dev/null || true
   subida_fecha "rc $rc"
@@ -1993,6 +2000,76 @@ for a in (x for x in saida.split("\0") if x):
   exit 0
 fi
 
+# FECHAR-TRAVA-POR-PR (ver o cabeçalho). Linha da trava: <estado> <pid> <início do pid> <espaço de pids> <segundos desde 1970> <PR ou branch>.
+readonly TETO_TRAVA_OUTRO_NS=21600 TETO_TRAVA_MESCLADO=86400
+trava="" trava_minha=""
+# inicio_do_pid <pid>: a hora de início (ps); sem o ps ou com o /proc de outro espaço de pids (sandbox), `vivo` pelo kill -0; morto, `-`.
+inicio_do_pid() {
+  local s
+  s="$(ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' '_' || true)"
+  [ -n "$s" ] || ! kill -0 "$1" 2>/dev/null || s=vivo
+  printf '%s' "${s:--}"
+}
+ns_pid() { local n; n="$(readlink /proc/self/ns/pid 2>/dev/null || true)"; printf '%s' "${n:--}"; }
+parar_trava() {
+  rm -f "$trava.$$"; trava_minha=""
+  echo "forge-fechar: parou antes do passo 1 (trava por PR $trava): $*; nada foi enviado, mesclado nem limpo" >&2
+  exit 4
+}
+travar_pr() {
+  local pasta comum linha est pid ini ns ep extra agora idade motivo morta
+  comum="$(git rev-parse --path-format=absolute --git-common-dir)"
+  pasta="${HOME:+$HOME/.forge-contrib/run/fechar-trava}"
+  pasta="${pasta:-$comum/forge-fechar-trava}"
+  { mkdir -p "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || die "parou antes do passo 1: não criei a pasta da trava por PR $pasta (nada foi feito)"
+  trava="$pasta/$(printf '%s %s' "$(url_normal "$(git remote get-url origin)")" "$ref" | git hash-object --stdin)"
+  agora="$(date +%s)"
+  trava_minha="rodando $$ $(inicio_do_pid $$) $(ns_pid) $agora $ref"
+  printf '%s\n' "$trava_minha" > "$trava.$$"
+  for _ in 1 2; do
+    if ln "$trava.$$" "$trava" 2>/dev/null; then rm -f "$trava.$$"; return 0; fi
+    linha="$(cat "$trava" 2>/dev/null || true)"  # sumiu entre o ln e a leitura: vazia, para como ilegível (o lado seguro)
+    read -r est pid ini ns ep extra <<<"$linha"
+    [[ "${pid:-}" =~ ^[0-9]{1,10}$ && "${ep:-}" =~ ^[0-9]{1,12}$ ]] || parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")"
+    idade=$((agora - ep))
+    case "$est" in
+      rodando)
+        if [ "$trazida" = 1 ] && [ "$pid" = "$PPID" ] && [ "${FORGE_FECHAR_LOTE_PAI:-}" = "$PPID" ]; then
+          rm -f "$trava.$$"; trava_minha=""; return 0  # o recomeço do 2b: a trava é do pai, que a solta
+        fi
+        if [ "$ns" = "$(ns_pid)" ]; then
+          [ "$(inicio_do_pid "$pid")" != "$ini" ] || parar_trava "outra sessão (pid $pid, há ${idade}s) fecha $ref agora; espere o fim dela e confira o PR"
+          motivo="o pid $pid não existe mais ou é outro processo (pid reciclado)"
+        else
+          [ "$idade" -ge "$TETO_TRAVA_OUTRO_NS" ] || parar_trava "outra sessão (pid $pid de outro espaço de pids, há ${idade}s) fecha $ref; a trava vence em ${TETO_TRAVA_OUTRO_NS}s; se ela morreu, confira e apague: rm $(printf '%q' "$trava")"
+          motivo="a trava de outro espaço de pids passou de ${TETO_TRAVA_OUTRO_NS}s"
+        fi ;;
+      mesclado)
+        if [ "$limpar" = 0 ] && [ "$idade" -lt "$TETO_TRAVA_MESCLADO" ]; then
+          parar_trava "o PR #$extra de $ref já foi mesclado por uma sessão há ${idade}s; para a limpeza: forge-fechar $(printf '%q' "$pedido") --ref $(printf '%q' "$ref") --limpar"
+        fi
+        motivo="PR #$extra já mesclado (o --limpar a apaga; a de mais de ${TETO_TRAVA_MESCLADO}s vence)" ;;
+      *) parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")" ;;
+    esac
+    # Trava morta: sai só se ainda é a lida (mv atômico); a que outra sessão acabou de gravar volta ao lugar.
+    morta="$trava.morta.$$"
+    mv "$trava" "$morta" 2>/dev/null || continue
+    if [ "$(cat "$morta" 2>/dev/null)" != "$linha" ]; then
+      ln "$morta" "$trava" 2>/dev/null || true; rm -f "$morta"
+      parar_trava "outra sessão acabou de tomar a trava de $ref"
+    fi
+    rm -f "$morta"
+    echo "trava: liberei a trava morta de $ref: $motivo."
+  done
+  parar_trava "outra sessão tomou a trava de $ref enquanto eu liberava a morta"
+}
+# marcar_mesclado: depois do merge provado, a trava vira `mesclado` (a releitura do fim() não a apaga; vence em 24 h ou no --limpar).
+marcar_mesclado() {
+  if printf 'mesclado %s - %s %s %s\n' "$$" "$(ns_pid)" "$(date +%s)" "$pr_n" > "$trava.$$" && mv -f "$trava.$$" "$trava"; then trava_minha=""
+  else rm -f "$trava.$$"; echo "aviso: não marquei a trava de $ref como mesclada ($trava); outra rodada só para pela releitura do PR." >&2; fi
+}
+travar_pr
+
 if [ "$limpar" = 1 ]; then
   passo 7 "limpeza por --limpar (R-FLUXO, Depois do merge): só com prova de PR MERGED em $alvo"
   lista="$(ler "$gh" pr list --head "$ref" --state all --limit 30 --json number,state,baseRefName,headRefOid,isCrossRepository \
@@ -2312,6 +2389,7 @@ if [ "$ja_mesclado" = 0 ]; then
   [ "$pr_base" = "$alvo" ] || die "parou no passo 6: o PR #$pr_n consta MERGED na base ${pr_base:-desconhecida}, não em $alvo"
   if ! { [ -n "$pr_merge" ] && [ "$pr_merge" != "-" ]; }; then die "parou no passo 6: o PR #$pr_n consta MERGED sem commit de merge; confira no GitHub"; fi
   echo "merge: $pr_merge"
+  marcar_mesclado
   subida_extra="MERGED ${pr_merge:0:7} ${remoto_sha:0:7}"
 fi
 
