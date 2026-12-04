@@ -3,24 +3,58 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-g2-c2-catraca
-commit: cf9d92f79fc2a8c9deba7036a253126b151f00fb
-parecer: aprovado
+commit: 47fe547daf1869bb8de6d67f17f99ee983020194
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-03
 ---
-# Review: v049 (E1.35, PR 1160, corte C2 do G2)
+# Review: v049 (E1.53, PR 1160, revalidação da volta E1.52)
+
+Delta lido (`forge-check parecer delta`: `tests/test_forge_vigia.py` mudou depois do parecer): commit 47fe547d, só `tests/test_forge_vigia.py` (+16). O resto segue aprovado no head cf9d92f7 (E1.35, abaixo). Instância diferente da autora.
+
+## CI
+- ci: 47fe547daf1869bb8de6d67f17f99ee983020194 verde
+- suíte: 47fe547daf1869bb8de6d67f17f99ee983020194 rc=0 módulos=test_forge_vigia,test_ci_workflow
+
+Runs do head 47fe547d: CI 47235479647, Catraca 47235479605 e Obsoletas 47235479626, todos `completed success`. Afetados à mão: `python3 -m unittest tests.test_forge_vigia tests.test_ci_workflow`, 48 testes, OK; a suíte inteira não foi rodada aqui.
+
+## Leitura do delta
+- `tests/test_forge_vigia.py:428-429`: a exceção do C1 vale só para `ready_for_review` em `catraca.yml`; `converted_to_draft` segue proibido nela (S1) e `ready_for_review` nos outros workflows (S4). Sem a exceção, o C1 fica vermelho no head (S2): a guarda tem efeito.
+- `tests/test_forge_vigia.py:432-444`: o teste novo prende a lista de jobs, os dois `timeout-minutes` (soma até 15), `runs-on` fixo, sem `uses:` de job e o `needs` único; terceiro job pesado cai (S3). Mas `strategy:`/`matrix:` num job existente passa (S5), e o corpo do PR declara a matriz coberta: A1.
+- Docstring (linha 435) diz "cada um até 10"; a asserção é a soma até 15 (10 e 5 hoje): A2.
+- Rótulo `afrouxa-regra`: o C1 fica mais largo num arquivo, sem item de `invariantes` tocado; com A1 corrigido, a exceção fica presa ao arquivo leve e não pede o rótulo.
+- Commit: Conventional Commits em português, um por mudança. Segurança: o parecer do `security-engineer` (E1.55) reprova pelo mesmo ponto; citado, não refeito.
+
+## Achados
+- A1 (bloqueante) tests/test_forge_vigia.py:438 · A exceção do C1 não barra `strategy:`/`matrix:` num job existente da catraca.yml: a matriz multiplica a conferência no ready_for_review e o teste passa (S5), contra o ataque "matriz" que o corpo diz coberto. Correção: exigir zero `^    strategy:` nos jobs.
+- A2 (recomendado) tests/test_forge_vigia.py:435 · A docstring diz `timeout-minutes` até 10 em cada job; a asserção confere a soma até 15. Alinhar o texto à asserção, ou asserir cada um até 10.
+
+## Sondas
+- S1 · `converted_to_draft` somado aos tipos do catraca.yml · espera: C1 falha · obtido: FAILED (failures=1)
+- S2 · mutante: `if t == "ready_for_review" and arq.name == "catraca.yml":` trocado por `if False:` · espera: C1 falha no head · obtido: FAILED (failures=1), morto
+- S3 · terceiro job `pesado` com `timeout-minutes: 360` no catraca.yml · espera: teste novo falha · obtido: FAILED (failures=1)
+- S4 · `ready_for_review` nos tipos do ci.yml · espera: C1 falha · obtido: FAILED (failures=1)
+- S5 · `strategy: matrix: n: [1..8]` no job `catraca`, depois do `timeout-minutes` · espera: teste novo falha · obtido: OK (passa)
+
+## Parecer
+Sondas numa cópia em `$TMPDIR` (`git archive` do head), carga 2.27 (< 8); nada gravado na árvore.
+
+Reprovado pelo A1: a guarda de R-CUSTO que justifica a exceção deixa passar a matriz, que o próprio corpo do PR diz cobrir. Correção de uma asserção; na volta, revalido só o delta.
+
+---
+
+# Review anterior (E1.35, head cf9d92f7, aprovado)
 
 Diff revisado: `88c4886e..cf9d92f7` (2 commits, 3 arquivos, +19 −1).
 
-## CI
-- ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde
-- suíte: cf9d92f79fc2a8c9deba7036a253126b151f00fb rc=0 módulos=test_ambiente_git,test_apoio_sandbox,test_arvore_testada,test_catraca,test_catraca_limpeza_nao_cancela,test_catraca_rotulo_nao_cancela,test_changelog,test_ci_local,test_ci_workflow,test_cobertura,test_comparar,test_doutor,test_espera_amarela,test_fechar,test_forge,test_forge_mutante,test_forge_pareceres,test_forge_testes,test_hook_erro_libera,test_hooks,test_hooks_volta_corpus,test_modelo_ci,test_modelos_projeto,test_oraculo_sempre_atual,test_oraculo_v047,test_pre_envio_brief,test_pre_push_afetados,test_pre_push_trava,test_revisor_wt,test_suite_partes,test_testes_tocados,test_validar_yaml_workflow,test_vigiar_ci
+### CI (cf9d92f7)
+ci: cf9d92f79fc2a8c9deba7036a253126b151f00fb verde; suíte rc=0, módulos=test_ambiente_git,test_apoio_sandbox,test_arvore_testada,test_catraca,test_catraca_limpeza_nao_cancela,test_catraca_rotulo_nao_cancela,test_changelog,test_ci_local,test_ci_workflow,test_cobertura,test_comparar,test_doutor,test_espera_amarela,test_fechar,test_forge,test_forge_mutante,test_forge_pareceres,test_forge_testes,test_hook_erro_libera,test_hooks,test_hooks_volta_corpus,test_modelo_ci,test_modelos_projeto,test_oraculo_sempre_atual,test_oraculo_v047,test_pre_envio_brief,test_pre_push_afetados,test_pre_push_trava,test_revisor_wt,test_suite_partes,test_testes_tocados,test_validar_yaml_workflow,test_vigiar_ci
 
 Suíte dos afetados: `bin/forge-testes --base 88c4886e` no checkout de cf9d92f7, 3109 testes em 33 módulos, 4 processos com rc 0, `OK (skipped=16)` (pulos do sandbox). O `forge-testes` saiu com 1 só pelo passo da catraca (R-CONFORMIDADE: o `catraca.yml` pede o rótulo `afrouxa-regra` do dono), fora dos testes.
 
 `gh pr checks 1160` no head cf9d92f7: runs 47204235518 (CI) e 47204235153 (Catraca), `headSha` cf9d92f7, `conclusion: success`; suíte 10/10, instalação (python 3.14), teto de pulados, verificações longas e `catraca (conferência)` em pass. Pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo (PARECER-LE-O-CI); a suíte inteira não foi rodada aqui.
 
-## Leitura
+### Leitura
 - `.github/workflows/catraca.yml:8`: `ready_for_review` somado aos tipos do `pull_request`. O job não lê `github.event.action` nem `draft`; o evento só dispara de novo a mesma conferência sobre o mesmo head, sob o grupo de concorrência único por PR com `cancel-in-progress: false`. Continua só `pull_request` (sem o de contexto da base) e só leitura. Faz o que o C2 pede, nem mais.
 - `.github/workflows/ci.yml:26` intocado: o CI pesado não roda no evento novo (R-CUSTO), e o teste P5 o prende.
 - `tests/test_ci_workflow.py:192-205`: dois testes de comportamento do arquivo de configuração (a lista de tipos é lida e comparada por item, não por substring da fonte inteira). Guardas de código mudadas: nenhuma (só a lista de gatilhos), sem mutante declarado a exigir.
@@ -29,11 +63,11 @@ Suíte dos afetados: `bin/forge-testes --base 88c4886e` no checkout de cf9d92f7,
 - Commits: Conventional Commits em português, um por mudança.
 - Segurança e custo de pipeline: pareceres do `security-engineer` (E1.37) e do `devops-engineer` (E1.38), citados, não refeitos.
 
-## Mutantes
+### Mutantes
 Carga 6.38 (< 8). Sondas à mão numa cópia em `$TMPDIR` com os dois testes novos (`python3 -m unittest tests.test_ci_workflow.CatracaNoReadyForReview`):
 - M1: `ready_for_review` tirado do `catraca.yml` · `test_p5_catraca_roda_no_ready_for_review` FAIL (morto).
 - M2: `ready_for_review` posto no `ci.yml` · `test_p5_ci_nao_roda_no_ready_for_review` FAIL (morto).
 No head, os 2 testes passam (OK).
 
-## Parecer
+### Parecer
 Aprovado. Mudança de uma linha no gatilho da catraca, presa pelos dois testes P5 (os dois mutantes morrem), CI do head verde.
