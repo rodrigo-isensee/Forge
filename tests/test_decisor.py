@@ -150,6 +150,27 @@ class Decisor(ComRaiz):
         self.assertEqual(g("commit", "-q", "-m", "x\n\ndecidido: nome — R-PROVA — fato").returncode, 0)
 
 
+class Frontmatter(unittest.TestCase):
+    """S5 (estudo-siegard-2511): `---` dentro de um valor não fecha o cabeçalho; só a linha inteira `---` fecha."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(RAIZ / "bin"))
+        try:
+            import forge_decisor  # noqa: PLC0415
+        finally:
+            sys.path.pop(0)
+        cls.frontmatter = staticmethod(forge_decisor.frontmatter)
+
+    def test_tracos_no_meio_do_valor(self):
+        campos, corpo = self.frontmatter("---\nresumo: antes --- depois\nparecer: aprovado\n---\n# Corpo\n")
+        self.assertEqual((campos, corpo), ({"resumo": "antes --- depois", "parecer": "aprovado"}, "# Corpo\n"))
+
+    def test_tracos_como_valor_inteiro(self):
+        campos, corpo = self.frontmatter("---\nseparador: ---\nparecer: aprovado\n---\n---\n# Corpo\n")
+        self.assertEqual((campos, corpo), ({"separador": "---", "parecer": "aprovado"}, "---\n# Corpo\n"))
+
+
 class ConfirmacaoDaSeguranca(ComRaiz):
     """A1 a A3 da segurança e A1 do review no #863: as sondas S1 a S9 (segurança) e S1 e S2 (review) viram casos. A confirmação
     só vale lida pelo git, com o frontmatter da segurança aprovado do mesmo pedido e a linha `Só aperta: <porta>`."""
