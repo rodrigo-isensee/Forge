@@ -2250,7 +2250,7 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     for tipo in exigidos:
         pasta, rid = PASTA_E_REGRA[tipo]
         if publicados is not None and (not publicados[0] or tipo in publicados[1]):  # o status vale; fora da lista, só ele
-            saida += publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente)
+            saida += publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, suite, ci)
             continue
         dos_conferidos = {n: p for n, p in conferidos.items()
                           if n.startswith(f"{pasta}/") and (frontmatter_do_parecer(raiz, p, n) or {}).get("branch") == branch}
@@ -2275,11 +2275,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
         _, rel, campos, viol, texto = sorted(da_branch or achados, key=lambda a: a[:2])[-1]  # o mais recente (da branch da ref, se houver)
         if divergentes := pareceres_divergentes(da_branch or achados, campos):  # FC-PR-PARECER-FORJADO
             saida.append(f"{pasta}: {tipo}: {divergentes} ({rid})")
-        extra, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2: o desenho da mesma ref do parecer
-        saida += viol + extra + (aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == "qa" else [])  # QA-ACEITE-FALSO
-        saida += fora_do_delta(raiz, rel, texto, campos, ref)  # G1.2: na revalidação, o bloqueante novo só no que mudou
-        for aviso in avisos:
-            print(aviso, file=sys.stderr)
+        extra, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci)
+        saida += viol + extra  # D-A: a mesma conferência do texto do status
         if dos_conferidos and rel not in dos_conferidos:  # T-1: com `parecer conferido` no pedido, a `data` não escolhe o vigente
             saida.append(f"{caminho_impresso(rel)}: o parecer vigente não é o de um `parecer conferido` do Histórico ({rid})")
         if ref is None and not parecer_commitado(raiz, rel):
@@ -2292,11 +2289,6 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 saida.append(f"{caminho_impresso(rel)}: autoria: sem registro de que o papel `{papel}` gravou esta versão; "
                              f"o {papel} deve escrevê-lo: regrave com a ferramenta Write (o esqueleto sai de `forge-check parecer novo`); "
                              f"parecer gravado pelo Bash (heredoc, `cat >`) fica sem autoria ({rid})")
-        dispensados = (testes_do_qa(raiz, pedido, branch if de_trabalho else None, ref or "HEAD", campos["commit"])[1]
-                       if tipo == "review" and parecer_que_aprova(campos) and COMMIT.match(campos.get("commit") or "") else ())
-        campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)
-        if suite is not None and tipo in ("review", "qa") and campo is None and de_trabalho:
-            saida += suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, suite, ci)
         if campo == "parecer":
             saida.append(f"{caminho_impresso(rel)}: parecer: {motivo} ({rid})")
         elif motivo:
@@ -2341,9 +2333,28 @@ def pareceres_publicados(raiz, pedido, branch, ref):
         return False, f"{e}"
 
 
-def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
-    """C2b: o status vigente do tipo vale como o parecer em arquivo de hoje: aprova, e o domínio do tipo da origem do status ao
-    head está intacto (M11.1; M12.1: medido sempre da origem, sem cadeia). Leitura recusada: reprova (falha fechada)."""
+def pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci, anteriores=None):
+    """D-A (G2 C4; fecha o item 1 do C5A): ([violação], campo, motivo) do texto de um parecer, uma fonte só para o arquivo (`cmd_pr`)
+    e para o status (`publicado_no_pr`, com o corpo do sha256 conferido): critério (PAR-P2), aceite do QA (QA-ACEITE-FALSO),
+    bloqueante fora do delta (G1.2), o veredito com o `dominio_mais` (`veredito_do_parecer`) e as linhas `- ci:` e `- suíte:`
+    (`suite_do_parecer`). `anteriores`: os textos da rodada anterior do status; None, a história do arquivo `rel`."""
+    saida, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2: o desenho da mesma ref do parecer
+    saida += aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == "qa" else []  # QA-ACEITE-FALSO
+    saida += fora_do_delta(raiz, rel, texto, campos, ref, anteriores)  # G1.2: na revalidação, o bloqueante novo só no que mudou
+    for aviso in avisos:
+        print(aviso, file=sys.stderr)
+    dispensados = (testes_do_qa(raiz, pedido, branch if de_trabalho else None, ref or "HEAD", campos["commit"])[1]
+                   if tipo == "review" and parecer_que_aprova(campos) and COMMIT.match(campos.get("commit") or "") else ())
+    campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)
+    if suite is not None and tipo in ("review", "qa") and campo is None and de_trabalho:
+        saida += suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, PASTA_E_REGRA[tipo][1], suite, ci)
+    return saida, campo, motivo
+
+
+def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, suite=None, ci=None):
+    """C2b: o status vigente do tipo vale como o parecer em arquivo de hoje: o corpo do comentário do sha256 conferido (M5.1, nunca
+    o do `target_url`) passa pela mesma `pendencias_do_texto` do arquivo (D-A), e o domínio do tipo da origem do status ao head
+    está intacto (M11.1; M12.1: medido sempre da origem, sem cadeia). Leitura recusada: reprova (falha fechada)."""
     pasta, rid = PASTA_E_REGRA[tipo]
     contexto = modulo_do_bin("forge_pareceres").CONTEXTOS[tipo]
     if isinstance(publicados[1], str):
@@ -2355,11 +2366,14 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
     veredito, url, origem = publicados[1][tipo][:3]
     if veredito is None:
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
-    campo, motivo = veredito_do_parecer(raiz, pedido, {"parecer": veredito, "commit": origem}, tipo, ref, base, ()) or (None, None)
+    corpo, anterior = publicados[1][tipo][4:6]  # o texto do sha256 conferido (M5.1) e o da rodada anterior
+    texto, rotulo = modulo_do_bin("forge_pareceres").normalizar(corpo), f"{pasta}: {tipo}: status {contexto} de {origem[:7]}"
+    saida, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rotulo, texto, ler_frontmatter(texto)[0] or {}, ref, base,
+                                               branch, True, suite, {} if ci is None else ci, [anterior] if anterior else [])
     if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
         campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
                                   "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
-    return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} ({url}): {campo}: {motivo} ({rid})"] if motivo else []
+    return saida + ([f"{rotulo} ({url}): {campo}: {motivo} ({rid})"] if motivo else [])
 
 
 def status_do_conferido(raiz, pedido, tipo, branch, sha256):
@@ -4548,8 +4562,8 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
             return 0
         publicados = (False, pareceres.vigentes(raiz, pr["number"], head, pedido))
         exigidos, faltas = exigidos_do_pr(raiz, pedido, ref, resolvida)[0], []
-        for tipo in exigidos:
-            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append)
+        for tipo in exigidos:  # D-A: o texto com a linha `- ci:`, como no passo 1 do `forge-fechar` (`suite` adiado)
+            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append, True)
         reprovados = [pareceres.CONTEXTOS[t] for t in exigidos if publicados[1].get(t, (None,))[0] == "reprovado"]
         estado, texto = (("failure", f"reprovado: {', '.join(reprovados)}") if reprovados
                          else ("pending", f"{len(faltas)} exigido(s) sem valer") if faltas else ("success", "todos os exigidos"))
@@ -4561,7 +4575,7 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
           file=sys.stderr)
     if estado != "success":
         return 1
-    print("\n".join([linha_parecer(pareceres, t, *publicados[1][t]) for t in exigidos]
+    print("\n".join([linha_parecer(pareceres, t, *publicados[1][t][:4]) for t in exigidos]
                     or [f"Parecer: nenhum exigido em {head}"]))
     return 0
 
@@ -5000,11 +5014,13 @@ def versoes_em_lote(raiz, refs, rel):
     return textos + [None] * (len(refs) - len(textos))
 
 
-def parecer_anterior(raiz, rel, ponta, campos):
-    """(commit, achados) da versão anterior de `rel` na `ponta` (a rodada anterior: mesmo pedido e branch, outro `commit:`), ou None."""
-    cod, saida = git(raiz, "log", "--format=%H", "-n", "30", ponta, "--", rel)
-    refs = saida.split() if not cod else []
-    for texto in versoes_em_lote(raiz, refs, rel):
+def parecer_anterior(raiz, rel, ponta, campos, textos=None):
+    """(commit, achados) da versão anterior de `rel` na `ponta` (a rodada anterior: mesmo pedido e branch, outro `commit:`), ou None.
+    `textos` (o status, D-A): as versões candidatas, no lugar da história de `rel`."""
+    if textos is None:
+        cod, saida = git(raiz, "log", "--format=%H", "-n", "30", ponta, "--", rel)
+        textos = versoes_em_lote(raiz, saida.split() if not cod else [], rel)
+    for texto in textos:
         antes = (ler_frontmatter(texto)[0] or {}) if texto is not None else {}
         if (antes.get("pedido"), antes.get("branch")) != (campos.get("pedido"), campos.get("branch")):
             continue
@@ -5021,15 +5037,16 @@ def trechos_do_delta(raiz, de, ate, arquivo):
     return [(int(c) - MARGEM_DO_DELTA, int(c) + max(int(n or 1), 1) - 1 + MARGEM_DO_DELTA) for c, n in TRECHO_DO_DIFF.findall(saida)]
 
 
-def fora_do_delta(raiz, rel, texto, campos, ref):
+def fora_do_delta(raiz, rel, texto, campos, ref, anteriores=None):
     """G1.2: numa revalidação, o bloqueante novo precisa cair num trecho mudado entre o `commit:` anterior e o atual (com a margem)
     ou repetir um bloqueante da rodada anterior (mesmo id e arquivo); a segurança passa com `explorável: S<n>` e a sonda em
-    `## Sondas`. Sem rodada anterior, ou com o git que falha, nada é recusado (o achado fica bloqueante)."""
+    `## Sondas`. Sem rodada anterior, ou com o git que falha, nada é recusado (o achado fica bloqueante). `anteriores`: os textos
+    da rodada anterior do status (D-A); None, a história de `rel`."""
     if campos.get("tipo") not in DOMINIO_DO_PARECER or not COMMIT.match(campos.get("commit") or ""):
         return []
     if not any(a["gravidade"] == "bloqueante" for a in achados_do_parecer(texto)[0]):
         return []  # E140.12: sem bloqueante, nada a recusar; o git nem roda
-    anterior = parecer_anterior(raiz, rel, ref or "HEAD", campos)
+    anterior = parecer_anterior(raiz, rel, ref or "HEAD", campos, anteriores)
     de, ate = (sha_do_commit(raiz, anterior[0]), sha_do_commit(raiz, campos["commit"])) if anterior else (None, None)
     if not de or not ate:
         return []
