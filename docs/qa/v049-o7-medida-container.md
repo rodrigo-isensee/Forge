@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-o7-medida-container
-commit: 68ba8c417f14035191dbc13be9c8652e2667eec7
+commit: 5a4bdb8b261f717d4a28f25ccef991965aeef9b3
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,10 +14,19 @@ data: 2026-12-04
 ---
 # QA: v049 o7-medida-container (PR 1195, E1.284)
 
-Ordem do dono 04/12: só os módulos afetados, um por vez; suíte inteira e mutação grande ficam no CI. A linha `- ci:` não foi gravada: o `gh` está sem login nesta sessão e o estado do check-run do sha não pôde ser lido; o `forge-check pr` decide, e o CI do head fica como pendência do portão (R-QA).
-
+Ordem do dono 04/12: só os módulos afetados, um por vez; suíte inteira e mutação grande ficam no CI. 
 ## Achados
-- A1 (recomendado) hooks/pesado.py:189 · fronteira exata sem teste: trocar `memoria >= max(` por `memoria > max(` sobrevive (3,0 GB e piso exato 4,0 GB nunca são testados); cartão depois do merge
+- A2 (recomendado) tests/mutantes/v049-o7-medida-container-2.json:1 · as três specs repetem os ids M1 a M8; a rodada conjunta recusa ("id de mutante repetido entre as specs", rc=2). Cada spec passa sozinha; renumerar (M9 em diante) depois do merge. Cartão.
+
+## Revalidação do delta (68ba8c41..5a4bdb8b)
+- `forge-check parecer delta`: hooks/agentes.py (aperto da CPU com leitura gravada em CPU_ARQUIVO, razão sem base, aviso sem cpu.stat, FORGE_CGROUP só aperta e vira escape), tests/test_agentes_medida_cgroup.py e as três specs de mutantes.
+- A1 do parecer anterior (fronteira 3,0 GB e piso exato sem teste): coberto por `test_fronteira_exata_3_gb_e_piso_exato_admitem` e pelo mutante M2 da spec 3 (hooks/pesado.py:189) morrendo.
+- `python3 -m unittest tests.test_agentes_medida_cgroup`: 18 OK.
+- `bin/forge-testes --vermelho 7a1469ee4860390d62eb76759f8387a9e68e558d --modulos test_agentes_medida_cgroup` (head=7b6657df79a8, acima do código só pareceres): rc=0, prova (API ausente)=18; nenhum teste cai no HEAD.
+- `bin/forge-mutante --base 68ba8c417f14035191dbc13be9c8652e2667eec7`, uma spec por vez (rev=7b6657df): spec 1 M1 a M8 morreram; spec 2 M1 a M7 morreram; spec 3 M1 a M8 morreram (M5 por erro do teste declarado com o controle verde); rc=0 nas três. Sem sobrevivente.
+- ci: 5a4bdb8b261f717d4a28f25ccef991965aeef9b3 verde via 7b6657df79a8f84e12751d55f658a2a92388b4cb (diff só de pareceres; `gh pr checks 1195` do head: tudo pass, fora `bateria (espera parecer)`, pendente por falta deste parecer)
+
+## Parecer anterior (68ba8c41)
 
 ## Critério → teste → resultado
 | Critério (obrigação) | Teste | Fronteira protegida | Resultado |
