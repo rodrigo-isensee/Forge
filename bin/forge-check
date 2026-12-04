@@ -2946,13 +2946,26 @@ def ja_na_base(raiz, sha, base_sha, base_ref=None):
     return e_ancestral(raiz, sha, base_sha) or bool(base_ref) and e_ancestral(raiz, sha, base_ref)
 
 
+def trabalho_da_branch(raiz, head, base_sha, base_ref=None):
+    """FORGE-CHECK-GIT-EM-LOTE: os sha40 ancestrais do head (ele incluso) e fora da base (`ja_na_base`) num `rev-list` só, no lugar
+    de 3 a 4 processos do git por linha do `## Histórico`. A base que não resolve não tira nada (como o `e_ancestral` que falha);
+    o head que não resolve ou o git que falha dão o conjunto vazio (nenhuma candidata, como antes)."""
+    topo = sha_do_commit(raiz, head)
+    if topo is None:
+        return set()
+    fora = [s for s in (sha_do_commit(raiz, base_sha), sha_do_commit(raiz, base_ref)) if s]
+    cod, saida = git(raiz, "rev-list", topo, *(f"^{s}" for s in fora))
+    return set() if cod else set(saida.split())
+
+
 def desde_valido(raiz, texto, head, base_sha, base_ref=None):
     """O único `--desde` aceito: (sha40, origem) da linha mais recente do pedido (`conferida` ou base fixada pelo dono) que é
     ancestral do head e trabalho da branch (não está na base, `ja_na_base`: o Base-sha regravado depois de um merge da base fica
     adiante de uma entrega conferida antes dele); (None, None) se nenhuma serve."""
-    candidatas = [(c, o) for c, o in bases_do_pedido(texto)
-                  if sha_do_commit(raiz, c) == c and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)
-                  and not (o == "dono" and c == head)]  # base do dono igual ao head zeraria o delta sem aviso
+    bases = bases_do_pedido(texto)
+    da_branch = trabalho_da_branch(raiz, head, base_sha, base_ref) if bases else set()
+    candidatas = [(c, o) for c, o in bases
+                  if c in da_branch and not (o == "dono" and c == head)]  # base do dono igual ao head zeraria o delta sem aviso
     return candidatas[-1] if candidatas else (None, None)
 
 
@@ -2961,8 +2974,9 @@ def base_sha_como_desde(raiz, texto, base_sha, head, base_ref=None):
     `## Histórico` sem linha `conferida` ou com a última fora do head (branch nova depois de um squash). A última `conferida`
     ancestral do head segue sendo o Desde; a branch que não nasce do Base-sha segue recusada (R-PROVA). Regra única do
     `entrega` (`desde_e_a_base`) e da mensagem de entrega (`mensagem_de_entrega`)."""
-    da_branch = [c for c, o in bases_do_pedido(texto)  # E12: só a conferida da própria branch conta; a de outra branch do pedido, não
-                 if o == "conferida" and e_ancestral(raiz, c, head) and not ja_na_base(raiz, c, base_sha, base_ref)]
+    conferidas = [c for c, o in bases_do_pedido(texto) if o == "conferida"]
+    trabalho = trabalho_da_branch(raiz, head, base_sha, base_ref) if conferidas else set()
+    da_branch = [c for c in conferidas if c in trabalho]  # E12: só a conferida da própria branch conta; a de outra branch do pedido, não
     return not da_branch and e_ancestral(raiz, base_sha, head)
 
 

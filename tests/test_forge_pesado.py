@@ -61,6 +61,38 @@ class ForgePesado(unittest.TestCase):
         r = self.rodar("status")
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "pesado: livre · fila: 0"), r.stderr)
 
+    def test_status_le_a_vez_viva_de_outro_clone_na_maquina(self):
+        """E14.1511 C2: a vez de outro clone está no `pesado.json` da máquina; o `run/` deste clone está livre."""
+        maq = Path(tempfile.mkdtemp(prefix="forge-pesado-maq-"))
+        self.addCleanup(shutil.rmtree, maq, True)
+        vez = {"pid": os.getpid(), "agente": "agente-y", "comando": "bin/forge-mutante x.json", "desde": time.time(),
+               "tool_use_id": "toolu_2"}
+        (maq / "pesado.json").write_text(json.dumps({"/wt/clone-b/.forge/run": vez}), encoding="utf-8")
+        self.env["FORGE_MAQUINA"] = str(maq)
+        r = self.rodar("status")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for trecho in ("pesado: ocupada", 'clone: "clone-b"', '"bin/forge-mutante x.json"'):
+            self.assertIn(trecho, r.stdout)
+
+    def _maquina_com(self, chave, **vez_extra):
+        maq = Path(tempfile.mkdtemp(prefix="forge-pesado-maq-"))
+        self.addCleanup(shutil.rmtree, maq, True)
+        vez = {"pid": os.getpid(), "agente": "agente-y", "comando": "bin/forge-mutante x.json", "desde": time.time(),
+               "tool_use_id": "toolu_3", **vez_extra}
+        (maq / "pesado.json").write_text(json.dumps({chave: vez}), encoding="utf-8")
+        self.env["FORGE_MAQUINA"] = str(maq)
+
+    def test_status_ignora_vez_vencida_da_maquina(self):
+        """E14.1522 PF-M8: vez vencida no `pesado.json` da máquina não ocupa a vez."""
+        self._maquina_com("/wt/clone-b/.forge/run", desde=time.time() - 1201)
+        self.assertEqual(self.rodar("status").stdout.strip(), "pesado: livre · fila: 0")
+
+    def test_status_nomeia_o_clone_pela_pasta_acima_do_git(self):
+        """E14.1522 PF-M9: a chave sob `.git` nomeia o clone, não o `.git`."""
+        self._maquina_com("/wt/clone-c/.git/forge/run")
+        r = self.rodar("status")
+        self.assertIn('clone: "clone-c"', r.stdout, r.stderr)
+
     def test_status_ocupada_diz_quem_desde_quando_e_o_pid_vivo(self):
         self.trava()
         r = self.rodar("status")

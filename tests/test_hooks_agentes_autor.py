@@ -232,7 +232,7 @@ class PedidoGrande(selo.Repositorio):
         com_lote, depois = self.vencido(lote=True)
         self.assertEqual(com_lote, sem_lote)
         self.assertTrue(any("hash das decisões" in l for l in com_lote), com_lote)
-        self.assertGreater(antes, FALSAS, "sem o lote, um processo por linha do pedido")
+        self.assertLessEqual(antes, 20, f"o forge-check pergunta em lote (FORGE-CHECK-GIT-EM-LOTE): {antes} processos para {FALSAS + PROPRIAS} linhas")
         self.assertLessEqual(depois, 20, f"com o lote, {depois} processos para {FALSAS + PROPRIAS} linhas")
 
     def test_disparo_com_o_pedido_grande_sai_no_prazo_e_as_recusas_seguem(self):

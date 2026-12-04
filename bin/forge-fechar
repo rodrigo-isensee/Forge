@@ -105,6 +105,7 @@
 # $XDG_RUNTIME_DIR/forge-fechar-logs, senão ${TMPDIR:-/tmp}/forge-fechar-logs-<uid>. Log com mais de 14 dias é apagado. Vale também
 # para --dry-run. Serve para quando o comando é cortado pelo teto de tempo.
 set -euo pipefail
+p3_cancelado=0  # PROMOCAO-P6-CANCELADO: só o P3 o liga; o ambiente não o herda
 
 die() { echo "forge-fechar: $*" >&2; exit 1; }
 # GIT-NEUTRO (SEG-GIT-FORA-DO-SANDBOX): todo `git` deste script passa pela função `git` abaixo (o `com_teto git ...` também), porque o
@@ -1175,11 +1176,22 @@ mover_cartoes() {
 # para; pendente ou ausente espera (a cada FORGE_FECHAR_INTERVALO, até --espera contado de <início>, o do passo 4 no passo 6) e relê tudo; sem
 # todos verdes, nada mescla. Leitura que falha para. FECHAR-NUNCA-AUTO (decisão do dono de 24/11): além dos exigidos, todo outro check-run do
 # head (a mais recente de cada nome, fora de skipped) tem de estar em completed/success: terminado fora dele para; pendente espera do mesmo jeito.
+# PROMOCAO-P6-CANCELADO (v049 E1.13): a execução superada (outra mais nova do mesmo nome em success ou skipped) sai da conta antes do
+# julgamento se terminou cancelled, ou em qualquer conclusão fora de success se o P3 achou cancelado o CI do push da marca (p3_cancelado=1:
+# a develop andou, o run não prova nada e decide o CI do PR, como no P3). Caso real: o push cancelado da 0.48.4 (run 46491875052) deixou jobs
+# cancelled e a checagem rápida em failure; o PR de promoção trouxe os mesmos nomes em skipped. Falha ou cancelado sem execução mais nova do
+# mesmo nome em success ou skipped segue parando.
 checks_do_head_verdes() {
   local runs par nome ultima falta falta_q falta_e ini="$2"
   while :; do
     runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
       || die "parou no passo $1: não consegui ler os check-runs do head $remoto_sha; nada foi mesclado"
+    runs="$(printf '%s\n' "$runs" | awk -F'\t' -v p3="$p3_cancelado" 'NF >= 4 {k++; l[k] = $0; n[k] = $1; id[k] = $2 + 0; c[k] = $4
+      if (($4 == "success" || $4 == "skipped") && (!($1 in novo) || $2 + 0 > novo[$1])) novo[$1] = $2 + 0}
+      END {for (i = 1; i <= k; i++) {
+        superada = (n[i] in novo) && novo[n[i]] > id[i]
+        if (superada && c[i] != "success" && (c[i] == "cancelled" || p3 == 1)) continue
+        print l[i]}}')"
     falta=""
     for par in "${exigidos[@]}"; do
       nome="${par#*/}"
@@ -1634,7 +1646,7 @@ promover_marca() {
   esperar_ci develop "$sha" "$espera_ci"
   case "$ci_st" in
     verde) echo "CI do push na develop verde no ${sha:0:7}." ;;
-    cancelado) echo "aviso: $(msg_ci develop "$sha"); sem a prova da develop, decide o CI do PR de promoção." >&2 ;;
+    cancelado) p3_cancelado=1; echo "aviso: $(msg_ci develop "$sha"); sem a prova da develop, decide o CI do PR de promoção." >&2 ;;
     *) die "parou no passo P3: $(msg_ci develop "$sha"); nada foi promovido" ;;
   esac
   ramo="promocao/$versao"

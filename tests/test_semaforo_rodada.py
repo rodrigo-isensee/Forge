@@ -142,7 +142,7 @@ class SemaforoDaRodada(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FORGE_MAQUINA": self._tmp.name}, clear=False):
             self.assertIn("rodada-", pesado.evento_da_rodada("/x"))
 
-    def vez_do_hook_de_verdade(self, **env):
+    def vez_do_hook_de_verdade(self, rc=0, **env):
         """O hook real com --rodada, numa maquina nova: devolve se a vez foi gravada em pesado.json."""
         maq = Path(self._tmp.name) / "maq-real"
         (self.repo / ".claude-plugin").mkdir(exist_ok=True)  # clone do Forge de brinquedo: o estado fica nele, não no real
@@ -150,7 +150,8 @@ class SemaforoDaRodada(unittest.TestCase):
         r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), "--rodada"], cwd=self.repo, capture_output=True,
                            text=True, timeout=60, stdin=subprocess.DEVNULL,
                            env={**self.env, "FORGE_MAQUINA": str(maq), "CLAUDE_PROJECT_DIR": str(self.repo), **env})
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+        self.stderr = r.stderr
         return (maq / "pesado.json").exists()
 
     def test_o_hook_com_rodada_pega_a_vez(self):
@@ -158,7 +159,8 @@ class SemaforoDaRodada(unittest.TestCase):
 
     def test_pasta_da_maquina_nao_gravavel_pula_sem_erro(self):
         (Path(self._tmp.name) / "maq-real").write_text("arquivo, não pasta")
-        self.assertFalse(self.vez_do_hook_de_verdade(), "no sandbox a pasta da máquina não grava: sem vez e sem erro")
+        self.assertFalse(self.vez_do_hook_de_verdade(rc=3), "no sandbox a pasta da máquina não grava: sem vez")
+        self.assertIn("semáforo indisponível no sandbox", self.stderr)  # E14.1511 C3: rc 3 e a causa, não 0 mudo
 
     def test_ancestral_segue_os_pais_do_proc(self):
         """O pid da sessão (trava do PreToolUse) é ancestral do --rodada: 50 (o hook) < 40 (a ferramenta) < 30 (a sessão)."""
