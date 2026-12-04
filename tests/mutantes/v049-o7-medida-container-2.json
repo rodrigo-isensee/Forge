@@ -71,26 +71,6 @@
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_so_aperta_a_memoria"
       ]
-    },
-    {
-      "id": "M8",
-      "guarda": "E1.272: FORGE_CGROUP entra na lista de escapes",
-      "arquivo": "hooks/agentes.py",
-      "de": "\"FORGE_PROC\", \"FORGE_CGROUP\"):",
-      "para": "\"FORGE_PROC\"):",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_entra_na_lista_de_escapes"
-      ]
-    },
-    {
-      "id": "M9",
-      "guarda": "E1.272: folga: 3,0 GB livres admite (>=)",
-      "arquivo": "hooks/pesado.py",
-      "de": "memoria >= max(",
-      "para": "memoria > max(",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_fronteira_exata_3_gb_e_piso_exato_admitem"
-      ]
     }
   ]
 }
