@@ -1,0 +1,37 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C4-M9",
+      "guarda": "o corpo da rodada anterior do status chega ao G1.2",
+      "arquivo": "bin/forge-check",
+      "de": "suite, ci, [anterior])",
+      "para": "suite, ci, [])",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_bloqueante_fora_do_delta"
+      ]
+    },
+    {
+      "id": "C4-M10",
+      "guarda": "o cmd_pr passa o suite ao caminho do status",
+      "arquivo": "bin/forge-check",
+      "de": "branch, ausente, suite, ci)",
+      "para": "branch, ausente, None, ci)",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_linha_ci_reprova"
+      ]
+    },
+    {
+      "id": "C4-M11",
+      "guarda": "o vigente devolve o corpo do comentário conferido (M5.1)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return d[1], u[0], str(c.get(\"body\"))",
+      "para": "    return d[1], u[0], \"\"",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_c14_aprovado_herdado_traz_a_origem",
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_criterio_reprova"
+      ]
+    }
+  ]
+}

@@ -2369,7 +2369,7 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, 
     corpo, anterior = publicados[1][tipo][4:6]  # o texto do sha256 conferido (M5.1) e o da rodada anterior
     texto, rotulo = modulo_do_bin("forge_pareceres").normalizar(corpo), f"{pasta}: {tipo}: status {contexto} de {origem[:7]}"
     saida, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rotulo, texto, ler_frontmatter(texto)[0] or {}, ref, base,
-                                               branch, True, suite, {} if ci is None else ci, [anterior] if anterior else [])
+                                               branch, True, suite, ci, [anterior])  # sem rodada anterior, [None]: nenhuma
     if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
         campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
                                   "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
@@ -4563,7 +4563,7 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
         publicados = (False, pareceres.vigentes(raiz, pr["number"], head, pedido))
         exigidos, faltas = exigidos_do_pr(raiz, pedido, ref, resolvida)[0], []
         for tipo in exigidos:  # D-A: o texto com a linha `- ci:`, como no passo 1 do `forge-fechar` (`suite` adiado)
-            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append, True)
+            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append, True, {})
         reprovados = [pareceres.CONTEXTOS[t] for t in exigidos if publicados[1].get(t, (None,))[0] == "reprovado"]
         estado, texto = (("failure", f"reprovado: {', '.join(reprovados)}") if reprovados
                          else ("pending", f"{len(faltas)} exigido(s) sem valer") if faltas else ("success", "todos os exigidos"))
