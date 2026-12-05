@@ -299,7 +299,8 @@ class RemotoDoPr(GhFalso):
         subprocess.run(["git", "remote", "remove", "origin"], cwd=self.repo, env=self.env, check=True)
         self.recusa("o `origin` da cópia não é um repositório lido")
         subprocess.run(["git", "remote", "add", "origin", "x"], cwd=self.repo, env=self.env, check=True)
-        for url in ("/workspaces/repo", "file:///tmp/x@github.com:dono/repo", "https://github.com/dono/repo/extra"):
+        for url in ("/workspaces/repo", "file:///tmp/x@github.com:dono/repo", "https://github.com/dono/repo/extra",
+                    "http://github.com/dono/repo.git", "http://x-access-token:abc@github.com/dono/repo.git"):  # G2 R2: sem TLS
             with self.subTest(url=url):
                 self.origin(url)
                 self.recusa("o `origin` da cópia não é um repositório lido")
