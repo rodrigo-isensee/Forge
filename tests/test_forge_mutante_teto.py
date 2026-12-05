@@ -150,7 +150,8 @@ class TetoSemAVez(unittest.TestCase):
 
     def test_folga_do_cgroup_nao_passa_do_memavailable(self):
         """Sonda S1 da segurança (A1, ba54f70): memory.max 1 PiB, anon e kernel 1 GiB cada, MemAvailable 0,5 GB e load 0.
-        Como no hook, o FORGE_CGROUP só aperta: a folga fica no MemAvailable e a rodada recusa com 0.5 GB livres."""
+        Como no hook, o FORGE_CGROUP só aperta: a folga fica no MemAvailable e a rodada recusa com 0.5 GB livres.
+        Sonda S1 da segurança (A2, 284c5f6): FORGE_PROC=proc falso (loadavg 0, MemAvailable 0,5 GB) FORGE_CGROUP=cgroup falso (memory.max 1 PiB, anon 1 GiB, kernel 1 GiB) FORGE_NPROC=4, teto_sem_vez em processo no 0ec4ccae · espera: recusa (0.5 GB livres)."""
         raiz = Path(self._tmp.name) / "cgroup-pib"
         raiz.mkdir()
         (raiz / "memory.max").write_text(f"{1024 ** 5}\n")
@@ -198,6 +199,8 @@ class FolgaRealSemCgroupReal(unittest.TestCase):
         (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\n\nkernel {1024 ** 3}\nfile 5 extra\n")
         self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp, FORGE_PROC=self.tmp), 10.0)
 
+    # Sem skipUnless: CI e máquina dos agentes são Linux com /proc/meminfo. Sonda S2 da segurança (A2, 284c5f6):
+    # job catraca (conferência) da run 47574385313 no head 0ec4ccae · espera: verde (o decorador subia os pulos de 41 para 43).
     def test_sem_forge_proc_o_teto_le_o_proc_real(self):
         """Com FORGE_CGROUP e sem FORGE_PROC, o teto é o MemAvailable do /proc real: memory.max de 1 PiB não vira folga."""
         (Path(self.tmp) / "memory.max").write_text(f"{1024 ** 5}\n")
