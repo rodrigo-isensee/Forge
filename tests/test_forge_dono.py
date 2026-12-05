@@ -891,6 +891,27 @@ class FifoEmPedidos(unittest.TestCase):  # I-050 com o I-051 (v049 E1.491): só 
         self.assertIn("anotar: aviso: x.md ilegível; busca parcial", self.rodar("busca"))
 
 
+class DiretorioEmPedidos(FifoEmPedidos):  # ataque 5 do E1.490 (A1 e A2 da segurança no e0ddcae): diretório x.md avisa e não vaza fd
+    def setUp(self):
+        self.raiz = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.raiz)
+        pedidos = self.raiz / "docs" / "pedidos"
+        pedidos.mkdir(parents=True)
+        (pedidos / "a.md").write_text('# p\n\n## Decisões\nPERGUNTA AO DONO (2026-11-03 10:00): → "pode A?"\n', encoding="utf-8")
+        (pedidos / "x.md").mkdir()
+
+    def test_diretorio_nao_vaza_descritor(self):
+        sys.path.insert(0, str(Path(FORGE_CHECK).parent))
+        self.addCleanup(sys.path.remove, str(Path(FORGE_CHECK).parent))
+        import forge_dono  # noqa: PLC0415
+        alvo = self.raiz / "docs" / "pedidos" / "x.md"
+        antes = len(os.listdir("/proc/self/fd"))
+        for _ in range(50):
+            with self.assertRaises(OSError):
+                forge_dono._ler_com_teto(alvo)
+        self.assertEqual(len(os.listdir("/proc/self/fd")), antes)
+
+
 class FiltroDaPergunta(BaseCamadas):  # D5 (v0480, E173.3): a pergunta declara o tipo e tem mais de uma opção por questão
     DUAS = "1a) manter o prazo [recomendada] [reversível] · 1b) adiar"
 

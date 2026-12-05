@@ -6,11 +6,12 @@
       "id": "M1",
       "guarda": "I-050: só arquivo regular é lido em _ler_com_teto; o não regular levanta e vira aviso",
       "arquivo": "bin/forge_dono.py",
-      "de": "        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):",
+      "de": "        if not stat.S_ISREG(os.fstat(fd).st_mode):",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso",
-        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso"
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso",
+        "tests.test_forge_dono.DiretorioEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso"
       ]
     },
     {
@@ -33,6 +34,16 @@
       "testes": [
         "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso",
         "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "A1 da segurança (e0ddcae): o fd fecha em toda falha antes do fdopen (diretório não vaza descritor)",
+      "arquivo": "bin/forge_dono.py",
+      "de": "        os.close(fd)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_forge_dono.DiretorioEmPedidos.test_diretorio_nao_vaza_descritor"
       ]
     }
   ]
