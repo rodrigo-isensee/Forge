@@ -12,7 +12,7 @@
      "de": "except (OSError, ValueError, KeyError, TypeError):", "para": "except (OSError,):",
      "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_evento_ilegivel_ou_sem_o_pr_barra"]},
     {"id": "RD-M4", "guarda": "sem a linha `Rótulo: sem afrouxamento` fora de comentário, nada a conferir (E1.589)", "arquivo": "tests/catraca.py",
-     "de": "unicodedata.normalize(\"NFKC\", re.sub(r\"<!--.*?-->\", \"\", corpo or \"\", flags=re.S))", "para": "unicodedata.normalize(\"NFKC\", corpo or \"\")",
+     "de": "unicodedata.normalize(\"NFKC\", re.sub(r\"<!--.*?-->\", \"\", corpo, flags=re.S))", "para": "unicodedata.normalize(\"NFKC\", corpo)",
      "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_sem_a_linha_ou_com_ela_em_comentario_passa"]},
     {"id": "RD-M5", "guarda": "os arquivos do dia a dia seguem o parecer de segurança, fora desta conferência (E1.589)", "arquivo": "tests/catraca.py",
      "de": "if a not in DIA_A_DIA]", "para": "if a not in ()]",

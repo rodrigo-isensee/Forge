@@ -2276,7 +2276,7 @@ def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
     aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
     A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
-    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S)))
+    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo, flags=re.S)))
     linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
     if not re.search(linha, texto, re.M | re.I):
         return []
