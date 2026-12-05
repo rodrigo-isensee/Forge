@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_suite_paralela.Logica.test_cgroup_apertado_cai_para_um_processo"
       ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): a carga alta limita N também no ramo da folga do cgroup",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        if n <= teto:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
     }
   ]
 }

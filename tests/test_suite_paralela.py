@@ -166,6 +166,14 @@ class Logica(unittest.TestCase):
         self.assertEqual(n({}, 16, 0.5, 46.0, 46.0, None)[0], 4)  # sem cgroup: igual ao atual
         self.assertEqual(n({"FORGE_SUITE_PROCS": "3"}, 16, 0.5, 46.0, 46.0, livre)[0], 3)  # a variável manda
 
+    def test_cgroup_com_carga_alta_nao_passa_de_dois(self):  # E1.305 A1: a folga não afrouxa o teto da carga alta
+        n = self.s.numero_de_processos
+        self.assertEqual(n({}, 4, 4.0, 12.0, 16.0, 12.0)[0:2], (2, n({}, 4, 4.0, 12.0, 16.0)[1]))  # S1 da segurança
+        self.assertEqual(n({}, 4, 10.0, 15.0, 46.0, 15.0)[0], 2)  # S1 do review: igual à base
+        self.assertEqual(n({}, 16, 20.0, 46.0, 46.0, 13.0)[0], 2)  # A1 do QA: load 20 de 16 núcleos
+        self.assertEqual(n({}, 16, 20.0, 46.0, 46.0, 5.0)[0], 1)  # folga menor que o teto ainda vale
+        self.assertEqual(n({}, 4, 0.5, 12.0, 16.0, 12.0)[0], 3)  # sem carga alta, a folga limita como antes
+
 
 class CausaTipada(unittest.TestCase):
     """O7 (0.44.1): cada teste que cai ganha um tipo (timeout, teste de tempo, saída grande, asserção ou erro)."""

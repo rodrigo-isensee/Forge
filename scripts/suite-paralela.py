@@ -281,10 +281,13 @@ def numero_de_processos(environ, nproc, carga, memoria, total, folga_cgroup=None
             raise ValueError(f"FORGE_SUITE_PROCS deve ser um inteiro de 1 a {TETO} (veio '{fixo}')")
         return int(fixo), "FORGE_SUITE_PROCS"
     base = max(1, min(TETO, nproc or 1))
+    alta = carga_alta(carga, memoria, total, nproc)
+    teto = min(2, base) if alta else base  # a carga alta (R-TETO) vale também sobre a folga do cgroup
     if folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:
         n = max(1, int(folga_cgroup // GB_POR_PROCESSO))
-        return n, f"folga do cgroup ({folga_cgroup:.1f} GB livres, {GB_POR_PROCESSO} GB por processo)"
-    if carga_alta(carga, memoria, total, nproc):
+        if n <= teto:
+            return n, f"folga do cgroup ({folga_cgroup:.1f} GB livres, {GB_POR_PROCESSO} GB por processo)"
+    if alta:
         return min(2, base), f"carga alta (load {carga:.1f} de {nproc} núcleos, {memoria:.1f} GB disponíveis)"
     return base, f"min({TETO}, nproc={nproc})"
 
