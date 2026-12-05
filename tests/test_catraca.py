@@ -647,6 +647,69 @@ class TestesAfrouxados(Base):
         self.assertIsNotNone(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"))
         self.assertEqual([v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v], [])
 
+    # I-007 (v049 E1.299; #1082, run 46570323482): a develop troca outro valor do MESMO teste depois da aprovação; o merge não é
+    # mudança da branch. A volta mede contra a versão aprovada com a base mesclada, não contra a aprovada crua.
+    ESPACADO = Y.replace('msg="m")\n', 'msg="m")\n        x = 1\n        y = 2\n        z = 3\n')
+
+    def volta_com_a_base(self, da_branch, da_develop, resolve=None):
+        """Base espaçada (hunks sem conflito); a branch troca `), 3,` e é aprovada; a develop aplica `da_develop`; a branch faz o
+        merge (com `resolve`, o conflito sai com esse texto) e depois aplica `da_branch` ao arquivo. Devolve as violações dos testes."""
+        self.afrouxados(self.ESPACADO)
+        self.repo.git("tag", "-f", "base")
+        self.afrouxados(self.ESPACADO.replace("), 3,", "), 4,"))
+        aprovado = self.head()
+        self.aprova(aprovado)
+        self.repo.git("checkout", "-q", "-B", "develop", "base")
+        self.afrouxados(da_develop(self.ESPACADO))
+        self.repo.git("checkout", "-q", "pr")
+        if resolve is None:
+            self.repo.git("merge", "-q", "--no-edit", "develop")
+        else:
+            subprocess.run(["git", "-C", str(self.repo.dir), "merge", "-q", "--no-edit", "develop"], capture_output=True, env=ambiente_de_git())
+            self.afrouxados(resolve)
+        atual = (self.repo.dir / "tests/test_y.py").read_text(encoding="utf-8")
+        self.afrouxados(da_branch(atual))
+        self.assertEqual(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"), aprovado)
+        return [v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v], aprovado
+
+    def test_valor_que_a_base_trocou_no_mesmo_teste_depois_da_aprovacao_nao_barra(self):
+        achadas, _ = self.volta_com_a_base(lambda t: t, lambda t: t.replace("== 4", "== 5"))
+        self.assertEqual(achadas, [])
+
+    def test_valor_que_a_branch_troca_no_teste_que_a_base_tambem_trocou_barra(self):
+        achadas, aprovado = self.volta_com_a_base(lambda t: t.replace("), 4,", "), 6,"), lambda t: t.replace("== 4", "== 5"))
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
+    def test_conflito_com_a_base_mede_contra_a_versao_aprovada(self):
+        """Sem merge limpo da versão aprovada com a base, a medida é a de antes (contra a aprovada crua): mais estrito."""
+        resolvido = self.ESPACADO.replace("), 3,", "), 6,")
+        achadas, aprovado = self.volta_com_a_base(lambda t: t, lambda t: t.replace("), 3,", "), 5,"), resolve=resolvido)
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
+    def test_merge_union_no_gitattributes_da_arvore_nao_desliga_o_recuo_ao_aprovado(self):
+        """A1 da segurança (S1): o `merge=union` posto na árvore depois da aprovação juntaria as duas linhas do conflito no
+        `merge-tree` (árvore mesclada ilegível); com os atributos da árvore vazia, o conflito recua à versão aprovada."""
+        duas = self.Y.replace('soma(1, 2), 3, msg="m")', "soma(1, 2),\n                         1)")
+        valor = lambda v: duas.replace("                         1)", f"                         {v})")
+        self.afrouxados(duas)
+        self.repo.git("tag", "-f", "base")
+        self.afrouxados(valor(2))
+        aprovado = self.head()
+        self.aprova(aprovado)
+        self.repo.git("checkout", "-q", "-B", "develop", "base")
+        self.afrouxados(valor(3))
+        self.repo.git("checkout", "-q", "pr")
+        subprocess.run(["git", "-C", str(self.repo.dir), "merge", "-q", "--no-edit", "develop"], capture_output=True, env=ambiente_de_git())
+        self.afrouxados(valor(2))
+        self.repo.escreve(".gitattributes", "tests/*.py merge=union\n")
+        self.afrouxados(valor(9))
+        self.assertEqual(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"), aprovado)
+        achadas = [v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v]
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
     def test_volta_que_restaura_o_valor_da_base_barra_so_pela_perda_dura(self):
         self.afrouxados(self.Y.replace("== 4", "== 5"))
         self.aprova(self.head())
@@ -5148,6 +5211,18 @@ class EsperaNaoEVermelho(Base):
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
         self.assertIn("mudança em bin/forge-check", r.stdout)
         self.assertIn("só há mudança em arquivo protegido e falta o rótulo do dono", r.stdout)
+
+    def test_rotulo_do_dono_anterior_ao_head_espera_e_manda_repor(self):
+        """I-261 (v049 E1.299): o rótulo posto antes da primeira execução do head nunca vale; a espera diz por quê e manda repor."""
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+        cedo = {"event": "labeled", "label": {"name": catraca.ROTULO}, "actor": {"login": "dona"}, "created_at": "2026-01-02T08:00:00Z"}
+        r = self.cli(titulo="fix(x): y", eventos=[cedo])
+        self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
+        self.assertIn("o rótulo do dono, posto em 2026-01-02T08:00:00Z, é anterior ao último push ou à primeira execução do head", r.stdout)
+        self.assertIn("tire e ponha de novo", r.stdout)
+        self.assertNotIn("falta o rótulo do dono", r.stdout)
+        outra = {**cedo, "actor": {"login": "intrusa"}}  # rótulo de outra pessoa não é o do dono: segue faltando
+        self.assertIn("falta o rótulo do dono", self.cli(titulo="fix(x): y", eventos=[outra]).stdout)
 
     def test_protegido_e_dono_trocado_sem_titulo_sai_1(self):
         self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
