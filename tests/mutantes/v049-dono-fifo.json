@@ -1,0 +1,39 @@
+{
+  "pedido": "v049-dono-fifo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-050: só arquivo regular é lido em _ler_com_teto; o não regular levanta e vira aviso",
+      "arquivo": "bin/forge_dono.py",
+      "de": "        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso",
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-050: a abertura não bloqueia (sem O_NONBLOCK o FIFO sem escritor trava no open)",
+      "arquivo": "bin/forge_dono.py",
+      "de": "    fd = os.open(arq, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)",
+      "para": "    fd = os.open(arq, os.O_RDONLY | os.O_NOFOLLOW)",
+      "testes": [
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso",
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "A1 da segurança: o não regular levanta OSError, que os chamadores tratam como o aviso ilegível (nunca pulado calado)",
+      "arquivo": "bin/forge_dono.py",
+      "de": "            raise OSError(f\"{arq.name}: não é arquivo regular\")",
+      "para": "            return \"\"",
+      "testes": [
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_as_abertas_e_vira_aviso",
+        "tests.test_forge_dono.FifoEmPedidos.test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso"
+      ]
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import time
 import unicodedata
@@ -607,8 +608,12 @@ def pendencias_do_quadro(quadro):
 
 
 def _ler_com_teto(arq, erros="strict"):
-    """O texto de `arq` até TETO_DO_ARQUIVO bytes; acima, levanta OSError (o chamador o trata como ilegível)."""
-    with arq.open("rb") as f:
+    """O texto de `arq` até TETO_DO_ARQUIVO bytes; acima, ou não regular (FIFO, diretório, dispositivo, link), levanta OSError
+    (o chamador o trata como ilegível). Abre sem seguir link e sem bloquear e confere o tipo depois do open (I-050, sem janela)."""
+    fd = os.open(arq, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise OSError(f"{arq.name}: não é arquivo regular")
         bruto = f.read(TETO_DO_ARQUIVO + 1)
     if len(bruto) > TETO_DO_ARQUIVO:
         raise OSError(f"{arq.name} passa de {TETO_DO_ARQUIVO} bytes")
