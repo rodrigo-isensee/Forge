@@ -10,7 +10,7 @@ data: 2026-12-05
 ---
 # Review: v049 (PR 1252, E1.548)
 
-- ci: a0dbd86da9d12627099e718eb95d1d32cd4c5df6 verde
+- ci: 09b0ef7ffd3fe7b7330d8ad69b4baa85781b026d verde
 - detalhe do CI: `gh pr checks 1252` no head a0dbd86d, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, `bateria (pareceres)`); `catraca` e `catraca (conferência)` vermelhas no run 47544081012, pela regra `R-QA`: duas guardas de `bin/forge-mutante` mudadas sem mutante declarado (linhas 1295 e 1299). É o A1.
 
 ## Escopo conferido
