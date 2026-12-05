@@ -2256,9 +2256,6 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     return []
 
 
-SEM_AFROUXAMENTO = re.compile(r"^\s*R[óo]tulo\s*:\s*sem\s+afrouxamento", re.M | re.I)  # a linha do modelo do PR
-
-
 def rotulos_do_evento():
     """Nomes dos rótulos do PR no evento do Actions ($GITHUB_EVENT_PATH); None fora do Actions; evento ilegível ou sem o PR:
     nenhum rótulo (falha fechada)."""
@@ -2274,8 +2271,10 @@ def rotulos_do_evento():
 def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
     """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` no corpo não basta quando o diff muda arquivo
     protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de segurança) e o rótulo do dono falta no evento do PR.
-    Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o aviso."""
-    if not SEM_AFROUXAMENTO.search(re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S)):
+    Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o aviso. A linha do modelo
+    do PR fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
+    linha = r"^\s*R[óo]tulo\s*:\s*sem\s+afrouxamento"
+    if not re.search(linha, re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S), re.M | re.I):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
     if not arquivos:
