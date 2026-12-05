@@ -69,6 +69,46 @@ class RotuloNo2b(Ambiente):
         self.assertIn(antigo, self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
 
 
+class RotuloNoDryRun(Ambiente):
+    """FECHAR-DRYRUN-DIVERGE-DO-REAL (v049 E1.420, PR 1198): o ensaio lê o PR e o rótulo e para no 2b onde a rodada real para."""
+    def test_dry_run_com_rotulo_e_base_andada_para_como_o_real(self):
+        antigo = self.git("rev-parse", "melhoria/x")
+        (self.estado / "aberto").write_text("7 develop\n")
+        (self.estado / "rotulos").write_text("afrouxa-regra\n")
+        self.base_anda({"outro.md": "x\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 2b: a base andou 1 commit sem conflito com melhoria/x, mas o PR aberto já tem o rótulo afrouxa-regra", r.stderr)
+        self.assertNotIn("faz o merge da base", r.stdout)
+        self.assertIn(antigo, self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
+        self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
+    def test_dry_run_sem_rotulo_descreve_o_2b_e_sai_0(self):
+        (self.estado / "aberto").write_text("7 develop\n")
+        self.base_anda({"outro.md": "x\n"})
+        # fora de melhoria/* o 2b real não traz a base (E8) e não para pelo rótulo: o ensaio também não
+        self.git("branch", "fix/y", "melhoria/x")
+        self.git("push", "-q", "origin", "fix/y")
+        for nome, ref, rotulos in (("sem rótulo", "melhoria/x", "outro\n"), ("fora de melhoria/*", "fix/y", "afrouxa-regra\n")):
+            with self.subTest(caso=nome):
+                (self.estado / "rotulos").write_text(rotulos)
+                r = self.fechar("p1", "--ref", ref, "--dry-run")
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+                self.assertIn("[2b]", r.stdout)
+                self.assertNotIn("parou no passo 2b", r.stderr)
+                self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
+    def test_dry_run_leitura_dos_rotulos_falha_para(self):
+        (self.estado / "aberto").write_text("7 develop\n")
+        (self.estado / "falha_leitura").write_text("1")
+        self.base_anda({"outro.md": "x\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os rótulos do PR aberto)", r.stderr)
+        self.assertNotIn("[2b]", r.stdout)
+        self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
+
 class RotuloPerdidoNo4(Ambiente):
     def checks(self, *linhas):
         (self.estado / "checks").write_text("bateria\tpass\t1m\turl\n" + "".join(f"{l}\n" for l in linhas))
