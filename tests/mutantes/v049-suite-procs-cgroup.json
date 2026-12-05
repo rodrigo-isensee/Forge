@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-suite-procs-cgroup",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305): folga pequena do cgroup cai para 1 processo, não segue a memória do nó",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:",
+      "para": "    if False and folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_apertado_cai_para_um_processo"
+      ]
+    }
+  ]
+}

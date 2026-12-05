@@ -68,6 +68,7 @@ TESTES = "tests"
 PESOS = RAIZ / TESTES / "pesos-d4.json"
 TETO = 4
 CARGA_MAX, PISO_GB, PISO_FRACAO = 0.8, 1.0, 0.15
+GB_POR_PROCESSO = 4  # folga do cgroup que cada processo pede; com menos, cai (04/12: 4 processos em 3 GB derrubaram o contêiner)
 SINAIS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 ESPERA_TERMINO_S = 10
 HOOK = RAIZ / ".githooks" / "pre-push"
@@ -271,14 +272,18 @@ def carga_alta(carga, memoria, total, nproc):
     return carga >= CARGA_MAX * nproc or memoria <= max(PISO_GB, PISO_FRACAO * total)
 
 
-def numero_de_processos(environ, nproc, carga, memoria, total):
-    """(N, origem). ValueError se FORGE_SUITE_PROCS vier fora de 1..TETO."""
+def numero_de_processos(environ, nproc, carga, memoria, total, folga_cgroup=None):
+    """(N, origem). ValueError se FORGE_SUITE_PROCS vier fora de 1..TETO. `folga_cgroup` (GB livres dentro do limite do
+    contêiner; None sem limite): a memória do nó engana (46 GB), então a folga real limita N a folga // GB_POR_PROCESSO."""
     fixo = environ.get("FORGE_SUITE_PROCS", "")
     if fixo:
         if not fixo.isdigit() or not 1 <= int(fixo) <= TETO:
             raise ValueError(f"FORGE_SUITE_PROCS deve ser um inteiro de 1 a {TETO} (veio '{fixo}')")
         return int(fixo), "FORGE_SUITE_PROCS"
     base = max(1, min(TETO, nproc or 1))
+    if folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:
+        n = max(1, int(folga_cgroup // GB_POR_PROCESSO))
+        return n, f"folga do cgroup ({folga_cgroup:.1f} GB livres, {GB_POR_PROCESSO} GB por processo)"
     if carga_alta(carga, memoria, total, nproc):
         return min(2, base), f"carga alta (load {carga:.1f} de {nproc} núcleos, {memoria:.1f} GB disponíveis)"
     return base, f"min({TETO}, nproc={nproc})"
@@ -828,7 +833,7 @@ def orquestrar():
     inicio = time.monotonic()
     carga, memoria, total_gb = medir_carga()
     try:
-        n, origem = numero_de_processos(os.environ, nucleos(), carga, memoria, total_gb)
+        n, origem = numero_de_processos(os.environ, nucleos(), carga, memoria, total_gb, limites_do_cgroup()[0])
     except ValueError as e:
         print(f"suite-paralela: {e}.", file=sys.stderr)
         print("FAILED (configuração)")
