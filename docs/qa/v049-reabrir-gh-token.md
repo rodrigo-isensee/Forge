@@ -14,9 +14,10 @@ data: 2026-12-04
 ---
 # QA: v049 (E1.292, entrega do E1.286)
 
-Mudança só de texto (README, `templates/projeto/CLAUDE.md`, `scripts/jarvis-forge`, `scripts/preparar-estacao.sh`, `skills/falar-com-o-dono/nao-trava.md`). Sem PR: o CI da suíte inteira fica para o PR, e este parecer não afirma CI verde.
+Mudança só de texto (README, `templates/projeto/CLAUDE.md`, `scripts/jarvis-forge`, `scripts/preparar-estacao.sh`, `skills/falar-com-o-dono/nao-trava.md`). O PR 1203 existe agora: o CI da suíte inteira é o da linha `ci:` abaixo (no 8d5642e7 não houve run; o descendente 5cc0f0b3 só muda docs/qa/ e docs/reviews/, e o run dele concluiu verde, fora os jobs de push na develop, pulados por desenho).
 
 - suíte: 8d5642e7dc2cbe3474ee0bd6232414be3365743a rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao
+- ci: 8d5642e7dc2cbe3474ee0bd6232414be3365743a verde via 5cc0f0b3905b42c7616d8a805cf3891c05bc45ae
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
