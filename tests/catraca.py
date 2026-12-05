@@ -1063,7 +1063,7 @@ def regra_teto_pulados(cb, ch):
 
 
 # MUTANTES-SPEC-HOOKS: diff que muda linha de guarda em código Python de controle (a classe C do `forge-check classe`, pela
-# mesma lista: `motivo_de_controle`; hooks/, bin/, scripts/, templates/projeto/...; fora os testes) pede mutante declarado
+# mesma lista: `motivo_de_controle`; hooks/, bin/, scripts/, templates/projeto/...; fora os testes, salvo os PROTEGIDOS de tests/) pede mutante declarado
 # numa spec de tests/mutantes/ do próprio diff. A análise é a do `bin/forge-mutante --cobertura` (uma fonte só), carregado ao lado
 # deste script (no CI, o da base), sobre o diff merge-base..head; Python é `*.py` ou o script com shebang de python.
 SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[^/]+\.json")
@@ -1137,13 +1137,14 @@ def e_python(raiz, b, h, arq):
 
 def guardas_do_diff(raiz, b, h, mudados):
     """(arquivos Python de controle do diff, violação): a classe C do `forge-check classe` (`motivo_de_controle`, com os
-    PROTEGIDOS e SENSIVEIS daqui), fora os testes (`TESTE`). Sem o forge-check, falha fechada."""
+    PROTEGIDOS e SENSIVEIS daqui), fora os testes (`TESTE`); o PROTEGIDO de tests/ (esta catraca, a neutralidade) é controle e
+    entra (E1.567). Sem o forge-check, falha fechada."""
     try:
         fc = forge_check()
     except (OSError, SyntaxError, ImportError) as e:
         return [], [msg_guarda(f"não consegui carregar bin/forge-check para achar o código de controle do diff ({type(e).__name__})")]
     listas = argparse.Namespace(PROTEGIDOS=PROTEGIDOS, SENSIVEIS=SENSIVEIS, FORMA_COMPILADA=FORMA_COMPILADA)
-    return [a for a in mudados if fc.motivo_de_controle(a, listas) and not fc.TESTE.search(a)
+    return [a for a in mudados if fc.motivo_de_controle(a, listas) and (a.startswith(PROTEGIDOS) or not fc.TESTE.search(a))
             and e_python(raiz, b, h, a)], []
 
 
