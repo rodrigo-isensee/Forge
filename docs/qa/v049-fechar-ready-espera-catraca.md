@@ -16,7 +16,8 @@ data: 2026-12-05
 
 Controle do merge na develop (`bin/forge-fechar`, passo 6): depois do `gh pr ready`, espera o check-run `catraca` de id maior que o lido antes do pronto ficar verde, no prazo do `--espera` contado do pronto, antes do `gh pr merge`. Diff lido contra a base 32df55bf: 8 arquivos, 1 de produção.
 
-- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde (check-runs do sha lidos de novo: bateria, python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success). A rodada 1 foi lida em 7fcee75af551 (CI verde na época); o sha que vale é o do commit: do frontmatter.
+- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde
+- detalhe do ci: check-runs do sha lidos de novo: bateria, python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success. A rodada 1 foi lida em 7fcee75af551 (CI verde na época); o sha que vale é o do commit: do frontmatter.
 - suíte: o CI do PR, no mesmo sha (bateria, python 3.14, 10 partes, catraca e catraca (conferência) verdes; só `bateria (espera parecer)` pendente, do parecer); localmente só os afetados, um por vez.
 - afetados locais: `python3 -m unittest tests.test_fechar_rascunho tests.test_forge_fechar tests.test_fechar_ready_espera_catraca` · Ran 78 tests · OK. `tests/test_fechar_faixas.py` não rodou local (defeito conhecido do bash 5.3.9, já na develop, fora deste PR).
 
@@ -70,7 +71,8 @@ O pedido E1.347 não tem `CA-n`; os critérios são os do cartão, lidos da etap
 
 ## Rodada 2 (E1.371): delta 87a4044e..6772d1e5, volta do A1 da segurança
 
-- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde (check-runs do sha: bateria python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success). Os commits depois dele só trazem pareceres.
+- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde
+- detalhe do ci: check-runs do sha: bateria python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success. Os commits depois dele só trazem pareceres.
 - Delta lido: `bin/forge-fechar` (duas linhas depois de `esperar_catraca_do_pronto`: `ler_pr_antes_do_merge` e `conferir_base_no_merge`, só se o PR não foi mesclado no pronto), 4 testes novos em `tests/test_fechar_ready_espera_catraca.py`, `tests/test_fechar_rascunho.py` (o filtro aceita a releitura `gh pr view`) e os mutantes M8 e M9. O que veio da develop no merge fica fora do domínio.
 - Afetados locais: o vermelho abaixo rodou os dois módulos tocados no head, `H=ok` nos 13 testes. Suíte inteira: só o CI.
 
