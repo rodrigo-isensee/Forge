@@ -866,10 +866,14 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
     return v
 
 
+ARVORE_VAZIA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # sem .gitattributes; git sem `--attr-source` dá erro e recua
+
+
 def aprovado_com_a_base(raiz, aprovado, b):
     """A árvore da versão `aprovado` com a base `b` mesclada (`git merge-tree`): a troca que a base fez no mesmo teste depois da
-    aprovação não é da branch (I-007). Com conflito ou erro do git, a própria versão aprovada (a medida de antes, mais estrita)."""
-    cod, saida = git(raiz, "merge-tree", "--write-tree", aprovado, b)
+    aprovação não é da branch (I-007). Com conflito ou erro do git, a própria versão aprovada (a medida de antes, mais estrita).
+    Os atributos vêm da árvore vazia: o `.gitattributes` da árvore de trabalho (o head) não escolhe o driver de merge (S1)."""
+    cod, saida = git(raiz, f"--attr-source={ARVORE_VAZIA}", "merge-tree", "--write-tree", aprovado, b)
     return saida.split("\n", 1)[0].strip() if cod == 0 else aprovado
 
 

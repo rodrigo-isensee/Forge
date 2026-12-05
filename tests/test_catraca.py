@@ -688,6 +688,28 @@ class TestesAfrouxados(Base):
         self.assertEqual(len(achadas), 1, achadas)
         self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
 
+    def test_merge_union_no_gitattributes_da_arvore_nao_desliga_o_recuo_ao_aprovado(self):
+        """A1 da segurança (S1): o `merge=union` posto na árvore depois da aprovação juntaria as duas linhas do conflito no
+        `merge-tree` (árvore mesclada ilegível); com os atributos da árvore vazia, o conflito recua à versão aprovada."""
+        duas = self.Y.replace('soma(1, 2), 3, msg="m")', "soma(1, 2),\n                         1)")
+        valor = lambda v: duas.replace("                         1)", f"                         {v})")
+        self.afrouxados(duas)
+        self.repo.git("tag", "-f", "base")
+        self.afrouxados(valor(2))
+        aprovado = self.head()
+        self.aprova(aprovado)
+        self.repo.git("checkout", "-q", "-B", "develop", "base")
+        self.afrouxados(valor(3))
+        self.repo.git("checkout", "-q", "pr")
+        subprocess.run(["git", "-C", str(self.repo.dir), "merge", "-q", "--no-edit", "develop"], capture_output=True, env=ambiente_de_git())
+        self.afrouxados(valor(2))
+        self.repo.escreve(".gitattributes", "tests/*.py merge=union\n")
+        self.afrouxados(valor(9))
+        self.assertEqual(catraca.commit_aprovado(self.repo.dir, "develop", "HEAD"), aprovado)
+        achadas = [v for v in catraca.violacoes_das_regras(self.repo.dir, "develop", "HEAD") if " o teste " in v]
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertIn(f"::T.test_a trocou ou tirou valor esperado depois da versão aprovada {aprovado[:12]}.", achadas[0])
+
     def test_volta_que_restaura_o_valor_da_base_barra_so_pela_perda_dura(self):
         self.afrouxados(self.Y.replace("== 4", "== 5"))
         self.aprova(self.head())
