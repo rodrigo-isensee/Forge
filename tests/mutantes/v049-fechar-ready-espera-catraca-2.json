@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-fechar-ready-espera-catraca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA (A1 da seguranca, PR 1207): depois da espera do pronto, a base de $alvo e relida antes do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      [ -n \"$mesclado_por\" ] || conferir_base_no_merge\n",
+      "para": "      [ -n \"$mesclado_por\" ] || :\n",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_develop_andou_na_espera_do_pronto_para_sem_merge"
+      ]
+    }
+  ]
+}

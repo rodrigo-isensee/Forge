@@ -1854,7 +1854,12 @@ class MedidaDaVagaPesada(unittest.TestCase):
     setUp, gravar, salvar, spec, rodar = Execucao.setUp, Execucao.gravar, Execucao.salvar, Execucao.spec, Execucao.rodar
 
     def test_a_linha_modo_mutante_traz_entrada_validada_e_load1(self):
-        self.assertEqual(self.rodar(self.spec(mutante()), FORGE_ENTRADA="push\n").returncode, 0)
+        proc = Path(self._t.name) / "proc"  # E1.358: sem a vez (rc 3 no sandbox), a máquina simulada tem folga
+        proc.mkdir()
+        (proc / "loadavg").write_text("0.0 0.0 0.0 1/1 1\n", encoding="utf-8")
+        (proc / "meminfo").write_text("MemTotal: 67108864 kB\nMemAvailable: 33554432 kB\n", encoding="utf-8")
+        r = self.rodar(self.spec(mutante()), FORGE_ENTRADA="push\n", FORGE_PROC=str(proc), FORGE_NPROC="4")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         linha = (self.dir / ".forge" / "run" / "testes.log").read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(linha), 1)
         self.assertRegex(linha[0], r"^\S+Z modo=mutante modulos=- duracao=[0-9.]+s saida=0 entrada=\? load1=[0-9.]+ "
