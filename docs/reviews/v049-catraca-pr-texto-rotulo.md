@@ -3,29 +3,30 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-pr-texto-rotulo
-commit: 1d0e1b1e24ad360627ea62e56d54fe15cba7928a
-parecer: reprovado
+commit: 6b1f172bb68cb96f741455782f82a8d9c7dbbee2
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
-# Review: catraca pr-texto cruza `Rótulo: sem afrouxamento` com os arquivos protegidos (CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS, E1.596)
+# Review: catraca pr-texto cruza `Rótulo: sem afrouxamento` com os arquivos protegidos (CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS, E1.596, revalidação E1.607)
 
-Escopo: `git diff ce25daf5...1d0e1b1e` (`tests/catraca.py`, `tests/test_catraca.py`, `tests/mutantes/v049-catraca-pr-texto-rotulo.json`, `changelog.d/v049-catraca-pr-texto-rotulo.md`), PR 1263. Revisor diferente do autor (`R-REVIEW`). Review por leitura; rodei só a classe nova (`RotuloDeclaradoNoTextoDoPr`, 9 testes, OK), sem suíte nem mutação local.
+Escopo: revalidação da volta 1 (E1.589) só no delta (H3, `R-REVIEW`). Revisor diferente do autor. Rodada 1 no head `1d0e1b1e`: reprovado em A1 (a linha do modelo do PR, sem rótulo, dava vermelho no lugar da espera) e A2 (efeito do A1, `catraca (conferência)` vermelho fora das listas de exceção do `bin/forge-check`).
 
-- ci: 1d0e1b1e24ad360627ea62e56d54fe15cba7928a verde
-
-## Achados
-- A1 (bloqueante) tests/catraca.py:2288 · Com a linha do modelo do PR (`Rótulo: sem afrouxamento real (catraca)`) e só arquivo protegido no diff, o passo de regras dá espera (rc 3, amarelo); o pr-texto novo dá rc 1 e a conferência fica vermelha até o rótulo. Fere a ordem do dono de 27/11 15:42 (vermelho só por defeito).
-- A2 (bloqueante) bin/forge-check:11877 · Efeito do A1: `catraca (conferência)` vermelho não está em `FORA_DA_ENTREGA` nem em `CHECKS_FORA_DA_LINHA_DO_CI`; a entrega (G3-ENTREGA-PELO-CI) e a linha `- ci:` dos pareceres não fecham, e o rótulo só vem depois do último push (os pareceres). Todo PR de arquivo protegido trava.
-
-## Sondas
-- S1 · `--modo pr-texto`, corpo com a linha do modelo (`sem afrouxamento real (catraca)`), catraca.yml mudado, evento sem rótulo · espera: não vermelho (regras já dá espera) · obtido: rc 1 (test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo, rotulos=(), rodado OK)
+- `forge-check parecer delta docs/reviews/v049-catraca-pr-texto-rotulo.md`: intervalo `1d0e1b1e..6b1f172b`; delta lido: `tests/catraca.py:2271-2296` (`violacoes_do_rotulo_declarado`), `tests/test_catraca.py:2824-2898` (`RotuloDeclaradoNoTextoDoPr`), `tests/mutantes/v049-catraca-pr-texto-rotulo.json` (RD-M4), `tests/mutantes/v049-catraca-pr-texto-rotulo-2.json` (RD-M9 a RD-M13, novo) e o fragmento `changelog.d/v049-catraca-pr-texto-rotulo.md`. O resto da branch já foi lido na rodada 1.
+- Testes afetados: `python3 -m unittest tests.test_catraca.RotuloDeclaradoNoTextoDoPr`, 11 testes, OK. Sem suíte nem mutação local (brief E1.607).
+- ci: 6b1f172bb68cb96f741455782f82a8d9c7dbbee2 verde
 
 ## Parecer
-**Reprovado.** O resto está em ordem: um comportamento, 37 linhas de código (dentro do H1), oito guardas mudadas com um mutante declarado cada e o teste que o mata, o fragmento de changelog e o corpo do PR com a tabela dos ataques. O defeito está no desenho, contra a decisão do dono.
+**Aprovado.**
 
-**Problema (A1, A2).** O caso que o cartão quer pegar já era barrado antes deste PR. Quando o diff muda só arquivo protegido e falta o rótulo, o passo de regras devolve `ESPERA` (O1-ESPERA-PENDENTE, `tests/catraca.py:155`) e o check `catraca` fica pendente, sem deixar o merge passar. Com a marca no título é a mesma coisa. Sem a marca e com outra violação, já sai vermelho. A conferência nova, então, não fecha nenhum furo. O que ela muda é a cor da espera legítima: o amarelo vira vermelho. E isso pega justamente o PR que segue o modelo, porque `sem afrouxamento real (catraca)` é a opção do `.github/pull_request_template.md:24` para dizer "a catraca vê afrouxamento, eu declaro que não há; peço o rótulo". O próprio PR 1263 se encaixa nesse caso (`tests/catraca.py` protegido, mesma linha no corpo) e só passou agora porque o CI roda a catraca da base. Depois do merge, qualquer PR assim fica com `catraca (conferência)` vermelho. Esse check não está nas listas de exceção do `bin/forge-check`, então nem a entrega nem a linha `- ci:` dos pareceres conseguem fechar. Como o rótulo só vale se for posto depois do último push, o fluxo trava.
+**A1 fechado.** A linha agora reprova só `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo (lookahead negativo em `tests/catraca.py:2280`). A linha do modelo continua com a espera do passo de regras, que dá amarelo. Sondei a regex depois do NFKC. A linha do modelo, a mesma linha com espaço a mais ou com texto depois do qualificador, e o placeholder do `.github/pull_request_template.md:24` não casam. `RÓTULO: sem afrouxamento` casa. A sonda S1 da rodada 1 virou teste: `test_linha_do_modelo_sem_rotulo_fica_com_a_espera`, mais o terceiro caso de `test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo` (modelo sem rótulo, rc 0). O RD-M9 tira o qualificador e é morto pelos dois testes.
 
-**Sugestão.** Reprovar só o que é defeito de texto e deixar a espera para o passo de regras. Por exemplo: a linha que diz `sem afrouxamento` sem o qualificador `(catraca)` do modelo, com arquivo protegido no diff, reprova. Essa é a contradição de fato que a ideia viu no PR 1211. A linha do modelo, com o qualificador, segue a espera amarela. A alternativa é levar a conferência para dentro da espera (rc 3), nunca para o rc 1. Qualquer das duas pede revisar os testes `test_catraca_yml_com_a_linha_e_sem_rotulo_barra` e `test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo`, além dos mutantes RD-M7 e RD-M8.
+**A2 fechado.** Era efeito do A1. Com a linha do modelo, a conferência deixa de ficar vermelha, e o vermelho fica só para o texto que contradiz o check. Esse defeito o autor corrige editando o corpo, sem precisar do rótulo. A ordem do dono de 27/11 (vermelho só por defeito) fica respeitada. No head, `catraca (conferência)` passou.
 
-**Conferido sem achado.** A leitura do evento falha fechada (evento ilegível, sem o PR ou com rótulo malformado conta como nenhum rótulo). O nome do rótulo é comparado exato. O comentário HTML e o placeholder do modelo ficam fora. O `DIA_A_DIA` segue com o parecer de segurança (decisão do dono de 30/11). Fora do Actions, só aviso. O CI do head está verde, fora `bateria` e `catraca`, que esperam parecer e rótulo.
+**Defeito novo no delta: nenhum.**
+- A normalização (NFKC e tirar os invisíveis) roda depois de tirar o comentário HTML. Se alguém disfarçar o `<!--`, o comentário deixa de ser removido e a linha passa a ser conferida, ou seja, o erro vai para o lado de reprovar mais. A linha precisa começar no início, então um `<` vindo do NFKC não casa.
+- A saída do `or ""` está certa: o único chamador (`tests/catraca.py:2636`) passa `os.environ.get("PR_BODY", "")`, que é sempre texto. O `unicodedata` já estava importado.
+- As guardas mudadas têm um mutante cada: RD-M4 (comentário), RD-M9 (qualificador), RD-M10 (NFKC), RD-M11 (invisíveis), RD-M12 (marcação no início) e RD-M13 (caixa). Cada `de` aparece uma vez só na fonte. Os testes são de comportamento e passam pela função ou pelo `main`, sem ler texto da fonte. A primeira lista já tinha 8 mutantes, e os novos foram para `-2.json`, como a regra pede.
+- O código continua bem dentro do H1, com cerca de 10 linhas a mais. O fragmento de changelog descreve o comportamento novo.
+
+CI do head `6b1f172b`: suíte (10 partes), bateria (passos, pareceres, verificações longas, python 3.14), instalação, teto de pulados, árvore provada e `catraca (conferência)` estão verdes. `catraca`, `catraca (espera rótulo)` e `bateria (espera parecer)` esperam o rótulo do dono e os pareceres; não são defeito do código.
