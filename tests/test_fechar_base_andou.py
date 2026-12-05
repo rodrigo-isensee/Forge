@@ -23,6 +23,13 @@ if [ "$1 $2 $3 $4" = "fetch -q origin +refs/heads/develop:refs/remotes/origin/de
   mv "$ESTADO/antes_do_fetch" "$ESTADO/antes_do_fetch.rodou"; sh "$ESTADO/antes_do_fetch.rodou" >&2
 fi
 case "$*" in *"merge --ff-only"*) if [ -f "$ESTADO/falha_ff" ]; then exit 1; fi ;; esac
+# E1.544: $ESTADO/falha_diff_tree: a comparação de árvores do passo 2b (patch e arquivos em comum) falha; $ESTADO/falha_diff_tree_com:
+# só a que cita o sha gravado nele falha; $ESTADO/falha_merge_base: o ponto de partida (merge-base sem opção) falha
+case "$*" in *" diff-tree "*|"diff-tree "*)
+  if [ -f "$ESTADO/falha_diff_tree" ]; then exit 1; fi
+  if [ -f "$ESTADO/falha_diff_tree_com" ]; then case "$*" in *"$(cat "$ESTADO/falha_diff_tree_com")"*) exit 1 ;; esac; fi ;;
+esac
+if [ "$1" = merge-base ] && [ "${2#-}" = "$2" ] && [ -f "$ESTADO/falha_merge_base" ]; then exit 1; fi
 if [ "$1 $2" = "push origin" ] && [ -f "$ESTADO/falha_apos_envio" ]; then touch "$ESTADO/ls_ref_falha"; fi
 case "$1 $2" in
   "ls-remote origin")
@@ -217,6 +224,13 @@ class Teste(unittest.TestCase):
         self.ramo_que_edita(nome, "a", "editado\nl2\nl3\nl4\nl5\n")
         self.base_anda({}, renomear=("a", "g"))
 
+    def comum_longe(self, nome="melhoria/r"):
+        """A branch edita a linha 1 de `a` e a base a 10: arquivo em comum, merge-tree limpo e o patch contra a base igual (E1.544)."""
+        linhas = [f"l{i}\n" for i in range(1, 11)]
+        self.base_anda({"a": "".join(linhas)})
+        self.ramo_que_edita(nome, "a", "".join(["editado\n"] + linhas[1:]))
+        self.base_anda({"a": "".join(linhas[:-1] + ["da base\n"])})
+
     def head_remoto(self, nome):
         return self.git("ls-remote", "origin", f"refs/heads/{nome}").split()[0]
 
@@ -248,13 +262,20 @@ class Teste(unittest.TestCase):
         return novo
 
     def test_h4_arquivo_em_comum_sem_conflito_traz_a_base_e_recomeca(self):
-        self.renomeio_limpo()
+        self.comum_longe()
         antigo = self.git("rev-parse", "melhoria/r")
         novo = self.assert_trouxe("melhoria/r", antigo, self.fechar("p1", "--ref", "melhoria/r", "--sem-limpar"))
         self.assertEqual(self.git("rev-parse", "melhoria/r"), novo)
 
-    def test_h4_worktree_da_branch_anda_junto(self):
+    def test_h4_renomeio_pela_base_muda_o_patch_e_para_sem_enviar(self):
+        # E1.544: o merge limpo leva a edição da branch para `g`; o patch contra a base muda de caminho e os pareceres não valem
         self.renomeio_limpo()
+        antigo = self.git("rev-parse", "melhoria/r")
+        self.assert_parou_sem_trazer(self.fechar("p1", "--ref", "melhoria/r"), "o merge de origin/develop muda o patch de melhoria/r",
+                                     "melhoria/r", antigo)
+
+    def test_h4_worktree_da_branch_anda_junto(self):
+        self.comum_longe()
         antigo, arvore = self.git("rev-parse", "melhoria/r"), self.tmp / "wt-r"
         self.git("worktree", "add", "-q", str(arvore), "melhoria/r")
         novo = self.assert_trouxe("melhoria/r", antigo, self.fechar("p1", "--ref", "melhoria/r", "--sem-limpar"))
@@ -287,7 +308,7 @@ class Teste(unittest.TestCase):
         for marca, texto in (("", "tem mudança não commitada"), ("falha_ff", "não consegui avançar melhoria/r")):
             with self.subTest(marca=marca):
                 self.setUp()
-                self.renomeio_limpo()
+                self.comum_longe()
                 antigo, arvore = self.git("rev-parse", "melhoria/r"), self.tmp / "wt-r"
                 self.git("worktree", "add", "-q", str(arvore), "melhoria/r")
                 if marca:
