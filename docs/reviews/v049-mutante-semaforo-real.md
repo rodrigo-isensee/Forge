@@ -3,16 +3,21 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-semaforo-real
-commit: 4bf7dbd7c8ff9124cc22dba1181f8f4668008b64
-parecer: aprovado
+commit: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
-# Review: v049 (PR 1252, E1.548; revalidação E1.610)
+# Review: v049 (PR 1252, E1.548; revalidações E1.610 e E1.616)
 
-- ci: 4bf7dbd7c8ff9124cc22dba1181f8f4668008b64 verde
-- detalhe do CI na revalidação: `gh pr checks 1252` no head 4bf7dbd7, runs 47571286145 e 47571286165, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, `catraca` e `catraca (conferência)` agora verdes); pendente só `bateria (espera parecer)`, que espera este parecer.
+- ci: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda vermelho
+- detalhe do CI na revalidação E1.616: `gh pr checks 1252` no head 0ec4ccae, run 47574385313: `catraca (conferência)` e `catraca` em `fail` (R-CONFORMIDADE: skip/skipIf/skipUnless/expectedFailure em tests/ subiram de 41 para 43); run 47574385251: suíte 1, 3, 4, 5, 6 e 10/10, passos, verificações longas, instalação e python 3.14 em `pass`, partes 2, 7, 8 e 9 canceladas pelo envio dos pareceres de QA e segurança. É o A3.
+
+- detalhe do CI na revalidação E1.610: `gh pr checks 1252` no head 4bf7dbd7, runs 47571286145 e 47571286165, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, `catraca` e `catraca (conferência)` agora verdes); pendente só `bateria (espera parecer)`, que espera este parecer.
 - detalhe do CI da 1.ª rodada: `gh pr checks 1252` no head a0dbd86d, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, `bateria (pareceres)`); `catraca` e `catraca (conferência)` vermelhas no run 47544081012, pela regra `R-QA`: duas guardas de `bin/forge-mutante` mudadas sem mutante declarado (linhas 1295 e 1299). É o A1.
+
+## Achados
+- A3 (bloqueante) tests/test_forge_mutante_teto.py:201 · o `@unittest.skipUnless` novo deixa a catraca do head vermelha (R-CONFORMIDADE, pulos de 41 para 43); tirar o decorador (CI e máquina dos agentes são Linux com /proc/meminfo) ou testar o caminho padrão sem pulo; não pedir o rótulo afrouxa-regra por isto
 
 ## Escopo conferido
 Diff `d2dd4dd2...a0dbd86d` (Base-sha do brief), um commit (a0dbd86d, Conventional Commits em português): `bin/forge-mutante` (+25 −4), `tests/test_forge_mutante_teto.py` (+61, 4 casos novos), `tests/mutantes/v049-mutante-semaforo-real.json` (M1 a M6) e o fragmento `changelog.d/v049-mutante-semaforo-real.md` (seção `Corrigido`). O item do Entregar do autor (E1.543) tem o commit a0dbd86d.
@@ -37,7 +42,17 @@ Tamanho (H1): 25 linhas de código (`git diff --numstat`: `bin/forge-mutante` 25
 - Defeito novo no delta: nenhum. O teste passa a montar o módulo e o cgroup simulado no `setUp`, com `addCleanup` e ambiente limpo de `FORGE_*`; o teste antigo mantém as mesmas duas asserções.
 - `python3 -m unittest tests.test_forge_mutante_teto` no head 4bf7dbd7: `Ran 11 tests in 6.433s`, `OK`. Mutante não rodado aqui (brief: mutantes no CI); a morte de M7 e M8 vem da leitura do ramo.
 
+## Revalidação (E1.616)
+- delta lido: `forge-check parecer delta docs/reviews/v049-mutante-semaforo-real.md`, intervalo 4bf7dbd7..0ec4ccae; no domínio `bin/forge-mutante` (+14 −2: `memoria_disponivel` e o `min` com FORGE_CGROUP), `tests/mutantes/v049-mutante-semaforo-real-2.json` (M9 a M12) e `tests/test_forge_mutante_teto.py` (+21 −1); dois commits de código (5cd78fb6, 0ec4ccae).
+- A1 da segurança (folga do cgroup sem o teto do MemAvailable) fechado no código: com FORGE_CGROUP, `min(folga, memoria_disponivel())`, como o hook; sem a linha legível, infinito (só aperta). O teste da S1 recusa com 0.5 GB livres.
+- Mutantes, pela leitura do ramo (sem rodar; mutação no CI): M9 (`if False`) deixa 1 PiB de folga e a S1 não recusa; M10 (`0.0`) zera a folga com FORGE_PROC sem meminfo e o 10.0 de `test_proc_simulado_nao_le_o_cgroup_real` cai; M11 (`/nao/existe`) dá infinito e a folga 1048574.0 não é `< 1024 ** 2 - 2` (limite exato, mas estrito); M12 (`MemTotal`, 64 GB no `maquina`) não recusa a S1. Cada `de` casa uma vez no arquivo.
+- Defeito novo no delta: o A3. O `skipUnless` de `test_sem_forge_proc_o_teto_le_o_proc_real` sobe a contagem de pulos e a catraca recusa o head (run 47574385313; repetido aqui com `python3 tests/catraca.py --base 4bf7dbd7`, mesma mensagem). O resto do delta não traz defeito.
+- `python3 -m unittest tests.test_forge_mutante_teto` no head 0ec4ccae: `Ran 13 tests in 7.326s`, `OK`.
+- Tamanho (H1): o item soma 39 linhas de código em `bin/forge-mutante` (`git diff --numstat d2dd4dd2`), dentro das 150.
+
 ## Parecer
-Aprovado na revalidação (E1.610): A1 fechado com M7, M8 e os dois testes do caminho padrão e do filtro; A2 fechado no docstring pela decisão do dono; sem defeito novo no delta; CI do head 4bf7dbd7 verde.
+Reprovado na revalidação E1.616: o conserto do A1 da segurança está certo e coberto (M9 a M12), mas o teste novo traz um `skipUnless` que deixa a catraca vermelha (A3, defeito provado pelo CI). Na volta, basta tirar o pulo; o delta seguinte se revalida só nele.
+
+Revalidação E1.610 (4bf7dbd7): aprovado (E1.610): A1 fechado com M7, M8 e os dois testes do caminho padrão e do filtro; A2 fechado no docstring pela decisão do dono; sem defeito novo no delta; CI do head 4bf7dbd7 verde.
 
 1.ª rodada (a0dbd86d): reprovado. O desenho cumpre a E1.543: a folga real de memória vem do cgroup sem o cache de arquivo, a recusa diz a causa com valor, fonte e mínimo, a falta de campo volta à medida do hook e os testes caem sem o conserto; 25 linhas, um comportamento, fragmento de changelog e ataques no corpo do PR. Bloqueia só o A1: a catraca prova duas guardas mudadas sem mutante (`R-QA`), e o caminho padrão (o cgroup real, o da produção) não tem teste que mate um mutante nele. Na volta, basta declarar M7 e M8 (ou isentar a 1299 com motivo, se o mutante for equivalente) e o teste do caminho padrão. A2 é recomendado e vira cartão depois do merge.
