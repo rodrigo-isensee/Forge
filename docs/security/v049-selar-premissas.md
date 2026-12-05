@@ -3,41 +3,34 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-premissas
-commit: 756a3057eddbdfd33e497fbb9ba6e554381a67cf
-parecer: reprovado
+commit: 80edd027529396116bf02f6ff82a009dabbdb5c6
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: v049 (BRIEF-SELAR-CONFERE-PREMISSAS, PR 1255, E1.562)
+# Review de segurança: v049 (BRIEF-SELAR-CONFERE-PREMISSAS, PR 1255, E1.636, revalidação)
 
-Gatilhos: controle do Forge (`bin/forge-check`, `brief selar` e `brief` via `avaliar_brief`).
+Gatilhos: controle do Forge (`bin/forge-check`, `brief selar` via `premissas_do_brief`).
 
-- ci: run 47546810066 no head 756a3057 vermelho: suíte parte 3/10 (`test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, passos do interpretador 7151732 acima do teto 7150166 com ruído 0) e `bateria`, que a agrega. Não é de segurança: os hooks carregam `bin/forge-check` como módulo (`hooks/_comum.py:2491`) e o código novo de nível de módulo sobe a medida; é do autor (nova medida do corpus). As outras 9 partes, instalação e catraca verdes.
-- rodado aqui: `tests.test_selo_e_entrega.SelarPremissas` e `tests.test_citacao_p2` (30 testes, OK) e as sondas abaixo, fora da árvore, sobre o mesmo harness (`origin` local e `gh` falso que registra o argv). Mutantes e suíte não rodados aqui (CI).
+- ci: head 80edd027 verde: CI run 47574255557 (suíte 10/10, baterias, instalação) e catraca runs 47574255523 e 47576753351. A catraca da volta 1 (5c3fe66f, run 47571434132) ficou vermelha por R-QA (guardas novas sem mutante, linhas 10355-10366 do log); a volta 2 declarou SP-M8 a SP-M11 (`tests/mutantes/v049-selar-premissas-2.json`), SP-M8 sobre a guarda do A1. Não é de segurança.
+- delta lido: `forge-check parecer delta` de 756a3057..80edd027; no domínio só `bin/forge-check` (`PR_NA_PROVA`, `O_QUE_A_ENTREGA_CRIA`, `premissas_do_brief`). Rodado aqui: `tests.test_selo_e_entrega.SelarPremissas` (10 testes, OK) e as sondas abaixo. Suíte e mutantes: CI.
 
-## Ataques do corpo
-- A1 (PR de outra branch sela): contido, `bin/forge-check:10320-10322`; `test_pr_da_prova_que_nao_e_o_da_branch_reprova`.
-- A2 (branch sem PR sela): contido (`{}` de `pr_da_branch` cai no `elif`); `test_pr_da_prova_sem_pr_na_branch_reprova`.
-- A3 (sem rede trava o selo): contido, só `aviso:` (`bin/forge-check:10318-10319`); `test_gh_sem_rede_so_avisa`.
-- A4 (PR certo reprova): contido; `test_pr_da_prova_igual_ao_da_branch_sela`.
-- A5 (falso mais frouxo): o falso só responde ao argv exato; conferido. Mas o contrato do argv não está fechado do lado do script (A1 abaixo, S1).
-- A6 (caminho inexistente no Entregar sela): contido; `test_caminho_inexistente_no_entregar_reprova`.
-- A7 (o criado reprova): contido; `test_caminho_criado_pela_entrega_ou_existente_sela`. A lista fechada de `LINHA_QUE_CRIA` (`bin/forge-check:10304`) é falso negativo declarado no corpo; não é caminho de ataque.
-- A8 (refatoração muda o `Ler`): contido; `caminhos_ausentes_do_ler` só delega, `refs=()` mantém as refs de antes; `CaminhoDoLer` verde.
-- Leitura fora do permitido: não há leitura de conteúdo; só `os.path.exists` e `git cat-file -e` (existência, como o `Ler` já fazia). A ref `refs/heads/<branch>:<rel>` começa por `refs/` e não vira opção do git. Saída passa por `nome_seguro`/`caminho_impresso`; o número do PR é `int`.
+## Achados anteriores
+- A1 (bloqueante, Branch crua ao gh): fechado. `bin/forge-check:10321` valida com `branch_de_trabalho_valida` e `bin/forge-check:10324` só chama o gh com a validada; inválida, `aviso:`. A S1 virou `test_branch_que_vira_opcao_do_gh_so_avisa` (o argv não leva a opção); mutante SP-M8.
+- A2 (recomendado, não explorável): fechado. `PR_NA_PROVA` (`bin/forge-check:10304`) lê o número depois das opções e na URL `/pull/<n>`; a S2 virou `test_pr_com_opcao_antes_do_numero_ou_url_e_conferido`.
+
+## Delta
+- `O_QUE_A_ENTREGA_CRIA` dispensa só o caminho que segue o verbo de criar, não a linha inteira: fica mais estrito. `declarado(c)` sem `removeprefix("./")` só pode reprovar mais. Com Branch inválida, `refs=[]`: o `Entregar` é conferido sem a ref da branch (mais estrito).
+- Custo das expressões: `PR_NA_PROVA` com 20 mil opções (`-a `, `--repo `, `-R a `, `-a=b`) e `O_QUE_A_ENTREGA_CRIA` com 20 mil palavras abaixo de 50 ms cada; sem retrocesso catastrófico.
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:10316 · O `Branch:` do texto do brief vai cru ao `pr_da_branch`, como argumento do gh: valor com hífen inicial vira opção (S1). Um `--jq`/URL forjado faz o gh devolver o número que a prova cita e a trava aceita valor forjado. Validar com `branch_de_trabalho_valida`; inválido, só `aviso:`.
-- A2 (recomendado) bin/forge-check:10303 · não explorável: o número só é lido logo depois da ação; `gh pr checks --required 9`, `-R o/r 9` e a URL do PR escapam (S2) e o brief sela como antes do PR. Falso negativo da trava, sem ganho para ninguém; cartão para cobrir opção antes do número e URL.
-
-## Sondas
-- S1 · brief com `Branch: --repo=o/r` e PQ `gh pr checks 9`, `brief selar` com gh falso que registra o argv · espera: gh não chamado com a opção (Branch inválida só avisa) · obtido: argv `pr view --repo=o/r --json number,state,headRefOid`
-- S2 · PQ `gh pr checks --required 9`, `gh pr checks -R o/r 9` e `gh pr view https://github.com/o/r/pull/9`, PR da branch #7 · espera: premissa reprova · obtido: rc=0 e nenhuma linha premissa nas três (controle `gh pr checks 9`: rc=1)
+- A3 (recomendado) bin/forge-check:1868 · não explorável: `Branch: 9` (ou `#9`) passa no `check-ref-format` e o gh lê como número de PR; a prova `gh pr checks 9` sela. Branch falsa inutiliza o brief (a cópia não chega à branch real); cartão: recusar só dígitos e `#<n>`.
+- A4 (recomendado) bin/forge-check:10304 · não explorável: `gh pr checks -R outro/repo 7` e a URL `/pull/7` de outro repositório casam com o PR #7 da branch sem conferir o repositório. Antes do delta nem eram lidos; cartão: comparar o `-R`/URL com o `origin`.
 
 ## Detalhe dos achados
-A1. Evidência: `bin/forge-check:10313` lê `Branch:` por `\bBranch:\s*(\S+)` (`bin/forge-check:3177`) e `bin/forge-check:10316` o passa a `pr_da_branch` (`bin/forge-check:10897`), que monta `["gh", "pr", "view", branch, ...]` sem `--`. Até este PR o único chamador passava branch de linha de comando; agora entra texto de brief. O mesmo defeito já foi barrado no parecer (A2 da E14.60, `branch_de_trabalho_valida`, `bin/forge-check:1860`). Caminho: quem escreve o brief (o Jarvis, por erro ou instrução injetada) põe no `Branch:` uma opção do `gh pr view` (`--jq=...`, `--template=...`, `--repo=...`) ou a URL de outro PR; o gh responde o número escolhido e a premissa (a) passa com PR forjado. Sem shell (lista de argumentos) e só `pr view` (leitura), por isso severidade baixa; bloqueia por ser defeito provado num controle com gatilho e regressão de um padrão já exigido. Correção mínima: em `premissas_do_brief`, `branch = branch_de_trabalho_valida(raiz, branch)` antes de chamar o gh; inválida, a linha `aviso: premissa: ... não conferido (Branch inválida)`, e a S1 vira teste (o falso já recusa argv fora do contrato). Esforço P. Dono: autor da E1.545.
+A3. Evidência: `branch_de_trabalho_valida` (`bin/forge-check:1860-1869`) aceita nome só de dígitos; `gh pr view <n>` trata `9` e `#9` como número de PR. Sonda local (gh falso que responde ao número): `Branch: 9` com PQ `gh pr checks 9` deu `resultado: selado`, argv `pr view 9 --json number,state,headRefOid`. Caminho: quem escreve o brief teria de falsear a própria `Branch:`, o que desvia a cópia, o envio e o PR do trabalho real; ninguém ganha. Severidade informativa. Correção mínima: em `branch_de_trabalho_valida`, `None` para `re.fullmatch(r"#?\d+", nome)` (vale também para o parecer, E14.60). Esforço P. Dono: autor do controle, por cartão (função anterior ao delta).
 
-A2. Evidência: `PR_NA_PROVA` exige o número logo após a ação. Caminho: nenhum atacante ganha (sem o PR, a prova também não era conferida); é cobertura. Correção: aceitar opções entre a ação e o número e a URL `/pull/<n>` do próprio repositório. Esforço P. Dono: autor da E1.545, por cartão.
+A4. Evidência: `PR_NA_PROVA` captura o número depois de `-R <repo>` e na URL de qualquer `github.com/<o>/<r>/pull/<n>`; `premissas_do_brief` compara só o número. Caminho: nenhum ganho realista (antes do delta essas provas nem eram conferidas); é cobertura. Correção: capturar o repositório e, se não for o do `origin`, tratar como PR diferente. Esforço P. Dono: autor da E1.545, por cartão.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, testes do módulo, sondas locais com gh falso. Varredura de segredos e de workflows não se aplica ao diff (sem workflow, dependência nem segredo).
+Nenhum risco aceito. Ferramentas: leitura do delta, testes do módulo, sondas locais com gh falso e medição de tempo das expressões. Varredura de segredos e de workflows não se aplica (o delta não toca workflow, dependência nem segredo).
