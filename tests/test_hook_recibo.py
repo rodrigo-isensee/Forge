@@ -48,6 +48,22 @@ def aviso():
             "message": {"content": "<task-notification>\n<task-id>a0123456789abcdef</task-id>\n<status>completed</status>"}}
 
 
+def aviso_meta():
+    """O aviso de agente como o cliente real o grava: `user` com marca `isMeta` verdadeira (v049 E1.437)."""
+    return {**aviso(), "isMeta": True}
+
+
+def outra_sessao():
+    """A mensagem de outra sessão: `user` de origem que não é `human`, com marca `is*` (v049 E1.437)."""
+    return {"type": "user", "isMeta": True, "origin": {"kind": "peer"},
+            "message": {"content": [{"type": "text", "text": "mensagem de outra sessão"}]}}
+
+
+def fila():
+    """O aviso na fila do cliente: registro que nem é `user` (`attachment` com `queued_command`, v049 E1.437)."""
+    return {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>"}}
+
+
 def texto(t):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": t}]}}
 
@@ -233,6 +249,61 @@ class HookRecibo(unittest.TestCase):
 
     def test_resultado_do_agente_nao_abre_turno(self):
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), resultado("pronto", em_lista=True, id_="a1")]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    # fronteira do turno pela estrutura (v049 E1.437/E1.448): o turno começa depois da última fala final seguida de
+    # registro que não é do assistente nem resultado de ferramenta, qualquer que seja a forma ou a marca dele
+    def test_r1_aviso_com_marca_ismeta_abre_turno_e_o_recibo_do_turno_vale(self):
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\n{CORPO}"), aviso_meta(),
+                     *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r2_ingles_de_outro_turno_com_aviso_ismeta_nao_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(EM_INGLES), texto(f"{LINHA}\n\n{CORPO}"),
+                     aviso_meta(), *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r3_sem_fala_do_dono_a_mensagem_de_outra_sessao_abre_turno(self):
+        registros = [agente(), texto(f"{LINHA}\n\n{CORPO}"), outra_sessao(), *contador(SAIDA_DO_CONTADOR),
+                     texto(f"{LINHA}\nEntendi; passei ao tech-lead."), agente()]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r4_aviso_na_fila_abre_turno(self):
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\n{CORPO}"), fila(),
+                     *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_g1_agente_sem_recibo_depois_do_aviso_ismeta_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), aviso_meta(), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g2_texto_e_agente_na_mesma_mensagem_nao_fecha_turno(self):
+        junto = {"type": "assistant", "message": {"content": [
+            {"type": "text", "text": CORPO}, {"type": "tool_use", "id": "a1", "name": "Agent", "input": {}}]}}
+        meta = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": "Base directory"}]}}
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), junto, meta]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g3_registro_injetado_depois_da_fala_nao_da_recibo_ao_agente(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), outra_sessao(), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g4_ingles_no_turno_aberto_pelo_aviso_ismeta_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), aviso_meta(), texto(EM_INGLES)]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "escreva em português")
+
+    def test_g5_resultado_de_ferramenta_depois_do_texto_nao_fecha_turno(self):
+        registros = [dono(), agente(), chamada("Bash", {"command": "bin/forge-contador --quadro"}, "c1"),
+                     texto(CORPO), resultado(SAIDA_DO_CONTADOR, id_="c1")]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g6_registro_sem_texto_do_assistente_nao_fecha_turno(self):
+        pensamento = {"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "..."}]}}
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), pensamento, aviso_meta()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g7_registro_user_com_texto_nao_fecha_turno(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), outra_sessao(), fila()]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
 
     # fonte da linha (segurança A1): só o resultado do Bash que chama o contador dita o número
