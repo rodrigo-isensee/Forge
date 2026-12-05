@@ -1281,10 +1281,26 @@ def classe_da_entrega(raiz, ref=None, base=None):
     return classe_das_mudancas(mudancas, catraca_da_classe(), lambda nomes: linhas_do_diff(raiz, mb, ref or "HEAD", nomes))
 
 
-def pareceres_exigidos(classe, infra, gatilhos_de_seguranca):
-    """Os pareceres de uma classe somados aos gatilhos de hoje (R-SEGURANCA, devops em R-REVIEW): a classe nunca exige menos que eles."""
+def pareceres_exigidos(classe, infra, gatilhos_de_seguranca, tres=()):
+    """Os pareceres de uma classe somados aos gatilhos de hoje (R-SEGURANCA, devops em R-REVIEW) e aos `tres` da catraca
+    (`tres_da_catraca`): a classe nunca exige menos que eles."""
     tipos = set(PARECERES_DA_CLASSE[classe]) | ({"revisao-devops"} if infra else set()) | ({"revisao-seguranca"} if gatilhos_de_seguranca else set())
-    return [t for t in ORDEM_DOS_PARECERES if t in tipos]
+    return [t for t in ORDEM_DOS_PARECERES if t in {*tipos, *tres}]
+
+
+BASE_SEM_PREFIXO = re.compile(r"^(refs/remotes/origin/|refs/heads/|origin/)")
+
+
+def tres_da_catraca(raiz, base):
+    """CLASSE-T-CONTRA-CI (E1.363): no Forge, com a base fora da promoção, os três pareceres que a catraca do CI exige em todo PR
+    (`exigir_os_tres`, E14.727; fonte `TRES_PARECERES` e `BASES_DE_PROMOCAO` da catraca) e o gatilho dela: `(tipos, [gatilho])`.
+    Fora disso, `((), [])`. A classe não muda; sem catraca a classe já é C, com os três."""
+    catraca = catraca_da_classe()
+    if catraca is None or not e_o_forge(Path(raiz)):
+        return (), []
+    if BASE_SEM_PREFIXO.sub("", base or "") in catraca.BASES_DE_PROMOCAO:
+        return (), []
+    return catraca.TRES_PARECERES, [catraca.GATILHO_DA_DEVELOP]
 
 
 def portoes_da_classe(classe, infra):
@@ -1334,7 +1350,9 @@ def cmd_classe(raiz, base=None, head=None, como_json=False):
     classe, motivos, decisivos = classe_da_entrega(raiz, ref, base)
     nomes = arquivos_da_entrega(raiz, ref, base)
     infra, gatilhos_de_seguranca = gatilhos_do_diff(nomes)
-    portoes, pareceres = portoes_da_classe(classe, infra), pareceres_exigidos(classe, infra, gatilhos_de_seguranca)
+    tres, gatilho_dos_tres = tres_da_catraca(raiz, base)
+    gatilhos_de_seguranca = gatilhos_de_seguranca or gatilho_dos_tres
+    portoes, pareceres = portoes_da_classe(classe, infra), pareceres_exigidos(classe, infra, gatilhos_de_seguranca, tres)
     item = arquivos_do_item(nomes or [])
     rc = 1 if len(item) > TETO_DE_ARQUIVOS else 0  # META85-ITEM-ATE-10-ARQUIVOS
     if como_json:
@@ -2076,7 +2094,9 @@ def exigidos_do_pr(raiz, pedido, ref=None, base=None):
     classe, motivos, _ = classe_da_entrega(raiz, ref, base)  # P5: a classe decide review e QA; os gatilhos de hoje somam por cima
     if classe == "C" and not gatilhos_de_seguranca:  # o motivo do parecer de segurança que só a classe pede
         gatilhos_de_seguranca = [f"classe C, {motivos[0]}"]
-    return pareceres_exigidos(classe, infra, gatilhos_de_seguranca), gatilhos_de_seguranca
+    tres, gatilho_dos_tres = tres_da_catraca(raiz, base)  # CLASSE-T-CONTRA-CI: no Forge, os três da catraca do CI
+    gatilhos_de_seguranca = gatilhos_de_seguranca or gatilho_dos_tres
+    return pareceres_exigidos(classe, infra, gatilhos_de_seguranca, tres), gatilhos_de_seguranca
 
 
 def veredito_do_pr(raiz, pedido, ref, base):

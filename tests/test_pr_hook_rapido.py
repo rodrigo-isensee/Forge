@@ -32,7 +32,7 @@ class AtalhoDoReadyEDoMerge(unittest.TestCase):
     hook_lento = test_pr_hook_prazo.PrHookPrazo.hook_lento
 
     def montar(self, acao, com_resultado=True):
-        """O clone do Forge com review e QA aprovados de feature/x (pedido p1, base develop) e a entrada `gh pr <acao>`."""
+        """O clone do Forge com os três pareceres aprovados (review, QA e segurança, E1.363) de feature/x (pedido p1, base develop) e a entrada `gh pr <acao>`."""
         dados = json.loads(READY.read_text(encoding="utf-8"))
         self.assertNotIn("resultado_do_pr", dados)
         if com_resultado:
