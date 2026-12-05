@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-entrega-ancestral-pareceres
-commit: 87409a672c88d914dd1ee9a8e30aa63f858c9e58
+commit: f32fa400dc837d0f48d8f55cd547c042a9aa0bc7
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,11 +14,26 @@ data: 2026-12-05
 ---
 # QA: v049 · ENTREGA-REVALIDACAO-HEAD-DE-PARECER (PR 1262, E1.580)
 
-- ci: 87409a672c88d914dd1ee9a8e30aa63f858c9e58 verde
+- ci: f32fa400dc837d0f48d8f55cd547c042a9aa0bc7 verde
 
-`gh pr checks 1262` no head: todos os checks passam (suíte 1 a 10/10, instalação, árvore já provada, teto de pulados, `bateria (pareceres)`); só `bateria (espera parecer)` e `catraca (espera rótulo)` pendem, os que esperam este parecer e o rótulo. A suíte completa e a mutação ficam no CI; nenhum mutante rodou nesta máquina.
+`gh pr checks 1262` no head f32fa400 (headRefOid conferido): todos os checks passam (suíte 1 a 10/10, instalação, árvore já provada, teto de pulados, `bateria (pareceres)`); só `bateria (espera parecer)` e `catraca (espera rótulo)` pendem, os que esperam este parecer e o rótulo. A suíte completa e a mutação ficam no CI; nenhum mutante rodou nesta máquina.
+
+## Revalidação da volta 1 (delta 8fa4bb7a..f32fa400, escopo incremental)
+Delta: guarda nova em `linhas_de_entrega` (`sobre_o_codigo` some do M2 se o papel é autor da volta ou não há autor lido, salvo o parecer trazido), o teste `test_parecer_do_papel_autor_da_volta_segue_fora` e as specs de mutantes (`M1` troca a guarda por `if False`, `M2` tira `or sobre_o_codigo`; o `de` do mutante antigo acompanhou a linha). Fora disso (parecer de segurança, `forge-check parecer delta`) nada se relê.
+
+Vermelho, `FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho 8fa4bb7a --modulos test_entrega_ancestral_pareceres`:
+```
+tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_do_papel_autor_da_volta_segue_fora · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=14; prova (asserção)=1
+```
+O teste novo (S1) cai sem a guarda (base 8fa4bb7a) e passa com ela; os outros 14 são as guardas já vistas, que seguem verdes.
+
+Afetados no head: `FORGE_SUITE_PROCS=1 bin/forge-testes tests/test_entrega_ancestral_pareceres.py tests/test_selo_e_entrega.py tests/test_forge_check_entrega.py`: `Ran 242 tests in 313.221s (1 processos, afetados) OK`.
+
+Cobertura das linhas mudadas: o ramo que zera `sobre_o_codigo` tem o teste novo; o ramo de passagem (papel fora dos autores, parecer sobre o código) segue em `test_so_pareceres_depois_de_x_grava_a_conferida`.
 
 ## Achados
+- A2 (recomendado) bin/forge-check:4213 · `not autores()` (falha fechada, sem autor lido) e `not parecer_trazido(...)` não têm teste próprio: o teste novo usa um brief de tech-lead, com autor lido. Cartão com um caso sem autor; a mutação roda no CI.
 - A1 (recomendado) bin/forge-check:3943 · `len(pais) != 1` (commit de merge entre os pareceres) não tem teste próprio: nenhum caso cria merge; `not nomes` já recusa o merge sem diff, então a guarda é só redundante. Vira cartão com um teste de merge.
 
 ## Escopo do diff (base d2dd4dd2, 5 arquivos)
