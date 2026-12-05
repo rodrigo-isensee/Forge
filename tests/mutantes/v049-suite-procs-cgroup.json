@@ -21,6 +21,36 @@
       "testes": [
         "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
       ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): o teto da carga alta (min(2, base)) vale sobre a folga do cgroup",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    teto = min(2, base) if alta else base",
+      "para": "    teto = base",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): sem folga que decida, a carga alta ainda devolve min(2, base)",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if alta:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): numero_de_processos mede a carga alta com carga_alta(carga, memoria, total, nproc)",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    alta = carga_alta(carga, memoria, total, nproc)",
+      "para": "    alta = False",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
     }
   ]
 }
