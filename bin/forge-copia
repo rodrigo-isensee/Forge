@@ -37,6 +37,7 @@ da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), co
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import json
@@ -51,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from forge_disco import LIMIAR_DISCO, uso_do_disco  # noqa: E402
 
 PASTA = ".forge-contrib"  # relativa ao HOME: as cópias do Forge (o allowWrite do sandbox da sessão do Forge)
+SEM_GC = ("-c", "gc.auto=0", "-c", "maintenance.auto=false")  # COPIA-GC-AUTO: o commit do agente não dispara a limpeza do git
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -443,7 +445,7 @@ def main(argv=None):
     if motivo:
         return recusa(motivo)
     real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
-    if git("clone", "--", origem, real):
+    if git("clone", *SEM_GC, "--", origem, real):
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
