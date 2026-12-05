@@ -809,10 +809,6 @@ class LimparComCopiaConferida(unittest.TestCase):
         self.assertFalse(d.exists())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # FECHAR-DRYRUN-COPIA-CERTA (v049 E1.381, cartão FECHAR-DRYRUN-DIVERGE-DO-REAL): o --dry-run rodado da cópia principal na própria branch
 # para como a rodada real (FECHAR-COPIA-CERTA, `test_fechar_ci_topo.CopiaCerta`): mesmo código, mesma mensagem, nada chamado.
 class DryRunNaCopiaDaBranch(unittest.TestCase):
@@ -841,9 +837,14 @@ class DryRunNaCopiaDaBranch(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertNotIn("parou antes do passo 1", r.stderr)
+        self.assertNotIn("null directory", r.stderr)  # sem a árvore de $ref, a guarda sai antes do `cd ""`
 
     def test_dry_run_com_a_branch_em_worktree_ligada_segue(self):
         self.git("worktree", "add", "-q", str(self.tmp / "wt-x"), "melhoria/x")
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertNotIn("parou antes do passo 1", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
