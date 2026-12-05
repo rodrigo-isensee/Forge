@@ -1274,6 +1274,34 @@ reler_apos_ready() {
   echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
 }
 
+# catraca_do_head <id> (passo 6): define catraca_lida com a execução mais recente do check-run `catraca` do head conferido de id maior que <id>,
+# como "<id> <status>/<conclusão>" (vazio sem nenhuma). Mesma leitura dos check-runs de checks_do_head_verdes; a que falha para.
+catraca_do_head() {
+  local runs
+  runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    || die "parou no passo 6: não consegui ler o check-run catraca do head $remoto_sha; nada foi mesclado"
+  catraca_lida="$(printf '%s\n' "$runs" | awk -F'\t' -v a="$1" '$1 == "catraca" && $2 + 0 > a + 0 && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {if (achou) print id " " e}')"
+}
+
+# esperar_catraca_do_pronto <id antes do pronto> (passo 6, FECHAR-READY-ANTES-DA-CATRACA, v049 E1.347): o `gh pr ready` dispara uma rodada
+# nova da Catraca (ready_for_review) e o check exigido `catraca` dela nasce depois; o merge enviado antes falhava com "Required status check
+# catraca is expected" e pedia a 2.ª rodada (PR 1203). Relê até a execução de id maior que a de antes do pronto ficar em completed/success,
+# num prazo de --espera contado do pronto; terminada fora de success para, e o prazo esgotado também; nada mescla.
+esperar_catraca_do_pronto() {
+  local ini_pronto=$SECONDS
+  while :; do
+    catraca_do_head "$1"
+    case "${catraca_lida#* }" in
+      completed/success) echo "catraca do head ${remoto_sha:0:12} verde na rodada do pronto (check-run ${catraca_lida%% *})."; return 0 ;;
+      completed/*) die "parou no passo 6: a catraca do head ${remoto_sha:0:12} terminou em ${catraca_lida#* completed/} na rodada do pronto (check-run ${catraca_lida%% *}); nada foi mesclado" ;;
+    esac
+    [ $((SECONDS - ini_pronto)) -lt "$espera" ] \
+      || die "parou no passo 6: a catraca da rodada do pronto não ficou verde no head ${remoto_sha:0:12} após ${espera}s (lida: ${catraca_lida:-ausente}); o PR ficou pronto e nada foi mesclado; rode de novo quando ela estiver verde"
+    echo "catraca do head ${remoto_sha:0:12}: espero a rodada do pronto (${catraca_lida:-ausente}); releio em ${intervalo}s."
+    dormir "$intervalo"
+  done
+}
+
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
 estado_do_pr() {
   local linha
@@ -2415,7 +2443,15 @@ if [ "$ja_mesclado" = 0 ]; then
     ler_pr_antes_do_merge
     conferir_base_no_merge
     mesclado_por=""
-    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
+    if [ "$pre_rascunho" = true ]; then
+      catraca_do_head 0
+      catraca_antes="${catraca_lida%% *}"
+      "$gh" pr ready "$ref" || reler_apos_ready
+      [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
+      # A espera do pronto vai até --espera: releio o PR (base, head, nome) e a base de $alvo de novo antes do merge (A1 da segurança, PR 1207).
+      [ -n "$mesclado_por" ] || ler_pr_antes_do_merge
+      [ -n "$mesclado_por" ] || conferir_base_no_merge
+    fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :
