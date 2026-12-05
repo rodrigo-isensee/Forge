@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): o teto da carga alta (min(2, base)) vale sobre a folga do cgroup",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    teto = min(2, base) if alta else base",
-      "para": "    teto = base",
+      "de": "min(2, base) if alta else base",
+      "para": "min(2, base) if False else base",
       "testes": [
         "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): sem folga que decida, a carga alta ainda devolve min(2, base)",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "    if alta:\n",
-      "para": "    if False:\n",
+      "de": "    if alta:\n        return min",
+      "para": "    if False:\n        return min",
       "testes": [
         "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
       ]
