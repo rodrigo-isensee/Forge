@@ -153,21 +153,36 @@ class FolgaRealSemCgroupReal(unittest.TestCase):
     """E1.543: com o /proc simulado (FORGE_PROC) e sem FORGE_CGROUP, a folga não lê o cgroup da máquina (padrao), que
     tornaria os testes de memória dependentes do container onde rodam; com FORGE_CGROUP, lê o simulado."""
 
-    def test_proc_simulado_nao_le_o_cgroup_real(self):
+    def setUp(self):
         import importlib.machinery
         import importlib.util
-        from unittest import mock
         carregador = importlib.machinery.SourceFileLoader("forge_mutante_teto", str(RAIZ / "bin" / "forge-mutante"))
-        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante_teto", carregador))
-        carregador.exec_module(modulo)
-        with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "memory.max").write_text(f"{12 * 1024 ** 3}\n")
-            (Path(tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
-            limpo = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
-            with mock.patch.dict(os.environ, {**limpo, "FORGE_PROC": tmp}, clear=True):
-                self.assertIsNone(modulo.folga_real_do_cgroup(padrao=tmp))
-            with mock.patch.dict(os.environ, {**limpo, "FORGE_PROC": tmp, "FORGE_CGROUP": tmp}, clear=True):
-                self.assertAlmostEqual(modulo.folga_real_do_cgroup(padrao="/nao/existe"), 10.0)
+        self.modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante_teto", carregador))
+        carregador.exec_module(self.modulo)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        (Path(self.tmp) / "memory.max").write_text(f"{12 * 1024 ** 3}\n")
+        (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
+        self.limpo = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
+
+    def folga(self, padrao, **env):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {**self.limpo, **env}, clear=True):
+            return self.modulo.folga_real_do_cgroup(padrao=padrao)
+
+    def test_proc_simulado_nao_le_o_cgroup_real(self):
+        self.assertIsNone(self.folga(self.tmp, FORGE_PROC=self.tmp))
+        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_PROC=self.tmp, FORGE_CGROUP=self.tmp), 10.0)
+
+    def test_caminho_padrao_sem_variaveis_le_o_padrao(self):
+        """O caminho de produção: sem FORGE_PROC nem FORGE_CGROUP, a folga vem do `padrao` (o cgroup real)."""
+        self.assertAlmostEqual(self.folga(self.tmp), 10.0)
+
+    def test_linha_vazia_no_stat_nao_derruba_a_leitura(self):
+        """Linha vazia ou fora do formato `chave valor` no memory.stat é pulada: a folga sai dos campos anon e kernel."""
+        (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\n\nkernel {1024 ** 3}\nfile 5 extra\n")
+        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp), 10.0)
 
 
 if __name__ == "__main__":

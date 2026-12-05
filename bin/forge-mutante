@@ -1288,8 +1288,10 @@ def esperar_a_vez(raiz):
 
 def folga_real_do_cgroup(padrao="/sys/fs/cgroup"):
     """E1.543 (MUTANTE-SEMAFORO-MEDIDA-NAO-CONFIAVEL): GB livres no limite do cgroup v2, memory.max menos anon + kernel de
-    memory.stat, sem o cache de arquivo que o memory.current conta (a métrica do dono). None sem limite numérico ou sem os
-    dois campos: vale a medida do hook. Com /proc simulado (FORGE_PROC, testes), só o FORGE_CGROUP, nunca o cgroup real."""
+    memory.stat, sem o cache de arquivo que o memory.current conta (a métrica do dono, DECISÃO DO DONO 16:29 de 05/12). A
+    métrica ignora o shmem (tmpfs, /dev/shm), que mora no `file` e não se libera sem swap: com tmpfs cheio, a folga sai
+    maior que a real. None sem limite numérico ou sem os dois campos: vale a medida do hook. Com /proc simulado
+    (FORGE_PROC, testes), só o FORGE_CGROUP, nunca o cgroup real."""
     if os.environ.get("FORGE_PROC") and not os.environ.get("FORGE_CGROUP"):
         return None
     raiz = Path(os.environ.get("FORGE_CGROUP") or padrao)
