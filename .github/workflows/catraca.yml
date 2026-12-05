@@ -39,6 +39,8 @@ jobs:
       checks: read
     outputs:
       espera: ${{ steps.regras.outputs.espera }}
+      # E1.385: a tentativa em que a conferência rodou; reexecutar só o agregador mantém o success e esta saída da tentativa anterior.
+      tentativa: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -102,6 +104,10 @@ jobs:
       - name: Conferência verde
         env:
           CONFERENCIA: ${{ needs.conferencia.result }}
+          TENTATIVA_DA_CONFERENCIA: ${{ needs.conferencia.outputs.tentativa }}
+          TENTATIVA: ${{ github.run_attempt }}
         run: |
-          echo "conferência: $CONFERENCIA"
-          [ "$CONFERENCIA" = success ]
+          echo "conferência: $CONFERENCIA (tentativa $TENTATIVA_DA_CONFERENCIA; esta, $TENTATIVA)"
+          [ "$CONFERENCIA" = success ] || exit 1
+          # E1.385: o rerun só do agregador não roda a conferência; o verde velho dela (texto e rodada antigos) não repõe o catraca.
+          [ "$TENTATIVA_DA_CONFERENCIA" = "$TENTATIVA" ] || { echo "a conferência é da tentativa $TENTATIVA_DA_CONFERENCIA; reexecute a rodada inteira"; exit 1; }

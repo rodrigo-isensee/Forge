@@ -1,0 +1,27 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RT-M1",
+      "guarda": "o agregador exige a conferência da mesma tentativa (a troca da igualdade deixa o rerun parcial repor o verde)",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "[ \"$TENTATIVA_DA_CONFERENCIA\" = \"$TENTATIVA\" ] ||",
+      "para": "[ \"$TENTATIVA_DA_CONFERENCIA\" != \"$TENTATIVA\" ] ||",
+      "testes": [
+        "tests.test_catraca_rotulo_nao_cancela.RerunParcialNaoRepoeVerde.test_tentativa_2_com_a_conferencia_da_1_sai_vermelha",
+        "tests.test_catraca_rotulo_nao_cancela.RerunParcialNaoRepoeVerde.test_tentativa_2_com_a_conferencia_da_2_passa"
+      ]
+    },
+    {
+      "id": "RT-M2",
+      "guarda": "a conferência exporta a tentativa (sem a saída o agregador compara vazio)",
+      "arquivo": ".github/workflows/catraca.yml",
+      "de": "      tentativa: ${{ github.run_attempt }}\n",
+      "para": "",
+      "testes": [
+        "tests.test_catraca_rotulo_nao_cancela.RerunParcialNaoRepoeVerde.test_conferencia_exporta_a_tentativa_e_agregador_segue_sem_token"
+      ]
+    }
+  ]
+}
