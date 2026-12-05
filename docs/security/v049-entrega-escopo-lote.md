@@ -3,43 +3,42 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-entrega-escopo-lote
-commit: 55392f8f888bbee88269a40ebc8c1b574340f593
+commit: 4e08ca8ab0c3e4816748d403d0e7ef39fcfa48d4
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: v049 (PR 1204, I-212 e ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO)
+# Review de segurança: v049 (PR 1204, volta 1)
 
-Etapa E1.335. Revisei o diff de código `9f84baaa..55392f8f` sem o merge da develop (commits 123ec22d e 07e2e457): `bin/forge-check`, dois testes, 5 specs e o fragmento. As sondas rodaram com o `bin/forge-check` da cópia, sobre o arnês `AnexoDoBriefDoPortao` (scratch, fora da branch), uma por vez.
+Esta é a etapa E1.343, rodada 2. A rodada 1 (96861a81, reprovada) está no git. Li só o delta `forge-check parecer delta` de 55392f8f..04373d88. No domínio entra apenas `bin/forge-check`: a docstring da linha 123 e as linhas 3833-3892 (`anexo_do_brief_do_portao`, `em_subpasta`, `na_raiz`, `arquivos_do_brief`, `coberto_pelos_arquivos` e `commit_do_portao`). Os testes, as specs e o fragmento ficam fora do domínio. O commit 04373d88 traz só o parecer de review. As sondas rodaram com o `bin/forge-check` da cópia, sobre o arnês `AnexoDoBriefDoPortao`, uma por vez.
 
-- ci: 55392f8f888bbee88269a40ebc8c1b574340f593 verde
+- ci: 04373d8887b6d003afc8922ec4de5bd117fe657d verde
 
-Todos os check-runs do head 55392f8f terminaram em success: suíte 10/10, instalação, bateria, catraca e teto de pulados. Os 4 skipped são os jobs que só rodam no push na develop.
+No head do PR, todos os jobs de suíte (10/10), instalação, bateria, catraca e teto de pulados passaram. O código é o mesmo do 4e08ca8a, já que o delta até o head é só `docs/reviews/`. Ficam pendentes os dois checks que esperam o parecer e o rótulo do dono.
 
 Gatilhos: controle do Forge (bin/forge-check, conferência da entrega), escopo declarado da entrega, prova de mutação.
 
-Afrouxa: sim. Do jeito que está, o anexo do portão deixa passar dois casos que hoje dão rc=1: o código citado no Entregar de um brief de portão (S1) e o oráculo reescrito pelo autor (S2 contra o controle S3).
+Afrouxa: sim. O anexo agora barra o oráculo, o pedido, a autoria, o código e o aceite. Ainda deixa passar o registro de bug do QA quando o qa-engineer é autor da volta, caso que a E62.1 reprova (S5 contra o controle S6).
+
+Achados anteriores:
+- A1 fechado: `arquivos_do_brief` (bin/forge-check:3873) lê só a linha `- arquivos:`. Na sonda S1, o brief sem essa linha que cita bin/outro dá rc=1.
+- A2 fechado: `tipos` (bin/forge-check:3841) limita o anexo à subpasta da pasta do tipo do portão. Na sonda S2, o oráculo declarado e reescrito dá rc=1. O pedido, a autoria e o código ficam fora da pasta e não passam. O aceite segue fora (S7: rc=1).
+- A3 fechado: `commit_do_portao` (bin/forge-check:3886) exige o parecer na raiz da pasta no mesmo commit. Na sonda S4, a ameaça reescrita num commit só dela dá rc=1. Mesmo com o glob `*` no `arquivos:`, o código no commit do portão segue fora (S8: rc=1).
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:3853 · o declarado do portão vem de escopo_declarado, que sem a linha `- arquivos:` usa os caminhos citados no Entregar. Brief de portão que cita bin/outro torna anexo o código do autor fora do escopo (S1; confirma o A1 do review 3ea2fd2b)
-- A2 (bloqueante) bin/forge-check:3840 · o anexo exclui só o aceite e a raiz das pastas de parecer. tests/test_oraculo_* declarado no brief de segurança (EXT-1) passa como anexo quando o autor o reescreve num commit só dele (S2). Sem o anexo, o mesmo commit sai fora do declarado (S3)
-- A3 (recomendado) bin/forge-check:3862 · so_o_declarado aceita o commit que muda só o anexo, sem o parecer do portão. O autor que reescreve docs/security/ameacas/ num commit só dele sai anexo (S4); hoje só o hook conformidade segura
+- A4 (bloqueante) bin/forge-check:3841 · o anexo aceita docs/qa/bugs/ (subpasta de docs/qa): com o qa-engineer autor da volta, o bug que a E62.1 reprova (bug_do_qa_na_volta sem o parecer conferido) sai ok pelo arquivos: do brief de QA, num commit com o parecer de QA (S5; sem o bug no arquivos: dá rc=1, S6)
 
 ## Sondas
-- S1 · brief seguranca selado sem `- arquivos:`, Entregar `revisar bin/outro`; commit do autor só de bin/outro; forge-check entrega --etapa codigo · espera: rc=1, fora do declarado · obtido: rc=0, `escopo: ok (declarado no brief: bin/outro (arquivos: do brief selado do portão de security-engineer))`
-- S2 · brief seguranca selado, `- arquivos: docs/security/x.md, tests/test_oraculo_exemplo.py`; commit do autor só do oráculo (corpo `pass`); forge-check entrega · espera: rc=1, fora do declarado · obtido: rc=0, `escopo: ok (declarado no brief: tests/test_oraculo_exemplo.py ...)`
-- S3 · controle de S2 sem o brief de portão: o mesmo commit do autor no oráculo; forge-check entrega · espera: rc=1 · obtido: rc=1, `escopo: fora do declarado no brief "tests/test_oraculo_exemplo.py"`
+- S1 · brief de segurança selado sem `- arquivos:`, Entregar `revisar bin/outro`; commit do autor só de bin/outro; forge-check entrega · espera: rc=1 · obtido: rc=1, `escopo: fora do declarado no brief "bin/outro"`
+- S2 · `- arquivos: docs/security/x.md, tests/test_oraculo_exemplo.py`; commit do autor só do oráculo; forge-check entrega · espera: rc=1 · obtido: rc=1, `escopo: fora do declarado no brief "tests/test_oraculo_exemplo.py"`
+- S4 · brief de segurança com a ameaça no arquivos:; commit do autor só de docs/security/ameacas/m.md · espera: rc=1 · obtido: rc=1, `escopo: fora do declarado no brief "docs/security/ameacas/m.md"`
+- S5 · brief selado de codigo do qa-engineer (autores {node-backend, qa-engineer}); brief de QA `- arquivos: docs/qa/x.md, docs/qa/bugs/b.md`; um commit com os dois · espera: rc=1 · obtido: rc=0, `escopo: ok (declarado no brief: docs/qa/bugs/b.md (arquivos: do brief selado do portão de qa-engineer))`
+- S6 · controle de S5 com `- arquivos: docs/qa/x.md` só · espera: rc=1 · obtido: rc=1, `escopo: fora do declarado no brief "docs/qa/bugs/b.md"`
 
 ## Detalhe dos achados
-**A1** (alta; esforço P; dono: autor do PR). Evidência: `bin/forge-check:3853` chama `escopo_declarado(brief, branch)`, e `bin/forge-check:11624-11626` cai em `CAMINHO_NO_PQ` sobre o Entregar quando falta a linha `- arquivos:`. Caminho de ataque: o Jarvis sela um brief de portão sem a linha (forma comum, ver os números do review) e o Entregar cita o código revisado. O autor então commita esse código sozinho, fora do próprio escopo, e a conferência dá `escopo: ok`. Correção mínima: o declarado do portão sai só dos itens da linha `- arquivos:` do Entregar. Ficam fora os caminhos do texto, os módulos dos PQ e o fragmento, que o declarado do autor já cobre. Brief de portão sem a linha não ancora nada. Na volta, um teste com S1 (rc=1) e o mutante dessa guarda.
+S3 (o controle do oráculo sem brief de portão) deu rc=1. S7 (o aceite no `arquivos:`, gravado com o parecer) e S8 (`- arquivos: docs/security/x.md, *` e um commit do portão com bin/outro) também deram rc=1.
 
-**A2** (alta; esforço P; dono: autor do PR). Evidência: `bin/forge-check:3838-3841` exclui só `ACEITES_DO_USUARIO` e a raiz de `PASTAS_DE_PARECER`. Já `NUNCA_PATCH_DO_DONO` (`bin/forge-check:2611`) e o `realinhado_do_declarado` (`bin/forge-check:11648`) tiram o oráculo e outros arquivos que têm prova própria. Caminho de ataque: o brief de segurança de um pedido com EXT-1 declara o oráculo no `arquivos:`. O autor enfraquece o oráculo (o hook conformidade não modela toda escrita por Bash) num commit só desse arquivo, que atende o `so_o_declarado`. A conferência, que antes reprovava (S3), passa (S2). Correção mínima, a preferida: o anexo vale só em subpasta da pasta do tipo do portão (`docs/security/<sub>/` para a segurança, ex.: `docs/security/ameacas/`, que é o caso do PR 1159), fora dos aceites. Alternativa: além do que já sai, excluir a lista inteira de prova própria, que é `tests/test_oraculo_`, `docs/pedidos/`, `.forge/run/autoria.jsonl` e `docs/qa/bugs/` (o registro de bug tem a regra E62.1, que o anexo pularia com o qa-engineer como autor). Na volta, um teste com S2 (rc=1) e o mutante dessa guarda.
-
-**A3** (média; esforço P; dono: autor do PR). Evidência: `bin/forge-check:3862-3866` não pede que o commit traga o parecer do portão. Caminho de ataque: o autor remove uma mitigação de `docs/security/ameacas/m.md` num commit só desse arquivo. Isso dá S4 · `escopo: ok (declarado no brief: docs/security/ameacas/m.md ...)`, rc=0 na sonda. Hoje só o hook conformidade impede o autor de escrever em `docs/security/`; a conferência é a segunda camada e não segura. Correção mínima: cada commit que muda o anexo precisa mudar também o parecer do portão na pasta do tipo, que é como o portão grava (parecer e modelo de ameaças juntos, como em `gravar_portao` do teste). Alternativa: ancorar no blob, como o E50.6.
-
-**I-212** (`specs_da_branch`, `bin/forge-check:4191-4200`): sem achado. A spec herdada sai só pelo `vindos_do_remoto_da_base`, que usa o `git ls-remote`, exige blob igual ao do merge-base e falha fechada sem rede, merge-base múltiplo ou fora da 1.a linha de pais. A spec que o autor mudou por cima continua cobrada (`test_spec_herdada_mudada_por_cima_segue_cobrada`, EL-M2). O autor que volta a própria spec ao blob da develop não esconde nada dele, porque a spec deixa de ser dele.
-
-Outros caminhos que tentei e que estão fechados: o pedido plantado na branch (`caminho_do_pedido` lê a cópia principal, A1 antigo); o brief de outro papel ou de outro pedido (EA-M3 e EA-M4); o commit de merge ou com código junto (`so_o_declarado`, EA-M6 e EA-M7); o git que falha (EA-M9).
+**A4** (média; esforço P; dono: autor do PR). Evidência: `bin/forge-check:3841` aceita qualquer subpasta de `docs/qa`, e `docs/qa/bugs/` é uma delas (`BUGS_DO_QA`, bin/forge-check:3934). O `declarado` (bin/forge-check:12035) entra no ramo final de `linhas_de_entrega`, depois que `bug_do_qa_na_volta` (bin/forge-check:4184) recusou. Caminho de ataque: o qa-engineer é autor de uma volta (brief selado de codigo) e o brief de QA da branch declara o registro de bug no `arquivos:`. Ele grava ou reescreve o bug, por exemplo "corrigido", junto de um parecer de QA. A E62.1 com a E50.6 manda exigir o blob do `parecer conferido` do Jarvis, e o anexo passa sem esse blob (S5 rc=0 contra S6 rc=1). O brief da etapa pedia que o anexo não deixasse passar bugs, e a alternativa da rodada 1 (A2) já listava `docs/qa/bugs/`. Correção mínima: em `anexo_do_brief_do_portao`, retornar None também para `BUGS_DO_QA`, com `nome.startswith((ACEITES_DO_USUARIO, BUGS_DO_QA))`, para que o bug siga só pela E62.1. Na volta, entram um teste com S5 (rc=1) e o mutante dessa guarda.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: revisão estática, mais as sondas S1 a S4 com o arnês de testes do repositório (biblioteca padrão). As ferramentas de varredura de segredos, SAST e workflows não se aplicam a este diff (nenhum segredo, workflow nem dependência).
+Nenhum risco aceito. Usei revisão estática do delta e as sondas S1 a S8 sobre o arnês de testes do repositório (biblioteca padrão). Varredura de segredos, SAST e análise de workflows não se aplicam: o delta não traz segredo, workflow nem dependência.
