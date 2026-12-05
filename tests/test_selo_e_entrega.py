@@ -126,6 +126,10 @@ class Repositorio(unittest.TestCase):
         return self.rodar("brief", "selar", "--arquivo", f"docs/briefs/{(arq or self.proj / 'docs/briefs/exemplo-node-backend-1.md').name}",
                           "--pedido", "exemplo")
 
+    def enviar(self, branch="melhoria/x"):
+        """E1.493 (PR 0 do ENTREGA-POR-BRANCH-RESTO): a entrega que grava `entrega conferida` é a ponta enviada ao `origin` local."""
+        self.git("push", "-q", "origin", f"{branch}:refs/heads/{branch}")
+
     def entregar(self, *extra):
         self.gravar("docs/notas/a.md", "nota\n")
         self.gravar("bin/app", "x\ny\n")
@@ -285,6 +289,7 @@ class Entrega(Repositorio):
     def test_cumpriu_grava_uma_vez(self):
         self.selado()
         head = self.entregar()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         for linha in ('escopo: ok (declarado no brief: bin/app) "bin/app"', "prova: PQ-1 (cmd): ok", "prova: PQ-2 (arquivo): ok",
@@ -355,6 +360,7 @@ class Entrega(Repositorio):
         """A 1.a entrega conferida e, depois dela, o merge da develop com o parecer de outro lote."""
         self.selado()
         self.entregar()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         self.merge_da_develop({"docs/reviews/outro-1.md": "---\ntipo: review\nparecer: aprovado\n---\n# outro lote\n",
@@ -398,6 +404,7 @@ class Entrega(Repositorio):
     def merge_da_develop_cumpre(self, squash):
         self.conferida_e_merge_da_develop(squash)
         head = self.gravar_app_de_novo()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("outro-1.md", saida)
@@ -480,6 +487,7 @@ class Entrega(Repositorio):
         agregados = [{"name": par.split("/", 1)[1], "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
         self.gh_falso(head, agregados + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
                                          {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}])
+        self.enviar()
         rc, saida = self.conferir("--worktree", str(self.proj))  # a cópia no head, para os PQ cmd do brief
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"prova: CI do PR #7 concluído e verde no head {head[:12]} ({len(agregados) + 1} checks", saida)
@@ -1055,6 +1063,7 @@ class JanelaDaEntrega(Conferencia):
         self.brief()
         self.assertEqual(self.selar()[0], 0)
         head = self.entregar()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.commitar_parecer("reviews", "review", revisado=head)
@@ -1559,6 +1568,7 @@ class JuncaoLimpa(Conferencia):
         self.brief()
         self.assertEqual(self.selar()[0], 0)
         feito = self.entregar()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         return feito
@@ -1575,6 +1585,7 @@ class JuncaoLimpa(Conferencia):
     def test_caso_real_duas_juncoes_limpas_cumprem_e_gravam(self):
         feito = self.conferida()
         head = self.juncao("a\n", "a\nb\n")
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"escopo: junção limpa da base (só merge da \"develop\" sem resolução à mão; a entrega conferida {feito[:12]}", saida)
@@ -2394,6 +2405,7 @@ class CicloDo878(Conferencia):
 
     def test_ciclo_do_878_o_desde_e_o_revisar_sha_e_a_conferencia_cobre_o_head(self):
         revisado = self.ciclo()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"intervalo: {revisado}..", saida)
