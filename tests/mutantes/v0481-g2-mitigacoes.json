@@ -16,7 +16,7 @@
       "id": "M51",
       "guarda": "parecer publicar: PR de outro repositório que o do origin da cópia recusa (M18.1, C23)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "if not m or tuple(x.lower() for x in m.groups()) != repositorio_do_remoto(raiz):",
+      "de": "if not m or tuple(x.lower() for x in m.groups()) != repo:",
       "para": "if not m:",
       "testes": [
         "tests.test_forge_pareceres.RemotoDoPr.test_c23_remoto_diferente_do_pr"
