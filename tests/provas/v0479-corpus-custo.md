@@ -566,3 +566,12 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   6726042 (6725582 + 460 do nível a mais); subprocessos iguais (6048)
 - medida nova: 6725582 + 191 = 6725773 (+0,003%), a chamada a mais e os argumentos da função extraída
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## TRECHO-DO-DONO-CITADO (v049 E1.633, o PR 1256 sobre a develop em 41fce499)
+- o trecho do dono 5d5af2b9 faz toda recusa do `conformidade` citar o trecho que a causou (`hooks/_comum.py`,
+  `hooks/conformidade.py`, intocados nesta volta)
+- CI (run 47579489530, parte 3/10, Python 3.12, tmp a 3 níveis, head 302086cd): a branch mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7169751, 'ambiente': 256}`, 19125 passos acima do teto de 7150626
+  (7150166 + 460 do nível a mais)
+- medida nova: 7150166 + 19125 = 7169291 (+0,27%), a citação montada em cada recusa; subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
