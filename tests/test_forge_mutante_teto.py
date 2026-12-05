@@ -97,11 +97,17 @@ class TetoSemAVez(unittest.TestCase):
         self.assertIn("M1", r.stdout, "com folga, a rodada segue")
 
     def test_sem_medida_segue_com_aviso(self):
-        r = self.roda()  # /proc simulado vazio: nem load nem memória
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("sem medida da máquina", r.stderr)
-        self.assertIn("M1", r.stdout)
-
+        """Sem load ou sem memória no /proc simulado: a medida falta e a rodada segue com o aviso, sem quebrar."""
+        self.maquina(load1=40.0, gb_livres=1)
+        for falta in ("loadavg", "meminfo"):
+            with self.subTest(falta=falta):
+                guardado = (self.proc / falta).read_text()
+                (self.proc / falta).unlink()
+                r = self.roda()
+                (self.proc / falta).write_text(guardado)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("sem medida da máquina", r.stderr)
+                self.assertIn("M1", r.stdout)
 
 if __name__ == "__main__":
     unittest.main()
