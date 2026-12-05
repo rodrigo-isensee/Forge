@@ -33,6 +33,3 @@ CI do PR no head de código: verde, fora `bateria (espera parecer)`, que espera 
 - Mutantes M1 a M3 (`tests/mutantes/v049-catraca-afrouxa-rqa-2.json`): todos mortos (conferência anterior, sem sobrevivente).
 - 49 testes do módulo: OK (conferência anterior no head).
 - R-CUSTO e falha do git: fora do diff.
-
-## Achados
-Nenhum.
