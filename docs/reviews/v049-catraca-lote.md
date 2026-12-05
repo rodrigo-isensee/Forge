@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-lote
-commit: efd16044c6351be6260d7cb6911e6d0815375d09
+commit: 1f90254f250ccf7bb35c4d11fae870bf44845b78
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-04
@@ -41,3 +41,12 @@ Instância diferente do autor (entrega E1.299). Review em paralelo com QA e segu
 
 ## Parecer
 Aprovado. O conserto do I-007 tira da conta só a troca que a base fez e a branch trouxe por merge; toda troca da própria branch depois da aprovação, inclusive no teste que a base também trocou e na resolução de conflito, segue barrando, e o conflito ou o git sem `--write-tree` caem na medida antiga, mais estrita. A mensagem do rótulo cedo diz por quê e manda repor, sem mudar quando o rótulo vale.
+
+## Rodada 2 (revalidação, head 1f90254f)
+- Delta lido: `forge-check parecer delta docs/reviews/v049-catraca-lote.md` → `revalida: sim (desatualizado: tests/catraca.py mudou depois do parecer ...)`; só o commit `1f90254f` (volta do A1 da segurança): `tests/catraca.py` +6 -2, `tests/test_catraca.py` +22.
+- Código: `aprovado_com_a_base` chama `git --attr-source=<ARVORE_VAZIA> merge-tree --write-tree`; a constante é o hash fixo da árvore vazia do git. O `.gitattributes` do head deixa de escolher o driver de merge; o git sem a opção (anterior à 2.40) dá erro e cai no `else aprovado`, a medida mais estrita. O helper `git()` limpa as variáveis `GIT_*`, então nada do ambiente troca a fonte. Sem guarda nova: a linha mudada é a chamada, e as guardas de `tests/mutantes/v049-catraca-lote.json` seguem com o mesmo texto na fonte.
+- Teste novo `test_merge_union_no_gitattributes_da_arvore_nao_desliga_o_recuo_ao_aprovado`: conflito da base no mesmo valor, `merge=union` posto na árvore depois da aprovação e a troca do valor pela branch; espera 1 violação contra a aprovada. Usa git real e o merge com `ambiente_de_git()`.
+- Verificações (só o teste novo, um processo): no head, `Ran 1 test in 1.084s OK`; com a linha revertida para `git(raiz, "merge-tree", ...)` à mão, `AssertionError: 0 != 1 : []`, `FAILED (failures=1)`: o teste mata a regressão do A1. Restaurado em seguida (`git status` limpo).
+- ci: 1f90254f250ccf7bb35c4d11fae870bf44845b78 verde
+- `gh pr checks 1198` no head 1f90254f: suíte 10/10, instalação, verificações longas, passos, pareceres, catraca (conferência) e árvore provada verdes; pendente só `catraca (espera rótulo)`, o rótulo do dono, já que o arquivo é protegido.
+- Parecer da rodada: aprovado. A volta fecha o A1 sem afrouxar nada: com qualquer atributo da árvore, o conflito recua à versão aprovada.
