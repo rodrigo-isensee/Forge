@@ -108,6 +108,29 @@ class RotuloNoDryRun(Ambiente):
         self.assertNotIn("[2b]", r.stdout)
         self.assertEqual((self.criacoes(), self.merges()), ([], []))
 
+    def test_dry_run_lista_de_prs_que_falha_para(self):
+        # sem a lista, o ensaio não vê o rótulo: sair 0 repõe a divergência com o real (sonda S1 do review)
+        (self.estado / "aberto").write_text("7 develop\n")
+        (self.estado / "rotulos").write_text("afrouxa-regra\n")
+        (self.estado / "falha_lista").write_text("3")  # as 3 tentativas do `ler` falham
+        self.base_anda({"outro.md": "x\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os PRs de melhoria/x)", r.stderr)
+        self.assertNotIn("[2b]", r.stdout)
+        self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
+    def test_dry_run_contagem_da_base_que_falha_para(self):
+        # sonda S2 do review: a contagem que falha não deixa o ensaio seguir sem conferir o 2b
+        (self.estado / "aberto").write_text("7 develop\n")
+        (self.estado / "revlist_falha").write_text("1")
+        self.base_anda({"outro.md": "x\n"})
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 2b do --dry-run: não conferi o 2b (não consegui contar os commits da base)", r.stderr)
+        self.assertNotIn("[2b]", r.stdout)
+        self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
 
 class RotuloPerdidoNo4(Ambiente):
     def checks(self, *linhas):
