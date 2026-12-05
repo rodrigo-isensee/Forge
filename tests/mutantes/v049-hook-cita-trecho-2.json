@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-hook-cita-trecho-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "HOOK-MSG-SEGMENTO A1 da segurança (movido para _comum): só NOME=valor de nome de variável é mascarado",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if igual and re.fullmatch(r\"[A-Za-z_][A-Za-z0-9_]*\", nome):",
+      "para": "    if igual:",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.Citacao.test_mascara_atribuicao_e_token_e_so_eles"
+      ]
+    }
+  ]
+}
