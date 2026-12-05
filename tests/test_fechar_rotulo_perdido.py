@@ -109,10 +109,11 @@ class RotuloNoDryRun(Ambiente):
         self.assertEqual((self.criacoes(), self.merges()), ([], []))
 
     def test_dry_run_lista_de_prs_que_falha_para(self):
-        # sem a lista, o ensaio não vê o rótulo: sair 0 repõe a divergência com o real (sonda S1 do review)
+        # sonda S1 do review (3a1483b): dry-run melhoria/x, base andada, falha_lista=9 no gh falso
+        # sem a lista, o ensaio não vê o rótulo: sair 0 repõe a divergência com o real
         (self.estado / "aberto").write_text("7 develop\n")
         (self.estado / "rotulos").write_text("afrouxa-regra\n")
-        (self.estado / "falha_lista").write_text("3")  # as 3 tentativas do `ler` falham
+        (self.estado / "falha_lista").write_text("9")  # as 3 tentativas do `ler` falham
         self.base_anda({"outro.md": "x\n"})
         r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
@@ -121,7 +122,8 @@ class RotuloNoDryRun(Ambiente):
         self.assertEqual((self.criacoes(), self.merges()), ([], []))
 
     def test_dry_run_contagem_da_base_que_falha_para(self):
-        # sonda S2 do review: a contagem que falha não deixa o ensaio seguir sem conferir o 2b
+        # sonda S2 do review (3a1483b): dry-run melhoria/x, base andada, revlist_falha no git falso
+        # a contagem que falha não deixa o ensaio seguir sem conferir o 2b
         (self.estado / "aberto").write_text("7 develop\n")
         (self.estado / "revlist_falha").write_text("1")
         self.base_anda({"outro.md": "x\n"})
@@ -130,6 +132,10 @@ class RotuloNoDryRun(Ambiente):
         self.assertIn("parou no passo 2b do --dry-run: não conferi o 2b (não consegui contar os commits da base)", r.stderr)
         self.assertNotIn("[2b]", r.stdout)
         self.assertEqual((self.criacoes(), self.merges()), ([], []))
+
+    # sonda S3 do review (3a1483b): aberto 7 develop mais lista_extra 8 OPEN main, base andada, sem rótulo
+    # (espera: dry-run igual ao real, rc 1; hoje o dry-run sai 0). Cortada com o A2 para o PR2 do desenho
+    # v049-fechar-dryrun-diverge (Retira do escopo original): o teste dela entra com o PR2, não aqui.
 
 
 class RotuloPerdidoNo4(Ambiente):
