@@ -463,6 +463,58 @@ class NeutralidadeECaminhoCedo(Base):
         self.assertEqual(codigo, 0, erro)
 
 
+FALSO_FORGE_TESTES = (
+    "import os, sys\n"
+    "if '--listar' in sys.argv:\n"
+    "    print('forge-testes: dirigido (x)')\n"
+    "    sys.exit(0)\n"
+    "sys.exit(int(os.environ['FORGE_FALSO_RC']))\n"
+)
+FALSA_SUITE_PARALELA = "import sys\nsys.exit(3)\n"
+
+
+class EsperaDoRotulo(Base):
+    """PREPUSH-RC3-COMO-FALHA (v049 E1.440, desenho docs/arquitetura/v049-prepush-rc3.md): no plano dirigido, a saída 3 do
+    forge-testes (testes verdes, a catraca só pede o rótulo `afrouxa-regra` do dono, R-CONFORMIDADE) é espera: o hook sai 3,
+    sem `causa=` nem "falharam", e não anota prova. Classe do defeito: o hook tratar espera como falha (ou como verde).
+    O T1 cai até o dono aplicar o trecho do desenho em `.githooks/pre-push`; T2 e T3 são controles que passam antes e depois."""
+
+    def setUp(self):
+        super().setUp()
+        (self.repo / "bin" / "forge-testes").write_text(FALSO_FORGE_TESTES)
+        (self.repo / "scripts").mkdir()
+        (self.repo / "scripts" / "suite-paralela.py").write_text(FALSA_SUITE_PARALELA)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "ferramentas falsas")
+        self.git("update-ref", "refs/remotes/origin/develop", self.git("rev-parse", "HEAD"))
+        self.commit("toca a ferramenta", bin__forge_sugerir="x = 2\n")
+
+    def test_t1_rc3_dirigido_e_espera_sai_3_sem_falharam_nem_causa_nem_prova(self):
+        self.env["FORGE_FALSO_RC"] = "3"
+        codigo, _, erro = self.roda()
+        self.assertEqual(codigo, 3, erro)
+        self.assertIn("pre-push: espera", erro)
+        self.assertIn("plano=dirigida rc=3", erro)
+        self.assertNotIn("falharam", erro)
+        self.assertNotIn("causa=", erro)
+        self.assertEqual(list(self.run_dir.glob("*.dirigida")), [], "a espera não anota a prova do dirigido")
+
+    def test_t2_controle_rc1_dirigido_segue_falha_com_causa_testes(self):
+        self.env["FORGE_FALSO_RC"] = "1"
+        codigo, _, erro = self.roda()
+        self.assertEqual(codigo, 1, erro)
+        self.assertIn("causa=testes", erro)
+        self.assertIn("testes do Forge falharam", erro)
+        self.assertNotIn("pre-push: espera", erro)
+
+    def test_t3_controle_rc3_fora_do_dirigido_segue_falha(self):
+        self.env["FORGE_PREPUSH_SUITE"] = "1"
+        codigo, _, erro = self.roda()
+        self.assertEqual(codigo, 1, erro)
+        self.assertIn("testes do Forge falharam", erro)
+        self.assertNotIn("pre-push: espera", erro)
+
+
 class NaoRecuaDoHook(unittest.TestCase):
     """O texto do hook guarda a falha fechada que os testes acima exercitam."""
 
