@@ -2,6 +2,7 @@
 preso na checagem obrigatória). Modelo em série: um grupo único por PR com `cancel-in-progress: false`; a em andamento termina,
 só a pendente mais nova espera na fila e o evento MAIS NOVO do PR decide (a revogação do rótulo, a edição e o push vencem)."""
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -132,6 +133,43 @@ class RotuloNaoCancela(unittest.TestCase):
         """O comentário do bloco descreve a série (não o paralelo) e cita o run do defeito (A4 e A5 do review)."""
         self.assertIn("46840249483", YML)
         self.assertIn("em série", YML)
+
+
+def agregador(conferencia, tentativa_da_conferencia, tentativa):
+    """Executa o passo do agregador `catraca` como o runner: o `env` do YAML com as expressões trocadas pelos valores dados
+    (falha se aparecer expressão fora das conhecidas) e o `run` no bash. Devolve o rc."""
+    passo = re.search(r"(?ms)^  catraca:\n.*?      - name: Conferência verde\n        env:\n(.*?)        run: \|\n(.*)\Z", YML)
+    assert passo, "catraca.yml: sem o passo 'Conferência verde' do agregador"
+    valores = {"needs.conferencia.result": conferencia, "needs.conferencia.outputs.tentativa": tentativa_da_conferencia,
+               "github.run_attempt": tentativa}
+    env = {}
+    for linha in passo.group(1).splitlines():
+        nome, expr = re.fullmatch(r"          (\w+): \$\{\{ (.+?) \}\}", linha).groups()
+        assert expr in valores, f"expressão fora das conhecidas no agregador: {expr}"
+        env[nome] = str(valores[expr])
+    script = "\n".join(l[10:] for l in passo.group(2).splitlines())
+    return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True).returncode
+
+
+class RerunParcialNaoRepoeVerde(unittest.TestCase):
+    """E1.385 (opção A do desenho v049 E1.383): reexecutar só o job `catraca` não roda a conferência, que mantém o `success`
+    e as saídas da tentativa anterior; o agregador só vale com a conferência da MESMA tentativa."""
+
+    def test_tentativa_2_com_a_conferencia_da_1_sai_vermelha(self):
+        self.assertNotEqual(agregador("success", 1, 2), 0)
+
+    def test_tentativa_2_com_a_conferencia_da_2_passa(self):
+        self.assertEqual(agregador("success", 2, 2), 0)
+
+    def test_primeira_tentativa_passa_e_conferencia_vermelha_segue_vermelha(self):
+        self.assertEqual(agregador("success", 1, 1), 0)
+        for res in ("failure", "cancelled", "skipped"):
+            with self.subTest(res=res):
+                self.assertNotEqual(agregador(res, 2, 2), 0)
+
+    def test_conferencia_exporta_a_tentativa_e_agregador_segue_sem_token(self):
+        self.assertIn("      tentativa: ${{ github.run_attempt }}\n", YML)
+        self.assertRegex(YML, r"(?m)^    permissions: \{\}\s*$")
 
 
 if __name__ == "__main__":
