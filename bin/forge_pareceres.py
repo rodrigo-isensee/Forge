@@ -125,10 +125,7 @@ def gh(raiz, args, corpo=None):
 
 def repositorio_do_remoto(raiz):
     """(host, dono, repo) do `origin` da cópia, em minúsculas; sem `origin` ou URL fora das formas https e ssh: Recusa (M18.1)."""
-    try:
-        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=raiz, capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        url = ""  # sem `git` ou sem resposta; sem `origin`, a saída também vem vazia e não casa
+    url = git_lido(raiz, "remote", "get-url", "origin")[1]  # sem GIT_* herdado (G2 R4); sem `git` ou sem `origin`: vazia
     m = REMOTO.fullmatch(url.strip())
     if m is None:
         raise Recusa("o `origin` da cópia não é um repositório lido (https ou ssh); publicar pede o remoto do PR (M18.1)")
