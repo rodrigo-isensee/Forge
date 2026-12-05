@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-ready-espera-catraca
-commit: 7fcee75af551c0f70dc4616b8b1077c03a821fc4
+commit: 6772d1e5fb200b5f45f0be63904ab43febbaeeff
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -67,3 +67,40 @@ O pedido E1.347 não tem `CA-n`; os critérios são os do cartão, lidos da etap
 - Os testes novos reaproveitam o ambiente de `test_fechar` (repositório temporário, `gh` e `forge-check` falsos) e só estendem o `gh` falso com a marca do pronto e a sequência de leituras; a ancoragem por regex exige exatamente 1 trecho (falha alto se o `gh` falso mudar).
 - Borda lida no código sem teste próprio: PR sem nenhuma catraca antes do pronto (`catraca_antes` vazio cai em 0 pelo valor padrão); qualquer catraca nova serve. Sem risco: é o mesmo ramo do teste da catraca ausente.
 - `bin/forge-mutante` rodou sem o semáforo da máquina (indisponível no sandbox), em série e com a memória do contêiner lida antes (9,8 GB de 12).
+
+## Rodada 2 (E1.371): delta 87a4044e..6772d1e5, volta do A1 da segurança
+
+- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde (check-runs do sha: bateria python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success). Os commits depois dele só trazem pareceres.
+- Delta lido: `bin/forge-fechar` (duas linhas depois de `esperar_catraca_do_pronto`: `ler_pr_antes_do_merge` e `conferir_base_no_merge`, só se o PR não foi mesclado no pronto), 4 testes novos em `tests/test_fechar_ready_espera_catraca.py`, `tests/test_fechar_rascunho.py` (o filtro aceita a releitura `gh pr view`) e os mutantes M8 e M9. O que veio da develop no merge fica fora do domínio.
+- Afetados locais: o vermelho abaixo rodou os dois módulos tocados no head, `H=ok` nos 13 testes. Suíte inteira: só o CI.
+
+### Vermelho antes do verde
+```
+vermelho: base=87a4044eb3c9 head=a773829d4f41 módulos=test_fechar_ready_espera_catraca,test_fechar_rascunho (restrito por --modulos)
+test_base_trocada_para_homolog_na_espera_do_pronto_para_sem_merge · H=ok · B=falha · prova (asserção)
+test_base_trocada_para_main_na_espera_do_pronto_para_sem_merge · H=ok · B=falha · prova (asserção)
+test_segundo_pr_do_head_na_espera_do_pronto_para_sem_merge · H=ok · B=falha · prova (asserção)
+test_develop_andou_na_espera_do_pronto_para_sem_merge · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=9; prova (asserção)=4
+```
+Os 9 que passam na base são os da rodada 1 e os de `test_fechar_rascunho` (o filtro realinhado continua passando sem a releitura); nenhum é teste novo de regra.
+
+### Mutantes (um spec por vez, `--processos 1`)
+```
+M8 · morreu · bin/forge-fechar:2452   (spec v049-fechar-ready-espera-catraca.json, --ids M8)
+M9 · morreu · bin/forge-fechar:2453   (spec v049-fechar-ready-espera-catraca-2.json)
+```
+M8 é a releitura do PR (base, head, nome) e M9 a da base de `$alvo`; cada linha de guarda do delta tem um mutante. M1 a M7 não foram refeitos: o delta não toca as linhas deles. `--cobertura --base 87a4044e` não lista condição Python de `bin/forge-fechar` (é bash, coberto por M8 e M9).
+
+### Critério → teste → resultado (delta)
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Base trocada para homolog durante a espera do pronto não mescla | `test_base_trocada_para_homolog_na_espera_do_pronto_para_sem_merge` | base diferente de develop | passou |
+| Base trocada para main não mescla (R-MAIN) | `test_base_trocada_para_main_na_espera_do_pronto_para_sem_merge` | base main | passou |
+| 2.º PR do mesmo head durante a espera não mescla | `test_segundo_pr_do_head_na_espera_do_pronto_para_sem_merge` | nome resolve para outro número | passou |
+| Develop que andou durante a espera não mescla | `test_develop_andou_na_espera_do_pronto_para_sem_merge` | topo da base no servidor mudou | passou |
+| Entre o pronto e o merge só leitura | `test_fechar_rascunho` (filtro aceita `gh pr view`) | ordem pronto, merge | passou |
+
+Cada teste novo confere 2 leituras da catraca e nenhum merge, então a releitura feita antes da espera não o satisfaz.
+
+Parecer: aprovado, sem achado.
