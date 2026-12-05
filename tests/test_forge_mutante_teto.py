@@ -45,7 +45,7 @@ class TetoSemAVez(unittest.TestCase):
         (base / "arquivo").write_text("")
         self.proc = base / "proc"
         self.proc.mkdir()
-        self.env = {k: v for k, v in AMBIENTE.items() if k not in ("FORGE_ENTRADA", "FORGE_CGROUP", "FORGE_SEMAFORO_ESPERA_S")}
+        self.env = {k: v for k, v in AMBIENTE.items() if not k.startswith("FORGE_")}  # AR-4: nada do ambiente do CI
         self.env.update(HOME=str(base / "home"), XDG_RUNTIME_DIR=str(base), FORGE_MAQUINA=str(base / "arquivo" / "maquina"),
                         FORGE_PROC=str(self.proc), FORGE_NPROC="4")
         (self.repo / ".gitignore").write_text("__pycache__/\n")
