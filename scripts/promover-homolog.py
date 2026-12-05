@@ -149,16 +149,20 @@ def conferir_versao(ref, base):
         return atual
     if tupla(atual) < tupla(anterior):
         parar(f"a versão da develop ({atual}) é menor que a da homolog ({anterior})")
-    changelog = mostrar(ref, "CHANGELOG.md")
-    if changelog is None or not re.search(rf"^## \[{re.escape(atual)}\]", changelog, re.M):
-        parar(f"CHANGELOG.md sem a entrada '## [{atual}]' na {ref}")
+    # FECHAR-1C-LISTA-UNICA (PR B): os três problemas de CHANGELOG saem juntos num parar só; a versão menor para antes.
+    problemas = []
+    changelog = mostrar(ref, "CHANGELOG.md") or ""
+    if not re.search(rf"^## \[{re.escape(atual)}\]", changelog, re.M):
+        problemas.append(f"CHANGELOG.md sem a entrada '## [{atual}]' na {ref}")
     m = re.search(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if m and any(linha.strip() for linha in m.group(1).splitlines()):
-        parar(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
+        problemas.append(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
     ls = git("ls-tree", "--name-only", ref, "changelog.d/", ok_vazio=True).stdout.split("\n")
     pendentes = [n for n in ls if n.endswith(".md") and Path(n).name.lower() != "readme.md"]
     if pendentes:
-        parar(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+    if problemas:
+        parar(f"CHANGELOG: {len(problemas)} problema(s):\n  " + "\n  ".join(problemas))
     print(f"CHANGELOG: entrada [{atual}] presente, [Não publicado] vazio, changelog.d/ sem fragmentos")
     return atual
 

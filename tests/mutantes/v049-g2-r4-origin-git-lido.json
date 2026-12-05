@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "repositorio_do_remoto: o git remote get-url origin roda pelo git_lido, sem GIT_* herdado do ambiente (M1.4, G2 R4)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "url = git_lido(raiz, \"remote\", \"get-url\", \"origin\")[1]",
+      "para": "url = subprocess.run([\"git\", \"remote\", \"get-url\", \"origin\"], cwd=raiz, capture_output=True, text=True, timeout=30).stdout",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_origin_por_git_config_no_ambiente_ignorado"
+      ]
+    }
+  ]
+}
