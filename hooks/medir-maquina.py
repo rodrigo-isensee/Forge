@@ -7,6 +7,7 @@ própria chamada. O arquivo fica em ~/.forge-contrib (sobrevive à recriação d
 fica a metade mais nova. Nunca bloqueia, nunca escreve na saída: erro algum sai de lá. Só biblioteca padrão.
 Achar as quedas: `python3 medir-maquina.py --quedas [arquivo]` lista cada lacuna maior que LACUNA_S entre duas amostras com a
 última medida antes dela. Lacuna é candidata: dono parado também a faz; o boot do nó mudado confirma reinício do nó."""
+import fcntl
 import os
 import sys
 import time
@@ -44,18 +45,20 @@ def linha(agora):
 def anotar(caminho, agora):
     pasta = os.path.dirname(caminho)
     os.makedirs(pasta, mode=0o700, exist_ok=True)
-    try:
-        info = os.lstat(caminho)
-        if agora - info.st_mtime < INTERVALO_S:
-            return
-        if info.st_size > TETO_BYTES:
-            aparar(caminho)
-    except FileNotFoundError:
-        pass
     # link no lugar do arquivo: O_NOFOLLOW recusa; FIFO sem leitor: O_NONBLOCK falha em vez de esperar
     fd = os.open(caminho, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "a", encoding="utf-8") as f:
+        try:  # chamadas paralelas: só a que pega a trava anota (I-291)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return
+        info = os.fstat(fd)  # lida sob a trava; data no futuro (relógio voltou, touch) não para a anotação (I-293)
+        if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S:
+            return
         f.write(linha(agora))
+        f.flush()
+        if info.st_size > TETO_BYTES:
+            aparar(caminho)
 
 
 def aparar(caminho):
