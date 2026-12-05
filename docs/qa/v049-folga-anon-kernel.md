@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-folga-anon-kernel
-commit: 4fe125aa852b90cb4cacc40db60bc35e6464b927
+commit: 61bcad6e4366270c0097720343a6f96545453d98
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,7 @@ data: 2026-12-05
 ---
 # QA: v049-folga-anon-kernel (E1.600, PR 1264)
 
-- ci: 4fe125aa852b90cb4cacc40db60bc35e6464b927 verde
+- ci: 61bcad6e4366270c0097720343a6f96545453d98 verde
 
 Obrigação: a folga do cgroup é `memory.max` menos (`anon` + `kernel`) de `memory.stat` (E1.592); sem os dois legíveis vale a conta antiga.
 
@@ -45,3 +45,22 @@ Todas as ramificações novas têm teste: caminho `anon`+`kernel`, `except KeyEr
 ## Execução
 - Afetados por caminho (`forge-testes --afetados bin/forge_apoio_testes.py tests/test_folga_anon_kernel.py`, FORGE_SUITE_PROCS=1): 519 testes; nenhuma falha em `test_folga_anon_kernel` nem em `test_testes_tocados`. Houve 39 falhas locais, as que o log mostra em `test_forge_mutante` (testes que rodam mutantes em cópias, na sandbox desta máquina), sem relação com o diff; o CI do mesmo sha passa a suíte inteira (10 partes).
 - Mutação: nenhum mutante local (é do CI); a spec `tests/mutantes/v049-folga-anon-kernel.json` tem 3 mutantes, um por guarda do diff (KeyError, ValueError, kernel contado), cada um com teste que o mata.
+
+## Revalidação da volta 1 (E1.627, delta 4fe125aa..61bcad6e)
+Domínio lido por forge-check parecer delta: bin/forge_apoio_testes.py, tests/test_folga_anon_kernel.py, tests/mutantes/v049-folga-anon-kernel.json, changelog.d. A conta nova é anon + shmem + (kernel - slab_reclaimable); campo ausente, ilegível, negativo ou slab maior que kernel cai na conta antiga. Os achados da segurança (S1 a S5) viraram os testes test_sonda_s2 a s5 e test_shmem_ocupa_e_slab_recuperavel_grande_nao.
+
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| shmem ocupa, slab recuperável não | test_shmem_ocupa_e_slab_recuperavel_grande_nao, test_sonda_s2_shmem_nao_vira_folga | shmem grande, slab grande | passou; cai na base |
+| sem shmem ou slab_reclaimable | test_sem_shmem_ou_sem_slab_recuperavel_vale_a_conta_antiga | KeyError dos campos novos | passou; cai na base |
+| slab maior que kernel | test_slab_recuperavel_maior_que_kernel_vale_a_conta_antiga | slab além do kernel | passou; cai na base |
+| campo forjado ou negativo | test_sonda_s4_forjado_nao_afrouxa_alem_da_base | negativo em anon, shmem, slab | passou; cai na base |
+| sem stat ou anon ilegível igual à base; teto do MemAvailable | test_sonda_s3_sem_stat_ou_campo_ilegivel_igual_a_base, test_sonda_s5_medir_nao_passa_do_memavailable | recuo | passou; de recuo, passa na base como esperado |
+
+Vermelho antes do verde (FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho 4fe125aa852b90cb4cacc40db60bc35e6464b927 --modulos test_folga_anon_kernel): vermelho: base=4fe125aa852b head=61bcad6e4366; prova (asserção)=5, não prova (passa na base)=10 (os de recuo e as sondas S3 e S5, que guardam o não afrouxar).
+
+Mutantes: a lista M1 a M7 cobre cada linha de guarda do diff (except dos quatro campos, o teste de negativo, slab maior que kernel e as parcelas shmem, kernel e slab da soma). Conferi à mão que o teste de cada mutante falha sob a troca. Rodada local não feita (mutantes no CI, ordem do brief).
+
+Execução: python3 -m unittest tests.test_folga_anon_kernel: 15 testes, OK. Sem defeito novo no delta.
+
+CI do head: a bateria (10 partes da suíte, python 3.14, instalação, pulados) está verde no 61bcad6e. A catraca e a catraca (conferência) estão vermelhas e bateria (espera parecer) pendente; a catraca só esperava o rótulo afrouxa-regra do dono (já no PR) e se reexecuta depois (R-TETO).
