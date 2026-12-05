@@ -6,16 +6,16 @@
       "id": "RP1",
       "guarda": "só o PR em rascunho chama o pr ready",
       "arquivo": "bin/forge-fechar",
-      "de": "    if [ \"$pre_rascunho\" = true ] && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
-      "para": "    if true && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
+      "de": "    if [ \"$pre_rascunho\" = true ]; then\n      catraca_do_head 0\n",
+      "para": "    if true; then\n      catraca_do_head 0\n",
       "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_pr_que_nao_e_rascunho_nao_chama_o_ready"]
     },
     {
       "id": "RP2",
       "guarda": "só o pr ready que falha leva à releitura",
       "arquivo": "bin/forge-fechar",
-      "de": "    if [ \"$pre_rascunho\" = true ] && ! \"$gh\" pr ready \"$ref\"; then reler_apos_ready; fi",
-      "para": "    if [ \"$pre_rascunho\" = true ] && { \"$gh\" pr ready \"$ref\"; true; }; then reler_apos_ready; fi",
+      "de": "      \"$gh\" pr ready \"$ref\" || reler_apos_ready",
+      "para": "      { \"$gh\" pr ready \"$ref\"; false; } || reler_apos_ready",
       "testes": ["tests.test_forge_fechar.ReleituraAposReady.test_ready_que_passa_nao_rele"]
     },
     {

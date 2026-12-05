@@ -1288,14 +1288,14 @@ catraca_do_head() {
 # catraca is expected" e pedia a 2.ª rodada (PR 1203). Relê até a execução de id maior que a de antes do pronto ficar em completed/success,
 # num prazo de --espera contado do pronto; terminada fora de success para, e o prazo esgotado também; nada mescla.
 esperar_catraca_do_pronto() {
-  local ini=$SECONDS
+  local ini_pronto=$SECONDS
   while :; do
     catraca_do_head "$1"
     case "${catraca_lida#* }" in
       completed/success) echo "catraca do head ${remoto_sha:0:12} verde na rodada do pronto (check-run ${catraca_lida%% *})."; return 0 ;;
       completed/*) die "parou no passo 6: a catraca do head ${remoto_sha:0:12} terminou em ${catraca_lida#* completed/} na rodada do pronto (check-run ${catraca_lida%% *}); nada foi mesclado" ;;
     esac
-    [ $((SECONDS - ini)) -lt "$espera" ] \
+    [ $((SECONDS - ini_pronto)) -lt "$espera" ] \
       || die "parou no passo 6: a catraca da rodada do pronto não ficou verde no head ${remoto_sha:0:12} após ${espera}s (lida: ${catraca_lida:-ausente}); o PR ficou pronto e nada foi mesclado; rode de novo quando ela estiver verde"
     echo "catraca do head ${remoto_sha:0:12}: espero a rodada do pronto (${catraca_lida:-ausente}); releio em ${intervalo}s."
     dormir "$intervalo"
