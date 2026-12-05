@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-premissas
-commit: 756a3057eddbdfd33e497fbb9ba6e554381a67cf
-parecer: reprovado
-escopo: completo
+commit: 80edd027529396116bf02f6ff82a009dabbdb5c6
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,12 +16,19 @@ data: 2026-12-05
 
 Escopo: `d2dd4dd2..756a3057` (1 commit de código): `bin/forge-check` (`premissas_do_brief`, `caminhos_que_faltam` extraída de `caminhos_ausentes_do_ler`), `tests/test_selo_e_entrega.py` (classe `SelarPremissas`, 6 casos), `tests/mutantes/v049-selar-premissas.json`, `tests/mutantes/acelera-p2-parte3.json` (V1-8 realinhado), fragmento de changelog. O head da branch avançou só com pareceres (`f0476e06` review, `1dd4defa` segurança); o código é o do `commit:`.
 
-- ci: 756a3057eddbdfd33e497fbb9ba6e554381a67cf vermelho (run 47546810066: `suíte (python 3.12, parte 3/10)`, `test_hooks_volta_corpus.CorpusDaVoltaUnica.test_corpus_nos_dois_hooks`, teto do corpus estourado; mesmo achado do review). O run do head atual `1dd4defa` estava em fila ao fechar este parecer; não vale para o `commit:`.
+- ci: 80edd027529396116bf02f6ff82a009dabbdb5c6 verde
 
-## Achados
-- A1 (bloqueante) tests/apoio_volta_unica.py:297 · CI vermelho no commit testado: o corpus dos hooks passou do teto (bin/forge-check cresceu +43 linhas); é o A1 do review, aqui só confirmado no run 47546810066. Fecha com a medida nova gravada no padrão.
-- A2 (recomendado) bin/forge-check:10303 · PR_NA_PROVA exige o número logo após a ação: `gh pr checks --watch 9` não é lido (escapa da conferência) e `gh pr view 1255 -R outro/repo` é lido contra o PR errado. Aceitar flags antes do número ou avisar.
-- A3 (recomendado) bin/forge-check:10327 · os ramos `/.forge-contrib/wt/` e `/tmp/` da dispensa e o `c.removeprefix("./")` não têm caso de teste; só a linha do ramo `declarado` e as existentes são cobertas (confirma A3 do review).
+## Revalidação (voltas 1 e 2, delta `756a3057..80edd027`, E1.635)
+Na 1.ª rodada (head 756a3057) o parecer reprovou com A1 (bloqueante, corpus), A2 e A3 (recomendados). Delta lido por `forge-check parecer delta`: `bin/forge-check` (`PR_NA_PROVA`, `O_QUE_A_ENTREGA_CRIA`, `valida`), `tests/apoio_volta_unica.py`, `tests/provas/v0479-corpus-custo.md`, `tests/test_selo_e_entrega.py` (+4 casos), specs de mutantes (SP-M5 a SP-M7 ajustados, `-2.json` novo com SP-M8 a SP-M14), changelog.
+- A1 fechou: medida nova 7151272 gravada em `MEDIDA_DO_CORPUS`, com prova em `tests/provas/v0479-corpus-custo.md`; as 10 partes `suíte (python 3.12, parte n/10)` verdes no run 47574255557 (head 80edd027).
+- A2 fechou: `test_pr_com_opcao_antes_do_numero_ou_url_e_conferido` cobre `--required 9`, `-R o/r 9`, URL `/pull/9` e `--watch 9` (4 subTests, todos reprovam com "o PR da branch é #7").
+- A3 fechou: `test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados` cobre os ramos `/.forge-contrib/wt/` e `/tmp/`; SP-M9 e SP-M10 apontam para ele.
+- Motivo do vermelho da catraca (run 47571434132, log): `R-QA: guarda de bin/forge-check mudada sem mutante declarado` nas linhas 10355, 10356, 10358 e 10366. Correspondem a SP-M11 (`valida = ... if branch`), SP-M12 (`int(a or b)`), SP-M13 (`valida`) e SP-M14 (`not LINHA_DE_ARQUIVOS.match(l)`), declarados em 80edd027; catraca verde no head (run 47576753351).
+- `bin/forge-mutante --cobertura --base d2dd4dd2`: rc=0, nenhuma linha "sem mutante"; os 14 trechos `de` das duas specs existem uma vez em `bin/forge-check`. Os mutantes rodam no CI, não aqui.
+- Defeito novo no delta: nenhum. A `Branch:` com hífen inicial não chega ao `gh` (`test_branch_que_vira_opcao_do_gh_so_avisa`; o `gh` falso registra o argv).
+- Teste afetado, 1 processo: `FORGE_SUITE_PROCS=1 python3 -m unittest tests.test_selo_e_entrega.SelarPremissas`: `Ran 10 tests`, `OK`.
+
+Abaixo, o parecer da 1.ª rodada (histórico).
 
 ## Critério → teste → resultado
 Obrigação: BRIEF-SELAR-CONFERE-PREMISSAS (cartão); sem `CA-n` de UX (ferramenta interna).
