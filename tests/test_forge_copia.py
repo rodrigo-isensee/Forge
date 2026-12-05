@@ -726,6 +726,34 @@ class Limpar(Base):
                 (d / ".env.local").write_text("x\n")
                 self.fica(d, "ou ignorado")
 
+    def ignorar(self, d, padrao, *arquivos):
+        (d / ".git" / "info" / "exclude").write_text(padrao + "\n")
+        for arq in arquivos:
+            (d / arq).parent.mkdir(parents=True, exist_ok=True)
+            (d / arq).write_bytes(b"\x00")
+
+    def test_clone_com_pycache_gerado_e_apagado(self):
+        """COPIA-LIMPAR-PYCACHE (E1.374, sonda: clone --d2, import que deixa bin/__pycache__, limpar saía 2): o bytecode ignorado não segura."""
+        for nome, d in (("detach", self.d2()), ("branch", self.clone())):
+            with self.subTest(nome=nome):
+                self.ignorar(d, "__pycache__/", "bin/__pycache__/forge_disco.cpython-312.pyc", "__pycache__/a.cpython-312.pyc")
+                r = self.copia("limpar", str(d))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertFalse(d.exists())
+
+    def test_o_que_nao_e_bytecode_ignorado_no_pycache_fica(self):
+        """COPIA-LIMPAR-PYCACHE: só o `__pycache__/*.pyc` ignorado sai da conta; o resto do ignorado, e o bytecode não ignorado, seguram."""
+        casos = (("notas no pycache", "__pycache__/", "bin/__pycache__/notas.txt", "ou ignorado"),
+                 ("pyc fora do pycache", "*.pyc", "bin/c.pyc", "ou ignorado"),
+                 ("pyc na raiz", "*.pyc", "c.pyc", "ou ignorado"),
+                 ("pycache não ignorado", "nada", "bin/__pycache__/m.cpython-312.pyc", "mudança ou arquivo novo"))
+        for nome, padrao, arq, motivo in casos:
+            with self.subTest(nome=nome):
+                d = self.d2()
+                self.ignorar(d, padrao, arq, "bin/__pycache__/ok.cpython-312.pyc" if padrao == "__pycache__/" else arq)
+                self.fica(d, motivo)
+                shutil.rmtree(d)
+
     def test_clone_de_item_em_detach_com_pr_aberto_fica(self):
         """Sonda S1 do review (a38c417): o clone de item posto em --detach na base não é o do fechamento; o item não acabou."""
         self.estados.write_text("OPEN false\n")

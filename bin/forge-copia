@@ -35,6 +35,8 @@ FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido (o ~/.forge-contrib pod
 resolve o caminho e acha o clone por qualquer um dos dois. O limpar também apaga o clone em --detach do fechamento (o --d2, ou o
 da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), com o mesmo origin da pasta de onde roda, o HEAD contido
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
+COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
+não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import json
@@ -293,17 +295,30 @@ def head_do_pr_mesclado(g, real, branch):
     return None
 
 
+def gerado(entrada):
+    """COPIA-LIMPAR-PYCACHE: a entrada do status é o bytecode que o Python gera e o git ignora (o __pycache__ de um import ou do
+    --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura."""
+    if not entrada.startswith("!! "):
+        return False
+    partes = entrada[3:].split("/")
+    if len(partes) < 2 or partes[-2] != "__pycache__":
+        return False
+    return partes[-1].endswith(".pyc")
+
+
 def sujeira(g, real, worktree, branch):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
-    conferir = [(["status", "--porcelain", "--ignored"], "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
+    conferir = [(["status", "--porcelain", "-z", "--ignored", "-uall"], "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
         conferir += [(["stash", "list"], "stash"), (["rev-list", "--all", "--reflog", "--not", "--remotes"], "commit fora da origem")]
     for cmd, motivo in conferir:
         rc, saida = ler([*g, *cmd])
+        if cmd[0] == "status":  # -uall lista cada arquivo ignorado, e o bytecode gerado sai da conta (COPIA-LIMPAR-PYCACHE)
+            saida = "\0".join(e for e in saida.split("\0") if e and not gerado(e))
         if not rc and saida.strip() and cmd[0] == "rev-list":
             pr = head_do_pr_mesclado(g, real, branch) if branch else None  # o clone em --detach não tem PR: vale só a origem
             rc, saida = ler([*g, *cmd, pr]) if pr else (rc, saida)  # depois do --not, o sha do PR também sai da conta
