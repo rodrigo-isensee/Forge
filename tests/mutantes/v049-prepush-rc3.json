@@ -1,0 +1,44 @@
+{
+  "pedido": "v049-prepush-rc3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a espera do rótulo sai 3 e não segue para a falha nem para o verde",
+      "arquivo": ".githooks/pre-push",
+      "de": "não é verde e o envio não segue.\" >&2\n  exit 3\n",
+      "para": "não é verde e o envio não segue.\" >&2\n",
+      "testes": [
+        "tests.test_pre_push_afetados.EsperaDoRotulo.test_t1_rc3_dirigido_e_espera_sai_3_sem_falharam_nem_causa_nem_prova"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o rc 3 é espera; os demais códigos seguem falha com causa=testes",
+      "arquivo": ".githooks/pre-push",
+      "de": "if [ \"$rc\" -eq 3 ] && [ \"$completa\" = 0 ]",
+      "para": "if [ \"$rc\" -ne 0 ] && [ \"$completa\" = 0 ]",
+      "testes": [
+        "tests.test_pre_push_afetados.EsperaDoRotulo.test_t2_controle_rc1_dirigido_segue_falha_com_causa_testes"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a espera só vale no plano dirigido; no plano completo o rc 3 segue falha",
+      "arquivo": ".githooks/pre-push",
+      "de": "if [ \"$rc\" -eq 3 ] && [ \"$completa\" = 0 ] && [ \"$nada\" = 0 ]",
+      "para": "if [ \"$rc\" -eq 3 ] && [ \"$nada\" = 0 ]",
+      "testes": [
+        "tests.test_pre_push_afetados.EsperaDoRotulo.test_t3_controle_rc3_fora_do_dirigido_segue_falha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a espera não vale com nada a rodar",
+      "arquivo": ".githooks/pre-push",
+      "de": "if [ \"$rc\" -eq 3 ] && [ \"$completa\" = 0 ] && [ \"$nada\" = 0 ]",
+      "para": "if [ \"$rc\" -eq 3 ] && [ \"$completa\" = 0 ]",
+      "equivalente": "com nada=1 a suíte é `true` (rc 0), então o rc 3 nunca chega com nada=1 e a condição não muda o comportamento"
+    }
+  ]
+}
