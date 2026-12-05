@@ -1,14 +1,14 @@
 ---
 tipo: review
 contrato: 1
-pedido: v049
+pedido: release-0.49.0
 branch: melhoria/v049-release-0490
 commit: 7d0f2660dd60460e2dee6267190198d778d026bd
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
-# Review: v049, marca da 0.49.0 e leva inteira contra a main (PR 1225, E1.505)
+# Review: release-0.49.0, marca da 0.49.0 e leva inteira contra a main (PR 1225, E1.505)
 
 Revisor em clone próprio (`forge-copia clone ... --revisao`), head 7d0f2660 igual ao `Revisar-sha:`. Primeira rodada.
 
