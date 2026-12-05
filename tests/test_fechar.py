@@ -41,6 +41,8 @@ case "$1 $2" in
     # head_do_pr [arquivo]: o head que o GitHub devolve (arquivo "head" ou o da branch no remoto, que é o conferido pelo script)
     head_do_pr() { cat "$ESTADO/${1:-head}" 2>/dev/null || cat "$ESTADO/head" 2>/dev/null || { r="refs/heads/$(cat "$ESTADO/branch_vista" 2>/dev/null || echo melhoria/x)"; git ls-remote origin "$r" | awk -v r="$r" '$2 == r {print $1}'; }; }
     case "$*" in
+      # FECHAR-MERGE-ESPERA-CLEAN (v049 E1.478): o estado de merge que o passo 6 espera ser CLEAN antes do merge, com o head do PR
+      *"--json mergeStateStatus,headRefOid"*) echo "$(cat "$ESTADO/merge_estado" 2>/dev/null || echo CLEAN) $(head_do_pr)"; exit 0 ;;
       *"--json number --jq"*) cat "$ESTADO/numero_por_nome" 2>/dev/null || { [ -f "$ESTADO/aberto" ] && cut -d' ' -f1 "$ESTADO/aberto" || echo 7; }; exit 0 ;;
       *number,state*) [ -f "$ESTADO/aberto" ] && cat "$ESTADO/aberto"; exit 0 ;;
       *state,headRefOid,baseRefName,mergeCommit*)

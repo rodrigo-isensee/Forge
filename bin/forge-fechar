@@ -1305,6 +1305,31 @@ esperar_catraca_do_pronto() {
   done
 }
 
+# esperar_merge_liberado (passo 6, FECHAR-MERGE-ESPERA-CLEAN, v049 E1.478): o GitHub recalcula o mergeStateStatus depois dos checks e do
+# pronto, e o merge enviado antes saía com "base branch policy prohibits the merge" (PR 1221). Relê o estado e o head do PR pelo número
+# guardado (só leitura) até CLEAN exato, num prazo de --espera contado daqui; BLOCKED e UNKNOWN esperam; todo outro valor, head diferente
+# do conferido, leitura que falha ou prazo esgotado param sem merge, com o último estado lido. O merge fica fora do laço: não se repete.
+esperar_merge_liberado() {
+  local ini_estado=$SECONDS linha m_estado="" m_head
+  while :; do
+    linha="$(ler "$gh" pr view "$pr_n" --json mergeStateStatus,headRefOid --jq '"\(.mergeStateStatus) \(.headRefOid)"')" \
+      || die "parou no passo 6: não consegui ler o estado de merge (mergeStateStatus) do PR #$pr_n (último lido: ${m_estado:-nenhum}); nada foi mesclado"
+    m_estado="${linha%% *}" m_head="${linha##* }"
+    m_estado="${m_estado//$'\n'/\\n}"
+    [ "$m_head" = "$remoto_sha" ] \
+      || die "parou no passo 6: o estado de merge do PR #$pr_n veio do head ${m_head:-desconhecido}, não do conferido ($remoto_sha); nada foi mesclado"
+    case "$linha" in
+      "CLEAN $remoto_sha") echo "estado de merge do PR #$pr_n: CLEAN; sigo para o merge."; return 0 ;;
+      "BLOCKED $remoto_sha"|"UNKNOWN $remoto_sha") ;;
+      *) die "parou no passo 6: o estado de merge do PR #$pr_n é ${m_estado:-vazio} (só CLEAN libera o merge; BLOCKED e UNKNOWN esperam); nada foi mesclado" ;;
+    esac
+    [ $((SECONDS - ini_estado)) -lt "$espera" ] \
+      || die "parou no passo 6: o estado de merge do PR #$pr_n não ficou CLEAN após ${espera}s (último lido: $m_estado); nada foi mesclado; rode de novo quando o GitHub o liberar"
+    echo "estado de merge do PR #$pr_n: $m_estado; releio em ${intervalo}s."
+    dormir "$intervalo"
+  done
+}
+
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
 estado_do_pr() {
   local linha
@@ -2480,9 +2505,13 @@ if [ "$ja_mesclado" = 0 ]; then
       catraca_antes="${catraca_lida%% *}"
       "$gh" pr ready "$ref" || reler_apos_ready
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
-      # A espera do pronto vai até --espera: releio o PR (base, head, nome) e a base de $alvo de novo antes do merge (A1 da segurança, PR 1207).
-      [ -n "$mesclado_por" ] || ler_pr_antes_do_merge
-      [ -n "$mesclado_por" ] || conferir_base_no_merge
+    fi
+    # A espera do pronto e a do estado de merge vão até --espera cada: releio o PR (base, head, nome) e a base de $alvo depois delas, logo antes
+    # do merge (A1 da segurança, PR 1207; A1.2 dos ataques do v049).
+    if [ -z "$mesclado_por" ]; then
+      esperar_merge_liberado
+      ler_pr_antes_do_merge
+      conferir_base_no_merge
     fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
