@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem anon ou kernel legiveis, a conta antiga vale (KeyError do campo faltando)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        except (KeyError, ValueError):  # sem os dois",
+      "para": "        except ValueError:  # sem os dois",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_sem_kernel_vale_a_conta_antiga"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "campo ilegivel cai na conta antiga (ValueError do valor)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        except (KeyError, ValueError):  # sem os dois",
+      "para": "        except KeyError:  # sem os dois",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_campo_ilegivel_vale_a_conta_antiga"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o kernel conta como ocupado",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            usado = int(stat[\"anon\"]) + int(stat[\"kernel\"])",
+      "para": "            usado = int(stat[\"anon\"]) + 0 * int(stat[\"kernel\"])",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_anon_mais_kernel_perto_do_teto_barra_mesmo_com_current_baixo"
+      ]
+    }
+  ]
+}
