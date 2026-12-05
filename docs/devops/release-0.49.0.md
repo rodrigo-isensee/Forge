@@ -30,7 +30,7 @@ Escopo: `git diff origin/main...7d0f2660` em `.github/`, `scripts/`, `templates/
 Não, a versão fixada deixa de provar o aviso. Evidência:
 - Local, `claude plugin validate . --strict` na versão 2.1.337 sobre uma cópia limpa do head: `Validating plugin: .../bin` e `⚠ bin: claude.ai refuses a plugin with files in its bin/ folder`.
 - CI, run 47530288304 com `2.1.296 (Claude Code)`: o log mostra só `Validating marketplace manifest` e `✔ Validation passed`; sem o aviso de bin/. Ele não aparece lá, e `--strict` não o pega.
-- Não consegui reproduzir a 2.1.296 localmente (sem `npm` na estação), então a comparação é a do log do CI contra a saída da 2.1.337. O `bin/` com arquivos é desenho do Forge (ADR 0001, `bin/forge-init` no PATH do plugin), então o aviso é esperado e, ao subir a versão fixada, o job ficaria vermelho sem defeito do código.
+- Não consegui reproduzir a 2.1.296 localmente (sem o instalador de pacotes da linguagem na estação), então a comparação é a do log do CI contra a saída da 2.1.337. O `bin/` com arquivos é desenho do Forge (ADR 0001, `bin/forge-init` no PATH do plugin), então o aviso é esperado e, ao subir a versão fixada, o job ficaria vermelho sem defeito do código.
 - Consequência: o CI não avisa o dia em que a versão nova passar a recusar `bin/`; a defasagem só aparece quando alguém sobe o pino.
 
 ## Achados
