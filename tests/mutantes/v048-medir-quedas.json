@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "no máximo uma amostra a cada 5 min",
       "arquivo": "hooks/medir-maquina.py",
-      "de": "        if agora - info.st_mtime < INTERVALO_S:",
+      "de": "        if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S:",
       "para": "        if False:",
       "testes": [
         "tests.test_hook_medir_maquina.MedirMaquina.test_dentro_do_intervalo_nao_anota_e_depois_dele_anota"
