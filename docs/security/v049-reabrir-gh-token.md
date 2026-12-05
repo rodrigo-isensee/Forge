@@ -3,30 +3,28 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-reabrir-gh-token
-commit: 37e2a75d4f354f5a6f8d8619ec86644a009e2dbb
+commit: 8d5642e7dc2cbe3474ee0bd6232414be3365743a
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-04
 ---
-# Review de segurança: v049 (E1.293, entrega do E1.286)
+# Review de segurança: v049 (E1.325, rodada 2, volta do E1.286)
 
-Escopo: `git diff b37f63f1..37e2a75d` (README.md, changelog.d, scripts/jarvis-forge, scripts/preparar-estacao.sh, skills/falar-com-o-dono/nao-trava.md, templates/projeto/CLAUDE.md). Só texto de orientação; nenhum comando novo é executado pelos scripts.
+Delta lido: `forge-check parecer delta docs/security/v049-reabrir-gh-token.md` (37e2a75d..5cc0f0b3; código até 8d5642e7): no domínio scripts/preparar-estacao.sh:857, skills/falar-com-o-dono/nao-trava.md:16, templates/projeto/CLAUDE.md:11; fora do domínio README.md:37 e :47 (lidos só por serem evidência do A1). Depois de 8d5642e7 só pareceres de QA e review.
 
 ## Gatilhos
 Gatilhos: credencial (GH_TOKEN) na orientação ao dono, scripts/preparar-estacao.sh (sensível da catraca)
 
-## Achados
-- A1 (recomendado) scripts/preparar-estacao.sh:857 · A orientação não diz de qual conta vem o `gh auth token`; com o gh logado na conta do dono, o token dele (sem o teto Write e sem Admin do bot, ADR 0009) vai ao ambiente de todo subprocesso da sessão. Uma frase: o gh logado na conta do bot.
-
 ## Sondas
 
 ## Detalhe dos achados
-Os três pontos do brief:
-1. **O comando não expõe o token.** O texto orientado é o literal `export GH_TOKEN="$(gh auth token)"`: o valor nunca é ecoado, não vai a arquivo e o histórico do shell guarda só o literal com a substituição, não o valor. Nos avisos do `jarvis-forge` e no heredoc do `preparar-estacao.sh` a substituição não roda (provas abaixo).
-2. **O escape nos avisos do jarvis-forge impede execução.** scripts/jarvis-forge:135, :147 e :154 usam `\"\$(gh auth token)\"` dentro de aspas duplas: `\$` impede a substituição de comando. Sonda: cada linha extraída e executada com um `gh` falso no PATH que cria um arquivo-marca e imprime um valor; saída com o literal `$(gh auth token)`, sem o valor e sem o arquivo-marca. scripts/preparar-estacao.sh:855 abre o heredoc com `<<'FIM'` (delimitador entre aspas), então nada se expande; mesma sonda, sem execução. `shellcheck` nos dois scripts: rc=0.
-3. **Nada afrouxa regra com ID.** Nenhum arquivo de `docs/regras/`, `tests/config.json`, hook ou configuração do sandbox foi tocado; o `denyRead` de `~/.config/gh` segue.
-
-A1, em prosa. Evidência: scripts/preparar-estacao.sh:857, README.md:37 e :47, skills/falar-com-o-dono/nao-trava.md:16, templates/projeto/CLAUDE.md:11. Caminho de ataque: o ADR 0009 (etapa 2) faz os agentes usarem só o token do bot (papel Write, sem Admin) e deixa `~/.config/gh` ilegível ao Bash justamente para a credencial do dono não chegar aos agentes. O export lê essa credencial fora do sandbox e a põe no ambiente da sessão; se o gh estiver logado na conta do dono, um script de dependência de projeto ou um conteúdo injetado que leia o ambiente obtém o token do dono, com escopos acima do bot (por exemplo administração do repositório), e pode usá-lo pela rede liberada ao GitHub. O mecanismo (token no ambiente) já existe com o token do bot; o delta é só a conta. Severidade: média. Correção mínima (texto, nos cinco pontos citados): dizer que o `gh` da estação fica logado na conta do bot (`docs/token-dos-agentes.md`), ou trocar a orientação pelo token do bot. Esforço: P. Dono: devops-engineer (autor do E1.286). Se a ordem do dono quiser de propósito o token da conta dele, é risco a aceitar por ele (`R-DECISAO`, `R-SEGURANCA`), pelo Jarvis.
+- A1 (rodada 1, recomendado): **resolvido** em 8d5642e7. Os cinco pontos citados ganharam a frase "o `gh` logado na conta do bot, papel Write e sem Admin, ADR 0009".
+- A orientação nova só restringe: diz de qual conta vem o token e com que teto (Write, sem Admin). Ela não ensina a pegar token de mais poder, não troca a conta, não toca no `denyRead` de `~/.config/gh` nem na catraca, e não dá caminho para gravar status aprovado. O token do bot com Write já tinha esse alcance antes desta mudança. Afrouxa: não.
+- scripts/preparar-estacao.sh:857: a linha fica dentro do heredoc `<<'FIM'` (delimitador entre aspas), então nem a crase nem `$(...)` se expandem. `bash -n` e `shellcheck` rc=0.
+- Fora do delta (G1.2, vira cartão e não bloqueia): os avisos do scripts/jarvis-forge:135, :147 e :154 repetem o export sem a frase da conta do bot. Cartão sugerido ao devops-engineer: incluir a mesma frase nos três avisos.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Testes: cito o PQ do review (docs/reviews/v049-reabrir-gh-token.md, `suíte: 37e2a75d rc=0 módulos=test_jarvis_nucleo,test_orcamento_instrucao`); sem PR, a suíte inteira fica para o CI, que este parecer não afirma verde. Ferramentas: `shellcheck` e sondas locais com `gh` falso; varredura de segredos fora do escopo (diff só de texto, sem valor de credencial).
+Riscos aceitos: nenhum.
+- ci: 8d5642e7dc2cbe3474ee0bd6232414be3365743a verde via 5cc0f0b3905b42c7616d8a805cf3891c05bc45ae
+
+CI do head 5cc0f0b3 (run 47469687267): 21 pass, 5 skipping de push na develop e 1 pendente, `bateria (espera parecer)`, que espera este parecer. Ferramentas usadas: `shellcheck`, `bash -n` e `forge-check parecer delta`. Varredura de segredos fora do escopo: o diff é só texto, sem valor de credencial.
