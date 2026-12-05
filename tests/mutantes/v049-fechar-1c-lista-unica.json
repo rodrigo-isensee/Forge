@@ -43,6 +43,50 @@
       "testes": [
         "tests.test_promover_homolog.ConferirRefListaUnica.test_a3_so_a_ultima_conferencia_falha_conta_1_e_da_rc_1"
       ]
+    },
+    {
+      "id": "B-M1",
+      "guarda": "o parar do CHANGELOG lista todos os problemas, nao so o primeiro",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "problema(s):\\n  \" + \"\\n  \".join(problemas))",
+      "para": "problema(s):\\n  \" + \"\\n  \".join(problemas[:1]))",
+      "testes": [
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_changelog_sem_entrada_e_com_fragmento_da_as_linhas_juntas_no_conferir_ref",
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_promocao_lista_os_tres_com_rc_1"
+      ]
+    },
+    {
+      "id": "B-M2",
+      "guarda": "com problema de CHANGELOG, conferir_versao para (rc 1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if problemas:\n        parar(f\"CHANGELOG:",
+      "para": "    if False:\n        parar(f\"CHANGELOG:",
+      "testes": [
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_changelog_sem_entrada_e_com_fragmento_da_as_linhas_juntas_no_conferir_ref",
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_promocao_lista_os_tres_com_rc_1"
+      ]
+    },
+    {
+      "id": "B-M3",
+      "guarda": "a versao nova sem entrada no CHANGELOG entra na lista (guarda mudada de linha)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "    if not re.search(rf\"^## \\[{re.escape(atual)}\\]\", changelog, re.M):",
+      "para": "    if False and not re.search(rf\"^## \\[{re.escape(atual)}\\]\", changelog, re.M):",
+      "testes": [
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_changelog_sem_entrada_e_com_fragmento_da_as_linhas_juntas_no_conferir_ref",
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_b1_promocao_lista_os_tres_com_rc_1",
+        "tests.test_promover_homolog.Versao.test_entrada_da_versao_ausente_no_changelog_para"
+      ]
+    },
+    {
+      "id": "B-M4",
+      "guarda": "CHANGELOG.md ausente vira texto vazio e entra na lista (sem traceback)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "changelog = mostrar(ref, \"CHANGELOG.md\") or \"\"",
+      "para": "changelog = mostrar(ref, \"CHANGELOG.md\")",
+      "testes": [
+        "tests.test_promover_homolog.ConferirVersaoListaUnica.test_sem_changelog_md_lista_a_entrada_e_o_fragmento"
+      ]
     }
   ]
 }

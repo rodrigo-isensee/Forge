@@ -698,6 +698,53 @@ class ConferirRefListaUnica(Promover):
         self.assertIn("erros-0.2.0.md: ausente", r.stderr)
 
 
+
+class ConferirVersaoListaUnica(Promover):
+    """FECHAR-1C-LISTA-UNICA (v049 E1.415, PR B): os três problemas de CHANGELOG de conferir_versao (entrada ausente,
+    `[Não publicado]` com conteúdo e fragmento pendente) saem juntos num parar só, no --conferir-ref e na promoção."""
+
+    def quebrado(self):
+        self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.2.0"}))
+        self.avancar(CHANGELOG_md=CHANGELOG.format(np="- sobrou\n", v="0.1.0"), changelog_d__novo_md="### Adicionado\n- x\n")
+
+    def assert_tres_linhas(self, r):
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("CHANGELOG.md sem a entrada '## [0.2.0]'", r.stderr)
+        self.assertIn("'## [Não publicado]' com conteúdo", r.stderr)
+        self.assertIn("changelog.d/novo.md", r.stderr)
+        self.assertIn("CHANGELOG: 3 problema(s)", r.stderr)
+
+    def test_b1_changelog_sem_entrada_e_com_fragmento_da_as_linhas_juntas_no_conferir_ref(self):
+        self.quebrado()
+        r = self.roda("--conferir-ref", self.git("rev-parse", "HEAD"))
+        self.assert_tres_linhas(r)
+        self.assertIn("conferir-ref: 2 problema(s); não promovível", r.stderr)  # CHANGELOG conta 1 (um parar só) e a main 1
+
+    def test_b1_promocao_lista_os_tres_com_rc_1(self):
+        self.quebrado()
+        r = self.roda("--dry-run")
+        self.assert_tres_linhas(r)
+        self.assertNotIn("promovível para a homolog", r.stdout)
+
+    def test_sem_changelog_md_lista_a_entrada_e_o_fragmento(self):
+        self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.2.0"}))
+        self.git("rm", "-q", "CHANGELOG.md")
+        self.avancar(changelog_d__novo_md="### Adicionado\n- x\n")
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("CHANGELOG.md sem a entrada '## [0.2.0]'", r.stderr)
+        self.assertIn("changelog.d/novo.md", r.stderr)
+        self.assertIn("CHANGELOG: 2 problema(s)", r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+
+    def test_versao_menor_continua_parando_antes_do_changelog(self):
+        self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.0.9"}))
+        self.avancar(changelog_d__novo_md="### Adicionado\n- x\n")
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("é menor que a da homolog", r.stderr)
+        self.assertNotIn("changelog.d/novo.md", r.stderr)
+
 class ConferirRefSaida(unittest.TestCase):
     """C-3: no --conferir-ref, erro de opção e exceção saem com 1; fora dele, nada muda."""
 
