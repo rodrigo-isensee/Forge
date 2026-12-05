@@ -51,10 +51,10 @@ class PareceresDepoisDoCodigo(base.Conferencia):
         sha = base.hashlib.sha256(arq.read_bytes()).hexdigest()
         self.gravar("docs/pedidos/exemplo.md", self.pedido() + f"- 2026-01-01 09:30: brief selado docs/briefs/{nome} {sha}\n")
 
-    def parecer(self, tipo="review", pasta="docs/reviews", commit=None, extra=()):
+    def parecer(self, tipo="review", pasta="docs/reviews", commit=None, extra=(), veredito="aprovado"):
         rel = f"{pasta}/x.md"
         self.gravar(rel, f"---\ntipo: {tipo}\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {commit or self.x}\n"
-                         "parecer: aprovado\n---\n# parecer\n")
+                         f"parecer: {veredito}\n---\n# parecer\n")
         self.git("add", rel, *extra)
         return self.commit(f"docs({tipo}): parecer")
 
@@ -91,12 +91,15 @@ class EntregaDoCodigo(PareceresDepoisDoCodigo):
         self.assertEqual(rc, 0, saida)
         self.assertIn('escopo: ok (anexo do portão: parecer de seguranca da própria branch) "docs/security/x.md"', saida)
 
-    def test_codigo_depois_dos_pareceres_segue_fora(self):
+    def test_volta_depois_dos_pareceres_mantem_o_anexo(self):
+        """E1.632 caso 2 (PRs 1252 e 1219): o portão grava o parecer sobre X e o autor sobe a volta em cima; o parecer segue anexo do
+        portão na entrega de código (na develop saía `parecer não conferido ou superado`)."""
         self.parecer()
         self.codigo_depois()
         rc, saida = self.conferir()
-        self.assertEqual(rc, 1, saida)
-        self.assertIn(FORA_REVIEW, saida)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(ANEXO_REVIEW, saida)
+        self.assertNotIn("parecer não conferido", saida)
 
     def test_commit_misto_de_parecer_e_codigo_segue_fora(self):
         self.gravar("bin/app", "x\ny\nmisto\n")
@@ -199,14 +202,146 @@ class EntregaDoPortao(PareceresDepoisDoCodigo):
         self.assertIn(f"intervalo: {self.base}..{self.x}", saida)
         self.assertIn('escopo: fora do declarado no brief "bin/app"', saida)
 
-    def test_codigo_depois_de_x_conta_do_base_sha(self):
+    def test_codigo_depois_de_x_segue_no_escopo_do_portao(self):
+        """E1.632, ataque 3: o intervalo do portão começa em X, mas o código do autor depois de X segue fora do declarado do portão, e a
+        conferida do head não grava (o portão não encobre a volta)."""
         self.portao("tech-lead", "review", "docs/reviews/x.md")
         self.parecer()
         head = self.codigo_depois()
-        rc, saida = self.conferir("review")
+        self.enviar()
+        rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "review")
         self.assertEqual(rc, 1, saida)
-        self.assertIn(f"intervalo: {self.base}..{head}", saida)
+        self.assertIn(f"intervalo: {self.x}..{head}", saida)
         self.assertIn('escopo: fora do declarado no brief "bin/app"', saida)
+        self.assertNotIn(f"entrega conferida {head}", self.pedido())
+
+    def test_revalidacao_com_revisar_sha_antigo_conta_da_conferida(self):
+        """O brief de revalidação reaproveita o `Revisar-sha:` X antigo e a volta Y já tem a conferida: o intervalo é o da conferida,
+        nunca o de X, que traria a volta do autor ao escopo do portão."""
+        self.portao("tech-lead", "review", "docs/reviews/x.md")
+        self.parecer(veredito="reprovado")
+        y = self.codigo_depois()
+        self.gravar("docs/pedidos/exemplo.md", self.pedido() + f"- 2026-01-01 10:00: entrega conferida {y}\n")
+        self.portao("tech-lead", "review", "docs/reviews/y.md")
+        self.gravar("docs/reviews/y.md", f"---\ntipo: review\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x}\n"
+                                         "parecer: aprovado\n---\n# revalidação\n")
+        self.git("add", "docs/reviews/y.md")
+        head = self.commit("docs(review): revalidação")
+        rc, saida = self.conferir("review")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"intervalo: {y}..{head}", saida)
+        self.assertNotIn('"bin/app"', saida)
+
+    def test_revisar_sha_fora_da_branch_nao_vira_desde(self):
+        """O `Revisar-sha:` selado é um commit fora da branch: o intervalo segue o do Base-sha, sem `--desde` recusado."""
+        self.git("switch", "-q", "-c", "lado")
+        self.gravar("bin/app", "x\ny\nlado\n")
+        self.git("add", "bin/app")
+        fora = self.commit("feat: lado")
+        self.git("switch", "-q", "melhoria/x")
+        self.portao("tech-lead", "review", "docs/reviews/x.md", revisar=fora)
+        head = self.parecer(commit=fora)
+        rc, saida = self.conferir("review")
+        self.assertIn(f"intervalo: {self.base}..{head}", saida)
+        self.assertNotIn("--desde sem conferência anterior", saida)
+
+    def test_ameacas_do_portao_depois_de_x_conta_de_x(self):
+        """E1.632 caso 1 (PRs 1252, 1253 e 1219): o portão grava o parecer e o modelo de ameaças (subpasta, no `arquivos:` dele) depois de
+        X; o código do autor até X não é escopo do portão (na develop o intervalo voltava ao Base-sha e acusava `bin/app`)."""
+        self.portao("security-engineer", "seguranca", "docs/security/x.md, docs/security/ameacas/")
+        self.gravar("docs/security/ameacas/m.md", "ameaça\n")
+        head = self.parecer("revisao-seguranca", "docs/security", extra=("docs/security/ameacas/m.md",))
+        rc, saida = self.conferir("seguranca")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"intervalo: {self.x}..{head}", saida)
+        self.assertNotIn('"bin/app"', saida)
+
+
+FORA_SEGURANCA = 'escopo: fora (parecer não conferido ou superado) "docs/security/x.md"'
+
+
+class VoltaDepoisDoPortao(PareceresDepoisDoCodigo):
+    """E1.632: a volta do autor em cima do parecer do portão (segurança, papel que não é autor da volta)."""
+
+    def setUp(self):
+        super().setUp()
+        self.portao("security-engineer", "seguranca", "docs/security/x.md")
+
+    def test_segunda_rodada_mantem_o_anexo(self):
+        """Caso 2 (PR 1252): o parecer da rodada anterior (sobre X0) e o da nova (sobre X), cada um em commit só da pasta, e a volta em cima."""
+        self.parecer("revisao-seguranca", "docs/security")
+        self.gravar("bin/app", "x\ny\nvolta\n")
+        self.git("add", "bin/app")
+        self.x = self.commit("fix: volta 1")
+        self.portao("security-engineer", "seguranca", "docs/security/x.md")
+        self.parecer("revisao-seguranca", "docs/security")
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn('escopo: ok (anexo do portão: parecer de seguranca da própria branch) "docs/security/x.md"', saida)
+
+    def test_ataque_reprovado_trocado_pelo_autor_depois_da_volta(self):
+        """Ataque 1: o portão reprova, o autor sobe a volta e depois troca o veredito num commit só de parecer: segue fora."""
+        self.parecer("revisao-seguranca", "docs/security", veredito="reprovado")
+        self.codigo_depois()
+        self.parecer("revisao-seguranca", "docs/security")
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_SEGURANCA, saida)
+
+    def test_ataque_reprovado_apagado_pelo_autor_na_volta(self):
+        """Ataque 1: o autor apaga o parecer reprovado do portão junto da volta: o reprovado escondido reprova."""
+        self.parecer("revisao-seguranca", "docs/security", veredito="reprovado")
+        self.git("rm", "-q", "docs/security/x.md")
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("escopo: fora (parecer reprovado de seguranca escondido", saida)
+
+    def test_ataque_parecer_sem_brief_selado_do_papel(self):
+        """Ataque 2: o parecer de review sobre X, sem brief selado do portão de review (só o de segurança), com a volta em cima: não é
+        ancorado e segue fora."""
+        self.parecer("review", "docs/reviews")
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_REVIEW, saida)
+
+    def test_ataque_parecer_do_papel_autor_com_a_volta(self):
+        """Ataque 2 (a guarda do E50.6 e do E1.568 A1): com brief de codigo de forge:security-engineer na branch, o parecer de segurança
+        ancorado em X com a volta em cima pode ser da instância autora: sem ser o trazido, segue fora."""
+        self.selar_copia("exemplo-security-2.md", {"Agente destino: forge:node-backend": "Agente destino: forge:security-engineer"},
+                         selar=False)
+        self.parecer("revisao-seguranca", "docs/security")
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_SEGURANCA, saida)
+
+    def test_ataque_codigo_disfarcado_no_commit_do_parecer(self):
+        """Ataque 3: o commit do parecer leva código junto, e a volta vem depois: o parecer não é da leva só de parecer e segue fora."""
+        self.gravar("bin/app", "x\ny\nmisto\n")
+        self.parecer("revisao-seguranca", "docs/security", extra=("bin/app",))
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_SEGURANCA, saida)
+
+    def test_ataque_parecer_gravado_pelo_autor_antes_de_x_junto_do_codigo(self):
+        """Ataque 3: o autor grava o arquivo do parecer num commit com código antes de X; o portão o reescreve: segue fora."""
+        self.gravar("docs/security/x.md", "rascunho do autor\n")
+        self.gravar("bin/app", "x\ny\nantes\n")
+        self.git("add", "docs/security/x.md", "bin/app")
+        self.commit("feat: com o parecer")
+        self.gravar("bin/app", "x\ny\nantes\nx\n")
+        self.git("add", "bin/app")
+        self.x = self.commit("feat: x")
+        self.portao("security-engineer", "seguranca", "docs/security/x.md")
+        self.parecer("revisao-seguranca", "docs/security")
+        self.codigo_depois()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_SEGURANCA, saida)
 
 
 if __name__ == "__main__":

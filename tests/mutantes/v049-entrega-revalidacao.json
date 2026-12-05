@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-entrega-revalidacao",
+  "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "    if not COMMIT.match(x):",
+      "motivo": "o chamador só chega aqui com o parecer ancorado, cujo `commit:` é o `Revisar-sha:` sha40 de um brief selado: a guarda só impede texto do autor de chegar ao git como opção (mutante equivalente)"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "    if cod or not linhas:",
+      "motivo": "E1.632: o único chamador do so_pareceres_depois passa um commit de X..head, nunca o próprio X, e o intervalo nunca vem vazio sem o git falhar (o M2 da spec v049-entrega-ancestral-pareceres saiu por ser equivalente)"
+    }
+  ],
+  "mutantes": [
+    {
+      "id": "R1",
+      "guarda": "o Revisar-sha igual ao head (o portão ainda não gravou) não vira o Desde",
+      "arquivo": "bin/forge-check",
+      "de": "    return revisar != head and e_ancestral(raiz, revisar, head) and",
+      "para": "    return e_ancestral(raiz, revisar, head) and",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_portao_sem_parecer_no_head_conta_do_base_sha"
+      ]
+    },
+    {
+      "id": "R2",
+      "guarda": "o Revisar-sha atrás da conferida não vira o Desde (a volta conferida não volta ao escopo do portão)",
+      "arquivo": "bin/forge-check",
+      "de": " and (not valido or e_ancestral(raiz, valido, revisar))\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_revalidacao_com_revisar_sha_antigo_conta_da_conferida"
+      ]
+    },
+    {
+      "id": "R3",
+      "guarda": "o Revisar-sha fora da história do head não vira o Desde",
+      "arquivo": "bin/forge-check",
+      "de": "    return revisar != head and e_ancestral(raiz, revisar, head) and",
+      "para": "    return revisar != head and",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_revisar_sha_fora_da_branch_nao_vira_desde"
+      ]
+    },
+    {
+      "id": "R4",
+      "guarda": "a entrega de portão só conta do Revisar-sha quando ele vale como Desde",
+      "arquivo": "bin/forge-check",
+      "de": "    if revisar and revisar_vale_como_desde(raiz, revisar, head, valido):",
+      "para": "    if revisar:",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_portao_sem_parecer_no_head_conta_do_base_sha"
+      ]
+    },
+    {
+      "id": "R5",
+      "guarda": "todo commit depois de X que muda o parecer fica na leva só de parecer logo depois de X",
+      "arquivo": "bin/forge-check",
+      "de": " or not all(so_pareceres_depois(raiz, x, sha) for sha in depois.split()):\n",
+      "para": ":\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.VoltaDepoisDoPortao.test_ataque_codigo_disfarcado_no_commit_do_parecer",
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_commit_misto_de_parecer_e_codigo_segue_fora"
+      ]
+    },
+    {
+      "id": "R6",
+      "guarda": "o parecer mudado no próprio commit revisado X é do autor e segue fora",
+      "arquivo": "bin/forge-check",
+      "de": "all(sha != x and commit_so_de_parecer(raiz, sha, nome, pasta) for sha in antes.split())",
+      "para": "all(commit_so_de_parecer(raiz, sha, nome, pasta) for sha in antes.split())",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_tocado_pelo_autor_ate_x_segue_fora"
+      ]
+    },
+    {
+      "id": "R7",
+      "guarda": "antes de X o parecer só muda em commit só da pasta do tipo, nunca junto de código",
+      "arquivo": "bin/forge-check",
+      "de": "all(sha != x and commit_so_de_parecer(raiz, sha, nome, pasta) for sha in antes.split())",
+      "para": "all(sha != x for sha in antes.split())",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.VoltaDepoisDoPortao.test_ataque_parecer_gravado_pelo_autor_antes_de_x_junto_do_codigo"
+      ]
+    }
+  ]
+}
