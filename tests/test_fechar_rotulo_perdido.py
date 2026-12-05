@@ -31,7 +31,7 @@ class RotuloNo2b(Ambiente):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("parou no passo 2b: a base andou 1 commit sem conflito com melhoria/x, mas o PR aberto já tem o rótulo afrouxa-regra", r.stderr)
-        self.assertIn("--esperar-rotulo", r.stderr)
+        self.assertIn("junta pelo GitHub", r.stderr)  # sem arquivo em comum (E1.544); com ele, o --esperar-rotulo: test_fechar_2b_head_rotulo
         self.assertIn(antigo, self.git("ls-remote", "origin", "refs/heads/melhoria/x"))
         self.assertEqual((self.criacoes(), self.merges()), ([], []))
 
