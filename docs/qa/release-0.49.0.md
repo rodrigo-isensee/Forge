@@ -47,3 +47,6 @@ Conferido linha a linha em `git diff origin/main...HEAD -- tests` (21 arquivos n
 - Não rodei suíte local: vale o check-run `bateria` do mesmo sha (CI 47530288304, 6m3s, tudo pass), conforme `R-QA`.
 - Vermelho antes do verde e mutação por pedido ficam com os pareceres de cada item da leva (#1201 a #1223); esta passada é da marca e do conjunto.
 - Falta de parecer no `bateria (espera parecer)`: este parecer, junto aos de review, devops e segurança, é o que o libera.
+
+- ci: 7d0f2660dd60460e2dee6267190198d778d026bd verde
+Lido nos check-runs do sha 7d0f2660 (gh api): 21 concluídos em success (suíte 3.12 partes 1 a 10, bateria 3.14, passos, pareceres, verificações longas, catraca, catraca (conferência), instalação 3.14, teto de pulados, árvore já provada); sem suíte local e sem mutante.
