@@ -1415,7 +1415,7 @@ ensaio_2b() {
     --jq '.[] | "\(.number) \(.state) \(.baseRefName) \(.headRefOid) \(.isCrossRepository)"')" \
     || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os PRs de $ref); nada foi aberto nem mesclado" >&2; return 1; }
   n="$(git rev-list --count "$base" --not "$1")" || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui contar os commits da base)" >&2; return 1; }
-  parada="$(motivo_parada_2b "a base andou $n commit$([ "$n" = 1 ] || echo s) sem conflito com $ref")" \
+  parada="$(motivo_parada_2b "a base andou $n commit$([ "$n" -eq 1 ] || echo s) sem conflito com $ref")" \
     || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os rótulos do PR aberto); nada foi aberto nem mesclado" >&2; return 1; }
   [ -z "$parada" ] || die "parou no passo 2b: $parada"
 }
