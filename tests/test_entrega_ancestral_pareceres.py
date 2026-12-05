@@ -215,6 +215,22 @@ class EntregaDoPortao(PareceresDepoisDoCodigo):
         self.assertIn('escopo: fora do declarado no brief "bin/app"', saida)
         self.assertNotIn(f"entrega conferida {head}", self.pedido())
 
+    def test_codigo_depois_de_x_conta_do_base_sha(self):
+        """E1.632: com o `Revisar-sha:` X fora da história do head, o código depois do parecer conta do Base-sha (o X da branch conta de X:
+        `test_codigo_depois_de_x_segue_no_escopo_do_portao`)."""
+        self.git("switch", "-q", "-c", "lado")
+        self.gravar("bin/app", "x\ny\nlado\n")
+        self.git("add", "bin/app")
+        fora = self.commit("feat: lado")
+        self.git("switch", "-q", "melhoria/x")
+        self.portao("tech-lead", "review", "docs/reviews/x.md", revisar=fora)
+        self.parecer(commit=fora)
+        head = self.codigo_depois()
+        rc, saida = self.conferir("review")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"intervalo: {self.base}..{head}", saida)
+        self.assertIn('escopo: fora do declarado no brief "bin/app"', saida)
+
     def test_revalidacao_com_revisar_sha_antigo_conta_da_conferida(self):
         """O brief de revalidação reaproveita o `Revisar-sha:` X antigo e a volta Y já tem a conferida: o intervalo é o da conferida,
         nunca o de X, que traria a volta do autor ao escopo do portão."""
