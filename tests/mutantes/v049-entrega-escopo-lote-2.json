@@ -6,20 +6,20 @@
       "id": "EA-M1",
       "guarda": "ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO: o aceite do usuário nunca é anexo do portão",
       "arquivo": "bin/forge-check",
-      "de": "    if nome.startswith(ACEITES_DO_USUARIO):\n        return None\n    if any(",
-      "para": "    if False:\n        return None\n    if any(",
+      "de": "    if nome.startswith(ACEITES_DO_USUARIO):\n        return None\n    tipos = [",
+      "para": "    if False:\n        return None\n    tipos = [",
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_aceite_do_usuario_nunca_e_anexo"
       ]
     },
     {
       "id": "EA-M2",
-      "guarda": "o parecer na raiz da pasta de parecer segue as regras de parecer, não a do anexo",
+      "guarda": "volta 1, segurança A2: o anexo mora numa subpasta da pasta do tipo do portão (o oráculo declarado não é anexo)",
       "arquivo": "bin/forge-check",
-      "de": "for pasta in PASTAS_DE_PARECER):  # o parecer tem regra própria",
-      "para": "for pasta in ()):  # o parecer tem regra própria",
+      "de": "if em_subpasta(nome, PASTA_E_REGRA[tipo][0])]",
+      "para": "if True]",
       "testes": [
-        "tests.test_conferencia_dois_pedidos.ParecerMandadoPeloPortao.test_parecer_sem_frontmatter_segue_fora"
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_oraculo_gravado_junto_do_parecer_segue_fora"
       ]
     },
     {
@@ -44,9 +44,9 @@
     },
     {
       "id": "EA-M5",
-      "guarda": "o arquivo precisa estar no declarado do brief do portão",
+      "guarda": "o arquivo precisa estar na linha arquivos: do brief do portão",
       "arquivo": "bin/forge-check",
-      "de": "        and declarado(nome) \\",
+      "de": "        and coberto_pelos_arquivos(nome, itens) \\",
       "para": "        and True \\",
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_arquivo_fora_do_declarado_sem_commit_no_intervalo_nao_e_anexo"
@@ -54,9 +54,9 @@
     },
     {
       "id": "EA-M6",
-      "guarda": "todo commit que muda o anexo é do portão (só o declarado dele)",
+      "guarda": "todo commit que muda o anexo é do portão",
       "arquivo": "bin/forge-check",
-      "de": "and all(so_o_declarado(raiz, sha, declarado) for sha in shas.split()):",
+      "de": "and all(commit_do_portao(raiz, sha, itens, pasta) for sha in shas.split()):",
       "para": "and True:",
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_commit_que_muda_o_anexo_com_codigo_segue_fora"
@@ -64,10 +64,10 @@
     },
     {
       "id": "EA-M7",
-      "guarda": "o commit com arquivo fora do declarado do portão não é do portão",
+      "guarda": "o commit com arquivo fora da linha arquivos: do portão (e fora do parecer) não é do portão",
       "arquivo": "bin/forge-check",
-      "de": "return not cod and bool(nomes := nomes_z(saida)) and all(declarado(n) for n in nomes)",
-      "para": "return True",
+      "de": "return traz_o_parecer and all(coberto_pelos_arquivos(n, itens) or na_raiz(n, pasta) for n in nomes)",
+      "para": "return traz_o_parecer",
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_commit_que_muda_o_anexo_com_codigo_segue_fora"
       ]

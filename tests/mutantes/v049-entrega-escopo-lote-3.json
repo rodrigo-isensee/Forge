@@ -11,6 +11,56 @@
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_git_que_falha_nao_isenta"
       ]
+    },
+    {
+      "id": "EA-M10",
+      "guarda": "volta 1, segurança A2: subpasta é a pasta abaixo da pasta do tipo, não qualquer caminho",
+      "arquivo": "bin/forge-check",
+      "de": "return os.path.dirname(nome).startswith(f\"{pasta}/\")",
+      "para": "return True",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_oraculo_gravado_junto_do_parecer_segue_fora"
+      ]
+    },
+    {
+      "id": "EA-M11",
+      "guarda": "volta 1, segurança A3: o parecer do portão mora na raiz da pasta, não numa subpasta",
+      "arquivo": "bin/forge-check",
+      "de": "return os.path.dirname(nome) == pasta",
+      "para": "return os.path.dirname(nome).startswith(pasta)",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_anexo_mudado_sem_o_parecer_segue_fora"
+      ]
+    },
+    {
+      "id": "EA-M12",
+      "guarda": "volta 1, review A1: só a linha arquivos: do brief do portão declara o anexo (sem ela, nada)",
+      "arquivo": "bin/forge-check",
+      "de": "return [item_do_entregar(t).removeprefix(\"./\") for linha in entregar if (m := LINHA_DE_ARQUIVOS.match(linha))",
+      "para": "return [item_do_entregar(t).removeprefix(\"./\") for linha in entregar if (m := re.match(r\"^\\s*[-*]\\s+(.*)$\", linha))",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_brief_do_portao_sem_arquivos_nao_ancora_o_anexo_citado"
+      ]
+    },
+    {
+      "id": "EA-M13",
+      "guarda": "o item pasta/ da linha arquivos: cobre o que mora abaixo dela",
+      "arquivo": "bin/forge-check",
+      "de": "f\"{item}*\" if item.endswith(\"/\") else item",
+      "para": "f\"{item}*\" if False else item",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_pasta_na_linha_de_arquivos_cobre_o_anexo"
+      ]
+    },
+    {
+      "id": "EA-M14",
+      "guarda": "volta 1, segurança A3: o commit do anexo traz o parecer do portão",
+      "arquivo": "bin/forge-check",
+      "de": "traz_o_parecer = not cod and any(na_raiz(n, pasta) for n in nomes)",
+      "para": "traz_o_parecer = not cod",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_anexo_mudado_sem_o_parecer_segue_fora"
+      ]
     }
   ]
 }
