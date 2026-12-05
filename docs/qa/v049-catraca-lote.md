@@ -14,7 +14,7 @@ data: 2026-12-04
 ---
 # QA: v049 (E1.302, PR 1198, lote da catraca: I-007 e rótulo cedo I-261)
 
-- ci: efd16044c6351be6260d7cb6911e6d0815375d09 verde (`gh pr checks 1198`: todos pass; catraca, catraca (conferência) e suíte 1/10 a 10/10 verdes).
+- ci: efd16044c6351be6260d7cb6911e6d0815375d09 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
