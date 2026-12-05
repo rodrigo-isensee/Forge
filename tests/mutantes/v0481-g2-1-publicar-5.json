@@ -56,8 +56,8 @@
       "id": "M29",
       "guarda": "publicar: o agregado sai de success antes do status do papel (QA A1 do #878)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "        gravar_status(raiz, sha, AGREGADO, \"pending\",",
-      "para": "        (raiz, sha, AGREGADO, \"pending\",",
+      "de": "        gravar_status(raiz, repo, sha, AGREGADO, \"pending\",",
+      "para": "        (raiz, repo, sha, AGREGADO, \"pending\",",
       "testes": [
         "tests.test_forge_pareceres.Publicar.test_falha_entre_o_papel_e_o_agregado_nao_deixa_success",
         "tests.test_forge_pareceres.Publicar.test_publica_comentario_status_e_agregado"

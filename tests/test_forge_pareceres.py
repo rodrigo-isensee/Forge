@@ -162,7 +162,7 @@ class Publicar(GhFalso):
         self.assertEqual(agregados[0]["state"], "pending", "o mais novo do agregado nunca fica success velho")
 
     def test_falha_antes_do_status_diz_o_que_ficou(self):
-        self.estado(falha_em=f"repos/{{owner}}/{{repo}}/issues/comments/501")
+        self.estado(falha_em="repos/dono/repo/issues/comments/501")
         with self.assertRaisesRegex(fp().Recusa, "já gravado: o comentário no PR #7$"):
             self.publicar()
         self.assertEqual(self.gravou_status(), [])
@@ -299,10 +299,24 @@ class RemotoDoPr(GhFalso):
         subprocess.run(["git", "remote", "remove", "origin"], cwd=self.repo, env=self.env, check=True)
         self.recusa("o `origin` da cópia não é um repositório lido")
         subprocess.run(["git", "remote", "add", "origin", "x"], cwd=self.repo, env=self.env, check=True)
-        for url in ("/workspaces/repo", "file:///tmp/x@github.com:dono/repo", "https://github.com/dono/repo/extra"):
+        for url in ("/workspaces/repo", "file:///tmp/x@github.com:dono/repo", "https://github.com/dono/repo/extra",
+                    "http://github.com/dono/repo.git", "http://x-access-token:abc@github.com/dono/repo.git"):  # G2 R2: sem TLS
             with self.subTest(url=url):
                 self.origin(url)
                 self.recusa("o `origin` da cópia não é um repositório lido")
+
+    def test_c23_post_vai_ao_repositorio_do_origin(self):
+        """M18.1 A2 (G2 R3): com `GH_REPO` noutro repositório, o `gh` resolveria `{owner}/{repo}` para ele; o comentário, a
+        releitura dele e os três status vão ao host e ao caminho da tupla conferida do `origin` (`pr_aberto` a devolve)."""
+        self.origin("git@GHE.exemplo.com:Dono/Repo.git")
+        self.estado(prs=[self.estado()["prs"][0] | {"url": "https://ghe.exemplo.com/dono/repo/pull/7"}])
+        os.environ["GH_REPO"] = "outro/projeto"
+        self.publicar()
+        api = ["api", "--hostname", "ghe.exemplo.com"]
+        status = [*api, "-X", "POST", f"repos/dono/repo/statuses/{self.sha}", "--input", "-"]
+        escritas = [c for c in self.chamadas() if "POST" in c or c[-1].endswith("/issues/comments/501")]
+        self.assertEqual(escritas, [[*api, "-X", "POST", "repos/dono/repo/issues/7/comments", "--input", "-"],
+                                    [*api, "repos/dono/repo/issues/comments/501"], status, status, status])
 
     def test_formas_do_remoto_que_valem(self):
         for url in ("https://github.com/dono/repo", "https://github.com/Dono/Repo.git/", "git@github.com:dono/repo.git",
@@ -1460,7 +1474,8 @@ class Agregar(GhFalso):
         self.assertEqual(rc, 0)
         self.assertEqual(saida, f"Parecer: parecer-review success {self.a} sha256 {self.hash_do_comentario(601)} {self.URL.format(601)}\n")
         self.assertEqual(self.agregados(), [("success", "todos os exigidos")])
-        self.assertIn(f"/statuses/{self.b}", self.gravou_status()[0][3])  # no head do PR, não na origem
+        self.assertEqual(self.gravou_status(), [["api", "--hostname", "github.com", "-X", "POST", f"repos/dono/repo/statuses/{self.b}",
+                                                 "--input", "-"]])  # no head do PR, não na origem; na tupla do `origin` (G2 R3)
 
     def test_c11_autor_do_codigo_fica_pending(self):
         """M9.3: o status do autor do código sem `parecer conferido` não vira `success` no agregado."""

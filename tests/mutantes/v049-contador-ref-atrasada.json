@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-contador-ref-atrasada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONTADOR-REF-ATRASADA-SILENCIO: só compara com a origin/<ramo> que o repositório já conhece (sem ela, sem aviso e sem erro)",
+      "arquivo": "bin/forge-contador",
+      "de": "    if existe(raiz, \"rev-parse\", \"-q\", \"--verify\", remota + \"^{commit}\"):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_contador.RefAtrasada.test_sem_origin_diz_a_ref_sem_aviso"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONTADOR-REF-ATRASADA-SILENCIO: um commit atrás já avisa",
+      "arquivo": "bin/forge-contador",
+      "de": "        if atras > 0:",
+      "para": "        if atras > 1:",
+      "testes": [
+        "tests.test_forge_contador.RefAtrasada.test_um_commit_atras_ja_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CONTADOR-REF-ATRASADA-SILENCIO: com --ref, o stderr diz a ref e o sha contados",
+      "arquivo": "bin/forge-contador",
+      "de": "        if a.ref:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_contador.RefAtrasada.test_ref_em_dia_so_diz_a_ref_e_o_sha"
+      ]
+    }
+  ]
+}

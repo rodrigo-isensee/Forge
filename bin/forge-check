@@ -4654,7 +4654,7 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
         reprovados = [pareceres.CONTEXTOS[t] for t in exigidos if publicados[1].get(t, (None,))[0] == "reprovado"]
         estado, texto = (("failure", f"reprovado: {', '.join(reprovados)}") if reprovados
                          else ("pending", f"{len(faltas)} exigido(s) sem valer") if faltas else ("success", "todos os exigidos"))
-        pareceres.gravar_status(raiz, head, pareceres.AGREGADO, estado, texto[:pareceres.TETO_DA_DESCRICAO])
+        pareceres.gravar_status(raiz, pr["repositorio"], head, pareceres.AGREGADO, estado, texto[:pareceres.TETO_DA_DESCRICAO])
     except pareceres.Recusa as e:
         print(f"parecer agregar: recusado: {e}; nada gravado", file=sys.stderr)
         return 1
