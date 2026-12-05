@@ -1,3 +1,0 @@
-### Corrigido
-- forge-check: as regras do destino que não se leem (sem rede, teto, 404 do ruleset, corpo fora da forma) não contam mais como "sem check exigido"; o pr, a prova G3-ENTREGA-PELO-CI da entrega e o ci_verde_no_head do parecer reprovam com "regras de <base> não lidas" (v049 E1.232, VERDE-CONTA-OBRIGATORIO-AUSENTE)
-- forge-check: a proteção clássica do destino só avisa quando a mensagem é falta de permissão (Not Found, Resource not accessible by integration, Must have admin rights to Repository.); limite de taxa, 5xx ou credencial reprovam com "proteção de <base> não lida" (v049 E1.245, A1 da segurança)
