@@ -31,6 +31,8 @@ data: 2026-12-04
 - Suíte inteira e mutação: no CI do PR (bateria verde acima).
 
 ## Rodada 2 (revalida a volta da segurança, head de código 1f90254f250ccf7bb35c4d11fae870bf44845b78)
+- ci: 1f90254f250ccf7bb35c4d11fae870bf44845b78 verde
+- detalhe do ci: check-runs do sha 1f90254f lidos por gh api: 26 concluídos, 21 success (suíte python 3.12 partes 1 a 10, bateria python 3.14, verificações longas, pareceres, passos, suíte verde falta parecer, teto de pulados, instalação python 3.14, árvore já provada na develop, cancela runs obsoletos, catraca conferência, catraca conferência verde falta rótulo) e 5 skipped (jobs de push na develop e cobertura informativa); nenhum failure.
 - Delta (`forge-check parecer delta`: revalida sim): `tests/catraca.py` (`--attr-source=<árvore vazia>` no `merge-tree`) e `tests/test_catraca.py` (+1 teste). Critério: A1 da segurança (S1): `merge=union` no `.gitattributes` do head não pode desligar o recuo ao aprovado.
 
 | Critério | Teste | Fronteira protegida | Resultado |
