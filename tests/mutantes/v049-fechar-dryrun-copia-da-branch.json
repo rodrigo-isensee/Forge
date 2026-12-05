@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-dryrun-copia-da-branch",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-DRYRUN-COPIA-CERTA: sem a árvore de $ref (vazia ou pasta ausente) não há cópia da branch e segue",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if ! { [ -n \"$1\" ] && [ -d \"$1\" ]; }; then return 0; fi\n",
+      "para": "  if ! { [ -n \"$1\" ] && [ -d \"$1\" ]; }; then :; fi\n",
+      "testes": [
+        "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_de_outra_copia_segue"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-COPIA-CERTA: só para quando a árvore de $ref é a cópia principal (o .git dela é a pasta comum)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$(cd \"$1\" && pwd -P)/.git\" = \"$(cd",
+      "para": "  if [ \"$(cd \"$1\" && pwd -P)/.git\" != \"$(cd",
+      "testes": [
+        "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_na_copia_da_branch_para_como_a_rodada_real"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-COPIA-CERTA: com --sem-limpar o passo 7 não roda e a parada não vale",
+      "arquivo": "bin/forge-fechar",
+      "de": "pwd -P)\" ] && [ \"$sem_limpar\" = 0 ]; then\n    die \"parou antes do passo 1: a cópia $1",
+      "para": "pwd -P)\" ]; then\n    die \"parou antes do passo 1: a cópia $1",
+      "testes": [
+        "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_na_copia_da_branch_com_sem_limpar_segue"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-COPIA-CERTA: a cópia principal na própria branch para com 1, nada feito",
+      "arquivo": "bin/forge-fechar",
+      "de": "    die \"parou antes do passo 1: a cópia $1 está na branch",
+      "para": "    : \"parou antes do passo 1: a cópia $1 está na branch",
+      "testes": [
+        "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_na_copia_da_branch_para_como_a_rodada_real"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-DRYRUN-COPIA-CERTA: o --dry-run roda a mesma conferência de lugar da rodada real",
+      "arquivo": "bin/forge-fechar",
+      "de": "  parar_na_copia_da_branch \"$(git worktree list",
+      "para": "  : \"$(git worktree list",
+      "testes": [
+        "tests.test_forge_fechar.DryRunNaCopiaDaBranch.test_dry_run_na_copia_da_branch_para_como_a_rodada_real"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-COPIA-CERTA: a rodada real continua parando na cópia principal na própria branch",
+      "arquivo": "bin/forge-fechar",
+      "de": "  parar_na_copia_da_branch \"$arvore_lock\"\n",
+      "para": "  : \"$arvore_lock\"\n",
+      "testes": [
+        "tests.test_fechar_ci_topo.CopiaCerta.test_copia_principal_na_branch_para_antes_do_passo_1"
+      ]
+    }
+  ]
+}

@@ -811,3 +811,39 @@ class LimparComCopiaConferida(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# FECHAR-DRYRUN-COPIA-CERTA (v049 E1.381, cartão FECHAR-DRYRUN-DIVERGE-DO-REAL): o --dry-run rodado da cópia principal na própria branch
+# para como a rodada real (FECHAR-COPIA-CERTA, `test_fechar_ci_topo.CopiaCerta`): mesmo código, mesma mensagem, nada chamado.
+class DryRunNaCopiaDaBranch(unittest.TestCase):
+    F = fechar_base.Fechar
+    setUp, tearDown, git, fechar, chamadas = F.setUp, F.tearDown, F.git, F.fechar, F.chamadas
+    PARADA = "parou antes do passo 1: a cópia {} está na branch melhoria/x e daqui a limpeza ficaria pendente (código 3)"
+
+    def test_dry_run_na_copia_da_branch_para_como_a_rodada_real(self):
+        self.git("switch", "-q", "melhoria/x")
+        ensaio = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(ensaio.returncode, 1, ensaio.stderr + ensaio.stdout)
+        self.assertIn(self.PARADA.format(self.proj.resolve()), ensaio.stderr)
+        self.assertNotIn("nada será executado além do 1c", ensaio.stdout)
+        self.assertEqual(self.chamadas(), [])
+        real = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(real.returncode, ensaio.returncode, real.stderr + real.stdout)
+        self.assertEqual(real.stderr.strip(), ensaio.stderr.strip())
+
+    def test_dry_run_na_copia_da_branch_com_sem_limpar_segue(self):
+        self.git("switch", "-q", "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run", "--sem-limpar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("parou antes do passo 1", r.stderr)
+
+    def test_dry_run_de_outra_copia_segue(self):
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("parou antes do passo 1", r.stderr)
+
+    def test_dry_run_com_a_branch_em_worktree_ligada_segue(self):
+        self.git("worktree", "add", "-q", str(self.tmp / "wt-x"), "melhoria/x")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn("parou antes do passo 1", r.stderr)
