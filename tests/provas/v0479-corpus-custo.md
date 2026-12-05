@@ -566,3 +566,13 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   6726042 (6725582 + 460 do nível a mais); subprocessos iguais (6048)
 - medida nova: 6725582 + 191 = 6725773 (+0,003%), a chamada a mais e os argumentos da função extraída
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## SELAR-PREMISSAS (v049 E1.545, BRIEF-SELAR-CONFERE-PREMISSAS, o PR 1255 sobre a develop em d2dd4dd2)
+- o `bin/forge-check` que os hooks carregam como módulo ganha duas regex de nível de módulo (`PR_NA_PROVA` e
+  `O_QUE_A_ENTREGA_CRIA`, a volta 1 troca a `LINHA_QUE_CRIA` por ela): duas chamadas a `re.compile` por carga do módulo
+- CI (run 47546810066, parte 3/10, Python 3.12, tmp a 3 níveis, head 756a3057): a branch mede 7151732 passos, 1106
+  acima do teto de 7150626 (7150166 + 460 do nível a mais); subprocessos iguais (6816)
+- a volta 1 mantém as duas chamadas de nível de módulo (a terceira regex não entrou; a validação da `Branch:` e a
+  troca de regex só rodam no `brief selar`, fora dos hooks): a mesma diferença, +1106
+- medida nova: 7150166 + 1106 = 7151272 (+0,015%), as duas regex por carga; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)

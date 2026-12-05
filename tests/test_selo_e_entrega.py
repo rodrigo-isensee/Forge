@@ -2577,6 +2577,8 @@ class CicloDo878(Conferencia):
 
 FALSO_GH = """#!{python} -I
 import sys
+with open({registro!r}, "a", encoding="utf-8") as registro:
+    registro.write(repr(sys.argv[1:]) + "\\n")
 if sys.argv[1:] != ["pr", "view", "melhoria/x", "--json", "number,state,headRefOid"]:
     sys.stderr.write("falso: chamada fora do contrato\\n")
     sys.exit(1)
@@ -2596,7 +2598,8 @@ class SelarPremissas(Repositorio):
         pasta = self.tmp / "falso-bin"
         pasta.mkdir(exist_ok=True)
         gh = pasta / "gh"
-        gh.write_text(FALSO_GH.format(python=sys.executable, corpo=corpo), encoding="utf-8")
+        self.chamadas_do_gh = self.tmp / "gh-argv.log"
+        gh.write_text(FALSO_GH.format(python=sys.executable, corpo=corpo, registro=str(self.chamadas_do_gh)), encoding="utf-8")
         gh.chmod(0o755)
         self.env["PATH"] = f"{pasta}:{self.env.get('PATH', '')}"
 
@@ -2653,6 +2656,46 @@ class SelarPremissas(Repositorio):
         for linha in ("- leia bin/app e bin/so-na-branch (E1.1)", "- mude também bin/da-lista (E1.1)",
                       "- crie bin/outro-novo com o teste (E1.1)", f"- (sonda review {self.base[:7]} S1) grave bin/da-sonda · espera: rc=2",
                       f"- (review {self.base[:7]} A1) o laço lê bin/do-achado (E1.1)"):
+            self.com_entregar(arq, linha)
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+    def test_branch_que_vira_opcao_do_gh_so_avisa(self):
+        """S1 da segurança (aa2adc0): a `Branch:` do texto com hífen inicial não chega ao `gh` como opção; só avisa."""
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n",
+                   decisoes=lambda t: t.replace("Branch: melhoria/x", "Branch: --repo=o/r", 1))
+        _, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: PR #9 da prova não conferido com --repo=o/r (Branch inválida)"])
+        chamadas = self.chamadas_do_gh.read_text(encoding="utf-8") if self.chamadas_do_gh.exists() else ""
+        self.assertNotIn("--repo=o/r", chamadas)
+
+    def test_pr_com_opcao_antes_do_numero_ou_url_e_conferido(self):
+        """S2 da segurança e A2 do QA (aa2adc0): a opção antes do número e a URL `/pull/<n>` não escapam da conferência."""
+        self.falso_gh(COM_PR)
+        arq = self.brief(pq_extra="- PQ-4 (cmd): `PROVA` · espera: rc=0\n")
+        modelo = arq.read_text(encoding="utf-8")
+        for prova in ("gh pr checks --required 9", "gh pr checks -R o/r 9", "gh pr view https://github.com/o/r/pull/9",
+                      "gh pr checks --watch 9"):
+            with self.subTest(prova=prova):
+                arq.write_text(modelo.replace("`PROVA`", f"`{prova}`"), encoding="utf-8")
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("premissa: a prova cita o PR #9, mas o PR da branch é #7 (melhoria/x)", saida)
+
+    def test_palavra_de_criar_so_dispensa_o_caminho_que_a_segue(self):
+        """A2 do review (aa2adc0): `parecer` depois do caminho não dispensa a linha inteira."""
+        arq = self.brief()
+        self.com_entregar(arq, "- mude bin/apps conforme o parecer (E1.1)")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('premissa: o Entregar cita "bin/apps", que não existe nem é criado pela entrega', saida)
+
+    def test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados(self):
+        """A3 do review e do QA (aa2adc0): a cópia em .forge-contrib/wt/ e o /tmp/ citados no Entregar não reprovam."""
+        arq = self.brief()
+        for linha in ("- confira /root/.forge-contrib/wt/x/bin/nada (E1.1)", "- confira /tmp/exemplo-sem-pasta/saida.log (E1.1)"):
             self.com_entregar(arq, linha)
         rc, saida = self.selar()
         self.assertEqual(self.premissas(saida), [])

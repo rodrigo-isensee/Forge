@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M8",
+      "guarda": "a Branch: do texto que não é nome de branch de trabalho não chega ao gh (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "pr_da_branch(raiz, valida) if valida else (None, \"Branch inválida\")",
+      "para": "pr_da_branch(raiz, branch) if branch else (None, \"Branch inválida\")",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_branch_que_vira_opcao_do_gh_so_avisa"
+      ]
+    },
+    {
+      "id": "SP-M9",
+      "guarda": "a cópia de trabalho em .forge-contrib/wt/ citada no Entregar não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "or \"/.forge-contrib/wt/\" in c or",
+      "para": "or False or",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados"
+      ]
+    },
+    {
+      "id": "SP-M10",
+      "guarda": "o caminho em /tmp/ citado no Entregar não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "or c.startswith(\"/tmp/\")):",
+      "para": "or False):",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados"
+      ]
+    }
+  ]
+}

@@ -294,8 +294,12 @@ if _pasta:
 # (+424393, +6,3%), medidos no CI (run 47523990015, parte 3/10, head f8bfd2b7, tmp a 3 níveis: 7150626 - 460). Acima da
 # alçada do time (0,5%): DECISÃO DO DONO de 2026-12-05 10:34 no pedido v049 (1a, "sobe o teto do corpus dos hooks para
 # 6816 subprocessos e +6,7% de passos"); o teto dos passos fica na medida, abaixo dos +6,7% autorizados (7176400).
+# SELAR-PREMISSAS (v049 E1.545, as duas regex de nível de módulo do `brief selar` no `bin/forge-check` que os hooks
+# carregam): 7150166 -> 7151272 (+1106, medido no CI, run 47546810066, parte 3/10, tmp a 3 níveis: 7151732 - 460;
+# +0,015%), subprocessos iguais. Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
+# "SELAR-PREMISSAS".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7150166}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7151272}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
