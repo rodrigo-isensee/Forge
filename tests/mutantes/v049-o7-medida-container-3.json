@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.272: FORGE_CGROUP entra na lista de escapes",
+      "arquivo": "hooks/agentes.py",
+      "de": "\"FORGE_PROC\", \"FORGE_CGROUP\"):",
+      "para": "\"FORGE_PROC\"):",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_entra_na_lista_de_escapes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.272: folga: 3,0 GB livres admite (>=)",
+      "arquivo": "hooks/pesado.py",
+      "de": "memoria >= max(",
+      "para": "memoria > max(",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_fronteira_exata_3_gb_e_piso_exato_admitem"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.272: cpu.stat: so linhas de 2 campos",
+      "arquivo": "hooks/agentes.py",
+      "de": "len(l.split()) == 2",
+      "para": "len(l.split()) == 3",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.272: a base gravada so se le sem base do processo",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if antes is None:\n        gravado",
+      "para": "    if antes is not None:\n        gravado",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_vale_em_processo_novo_pela_leitura_gravada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.272: sem base nenhuma, vale a razao",
+      "arquivo": "hooks/agentes.py",
+      "de": "    if antes is None:\n        return periodos",
+      "para": "    if antes is not None:\n        return periodos",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.272: FORGE_CGROUP aperta a memoria pelo no",
+      "arquivo": "hooks/agentes.py",
+      "de": "        if os.environ.get(\"FORGE_CGROUP\"):\n            try:",
+      "para": "        if False:\n            try:",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_so_aperta_a_memoria"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.272: o no vale pelo MemAvailable",
+      "arquivo": "hooks/agentes.py",
+      "de": "l.startswith(\"MemAvailable:\")).split()[1]) / GB_KB)\n            except",
+      "para": "l.startswith(\"MemTotal:\")).split()[1]) / GB_KB)\n            except",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_forge_cgroup_so_aperta_a_memoria"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.272: o aviso de sem nr_throttled sai uma vez",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if not _AVISADO:\n                _AVISADO.append(1)\n                print(\"forge: aviso: sem nr_throttled",
+      "para": "            if _AVISADO:\n                _AVISADO.append(1)\n                print(\"forge: aviso: sem nr_throttled",
+      "testes": [
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_nr_throttled_avisa_uma_linha_e_nao_mede_a_carga"
+      ]
+    }
+  ]
+}

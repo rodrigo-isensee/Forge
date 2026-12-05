@@ -301,11 +301,11 @@ class FilaPesada(Maquina):
         self.gravar("pesado.json", dict([self.vez("x")]))
         self.medida(9.0, 32.0)  # 9/12 = 0,75
         self.assertEqual(self.vez_de(self.pedir(self.projeto("y"), "b")), "esperou")
-        self.medida(1.0, 7.5)  # 6 GB livres bastam com o piso padrão de 2 GB
+        self.medida(1.0, 3.1)  # 3 GB livres no total bastam com o piso padrão de 2 GB (E1.272)
         self.assertEqual(self.vez_de(self.pedir(self.projeto("y2"), "b")), "admitido")
         piso = self.projeto("y3")
         (piso / ".forge" / "config.json").write_text(json.dumps({"pesados": ["npx playwright test"], "piso_memoria_gb": 4}), encoding="utf-8")
-        r = self.pedir(piso, "b")  # piso 4 + folga 4 = 8 GB; há 7,5
+        r = self.pedir(piso, "b")  # o piso 4 vale (maior que a folga de 3); há 3,1
         self.assertEqual(self.vez_de(r), "esperou", "o piso configurado vale, não o padrão")
 
     def test_admissao_recente_segura_a_seguinte_pelo_intervalo(self):

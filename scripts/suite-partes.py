@@ -307,7 +307,7 @@ def rodar(sp, nomes, esperado, rotulo, todos=None, publicar=None, plano=None, an
     inicio = time.monotonic()
     carga, memoria, total_gb = sp.medir_carga()
     try:
-        n, origem = sp.numero_de_processos(os.environ, os.cpu_count(), carga, memoria, total_gb)
+        n, origem = sp.numero_de_processos(os.environ, os.cpu_count(), carga, memoria, total_gb, sp.limites_do_cgroup()[0])
     except ValueError as e:
         return falhar(str(e), rotulo="configuração")
     pesos = sp.ler_pesos()

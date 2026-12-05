@@ -1,0 +1,63 @@
+{
+  "pedido": "v049-suite-procs-cgroup",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305): folga pequena do cgroup cai para 1 processo, não segue a memória do nó",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:",
+      "para": "    if False and folga_cgroup is not None and folga_cgroup < GB_POR_PROCESSO * base:",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_apertado_cai_para_um_processo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): a carga alta limita N também no ramo da folga do cgroup",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "        if n <= teto:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): o teto da carga alta (min(2, base)) vale sobre a folga do cgroup",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "min(2, base) if alta else base",
+      "para": "min(2, base) if False else base",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): sem folga que decida, a carga alta ainda devolve min(2, base)",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    if alta:\n        return min",
+      "para": "    if False:\n        return min",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "SUITE-PROCS-PELO-CGROUP (v049 E1.305 A1): numero_de_processos mede a carga alta com carga_alta(carga, memoria, total, nproc)",
+      "arquivo": "scripts/suite-paralela.py",
+      "de": "    alta = carga_alta(carga, memoria, total, nproc)",
+      "para": "    alta = False",
+      "testes": [
+        "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "carga_alta(carga, memoria, total, nproc)",
+      "motivo": "a condição `if carga_alta(...)` da base virou a atribuição `alta = carga_alta(...)` (a :284, não é condição); o mutante M5 a troca por False e morre, e M3 e M4 cobrem os dois usos de `alta`"
+    }
+  ]
+}

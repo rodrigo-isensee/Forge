@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-contador-quadro-vazio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "quadro sem cartões não dita o P",
+      "arquivo": "hooks/recibo.py",
+      "de": "fazer = SEM_CARTOES if int(abertos) == 0 else",
+      "para": "fazer = SEM_CARTOES if False else",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_quadro_sem_cartoes_nao_impoe_o_para_fazer"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem cartões, a fala ainda abre com a forma da linha",
+      "arquivo": "hooks/recibo.py",
+      "de": "esperada.endswith(SEM_CARTOES) and LINHA.fullmatch(primeira) \\",
+      "para": "esperada.endswith(SEM_CARTOES) \\",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_quadro_sem_cartoes_ainda_impoe_a_versao_e_a_forma"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem cartões, a versão e o N de T ainda são os do contador",
+      "arquivo": "hooks/recibo.py",
+      "de": "            and primeira.startswith(esperada.removesuffix(SEM_CARTOES)):",
+      "para": "            and True:",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_quadro_sem_cartoes_ainda_impoe_a_versao_e_a_forma"
+      ]
+    }
+  ]
+}
