@@ -74,7 +74,8 @@
     },
     {
       "id": "M8",
-      "guarda": "so ajusta pasta do proprio usuario ([ -O . ]). Sobrevive por desenho, equivalente para usuario comum: o chmod em pasta de outro dono ja falha com EPERM (cai no die) e a checagem de dono do caminho vem antes (`[ -O \"$logdir\" ]`, linha 168); a guarda e defesa em profundidade contra a troca do caminho depois dessa checagem, que nao ha como provocar de forma deterministica num teste",
+      "guarda": "so ajusta pasta do proprio usuario ([ -O . ]), defesa em profundidade contra a troca do caminho depois da checagem de dono do caminho",
+      "equivalente": "para usuario comum o chmod em pasta de outro dono ja falha com EPERM (cai no die) e a checagem de dono do caminho vem antes (`[ -O \"$logdir\" ]`, linha 168); a guarda so age contra a troca do caminho depois dessa checagem, que nao ha como provocar de forma deterministica num teste",
       "arquivo": "bin/forge-fechar",
       "de": "&& [ -O . ] &&",
       "para": "&&",

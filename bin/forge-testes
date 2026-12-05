@@ -649,6 +649,14 @@ def planejar_afetados(caminhos, raiz=Path(".")):
     return sorted(modulos), notas
 
 
+def motivo_sem_teste(caminhos, base):
+    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base)
+    ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
+    if not caminhos:
+        return f"nenhum arquivo mudou desde o ancestral comum com {base} (HEAD na base ou envio sem diff)"
+    return f"{len(caminhos)} arquivo(s) mudado(s) e nenhum teste os lê (notas acima)"
+
+
 # E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
 # (a PROTEGIDOS de tests/catraca.py, lida pela árvore com `ast`, sem cópia da lista) leva ao plano dirigido a catraca
 # no modo do diff (`tests/catraca.py --base REF`) e o teste de custo; o CI os reprovava com os afetados verdes (#957,
@@ -1545,7 +1553,8 @@ def main(argv=None):
               f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
               f" {', '.join(cortados)}.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
-        print("forge-testes: nada a rodar (nenhum teste afetado). O CI do PR roda a suíte inteira." if args.afetados
+        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
+              " O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada alterado; nada a rodar.")
         return 0
 
