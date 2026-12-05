@@ -22,5 +22,12 @@
         "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_caminho_curto_inteiro_e_longo_pelo_fim"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "<= LIMITE_MENSAGEM",
+      "motivo": "trecho do dono 5d5af2b9: a cauda do trecho vem depois do corte do mensagem e a condição deixou de existir; o corte ficou em _comum.mensagem, coberto pelo M13 de hook-conformidade-034-5"
+    }
   ]
 }
