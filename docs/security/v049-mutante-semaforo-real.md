@@ -3,37 +3,32 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-semaforo-real
-commit: a0dbd86da9d12627099e718eb95d1d32cd4c5df6
+commit: 4bf7dbd7c8ff9124cc22dba1181f8f4668008b64
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: v049 (PR 1252, MUTANTE-SEMAFORO-MEDIDA-NAO-CONFIAVEL, E1.550)
+# Review de segurança: v049 (PR 1252, revalidação da volta 1, E1.612)
 
-Escopo: `bin/forge-mutante` (`folga_real_do_cgroup` e `teto_sem_vez`), `tests/test_forge_mutante_teto.py`, a spec `tests/mutantes/v049-mutante-semaforo-real.json` e o fragmento, diff `d2dd4dd2..a0dbd86`.
+Rodada anterior: o parecer no a0dbd86 (no git). Esta volta lê só o delta do domínio.
 
-- ci: 09b0ef7ffd3fe7b7330d8ad69b4baa85781b026d suíte verde (10 partes, passos, verificações longas, instalação, teto de pulados); catraca vermelha só pela R-QA (mutante faltando em `bin/forge-mutante:1295` e `:1299`, o A1 e o A2 do QA) e bateria (pareceres) vermelha pela R-REVIEW (review e QA não aprovados), sem relação com segurança; parecer delta a0dbd86..09b0ef7f sem arquivo do domínio (E1.554)
-- local: `tests.test_forge_mutante_teto`, 9 testes OK no a0dbd86
+- ci: 4bf7dbd7c8ff9124cc22dba1181f8f4668008b64 run 47571286145 success (10 partes da suíte, passos, verificações longas, instalação, teto de pulados, catraca e conferência verdes); só `bateria (espera parecer)` pendente, à espera deste parecer
+- delta: `forge-check parecer delta` a0dbd86..4bf7dbd7, no domínio só `bin/forge-mutante`: docstring da `folga_real_do_cgroup` (`bin/forge-mutante:1290-1294`), que cita a decisão do dono de 16:29 e registra que o shmem (tmpfs) fica fora da métrica; nenhuma linha executável mudou
+- local: `tests.test_forge_mutante_teto`, 11 testes OK no 4bf7dbd7
 
 ## Gatilhos
 Gatilhos: controle do Forge (trava de recursos do forge-mutante), variável de ambiente que substitui medida
 
 ## Achados
-- A1 (recomendado) bin/forge-mutante:1325 · com FORGE_CGROUP setado a folga do cgroup substitui a memória sem o teto do MemAvailable de /proc que o hook aplica (hooks/agentes.py:167, "FORGE_CGROUP só aperta"): um cgroup forjado passa a afrouxar a trava (S1); limitar a folga pelo MemAvailable quando FORGE_CGROUP vier setado
+- A1 (recomendado) bin/forge-mutante:1327 · aberto, a volta 1 não o tratou: com FORGE_CGROUP setado a folga do cgroup substitui a memória sem o teto do MemAvailable que o hook aplica (hooks/agentes.py:167); S1 repetida no head segue com 1048574.0 GB; corrigir antes do merge (R-REVIEW)
 
 ## Sondas
-- S1 · FORGE_PROC=proc falso (loadavg 0, MemAvailable 0,5 GB) FORGE_CGROUP=cgroup falso (memory.max 1 PiB, anon 1 GiB, kernel 1 GiB) FORGE_NPROC=4, teto_sem_vez em processo · espera: recusa como na base (0.5 GB livres) · obtido: base recusa; head segue com 1048574.0 GB livres
+- S1 · FORGE_PROC=proc falso (loadavg 0, MemAvailable 0,5 GB) FORGE_CGROUP=cgroup falso (memory.max 1 PiB, anon 1 GiB, kernel 1 GiB) FORGE_NPROC=4, teto_sem_vez em processo no 4bf7dbd7 · espera: recusa (0.5 GB livres) · obtido: devolve None, 1048574.0 GB livres
 
 ## Detalhe dos achados
-**A1.** Evidência: `bin/forge-mutante:1295` lê `FORGE_CGROUP` e `:1325` troca a memória do hook pela folga sem limite. No hook, `hooks/agentes.py:174-178` faz `min(livre, MemAvailable)` quando `FORGE_CGROUP` está setado: a variável só aperta. Caminho de ataque: quem roda o forge-mutante (um agente) e quer a rodada mesmo sem a vez exporta `FORGE_CGROUP` apontando para dois arquivos escritos por ele; a trava de memória cede e a rodada pesada roda na máquina apertada (disponibilidade do container, as quedas da ordem do dono de 04/12). Proporcionalidade: na base, `FORGE_PROC` sozinho já forja o MemAvailable e passa (sondado: 32 GB forjados, a rodada segue), então a capacidade do atacante não cresce; o que regride é a invariante declarada da família, e a variável vira mais um escape sem registro no forge-mutante. Severidade: baixa. Correção mínima: em `teto_sem_vez`, com `FORGE_CGROUP` setado, `folga = min(folga, MemAvailable de FORGE_PROC ou /proc)`, igual ao hook, com um teste que repete a S1 e espera a recusa. Esforço: P. Dono: tech-lead (autor do PR 1252).
+**A1.** Estado: aberto, igual ao a0dbd86 (a linha passou de 1325 a 1327 só pelas duas linhas do docstring). Severidade baixa, correção mínima e dono como na rodada anterior: em `teto_sem_vez`, com `FORGE_CGROUP` setado, `folga = min(folga, MemAvailable de FORGE_PROC ou /proc)`, com um teste que repete a S1 e espera a recusa; esforço P; dono tech-lead. É `recomendado` de segurança, então volta ao autor e é corrigido antes do merge, não vai a ideias.
 
-## Ataques conferidos
-Os seis ataques do corpo do PR, cada um com o teste que o cobre: 1 `TetoSemAVez.test_cache_de_arquivo_nao_conta_como_uso`; 2 e 3 `test_anon_mais_kernel_apertado_recusa_com_a_causa` (o conserto não afrouxa com anon + kernel apertado; a causa e o valor saem certos); 4 `test_sem_kernel_no_stat_vale_a_medida_do_hook`; 5 `FolgaRealSemCgroupReal.test_proc_simulado_nao_le_o_cgroup_real`; 6 os testes E1.358 de `TetoSemAVez`, verdes.
-
-Conferido além do PR:
-- Arquivo do cgroup ausente, `memory.max` com `max`, `memory.stat` sem `anon` ou `kernel`, conteúdo não numérico: a função devolve None e vale a medida do hook (a de antes), sem afrouxar. Valor negativo fica em 0 (`max(0.0, ...)`), que recusa.
-- Leitura fora do permitido: a função só lê dois nomes fixos (`memory.max`, `memory.stat`) sob a raiz dada e imprime só um número; nada do conteúdo vaza na mensagem nem na exceção. Quem aponta `FORGE_CGROUP` para outro lugar só lê o que já lê por conta própria.
-- Contorno da trava sem variável: no caminho real, a medida passa a ignorar o cache de arquivo, a métrica ordenada pelo dono (anon + kernel; Histórico 04:26 de 05/12); a linha da guarda `carga / nproc >= teto or memoria < piso` não muda.
+**Delta novo (shmem no docstring).** Não é defeito novo: o comportamento já existia no a0dbd86 e segue a métrica decidida pelo dono (16:29 de 05/12, anon + kernel). Caminho de ataque para afrouxar a trava enchendo tmpfs: o agente precisaria ocupar memória de verdade para ganhar folga fictícia, e na base `FORGE_PROC` já forja a medida sem custo; sem ganho de capacidade, fica registrado só no docstring, como está.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: leitura do diff, sondas em processo sobre cópias de `bin/` e `hooks/` da base e do head (arquivos falsos em pasta temporária), o módulo de teste afetado; nenhum mutante local (a mutação é do CI). Varredura de segredos não se aplica (diff sem credencial).
+Riscos aceitos: nenhum. Ferramentas: `forge-check parecer delta`, leitura do delta, a S1 em processo com arquivos falsos em pasta temporária, o módulo de teste afetado; nenhum mutante local (a mutação é do CI). Varredura de segredos não se aplica (delta só de docstring).
