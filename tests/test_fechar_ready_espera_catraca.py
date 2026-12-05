@@ -5,6 +5,8 @@ e pedia a 2.ª rodada (PR 1203). Depois do pronto, o `forge-fechar` espera a exe
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele. O `gh` falso
 ganha aqui, só para estes testes, a marca do pronto (`pr ready` grava `pronto`) e a sequência das leituras de check-runs depois dela
 (`apos_ready`: blocos separados por "---"; cada leitura consome o próximo e o último se repete; o bloco `502` é a leitura que falha).
+Na leitura n depois do pronto, cada `na_leitura_<n>_<arquivo>` do estado vira o `<arquivo>` (a base do PR, o número pelo nome ou o topo da
+develop no servidor mudam durante a espera: A1 da segurança, PR 1207).
 """
 import re
 import sys
@@ -19,6 +21,7 @@ PRONTO = re.compile(r'  "pr ready"\)[^\n]*\n')
 LEITURA_RUNS = '    cat "$ESTADO/check_runs_${BASH_REMATCH[1]}" 2>/dev/null'
 SEQUENCIA = '''    if [ -f "$ESTADO/pronto" ] && [ -f "$ESTADO/apos_ready" ]; then
       n="$(( $(cat "$ESTADO/apos_ready_n" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$ESTADO/apos_ready_n"
+      for f in "$ESTADO"/na_leitura_"$n"_*; do [ -f "$f" ] && cp "$f" "$ESTADO/${f##*/na_leitura_"$n"_}"; done
       bloco="$(awk -v n="$n" 'BEGIN {b = 1} /^---$/ {b++; next} {t[b] = t[b] $0 "\\n"; if (b > m) m = b} END {printf "%s", t[(n > m) ? m : n]}' "$ESTADO/apos_ready")"
       [ "$bloco" != 502 ] || { echo "HTTP 502" >&2; exit 1; }
       printf '%s\\n' "$bloco"; exit 0
@@ -91,6 +94,32 @@ class FecharReadyEsperaCatraca(unittest.TestCase):
         self.assertIn("parou no passo 6: não consegui ler o check-run catraca do head", r.stderr)
         self.assertEqual(len(self.leituras_apos_ready(self.chamadas())), 3)  # uma leitura: `ler` tenta até 3 vezes
         self.assertEqual(self.merges(), [])
+
+    def mudar_na_espera(self, arquivo, conteudo):
+        """A 1.ª leitura da catraca depois do pronto traz a rodada nova rodando; a 2.ª a traz verde e muda o <arquivo> do estado."""
+        self.apos_ready(self.cat(904, "in_progress"), self.cat(904, "completed", "success"))
+        (self.estado / f"na_leitura_2_{arquivo}").write_text(conteudo)
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [])
+        self.assertEqual(len(self.leituras_apos_ready(self.chamadas())), 2)  # parou depois da espera, não antes
+        return r
+
+    def test_base_trocada_para_homolog_na_espera_do_pronto_para_sem_merge(self):
+        r = self.mudar_na_espera("pre", "homolog false\n")
+        self.assertIn("parou no passo 6: o PR tem base homolog, não develop", r.stderr)
+
+    def test_base_trocada_para_main_na_espera_do_pronto_para_sem_merge(self):
+        r = self.mudar_na_espera("pre", "main false\n")
+        self.assertIn("parou no passo 6: o PR tem base main; a main é só do dono (R-MAIN)", r.stderr)
+
+    def test_segundo_pr_do_head_na_espera_do_pronto_para_sem_merge(self):
+        r = self.mudar_na_espera("numero_por_nome", "8\n")
+        self.assertIn("resolve para o PR #8, não para o #7 guardado", r.stderr)
+
+    def test_develop_andou_na_espera_do_pronto_para_sem_merge(self):
+        r = self.mudar_na_espera("develop_no_servidor", "f" * 40 + "\n")
+        self.assertIn("parou no passo 6a: a develop andou durante os checks", r.stderr)
 
     def test_pr_ja_pronto_nao_espera_catraca_nova(self):
         (self.estado / "pre").write_text("develop false\n")

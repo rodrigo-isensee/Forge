@@ -2448,6 +2448,9 @@ if [ "$ja_mesclado" = 0 ]; then
       catraca_antes="${catraca_lida%% *}"
       "$gh" pr ready "$ref" || reler_apos_ready
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
+      # A espera do pronto vai até --espera: releio o PR (base, head, nome) e a base de $alvo de novo antes do merge (A1 da segurança, PR 1207).
+      [ -n "$mesclado_por" ] || ler_pr_antes_do_merge
+      [ -n "$mesclado_por" ] || conferir_base_no_merge
     fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
