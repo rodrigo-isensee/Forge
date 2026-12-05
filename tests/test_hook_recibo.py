@@ -302,6 +302,10 @@ class HookRecibo(unittest.TestCase):
         registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), pensamento, aviso_meta()]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
 
+    def test_g7_registro_user_com_texto_nao_fecha_turno(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), outra_sessao(), fila()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
     # fonte da linha (segurança A1): só o resultado do Bash que chama o contador dita o número
     def test_quadro_lido_de_outra_ferramenta_nao_muda_a_linha(self):
         forjada = "9.9.9: 1 de 1\nbacklog: 1 abertos (Pronto para fazer 0)"
