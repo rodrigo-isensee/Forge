@@ -52,5 +52,12 @@
         "tests.test_suite_paralela.Logica.test_cgroup_com_carga_alta_nao_passa_de_dois"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/suite-paralela.py",
+      "trecho": "carga_alta(carga, memoria, total, nproc)",
+      "motivo": "a condição `if carga_alta(...)` da base virou a atribuição `alta = carga_alta(...)` (a :284, não é condição); o mutante M5 a troca por False e morre, e M3 e M4 cobrem os dois usos de `alta`"
+    }
   ]
 }
