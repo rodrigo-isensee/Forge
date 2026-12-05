@@ -1,14 +1,14 @@
 ---
 tipo: revisao-seguranca
 contrato: 1
-pedido: v049
+pedido: release-0.49.0
 branch: melhoria/v049-release-0490
 commit: 7d0f2660dd60460e2dee6267190198d778d026bd
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: release 0.49.0 (PR 1225, marca da 0.49.0 e leva contra a main, E1.508)
+# Review de segurança: release-0.49.0 (PR 1225, marca da 0.49.0 e leva contra a main, E1.508)
 
 Escopo: `ba53eebf..7d0f2660`, do merge-base com a main até o Revisar-sha. São 135 arquivos, 20 itens juntados por PR e a marca. A main só andou por merges da homolog, com a árvore igual à do merge-base (`git diff ba53eeb origin/main` vazio). Depois do Revisar-sha a branch só recebeu os pareceres de QA (db2b8286), review (cec59170) e devops (278049cc), todos em docs/: nada no domínio.
 
