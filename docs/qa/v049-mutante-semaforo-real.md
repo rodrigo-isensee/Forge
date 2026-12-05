@@ -68,4 +68,6 @@ Delta lido (`forge-check parecer delta`): `bin/forge-mutante` (`folga_real_do_cg
 Delta lido (`forge-check parecer delta`): só `tests/test_forge_mutante_teto.py` (commits cb88e31e e 2431bc80): o `skipUnless` de `test_sem_forge_proc_o_teto_le_o_proc_real` saiu, e a asserção e o corpo do teste ficaram iguais; o resto são comentários e docstring (sondas S1 e S2). Código de produção, spec e mutantes não mudaram no delta.
 - A1 fechou: sem decorador, os skips voltam a 41. `FORGE_SUITE_PROCS=1 python3 -m unittest` nos dois testes afetados (`FolgaRealSemCgroupReal.test_sem_forge_proc_o_teto_le_o_proc_real` e `TetoSemAVez.test_folga_do_cgroup_nao_passa_do_memavailable`): 2 testes, OK. Mutantes M9 a M12 seguem do CI.
 - Defeito novo do delta: nenhum.
-- ci: 2431bc80258c3cf11bbb6e00636d2a0f2bef5d32 verde (`gh pr checks 1252`: as 10 partes da suíte, passos, pareceres, python 3.14, verificações longas, instalação, teto de pulados, `suíte verde, falta parecer` e `catraca (conferência)` passaram; `bateria`, `bateria (espera parecer)` e `catraca` ficam à espera dos pareceres.)
+- ci: 2431bc80258c3cf11bbb6e00636d2a0f2bef5d32 verde
+
+(`gh pr checks 1252`: as 10 partes da suíte, passos, pareceres, python 3.14, verificações longas, instalação, teto de pulados, `suíte verde, falta parecer` e `catraca (conferência)` passaram; `bateria`, `bateria (espera parecer)` e `catraca` ficam à espera dos pareceres.)
