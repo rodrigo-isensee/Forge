@@ -6,8 +6,8 @@
       "id": "EP2-M1",
       "guarda": "E14.773 (A1): as specs vêm da branch inteira (base_sha...head), não do delta do --desde",
       "arquivo": "bin/forge-check",
-      "de": "specs_da_branch(raiz, head, base_sha))",
-      "para": "specs_da_branch(raiz, head, de))",
+      "de": "specs_da_branch(raiz, head, base_sha, base))",
+      "para": "specs_da_branch(raiz, head, de, base))",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_le_as_specs_da_branch_inteira",
         "tests.test_meta85_entrega.ProvasDaEntrega.test_volta_sem_a_linha_do_mutante_reprova"

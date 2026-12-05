@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-mutante-teto-sem-vez",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "sem a vez (rc diferente de 0) mede a máquina",
+      "arquivo": "bin/forge-mutante",
+      "de": "return None if r.returncode == 0 else",
+      "para": "return None if True else",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "semáforo com erro ou prazo vencido mede a máquina",
+      "arquivo": "bin/forge-mutante",
+      "de": "return teto_sem_vez(raiz, \"o semáforo da máquina passou do prazo ou falhou\")",
+      "para": "return None",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_semaforo_com_erro_mede_e_recusa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem medida da máquina segue com aviso, sem quebrar",
+      "arquivo": "bin/forge-mutante",
+      "de": "isinstance(carga, Exception) or carga is None or",
+      "para": "isinstance(carga, Exception) or",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_sem_medida_segue_com_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "load1/nproc no teto ou acima recusa",
+      "arquivo": "bin/forge-mutante",
+      "de": "if carga / nproc >= teto or memoria < piso:",
+      "para": "if memoria < piso:",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "memória abaixo do mínimo recusa",
+      "arquivo": "bin/forge-mutante",
+      "de": "if carga / nproc >= teto or memoria < piso:",
+      "para": "if carga / nproc >= teto:",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_pouca_memoria_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "com folga a rodada segue (o teto não recusa abaixo dele)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if carga / nproc >= teto or memoria < piso:",
+      "para": "if carga / nproc >= 0 or memoria < piso:",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_com_folga_segue_com_aviso"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a recusa impede a rodada de começar",
+      "arquivo": "bin/forge-mutante",
+      "de": "if recusa:  # E1.358",
+      "para": "if False:  # E1.358",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_rc3_e_carga_alta_recusa"
+      ]
+    }
+  ]
+}

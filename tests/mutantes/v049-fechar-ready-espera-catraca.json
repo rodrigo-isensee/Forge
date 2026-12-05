@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-fechar-ready-espera-catraca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: so o PR em rascunho passa pelo pronto e pela espera da catraca dele",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ \"$pre_rascunho\" = true ]; then\n      catraca_do_head 0\n",
+      "para": "    if [ \"$pre_rascunho\" = xtrue ]; then\n      catraca_do_head 0\n",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_merge_espera_a_catraca_nova_do_pronto_ficar_verde"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: o pronto que falha passa pela releitura (o PR ja MERGED nao espera nem mescla)",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$gh\" pr ready \"$ref\" || reler_apos_ready",
+      "para": "\"$gh\" pr ready \"$ref\" || :",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_pronto_com_erro_e_pr_ja_mesclado_nao_espera_catraca"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: o PR ja mesclado na releitura nao espera a catraca",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$mesclado_por\" ] || esperar_catraca_do_pronto",
+      "para": "[ -n \"\" ] || esperar_catraca_do_pronto",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_pronto_com_erro_e_pr_ja_mesclado_nao_espera_catraca"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: a leitura dos check-runs que falha para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || die \"parou no passo 6: não consegui ler o check-run catraca do head",
+      "para": "    || : \"parou no passo 6: não consegui ler o check-run catraca do head",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_leitura_que_falha_depois_do_pronto_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: so conta a catraca de id maior que a de antes do pronto",
+      "arquivo": "bin/forge-fechar",
+      "de": "$1 == \"catraca\" && $2 + 0 > a + 0",
+      "para": "$1 == \"catraca\" && $2 + 0 >= a + 0",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_merge_espera_a_catraca_nova_do_pronto_ficar_verde"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: a catraca do pronto terminada fora de success para",
+      "arquivo": "bin/forge-fechar",
+      "de": "      completed/*) die \"parou no passo 6: a catraca do head",
+      "para": "      completed/xx) die \"parou no passo 6: a catraca do head",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_catraca_nova_reprovada_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA: o prazo esgotado sem a catraca do pronto verde para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      || die \"parou no passo 6: a catraca da rodada do pronto",
+      "para": "      || return 0; : \"parou no passo 6: a catraca da rodada do pronto",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_catraca_nova_que_nao_aparece_para_ao_fim_da_espera_sem_merge"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-READY-ANTES-DA-CATRACA (A1 da seguranca, PR 1207): depois da espera do pronto, o PR (base, head, nome) e relido antes do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      esperar_merge_liberado\n      ler_pr_antes_do_merge\n",
+      "para": "      esperar_merge_liberado\n      :\n",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_base_trocada_para_homolog_na_espera_do_pronto_para_sem_merge",
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_base_trocada_para_main_na_espera_do_pronto_para_sem_merge",
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_segundo_pr_do_head_na_espera_do_pronto_para_sem_merge"
+      ]
+    }
+  ]
+}

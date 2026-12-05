@@ -149,16 +149,20 @@ def conferir_versao(ref, base):
         return atual
     if tupla(atual) < tupla(anterior):
         parar(f"a versão da develop ({atual}) é menor que a da homolog ({anterior})")
-    changelog = mostrar(ref, "CHANGELOG.md")
-    if changelog is None or not re.search(rf"^## \[{re.escape(atual)}\]", changelog, re.M):
-        parar(f"CHANGELOG.md sem a entrada '## [{atual}]' na {ref}")
+    # FECHAR-1C-LISTA-UNICA (PR B): os três problemas de CHANGELOG saem juntos num parar só; a versão menor para antes.
+    problemas = []
+    changelog = mostrar(ref, "CHANGELOG.md") or ""
+    if not re.search(rf"^## \[{re.escape(atual)}\]", changelog, re.M):
+        problemas.append(f"CHANGELOG.md sem a entrada '## [{atual}]' na {ref}")
     m = re.search(r"^## \[Não publicado\][^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     if m and any(linha.strip() for linha in m.group(1).splitlines()):
-        parar(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
+        problemas.append(f"'## [Não publicado]' com conteúdo na {ref}; converta em '## [{atual}] - data'")
     ls = git("ls-tree", "--name-only", ref, "changelog.d/", ok_vazio=True).stdout.split("\n")
     pendentes = [n for n in ls if n.endswith(".md") and Path(n).name.lower() != "readme.md"]
     if pendentes:
-        parar(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+        problemas.append(f"fragmento(s) pendente(s) na {ref}: {', '.join(pendentes)}; rode bin/forge-changelog release")
+    if problemas:
+        parar(f"CHANGELOG: {len(problemas)} problema(s):\n  " + "\n  ".join(problemas))
     print(f"CHANGELOG: entrada [{atual}] presente, [Não publicado] vazio, changelog.d/ sem fragmentos")
     return atual
 
@@ -205,11 +209,22 @@ def conferir_ref(sha):
     if not SHA40.fullmatch(sha) or git("rev-parse", "--verify", "-q", f"{sha}^{{commit}}", ok_vazio=True).returncode:
         parar(f"--conferir-ref quer o sha de 40 hex de um commit que exista: {sha!r}")
     base = git("rev-parse", "--verify", "origin/homolog^{commit}").stdout.strip()  # um sha só para todas as leituras
-    conferir_pareceres(sha, base)
-    versao = conferir_versao(sha, base)
+    # FECHAR-1C-LISTA-UNICA: cada conferência é um passo isolado; o parar dela (já dito no stderr) conta 1 falha e o passo
+    # seguinte roda (toda saída de um passo conta: nenhum sai com 0). A release é decidida pela versão do sha, não pelo
+    # retorno de conferir_versao: CHANGELOG quebrado não esconde a retro nem o forge-check pr contra a main.
+    versao = versao_de(sha)
+    passos = [(conferir_pareceres, sha, base), (conferir_versao, sha, base)]
     if versao_de(base) != versao:
-        conferir_retro_de_erros(versao)  # PH-1: o mesmo portão do passo 3
-        conferir_contra_main(sha, versao)
+        passos += [(conferir_retro_de_erros, versao), (conferir_contra_main, sha, versao)]  # PH-1: o portão do passo 3
+    falhas = 0
+    for conferencia, *argumentos in passos:
+        try:
+            conferencia(*argumentos)
+        except SystemExit:
+            falhas += 1
+    if falhas:
+        print(f"promover-homolog: conferir-ref: {falhas} problema(s); não promovível", file=sys.stderr)
+        return 1
     print(f"conferir-ref: {sha} promovível para a homolog")
     return 0
 

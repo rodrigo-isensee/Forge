@@ -41,6 +41,8 @@ case "$1 $2" in
     # head_do_pr [arquivo]: o head que o GitHub devolve (arquivo "head" ou o da branch no remoto, que é o conferido pelo script)
     head_do_pr() { cat "$ESTADO/${1:-head}" 2>/dev/null || cat "$ESTADO/head" 2>/dev/null || { r="refs/heads/$(cat "$ESTADO/branch_vista" 2>/dev/null || echo melhoria/x)"; git ls-remote origin "$r" | awk -v r="$r" '$2 == r {print $1}'; }; }
     case "$*" in
+      # FECHAR-MERGE-ESPERA-CLEAN (v049 E1.478): o estado de merge que o passo 6 espera ser CLEAN antes do merge, com o head do PR
+      *"--json mergeStateStatus,headRefOid"*) echo "$(cat "$ESTADO/merge_estado" 2>/dev/null || echo CLEAN) $(head_do_pr)"; exit 0 ;;
       *"--json number --jq"*) cat "$ESTADO/numero_por_nome" 2>/dev/null || { [ -f "$ESTADO/aberto" ] && cut -d' ' -f1 "$ESTADO/aberto" || echo 7; }; exit 0 ;;
       *number,state*) [ -f "$ESTADO/aberto" ] && cat "$ESTADO/aberto"; exit 0 ;;
       *state,headRefOid,baseRefName,mergeCommit*)
@@ -133,6 +135,8 @@ case "$1 $2" in
     falha_n check_runs_pendentes && { printf 'bateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tin_progress\t-\n'; exit 0; }
     cat "$ESTADO/check_runs_${BASH_REMATCH[1]}" 2>/dev/null || cat "$ESTADO/check_runs" 2>/dev/null \
       || printf 'catraca\t900\tcompleted\tcancelled\nbateria\t901\tcompleted\tsuccess\nbateria (python 3.14)\t902\tcompleted\tsuccess\ncatraca\t903\tcompleted\tsuccess\n'
+    # FECHAR-READY-ANTES-DA-CATRACA (v049 E1.347): como no GitHub, o `pr ready` dispara a rodada nova da Catraca; depois dele, ela já verde
+    ! grep -q '^gh pr ready' "$REGISTRO" || printf 'catraca\t9999\tcompleted\tsuccess\n'
     exit 0 ;;
   "run list")
     # FECHAR-ESPERA-CI-DEVELOP: só a forma que o script pede (evento push, commit e o --jq dele); a saída é a do --jq: id, status e conclusão.

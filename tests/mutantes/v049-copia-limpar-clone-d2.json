@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-copia-limpar-clone-d2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o bytecode não ignorado (??) segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if not entrada.startswith(\"!! \"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_o_que_nao_e_bytecode_ignorado_no_pycache_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o .pyc fora do __pycache__ segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if len(partes) < 2 or partes[-2] != \"__pycache__\":",
+      "para": "if len(partes) < 2:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_o_que_nao_e_bytecode_ignorado_no_pycache_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "só o .pyc sai da conta; outro arquivo no __pycache__ segura",
+      "arquivo": "bin/forge-copia",
+      "de": "return partes[-1].endswith(\".pyc\")",
+      "para": "return True",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_o_que_nao_e_bytecode_ignorado_no_pycache_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o status conferido tira o bytecode gerado",
+      "arquivo": "bin/forge-copia",
+      "de": "if cmd[0] == \"status\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_com_pycache_gerado_e_apagado"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só a entrada gerada sai do status",
+      "arquivo": "bin/forge-copia",
+      "de": "if e and not gerado(e))",
+      "para": "if e)",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_com_pycache_gerado_e_apagado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o status lista cada arquivo ignorado",
+      "arquivo": "bin/forge-copia",
+      "de": "\"--ignored\", \"-uall\"]",
+      "para": "\"--ignored\"]",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_clone_com_pycache_gerado_e_apagado"
+      ]
+    }
+  ]
+}

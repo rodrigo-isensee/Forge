@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.0] - 2026-12-05
+### Alterado
+- catraca: na espera do rótulo, o catraca vermelho no head é dito da rodada substituída e falta só o rótulo do dono (E1.416)
+- Modelo de ameaças do G2: estado das 7 mitigações cortadas do G2.1 (4 feitas com o PR, M10.1 [B], M4.2 opcional, M10.2 com o A2 do C5A) e o que ainda segura o G2.2 (v049 E1.455)
+- Pareceres: um `origin` em `http://` (sem TLS) deixa de ser aceito pelo `publicar` e pela leitura; só `https://` e ssh (G2 R2, M18.1 A1).
+- promover-homolog --conferir-ref (passo 1c do forge-fechar): roda as quatro conferências mesmo depois de uma falha e lista todas as causas de uma vez, com a linha `conferir-ref: N problema(s); não promovível` e rc 1 (v049 E1.401, FECHAR-1C-LISTA-UNICA PR A).
+- A orientação de reabrir a sessão do Jarvis passa a trazer o export do GH_TOKEN antes de jarvis-forge (no Forge) e de jarvis (nos projetos), porque o gh fica ilegível no sandbox.
+### Corrigido
+- forge-abrir-pr passa a raiz, o HEAD e o merge-base ao escopo_declarado, como o forge-check entrega: a spec de outro pedido realinhada e o caso de hook lido pelo teste declarado deixam de ser falso bloqueio (v049 E1.456).
+- Catraca: a espera com o rótulo do dono posto antes do head diz por quê e manda repor (I-261); a volta mede o valor esperado trocado contra a versão aprovada com a base mesclada, sem recobrar a troca da base no mesmo teste (I-007).
+- Catraca: o agregador exige que a conferência seja da mesma tentativa; reexecutar só o job catraca não repõe mais o verde com a conferência antiga (v049 E1.385).
+- Contador: com `--ref`, o `forge-contador` diz no stderr a ref e o sha que contou e avisa quando a ref local está atrás da `origin/<ramo>` que o repositório já conhece (sem rede); a linha do stdout não muda (v049 E1.348).
+- forge-copia limpar: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, como o do --dry-run do forge-fechar) não segura mais o clone D2 nem a cópia de item; outro arquivo ignorado segue segurando (v049 E1.374).
+- forge-check entrega: a prova de mutação não cobra a spec que o merge da develop trouxe sem mudança do autor (PR já integrado, Base-sha velho; I-212)
+- forge-check entrega --pedido: o arquivo numa subpasta da pasta do portão (o modelo de ameaças da segurança), declarado na linha arquivos: do brief selado de um portão da branch e mudado só por commits do portão que trazem o parecer, é anexo, não fora do declarado (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO)
+- forge-fechar: o --dry-run lê a lista de PRs e os rótulos do PR aberto e, com a base andada sem conflito e o rótulo afrouxa-regra já no PR, para no passo 2b com a mesma mensagem e o código 1 da rodada real, em vez de prometer o merge da base e sair com 0 (FECHAR-DRYRUN-DIVERGE-DO-REAL, v049 E1.420)
+- Fechar: o `forge-fechar --dry-run` rodado da cópia principal na própria branch para antes do passo 1 com a mesma mensagem e o código 1 da rodada real (FECHAR-COPIA-CERTA), em vez do falso verde; a rodada real não muda (v049 E1.381).
+- forge-fechar: o merge do passo 6 espera o mergeStateStatus CLEAN do head conferido (BLOCKED e UNKNOWN esperam até o --espera; outro estado, head diferente ou leitura que falha param sem merge), e a releitura do PR e da base vem depois dessa espera (v049 E1.478)
+- forge-fechar: depois do `gh pr ready`, o passo 6 espera a rodada nova da `catraca` do head ficar verde (no prazo do `--espera`) antes do merge; o merge deixa de falhar com "Required status check catraca is expected" e de pedir a 2.ª rodada (v049 E1.347).
+- parecer publicar e agregar: os POST do comentário e do status vão ao host e ao caminho da tupla conferida do origin (com --hostname), nunca ao {owner}/{repo} que o gh resolve pelo diretório ou pelo GH_REPO (v049 E1.336, G2 R3)
+- parecer publicar: o repositorio_do_remoto lê o origin pelo git_lido, sem GIT_* herdado do ambiente; GIT_CONFIG_* com insteadOf não desvia mais a tupla conferida (v049 E1.418, G2 R4)
+- forge-mutante: sem a vez do semáforo (rc 3 no sandbox, prazo vencido ou erro), mede a máquina e recusa começar acima do teto do hook pesado (load1/nproc ou memória disponível), com a causa e "tente de novo" (saída 2); com folga, segue com aviso (v049 E1.358).
+- promover-homolog: os três problemas de CHANGELOG (entrada ausente, [Não publicado] com conteúdo e fragmento pendente) saem juntos num parar só, no --conferir-ref do 1c e na promoção; versão menor continua parando antes (v049 E1.415).
+- a suíte paralela mede a folga pela memória do cgroup e cai para 1 processo quando ela é pequena (E1.305)
+
 ## [0.48.9] - 2026-12-04
 ### Adicionado
 - O Jarvis ganha a ferramenta TaskStop para encerrar tarefa ou agente em segundo plano parado, duplicado ou sem uso e liberar a vaga do time; nunca o que está no meio de commit, envio ou junção (v049 E1.249); invariantes prendem essa guarda e a leitura do ritmo-e-corte antes de encerrar (E1.276).
