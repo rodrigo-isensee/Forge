@@ -296,6 +296,66 @@ class DevelopDoOrigin(Base):
         self.assertIn("sem origin e sem develop", r.stderr)
 
 
+class RefAtrasada(Base):
+    """CONTADOR-REF-ATRASADA-SILENCIO (v049 E1.348): com --ref, o stderr diz a ref e o sha contados e avisa se a ref
+    local está atrás da origin/develop que o repositório já conhece; o stdout segue o mesmo (o V4 do forge-fechar o lê)."""
+
+    def setUp(self):
+        super().setUp()
+        self.commit({".claude-plugin/plugin.json": json.dumps({"version": "0.1.0"}), "changelog.d/a.md": "a"})
+        self.velha = self.git("rev-parse", "HEAD").stdout.strip()
+        outra = self.dir / "outra"  # outra cópia integra dois itens; o fetch traz a origin/develop, a develop fica
+        self.git("clone", "-q", str(self.raiz), str(outra), cwd=self.dir)
+        for nome in ("b", "c"):
+            (outra / "changelog.d" / f"{nome}.md").write_text(nome, encoding="utf-8")
+            self.git("add", "-A", cwd=outra)
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", nome, cwd=outra)
+        self.nova = self.git("rev-parse", "HEAD", cwd=outra).stdout.strip()
+        self.git("remote", "add", "origin", str(outra))
+        self.git("fetch", "-q", "origin")
+
+    def test_ref_local_atrasada_avisa_com_a_ref_e_o_sha(self):
+        # sonda do ataque (E1.348): antes, 1 de 20 com rc=0 e o stderr vazio
+        r = self.contador("--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 1 de 20\n"), r.stderr)
+        self.assertEqual(r.stderr, f"forge-contador: contou --ref develop em {self.velha[:12]}\n"
+                         f"forge-contador: aviso: develop está 2 commit(s) atrás de refs/remotes/origin/develop "
+                         f"({self.nova[:12]}), que o repositório já conhece; a contagem pode sair menor: atualize a "
+                         f"ref ou conte sem --ref (a develop do origin agora)\n")
+
+    def test_um_commit_atras_ja_avisa(self):
+        self.git("update-ref", "refs/heads/develop", self.git("rev-parse", "origin/develop~1").stdout.strip())
+        r = self.contador("--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 2 de 20\n"), r.stderr)
+        self.assertIn("aviso: develop está 1 commit(s) atrás de refs/remotes/origin/develop", r.stderr)
+
+    def test_ref_em_dia_so_diz_a_ref_e_o_sha(self):
+        self.git("update-ref", "refs/heads/develop", self.nova)
+        r = self.contador("--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout), (0, "0.1.1: 3 de 20\n"), r.stderr)
+        self.assertEqual(r.stderr, f"forge-contador: contou --ref develop em {self.nova[:12]}\n")
+
+    def test_ref_remota_e_por_dia_dizem_a_ref_sem_aviso_na_remota(self):
+        r = self.contador("--ref", "origin/develop")
+        self.assertEqual((r.returncode, r.stdout, r.stderr),
+                         (0, "0.1.1: 3 de 20\n", f"forge-contador: contou --ref origin/develop em {self.nova[:12]}\n"))
+        r = self.contador("--por-dia", "--ref", "develop")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("aviso: develop está 2 commit(s) atrás", r.stderr)
+
+    def test_sem_origin_diz_a_ref_sem_aviso(self):
+        self.git("remote", "remove", "origin")
+        r = self.contador("--ref", "develop")
+        self.assertEqual((r.returncode, r.stdout, r.stderr),
+                         (0, "0.1.1: 1 de 20\n", f"forge-contador: contou --ref develop em {self.velha[:12]}\n"))
+
+    def test_ref_inexistente_e_erro_com_o_motivo_do_git(self):
+        r = self.contador("--ref", "nao-existe")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("nao-existe", r.stderr)
+        self.assertNotIn("contou", r.stderr)
+
+
 class Backlog(Base):
     def setUp(self):
         super().setUp()
