@@ -1,0 +1,94 @@
+{
+  "pedido": "v049-entrega-ancestral-pareceres",
+  "executor": "unittest",
+  "isentas": [
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "frontmatter_do_parecer(raiz, head, nome) or {}",
+      "motivo": "o `or {}` só serve ao parecer sem frontmatter, que o `ancorado` do chamador já recusou: sem ele o `commit:` vazio cai no `e_ancestral` que falha (mutante equivalente)"
+    }
+  ],
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o commit revisado X precisa ser ancestral do head: o parecer sobre um commit fora da branch segue fora",
+      "arquivo": "bin/forge-check",
+      "de": "    if not e_ancestral(raiz, x, head):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_sobre_commit_fora_da_branch_segue_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem commit depois de X não há só pareceres: o portão sem parecer no head conta do Base-sha",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod or not linhas:\n",
+      "para": "    if cod:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_portao_sem_parecer_no_head_conta_do_base_sha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "commit depois de X que muda arquivo fora da raiz das pastas de parecer não é commit de parecer",
+      "arquivo": "bin/forge-check",
+      "de": " or not all(any(na_raiz(n, p) for p in PASTAS_DE_PARECER) for n in nomes):\n",
+      "para": ":\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_codigo_depois_dos_pareceres_segue_fora",
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_codigo_depois_de_x_conta_do_base_sha"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o parecer só sai do M2 com só pareceres depois do commit revisado",
+      "arquivo": "bin/forge-check",
+      "de": "    if not so_pareceres_depois(raiz, x, head):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_codigo_depois_dos_pareceres_segue_fora"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o arquivo do parecer tocado pelo autor até X segue fora",
+      "arquivo": "bin/forge-check",
+      "de": "    return not cod and not tocados\n",
+      "para": "    return not cod\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_tocado_pelo_autor_ate_x_segue_fora"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem registro de autoria, só o parecer ancorado num brief selado do portão sai do M2",
+      "arquivo": "bin/forge-check",
+      "de": "sobre_o_codigo = ancorado and parecer_sobre_o_codigo(",
+      "para": "sobre_o_codigo = parecer_sobre_o_codigo(",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_sem_brief_selado_do_portao_segue_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o Revisar-sha vira o Desde só na entrega de portão, nunca na etapa codigo",
+      "arquivo": "bin/forge-check",
+      "de": "revisar = grupo(REVISAR_SHA, cabecalho) if etapa in ETAPAS_DE_PARECER else None",
+      "para": "revisar = grupo(REVISAR_SHA, cabecalho) if etapa in ETAPAS_DE_CODIGO else None",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_brief_de_codigo_com_revisar_sha_nao_encurta_o_intervalo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a entrega de portão conta do Revisar-sha só com só pareceres depois dele",
+      "arquivo": "bin/forge-check",
+      "de": "    if revisar and so_pareceres_depois(raiz, revisar, head):",
+      "para": "    if revisar:",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoPortao.test_codigo_depois_de_x_conta_do_base_sha"
+      ]
+    }
+  ]
+}
