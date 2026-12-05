@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "a cópia principal na branch para antes do passo 1 (condição)",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$(cd \"$arvore_lock\" && pwd -P)/.git\" = ",
-      "para": "if false && [ \"$(cd \"$arvore_lock\" && pwd -P)/.git\" = ",
+      "de": "if [ \"$(cd \"$1\" && pwd -P)/.git\" = ",
+      "para": "if false && [ \"$(cd \"$1\" && pwd -P)/.git\" = ",
       "testes": [
         "tests.test_fechar_ci_topo.CopiaCerta.test_copia_principal_na_branch_para_antes_do_passo_1"
       ]
