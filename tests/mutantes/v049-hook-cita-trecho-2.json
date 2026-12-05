@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_hook_conformidade_trecho.Citacao.test_mascara_atribuicao_e_token_e_so_eles"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: sem file_path, a escrita no caderno cita o notebook_path",
+      "arquivo": "hooks/_comum.py",
+      "de": "tool_input.get(\"file_path\") or tool_input.get(\"notebook_path\")",
+      "para": "tool_input.get(\"file_path\")",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_caminho_curto_inteiro_e_longo_pelo_fim"
+      ]
     }
   ]
 }
