@@ -28,6 +28,10 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 LIMITE_MENSAGEM = 200
+TETO_DO_TRECHO = 50  # HOOK-MSG-SEGMENTO: caracteres do comando citado na recusa (C-A6-3)
+TOKEN_DO_GITHUB = re.compile(r"(gh[pousr]_|github_pat_)[A-Za-z0-9_]+")  # mascarado no trecho citado
+INVISIVEIS = frozenset(("Cc", "Cf", "Zl", "Zp"))  # controle C0/C1 e formato (bidirecionais): fora do trecho (C-A6-1)
+PALAVRA_DO_CORPO = re.compile(r"""(?:[^\s'"]+|'[^']*'|"[^"]*"|['"])+""")  # a aspa sem par fica na palavra (U4 recusa)
 LIMITE_LOG = 256 * 1024
 # Usados só se o modelo do projeto (templates/projeto/.forge/config.json) não puder ser lido.
 RESERVA = {"teto_agentes": 3, "pesados": []}  # a lista padrão vem da stack (forge-init)
@@ -2590,6 +2594,42 @@ def mensagem(rid, texto, cauda=""):
     return (linha if len(linha) <= LIMITE_MENSAGEM else linha[: LIMITE_MENSAGEM - 1] + "…") + cauda
 
 
+def mascarado(palavra):
+    """HOOK-MSG-SEGMENTO, A1 da segurança: a palavra citada sem o valor da atribuição (`GH_TOKEN=***`) e sem o corpo
+    de token do GitHub (`ghp_***`, `github_pat_***`)."""
+    nome, igual, _ = palavra.partition("=")
+    if igual and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nome):
+        palavra = f"{nome}=***"
+    return TOKEN_DO_GITHUB.sub(r"\1***", palavra)
+
+
+def palavras_da_entrada(entrada):
+    """HOOK-CONFORMIDADE-CITA-TRECHO: o que a ferramenta recebeu, para a recusa fora de um comando simples. O comando,
+    em palavras de `PALAVRA_DO_CORPO` (`NOME="a b"` é uma só, e o `mascarado` esconde o valor inteiro); o caminho da
+    escrita, pelo fim (o nome do arquivo, não a pasta do começo), até `TETO_DO_TRECHO`; sem texto, ()."""
+    tool_input = entrada.get("tool_input") if isinstance(entrada, dict) else None
+    if not isinstance(tool_input, dict):
+        return ()
+    comando, caminho = tool_input.get("command"), tool_input.get("file_path") or tool_input.get("notebook_path")
+    if isinstance(comando, str) and comando:
+        return PALAVRA_DO_CORPO.findall(comando)
+    if isinstance(caminho, str) and caminho:
+        return [caminho if len(caminho) <= TETO_DO_TRECHO else "…" + caminho[1 - TETO_DO_TRECHO:]]
+    return ()
+
+
+def citacao(palavras):
+    """HOOK-MSG-SEGMENTO e HOOK-CONFORMIDADE-CITA-TRECHO: ` (em `…`)`, a cauda da recusa com o trecho que a disparou.
+    Vai depois do corte do `mensagem`, então nunca corta o motivo nem o `Corrigir:` (C-A6-3) e nunca some. O trecho sai
+    mascarado, sem controle nem formato (C-A6-1), com crase trocada por `'` (C-A6-2) e até `TETO_DO_TRECHO`
+    caracteres; sem trecho, ""."""
+    trecho = "".join("'" if c == "`" else c for c in " ".join(" ".join(map(mascarado, palavras or ())).split())
+                     if unicodedata.category(c) not in INVISIVEIS)
+    if not trecho:
+        return ""
+    return f" (em `{trecho if len(trecho) <= TETO_DO_TRECHO else trecho[:TETO_DO_TRECHO - 1] + '…'}`)"
+
+
 def bloquear(rid, texto, cauda=""):
     """Saída 2: o Claude Code bloqueia a ferramenta (PreToolUse) ou mostra o motivo (PostToolUse). A decisão já está
     tomada: o vigia de prazo se desarma, para o alarme não trocar a recusa por um prazo vencido."""
@@ -2814,7 +2854,8 @@ def falhar_fechado(hook, critico, bruto, clone_do_forge=False):
             or not marcado(hook, critico, bruto) or not sessao_vigiada(hook, clone_do_forge)):
         return
     bloquear("R-CONFORMIDADE", f"erro interno do hook {hook.nome} diante de uma ação crítica; ele não pôde "
-                               "decidir. Corrigir: veja .forge/run/erros.log e leve ao usuário (R-DECISAO)")
+                               "decidir. Corrigir: veja .forge/run/erros.log e leve ao usuário (R-DECISAO)",
+             citacao(palavras_da_entrada(hook.entrada)))
 
 
 def desligado_na_config(hook):
@@ -2829,7 +2870,7 @@ def barrar_sem_versao(hook, critico, bruto):
     deixar os hooks se desligarem junto com o arquivo. Nunca depois da ferramenta; respeita `hooks_desligados`."""
     if (hook.entrada.get("hook_event_name") != "PostToolUse" and marcado(hook, critico, bruto)
             and versao_sumiu() and not desligado_na_config(hook)):
-        bloquear("R-CONFORMIDADE", TEXTO_DA_FALHA[motivo_da_falha()])
+        bloquear("R-CONFORMIDADE", TEXTO_DA_FALHA[motivo_da_falha()], citacao(palavras_da_entrada(hook.entrada)))
 
 
 # O vigia de prazo (bloco T da revalidação 10): o Claude Code mata o hook aos 10 s (`timeout` de hooks.json) e libera a
@@ -2992,7 +3033,8 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
                   if hook.marcado is False and hook.corpos_pendentes else
                   ("a chamada com ação crítica", hook.contorno_do_prazo or CONTORNO_DO_TETO))
     bloquear(regra, f"o hook não decidiu em {prazo:g} s {quem} (texto longo ou lento demais, ou um `git` "
-                    f"lento): recusa, em vez de deixar o timeout liberá-la. Corrigir: {como}")
+                    f"lento): recusa, em vez de deixar o timeout liberá-la. Corrigir: {como}",
+             citacao(palavras_da_entrada(hook.entrada)))
 
 
 def estender_prazo(hook, prazo_longo, inicio, relogio, armar):
