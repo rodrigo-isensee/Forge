@@ -37,8 +37,8 @@
       "id": "M12",
       "guarda": "o arquivo ignorado segura o clone",
       "arquivo": "bin/forge-copia",
-      "de": "[\"status\", \"--porcelain\", \"--ignored\"]",
-      "para": "[\"status\", \"--porcelain\"]",
+      "de": "[\"status\", \"--porcelain\", \"-z\", \"--ignored\", \"-uall\"]",
+      "para": "[\"status\", \"--porcelain\", \"-z\", \"-uall\"]",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_com_arquivo_ignorado_fica"
       ]
