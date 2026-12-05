@@ -13,7 +13,7 @@ motivo; o time segue no resto e espera apenas o item bloqueado.
 **Sandbox conferido no primeiro comando (diretriz 28):** a sessão abre sempre no automático (`--permission-mode auto`).
 No primeiro comando da sessão o Jarvis confere o sandbox do Bash com um comando trivial; se falhar (por exemplo
 `apply-seccomp: write /proc/self/uid_map: Operation not permitted`), ele para e avisa o dono em uma frase, com o comando
-para reabrir a sessão (`jarvis` ou `claude --agent forge:jarvis --permission-mode auto`). O dono nunca aprova comando a
+para reabrir a sessão (no Forge, `export GH_TOKEN="$(gh auth token)"` e depois `jarvis-forge`; num projeto, o mesmo export antes de `jarvis`; o gh deve estar logado na conta do bot, papel Write e sem Admin, ADR 0009; sem o GH_TOKEN o gh fica ilegível no sandbox e o Jarvis não confere PR nem checks). O dono nunca aprova comando a
 comando nem escolhe "sempre permitir".
 
 **Versão quando ficar pronta:** a versão fecha quando a `develop` soma 20 itens integrados, sem versão

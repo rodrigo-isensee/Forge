@@ -854,7 +854,7 @@ fi
 passo "O que falta fazer à mão"
 cat <<'FIM'
 1. Abra um terminal novo (para carregar PATH e nvm), rode `~/.local/bin/claude --permission-mode auto` (no container, /root/.local/bin/claude: o `claude` de /usr/local/bin pode ser antigo) e faça `/login`.
-2. Para abrir o Jarvis: `jarvis-forge` (no Forge) ou `jarvis <projeto>`; roda no tmux, em `--permission-mode auto`, e aparece em claude.ai/code. Quem abrir o `claude` à mão usa `--permission-mode auto`.
+2. Para abrir ou reabrir o Jarvis: `export GH_TOKEN="$(gh auth token)"` (o `gh` deve estar logado na conta do bot, papel Write e sem Admin, ADR 0009) e depois `jarvis-forge` (no Forge) ou `jarvis <projeto>`; roda no tmux, em `--permission-mode auto`, e aparece em claude.ai/code. Quem abrir o `claude` à mão usa `--permission-mode auto`.
 3. Opcional, plugin do Telegram: lembre que o bot só aceita UMA sessão por vez, em todas as máquinas.
 4. Credenciais (gh, claude, Telegram) não são copiadas entre máquinas: cada estação faz o próprio login.
 FIM

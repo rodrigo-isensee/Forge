@@ -132,7 +132,7 @@ avisou_defasagem=0
 data_da_copia() { git -C "$vigente" log -1 --format=%cs HEAD 2>/dev/null || true; }
 atrasado() {
   avisou_defasagem=1
-  echo "jarvis-forge: ATRASADO desde $(data_da_copia): a cópia vigente não foi atualizada e pode estar atrás da origin/develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão." >&2
+  echo "jarvis-forge: ATRASADO desde $(data_da_copia): a cópia vigente não foi atualizada e pode estar atrás da origin/develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão com 'export GH_TOKEN=\"\$(gh auth token)\"' e depois 'jarvis-forge'." >&2
 }
 sessao_aberta() {
   [ "$sem_tmux" = 0 ] && [ -z "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1 && tmux has-session -t jarvis-Forge 2>/dev/null
@@ -144,14 +144,14 @@ avisar_na_sessao_aberta() {
   data="$(data_da_copia)"
   if ! timeout 30 git -C "$vigente" fetch --quiet --no-tags origin "$refspec_develop"; then
     avisou_defasagem=1
-    echo "jarvis-forge: ATRASADO desde $data: não consegui consultar a origin; a sessão aberta usa a cópia de $data e pode estar atrás da develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão." >&2
+    echo "jarvis-forge: ATRASADO desde $data: não consegui consultar a origin; a sessão aberta usa a cópia de $data e pode estar atrás da develop. Para atualizar, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão com 'export GH_TOKEN=\"\$(gh auth token)\"' e depois 'jarvis-forge'." >&2
     return 0
   fi
   if ! novidades="$(git -C "$vigente" rev-list HEAD..refs/remotes/origin/develop 2>/dev/null)"; then
     atrasado  # a comparação falhou depois do fetch: sem prova de que está em dia, nunca fica mudo
   elif [ -n "$novidades" ]; then
     avisou_defasagem=1
-    echo "jarvis-forge: AVISO: a sessão aberta usa a cópia de $data e a origin/develop já tem novidades. Para valer, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão." >&2
+    echo "jarvis-forge: AVISO: a sessão aberta usa a cópia de $data e a origin/develop já tem novidades. Para valer, saia do Jarvis, rode 'jarvis-forge --atualizar-vigente' e reabra a sessão com 'export GH_TOKEN=\"\$(gh auth token)\"' e depois 'jarvis-forge'." >&2
   fi
 }
 # Só fast-forward: nunca reset nem merge; qualquer dúvida vira um aviso de uma linha e a sessão abre com a cópia atual.
