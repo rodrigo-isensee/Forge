@@ -1,7 +1,7 @@
 ---
 tipo: revisao-devops
 contrato: 1
-pedido: v049
+pedido: release-0.49.0
 branch: melhoria/v049-release-0490
 commit: 7d0f2660dd60460e2dee6267190198d778d026bd
 parecer: aprovado
