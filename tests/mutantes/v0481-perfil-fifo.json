@@ -67,8 +67,8 @@
       "id": "M7",
       "guarda": "PERFIL-FIFO: o texto simples escolhido é o que a recusa leva",
       "arquivo": "hooks/conformidade.py",
-      "de": "        texto = texto or com_trecho(rid, o_que, corrigir, self.trecho)",
-      "para": "        texto = com_trecho(rid, o_que, corrigir, self.trecho)",
+      "de": "        texto = texto or f\"{o_que}. Corrigir: {corrigir}\"",
+      "para": "        texto = f\"{o_que}. Corrigir: {corrigir}\"",
       "testes": [
         "tests.test_hooks.RecusaComFifoNoPerfil.test_perfil_iniciante_recebe_o_texto_simples"
       ]

@@ -4009,7 +4009,9 @@ class RecusaComFifoNoPerfil(unittest.TestCase):  # A2 e S3 da segurança no #885
         raiz = self.montar(True, fifo=False)
         (raiz / ".forge" / "perfil").write_text("iniciante\n", encoding="utf-8")
         r = self.recusa(raiz, "git push --force origin feature/x")
-        self.assertEqual((r.returncode, r.stderr.strip()), (2, f"R-VERIFY: {conformidade.SIMPLES['forca']}"))
+        # v049 E1.546 (trecho do dono 5d5af2b9): o texto simples inteiro, seguido da cauda que cita o comando
+        self.assertEqual((r.returncode, r.stderr.strip()),
+                         (2, f"R-VERIFY: {conformidade.SIMPLES['forca']} (em `git push --force origin feature/x`)"))
 
     def test_fifo_no_perfil_nao_espera_e_vale_experiente(self):
         _, conformidade, _ = modulos_dos_hooks()
