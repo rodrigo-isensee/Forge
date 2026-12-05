@@ -3927,6 +3927,35 @@ def commit_so_de_parecer(raiz, sha, nome, pasta):
     return bool(nomes) and all(n.startswith(f"{pasta}/") and not n.startswith(ACEITES_DO_USUARIO) for n in nomes)
 
 
+def so_pareceres_depois(raiz, x, head):
+    """E1.568 (ENTREGA-REVALIDACAO-HEAD-DE-PARECER): `x` é ancestral do `head`, há commit em `x..head` e todo commit dele é só de
+    parecer: sem merge, muda só arquivos da raiz de uma pasta de parecer (`na_raiz`: nem subpasta, nem aceite). A leitura para no
+    primeiro commit que não é de parecer (o mais novo primeiro). O git que falha não vale."""
+    if not e_ancestral(raiz, x, head):
+        return False
+    cod, saida = git(raiz, "rev-list", "--parents", f"{x}..{head}")
+    linhas = saida.splitlines()
+    if cod or not linhas:
+        return False
+    for sha, *pais in map(str.split, linhas):
+        cod, bruto = git(raiz, "diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--no-renames", sha, bruto=True)
+        nomes = nomes_z(bruto)
+        if cod or len(pais) != 1 or not nomes or not all(any(na_raiz(n, p) for p in PASTAS_DE_PARECER) for n in nomes):
+            return False
+    return True
+
+
+def parecer_sobre_o_codigo(raiz, base_sha, head, nome):
+    """E1.568: o parecer `nome` do head revisou o código do autor no `commit:` X do frontmatter: depois de X, só commits de parecer
+    (`so_pareceres_depois`), e `nome` intocado em `base_sha..X` (o autor não o gravou). Quem chama exige o parecer ancorado, que amarra
+    X, sha40, ao `Revisar-sha:` de um brief selado do portão (registro do Jarvis). O git que falha não vale."""
+    x = str((frontmatter_do_parecer(raiz, head, nome) or {}).get("commit", ""))
+    if not so_pareceres_depois(raiz, x, head):
+        return False
+    cod, tocados = git(raiz, "rev-list", "--full-history", f"{base_sha}..{x}", "--", nome)
+    return not cod and not tocados
+
+
 def parecer_mesclado_na_volta(raiz, base_sha, de, head, nome, tipo, branch, pedido_id, slug, autores, ultimos):
     """E50.1 (ENTREGA-PARECER-MESCLADO-ANTES-DO-AUTOR): na volta (o intervalo começa numa conferida ou num Revisar-sha, `de`), o
     parecer que o portão commitou ou mesclou na branch em qualquer ponto do intervalo, antes ou depois do commit do autor, é anexo do
@@ -4178,7 +4207,9 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         sem_peso = de_portao and not ancorado and parecer_sem_peso(raiz, base_sha, head, nome, tipo, branch, slug, reconhecidos(), exigidos)
         # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2;
         # volta 1 (segurança A2): só com o registro de autoria do papel, porque o frontmatter que ancora é texto do autor
-        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo)
+        # E1.568: sem registro de autoria (o Forge não o tem), o parecer ancorado sobre o código X, com só pareceres depois de X
+        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) \
+            or ancorado and parecer_sobre_o_codigo(raiz, base_sha, head, nome)
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
@@ -12047,6 +12078,9 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     base_ref = ref_da_base(raiz, base)  # CONFERIDA-POR-BRANCH: a conferida de outro item já na base não é o Desde desta branch
     valido = desde_valido(raiz, texto, head, base_sha, base_ref)[0]
     valido = desde_do_parecer_aprovado(raiz, caminho, texto, branch, head, base_sha, base_ref, valido) or valido  # E16.1
+    revisar = grupo(REVISAR_SHA, cabecalho) if etapa in ETAPAS_DE_PARECER else None  # E1.568: nunca na etapa codigo
+    if revisar and so_pareceres_depois(raiz, revisar, head):  # o `veredito_do_desde` reconfere X (selado, adiante do Base-sha)
+        valido = revisar  # E1.568: a entrega do portão é o que vem depois do código revisado (X), só pareceres
     desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)
     declarado = escopo_declarado(brief, branch, raiz, head, base_sha)
     if etapa == "codigo":  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
