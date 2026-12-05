@@ -91,7 +91,8 @@ também sem o mutante é controle vermelho (saída 2). No executor `unittest`, a
 só o veredito conta, e ele não depende do diff.
 
 Saída: 0 = todos morreram (ou são equivalentes declarados) e algum teste rodou; 1 = algum sobreviveu e nenhum é
-inválido; 2 = spec inválida, controle vermelho, mutante inválido, sem veredito ou nenhum teste rodou. Atenção: o 0
+inválido; 2 = spec inválida, controle vermelho, mutante inválido, sem veredito ou nenhum teste rodou (também a recusa
+do E1.358: sem a vez do semáforo e a máquina acima do teto do hook `pesado`, a rodada não começa; tente de novo). Atenção: o 0
 aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore de trabalho se confere a cada mutante
 pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero.
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
@@ -1270,17 +1271,44 @@ def limitar(m, modulos):
 
 def esperar_a_vez(raiz):
     """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
-    antes da rodada pesada; a vez fica com este processo. Passou de FORGE_SEMAFORO_ESPERA_S (300 s), o semáforo é encerrado e a
-    rodada segue; hook ausente ou symlink, a rodada segue. Sob o envio (FORGE_ENTRADA=push)
-    o pre-push já tem a vez e a rodada não pede de novo."""
+    antes da rodada pesada; a vez fica com este processo. Sem a vez (rc diferente de 0, como o 3 do sandbox; passou de
+    FORGE_SEMAFORO_ESPERA_S, 300 s; ou erro ao chamar), mede a máquina (`teto_sem_vez`, E1.358). Hook ausente ou symlink,
+    a rodada segue. Sob o envio (FORGE_ENTRADA=push) o pre-push já tem a vez e a rodada não pede de novo.
+    Devolve a causa da recusa (a rodada não começa) ou None (segue)."""
     hook = Path(raiz) / "hooks" / "pesado.py"
     if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
-        return
+        return None
     try:
-        subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
+        r = subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        print("semáforo da máquina passou do teto ou falhou; a rodada segue sem a vez.", file=sys.stderr)
+        return teto_sem_vez(raiz, "o semáforo da máquina passou do prazo ou falhou")
+    return None if r.returncode == 0 else teto_sem_vez(raiz, f"o semáforo da máquina saiu {r.returncode}")
+
+
+def teto_sem_vez(raiz, porque):
+    """E1.358: sem a vez, a medida do hook `pesado` (load1/nproc de /proc ou o aperto do cgroup; memória disponível, com o
+    cgroup) contra o teto dele: CARGA_MAXIMA por núcleo e max(PISO_GB_PADRAO, FOLGA_GB) livres. Acima do teto, devolve a
+    causa; com folga ou sem medida (hook sem os módulos, /proc ilegível), segue com aviso. FORGE_PROC e FORGE_NPROC: testes."""
+    try:
+        sys.path.insert(0, str(Path(raiz) / "hooks"))
+        import agentes  # tardio: só sem a vez, e o hook mora fora de bin/
+        import pesado
+        carga, memoria, _ = agentes.medir()
+        nproc, piso = agentes.nucleos(), max(agentes.PISO_GB_PADRAO, pesado.FOLGA_GB)
+        teto = pesado.CARGA_MAXIMA
+    except (ImportError, SyntaxError, AttributeError, OSError, ValueError) as erro:  # hook de outra versão ou quebrado
+        carga = erro
+    finally:
+        sys.path.pop(0)
+    if isinstance(carga, Exception) or carga is None or memoria is None or not nproc:
+        print(f"forge-mutante: {porque}; sem medida da máquina ({carga!r}): a rodada segue sem a vez.", file=sys.stderr)
+        return None
+    medida = f"load1/nproc {carga / nproc:.2f} (teto {teto}), {memoria:.1f} GB livres (mínimo {piso})"
+    if carga / nproc >= teto or memoria < piso:
+        return f"{porque} e a máquina está acima do teto: {medida}"
+    print(f"forge-mutante: {porque}; a máquina tem folga ({medida}): a rodada segue sem a vez.", file=sys.stderr)
+    return None
 
 
 def main(argv=None):
@@ -1362,7 +1390,10 @@ def main(argv=None):
         specs = dirigir(specs, caminhos, args.base, sha)
         if specs is None:
             return 2
-    esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+    recusa = esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+    if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
+        print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
+        return 2
     return principal(specs, sha, args.prazo, args.processos)
 
 
