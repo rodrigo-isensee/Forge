@@ -30,7 +30,9 @@ def gb(valor):
 class FolgaAnonKernel(unittest.TestCase):
     def setUp(self):
         self.apoio = carregar()
-        self.cg = Path(tempfile.mkdtemp())
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        self.cg = Path(pasta.name)
 
     def montar(self, stat, maximo=gb(12), atual=gb(11.8)):
         """memory.stat com as linhas de `stat`; None em `maximo` ou `atual` não cria o arquivo."""
@@ -121,8 +123,6 @@ class FolgaAnonKernel(unittest.TestCase):
         def disponivel():
             linha = next(l for l in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if l.startswith("MemAvailable:"))
             return int(linha.split()[1]) / 1024 ** 2
-        if not Path("/proc/meminfo").exists():
-            self.skipTest("sem /proc/meminfo")
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
         import agentes
