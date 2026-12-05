@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "pr_aberto: PR de outro repositório que não o do origin recusa, com a tupla lida uma vez e devolvida (M18.1, G2 R3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "if not m or tuple(x.lower() for x in m.groups()) != repo:",
+      "para": "if not m:",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_remoto_diferente_do_pr"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "gravar_status: o POST do status vai ao caminho da tupla conferida, nunca ao {owner}/{repo} do gh (M18.1 A2, G2 R3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "f\"repos/{repo[1]}/{repo[2]}/statuses/{sha}\"",
+      "para": "f\"repos/{{owner}}/{{repo}}/statuses/{sha}\"",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_post_vai_ao_repositorio_do_origin"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "gravar_status: o POST do status leva o --hostname da tupla conferida (M18.1 A2, G2 R3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "[\"api\", \"--hostname\", repo[0], \"-X\", \"POST\", f\"repos/{repo[1]}/{repo[2]}/statuses/{sha}\"",
+      "para": "[\"api\", \"-X\", \"POST\", f\"repos/{repo[1]}/{repo[2]}/statuses/{sha}\"",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_post_vai_ao_repositorio_do_origin"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "publicar: o POST do comentário vai ao host e ao caminho da tupla conferida (M18.1 A2, G2 R3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "f\"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments\"",
+      "para": "f\"repos/{{owner}}/{{repo}}/issues/{pr['number']}/comments\"",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_post_vai_ao_repositorio_do_origin"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "publicar: a releitura do comentário vai à tupla conferida (M18.1 A2, G2 R3)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "f\"repos/{repo[1]}/{repo[2]}/issues/comments/{int(criado['id'])}\"",
+      "para": "f\"repos/{{owner}}/{{repo}}/issues/comments/{int(criado['id'])}\"",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_post_vai_ao_repositorio_do_origin"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "parecer agregar: o status do agregado vai à tupla do PR aberto conferido (M18.1 A2, G2 R3)",
+      "arquivo": "bin/forge-check",
+      "de": "pareceres.gravar_status(raiz, pr[\"repositorio\"], head,",
+      "para": "pareceres.gravar_status(raiz, (\"github.com\", \"{owner}\", \"{repo}\"), head,",
+      "testes": [
+        "tests.test_forge_pareceres.Agregar.test_aprovado_vigente_grava_success_e_imprime_as_linhas"
+      ]
+    }
+  ]
+}
