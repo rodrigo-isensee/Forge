@@ -1613,6 +1613,20 @@ class GuardasDosHooks(Base):
         self.repo.escreve("tests/test_hooks_x.py", self.HOOK.replace("valor > 10", "valor > 11"))  # teste não pede mutante
         self.passa()
 
+    def test_guarda_do_protegido_em_tests_entra_na_regra(self):  # E1.567: a catraca e a neutralidade são controle, não teste
+        arquivos = ("tests/catraca.py", "tests/neutralidade.py")
+        for arq in arquivos:
+            self.repo.escreve(arq, self.HOOK)
+        self.repo.commit()
+        self.repo.git("tag", "-f", "base")
+        for arq in arquivos:
+            self.repo.escreve(arq, self.HOOK.replace("valor > 10", "valor > 11"))
+        for arq in arquivos:
+            self.barra(f"guarda de {arq} mudada sem mutante declarado: sem mutante · {arq}:2", "R-QA")
+        self.spec([self.mutante() | {"id": f"M{i}", "arquivo": arq} for i, arq in enumerate(arquivos, 1)])
+        self.repo.commit()
+        self.assertFalse(any(v.startswith("R-QA:") for v in self.repo.violacoes()), self.repo.violacoes())
+
     def test_guarda_em_codigo_de_controle_fora_de_hooks_entra_na_regra(self):  # a classe C do forge-check classe
         self.repo.escreve("scripts/x.py", self.HOOK)
         self.repo.escreve("bin/forge-y", "#!/usr/bin/env python3\n" + self.HOOK)
