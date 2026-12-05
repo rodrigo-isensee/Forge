@@ -838,6 +838,26 @@ class ExecucaoAfetados(Execucao):
 
     # Os testes herdados de Execucao continuam valendo com os scripts no repositório: o modo padrão não mudou.
 
+    def test_afetados_com_head_na_base_diz_que_nao_rodou_e_por_que(self):  # E1.563 PREPUSH-AFETADOS-NO-OP-SEM-AVISO
+        for extra in ((), ("--listar",)):
+            with self.subTest(extra=extra):
+                r = self.rodar("--afetados", *extra)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                primeira = r.stdout.splitlines()[0]
+                self.assertTrue(primeira.startswith("forge-testes: nada a rodar"), primeira)  # contrato do .githooks/pre-push
+                self.assertIn("nenhum teste rodou", primeira)
+                self.assertIn("nenhum arquivo mudou desde o ancestral comum com develop", primeira)
+                self.assertFalse((self.dir / ".forge" / "run" / "testes.log").exists())
+
+    def test_afetados_sem_teste_mapeado_diz_que_nao_rodou_e_por_que(self):  # E1.563
+        (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
+        for args in (("--afetados",), ("--afetados", "--", "novo.txt")):
+            with self.subTest(args=args):
+                r = self.rodar(*args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("nenhum teste rodou; 1 arquivo(s) mudado(s) e nenhum teste os lê", r.stdout)
+                self.assertNotIn("nenhum arquivo mudou", r.stdout)
+
     def test_afetados_rodam_em_paralelo_e_anotam_o_log(self):
         (self.dir / "bin" / "forge-sugerir").write_text("x = 2\n", encoding="utf-8")
         r = self.rodar("--afetados")
