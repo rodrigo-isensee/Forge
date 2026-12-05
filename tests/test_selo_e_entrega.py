@@ -2575,5 +2575,89 @@ class CicloDo878(Conferencia):
         self.assertEqual(self.chamar(valido=conferida), revisado)
 
 
+FALSO_GH = """#!{python} -I
+import sys
+if sys.argv[1:] != ["pr", "view", "melhoria/x", "--json", "number,state,headRefOid"]:
+    sys.stderr.write("falso: chamada fora do contrato\\n")
+    sys.exit(1)
+{corpo}
+"""
+COM_PR = 'print(\'{"number": 7, "state": "OPEN", "headRefOid": "' + "a" * 40 + '"}\')'
+SEM_PR = 'sys.stderr.write(\'no pull requests found for branch "melhoria/x"\\n\'); sys.exit(1)'
+SEM_REDE = 'sys.stderr.write("error connecting to api.github.com\\n"); sys.exit(1)'
+
+
+class SelarPremissas(Repositorio):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.545): o `brief selar` recusa o brief cuja premissa conferível é falsa: o número de PR de
+    uma prova (`gh pr checks <n>`) que não é o PR da `Branch:` e o caminho citado no Entregar que não existe nem é criado pela entrega.
+    O `gh` é um falso que só responde a `pr view <a branch exata> --json number,state,headRefOid` (o nome exato, como o script pede)."""
+
+    def falso_gh(self, corpo):
+        pasta = self.tmp / "falso-bin"
+        pasta.mkdir(exist_ok=True)
+        gh = pasta / "gh"
+        gh.write_text(FALSO_GH.format(python=sys.executable, corpo=corpo), encoding="utf-8")
+        gh.chmod(0o755)
+        self.env["PATH"] = f"{pasta}:{self.env.get('PATH', '')}"
+
+    def com_entregar(self, arq, linha):
+        texto = arq.read_text(encoding="utf-8")
+        arq.write_text(texto.replace("- a função f em bin/app (E1.1)\n", f"- a função f em bin/app (E1.1)\n{linha}\n"), encoding="utf-8")
+
+    def premissas(self, saida):
+        return [linha for linha in saida.splitlines() if "premissa:" in linha]
+
+    def test_pr_da_prova_que_nao_e_o_da_branch_reprova(self):
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("premissa: a prova cita o PR #9, mas o PR da branch é #7 (melhoria/x)", saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_pr_da_prova_igual_ao_da_branch_sela(self):
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 7` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.premissas(saida), [])
+
+    def test_pr_da_prova_sem_pr_na_branch_reprova(self):
+        self.falso_gh(SEM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr view 7 --json state` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("premissa: a prova cita o PR #7, mas a branch não tem PR (melhoria/x)", saida)
+
+    def test_gh_sem_rede_so_avisa(self):
+        self.falso_gh(SEM_REDE)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: PR #9 da prova não conferido com melhoria/x (gh sem rede ou sem acesso)"])
+
+    def test_caminho_inexistente_no_entregar_reprova(self):
+        arq = self.brief()
+        self.com_entregar(arq, "- leia bin/apps antes de mudar (E1.1)")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('premissa: o Entregar cita "bin/apps", que não existe nem é criado pela entrega', saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_caminho_criado_pela_entrega_ou_existente_sela(self):
+        self.gravar("bin/so-na-branch", "x\n")  # existe só na branch (o achado copiado de parecer cita arquivo do head)
+        self.git("add", "bin/so-na-branch")
+        self.commit("na branch")
+        (self.proj / "bin" / "so-na-branch").unlink()  # fora do disco: só a ref da branch o tem
+        arq = self.brief(arquivos="bin/app, bin/da-lista, docs/notas/")
+        for linha in ("- leia bin/app e bin/so-na-branch (E1.1)", "- mude também bin/da-lista (E1.1)",
+                      "- crie bin/outro-novo com o teste (E1.1)", f"- (sonda review {self.base[:7]} S1) grave bin/da-sonda · espera: rc=2",
+                      f"- (review {self.base[:7]} A1) o laço lê bin/do-achado (E1.1)"):
+            self.com_entregar(arq, linha)
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+
 if __name__ == "__main__":
     unittest.main()
