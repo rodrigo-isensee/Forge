@@ -3,31 +3,34 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-entrega-escopo-lote
-commit: 55392f8f888bbee88269a40ebc8c1b574340f593
-parecer: reprovado
+commit: 4e08ca8ab0c3e4816748d403d0e7ef39fcfa48d4
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
 # Review: v049 (PR 1204, lote I-212 e ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO)
 
-Etapa E1.333. Diff de código revisado: `9f84baaa..55392f8f` sem o merge da develop (commits 123ec22d e 07e2e457): `bin/forge-check`, `tests/test_conferencia_dois_pedidos.py`, `tests/test_meta85_entrega.py`, 5 specs em `tests/mutantes/` e `changelog.d/v049-entrega-escopo-lote.md`. Cerca de 47 linhas de código, dentro do teto H1.
+Etapa E1.341, rodada 2: revalidação da volta 1 (H3, `R-REVIEW`). A rodada 1 (E1.333, reprovada por A1 sobre `55392f8f`) está no histórico do git deste arquivo.
 
-- ci: 55392f8f888bbee88269a40ebc8c1b574340f593 verde
+- ci: 4e08ca8ab0c3e4816748d403d0e7ef39fcfa48d4 verde
 
-O `gh pr checks 1204` no head 55392f8f está todo verde (suíte 10/10, instalação, catraca (conferência), bateria (passos), python 3.14, verificações longas). Só `bateria (espera parecer)` e `catraca (espera rótulo)` seguem pendentes, e esses dependem do parecer e do rótulo.
+O `gh pr checks 1204` no head 4e08ca8a (run 47475283518, `headSha` igual, `success`) está verde: suíte 10/10, instalação, bateria (passos, python 3.14, verificações longas), catraca (conferência) e teto de pulados. Seguem fora só `bateria (espera parecer)`, `catraca (espera rótulo)` e `catraca`, que dependem do parecer e do rótulo.
 
-## Achados
-- A1 (bloqueante) bin/forge-check:3853 · escopo_declarado(brief) sem `- arquivos:` cai nos caminhos citados no Entregar: brief de portão que cita bin/outro torna anexo o código do autor fora do escopo (S1). Cartão, docstring e fragmento dizem `arquivos:`: leia só essa linha, com teste.
-
-## Sondas
-- S1 · brief de segurança selado sem `- arquivos:`, Entregar `revisar bin/outro`; commit só de bin/outro, fora do declarado do autor; forge-check entrega da cópia · espera: rc=1, fora do declarado · obtido: rc=0, `escopo: ok (declarado no brief: bin/outro (arquivos: do brief selado do portão ...))`
+## Delta lido
+`forge-check parecer delta docs/reviews/v049-entrega-escopo-lote.md`, intervalo `55392f8f..4e08ca8a`, domínio código e testes: `bin/forge-check` (docstring da `entrega` na linha 123 e `anexo_do_brief_do_portao`, `em_subpasta`, `na_raiz`, `arquivos_do_brief`, `coberto_pelos_arquivos` e `commit_do_portao` nas linhas 3833 a 3892), `tests/test_conferencia_dois_pedidos.py` (7 testes novos e o helper `portao` com `arquivos=None`), `tests/mutantes/v049-entrega-escopo-lote-2.json` e `-3.json`, e `changelog.d/v049-entrega-escopo-lote.md`. O resto da branch foi lido na rodada 1, e o critério é o mesmo, sem `critério mudou:`.
 
 ## Parecer
-Reprovado por A1. Correção sugerida para o autor: em `anexo_do_brief_do_portao`, montar o declarado do portão só com os itens da linha `- arquivos:` do Entregar do brief do portão. Ficam de fora os caminhos citados no texto do Entregar, os módulos dos PQ e o fragmento, porque esses o declarado do autor já cobre. Brief do portão sem a linha não ancora nada. Na volta, acrescentar um teste com a sonda S1 (rc=1) e o mutante dessa guarda.
+Aprovado. A1 da rodada 1 está fechado: `arquivos_do_brief` lê só a linha `- arquivos:` do Entregar do brief do portão, e um brief sem essa linha não ancora nada. A sonda S1 da rodada 1 virou o teste `test_brief_do_portao_sem_arquivos_nao_ancora_o_codigo_citado` (rc=1, fora do declarado), e `test_brief_do_portao_sem_arquivos_nao_ancora_o_anexo_citado` cobre o mesmo caso com o modelo de ameaças.
 
-A gravidade tem gatilho real: dos 4175 briefs de portão (review, segurança e QA) sem a linha `arquivos:` em `docs/briefs/`, 674 citam no Entregar caminhos em `bin/`, `scripts/`, `agents/`, `skills/` ou `.github/`. São o tipo de brief que o Jarvis escreve depois de ver o diff, e com este código qualquer arquivo que um deles cite deixa de ser cobrado pela conferência da entrega. Isso afrouxa o escopo declarado e contraria o próprio cartão (o caso do PR 1159 era a linha `arquivos:` do brief de segurança).
+O código novo de A2 e A3 da segurança está correto:
+- `em_subpasta` limita o anexo a uma subpasta da pasta do tipo do portão. Assim, o oráculo declarado no `arquivos:` segue fora, mesmo gravado junto do parecer (S2 e A2).
+- `commit_do_portao` exige que o commit traga um arquivo na raiz da pasta do tipo e mude só ele e o que a linha `arquivos:` cobre, sem merge. Um commit só do modelo de ameaças segue fora (S4 e A3).
+- O git que falha continua sem isentar: com `cod` diferente de zero, `traz_o_parecer` fica falso.
 
-O resto está correto:
-- I-212 (`specs_da_branch`): a spec que o merge da base trouxe sem mudança do autor sai pelo `vindos_do_remoto_da_base`, a mesma fonte do ENTREGA-MERGE-DA-DEVELOP (`git ls-remote`, falha fechada sem rede). A spec mudada por cima continua cobrada. Os testes `test_spec_de_pr_ja_integrado_pelo_merge_da_develop_nao_e_cobrada` e `test_spec_herdada_mudada_por_cima_segue_cobrada` rodaram verdes aqui, e os mutantes EL-M1 e EL-M2, rodados um por vez, morreram. As specs v048 foram realinhadas à nova assinatura (EP-M1, EP2-M1).
-- ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO: a guarda do aceite do usuário, a da raiz das pastas de parecer, o papel, o pedido e o commit só do declarado sem merge (`so_o_declarado`) estão certos e cobertos. A classe `AnexoDoBriefDoPortao` (8 testes) rodou verde. EA-M5 e EA-M8 morreram aqui, e as 9 guardas têm mutante declarado, um por linha. O defeito está só na fonte do declarado (A1).
-- Commits em Conventional Commits, um por cartão, e o fragmento do changelog está presente.
+A docstring da `entrega` e o fragmento descrevem a regra nova com as mesmas palavras do código.
+
+Verificação feita aqui:
+- `python3 -m unittest tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao`: 15 testes, OK.
+- Mutantes da spec, rodados à mão, um por vez, com `--processos 1`: EA-M2, EA-M5, EA-M6 e EA-M7 (`-2.json`) e EA-M10 a EA-M14 (`-3.json`) morreram todos. Há um mutante por guarda mudada.
+
+O delta tem cerca de 35 linhas de código, dentro do teto H1. O commit `4e08ca8a` está em Conventional Commits e cita a etapa.
