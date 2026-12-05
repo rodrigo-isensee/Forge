@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_do_papel_autor_da_volta_segue_fora"
       ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o parecer sobre o código, fora dos autores da volta, sai do M2 sem registro de autoria",
+      "arquivo": "bin/forge-check",
+      "de": "autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo\n",
+      "para": "autoria_do_parecer(raiz, registros, head, nome, tipo)\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_so_pareceres_depois_de_x_grava_a_conferida"
+      ]
     }
   ]
 }
