@@ -16,8 +16,8 @@
       "id": "SR-M2",
       "guarda": "o forge-mutante pede a vez ao semáforo",
       "arquivo": "bin/forge-mutante",
-      "de": "    esperar_a_vez(Path(__file__)",
-      "para": "    (lambda *a: None)(Path(__file__)",
+      "de": "    recusa = esperar_a_vez(Path(__file__)",
+      "para": "    recusa = (lambda *a: None)(Path(__file__)",
       "testes": [
         "tests.test_semaforo_rodada.SemaforoDaRodada.test_forge_mutante_pede_a_vez_antes_da_rodada"
       ]
