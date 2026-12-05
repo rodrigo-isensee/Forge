@@ -3,21 +3,19 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-semaforo-real
-commit: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda
-parecer: reprovado
+commit: 2431bc80258c3cf11bbb6e00636d2a0f2bef5d32
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
-# Review: v049 (PR 1252, E1.548; revalidações E1.610 e E1.616)
+# Review: v049 (PR 1252, E1.548; revalidações E1.610, E1.616 e E1.623)
 
-- ci: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda vermelho
+- ci: 2431bc80258c3cf11bbb6e00636d2a0f2bef5d32 verde
+- detalhe do CI na revalidação E1.623: `gh pr checks 1252` no head 2431bc80, runs 47576009159 e 47576009226 (headSha 2431bc80): suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, `bateria (pareceres)`, `catraca` e `catraca (conferência)` em `pass`; pendente só `bateria (espera parecer)`, que espera este parecer.
 - detalhe do CI na revalidação E1.616: `gh pr checks 1252` no head 0ec4ccae, run 47574385313: `catraca (conferência)` e `catraca` em `fail` (R-CONFORMIDADE: skip/skipIf/skipUnless/expectedFailure em tests/ subiram de 41 para 43); run 47574385251: suíte 1, 3, 4, 5, 6 e 10/10, passos, verificações longas, instalação e python 3.14 em `pass`, partes 2, 7, 8 e 9 canceladas pelo envio dos pareceres de QA e segurança. É o A3.
 
 - detalhe do CI na revalidação E1.610: `gh pr checks 1252` no head 4bf7dbd7, runs 47571286145 e 47571286165, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, teto de pulados, `catraca` e `catraca (conferência)` agora verdes); pendente só `bateria (espera parecer)`, que espera este parecer.
 - detalhe do CI da 1.ª rodada: `gh pr checks 1252` no head a0dbd86d, todos `pass` (suíte 1/10 a 10/10, instalação, passos, verificações longas, python 3.14, `bateria (pareceres)`); `catraca` e `catraca (conferência)` vermelhas no run 47544081012, pela regra `R-QA`: duas guardas de `bin/forge-mutante` mudadas sem mutante declarado (linhas 1295 e 1299). É o A1.
-
-## Achados
-- A3 (bloqueante) tests/test_forge_mutante_teto.py:201 · o `@unittest.skipUnless` novo deixa a catraca do head vermelha (R-CONFORMIDADE, pulos de 41 para 43); tirar o decorador (CI e máquina dos agentes são Linux com /proc/meminfo) ou testar o caminho padrão sem pulo; não pedir o rótulo afrouxa-regra por isto
 
 ## Escopo conferido
 Diff `d2dd4dd2...a0dbd86d` (Base-sha do brief), um commit (a0dbd86d, Conventional Commits em português): `bin/forge-mutante` (+25 −4), `tests/test_forge_mutante_teto.py` (+61, 4 casos novos), `tests/mutantes/v049-mutante-semaforo-real.json` (M1 a M6) e o fragmento `changelog.d/v049-mutante-semaforo-real.md` (seção `Corrigido`). O item do Entregar do autor (E1.543) tem o commit a0dbd86d.
@@ -50,8 +48,17 @@ Tamanho (H1): 25 linhas de código (`git diff --numstat`: `bin/forge-mutante` 25
 - `python3 -m unittest tests.test_forge_mutante_teto` no head 0ec4ccae: `Ran 13 tests in 7.326s`, `OK`.
 - Tamanho (H1): o item soma 39 linhas de código em `bin/forge-mutante` (`git diff --numstat d2dd4dd2`), dentro das 150.
 
+## Revalidação (E1.623)
+- delta lido: `forge-check parecer delta docs/reviews/v049-mutante-semaforo-real.md`, intervalo 0ec4ccae..2431bc80; no domínio só `tests/test_forge_mutante_teto.py` (+4 −2); dois commits de código (cb88e31e, 2431bc80), os demais só pareceres.
+- A3 (bloqueante: `skipUnless` na linha 201 deixava a catraca vermelha) fechado: cb88e31e tira o decorador e mantém `test_sem_forge_proc_o_teto_le_o_proc_real` com a mesma asserção; `catraca` e `catraca (conferência)` em `pass` no run 47576009226 do head.
+- 2431bc80 grava as sondas S1 e S2 da segurança em docstring e comentário do teste, sem mudar asserção nem código.
+- Defeito novo no delta: nenhum.
+- `python3 -m unittest tests.test_forge_mutante_teto` no head 2431bc80: `Ran 13 tests in 8.575s`, `OK`. Mutante não rodado aqui (brief: mutantes no CI); o delta não toca guarda.
+
 ## Parecer
-Reprovado na revalidação E1.616: o conserto do A1 da segurança está certo e coberto (M9 a M12), mas o teste novo traz um `skipUnless` que deixa a catraca vermelha (A3, defeito provado pelo CI). Na volta, basta tirar o pulo; o delta seguinte se revalida só nele.
+Aprovado na revalidação E1.623 (2431bc80): A3 fechado (decorador tirado, teste mantido, catraca verde), sem defeito novo no delta, CI do head verde.
+
+Revalidação E1.616 (0ec4ccae): reprovado: o conserto do A1 da segurança está certo e coberto (M9 a M12), mas o teste novo traz um `skipUnless` que deixa a catraca vermelha (A3, defeito provado pelo CI). Na volta, basta tirar o pulo; o delta seguinte se revalida só nele.
 
 Revalidação E1.610 (4bf7dbd7): aprovado (E1.610): A1 fechado com M7, M8 e os dois testes do caminho padrão e do filtro; A2 fechado no docstring pela decisão do dono; sem defeito novo no delta; CI do head 4bf7dbd7 verde.
 
