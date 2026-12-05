@@ -4,13 +4,8 @@
   "isentas": [
     {
       "arquivo": "bin/forge-check",
-      "trecho": "    if not COMMIT.match(x):",
+      "trecho": "not COMMIT.match(x)",
       "motivo": "o chamador só chega aqui com o parecer ancorado, cujo `commit:` é o `Revisar-sha:` sha40 de um brief selado: a guarda só impede texto do autor de chegar ao git como opção (mutante equivalente)"
-    },
-    {
-      "arquivo": "bin/forge-check",
-      "trecho": "    if cod or not linhas:",
-      "motivo": "E1.632: o único chamador do so_pareceres_depois passa um commit de X..head, nunca o próprio X, e o intervalo nunca vem vazio sem o git falhar (o M2 da spec v049-entrega-ancestral-pareceres saiu por ser equivalente)"
     }
   ],
   "mutantes": [
