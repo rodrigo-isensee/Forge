@@ -1,0 +1,38 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o aviso de bin/ é aceito: o contador de avisos exige exatamente um",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "grep -cx '⚠ Found 1 warning:' \"$RUNNER_TEMP/validate.txt\")\" = 1 ]",
+      "para": "grep -cx '⚠ Found 1 warning:' \"$RUNNER_TEMP/validate.txt\")\" -ge 0 ]",
+      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_junto_do_de_bin_reprova"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o aviso aceito é o de bin/, não qualquer aviso",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "&& [ \"$(grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/' \"$RUNNER_TEMP/validate.txt\")\" = 1 ]",
+      "para": "&& [ \"$(grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/' \"$RUNNER_TEMP/validate.txt\")\" -ge 0 ]",
+      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_sozinho_reprova"]
+    },
+    {
+      "id": "M3",
+      "guarda": "erro real não passa só por haver o aviso de bin/ (a última linha tem de ser a falha do --strict)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "= '✘ Validation failed (--strict treats warnings as errors)' ]; then",
+      "para": "!= '' ]; then",
+      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_erro_real_com_o_aviso_de_bin_reprova"]
+    },
+    {
+      "id": "M4",
+      "guarda": "a validação roda na versão do time",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "@anthropic-ai/claude-code@2.1.337 && node \"$(npm root -g)/@anthropic-ai/claude-code/install.cjs\"; }\n          instalar || { echo \"instalação falhou (rede); uma segunda tentativa\"; sleep 5; instalar; }\n          claude --version\n      - name: claude plugin validate",
+      "para": "@anthropic-ai/claude-code@2.1.296 && node \"$(npm root -g)/@anthropic-ai/claude-code/install.cjs\"; }\n          instalar || { echo \"instalação falhou (rede); uma segunda tentativa\"; sleep 5; instalar; }\n          claude --version\n      - name: claude plugin validate",
+      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_instalacao_da_validacao_usa_a_versao_do_time"]
+    }
+  ]
+}
