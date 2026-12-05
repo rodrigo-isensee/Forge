@@ -12,7 +12,7 @@ data: 2026-12-05
 
 Escopo: `bin/forge-mutante` (`folga_real_do_cgroup` e `teto_sem_vez`), `tests/test_forge_mutante_teto.py`, a spec `tests/mutantes/v049-mutante-semaforo-real.json` e o fragmento, diff `d2dd4dd2..a0dbd86`.
 
-- ci: a0dbd86da9d12627099e718eb95d1d32cd4c5df6 suíte verde (10 partes, bateria, instalação, teto de pulados); catraca vermelha só pela R-QA (mutante faltando em `bin/forge-mutante:1295` e `:1299`, o A1 e o A2 do QA), sem relação com segurança
+- ci: 09b0ef7ffd3fe7b7330d8ad69b4baa85781b026d suíte verde (10 partes, passos, verificações longas, instalação, teto de pulados); catraca vermelha só pela R-QA (mutante faltando em `bin/forge-mutante:1295` e `:1299`, o A1 e o A2 do QA) e bateria (pareceres) vermelha pela R-REVIEW (review e QA não aprovados), sem relação com segurança; parecer delta a0dbd86..09b0ef7f sem arquivo do domínio (E1.554)
 - local: `tests.test_forge_mutante_teto`, 9 testes OK no a0dbd86
 
 ## Gatilhos
