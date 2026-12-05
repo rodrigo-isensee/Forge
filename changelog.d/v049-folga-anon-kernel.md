@@ -1,2 +1,2 @@
 ### Corrigido
-- A folga de memória do cgroup que a trava R-TETO lê (disparo de agentes e pesadas) passa a ser memory.max menos anon e kernel de memory.stat, sem contar o cache de arquivo, ativo ou não; sem os dois campos legíveis, vale a conta antiga (E1.592)
+- A folga de memória do cgroup que a trava R-TETO lê (disparo de agentes e pesadas) passa a ser memory.max menos o ocupado de memory.stat, anon + shmem + (kernel − slab_reclaimable), no mínimo 0: o cache de arquivo, ativo ou não, e o slab recuperável deixam de contar, e o shmem (tmpfs, memfd), que sem swap não se libera, conta; sem os quatro campos legíveis, com campo negativo ou com slab_reclaimable maior que kernel, vale a conta antiga (E1.592)
