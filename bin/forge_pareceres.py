@@ -15,7 +15,7 @@ AGREGADO = "pareceres"
 ESTADOS = {"aprovado": "success", "riscos-aceitos": "success", "reprovado": "failure"}
 TETO_DA_DESCRICAO = 140  # limite do GitHub; acima, recusa (M7.1)
 DESCRICAO_APROVADA = re.compile(r"^(aprovado|riscos-aceitos) · sha256 [0-9a-f]{64} · ")
-REMOTO = re.compile(r"(?:(?:https?|ssh)://(?:[^@/]+@)?|[^@/:]+@)([^/:@]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")  # M18.1
+REMOTO = re.compile(r"(?:(?:https|ssh)://(?:[^@/]+@)?|[^@/:]+@)([^/:@]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?")  # M18.1 (A1: sem http://)
 URL_DO_PR = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/[0-9]+")
 URL_DO_COMENTARIO = re.compile(r"https://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)#issuecomment-([0-9]+)")  # M6.1
 DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]{64}) · [0-9]+ bloqueantes · [0-9]+ recomendados")
@@ -125,10 +125,7 @@ def gh(raiz, args, corpo=None):
 
 def repositorio_do_remoto(raiz):
     """(host, dono, repo) do `origin` da cópia, em minúsculas; sem `origin` ou URL fora das formas https e ssh: Recusa (M18.1)."""
-    try:
-        url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=raiz, capture_output=True, text=True, timeout=30).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        url = ""  # sem `git` ou sem resposta; sem `origin`, a saída também vem vazia e não casa
+    url = git_lido(raiz, "remote", "get-url", "origin")[1]  # sem GIT_* herdado (G2 R4); sem `git` ou sem `origin`: vazia
     m = REMOTO.fullmatch(url.strip())
     if m is None:
         raise Recusa("o `origin` da cópia não é um repositório lido (https ou ssh); publicar pede o remoto do PR (M18.1)")
@@ -138,7 +135,8 @@ def repositorio_do_remoto(raiz):
 def pr_aberto(raiz, branch, sha, nenhum=False):
     """O PR aberto da `branch` (nome exato) cujo head é `sha`, no repositório do `origin` da cópia e com a branch nele (M18.1:
     `GH_REPO` ou outro remoto não desviam o publicar); outro head, outro repositório, nenhum ou mais de um: Recusa. Com
-    `nenhum`, a branch sem PR aberto devolve None (o `pr` antes do PR: nenhum parecer publicado)."""
+    `nenhum`, a branch sem PR aberto devolve None (o `pr` antes do PR: nenhum parecer publicado). O PR devolvido traz em
+    `repositorio` a tupla conferida, a que os POST usam (M18.1 A2, G2 R3)."""
     prs = gh(raiz, ["pr", "list", "--head", branch, "--state", "open", "--json",
                     "number,headRefName,headRefOid,url,isCrossRepository"])
     prs = [p for p in prs if isinstance(p, dict) and p.get("headRefName") == branch] if isinstance(prs, list) else []
@@ -150,15 +148,18 @@ def pr_aberto(raiz, branch, sha, nenhum=False):
         raise Recusa(f"o commit {sha[:7]} não é o head do PR #{prs[0].get('number')} ({str(prs[0].get('headRefOid'))[:7]})")
     if prs[0].get("isCrossRepository") is not False:
         raise Recusa(f"o PR #{prs[0].get('number')} vem de outro repositório; publicar pede a branch no repositório do PR (M18.1)")
-    m = URL_DO_PR.fullmatch(str(prs[0].get("url")))
-    if not m or tuple(x.lower() for x in m.groups()) != repositorio_do_remoto(raiz):
+    m, repo = URL_DO_PR.fullmatch(str(prs[0].get("url"))), repositorio_do_remoto(raiz)
+    if not m or tuple(x.lower() for x in m.groups()) != repo:
         raise Recusa(f"o PR #{prs[0].get('number')} ({prs[0].get('url')}) não é do repositório do `origin` da cópia (M18.1)")
-    return prs[0]
+    return prs[0] | {"repositorio": repo}
 
 
-def gravar_status(raiz, sha, contexto, estado, texto, url=None):
+def gravar_status(raiz, repo, sha, contexto, estado, texto, url=None):
+    """O status no `sha` do repositório `repo` (host, dono, nome), a tupla conferida do `pr_aberto`; nunca o `{owner}/{repo}`
+    que o `gh` resolve pelo diretório ou pelo `GH_REPO` (M18.1 A2)."""
     corpo = {"state": estado, "context": contexto, "description": texto} | ({"target_url": url} if url else {})
-    return gh(raiz, ["api", "-X", "POST", f"repos/{{owner}}/{{repo}}/statuses/{sha}", "--input", "-"], corpo)
+    return gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/statuses/{sha}", "--input", "-"],
+              corpo)
 
 
 def agregado(raiz, sha, exigidos):
@@ -361,24 +362,25 @@ def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados
         raise Recusa(f"tipo `{tipo}`, veredito `{veredito}` ou commit fora da lista")
     desc = descricao(veredito, texto, bloqueantes, recomendados)  # antes de gravar qualquer coisa
     pr, gravado, controle = pr_aberto(raiz, branch, sha), "nada", pasta_de_controle(raiz)
+    repo = pr["repositorio"]  # a tupla conferida do `origin`, nunca o `{owner}/{repo}` do `gh` (M18.1 A2)
     if login(gh(raiz, ["api", "user"])) not in contas_aceitas(raiz):
         raise Recusa("a conta da sessão (`gh api user`) não é a dona do `origin`; nada gravado (M1.4)")
     try:
-        criado = gh(raiz, ["api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{pr['number']}/comments", "--input", "-"],
-                    {"body": texto})
+        criado = gh(raiz, ["api", "--hostname", repo[0], "-X", "POST", f"repos/{repo[1]}/{repo[2]}/issues/{pr['number']}/comments",
+                           "--input", "-"], {"body": texto})
         gravado = f"o comentário no PR #{pr['number']}"
-        lido = gh(raiz, ["api", f"repos/{{owner}}/{{repo}}/issues/comments/{int(criado['id'])}"])
+        lido = gh(raiz, ["api", "--hostname", repo[0], f"repos/{repo[1]}/{repo[2]}/issues/comments/{int(criado['id'])}"])
         if normalizar(str(lido.get("body"))) != normalizar(texto):
             raise Recusa("o corpo devolvido pela API difere do arquivo local; status não gravado (M5.3)")
         if (url := lido.get("html_url")) != f"{pr['url']}#issuecomment-{int(criado['id'])}":
             raise Recusa(f"o comentário não é do PR #{pr['number']}: {url}")
         registrar(controle, sha, CONTEXTOS[tipo], DESCRICAO.fullmatch(desc)[2], int(criado["id"]))
-        gravar_status(raiz, sha, AGREGADO, "pending", f"recalculando depois de {CONTEXTOS[tipo]}")  # QA A1 do #878
+        gravar_status(raiz, repo, sha, AGREGADO, "pending", f"recalculando depois de {CONTEXTOS[tipo]}")  # QA A1 do #878
         gravado += f", {AGREGADO} pending"
-        gravar_status(raiz, sha, CONTEXTOS[tipo], ESTADOS[veredito], desc, url)
+        gravar_status(raiz, repo, sha, CONTEXTOS[tipo], ESTADOS[veredito], desc, url)
         gravado += f", {CONTEXTOS[tipo]} {ESTADOS[veredito]}"
         estado = agregado(raiz, sha, exigidos)
-        gravar_status(raiz, sha, AGREGADO, *estado)
+        gravar_status(raiz, repo, sha, AGREGADO, *estado)
     except (Recusa, KeyError, TypeError, AttributeError, ValueError) as e:
         raise Recusa(f"{e}; já gravado: {gravado}") from None
     return url, estado

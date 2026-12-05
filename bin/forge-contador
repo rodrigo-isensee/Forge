@@ -3,7 +3,8 @@
 REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit faltar), nunca uma origin/develop local
 velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
 README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última marca vX.Y.Z, ou "sem contagem" se não
-der para saber. Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
+der para saber. Com --ref, o stderr diz a ref e o sha contados e avisa se a ref local está atrás da do origin
+que o repositório já conhece (sem rede; o stdout não muda). Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
 --por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
 com os PRs, desde a última marca ou --desde; merge sem #n no assunto sai em "fora:" e não conta."""
@@ -55,6 +56,22 @@ def ref_padrao(raiz):
             raise Erro(f"a develop do origin está em {sha[:12]}, que falta aqui, e o fetch falhou; rode git fetch "
                        f"origin develop ou passe --ref ({e})") from e
     return sha, f"develop do origin em {sha[:12]}"
+
+
+def conferir_ref(raiz, ref):
+    """CONTADOR-REF-ATRASADA-SILENCIO (v049 E1.348): a ref e o sha contados e, com a ref local atrás da do origin
+    que o repositório já conhece (sem rede), o aviso; vão ao stderr, para a linha do stdout seguir a mesma."""
+    sha = git(raiz, "rev-parse", "--verify", ref + "^{commit}").strip()
+    linhas = [f"forge-contador: contou --ref {ref} em {sha[:12]}"]
+    nome = git(raiz, "rev-parse", "--symbolic-full-name", ref).strip()
+    remota = "refs/remotes/origin/" + nome.removeprefix("refs/heads/")  # só um ramo local dá um nome que exista
+    if existe(raiz, "rev-parse", "-q", "--verify", remota + "^{commit}"):
+        atras = int(git(raiz, "rev-list", "--count", f"{sha}..{remota}"))
+        if atras > 0:
+            linhas.append(f"forge-contador: aviso: {ref} está {atras} commit(s) atrás de {remota} "
+                          f"({git(raiz, 'rev-parse', remota).strip()[:12]}), que o repositório já conhece; a contagem "
+                          f"pode sair menor: atualize a ref ou conte sem --ref (a develop do origin agora)")
+    return linhas
 
 
 def ultima_marca(raiz, ref):
@@ -194,6 +211,8 @@ def main(argv=None):
         p.error("--historico pede --quadro")
     try:
         ref, fonte = (a.ref, None) if a.ref else ref_padrao(a.raiz)
+        if a.ref:
+            print("\n".join(conferir_ref(a.raiz, a.ref)), file=sys.stderr)
         if a.por_dia:
             print("\n".join(por_dia(a.raiz, ref, a.desde)) + (f" ({fonte})" if fonte else ""))
             return 0

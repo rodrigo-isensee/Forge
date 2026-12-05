@@ -67,7 +67,10 @@
 # vêm da origin pelo sha40 e depois desta cópia git (só leitura, sem ref nova); os que faltam em todas saem num aviso. Valor vazio e
 # --principal com --promover, --lote ou --limpar (que não buscam pareceres) são erro de uso.
 # --dry-run imprime cada passo (e avisa se o diff toca caminho que a catraca protege) e roda de verdade só o 1c (FECHAR-DRY-RUN-1C: o
-# --conferir-ref, só leitura, contra a origin/homolog local, sem busca; recusa para com código 1); não roda forge-check, git remoto nem gh.
+# --conferir-ref, só leitura, contra a origin/homolog local, sem busca; recusa para com código 1); não roda forge-check nem git remoto, e do gh
+# só lê, com a base andada sem conflito, a lista de PRs da branch e os rótulos do aberto: em melhoria/*, com o rótulo afrouxa-regra, para no 2b
+# com a frase e o código 1 da rodada real; leitura que falha para com 1 (FECHAR-DRYRUN-DIVERGE-DO-REAL).
+# Rodado da cópia principal na própria branch, o --dry-run para antes do passo 1 como a rodada real (FECHAR-DRYRUN-COPIA-CERTA).
 # Para teste, com FORGE_FECHAR_TESTE=1: FORGE_CHECK, FORGE_GH, FORGE_PROMOVER (substituem os comandos) e FORGE_FECHAR_INTERVALO
 # (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso.
 # FORGE_FECHAR_TETO_DELETE (segundos, 1 a 75, padrão 75): limite de cada uma das 3 tentativas do `git push --delete` da limpeza (com `timeout`);
@@ -1274,6 +1277,59 @@ reler_apos_ready() {
   echo "o pr ready devolveu erro, mas a releitura mostra o PR #$pr_n aberto e pronto; sigo para o merge."
 }
 
+# catraca_do_head <id> (passo 6): define catraca_lida com a execução mais recente do check-run `catraca` do head conferido de id maior que <id>,
+# como "<id> <status>/<conclusão>" (vazio sem nenhuma). Mesma leitura dos check-runs de checks_do_head_verdes; a que falha para.
+catraca_do_head() {
+  local runs
+  runs="$(ler "$gh" api "repos/{owner}/{repo}/commits/$remoto_sha/check-runs?filter=latest&per_page=100" --jq '.check_runs[] | [.name, .id, .status, (.conclusion // "-")] | @tsv')" \
+    || die "parou no passo 6: não consegui ler o check-run catraca do head $remoto_sha; nada foi mesclado"
+  catraca_lida="$(printf '%s\n' "$runs" | awk -F'\t' -v a="$1" '$1 == "catraca" && $2 + 0 > a + 0 && (!achou || $2 + 0 > id) {achou = 1; id = $2 + 0; e = $3 "/" $4} END {if (achou) print id " " e}')"
+}
+
+# esperar_catraca_do_pronto <id antes do pronto> (passo 6, FECHAR-READY-ANTES-DA-CATRACA, v049 E1.347): o `gh pr ready` dispara uma rodada
+# nova da Catraca (ready_for_review) e o check exigido `catraca` dela nasce depois; o merge enviado antes falhava com "Required status check
+# catraca is expected" e pedia a 2.ª rodada (PR 1203). Relê até a execução de id maior que a de antes do pronto ficar em completed/success,
+# num prazo de --espera contado do pronto; terminada fora de success para, e o prazo esgotado também; nada mescla.
+esperar_catraca_do_pronto() {
+  local ini_pronto=$SECONDS
+  while :; do
+    catraca_do_head "$1"
+    case "${catraca_lida#* }" in
+      completed/success) echo "catraca do head ${remoto_sha:0:12} verde na rodada do pronto (check-run ${catraca_lida%% *})."; return 0 ;;
+      completed/*) die "parou no passo 6: a catraca do head ${remoto_sha:0:12} terminou em ${catraca_lida#* completed/} na rodada do pronto (check-run ${catraca_lida%% *}); nada foi mesclado" ;;
+    esac
+    [ $((SECONDS - ini_pronto)) -lt "$espera" ] \
+      || die "parou no passo 6: a catraca da rodada do pronto não ficou verde no head ${remoto_sha:0:12} após ${espera}s (lida: ${catraca_lida:-ausente}); o PR ficou pronto e nada foi mesclado; rode de novo quando ela estiver verde"
+    echo "catraca do head ${remoto_sha:0:12}: espero a rodada do pronto (${catraca_lida:-ausente}); releio em ${intervalo}s."
+    dormir "$intervalo"
+  done
+}
+
+# esperar_merge_liberado (passo 6, FECHAR-MERGE-ESPERA-CLEAN, v049 E1.478): o GitHub recalcula o mergeStateStatus depois dos checks e do
+# pronto, e o merge enviado antes saía com "base branch policy prohibits the merge" (PR 1221). Relê o estado e o head do PR pelo número
+# guardado (só leitura) até CLEAN exato, num prazo de --espera contado daqui; BLOCKED e UNKNOWN esperam; todo outro valor, head diferente
+# do conferido, leitura que falha ou prazo esgotado param sem merge, com o último estado lido. O merge fica fora do laço: não se repete.
+esperar_merge_liberado() {
+  local ini_estado=$SECONDS linha m_estado="" m_head
+  while :; do
+    linha="$(ler "$gh" pr view "$pr_n" --json mergeStateStatus,headRefOid --jq '"\(.mergeStateStatus) \(.headRefOid)"')" \
+      || die "parou no passo 6: não consegui ler o estado de merge (mergeStateStatus) do PR #$pr_n (último lido: ${m_estado:-nenhum}); nada foi mesclado"
+    m_estado="${linha%% *}" m_head="${linha##* }"
+    m_estado="${m_estado//$'\n'/\\n}"
+    [ "$m_head" = "$remoto_sha" ] \
+      || die "parou no passo 6: o estado de merge do PR #$pr_n veio do head ${m_head:-desconhecido}, não do conferido ($remoto_sha); nada foi mesclado"
+    case "$linha" in
+      "CLEAN $remoto_sha") echo "estado de merge do PR #$pr_n: CLEAN; sigo para o merge."; return 0 ;;
+      "BLOCKED $remoto_sha"|"UNKNOWN $remoto_sha") ;;
+      *) die "parou no passo 6: o estado de merge do PR #$pr_n é ${m_estado:-vazio} (só CLEAN libera o merge; BLOCKED e UNKNOWN esperam); nada foi mesclado" ;;
+    esac
+    [ $((SECONDS - ini_estado)) -lt "$espera" ] \
+      || die "parou no passo 6: o estado de merge do PR #$pr_n não ficou CLEAN após ${espera}s (último lido: $m_estado); nada foi mesclado; rode de novo quando o GitHub o liberar"
+    echo "estado de merge do PR #$pr_n: $m_estado; releio em ${intervalo}s."
+    dormir "$intervalo"
+  done
+}
+
 # estado_do_pr: lê o PR de número pr_n (leitura, com repetição) e define pr_estado, pr_head, pr_base e pr_merge ("-" sem commit de merge); vazios se a leitura falhar.
 estado_do_pr() {
   local linha
@@ -1360,11 +1416,33 @@ conferir_base() {
         # as recusas do passo 3 antecipadas: com mais de um PR aberto, um de fork ou um para outra base, o rótulo lido seria de outro PR
         printf '%s\n' "$lista" | awk -v b="$alvo" '$2=="OPEN" {n++; if ($3!=b || $5!="false") o=1} END {exit !(n>1 || o)}' \
           && die "parou no passo 2b: $msg, mas $ref tem mais de um PR aberto, um de fork ou um com base diferente de $alvo, e o rótulo lido seria de outro PR; nada foi enviado nem mesclado. Feche os outros (o fechamento só reusa um PR do próprio repositório para $alvo) e rode de novo"
-        rotulo_no_pr_aberto && die "parou no passo 2b: $msg, mas o PR aberto já tem o rótulo afrouxa-regra: trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
+        parada="$(motivo_parada_2b "$msg")" || exit 1  # a leitura que falhou já disse o motivo (rotulo_no_pr_aberto)
+        [ -z "$parada" ] || die "parou no passo 2b: $parada"
         echo "$msg; trago a base por merge (H4)."; trazer_a_base "$base_sha"
       fi ;;
   esac
   echo "$msg; não trago a base (E8): o CI do PR confere o merge com ela."
+}
+# motivo_parada_2b <msg da base andada sem conflito> (FECHAR-DRYRUN-DIVERGE-DO-REAL, v049 E1.420): o 2b para pelo rótulo? Em melhoria/*, com o
+# rótulo afrouxa-regra no PR aberto de $ref (da $lista), imprime a frase da parada; senão, nada. Chamado pelo 2b real e pelo --dry-run, para o
+# ensaio parar onde o real para. A leitura dos rótulos que falha sai com 1 (a mensagem do rotulo_no_pr_aberto vai ao stderr).
+motivo_parada_2b() {
+  case "$ref" in melhoria/*) ;; *) return 0 ;; esac
+  rotulo_no_pr_aberto || return 0
+  printf '%s' "$1, mas o PR aberto já tem o rótulo afrouxa-regra: trazer a base enviaria um head novo e o rótulo, aplicado antes dele, deixaria de valer na catraca; nada foi enviado nem mesclado. Traga a base (git merge $base, git push origin $ref), peça ao dono que reaplique o rótulo no head novo e rode de novo com --esperar-rotulo"
+}
+# ensaio_2b <head> (--dry-run, FECHAR-DRYRUN-DIVERGE-DO-REAL): depois do merge_para_o_1c, a base andada sem conflito (sha_1c é o merge) lê a
+# lista de PRs de $ref e os rótulos do aberto (só leitura, os mesmos `ler` do real) e para com a frase do real; leitura que falha sai com 1.
+ensaio_2b() {
+  local n
+  [ "$sha_1c" != "$1" ] || return 0  # base no head, ou com conflito: o 2b do real não para pelo rótulo
+  lista="$(ler "$gh" pr list --head "$ref" --state all --limit 30 --json number,state,baseRefName,headRefOid,isCrossRepository \
+    --jq '.[] | "\(.number) \(.state) \(.baseRefName) \(.headRefOid) \(.isCrossRepository)"')" \
+    || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os PRs de $ref); nada foi aberto nem mesclado" >&2; return 1; }
+  n="$(git rev-list --count "$base" --not "$1")" || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui contar os commits da base)" >&2; return 1; }
+  parada="$(motivo_parada_2b "a base andou $n commit$([ "$n" -eq 1 ] || echo s) sem conflito com $ref")" \
+    || { echo "forge-fechar: parou no passo 2b do --dry-run: não conferi o 2b (não consegui ler os rótulos do PR aberto); nada foi aberto nem mesclado" >&2; return 1; }
+  [ -z "$parada" ] || die "parou no passo 2b: $parada"
 }
 # rotulo_no_pr_aberto (FECHAR-2B-SEM-ROTULO-PERDIDO, I-013): o PR aberto de $ref (da lista do passo 3, já sem fork, outra base nem 2.º aberto) já tem o rótulo afrouxa-regra? A
 # catraca só aceita o rótulo aplicado depois do último push, e o 2b que envia o merge da base o invalida. Leitura que falha para.
@@ -1971,9 +2049,20 @@ if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (
   passo 7 "com prova de PR MERGED em $alvo ($gh pr list --head $ref; sem prova, recusa): git worktree remove <worktree de $ref>; git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt; git push origin --delete $ref; sai com código 3 se algo ficar pendente"
   exit 0
 fi
+# parar_na_copia_da_branch <árvore de $ref> (FECHAR-COPIA-CERTA, v0481 E13.1): a árvore de $ref é a cópia principal deste repositório (o clone
+# da própria branch); o passo 7 não sairia dela e terminaria com código 3 e um --limpar de outra cópia. Diz antes do passo 1 de onde rodar; de
+# outra cópia, o limpar_clones a apaga. Com --sem-limpar o passo 7 não roda e o motivo não vale: segue. O --dry-run para do mesmo jeito
+# (FECHAR-DRYRUN-COPIA-CERTA, v049 E1.381): o ensaio que passa onde a rodada real para é falso verde.
+parar_na_copia_da_branch() {
+  if ! { [ -n "$1" ] && [ -d "$1" ]; }; then return 0; fi
+  if [ "$(cd "$1" && pwd -P)/.git" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] && [ "$sem_limpar" = 0 ]; then
+    die "parou antes do passo 1: a cópia $1 está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
+  fi
+}
 if [ "$seco" = 1 ]; then
+  parar_na_copia_da_branch "$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
   echo "forge-fechar --dry-run: nada será executado além do 1c, que só lê (sem a branch local, ela nasce da origin/$ref só para o 1c e sai no fim)."
-  # Só leitura local: o passo 1 real passa o nome da branch local (FECHAR-REF-POR-NOME), o número do PR só existe depois do passo 3 (o --dry-run não chama gh nem o servidor).
+  # Só leitura local: o passo 1 real passa o nome da branch local (FECHAR-REF-POR-NOME), o número do PR só existe depois do passo 3 (o --dry-run não chama gh nem o servidor, salvo as leituras do 2b em ensaio_2b).
   # FECHAR-DRYRUN-SEM-BRANCH (v0481 E14.32): sem a branch local (clone separado), cria-a sem rastreio na origin/<branch> deste clone
   # (sem busca) e o 1c roda; sem a origin/<branch>, para com 1: o 1c que não roda nunca sai com 0. A ref criada sai no fim()
   # (branch_criada, FECHAR-CRIA-BRANCH): deixada, o passo real seguinte usaria a origin/<branch> velha em vez do servidor.
@@ -1996,6 +2085,7 @@ if [ "$seco" = 1 ]; then
 --dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
   echo "1c: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo 2 "git ls-remote origin refs/heads/$ref (igual ao head local de $ref; ausente com o head já em $alvo, PR MERGED ou na base, segue sem pedir push)"
+  ensaio_2b "$sha_dry" || exit 1  # FECHAR-DRYRUN-DIVERGE-DO-REAL: onde o 2b real para pelo rótulo, o ensaio para com a mesma frase
   passo "2b" "git ls-remote origin refs/heads/$alvo (igual a $base; senão, git fetch origin $alvo); se a base andou, git merge-tree --write-tree do head com ela: com conflito para e lista os arquivos; sem conflito, em melhoria/* faz o merge da base (árvore do merge-tree), git push origin $ref e recomeça a cadeia no head novo (H4), fora dela avisa e segue sem trazer a base (E8) (não roda quando o head já está em $base ou o PR já está MERGED)"
   passo 3 "$gh pr create --base $alvo --head $ref --title '$titulo' (se não houver PR aberto; não abre se o head já está em $base ou já tem PR MERGED)"
   passo 4 "$gh pr checks <número do PR, lido no passo 3> (espera até ${espera}s; por JSON; os exigidos, pelo par workflow/nome (${CHECKS_EXIGIDOS[*]}) e os do ruleset ou da proteção de $alvo pelo nome, só passam em pass, os demais em pass ou skipping)"
@@ -2168,12 +2258,7 @@ if [ -n "$arvore_lock" ] && [ -d "$arvore_lock" ]; then  # pasta já apagada (re
     [[ "$mtime_lock" =~ ^[0-9]+$ ]] && idade_lock="$(( ($(date +%s) - mtime_lock) / 60 )) min"
     die "parou antes do passo 1: há um lock do git na worktree de $ref: $pasta_git/index.lock (idade: $idade_lock). Nada foi apagado. Confira que nenhum git está rodando nela e, só então, rode: rm $(printf '%q' "$pasta_git/index.lock")"
   fi
-  # FECHAR-COPIA-CERTA (v0481 E13.1): a árvore de $ref é a cópia principal deste repositório (o clone da própria branch); o passo 7 não sairia
-  # dela e terminaria com código 3 e um --limpar de outra cópia. Diz antes do passo 1 de onde rodar; de outra cópia, o limpar_clones a apaga.
-  # Com --sem-limpar o passo 7 não roda e o motivo não vale: segue.
-  if [ "$(cd "$arvore_lock" && pwd -P)/.git" = "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ] && [ "$sem_limpar" = 0 ]; then
-    die "parou antes do passo 1: a cópia $arvore_lock está na branch $ref e daqui a limpeza ficaria pendente (código 3). Rode o mesmo comando de outra cópia do Forge que não seja worktree desta (a principal ou um clone da develop: bin/forge-copia clone <pasta> --origem \"\$(git remote get-url origin)\" --d2 --base origin/develop); de lá o passo 1 lê a branch do servidor e o passo 7 apaga este clone, se limpo e mesclado. Nada foi feito."
-  fi
+  parar_na_copia_da_branch "$arvore_lock"
 fi
 
 # FECHAR-BUSCA-PARECERES-CITADOS (v0478 E132.1): os commits de `parecer conferido <sha40>` do `## Histórico` do pedido (o de
@@ -2415,7 +2500,19 @@ if [ "$ja_mesclado" = 0 ]; then
     ler_pr_antes_do_merge
     conferir_base_no_merge
     mesclado_por=""
-    if [ "$pre_rascunho" = true ] && ! "$gh" pr ready "$ref"; then reler_apos_ready; fi
+    if [ "$pre_rascunho" = true ]; then
+      catraca_do_head 0
+      catraca_antes="${catraca_lida%% *}"
+      "$gh" pr ready "$ref" || reler_apos_ready
+      [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
+    fi
+    # A espera do pronto e a do estado de merge vão até --espera cada: releio o PR (base, head, nome) e a base de $alvo depois delas, logo antes
+    # do merge (A1 da segurança, PR 1207; A1.2 dos ataques do v049).
+    if [ -z "$mesclado_por" ]; then
+      esperar_merge_liberado
+      ler_pr_antes_do_merge
+      conferir_base_no_merge
+    fi
     # O merge muda o PR: não se repete sozinho. Se falhou, só se lê o estado: um 502 após o merge feito já deixou o PR MERGED.
     # FECHAR-SEM-AUTO-MERGE: merge direto, preso ao head, só depois de checks_do_head_verdes (nunca --admin; o hook o recusa).
     if [ -n "$mesclado_por" ]; then :

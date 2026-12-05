@@ -39,6 +39,8 @@ jobs:
       checks: read
     outputs:
       espera: ${{ steps.regras.outputs.espera }}
+      # E1.385: a tentativa em que a conferência rodou; reexecutar só o agregador mantém o success e esta saída da tentativa anterior.
+      tentativa: ${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -66,6 +68,7 @@ jobs:
           [ "$rc" = 3 ] || exit "$rc"
           ultimo=$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/check-runs?check_name=catraca&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | if . == null then "nenhum" else .conclusion end') || { echo "espera: a API não leu o check catraca do head; vermelho (falha fechada)"; exit 1; }
           case "$ultimo" in nenhum|failure|cancelled|timed_out|action_required|stale) ;; *) echo "espera: o último catraca do head está '$ultimo' (verde, pulado, neutro ou em andamento); vermelho para ele não valer"; exit 1;; esac
+          case "$ultimo" in failure|cancelled) aviso="espera: o catraca vermelho no head ('$ultimo') é da rodada substituída (texto ou rodada velha); o que falta é o rótulo do dono"; echo "$aviso"; echo "$aviso" >> "${GITHUB_STEP_SUMMARY:-/dev/null}";; esac
           echo "espera= (conferência verde, falta rótulo)" >> "$GITHUB_OUTPUT"
       - name: Texto do PR ("Projeto de origem", "Como medir") e código sem teste (T1)
         # Também o script da base (e o bin/forge-check ao lado dele), como o passo de regras: o PR não muda o próprio T1.
@@ -102,6 +105,10 @@ jobs:
       - name: Conferência verde
         env:
           CONFERENCIA: ${{ needs.conferencia.result }}
+          TENTATIVA_DA_CONFERENCIA: ${{ needs.conferencia.outputs.tentativa }}
+          TENTATIVA: ${{ github.run_attempt }}
         run: |
-          echo "conferência: $CONFERENCIA"
-          [ "$CONFERENCIA" = success ]
+          echo "conferência: $CONFERENCIA (tentativa $TENTATIVA_DA_CONFERENCIA; esta, $TENTATIVA)"
+          [ "$CONFERENCIA" = success ] || exit 1
+          # E1.385: o rerun só do agregador não roda a conferência; o verde velho dela (texto e rodada antigos) não repõe o catraca.
+          [ "$TENTATIVA_DA_CONFERENCIA" = "$TENTATIVA" ] || { echo "a conferência é da tentativa $TENTATIVA_DA_CONFERENCIA; reexecute a rodada inteira"; exit 1; }

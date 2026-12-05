@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "parecer publicar e leitura: origin em http:// (sem TLS) recusa; só https e ssh (M18.1 A1, G2 R2)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "REMOTO = re.compile(r\"(?:(?:https|ssh)://",
+      "para": "REMOTO = re.compile(r\"(?:(?:https?|ssh)://",
+      "testes": [
+        "tests.test_forge_pareceres.RemotoDoPr.test_c23_sem_origin_ou_origin_fora_das_formas"
+      ]
+    }
+  ]
+}

@@ -7,8 +7,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_forge import ambiente_limpo  # noqa: E402
+from test_forge import ambiente_limpo, git  # noqa: E402
 from test_volta_por_delta import FORGE_CHECK, Repositorio  # noqa: E402
+from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 
@@ -204,6 +205,34 @@ class ProvasDaEntrega(Repositorio):
         log = self.log("m2.log", duas.replace("rc=0\n", primeira + "M1 · morreu\nrc=0\n"))
         rc, saida = self.entregar("--mutantes", log, "--pronto", self.verde("p.log"))
         self.assertEqual(rc, 0, saida)
+
+    def herdar_da_develop(self, alterar_por_cima=False):
+        """I-212: a develop do `origin` ganha a spec de um PR já integrado depois do Base-sha, e a branch a traz por merge."""
+        git("init", "-q", "--bare", str(self.tmp / "origem.git"), cwd=self.tmp)
+        remoto_sem_manutencao(self.tmp / "origem.git")
+        git("remote", "add", "origin", str(self.tmp / "origem.git"), cwd=self.repo)
+        git("switch", "-q", "develop", cwd=self.repo)
+        self.commitar({"src/outro.py": "y = 1\n", "tests/mutantes/integrado.json": '{"pedido": "integrado", "mutantes": []}\n'})
+        git("push", "-q", "origin", "develop", cwd=self.repo)
+        git("fetch", "-q", "origin", cwd=self.repo)
+        git("switch", "-q", "melhoria/x", cwd=self.repo)
+        git("merge", "-q", "--no-edit", "origin/develop", cwd=self.repo)
+        if alterar_por_cima:
+            self.commitar({"tests/mutantes/integrado.json": '{"pedido": "integrado", "mutantes": [], "mudada": 1}\n'})
+
+    def test_spec_de_pr_ja_integrado_pelo_merge_da_develop_nao_e_cobrada(self):  # I-212
+        self.com_spec()
+        self.herdar_da_develop()
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"prova: mutação verde no head {self.head()[:7]}", saida)
+
+    def test_spec_herdada_mudada_por_cima_segue_cobrada(self):  # I-212: o que o autor muda sobre a base continua da entrega
+        self.com_spec()
+        self.herdar_da_develop(alterar_por_cima=True)
+        rc, saida = self.entregar("--mutantes", self.mutacao(), "--pronto", self.verde("p.log"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("sem a rodada da spec no head (spec=<sha256> de tests/mutantes/integrado.json)", saida)
 
     def test_pronto_sem_testes_rodados_reprova(self):  # E14.728
         self.commitar({"src/app.py": "x = 1\n"})

@@ -861,8 +861,20 @@ def regra_testes_afrouxados(raiz, b, h, aprovado=None):
     if aprovado:  # só o que a branch trocou: o valor que a base mudou e entrou por merge depois da aprovação não conta
         da_branch = {(arq, nome) for arq, nome, perdas in contra_a_base if VALOR_TROCADO in perdas}
         v += [_msg_afrouxado(arq, nome, [f"{VALOR_TROCADO} depois da versão aprovada {aprovado[:12]}"])
-              for arq, nome, perdas in perdas_dos_testes(raiz, aprovado, h) if VALOR_TROCADO in perdas and (arq, nome) in da_branch]
+              for arq, nome, perdas in perdas_dos_testes(raiz, aprovado_com_a_base(raiz, aprovado, b), h)
+              if VALOR_TROCADO in perdas and (arq, nome) in da_branch]
     return v
+
+
+ARVORE_VAZIA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # sem .gitattributes; git sem `--attr-source` dá erro e recua
+
+
+def aprovado_com_a_base(raiz, aprovado, b):
+    """A árvore da versão `aprovado` com a base `b` mesclada (`git merge-tree`): a troca que a base fez no mesmo teste depois da
+    aprovação não é da branch (I-007). Com conflito ou erro do git, a própria versão aprovada (a medida de antes, mais estrita).
+    Os atributos vêm da árvore vazia: o `.gitattributes` da árvore de trabalho (o head) não escolhe o driver de merge (S1)."""
+    cod, saida = git(raiz, f"--attr-source={ARVORE_VAZIA}", "merge-tree", "--write-tree", aprovado, b)
+    return saida.split("\n", 1)[0].strip() if cod == 0 else aprovado
 
 
 def valores_para_conferir(raiz, base, head="HEAD"):
@@ -2630,7 +2642,9 @@ def _main(a):
                 if fonte is None or fonte.pr_atual() is None:
                     falhas.append("o PR")
                 if not falhas:
-                    return espera(f"{motivo} e falta o rótulo do dono", viol)
+                    cedo = rotulo_do_dono(eventos, dono)  # I-261: o rótulo do dono anterior ao head nunca vale; a espera diz por quê
+                    return espera(f"{motivo} e o rótulo do dono, posto em {cedo['created_at']}, é anterior ao último push ou à primeira "
+                                  "execução do head: tire e ponha de novo" if cedo else f"{motivo} e falta o rótulo do dono", viol)
                 print(f"catraca: {motivo}, mas {', '.join(falhas)} não respondeu: vermelho, não espera")
             if liberado:
                 resumo(titulo, [f"liberado pelo rótulo `{ROTULO}` do dono ({liberado}): {len(viol)} violação(ões) aceita(s)"] + viol)

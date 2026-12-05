@@ -35,7 +35,10 @@ class RascunhoDaEntrega(unittest.TestCase):
         self.assertEqual(self.prontos(), ["gh pr ready melhoria/x"])
         iprd = chamadas.index("gh pr ready melhoria/x")
         self.assertLess(max(i for i, c in enumerate(chamadas) if c.startswith("gh pr checks 9")), iprd)
-        self.assertEqual(chamadas[iprd + 1], f"gh pr merge melhoria/x --merge --match-head-commit {sha}")
+        # entre o pronto e o merge, só a leitura dos check-runs da catraca do pronto e a releitura do PR depois dela (FECHAR-READY-ANTES-DA-CATRACA,
+        # v049 E1.347; A1 da segurança, PR 1207)
+        depois = [c for c in chamadas[iprd + 1:] if "/check-runs?" not in c and not c.startswith("gh pr view ")]
+        self.assertEqual(depois[0], f"gh pr merge melhoria/x --merge --match-head-commit {sha}")
 
     def test_rascunho_com_head_diferente_do_conferido_para_no_passo_3(self):
         (self.estado / "aberto").write_text("9 develop\n")
