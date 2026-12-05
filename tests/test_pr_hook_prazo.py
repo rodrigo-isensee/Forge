@@ -614,6 +614,41 @@ class RegistroDoPrazoVencido(unittest.TestCase):
         self.assertEqual((saiu, erro), (0, ""))
         self.assertEqual(self.linhas(raiz), [])
 
+    def test_raiz_declarada_que_nao_e_projeto_nem_clone_fica_sem_erros_log(self):
+        """Desvio 3 do desenho: o recuo do registro só vale para a raiz declarada que é projeto ou clone do Forge. Uma pasta
+        qualquer (git sem `.forge/` nem manifesto) vence o prazo e não ganha `.forge/` nem erros.log: o hook não
+        escreve onde a sessão apontar. Quebra se o recuo aceitar a raiz declarada sem a conferência de `raiz_de_estado`."""
+        raiz = Path(tempfile.mkdtemp(prefix="forge-registro-"))
+        self.addCleanup(shutil.rmtree, raiz, ignore_errors=True)
+        git("init", "-q", "-b", "develop", cwd=raiz)
+        saiu, erro = self.decidir(raiz, lambda hook, relogio: relogio.dormir(4.0), carga=0.0)
+        self.assertIn(saiu, (0, 2), erro)
+        achados = [str(x) for x in raiz.rglob("erros.log*")] + [str(x) for x in raiz.rglob(".forge")]
+        self.assertEqual(achados, [])
+
+    def test_erro_interno_comum_nao_leva_a_medida_da_maquina(self):
+        """A medida (`carga=`, `nucleos=`, `cpu=`, `passo=`) é só da linha do prazo vencido: o erro interno comum (ADR 0003)
+        grava a linha de sempre, sem os campos. Quebra se a medida passar a sair em toda linha do erros.log."""
+        raiz = self.criar_raiz()
+
+        def falha(hook, relogio):
+            raise RuntimeError("falha interna de teste")
+        self.decidir(raiz, falha, carga=2.0)
+        log = (raiz / ".forge" / "run" / "erros.log").read_text(encoding="utf-8").splitlines()
+        comuns = [x for x in log if "RuntimeError: falha interna de teste" in x]
+        self.assertEqual(len(comuns), 1, log)
+        for campo in ("carga=", "nucleos=", "cpu=", "passo="):
+            self.assertNotIn(campo, comuns[0])
+
+    def test_leitura_que_falha_fica_com_ponto_de_interrogacao(self):
+        """O ramo `=?` de `medida_da_maquina` (A3 do review): `os.getloadavg` que levanta `OSError` deixa `carga=?` e
+        mantém `nucleos=` e `cpu=` lidos, sem exceção. Quebra se a leitura que falha derrubar a linha ou sumir com o campo."""
+        _comum, _, _ = modulos_dos_hooks()
+        _, afinidade, maquina = com_carga(0.0, 4)
+        with mock.patch.object(_comum.os, "getloadavg", mock.Mock(side_effect=OSError("sem /proc/loadavg"))), \
+                afinidade, maquina, mock.patch.object(_comum.os, "times", lambda: os.times_result((0.5, 0.0, 0.0, 0.0, 5.0))):
+            self.assertEqual(_comum.medida_da_maquina(), "carga=? nucleos=4 cpu=0.50")
+
 
 if __name__ == "__main__":
     unittest.main()
