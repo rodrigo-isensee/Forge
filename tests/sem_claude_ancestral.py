@@ -44,6 +44,24 @@ def descende_de(pid, ate, pai_e_nome):
     return False
 
 
+def no_proc(ate, proc="/proc"):
+    """O pid `ate` (do namespace do teste) como o /proc o vê, pela linha NSpid dos ancestrais deste processo: no sandbox do Bash o
+    /proc pode ser de outro namespace de pid, e o `dentro_do_claude` sobe pelos pids dele (a partir de /proc/self). Sem achar: `ate`.
+    `proc`: a pasta do /proc (o teste monta uma)."""
+    pid = "self"
+    for _ in range(256):
+        try:
+            campos = dict(l.split(":", 1) for l in Path(proc, str(pid), "status").read_text(encoding="utf-8").splitlines() if ":" in l)
+            nspid, pid = campos.get("NSpid", "").split(), int(campos.get("PPid", "0"))
+        except (OSError, ValueError):
+            return ate
+        if nspid and nspid[-1] == str(ate):
+            return int(nspid[0])
+        if pid <= 0:
+            return ate
+    return ate
+
+
 def main():
     if len(sys.argv) < 4 or sys.argv[1] != "--ate":
         sys.exit("uso: sem_claude_ancestral.py --ate <pid> [--proc <pasta>] <script> [argumentos...]")
@@ -60,7 +78,8 @@ def main():
         import forge_versoes  # o mesmo módulo que o script importa depois (fica em sys.modules)
 
         original = forge_versoes._pai_e_nome
-        forge_versoes._pai_e_nome = lambda pid: (0, "") if pid in (ate, 1) else original(pid)  # o pid 1 (o bwrap do sandbox) está acima
+        cortes = (ate, no_proc(ate), 1)  # o pid 1 (o bwrap do sandbox) está acima
+        forge_versoes._pai_e_nome = lambda pid: (0, "") if pid in cortes else original(pid)
         if script.name == "forge-sempre-atual":  # DEFEITO-TESTES-DE-PRAZO-SOB-CARGA (v0478): só o mundo do teste
             import forge_sempre_atual
 

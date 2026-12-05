@@ -1540,6 +1540,40 @@ class Conferir(unittest.TestCase):
         self.assertIn("tests/mutantes/x.json: spec inválida", r.stderr)
         self.assertEqual(self.conferir("--base", "nao-existe").returncode, 2)
 
+    def test_spec_nova_ainda_nao_versionada_entra_e_o_rev_explicito_le_o_commit(self):  # I-074
+        self.salvar({"lib.py": "x = 1\nif x > 200:\n    x = 2\n"})
+        (self.dir / "tests" / "mutantes").mkdir(parents=True)
+        (self.dir / "tests" / "mutantes" / "x.json").write_text(json.dumps(
+            {"pedido": "x", "mutantes": [mutante(de="if x > 100000:", para="if x > 1:")]}), encoding="utf-8")
+        r = self.conferir("--base", self.base)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+        self.assertIn("árvore de trabalho suja; conferi a árvore", r.stderr)
+        r = self.conferir("--base", self.base, "--rev", "HEAD")  # o commit não tem a spec: nada a conferir
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+
+    def test_rev_head_le_a_spec_quebrada_do_commit_mesmo_corrigida_ou_apagada_na_arvore(self):  # sondas S1 a S3, v049
+        self.salvar(self.spec(de="if x > 99:"))
+        spec = self.dir / "tests" / "mutantes" / "x.json"
+        casos = {"S1: árvore limpa": lambda: None,
+                 "S2: corrigida só na árvore": lambda: spec.write_text(self.spec()["tests/mutantes/x.json"], encoding="utf-8"),
+                 "S3: apagada só na árvore": spec.unlink}
+        for nome, mexer in casos.items():
+            with self.subTest(nome):
+                git(self.dir, "checkout", "--", "tests")
+                mexer()
+                r = self.conferir("--base", self.base, "--rev", "HEAD")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+
+    def test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore(self):  # I-074: a árvore só troca a fonte, não o diff
+        self.salvar(self.spec())
+        base = git(self.dir, "rev-parse", "HEAD").strip()
+        self.salvar({"lib.py": "x = 1\nif x > 100001:\n    x = 2\n"})  # a spec da base envelhece, fora do diff
+        r = self.conferir("--base", base)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
+
     def test_conferir_exige_base_e_recusa_spec_e_cobertura(self):
         for args in ((), ("--base", "HEAD", "spec.json"), ("--base", "HEAD", "--cobertura")):
             with self.subTest(args):
@@ -1625,6 +1659,59 @@ class ConferirTodas(unittest.TestCase):
                 r = self.todas(*args)
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
                 self.assertIn("--todas vem com --conferir, sem --base, SPEC nem --cobertura", r.stderr)
+
+    def gravar(self, nome, texto):  # na árvore, sem commit
+        (self.dir / nome).write_text(texto, encoding="utf-8")
+
+    def test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit(self):  # I-074
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:", para="if x > 1:")]})})
+        self.salvar({"lib.py": "x = 1\nif x > 100001:\n    x = 2\n"})  # a spec envelheceu no commit
+        self.assertEqual(self.todas("--conferir", "--todas").returncode, 1)
+        self.gravar("tests/mutantes/x.json", json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100001:", para="if x > 1:")]}))
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("conferidas: 1 specs", r.stdout)
+        self.assertIn("árvore de trabalho suja; conferi a árvore, não o commit", r.stderr)
+        r = self.todas("--conferir", "--todas", "--rev", "HEAD")  # o HEAD de propósito: o commit, sem aviso
+        self.assertEqual((r.returncode, r.stderr), (1, ""), r.stdout)
+        self.assertIn("M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+
+    def test_arvore_limpa_nao_avisa_e_trecho_so_na_arvore_conta(self):  # I-074: o caso do CI fica igual
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:", para="if x > 1:")]})})
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        self.gravar("lib.py", "x = 1\nif x > 7:\n    x = 2\n")  # o trecho sai só da árvore
+        self.assertIn("M1 · o trecho aparece 0 vezes em lib.py", self.todas("--conferir", "--todas").stdout)
+
+    def test_arquivo_ou_spec_apagados_na_arvore_valem_como_apagados(self):  # I-074
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:", para="if x > 1:")]})})
+        (self.dir / "lib.py").unlink()
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+        (self.dir / "tests" / "mutantes" / "x.json").unlink()
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("nenhuma spec em tests/mutantes/ da árvore de trabalho", r.stderr)
+
+    def test_link_simbolico_para_fora_nao_se_segue(self):  # I-074
+        fora = tempfile.TemporaryDirectory()
+        self.addCleanup(fora.cleanup)
+        alvo = Path(fora.name) / "lib.py"
+        alvo.write_text("x = 1\nif x > 100000:\n    x = 2\n", encoding="utf-8")
+        spec = json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:", para="if x > 1:")]})
+        self.salvar({"tests/mutantes/x.json": spec})
+        (self.dir / "lib.py").unlink()
+        (self.dir / "lib.py").symlink_to(alvo)
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+        (Path(fora.name) / "x.json").write_text(spec, encoding="utf-8")
+        (self.dir / "tests" / "mutantes" / "x.json").unlink()
+        (self.dir / "tests" / "mutantes" / "x.json").symlink_to(Path(fora.name) / "x.json")
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("tests/mutantes/x.json: ilegível na árvore (o caminho passa por link simbólico)", r.stderr)
 
     def test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes(self):  # AR-12: a catraca só encolhe
         r = self.todas("--conferir", "--todas", cwd=RAIZ)

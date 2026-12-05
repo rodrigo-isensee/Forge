@@ -36,8 +36,8 @@
       "id": "C2B-M20",
       "guarda": "status aprovado com domínio intacto vale",
       "arquivo": "bin/forge-check",
-      "de": "tipo, ref, base, ()) or (None, None)",
-      "para": "tipo, ref, base, ())",
+      "de": "tipo, ref, base, dispensados) or (None, None)",
+      "para": "tipo, ref, base, dispensados)",
       "testes": [
         "tests.test_forge_pareceres.PrPeloStatus.test_pr_da_lista_com_status_aprovado_e_dominio_intacto_passa"
       ]

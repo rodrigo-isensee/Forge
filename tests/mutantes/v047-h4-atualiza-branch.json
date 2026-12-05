@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "H4: um merge da base por cadeia (a cadeia recomeçada, com --trazida, não traz de novo)",
       "arquivo": "bin/forge-fechar",
-      "de": "      if [ \"$trazida\" = 0 ]; then echo \"$msg; trago a base por merge (H4).\"",
-      "para": "      if true; then echo \"$msg; trago a base por merge (H4).\"",
+      "de": "      if [ \"$trazida\" = 0 ]; then",
+      "para": "      if true; then",
       "testes": [
         "tests.test_fechar_base_andou.Teste.test_h4_com_trazida_nao_traz_a_base_de_novo"
       ]

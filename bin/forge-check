@@ -1616,6 +1616,9 @@ def tamanho_na_abertura(raiz, base, head, corpo):
 # E3.45 (v0474): o merge só com os checks do head concluídos e verdes; num projeto, um PR mesclado com o CI rodando deixou a integração
 # vermelha 74 min. Os pares de bin/forge-fechar (CHECKS_EXIGIDOS), que valem só no Forge; num projeto, os do ruleset e da proteção.
 CHECKS_EXIGIDOS_DO_FORGE = ("CI/bateria", "CI/bateria (python 3.14)", "Catraca/catraca")
+# A1 da segurança (v049 E1.245): a `message` da proteção clássica que conta como lida: a branch sem proteção e as três do token sem
+# admin (D-a, só avisa); outra (limite de taxa, 5xx, credencial) é não lida e reprova.
+PROTECAO_SEM_PERMISSAO = ("Not Found", "Resource not accessible by integration", "Must have admin rights to Repository.")
 GH_AUSENTE = "gh não encontrado"
 # A1 da segurança e do QA (E3.80): o stderr do `gh pr view` que quer dizer "sem PR a conferir": a branch sem PR ou o clone sem remoto do
 # GitHub (ali o `gh pr merge` também não roda). Sem gh ou sem login nele, idem; no GitHub Actions sem GH_TOKEN, o gh troca o "gh auth login"
@@ -1643,23 +1646,35 @@ def gh_json(raiz, *args):
 
 
 def checks_exigidos(raiz, destino):
-    """Os pares `workflow/nome` que o merge em `destino` exige: os contextos do ruleset e da proteção da branch (`*/<contexto>`, de
-    qualquer workflow, como o GitHub os casa) e, só no Forge, CHECKS_EXIGIDOS_DO_FORGE. Leitura que falha não acrescenta nada."""
+    """(pares, falha): os pares `workflow/nome` que o merge em `destino` exige, os contextos do ruleset e da proteção da branch
+    (`*/<contexto>`, de qualquer workflow, como o GitHub os casa) e, só no Forge, CHECKS_EXIGIDOS_DO_FORGE; `falha` é None ou o motivo
+    de as regras não estarem lidas, que não aprova (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 E1.232). Lista positiva do lido: o ruleset
+    é a lista JSON (`[]`, a branch sem regra); a proteção, o objeto com `contexts` ou com `message` (o 404 `Branch not protected`;
+    as de PROTECAO_SEM_PERMISSAO, o token sem admin, só avisam, D-a; outra mensagem não é lida). Sem rede, teto, corpo fora da forma ou destino fora da forma: não lidas."""
     exigidos = set(CHECKS_EXIGIDOS_DO_FORGE) if e_o_forge(Path(raiz)) else set()
     if not re.fullmatch(r"[A-Za-z0-9._/-]{1,200}", destino or ""):
-        return sorted(exigidos)
-    regras = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/rules/branches/{destino}")[0]
-    protecao = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")[0]
-    contextos = []
-    try:  # resposta de forma inesperada (o corpo do 404, sem rede: None) não acrescenta nada
-        contextos += [c["context"] for r in regras if r.get("type") == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
-    except (AttributeError, KeyError, TypeError):
-        pass
+        return sorted(exigidos), f"regras de {nome_seguro(destino)} não lidas (destino fora da forma); exigidos não conferidos"
+    regras, erro = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/rules/branches/{destino}")
     try:
-        contextos += list(protecao["contexts"])
-    except (KeyError, TypeError):
-        pass
-    return sorted(exigidos | {f"*/{c}" for c in contextos})
+        if not isinstance(regras, list):
+            raise TypeError
+        contextos = [c["context"] for r in regras if r.get("type") == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
+        if not all(isinstance(c, str) for c in contextos):
+            raise TypeError
+    except (AttributeError, KeyError, TypeError):
+        motivo = sem_controle(erro.strip())[:120] or "corpo fora da forma"
+        return sorted(exigidos), f"regras de {destino} não lidas (gh api rules: {motivo}); exigidos não conferidos"
+    protecao, erro = gh_json(raiz, "api", f"repos/{{owner}}/{{repo}}/branches/{destino}/protection/required_status_checks")
+    if isinstance(protecao, dict) and isinstance(protecao.get("contexts"), list):
+        contextos += [str(c) for c in protecao["contexts"]]
+    elif isinstance(protecao, dict) and protecao.get("message") in ("Branch not protected", *PROTECAO_SEM_PERMISSAO):
+        if protecao["message"] != "Branch not protected":
+            print(f"aviso: proteção de {destino} não lida ({sem_controle(protecao['message'])[:80]}); valem o ruleset e o piso (D-a)",
+                  file=sys.stderr)
+    else:
+        motivo = sem_controle(erro.strip())[:120] or "resposta fora da forma"
+        return sorted(exigidos), f"proteção de {destino} não lida (gh api protection: {motivo}); exigidos não conferidos"
+    return sorted(exigidos | {f"*/{c}" for c in contextos}), None
 
 
 def checks_do_head(raiz, ref, branch, previo=False):
@@ -1700,7 +1715,10 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
         return None, None
     lidos = [c for c in lidos if c.get("name") not in fora]
     ruins = [f"{c.get('workflow')}/{c.get('name')} ({c.get('bucket')})" for c in lidos if c.get("bucket") not in ("pass", "skipping")]
-    for par in dict.fromkeys([*checks_exigidos(raiz, str(pr.get("baseRefName") or "")), *mais]):
+    pares, falha = checks_exigidos(raiz, str(pr.get("baseRefName") or ""))
+    if falha:  # VERDE-CONTA-OBRIGATORIO-AUSENTE: regras não lidas nunca contam como sem exigido
+        ruins.append(falha)
+    for par in dict.fromkeys([*pares, *mais]):
         wf, nome = par.split("/", 1)
         if nome in fora:
             continue
@@ -2250,7 +2268,7 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
     for tipo in exigidos:
         pasta, rid = PASTA_E_REGRA[tipo]
         if publicados is not None and (not publicados[0] or tipo in publicados[1]):  # o status vale; fora da lista, só ele
-            saida += publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente)
+            saida += publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, suite, ci)
             continue
         dos_conferidos = {n: p for n, p in conferidos.items()
                           if n.startswith(f"{pasta}/") and (frontmatter_do_parecer(raiz, p, n) or {}).get("branch") == branch}
@@ -2275,11 +2293,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
         _, rel, campos, viol, texto = sorted(da_branch or achados, key=lambda a: a[:2])[-1]  # o mais recente (da branch da ref, se houver)
         if divergentes := pareceres_divergentes(da_branch or achados, campos):  # FC-PR-PARECER-FORJADO
             saida.append(f"{pasta}: {tipo}: {divergentes} ({rid})")
-        extra, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2: o desenho da mesma ref do parecer
-        saida += viol + extra + (aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == "qa" else [])  # QA-ACEITE-FALSO
-        saida += fora_do_delta(raiz, rel, texto, campos, ref)  # G1.2: na revalidação, o bloqueante novo só no que mudou
-        for aviso in avisos:
-            print(aviso, file=sys.stderr)
+        extra, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci)
+        saida += viol + extra  # D-A: a mesma conferência do texto do status
         if dos_conferidos and rel not in dos_conferidos:  # T-1: com `parecer conferido` no pedido, a `data` não escolhe o vigente
             saida.append(f"{caminho_impresso(rel)}: o parecer vigente não é o de um `parecer conferido` do Histórico ({rid})")
         if ref is None and not parecer_commitado(raiz, rel):
@@ -2292,11 +2307,6 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 saida.append(f"{caminho_impresso(rel)}: autoria: sem registro de que o papel `{papel}` gravou esta versão; "
                              f"o {papel} deve escrevê-lo: regrave com a ferramenta Write (o esqueleto sai de `forge-check parecer novo`); "
                              f"parecer gravado pelo Bash (heredoc, `cat >`) fica sem autoria ({rid})")
-        dispensados = (testes_do_qa(raiz, pedido, branch if de_trabalho else None, ref or "HEAD", campos["commit"])[1]
-                       if tipo == "review" and parecer_que_aprova(campos) and COMMIT.match(campos.get("commit") or "") else ())
-        campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)
-        if suite is not None and tipo in ("review", "qa") and campo is None and de_trabalho:
-            saida += suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, rid, suite, ci)
         if campo == "parecer":
             saida.append(f"{caminho_impresso(rel)}: parecer: {motivo} ({rid})")
         elif motivo:
@@ -2341,9 +2351,28 @@ def pareceres_publicados(raiz, pedido, branch, ref):
         return False, f"{e}"
 
 
-def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
-    """C2b: o status vigente do tipo vale como o parecer em arquivo de hoje: aprova, e o domínio do tipo da origem do status ao
-    head está intacto (M11.1; M12.1: medido sempre da origem, sem cadeia). Leitura recusada: reprova (falha fechada)."""
+def pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci, anteriores=None):
+    """D-A (G2 C4; fecha o item 1 do C5A): ([violação], campo, motivo) do texto de um parecer, uma fonte só para o arquivo (`cmd_pr`)
+    e para o status (`publicado_no_pr`, com o corpo do sha256 conferido): critério (PAR-P2), aceite do QA (QA-ACEITE-FALSO),
+    bloqueante fora do delta (G1.2), o veredito com o `dominio_mais` (`veredito_do_parecer`) e as linhas `- ci:` e `- suíte:`
+    (`suite_do_parecer`). `anteriores`: os textos da rodada anterior do status; None, a história do arquivo `rel`."""
+    saida, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2: o desenho da mesma ref do parecer
+    saida += aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch) if tipo == "qa" else []  # QA-ACEITE-FALSO
+    saida += fora_do_delta(raiz, rel, texto, campos, ref, anteriores)  # G1.2: na revalidação, o bloqueante novo só no que mudou
+    for aviso in avisos:
+        print(aviso, file=sys.stderr)
+    dispensados = (testes_do_qa(raiz, pedido, branch if de_trabalho else None, ref or "HEAD", campos["commit"])[1]
+                   if tipo == "review" and parecer_que_aprova(campos) and COMMIT.match(campos.get("commit") or "") else ())
+    campo, motivo = veredito_do_parecer(raiz, pedido, campos, tipo, ref, base, dispensados) or (None, None)
+    if suite is not None and tipo in ("review", "qa") and campo is None and de_trabalho:
+        saida += suite_do_parecer(raiz, ref, base, branch, rel, campos, texto, PASTA_E_REGRA[tipo][1], suite, ci)
+    return saida, campo, motivo
+
+
+def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente, suite=None, ci=None):
+    """C2b: o status vigente do tipo vale como o parecer em arquivo de hoje: o corpo do comentário do sha256 conferido (M5.1, nunca
+    o do `target_url`) passa pela mesma `pendencias_do_texto` do arquivo (D-A), e o domínio do tipo da origem do status ao head
+    está intacto (M11.1; M12.1: medido sempre da origem, sem cadeia). Leitura recusada: reprova (falha fechada)."""
     pasta, rid = PASTA_E_REGRA[tipo]
     contexto = modulo_do_bin("forge_pareceres").CONTEXTOS[tipo]
     if isinstance(publicados[1], str):
@@ -2355,11 +2384,15 @@ def publicado_no_pr(raiz, pedido, tipo, publicados, ref, base, branch, ausente):
     veredito, url, origem = publicados[1][tipo][:3]
     if veredito is None:
         return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} não vale: {url} ({rid})"]
-    campo, motivo = veredito_do_parecer(raiz, pedido, {"parecer": veredito, "commit": origem}, tipo, ref, base, ()) or (None, None)
+    corpo, anterior = publicados[1][tipo][4:6]  # o texto do sha256 conferido (M5.1) e o da rodada anterior
+    texto, rotulo = modulo_do_bin("forge_pareceres").normalizar(corpo), f"{pasta}: {tipo}: status {contexto} de {origem[:7]}"
+    campos = (ler_frontmatter(texto)[0] or {}) | {"parecer": veredito, "commit": origem}  # M8.1: decide o conferido, não o texto
+    saida, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rotulo, texto, campos, ref, base,
+                                               branch, True, suite, ci, [anterior])  # sem rodada anterior, [None]: nenhuma
     if not motivo and not status_do_conferido(raiz, pedido, tipo, branch, publicados[1][tipo][3]):
         campo, motivo = "autor", (f"o {PAPEL_DO_BRIEF_DO_PARECER[tipo]} é autor do código da branch (ou os autores não se leem) e "
                                   "o sha256 não é o do último `parecer conferido` do Histórico (M9.3, E50.6)")
-    return [f"{pasta}: {tipo}: status {contexto} de {origem[:7]} ({url}): {campo}: {motivo} ({rid})"] if motivo else []
+    return saida + ([f"{rotulo} ({url}): {campo}: {motivo} ({rid})"] if motivo else [])
 
 
 def status_do_conferido(raiz, pedido, tipo, branch, sha256):
@@ -4548,8 +4581,8 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
             return 0
         publicados = (False, pareceres.vigentes(raiz, pr["number"], head, pedido))
         exigidos, faltas = exigidos_do_pr(raiz, pedido, ref, resolvida)[0], []
-        for tipo in exigidos:
-            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append)
+        for tipo in exigidos:  # D-A: o texto com a linha `- ci:`, como no passo 1 do `forge-fechar` (`suite` adiado)
+            faltas += publicado_no_pr(raiz, pedido, tipo, publicados, ref, resolvida, branch, faltas.append, True, {})
         reprovados = [pareceres.CONTEXTOS[t] for t in exigidos if publicados[1].get(t, (None,))[0] == "reprovado"]
         estado, texto = (("failure", f"reprovado: {', '.join(reprovados)}") if reprovados
                          else ("pending", f"{len(faltas)} exigido(s) sem valer") if faltas else ("success", "todos os exigidos"))
@@ -4561,7 +4594,7 @@ def cmd_parecer_agregar(raiz, pedido, ref, base, branch):
           file=sys.stderr)
     if estado != "success":
         return 1
-    print("\n".join([linha_parecer(pareceres, t, *publicados[1][t]) for t in exigidos]
+    print("\n".join([linha_parecer(pareceres, t, *publicados[1][t][:4]) for t in exigidos]
                     or [f"Parecer: nenhum exigido em {head}"]))
     return 0
 
@@ -5000,11 +5033,13 @@ def versoes_em_lote(raiz, refs, rel):
     return textos + [None] * (len(refs) - len(textos))
 
 
-def parecer_anterior(raiz, rel, ponta, campos):
-    """(commit, achados) da versão anterior de `rel` na `ponta` (a rodada anterior: mesmo pedido e branch, outro `commit:`), ou None."""
-    cod, saida = git(raiz, "log", "--format=%H", "-n", "30", ponta, "--", rel)
-    refs = saida.split() if not cod else []
-    for texto in versoes_em_lote(raiz, refs, rel):
+def parecer_anterior(raiz, rel, ponta, campos, textos=None):
+    """(commit, achados) da versão anterior de `rel` na `ponta` (a rodada anterior: mesmo pedido e branch, outro `commit:`), ou None.
+    `textos` (o status, D-A): as versões candidatas, no lugar da história de `rel`."""
+    if textos is None:
+        cod, saida = git(raiz, "log", "--format=%H", "-n", "30", ponta, "--", rel)
+        textos = versoes_em_lote(raiz, saida.split() if not cod else [], rel)
+    for texto in textos:
         antes = (ler_frontmatter(texto)[0] or {}) if texto is not None else {}
         if (antes.get("pedido"), antes.get("branch")) != (campos.get("pedido"), campos.get("branch")):
             continue
@@ -5021,15 +5056,16 @@ def trechos_do_delta(raiz, de, ate, arquivo):
     return [(int(c) - MARGEM_DO_DELTA, int(c) + max(int(n or 1), 1) - 1 + MARGEM_DO_DELTA) for c, n in TRECHO_DO_DIFF.findall(saida)]
 
 
-def fora_do_delta(raiz, rel, texto, campos, ref):
+def fora_do_delta(raiz, rel, texto, campos, ref, anteriores=None):
     """G1.2: numa revalidação, o bloqueante novo precisa cair num trecho mudado entre o `commit:` anterior e o atual (com a margem)
     ou repetir um bloqueante da rodada anterior (mesmo id e arquivo); a segurança passa com `explorável: S<n>` e a sonda em
-    `## Sondas`. Sem rodada anterior, ou com o git que falha, nada é recusado (o achado fica bloqueante)."""
+    `## Sondas`. Sem rodada anterior, ou com o git que falha, nada é recusado (o achado fica bloqueante). `anteriores`: os textos
+    da rodada anterior do status (D-A); None, a história de `rel`."""
     if campos.get("tipo") not in DOMINIO_DO_PARECER or not COMMIT.match(campos.get("commit") or ""):
         return []
     if not any(a["gravidade"] == "bloqueante" for a in achados_do_parecer(texto)[0]):
         return []  # E140.12: sem bloqueante, nada a recusar; o git nem roda
-    anterior = parecer_anterior(raiz, rel, ref or "HEAD", campos)
+    anterior = parecer_anterior(raiz, rel, ref or "HEAD", campos, anteriores)
     de, ate = (sha_do_commit(raiz, anterior[0]), sha_do_commit(raiz, campos["commit"])) if anterior else (None, None)
     if not de or not ate:
         return []
@@ -5314,12 +5350,20 @@ def selado(selos, arquivo, conteudo):
 TETO_DO_BRIEF_SELADO = 1 << 20  # review A3 (v048 E14.1278): o brief selado maior que 1 MiB conta como volta sem prova, sem ser lido
 
 
+def ler_com_identidade(caminho, teto=-1):
+    """I-231: (bytes, (st_dev, st_ino)) do mesmo descritor; o próprio da contagem de voltas é o arquivo lido, sem outra consulta ao caminho."""
+    with open(caminho, "rb") as f:
+        st = os.fstat(f.fileno())
+        return f.read(teto), (st.st_dev, st.st_ino)
+
+
 def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=(), sha_proprio=None):
     """G1.1: (voltas do item, sucessores do anterior, selados sem prova) pelos briefs selados de `pasta` com `Volta-de:`: as voltas
     contam os da mesma `Branch:` (o item, não a cadeia escolhida), os sucessores os que já apontam para o `anterior`; o `proprio` (o
     brief conferido) fica fora só com o sha256 dele nos selos do nome (segurança A4), e o nunca selado também (BRIEF-VOLTA-CONTA-SEM-SELO: o rascunho não é volta).
     E14.1292: esse sha256 é o `sha_proprio`, o dos bytes que a conferência leu; a releitura do arquivo aqui não tira o próprio, porque
-    o arquivo trocado entre as duas leituras (o à mão conferido, o selado relido) o tiraria da contagem.
+    o arquivo trocado entre as duas leituras (o à mão conferido, o selado relido) o tiraria da contagem. I-231: o `proprio` é a
+    identidade (st_dev, st_ino) do arquivo que a conferência leu (`ler_com_identidade`), comparada com a do selado relido aqui.
     VOLTA-BRIEF-SELADO-APAGADO: a lista é a das linhas `brief selado` do Histórico, não a dos arquivos presentes. O selado sem prova
     (apagado, pasta, link para o próprio, acima de TETO_DO_BRIEF_SELADO ou com sha256 fora dos selos dele) não é lido: a `Branch:` dele é desconhecida e ele conta como
     volta do item (falha fechada, nunca zero), sem virar sucessor; o nome dele volta em `sem_prova`, para a mensagem da conferência."""
@@ -5328,16 +5372,17 @@ def voltas_da_branch(pasta, branch, anterior, proprio=None, selos=(), sha_propri
     for rel, sha in selos:
         shas.setdefault(Path(rel).name, set()).add(sha)
     for nome in sorted(shas):  # um nome selado de novo é uma volta só
-        arq, conteudo = Path(pasta, nome), None
+        arq, conteudo, identidade = Path(pasta, nome), None, None
         if arq.is_file():  # nada de abrir fila nomeada
             with arq.open("rb") as f:  # review A3: acima do teto, sem prova e sem ler
-                if os.fstat(f.fileno()).st_size <= TETO_DO_BRIEF_SELADO:
-                    conteudo = f.read(TETO_DO_BRIEF_SELADO + 1)
+                st = os.fstat(f.fileno())
+                if st.st_size <= TETO_DO_BRIEF_SELADO:
+                    conteudo, identidade = f.read(TETO_DO_BRIEF_SELADO + 1), (st.st_dev, st.st_ino)
         if conteudo is None or hashlib.sha256(conteudo).hexdigest() not in shas[nome]:  # sem prova: a contagem não baixa
             voltas += 1
             sem_prova.append(nome)
             continue
-        if not arq.is_symlink() and arq.resolve() == proprio:  # segurança A4: o próprio sai só com o sha dele nos selos do nome
+        if not arq.is_symlink() and identidade == proprio:  # segurança A4: o próprio sai só com o sha dele nos selos do nome
             if sha_proprio in shas[nome]:  # E14.1292: o sha dos bytes conferidos, não o da releitura
                 continue  # e o link para ele nunca (segurança A1, S4)
         texto = conteudo[:4096].decode("utf-8", errors="replace")
@@ -5558,9 +5603,10 @@ def achados_do_pedido(pareceres, pedido_id):
             for p in pareceres if p["campos"].get("pedido") == pedido_id and not p["problemas"] for a in p["achados"]}
 
 
-def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=None, proprio=None):
+def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=None, proprio=None, sha_conferido=None):
     """Linhas `volta:` de um brief com `Volta-de:` (M7): o anterior pelo sha256, os blocos copiados, as decisões do dono e todo achado
-    bloqueante dos pareceres no Entregar ou cortado com a marca. Lista de (linha, reprova)."""
+    bloqueante dos pareceres no Entregar ou cortado com a marca. Lista de (linha, reprova). I-231: `proprio` e `sha_conferido` vêm do
+    chamador (identidade e sha256 dos bytes lidos); sem eles, o próprio não sai da contagem (falha fechada)."""
     m = VOLTA_DE.search(texto)
     if not m:
         return [("volta: linha Volta-de fora do formato (`Volta-de: <arquivo> sha256 <64>`)", True)]
@@ -5584,8 +5630,7 @@ def conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, arquivos, cobradas=N
             saida.append((f"volta: bloco \"{nome}\" difere do anterior", True))
     n_anterior, n = numero_da_volta(antigos), numero_da_volta(novos)
     do_item = grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(anterior))  # a do anterior; sem `Branch:`, a conferência recusa (falha fechada)
-    conferido = hashlib.sha256(texto.encode("utf-8")).hexdigest()  # E14.1292: os bytes da conferência (o chamador decodifica estrito)
-    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos, conferido)
+    voltas, sucessores, sem_prova = voltas_da_branch(arquivo.parent, do_item, arquivo, proprio, selos, sha_conferido)
     if n != n_anterior + 1:  # G1.1: o brief à mão não recomeça a contagem nem a pula
         saida.append((f"volta: numeração contornada: Entregar (volta {n}) depois de (volta {n_anterior}); "
                       f"{corrigir_a_numeracao(sem_prova)}", True))
@@ -10220,7 +10265,7 @@ def linha_do_comando_pr(texto):
     return [(f"etapa: comando forge-check pr {branch.removeprefix('melhoria/')} --ref origin/{branch} --base {base}", False)]
 
 
-def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, caminho, bytes_anterior, ref, pareceres):
+def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, caminho, bytes_anterior, ref, pareceres, identidade=None):
     """(id do pedido, linhas) do `forge-check brief`: forma, corte, decisões cobradas, origem e, com `Volta-de:`, as linhas `volta:`."""
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
@@ -10240,7 +10285,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
     linhas += travas_dos_evals(texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id, sondas)
     if re.search(r"^Volta-de:", texto, re.M):  # brief de volta (M7): o anterior, os blocos copiados e os achados dos pareceres
-        linhas += conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, pareceres, cobradas, Path(brief).resolve())
+        linhas += conferir_volta(raiz, texto, pedido_txt, pedido_id, ref, pareceres, cobradas, identidade, hashlib.sha256(conteudo).hexdigest())
     elif numero_da_volta(blocos_literais(texto)):  # G1.1: a volta sem `Volta-de:` fugiria da contagem
         linhas.append(("volta: Entregar (volta N) sem a linha Volta-de; Corrigir: gere com `forge-check brief gerar --volta`", True))
     elif tipo_do_brief(texto) not in TIPOS_DE_PORTAO and (reprovados := reprovados_da_branch(
@@ -10429,7 +10474,7 @@ def cmd_brief_conferir(raiz, arquivo, pedido, destino, anterior=None, ref=None, 
         achado, _ = caminho_de_brief(raiz, arquivo)
         brief = achado if achado is not None and achado.is_file() else brief
     try:
-        conteudo = brief.read_bytes()
+        conteudo, identidade = ler_com_identidade(brief)
         pedido_txt = caminho_pedido.read_text(encoding="utf-8")
         texto = conteudo.decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
@@ -10446,7 +10491,7 @@ def cmd_brief_conferir(raiz, arquivo, pedido, destino, anterior=None, ref=None, 
             print(f"brief: --anterior {nome_seguro(anterior)}: {getattr(e, 'strerror', None) or e}")
             return 2
     lembrar_do_jarvis(raiz, tipo_do_brief(texto))
-    pedido_id, linhas = avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, arquivo, bytes_anterior, ref, pareceres)
+    pedido_id, linhas = avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, destino, arquivo, bytes_anterior, ref, pareceres, identidade)
     linhas = list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]
     reprovado = any(r for _, r in linhas)
     print(f"conferencia-brief-regra: {caminho_impresso(pedido_id)} → {caminho_impresso(brief.name)}")
@@ -10579,8 +10624,7 @@ def cmd_brief_mensagem(raiz, a):
     if arquivo is None or not arquivo.is_file():
         return recusar(f"--arquivo {nome_seguro(sem_controle(a.arquivo))}: fora de docs/briefs/ ou inexistente")
     try:
-        with open(arquivo, "rb") as f:
-            conteudo = f.read(TETO_DO_BRIEF + 1)  # uma leitura só: este buffer é o que se confere, mede, hasheia e imprime
+        conteudo, identidade = ler_com_identidade(arquivo, TETO_DO_BRIEF + 1)  # uma leitura só: este buffer é o que se confere, mede, hasheia e imprime
         if len(conteudo) > TETO_DO_BRIEF:
             return recusar(f"o brief passa de {TETO_DO_BRIEF} bytes")
         texto = conteudo.decode("utf-8")
@@ -10615,7 +10659,7 @@ def cmd_brief_mensagem(raiz, a):
     except (OSError, UnicodeDecodeError):
         return recusar(f"não consegui ler o pedido {nome_seguro(sem_controle(a.pedido))}")
     # E15: sem lembrete aqui; a saída inteira vai ao conferente e a primeira linha dela é `modo: brief`
-    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, bytes_anterior, a.ref, a.parecer)
+    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, bytes_anterior, a.ref, a.parecer, identidade)
     if any(r for _, r in linhas):
         print("brief mensagem: o brief reprova no `forge-check brief`; corrija antes de enviar ao conferente")
         for linha, reprova in linhas:
@@ -11397,13 +11441,15 @@ def corrigir_revisar_sha(raiz, texto, branch, correcoes, reprovas):
 
 
 def regravar_brief(arquivo, texto):
-    """Troca o conteúdo do brief de uma vez (arquivo temporário na mesma pasta e `os.replace`), com o mesmo modo."""
+    """Troca o conteúdo do brief de uma vez (arquivo temporário na mesma pasta e `os.replace`), com o mesmo modo. Devolve a identidade
+    (st_dev, st_ino) do temporário, a que o `os.replace` leva ao nome (I-231: o próprio da contagem de voltas)."""
     modo = stat.S_IMODE(os.stat(arquivo).st_mode)
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=Path(arquivo).parent, delete=False, prefix=".selar-", suffix=".tmp") as f:
         f.write(texto)
-        temporario = f.name
+        temporario, st = f.name, os.fstat(f.fileno())
     os.chmod(temporario, modo)
     os.replace(temporario, arquivo)
+    return st.st_dev, st.st_ino
 
 
 def cmd_brief_selar(raiz, a):
@@ -11420,7 +11466,7 @@ def cmd_brief_selar(raiz, a):
     if arquivo is None or not arquivo.is_file() or not NOME_SEGURO_DE_BRIEF.fullmatch(arquivo.name):
         return recusar(f"--arquivo {nome_seguro(sem_controle(a.arquivo[0]))}: fora de docs/briefs/, inexistente ou com nome fora de [A-Za-z0-9._-]")
     try:
-        conteudo = arquivo.read_bytes()
+        conteudo, identidade = ler_com_identidade(arquivo)
         texto = conteudo.decode("utf-8")
         caminho_pedido = caminho_do_pedido(raiz, a.pedido)
         pedido_txt = ler_pedido_do_selo(caminho_pedido)
@@ -11442,7 +11488,7 @@ def cmd_brief_selar(raiz, a):
         if not os.access(arquivo, os.W_OK):
             reprovas.append("base: o brief é só leitura e tem campo calculado errado; gere outro com `brief gerar --gravar`")
         else:
-            regravar_brief(arquivo, novo)
+            identidade = regravar_brief(arquivo, novo)
             texto, conteudo = novo, novo.encode("utf-8")
             for linha in correcoes:
                 print(linha)
@@ -11452,7 +11498,7 @@ def cmd_brief_selar(raiz, a):
         print("resultado: campos derivados " + ("com reprovação (sem selo)" if reprovas else "em dia (sem selo)"))
         return 1 if reprovas else 0
     lembrar_do_jarvis(raiz, tipo_do_brief(texto))
-    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, None, a.ref, a.parecer)
+    _, linhas = avaliar_brief(raiz, arquivo, conteudo, texto, caminho_pedido, pedido_txt, destino, rel, None, a.ref, a.parecer, identidade)
     linhas = [(r, True) for r in reprovas] + list(linhas) + [(aviso, False) for aviso in avisos_de_suposicao(pedido_txt)]
     dono = modulo_do_dono()  # E8 (0.45.7): delegar é cumprir; a decisão do dono cobrada passa antes pela conferência do Jarvis
     if dono is None:

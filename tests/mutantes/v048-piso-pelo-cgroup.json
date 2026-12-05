@@ -23,16 +23,6 @@
       ]
     },
     {
-      "id": "M3",
-      "guarda": "o hook usa o menor entre o no e o container",
-      "arquivo": "hooks/agentes.py",
-      "de": "memoria, total = min(memoria, livre), min(total, teto)",
-      "para": "memoria, total = memoria, total",
-      "testes": [
-        "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
-      ]
-    },
-    {
       "id": "M4",
       "guarda": "cpu.max limita os nucleos do hook",
       "arquivo": "hooks/agentes.py",
@@ -76,8 +66,8 @@
       "id": "M8",
       "guarda": "com /proc simulado so o FORGE_CGROUP vale",
       "arquivo": "hooks/agentes.py",
-      "de": "if simulado and not os.environ.get(\"FORGE_CGROUP\"):",
-      "para": "if simulado:",
+      "de": "FORGE_CGROUP.\"\"\"\n    if simulado and not os.environ.get(\"FORGE_CGROUP\"):",
+      "para": "FORGE_CGROUP.\"\"\"\n    if simulado:",
       "testes": [
         "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
       ]
@@ -90,16 +80,6 @@
       "para": "False",
       "testes": [
         "tests.test_piso_cgroup.PisoPeloCgroup.test_medir_com_proc_simulado_pede_cgroup_simulado"
-      ]
-    },
-    {
-      "id": "M10",
-      "guarda": "sem limite do container o hook fica com o no",
-      "arquivo": "hooks/agentes.py",
-      "de": "if livre is not None and memoria is not None:",
-      "para": "if memoria is not None:",
-      "testes": [
-        "tests.test_piso_cgroup.PisoPeloCgroup.test_sem_limite_ou_ilegivel_cai_no_no"
       ]
     },
     {

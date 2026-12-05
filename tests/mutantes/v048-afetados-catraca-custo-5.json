@@ -46,8 +46,8 @@
       "id": "M36",
       "guarda": "a catraca não rodável reprova sem ser executada",
       "arquivo": "bin/forge-testes",
-      "de": ".returncode if rodavel else 1",
-      "para": ".returncode if True else 1",
+      "de": "                      if rodavel else subprocess.CompletedProcess(",
+      "para": "                      if True else subprocess.CompletedProcess(",
       "testes": [
         "tests.test_afetados_catraca_custo.PeloComando.test_catraca_em_link_reprova_sem_executar"
       ]

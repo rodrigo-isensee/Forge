@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-verde-obrigatorio-ausente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "destino fora da forma: regras não lidas, não a lista do piso calada",
+      "arquivo": "bin/forge-check",
+      "de": "return sorted(exigidos), f\"regras de {nome_seguro(destino)} não lidas (destino fora da forma); exigidos não conferidos\"",
+      "para": "return sorted(exigidos), None",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_destino_fora_do_padrao_nao_vai_a_api"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só a lista JSON é o ruleset lido (o objeto vazio não é a branch sem regra)",
+      "arquivo": "bin/forge-check",
+      "de": "if not isinstance(regras, list):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_regras_fora_da_forma_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "contexto do ruleset que não é texto: não lido",
+      "arquivo": "bin/forge-check",
+      "de": "if not all(isinstance(c, str) for c in contextos):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_regras_fora_da_forma_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "ruleset sem rede ou fora da forma reprova",
+      "arquivo": "bin/forge-check",
+      "de": "return sorted(exigidos), f\"regras de {destino} não lidas (gh api rules: {motivo}); exigidos não conferidos\"",
+      "para": "return sorted(exigidos), None",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_regras_sem_rede_reprova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "os contextos da proteção clássica entram nos exigidos",
+      "arquivo": "bin/forge-check",
+      "de": "if isinstance(protecao, dict) and isinstance(protecao.get(\"contexts\"), list):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_exigido_da_protecao_em_skipping_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "só a message de Branch not protected ou de falta de permissão é lida; outra (limite de taxa) reprova (A1, E1.245)",
+      "arquivo": "bin/forge-check",
+      "de": "elif isinstance(protecao, dict) and protecao.get(\"message\") in (\"Branch not protected\", *PROTECAO_SEM_PERMISSAO):",
+      "para": "elif isinstance(protecao, dict) and isinstance(protecao.get(\"message\"), str):",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_com_outra_mensagem_reprova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só a proteção que o token não lê avisa; Branch not protected cala",
+      "arquivo": "bin/forge-check",
+      "de": "if protecao[\"message\"] != \"Branch not protected\":",
+      "para": "if protecao[\"message\"] == \"Branch not protected\":",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_branch_not_protected_aprova",
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_sem_permissao_avisa_e_nao_reprova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "proteção sem rede reprova",
+      "arquivo": "bin/forge-check",
+      "de": "return sorted(exigidos), f\"proteção de {destino} não lida (gh api protection: {motivo}); exigidos não conferidos\"",
+      "para": "return sorted(exigidos), None",
+      "testes": [
+        "tests.test_forge_check_pr.ChecksDoHead.test_protecao_sem_rede_reprova"
+      ]
+    }
+  ]
+}

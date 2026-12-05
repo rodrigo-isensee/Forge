@@ -2478,6 +2478,7 @@ class LinhaDeComando(Base):
             self.addCleanup(arq.unlink)
             args += ["--eventos", str(arq), "--ultimo-push", push]
         env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY")}
+        env["PR_TITULO"] = "feat(x): y [afrouxa-regra: R-CONTRIB]"  # I-230: o rótulo só libera a regra declarada
         return subprocess.run(args, capture_output=True, text=True, env=env)
 
     def evento(self, quem):
@@ -5132,7 +5133,7 @@ class EsperaNaoEVermelho(Base):
 
     def test_regra_com_titulo_afrouxa_sem_rotulo_sai_3(self):
         self.repo.config(dono="outra")
-        r = self.cli(titulo="feat(x): y [afrouxa-regra: ADR 0003]", eventos=[])
+        r = self.cli(titulo="feat(x): y [afrouxa-regra: R-CONTRIB ADR 0003]", eventos=[])
         self.assertEqual(r.returncode, catraca.ESPERA, r.stdout + r.stderr)
         self.assertIn("falta o rótulo do dono", r.stdout)
 
@@ -5162,6 +5163,45 @@ class EsperaNaoEVermelho(Base):
     def test_custo_e_defeito_mesmo_com_o_titulo(self):
         self.repo.escreve("scripts/x.sh", "export ANTHROPIC_API_KEY=1\n")
         self.assertEqual(self.cli(titulo="feat(x): y [afrouxa-regra]", eventos=[]).returncode, 1)
+
+    # I-230 (v049 E1.223, ataques T1 e T2 do documento de ataques da branch): marca e rótulo só das regras declaradas no título
+    ROTULO_DA_DONA = [{"event": "labeled", "label": {"name": catraca.ROTULO}, "actor": {"login": "dona"}, "created_at": "2026-01-02T10:00:00Z"}]
+
+    def guarda_sem_mutante_e_protegido(self):
+        self.repo.escreve("hooks/x.py", GuardasDosHooks.HOOK)
+        self.repo.commit()
+        self.repo.git("tag", "-f", "base")
+        self.repo.escreve("hooks/x.py", GuardasDosHooks.HOOK.replace("valor > 10", "valor > 11"))
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+
+    def test_a_r_qa_nao_declarado_sem_rotulo_e_defeito(self):
+        self.guarda_sem_mutante_e_protegido()
+        r = self.cli(titulo="feat(x): y [afrouxa-regra: R-CONFORMIDADE x]", eventos=[])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("R-QA: guarda de hooks/x.py mudada sem mutante declarado", r.stdout)
+        self.assertNotIn("catraca: espera", r.stdout)
+
+    def test_b_rotulo_nao_libera_o_r_qa_nao_declarado(self):
+        self.guarda_sem_mutante_e_protegido()
+        for titulo in ("feat(x): y [afrouxa-regra: R-CONFORMIDADE x]", "fix(R-QA): y [afrouxa-regra: R-CONFORMIDADE XR-QA R-QAx] R-QA"):
+            with self.subTest(titulo):  # o ID fora da marca, ou colado a outra palavra, não declara
+                r = self.cli(titulo=titulo, eventos=self.ROTULO_DA_DONA)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("R-QA: guarda de hooks/x.py", r.stdout)
+                self.assertNotIn("liberada:", r.stdout)
+
+    def test_c_r_qa_declarado_com_rotulo_passa(self):
+        self.guarda_sem_mutante_e_protegido()
+        r = self.cli(titulo="feat(x): y [afrouxa-regra: R-CONFORMIDADE R-QA x]", eventos=self.ROTULO_DA_DONA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("catraca: liberada: R-QA: guarda de hooks/x.py", r.stdout)
+        self.assertEqual(self.cli(titulo="feat(x): y [afrouxa-regra: R-CONFORMIDADE R-QA x]", eventos=[]).returncode, catraca.ESPERA)
+
+    def test_e_marca_sem_id_so_protegido_com_rotulo_passa(self):
+        self.repo.escreve("bin/forge-check", "#!/bin/sh\nexit 0\n")
+        r = self.cli(titulo="feat(x): y [afrouxa-regra]", eventos=self.ROTULO_DA_DONA)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("catraca: liberada: R-CONFORMIDADE: mudança em bin/forge-check", r.stdout)
 
     # E47.6 (volta 1 do #948, A2 da segurança): a espera dos pareceres se decide por dado, não por texto
     def test_desatualizado_segue_espera(self):
@@ -5460,7 +5500,7 @@ class EsperaDoRotuloSoComAApiRespondendo(Base):
         rotulo = {"event": "labeled", "label": {"name": catraca.ROTULO}, "actor": {"login": "dona"}, "created_at": "2026-01-02T08:00:00Z"}
         fonte_ = SimpleNamespace(repo="o/r", pr_atual=lambda: None if fonte == "pr falha" else {}) if fonte else None
         mesclado = mock.Mock(side_effect=subprocess.TimeoutExpired("git", 1)) if git_estoura else mock.Mock(return_value=None)
-        with mock.patch.dict(os.environ, {"PR_TITULO": "feat(x): y [afrouxa-regra: ADR 0003]"}), \
+        with mock.patch.dict(os.environ, {"PR_TITULO": "feat(x): y [afrouxa-regra: R-CONTRIB ADR 0003]"}), \
                 mock.patch.object(catraca, "eventos_do_github", lambda: ([rotulo], "2026-01-02T09:00:00Z") if eventos else (None, None)), \
                 mock.patch.object(catraca, "execucoes_do_pr", lambda: None if execucoes is None else list(execucoes)), \
                 mock.patch.object(catraca, "fonte_do_github", lambda: fonte_), \

@@ -242,7 +242,9 @@
       "quando algo dá errado e muda prazo ou risco",
       "no máximo um resumo a cada 30 min",
       "recibo e perguntas, sempre completos",
-      "ou ao pedido das decisões"
+      "ou ao pedido das decisões",
+      "\\ntools: [^\\n]*\\bTaskStop\\b",
+      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`"
     ],
     "skills/fluxo-do-pedido/SKILL.md": [
       "Última linha: `Melhoria vista:`",
@@ -636,7 +638,9 @@
       "Agente livre termina o que está aberto",
       "## Versão com 20 itens \\(diretriz 34 do dono\\)",
       "A versão fecha com 20 itens integrados na `develop`",
-      "o Jarvis avisa o dono numa linha quando ele fica verde"
+      "o Jarvis avisa o dono numa linha quando ele fica verde",
+      "nunca o encerre nesse caso",
+      "não está no meio de commit, envio ou junção"
     ],
     "skills/falar-com-o-dono/nao-trava.md": [
       "\\*\\*Decisão pendente do dono não para o time:\\*\\*",
@@ -816,7 +820,7 @@
     "templates/projeto/.github/pull_request_template.md": {"regra": "R-REVIEW", "porque": "sem o texto, o PR do projeto volta a contar teste no teto e a passar dele sem o motivo (H1)"},
     "skills/falar-com-o-dono/varios-projetos.md": {"regra": "R-DECISAO", "porque": "sem o texto, com vários projetos na máquina o dono responde a decisão ou manda a ordem pelo Telegram ao Jarvis do projeto errado (diretriz 35, MP1 e MP7)"},
     "skills/falar-com-o-dono/nao-trava.md": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis para o time à espera de decisão do dono ou de bloqueio de ambiente e repete \"sigo esperando\" (diretriz 34)"},
-    "skills/trabalho-em-paralelo/ritmo-e-corte.md": {"regra": "R-FLUXO", "porque": "sem o texto, somem o ritmo diário, o corte por arquivo e o teto do H6 que o Jarvis manda ler (diretrizes 32 e 33)"},
+    "skills/trabalho-em-paralelo/ritmo-e-corte.md": {"regra": "R-FLUXO", "porque": "sem o texto, somem o ritmo diário, o corte por arquivo e o teto do H6 que o Jarvis manda ler (diretrizes 32 e 33), e a guarda do TaskStop, sem a qual o Jarvis encerra agente no meio de commit, envio ou junção (E1.276)"},
     "docs/fechamento-integrador.md": {"regra": "R-FLUXO", "porque": "sem o texto, o autor abre PR só para rodar o CI e o PR acaba fechado e reaberto, uma rodada a mais (decisão Q9 do dono)"},
     "docs/regras/R-SEGURANCA.md": {"regra": "R-SEGURANCA", "porque": "sem o texto, a mudança com gatilho de segurança segue sem o parecer do security-engineer"},
     "docs/regras/R-LIMITES.md": {"regra": "R-LIMITES", "porque": "sem o texto, o agente poderia enviar ou mesclar na main, pular os hooks com --no-verify ou --force, ligar API paga sem autorização, mesclar no Forge a partir de um projeto ou copiar agentes e skills para o projeto"},
@@ -943,7 +947,9 @@
       "no recibo e no aviso de marco, nunca em mensagem extra": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis volta a avisar o dono a cada agente acionado em mensagem extra, ou deixa de dizer no recibo e no marco para qual agente passou (decisão do dono de 16/11 09:52)"},
       "\\*\\*Vários projetos\\*\\* \\(diretriz 35\\)": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis com mais de um projeto ativo responde sem dizer de qual projeto é, e o dono decide no projeto errado (diretriz 35)"},
       "skills/falar-com-o-dono/varios-projetos\\.md": {"regra": "R-DECISAO", "porque": "sem o apontamento, o Jarvis perde o detalhe de confirmar o projeto, do prefixo no Telegram e da exceção da sessão do Forge (diretriz 35)"},
-      "diga sempre ao usuário para qual agente passou": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis passa o trabalho a um agente sem dizer ao usuário a quem passou, e o dono perde quem responde por cada etapa (decisão do dono de 16/11 09:52)"}
+      "diga sempre ao usuário para qual agente passou": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis passa o trabalho a um agente sem dizer ao usuário a quem passou, e o dono perde quem responde por cada etapa (decisão do dono de 16/11 09:52)"},
+      "\\ntools: [^\\n]*\\bTaskStop\\b": {"regra": "R-TETO", "porque": "sem a ferramenta, o Jarvis não encerra tarefa ou agente em segundo plano parado e a vaga do time fica presa (ordem do dono de 04/12, E1.249)"},
+      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`": {"regra": "R-TETO", "porque": "sem o texto, o Jarvis usa o TaskStop sem ler antes a guarda do ritmo-e-corte e encerra agente no meio de commit, envio ou junção (E1.276)"}
     },
     "skills/modo-iniciante/SKILL.md": {
       "Fale só no marco": {"regra": "R-DECISAO", "porque": "sem o texto, o modo iniciante manda resumir cada etapa ao dono, contra a fala só no marco do Jarvis (diretriz 24)"},

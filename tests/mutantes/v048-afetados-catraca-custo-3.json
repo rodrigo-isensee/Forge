@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "a saida da catraca reprova o comando",
       "arquivo": "bin/forge-testes",
-      "de": "        codigo = codigo or da_catraca",
-      "para": "        codigo = codigo",
+      "de": "        codigo, linha = desfecho(codigo, da_catraca.returncode, da_catraca.stdout, marca_nao_liberavel(Path(CATRACA)))",
+      "para": "        codigo, linha = codigo, \"\"",
       "testes": [
         "tests.test_afetados_catraca_custo.PeloComando.test_afetados_roda_a_catraca_no_modo_do_diff_e_devolve_a_saida_dela"
       ]

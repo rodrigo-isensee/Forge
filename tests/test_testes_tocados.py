@@ -41,6 +41,27 @@ def git(cwd, *args):
     return subprocess.run(["git", *args], cwd=cwd, env=AMBIENTE, capture_output=True, text=True, check=True).stdout
 
 
+def na_raiz(f):
+    """TESTES-TOCADOS-LENTO-NO-SANDBOX (v049 E1.204): a cópia carregada guarda os textos de tests/ só da árvore real,
+    que nenhum teste muda; a raiz de brinquedo, que o teste muda entre dois planos, é relida a cada chamada. Os
+    importados são função pura do texto (E14.783)."""
+    original = f.textos_dos_testes
+    da_raiz = functools.cache(lambda: original(RAIZ))
+    f.textos_dos_testes = lambda raiz=Path("."): da_raiz() if Path(raiz) == RAIZ else original(raiz)
+    f.importados = functools.cache(f.importados)
+    return f
+
+
+PLANOS_DA_RAIZ = {}  # v049 E1.204: o plano de um caminho na árvore real, um por execução do módulo, entre as classes
+
+
+def plano_na_raiz(f, caminho):
+    """O `planejar([caminho], RAIZ)`, calculado uma vez: a árvore e o script não mudam durante a execução."""
+    if caminho not in PLANOS_DA_RAIZ:
+        PLANOS_DA_RAIZ[caminho] = f.planejar([caminho], RAIZ)
+    return PLANOS_DA_RAIZ[caminho]
+
+
 def com_oraculos(f, modulos):
     """EXT-1: o oráculo do portão entra em todo plano dirigido; o esperado o soma, sem afrouxar a igualdade."""
     return ("dirigido", sorted(set(modulos) | set(f.oraculos(RAIZ))))
@@ -51,7 +72,7 @@ class Mapa(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.f = carregar()
+        cls.f = na_raiz(carregar())
 
     def plano(self, *caminhos):
         return self.f.planejar(list(caminhos), RAIZ)
@@ -373,7 +394,7 @@ class QuemImporta(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.f = carregar()
+        cls.f = na_raiz(carregar())
 
     def test_hook_leva_a_quem_o_importa_pelo_fecho_no_plano_e_nos_afetados(self):
         raiz = self.brinquedo(**{
@@ -453,7 +474,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.f = carregar()
+        cls.f = na_raiz(carregar())
 
     @classmethod
     def partes(cls, no, vars_):
@@ -529,7 +550,7 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
             for caminho in sorted(self.lidos(modulo)):
                 total += 1
                 with self.subTest(modulo=modulo, caminho=caminho):
-                    modo, planejados = self.f.planejar([caminho], RAIZ)
+                    modo, planejados = plano_na_raiz(self.f, caminho)
                     self.assertTrue(modo == "completo" or modulo in planejados, f"{caminho} -> {planejados}")
         self.assertGreaterEqual(total, 40)
 
@@ -718,7 +739,7 @@ class PlanoAfetados(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.f = carregar()
+        cls.f = na_raiz(carregar())
         cls.textos = cls.f.textos_dos_testes(RAIZ)
 
     def plano(self, *caminhos):
@@ -930,13 +951,10 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.f = carregar()
         # E14.783: um plano por caminho relia e reanalisava tests/ inteiro (a parte 1/5 do CI passou do teto de 15 min);
         # a árvore não muda durante a classe, e os dois são funções puras dela: a cópia carregada aqui guarda o resultado
-        cls.f.textos_dos_testes = functools.lru_cache(maxsize=None)(cls.f.textos_dos_testes)
-        cls.f.importados = functools.lru_cache(maxsize=None)(cls.f.importados)
+        cls.f = na_raiz(carregar())
         cls.testes = sorted(p.stem for p in (RAIZ / "tests").glob("test_*.py"))
-        cls.planos = {}
 
     def importados(self, texto):
         """Módulos de teste importados por nome (`import`, `from ... import`, `import_module` com literal)."""
@@ -973,9 +991,7 @@ class MapaCobreImportacaoEVarredura(unittest.TestCase):
         return achados, pastas
 
     def cobre(self, caminho, modulo):
-        if caminho not in self.planos:  # o plano do módulo de teste lê tests/ inteiro: um por caminho
-            self.planos[caminho] = self.f.planejar([caminho], RAIZ)
-        modo, planejados = self.planos[caminho]
+        modo, planejados = plano_na_raiz(self.f, caminho)  # o plano do módulo de teste lê tests/ inteiro: um por caminho
         return modo == "completo" or modulo in planejados
 
     def test_todo_teste_importado_por_outro_leva_quem_importa_a_suite_inteira_ou_ao_plano(self):  # critério C.1

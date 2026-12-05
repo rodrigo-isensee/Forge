@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "A1 da segurança do #923: os jobs do agregador entram nos exigidos",
       "arquivo": "bin/forge-check",
-      "de": "for par in dict.fromkeys([*checks_exigidos(raiz, str(pr.get(\"baseRefName\") or \"\")), *mais]):",
-      "para": "for par in dict.fromkeys([*checks_exigidos(raiz, str(pr.get(\"baseRefName\") or \"\"))]):",
+      "de": "for par in dict.fromkeys([*pares, *mais]):",
+      "para": "for par in dict.fromkeys([*pares]):",
       "testes": [
         "tests.test_forge_pronto.ProvaDoCi.test_job_do_agregador_ausente_ou_pulado_reprova"
       ]
