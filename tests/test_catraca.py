@@ -2821,6 +2821,97 @@ class TamanhoNoTextoDoPr(Base):
             self.assertEqual("exceção do H1 usada" in saida.getvalue(), rc == 0, saida.getvalue())
 
 
+class RotuloDeclaradoNoTextoDoPr(Base):
+    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo não basta
+    quando o diff muda arquivo protegido e o rótulo `afrouxa-regra` falta no evento do PR (o passo de regras confere quem o pôs);
+    a linha do modelo fica com a espera do passo de regras, sem vermelho (ordem do dono de 27/11, review b57da96 A1)."""
+    LINHA = "Rótulo: sem afrouxamento\n"
+    MODELO = "Rótulo: sem afrouxamento real (catraca)\n"
+    SEM_TESTE = "## Sem teste\n.github/workflows/catraca.yml: só troca o nome do workflow, sem passo novo\n\n"
+
+    def evento(self, conteudo):
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        caminho = Path(pasta.name) / "evento.json"
+        caminho.write_text(conteudo if isinstance(conteudo, str) else json.dumps(conteudo), encoding="utf-8")
+        return {"GITHUB_EVENT_PATH": str(caminho)}
+
+    def rotulos(self, *nomes):
+        return self.evento({"pull_request": {"labels": [{"name": n} for n in nomes]}})
+
+    def declarado(self, arquivo=".github/workflows/catraca.yml", corpo=LINHA, env=None):
+        self.repo.escreve(arquivo, "name: x\n")
+        self.repo.commit()
+        env = self.rotulos() if env is None else env
+        with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()) as saida:
+            if "GITHUB_EVENT_PATH" not in env:
+                os.environ.pop("GITHUB_EVENT_PATH", None)
+            return catraca.violacoes_do_rotulo_declarado(self.repo.dir, "base", "HEAD", corpo), saida.getvalue()
+
+    def test_catraca_yml_com_a_linha_e_sem_rotulo_barra(self):
+        achadas, _ = self.declarado()
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertRegex(achadas[0], r"^R-CONFORMIDADE: .+\.github/workflows/catraca\.yml.+\. Por quê: .+\. Corrigir: .+ \(.+\)$")
+
+    def test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo(self):
+        """O ataque do cartão: PR que muda catraca.yml com a linha de texto e sem o rótulo; cai na base, passa no conserto."""
+        self.repo.escreve(".github/workflows/catraca.yml", "name: x\n")
+        self.repo.commit()
+        argv = ["--modo", "pr-texto", "--base", "base", "--raiz", str(self.repo.dir)]
+        for linha, rotulos, rc in ((self.LINHA, (), 1), (self.LINHA, (catraca.ROTULO,), 0), (self.MODELO, (), 0)):
+            env = {"PR_BODY": T1NoTextoDoPr.ORIGEM + self.SEM_TESTE + linha, **self.rotulos(*rotulos)}
+            with self.subTest(linha=linha, rotulos=rotulos), mock.patch.dict(os.environ, env), \
+                    contextlib.redirect_stdout(io.StringIO()) as saida:
+                self.assertEqual(catraca.main(argv), rc, saida.getvalue())
+
+    def test_com_o_rotulo_passa_e_outro_nome_nao_vale(self):
+        self.assertEqual(self.declarado(env=self.rotulos("outro", catraca.ROTULO))[0], [])
+        self.setUp()
+        self.assertEqual(len(self.declarado(env=self.rotulos(catraca.ROTULO + "-x", "Afrouxa-Regra"))[0]), 1)
+
+    def test_pr_sem_arquivo_protegido_passa(self):
+        self.assertEqual(self.declarado("docs/nota.md"), ([], ""))
+
+    def test_sem_a_linha_ou_com_ela_em_comentario_passa(self):
+        for corpo in ("", "Rótulo: <linha DECISÃO DO DONO | sem afrouxamento real (catraca)>\n", f"<!--\n{self.LINHA}-->"):
+            with self.subTest(corpo=corpo):
+                self.setUp()
+                self.assertEqual(self.declarado(corpo=corpo), ([], ""))
+
+    def test_linha_do_modelo_sem_rotulo_fica_com_a_espera(self):
+        """Sonda S1 do review b57da96: a linha do modelo, catraca.yml mudado e sem rótulo não dá vermelho (o regras dá a espera)."""
+        for corpo in (self.MODELO, "- **Rótulo:** sem afrouxamento **real (catraca)**\n", "rótulo: SEM AFROUXAMENTO REAL(catraca)\n"):
+            with self.subTest(corpo=corpo):
+                self.setUp()
+                self.assertEqual(self.declarado(corpo=corpo), ([], ""))
+
+    def test_variacao_de_caixa_e_acento_conta(self):
+        self.assertEqual(len(self.declarado(corpo="  rotulo :  Sem Afrouxamento\n")[0]), 1)
+
+    def test_grafia_que_a_tela_mostra_igual_conta(self):
+        """Segurança b57da96 A1: lista, negrito, citação, acento decomposto, caractere invisível e dois-pontos largos não escapam."""
+        for corpo in ("- Rótulo: sem afrouxamento\n", "**Rótulo:** sem afrouxamento\n", "> Rótulo: sem afrouxamento\n",
+                      "Ro\u0301tulo: sem afrouxamento\n", "\u200bRótulo: sem afrouxamento\n", "Rótulo\uff1a sem afrouxamento\n",
+                      "Rótulo: sem afrouxamento real\n"):
+            with self.subTest(corpo=corpo):
+                self.setUp()
+                self.assertEqual(len(self.declarado(corpo=corpo)[0]), 1)
+
+    def test_evento_ilegivel_ou_sem_o_pr_barra(self):
+        for conteudo in ("{", {"action": "edited"}, {"pull_request": {"labels": [None]}}):
+            with self.subTest(conteudo=conteudo):
+                self.setUp()
+                self.assertEqual(len(self.declarado(env=self.evento(conteudo))[0]), 1)
+
+    def test_arquivo_do_dia_a_dia_fica_com_o_parecer(self):
+        self.assertEqual(self.declarado("hooks/conformidade.py"), ([], ""))
+
+    def test_fora_do_actions_avisa_e_nao_barra(self):
+        achadas, saida = self.declarado(env={})
+        self.assertEqual(achadas, [])
+        self.assertIn("sem $GITHUB_EVENT_PATH", saida)
+
+
 class Pareceres(Base):
     def parecer(self, tipo, ramo="pr", parecer="aprovado", pedido="ped", commit=None):
         self.repo.commit()
