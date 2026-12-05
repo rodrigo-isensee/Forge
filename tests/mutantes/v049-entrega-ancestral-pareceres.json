@@ -64,8 +64,8 @@
       "id": "M6",
       "guarda": "sem registro de autoria, só o parecer ancorado num brief selado do portão sai do M2",
       "arquivo": "bin/forge-check",
-      "de": "or ancorado and parecer_sobre_o_codigo(",
-      "para": "or parecer_sobre_o_codigo(",
+      "de": "sobre_o_codigo = ancorado and parecer_sobre_o_codigo(",
+      "para": "sobre_o_codigo = parecer_sobre_o_codigo(",
       "testes": [
         "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_sem_brief_selado_do_portao_segue_fora"
       ]

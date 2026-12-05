@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-entrega-ancestral-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o parecer sobre o código do papel de um autor da volta (ou sem autor lido) só sai do M2 se for o trazido (E50.6, A4; segurança A1)",
+      "arquivo": "bin/forge-check",
+      "de": "        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_parecer_do_papel_autor_da_volta_segue_fora"
+      ]
+    }
+  ]
+}

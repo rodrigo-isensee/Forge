@@ -152,6 +152,15 @@ class EntregaDoCodigo(PareceresDepoisDoCodigo):
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"intervalo: {self.base}..{head}", saida)
 
+    def test_parecer_do_papel_autor_da_volta_segue_fora(self):
+        """Segurança A1 (S1), a guarda do E50.6 (A4): com um brief de codigo de forge:tech-lead na branch, o parecer de review sobre X,
+        em commit só de parecer e ancorado no `Revisar-sha:` X, pode ser da instância autora: sem ser o trazido, segue no M2."""
+        self.selar_copia("exemplo-tech-lead-2.md", {"Agente destino: forge:node-backend": "Agente destino: forge:tech-lead"}, selar=False)
+        self.parecer()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_REVIEW, saida)
+
     def test_parecer_sobre_commit_que_nao_e_x_segue_fora(self):
         """O `commit:` do parecer é o Base-sha (selado), não o código: o parecer não revisou X."""
         self.portao("tech-lead", "review", "docs/reviews/x.md", revisar=self.base)

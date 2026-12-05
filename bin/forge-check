@@ -4192,6 +4192,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         linhas.append((vazio, True) if etapa == "codigo" else ("escopo: sem commit (nada a conferir)", False))
     reconhecidos = functools.cache(lambda: [(pedido_id, caminho, texto), *pedidos_que_se_reconhecem(raiz, pedido_id, branch)])
     exigidos = functools.cache(lambda: exigidos_do_pr(raiz, pedido_id, head, base_ref)[0])  # ENTREGA-PARECER-FORA-DA-CLASSE
+    autores = functools.cache(lambda: autores_da_volta(raiz, caminho, texto, branch, pedido_id))  # E1.568 A1: nenhum, falha fechada
     if etapa in ETAPAS_DE_CODIGO:  # PR 1099, volta 3 (C1 a C9): uma vez por tipo, fora da lista do diff (C5)
         aceitos = {slug, pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)} - {None}
         linhas += [(f"escopo: fora (parecer reprovado de {PAPEL_DO_PARECER[t]} escondido: {nome_seguro(rel)} {sha[:7]})", True)
@@ -4208,8 +4209,10 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         # ENTREGA-VOLTA-PARECER-SUPERADO: o parecer ancorado num brief selado do portão, ou sem peso na classe, não é o trazido do M2;
         # volta 1 (segurança A2): só com o registro de autoria do papel, porque o frontmatter que ancora é texto do autor
         # E1.568: sem registro de autoria (o Forge não o tem), o parecer ancorado sobre o código X, com só pareceres depois de X
-        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) \
-            or ancorado and parecer_sobre_o_codigo(raiz, base_sha, head, nome)
+        sobre_o_codigo = ancorado and parecer_sobre_o_codigo(raiz, base_sha, head, nome)
+        if sobre_o_codigo and (not autores() or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores()) and not parecer_trazido(raiz, ultimos, head, nome):
+            sobre_o_codigo = False  # E1.568 A1 (a do E50.6, A4): a barreira por papel não separa a instância autora da revisora
+        isento = (ancorado or sem_peso) and autoria_do_parecer(raiz, registros, head, nome, tipo) or sobre_o_codigo
         if shas and tipo not in (None, "qa") and not isento and (nome not in ultimos or blob_de(raiz, head, nome) != blob_de(raiz, ultimos[nome], nome)):  # M2
             linhas.append((f"escopo: fora (parecer não conferido ou superado) {mostrado}", True))
         elif tipo and not com_controle(nome) and autoria_do_parecer(raiz, registros, head, nome, tipo):
