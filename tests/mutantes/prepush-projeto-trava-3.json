@@ -23,12 +23,10 @@
     {
       "id": "M15",
       "guarda": "trava de outro usuario e recusada (C-3; o caso so roda como root, que pode dar chown)",
+      "equivalente": "so sem root: o CI roda como usuario comum, que nao cria arquivo de outro dono dentro da pasta propria sem escrita alheia (a pasta ja foi conferida como sua), entao o ramo nao e alcancavel; como root o teste test_trava_link_pasta_ou_alheia_recusada o mata e a prova fica la",
       "arquivo": "templates/projeto/.githooks/pre-push",
       "de": "if [ -L \"$trava\" ] || [ ! -O \"$fd\" ]; then",
-      "para": "if [ -L \"$trava\" ]; then",
-      "testes": [
-        "tests.test_prepush_so_docs.TravaDaChecagem.test_trava_link_pasta_ou_alheia_recusada"
-      ]
+      "para": "if [ -L \"$trava\" ]; then"
     },
     {
       "id": "M16",

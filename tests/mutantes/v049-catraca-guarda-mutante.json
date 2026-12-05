@@ -1,0 +1,9 @@
+{
+  "pedido": "v049-catraca-guarda-mutante",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "GM-M1", "guarda": "o PROTEGIDO de tests/ (a catraca, a neutralidade) entra na regra das guardas sem mutante, apesar do TESTE (E1.567)", "arquivo": "tests/catraca.py",
+     "de": "(a.startswith(PROTEGIDOS) or not fc.TESTE.search(a))", "para": "(a.startswith(()) or not fc.TESTE.search(a))",
+     "testes": ["tests.test_catraca.GuardasDosHooks.test_guarda_do_protegido_em_tests_entra_na_regra"]}
+  ]
+}
