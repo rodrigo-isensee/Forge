@@ -3,48 +3,38 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-folga-anon-kernel
-commit: 4fe125aa852b90cb4cacc40db60bc35e6464b927
+commit: 61bcad6e4366270c0097720343a6f96545453d98
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: v049 (PR 1264, folga anon + kernel, E1.601)
+# Review de segurança: v049 (PR 1264, folga anon + kernel, volta 1, E1.628)
 
-Lido: diff ce25daf5..4fe125aa (bin/forge_apoio_testes.py, MAPA de bin/forge-testes, tests/test_folga_anon_kernel.py, specs de tests/mutantes/ v048-piso-pelo-cgroup e v049-folga-anon-kernel) e os chamadores da folga (hooks/agentes.py:164-200, hooks/pesado.py:185 por `agentes.medir`, scripts/suite-paralela.py:262). Os commits 43c3957c e 8d3762ff só trazem pareceres.
+Revalidação por delta (a rodada anterior, reprovada no 4fe125aa, fica no git em b57b302c). Lido: `forge-check parecer delta` de 4fe125aa..61bcad6e. No domínio só bin/forge_apoio_testes.py (limites_do_cgroup). Também li o teste e a spec de mutante da volta, porque o teste novo é o que deixa a catraca vermelha (A2).
 
 Gatilhos: controle do Forge (trava `R-TETO` do disparo de agentes e das pesadas), [afrouxa-regra: R-TETO], specs de mutante de guarda.
 
-- ci: 4fe125aa852b90cb4cacc40db60bc35e6464b927 verde
+- ci: 61bcad6e4366270c0097720343a6f96545453d98 vermelho (catraca e catraca (conferência), run 47571173802, com o rótulo já aplicado; os demais checks do CI 47566541930 verdes; bateria (espera parecer) pendente)
 
-Resumo. A conta nova tira da folga todo o `file` de memory.stat, e o `file` inclui o `shmem` (tmpfs, memfd, mmap compartilhado anônimo), que o kernel não libera sem swap; nesta máquina `memory.swap.max` é 0. Provado na máquina real: 1 GiB de memfd baixa a folga da conta antiga em 1 GB e não mexe na nova (S1). Isso contradiz a premissa do próprio PR (`o cache de arquivo, ativo ou não, o kernel libera sozinho`, bin/forge_apoio_testes.py:27) e deixa a trava liberar disparo com o container perto do OOM. Por isso, reprovado.
+Resumo. O A1 fechou. A conta nova (ocupado = anon + shmem + kernel − slab_reclaimable, bin/forge_apoio_testes.py:28-32) põe o shmem na conta: 1 GiB de memfd na máquina real baixa a folga do head em 1,02 GB (S1), e o cenário S2 dá 4,00 GB no head e na base. A guarda contra campo forjado (negativo, ou slab maior que kernel, cai na conta antiga) se segura (S6). Com anon, shmem, kernel e slab todos em 0, a folga vai ao teto. É o mesmo caso S4 da rodada anterior: só se chega a ele com `FORGE_CGROUP` forjado, a base já deixava igual com inactive_file forjado, e já foi aceito. Tirar o slab recuperável segue a ordem do Controlador de 16h30. O kernel o devolve sob pressão do cgroup, como faz com o cache de arquivo, e a guarda `slab > kernel` impede que o desconto passe do kernel. Por isso não há achado aí (aqui são 3,26 GB, o que explica a folga real do head, 10,2 GB contra 4,6 da base).
 
-Os outros ataques do brief não abrem caminho novo:
-- memory.stat forjado ou faltando: sem `anon` ou `kernel` legíveis, vale a conta antiga, igual à base (S3; testes `test_sem_kernel_vale_a_conta_antiga`, `test_sem_anon_vale_a_conta_antiga`, `test_campo_ilegivel_vale_a_conta_antiga`, `test_sem_memory_stat_vale_a_conta_antiga_sem_desconto`). Forjado com `anon` 0 ou negativo, a folga passa do teto (12 e 32 GB, S4), mas a base já dava o mesmo com `inactive_file` maior que `memory.current` (30,2 GB nas duas). O memory.stat real é arquivo do kernel; forjá-lo exige `FORGE_CGROUP`.
-- `FORGE_CGROUP`: comportamento intocado pelo PR. Diante do nó, só aperta (hooks/agentes.py:174-177 e scripts/suite-paralela.py:263, mínimo com o MemAvailable de /proc); diante do cgroup real, afrouxa até o MemAvailable do nó (S5: 32,0 GB com MemAvailable de 32,2 GB). Continua registrado como escape (hooks/agentes.py:1575) e vem do ambiente do processo do Claude Code, que o agente não define para o hook. Já aceito nos pareceres v048-medir-quedas e v049-o7-medida-container.
-- Cache sujo (`file_dirty`, `file_writeback`): sai da folga, mas o recuperador do cgroup espera a gravação em vez de matar processo, e o kernel freia quem suja página. Sem caminho realista para OOM. Slab não recuperável já entra em `kernel`. `sock` também fica fora das duas contas (4 KB aqui) e entra na alternativa B abaixo.
+O delta trouxe um defeito novo, que barra o merge: tests/test_folga_anon_kernel.py:125 ganhou `skipTest`, e a contagem de pulos em tests/ subiu de 41 para 42. Isso é violação `R-CONFORMIDADE`. O título declara só `[afrouxa-regra: R-TETO]`, e o rótulo libera só as regras declaradas no título (tests/catraca.py:156-157). A catraca da rodada que começou depois do rótulo (21:26:15) continua vermelha (S7). Portanto não é verdade que a catraca vermelha "só espera o rótulo".
 
-Testes: os 8 de tests/test_folga_anon_kernel.py rodados contra o módulo da base dão 3 falhas (o cache ativo, anon + kernel perto do teto e acima do teto) e passam no head. Afetados no head: `unittest tests.test_folga_anon_kernel tests.test_piso_cgroup tests.test_agentes_medida_cgroup` dá `Ran 35 tests ... OK`. Nenhum teste cobre o shmem.
+Testes afetados no head, um por vez: tests.test_folga_anon_kernel (`Ran 15 tests ... OK`), tests.test_piso_cgroup (OK), tests.test_agentes_medida_cgroup (OK). Os mutantes M1-M7 da spec só têm prova no CI.
+
+Achado anterior: A1 (bloqueante, bin/forge_apoio_testes.py:28, shmem fora do ocupado) fechado em bf02b72e; prova em S1 e S2 e no teste test_sonda_s2_shmem_nao_vira_folga.
 
 ## Achados
-- A1 (bloqueante) bin/forge_apoio_testes.py:28 · ocupado = anon + kernel deixa o shmem (tmpfs, memfd, mmap compartilhado) fora: sem swap ele não se libera, e a trava R-TETO o lê como folga. 1 GiB de memfd sobe a folga em 1 GB ante a base (S1, S2). Correção: somar shmem ao ocupado e incluir teste.
+- A2 (bloqueante) tests/test_folga_anon_kernel.py:125 · skipTest novo sobe os pulos em tests/ de 41 para 42 (R-CONFORMIDADE); o título só declara R-TETO, o rótulo não libera e a catraca segue vermelha após ele (S7). Correção: tirar o `if ... skipTest` (o CI e o Forge rodam em Linux) ou trocá-lo por asserção.
 
 ## Sondas
-- S1 · na máquina real, 1 GiB escrito num memfd (shmem) e limites_do_cgroup() da base e do head lidos antes e durante · espera: as duas folgas caem cerca de 1 GB · obtido: base 2,082 para 1,071; head 5,797 para 5,860
-- S2 · FORGE_CGROUP simulado: memory.max 12 GiB, memory.stat anon 2 GiB, kernel 2 GiB, shmem 4 GiB, file 4 GiB, inactive_file 0 · espera: folga de no máximo 4,0 GB · obtido: base 0,20, head 8,00
-- S3 · cgroup simulado sem memory.stat; e `anon x` · espera: igual à base · obtido: 0,20 e 0,20; 1,20 e 1,20
-- S4 · memory.stat forjado anon 0 e kernel 0; anon -20 GiB; só inactive_file 30 GiB · espera: o head não afrouxa além do que a base já deixava · obtido: head 12,00 e 32,00; base com inactive_file forjado 30,20
-- S5 · hook `agentes.medir()` com FORGE_CGROUP forjado (anon -20 GiB) e /proc real · espera: não passa do MemAvailable · obtido: (0.0, 32.0, 12.0), MemAvailable 32,2 GB
+- S1 · na máquina real, 1 GiB escrito num memfd e limites_do_cgroup() da base e do head lidos antes e durante · espera: as duas folgas caem cerca de 1 GB · obtido: base 4,596 para 3,579; head 10,239 para 9,216
+- S2 · FORGE_CGROUP simulado: memory.max 12 GiB, anon 2 GiB, kernel 2 GiB, shmem 4 GiB, slab_reclaimable 0, memory.current 8 GiB · espera: folga de no máximo 4,0 GB · obtido: base 4,00, head 4,00
+- S6 · simulado: kernel -20 GiB; shmem -4 GiB; slab_reclaimable 2 GiB com kernel 1 GiB · espera: conta antiga, igual à base · obtido: base 8,00/6,00/8,00 e head 8,00/6,00/8,00
+- S7 · `gh run view 47571173802 --log-failed` (catraca do head 61bcad6e, iniciada 21:26:17, rótulo em 21:26:15) · espera: conferência verde com o rótulo · obtido: R-CONFORMIDADE skip subiram de 41 para 42, exit 1
 
 ## Detalhe dos achados
-A1. Evidência: bin/forge_apoio_testes.py:28 (`usado = int(stat["anon"]) + int(stat["kernel"])`). No cgroup v2, o `anon` não inclui as páginas compartilhadas com respaldo de swap (`shmem`); elas ficam em `file` e na lista anon da LRU. A conta antiga (`memory.current − inactive_file`) as contava como uso. Sem swap (`memory.swap.max` 0, `/proc/swaps` vazio), essas páginas só saem quando o processo as solta. Caminho: um processo no mesmo container (servidor de banco com memória compartilhada, navegador de teste, tmpfs montado em /tmp, memfd) segura N GB de shmem. A trava mostra N GB a mais de folga, libera disparo ou pesada, e a próxima alocação estoura `memory.max`: o OOM do cgroup derruba agentes ou a sessão. Não é um atacante externo: é perda de disponibilidade, justamente o que a `R-TETO` guarda. Severidade: média.
-
-Correção mínima, à escolha do autor:
-- (A) bin/forge_apoio_testes.py:28: `usado = int(stat["anon"]) + int(stat["kernel"]) + int(stat["shmem"])`, dentro do mesmo `try`. Sem `shmem` legível, cai na conta antiga, como hoje sem `kernel`.
-- (B) `usado = memory.current − active_file − inactive_file`. As listas de arquivo da LRU não têm shmem, e essa conta também pega `sock` e o que mais o cgroup cobra.
-
-As duas mantêm a ordem do dono de 16h05: o cache de arquivo não conta como ocupado. Teste que falha no head e passa com a correção: memory.max 12 GiB, memory.stat anon 2 GiB, kernel 2 GiB, shmem 6 GiB, file 6 GiB, inactive_file 0. Espera folga de 2,0 GB; o head dá 8,0. O teste vai para a spec de mutante da guarda (trocar o shmem por 0 deve matar o teste). Esforço: P. Dono: tech-lead (autor do PR 1264).
+A2. Evidência: tests/test_folga_anon_kernel.py:124-125 (`if not Path("/proc/meminfo").exists(): self.skipTest(...)`, em test_sonda_s5_medir_nao_passa_do_memavailable) e a regra em tests/catraca.py:606-615 (regra_testes_enfraquecidos). Caminho: não é ataque. É controle de conformidade quebrado no head, e o merge fica barrado enquanto a catraca estiver vermelha. Para liberar pelo rótulo, seria preciso declarar R-CONFORMIDADE no título, e afrouxar regra é decisão do dono (`R-DECISAO`). Correção mínima: apagar as duas linhas do pulo, ou trocá-las por `self.assertTrue(Path("/proc/meminfo").exists())`. A sonda S5 só faz sentido em Linux, que é onde o Forge e o CI rodam. Severidade: baixa (disponibilidade do fluxo, sem exposição). Esforço: P. Dono: tech-lead (autor do PR 1264).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. A alternativa à correção é o dono aceitar o A1 (`R-DECISAO`), com o aceite gravado por ele em docs/security/aceites/ apontando este commit; o parecer então passa a `riscos-aceitos`.
-
-Ferramentas: leitura estática, testes afetados da stack e sondas locais (memfd na própria máquina, cgroups simulados por `FORGE_CGROUP` em pasta temporária). Sem varredura externa e sem mutante local. gitleaks, semgrep e zizmor não se aplicam: o diff não toca segredo nem workflow.
+Nenhum risco aceito. Ferramentas: leitura do delta, testes afetados um por vez, sondas locais (memfd na própria máquina e cgroups simulados em pasta temporária) e leitura do log do CI. Sem varredura externa e sem mutante local. gitleaks, semgrep e zizmor não se aplicam: o delta não toca segredo nem workflow.
