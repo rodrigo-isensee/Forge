@@ -109,5 +109,66 @@ class TetoSemAVez(unittest.TestCase):
                 self.assertIn("sem medida da máquina", r.stderr)
                 self.assertIn("M1", r.stdout)
 
+    # E1.543 (MUTANTE-SEMAFORO-MEDIDA-NAO-CONFIAVEL): sem a vez, a memória livre é memory.max menos anon + kernel de
+    # memory.stat; o cache de arquivo (file) não conta como uso. O cgroup é simulado (FORGE_CGROUP), com o load baixo e o
+    # MemAvailable do /proc folgado: só a medida do cgroup decide. Classe do defeito: recusa por "memória cheia" de cache.
+    def cgroup(self, anon_gb, kernel_gb, file_gb, stat_sem=None):
+        raiz = Path(self._tmp.name) / "cgroup"
+        raiz.mkdir(exist_ok=True)
+        gib = 1024 ** 3
+        (raiz / "memory.max").write_text(f"{12 * gib}\n")
+        (raiz / "memory.current").write_text(f"{int((anon_gb + kernel_gb + file_gb) * gib)}\n")
+        campos = {"anon": anon_gb, "file": file_gb, "kernel": kernel_gb, "inactive_file": 0.25}
+        (raiz / "memory.stat").write_text("".join(f"{k} {int(v * gib)}\n" for k, v in campos.items() if k != stat_sem))
+        (raiz / "cpu.stat").write_text("nr_periods 0\nnr_throttled 0\n")
+        self.maquina(load1=0.0, gb_livres=32)
+        return str(raiz)
+
+    def test_cache_de_arquivo_nao_conta_como_uso(self):
+        """memory.current quase no limite por cache (file 6,5 GB), anon + kernel 5 GB: 7 GB de folga, três leituras iguais."""
+        raiz = self.cgroup(anon_gb=2.6, kernel_gb=2.4, file_gb=6.5)
+        for leitura in range(3):
+            with self.subTest(leitura=leitura):
+                r = self.roda(FORGE_CGROUP=raiz)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("tem folga", r.stderr)
+                self.assertIn("7.0 GB livres", r.stderr)
+                self.assertIn("M1", r.stdout, "com folga real, a rodada segue")
+
+    def test_anon_mais_kernel_apertado_recusa_com_a_causa(self):
+        """anon + kernel 10,5 GB de 12: a recusa diz que é a memória, o valor medido, a fonte e o mínimo."""
+        r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=6.0, kernel_gb=4.5, file_gb=0.5))
+        self.recusou(r)
+        self.assertIn("memória 1.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo 3.0", r.stderr)
+        self.assertNotIn("load1/nproc", r.stderr.split("acima do teto:")[1], "a causa é só a memória")
+
+    def test_sem_kernel_no_stat_vale_a_medida_do_hook(self):
+        """memory.stat sem o campo kernel (kernel antigo): vale a medida do hook pesado, que aqui recusa pelo cache."""
+        r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=2.6, kernel_gb=2.4, file_gb=6.5, stat_sem="kernel"))
+        self.recusou(r)
+        self.assertIn("(medida do hook pesado)", r.stderr)
+
+
+class FolgaRealSemCgroupReal(unittest.TestCase):
+    """E1.543: com o /proc simulado (FORGE_PROC) e sem FORGE_CGROUP, a folga não lê o cgroup da máquina (padrao), que
+    tornaria os testes de memória dependentes do container onde rodam; com FORGE_CGROUP, lê o simulado."""
+
+    def test_proc_simulado_nao_le_o_cgroup_real(self):
+        import importlib.machinery
+        import importlib.util
+        from unittest import mock
+        carregador = importlib.machinery.SourceFileLoader("forge_mutante_teto", str(RAIZ / "bin" / "forge-mutante"))
+        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante_teto", carregador))
+        carregador.exec_module(modulo)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "memory.max").write_text(f"{12 * 1024 ** 3}\n")
+            (Path(tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
+            limpo = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
+            with mock.patch.dict(os.environ, {**limpo, "FORGE_PROC": tmp}, clear=True):
+                self.assertIsNone(modulo.folga_real_do_cgroup(padrao=tmp))
+            with mock.patch.dict(os.environ, {**limpo, "FORGE_PROC": tmp, "FORGE_CGROUP": tmp}, clear=True):
+                self.assertAlmostEqual(modulo.folga_real_do_cgroup(padrao="/nao/existe"), 10.0)
+
+
 if __name__ == "__main__":
     unittest.main()
