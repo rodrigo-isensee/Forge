@@ -59,7 +59,7 @@
       "de": "if not trecho:\n        return \"\"",
       "para": "if False:\n        return \"\"",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_da_trilha_034"
+        "tests.test_hooks.Hooks.test_trecho_so_entra_se_a_linha_inteira_cabe"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "map(mascarado, palavras or ())",
       "para": "map(mascarado, palavras or (\"x\",))",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures_da_trilha_034"
+        "tests.test_hooks.Hooks.test_trecho_so_entra_se_a_linha_inteira_cabe"
       ]
     },
     {
