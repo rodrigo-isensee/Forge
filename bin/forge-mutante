@@ -1291,7 +1291,8 @@ def folga_real_do_cgroup(padrao="/sys/fs/cgroup"):
     memory.stat, sem o cache de arquivo que o memory.current conta (a métrica do dono, DECISÃO DO DONO 16:29 de 05/12). A
     métrica ignora o shmem (tmpfs, /dev/shm), que mora no `file` e não se libera sem swap: com tmpfs cheio, a folga sai
     maior que a real. None sem limite numérico ou sem os dois campos: vale a medida do hook. Com /proc simulado
-    (FORGE_PROC, testes), só o FORGE_CGROUP, nunca o cgroup real."""
+    (FORGE_PROC, testes), só o FORGE_CGROUP, nunca o cgroup real. Como no hook (agentes.medir), o FORGE_CGROUP só aperta:
+    a folga nunca passa do MemAvailable de FORGE_PROC ou /proc."""
     if os.environ.get("FORGE_PROC") and not os.environ.get("FORGE_CGROUP"):
         return None
     raiz = Path(os.environ.get("FORGE_CGROUP") or padrao)
@@ -1299,9 +1300,20 @@ def folga_real_do_cgroup(padrao="/sys/fs/cgroup"):
         limite = int((raiz / "memory.max").read_text(encoding="utf-8").split()[0])
         stat = (raiz / "memory.stat").read_text(encoding="utf-8").splitlines()
         campos = {c[0]: int(c[1]) for c in map(str.split, stat) if len(c) == 2 and c[0] in ("anon", "kernel")}
-        return max(0.0, (limite - campos["anon"] - campos["kernel"]) / 1024 ** 3)
+        folga = max(0.0, (limite - campos["anon"] - campos["kernel"]) / 1024 ** 3)
     except (OSError, ValueError, IndexError, KeyError):
         return None
+    return min(folga, memoria_disponivel()) if os.environ.get("FORGE_CGROUP") else folga
+
+
+def memoria_disponivel():
+    """GB de MemAvailable de FORGE_PROC ou /proc; sem a linha legível, infinito (o teto do FORGE_CGROUP só aperta)."""
+    proc = Path(os.environ.get("FORGE_PROC") or "/proc")
+    try:
+        linhas = (proc / "meminfo").read_text(encoding="utf-8").splitlines()
+        return int(next(l for l in linhas if l.startswith("MemAvailable:")).split()[1]) / 1024 ** 2
+    except (OSError, ValueError, IndexError, StopIteration):
+        return float("inf")
 
 
 def teto_sem_vez(raiz, porque):

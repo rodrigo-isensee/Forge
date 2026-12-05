@@ -148,6 +148,20 @@ class TetoSemAVez(unittest.TestCase):
         self.recusou(r)
         self.assertIn("(medida do hook pesado)", r.stderr)
 
+    def test_folga_do_cgroup_nao_passa_do_memavailable(self):
+        """Sonda S1 da segurança (A1, ba54f70): memory.max 1 PiB, anon e kernel 1 GiB cada, MemAvailable 0,5 GB e load 0.
+        Como no hook, o FORGE_CGROUP só aperta: a folga fica no MemAvailable e a rodada recusa com 0.5 GB livres."""
+        raiz = Path(self._tmp.name) / "cgroup-pib"
+        raiz.mkdir()
+        (raiz / "memory.max").write_text(f"{1024 ** 5}\n")
+        (raiz / "memory.current").write_text(f"{2 * 1024 ** 3}\n")
+        (raiz / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
+        (raiz / "cpu.stat").write_text("nr_periods 0\nnr_throttled 0\n")
+        self.maquina(load1=0.0, gb_livres=0.5)
+        r = self.roda(FORGE_CGROUP=str(raiz))
+        self.recusou(r)
+        self.assertIn("memória 0.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo", r.stderr)
+
 
 class FolgaRealSemCgroupReal(unittest.TestCase):
     """E1.543: com o /proc simulado (FORGE_PROC) e sem FORGE_CGROUP, a folga não lê o cgroup da máquina (padrao), que
@@ -182,7 +196,7 @@ class FolgaRealSemCgroupReal(unittest.TestCase):
     def test_linha_vazia_no_stat_nao_derruba_a_leitura(self):
         """Linha vazia ou fora do formato `chave valor` no memory.stat é pulada: a folga sai dos campos anon e kernel."""
         (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\n\nkernel {1024 ** 3}\nfile 5 extra\n")
-        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp), 10.0)
+        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp, FORGE_PROC=self.tmp), 10.0)
 
 
 if __name__ == "__main__":

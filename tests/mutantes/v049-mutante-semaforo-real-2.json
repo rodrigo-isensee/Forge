@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-mutante-semaforo-real",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "com FORGE_CGROUP, a folga do cgroup não passa do MemAvailable (A1 da segurança, sonda S1)",
+      "arquivo": "bin/forge-mutante",
+      "de": "return min(folga, memoria_disponivel()) if os.environ.get(\"FORGE_CGROUP\") else folga",
+      "para": "return min(folga, memoria_disponivel()) if False else folga",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_folga_do_cgroup_nao_passa_do_memavailable"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem MemAvailable legível, o teto do FORGE_CGROUP não aperta (vale a folga do cgroup)",
+      "arquivo": "bin/forge-mutante",
+      "de": "        return float(\"inf\")",
+      "para": "        return 0.0",
+      "testes": [
+        "tests.test_forge_mutante_teto.FolgaRealSemCgroupReal.test_proc_simulado_nao_le_o_cgroup_real"
+      ]
+    }
+  ]
+}
