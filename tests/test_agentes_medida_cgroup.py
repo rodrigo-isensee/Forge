@@ -52,33 +52,33 @@ class MedidaDoCgroup(unittest.TestCase):
         self.cgroup(throttled=9)
         self.assertEqual(agentes.medir()[0], 2.0, "subiu: carga cheia, o limite de 2 núcleos de cpu.max")
 
-    def test_livre_exige_folga_de_3_gb_no_total(self):
-        self.cgroup(usado_gb=5, limite_gb=8)  # 3 GB livres no total (E1.272), não piso 2 + folga 3
+    def test_livre_exige_folga_de_4_gb_no_total(self):
+        self.cgroup(usado_gb=4, limite_gb=8)  # 4 GB livres no total (E1.590, decisão 05/12 18:26), não piso 2 + folga 4
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
-        self.cgroup(usado_gb=5.1, limite_gb=8)
+        self.cgroup(usado_gb=4.1, limite_gb=8)
         self.assertFalse(pesado.livre(vivas=1, nproc=2))
         self.cgroup(usado_gb=1, limite_gb=8, throttled=1)
         pesado.livre(vivas=1, nproc=2)
         self.cgroup(usado_gb=1, limite_gb=8, throttled=2)
         self.assertFalse(pesado.livre(vivas=1, nproc=2), "estrangulado: espera")
 
-    def test_fronteira_da_folga_3_gb_livres_com_bytes_inteiros(self):
-        self.cgroup(usado_gb=4.9, limite_gb=8)  # 3,1 GB livres
-        self.assertAlmostEqual(agentes.medir()[1], 3.1, places=3, msg="lê o cgroup, não cai no /proc")
+    def test_fronteira_da_folga_4_gb_livres_com_bytes_inteiros(self):
+        self.cgroup(usado_gb=3.9, limite_gb=8)  # 4,1 GB livres
+        self.assertAlmostEqual(agentes.medir()[1], 4.1, places=3, msg="lê o cgroup, não cai no /proc")
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
-        self.cgroup(usado_gb=5.1, limite_gb=8)  # 2,9 GB livres
+        self.cgroup(usado_gb=4.1, limite_gb=8)  # 3,9 GB livres
         self.assertFalse(pesado.livre(vivas=1, nproc=2))
 
-    def test_com_4_5_gb_livres_a_folga_e_3_e_nao_5(self):
-        self.cgroup(usado_gb=3.5, limite_gb=8)  # review A1: 4,5 GB livres; a regra antiga (piso 2 + folga 3) esperava
+    def test_com_4_5_gb_livres_a_folga_e_4_e_nao_6(self):
+        self.cgroup(usado_gb=3.5, limite_gb=8)  # review A1: 4,5 GB livres; piso 2 + folga 4 somados esperariam
         self.assertEqual(agentes.medir(), (0.0, 4.5, 8.0), "o load 99 do servidor não vale")
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
 
-    def test_fronteira_exata_3_gb_e_piso_exato_admitem(self):
-        self.cgroup(usado_gb=5, limite_gb=8)  # 3,0 GB livres: >= admite (QA A1)
+    def test_fronteira_exata_4_gb_e_piso_exato_admitem(self):
+        self.cgroup(usado_gb=4, limite_gb=8)  # 4,0 GB livres: >= admite (QA A1)
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
-        self.cgroup(usado_gb=4, limite_gb=8)  # 4,0 GB livres com piso 4
-        self.assertTrue(pesado.livre(vivas=1, nproc=2, piso=4))
+        self.cgroup(usado_gb=3, limite_gb=8)  # 5,0 GB livres com piso 5
+        self.assertTrue(pesado.livre(vivas=1, nproc=2, piso=5))
 
     def test_aperto_no_mesmo_processo_nao_depende_do_arquivo(self):
         self.cgroup(throttled=4)
