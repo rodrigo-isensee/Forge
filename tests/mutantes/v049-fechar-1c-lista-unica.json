@@ -1,0 +1,48 @@
+{
+  "pedido": "v049-fechar-1c-lista-unica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "A-M1",
+      "guarda": "a parada capturada de uma conferencia conta 1 falha (sem ela, rc 0 com problema)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "falhas += 1",
+      "para": "pass",
+      "testes": [
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a1_parecer_reprovado_e_versao_sem_entrada_dao_as_duas_linhas",
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a3_so_a_ultima_conferencia_falha_conta_1_e_da_rc_1"
+      ]
+    },
+    {
+      "id": "A-M2",
+      "guarda": "depois de uma falha, a conferencia seguinte roda (lista unica)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "falhas += 1",
+      "para": "falhas += 1; break",
+      "testes": [
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a1_parecer_reprovado_e_versao_sem_entrada_dao_as_duas_linhas",
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a2_release_sem_retro_e_desatualizada_contra_a_main_da_as_duas_linhas"
+      ]
+    },
+    {
+      "id": "A-M3",
+      "guarda": "a release e decidida pela versao do sha, nao pelo retorno de conferir_versao",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "versao = versao_de(sha)",
+      "para": "versao = conferir_versao(sha, base)",
+      "testes": [
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a4_changelog_quebrado_nao_esconde_a_retro_da_versao_nova"
+      ]
+    },
+    {
+      "id": "A-M4",
+      "guarda": "com falha, o fim sai com rc 1 e a linha de contagem (nao afrouxa)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "if falhas:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a3_so_a_ultima_conferencia_falha_conta_1_e_da_rc_1"
+      ]
+    }
+  ]
+}

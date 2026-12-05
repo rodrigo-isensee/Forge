@@ -36,10 +36,11 @@
       "id": "M4",
       "guarda": "versao nova passa por conferir_versao",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "versao = conferir_versao(sha, base)",
-      "para": "versao = versao_de(sha)",
+      "de": "(conferir_versao, sha, base)]",
+      "para": "]",
       "testes": [
-        "tests.test_promover_homolog.ConferirRef.test_versao_nova_sem_entrada_no_changelog_da_rc_1"
+        "tests.test_promover_homolog.ConferirRef.test_versao_nova_sem_entrada_no_changelog_da_rc_1",
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a1_parecer_reprovado_e_versao_sem_entrada_dao_as_duas_linhas"
       ]
     },
     {
@@ -49,7 +50,8 @@
       "de": "if versao_de(base) != versao:",
       "para": "if False:",
       "testes": [
-        "tests.test_promover_homolog.ConferirRef.test_release_com_parecer_desatualizado_contra_a_main_da_rc_1"
+        "tests.test_promover_homolog.ConferirRef.test_release_com_parecer_desatualizado_contra_a_main_da_rc_1",
+        "tests.test_promover_homolog.ConferirRefListaUnica.test_a3_so_a_ultima_conferencia_falha_conta_1_e_da_rc_1"
       ]
     },
     {

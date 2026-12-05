@@ -653,6 +653,51 @@ class ConferirRef(Promover):
             self.assertEqual(self.roda(*args).returncode, 1, args)
 
 
+class ConferirRefListaUnica(Promover):
+    """FECHAR-1C-LISTA-UNICA (v049 E1.401, PR A): o --conferir-ref roda as quatro conferências e só para no fim, com
+    `conferir-ref: N problema(s); não promovível` e rc 1."""
+
+    def confere(self):
+        return self.roda("--conferir-ref", self.git("rev-parse", "HEAD"))
+
+    def test_a1_parecer_reprovado_e_versao_sem_entrada_dao_as_duas_linhas(self):
+        self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.2.0"}))
+        self.avancar(docs__qa__x_md=PARECER.format(p="x", v="reprovado"), CHANGELOG_md=CHANGELOG.format(np="", v="0.1.0"))
+        r = self.confere()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("pareceres não aprovados", r.stderr)
+        self.assertIn("CHANGELOG.md sem a entrada '## [0.2.0]'", r.stderr)
+        self.assertIn("problema(s); não promovível", r.stderr)
+        self.assertNotIn("promovível para a homolog", r.stdout)
+
+    def test_a2_release_sem_retro_e_desatualizada_contra_a_main_da_as_duas_linhas(self):
+        self.pronta()
+        self.avancar(codigo_py="x = 1\n")
+        self.retro.unlink()
+        r = self.confere()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("erros-0.2.0.md: ausente", r.stderr)
+        self.assertIn("contra a main: parecer desatualizado", r.stderr)
+        self.assertIn("conferir-ref: 2 problema(s); não promovível", r.stderr)
+
+    def test_a3_so_a_ultima_conferencia_falha_conta_1_e_da_rc_1(self):
+        self.pronta()
+        self.avancar(codigo_py="x = 1\n")
+        r = self.confere()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("conferir-ref: 1 problema(s); não promovível", r.stderr)
+        self.assertNotIn("promovível para a homolog", r.stdout)
+
+    def test_a4_changelog_quebrado_nao_esconde_a_retro_da_versao_nova(self):
+        self.escrever(".claude-plugin/plugin.json", json.dumps({"name": "forge", "version": "0.2.0"}))
+        self.avancar(CHANGELOG_md=CHANGELOG.format(np="", v="0.1.0"))
+        self.retro.unlink()
+        r = self.confere()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("CHANGELOG.md sem a entrada '## [0.2.0]'", r.stderr)
+        self.assertIn("erros-0.2.0.md: ausente", r.stderr)
+
+
 class ConferirRefSaida(unittest.TestCase):
     """C-3: no --conferir-ref, erro de opção e exceção saem com 1; fora dele, nada muda."""
 
