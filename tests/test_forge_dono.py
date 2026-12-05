@@ -901,6 +901,8 @@ class DiretorioEmPedidos(FifoEmPedidos):  # ataque 5 do E1.490 (A1 e A2 da segur
         (pedidos / "x.md").mkdir()
 
     def test_diretorio_nao_vaza_descritor(self):
+        # Sonda do e0ddcae (corpus da branch, PAR-P1), feita por este teste:
+        # segurança S1 · um a.md regular e um diretório x.md na pasta de pedidos de uma raiz temporária; 50 chamadas a forge_dono._ler_com_teto(x.md) contando /proc/self/fd (sonda_v049.py, bin do head b3425323)
         sys.path.insert(0, str(Path(FORGE_CHECK).parent))
         self.addCleanup(sys.path.remove, str(Path(FORGE_CHECK).parent))
         import forge_dono  # noqa: PLC0415
