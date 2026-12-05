@@ -22,7 +22,7 @@ Volta 1. A rodada anterior (E1.581, `commit: 87409a67`, reprovada com o A1) fica
 Sondas rodadas de novo, sobre as fixtures de `tests/test_entrega_ancestral_pareceres.py`, com o forge-check do head e com o da volta 0 (`git archive bd5608e7`):
 - S1 (brief de codigo de forge:tech-lead e parecer de review sobre X): head `fora (parecer não conferido ou superado)`, rc 1. Volta 0: `ok (anexo do portão)`, rc 0.
 - S1b (a mesma sonda com forge:security-engineer autor e o parecer em `docs/security/`): head fora, rc 1. Volta 0: ok, rc 0.
-- S2 (autor de outro papel, forge:node-backend): `ok (anexo do portão)`, rc 0, no head e na volta 0. É o caso aceito pelo critério do E50.1: o hook `conformidade` barra a pasta do portão para esse papel.
+- S2 (autor de outro papel, um agente de desenvolvimento): `ok (anexo do portão)`, rc 0, no head e na volta 0. É o caso aceito pelo critério do E50.1: o hook `conformidade` barra a pasta do portão para esse papel.
 
 O módulo afetado (`tests.test_entrega_ancestral_pareceres`, 15 testes) passa no head.
 
