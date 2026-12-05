@@ -3,35 +3,33 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-suite-procs-cgroup
-commit: 4000ec6aa84690185f2229bcf9e7977b80bfef5b
-parecer: reprovado
+commit: 819a8d2dd5a588fae9baaf03c294e9ff358b7413
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-04
 ---
-# Review de segurança: v049 suite-procs-cgroup (E1.312, PR 1201)
+# Review de segurança: v049 suite-procs-cgroup (E1.322, PR 1201, rodada 2)
 
-Diff lido: ba53eebf..4000ec6a (scripts/suite-paralela.py, scripts/suite-partes.py, tests/test_suite_paralela.py, tests/mutantes/v049-suite-procs-cgroup.json, changelog.d/). Parecer independente dos de review (73c77ba6) e QA (63065b21); chego ao mesmo defeito por sonda própria.
+Rodada 1 (E1.312, `4000ec6a`): reprovado pelo A1; o texto fica no git (cf626ff1).
 
-Afrouxa: não. Nenhuma regra, catraca ou teste sai; o número de processos só muda a partição, e a completude (scripts/suite-paralela.py:214, `conferir_completude`) segue conferindo que o discover e os processos rodaram os mesmos testes, com qualquer N. O defeito A1 é de disponibilidade (o teto de carga do R-TETO deixa de valer numa faixa), não de cobertura.
+## Delta lido
+- `forge-check parecer delta`: intervalo 4000ec6a..28e2ef72; no domínio só `scripts/suite-paralela.py` (:284-:291); fora do domínio `tests/test_suite_paralela.py` e `tests/mutantes/v049-suite-procs-cgroup.json`, lidos só para conferir a isenta.
+- ci: 28e2ef72882aaac609437b00c1dd86359372b292 verde
+
+Afrouxa: não. Nenhuma regra, catraca, teste ou mutante sai; a isenta só troca a prova da condição apagada da base por mutantes da atribuição e dos dois usos dela, e a completude (scripts/suite-paralela.py:214) segue igual.
 
 ## Gatilhos
-Gatilhos: controle do Forge, scripts da catraca (suíte paralela e partes)
+Gatilhos: controle do Forge, scripts da catraca (suíte paralela)
 
-## Achados
-- A1 (bloqueante) scripts/suite-paralela.py:284 · a folga do cgroup volta antes de carga_alta: com folga entre 4 e 4*base GB e carga alta, N sobe acima do min(2,base) de antes (sonda S1: 3 em vez de 2); a guarda de carga do R-TETO some nessa faixa, a mesma queda do contêiner de 04/12
+## Estado dos achados anteriores
+- A1 (bloqueante, rodada 1): fechado. `alta` é medida antes da folga (scripts/suite-paralela.py:284), `teto = min(2, base)` com carga alta (:285), e o ramo da folga só volta com `n <= teto` (:288); acima do teto cai em `if alta` (:290), que devolve o mesmo teto. Sonda S1 no 819a8d2d: `numero_de_processos({}, 4, 4.0, 12.0, 16.0, 12.0)` dá (2, carga alta), igual ao de folga None. Gerador: 2080 combinações (nproc 1..8, carga baixa, no limite, alta e None, memória de 0.5 a 40 GB, folga None, negativa, 0 e de 0.5 a 100 GB) contra o oráculo `min(teto, max(1, folga // 4))`: 0 divergências, N sempre entre 1 e o TETO.
 
-## Sondas
-- S1 · numero_de_processos({}, 4, 4.0, 12.0, 16.0, 12.0) no 4000ec6a · espera: (2, carga alta), o mesmo de folga_cgroup=None · obtido: (3, folga do cgroup (12.0 GB livres, 4 GB por processo)); com None, (2, carga alta)
+## Isenta da :282 da base
+`forge-mutante --cobertura --base ba53eebf --rev 819a8d2d` (rc 0): a isenta cruza só a condição apagada `if carga_alta(...)` da base :282 (ISENTA-POR-TEXTO, uma condição por isenta); as quatro condições novas (:285, :286, :288, :290) saem cobertas por M3, M1, M2 e M4, nenhuma pela isenta. O trecho aparece no 819a8d2d uma vez fora da definição (:284), numa atribuição, não condição. O ramo que a isenta deixa sem mutante próprio é provado por M5 (`alta = False`), que rodei à mão, sozinho: `M5 · morreu · scripts/suite-paralela.py:284`. A isenta não esconde ramo sem prova.
 
-## Detalhe dos achados
-**A1.** Evidência: scripts/suite-paralela.py:284-286 retorna antes da checagem de carga_alta em :287. Caminho: não há atacante; é regressão de disponibilidade do posto local (STRIDE D) num controle do Forge: contêiner com limite de 16 GB, 12 GB livres, load no teto, roda 3 processos onde antes rodava 2. Severidade: média (derruba a sessão e os agentes, o incidente que o PR conserta). Correção mínima: a folga do cgroup é um teto a mais, não um atalho; calcular `n = base` ou `min(2, base)` pela carga_alta e então `n = min(n, max(1, int(folga_cgroup // GB_POR_PROCESSO)))` quando há folga, com a origem citando o que limitou; teste novo: carga alta com folga 12 GB e base 4 dá 2. Esforço: P. Dono: o autor do E1.305.
-
-**Pontos verificados sem achado:**
-- FORGE_SUITE_PROCS segue com prioridade: é lido antes de qualquer medida (scripts/suite-paralela.py:278-282); sonda: `FORGE_SUITE_PROCS=4` com folga 0.5 GB dá (4, FORGE_SUITE_PROCS); o teste novo cobre o caso com "3".
-- Leitura do /sys/fs/cgroup (bin/forge_apoio_testes.py:13, fora do diff): só leitura, valores inteiros, erro de formato vira None (o chamador cai no comportamento do nó). Entrada hostil ao N: folga negativa ou 0 dá 1; ninguém consegue N=0 nem N>TETO por esse caminho. Escrever no cgroup ou apontar FORGE_CGROUP (já existente) só reduz o N, efeito igual ao de FORGE_SUITE_PROCS=1, sem pular teste.
-- Suíte do CI: o CI particiona por job (10 partes) e a completude barra teste ausente; N menor só deixa a parte mais lenta, e o prazo estourado reprova, não aprova.
-- Mutante da spec (tests/mutantes/v049-suite-procs-cgroup.json, a guarda de scripts/suite-paralela.py:284), rodado à mão, um só, numa cópia do 4000ec6a: o teste `test_cgroup_apertado_cai_para_um_processo` cai (FAILED, failures=1); sem a mutação, `tests.test_suite_paralela.Logica` passa (9 testes, OK).
-- CI do PR no head 63065b21 (só pareceres depois do 4000ec6a): todos os checks pass, e2e (instalação) incluso.
+## Pontos verificados sem achado
+- FORGE_SUITE_PROCS segue antes de qualquer medida (:278-:282); nenhum caminho dá N=0 nem N acima do TETO.
+- Testes afetados no 819a8d2d: `tests.test_suite_paralela`, 77 testes, OK.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura do diff, sondas locais na biblioteca padrão; nenhuma varredura de segredo necessária (o diff não toca configuração nem credencial).
+Nenhum risco aceito. Ferramentas: leitura do delta, `forge-mutante --cobertura` e um mutante (M5) à mão, sondas locais na biblioteca padrão; sem varredura de segredo (o delta não toca configuração nem credencial).
