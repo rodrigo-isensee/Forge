@@ -6,8 +6,8 @@
       "id": "EP-M1",
       "guarda": "E14.728: só a spec de mutante do diff (tests/mutantes/*.json) dá o pedido aceito",
       "arquivo": "bin/forge-check",
-      "de": "        if nome.startswith(PASTA_DAS_SPECS) and nome.endswith(\".json\"):",
-      "para": "        if False:",
+      "de": "if n.startswith(PASTA_DAS_SPECS) and n.endswith(\".json\")]",
+      "para": "if False]",
       "testes": [
         "tests.test_meta85_entrega.ProvasDaEntrega.test_mutacao_do_pedido_e_do_head_certos_passa"
       ]
