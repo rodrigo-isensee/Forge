@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EL-M1",
+      "guarda": "I-212: a spec que o merge da develop trouxe sem mudança do autor não é cobrada na prova de mutação",
+      "arquivo": "bin/forge-check",
+      "de": "        if nome not in herdadas:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_de_pr_ja_integrado_pelo_merge_da_develop_nao_e_cobrada"
+      ]
+    },
+    {
+      "id": "EL-M2",
+      "guarda": "I-212: a spec herdada só sai com o blob igual ao do merge-base remoto (a mudada por cima segue cobrada)",
+      "arquivo": "bin/forge-check",
+      "de": "    herdadas = vindos_do_remoto_da_base(raiz, base, base_sha, head, set(nomes))",
+      "para": "    herdadas = set(nomes)",
+      "testes": [
+        "tests.test_meta85_entrega.ProvasDaEntrega.test_spec_herdada_mudada_por_cima_segue_cobrada"
+      ]
+    }
+  ]
+}
