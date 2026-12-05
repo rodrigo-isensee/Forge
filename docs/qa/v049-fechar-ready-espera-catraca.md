@@ -16,7 +16,7 @@ data: 2026-12-05
 
 Controle do merge na develop (`bin/forge-fechar`, passo 6): depois do `gh pr ready`, espera o check-run `catraca` de id maior que o lido antes do pronto ficar verde, no prazo do `--espera` contado do pronto, antes do `gh pr merge`. Diff lido contra a base 32df55bf: 8 arquivos, 1 de produção.
 
-- ci: 7fcee75af551c0f70dc4616b8b1077c03a821fc4 verde
+- ci: 6772d1e5fb200b5f45f0be63904ab43febbaeeff verde (check-runs do sha lidos de novo: bateria, python 3.14, as 10 partes da suíte, instalação, teto de pulados, catraca e catraca (conferência) em success). A rodada 1 foi lida em 7fcee75af551 (CI verde na época); o sha que vale é o do commit: do frontmatter.
 - suíte: o CI do PR, no mesmo sha (bateria, python 3.14, 10 partes, catraca e catraca (conferência) verdes; só `bateria (espera parecer)` pendente, do parecer); localmente só os afetados, um por vez.
 - afetados locais: `python3 -m unittest tests.test_fechar_rascunho tests.test_forge_fechar tests.test_fechar_ready_espera_catraca` · Ran 78 tests · OK. `tests/test_fechar_faixas.py` não rodou local (defeito conhecido do bash 5.3.9, já na develop, fora deste PR).
 
