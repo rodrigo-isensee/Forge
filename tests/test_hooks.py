@@ -2756,7 +2756,8 @@ class Hooks(unittest.TestCase):
             fora = [f.caminho.stem for f in todas if "erros_log" in f.dados["esperado"]
                     or not bash_aceita(f.dados["entrada"]["tool_input"]["command"])]
             # 10: as duas sondas de extglob do PN7-DOLAR-INTERROG; o `bash -n` não roda o `shopt -s extglob` da 1ª linha
-            self.assertLessEqual(len(fora), 10, fora)
+            # 11 (v049 E1.546): hook-conformidade-cita-trecho-erro-interno-bloqueia, recusa por erro interno (`erros_log`)
+            self.assertLessEqual(len(fora), 11, fora)
             _CORPUS.extend(f.dados["entrada"]["tool_input"]["command"] for f in todas if f.caminho.stem not in fora)
         return minimo(_CORPUS, 500, "linhas de recusa de Bash")
 
@@ -3296,6 +3297,16 @@ class Hooks(unittest.TestCase):
         self.assertEqual(len(saida), _comum.LIMITE_MENSAGEM + len(cauda))
         self.assertEqual(_comum.mensagem("R-X", "curto", cauda), "R-X: curto" + cauda)
         self.assertEqual(_comum.mensagem("R-X", "t" * 300), "R-X: " + "t" * (_comum.LIMITE_MENSAGEM - 6) + "…")
+
+    def test_trecho_so_entra_se_a_linha_inteira_cabe(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
+        # v049 E1.546: restaurado pelo nome (a catraca o acompanha). Com o trecho do dono, o `com_trecho` sai e a cauda
+        # ` (em `…`)` vem depois do corte: "a linha inteira" é o motivo com o `Corrigir:`, que o trecho nunca corta.
+        _comum, _, _ = modulos_dos_hooks()
+        texto = "m" * (_comum.LIMITE_MENSAGEM - len("R-X: ") - len(". Corrigir: c")) + ". Corrigir: c"
+        cauda = _comum.citacao(["git", "push"])
+        self.assertEqual(_comum.mensagem("R-X", texto, cauda), "R-X: " + texto + cauda)  # cabe: o Corrigir inteiro e o trecho
+        self.assertEqual(_comum.mensagem("R-X", "m" + texto, cauda), _comum.mensagem("R-X", "m" + texto) + cauda)  # o corte é o sem trecho
+        self.assertEqual(_comum.mensagem("R-X", "m. Corrigir: c", _comum.citacao(None)), "R-X: m. Corrigir: c")
 
     def test_trecho_nunca_corta_o_motivo_nem_o_corrigir(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
         _comum, _, _ = modulos_dos_hooks()
