@@ -109,5 +109,103 @@ class TetoSemAVez(unittest.TestCase):
                 self.assertIn("sem medida da máquina", r.stderr)
                 self.assertIn("M1", r.stdout)
 
+    # E1.543 (MUTANTE-SEMAFORO-MEDIDA-NAO-CONFIAVEL): sem a vez, a memória livre é memory.max menos anon + kernel de
+    # memory.stat; o cache de arquivo (file) não conta como uso. O cgroup é simulado (FORGE_CGROUP), com o load baixo e o
+    # MemAvailable do /proc folgado: só a medida do cgroup decide. Classe do defeito: recusa por "memória cheia" de cache.
+    def cgroup(self, anon_gb, kernel_gb, file_gb, stat_sem=None):
+        raiz = Path(self._tmp.name) / "cgroup"
+        raiz.mkdir(exist_ok=True)
+        gib = 1024 ** 3
+        (raiz / "memory.max").write_text(f"{12 * gib}\n")
+        (raiz / "memory.current").write_text(f"{int((anon_gb + kernel_gb + file_gb) * gib)}\n")
+        campos = {"anon": anon_gb, "file": file_gb, "kernel": kernel_gb, "inactive_file": 0.25}
+        (raiz / "memory.stat").write_text("".join(f"{k} {int(v * gib)}\n" for k, v in campos.items() if k != stat_sem))
+        (raiz / "cpu.stat").write_text("nr_periods 0\nnr_throttled 0\n")
+        self.maquina(load1=0.0, gb_livres=32)
+        return str(raiz)
+
+    def test_cache_de_arquivo_nao_conta_como_uso(self):
+        """memory.current quase no limite por cache (file 6,5 GB), anon + kernel 5 GB: 7 GB de folga, três leituras iguais."""
+        raiz = self.cgroup(anon_gb=2.6, kernel_gb=2.4, file_gb=6.5)
+        for leitura in range(3):
+            with self.subTest(leitura=leitura):
+                r = self.roda(FORGE_CGROUP=raiz)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("tem folga", r.stderr)
+                self.assertIn("7.0 GB livres", r.stderr)
+                self.assertIn("M1", r.stdout, "com folga real, a rodada segue")
+
+    def test_anon_mais_kernel_apertado_recusa_com_a_causa(self):
+        """anon + kernel 10,5 GB de 12: a recusa diz que é a memória, o valor medido, a fonte e o mínimo."""
+        r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=6.0, kernel_gb=4.5, file_gb=0.5))
+        self.recusou(r)
+        self.assertIn("memória 1.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo 3.0", r.stderr)
+        self.assertNotIn("load1/nproc", r.stderr.split("acima do teto:")[1], "a causa é só a memória")
+
+    def test_sem_kernel_no_stat_vale_a_medida_do_hook(self):
+        """memory.stat sem o campo kernel (kernel antigo): vale a medida do hook pesado, que aqui recusa pelo cache."""
+        r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=2.6, kernel_gb=2.4, file_gb=6.5, stat_sem="kernel"))
+        self.recusou(r)
+        self.assertIn("(medida do hook pesado)", r.stderr)
+
+    def test_folga_do_cgroup_nao_passa_do_memavailable(self):
+        """Sonda S1 da segurança (A1, ba54f70): memory.max 1 PiB, anon e kernel 1 GiB cada, MemAvailable 0,5 GB e load 0.
+        Como no hook, o FORGE_CGROUP só aperta: a folga fica no MemAvailable e a rodada recusa com 0.5 GB livres.
+        Sonda S1 da segurança (A2, 284c5f6): FORGE_PROC=proc falso (loadavg 0, MemAvailable 0,5 GB) FORGE_CGROUP=cgroup falso (memory.max 1 PiB, anon 1 GiB, kernel 1 GiB) FORGE_NPROC=4, teto_sem_vez em processo no 0ec4ccae · espera: recusa (0.5 GB livres)."""
+        raiz = Path(self._tmp.name) / "cgroup-pib"
+        raiz.mkdir()
+        (raiz / "memory.max").write_text(f"{1024 ** 5}\n")
+        (raiz / "memory.current").write_text(f"{2 * 1024 ** 3}\n")
+        (raiz / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
+        (raiz / "cpu.stat").write_text("nr_periods 0\nnr_throttled 0\n")
+        self.maquina(load1=0.0, gb_livres=0.5)
+        r = self.roda(FORGE_CGROUP=str(raiz))
+        self.recusou(r)
+        self.assertIn("memória 0.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo", r.stderr)
+
+
+class FolgaRealSemCgroupReal(unittest.TestCase):
+    """E1.543: com o /proc simulado (FORGE_PROC) e sem FORGE_CGROUP, a folga não lê o cgroup da máquina (padrao), que
+    tornaria os testes de memória dependentes do container onde rodam; com FORGE_CGROUP, lê o simulado."""
+
+    def setUp(self):
+        import importlib.machinery
+        import importlib.util
+        carregador = importlib.machinery.SourceFileLoader("forge_mutante_teto", str(RAIZ / "bin" / "forge-mutante"))
+        self.modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante_teto", carregador))
+        carregador.exec_module(self.modulo)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        (Path(self.tmp) / "memory.max").write_text(f"{12 * 1024 ** 3}\n")
+        (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\nkernel {1024 ** 3}\n")
+        self.limpo = {k: v for k, v in os.environ.items() if not k.startswith("FORGE_")}
+
+    def folga(self, padrao, **env):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {**self.limpo, **env}, clear=True):
+            return self.modulo.folga_real_do_cgroup(padrao=padrao)
+
+    def test_proc_simulado_nao_le_o_cgroup_real(self):
+        self.assertIsNone(self.folga(self.tmp, FORGE_PROC=self.tmp))
+        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_PROC=self.tmp, FORGE_CGROUP=self.tmp), 10.0)
+
+    def test_caminho_padrao_sem_variaveis_le_o_padrao(self):
+        """O caminho de produção: sem FORGE_PROC nem FORGE_CGROUP, a folga vem do `padrao` (o cgroup real)."""
+        self.assertAlmostEqual(self.folga(self.tmp), 10.0)
+
+    def test_linha_vazia_no_stat_nao_derruba_a_leitura(self):
+        """Linha vazia ou fora do formato `chave valor` no memory.stat é pulada: a folga sai dos campos anon e kernel."""
+        (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\n\nkernel {1024 ** 3}\nfile 5 extra\n")
+        self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp, FORGE_PROC=self.tmp), 10.0)
+
+    # Sem skipUnless: CI e máquina dos agentes são Linux com /proc/meminfo. Sonda S2 da segurança (A2, 284c5f6):
+    # job catraca (conferência) da run 47574385313 no head 0ec4ccae · espera: verde (o decorador subia os pulos de 41 para 43).
+    def test_sem_forge_proc_o_teto_le_o_proc_real(self):
+        """Com FORGE_CGROUP e sem FORGE_PROC, o teto é o MemAvailable do /proc real: memory.max de 1 PiB não vira folga."""
+        (Path(self.tmp) / "memory.max").write_text(f"{1024 ** 5}\n")
+        self.assertLess(self.folga("/nao/existe", FORGE_CGROUP=self.tmp), 1024 ** 2 - 2)
+
+
 if __name__ == "__main__":
     unittest.main()
