@@ -318,6 +318,15 @@ class RemotoDoPr(GhFalso):
         self.assertEqual(escritas, [[*api, "-X", "POST", "repos/dono/repo/issues/7/comments", "--input", "-"],
                                     [*api, "repos/dono/repo/issues/comments/501"], status, status, status])
 
+    def test_c23_origin_por_git_config_no_ambiente_ignorado(self):
+        """M1.4 (G2 R4): `GIT_CONFIG_COUNT/KEY/VALUE` no ambiente apontando o `origin` para outro repositório (a URL trocada
+        ou reescrita por `insteadOf`) não mudam a tupla; o `git remote get-url` roda sem `GIT_*` herdado."""
+        for chave, valor in (("remote.origin.url", "https://github.com/outro/projeto.git"),
+                             ("url.https://github.com/outro/projeto.git.insteadOf", "https://github.com/dono/repo.git")):
+            with self.subTest(chave=chave), mock.patch.dict(os.environ, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": chave,
+                                                                         "GIT_CONFIG_VALUE_0": valor}):
+                self.assertEqual(fp().repositorio_do_remoto(str(self.repo)), ("github.com", "dono", "repo"))
+
     def test_formas_do_remoto_que_valem(self):
         for url in ("https://github.com/dono/repo", "https://github.com/Dono/Repo.git/", "git@github.com:dono/repo.git",
                     "ssh://git@github.com/dono/repo.git", "https://x-access-token:abc@github.com/dono/repo.git"):
