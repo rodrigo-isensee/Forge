@@ -3,7 +3,7 @@
 
 Só biblioteca padrão. Lê a base com `git show <base>:<arquivo>` (a base efetiva é o merge-base com o HEAD).
 Exceção estreita: PR de `dependabot[bot]` que só troca SHA de `uses:` em workflows passa sem rótulo (os pareceres, não: E14.727).
-Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o T1: código sem teste), `pareceres` e `degrau` (o "Nada pula degrau" do CI).
+Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o T1: código sem teste, e o `Rótulo: sem afrouxamento` contra os protegidos), `pareceres` e `degrau` (o "Nada pula degrau" do CI).
 Exceção única das regras (menos `R-CUSTO`, que só tem `custo_permitido`): rótulo `afrouxa-regra` aplicado pelo `dono` (de tests/config.json da base) depois do
 último push, ou cujos arquivos protegidos (VIGIADOS_DO_ROTULO e forma compilada: mesmo blob e modo) e a piora dos testes não
 mudaram desde o rótulo (P9), ou cujo diff efetivo (merge-base, fora dos pareceres dos pedidos desta branch) não mudou desde ele, e
@@ -2256,6 +2256,46 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     return []
 
 
+def rotulos_do_evento():
+    """Nomes dos rótulos do PR no evento do Actions ($GITHUB_EVENT_PATH); None fora do Actions; evento ilegível ou sem o PR:
+    nenhum rótulo (falha fechada)."""
+    caminho = os.environ.get("GITHUB_EVENT_PATH")
+    if not caminho:
+        return None
+    try:
+        return {r["name"] for r in json_raso(Path(caminho).read_text(encoding="utf-8"))["pull_request"]["labels"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
+    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o qualificador `real (catraca)` do modelo
+    do PR não basta quando o diff muda arquivo protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de
+    segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
+    modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
+    ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
+    aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
+    A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
+    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo, flags=re.S)))
+    linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    if not re.search(linha, texto, re.M | re.I):
+        return []
+    arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
+    if not arquivos:
+        return []
+    rotulos = rotulos_do_evento()
+    if rotulos is None:
+        print(f"pr-texto: sem $GITHUB_EVENT_PATH, não conferi o rótulo `{ROTULO}` de {', '.join(arquivos)}; o CI confere")
+        return []
+    if ROTULO in rotulos:
+        return []
+    return [msg("R-CONFORMIDADE", "o corpo declara `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo e o diff muda "
+                f"{', '.join(arquivos)} sem o rótulo `{ROTULO}`",
+                "a catraca trata esses arquivos como afrouxamento, e o corpo chegaria ao dono contradizendo o check",
+                f"escreva a linha do modelo `Rótulo: sem afrouxamento real (catraca)` (a espera do rótulo `{ROTULO}` fica com o passo "
+                "de regras), peça o rótulo ao dono ou tire o arquivo do PR", ADR)]
+
+
 def com_motivo(caminho, achados, texto):
     """True se uma linha do texto cita `caminho` e traz MINIMO_SECAO caracteres além dos caminhos por arquivo que cita: o motivo
     vale por arquivo, e um texto genérico não cobre N arquivos (segurança A2 da cobertura C1)."""
@@ -2593,7 +2633,7 @@ def _main(a):
         return 0
     if a.modo == "pr-texto":
         corpo = os.environ.get("PR_BODY", "")
-        viol = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo)
+        viol = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo) + violacoes_do_rotulo_declarado(raiz, a.base, a.head, corpo)
         viol, titulo = viol + violacoes_do_tamanho(raiz, a.base, a.head, corpo), "pr-texto"
     elif a.modo == "degrau":
         viol, titulo = violacoes_do_degrau(raiz, a.ramo, a.base_ref, a.head, os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "degrau"
