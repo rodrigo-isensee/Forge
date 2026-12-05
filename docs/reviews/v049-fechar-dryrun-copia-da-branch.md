@@ -3,12 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-dryrun-copia-da-branch
-commit: 9dea3c61a08b455761e67951295d3d724d189068
+commit: edbb5701dbd1f27810a24010aa8e45b985c8a725
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
 # Review: v049 (E1.398, PR 1212, dry-run do forge-fechar na cópia da própria branch)
+
+## Revalidação (rodada 2, E1.409, head edbb5701)
+Instância nova do tech-lead (a da rodada 1 encerrou), em cópia de revisão própria (`forge-copia clone --revisao`). Lido só o delta de `forge-check parecer delta`: intervalo `9dea3c61..edbb5701`, no domínio só `tests/test_forge_fechar.py` (os commits `6444774d`, `e64d35a8` e `27a63e56` são os três pareceres); `bin/forge-fechar` sem mudança.
+
+- `test_dry_run_de_outra_copia_segue` ganhou `assertNotIn("null directory", r.stderr)`. Com o M1 (`return 0` trocado por `:`), a função segue com a árvore vazia e o `cd ""` da comparação (`bin/forge-fechar:2009`) escreve `cd: null directory` no stderr (conferido à mão no bash 5.3.9: `x=$(cd "" && pwd -P)` dá `bash: line 1: cd: null directory`, rc=1), mas a comparação falha e o código segue 0; a asserção de rc sozinha deixava o M1 vivo, a de stderr o mata. Teste de comportamento do ramo de falha, não leitura da fonte. M1 provado morto pelo autor (E1.404); mutante não rodado aqui (brief).
+- A classe `DryRunNaCopiaDaBranch` foi para antes do `if __name__ == "__main__": unittest.main()`: rodando o arquivo direto, a classe definida depois do `main()` não entrava. Pelo `python3 -m unittest` ela já rodava; a mudança só corrige o ponto de entrada direto.
+- Testes afetados no head: `LC_ALL=C.UTF-8 python3 -m unittest tests.test_forge_fechar` → `Ran 73 tests in 56.124s`, `OK`.
+- ci: edbb5701dbd1f27810a24010aa8e45b985c8a725 verde
+- `gh pr checks 1212` no head edbb5701 (CI run 47500087040, Catraca 47500086986, `headSha` conferido, `conclusion: success`): suíte 10/10, bateria (pareceres, passos, python 3.14, verificações longas, suíte verde falta parecer), instalação, teto de pulados, árvore já provada, catraca e catraca (conferência) verdes; só `bateria (espera parecer)` pendente, à espera do parecer.
+
+Parecer da rodada 2: aprovado. O delta só fortalece o teste do M1 e corrige a posição da classe; nada novo no código de produção.
+
+## Rodada 1 (E1.398, head 9dea3c61)
 
 Instância diferente do autor (entrega E1.381 e volta E1.394). Review em paralelo com QA e segurança no mesmo head, numa cópia de revisão própria (`forge-copia clone --revisao`).
 
