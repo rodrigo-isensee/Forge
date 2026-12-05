@@ -449,6 +449,10 @@ class Entrega(Repositorio):
             "#!/bin/sh\n"
             f"if [ \"$1 $2 $3\" = 'pr view melhoria/x' ]; then echo '{pr}'; exit 0; fi\n"
             f"if [ \"$1 $2 $3\" = 'pr checks 7' ]; then cat '{falsos}/checks.json'; exit 0; fi\n"
+            # as regras da develop lidas: sem ruleset e sem proteção clássica (v049 E1.232: regras não lidas não dão verde)
+            "if [ \"$1 $2\" = 'api repos/{owner}/{repo}/rules/branches/develop' ]; then echo '[]'; exit 0; fi\n"
+            "if [ \"$1 $2\" = 'api repos/{owner}/{repo}/branches/develop/protection/required_status_checks' ]; then\n"
+            "  echo '{\"message\": \"Branch not protected\"}'; echo 'gh: Branch not protected (HTTP 404)' >&2; exit 1; fi\n"
             "echo 'no pull requests found for branch' >&2; exit 1\n", encoding="utf-8")
         (falsos / "gh").chmod(0o755)
         self.env["PATH"] = f"{falsos}{os.pathsep}{self.env.get('PATH', '')}"

@@ -4,6 +4,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.48.9] - 2026-12-04
+### Adicionado
+- O Jarvis ganha a ferramenta TaskStop para encerrar tarefa ou agente em segundo plano parado, duplicado ou sem uso e liberar a vaga do time; nunca o que está no meio de commit, envio ou junção (v049 E1.249); invariantes prendem essa guarda e a leitura do ritmo-e-corte antes de encerrar (E1.276).
+### Alterado
+- ADR 0019 (parecer como status) e a Emenda S1 passam a vigentes: a condição, o parecer de segurança sobre o modelo de ameaças emendado (E1.18), foi cumprida; cada ponto segue valendo só a partir do PR do corte que traz o código (v049 E1.254)
+- ADR 0019 ganha a Emenda S1 (proposta, vai a vigente depois da segurança): herança na leitura, conta aceita pela dona do `origin` (M1.4), transição por lista fechada, D-A a D-F, M9.3 conferido na leitura, a linha `- ci:` também no caminho do status e o que sai na drenagem (v049 E1.6).
+- O semáforo e o hook pesado leem as medidas do container (cgroup v2: cpu.stat, memory.max e memory.current, folga de 3 GB livres no total) no lugar da carga do servidor; sem cgroup v2 legível, caem no /proc com aviso (E1.272)
+- forge-testes: o plano do módulo de teste no diff filtra por substring antes da regex e calcula varrem e importados uma vez por texto (60 planos de 26,3 s para 3,0 s), com o mesmo plano (E1.226)
+- tests.test_testes_tocados guarda os textos de tests/ e o plano de cada caminho da árvore real entre as classes (v049 E1.204): MapaCobreOQueOsTestesLeem cai de 33 s para 3 s; a raiz de brinquedo segue relida a cada plano.
+### Corrigido
+- catraca: o rótulo `afrouxa-regra` e a espera pela marca no título valem só para as regras cujo ID o `[afrouxa-regra: ...]` declara; a marca sem ID vale só R-CONFORMIDADE (I-230)
+- Hook recibo: o contador que leu um quadro sem cartões ("0 abertos") não impõe mais o "para fazer: 0" na linha da fala; versão e N de T seguem impostos (v049 E1.287).
+- dentro_do_claude sobe pelos pais a partir de /proc/self (no sandbox com o /proc de outro namespace de pid, a subida pelo getppid não achava o bwrap nem o claude), e a recusa por bwrap (forge atualizar, forge voltar-versao, limpeza do cache no forge doutor) diz a saída do dono num terminal Flatpak; testes sem mock nos pontos de uso (v049 E1.215, I-130, I-153)
+- espera em andamento (espera.yml) tenta de novo o 404 transitório da API logo depois do PR aberto (3 leituras, 5 s) em vez de ficar vermelho; o laço do esperar-estado sai com fim=sem-ci quando o PR aberto fica 4 voltas sem rodada (v049 E1.171)
+- forge-fechar: o passo 2b não envia o merge da base para PR que já tem o rótulo afrouxa-regra e o passo 4 para na hora quando a catraca espera um rótulo que não virá (I-013); o 1c do --dry-run confere o merge com a base, como o passo real, e a branch local atrás do servidor avança antes do 1c (I-077, I-216, I-194).
+- forge-fechar: trava por PR; a segunda sessão que tenta fechar o mesmo PR enquanto a primeira roda, ou depois do merge, para antes do passo 1 com o código 4, sem enviar, mesclar nem limpar; trava de sessão morta (pid que não existe ou reciclado) é liberada (v049 E1.158, cartão I-152).
+- G2 C4 (D-A): o `forge-check pr` e o `parecer agregar` conferem o corpo do comentário do parecer publicado como status (o do sha256 conferido, M5.1) com a mesma `pendencias_do_texto` do parecer em arquivo: critério, aceite do QA, bloqueante fora do delta, linhas `- ci:` e `- suíte:` e `dominio_mais`; `vigentes` devolve o corpo e o da rodada anterior (v049 E1.139).
+- Hooks: o prazo de 3 s da decisão cresce com a carga de 1 min por núcleo (até 7,5 s, abaixo do timeout de 10 s com folga), e o prazo vencido segue recusando; sob carga alta o hook deixa de recusar chamada legítima por tempo (HOOK-PRAZO-SOB-CARGA, v049 E1.195).
+- tests: SelarConfere e ModeloDeProjeto passam numa cópia em wt/ sem TMPDIR gravável; o EJ 34 deixa de ler a cópia como worktree de outra branch; no CI nada muda (v049 E1.271, I-186)
+- forge-check: a contagem de voltas tira o próprio brief pela identidade (st_dev, st_ino) e pelo sha256 dos bytes que a conferência leu, passados pelo chamador, sem reler o caminho; testes de ponta a ponta dos ataques AT1 a AT3 do I-231
+- `forge-mutante --conferir` sem `--rev` lê a árvore de trabalho, não o HEAD: a correção da spec antes do commit deixa de reprovar em silêncio no `ConferirTodas`; árvore suja avisa no stderr, e `--rev HEAD` lê o commit (I-074).
+- `forge-abrir-pr` confere as specs de mutante do commit do PR (`--rev HEAD`), não da árvore de trabalho: spec quebrada no commit e corrigida ou apagada só no disco segue barrando o PR.
+- tests/test_sempre_atual: os pids fictícios do /proc dublado do `ProcFalso` ficam acima do pid do teste e não colidem mais com o pid pequeno que o namespace do sandbox lhe dá (FileExistsError), e um teste prova que a rodada em processo não recusa com um `claude` acima do teste, com a guarda valendo fora dela (I-186).
+- forge-testes --afetados roda de fato o corte que anuncia acima de 1.000 testes (o núcleo do diff sempre, a regra do mapa só até o limite, e os módulos cortados nomeados), e o rc e a última linha separam teste vermelho (1) da catraca que só pede o rótulo do dono (3) (FORGE-TESTES-CORTE-NAO-ACONTECE, v049 E1.170)
+- forge-check: as regras do destino que não se leem (sem rede, teto, 404 do ruleset, corpo fora da forma) não contam mais como "sem check exigido"; o pr, a prova G3-ENTREGA-PELO-CI da entrega e o ci_verde_no_head do parecer reprovam com "regras de <base> não lidas" (v049 E1.232, VERDE-CONTA-OBRIGATORIO-AUSENTE)
+- forge-check: a proteção clássica do destino só avisa quando a mensagem é falta de permissão (Not Found, Resource not accessible by integration, Must have admin rights to Repository.); limite de taxa, 5xx ou credencial reprovam com "proteção de <base> não lida" (v049 E1.245, A1 da segurança)
+
 ## [0.48.8] - 2026-12-04
 ### Adicionado
 - Hook medir-maquina: a cada chamada de ferramenta, no máximo a cada 5 min, anota hora, memória do cgroup e carga em ~/.forge-contrib/medidas-maquina.tsv (teto de 128 KiB, sem processo em segundo plano); `medir-maquina.py --quedas` lista as lacunas acima de 10 min (v048 E14.1484).

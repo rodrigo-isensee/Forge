@@ -28,7 +28,7 @@
       "id": "M3",
       "guarda": "entra só quem varre tests/, não todo módulo",
       "arquivo": "bin/forge-testes",
-      "de": "    varrem = {m for m, texto in textos.items() if VARRE_A_PASTA_DE_TESTES.search(texto)}",
+      "de": "    varrem = {m for m, texto in textos.items() if varre_a_pasta_de_testes(texto)}",
       "para": "    varrem = {m for m, texto in textos.items() if True}",
       "testes": [
         "tests.test_forge_testes.ModuloDeTesteNoDiff.test_roda_ele_quem_o_importa_e_quem_varre_tests_sem_os_outros"

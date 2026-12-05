@@ -26,7 +26,9 @@ CATRACA_JOB = "catraca (conferência verde, falta rótulo)"
 # o gh falso anota cada chamada; os jobs e o status vêm já filtrados (o filtro jq é do gh e a chamada guarda o texto dele)
 GH = ('#!/bin/sh\necho "$*" >> "$FALSO_LOG"\ncase "$*" in\n'
       '  *"-f state="*) exit 0 ;;\n'
-      '  *"/jobs"*) [ "$FALHA" = jobs ] && exit 1; printf "%s" "$JOBS" ;;\n'
+      '  *"/jobs"*) [ "$FALHA" = jobs ] && exit 1; n=$(grep -c /jobs "$FALSO_LOG")\n'
+      '    case "$FALHA" in jobs404) n=0 ;; jobs404x2) [ "$n" -gt 2 ] && n=9 ;; *) n=9 ;; esac\n'
+      '    [ "$n" -lt 9 ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; printf "%s" "$JOBS" ;;\n'
       '  *"/statuses"*) [ "$FALHA" = status ] && exit 1; echo "$ATUAL" ;;\n  *) exit 1 ;;\nesac\n')
 SLEEP = '#!/bin/sh\necho dormiu >> "$FALSO_LOG"\n'
 
@@ -50,7 +52,7 @@ class EsperaRoda(unittest.TestCase):
                 (pasta / nome).chmod(0o755)
             log = pasta / "chamadas"
             env = {"PATH": f"{pasta}:/usr/bin:/bin", "REPO": "o/r", "HEAD_SHA": SHA, "FLUXO": fluxo, "RUN_ID": "77",
-                   "CONCLUSAO": conclusao, "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log)}
+                   "CONCLUSAO": conclusao, "JOBS": "\n".join(jobs), "ATUAL": atual, "FALHA": falha, "FALSO_LOG": str(log), "TMPDIR": tmp}
             r = subprocess.run(["bash", "--noprofile", "--norc", "-c", script()], env=env, capture_output=True, text=True, timeout=30)
             chamadas = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
             return r.returncode, [c for c in chamadas if "-f state=" in c], chamadas
@@ -92,6 +94,23 @@ class EsperaRoda(unittest.TestCase):
                 rc, posts, _ = self.roda("CI", "success", ["bateria"], "pending", falha=falha)
                 self.assertEqual((rc, posts), (1, []))
 
+    def test_404_transitorio_na_leitura_dos_jobs_vira_nova_tentativa_e_nao_vermelho(self):
+        """ESPERA-404-NA-ABERTURA (v049 E1.171): dois 404 e depois a leitura certa gravam o pending, com 2 pausas de 5 s."""
+        rc, posts, chamadas = self.roda("CI", "success", [BATERIA_JOB], falha="jobs404x2")
+        self.assertEqual((rc, len(posts), chamadas.count("dormiu"), len([c for c in chamadas if "/jobs" in c])), (0, 1, 2, 3))
+        self.assertIn("state=pending", posts[0])
+
+    def test_404_que_persiste_e_vermelho_depois_de_3_leituras_e_nunca_grava(self):
+        """O 404 permanente (run apagado, token sem leitura) não vira verde nem amarelo falso: 3 leituras, 2 pausas, rc 1, sem POST."""
+        for atual in ("nenhum", "pending"):
+            with self.subTest(atual=atual):
+                rc, posts, chamadas = self.roda("CI", "success", ["bateria"], atual, falha="jobs404")
+                self.assertEqual((rc, posts, chamadas.count("dormiu"), len([c for c in chamadas if "/jobs" in c])), (1, [], 2, 3))
+
+    def test_erro_que_nao_e_404_nao_tem_nova_tentativa(self):
+        rc, posts, chamadas = self.roda("CI", "success", ["bateria"], "pending", falha="jobs")
+        self.assertEqual((rc, posts, chamadas.count("dormiu"), len(chamadas)), (1, [], 0, 1))
+
     def test_a_consulta_e_so_dos_jobs_verdes_do_run_que_disparou_o_evento(self):
         _, _, chamadas = self.roda("CI", "success", [BATERIA_JOB])
         consulta = next(c for c in chamadas if "/jobs" in c)
@@ -108,8 +127,11 @@ class EsperaRoda(unittest.TestCase):
                 self.assertNotIn("dormiu", chamadas)
                 self.assertFalse([c for c in chamadas if "actions/runs?" in c], chamadas)
         run, yml = script(), sem_comentarios(ESPERA)
-        for laco in (r"\bwhile\b", r"\buntil\b", r"\bsleep\b", r"\bSECONDS\b", r"\bTETO\b", r"\bINTERVALO\b", r"\bfor\b"):
+        for laco in (r"\bwhile\b", r"\buntil\b", r"\bSECONDS\b", r"\bTETO\b", r"\bINTERVALO\b"):
             self.assertNotRegex(run, laco)
+        # ESPERA-404-NA-ABERTURA: a única repetição é a nova tentativa do 404, 3 voltas e 5 s (um laço de espera de verdade não cabe aqui)
+        self.assertEqual(re.findall(r"\bfor\b[^\n]*", run), ["for t in 1 2 3; do"])
+        self.assertEqual(re.findall(r"\bsleep\b[^\n]*", run), ["sleep 5"])
         self.assertNotIn("actions/runs?", run)
         self.assertNotRegex(yml, r"(?m)^\s+(matrix|strategy):")
         self.assertEqual(self.roda("CI", "success", [BATERIA_JOB])[2].count("dormiu"), 0)

@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-mutante-arvore",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AT1",
+      "guarda": "sem --rev, o --conferir lê o arquivo vigiado da árvore, não do commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if sha is not None:\n",
+      "para": "    if sha is not None or True:\n",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_arvore_limpa_nao_avisa_e_trecho_so_na_arvore_conta",
+        "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit"
+      ]
+    },
+    {
+      "id": "AT2",
+      "guarda": "o caminho ausente ou com link simbólico na árvore é ilegível, com o nome do arquivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "raise ValueError(f\"{arquivo}: ilegível na árvore ({erro})\") from None",
+      "para": "return b\"\"",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_link_simbolico_para_fora_nao_se_segue"
+      ]
+    },
+    {
+      "id": "AT3",
+      "guarda": "no --base, a árvore lista só as specs que diferem do merge-base",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if desde:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_spec_da_base_fora_do_diff_fica_fora_tambem_na_arvore"
+      ]
+    },
+    {
+      "id": "AT4",
+      "guarda": "a spec versionada que a árvore apagou sai da lista",
+      "arquivo": "bin/forge-mutante",
+      "de": "if os.path.lexists(n)]",
+      "para": "if n]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_arquivo_ou_spec_apagados_na_arvore_valem_como_apagados"
+      ]
+    },
+    {
+      "id": "AT5",
+      "guarda": "o --todas sem --rev lista as specs da árvore, não as do commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if arvore:\n        nomes, origem",
+      "para": "    if False:\n        nomes, origem",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_arquivo_ou_spec_apagados_na_arvore_valem_como_apagados"
+      ]
+    },
+    {
+      "id": "AT6",
+      "guarda": "sem --rev é a árvore; com --rev (também HEAD), o commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "arvore, args.rev = args.rev is None,",
+      "para": "arvore, args.rev = args.rev is None and False,",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit",
+        "tests.test_forge_mutante.Conferir.test_spec_nova_ainda_nao_versionada_entra_e_o_rev_explicito_le_o_commit"
+      ]
+    },
+    {
+      "id": "AT7",
+      "guarda": "o --base sem --rev acha a spec nova não versionada",
+      "arquivo": "bin/forge-mutante",
+      "de": "specs_na_arvore(mb) if arvore else git(",
+      "para": "specs_na_arvore(mb) if False else git(",
+      "testes": [
+        "tests.test_forge_mutante.Conferir.test_spec_nova_ainda_nao_versionada_entra_e_o_rev_explicito_le_o_commit"
+      ]
+    },
+    {
+      "id": "AT8",
+      "guarda": "sem --rev, a spec se lê da árvore",
+      "arquivo": "bin/forge-mutante",
+      "de": "lido = None if arvore else sha_rev",
+      "para": "lido = None if False else sha_rev",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_correcao_ainda_nao_commitada_confere_na_arvore_e_o_rev_head_le_o_commit",
+        "tests.test_forge_mutante.Conferir.test_spec_nova_ainda_nao_versionada_entra_e_o_rev_explicito_le_o_commit"
+      ]
+    }
+  ]
+}

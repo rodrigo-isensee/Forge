@@ -365,7 +365,7 @@ class ProvaDoCi(unittest.TestCase):
             if args[:3] == ("pr", "checks", "9"):
                 return (checks, "") if checks is not None else (None, "erro de rede")
             return None, "chamada inesperada"
-        with mock.patch.object(fc, "gh_json", gh_json), mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: list(exigidos)):
+        with mock.patch.object(fc, "gh_json", gh_json), mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: (list(exigidos), None)):
             return fc.prova_do_ci(Path("."), "melhoria/x", HEAD), chamadas
 
     def test_ci_verde_no_head_prova_sem_os_checks_fora_da_linha(self):
@@ -386,7 +386,7 @@ class ProvaDoCi(unittest.TestCase):
         self.assertFalse(linhas[0][1], linhas)
         self.assertTrue(linhas[0][0].startswith("prova: CI do PR #9 concluído e verde"), linhas)
         with mock.patch.object(fc, "gh_json", lambda raiz, *args: (VERDES + espera, "")), \
-                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: []):
+                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: ([], None)):
             _, ruins = fc.checks_ruins(Path("."), {"number": 9, "baseRefName": "develop"})
         self.assertIn("/bateria (espera parecer) (pending)", ruins)
 
@@ -400,7 +400,7 @@ class ProvaDoCi(unittest.TestCase):
         self.assertFalse(linhas[0][1], linhas)
         self.assertTrue(linhas[0][0].startswith("prova: CI do PR #9 concluído e verde"), linhas)
         with mock.patch.object(fc, "gh_json", lambda raiz, *args: (VERDES + espera, "")), \
-                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: []):
+                mock.patch.object(fc, "checks_exigidos", lambda raiz, destino: ([], None)):
             _, ruins = fc.checks_ruins(Path("."), {"number": 9, "baseRefName": "develop"})
         self.assertIn("/catraca (espera rótulo) (pending)", ruins)
 

@@ -87,8 +87,8 @@
       "id": "M9",
       "guarda": "cmd_pr: chama conferir_criterio no parecer escolhido",
       "arquivo": "bin/forge-check",
-      "de": "        extra, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2",
-      "para": "        extra, avisos = [], []  # PAR-P2 E2a2",
+      "de": "    saida, avisos = conferir_criterio(raiz, rel, texto, campos, ref)  # PAR-P2 E2a2",
+      "para": "    saida, avisos = [], []  # PAR-P2 E2a2",
       "testes": [
         "tests.test_forge.CriterioDeParada.test_cmd_pr_confere_a_frase_e_o_ausente_so_avisa"
       ]
@@ -97,8 +97,8 @@
       "id": "M10",
       "guarda": "cmd_pr: a violação do critério vai à saída",
       "arquivo": "bin/forge-check",
-      "de": "saida += viol + extra + (aceite_do_qa_sem_dono",
-      "para": "saida += viol + (aceite_do_qa_sem_dono",
+      "de": "        saida += viol + extra  # D-A",
+      "para": "        saida += viol  # D-A",
       "testes": [
         "tests.test_forge.CriterioDeParada.test_cmd_pr_confere_a_frase_e_o_ausente_so_avisa"
       ]
@@ -107,8 +107,8 @@
       "id": "M11",
       "guarda": "cmd_pr: o aviso do critério vai ao stderr",
       "arquivo": "bin/forge-check",
-      "de": "        for aviso in avisos:\n            print(aviso, file=sys.stderr)\n        if dos_conferidos",
-      "para": "        for aviso in []:\n            print(aviso, file=sys.stderr)\n        if dos_conferidos",
+      "de": "    for aviso in avisos:\n        print(aviso, file=sys.stderr)\n    dispensados",
+      "para": "    for aviso in []:\n        print(aviso, file=sys.stderr)\n    dispensados",
       "testes": [
         "tests.test_forge.CriterioDeParada.test_cmd_pr_confere_a_frase_e_o_ausente_so_avisa"
       ]

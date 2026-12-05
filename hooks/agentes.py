@@ -125,10 +125,67 @@ def nucleos():
         return None
 
 
+_THROTTLED = []  # E1.272: o nr_throttled da leitura anterior de cpu.stat neste processo; entre processos vale o arquivo CPU_ARQUIVO
+_AVISADO = []
+CPU_ARQUIVO = "cpu-anterior.json"  # na pasta da máquina: {"nr": nr_throttled, "t": hora}; cada hook é um processo novo
+CPU_VALIDADE_S = 60  # leitura gravada mais velha que isso não serve de base
+CPU_RAZAO = 0.5  # sem base, nr_throttled/nr_periods desde o início do cgroup a partir da qual conta como estrangulado
+
+
+def aperto_da_cpu(simulado=False):
+    """E1.272: True se o container foi estrangulado (nr_throttled de cpu.stat subiu) desde a leitura anterior, False se não; a
+    leitura anterior é a deste processo ou, em processo novo, a gravada na pasta da máquina há menos de CPU_VALIDADE_S; sem
+    nenhuma, vale a razão nr_throttled/nr_periods >= CPU_RAZAO. None sem cgroup v2 legível ou sem nr_throttled (carga não medida,
+    nunca 0). FORGE_CGROUP aponta outra raiz (testes)."""
+    if simulado and not os.environ.get("FORGE_CGROUP"):
+        return None
+    try:
+        linhas = (Path(os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup") / "cpu.stat").read_text(encoding="utf-8").splitlines()
+        campos = {l.split()[0]: int(l.split()[1]) for l in linhas if len(l.split()) == 2}
+        atual, periodos = campos["nr_throttled"], campos.get("nr_periods", 0)
+    except (OSError, ValueError, IndexError, KeyError):
+        return None
+    agora = time.time()
+    antes = (_THROTTLED or [None])[0]
+    if antes is None:
+        gravado = _maquina.ler(CPU_ARQUIVO)
+        if isinstance(gravado.get("nr"), int) and isinstance(gravado.get("t"), (int, float)) and 0 <= agora - gravado["t"] < CPU_VALIDADE_S:
+            antes = gravado["nr"]
+    _THROTTLED[:] = [atual]
+    try:
+        _maquina.gravar(CPU_ARQUIVO, {"nr": atual, "t": agora})
+    except OSError:
+        pass
+    if antes is None:
+        return periodos > 0 and atual / periodos >= CPU_RAZAO
+    return atual > antes
+
+
 def medir(proc=None):
-    """(load de 1 min, GB disponíveis, GB totais) lidos de /proc; None onde não der (sem /proc, formato inesperado).
-    FORGE_PROC aponta para outra raiz (usado nos testes)."""
+    """(carga, GB disponíveis, GB totais). E1.272, com cgroup v2 legível (memory.max numérico): memória é memory.max menos o uso e a
+    carga é o aperto de cpu.stat (nproc inteiro se estrangulou, 0 se não; sem cpu.stat legível, None e um aviso de uma linha: não
+    medida, nunca 0), sem ler o load de /proc. FORGE_CGROUP só aperta: a memória nunca passa do MemAvailable de /proc. Sem cgroup,
+    o load de 1 min e o MemAvailable de /proc (None onde não der) e um aviso de uma linha. FORGE_PROC aponta outra raiz (testes)."""
     proc = Path(proc or os.environ.get("FORGE_PROC") or "/proc")
+    simulado = proc != Path("/proc")
+    livre, teto, cpus = limites_do_cgroup(simulado)
+    if livre is not None:
+        apertou = aperto_da_cpu(simulado)
+        if os.environ.get("FORGE_CGROUP"):
+            try:
+                linhas = (proc / "meminfo").read_text(encoding="utf-8").splitlines()
+                livre = min(livre, int(next(l for l in linhas if l.startswith("MemAvailable:")).split()[1]) / GB_KB)
+            except (OSError, ValueError, IndexError, StopIteration):
+                pass
+        if apertou is None:
+            if not _AVISADO:
+                _AVISADO.append(1)
+                print("forge: aviso: sem nr_throttled legível em cpu.stat do cgroup, a carga de CPU não é medida", file=sys.stderr)
+            return None, livre, teto
+        return (float(cpus or nucleos() or 1) if apertou else 0.0), livre, teto
+    if not simulado and not _AVISADO:
+        _AVISADO.append(1)
+        print("forge: aviso: sem cgroup v2 legível, a medida é a do servidor (/proc)", file=sys.stderr)
     try:
         carga = float((proc / "loadavg").read_text(encoding="utf-8").split()[0])
     except (OSError, ValueError, IndexError):
@@ -140,9 +197,6 @@ def medir(proc=None):
         total = int(next(l for l in linhas if l.startswith("MemTotal:")).split()[1]) / GB_KB
     except (OSError, ValueError, IndexError, StopIteration):
         memoria = total = None
-    livre, teto, _ = limites_do_cgroup(bool(proc != Path("/proc")))  # E14.1478: o limite do container vale quando menor que o do nó
-    if livre is not None and memoria is not None:
-        memoria, total = min(memoria, livre), min(total, teto)
     return carga, memoria, total
 
 
@@ -1518,7 +1572,7 @@ def lancar(hook, agentes, agora, lidos):
                                "não relance, espere o resultado dele.")
     carga, memoria, total = medir()
     nproc = nucleos()
-    for variavel in ("FORGE_NPROC", "FORGE_PROC"):  # substituem a medida real: ficam registrados
+    for variavel in ("FORGE_NPROC", "FORGE_PROC", "FORGE_CGROUP"):  # substituem a medida real: ficam registrados
         if os.environ.get(variavel):
             hook.registrar_escape(f"{variavel}={os.environ[variavel]} substitui a medida real do teto de agentes")
     piso = piso_de_memoria(hook.config())

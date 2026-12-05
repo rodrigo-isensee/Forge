@@ -419,6 +419,24 @@ class Ler(GhFalso):
         self.assertIn("M4.1", self.invalido(self.publicado(registro=False)))
         self.assertFalse([c for c in self.chamadas() if any("/issues/comments/" in x for x in c)], "leu o comentário")
 
+    def test_c5_registro_forjado_com_status_sem_comentario_integro_recusa(self):
+        """M4.1 com M5.1 (as duas pontas): a linha do registro e o status batem no sha256, mas o corpo do comentário é outro."""
+        status = self.publicado()
+        comentario = self.estado()["comentarios"]["601"] | {"body": parecer(self.sha) + "\nForjado.\n"}
+        self.estado(comentarios={"601": comentario})
+        self.assertIn("M5.1", self.invalido(status))
+
+    def test_c21_status_pelo_python_nao_vale_na_leitura(self):
+        """M4.2 (T4): o status gravado sem o `publicar` (pelo `python3 -c` ou `curl`, sem a linha do registro) não vale no `ler`
+        nem no `vigentes`, com o comentário íntegro."""
+        status = self.publicado(registro=False) | {"created_at": "2026-11-27T10:00:01Z", "id": 1}
+        self.assertIn("M4.1", self.invalido(status))
+        self.estado(por_commit={self.sha: [[status]]}, pr_view={"number": 7, "headRefName": BRANCH,
+                                                               "url": "https://github.com/dono/repo/pull/7", "commits": [{"oid": self.sha}]})
+        lido = fp().vigentes(str(self.repo), 7, self.sha, PEDIDO)["review"]
+        self.assertEqual(lido[0], None)
+        self.assertIn("sem registro do `publicar`", lido[1])
+
     def test_c5_registro_de_outra_publicacao_nao_vale(self):
         status = self.publicado(registro=False)
         sha256 = status["description"].split(" ")[3]
@@ -655,11 +673,13 @@ class Vigentes(GhFalso):
     def test_c14_aprovado_herdado_traz_a_origem(self):
         """A origem é o commit do status, não o head nem um intermediário: o domínio se mede dela (C2b)."""
         lido = self.vigentes(self.em(self.a, 1))
-        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a, self.hash_do_comentario(601))})
+        self.assertEqual(lido, {"review": ("aprovado", self.URL.format(601), self.a, self.hash_do_comentario(601), parecer(self.a),
+                                           None)})
 
     def test_c13_failure_mais_novo_barra_success_antigo(self):
         lido = self.vigentes(self.em(self.a, 1), self.em(self.b, 2, state="failure", veredito="reprovado"))
-        self.assertEqual(lido["review"], ("reprovado", self.URL.format(602), self.b, self.hash_do_comentario(602)))
+        self.assertEqual(lido["review"], ("reprovado", self.URL.format(602), self.b, self.hash_do_comentario(602),
+                                          parecer(self.b, "reprovado"), parecer(self.a)))  # a rodada anterior, de outro commit
 
     def test_mais_novo_pelo_tempo_nao_pelo_commit(self):
         lido = self.vigentes(self.em(self.b, 1, state="failure", veredito="reprovado"), self.em(self.a, 2))
@@ -683,7 +703,7 @@ class Vigentes(GhFalso):
     def test_c13_origem_fora_da_historia_do_head(self):
         self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": self.a}, {"oid": self.c}, {"oid": self.b}]})
         lido = self.vigentes(self.em(self.c, 1))
-        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c, None))
+        self.assertEqual(lido["review"][1:], ("origem do status fora da história do head (C0-2)", self.c, None, None, None))
 
     def test_c0_2_origem_ausente_na_copia_falha_fechada(self):
         fora = "d" * 40
@@ -767,6 +787,24 @@ class Vigentes(GhFalso):
         self.estado(por_commit={sha: [["x", vazio, status]]})
         lido = fp().vigentes(str(self.repo), 7, self.b, PEDIDO)
         self.assertEqual((lido["review"][0], lido["qa"][0]), ("aprovado", None))
+
+    def test_p1_rodada_anterior_e_de_outro_commit(self):
+        """A rodada anterior (G1.2 no status) é o status mais novo do contexto num commit diferente do da origem: o de b, mais
+        antigo que o vigente de b, não conta; o de a, sim."""
+        lido = self.vigentes(self.em(self.a, 1), self.em(self.b, 2, state="failure", veredito="reprovado"), self.em(self.b, 3))
+        self.assertEqual(lido["review"][4:], (parecer(self.b), parecer(self.a)))
+
+    def test_p1_anterior_que_nao_confere_fica_de_fora(self):
+        """O status de outro commit sem registro do `publicar` não é a rodada anterior: a leitura segue ao mais antigo que confere."""
+        self.estado(pr_view=self.estado()["pr_view"] | {"commits": [{"oid": self.a}, {"oid": self.c}, {"oid": self.b}]})
+        lido = self.vigentes(self.em(self.a, 1), self.em(self.c, 2, registro=False), self.em(self.b, 3))
+        self.assertEqual(lido["review"][4:], (parecer(self.b), parecer(self.a)))
+
+    def test_p1_vigente_que_nao_vale_sem_corpo_nem_anterior(self):
+        """O comentário do vigente editado depois do status (M5.1): nem o corpo nem a rodada anterior saem da leitura."""
+        antigo, novo = self.em(self.a, 1), self.em(self.b, 2, state="failure", veredito="reprovado")
+        self.publicado(id_=602, sha=self.b, texto=parecer(self.b) + "\nAdendo.\n", registro=False)
+        self.assertEqual(self.vigentes(antigo, novo)["review"][4:], (None, None))
 
 
 class PastaDeControle(unittest.TestCase):
@@ -966,19 +1004,19 @@ class PrPeloStatus(GhFalso):
             subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
         self.d = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, env=self.env, capture_output=True, text=True).stdout.strip()
 
-    def pr(self, head, lista, *publicados, previo=False, branch=BRANCH, topo=None, chamar=None):
-        """As linhas do review do `cmd_pr` (do `forge-check pr`, `pelo_status`) no `head` do PR #7 (commits a e head), com
+    def pr(self, head, lista, *publicados, previo=False, branch=BRANCH, topo=None, chamar=None, meio=(), pasta="docs/reviews"):
+        """As linhas do review do `cmd_pr` (do `forge-check pr`, `pelo_status`) no `head` do PR #7 (commits a, `meio` e head), com
         `lista_fechada` devolvendo `lista`; `chamar` troca a chamada."""
         por_commit = {}
         for sha, s in sorted(publicados, key=lambda x: -x[1]["id"]):
             por_commit.setdefault(sha, [[]])[0].append(s)
         self.estado(por_commit=por_commit, prs=[self.estado()["prs"][0] | {"headRefOid": topo or head}] if self.estado()["prs"] else [],
                     pr_view={"number": 7, "headRefName": BRANCH, "url": "https://github.com/dono/repo/pull/7",
-                             "commits": [{"oid": self.a}, {"oid": topo or head}]})
+                             "commits": [{"oid": c} for c in (self.a, *meio, topo or head)]})
         with mock.patch.object(fc().modulo_do_bin("forge_pareceres"), "lista_fechada", return_value=lista):
             with contextlib.redirect_stderr(io.StringIO()):  # o aviso do `--previo`
                 saida = (chamar or (lambda: fc().cmd_pr(self.repo, PEDIDO, head, None, branch, previo=previo, pelo_status=True)))()
-        return [x for x in saida if x.startswith("docs/reviews")]
+        return [x for x in saida if x.startswith(pasta)]
 
     def test_sem_a_lista_nada_muda(self):
         """Dormente: o status aprovado não conta, o arquivo segue exigido e o `gh` nem é chamado."""
@@ -1079,6 +1117,134 @@ class PrPeloStatus(GhFalso):
     def test_leitura_recusada_reprova(self):
         self.estado(falha=True)
         self.assertIn("leitura do status parecer-review recusada: gh pr list saiu com 1", self.pr(self.b, frozenset({7}))[0])
+
+    # C4 (P1, D-A): o corpo do comentário do sha256 conferido passa pela mesma `pendencias_do_texto` do arquivo.
+    FRASE = "o review aprova sem a frase do critério."
+
+    def commitar(self, arquivos):
+        """Um commit no HEAD da cópia com os `arquivos` {caminho: texto}; devolve o sha."""
+        for nome, texto in arquivos.items():
+            (self.repo / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / nome).write_text(texto, encoding="utf-8")
+        for args in (["add", "-A", "--", *arquivos], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c4"]):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.repo, env=self.env, capture_output=True, text=True).stdout.strip()
+
+    def limpo(self):
+        """Registro do `publicar` vazio: a próxima leitura só tem as publicações dela (CONTROLE-RUN-GRAFIA)."""
+        (self.controle / "pareceres-publicados.jsonl").write_text("", encoding="utf-8")
+
+    def com_criterio(self, commit, primeira):
+        """O parecer aprovado de `commit` com `criterio:` no desenho do pedido e a 1.ª linha de `## Parecer` igual a `primeira`."""
+        return parecer(commit).replace("data:", "criterio: docs/arquitetura/v9.md\ndata:").replace("Síntese.", f"{primeira}\nSíntese.")
+
+    def desenho(self):
+        """O desenho do pedido com a frase do critério de parada (PAR-P2), num commit; devolve o sha."""
+        return self.commitar({"docs/arquitetura/v9.md": f"---\npedido: {PEDIDO}\n---\n# Desenho\n\n## Critério de parada\n"
+                                                         f"- bloqueia: {self.FRASE}\n- gatilho · oráculo: true\n"})
+
+    def test_p1_status_sem_criterio_reprova(self):
+        """O status com `criterio:` e sem a frase na 1.ª linha de `## Parecer` reprova como o arquivo; com a frase, passa."""
+        autoria(self, "forge:dev")
+        e = self.desenho()
+        self.limpo()
+        sem = self.pr(e, frozenset(), self.em(e, 1, texto=self.com_criterio(e, "Outra coisa.")))
+        self.assertEqual(len(sem), 1, sem)
+        self.assertIn(f"status parecer-review de {e[:7]}: criterio: a 1.ª linha de ## Parecer não é Critério de parada", sem[0])
+        self.limpo()
+        self.assertEqual(self.pr(e, frozenset(), self.em(e, 2, texto=self.com_criterio(e, f'Critério de parada: "{self.FRASE}"'))), [])
+
+    def test_p1_paridade_arquivo_status(self):
+        """O mesmo texto dá o mesmo veredito pelo arquivo (sem a lista) e pelo status (fora da lista): reprova sem a frase, passa
+        com ela."""
+        autoria(self, "forge:dev")
+        e = self.desenho()
+        for n, (primeira, reprova) in enumerate(((f'Critério de parada: "{self.FRASE}"', False), ("Outra coisa.", True)), 1):
+            with self.subTest(primeira=primeira):
+                texto = self.com_criterio(e, primeira)
+                f = self.commitar({f"docs/reviews/{PEDIDO}.md": texto})
+                self.limpo()
+                arquivo, status = self.pr(f, None), self.pr(f, frozenset(), self.em(e, n, texto=texto), meio=(e,))
+                self.assertEqual((bool(arquivo), bool(status)), (reprova, reprova), (arquivo, status))
+                self.assertEqual([x.rsplit(": criterio: ", 1)[-1] for x in arquivo], [x.rsplit(": criterio: ", 1)[-1] for x in status])
+
+    def test_p1_status_bloqueante_fora_do_delta(self):
+        """G1.2 no status: a rodada anterior é o status de outro commit do PR; o bloqueante novo fora do que mudou entre os dois
+        reprova; dentro do que mudou, ou sem rodada anterior, não."""
+        anterior = parecer(self.a, "reprovado", achados="## Achados\n- A1 (bloqueante) bin/x.py:1 · antes\n\n")
+        for linha, fora in (("bin/y.py:50", True), ("bin/x.py:1", False)):
+            with self.subTest(linha=linha):
+                texto = parecer(self.d, "reprovado", achados=f"## Achados\n- A2 (bloqueante) {linha} · novo\n\n")
+                self.limpo()
+                linhas = self.pr(self.d, frozenset(), self.em(self.a, 1, texto=anterior, state="failure", veredito="reprovado"),
+                                 self.em(self.d, 2, texto=texto, state="failure", veredito="reprovado"))
+                self.assertEqual(any("A2 bloqueante novo fora do que mudou" in x for x in linhas), fora, linhas)
+        sozinho = parecer(self.d, "reprovado", achados="## Achados\n- A2 (bloqueante) bin/y.py:50 · novo\n\n")
+        self.limpo()
+        linhas = self.pr(self.d, frozenset(), self.em(self.d, 3, texto=sozinho, state="failure", veredito="reprovado"))
+        self.assertFalse([x for x in linhas if "fora do que mudou" in x], linhas)
+
+    def test_p1_status_sem_linha_ci_reprova(self):
+        """PARECER-LE-O-CI no status: no Forge, o review aprovado sem `- ci: <sha40> verde` reprova; com a linha, passa."""
+        autoria(self, "forge:dev")
+        (self.repo / ".claude-plugin").mkdir()
+        (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
+        e = self.commitar({"bin/forge-check": "# PARECER-LE-O-CI\n"})
+        chamar = lambda: fc().cmd_pr(self.repo, PEDIDO, e, None, BRANCH, suite=True, pelo_status=True)  # noqa: E731
+        sem = self.pr(e, frozenset(), self.em(e, 1), chamar=chamar)
+        self.assertEqual(len(sem), 1, sem)
+        self.assertIn(f"status parecer-review de {e[:7]}: ci: o parecer aprovado traz a linha `- ci:", sem[0])
+        com = parecer(e).replace("Síntese.", f"Síntese.\n- ci: {e} verde")
+        self.limpo()
+        self.assertEqual(self.pr(e, frozenset(), self.em(e, 2, texto=com), chamar=chamar), [])
+
+    def test_p1_dominio_mais_do_comentario_vale(self):
+        """O `dominio_mais:` do frontmatter do comentário alarga o domínio do status: o teste mudou depois da origem d fica fora
+        do domínio da segurança, e com `dominio_mais: [tests/]` o desatualiza."""
+        autoria(self, "forge:dev")
+        e = self.commitar({"tests/test_tela.py": "x = 1\n"})
+        texto = parecer(self.d, tipo="revisao-seguranca")
+        exigido = mock.patch.object(fc(), "exigidos_do_pr", return_value=(["revisao-seguranca"], ["gatilho"]))
+        exigido.start(), self.addCleanup(exigido.stop)
+        for n, (extra, desatualiza) in enumerate((("", False), ("dominio_mais: [tests/]\n", True)), 1):
+            with self.subTest(extra=extra):
+                self.limpo()
+                linhas = self.pr(e, frozenset(), self.em(self.d, n, texto=texto.replace("data:", f"{extra}data:"),
+                                                         contexto="parecer-seguranca"), meio=(self.d,), pasta="docs/security")
+                self.assertEqual([x for x in linhas if "desatualizado: tests/test_tela.py mudou" in x] != [], desatualiza, linhas)
+                self.assertEqual(len(linhas), int(desatualiza), linhas)
+
+    # Volta 1 do C4 (A1 do review e da segurança em 5ba10df): decide o (parecer, commit) que o M8.1 conferiu, não o texto.
+    def test_sonda_review_s1_o_parecer_que_decide_e_o_conferido(self):
+        """Sonda S1 do review: `parecer:aprovado` sem espaço depois de `parecer: reprovado`: a `frontmatter()` do M8.1 lê
+        `reprovado` e o `ler_frontmatter`, `aprovado`; os campos que chegam à `pendencias_do_texto` trazem o do M8.1."""
+        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        lidos, real = [], fc().pendencias_do_texto
+        with mock.patch.object(fc(), "pendencias_do_texto", side_effect=lambda *a: lidos.append(a[5]) or real(*a)):
+            self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
+        self.assertEqual([c["parecer"] for c in lidos], [fp().frontmatter(texto)["parecer"]])
+        self.assertEqual(lidos[0]["parecer"], "reprovado")
+
+    def test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure(self):
+        """Sonda S2 da segurança: status `failure` `reprovado` com `parecer:aprovado` sem espaço no corpo barra (C0-1)."""
+        texto = parecer(self.a, "reprovado").replace("parecer: reprovado\n", "parecer: reprovado\nparecer:aprovado\n")
+        linhas = self.pr(self.b, frozenset({7}), self.em(self.a, 1, texto=texto, state="failure", veredito="reprovado"))
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn("parecer: o último parecer não é aprovado", linhas[0])
+
+    def test_sonda_seguranca_s1_commit_sem_espaco_nao_troca_a_origem(self):
+        """Sonda S1 da segurança: `commit:<e>` sem espaço depois de `commit: <d>` não move a origem do domínio de d ao head e:
+        `tests/test_tela.py`, mudado em e e do `dominio_mais`, desatualiza o status de d."""
+        autoria(self, "forge:dev")
+        e = self.commitar({"tests/test_tela.py": "x = 1\n"})
+        texto = parecer(self.d, tipo="revisao-seguranca").replace("data:", "dominio_mais: [tests/]\ndata:").replace(
+            f"commit: {self.d}\n", f"commit: {self.d}\ncommit:{e}\n")
+        exigido = mock.patch.object(fc(), "exigidos_do_pr", return_value=(["revisao-seguranca"], ["gatilho"]))
+        exigido.start(), self.addCleanup(exigido.stop)
+        linhas = self.pr(e, frozenset(), self.em(self.d, 1, texto=texto, contexto="parecer-seguranca"), meio=(self.d,),
+                         pasta="docs/security")
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn("commit: desatualizado: tests/test_tela.py mudou", linhas[0])
 
 
 class ListaFechada(unittest.TestCase):
@@ -1302,6 +1468,20 @@ class Agregar(GhFalso):
         rc, saida, erro = self.agregar(self.b, frozenset(), self.em(self.a, 1))
         self.assertEqual((rc, saida, self.agregados()), (1, "", [("pending", "1 exigido(s) sem valer")]))
         self.assertIn("autor: o tech-lead é autor do código da branch", erro)
+
+    def test_p1_agregado_sem_linha_ci_fica_pending(self):
+        """D-A no agregado: no Forge, o review aprovado sem `- ci: <sha40> verde` não vira `success`, como no passo 1 do
+        `forge-fechar`; com a linha, vira."""
+        autoria(self, "forge:dev")
+        (self.repo / ".claude-plugin").mkdir()
+        (self.repo / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
+        e = PrPeloStatus.commitar(self, {"bin/forge-check": "# PARECER-LE-O-CI\n"})
+        rc, saida, erro = self.agregar(e, frozenset(), self.em(e, 1))
+        self.assertEqual((rc, saida, self.agregados()), (1, "", [("pending", "1 exigido(s) sem valer")]))
+        self.assertIn("ci: o parecer aprovado traz a linha `- ci:", erro)
+        PrPeloStatus.limpo(self)
+        rc, saida, _ = self.agregar(e, frozenset(), self.em(e, 2, texto=parecer(e).replace("Síntese.", f"Síntese.\n- ci: {e} verde")))
+        self.assertEqual((rc, self.agregados()[0]), (0, ("success", "todos os exigidos")))
 
     def test_m13_1_exigido_sem_status_fica_pending(self):
         """M13.1: os exigidos são os do `forge-check` (review e QA), não os que o portão publicou: só o review aprovado não basta."""

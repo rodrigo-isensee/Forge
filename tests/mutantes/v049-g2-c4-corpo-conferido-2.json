@@ -1,0 +1,49 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "C4-M9",
+      "guarda": "o corpo da rodada anterior do status chega ao G1.2",
+      "arquivo": "bin/forge-check",
+      "de": "suite, ci, [anterior])",
+      "para": "suite, ci, [])",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_bloqueante_fora_do_delta"
+      ]
+    },
+    {
+      "id": "C4-M10",
+      "guarda": "o cmd_pr passa o suite ao caminho do status",
+      "arquivo": "bin/forge-check",
+      "de": "branch, ausente, suite, ci)",
+      "para": "branch, ausente, None, ci)",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_linha_ci_reprova"
+      ]
+    },
+    {
+      "id": "C4-M11",
+      "guarda": "o vigente devolve o corpo do comentário conferido (M5.1)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return d[1], u[0], str(c.get(\"body\"))",
+      "para": "    return d[1], u[0], \"\"",
+      "testes": [
+        "tests.test_forge_pareceres.Vigentes.test_c14_aprovado_herdado_traz_a_origem",
+        "tests.test_forge_pareceres.PrPeloStatus.test_p1_status_sem_criterio_reprova"
+      ]
+    },
+    {
+      "id": "C4-M12",
+      "guarda": "o status decide com o (parecer, commit) conferido no M8.1, não com o texto (A1 de 5ba10df)",
+      "arquivo": "bin/forge-check",
+      "de": "campos = (ler_frontmatter(texto)[0] or {}) | {\"parecer\": veredito, \"commit\": origem}",
+      "para": "campos = (ler_frontmatter(texto)[0] or {})",
+      "testes": [
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_review_s1_o_parecer_que_decide_e_o_conferido",
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_seguranca_s2_parecer_sem_espaco_nao_aprova_o_failure",
+        "tests.test_forge_pareceres.PrPeloStatus.test_sonda_seguranca_s1_commit_sem_espaco_nao_troca_a_origem"
+      ]
+    }
+  ]
+}

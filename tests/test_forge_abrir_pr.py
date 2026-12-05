@@ -141,6 +141,22 @@ class AbrirPr(Repo):
         self.assertIn("nada foi criado", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
+    def test_spec_quebrada_no_commit_e_mexida_so_na_arvore_sai_1_sem_gh(self):
+        """Sondas S2 e S3 da segurança (v049): o portão julga o commit do PR (--rev HEAD), não a árvore de trabalho."""
+        self.salvar("if x > 8:")
+        spec = self.dir / "tests" / "mutantes" / "x.json"  # S1 (o --rev HEAD do forge-mutante): Conferir, test_forge_mutante
+        casos = {"S2: spec corrigida só na árvore": lambda: spec.write_text(spec.read_text(encoding="utf-8").replace(
+                     "if x > 8:", "if x > 9:"), encoding="utf-8"),
+                 "S3: spec apagada só na árvore": spec.unlink}
+        for nome, mexer in casos.items():
+            with self.subTest(nome):
+                self.git("checkout", "--", "tests")
+                mexer()
+                r = self.abrir()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("mutante: tests/mutantes/x.json: M1 · o trecho aparece 0 vezes em lib.py", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
     def test_corpo_sem_como_medir_sai_1_com_r_contrib_e_sem_gh(self):
         self.salvar("if x > 9:")
         (self.dir / "corpo.md").write_text(CORPO.split("## Como medir")[0], encoding="utf-8")

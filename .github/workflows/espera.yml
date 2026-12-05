@@ -57,13 +57,25 @@ jobs:
             Catraca) export CONTEXTO="catraca (espera rótulo)"; job="catraca (conferência verde, falta rótulo)"; exato="catraca"; descricao="Falta o rótulo do dono: o check exigido catraca só passa depois dele" ;;
             *) echo "fluxo desconhecido: nada a gravar"; exit 0 ;;
           esac
-          jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
+          # ESPERA-404-NA-ABERTURA (v049 E1.171): logo depois do PR aberto a API pode dar 404 a uma leitura que existe; so o 404 tem 3
+          # tentativas (5 s entre elas, 10 s no total, abaixo do timeout). Outro erro, ou o 404 que persiste, sai vermelho (falha fechada):
+          # nunca grava success nem pending sem ter lido os jobs.
+          ler() {
+            local t saida erro; erro=$(mktemp "${TMPDIR:-/tmp}/erro.XXXXXX")
+            for t in 1 2 3; do
+              if saida=$(gh api "$@" 2>"$erro"); then printf '%s\n' "$saida"; return 0; fi
+              grep -q 'HTTP 404' "$erro" || return 1
+              [ "$t" -lt 3 ] && sleep 5
+            done
+            return 1
+          }
+          jobs=$(ler "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "success") | .name') || { echo "a API não leu os jobs do run; vermelho (falha fechada)"; exit 1; }
           if printf '%s\n' "$jobs" | grep -qxF "$job"; then
             novo=pending
           elif [ "$CONCLUSAO" != success ]; then
             echo "run $CONCLUSAO: o sinal de espera fica como está"; exit 0
           else
-            atual=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
+            atual=$(ler "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '[.[] | select(.context == env.CONTEXTO)] | first | .state // "nenhum"') || { echo "a API não leu o sinal de espera do head; vermelho (falha fechada)"; exit 1; }
             if [ "$atual" = pending ] && printf '%s\n' "$jobs" | grep -qxF "$exato"; then
               novo=success; descricao="A espera acabou neste head"
             else

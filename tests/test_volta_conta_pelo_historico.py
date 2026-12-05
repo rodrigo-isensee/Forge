@@ -1,12 +1,20 @@
 """VOLTA-BRIEF-SELADO-APAGADO (v048 E14.1231): a contagem das voltas do item (R-QA, 3.a volta em diante) vem das linhas `brief selado`
 do `## Histórico` do pedido, não dos arquivos presentes em docs/briefs/. Apagar o brief de volta selado não baixa a contagem: o selado
 sem arquivo legível tem a `Branch:` desconhecida e conta como volta do item (falha fechada, nunca zero)."""
+import contextlib
+import hashlib
+import io
+import os
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_brief_volta_selada  # noqa: E402
+from test_forge import ambiente_limpo  # noqa: E402
 from test_volta_por_delta import carregar_forge_check, selar  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
@@ -224,8 +232,9 @@ class ProprioPelosBytesConferidos(_Base):
     def contar(self, texto, alvo):
         modulo = carregar_forge_check()
         pedido_txt = self.pedido.read_text(encoding="utf-8")
-        return [l for l, r in modulo.conferir_volta(self.repo, texto, pedido_txt, "pedido-sintetico", None, None,
-                                                    proprio=alvo.resolve()) if r]
+        st = alvo.stat()  # I-231: o próprio é a identidade do arquivo lido e o sha256 vem do chamador
+        return [l for l, r in modulo.conferir_volta(self.repo, texto, pedido_txt, "pedido-sintetico", None, None, proprio=(st.st_dev, st.st_ino),
+                                                    sha_conferido=hashlib.sha256(texto.encode("utf-8")).hexdigest()) if r]
 
     def test_a_mao_conferido_com_o_selado_no_disco_conta(self):  # a sonda da corrida: 6 de 20 aprovavam antes
         (volta1, _), (alvo, selado) = self.duas_voltas_seladas()
@@ -242,6 +251,94 @@ class ProprioPelosBytesConferidos(_Base):
         _, (alvo, selado) = self.duas_voltas_seladas()
         linhas = self.contar(selado.decode("utf-8"), alvo)
         self.assertFalse([l for l in linhas if "(volta 3 do item) sem" in l], linhas)
+
+
+class AtaquesDaContagem(ProprioPelosBytesConferidos):
+    """I-231 (AT1 a AT3 de docs/security/ameacas/v049-i231-ataques.md): de ponta a ponta pelo `brief selar` e pelo `brief`, no
+    processo, com a troca injetada entre a leitura do brief e a contagem das voltas (sem dormir)."""
+    test_a_mao_conferido_com_o_selado_no_disco_conta = test_selado_conferido_segue_fora_da_contagem = None
+
+    def a_mao(self):
+        """(volta 2 selada, bytes dela, à mão): o à mão é a volta 1 renumerada, sem a "Restrição da volta", para o nome da selada."""
+        (volta1, self.bytes_da_volta1), (alvo, selado) = self.duas_voltas_seladas()
+        volta1.unlink()
+        rc, saida = self.gerar_cru()
+        self.assertEqual(rc, 0, saida)
+        a_mao = self.preenchido(saida).replace("## Entregar (volta 3)\n", "## Entregar (volta 1)\n")
+        return alvo, selado, "".join(l for l in a_mao.splitlines(keepends=True) if "Restrição da volta" not in l).encode("utf-8")
+
+    def rodar(self, troca, *args, lidos=None):
+        """(rc, saída) do forge-check no processo; `troca` roda antes da contagem, e `lidos` guarda o sha256 conferido de cada uma."""
+        with mock.patch.dict(os.environ, dict(ambiente_limpo(), HOME=str(self.home)), clear=True):  # AR-4; RAIZES_DE_BRIEF sai do HOME
+            modulo = carregar_forge_check()
+            contar = modulo.voltas_da_branch
+
+            def trocado(*a, **kw):
+                troca()
+                (lidos if lidos is not None else []).append(a[5])
+                return contar(*a, **kw)
+            argv = ["forge-check", "--raiz", str(self.repo), "brief", *map(str, args), "--pedido", str(self.pedido),
+                    "--destino", "forge:dev-exemplo", "--ref", "melhoria/x"]
+            with mock.patch.object(modulo, "voltas_da_branch", trocado), mock.patch.object(sys, "argv", argv), \
+                    contextlib.redirect_stdout(io.StringIO()) as saida:
+                rc = modulo.main()
+        return rc, saida.getvalue()
+
+    def trocar(self, alvo, dado):
+        (alvo.parent / ".troca").write_bytes(dado)
+        os.replace(alvo.parent / ".troca", alvo)
+
+    def test_troca_entre_conferencia_e_contagem_reprova(self):  # AT1
+        alvo, selado, a_mao = self.a_mao()
+        alvo.write_bytes(a_mao)
+        rc, saida = self.rodar(lambda: alvo.write_bytes(selado), "selar", "--arquivo", f"docs/briefs/{alvo.name}")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("(volta 3 do item) sem", saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+        self.assertNotIn(f"{alvo.name} {hashlib.sha256(a_mao).hexdigest()}", self.pedido.read_text(encoding="utf-8"))
+
+    def test_troca_em_laco_nunca_aprova_o_a_mao(self):  # AT2: os.replace numa thread durante até 40 conferências e 10 s
+        alvo, selado, a_mao = self.a_mao()
+        parar, sha_a_mao, aprovados, leram_o_a_mao = threading.Event(), hashlib.sha256(a_mao).hexdigest(), 0, 0
+
+        def alternar():
+            while not parar.is_set():
+                self.trocar(alvo, a_mao)
+                self.trocar(alvo, selado)
+        thread, fim = threading.Thread(target=alternar), time.monotonic() + 10
+        thread.start()
+        try:
+            for _ in range(40):
+                lidos = []
+                _, saida = self.rodar(lambda: None, "selar", "--arquivo", f"docs/briefs/{alvo.name}", lidos=lidos)
+                leram_o_a_mao += sha_a_mao in lidos
+                aprovados += sha_a_mao in lidos and "(volta 3 do item) sem" not in saida
+                if time.monotonic() > fim:
+                    break
+        finally:
+            parar.set()
+            thread.join()
+        self.assertEqual(aprovados, 0)
+        self.assertNotIn(f"{alvo.name} {sha_a_mao}", self.pedido.read_text(encoding="utf-8"))  # o à mão é a volta 1, selada com outro nome
+        self.assertGreater(leram_o_a_mao, 0)
+
+    def test_link_para_o_selado_nao_tira_o_proprio(self):  # AT3: o link fixo, a troca por link e a cópia de outra pasta
+        alvo, selado, a_mao = self.a_mao()
+        fora = self.tmp / "fora" / alvo.name
+        fora.parent.mkdir()
+        casos = (("link fixo", lambda: (alvo.write_bytes(a_mao), fora.symlink_to(alvo)), lambda: self.trocar(alvo, selado)),
+                 ("troca por link", lambda: fora.write_bytes(a_mao), lambda: (fora.unlink(), fora.symlink_to(alvo))))
+        for caso, preparo, troca in casos:
+            with self.subTest(caso):
+                preparo()
+                _, saida = self.rodar(troca, fora)
+                self.assertIn("(volta 3 do item) sem", saida)
+                self.assertEqual(alvo.read_bytes(), selado)
+                fora.unlink()
+        (self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-corrida-1.md").write_bytes(self.bytes_da_volta1)
+        fora.write_bytes(selado)  # os bytes selados em outra pasta: o selado do nome não é o próprio, segue sucessor
+        _, saida = self.rodar(lambda: None, fora)
+        self.assertIn("já tem volta", saida)
 
 
 if __name__ == "__main__":

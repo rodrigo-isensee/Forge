@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-i231-volta-bytes-conferidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-231: o próprio sai da contagem só se o selado relido é o mesmo arquivo (st_dev, st_ino) que a conferência leu",
+      "arquivo": "bin/forge-check",
+      "de": "        if not arq.is_symlink() and identidade == proprio:  # segurança A4",
+      "para": "        if not arq.is_symlink():  # segurança A4",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.AtaquesDaContagem.test_link_para_o_selado_nao_tira_o_proprio"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "review A3 (v048): o selado acima de 1 MiB conta sem ser lido; com 1 MiB exato, é lido (a identidade sai do mesmo fstat)",
+      "arquivo": "bin/forge-check",
+      "de": "                if st.st_size <= TETO_DO_BRIEF_SELADO:",
+      "para": "                if st.st_size < TETO_DO_BRIEF_SELADO:",
+      "testes": [
+        "tests.test_volta_conta_pelo_historico.SeladoSemProva.test_selado_no_teto_e_lido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "I-231: o sha256 conferido vem dos bytes lidos pelo chamador; sem ele, o próprio selado não sai da contagem",
+      "arquivo": "bin/forge-check",
+      "de": "cobradas, identidade, hashlib.sha256(conteudo).hexdigest())",
+      "para": "cobradas, identidade, None)",
+      "testes": [
+        "tests.test_brief_volta_selada.VoltaSelada.test_volta_selada_reconferida_nao_e_sucessora_de_si"
+      ]
+    }
+  ]
+}

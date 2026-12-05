@@ -6,8 +6,8 @@
       "id": "C3-M28",
       "guarda": "M15.1: a leitura devolve o sha256 do comentário que aprova",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None)",
-      "para": "None if lido[0] else None)",
+      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None, lido[2],",
+      "para": "None if lido[0] else None, lido[2],",
       "testes": [
         "tests.test_forge_pareceres.Vigentes.test_c14_aprovado_herdado_traz_a_origem",
         "tests.test_forge_pareceres.Agregar.test_aprovado_vigente_grava_success_e_imprime_as_linhas"
@@ -17,8 +17,8 @@
       "id": "C3-M33",
       "guarda": "M15.1: o status que não vale não traz sha256",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None)",
-      "para": "DESCRICAO.fullmatch(s[\"description\"])[2] if True else None)",
+      "de": "DESCRICAO.fullmatch(s[\"description\"])[2] if lido[0] else None, lido[2],",
+      "para": "DESCRICAO.fullmatch(s[\"description\"])[2] if True else None, lido[2],",
       "testes": [
         "tests.test_forge_pareceres.Vigentes.test_c13_origem_fora_da_historia_do_head"
       ]
