@@ -3,34 +3,31 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-suite-procs-cgroup
-commit: 4000ec6aa84690185f2229bcf9e7977b80bfef5b
-parecer: reprovado
-escopo: completo
+commit: 819a8d2dd5a588fae9baaf03c294e9ff358b7413
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-04
 ---
-# QA: v049-suite-procs-cgroup (E1.311)
+# QA: v049-suite-procs-cgroup (E1.321, rodada 2)
 
-- ci: 4000ec6aa84690185f2229bcf9e7977b80bfef5b verde (check-runs do sha: bateria (passos), (python 3.14), (verificações longas), (pareceres), catraca, catraca (conferência), instalação, teto de pulados e as partes da suíte, todos success)
+Revalidação do delta 4000ec6a..819a8d2d (voltas 1 e 2 da E1.305). A rodada 1 (reprovada pelo A1: o ramo do cgroup vencia a carga alta) está no histórico da branch.
 
-## Achados
-
-- A1 (bloqueante) scripts/suite-paralela.py:284 · o ramo do cgroup vence a carga alta: com load 20 de 16 núcleos e folga 13 GB devolve 3 processos, e sem cgroup devolveria 2; sob carga N sobe. Carga alta antes, ou o mínimo dos dois. Sem teste do cruzamento
+- ci: 819a8d2dd5a588fae9baaf03c294e9ff358b7413 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| cgroup apertado (limite 12 GB, uso 9 GB, folga 3) cai para 1 | Logica.test_cgroup_apertado_cai_para_um_processo | folga abaixo de 4 GB por processo | passa no head; vermelho na base (erro) |
-| folga larga (20 GB) mantém 4 | idem | folga alta | passa |
-| sem cgroup (None) igual ao atual | idem | None | passa |
-| FORGE_SUITE_PROCS manda sobre a folga | idem | prioridade da variável | passa |
-| carga alta segue limitando N a 2 com cgroup | nenhum | carga alta x folga de 8 a 16 GB | sem teste; defeito reproduzido (A1) |
+| carga alta limita N a 2 também com folga de cgroup (A1: load 20 de 16 núcleos, folga 13 GB) | Logica.test_cgroup_com_carga_alta_nao_passa_de_dois | cruzamento carga alta x folga | falha no 4000ec6a (asserção), passa no 819a8d2d |
+| folga menor que o teto (5 GB, carga alta) ainda vale 1 | idem | folga abaixo do teto | passa |
+| sem carga alta, a folga limita como antes (3) | idem | sem carga alta | passa |
+| cgroup apertado, folga larga, None, variável manda (rodada 1) | Logica.test_cgroup_apertado_cai_para_um_processo | folga, None, prioridade da variável | passa |
 
 ## Provas
-- vermelho: bin/forge-testes --vermelho ba53eebf460fcf7f3a3161af882e316b224a05e1 --modulos test_suite_paralela deu "vermelho: base=ba53eebf460f head=4000ec6aa846"; "test_cgroup_apertado_cai_para_um_processo · H=ok · B=erro · prova (exceção)"; contagem: não prova=75, prova (exceção)=1.
-- mutante da spec: bin/forge-mutante tests/mutantes/v049-suite-procs-cgroup.json deu "M1 · morreu · scripts/suite-paralela.py:284". É a única linha de guarda nova; o cruzamento com a carga alta não tem mutante nem teste.
-- A1 reproduzido: numero_de_processos({},16,20.0,46.0,46.0,13.0) devolve (3, 'folga do cgroup ...'); com None devolve (2, 'carga alta ...').
-- afetados: python3 -m unittest tests.test_suite_paralela.Logica, 9 testes, OK (FORGE_SUITE_PROCS=1).
+- vermelho: bin/forge-testes --vermelho 4000ec6aa84690185f2229bcf9e7977b80bfef5b --modulos test_suite_paralela deu "vermelho: base=4000ec6aa846 head=819a8d2dd5a5"; contagem: não prova (passa na base)=76; prova (asserção)=1 (o teste do cruzamento).
+- mutantes da spec, um por vez (FORGE_SUITE_PROCS=1): M2 · morreu · scripts/suite-paralela.py:288; M3 · morreu · :285; M4 · morreu · :290; M5 · morreu · :284.
+- cobertura: bin/forge-mutante --cobertura --base 4000ec6a: M3, M2, M4 cobertas nas linhas 285, 288, 290; a isenta da :287(base) aceita: a condição `if carga_alta(...)` virou a atribuição da :284, que M5 troca por False e morre; os dois usos de `alta` têm M3 e M4. Nenhum ramo sem prova.
+- afetados: python3 -m unittest tests.test_suite_paralela.Logica, 10 testes, OK, em 819a8d2d. O commit depois dele (28e2ef72) só mexe em docs/reviews/.
