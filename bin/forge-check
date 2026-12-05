@@ -3836,6 +3836,8 @@ def anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id):
     oráculo; volta 1, segurança A2) declarado na linha `arquivos:` de um brief selado do portão desta branch (o `Agente destino:` do
     papel, deste pedido ou de outro cujos briefs citam a branch; sem a linha, nada: volta 1, review A1), com todo commit de
     `base_sha..head` que o muda feito pelo portão (`commit_do_portao`); senão None. O git que falha não isenta."""
+    if nome.startswith(BUGS_DO_QA):  # volta 2, segurança A4: o registro de bug do QA segue só pela E62.1 (com o parecer conferido)
+        return None
     if nome.startswith(ACEITES_DO_USUARIO):
         return None
     tipos = [tipo for tipo in ETAPA_DO_PORTAO if em_subpasta(nome, PASTA_E_REGRA[tipo][0])]  # A2: só a pasta do tipo do portão

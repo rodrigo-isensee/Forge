@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_anexo_mudado_sem_o_parecer_segue_fora"
       ]
+    },
+    {
+      "id": "EA-M15",
+      "guarda": "volta 2, segurança A4: o registro de bug do QA nunca é anexo do portão (segue só pela E62.1)",
+      "arquivo": "bin/forge-check",
+      "de": "    if nome.startswith(BUGS_DO_QA):  # volta 2",
+      "para": "    if False:  # volta 2",
+      "testes": [
+        "tests.test_conferencia_dois_pedidos.AnexoDoBriefDoPortao.test_bug_do_qa_declarado_pelo_portao_segue_fora"
+      ]
     }
   ]
 }

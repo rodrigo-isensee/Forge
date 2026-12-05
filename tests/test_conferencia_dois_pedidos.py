@@ -1002,6 +1002,7 @@ class ReprovadoNaBase(ComRegistro, PareceresDaBranch):
 AMEACA = "docs/security/ameacas/m.md"
 ANEXO_OK = f'escopo: ok (declarado no brief: {AMEACA} (arquivos: do brief selado do portão de security-engineer)) "{AMEACA}"'
 ORACULO = "tests/test_oraculo_exemplo.py"
+BUG_DO_QA = "docs/qa/bugs/b.md"
 
 
 class AnexoDoBriefDoPortao(base.Conferencia):
@@ -1057,7 +1058,8 @@ class AnexoDoBriefDoPortao(base.Conferencia):
 
     def test_brief_do_portao_sem_arquivos_nao_ancora_o_codigo_citado(self):
         """Sonda S1 (review e segurança 96861a8): o brief do portão sem `- arquivos:` cujo Entregar cita bin/outro não torna anexo o
-        commit do autor só de bin/outro."""
+        commit do autor só de bin/outro. Sonda S1 (segurança 0796616):
+        brief de segurança selado sem `- arquivos:`, Entregar `revisar bin/outro`; commit do autor só de bin/outro; forge-check entrega"""
         self.seguranca(arquivos=None, manda="revisar bin/outro")
         self.commit_do_autor("bin/outro")
         self.assert_fora("bin/outro")
@@ -1076,7 +1078,8 @@ class AnexoDoBriefDoPortao(base.Conferencia):
         self.assertIn(ANEXO_OK, saida)
 
     def test_oraculo_declarado_pelo_portao_mudado_pelo_autor_segue_fora(self):
-        """Sonda S2 (segurança 96861a8): o oráculo no `arquivos:` do portão, mudado num commit só dele, segue fora."""
+        """Sonda S2 (segurança 96861a8): o oráculo no `arquivos:` do portão, mudado num commit só dele, segue fora. Sonda S2 (segurança 0796616):
+        `- arquivos: docs/security/x.md, tests/test_oraculo_exemplo.py`; commit do autor só do oráculo; forge-check entrega"""
         self.seguranca(arquivos=f"docs/security/x.md, {ORACULO}")
         self.commit_do_autor(ORACULO)
         self.assert_fora(ORACULO)
@@ -1093,7 +1096,8 @@ class AnexoDoBriefDoPortao(base.Conferencia):
         self.assert_fora(ORACULO)
 
     def test_anexo_mudado_sem_o_parecer_segue_fora(self):
-        """Sonda S4 (segurança 96861a8, A3): o modelo de ameaças declarado, reescrito num commit só dele, sem o parecer, segue fora."""
+        """Sonda S4 (segurança 96861a8, A3): o modelo de ameaças declarado, reescrito num commit só dele, sem o parecer, segue fora. Sonda S4
+        (segurança 0796616): brief de segurança com a ameaça no arquivos:; commit do autor só de docs/security/ameacas/m.md"""
         self.seguranca()
         self.commit_do_autor(AMEACA, "# sem a mitigação\n")
         self.assert_fora()
@@ -1142,6 +1146,28 @@ class AnexoDoBriefDoPortao(base.Conferencia):
         rc, saida = self.conferir()
         self.assertEqual(rc, 1, saida)
         self.assertIn(f'escopo: fora do declarado no brief "{aceite}"', saida)
+
+    def bug_do_qa_com_o_parecer(self, arquivos):
+        """O qa-engineer autor de uma volta (brief selado de codigo) e o brief de QA com `arquivos`; um commit com o parecer e o bug."""
+        self.selar_copia("exemplo-qa-engineer-2.md", {"Agente destino: forge:node-backend": "Agente destino: forge:qa-engineer"}, selar=False)
+        self.portao(papel="qa-engineer", etapa="qa", arquivos=arquivos, manda=f"pedido: exemplo, commit: {self.revisado}")
+        self.gravar("docs/qa/x.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.revisado}\n"
+                                    "parecer: aprovado\n---\n# parecer\n")
+        self.gravar(BUG_DO_QA, "# B-01 - corrigido\n")
+        self.git("add", "docs/qa/x.md", BUG_DO_QA)
+        self.commit("docs(qa): parecer e registro de bug")
+
+    def test_bug_do_qa_declarado_pelo_portao_segue_fora(self):
+        """Sonda S5 (segurança 0796616, A4): o registro de bug do QA no `arquivos:` do brief de QA, gravado com o parecer, não é anexo;
+        segue só pela E62.1, que exige o parecer conferido com o qa-engineer autor da volta. A entrada da sonda:
+        brief selado de codigo do qa-engineer (autores {node-backend, qa-engineer}); brief de QA `- arquivos: docs/qa/x.md, docs/qa/bugs/b.md`; um commit com os dois"""
+        self.bug_do_qa_com_o_parecer(f"docs/qa/x.md, {BUG_DO_QA}")
+        self.assert_fora(BUG_DO_QA)
+
+    def test_bug_do_qa_fora_do_arquivos_segue_fora(self):
+        """Sonda S6 (segurança 0796616): controle de S5 com `- arquivos: docs/qa/x.md` só."""
+        self.bug_do_qa_com_o_parecer("docs/qa/x.md")
+        self.assert_fora(BUG_DO_QA)
 
 
 if __name__ == "__main__":
