@@ -2629,6 +2629,8 @@ class Hook:
         self.marcado = None  # o texto da ação tem o marcador crítico? None: ainda não se sabe (`marcado`)
         self.prazo_s = None  # o prazo do vigia desta chamada, em s (`executar`, `estender_prazo`); None: sem vigia
         self.corpos_pendentes = 0  # corpos de heredoc tirados da linha e ainda não conferidos (`prazo_vencido`)
+        self.passo = "inicio"  # a etapa do `executar` em curso ("carga", "marcador", "decisao"), para a linha do prazo vencido
+        self.medir = False  # a próxima linha do erros.log leva a medida da máquina (`medida_da_maquina`; só o prazo vencido)
         self.contorno_do_prazo = None  # o "Corrigir" do prazo vencido, se o passo em curso tem um próprio; None: CONTORNO_DO_TETO
 
     # Entrada -------------------------------------------------------------------------------
@@ -2752,7 +2754,9 @@ class Hook:
         """Registra a falha interna numa linha do erros.log; quem decide é quem chama (ADR 0003, item 4, emendado pela ADR 0009,
         seção 7): o `executar` libera, menos onde a falha fecha (`falhar_fechado` e `prazo_vencido`, pelo marcador do hook)."""
         try:
-            raiz = self.raiz or raiz_do_projeto(self.cwd())
+            # v049 E1.449: o vigia que vence antes de o hook achar a raiz grava na raiz declarada (projeto ou clone do Forge)
+            declarada = raiz_declarada()
+            raiz = self.raiz or raiz_do_projeto(self.cwd()) or (raiz_de_estado(declarada) if declarada else None)
             if raiz is None:
                 return
             self.raiz = raiz
@@ -2765,6 +2769,8 @@ class Hook:
             if log.exists() and log.stat().st_size > LIMITE_LOG:
                 os.replace(log, pasta / "erros.log.1")
             linha = " ".join(f"{type(erro).__name__}: {erro}".split())[:300]
+            if self.medir:  # lida aqui, sob o vigia do registro (`registrar_sob_vigia`): um `/proc` lento não chega ao corte
+                linha += f" {medida_da_maquina()} passo={self.passo}"
             with open(log, "a", encoding="utf-8") as f:
                 f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {self.nome} {linha}\n")
         except Exception:  # noqa: BLE001 - registrar o erro nunca pode bloquear a ferramenta
@@ -2859,6 +2865,20 @@ def carga_por_nucleo():
     return carga if math.isfinite(carga) else 0.0
 
 
+def medida_da_maquina():
+    """`carga=` (1 min), `nucleos=` (afinidade) e `cpu=` (s do processo e dos filhos) para a linha do prazo vencido (v049
+    E1.449, oráculo das hipóteses H1 a H3); a leitura que falha fica `?`, sem exceção."""
+    campos = []
+    for nome, ler, forma in (("carga", lambda: os.getloadavg()[0], "{:g}"),
+                             ("nucleos", lambda: len(os.sched_getaffinity(0)), "{}"),
+                             ("cpu", lambda: sum(os.times()[:4]), "{:.2f}")):
+        try:
+            campos.append(f"{nome}={forma.format(ler())}")
+        except (AttributeError, OSError, TypeError, ValueError):
+            campos.append(f"{nome}=?")
+    return " ".join(campos)
+
+
 def prazo_da_decisao():
     """`PRAZO_DA_DECISAO_S` vezes a carga por núcleo acima de 1, em décimos, nunca abaixo dele nem acima do maior entre
     ele e `PRAZO_DO_MERGE_S` (o prazo largo dos testes fica como está)."""
@@ -2869,6 +2889,7 @@ def alongar_pela_carga(hook, inicio, relogio, armar):
     """Com o vigia já armado no prazo comum (quem chama confere), troca o prazo por `prazo_da_decisao()` contado de
     `inicio`, rearmando por `armar`; nunca o encurta. A leitura da carga roda sob o vigia: se demorar, o prazo comum
     vence e recusa, em vez de o corte de 10 s liberar."""
+    hook.passo = "carga"
     prazo = prazo_da_decisao()
     if prazo <= hook.prazo_s:
         return
@@ -2963,6 +2984,7 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
             recusa = recusa and recusa_no_prazo(hook, critico, clone_do_forge)
     except (PrazoVencido, Exception):  # noqa: BLE001 - a sessão que não se decide recusa (falha fechado)
         pass
+    hook.medir = True
     registrar_sob_vigia(hook, Aviso(f"prazo de {prazo:g} s da decisão vencido"), armar, prazo_da_etapa(resta))
     if not recusa:
         return
@@ -3019,8 +3041,10 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
                 if armado and prazo_longo is not None:
                     estender_prazo(hook, prazo_longo, inicio, relogio, armar)
                 if critico is not None:
+                    hook.passo = "marcador"
                     marcado(hook, critico, bruto)
                     barrar_sem_versao(hook, critico, bruto)
+                hook.passo = "decisao"
                 funcao(hook)
     except PrazoVencido:
         prazo_vencido(hook, critico, bruto, clone_do_forge, regra_do_prazo, armar, resta)
