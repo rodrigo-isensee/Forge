@@ -4,32 +4,74 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "sem anon ou kernel legiveis, a conta antiga vale (KeyError do campo faltando)",
+      "guarda": "sem anon, shmem, kernel ou slab_reclaimable legiveis, a conta antiga vale (KeyError do campo faltando)",
       "arquivo": "bin/forge_apoio_testes.py",
-      "de": "        except (KeyError, ValueError):  # sem os dois",
-      "para": "        except ValueError:  # sem os dois",
+      "de": "        except (KeyError, ValueError):  # sem os quatro",
+      "para": "        except ValueError:  # sem os quatro",
       "testes": [
-        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_sem_kernel_vale_a_conta_antiga"
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_sem_kernel_vale_a_conta_antiga",
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_sem_shmem_ou_sem_slab_recuperavel_vale_a_conta_antiga"
       ]
     },
     {
       "id": "M2",
       "guarda": "campo ilegivel cai na conta antiga (ValueError do valor)",
       "arquivo": "bin/forge_apoio_testes.py",
-      "de": "        except (KeyError, ValueError):  # sem os dois",
-      "para": "        except KeyError:  # sem os dois",
+      "de": "        except (KeyError, ValueError):  # sem os quatro",
+      "para": "        except KeyError:  # sem os quatro",
       "testes": [
-        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_campo_ilegivel_vale_a_conta_antiga"
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_campo_ilegivel_vale_a_conta_antiga",
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_slab_recuperavel_maior_que_kernel_vale_a_conta_antiga"
       ]
     },
     {
       "id": "M3",
       "guarda": "o kernel conta como ocupado",
       "arquivo": "bin/forge_apoio_testes.py",
-      "de": "            usado = int(stat[\"anon\"]) + int(stat[\"kernel\"])",
-      "para": "            usado = int(stat[\"anon\"]) + 0 * int(stat[\"kernel\"])",
+      "de": "            usado = anon + shmem + kernel - slab",
+      "para": "            usado = anon + shmem + 0 - slab",
       "testes": [
         "tests.test_folga_anon_kernel.FolgaAnonKernel.test_anon_mais_kernel_perto_do_teto_barra_mesmo_com_current_baixo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o shmem conta como ocupado (sem swap nao se libera)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            usado = anon + shmem + kernel - slab",
+      "para": "            usado = anon + 0 + kernel - slab",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_shmem_ocupa_e_slab_recuperavel_grande_nao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o slab recuperavel sai do ocupado",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            usado = anon + shmem + kernel - slab",
+      "para": "            usado = anon + shmem + kernel - 0",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_shmem_ocupa_e_slab_recuperavel_grande_nao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "campo negativo cai na conta antiga",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            if min(anon, shmem, slab) < 0 or slab > kernel:",
+      "para": "            if slab > kernel:",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_sonda_s4_forjado_nao_afrouxa_alem_da_base"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "slab_reclaimable maior que kernel cai na conta antiga",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "            if min(anon, shmem, slab) < 0 or slab > kernel:",
+      "para": "            if min(anon, shmem, slab) < 0:",
+      "testes": [
+        "tests.test_folga_anon_kernel.FolgaAnonKernel.test_slab_recuperavel_maior_que_kernel_vale_a_conta_antiga"
       ]
     }
   ]
