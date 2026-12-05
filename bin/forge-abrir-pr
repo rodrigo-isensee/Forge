@@ -17,7 +17,8 @@ carregados do diretório deste arquivo, como o `forge-fechar` faz; o `forge-muta
 sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh recebe pelo stdin (`--body-file -`) o texto
 que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
 ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
-do brief selado (lida pelo `escopo_declarado` do `forge-check`) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
+do brief selado (lida pelo `escopo_declarado` do `forge-check` com a raiz, o HEAD e o merge-base, como no `entrega`: valem os
+realinhados, a spec de outro pedido realinhada e o caso `tests/hooks/<pasta>/` que o teste declarado lê) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
 `docs/security` e `docs/devops`, os derivados de `GERADORES` (`scripts/gerar-derivados.py`) nem o arquivo que o
 `isencao_do_dono` do `forge-check entrega` isenta (`patch do dono aplicado <arquivo> commit <sha40>` no `## Histórico` do
@@ -99,9 +100,10 @@ def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
             if (linha := fc.isencao_do_dono(raiz, pid, pedido, patches.get(n), n, mb, head, base)[0]) and not linha[1]}
 
 
-def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset()):
-    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief, nem os sempre aceitos, nem o patch do dono cobrem."""
-    declarado = fc.escopo_declarado(texto, ramo)
+def fora_do_brief(fc, texto, ramo, pedido, nomes, do_dono=frozenset(), raiz=None, mb=None):
+    """Faltas `brief:` dos arquivos do diff que nem a linha `arquivos:` do brief, nem os sempre aceitos, nem o patch do dono cobrem;
+    com a `raiz` e o merge-base `mb`, os realinhados do HEAD contam como no `forge-check entrega` (O2 PR4c)."""
+    declarado = fc.escopo_declarado(texto, ramo, raiz, "HEAD", mb)
     derivados = {d for _, _, d in carregar("gerar_derivados", AQUI.parent / "scripts" / "gerar-derivados.py").GERADORES}
     aceito = re.compile(rf"tests/test_[^/]+\.py|tests/mutantes/{re.escape(pedido)}(-[^/]+)?\.json"
                         r"|docs/(reviews|qa|security|devops)/[^/]+\.md")
@@ -202,7 +204,8 @@ def main(argv=None):
     if brief is not None and not sem_selo:
         caminho, pid, _ = fc.pedido_do_brief(Path(os.path.realpath(a.brief)), texto_do_brief)  # o selo já achou e leu o pedido
         pedido = fc.ler_pedido_do_selo(caminho)
-        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes, aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base))
+        faltas = fora_do_brief(fc, texto_do_brief, ramo, a.pedido, nomes, aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base),
+                               raiz, mb)
     if corpo is None:
         try:
             modelo = (raiz / MODELO).read_text(encoding="utf-8")

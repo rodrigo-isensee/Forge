@@ -432,6 +432,71 @@ class ArquivosDoBrief(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
+BRIEF_TESTE = ("Pedido: x\n\n## Entregar\n- o item (E1)\n- arquivos: lib.py, tests/test_x.py\n\n## Pronto quando\n"
+               "- PQ-1 (cmd): `true`\n")
+LE_PARECER = "from pathlib import Path\n\nCASOS = Path(__file__).parent / \"hooks\" / \"parecer\"\n"
+
+
+class RealinhadoComoNoEntrega(Repo):
+    """O2 PR4c (v049 E1.456): o `escopo_declarado` recebe a raiz, o head e o merge-base, como no `forge-check entrega`: a spec de outro
+    pedido realinhada e o caso de hook que o teste declarado lê entram; a spec nova de outro pedido e o caso de outra pasta seguem faltas."""
+    def setUp(self):
+        super().setUp()
+        fabrica = self.dir.parent / "fabrica"
+        (fabrica / "docs" / "briefs").mkdir(parents=True)
+        (fabrica / "docs" / "pedidos").mkdir()
+        self.brief = fabrica / "docs" / "briefs" / "x-tech-lead-2.md"
+        self.brief.write_text(BRIEF_TESTE, encoding="utf-8")
+        sha = hashlib.sha256(BRIEF_TESTE.encode("utf-8")).hexdigest()
+        (fabrica / "docs" / "pedidos" / "x.md").write_text(
+            f"# Pedido x\n\n## Histórico\n- 2026-12-05 10:00: brief selado docs/briefs/x-tech-lead-2.md {sha}\n", encoding="utf-8")
+        self.git("switch", "-q", "develop")
+        (self.dir / "tests" / "mutantes").mkdir(parents=True)
+        (self.dir / "lib.py").write_text("x = 1\nif x > 9:\n    x = 2\n", encoding="utf-8")
+        self.spec_y(["tests.test_x.T.test_a"])
+        self.git("add", "lib.py", "tests")
+        self.git("commit", "-qm", "spec de outro pedido na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+        self.salvar("if x > 9:")
+
+    def spec_y(self, testes, nome="v048-y.json"):
+        spec = {"pedido": "v048", "mutantes": [{"id": "M1", "guarda": "o limite de x", "arquivo": "lib.py", "de": "if x > 9:",
+                                                "para": "if x > 1:", "testes": testes}]}
+        (self.dir / "tests" / "mutantes" / nome).write_text(json.dumps(spec), encoding="utf-8")
+
+    def enviar(self, *nomes):
+        self.git("add", *nomes)
+        self.git("commit", "-qm", "realinha")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def test_sonda_da_e1_454_spec_realinhada_e_caso_lido_criam_o_rascunho(self):
+        """Sonda da E1.454 (triagem v049, item 2): spec `tests/mutantes/v048-y.json` realinhada e `tests/hooks/parecer/c1.json` lido
+        pelo teste declarado; o `entrega` aceita os dois e o `forge-abrir-pr` dava `brief: ... fora da linha arquivos:`."""
+        self.spec_y(["tests.test_x.T.test_b"])
+        (self.dir / "tests" / "test_x.py").write_text(LE_PARECER, encoding="utf-8")
+        (self.dir / "tests" / "hooks" / "parecer").mkdir(parents=True)
+        (self.dir / "tests" / "hooks" / "parecer" / "c1.json").write_text("{}\n", encoding="utf-8")
+        self.enviar("tests")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("brief:", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_spec_nova_de_outro_pedido_e_caso_de_outra_pasta_seguem_faltas(self):
+        """Ataque A1: o merge-base, não o head, é a base da spec realinhada; a spec que só existe no head não entra. A2: só a pasta lida."""
+        self.spec_y(["tests.test_x.T.test_a"], "v048-z.json")
+        (self.dir / "tests" / "test_x.py").write_text(LE_PARECER, encoding="utf-8")
+        (self.dir / "tests" / "hooks" / "outra").mkdir(parents=True)
+        (self.dir / "tests" / "hooks" / "outra" / "c1.json").write_text("{}\n", encoding="utf-8")
+        self.enviar("tests")
+        r = self.abrir("--brief", str(self.brief))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        acusados = sorted(ln.split()[1] for ln in r.stdout.splitlines() if ln.startswith("brief: "))
+        self.assertEqual(acusados, ["tests/hooks/outra/c1.json", "tests/mutantes/v048-z.json"])
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
 class ForaDoBriefDireto(unittest.TestCase):
     """Sonda S1 do review (05c0896), chamada direto na função: código sob pasta de parecer e spec de outro pedido são faltas."""
     def test_sonda_s1_do_review(self):
