@@ -4,7 +4,7 @@ contrato: 1
 pedido: release-0.48.9
 branch: melhoria/v049-marca-0489
 commit: 0c7c4366aa97a564b7722fb131fcacb2c3fdef0b
-parecer: aprovado
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-04
 ---
@@ -20,6 +20,7 @@ Primeira rodada: lista tudo. Clone próprio em `~/.forge-contrib/wt/v049-marca-0
 - Portões por item: os 20 itens têm parecer `aprovado` de review, QA e segurança no diff (`docs/reviews`, `docs/qa`, `docs/security`, `v049-*.md`, 60 arquivos), todos `MERGED` na develop com o CI do PR.
 - Marca (`0c7c4366`): `.claude-plugin/plugin.json` e `dev/.claude-plugin/plugin.json` 0.48.8 -> 0.48.9 (patch, série das releases); as 22 linhas `- ` dos 20 fragmentos apagados (lidas em `HEAD^`) aparecem uma vez cada no `CHANGELOG.md` (`grep -cxF` = 1); a seção `[0.48.9] - 2026-12-04` tem 22 entradas. `bin/forge-changelog conferir-release`: `ok: changelog.d/ sem fragmentos pendentes`; sobra só o `README.md`.
 - Controles lidos na leva (`.github`, `hooks`, `agents`, `skills/*/SKILL.md`, `tests/config.json`): `tests/config.json` só acrescenta invariantes (TaskStop no `tools:` do Jarvis, a leitura do ritmo-e-corte antes de encerrar tarefa, a guarda de commit, envio ou junção), nenhum removido; `espera.yml` repete só o `HTTP 404` (3 leituras) e segue vermelho em outro erro; `hooks/_comum.py` alonga o prazo pela carga sem encurtar, teto 7,5 s mais 0,5 + 0,5 abaixo do `timeout` de 10 s.
+- `forge-check docs --base main` (depois do commit deste parecer): rc 1, `docs/qa/v049-catraca-afrouxa-rqa.md: achados: linha do bloco ## Achados fora do formato (...): "Nenhum." (R-QA)`; o arquivo veio do #1187 (060900ca) e entra no PR da main com a leva (A3).
 - Corpo do PR 1197: o #1181 entra na tabela de itens, mas `58124e9e` (merge dele) já é ancestral de `origin/main`; a leva contra a main tem 20 itens, não 21 (A2).
 
 ## Regras afrouxadas
@@ -39,6 +40,7 @@ Os 7 PRs da leva com o rótulo `afrouxa-regra` (lidos com `gh pr view`), e o #11
 ## Achados
 - A1 (recomendado) hooks/pesado.py:175 · o #1195 baixa a folga do semáforo de piso+4 GB (6 GB) para max(piso, 3 GB), por ordem do dono, sem rótulo afrouxa-regra; a tabela do PR 1197 não o lista. Pôr a linha na tabela do PR homolog -> main (E3.1).
 - A2 (recomendado) CHANGELOG.md:7 · a seção 0.48.9 cobre 20 itens; o corpo do PR 1197 conta 21 com o #1181, cujo merge 58124e9e já está na origin/main. Tirar o #1181 da tabela de itens no PR da main.
+- A3 (bloqueante) docs/qa/v049-catraca-afrouxa-rqa.md:38 · o bloco ## Achados traz "Nenhum."; forge-check docs --base main sai 1 (R-QA) e a leva não chega à main assim. Correção de formato: apagar o cabeçalho e a linha 38 (sem achados, sem o bloco), num commit só desse arquivo nesta branch.
 
 ## Parecer
-Aprovado. A marca junta os 20 fragmentos sem perda nem duplicata, sobe os dois manifestos a 0.48.9, e a leva contra a main é exatamente os 20 itens com review, QA e segurança aprovados e CI verde; o CI do head `0c7c4366` está verde, e2e incluso. A1 e A2 são do texto do PR da main, não do código: entram na E3.1, sem nova rodada.
+Reprovado só por A3. A marca junta os 20 fragmentos sem perda nem duplicata, sobe os dois manifestos a 0.48.9, e a leva contra a main é exatamente os 20 itens com review, QA e segurança aprovados; o CI do head `0c7c4366` está verde, e2e incluso, e o código da leva está aprovado. Falta o formato de um parecer de QA da leva, que o `forge-check docs --base main` recusa (A3): corrigido num commit só desse arquivo, a revalidação lê o delta. A1 e A2 são do texto do PR da main e entram na E3.1, sem nova rodada.
