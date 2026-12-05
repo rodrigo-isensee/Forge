@@ -2269,12 +2269,16 @@ def rotulos_do_evento():
 
 
 def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
-    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` no corpo não basta quando o diff muda arquivo
-    protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de segurança) e o rótulo do dono falta no evento do PR.
-    Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o aviso. A linha do modelo
-    do PR fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
-    linha = r"^\s*R[óo]tulo\s*:\s*sem\s+afrouxamento"
-    if not re.search(linha, re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S), re.M | re.I):
+    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o qualificador `real (catraca)` do modelo
+    do PR não basta quando o diff muda arquivo protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de
+    segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
+    modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
+    ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
+    aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
+    A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
+    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo or "", flags=re.S)))
+    linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    if not re.search(linha, texto, re.M | re.I):
         return []
     arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
     if not arquivos:
@@ -2285,9 +2289,11 @@ def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
         return []
     if ROTULO in rotulos:
         return []
-    return [msg("R-CONFORMIDADE", f"o corpo declara `Rótulo: sem afrouxamento` e o diff muda {', '.join(arquivos)} sem o rótulo `{ROTULO}`",
+    return [msg("R-CONFORMIDADE", "o corpo declara `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo e o diff muda "
+                f"{', '.join(arquivos)} sem o rótulo `{ROTULO}`",
                 "a catraca trata esses arquivos como afrouxamento, e o corpo chegaria ao dono contradizendo o check",
-                f"peça ao dono o rótulo `{ROTULO}` (o passo de regras confere quem o pôs) ou tire o arquivo do PR", ADR)]
+                f"escreva a linha do modelo `Rótulo: sem afrouxamento real (catraca)` (a espera do rótulo `{ROTULO}` fica com o passo "
+                "de regras), peça o rótulo ao dono ou tire o arquivo do PR", ADR)]
 
 
 def com_motivo(caminho, achados, texto):

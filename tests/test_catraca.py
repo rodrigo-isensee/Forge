@@ -2822,9 +2822,11 @@ class TamanhoNoTextoDoPr(Base):
 
 
 class RotuloDeclaradoNoTextoDoPr(Base):
-    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` no corpo não basta quando o diff muda arquivo
-    protegido e o rótulo `afrouxa-regra` falta no evento do PR (o passo de regras confere quem o pôs)."""
-    LINHA = "Rótulo: sem afrouxamento real (catraca)\n"
+    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo não basta
+    quando o diff muda arquivo protegido e o rótulo `afrouxa-regra` falta no evento do PR (o passo de regras confere quem o pôs);
+    a linha do modelo fica com a espera do passo de regras, sem vermelho (ordem do dono de 27/11, review b57da96 A1)."""
+    LINHA = "Rótulo: sem afrouxamento\n"
+    MODELO = "Rótulo: sem afrouxamento real (catraca)\n"
     SEM_TESTE = "## Sem teste\n.github/workflows/catraca.yml: só troca o nome do workflow, sem passo novo\n\n"
 
     def evento(self, conteudo):
@@ -2856,9 +2858,9 @@ class RotuloDeclaradoNoTextoDoPr(Base):
         self.repo.escreve(".github/workflows/catraca.yml", "name: x\n")
         self.repo.commit()
         argv = ["--modo", "pr-texto", "--base", "base", "--raiz", str(self.repo.dir)]
-        for rotulos, rc in (((), 1), ((catraca.ROTULO,), 0)):
-            env = {"PR_BODY": T1NoTextoDoPr.ORIGEM + self.SEM_TESTE + self.LINHA, **self.rotulos(*rotulos)}
-            with self.subTest(rotulos=rotulos), mock.patch.dict(os.environ, env), \
+        for linha, rotulos, rc in ((self.LINHA, (), 1), (self.LINHA, (catraca.ROTULO,), 0), (self.MODELO, (), 0)):
+            env = {"PR_BODY": T1NoTextoDoPr.ORIGEM + self.SEM_TESTE + linha, **self.rotulos(*rotulos)}
+            with self.subTest(linha=linha, rotulos=rotulos), mock.patch.dict(os.environ, env), \
                     contextlib.redirect_stdout(io.StringIO()) as saida:
                 self.assertEqual(catraca.main(argv), rc, saida.getvalue())
 
@@ -2871,13 +2873,29 @@ class RotuloDeclaradoNoTextoDoPr(Base):
         self.assertEqual(self.declarado("docs/nota.md"), ([], ""))
 
     def test_sem_a_linha_ou_com_ela_em_comentario_passa(self):
-        for corpo in ("", "Rótulo: <linha DECISÃO DO DONO | sem afrouxamento real (catraca)>\n", f"<!-- {self.LINHA} -->"):
+        for corpo in ("", "Rótulo: <linha DECISÃO DO DONO | sem afrouxamento real (catraca)>\n", f"<!--\n{self.LINHA}-->"):
+            with self.subTest(corpo=corpo):
+                self.setUp()
+                self.assertEqual(self.declarado(corpo=corpo), ([], ""))
+
+    def test_linha_do_modelo_sem_rotulo_fica_com_a_espera(self):
+        """Sonda S1 do review b57da96: a linha do modelo, catraca.yml mudado e sem rótulo não dá vermelho (o regras dá a espera)."""
+        for corpo in (self.MODELO, "- **Rótulo:** sem afrouxamento **real (catraca)**\n", "rótulo: SEM AFROUXAMENTO REAL(catraca)\n"):
             with self.subTest(corpo=corpo):
                 self.setUp()
                 self.assertEqual(self.declarado(corpo=corpo), ([], ""))
 
     def test_variacao_de_caixa_e_acento_conta(self):
         self.assertEqual(len(self.declarado(corpo="  rotulo :  Sem Afrouxamento\n")[0]), 1)
+
+    def test_grafia_que_a_tela_mostra_igual_conta(self):
+        """Segurança b57da96 A1: lista, negrito, citação, acento decomposto, caractere invisível e dois-pontos largos não escapam."""
+        for corpo in ("- Rótulo: sem afrouxamento\n", "**Rótulo:** sem afrouxamento\n", "> Rótulo: sem afrouxamento\n",
+                      "Ro\u0301tulo: sem afrouxamento\n", "\u200bRótulo: sem afrouxamento\n", "Rótulo\uff1a sem afrouxamento\n",
+                      "Rótulo: sem afrouxamento real\n"):
+            with self.subTest(corpo=corpo):
+                self.setUp()
+                self.assertEqual(len(self.declarado(corpo=corpo)[0]), 1)
 
     def test_evento_ilegivel_ou_sem_o_pr_barra(self):
         for conteudo in ("{", {"action": "edited"}, {"pull_request": {"labels": [None]}}):
