@@ -3,8 +3,8 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-semaforo-real
-commit: 4bf7dbd7c8ff9124cc22dba1181f8f4668008b64
-parecer: aprovado
+commit: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda
+parecer: reprovado
 escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
@@ -55,3 +55,14 @@ contagem: não prova (passa na base)=5; prova (API ausente)=1; prova (asserção
 Bordas de `folga_real_do_cgroup` chamadas direto (sem FORGE_*): memory.max `max` -> None; memory.stat sem `anon` -> None; limite menor que anon+kernel -> 0.0 (sem negativo); limite 5 GiB, uso 2 GiB -> 3.0 (no mínimo, não recusa); arquivos vazios, número inválido ou pasta ausente -> None. Todas caem na medida do hook, sem exceção.
 
 Cobertura das linhas mudadas, `bin/forge-mutante --cobertura --base d2dd4dd2`: 1293 (M1), 1324 (M4), 1325 (M3), 1328 (M5), 1329 (M6) cobertas; 1295 e 1299 sem mutante (A1, A2). Mutantes não rodados aqui.
+
+## Revalidação do delta 4bf7dbd7..0ec4ccae (volta 2, E1.617)
+Delta lido (`forge-check parecer delta`): `bin/forge-mutante` (`folga_real_do_cgroup` limitada pelo `memoria_disponivel()` quando há FORGE_CGROUP), spec `tests/mutantes/v049-mutante-semaforo-real-2.json` (M9 a M12) e `tests/test_forge_mutante_teto.py` (2 testes novos, 1 ajustado).
+- ci: 0ec4ccae7cca6b2914623349c4e2ed826c30bfda vermelho (`gh pr checks 1252`: as 10 partes da suíte, passos, verificações longas, instalação e python 3.14 passaram; `catraca (conferência)` e `catraca` falharam, run 47574385313)
+- Causa do vermelho (log do run): `R-CONFORMIDADE: skip/skipIf/skipUnless/expectedFailure em tests/ subiram de 41 para 43`. O delta traz `@unittest.skipUnless(Path("/proc/meminfo").is_file(), ...)` em `test_sem_forge_proc_o_teto_le_o_proc_real` (tests/test_forge_mutante_teto.py:201). Teste pulado não prova, e a catraca barra o aumento sem o rótulo `afrouxa-regra`.
+- M9 a M12 declarados e cobrem as linhas 1306, 1311 e 1314 (`bin/forge-mutante --cobertura --base 4bf7dbd7c8ff`: coberta, declarado, não provado; nenhuma guarda sem mutante). Pela leitura: M9 e M12 morrem em `test_folga_do_cgroup_nao_passa_do_memavailable` (MemAvailable 0,5 contra MemTotal 64 no meminfo simulado); M10 morre em `test_proc_simulado_nao_le_o_cgroup_real` (sem meminfo o teto é infinito; com o mutante 0.0 a folga cai de 10.0); M11 morre em `test_sem_forge_proc_o_teto_le_o_proc_real`. Mutantes não rodados aqui (CI).
+- Teste da S1 e do /proc real existem; o ajuste de `test_linha_vazia...` está correto (FORGE_PROC junto do FORGE_CGROUP). Módulo no head: `FORGE_SUITE_PROCS=1 python3 -m unittest test_forge_mutante_teto`: 13 testes, OK (o /proc/meminfo existe aqui, o teste não foi pulado).
+- Defeito novo do delta: só o skip (A1).
+
+## Achados
+- A1 (bloqueante) tests/test_forge_mutante_teto.py:201 · `skipUnless` novo sobe os skips de 41 para 43 e deixa a `catraca` vermelha; remova o decorador (o teste só depende de /proc/meminfo, presente em Linux) em vez de pedir o rótulo `afrouxa-regra`.
