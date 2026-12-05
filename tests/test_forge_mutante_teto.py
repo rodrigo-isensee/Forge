@@ -198,6 +198,12 @@ class FolgaRealSemCgroupReal(unittest.TestCase):
         (Path(self.tmp) / "memory.stat").write_text(f"anon {1024 ** 3}\n\nkernel {1024 ** 3}\nfile 5 extra\n")
         self.assertAlmostEqual(self.folga("/nao/existe", FORGE_CGROUP=self.tmp, FORGE_PROC=self.tmp), 10.0)
 
+    @unittest.skipUnless(Path("/proc/meminfo").is_file(), "sem /proc/meminfo")
+    def test_sem_forge_proc_o_teto_le_o_proc_real(self):
+        """Com FORGE_CGROUP e sem FORGE_PROC, o teto é o MemAvailable do /proc real: memory.max de 1 PiB não vira folga."""
+        (Path(self.tmp) / "memory.max").write_text(f"{1024 ** 5}\n")
+        self.assertLess(self.folga("/nao/existe", FORGE_CGROUP=self.tmp), 1024 ** 2 - 2)
+
 
 if __name__ == "__main__":
     unittest.main()
