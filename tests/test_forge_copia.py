@@ -57,8 +57,9 @@ class Cria(Base):
     def test_clone_com_base_que_nao_existe_falha_com_1(self):
         r = self.copia("clone", str(self.pasta / "c3"), "--branch", "melhoria/x", "--origem", str(self.origem), "--base", "origin/nada")
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertFalse((self.pasta / "c3").exists(), "COPIA-BASE: a cópia sem base não fica na branch padrão")
-        self.assertIn("apaguei a cópia", r.stderr)
+        self.assertTrue((self.pasta / "c3").exists(), "FORGE-COPIA-BRANCH-JA-EXISTE: a cópia nunca é apagada em falha")
+        self.assertIn(f"a cópia fica em {self.pasta / 'c3'}", r.stderr)
+        self.assertNotIn("apaguei", r.stderr)
 
     def commit_em(self, branch):
         """Commit novo na origem, na branch dada (criada se falta); devolve o sha."""
@@ -106,11 +107,12 @@ class Cria(Base):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn(f"criei melhoria/z em {dev} (de origin/develop)", r.stderr)
 
-    def test_base_curta_que_nao_resolve_falha_fechado_sem_clone(self):
+    def test_base_curta_que_nao_resolve_falha_fechado_e_a_copia_fica(self):
         d = self.pasta / "c10"
         r = self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem), "--base", "nada")
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertFalse(d.exists(), "base que não resolve: o clone não fica")
+        self.assertTrue(d.exists(), "base que não resolve: sai 1 e a cópia fica para ler a causa")
+        self.assertEqual(self.branch_de(d), "develop", "a branch pedida não nasce da branch padrão")
         self.assertNotIn("forge-copia: criei", r.stderr)
 
     def test_clone_que_falha_sai_1_antes_de_procurar_a_base(self):
@@ -118,12 +120,25 @@ class Cria(Base):
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertNotIn("não criei", r.stderr)
 
-    def test_switch_que_falha_apaga_a_copia(self):
+    def test_branch_padrao_da_origem_segue_a_remota(self):
+        """FORGE-COPIA-BRANCH-JA-EXISTE-APAGA-COPIA (I-276): a origem na branch pedida; o clone já a tem local e segue a remota."""
+        remoto = self.commit_em("quadro")  # a origem fica na quadro: o clone nasce nela
         d = self.pasta / "c6"
-        r = self.copia("clone", str(d), "--branch", "develop", "--origem", str(self.origem))  # `develop` já existe no clone
+        r = self.copia("clone", str(d), "--branch", "quadro", "--origem", str(self.origem))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.branch_de(d), "quadro")
+        self.assertEqual(self.git(d, "rev-parse", "HEAD").stdout.strip(), remoto)
+        self.assertIn(f"criei quadro em {remoto} (de origin/quadro)", r.stderr)
+
+    def test_switch_que_falha_mantem_a_copia_e_diz_a_causa_do_git(self):
+        self.commit_em("quadro")  # o clone nasce na quadro: a branch quadro/x não cabe ao lado dela
+        d = self.pasta / "c11"
+        r = self.copia("clone", str(d), "--branch", "quadro/x", "--origem", str(self.origem))
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertFalse(d.exists())
-        self.assertIn("o git switch falhou a partir de origin/develop", r.stderr)  # FORGE-COPIA-MENSAGEM: a ref tentada
+        self.assertTrue(d.exists(), "a cópia nunca é apagada em falha")
+        self.assertIn("o git switch a partir de origin/develop falhou: ", r.stderr)  # FORGE-COPIA-MENSAGEM: a ref tentada
+        self.assertIn("refs/heads/quadro", r.stderr.split("falhou: ", 1)[1])  # a causa real, a do git, na mensagem
+        self.assertIn(f"a cópia fica em {d}", r.stderr)
 
     def test_mensagem_sem_ponto_cita_as_refs_tentadas_sem_origin_duplicado(self):
         r = self.copia("clone", str(self.pasta / "m2"), "--branch", "melhoria/x", "--origem", str(self.origem), "--base", "origin/nada")
@@ -163,7 +178,8 @@ class Revisao(Base):
         d = self.pasta / "y-rev"
         r = self.copia("clone", str(d), "--branch", "melhoria/nao-existe", "--origem", str(self.origem), "--revisao")
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertFalse(d.exists())
+        self.assertTrue(d.exists(), "a cópia nunca é apagada em falha")
+        self.assertEqual(self.branch_de(d), "develop")
         self.assertIn("nenhuma destas refs existe no clone: origin/melhoria/nao-existe;", r.stderr)
         self.assertNotIn("origin/develop", r.stderr)
 
@@ -1360,11 +1376,11 @@ class D2(Comum):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.head(d), dev)
 
-    def test_d2_sem_a_base_apaga_o_clone(self):
+    def test_d2_sem_a_base_sai_1_e_o_clone_fica(self):
         d = self.pasta / "d2b"
         r = self.copia("clone", str(d), "--origem", str(self.origem), "--d2", "--base", "origin/nada")
         self.assertEqual(r.returncode, 1, r.stderr)
-        self.assertFalse(d.exists())
+        self.assertTrue(d.exists(), "a cópia nunca é apagada em falha")
         self.assertIn("não criei o clone D2: nenhuma destas refs existe no clone: origin/nada;", r.stderr)
 
     def test_d2_com_branch_revisao_ou_worktree_e_recusado(self):
