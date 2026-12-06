@@ -401,9 +401,13 @@ class GitLidoConfigNeutra(unittest.TestCase):
     def test_safe_directory_da_config_global_segue(self):
         """A1 do review (9d5fa7fa): numa cópia de outro dono, o `safe.directory` da config global segue valendo para o
         `git_lido`; sem ele, o git recusa a cópia e o `origin` não se lê. O dono diferente vem de um `git` no PATH que exporta
-        `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` antes do git real."""
+        `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` antes do git real, com `GIT_CONFIG_SYSTEM` num arquivo vazio do teste: um
+        `safe.directory` na config de sistema da máquina (a do runner do CI) não decide a recusa."""
+        sistema = self.tmp / "gitconfig-sistema"
+        sistema.write_text("", encoding="utf-8")
         falso = self.bin / "git"
-        falso.write_text(f'#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "{self.git_real}" "$@"\n', encoding="utf-8")
+        falso.write_text(f'#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 GIT_CONFIG_SYSTEM="{sistema}" exec "{self.git_real}" "$@"\n',
+                         encoding="utf-8")
         falso.chmod(0o755)
         path = f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin"
         with self.assertRaises(fp().Recusa):  # sem o safe.directory, a cópia de outro dono não se lê
