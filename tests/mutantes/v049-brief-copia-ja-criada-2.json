@@ -42,6 +42,40 @@
       "testes": [
         "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_sem_origin_no_repositorio_do_pedido_nada_conta"
       ]
+    },
+    {
+      "id": "M13",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: o git-common-dir da cópia é o .git dela ou o do repositório do pedido (S3 e S4 do A3 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if rc or os.path.realpath(comum) not in (os.path.realpath(os.path.join(caminho, \".git\")), os.path.realpath(do_pedido)):",
+      "para": "    if rc:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_o_git_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_worktree_do_clone_de_outro_agente_nao_conta"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: a cópia é uma worktree registrada no repositório dela (gitfile para a worktree de outro agente)",
+      "arquivo": "bin/forge-check",
+      "de": "    return rc == 0 and os.path.realpath(caminho) in registradas",
+      "para": "    return rc == 0",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: copia_ja_criada recusa o repositório que não é o próprio (A3 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not repositorio_proprio(caminho, raiz):  # pasta comum",
+      "para": "    if False:  # pasta comum",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_o_git_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_worktree_do_clone_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta"
+      ]
     }
   ]
 }

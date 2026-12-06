@@ -11184,6 +11184,18 @@ def origin_normal(caminho):
     return url.removesuffix("/").removesuffix(".git")
 
 
+def repositorio_proprio(caminho, raiz):
+    """A3 da segurança do PR 1272: o repositório de `caminho` é o clone dele (git-common-dir `<caminho>/.git`) ou o do pedido
+    (`raiz`), e `caminho` é o topo de uma worktree registrada nele; a pasta comum dentro de outro repositório, o gitfile para o `.git` ou a worktree de outra cópia não passa."""
+    rc, comum = git(caminho, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    _, do_pedido = git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if rc or os.path.realpath(comum) not in (os.path.realpath(os.path.join(caminho, ".git")), os.path.realpath(do_pedido)):
+        return False
+    rc, lista = git(caminho, "worktree", "list", "--porcelain")
+    registradas = {os.path.realpath(pasta) for pasta in re.findall(r"^worktree (.+)$", lista, re.M)}
+    return rc == 0 and os.path.realpath(caminho) in registradas
+
+
 def copia_ja_criada(caminho, branch, raiz):
     """BRIEF-COPIA-JA-CRIADA (v049 E1.670): `caminho` é o topo de uma cópia git (clone ou worktree, não pasta comum dentro de
     outro repositório nem link), do mesmo origin do repositório do pedido (`raiz`), na `branch` e limpa (sem mudança nem arquivo novo)."""
@@ -11192,8 +11204,7 @@ def copia_ja_criada(caminho, branch, raiz):
     aqui = origin_normal(raiz)
     if aqui is None or origin_normal(caminho) != aqui:  # clone de outro remoto não conta: o envio iria a ele (A2 da segurança do PR 1272)
         return False
-    rc, topo = git(caminho, "rev-parse", "--show-toplevel")
-    if rc or os.path.realpath(topo) != os.path.realpath(caminho):
+    if not repositorio_proprio(caminho, raiz):  # pasta comum, gitfile ou worktree do clone de outro agente (A3 da segurança do PR 1272)
         return False
     rc, atual = git(caminho, "branch", "--show-current")
     if rc or atual != branch:

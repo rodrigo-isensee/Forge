@@ -3,16 +3,6 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
-      "guarda": "BRIEF-COPIA-JA-CRIADA: pasta comum dentro de outro repositório não é cópia (o topo tem de ser ela)",
-      "arquivo": "bin/forge-check",
-      "de": "    if rc or os.path.realpath(topo) != os.path.realpath(caminho):",
-      "para": "    if rc:",
-      "testes": [
-        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta"
-      ]
-    },
-    {
       "id": "M2",
       "guarda": "BRIEF-COPIA-JA-CRIADA: cópia em outra branch não conta",
       "arquivo": "bin/forge-check",

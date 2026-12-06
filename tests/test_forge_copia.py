@@ -1080,9 +1080,11 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
         self.git(self.origem, "remote", "add", "origin", self.ORIGIN)
         self.git(self.tmp, "init", "-q", "-b", "develop", str(self.raiz))  # o repositório do pedido, do mesmo origin
         self.git(self.raiz, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.raiz, "commit", "-q", "--allow-empty", "-m", "i")
 
     def worktree(self, nome, branch="melhoria/x"):
-        self.git(self.origem, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
+        """A worktree do repositório do pedido (a do Jarvis no Forge); a de outro repositório não é a cópia do papel (S4)."""
+        self.git(self.raiz, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
         return self.wt / nome
 
     def ler(self, etapa="codigo"):
@@ -1171,6 +1173,49 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
         self.git(copia, "switch", "-q", "-c", "melhoria/x")
         self.git(copia, "remote", "set-url", "origin", self.ORIGIN + "/")
         self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def clone_do_developer(self):
+        """wt/x-developer: clone do mesmo origin em melhoria/x, limpo, com o arquivo `a` commitado."""
+        dev = self.wt / "x-developer"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(dev))
+        self.git(dev, "remote", "set-url", "origin", self.ORIGIN)
+        self.git(dev, "switch", "-q", "-c", "melhoria/x")
+        (dev / "a").write_text("a")
+        self.git(dev, "add", "a")
+        self.git(dev, "commit", "-q", "-m", "a")
+        return dev
+
+    def test_gitfile_para_o_git_de_outro_agente_nao_conta(self):
+        """S3 da segurança do PR 1272: a pasta com `.git` (gitfile) para o `.git` do clone de outro agente e os arquivos da árvore
+        não é a cópia do papel (o commit cairia no repositório e na ref dele). Sonda: wt/x-architect com `.git` =
+        `gitdir: wt/x-developer/.git` e os arquivos da árvore; `copia_sugerida(raiz, "melhoria/x", "architect", True)`"""
+        dev = self.clone_do_developer()
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {dev / '.git'}\n")
+        (pasta / "a").write_text("a")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(dev))  # o clone próprio segue valendo para o dono
+
+    def test_worktree_do_clone_de_outro_agente_nao_conta(self):
+        """S4 da segurança do PR 1272: a worktree do clone de outro agente (repositório dele, não o do pedido) não é a cópia do papel.
+        Sonda: `git -C wt/x-developer worktree add wt/x-designer melhoria/x` (developer em --detach); `copia_sugerida(raiz, "melhoria/x", "designer", True)`"""
+        dev = self.clone_do_developer()
+        self.git(dev, "switch", "-q", "--detach")
+        self.git(dev, "worktree", "add", "-q", str(self.wt / "x-designer"), "melhoria/x")
+        self.assertEqual(self.reusada("designer"), str(self.wt / "x-designer-2"))
+
+    def test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta(self):
+        """A pasta com gitfile para a worktree de outro agente no repositório do pedido tem o git-common-dir dele, mas não é uma
+        worktree registrada: não é a cópia do papel (o commit moveria a branch e o índice da outra)."""
+        self.worktree("x-developer")
+        admin = self.raiz / ".git" / "worktrees" / "x-developer"
+        self.assertTrue((admin / "HEAD").is_file())
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {admin}\n")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))
 
     def test_sem_origin_no_repositorio_do_pedido_nada_conta(self):
         """Falha fechada: sem o origin do repositório do pedido não há com o que comparar; a cópia, também sem origin, não sai
