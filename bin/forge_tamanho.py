@@ -13,6 +13,7 @@ LINHAS_SEM_CONTAGEM = TETO_DE_LINHAS_DE_CODIGO + 1  # o arquivo de código sem c
 TETO_DE_ETAPAS = 50
 MARGEM_DO_BRIEF = 0.8  # avisa (e o `brief gerar` arquiva as etapas fechadas) a partir de 80% do teto, antes de o selar recusar
 LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linhas, [ \t]*\S", re.M)
+COMENTARIO_HTML = re.compile(r"<!--.*?(?:-->|\Z)", re.S)  # E1.715: some de quem lê o PR; o sem fechamento esconde até o fim
 ORIGEM = "H1, decisão do dono 17/11 11:15"
 CORTE_A_MAO = "cortar à mão (uma classe de comportamento por PR em hooks/, H1)"
 PRS_NO_TEXTO = 6
@@ -66,10 +67,18 @@ def aviso_de_linhas(total):
             "<motivo>` no corpo do PR")
 
 
+def linha_de_motivo(corpo, total=0):
+    """A primeira linha `teto: excedido, <n> linhas, <motivo>` do corpo do PR como o leitor a vê, com motivo não vazio e `<n>` de pelo
+    menos `total` (a linha de um item menor não libera o item que cresceu), ou None. O comentário HTML não conta
+    (TETO-EXCEDIDO-MOTIVO-VAZIO, E1.715): sai do corpo antes da busca."""
+    visivel = COMENTARIO_HTML.sub("", corpo or "")
+    return next((visivel[m.start():].split("\n", 1)[0].strip() for m in LINHA_DE_MOTIVO.finditer(visivel)
+                 if int(m.group(1)) >= total), None)
+
+
 def tem_motivo(corpo, total=0):
-    """True se o corpo do PR tem a linha `teto: excedido, <n> linhas, <motivo>` com motivo não vazio e `<n>` de pelo menos `total`
-    (o número declarado cobre o tamanho medido: a linha de um item menor não libera o item que cresceu)."""
-    return any(int(m.group(1)) >= total for m in LINHA_DE_MOTIVO.finditer(corpo or ""))
+    """True se o corpo do PR tem a linha visível `teto: excedido, <n> linhas, <motivo>` que cobre `total` (`linha_de_motivo`)."""
+    return linha_de_motivo(corpo, total) is not None
 
 
 def falta_de_motivo(total, corpo, numero):
