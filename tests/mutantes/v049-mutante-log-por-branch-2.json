@@ -1,0 +1,37 @@
+{
+  "pedido": "v049-mutante-log-por-branch",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a gravação reconfere no fd a branch do log antes de truncar (segurança A3)",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if texto and texto.splitlines()[1:2] != [f\"branch={branch}\"]:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "com --log, o que escolher e dirigir imprimem vai também ao log (segurança A1, A2)",
+      "arquivo": "bin/forge-mutante",
+      "de": "saida = Eco(sys.stdout, preambulo) if args.log else sys.stdout",
+      "para": "saida = Eco(sys.stdout, preambulo) if False else sys.stdout",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_ids_com_log_deixa_a_rodada_parcial_no_log_e_a_entrega_recusa",
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_base_com_log_deixa_a_rodada_dirigida_no_log"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o preâmbulo do --ids chega ao log de prova (segurança A1)",
+      "arquivo": "bin/forge-mutante",
+      "de": "return com_log(*log, sha, preambulo.getvalue(), lambda:",
+      "para": "return com_log(*log, sha, \"\", lambda:",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_ids_com_log_deixa_a_rodada_parcial_no_log_e_a_entrega_recusa"
+      ]
+    }
+  ]
+}
