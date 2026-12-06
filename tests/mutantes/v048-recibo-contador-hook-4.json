@@ -36,7 +36,7 @@
       "id": "M28",
       "guarda": "recibo e idioma medem só o turno do Stop",
       "arquivo": "hooks/recibo.py",
-      "de": "if fecha_fala(r, registros[i + 1])),",
+      "de": "if fecha_fala(registros[i], registros[j])),",
       "para": "if False),",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_s2_ingles_de_outro_turno_nao_volta_de_novo"

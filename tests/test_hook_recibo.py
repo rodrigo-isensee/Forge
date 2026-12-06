@@ -22,6 +22,8 @@ SAIDA_DO_CONTADOR = ("0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\n"
 VAZIO = "0.48.5: 7 de 20\nbacklog: 0 abertos (nenhum) · versões que faltam: 0"
 CORPO = "Terminei a conferência e não ficou nada pendente; o quadro está em dia e já pode ver."
 EM_INGLES = "I finished the review and it is ready; you can check the branch now, that was the plan."
+FILA_DO_CLIENTE = {"type": "queue-operation", "operation": "enqueue"}  # contabilidade que o cliente grava sozinho
+AVISO_DO_CLIENTE = {"type": "system", "subtype": "informational"}  # idem: não é fala nem fecha turno
 
 
 def dono(texto="como estamos?"):
@@ -304,6 +306,23 @@ class HookRecibo(unittest.TestCase):
 
     def test_g7_registro_user_com_texto_nao_fecha_turno(self):
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), outra_sessao(), fila()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    # contabilidade não é fala (segurança do PR 1219, A1, sondas S1 a S3): `queue-operation` e `system`, que o cliente
+    # grava sozinho, não fecham o turno; a fronteira vem só do registro de conversa seguinte (`de_conversa`)
+    def test_s1_seg_queue_operation_depois_da_fala_final_nao_esconde_o_agente_sem_recibo(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), texto(f"{LINHA}\n\n{CORPO}"), FILA_DO_CLIENTE]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_s2_seg_system_entre_o_recibo_e_o_agente_nao_parte_o_recibo(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\nvou acionar"), AVISO_DO_CLIENTE,
+                     agente(), resultado("pronto", em_lista=True, id_="a1"), texto(f"{LINHA}\n\n{CORPO}")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_s3_seg_system_entre_o_texto_e_o_contador_nao_larga_o_agente_de_antes(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), resultado("pronto", em_lista=True, id_="a1"),
+                     texto("conferindo"), AVISO_DO_CLIENTE, *contador(SAIDA_DO_CONTADOR, id_="c2"),
+                     texto(f"{LINHA}\n\n{CORPO}")]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
 
     # fonte da linha (segurança A1): só o resultado do Bash que chama o contador dita o número
