@@ -576,3 +576,23 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   troca de regex só rodam no `brief selar`, fora dos hooks): a mesma diferença, +1106
 - medida nova: 7150166 + 1106 = 7151272 (+0,015%), as duas regex por carga; subprocessos iguais
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## TRECHO-DO-DONO-CITADO (v049 E1.633, o PR 1256 sobre a develop em 41fce499)
+- o trecho do dono 5d5af2b9 faz toda recusa do `conformidade` citar o trecho que a causou (`hooks/_comum.py`,
+  `hooks/conformidade.py`, intocados nesta volta)
+- CI (run 47579489530, parte 3/10, Python 3.12, tmp a 3 níveis, head 302086cd): a branch mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7169751, 'ambiente': 256}`, 19125 passos acima do teto de 7150626
+  (7150166 + 460 do nível a mais)
+- medida nova: 7150166 + 19125 = 7169291 (+0,27%), a citação montada em cada recusa; subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## JUNÇÃO (v049 E1.648, o PR 1255 sobre a develop em 2aebb533, com o PR 1256 e o PR 1267)
+- as duas origens juntas: SELAR-PREMISSAS (+1106, duas regex de nível de módulo no `bin/forge-check`) e
+  TRECHO-DO-DONO-CITADO (+19125, a citação em cada recusa do `conformidade`); o PR 1267 muda o `bin/forge-check`
+  fora do caminho dos hooks: a develop com ele mede o mesmo que o CI do PR 1256 (desvio -192)
+- medido de novo com o comando do teste (`test_corpus_nos_dois_hooks`), Python 3.12.16, tmp a 2 níveis, 557 execuções,
+  256 variáveis: develop em 2aebb533 mede 7169099 (CI 7169291), o head d0f021ee do PR 1255 mede 7151080 (CI 7151272),
+  a junção mede 7170205; o desvio do 3.12.16 frente ao CI é o mesmo nos dois lados (-192)
+- medida nova: 7170205 + 192 = 7170397 (+1106 sobre a develop; +20231 e +0,283% sobre 7150166), a soma exata das duas
+  origens; subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o CI do head da junção confere a medida

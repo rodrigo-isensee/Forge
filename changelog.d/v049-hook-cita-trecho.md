@@ -1,0 +1,2 @@
+### Alterado
+- Hook de conformidade: toda recusa cita o trecho que a causou, numa cauda (em `…`) depois do corte dos 200 caracteres, que nunca corta o motivo nem o Corrigir; fora de um comando simples (linha inteira, escrita de arquivo, erro interno, prazo, sessão sem .forge/versao) cita o começo do comando ou o fim do caminho, mascarado. Testes do time; o trecho de hooks/ é do dono (v049 E1.546).
