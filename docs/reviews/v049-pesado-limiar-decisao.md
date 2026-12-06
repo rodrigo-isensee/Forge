@@ -25,7 +25,7 @@ Diff `b190a739..eaf3c3ab`, fora a junção da `develop` (168dcbec): `hooks/pesad
 ## Provas do review
 - Teste novo e afetados no head, um por vez (`python3 -I`): `test_hook_pesado_limiar_decisao`, `test_pesado_livre`, `test_agentes_medida_cgroup`, `test_forge_mutante_teto`: todos OK.
 - Mutante da regressão (`FOLGA_GB = 3.0` numa cópia em scratch): `test_hook_pesado_limiar_decisao` FAILED (failures=3) e `test_pesado_livre` FAILED (failures=1). O teste novo pega a volta para 3 GB.
-- ci: eaf3c3abdf4d65dcbb383b7afba38237f98e6601 verde (run 47593062811, `completed success`; `gh pr checks 1266`: tudo `pass`, pendente só `bateria (espera parecer)`).
+- ci: eaf3c3abdf4d65dcbb383b7afba38237f98e6601 verde
 
 ## Parecer
 Aprovado no head eaf3c3ab. A mudança aplica a decisão 1c do dono com o menor diff possível, e os testes provam a fronteira nos dois caminhos de medida. Sem ajustes.
