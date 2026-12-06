@@ -363,7 +363,7 @@ class Corte(unittest.TestCase):
 
     def test_marca_com_gitlink_sai_com_a_linha_de_teto(self):
         """A1 do QA (E1.671, I-146): a marca mede com os modos; o gitlink fora das pastas de código conta o teto mais um."""
-        topo = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.proj, capture_output=True, text=True, check=True).stdout.strip()
+        topo = self.git("rev-parse", "HEAD")
         self.git("update-index", "--add", "--cacheinfo", f"160000,{topo},vendor/lib")
         self.git("commit", "-q", "-m", "chore: submódulo")
         self.fragmentos(2)
