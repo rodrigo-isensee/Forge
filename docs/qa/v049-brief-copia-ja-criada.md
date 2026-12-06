@@ -3,40 +3,36 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-copia-ja-criada
-commit: 80fb549287c952b77987224298b4dbc7acdca2cf
+commit: 0e6da61307e2b41b9ebed6c9b16dc64fda11d62a
 parecer: reprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
-bugs_medios: 0
+bugs_altos: 0
+bugs_medios: 1
 bugs_baixos: 0
-data: 2026-12-05
+data: 2026-12-06
 ---
-# QA: v049 BRIEF-COPIA-JA-CRIADA (PR 1272, head 80fb5492, E1.674)
+# QA: v049 BRIEF-COPIA-JA-CRIADA, revalidação da volta 1 (PR 1272, head 0e6da613, E1.698)
 
-- ci: 80fb549287c952b77987224298b4dbc7acdca2cf verde
+- ci: 0e6da61307e2b41b9ebed6c9b16dc64fda11d62a verde
 
-Diff: `bin/forge-check` (`copia_ja_criada`, `copia_sugerida(reusar)`, linha do brief), 6 testes novos em `BriefCitaACopiaJaCriada`, spec de 8 mutantes e duas specs antigas realinhadas. Sem especificação de UX; as obrigações são as da regra BRIEF-COPIA-JA-CRIADA do pedido.
+Revalidação só do delta `80fb5492..0e6da613` (`forge-check parecer delta`: `bin/forge-check`, `tests/test_forge_copia.py`, as duas specs de mutante). Parecer novo no head 0e6da613; o parecer anterior julgou o 80fb5492 e não é reaberto. Sem especificação de UX.
 
-## Critério → teste → resultado
+## Critério → teste → resultado (só o delta)
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| cópia do papel, na branch e limpa, sai como "já criada" e não como `-2` | `test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada` | cópia limpa | passou; vermelho na base |
-| a já criada pode ser a de sufixo (a primeira tomada, em outra branch, é pulada) | `test_a_ja_criada_pode_ser_a_de_sufixo` | sequência `-2` | passou; vermelho na base |
-| cópia suja não conta | `test_copia_suja_nao_conta` | arquivo novo | passou |
-| cópia em outra branch não conta | `test_copia_em_outra_branch_nao_conta` | branch diferente | passou |
-| pasta comum dentro de outro repositório na mesma branch não conta | `test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta` | topo do repositório diferente do caminho | passou |
-| etapa de parecer não reusa e manda criar o clone de revisão | `test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao` | COPIA-REVISAO | passou |
+| A1: atalho simbólico no nome do papel nunca é a cópia do papel | `test_link_no_nome_do_papel_nao_conta`, `test_link_para_a_copia_de_outro_agente_nao_conta` | atalho para worktree limpa na branch | passou; vermelho na base 80fb5492 |
+| A2: clone de outro origin, na branch e limpo, não conta | `test_clone_de_outro_origin_nao_conta` | origin diferente | passou; vermelho na base |
+| sem origin no repositório do pedido, nada conta (falha fechada) | `test_sem_origin_no_repositorio_do_pedido_nada_conta` | dois origins ausentes não empatam | passou; vermelho na base |
+| clone do mesmo origin, URL com barra final, conta | `test_clone_do_mesmo_origin_conta` | normalização da URL | passou (controle, passa na base por natureza) |
+| gitfile ou worktree do clone de outro agente (A3 da segurança, S3 e S4) | nenhum | repositório dono do `.git` da candidata | sem teste (A1 abaixo) |
 
 ## Provas
-- Vermelho antes do verde: `FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho origin/develop --modulos test_forge_copia` · `vermelho: base=b190a739d557 head=80fb549287c9 módulos=test_forge_copia` · `prova (asserção)=2` (os dois testes de caminho feliz caem na base; `contagem: não prova (passa na base)=141`). Os testes de borda negativa passam na base por natureza (a base nunca reusa); quem os prova são os mutantes M1 a M6.
-- Mutantes: `bin/forge-mutante tests/mutantes/v049-brief-copia-ja-criada.json` · M1 a M8 `morreu` (linhas 11183, 11186, 11189, 11211, 11216, 11217, 11307, 11309), rc=0, nenhum sobrevivente.
-- Cobertura: `bin/forge-mutante --cobertura --base b190a739d557` · as 8 linhas de guarda mudadas têm mutante (M1 a M8), nenhuma sem.
-- CI do head: `gh pr checks 1272` · tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo; o `catraca` vermelho vem de uma rodada da conferência superada por outra mais nova no mesmo head, e a `catraca (conferência)` mais nova passou.
-- Suíte inteira não rodada aqui (vale o CI); as specs antigas realinhadas (`v0478-clone-nome-unico`, `v0481-docs-ok`) passaram na suíte do CI.
-
-Risco conferido: a classe nova herda a `BriefSugereACopia` e reexecuta os testes dela (cerca de 14 duplicados, segundos); redundância de custo baixo, não bloqueia.
+- Vermelho antes do verde: `FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho 80fb549287c952b77987224298b4dbc7acdca2cf --modulos test_forge_copia` · `vermelho: base=80fb549287c9 head=0e6da61307e2 módulos=test_forge_copia (restrito por --modulos)`; `prova (asserção)=4`: os dois testes de atalho, o de outro origin e o de sem origin caem na base e passam no head; `contagem: não prova (passa na base)=131` (os demais, controles inclusive, passam na base por natureza), rc=0.
+- Mutantes: `FORGE_SUITE_PROCS=1 bin/forge-mutante tests/mutantes/v049-brief-copia-ja-criada.json tests/mutantes/v049-brief-copia-ja-criada-2.json` · `rev=0e6da61307e2`; M1 a M8 `morreu` (a spec antiga só realinhou a assinatura), M9 `morreu` (`bin/forge-check:11190`), M10 e M11 `morreu` (`:11193`), M12 `morreu` (`:11182`), rc=0, nenhum sobrevivente.
+- Cobertura: `bin/forge-mutante --cobertura --base 80fb549287c952b77987224298b4dbc7acdca2cf` · as linhas de guarda mudadas (11182, 11190, 11193, 11230, 11322) têm mutante declarado (M12, M9, M10 e M11, M6, M7); nenhuma sem.
+- CI do head: o run `CI` do 0e6da613 (47597756919) terminou `success` (suíte 10/10, instalação, teto de pulados) e a `Catraca` conferência passou (47597804224; a `Catraca` vermelha do mesmo head, 47597756901, é a espera do rótulo). O `gh pr checks 1272` de hoje lê o descendente 54204475, que só muda `docs/security/`; nele, `bateria` e `bateria (pareceres)` falham por esperarem pareceres e `catraca (espera rótulo)` pende; o resto passa.
+- Suíte inteira não rodada aqui (vale o CI).
 
 ## Achados
-- A1 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de link simbólico: a classe não cria `<branch>-<papel>` como link para a cópia de outro agente; o `realpath` de `copia_ja_criada` (linha 11183) a aceita (A1 da segurança). Sem teste, corrigir não fica provado.
-- A2 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de origin diferente: clone de outro remoto, na mesma branch e limpo, sai como já criada e nenhum teste cai (A2 da segurança); o origin não é comparado.
+- A1 (bloqueante) tests/test_forge_copia.py:1181 · Falta teste da borda A3 da segurança (S3: pasta com `.git` em arquivo apontando para o repositório de outro agente; S4: worktree do clone dele): `copia_ja_criada` (bin/forge-check:11195) as aceita. Não reproduzi as sondas; vale a evidência do parecer de segurança. Corrigir sem testes S3 e S4 e mutante no nó novo não fica provado.
