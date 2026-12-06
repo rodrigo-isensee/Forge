@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-medida-codigo-link",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a catraca mede com os modos",
+      "arquivo": "tests/catraca.py",
+      "de": "tres_pontos=True, estrito=True, modos=True)",
+      "para": "tres_pontos=True, estrito=True, modos=False)",
+      "testes": [
+        "tests.test_catraca.TamanhoNoTextoDoPr.test_link_de_bin_para_fora_da_lista_barra"
+      ]
+    }
+  ]
+}

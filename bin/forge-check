@@ -1314,7 +1314,7 @@ def cmd_pronto(raiz, base, corpo_arquivo=None):
     com `base`. O corpo vem do `--corpo` (o arquivo do --body-file) ou do PR aberto da branch. Saída 0 ou 1; 2 sem base comum ou diff,
     ou não verificável no portão (passo que sai 2, gh em erro sem --corpo)."""
     cod, ancora = git(raiz, "merge-base", base, "HEAD")
-    numstat = None if cod else contagens_do_intervalo(raiz, ancora, "HEAD", estrito=True)
+    numstat = None if cod else contagens_do_intervalo(raiz, ancora, "HEAD", estrito=True, modos=True)
     if numstat is None:
         print(f"pronto: {NAO_VERIFICAVEL}: o git não leu a base comum de HEAD com {base} nem o diff", file=sys.stderr)
         return 2
@@ -1562,7 +1562,7 @@ def tamanho_do_pr(raiz, ref, base, branch, previo=False):
     b = base_da_entrega(raiz, base, so_a_pedida=True)
     if not b:
         return []
-    numstat = contagens_do_intervalo(raiz, b, ref or "HEAD", tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, b, ref or "HEAD", tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         print("pr: tamanho: não conferido: o git não leu o diff --numstat (H1)", file=sys.stderr)
         return []
@@ -1609,7 +1609,7 @@ def tamanho_na_volta(raiz, base_sha, ref):
     """F5-TAMANHO-PELA-FERRAMENTA: a medida do H1 a cada volta (`brief gerar --volta`), no diff `base_sha...ref`: acima do teto, o aviso
     e o corte sugerido, para o item que cresce nas voltas aparecer antes do PR; [] dentro do teto. Só avisa: quem barra é a abertura
     (`tamanho_na_abertura`) e o `pr-texto` da catraca; o git que não lê o diff dá o aviso de não conferido."""
-    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         return ["tamanho: não conferido: o git não leu o diff --numstat (H1)"]
     tamanho = modulo_do_bin("forge_tamanho")
@@ -1623,7 +1623,7 @@ def tamanho_na_volta(raiz, base_sha, ref):
 def tamanho_na_abertura(raiz, base, head, corpo):
     """F5 (v0481 E38.2): a recusa da abertura do PR `base...head` com mais linhas de código que o teto do H1 e sem a exceção no `corpo`,
     com o corte sugerido, ou None. O git que não lê o diff recusa (falha fechada, ADR 0009 seção 7)."""
-    numstat = contagens_do_intervalo(raiz, base, head, tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, base, head, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         return f"R-REVIEW: tamanho não conferido: o git não leu o diff {base}...{head}; rode git fetch origin develop"
     tamanho = modulo_do_bin("forge_tamanho")
@@ -2745,8 +2745,10 @@ def nomes_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
     return (None if estrito else []) if cod else nomes_z(saida)
 
 
-def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
-    """{arquivo: (acrescentadas, removidas)} do `--numstat` do intervalo (`-` do binário fica `-`). Com `estrito`, a falha do git devolve None."""
+def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False, modos=False):
+    """{arquivo: (acrescentadas, removidas)} do `--numstat` do intervalo (`-` do binário fica `-`). Com `estrito`, a falha do git devolve None.
+    Com `modos` (a medida do H1, I-146), o link e o gitlink do `--raw` saem marcados (`forge_tamanho.com_modos`); o `--raw` que falha
+    devolve None (falha fechada)."""
     rev = f"{de}...{ate}" if tres_pontos else f"{de}..{ate}"
     cod, saida = git(raiz, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", rev, "--", bruto=True)
     if cod and estrito:
@@ -2756,7 +2758,10 @@ def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
         partes = registro.split("\t", 2)
         if len(partes) == 3:
             contagens[partes[2]] = (partes[0], partes[1])
-    return contagens
+    if not modos or cod:
+        return contagens
+    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", rev, "--", bruto=True)
+    return None if cod else modulo_do_bin("forge_tamanho").com_modos(contagens, nomes_z(saida))
 
 
 def raiz_principal(raiz):
