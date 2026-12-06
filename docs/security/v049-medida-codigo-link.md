@@ -3,30 +3,30 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-medida-codigo-link
-commit: 14d4784659013526a4dc6fbc949d812848ffbb90
-parecer: reprovado
+commit: 01921fe26f4574c75e2e405d86536a3d595da80a
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-05
 ---
-# Review de segurança: v049 (PR 1274, MEDIDA-DE-CODIGO-ESCAPA, E1.683)
+# Review de segurança: v049 (PR 1274, MEDIDA-DE-CODIGO-ESCAPA, revalidação E1.695)
 
-Escopo: a medida do H1 (`contagens_do_intervalo(..., modos=True)`, `forge_tamanho.com_modos`, `conta`, `linhas_de_codigo`) e os chamadores (abertura, volta, `pr`, `pronto`, catraca `violacoes_do_tamanho`, `forge-fechar`), no diff `b190a739...14d47846`. CI do head: suíte, bateria, catraca e instalação verdes; pendentes só os checks que esperam parecer e rótulo.
+Volta 1, só no delta: `forge-check parecer delta` sobre `14d47846..01921fe2`; no domínio, `bin/forge-check` (as duas chamadas de `contagens_do_intervalo`) e `tests/test_fechar_corte.py`. A rodada anterior fica no git. CI do head 01921fe2: suíte (10 partes), bateria, catraca, instalação e teto de pulados verdes; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam este parecer e o rótulo do dono.
 
 ## Gatilhos
 Gatilhos: controle do Forge (medida do teto H1 e catraca do PR)
 
-## Achados
-- A1 (bloqueante) bin/forge-check:2753 · explorável: S1. O `.gitmodules` do próprio PR com `ignore = all` some o gitlink do `--numstat` e do `--raw` (2763): a medida dá 0 e o PR passa do teto sem `teto: excedido`. Correção: `--ignore-submodules=none` nas duas chamadas e teste com esse `.gitmodules`.
+## Estado dos achados anteriores
+- A1 (bloqueante): corrigido. `bin/forge-check:2748` define `--ignore-submodules=none`, usado no `--numstat` (2756) e no `--raw` (2767); o único caminho de medida (abertura, volta, `pr`, `pronto`, catraca e `forge-fechar:1883`) passa por essa função. Teste: `test_gitlink_com_ignore_all_no_gitmodules_recusa` (tests/test_forge_tamanho.py) e `test_marca_com_gitlink_sai_com_a_linha_de_teto` (tests/test_fechar_corte.py), os dois rodados aqui: OK.
+
+## Conclusão do delta
+Não sobra outro jeito de esconder o gitlink da medida: a opção de linha de comando vence `.gitmodules`, `submodule.<nome>.ignore` e `diff.ignoreSubmodules` em qualquer nível de configuração (git 2.53, sondas abaixo), e as variáveis `GIT_*` herdadas já são removidas pelo `git()` (`bin/forge-check:646`), o que fecha o `GIT_CONFIG_*` do ambiente.
 
 ## Sondas
-- S1 · repo com .gitmodules [submodule lib] path=vendor/lib ignore=all e update-index --add --cacheinfo 160000,<base>,vendor/lib; contagens_do_intervalo(base, HEAD, tres_pontos, estrito, modos) e linhas_de_codigo · espera: vendor/lib marcado gitlink, 151 · obtido: só .gitmodules (4,0), 0
-
-## Detalhe dos achados
-**A1.** Evidência: `bin/forge-check:2753` (`--numstat`) e `bin/forge-check:2763` (`--raw`), sem `--ignore-submodules`; o git lê o `ignore` do `.gitmodules` da árvore de trabalho também no diff entre commits, e na catraca do CI a árvore é a do head do PR. Caminho de ataque: o autor do item (agente numa `melhoria/*`) inclui um `.gitmodules` com `ignore = all` e o gitlink (em `vendor/` ou mesmo em `bin/x`, sonda repetida: também 0); abertura, volta, `pr`, `pronto` e catraca medem 0 linhas e não pedem a exceção do H1, exatamente o que o PR diz fechar ("gitlink conta em qualquer pasta"). Severidade: média (contorno de controle de governança, sem segredo nem execução remota). Correção mínima: acrescentar `--ignore-submodules=none` às duas chamadas de `contagens_do_intervalo` (a opção de linha de comando vence o `.gitmodules`; conferido no git 2.53: com ela, `vendor/lib` volta no `--numstat` como `1 0` e no `--raw` como `:000000 160000 ... A`) e um teste em `NaAbertura` com o `.gitmodules` `ignore = all`. Esforço: P. Dono: o autor do PR (forge-check e forge_tamanho).
-
-**Cartão (fora do delta, não bloqueia):** código em `docs/` não conta para `e_codigo` (anterior a este PR); por isso o atalho simbólico `bin/t.md` para `docs/t.py` e o de pasta `hooks/lib.d` para `docs/lib` medem 0 (sondados). O atalho não acrescenta capacidade: o mesmo código já roda chamado direto de `docs/`, com a linha da chamada contada. Fica para a matriz da família (dimensão "código executável fora das pastas de código"), dono `software-architect`.
-
-Sem achado nas demais dimensões pedidas: renomeação (`--no-renames` nas duas chamadas, vira remoção e inclusão contadas); modo trocado (100644 para 100755 não muda código; arquivo para atalho simbólico `T` sai marcado e conta 151 onde o nome conta); extensão estranha em `bin/` e `scripts/` (conta, menos `.md`); `--raw` que falha (None, falha fechada, coberto por `test_git_que_nao_le_os_modos_recusa`); divergência `--raw` × `--numstat` (mesmo `rev`, mesmo `--no-renames`, pareamento posicional dos campos `-z`; a única divergência achada é a de A1, em que os dois omitem juntos).
+- S1 · no head: .gitmodules path=vendor/lib ignore=all, gitlink 160000 em vendor/lib; contagens_do_intervalo(base, HEAD, tres_pontos, estrito, modos) e linhas_de_codigo · espera: gitlink marcado, 151 · obtido: gitlink marcado, 151 (bin/x também)
+- S2 · S1 mais git config diff.ignoreSubmodules all · espera: 151 · obtido: 151 (vendor/lib e bin/x)
+- S3 · S1 mais git config submodule.lib.ignore all · espera: 151 · obtido: 151
+- S4 · S1 com S2 e S3 juntos, e as duas chaves no ~/.gitconfig (HOME trocado) · espera: 151 · obtido: 151
+- S5 · classes_do_intervalo (chamada vizinha sem a opção, fora do delta) com o gitlink em docs/lib e ignore=all · espera: codigo · obtido: codigo para .gitmodules e docs/lib (falha fechada)
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Sondas locais em repositório descartável no scratchpad, chamando o módulo do head. Ferramentas de varredura não usadas (mudança sem dependência, segredo nem workflow).
+Nenhum risco aceito. Sondas locais em repositório descartável no scratchpad, chamando o módulo do head. Varreduras não usadas (sem dependência, segredo nem workflow no delta).
