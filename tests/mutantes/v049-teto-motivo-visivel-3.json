@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TMV-M16",
+      "guarda": "o código inline não atravessa a linha em branco",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(.+?)(?<!`)\\1(?!`)\")",
+      "para": "(.+?)(?<!`)\\1(?!`)\", re.S)",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_crase_em_bloco_html_nao_e_codigo"
+      ]
+    },
+    {
+      "id": "TMV-M18",
+      "guarda": "no bloco HTML a crase não forma código inline",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "parte if i % 2 else",
+      "para": "parte if False else",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_crase_em_bloco_html_nao_e_codigo"
+      ]
+    },
+    {
+      "id": "TMV-M19",
+      "guarda": "o bloco <pre> (e afins) vai até a tag que fecha, atravessando a linha em branco",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"(^ {0,3}<(?:(?i:pre|",
+      "para": "r\"(^ {0,3}<(?:(?i:xpre|",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_crase_em_bloco_html_nao_e_codigo"
+      ]
+    },
+    {
+      "id": "TMV-M20",
+      "guarda": "o escape não fecha o título entre aspas duplas da definição de link",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "\\\"(?:[^\\\"\\\\]|\\\\.)*(?:\\\"|\\Z)",
+      "para": "\\\"[^\\\"]*(?:\\\"|\\Z)",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M21",
+      "guarda": "o escape não fecha o título entre aspas simples da definição de link",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "'(?:[^'\\\\]|\\\\.)*(?:'|\\Z)",
+      "para": "'[^']*(?:'|\\Z)",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M22",
+      "guarda": "o escape não fecha o título entre parênteses da definição de link",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "\\((?:[^)\\\\]|\\\\.)*(?:\\)|\\Z)",
+      "para": "\\([^)]*(?:\\)|\\Z)",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M23",
+      "guarda": "a definição de link na citação também some",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(?:[ \\t]*(?:>|[-*+]",
+      "para": "(?:[ \\t]*(?:[-*+]",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M24",
+      "guarda": "a definição de link no item de lista numerada também some",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "|\\d{1,9}[.)][ \\t]))*",
+      "para": "))*",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    }
+  ]
+}

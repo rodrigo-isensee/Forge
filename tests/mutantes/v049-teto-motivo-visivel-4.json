@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TMV-M25",
+      "guarda": "o rótulo do link por referência ([][r]) não é texto do motivo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "|\\](?:\\([^)]*\\)|\\[[^\\]]*\\])\")",
+      "para": "|\\]\\([^)]*\\)\")",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M26",
+      "guarda": "a imagem por referência (![x][r]) não é texto do motivo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "!\\[[^\\]]*\\](?:\\([^)]*\\)|\\[[^\\]]*\\])|",
+      "para": "!\\[[^\\]]*\\]\\([^)]*\\)|",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    }
+  ]
+}

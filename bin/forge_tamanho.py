@@ -12,7 +12,28 @@ TETO_DE_LINHAS_DE_CODIGO = 150
 LINHAS_SEM_CONTAGEM = TETO_DE_LINHAS_DE_CODIGO + 1  # o arquivo de código sem contagem no `--numstat` sozinho passa do teto
 TETO_DE_ETAPAS = 50
 MARGEM_DO_BRIEF = 0.8  # avisa (e o `brief gerar` arquiva as etapas fechadas) a partir de 80% do teto, antes de o selar recusar
-LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linhas, [ \t]*\S", re.M)
+LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linhas, (.*)", re.M)
+# E1.715: o motivo vale como o leitor do PR o vê no GitHub. Sai do corpo o que o render não mostra, até o fechamento ou o fim (erra
+# para o lado que barra): comentário, instrução de processamento, CDATA, declaração, tag (atributos em várias linhas), definição
+# de link (rótulo e título em várias linhas, com escape, também no item de lista e na citação) e entidade. O código inline, de
+# uma linha só, é texto: fica só com as letras dele, fora do bloco HTML (`BLOCO_HTML`), onde a crase é texto e o HTML vale.
+CODIGO_INLINE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a sequência de crases inteira abre: linear no corpo
+# O bloco HTML (A2 do review e2c8f32): da linha que abre com `<` à linha em branco, e o `<pre>` (e afins) e o comentário até fechar.
+BLOCO_HTML = re.compile(
+    r"(^ {0,3}<(?:(?i:pre|script|style|textarea)\b.*?(?:</(?i:pre|script|style|textarea)>|\Z)"
+    r"|!--.*?(?:-->|\Z)|[A-Za-z/!?]).*?(?:\n[ \t]*\n|\Z))", re.S | re.M)
+INVISIVEL = re.compile(
+    r"<!--.*?(?:-->|\Z)"
+    r"|<\?.*?(?:\?>|\Z)"
+    r"|<!\[CDATA\[.*?(?:\]\]>|\Z)"
+    r"|<![A-Za-z].*?(?:>|\Z)"
+    r"|</?[A-Za-z](?:[^>\"']|\"[^\"]*(?:\"|\Z)|'[^']*(?:'|\Z))*(?:>|\Z)"
+    r"|^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*\[(?:[^\\\]]|\\.){1,999}\]:[ \t]*\n?[ \t]*(?:<[^>\n]*>|\S+)"
+    r"(?:[ \t]*\n?[ \t]*(?:\"(?:[^\"\\]|\\.)*(?:\"|\Z)|'(?:[^'\\]|\\.)*(?:'|\Z)|\((?:[^)\\]|\\.)*(?:\)|\Z)))?"
+    r"|&(?:#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);", re.S | re.M)
+# A imagem, o destino do link e o rótulo da referência (`[texto][r]`) não são texto do motivo.
+DESTINO_DE_LINK = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])|\](?:\([^)]*\)|\[[^\]]*\])")
+LETRAS_EM_BRANCO = "\u115f\u1160\u3164\uffa0"  # letras (`isalnum`) que o render mostra em branco: os preenchedores do hangul
 ORIGEM = "H1, decisão do dono 17/11 11:15"
 CORTE_A_MAO = "cortar à mão (uma classe de comportamento por PR em hooks/, H1)"
 PRS_NO_TEXTO = 6
@@ -66,10 +87,31 @@ def aviso_de_linhas(total):
             "<motivo>` no corpo do PR")
 
 
+def corpo_visivel(corpo):
+    """O corpo do PR como o leitor o vê no GitHub: fora do bloco HTML (`BLOCO_HTML`, nas posições ímpares do `split`), o código
+    inline vira as letras dele; depois sai o que o render esconde (`INVISIVEL`)."""
+    partes = BLOCO_HTML.split(corpo or "")
+    texto = "".join(parte if i % 2 else CODIGO_INLINE.sub(lambda m: re.sub(r"[^\w\s]", " ", m.group(2)), parte)
+                    for i, parte in enumerate(partes))
+    return INVISIVEL.sub("", texto)
+
+
+def motivo_visivel(motivo):
+    """True se o motivo tem letra ou número que o leitor vê, fora da imagem e do destino de link (`DESTINO_DE_LINK`)."""
+    return any(c.isalnum() and c not in LETRAS_EM_BRANCO for c in DESTINO_DE_LINK.sub("", motivo))
+
+
+def linha_de_motivo(corpo, total=0):
+    """A primeira linha `teto: excedido, <n> linhas, <motivo>` do corpo do PR como o leitor a vê (`corpo_visivel`), com motivo visível
+    (`motivo_visivel`) e `<n>` de pelo menos `total` (a linha de um item menor não libera o item que cresceu), ou None
+    (TETO-EXCEDIDO-MOTIVO-VAZIO, E1.715)."""
+    return next((m.group(0).strip() for m in LINHA_DE_MOTIVO.finditer(corpo_visivel(corpo))
+                 if int(m.group(1)) >= total and motivo_visivel(m.group(2))), None)
+
+
 def tem_motivo(corpo, total=0):
-    """True se o corpo do PR tem a linha `teto: excedido, <n> linhas, <motivo>` com motivo não vazio e `<n>` de pelo menos `total`
-    (o número declarado cobre o tamanho medido: a linha de um item menor não libera o item que cresceu)."""
-    return any(int(m.group(1)) >= total for m in LINHA_DE_MOTIVO.finditer(corpo or ""))
+    """True se o corpo do PR tem a linha visível `teto: excedido, <n> linhas, <motivo>` que cobre `total` (`linha_de_motivo`)."""
+    return linha_de_motivo(corpo, total) is not None
 
 
 def falta_de_motivo(total, corpo, numero):
