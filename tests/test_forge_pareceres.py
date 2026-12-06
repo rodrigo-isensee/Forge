@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -336,6 +337,46 @@ class RemotoDoPr(GhFalso):
         self.origin("https://github.com/dono/repo.git")
         self.estado(prs=[self.estado()["prs"][0] | {"url": "https://github.com/DONO/Repo/pull/7"}])
         self.assertEqual(self.publicar()[1], ("success", "todos os exigidos"))
+
+
+class GitLidoConfigNeutra(unittest.TestCase):
+    """E1.721 (v049, cartão GIT-LIDO-HERDA-CONFIG-DO-USUARIO): o `git_lido` roda sem a config global e sem a de sistema do
+    usuário; um `url.<x>.insteadOf` nelas reescreveria o `origin` lido e o publicar iria ao repositório de outro dono. Um
+    teste por variável; a de sistema vem de um `git` no PATH que exporta `GIT_CONFIG_SYSTEM` antes do git real (o
+    `GIT_CONFIG_NOSYSTEM=1` vence o `GIT_CONFIG_SYSTEM`)."""
+
+    ATAQUE = '[url "https://github.com/outro/projeto.git"]\n\tinsteadOf = https://github.com/dono/repo.git\n'
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.home, self.repo, self.bin = self.tmp / "home", self.tmp / "repo", self.tmp / "bin"
+        for d in (self.home, self.repo, self.bin):
+            d.mkdir()
+        self.git_real = shutil.which("git")
+        self.assertIsNotNone(self.git_real)
+        env = sem_git_herdado(HOME=str(self.home), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        for args in (["init", "-q"], ["remote", "add", "origin", "https://github.com/dono/repo.git"]):
+            subprocess.run(["git", *args], cwd=self.repo, env=env, check=True, capture_output=True, timeout=30)
+
+    def lido(self, path):
+        """O `origin` pelo `repositorio_do_remoto`, com só PATH e HOME do teste no ambiente (AR-4)."""
+        with mock.patch.dict(os.environ, {"PATH": path, "HOME": str(self.home)}, clear=True):
+            return fp().repositorio_do_remoto(str(self.repo))
+
+    def test_config_global_do_usuario_ignorada(self):
+        """GIT_CONFIG_GLOBAL=/dev/null: o `insteadOf` em `$HOME/.gitconfig` não desvia o `origin` lido."""
+        (self.home / ".gitconfig").write_text(self.ATAQUE, encoding="utf-8")
+        self.assertEqual(self.lido(str(Path(self.git_real).parent)), ("github.com", "dono", "repo"))
+
+    def test_config_de_sistema_ignorada(self):
+        """GIT_CONFIG_NOSYSTEM=1: o `insteadOf` na config de sistema não desvia o `origin` lido."""
+        sistema = self.tmp / "gitconfig-sistema"
+        sistema.write_text(self.ATAQUE, encoding="utf-8")
+        falso = self.bin / "git"
+        falso.write_text(f'#!/bin/sh\nGIT_CONFIG_SYSTEM="{sistema}" exec "{self.git_real}" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        self.assertEqual(self.lido(f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin"), ("github.com", "dono", "repo"))
 
 
 class Agregado(GhFalso):
