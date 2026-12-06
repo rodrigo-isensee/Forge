@@ -3,30 +3,30 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-medida-codigo-link
-commit: 14d4784659013526a4dc6fbc949d812848ffbb90
-parecer: reprovado
-escopo: completo
+commit: 01921fe26f4574c75e2e405d86536a3d595da80a
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-05
 ---
-# QA: v049 medida-codigo-link (PR 1274, E1.682)
+# QA: v049 medida-codigo-link (PR 1274, E1.682, revalidação E1.694)
 
-- ci: 14d4784659013526a4dc6fbc949d812848ffbb90 verde
-- Run do head: 47594920677 (`gh pr checks 1274`): suíte partes 1 a 10, teto de pulados, instalação, verificações longas, passos e pareceres, todos `pass`. O run seguinte (47597447880, sha e32cc32d, só `docs/reviews/` e `docs/security/`) não conta como prova do head.
+- ci: 01921fe26f4574c75e2e405d86536a3d595da80a verde
+- `gh pr checks 1274` no head 01921fe2 (run 47599414609): suíte partes 1 a 10, teto de pulados, instalação, verificações longas, passos e pareceres, todos `pass`; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, como previsto.
 
-## Achados
-- A1 (bloqueante) bin/forge-fechar:1 · MEDIDA-DE-CODIGO-ESCAPA: a única linha mudada em `bin/forge-fechar` (`modos=True`) não tem mutante em nenhuma spec; `forge-mutante --cobertura --base b190a739` imprime `não coberto: bin/forge-fechar`. Sem ele, tirar o argumento deixa o fechamento cego a atalho e gitlink e nada cai.
+## Revalidação da volta 1 (delta 14d47846..01921fe2, escopo incremental)
+- A1 do parecer anterior: resolvido. `bin/forge-fechar:1883` (`modos=True`) agora tem o M11 (`tests/mutantes/v049-medida-codigo-link-2.json`), conferido à mão: o `de` bate com a linha, o `para` é `modos=False`, e o teste que deve cair é `Corte.test_marca_com_gitlink_sai_com_a_linha_de_teto`. O `--cobertura` segue dizendo "não coberto" em `bin/forge-fechar` por limite da ferramenta em arquivo shell.
+- Linha mudada em `bin/forge-check` (`SEM_IGNORAR_SUBMODULO` no `--numstat` e no `--raw`): o M12 cobre o `--raw`; o `--numstat` é provado pelo mesmo teste, que exige `("-", GITLINK)` na contagem.
+- `bin/forge-mutante tests/mutantes/v049-medida-codigo-link-2.json --base 14d4784659013526a4dc6fbc949d812848ffbb90`: `base=14d4784659013526a4dc6fbc949d812848ffbb90 mb=14d4784659013526a4dc6fbc949d812848ffbb90 rev=01921fe26f4574c75e2e405d86536a3d595da80a`; M9 morreu (tests/catraca.py:2244), M10 morreu (bin/forge-check:1317), M11 morreu (bin/forge-fechar:1883), M12 morreu (bin/forge-check:2767). Nenhum sobrevivente.
+- Vermelho do teste novo do `.gitmodules` (`bin/forge-testes --vermelho b190a739d557fcd84cfdfa4c70da955e064283e9 --modulos test_forge_tamanho`, rc=0): `vermelho: base=b190a739d557 head=01921fe26f45`; `test_gitlink_com_ignore_all_no_gitmodules_recusa · H=ok · B=erro · prova (exceção)`. Na base o erro vem da API ausente (`modos`); a prova específica do `ignore = all` é o M12 morto.
+- Vermelho do teste novo do fechamento (`--modulos test_fechar_corte`): `test_marca_com_gitlink_sai_com_a_linha_de_teto · H=ok · B=falha · prova (asserção)`; contagem: não prova=33; prova=1.
 
-## Vermelho antes do verde (ataque 1a8e1d5, base b190a739d557)
-- `bin/forge-testes --vermelho b190a739d557fcd84cfdfa4c70da955e064283e9 --modulos test_forge_tamanho` (rc=0): `vermelho: base=b190a739d557 head=14d478465901`; 4 `prova (exceção)` (`test_git_que_nao_le_os_modos_recusa`, `test_gitlink_recusa_em_qualquer_pasta`, `test_link_de_bin_para_fora_da_lista_recusa`, `test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao`) e 1 `prova (API ausente)` (`test_com_modos_marca_link_e_gitlink`); contagem: não prova=43; nenhum cai no head.
-- `... --modulos test_catraca`: `tests.test_catraca.TamanhoNoTextoDoPr.test_link_de_bin_para_fora_da_lista_barra · H=ok · B=falha · prova (asserção)`; contagem: não prova=520; prova=1.
-- Total: 5 erros e 1 falha na base, verde no head, como o pedido anunciava.
-
-## Cobertura dos mutantes
-`bin/forge-mutante --cobertura --base b190a739d557fcd84cfdfa4c70da955e064283e9`: `forge_tamanho.py:33` (M1), `:35` (M2), `:42` (M3, M4, M5), `:51` (M6); `forge-check:2761` (M7), `:2764` (M8), `:1317` (M10, spec -2); `não coberto: bin/forge-fechar` (A1). Os 10 mutantes declarados não foram rodados aqui (mutação no CI, por ordem do brief); as 4 specs antigas editadas aparecem como `spec editada`.
+## Vermelho antes do verde da 1.ª rodada (ataque 1a8e1d5, base b190a739d557)
+- `bin/forge-testes --vermelho b190a739d557fcd84cfdfa4c70da955e064283e9 --modulos test_forge_tamanho` (rc=0): `vermelho: base=b190a739d557 head=14d478465901`; 4 `prova (exceção)` (`test_git_que_nao_le_os_modos_recusa`, `test_gitlink_recusa_em_qualquer_pasta`, `test_link_de_bin_para_fora_da_lista_recusa`, `test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao`) e 1 `prova (API ausente)` (`test_com_modos_marca_link_e_gitlink`); nenhum cai no head.
+- `... --modulos test_catraca`: `tests.test_catraca.TamanhoNoTextoDoPr.test_link_de_bin_para_fora_da_lista_barra · H=ok · B=falha · prova (asserção)`; prova=1.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -35,10 +35,8 @@ data: 2026-12-05
 | Extensão estranha em `bin/` e `scripts/` conta; `.md` fica fora | `test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao` | `scripts/run.dat` 100, `bin/tool.txt` 60, `bin/LEIAME.md` 500 = 160 | passou |
 | Gitlink conta em qualquer pasta | `test_gitlink_recusa_em_qualquer_pasta`, `test_com_modos_marca_link_e_gitlink` | `vendor/lib` (fora das pastas de código); atalho em `docs/*.md` fica fora | passou |
 | `--raw` que falha recusa (falha fechada) | `test_git_que_nao_le_os_modos_recusa` | `--raw` com rc 1 | passou |
-| Chamador `forge-fechar` mede com modos | nenhum mutante | `modos=True` | sem prova (A1) |
-
-## Fora do que provei
-O `.gitmodules` com `ignore = all` (A1 do parecer de segurança) é do domínio dele; não o reproduzi.
+| Chamador `forge-fechar` mede com modos | `test_marca_com_gitlink_sai_com_a_linha_de_teto` (M11) | `modos=True` | passou, M11 morreu |
+| `.gitmodules` do PR com `ignore = all` não esconde o gitlink | `test_gitlink_com_ignore_all_no_gitmodules_recusa` (M12) | gitlink `vendor/lib` sob `ignore = all` | passou, M12 morreu |
 
 ## Linhas de Histórico prontas
-- E1.682 (qa-engineer): QA do PR 1274 no head 14d47846, reprovado: vermelho 5 erros e 1 falha na base provado e verde no head, bordas cobertas; 1 bloqueante (forge-fechar sem mutante). Parecer em docs/qa/v049-medida-codigo-link.md.
+- E1.694 (qa-engineer): revalidação do QA do PR 1274 no delta 14d47846..01921fe2, aprovado: A1 resolvido (M11 morreu), M12 do `.gitmodules` morreu, vermelho do teste novo provado na base, CI do head verde. Parecer em docs/qa/v049-medida-codigo-link.md.
