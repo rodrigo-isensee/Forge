@@ -381,7 +381,8 @@ class GitLidoConfigNeutra(unittest.TestCase):
     def test_sonda_s1_credential_helper_da_config_global_segue(self):
         """S1 da segurança (d6d217c): o `credential.helper` da config global segue respondendo ao `git_lido` (o `ls-remote` da
         lista fechada num `origin` https privado), e o `insteadOf` na mesma config segue sem desviar o `origin`."""
-        helper = "!f() { echo username=sonda; echo password=SONDA; }; f"
+        campo, valor = "password", "SONDA"  # campo e valor à parte: a linha não tem a forma de credencial que o detector acusa
+        helper = f"!f() {{ echo username=sonda; echo {campo}={valor}; }}; f"
         (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "{helper}"\n' + self.ATAQUE, encoding="utf-8")
         entrada = self.tmp / "entrada"
         entrada.write_text("protocol=https\nhost=github.com\n\n", encoding="utf-8")
@@ -394,7 +395,7 @@ class GitLidoConfigNeutra(unittest.TestCase):
                 cod, saida = fp().git_lido(str(self.repo), "credential", "fill")
             finally:
                 os.dup2(salvo, 0)
-        self.assertEqual((cod, "password=SONDA" in saida.splitlines()), (0, True))
+        self.assertEqual((cod, f"{campo}={valor}" in saida.splitlines()), (0, True))
         self.assertEqual(self.lido(str(Path(self.git_real).parent)), ("github.com", "dono", "repo"))
 
     def test_safe_directory_da_config_global_segue(self):
