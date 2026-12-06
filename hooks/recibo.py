@@ -52,12 +52,18 @@ def blocos(registro, *tipos):
     return [b for b in conteudo if isinstance(b, dict) and b.get("type") in tipos] if isinstance(conteudo, list) else []
 
 
-def abre_turno(registro):
-    """`user` de texto sem marca `is*` (meta, resumo) nem resultado de ferramenta: fala do dono ou aviso de agente."""
-    mensagem = registro.get("message") if registro.get("type") == "user" else None
-    if not isinstance(mensagem, dict) or any(MARCA.match(chave) and valor for chave, valor in registro.items()):
-        return False
-    return isinstance(mensagem.get("content"), str) or blocos(registro, "text") and not blocos(registro, "tool_result")
+def de_conversa(registro):
+    """Registro da conversa (assistente, usuário ou aviso na fila); os que o cliente grava sozinho ficam de fora."""
+    anexo = registro.get("attachment")
+    return registro.get("type") in ("assistant", "user") \
+        or registro.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("type") == "queued_command"
+
+
+def fecha_fala(registro, seguinte):
+    """Fala final (texto, sem `tool_use` na mensagem) seguida do próximo registro da conversa (`de_conversa`), que não
+    é do assistente nem resultado."""
+    return registro.get("type") == "assistant" and bool(blocos(registro, "text")) and not blocos(registro, "tool_use") \
+        and seguinte.get("type") != "assistant" and not blocos(seguinte, "tool_result")
 
 
 def texto_do_resultado(bloco):
@@ -91,7 +97,9 @@ def falhas(hook, raiz):
     if not isinstance(final, str) or not final.strip():
         return []
     registros, textos, recibo, motivos = rodada(hook.campo("transcript_path")), [final[:TETO_DA_LEITURA]], False, []
-    turno = registros[max((i + 1 for i, r in enumerate(registros) if abre_turno(r)), default=0):]
+    conversa = [i for i, r in enumerate(registros) if de_conversa(r)]
+    turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:]) if fecha_fala(registros[i], registros[j])),
+                          default=0):]
     for registro in (r for r in turno if r.get("type") == "assistant"):
         for bloco in blocos(registro, "text", "tool_use"):
             if isinstance(bloco.get("text"), str):
