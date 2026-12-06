@@ -2794,6 +2794,17 @@ class TamanhoNoTextoDoPr(Base):
         self.assertIn(": - teto: excedido, 151 linhas,", saida)
         self.assertNotIn("120 linhas", saida)
 
+    def test_motivo_em_comentario_html_barra_e_o_visivel_imprime_a_linha_lida(self):
+        """TETO-EXCEDIDO-MOTIVO-VAZIO (E1.715): a linha escondida num comentário HTML barra; a visível depois de um comentário passa
+        e sai como o leitor a vê."""
+        self.codigo(151)
+        achadas, saida = self.tamanho("<!--\n" + self.EXCECAO + "-->\n")
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertEqual(saida, "")
+        achadas, saida = self.tamanho("<!-- nota -->" + self.EXCECAO)
+        self.assertEqual(achadas, [])
+        self.assertIn("(151 linhas de código): - teto: excedido, 151 linhas, cortar mais deixa a suíte vermelha\n", saida)
+
     def test_linha_com_numero_menor_que_o_medido_barra(self):
         self.codigo(151)
         achadas, saida = self.tamanho("teto: excedido, 150 linhas, item que cresceu nas voltas\n")

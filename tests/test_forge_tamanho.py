@@ -65,6 +65,18 @@ class Funcoes(unittest.TestCase):
             with self.subTest(corpo=corpo):
                 self.assertFalse(tam().tem_motivo(corpo))
 
+    def test_motivo_escondido_em_comentario_html_nao_conta(self):
+        """TETO-EXCEDIDO-MOTIVO-VAZIO (E1.715): o comentário HTML não aparece para quem lê o PR; a linha dentro dele, o motivo só
+        comentado e o comentário sem fechamento (esconde até o fim do corpo) não liberam o teto; o motivo visível ao lado passa."""
+        for corpo in ("<!--\nteto: excedido, 180 linhas, x\n-->", "teto: excedido, 180 linhas, <!-- x -->",
+                      "teto: excedido, 180 linhas, <!--x-->  ", "<!--\nteto: excedido, 180 linhas, x\n"):
+            with self.subTest(corpo=corpo):
+                self.assertFalse(tam().tem_motivo(corpo))
+        for corpo in ("<!-- nota -->\nteto: excedido, 180 linhas, x", "teto: excedido, 180 linhas, a suíte quebra <!-- y -->"):
+            with self.subTest(corpo=corpo):
+                self.assertTrue(tam().tem_motivo(corpo))
+        self.assertIsNotNone(tam().falta_de_motivo(180, "teto: excedido, 180 linhas, <!-- escondido -->", 7))
+
     def test_falta_de_motivo(self):
         self.assertIsNone(tam().falta_de_motivo(150, "", 7))
         self.assertIsNone(tam().falta_de_motivo(151, "teto: excedido, 151 linhas, a suíte quebra", 7))
