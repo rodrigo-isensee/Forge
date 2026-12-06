@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-recibo-hook-turno
-commit: 6db7d7bde4e8f9d3ff24e57bb97f8754cc22dcff
+commit: 96e22ae20ed719c8c1d27c7187a939e4f2c89f94
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,12 +14,11 @@ data: 2026-12-05
 ---
 # QA: v049 recibo do hook, turno sem abertura do dono (PR 1219, E1.522)
 
-- ci: 6db7d7bde4e8f9d3ff24e57bb97f8754cc22dcff verde
-O PR 1219 está em rascunho; li `gh pr checks 1219` no head 6db7d7bd: tudo `pass` (suíte 10/10, instalação, catraca, teto de pulados); só `bateria (espera parecer)` pendente, à espera deste parecer.
+- ci: 96e22ae20ed719c8c1d27c7187a939e4f2c89f94 verde
+Revalidação (E1.664) sobre o delta 6db7d7bd..96e22ae2: o run CI 47586863378 do 96e22ae2 concluiu `success` (suíte 10/10, instalação, catraca, teto de pulados); o head do PR avançou para 74ce6f44 só com docs/reviews/ e o run dele ainda corre. Antes, em 6db7d7bd (1ª rodada), li `gh pr checks 1219`: tudo `pass` (suíte 10/10, instalação, catraca, teto de pulados); só `bateria (espera parecer)` pendente, à espera deste parecer.
 
 ## Achados
-- A1 (recomendado) hooks/recibo.py:55 · fecha_fala fecha o turno com qualquer registro seguinte que não seja assistente nem resultado, inclusive `attachment` ou `system` no meio do turno (reproduzido: devolve True). Falha para o lado seguro (devolve a rodada); vira cartão se aparecer no uso real.
-- A2 (recomendado) hooks/recibo.py:28 · `MARCA` ficou sem uso depois que o trecho do dono removeu o teste das marcas `is*`; remover a constante morta na próxima mexida.
+- A2 (recomendado) hooks/recibo.py:28 · `MARCA` continua sem uso depois que o trecho do dono removeu o teste das marcas `is*`; remover a constante morta na próxima mexida.
 
 ## Critério → teste → resultado
 O pedido não traz `CA-n` para esta etapa; as obrigações são as do brief (R1 a R4 e as guardas G1 a G7).
@@ -62,3 +61,11 @@ Pelo brief, nenhum mutante rodou nesta máquina (mutação grande fica no CI). C
 - Diff: `hooks/recibo.py` (abre_turno virou fecha_fala), `tests/test_hook_recibo.py`, duas specs de mutantes e o fragmento do changelog; nada fora do pedido.
 - Bordas testadas por leitura e execução: transcrito vazio (`registros[:-1]` e `default=0`), última linha assistente, texto partido em registros (assistente seguinte não fecha), mensagem com texto e `tool_use`, `thinking`, resultado de ferramenta; só A1 aparece como lacuna.
 - Sem interface nem acessibilidade neste pedido.
+
+## Revalidação do delta (E1.664): 6db7d7bd..96e22ae2
+Delta pelo `forge-check parecer delta`: `hooks/recibo.py` (`de_conversa`; a fronteira do turno passa a olhar o próximo registro da conversa), `tests/test_hook_recibo.py` (S1 a S3), as specs M5 a M7 (v049) e M28 (v048) e o fragmento do changelog. Nada fora do pedido.
+- **A1 fechado.** `attachment` que não é `queued_command`, `system` e `queue-operation` ficam fora de `de_conversa` e não fecham a fala; o aviso na fila e o `user` continuam fechando. As sondas S1 a S3 da segurança viraram teste.
+- **Vermelho antes do verde** (`FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho 6db7d7bd --modulos test_hook_recibo`): `contagem: não prova (passa na base)=50; prova (asserção)=3`; os 3 que provam são `test_s1_seg_queue_operation_...`, `test_s2_seg_system_entre_o_recibo_e_o_agente_...` e `test_s3_seg_system_entre_o_texto_e_o_contador_...` (H=ok, B=falha). Nenhum teste cai no head. Módulo no head: `python3 -m unittest tests.test_hook_recibo`: 53 testes, OK.
+- **Mutantes M5 a M7 e M28** (conferidos por leitura e `--cobertura`, sem executar; mutação roda no CI, pelo brief): `bin/forge-mutante --cobertura --base 6db7d7bd` lista `hooks/recibo.py:58` coberta (M5, M6), `:100` (M7) e `:101` (M28). O trecho `de` de todos os mutantes das duas specs aparece exatamente uma vez no `hooks/recibo.py` do head. M5 (`user` fora da conversa) cai em `test_turno_aberto_pelo_aviso_e_medido`, que depende de o aviso `user` fechar a fala; M6 em `test_r4_aviso_na_fila_abre_turno`; M7 (`if True`, tudo é conversa) nas S1 a S3, que dependem de `queue-operation`/`system` não fecharem; M28 em S2 de inglês, com o `de` alinhado ao código novo.
+- **Isenta tirada de `v048-recibo-contador-hook-4.json`:** o trecho `any(MARCA.match(...))` tem 0 ocorrências no código do head, então a isenta era resíduo e não esconde mutante vivo. Sobra uma isenta (`isinstance(mensagem.get("content"), str)`), que já estava na spec da base.
+- Defeito novo no delta: nenhum. O rótulo `afrouxa-regra` do `hooks/` é do dono e não reprova. Nenhuma saída de `forge-mutante` é colada: nada rodou local.
