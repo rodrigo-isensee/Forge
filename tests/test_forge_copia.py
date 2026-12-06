@@ -1117,6 +1117,7 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
 
     def test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta(self):
         self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(self.wt))
+        self.git(self.wt, "remote", "add", "origin", self.ORIGIN)  # do mesmo origin: só o topo a recusa
         (self.wt / "x-dev-exemplo").mkdir()
         (self.wt / "x-dev-exemplo" / "a").write_text("a")
         self.git(self.wt, "add", ".")
