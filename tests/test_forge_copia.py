@@ -1125,34 +1125,43 @@ class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
         self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{self.wt / 'x-dev-exemplo'}-2`", ler)
         self.assertNotIn("já criada", ler)
 
+    def reusada(self, papel):
+        with mock.patch.object(self.fc, "e_o_forge", return_value=True):
+            return self.fc.copia_sugerida(self.raiz, "melhoria/x", papel, True)
+
     def test_link_no_nome_do_papel_nao_conta(self):
-        """S1 da segurança e do review do PR 1272: o link para a cópia de outro agente (ou para worktree limpa fora da pasta) nunca
-        é a cópia do papel, mesmo limpo e na branch; o brief manda criar a -2."""
-        for fora in (False, True):
-            with self.subTest(fora=fora):
-                destino = self.tmp / "fora" if fora else self.wt / "x-developer"
-                self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/x", str(destino))
-                atalho = self.wt / "x-dev-exemplo"
-                atalho.symlink_to(destino)
-                ler = self.ler()
-                self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{atalho}-2`", ler)
-                self.assertNotIn("já criada", ler)
-                with mock.patch.object(self.fc, "e_o_forge", return_value=True):
-                    self.assertEqual(self.fc.copia_sugerida(self.raiz, "melhoria/x", "dev-exemplo", True), f"{atalho}-2")
-                atalho.unlink()
-                self.git(self.origem, "worktree", "remove", "--force", str(destino))
-                self.git(self.origem, "branch", "-q", "-D", "melhoria/x")
+        """S1 do review do PR 1272: o link para worktree limpa na branch fora da pasta das cópias nunca é a cópia do papel; o brief
+        manda criar a -2. Sonda: worktree limpa em melhoria/x fora de wt, `ln -s` dela para wt/x-dev-exemplo; `forge-check brief gerar` de código para dev-exemplo"""
+        fora = self.tmp / "fora"
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/x", str(fora))
+        atalho = self.wt / "x-dev-exemplo"
+        atalho.symlink_to(fora)
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{atalho}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_link_para_a_copia_de_outro_agente_nao_conta(self):
+        """S1 da segurança do PR 1272: o link no nome do papel para a cópia de outro agente não é a cópia do papel. Sonda:
+        `ln -s wt/x-developer wt/x-qa-engineer` (x-developer worktree limpa em melhoria/x); `copia_sugerida(raiz, "melhoria/x", "qa-engineer", True)`"""
+        self.worktree("x-developer")
+        atalho = self.wt / "x-qa-engineer"
+        atalho.symlink_to(self.wt / "x-developer")
+        self.assertEqual(self.reusada("qa-engineer"), f"{atalho}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))  # a cópia de verdade segue valendo para o dono
 
     def test_clone_de_outro_origin_nao_conta(self):
-        """S2 da segurança do PR 1272: clone de outro remoto, na branch e limpo, não é a cópia do papel (o trabalho iria a ele)."""
+        """S2 da segurança do PR 1272: clone de outro remoto, na branch e limpo, não é a cópia do papel (o trabalho iria a ele).
+        Sonda: `git clone -b melhoria/x <outro-repo> wt/x-devops-engineer`; `copia_sugerida(raiz, "melhoria/x", "devops-engineer", True)`"""
         outro = self.tmp / "outro"
         self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(outro))
         self.git(outro, "commit", "-q", "--allow-empty", "-m", "o")
+        for papel in ("dev-exemplo", "devops-engineer"):
+            self.git(self.tmp, "clone", "-q", "-b", "melhoria/x", str(outro), str(self.wt / f"x-{papel}"))
         copia = self.wt / "x-dev-exemplo"
-        self.git(self.tmp, "clone", "-q", "-b", "melhoria/x", str(outro), str(copia))
         ler = self.ler()
         self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
         self.assertNotIn("já criada", ler)
+        self.assertEqual(self.reusada("devops-engineer"), str(self.wt / "x-devops-engineer-2"))
 
     def test_clone_do_mesmo_origin_conta(self):
         """O clone (não só a worktree) do mesmo origin, com a URL em outra grafia (barra final), é a cópia já criada."""

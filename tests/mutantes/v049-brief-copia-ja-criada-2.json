@@ -9,7 +9,8 @@
       "de": "    if os.path.islink(caminho):  # link nunca",
       "para": "    if False:  # link nunca",
       "testes": [
-        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_link_no_nome_do_papel_nao_conta"
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_link_no_nome_do_papel_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_link_para_a_copia_de_outro_agente_nao_conta"
       ]
     },
     {
