@@ -1054,6 +1054,74 @@ class BriefSugereACopia(unittest.TestCase):
                 self.assertIn(f"- comece por `forge-check proximo {self.fc.PREENCHER} --etapa E1.1`", saida)
 
 
+class BriefCitaACopiaJaCriada(BriefSugereACopia):
+    """BRIEF-COPIA-JA-CRIADA (v049 E1.670): a cópia do mesmo papel que já existe na branch e limpa (o Jarvis a cria antes de
+    delegar) sai no brief como já criada, e não a -2; suja, em outra branch ou pasta comum dentro de outro repositório não conta."""
+
+    def git(self, cwd, *a):
+        env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8",
+                              "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        subprocess.run(["git", *AUTOR, *a], cwd=cwd, env=env, capture_output=True, text=True, check=True)
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.home / ".forge-contrib" / "wt"
+        self.wt.mkdir(parents=True)
+        self.origem = self.tmp / "origem"
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.origem))
+        self.git(self.origem, "commit", "-q", "--allow-empty", "-m", "i")
+
+    def worktree(self, nome, branch="melhoria/x"):
+        self.git(self.origem, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
+        return self.wt / nome
+
+    def ler(self, etapa="codigo"):
+        saida, rc, erros = self.gerar(etapa=etapa)
+        self.assertEqual(rc, 0, erros)
+        return saida.split("## Ler", 1)[1].split("\n## ", 1)[0]
+
+    def test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler()
+        self.assertIn(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch melhoria/x e limpa; trabalhe nela, "
+                      "sem criar outra; nunca a cópia de outro agente", ler)
+        self.assertNotIn(f"{copia}-2", ler)
+
+    def test_a_ja_criada_pode_ser_a_de_sufixo(self):
+        self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        copia = self.worktree("x-dev-exemplo-2")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def test_copia_suja_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo")
+        (copia / "novo.txt").write_text("x")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_copia_em_outra_branch_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta(self):
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(self.wt))
+        (self.wt / "x-dev-exemplo").mkdir()
+        (self.wt / "x-dev-exemplo" / "a").write_text("a")
+        self.git(self.wt, "add", ".")
+        self.git(self.wt, "commit", "-q", "-m", "a")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{self.wt / 'x-dev-exemplo'}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler(etapa="review")
+        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao`", ler)
+        self.assertNotIn("já criada", ler)
+
+
 # v048 E4.1: a origem local clona do remoto dela (FORGE-COPIA-ORIGEM-LOCAL), a worktree parte da branch remota e desfaz a branch
 # que criou quando falha (FORGE-COPIA-FALHA-SEM-DESFAZER) e o clone D2 nasce destacado na base (FORGE-COPIA-D2).
 AUTOR = ("-c", "user.name=t", "-c", "user.email=t@t")
