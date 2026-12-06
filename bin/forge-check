@@ -11179,7 +11179,9 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
 def origin_normal(caminho):
     """A URL do remoto origin de `caminho` sem a barra final e depois sem o `.git` final (o url_normal do forge-copia); None sem ela."""
     rc, url = git(caminho, "remote", "get-url", "origin")
-    return None if rc or not url.strip() else url.strip().removesuffix("/").removesuffix(".git")
+    if rc or not url:  # sem origin: None, nunca o texto vazio que empataria com o do outro lado
+        return None
+    return url.removesuffix("/").removesuffix(".git")
 
 
 def copia_ja_criada(caminho, branch, raiz):

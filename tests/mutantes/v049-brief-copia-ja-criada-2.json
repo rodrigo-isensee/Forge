@@ -37,8 +37,8 @@
       "id": "M12",
       "guarda": "BRIEF-COPIA-JA-CRIADA: origin ausente ou vazio vira None, não texto vazio igual ao do outro lado",
       "arquivo": "bin/forge-check",
-      "de": "    return None if rc or not url.strip() else url.strip()",
-      "para": "    return url.strip()",
+      "de": "    if rc or not url:  # sem origin",
+      "para": "    if False:  # sem origin",
       "testes": [
         "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_sem_origin_no_repositorio_do_pedido_nada_conta"
       ]
