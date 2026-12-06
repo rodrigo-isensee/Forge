@@ -1898,7 +1898,7 @@ carregador = importlib.machinery.SourceFileLoader("forge_check", sys.argv[1])
 fc = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check", carregador))
 carregador.exec_module(fc)
 raiz = pathlib.Path.cwd()
-numstat = fc.contagens_do_intervalo(raiz, "refs/remotes/origin/main", "HEAD", tres_pontos=True, estrito=True)
+numstat = fc.contagens_do_intervalo(raiz, "refs/remotes/origin/main", "HEAD", tres_pontos=True, estrito=True, modos=True)
 if numstat is None:
     sys.exit("medir_a_marca: o git não leu o diff --numstat da origin/main")
 tamanho = fc.modulo_do_bin("forge_tamanho")
