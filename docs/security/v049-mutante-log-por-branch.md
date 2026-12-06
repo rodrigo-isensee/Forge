@@ -3,42 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-log-por-branch
-commit: b7627aab83a1d9fc520310aef65aef095ad04fce
-parecer: reprovado
+commit: 60d440c9c031cba3e71abc4c1f37d3fc7394f8c9
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-06
 ---
-# Review de segurança: v049 (MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES, PR 1277, E1.704)
+# Review de segurança: v049 (MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES, PR 1277, volta 1, E1.722)
 
 Gatilhos: controle do Forge (a prova de mutação que o `forge-check entrega --mutantes` aceita, `bin/forge-mutante --log`).
 
-- ci: `gh pr checks 1277` no head b7627aab: suíte 10/10, instalação, bateria e catraca verdes; só `bateria (espera parecer)` pendente, à espera deste parecer.
-- rodado aqui: `tests.test_forge_mutante_log_branch` (7 testes, OK) e as sondas abaixo, fora da árvore, com a ferramenta da branch e o `motivo_da_prova` do `bin/forge-check` da branch.
-- afrouxa: sim, por A1 (uma rodada parcial passa a ser aceita como a spec inteira).
+- delta lido: `forge-check parecer delta` de b7627aab..60d440c9; no domínio só `bin/forge-mutante` (o `com_log` e o preâmbulo do `main`), lido inteiro; fora dele o teste, as specs e o fragmento do changelog.
+- ci: `gh pr checks 1277` no head 60d440c9 (run 47604195852, conclusão success): suíte 10/10, instalação, bateria e catraca verdes; só `bateria (espera parecer)` pendente, à espera dos pareceres.
+- rodado aqui: `tests.test_forge_mutante_log_branch` (10 testes, OK) e as sondas S1 e S2 abaixo, fora da árvore, com a ferramenta da branch e o `motivo_da_prova` do `bin/forge-check` da branch.
+- afrouxa: não (A1 fechado: a rodada parcial volta a ser recusada).
 
-## Achados
-- A1 (bloqueante) bin/forge-mutante:1517 · `--ids` com `--log`: o `só os ids:` (:1281) sai antes do eco no log; o log fica com spec= da spec inteira e rc=0 e o `forge-check entrega --mutantes` aceita a rodada parcial como a spec inteira (S1). Correção: recusar `--log` com `--ids` ou ecoar antes do `escolher`.
-- A2 (recomendado) bin/forge-mutante:1517 · `--base` com `--log`: `base= mb= rev=` (:1300) e `fora do diff:` (:1309) ficam fora do log, que esconde que a rodada foi dirigida. Correção: a mesma de A1 (eco desde antes do `dirigir`, ou recusar `--log` com `--base`).
-- A3 (recomendado) bin/forge-mutante:1032 · não explorável: entre a checagem (:993) e o `O_TRUNC`, o log de outra branch de nome sanitizado igual é sobrescrito; a prova dela some (a entrega falha fechada pelo head=), sem forjar. Correção: abrir sem `O_TRUNC`, reconferir a 2.ª linha no fd e só então truncar.
+## Estado dos achados da rodada anterior (f0ce5636, head b7627aab)
+- A1 (bloqueante): resolvido. `escolher` roda sob `redirect_stdout` do `Eco` para o preâmbulo (bin/forge-mutante:1495-1499) e o preâmbulo vai ao log logo depois de `head=` e `branch=` (:1529, :1045). S1 de novo: o log traz `só os ids: <o que morre>` na 3.ª linha e a entrega recusa (`rodada parcial`). Teste: `test_ids_com_log_deixa_a_rodada_parcial_no_log_e_a_entrega_recusa`.
+- A2 (recomendado): resolvido no que pedia (visibilidade). `dirigir` sob o mesmo eco (:1517); `base= mb= rev=` e `fora do diff:` ficam no log (S2). Teste: `test_base_com_log_deixa_a_rodada_dirigida_no_log`. A aceitação da rodada dirigida pela entrega continua: ver o cartão abaixo.
+- A3 (recomendado, não explorável): resolvido. `com_log` abre com `O_RDWR | O_CREAT | O_NOFOLLOW`, sem `O_TRUNC` (:1033), reconfere a 2.ª linha no fd (:1040) e só então trunca (:1044). Teste: `test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia`.
 
-## Sondas
-- S1 · spec com M1 (morre) e M2 (sobrevive); `forge-mutante tests/mutantes/x.json --ids M1 --log`, depois `motivo_da_prova(log, head, "mutantes", specs)` · espera: motivo "rodada parcial" (recusa) · obtido: rc=0, log sem `só os ids:`, motivo None (aceito); a rodada inteira dá rc=1
+## Sondas rodadas de novo (evidência, nenhuma prova bloqueante)
+- S1 · spec de sonda com um mutante que morre (em `lib.py`) e um que sobrevive (em `lib2.py`); `forge-mutante <spec> --ids <o que morre> --log`, depois `motivo_da_prova(log, head, "mutantes", specs)` · espera: recusa · obtido: rc=0, log com `só os ids: <o que morre>`, motivo "rodada parcial (`só os ids:`): a prova é a spec inteira". A rodada inteira dá rc=1.
+- S2 · a mesma spec, já num commit anterior; `forge-mutante <spec> --base <commit intermediário da branch> --log` com só `lib.py` mudado desde ele · espera: recusa · obtido: rc=0, log com `base=` e `fora do diff: <o sobrevivente> · lib2.py`, motivo None (aceito).
 
-## Detalhe dos achados
-**A1.** Evidência: `escolher` imprime `só os ids:` em `bin/forge-mutante:1281`, chamado em :1488; o eco no log só começa em `com_log` (:1517). A linha `forge-mutante: pedido= rev= spec=` usa os bytes da spec inteira (:1166), então o `spec=<sha256>` bate com o blob do diff e o `RODADA_PARCIAL` de `bin/forge-check:4280` é a única guarda contra a rodada parcial; com `--log` ela não vê a linha. Caminho: o autor (ou agente) roda só os mutantes que morrem com `--ids` e entrega o log de `--log`, que o `forge-check entrega --mutantes` aceita; o mutante sobrevivente não aparece. É a própria ferramenta que produz a prova enganosa, sem edição à mão. Severidade: média (controle de qualidade do Forge contornado, sem dado nem segredo). Correção mínima: recusar `--log` com `--ids` (`p.error`, como o `--log` sem SPEC em :1447), ou abrir o log antes do `escolher` e do `dirigir`. Teste: o caso da sonda S1 (spec com um sobrevivente, `--ids` do outro, `--log`), esperando recusa ou a linha `só os ids:` no log. Esforço: P. Dono: tech-lead (autor do E1.688).
-
-**A2.** Evidência: `dirigir` imprime `base= mb= rev=` (:1300) e `fora do diff:` (:1309) antes do eco. Hoje o `forge-check entrega` não recusa rodada dirigida (lacuna anterior a este PR, fora do delta: vira cartão), mas o log de prova deixa de mostrar ao revisor quais mutantes não rodaram. Severidade: baixa. Correção: a de A1 cobre. Esforço: P. Dono: tech-lead.
-
-**A3.** Evidência: `log_da_branch` (:993) lê a 2.ª linha com `O_NOFOLLOW` e fecha; `com_log` (:1032) reabre com `O_TRUNC`. Sonda: `log_da_branch()` em `melhoria/a-b` sem log, depois grava-se o log de `melhoria-a/b` no mesmo caminho, e `com_log` o sobrescreve com `branch=melhoria/a-b`. Pede duas branches de nome sanitizado igual rodando ao mesmo tempo; o efeito é perder a prova do outro, que a entrega então recusa pelo head=. Severidade: baixa. Esforço: P. Dono: tech-lead.
-
-## O que resiste (sondado)
-- Log de outro item entregue como meu: recusado pela entrega (`a 1.ª linha não é o head entregue`), o head= amarra o log ao commit; o `branch=` não é lido pela entrega, só pela gravação.
-- Nome sanitizado igual (`melhoria/a-b` × `melhoria-a/b`): recusa, log intacto (teste da branch).
-- Link simbólico no lugar do log: `O_NOFOLLOW` na leitura e na gravação, alvo intacto (testes da branch, inclusive o link criado depois da checagem).
-- Link físico no lugar do log apontando para arquivo alheio: recusa pela 2.ª linha, alvo intacto (sonda). Só um arquivo cuja 2.ª linha já é `branch=<a minha>` seria truncado, e esse é o meu próprio log.
-- HEAD sem branch: recusa antes de rodar e sem gravar (teste da branch).
-- `branch=` forjada pela saída: a 2.ª linha é sempre a escrita por `com_log` antes da rodada, e a última é sempre `rc=` depois dela; a saída da rodada não alcança nenhuma das duas.
-- Log forjado à mão (`head=`, `rc=0` escritos por quem entrega): limite anterior e conhecido da prova por log, fora do delta.
+## O que sobra (resposta ao brief)
+- **Rodada dirigida por uma base escolhida (S2), cartão fora do delta.** O `--base` é livre e o `forge-check entrega --mutantes` não confere o `base=` contra o Base-sha nem recusa `fora do diff:` (`motivo_da_mutacao`, bin/forge-check:4342-4352). Quem roda `--base` num commit da própria branch depois da spec deixa o sobrevivente fora e o log passa como a spec inteira. A lacuna é anterior a este PR (o `base=` sempre saiu na saída redirecionada à mão) e está em `bin/forge-check`, que o delta não toca: cartão, não achado. Correção mínima: em `motivo_da_mutacao`, recusar o log com `(?m)^fora do diff: ` como a `RODADA_PARCIAL` (ou exigir `base=` igual ao Base-sha). Esforço P. Dono: o dono do `forge-check entrega` (tech-lead). Severidade: média (o mesmo contorno do controle que o A1 tinha).
+- **Log de outra branch:** não passa. O `head=` da 1.ª linha e o `rev=` da linha do `forge-mutante` amarram o log ao head entregue; o `branch=` só protege a gravação (recusa e log alheio intacto, testes da branch).
+- **Rodada interrompida:** o log fica sem `rc=` na última linha e a entrega recusa.
+- **Janela residual do A3:** dois processos de branches com o mesmo nome sanitizado que criam o log vazio no mesmo instante passam ambos pela reconferência (texto vazio, :1040) e gravam no mesmo inode; o efeito é o do A3 (log misturado, recusado pelo `head=`/`rev=`), sem forjar prova. Não explorável; um `flock` no fd fecharia a janela, sem necessidade agora.
+- **Log escrito à mão:** limite conhecido da prova por log, fora do delta.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Varredura de segredo, SAST e de workflow fora do PATH (lacuna registrada; o diff não toca workflow nem dependência). Revisão estática de `6783ca1b..b7627aab` e leitura de `motivo_da_prova` e `motivo_da_mutacao` em `bin/forge-check`.
+Nenhum risco aceito. Varredura de segredo, SAST e de workflow fora do PATH (lacuna registrada; o delta não toca workflow nem dependência). Revisão estática de b7627aab..60d440c9 no domínio e releitura de `motivo_da_prova` e `motivo_da_mutacao` em `bin/forge-check`.
