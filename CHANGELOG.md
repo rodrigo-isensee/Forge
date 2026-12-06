@@ -27,6 +27,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - Mutação diária: M8 de lote-s1-scripts e M15 de prepush-projeto-trava-3 declarados equivalentes (sem root no CI, v049 E1.565) e M18 passa a testar pasta de outro dono sem root (a pasta "/" caía antes do dono)
 - forge-mutante: sem a vez do semáforo, o teto de memória lê a folga real do cgroup (memory.max menos anon + kernel, sem o cache de arquivo) e a recusa diz qual limite passou, com o valor medido, a fonte e o mínimo (E1.543)
 - Teste e spec de mutantes da espera do rótulo no pre-push (saída 3 do plano dirigido não é falha); o PR espera o dono aplicar o trecho de .githooks/pre-push (v049 E1.447)
+- forge-mutante: o parecer ainda não commitado (.md não rastreado direto em docs/reviews, docs/qa ou docs/security) não aborta mais a rodada; o resto não rastreado segue parando (v049 E1.647, I-289)
+- hook recibo: o turno começa na última fala final e termina em qualquer registro de conversa seguinte (dono, aviso na fila, outra sessão); a contabilidade do cliente (queue-operation, system) não fecha a fala, e o turno sem abertura do dono é medido (R1 a R4, guardas G1 a G6) (v049 E1.448, E1.537)
+- forge-check brief selar: recusa o brief cujo número de PR na prova (também depois de opções, como `-R o/r 9`, ou na URL `/pull/<n>`) não é o PR da branch e o que cita no Entregar caminho que não existe nem é criado pela entrega; a `Branch:` que não é nome de branch de trabalho não vai ao `gh` e só avisa (BRIEF-SELAR-CONFERE-PREMISSAS).
 
 ## [0.49.0] - 2026-12-05
 ### Alterado
