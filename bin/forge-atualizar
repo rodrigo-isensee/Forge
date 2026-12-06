@@ -47,9 +47,19 @@ def comando_forge(sub):
 
 
 def mudancas_nao_salvas(projeto):
-    """Os arquivos com mudança não salva (versionados ou novos), como o `git status` os mostra."""
-    _, texto = git(projeto, "status", "--porcelain")
-    return [linha.split(maxsplit=1)[-1] for linha in texto.splitlines()]
+    """Os arquivos com mudança não salva (versionados ou novos), pelo nome exato: lê o `git status --porcelain -z` (sem aspas nem
+    barra no nome com espaço ou aspas) e dá o renomeado ou copiado pelo nome novo. Sem o `git` de `forge_versoes`, que apara as
+    pontas e comeria o espaço da coluna de status da primeira entrada."""
+    r = subprocess.run(["git", "-C", str(projeto), "status", "--porcelain", "-z"], capture_output=True, text=True)
+    entradas = iter(r.stdout.split("\0"))
+    arquivos = []
+    for entrada in entradas:
+        if not entrada:
+            continue
+        arquivos.append(entrada[3:])
+        if {"R", "C"} & set(entrada[:2]):
+            next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
+    return arquivos
 
 
 def explicar_nao_salvas(arquivos):

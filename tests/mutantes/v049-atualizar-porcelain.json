@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-atualizar-porcelain",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "mudancas_nao_salvas: a entrada vazia do fim da saída com -z não vira arquivo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        if not entrada:\n            continue\n        arquivos.append(entrada[3:])",
+      "para": "        if False:\n            continue\n        arquivos.append(entrada[3:])",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "mudancas_nao_salvas: o nome de origem do renomeado não entra na lista",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if {\"R\", \"C\"} & set(entrada[:2]):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato"
+      ]
+    }
+  ]
+}
