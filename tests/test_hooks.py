@@ -5353,10 +5353,6 @@ class RecusaComFifoNoRegistro(unittest.TestCase):  # S1 a S3 do review do #885, 
                     self.assertNotIn("não decidiu", r.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e a tarefa comum segue sem recusa; o mutante e a suíte dirigida recusam no teto (E14.1511)
     """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
     e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
@@ -5399,3 +5395,7 @@ class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreaterEqual(demora, espera)
         self.assertIn(f"R-TETO: aviso: segue sem a vez após {espera} s", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

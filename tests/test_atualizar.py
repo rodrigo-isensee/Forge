@@ -1130,10 +1130,6 @@ class Subcomandos(Base):
                 self.assertNotIn(proibido, texto, f"{script.name}: {proibido}")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CtrlCNaTroca(Base):
     """Terceira review do PR 111: Ctrl-C no meio da troca (o `add` da tag) não pode deixar o usuário sem marketplace e sem plugin."""
 
@@ -1524,3 +1520,7 @@ class HooksDoModeloSemChamada(Base):
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.git("show", "HEAD:.githooks/pre-push"), "#!/bin/sh\nexit 0")
         self.assertEqual(self.ramos(), {"main", "develop", "homolog"})
+
+
+if __name__ == "__main__":
+    unittest.main()
