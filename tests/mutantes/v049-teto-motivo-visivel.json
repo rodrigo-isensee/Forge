@@ -42,5 +42,12 @@
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "int(m.group(1)) >= total",
+      "motivo": "a condição saiu da catraca para forge_tamanho.linha_de_motivo, onde o TMV-M3 a muta e test_numero_do_motivo_cobre_o_total a mata; a catraca só imprime a linha devolvida"
+    }
   ]
 }
