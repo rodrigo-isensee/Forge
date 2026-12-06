@@ -3,12 +3,30 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-copia-ja-criada
-commit: 0e6da61307e2b41b9ebed6c9b16dc64fda11d62a
+commit: 17142de1ceafecdcf2ff3d296a829a9853a66366
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-06
 ---
-# Review: v049 (BRIEF-COPIA-JA-CRIADA, PR 1272, E1.673; revalidação E1.697)
+# Review: v049 (BRIEF-COPIA-JA-CRIADA, PR 1272, E1.673; revalidações E1.697 e E1.712)
+
+## Revalidação (volta 2, E1.712, head 17142de1)
+Veredito sobre `17142de1ceafecdcf2ff3d296a829a9853a66366`: **APROVADO**. O A3 da segurança fica com ela; no código, nada bloqueia. Um recomendado (A3 abaixo), sobre o efeito no Forge.
+
+- ci: 17142de1ceafecdcf2ff3d296a829a9853a66366 verde
+- checks lidos (run 47603274968): suíte 10/10, bateria passos, pareceres, verificações longas e python 3.14, instalação, teto de pulados, árvore já provada, todos `pass`; catraca (conferência) `pass` no run 47603274919; ficam de fora `bateria` e `catraca`, que esperam o parecer e o rótulo, pela G3
+- delta lido: `forge-check parecer delta docs/reviews/v049-brief-copia-ja-criada.md`, intervalo `0e6da613..17142de1` (o código muda só em `bcde4d64..17142de1`; o resto são pareceres); no domínio só `bin/forge-check`, `tests/test_forge_copia.py`, `tests/mutantes/v049-brief-copia-ja-criada.json` e `-2.json`. Já lido, sem mudança: o restante, nas rodadas anteriores.
+- `repositorio_proprio` (`bin/forge-check:11187`): o git-common-dir tem de ser o `.git` da própria cópia (clone) ou o do repositório do pedido, e a cópia tem de ser o topo de uma worktree registrada nele. Fecha o gitfile para o `.git` de outro clone (S3), a worktree do clone de outro agente (S4) e o gitfile para a worktree de outro agente no pedido (não registrada). A chamada em `copia_ja_criada` (`:11207`) fica depois das guardas do caminho e do origin, antes da branch e da limpeza; ordem certa.
+- Guarda do topo removida (o mutante do topo saiu da spec): equivalente. Pasta comum dentro de um clone tem o common-dir do clone, nem o `.git` dela nem o do pedido; dentro do repositório do pedido, passa pelo common-dir mas não é worktree registrada. `test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta` segue e entrou nos testes do mutante da chamada (`:11207`). O `do_pedido` sem rc só é lido depois de `origin_normal(raiz)` ter respondido, então o git no `raiz` funciona.
+- Testes novos: `test_gitfile_para_o_git_de_outro_agente_nao_conta`, `test_worktree_do_clone_de_outro_agente_nao_conta` e `test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta` testam o comportamento (o nome sai com `-2`) e o dono segue valendo; nenhum lê a fonte. O `worktree()` do preparo passou ao repositório do pedido, o que o novo contrato exige.
+- Mutantes novos no `-2.json`, para o common-dir (`:11192`), a worktree registrada (`:11196`) e a chamada (`:11207`): um por guarda mudada, cada um com teste do ramo de falha.
+- testes afetados, à mão (`FORGE_SUITE_PROCS=1`): `python3 -m unittest tests.test_forge_copia.BriefCitaACopiaJaCriada tests.test_forge_copia.BriefSugereACopia`: 27 testes, OK
+- mutantes: `bin/forge-mutante tests/mutantes/v049-brief-copia-ja-criada-2.json`: os 7 morreram; `v049-brief-copia-ja-criada.json`: os 7 morreram.
+- Efeito no uso real (pergunta do brief), sonda com `copia_ja_criada` importado do head sobre as cópias reais em `~/.forge-contrib/wt`: o clone `forge-copia clone` (o que o brief manda no projeto e na revisão) conta com qualquer `raiz`; a worktree do clone `wt/base` conta só com `raiz` = `wt/base` e não conta com `raiz` = `/workspaces/Forge`. Falha fechada: o brief manda criar a `-N`, como antes do PR. No projeto e no revisor, o cartão vale; no autor do Forge, depende de onde o brief é gerado. Não bloqueia: sem risco e sem regressão sobre a develop (que nunca reusava); é o A3.
+- tamanho (H1): o delta soma cerca de 13 linhas de código; o item fica perto de 65, dentro do teto.
+
+## Achados
+- A3 (recomendado) bin/forge-check:11192 · Worktree do clone wt/base não conta com o brief gerado da raiz /workspaces/Forge (sonda acima): no Forge, o autor quase nunca recebe "já criada". Corte: aceitar também o common-dir de um clone do mesmo origin na pasta das cópias que não é cópia de papel, ou gerar o brief com --raiz wt/base.
 
 ## Revalidação (volta 1, E1.697, head 0e6da613)
 Veredito sobre `0e6da61307e2b41b9ebed6c9b16dc64fda11d62a`: **APROVADO**. A1 e A2 fechados; nenhum achado novo.
