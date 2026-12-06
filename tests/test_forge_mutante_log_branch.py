@@ -115,7 +115,7 @@ class LogPorBranch(unittest.TestCase):
         r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--cobertura", "--base", "HEAD", "--log"], cwd=pasta,
                            env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("--log vêm com SPEC", r.stderr)
+        self.assertIn("--log vem com SPEC", r.stderr)
 
     def test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia(self):
         carregador = importlib.machinery.SourceFileLoader("forge_mutante_log", str(FERRAMENTA))

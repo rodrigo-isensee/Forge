@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "--log sem SPEC recusa",
       "arquivo": "bin/forge-mutante",
-      "de": "(args.ids is not None or args.log) and not args.spec",
-      "para": "(args.ids is not None) and not args.spec",
+      "de": "    if args.log and not args.spec:",
+      "para": "    if False:",
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_log_sem_spec_recusa"
       ]

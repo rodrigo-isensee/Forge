@@ -1441,8 +1441,10 @@ def main(argv=None):
     arvore, args.rev = args.rev is None, args.rev or "HEAD"  # I-074: sem --rev, o --conferir lê a árvore de trabalho
     if args.executar:
         return executar(args.executar, args.registro)
-    if (args.ids is not None or args.log) and not args.spec:
-        p.error("--ids e --log vêm com SPEC")
+    if args.ids is not None and not args.spec:
+        p.error("--ids vem com SPEC")
+    if args.log and not args.spec:
+        p.error("--log vem com SPEC")
     if args.todas:
         if not args.conferir or args.base or args.spec or args.cobertura:
             p.error("--todas vem com --conferir, sem --base, SPEC nem --cobertura")
