@@ -1,2 +1,0 @@
-### Corrigido
-- Fechar: no passo 2b, o forge-fechar só traz a base quando o merge não muda o patch (patch-id do diff contra a base igual) e grava a linha "pareceres de <head conferido> valem para <head novo>"; patch mudado para sem enviar. Com o rótulo afrouxa-regra, a parada diz o caminho: sem arquivo em comum com o que a base andou, o dono junta pelo GitHub, sem envio repetido; com arquivo em comum, lista os arquivos e pede trazer a base (v049 E1.544).
