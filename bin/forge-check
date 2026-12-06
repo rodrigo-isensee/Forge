@@ -11176,9 +11176,23 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
             *extra]
 
 
-def copia_sugerida(raiz, branch, papel):
+def copia_ja_criada(caminho, branch):
+    """BRIEF-COPIA-JA-CRIADA (v049 E1.670): `caminho` é o topo de uma cópia git (clone ou worktree, não pasta comum dentro de
+    outro repositório), na `branch` e limpa (sem mudança nem arquivo novo)."""
+    rc, topo = git(caminho, "rev-parse", "--show-toplevel")
+    if rc or os.path.realpath(topo) != os.path.realpath(caminho):
+        return False
+    rc, atual = git(caminho, "branch", "--show-current")
+    if rc or atual != branch:
+        return False
+    rc, mudancas = git(caminho, "status", "--porcelain")
+    return rc == 0 and not mudancas
+
+
+def copia_sugerida(raiz, branch, papel, reusar=False):
     """CLONE-NOME-UNICO (E172.7): a cópia só deste agente, pelo `nome_unico` do `forge-copia` (<branch-sem-prefixo>-<papel>, com -2, -3...
-    se tomado) na pasta das cópias (no Forge ~/.forge-contrib/wt; no projeto <projeto>/.forge/wt). None com branch ou papel fora da forma."""
+    se tomado) na pasta das cópias (no Forge ~/.forge-contrib/wt; no projeto <projeto>/.forge/wt). None com branch ou papel fora da forma.
+    Com `reusar` (BRIEF-COPIA-JA-CRIADA), a primeira tomada da sequência que é cópia já criada do papel vale no lugar da livre."""
     if not (papel and re.fullmatch(r"[a-z0-9][a-z0-9-]*", papel)) or valor_de_shell_seguro("branch", branch) is None:
         return None
     import importlib.machinery
@@ -11193,7 +11207,18 @@ def copia_sugerida(raiz, branch, papel):
         pasta = os.path.join(os.path.realpath(os.path.expanduser("~")), copia.PASTA, "wt")
     else:
         pasta = os.path.join((os.path.realpath(raiz) + os.sep).split(copia.MARCA, 1)[0].rstrip(os.sep), ".forge", "wt")
-    return copia.nome_unico(pasta, branch, papel)
+    livre = copia.nome_unico(pasta, branch, papel)
+    if not reusar:
+        return livre
+    with tempfile.TemporaryDirectory() as vazia:  # o primeiro nome da sequência, pela mesma regra do `nome_unico`
+        primeiro = os.path.join(pasta, os.path.basename(copia.nome_unico(vazia, branch, papel)))
+    candidata, n = primeiro, 1
+    while candidata != livre:  # só as tomadas antes da livre, na ordem do `nome_unico`
+        if copia_ja_criada(candidata, branch):
+            return candidata
+        n += 1
+        candidata = f"{primeiro}-{n}"
+    return livre
 
 
 def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, cobre=None, citar=None):
@@ -11279,8 +11304,12 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida.append(f"- comece por `forge-check proximo {id_impresso} {so_a_etapa}` (passo, dono, bloqueios); {LINHA_DO_PROXIMO}")  # orkastery 6: o agente começa pela ferramenta
         saida.append(f"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
-        copia = copia_sugerida(raiz, branch, papel_destino) if branch else None
-        if copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
+        reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
+        copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
+        if copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch):  # BRIEF-COPIA-JA-CRIADA
+            saida.append(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch {branch} e limpa; trabalhe nela, "
+                         "sem criar outra; nunca a cópia de outro agente")
+        elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
                          f"--papel {papel_destino} --revisao` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
                          "nunca a cópia de outro agente")
