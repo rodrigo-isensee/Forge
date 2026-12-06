@@ -73,13 +73,13 @@
       ]
     },
     {
-      "id": "TMV-M16",
-      "guarda": "o código inline não atravessa a linha nem o parágrafo",
+      "id": "TMV-M17",
+      "guarda": "a letra que o render mostra em branco (preenchedor do hangul) não é motivo visível",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "(.+?)(?<!`)\\1(?!`)\")",
-      "para": "(.+?)(?<!`)\\1(?!`)\", re.S)",
+      "de": "c.isalnum() and c not in LETRAS_EM_BRANCO",
+      "para": "c.isalnum()",
       "testes": [
-        "tests.test_forge_tamanho.Funcoes.test_abertura_de_html_em_codigo_inline_e_texto"
+        "tests.test_forge_tamanho.Funcoes.test_motivo_vazio_para_o_leitor_nao_conta"
       ]
     }
   ]
