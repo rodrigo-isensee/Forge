@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-semaforo-espera-inteira",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO: FORGE_SEMAFORO_ESPERA_S não inteiro cai em 300 com aviso, antes de lançar o semáforo (vale com o trecho do dono aplicado em .githooks/pre-push)",
+      "arquivo": ".githooks/pre-push",
+      "de": "  if [[ ! \"$teto\" =~ ^[1-9][0-9]{0,5}$ ]]; then",
+      "para": "  if false; then",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_espera_nao_inteira_cai_em_300_sem_orfao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO: no máximo 6 dígitos, para a conta não estourar",
+      "arquivo": ".githooks/pre-push",
+      "de": "  if [[ ! \"$teto\" =~ ^[1-9][0-9]{0,5}$ ]]; then",
+      "para": "  if [[ ! \"$teto\" =~ ^[1-9][0-9]{0,30}$ ]]; then",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_espera_enorme_nao_estoura_a_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO: sem zero à esquerda (0 e 08, que a conta lê em octal)",
+      "arquivo": ".githooks/pre-push",
+      "de": "  if [[ ! \"$teto\" =~ ^[1-9][0-9]{0,5}$ ]]; then",
+      "para": "  if [[ ! \"$teto\" =~ ^[0-9][0-9]{0,5}$ ]]; then",
+      "testes": [
+        "tests.test_pre_push_semaforo.PrePushSemaforo.test_espera_negativa_zero_ou_com_zero_a_esquerda_cai_em_300"
+      ]
+    }
+  ]
+}

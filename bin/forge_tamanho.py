@@ -18,15 +18,37 @@ CORTE_A_MAO = "cortar à mão (uma classe de comportamento por PR em hooks/, H1)
 PRS_NO_TEXTO = 6
 CABECALHO_DO_TRECHO = re.compile(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@ ?(.*)$", re.M)
 IDENTIFICADOR_DO_CONTEXTO = re.compile(r"[ \t]*(?:(?:async|def|class)[ \t]+)*([\w.]+)")  # A1 da segurança (E38.11): só o nome
+PASTAS_DE_CODIGO = ("bin/", "scripts/")  # I-146 (E1.671): aqui tudo conta, menos o texto `.md`, qualquer que seja a extensão
+MODO_DE_LINK, MODO_DE_GITLINK = "120000", "160000"
+GITLINK = "gitlink"  # a marca do gitlink na contagem: conta em qualquer pasta
+
+
+def com_modos(contagens, campos):
+    """MEDIDA-DE-CODIGO-ESCAPA-POR-LINK (I-146, E1.671): `contagens` com o link (modo 120000 num dos lados) sem contagem (`-`) e o
+    gitlink (160000) marcado `GITLINK`; o `--numstat` dá 1 linha aos dois, e o código fica no alvo ou no submódulo. `campos`: os do
+    `git diff --raw -z --no-renames`, cabeçalho (`:<modo> <modo> <sha> <sha> <estado>`) e caminho alternados."""
+    marcadas = dict(contagens)
+    for cabecalho, nome in zip(campos[::2], campos[1::2]):
+        modos = cabecalho.lstrip(":").split()[:2]
+        if MODO_DE_GITLINK in modos:
+            marcadas[nome] = ("-", GITLINK)
+        elif MODO_DE_LINK in modos:
+            marcadas[nome] = ("-", "-")
+    return marcadas
+
+
+def conta(nome, menos, e_codigo):
+    """True se o arquivo entra na medida: código (`e_codigo`), gitlink, ou qualquer arquivo fora do `.md` em `PASTAS_DE_CODIGO`."""
+    return e_codigo(nome) or menos == GITLINK or (nome.startswith(PASTAS_DE_CODIGO) and not nome.endswith(".md"))
 
 
 def linhas_de_codigo(contagens, e_codigo):
-    """Acrescentadas mais removidas dos arquivos de código de `contagens` ({arquivo: (mais, menos)} do `--numstat`). O arquivo de
-    código sem contagem (`-`: binário, ou texto marcado `-diff` no `.gitattributes`, TAMANHO-NUMSTAT-BINARIO, E14.1135) vale
-    `LINHAS_SEM_CONTAGEM`, acima do teto: o item só passa com a exceção do H1 (falha fechada, ADR 0009 seção 7)."""
+    """Acrescentadas mais removidas dos arquivos de código de `contagens` ({arquivo: (mais, menos)} do `--numstat`, `conta`). O arquivo
+    de código sem contagem (`-`: binário, texto marcado `-diff` no `.gitattributes`, TAMANHO-NUMSTAT-BINARIO, E14.1135; link e gitlink,
+    `com_modos`) vale `LINHAS_SEM_CONTAGEM`, acima do teto: o item só passa com a exceção do H1 (falha fechada, ADR 0009 seção 7)."""
     total = 0
     for nome, (mais, menos) in contagens.items():
-        if not e_codigo(nome):
+        if not conta(nome, menos, e_codigo):
             continue
         if mais.isdigit() and menos.isdigit():
             total += int(mais) + int(menos)

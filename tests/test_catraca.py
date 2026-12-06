@@ -2804,6 +2804,16 @@ class TamanhoNoTextoDoPr(Base):
         self.codigo(500, "tests/test_grande.py")
         self.assertEqual(self.tamanho(), ([], ""))
 
+    def test_link_de_bin_para_fora_da_lista_barra(self):
+        """MEDIDA-DE-CODIGO-ESCAPA-POR-LINK (I-146, E1.671): o link bin/t.py para docs/ conta o teto mais um, não a linha do alvo."""
+        self.repo.escreve("docs/t.py", "".join(f"x{i} = {i}\n" for i in range(400)))
+        (self.repo.dir / "bin").mkdir(exist_ok=True)
+        os.symlink("../docs/t.py", self.repo.dir / "bin" / "t.py")
+        self.repo.commit()
+        achadas, _ = self.tamanho()
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertRegex(achadas[0], r"^R-REVIEW: 151 linhas de código acima do teto")
+
     def test_git_que_falha_vira_erro_de_git(self):
         self.codigo(151)
         with self.assertRaises(catraca.ErroDeGit) as erro:

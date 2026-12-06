@@ -1314,7 +1314,7 @@ def cmd_pronto(raiz, base, corpo_arquivo=None):
     com `base`. O corpo vem do `--corpo` (o arquivo do --body-file) ou do PR aberto da branch. Saída 0 ou 1; 2 sem base comum ou diff,
     ou não verificável no portão (passo que sai 2, gh em erro sem --corpo)."""
     cod, ancora = git(raiz, "merge-base", base, "HEAD")
-    numstat = None if cod else contagens_do_intervalo(raiz, ancora, "HEAD", estrito=True)
+    numstat = None if cod else contagens_do_intervalo(raiz, ancora, "HEAD", estrito=True, modos=True)
     if numstat is None:
         print(f"pronto: {NAO_VERIFICAVEL}: o git não leu a base comum de HEAD com {base} nem o diff", file=sys.stderr)
         return 2
@@ -1562,7 +1562,7 @@ def tamanho_do_pr(raiz, ref, base, branch, previo=False):
     b = base_da_entrega(raiz, base, so_a_pedida=True)
     if not b:
         return []
-    numstat = contagens_do_intervalo(raiz, b, ref or "HEAD", tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, b, ref or "HEAD", tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         print("pr: tamanho: não conferido: o git não leu o diff --numstat (H1)", file=sys.stderr)
         return []
@@ -1609,7 +1609,7 @@ def tamanho_na_volta(raiz, base_sha, ref):
     """F5-TAMANHO-PELA-FERRAMENTA: a medida do H1 a cada volta (`brief gerar --volta`), no diff `base_sha...ref`: acima do teto, o aviso
     e o corte sugerido, para o item que cresce nas voltas aparecer antes do PR; [] dentro do teto. Só avisa: quem barra é a abertura
     (`tamanho_na_abertura`) e o `pr-texto` da catraca; o git que não lê o diff dá o aviso de não conferido."""
-    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, base_sha, ref, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         return ["tamanho: não conferido: o git não leu o diff --numstat (H1)"]
     tamanho = modulo_do_bin("forge_tamanho")
@@ -1623,7 +1623,7 @@ def tamanho_na_volta(raiz, base_sha, ref):
 def tamanho_na_abertura(raiz, base, head, corpo):
     """F5 (v0481 E38.2): a recusa da abertura do PR `base...head` com mais linhas de código que o teto do H1 e sem a exceção no `corpo`,
     com o corte sugerido, ou None. O git que não lê o diff recusa (falha fechada, ADR 0009 seção 7)."""
-    numstat = contagens_do_intervalo(raiz, base, head, tres_pontos=True, estrito=True)
+    numstat = contagens_do_intervalo(raiz, base, head, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         return f"R-REVIEW: tamanho não conferido: o git não leu o diff {base}...{head}; rode git fetch origin develop"
     tamanho = modulo_do_bin("forge_tamanho")
@@ -2745,10 +2745,16 @@ def nomes_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
     return (None if estrito else []) if cod else nomes_z(saida)
 
 
-def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
-    """{arquivo: (acrescentadas, removidas)} do `--numstat` do intervalo (`-` do binário fica `-`). Com `estrito`, a falha do git devolve None."""
+SEM_IGNORAR_SUBMODULO = "--ignore-submodules=none"  # A1 da segurança (E1.671): vence o `ignore = all` do `.gitmodules` do PR
+
+
+def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False, modos=False):
+    """{arquivo: (acrescentadas, removidas)} do `--numstat` do intervalo (`-` do binário fica `-`). Com `estrito`, a falha do git devolve None.
+    Com `modos` (a medida do H1, I-146), o link e o gitlink do `--raw` saem marcados (`forge_tamanho.com_modos`); o `--raw` que falha
+    devolve None (falha fechada)."""
     rev = f"{de}...{ate}" if tres_pontos else f"{de}..{ate}"
-    cod, saida = git(raiz, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", rev, "--", bruto=True)
+    cod, saida = git(raiz, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", SEM_IGNORAR_SUBMODULO, rev, "--",
+                     bruto=True)
     if cod and estrito:
         return None
     contagens = {}
@@ -2756,7 +2762,10 @@ def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
         partes = registro.split("\t", 2)
         if len(partes) == 3:
             contagens[partes[2]] = (partes[0], partes[1])
-    return contagens
+    if not modos or cod:
+        return contagens
+    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", SEM_IGNORAR_SUBMODULO, rev, "--", bruto=True)
+    return None if cod else modulo_do_bin("forge_tamanho").com_modos(contagens, nomes_z(saida))
 
 
 def raiz_principal(raiz):
@@ -11176,9 +11185,47 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
             *extra]
 
 
-def copia_sugerida(raiz, branch, papel):
+def origin_normal(caminho):
+    """A URL do remoto origin de `caminho` sem a barra final e depois sem o `.git` final (o url_normal do forge-copia); None sem ela."""
+    rc, url = git(caminho, "remote", "get-url", "origin")
+    if rc or not url:  # sem origin: None, nunca o texto vazio que empataria com o do outro lado
+        return None
+    return url.removesuffix("/").removesuffix(".git")
+
+
+def repositorio_proprio(caminho, raiz):
+    """A3 da segurança do PR 1272: o repositório de `caminho` é o clone dele (git-common-dir `<caminho>/.git`) ou o do pedido
+    (`raiz`), e `caminho` é o topo de uma worktree registrada nele; a pasta comum dentro de outro repositório, o gitfile para o `.git` ou a worktree de outra cópia não passa."""
+    rc, comum = git(caminho, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    _, do_pedido = git(raiz, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if rc or os.path.realpath(comum) not in (os.path.realpath(os.path.join(caminho, ".git")), os.path.realpath(do_pedido)):
+        return False
+    rc, lista = git(caminho, "worktree", "list", "--porcelain")
+    registradas = {os.path.realpath(pasta) for pasta in re.findall(r"^worktree (.+)$", lista, re.M)}
+    return rc == 0 and os.path.realpath(caminho) in registradas
+
+
+def copia_ja_criada(caminho, branch, raiz):
+    """BRIEF-COPIA-JA-CRIADA (v049 E1.670): `caminho` é o topo de uma cópia git (clone ou worktree, não pasta comum dentro de
+    outro repositório nem link), do mesmo origin do repositório do pedido (`raiz`), na `branch` e limpa (sem mudança nem arquivo novo)."""
+    if os.path.islink(caminho):  # link nunca é a cópia do papel: pode apontar para a de outro agente (A1 da segurança do PR 1272)
+        return False
+    aqui = origin_normal(raiz)
+    if aqui is None or origin_normal(caminho) != aqui:  # clone de outro remoto não conta: o envio iria a ele (A2 da segurança do PR 1272)
+        return False
+    if not repositorio_proprio(caminho, raiz):  # pasta comum, gitfile ou worktree do clone de outro agente (A3 da segurança do PR 1272)
+        return False
+    rc, atual = git(caminho, "branch", "--show-current")
+    if rc or atual != branch:
+        return False
+    rc, mudancas = git(caminho, "status", "--porcelain")
+    return rc == 0 and not mudancas
+
+
+def copia_sugerida(raiz, branch, papel, reusar=False):
     """CLONE-NOME-UNICO (E172.7): a cópia só deste agente, pelo `nome_unico` do `forge-copia` (<branch-sem-prefixo>-<papel>, com -2, -3...
-    se tomado) na pasta das cópias (no Forge ~/.forge-contrib/wt; no projeto <projeto>/.forge/wt). None com branch ou papel fora da forma."""
+    se tomado) na pasta das cópias (no Forge ~/.forge-contrib/wt; no projeto <projeto>/.forge/wt). None com branch ou papel fora da forma.
+    Com `reusar` (BRIEF-COPIA-JA-CRIADA), a primeira tomada da sequência que é cópia já criada do papel vale no lugar da livre."""
     if not (papel and re.fullmatch(r"[a-z0-9][a-z0-9-]*", papel)) or valor_de_shell_seguro("branch", branch) is None:
         return None
     import importlib.machinery
@@ -11193,7 +11240,18 @@ def copia_sugerida(raiz, branch, papel):
         pasta = os.path.join(os.path.realpath(os.path.expanduser("~")), copia.PASTA, "wt")
     else:
         pasta = os.path.join((os.path.realpath(raiz) + os.sep).split(copia.MARCA, 1)[0].rstrip(os.sep), ".forge", "wt")
-    return copia.nome_unico(pasta, branch, papel)
+    livre = copia.nome_unico(pasta, branch, papel)
+    if not reusar:
+        return livre
+    with tempfile.TemporaryDirectory() as vazia:  # o primeiro nome da sequência, pela mesma regra do `nome_unico`
+        primeiro = os.path.join(pasta, os.path.basename(copia.nome_unico(vazia, branch, papel)))
+    candidata, n = primeiro, 1
+    while candidata != livre:  # só as tomadas antes da livre, na ordem do `nome_unico`
+        if copia_ja_criada(candidata, branch, raiz):
+            return candidata
+        n += 1
+        candidata = f"{primeiro}-{n}"
+    return livre
 
 
 def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, cobre=None, citar=None):
@@ -11279,8 +11337,12 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         saida.append(f"- comece por `forge-check proximo {id_impresso} {so_a_etapa}` (passo, dono, bloqueios); {LINHA_DO_PROXIMO}")  # orkastery 6: o agente começa pela ferramenta
         saida.append(f"- docs/pedidos/{sem_controle(caminho_pedido.name)}: só `## Escopo`, `## Etapas` e `## Decisões` e, do `## Histórico`, só as linhas que este brief cita; "
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
-        copia = copia_sugerida(raiz, branch, papel_destino) if branch else None
-        if copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
+        reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
+        copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
+        if copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch, raiz):  # BRIEF-COPIA-JA-CRIADA
+            saida.append(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch {branch} e limpa; trabalhe nela, "
+                         "sem criar outra; nunca a cópia de outro agente")
+        elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto
             saida.append(f"- cópia só sua {NOVO} (CLONE-NOME-UNICO): `{copia}`, criada com `forge-copia clone {copia} --branch {branch} "
                          f"--papel {papel_destino} --revisao` e o --origem do repositório (o head remoto da branch, nunca git clone à mão); "
                          "nunca a cópia de outro agente")

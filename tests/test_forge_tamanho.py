@@ -41,6 +41,15 @@ class Funcoes(unittest.TestCase):
         self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("2", "-")}, fc.e_codigo), 151)
         self.assertEqual(tam().linhas_de_codigo({"bin/app.py": ("-", "2")}, fc.e_codigo), 151)
 
+    def test_com_modos_marca_link_e_gitlink(self):
+        """I-146: o link fica sem contagem (conta onde o nome conta) e o gitlink conta em qualquer pasta."""
+        campos = [":000000 120000 0 1 A", "hooks/x.py", ":100644 120000 1 2 T", "docs/l.md", ":000000 160000 0 3 A", "vendor/lib",
+                  ":100644 100644 1 2 M", "bin/app"]
+        marcadas = tam().com_modos({"bin/app": ("3", "1"), "hooks/x.py": ("1", "0")}, campos)
+        self.assertEqual(marcadas["bin/app"], ("3", "1"))
+        self.assertEqual(marcadas["hooks/x.py"], ("-", "-"))
+        self.assertEqual(tam().linhas_de_codigo(marcadas, fc.e_codigo), 4 + 151 + 151)
+
     def test_borda_do_teto_de_linhas(self):
         self.assertIsNone(tam().aviso_de_linhas(150))
         self.assertIn("tamanho: 151 linhas de código, acima do teto de 150", tam().aviso_de_linhas(151))
@@ -326,6 +335,52 @@ class NaAbertura(ComRepositorio):
         self.assertIsNotNone(recusa)
         self.assertIn("R-REVIEW: 151 linhas de código", recusa)
         self.assertIsNone(self.abertura("teto: excedido, 151 linhas, o executável é binário"))
+
+    def test_link_de_bin_para_fora_da_lista_recusa(self):
+        """MEDIDA-DE-CODIGO-ESCAPA-POR-LINK (I-146, E1.671): bin/t.py como link para docs/ levava 400 linhas de código a contar 1;
+        o link conta o teto mais um e só passa com a exceção do H1."""
+        self.gravar("docs/t.py", "".join(f"l{i} = {i}\n" for i in range(400)))
+        os.symlink("../docs/t.py", self.proj / "bin" / "t.py")
+        self.git("add", "docs/t.py", "bin/t.py")
+        self.commit("feat: link")
+        self.assertIn("R-REVIEW: 151 linhas de código", self.abertura())
+        self.assertIsNone(self.abertura("teto: excedido, 151 linhas, o executável é um link"))
+
+    def test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao(self):
+        """I-146: scripts/run.dat e bin/tool.txt com código contavam 0; o texto `.md` em bin/ segue fora."""
+        self.gravar("scripts/run.dat", "".join(f"l{i}\n" for i in range(100)))
+        self.gravar("bin/tool.txt", "".join(f"l{i}\n" for i in range(60)))
+        self.gravar("bin/LEIAME.md", "".join(f"l{i}\n" for i in range(500)))
+        self.git("add", "scripts", "bin")
+        self.commit("feat: extensões estranhas")
+        self.assertIn("R-REVIEW: 160 linhas de código", self.abertura())
+
+    def test_gitlink_recusa_em_qualquer_pasta(self):
+        """I-146: o gitlink (submódulo) traz código de fora com 1 linha no `--numstat` e, fora das pastas de código, contava 0."""
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor/lib")
+        self.commit("chore: submódulo")
+        self.assertIn("R-REVIEW: 151 linhas de código", self.abertura())
+
+    def test_gitlink_com_ignore_all_no_gitmodules_recusa(self):
+        """A1 da segurança (E1.671, S1): o `.gitmodules` do próprio PR com `ignore = all` sumia o gitlink do `--numstat` e do `--raw`;
+        a medida dava 0 e o PR passava do teto sem a exceção do H1."""
+        # sonda S1 da segurança (0bec9a6), espera: vendor/lib marcado gitlink, 151:
+        # repo com .gitmodules [submodule lib] path=vendor/lib ignore=all e update-index --add --cacheinfo 160000,<base>,vendor/lib; contagens_do_intervalo(base, HEAD, tres_pontos, estrito, modos) e linhas_de_codigo
+        self.gravar(".gitmodules", '[submodule "lib"]\n\tpath = vendor/lib\n\turl = ./lib\n\tignore = all\n')
+        self.git("add", ".gitmodules")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor/lib")
+        self.commit("chore: submódulo escondido")
+        numstat = fc.contagens_do_intervalo(self.proj, "develop", "HEAD", tres_pontos=True, estrito=True, modos=True)
+        self.assertEqual(numstat.get("vendor/lib"), ("-", tam().GITLINK))
+        self.assertEqual(tam().linhas_de_codigo(numstat, fc.e_codigo), 151)
+        self.assertIn("R-REVIEW: 151 linhas de código", self.abertura())
+
+    def test_git_que_nao_le_os_modos_recusa(self):
+        """Falha fechada (ADR 0009 seção 7): sem o `--raw`, a medida não confere os links e a abertura recusa."""
+        self.item(10)
+        git = fc.git
+        with mock.patch.object(fc, "git", lambda raiz, *a, **k: (1, b"") if "--raw" in a else git(raiz, *a, **k)):
+            self.assertIn("R-REVIEW: tamanho não conferido", self.abertura())
 
     def test_metodo_cai_na_linha_sem_recuo_de_cima(self):
         """A1 do review (E38.11): sem `.gitattributes`, o git atribui o trecho à linha sem recuo mais próxima acima: o método, à classe."""
