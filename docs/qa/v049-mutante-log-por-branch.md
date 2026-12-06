@@ -3,60 +3,65 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-log-por-branch
-commit: b7627aab83a1d9fc520310aef65aef095ad04fce
+commit: 60d440c9c031cba3e71abc4c1f37d3fc7394f8c9
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-06
 ---
-# QA: v049 (PR 1277, MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES, E1.688; QA E1.703)
+# QA: v049 (PR 1277, MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES, E1.688; revalidação E1.724, volta 1)
 
-- ci: b7627aab83a1d9fc520310aef65aef095ad04fce verde
+- ci: 60d440c9c031cba3e71abc4c1f37d3fc7394f8c9 verde
 
-`gh pr checks 1277` no head `b7627aab`: todos os checks de suíte (10 partes), `bateria (passos)`, `(python 3.14)`, `(verificações longas)`, `teto de pulados`, `instalação`, `catraca`, `catraca (conferência)` e `bateria (suíte verde, falta parecer)` em `pass`; só `bateria (espera parecer)` pendente, o que espera este parecer (os `skipping` são de push na develop).
+Revalidação só do delta `f0ce5636..60d440c9` (`bin/forge-mutante`, os testes da sonda S1, A2 e A3, a spec `-2`, o M4 mudado). O parecer anterior (head `b7627aab`, aprovado, 7d93eb58) fica como julgado; este vale para o head `60d440c9`. O head remoto `fb4d97f6` só soma o parecer de segurança.
+
+CI: check-runs de `60d440c9` (API `commits/<sha>/check-runs`): as 10 partes da suíte, `bateria (passos)`, `(python 3.14)`, `(verificações longas)`, `(pareceres)`, `teto de pulados`, `instalação`, `catraca`, `catraca (conferência)` e `árvore já provada na develop` em `success`; os `skipped` são de push na develop. Nenhum pendente nem vermelho.
 
 ## Achados
 
-- A1 (recomendado) bin/forge-mutante:1011 · log da mesma branch vazio ou truncado (queda entre o `O_TRUNC` e a escrita de `head=`/`branch=`) recusa toda rodada seguinte ("2.ª linha: ''"), sem dizer que basta apagar o arquivo; falta mensagem e teste.
+- A1 (recomendado) bin/forge-mutante:1040 · log da mesma branch com 1 linha (truncado após `head=`) ainda recusa toda rodada seguinte ("não é da branch") sem dizer que basta apagar o arquivo; o log vazio agora regrava (melhorou); falta mensagem e teste. Segue como cartão.
 
 ## Critério → teste → resultado
-O pedido não traz `CA-n`; a obrigação é o cartão MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES: cada item grava a prova no log da sua branch e nunca lê nem sobrescreve a de outro.
+Obrigação do delta: a rodada parcial e a dirigida deixam a prova no log (S1, A2) e a gravação não trunca o log de outra branch (A3).
 
 | Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| `--log` grava `head=`, `branch=`, saída e `rc=`; dois itens no mesmo TMPDIR têm logs distintos | `test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova` | duas branches, mesmo TMPDIR; formato lido pelo `entrega --mutantes` | passou; na base cai (asserção) |
-| Nome sanitizado igual (`melhoria/a-b` x `melhoria-a/b`) recusa e deixa o log intacto | `test_log_de_outra_branch_com_o_mesmo_nome_sanitizado_recusa_e_fica_intacto` | colisão do `[^A-Za-z0-9._-]`; log byte a byte igual | passou; na base cai |
-| HEAD sem branch recusa, sem rodar nem gravar | `test_head_sem_branch_recusa_sem_rodar_nem_gravar` | HEAD destacado; TMPDIR vazio | passou; na base cai |
-| Link simbólico no lugar do log recusa, sem escrever no alvo | `test_link_simbolico_no_lugar_do_log_recusa_e_nao_escreve_no_alvo` | link na leitura; alvo intacto | passou; na base cai |
-| Link criado entre a conferência e a gravação não é seguido | `test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia` | janela TOCTOU, `com_log` direto | passou; na base erro (API ausente) |
-| `--log` sem SPEC recusa | `test_log_sem_spec_recusa` | rc 2 | passou; na base cai |
-| Sem `--log`, nenhum log de prova | `test_sem_log_a_rodada_nao_grava_log_de_prova` | TMPDIR vazio | passou; passa na base (controle negativo, morre no M8) |
+| `--ids` com `--log` grava `só os ids:` e o `forge-check` recusa a rodada parcial (S1) | `test_ids_com_log_deixa_a_rodada_parcial_no_log_e_a_entrega_recusa` | spec com 2 mutantes, 1 escolhido; motivo exato do `motivo_da_prova` | passou; na base f0ce5636 cai (asserção) |
+| `--base` com `--log` grava `base= mb= rev=` na 3.ª linha (A2) | `test_base_com_log_deixa_a_rodada_dirigida_no_log` | commit mudado depois da base; 3 primeiras linhas do log | passou; na base cai (asserção) |
+| A gravação reconfere a 2.ª linha no fd e não trunca o log de outra branch criado depois da conferência (A3) | `test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia` | log de outra branch byte a byte igual; nada executado | passou; na base erro (assinatura nova de `com_log`) |
+| O atalho simbólico criado depois da conferência não é seguido (reescrito para o `com_log` novo) | `test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia` | alvo vazio, para a reconferência não mascarar o `O_NOFOLLOW` | passou; na base erro (assinatura) |
+
+Os demais testes do módulo (log distinto por item, nome sanitizado, HEAD sem branch, atalho na leitura, `--log` sem SPEC, sem `--log`) não mudaram de regra e passam na base: controles, não provas do delta.
 
 ## Cenários e resultado real
 
-Vermelho antes do verde (`FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho 6783ca1b50ccfa2f04cdfb59ebdb4e2fe2797285 --modulos test_forge_mutante_log_branch`, saída 0):
+Vermelho antes do verde (`FORGE_SUITE_PROCS=1 bin/forge-testes --vermelho f0ce563699c12e7740da92e4a5db5d7606360c5d --modulos test_forge_mutante_log_branch`, saída 0; a cópia do QA está em `fb4d97f6`, que difere de `60d440c9` só no parecer de segurança):
 ```
-vermelho: base=6783ca1b50cc head=b7627aab83a1 módulos=test_forge_mutante_log_branch (restrito por --modulos)
-revertidos à base: bin/forge-mutante, bin/forge-testes, changelog.d/v049-mutante-log-por-branch.md
-mantidos no HEAD: tests/mutantes/v049-mutante-log-por-branch.json, tests/test_forge_mutante_log_branch.py, tests/test_testes_tocados.py
-... (cinco "prova (asserção)", um "prova (API ausente)")
-contagem: não prova (passa na base)=1; prova (API ausente)=1; prova (asserção)=5
+vermelho: base=f0ce563699c1 head=fb4d97f6481d módulos=test_forge_mutante_log_branch (restrito por --modulos)
+revertidos à base: bin/forge-mutante, changelog.d/v049-mutante-log-por-branch.md, docs/security/v049-mutante-log-por-branch.md
+mantidos no HEAD: tests/mutantes/v049-mutante-log-por-branch-2.json, tests/mutantes/v049-mutante-log-por-branch.json, tests/test_forge_mutante_log_branch.py
+test_base_com_log_deixa_a_rodada_dirigida_no_log · H=ok · B=falha · prova (asserção)
+test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia · H=ok · B=erro · prova (exceção)
+test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia · H=ok · B=erro · prova (exceção)
+test_ids_com_log_deixa_a_rodada_parcial_no_log_e_a_entrega_recusa · H=ok · B=falha · prova (asserção)
+(seis testes antigos: H=ok · B=ok · não prova (passa na base))
+contagem: não prova (passa na base)=6; prova (asserção)=2; prova (exceção)=2
 ```
-Nenhum teste cai no HEAD. O verde no head: `python3 -m unittest tests.test_testes_tocados.MapaCobreOQueOsTestesLeem tests.test_forge_mutante_log_branch` = 13 testes, OK (o mapa em `bin/forge-testes` é a linha que o teste de mapa exige).
+Nenhum teste cai no HEAD; os quatro do delta provam.
 
-Mutantes (nenhum rodado nesta máquina; lido o log do autor `forge-mutantes-melhoria-v049-mutante-log-por-branch.log`, `head=b7627aab...`, `branch=` certa, `rc=0`, spec sha `22bb3108...`): M1 a M8 `morreu`; M7 morre por erro do teste declarado (passa sem o mutante). O CI não grava log de mutante: a evidência é a do autor, no mesmo head.
+Mutantes (`FORGE_SUITE_PROCS=1 bin/forge-mutante tests/mutantes/v049-mutante-log-por-branch-2.json --processos 1`, depois `bin/forge-mutante tests/mutantes/v049-mutante-log-por-branch.json --ids M4 --processos 1`, ambos rc=0, rev=`fb4d97f6481d`):
+```
+M9 · morreu · bin/forge-mutante:1040
+M10 · morreu · bin/forge-mutante:1496
+M11 · morreu · bin/forge-mutante:1529
+só os ids: M4
+M4 · morreu · bin/forge-mutante:1033
+```
+Lista contra o diff: a reconferência `texto and texto.splitlines()[1:2] != ...` = M9; `Eco(...) if args.log` (`--ids` e `--base` no log) = M10; o preâmbulo passado a `com_log` = M11; `O_RDWR | O_CREAT | O_NOFOLLOW` (linha mudada da gravação) = M4. O `if args.base` e o `if args.ids is not None` não mudaram; as trocas de `redirect_stdout` não são condição. Nenhuma guarda mudada sem mutante.
 
-Guardas novas do diff x mutante (conferido linha a linha):
-- `if not branch` (HEAD sem branch) = M1; `O_NOFOLLOW` na leitura = M2; `dono != [branch=...]` = M3; `O_NOFOLLOW` na gravação = M4; `isinstance(log, str)` = M5; `args.log and not args.spec` = M6; `if log:` = M7; `if args.log else None` = M8.
-- Sem mutante e sem teste próprio: `except RuntimeError` do `git symbolic-ref` (cai no mesmo ramo do M1) e a mensagem de erro de abertura em `com_log` (coberta pelo teste do M4). Nenhuma condição Python fica sem mutante que importe; sem achado bloqueante.
+Testes que o diff alcança: o módulo `test_forge_mutante_log_branch` (11 casos) rodou no vermelho (verde no head); o resto da suíte é do CI do head (verde).
 
-Bordas sondadas à mão em repositório descartável (`python3 -I bin/forge-mutante spec --log`, TMPDIR próprio):
-- Log do mesmo nome com 0 linhas ou 1 linha (truncado): rc 2, "não é da branch melhoria/x (2.ª linha: '')", nada executado, log não tocado (o A1: a recusa é correta, mas não orienta).
-- Log completo da mesma branch: reusado e sobrescrito com `head=` novo, `branch=` e `rc=0`.
-- Nome sanitizado igual, link, HEAD sem branch: cobertos por teste (tabela).
-- Caso de borda faltante: log truncado (A1), sem teste; nenhum outro sondado.
-
-Testes que o diff alcança: `test_forge_mutante_log_branch` (7 casos acima) e `MapaCobreOQueOsTestesLeem`; o resto da suíte é do CI do head (verde).
+Fora do delta: a sonda S2 da segurança (`forge-check entrega` aceita rodada dirigida por `--base` intermediário) é do cartão ENTREGA-ACEITA-RODADA-DIRIGIDA, não deste pedido.
