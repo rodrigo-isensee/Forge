@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_catraca.TamanhoNoTextoDoPr.test_link_de_bin_para_fora_da_lista_barra"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o pronto sem base comum não mede",
+      "arquivo": "bin/forge-check",
+      "de": "numstat = None if cod else contagens_do_intervalo(raiz, ancora, \"HEAD\", estrito=True, modos=True)",
+      "para": "numstat = None if False else contagens_do_intervalo(raiz, ancora, \"HEAD\", estrito=True, modos=True)",
+      "testes": [
+        "tests.test_forge_pronto.CmdPronto.test_base_ausente_sai_2"
+      ]
     }
   ]
 }

@@ -82,7 +82,7 @@
       "guarda": "o --raw que falha recusa",
       "arquivo": "bin/forge-check",
       "de": "return None if cod else modulo_do_bin(\"forge_tamanho\").com_modos",
-      "para": "return contagens if cod else modulo_do_bin(\"forge_tamanho\").com_modos",
+      "para": "return None if False else modulo_do_bin(\"forge_tamanho\").com_modos",
       "testes": [
         "tests.test_forge_tamanho.NaAbertura.test_git_que_nao_le_os_modos_recusa"
       ]
