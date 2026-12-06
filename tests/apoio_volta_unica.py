@@ -298,8 +298,13 @@ if _pasta:
 # 7150166 -> 7169291 (+19125, +0,27%), medido no CI (run 47579489530, parte 3/10, head 302086cd, tmp a 3 níveis:
 # 7169751 - 460), subprocessos iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em
 # tests/provas/v0479-corpus-custo.md, "TRECHO-DO-DONO-CITADO".
+# SELAR-PREMISSAS (v049 E1.545, as duas regex de nível de módulo do `brief selar` no `bin/forge-check` que os hooks
+# carregam, PR 1255): +1106 sobre 7150166 (run 47546810066, parte 3/10). JUNÇÃO (v049 E1.648, PR 1255 sobre a develop
+# em 2aebb533, as duas origens juntas): 7169291 -> 7170397 (+1106; +20231 e +0,283% sobre 7150166), medido de novo
+# com Python 3.12.16 e tmp a 2 níveis, desvio constante de -192 frente ao CI nos dois lados; subprocessos iguais. Na
+# alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "JUNÇÃO".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7169291}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7170397}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
