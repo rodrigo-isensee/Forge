@@ -77,8 +77,8 @@
       "id": "M17",
       "guarda": "corpo ausente vale texto vazio",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "m.group(2)), corpo or \"\")",
-      "para": "m.group(2)), corpo)",
+      "de": "BLOCO_HTML.split(corpo or \"\")",
+      "para": "BLOCO_HTML.split(corpo)",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]
