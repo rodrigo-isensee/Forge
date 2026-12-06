@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "git_lido: GIT_CONFIG_GLOBAL=/dev/null, sem a config global do usuário (url.<x>.insteadOf em $HOME/.gitconfig não desvia o origin; E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env[\"GIT_CONFIG_GLOBAL\"] = os.devnull",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_config_global_do_usuario_ignorada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "git_lido: GIT_CONFIG_NOSYSTEM=1, sem a config de sistema (url.<x>.insteadOf nela não desvia o origin; E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env[\"GIT_CONFIG_NOSYSTEM\"] = \"1\"",
+      "para": "pass",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_config_de_sistema_ignorada"
+      ]
+    }
+  ]
+}

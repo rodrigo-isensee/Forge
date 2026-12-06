@@ -316,8 +316,11 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
 
 def git_lido(raiz, *args):
     """(código, stdout) do `git` na cópia, sem as variáveis GIT_* herdadas nem hooks, fsmonitor e `ext::` da cópia (o hook
-    parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`); sem `git` ou sem resposta: (128, "")."""
+    parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`), nem a config global e de sistema do usuário (um
+    `url.<x>.insteadOf` nelas desviaria o `origin` lido; E1.721); sem `git` ou sem resposta: (128, "")."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
     try:
         r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *args], cwd=raiz, capture_output=True, text=True, timeout=30, env=env)
     except (OSError, subprocess.TimeoutExpired):
