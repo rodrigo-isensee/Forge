@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-mutante-guardas-1267",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "so_pareceres_depois: o commit revisado X precisa ser ancestral do head (o X fora da branch não vale)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not e_ancestral(raiz, x, head):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.SoPareceresDepois.test_x_fora_da_historia_do_head_nao_vale"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "so_pareceres_depois: sem commit em X..head não há só pareceres depois de X",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod or not linhas:\n",
+      "para": "    if cod:\n",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.SoPareceresDepois.test_sem_commit_depois_de_x_nao_vale"
+      ]
+    }
+  ]
+}

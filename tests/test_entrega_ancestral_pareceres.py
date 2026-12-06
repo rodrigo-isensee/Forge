@@ -273,6 +273,27 @@ class EntregaDoPortao(PareceresDepoisDoCodigo):
         self.assertNotIn('"bin/app"', saida)
 
 
+class SoPareceresDepois(PareceresDepoisDoCodigo):
+    """E1.696 (MUTANTE-GUARDAS-1267-SEM-SPEC): as duas guardas de `so_pareceres_depois`, chamada direto, cada uma no ramo de falha."""
+
+    def test_x_fora_da_historia_do_head_nao_vale(self):
+        """`x` filho de X fora da branch: em `x..head` só há o parecer, mas `x` não é ancestral do head."""
+        self.git("switch", "-q", "-c", "lado")
+        self.gravar("bin/app", "x\ny\nlado\n")
+        self.git("add", "bin/app")
+        fora = self.commit("feat: lado")
+        self.git("switch", "-q", "melhoria/x")
+        head = self.parecer()
+        self.assertTrue(base.fc.so_pareceres_depois(str(self.proj), self.x, head))  # controle: o X da branch vale
+        self.assertFalse(base.fc.so_pareceres_depois(str(self.proj), fora, head))
+
+    def test_sem_commit_depois_de_x_nao_vale(self):
+        """`x..head` vazio (o head é o próprio X): não há commit de parecer depois dele."""
+        head = self.parecer()
+        self.assertTrue(base.fc.so_pareceres_depois(str(self.proj), self.x, head))  # controle: com o parecer depois de X vale
+        self.assertFalse(base.fc.so_pareceres_depois(str(self.proj), self.x, self.x))
+
+
 FORA_SEGURANCA = 'escopo: fora (parecer não conferido ou superado) "docs/security/x.md"'
 
 
