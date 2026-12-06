@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-premissas
-commit: 80edd027529396116bf02f6ff82a009dabbdb5c6
+commit: 9ab70e653b8916513472e000c6d7eef5888e71e3
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -16,7 +16,14 @@ data: 2026-12-05
 
 Escopo: `d2dd4dd2..756a3057` (1 commit de código): `bin/forge-check` (`premissas_do_brief`, `caminhos_que_faltam` extraída de `caminhos_ausentes_do_ler`), `tests/test_selo_e_entrega.py` (classe `SelarPremissas`, 6 casos), `tests/mutantes/v049-selar-premissas.json`, `tests/mutantes/acelera-p2-parte3.json` (V1-8 realinhado), fragmento de changelog. O head da branch avançou só com pareceres (`f0476e06` review, `1dd4defa` segurança); o código é o do `commit:`.
 
-- ci: 80edd027529396116bf02f6ff82a009dabbdb5c6 verde
+- ci: 9ab70e653b8916513472e000c6d7eef5888e71e3 verde
+
+## Revalidação (volta 3, delta 80edd027..9ab70e65, junção da develop 2aebb533, E1.668)
+Delta lido por `forge-check parecer delta`: `MEDIDA_DO_CORPUS` 7151272 -> 7170397 em `tests/apoio_volta_unica.py`, prova JUNÇÃO em `tests/provas/v0479-corpus-custo.md` (soma exata: +1106 do PR 1255 sobre os +19125 do PR 1256, +0,283% sobre 7150166, na alçada de 0,5%; subprocessos iguais, 6816) e o código do `bin/forge-check` que veio da develop (PR 1267, fora do caminho dos hooks). Aviso do delta: a base dele estava atrasada, por isso listou código da develop no domínio.
+- Parte 3/10 (`test_corpus_nos_dois_hooks`) e as outras 9 partes verdes no head 9ab70e65; `teto de pulados`, `bateria (passos)` e `instalação` verdes. `catraca` e `catraca (conferência)` do 9ab70e65 vermelhos (esperam parecer; fora da leitura do CI). O rótulo afrouxa-regra é do dono e não reprova.
+- Achados anteriores (A1 a A3) seguem fechados; defeito novo no delta: nenhum.
+- Testes afetados, 1 processo: `FORGE_SUITE_PROCS=1 python3 -m unittest tests.test_selo_e_entrega.SelarPremissas tests.test_citacao_p2`: `Ran 34 tests`, `OK` (com o código da develop junto). Mutantes: no CI.
+- O head remoto avançou para e01eb439 só com o parecer de review (docs/reviews).
 
 ## Revalidação (voltas 1 e 2, delta `756a3057..80edd027`, E1.635)
 Na 1.ª rodada (head 756a3057) o parecer reprovou com A1 (bloqueante, corpus), A2 e A3 (recomendados). Delta lido por `forge-check parecer delta`: `bin/forge-check` (`PR_NA_PROVA`, `O_QUE_A_ENTREGA_CRIA`, `valida`), `tests/apoio_volta_unica.py`, `tests/provas/v0479-corpus-custo.md`, `tests/test_selo_e_entrega.py` (+4 casos), specs de mutantes (SP-M5 a SP-M7 ajustados, `-2.json` novo com SP-M8 a SP-M14), changelog.
