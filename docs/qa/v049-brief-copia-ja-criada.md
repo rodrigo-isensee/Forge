@@ -35,8 +35,8 @@ Diff: `bin/forge-check` (`copia_ja_criada`, `copia_sugerida(reusar)`, linha do b
 - CI do head: `gh pr checks 1272` · tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo; o `catraca` vermelho vem de uma rodada da conferência superada por outra mais nova no mesmo head, e a `catraca (conferência)` mais nova passou.
 - Suíte inteira não rodada aqui (vale o CI); as specs antigas realinhadas (`v0478-clone-nome-unico`, `v0481-docs-ok`) passaram na suíte do CI.
 
+Risco conferido: a classe nova herda a `BriefSugereACopia` e reexecuta os testes dela (cerca de 14 duplicados, segundos); redundância de custo baixo, não bloqueia.
+
 ## Achados
 - A1 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de link simbólico: a classe não cria `<branch>-<papel>` como link para a cópia de outro agente; o `realpath` de `copia_ja_criada` (linha 11183) a aceita (A1 da segurança). Sem teste, corrigir não fica provado.
 - A2 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de origin diferente: clone de outro remoto, na mesma branch e limpo, sai como já criada e nenhum teste cai (A2 da segurança); o origin não é comparado.
-
-Risco conferido: `BriefCitaACopiaJaCriada` herda `BriefSugereACopia` e reexecuta os testes dela (cerca de 14 duplicados, segundos); redundância de custo baixo, não bloqueia.
