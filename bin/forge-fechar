@@ -168,8 +168,9 @@ git_teto() {
   if [ -z "$t" ]; then env "${git_amb[@]}" git "$@"; else com_teto "$t" env "${git_amb[@]}" git "$@"; fi
 }
 git() { git_teto "" "$@"; }
-# O contador herdado entra na aritmética do bash, que rodaria o `$(...)` de um valor qualquer: só número curto.
-[[ "${GIT_CONFIG_COUNT:-0}" =~ ^[0-9]{1,3}$ ]] || die "GIT_CONFIG_COUNT do ambiente fora da forma (número de até 3 dígitos); nada foi feito"
+# O contador herdado entra na aritmética do bash, que rodaria o `$(...)` de um valor qualquer: só número curto. Número que vai à aritmética
+# é conferido com [0123456789], nunca [0-9]: no en_US.UTF-8 o [0-9] do bash casa dígito de outra escrita (U+0663) e a conta quebra sem die (E1.646).
+[[ "${GIT_CONFIG_COUNT:-0}" =~ ^[0123456789]{1,3}$ ]] || die "GIT_CONFIG_COUNT do ambiente fora da forma (número de até 3 dígitos); nada foi feito"
 # passo <n> <texto>: imprime o passo, fecha o relógio do anterior e, fora do --dry-run, abre o seu (FF-2, SP6): a linha `subida: <n> <início> <fim>` vai
 # só ao log, pela gravar_linha (mascarada); a do 6 leva `MERGED <merge7> <head7>`; o `fim` fecha o último com `rc <código>`.
 passo() {
@@ -296,7 +297,7 @@ esac
 # número enorme não passar na comparação) e dentro da faixa; compara em base 10 (`08` vale 8). Devolve o valor normalizado em `faixa_valor`.
 faixa() {
   local nome="$1" v="$2" min="$3" max="$4" dig="$5"
-  if ! { [[ "$v" =~ ^[0-9]+$ ]] && [ "${#v}" -le "$dig" ]; }; then die "$nome pede um número inteiro de $min a $max segundos (recebi: $v)"; fi
+  if ! { [[ "$v" =~ ^[0123456789]+$ ]] && [ "${#v}" -le "$dig" ]; }; then die "$nome pede um número inteiro de $min a $max segundos (recebi: $v)"; fi
   v=$((10#$v))
   { [ "$v" -ge "$min" ] && [ "$v" -le "$max" ]; } || die "$nome fora da faixa: pede de $min a $max segundos (recebi: $v)"
   faixa_valor="$v"
@@ -2183,7 +2184,7 @@ travar_pr() {
     if ln "$trava.$$" "$trava" 2>/dev/null; then rm -f "$trava.$$"; return 0; fi
     linha="$(cat "$trava" 2>/dev/null || true)"  # sumiu entre o ln e a leitura: vazia, para como ilegível (o lado seguro)
     read -r est pid ini ns ep extra <<<"$linha"
-    [[ "${pid:-}" =~ ^[0-9]{1,10}$ && "${ep:-}" =~ ^[0-9]{1,12}$ ]] || parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")"
+    [[ "${pid:-}" =~ ^[0123456789]{1,10}$ && "${ep:-}" =~ ^[0123456789]{1,12}$ ]] || parar_trava "a trava está ilegível ($linha); confira e apague-a: rm $(printf '%q' "$trava")"
     idade=$((agora - ep))
     case "$est" in
       rodando)
