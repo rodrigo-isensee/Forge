@@ -56,6 +56,25 @@ class NaoSalvas(Base):
         self.assertNotIn("novo-20.txt", saida)
 
 
+    def test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato(self):
+        """FORGE-ATUALIZAR-STATUS-PORCELAIN-PARSE: o renomeado sai pelo nome novo (não `velho -> novo`) e o nome com espaço
+        ou aspas sai sem as aspas e a barra que o `git status --porcelain` sem `-z` põe."""
+        self.escrever("velho.txt", "conteudo\n")
+        self.git("add", "velho.txt")
+        self.git("commit", "-q", "-m", "chore: velho")
+        self.git("mv", "velho.txt", "novo.txt")
+        self.escrever("com espaco.txt", "x\n")
+        self.escrever('aspa"s.txt', "y\n")
+        codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("(3 arquivo(s))", saida)
+        self.assertIn("  - novo.txt\n", saida)
+        self.assertIn("  - com espaco.txt\n", saida)
+        self.assertIn('  - aspa"s.txt\n', saida)
+        self.assertNotIn("->", saida)
+        self.assertNotIn('"com espaco.txt"', saida)
+        self.assertEqual(self.chamadas_do_claude(), [])
+
 class MarketplacePresa(Base):
     def fonte(self, arquivo, **extra):
         dados = {"agent": "forge:jarvis", "enabledPlugins": {"forge@forge": True},
