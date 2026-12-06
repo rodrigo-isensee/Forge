@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "so arquivo de codigo conta (testes e documentacao fora)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if not e_codigo(nome):\n            continue",
+      "de": "        if not conta(nome, menos, e_codigo):\n            continue",
       "para": "        if False:\n            continue",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora"
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "binario fora do codigo nao conta (v048 E14.1135: so o de codigo vale o teto mais um)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if not e_codigo(nome):\n            continue",
-      "para": "        if not e_codigo(nome):\n            pass",
+      "de": "        if not conta(nome, menos, e_codigo):\n            continue",
+      "para": "        if not conta(nome, menos, e_codigo):\n            pass",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora"
       ]

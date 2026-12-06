@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "CORTE-MARCA-PRONTA: a medida da marca le o diff estrito; o git que falha para o V5 (estrito=False vira 0 linhas e segue)",
       "arquivo": "bin/forge-fechar",
-      "de": "\"HEAD\", tres_pontos=True, estrito=True)",
-      "para": "\"HEAD\", tres_pontos=True, estrito=False)",
+      "de": "\"HEAD\", tres_pontos=True, estrito=True, modos=True)",
+      "para": "\"HEAD\", tres_pontos=True, estrito=False, modos=True)",
       "testes": [
         "tests.test_fechar_corte.Corte.test_marca_que_nao_mede_nao_envia"
       ]
