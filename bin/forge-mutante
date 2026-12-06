@@ -94,7 +94,8 @@ Saída: 0 = todos morreram (ou são equivalentes declarados) e algum teste rodou
 inválido; 2 = spec inválida, controle vermelho, mutante inválido, sem veredito ou nenhum teste rodou (também a recusa
 do E1.358: sem a vez do semáforo e a máquina acima do teto do hook `pesado`, a rodada não começa; tente de novo). Atenção: o 0
 aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore de trabalho se confere a cada mutante
-pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero.
+pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero;
+o parecer ainda não commitado (`.md` não rastreado direto em docs/reviews, docs/qa ou docs/security, sem link) não conta.
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
 Specs de pedidos diferentes numa chamada saem 2, com o texto das chamadas, uma por pedido; a `<pedido>-<n>.json`
 com `"pedido": "<pedido>-<n>"` é a spec dividida do `<pedido>` e passa junto com `<pedido>.json`.
@@ -1076,16 +1077,33 @@ class ArvoreMudou(Exception):
     """A árvore de trabalho mudou durante a rodada: (id do mutante recém-pronto, quantos prontos, linhas que mudaram)."""
 
 
+PARECER_SOLTO = re.compile(r'\?\? docs/(?:reviews|qa|security)/[^/"\\]+\.md')
+
+
+def parecer_solto(linha):
+    """I-289: a linha do `git status --porcelain` é o parecer ainda não commitado: `.md` não rastreado direto em
+    docs/reviews, docs/qa ou docs/security, sem link simbólico no caminho (o link para bin/ conta como mudança)."""
+    if not PARECER_SOLTO.fullmatch(linha):
+        return False
+    caminho = linha[3:]
+    return os.path.realpath(caminho) == os.path.join(os.path.realpath("."), caminho)
+
+
+def estado_da_arvore():
+    """O `git status --porcelain` da raiz sem o parecer solto (I-289); o resto (código, tests/, bin/) conta."""
+    return "\n".join(linha for linha in git("status", "--porcelain").splitlines() if not parecer_solto(linha))
+
+
 def mudanca_da_arvore(antes):
-    """As linhas do `git status --porcelain` que entraram ou saíram desde `antes`; vazia se nada mudou."""
-    return sorted(set(git("status", "--porcelain").splitlines()).symmetric_difference(antes.splitlines()))
+    """As linhas do `estado_da_arvore` que entraram ou saíram desde `antes`; vazia se nada mudou."""
+    return sorted(set(estado_da_arvore().splitlines()).symmetric_difference(antes.splitlines()))
 
 
 def principal(specs, sha, prazo, processos=1):
     """`specs`: lista de (bytes, dados) já validada por `validar_specs`; os mutantes saem na ordem das specs, rodados em
     até `processos` de cada vez (um clone cada; o veredito agrega: um inválido ou sem veredito dá 2, um que sobreviveu dá 1)."""
     raiz = Path.cwd()
-    antes = git("status", "--porcelain")
+    antes = estado_da_arvore()
     hashes = " ".join(f"spec={hashlib.sha256(spec_bytes).hexdigest()}" for spec_bytes, _ in specs)
     print(f"forge-mutante: pedido={specs[0][1]['pedido']} rev={sha[:12]} {hashes}")
     anterior = signal.signal(signal.SIGTERM, lambda numero, quadro: sys.exit(143))  # o `finally` apaga as cópias
