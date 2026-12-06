@@ -15,18 +15,24 @@ MARGEM_DO_BRIEF = 0.8  # avisa (e o `brief gerar` arquiva as etapas fechadas) a 
 LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linhas, (.*)", re.M)
 # E1.715: o motivo vale como o leitor do PR o vê no GitHub. Sai do corpo o que o render não mostra, até o fechamento ou o fim (erra
 # para o lado que barra): comentário, instrução de processamento, CDATA, declaração, tag (atributos em várias linhas), definição
-# de link (rótulo e título em várias linhas) e entidade. O código inline, de uma linha só, é texto: fica só com as letras dele.
+# de link (rótulo e título em várias linhas, com escape, também no item de lista e na citação) e entidade. O código inline, de
+# uma linha só, é texto: fica só com as letras dele, fora do bloco HTML (`BLOCO_HTML`), onde a crase é texto e o HTML vale.
 CODIGO_INLINE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a sequência de crases inteira abre: linear no corpo
+# O bloco HTML (A2 do review e2c8f32): da linha que abre com `<` à linha em branco, e o `<pre>` (e afins) e o comentário até fechar.
+BLOCO_HTML = re.compile(
+    r"(^ {0,3}<(?:(?i:pre|script|style|textarea)\b.*?(?:</(?i:pre|script|style|textarea)>|\Z)"
+    r"|!--.*?(?:-->|\Z)|[A-Za-z/!?]).*?(?:\n[ \t]*\n|\Z))", re.S | re.M)
 INVISIVEL = re.compile(
     r"<!--.*?(?:-->|\Z)"
     r"|<\?.*?(?:\?>|\Z)"
     r"|<!\[CDATA\[.*?(?:\]\]>|\Z)"
     r"|<![A-Za-z].*?(?:>|\Z)"
     r"|</?[A-Za-z](?:[^>\"']|\"[^\"]*(?:\"|\Z)|'[^']*(?:'|\Z))*(?:>|\Z)"
-    r"|^ {0,3}\[(?:[^\\\]]|\\.){1,999}\]:[ \t]*\n?[ \t]*(?:<[^>\n]*>|\S+)"
-    r"(?:[ \t]*\n?[ \t]*(?:\"[^\"]*(?:\"|\Z)|'[^']*(?:'|\Z)|\([^)]*(?:\)|\Z)))?"
+    r"|^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*\[(?:[^\\\]]|\\.){1,999}\]:[ \t]*\n?[ \t]*(?:<[^>\n]*>|\S+)"
+    r"(?:[ \t]*\n?[ \t]*(?:\"(?:[^\"\\]|\\.)*(?:\"|\Z)|'(?:[^'\\]|\\.)*(?:'|\Z)|\((?:[^)\\]|\\.)*(?:\)|\Z)))?"
     r"|&(?:#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);", re.S | re.M)
-DESTINO_DE_LINK = re.compile(r"!\[[^\]]*\]\([^)]*\)|\]\([^)]*\)")  # a imagem e o destino do link não são texto do motivo
+# A imagem, o destino do link e o rótulo da referência (`[texto][r]`) não são texto do motivo.
+DESTINO_DE_LINK = re.compile(r"!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])|\](?:\([^)]*\)|\[[^\]]*\])")
 LETRAS_EM_BRANCO = "\u115f\u1160\u3164\uffa0"  # letras (`isalnum`) que o render mostra em branco: os preenchedores do hangul
 ORIGEM = "H1, decisão do dono 17/11 11:15"
 CORTE_A_MAO = "cortar à mão (uma classe de comportamento por PR em hooks/, H1)"
@@ -82,8 +88,11 @@ def aviso_de_linhas(total):
 
 
 def corpo_visivel(corpo):
-    """O corpo do PR como o leitor o vê no GitHub: o código inline vira as letras dele e sai o que o render esconde (`INVISIVEL`)."""
-    texto = CODIGO_INLINE.sub(lambda m: re.sub(r"[^\w\s]", " ", m.group(2)), corpo or "")
+    """O corpo do PR como o leitor o vê no GitHub: fora do bloco HTML (`BLOCO_HTML`, nas posições ímpares do `split`), o código
+    inline vira as letras dele; depois sai o que o render esconde (`INVISIVEL`)."""
+    partes = BLOCO_HTML.split(corpo or "")
+    texto = "".join(parte if i % 2 else CODIGO_INLINE.sub(lambda m: re.sub(r"[^\w\s]", " ", m.group(2)), parte)
+                    for i, parte in enumerate(partes))
     return INVISIVEL.sub("", texto)
 
 
