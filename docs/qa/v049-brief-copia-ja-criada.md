@@ -35,4 +35,4 @@ Revalidação só do delta `80fb5492..0e6da613` (`forge-check parecer delta`: `b
 - Suíte inteira não rodada aqui (vale o CI).
 
 ## Achados
-- A1 (bloqueante) tests/test_forge_copia.py:1181 · Falta teste da borda A3 da segurança (S3: pasta com `.git` em arquivo apontando para o repositório de outro agente; S4: worktree do clone dele): `copia_ja_criada` (bin/forge-check:11195) as aceita. Não reproduzi as sondas; vale a evidência do parecer de segurança. Corrigir sem testes S3 e S4 e mutante no nó novo não fica provado.
+- A1 (bloqueante) tests/test_forge_copia.py:1181 · Falta teste das sondas S3 (gitfile para o repositório de outro agente) e S4 (worktree do clone dele) do A3 da segurança: copia_ja_criada (bin/forge-check:11195) as aceita. Não as reproduzi; a correção precisa de teste e de mutante no nó novo.
