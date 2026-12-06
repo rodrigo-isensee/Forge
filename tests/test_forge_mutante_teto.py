@@ -139,7 +139,7 @@ class TetoSemAVez(unittest.TestCase):
         """anon + kernel 10,5 GB de 12: a recusa diz que é a memória, o valor medido, a fonte e o mínimo."""
         r = self.roda(FORGE_CGROUP=self.cgroup(anon_gb=6.0, kernel_gb=4.5, file_gb=0.5))
         self.recusou(r)
-        self.assertIn("memória 1.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo 3.0", r.stderr)
+        self.assertIn("memória 1.5 GB livres (memory.max menos anon + kernel do cgroup) abaixo do mínimo 4.0", r.stderr)
         self.assertNotIn("load1/nproc", r.stderr.split("acima do teto:")[1], "a causa é só a memória")
 
     def test_sem_kernel_no_stat_vale_a_medida_do_hook(self):
