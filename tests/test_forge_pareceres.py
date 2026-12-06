@@ -378,6 +378,38 @@ class GitLidoConfigNeutra(unittest.TestCase):
         falso.chmod(0o755)
         self.assertEqual(self.lido(f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin"), ("github.com", "dono", "repo"))
 
+    def test_sonda_s1_credential_helper_da_config_global_segue(self):
+        """S1 da segurança (d6d217c): o `credential.helper` da config global segue respondendo ao `git_lido` (o `ls-remote` da
+        lista fechada num `origin` https privado), e o `insteadOf` na mesma config segue sem desviar o `origin`."""
+        helper = "!f() { echo username=sonda; echo password=SONDA; }; f"
+        (self.home / ".gitconfig").write_text(f'[credential]\n\thelper = "{helper}"\n' + self.ATAQUE, encoding="utf-8")
+        entrada = self.tmp / "entrada"
+        entrada.write_text("protocol=https\nhost=github.com\n\n", encoding="utf-8")
+        salvo = os.dup(0)
+        self.addCleanup(os.close, salvo)
+        with open(entrada, "rb") as f, mock.patch.dict(os.environ, {"PATH": str(Path(self.git_real).parent),
+                                                                    "HOME": str(self.home)}, clear=True):
+            os.dup2(f.fileno(), 0)
+            try:
+                cod, saida = fp().git_lido(str(self.repo), "credential", "fill")
+            finally:
+                os.dup2(salvo, 0)
+        self.assertEqual((cod, "password=SONDA" in saida.splitlines()), (0, True))
+        self.assertEqual(self.lido(str(Path(self.git_real).parent)), ("github.com", "dono", "repo"))
+
+    def test_safe_directory_da_config_global_segue(self):
+        """A1 do review (9d5fa7fa): numa cópia de outro dono, o `safe.directory` da config global segue valendo para o
+        `git_lido`; sem ele, o git recusa a cópia e o `origin` não se lê. O dono diferente vem de um `git` no PATH que exporta
+        `GIT_TEST_ASSUME_DIFFERENT_OWNER=1` antes do git real."""
+        falso = self.bin / "git"
+        falso.write_text(f'#!/bin/sh\nGIT_TEST_ASSUME_DIFFERENT_OWNER=1 exec "{self.git_real}" "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        path = f"{self.bin}{os.pathsep}/usr/bin{os.pathsep}/bin"
+        with self.assertRaises(fp().Recusa):  # sem o safe.directory, a cópia de outro dono não se lê
+            self.lido(path)
+        (self.home / ".gitconfig").write_text(f"[safe]\n\tdirectory = {self.repo}\n", encoding="utf-8")
+        self.assertEqual(self.lido(path), ("github.com", "dono", "repo"))
+
 
 class Agregado(GhFalso):
     def status(self, contexto, estado="success", login="dono", descricao=None):
