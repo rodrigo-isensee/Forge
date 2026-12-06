@@ -165,8 +165,8 @@ class RotuloPerdidoNo4(Ambiente):
                 r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "0")
                 self.assertNotIn("a catraca espera o rótulo", r.stderr)
 
-    def test_com_esperar_rotulo_para_com_o_codigo_6_da_espera(self):
-        # FECHAR-ESPERA-ROTULO-PARA (v049 E1.669): com a opção, a parada é a retomável (código 6), não a do I-013 (código 1)
+    def test_com_esperar_rotulo_a_espera_continua(self):
+        # FECHAR-ESPERA-ROTULO-PARA (v049 E1.669): com a opção, a espera continua noutra rodada: a parada é a retomável (código 6), não a do I-013 (código 1)
         self.checks(f"{FALTA}\tpass\t5s\turl")
         (self.estado / "texto").write_text("feat: x\n")
         r = self.fechar("p1", "--ref", "melhoria/x", "--esperar-rotulo", "--espera", "0")
