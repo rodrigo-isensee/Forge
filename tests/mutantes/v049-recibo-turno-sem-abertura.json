@@ -69,8 +69,8 @@
       "id": "M7",
       "guarda": "contabilidade do cliente (queue-operation, system) fica fora da conversa e não fecha a fala",
       "arquivo": "hooks/recibo.py",
-      "de": "conversa = [i for i, r in enumerate(registros) if de_conversa(r)]",
-      "para": "conversa = [i for i, r in enumerate(registros)]",
+      "de": "if de_conversa(r)]",
+      "para": "if True]",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_s1_seg_queue_operation_depois_da_fala_final_nao_esconde_o_agente_sem_recibo",
         "tests.test_hook_recibo.HookRecibo.test_s2_seg_system_entre_o_recibo_e_o_agente_nao_parte_o_recibo",
