@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-mutante-log-por-branch",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "HEAD sem branch recusa o log de prova",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if not branch:\n        return \"HEAD sem branch",
+      "para": "    if False:\n        return \"HEAD sem branch",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_head_sem_branch_recusa_sem_rodar_nem_gravar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a leitura do log existente não segue link simbólico",
+      "arquivo": "bin/forge-mutante",
+      "de": "os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW)",
+      "para": "os.open(caminho, os.O_RDONLY)",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_link_simbolico_no_lugar_do_log_recusa_e_nao_escreve_no_alvo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o log de outra branch com o mesmo nome sanitizado recusa",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if dono != [f\"branch={branch}\"]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_log_de_outra_branch_com_o_mesmo_nome_sanitizado_recusa_e_fica_intacto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a gravação do log não segue link simbólico",
+      "arquivo": "bin/forge-mutante",
+      "de": "os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW",
+      "para": "os.O_WRONLY | os.O_CREAT | os.O_TRUNC",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a recusa do log de prova para a rodada antes de rodar",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if isinstance(log, str):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_head_sem_branch_recusa_sem_rodar_nem_gravar"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "--log sem SPEC recusa",
+      "arquivo": "bin/forge-mutante",
+      "de": "(args.ids is not None or args.log) and not args.spec",
+      "para": "(args.ids is not None) and not args.spec",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_log_sem_spec_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "com --log, a rodada grava o log de prova",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if log:\n        return com_log(",
+      "para": "    if False:\n        return com_log(",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova"
+      ]
+    }
+  ]
+}

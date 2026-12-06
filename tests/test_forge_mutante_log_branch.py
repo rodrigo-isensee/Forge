@@ -3,12 +3,16 @@
 `forge-check entrega --mutantes` lê. Dois itens com o mesmo TMPDIR gravam logs distintos; o log de outra branch com o mesmo
 nome sanitizado, o link simbólico e o HEAD sem branch recusam antes de rodar. Biblioteca padrão; subprocesso com `python -I`
 e ambiente limpo."""
+import importlib.machinery
+import importlib.util
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -96,6 +100,27 @@ class LogPorBranch(unittest.TestCase):
         r = self.rodar(self.repo("a", "melhoria/a"))
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("log de prova ilegível", r.stderr)
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto\n")
+
+
+    def test_log_sem_spec_recusa(self):
+        pasta = self.repo("a", "melhoria/a")
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--cobertura", "--base", "HEAD", "--log"], cwd=pasta,
+                           env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("--log vêm com SPEC", r.stderr)
+
+    def test_gravar_o_log_nao_segue_link_simbolico_criado_depois_da_conferencia(self):
+        carregador = importlib.machinery.SourceFileLoader("forge_mutante_log", str(FERRAMENTA))
+        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante_log", carregador))
+        carregador.exec_module(modulo)
+        alvo, link = self.base / "alvo.txt", self.tmp / "forge-mutantes-melhoria-a.log"
+        alvo.write_text("intacto\n", encoding="utf-8")
+        link.symlink_to(alvo)
+        erro = io.StringIO()
+        with unittest.mock.patch("sys.stderr", erro):
+            self.assertEqual(modulo.com_log(link, "melhoria/a", "0" * 40, lambda: 0), 2)
+        self.assertIn("Nada foi executado", erro.getvalue())
         self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto\n")
 
 
