@@ -3,21 +3,38 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-copia-ja-criada
-commit: 80fb549287c952b77987224298b4dbc7acdca2cf
-parecer: reprovado
+commit: 0e6da61307e2b41b9ebed6c9b16dc64fda11d62a
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-05
+data: 2026-12-06
 ---
-# Review: v049 (BRIEF-COPIA-JA-CRIADA, PR 1272, E1.673)
+# Review: v049 (BRIEF-COPIA-JA-CRIADA, PR 1272, E1.673; revalidação E1.697)
+
+## Revalidação (volta 1, E1.697, head 0e6da613)
+Veredito sobre `0e6da61307e2b41b9ebed6c9b16dc64fda11d62a`: **APROVADO**. A1 e A2 fechados; nenhum achado novo.
+
+- ci: 0e6da61307e2b41b9ebed6c9b16dc64fda11d62a verde
+- checks lidos (run 47597756919): suíte 10/10, bateria passos, pareceres, verificações longas e python 3.14, instalação, teto de pulados, árvore já provada, todos `pass`; catraca (conferência) `pass` no run 47597804224; ficam de fora `bateria` e `catraca`, que esperam o parecer e o rótulo, pela G3
+- delta lido: `forge-check parecer delta docs/reviews/v049-brief-copia-ja-criada.md`, intervalo `80fb5492..0e6da613`; no domínio só `bin/forge-check`, `tests/test_forge_copia.py`, `tests/mutantes/v049-brief-copia-ja-criada.json` e `-2.json`. Já lido, sem mudança: o restante, na rodada 1. Os pareceres de QA e segurança do delta não são código.
+- A1 fechado: `copia_ja_criada` (`bin/forge-check:11190`) recusa `os.path.islink(caminho)` antes do `rev-parse`, e o S1 virou `test_link_no_nome_do_papel_nao_conta` (`tests/test_forge_copia.py:1133`), com a sonda no docstring; o S1 da segurança (link para a cópia de outro agente) é o `:1144`, e a cópia de verdade segue valendo para o dono.
+- A2 da segurança, nas mesmas linhas: `origin_normal` (`bin/forge-check:11179`) normaliza como o `url_normal` do forge-copia (barra final, depois `.git`) e devolve None sem origin; a guarda (`:11193`) recusa sem origin no repositório do pedido (falha fechada) e com origin diferente. `test_clone_do_mesmo_origin_conta` (`:1167`) prova que o clone do mesmo origin, em outra grafia, ainda conta. O `raiz` que chega a `copia_sugerida` é o do repositório (o mesmo do `e_o_forge`), não a raiz dos pedidos.
+- A2 deste parecer fechado: `BriefComum` (`tests/test_forge_copia.py:942`) junta só o preparo, sem `test_*`; as duas classes herdam dele e do `TestCase`, e a filha deixou de rodar de novo os testes da mãe (32 para 24 na rodada à mão abaixo, sem teste perdido).
+- O teste da pasta comum (`:1118`) ganhou o mesmo origin, para o M1 morrer só pelo topo e não pela guarda nova; correto.
+- testes afetados, à mão: `python3 -m unittest tests.test_forge_copia.BriefCitaACopiaJaCriada tests.test_forge_copia.BriefSugereACopia`: 24 testes, OK
+- mutantes: `bin/forge-mutante tests/mutantes/v049-brief-copia-ja-criada-2.json`: M9 (link), M10 (outro origin), M11 (sem origin no pedido), M12 (origin vazio vira None) morreram; `v049-brief-copia-ja-criada.json`, com M6 e M7 no texto novo: M1 a M8 morreram. Um mutante por guarda mudada, cada um com teste de comportamento do ramo de falha.
+- tamanho (H1): o delta soma cerca de 15 linhas de código; o item fica perto de 52, dentro do teto.
+- segurança: a revalidação dela (E1.699, commit 54204475) reprova pelo A3 (gitfile ou worktree do clone de outro agente passa como já criada, `bin/forge-check:11195`); o domínio é dela e não refaço aqui. A correção muda o head e pede nova revalidação deste parecer pelo delta.
+
+## Rodada 1 (head 80fb5492, reprovado)
 
 - ci: 80fb549287c952b77987224298b4dbc7acdca2cf verde (run 47594085221 do CI: suíte 10/10, bateria passos, pareceres, verificações longas e python 3.14, instalação, teto de pulados, todos `success`; a catraca fica de fora pela G3)
 - testes afetados, rodados à mão: `python3 -m unittest tests.test_forge_copia.BriefCitaACopiaJaCriada tests.test_forge_copia.BriefSugereACopia`: 32 testes, OK
 - mutantes: `bin/forge-mutante tests/mutantes/v049-brief-copia-ja-criada.json`: M1 a M8 morreram; `v0478-clone-nome-unico.json`: M1 a M8 morreram (M4 e M7 por erro do teste declarado, não por asserção, como já era antes do PR); `v0481-docs-ok.json`: M1 a M5 morreram
 - tamanho (H1): cerca de 37 linhas de código em `bin/forge-check`, um comportamento só; dentro do teto
 
-## Achados
-- A1 (bloqueante) bin/forge-check:11183 · Link no nome do papel passa como cópia já criada: o `realpath` dos dois lados segue o link, e o brief manda trabalhar na cópia apontada (de outro agente ou de fora da pasta). Desfaz a regra do `ocupado` do forge-copia (link nunca livre). É o A1 da segurança; S1 confirma.
-- A2 (recomendado) tests/test_forge_copia.py:1057 · `BriefCitaACopiaJaCriada` herda de `BriefSugereACopia` e roda de novo os testes da mãe com o setUp extra (repositório e worktrees). Sugestão: herdar só a base dos auxiliares (`gerar`, `tmp`, `home`), sem os `test_*`.
+## Achados da rodada 1
+- A1, bloqueante, fechado em a28956a2 (ver a revalidação). Link no nome do papel passa como cópia já criada: o `realpath` dos dois lados segue o link, e o brief manda trabalhar na cópia apontada (de outro agente ou de fora da pasta). Desfaz a regra do `ocupado` do forge-copia (link nunca livre). É o A1 da segurança; S1 confirma.
+- A2, recomendado, fechado em a28956a2. `BriefCitaACopiaJaCriada` herda de `BriefSugereACopia` e roda de novo os testes da mãe com o setUp extra (repositório e worktrees). Sugestão: herdar só a base dos auxiliares (`gerar`, `tmp`, `home`), sem os `test_*`.
 
 ## Sondas
 - S1 · worktree limpa em melhoria/x fora de wt, `ln -s` dela para wt/x-dev-exemplo; `forge-check brief gerar` de código para dev-exemplo · espera: `(novo)` com wt/x-dev-exemplo-2 (link nunca é a cópia do papel) · obtido: `cópia só sua (já criada)` com wt/x-dev-exemplo, o link
