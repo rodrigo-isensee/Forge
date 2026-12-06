@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-folga-anon-kernel
-commit: 61bcad6e4366270c0097720343a6f96545453d98
+commit: 1406d4e041b0ef18b145f18485291d8068e35636
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-05
 ---
 # QA: v049-folga-anon-kernel (E1.600, PR 1264)
 
-- ci: 61bcad6e4366270c0097720343a6f96545453d98 verde
+- ci: 1406d4e041b0ef18b145f18485291d8068e35636 verde
 
 Obrigação: a folga do cgroup é `memory.max` menos (`anon` + `kernel`) de `memory.stat` (E1.592); sem os dois legíveis vale a conta antiga.
 
@@ -64,3 +64,17 @@ Mutantes: a lista M1 a M7 cobre cada linha de guarda do diff (except dos quatro 
 Execução: python3 -m unittest tests.test_folga_anon_kernel: 15 testes, OK. Sem defeito novo no delta.
 
 CI do head: a bateria (10 partes da suíte, python 3.14, instalação, pulados) está verde no 61bcad6e. A catraca e a catraca (conferência) estão vermelhas e bateria (espera parecer) pendente; a catraca só esperava o rótulo afrouxa-regra do dono (já no PR) e se reexecuta depois (R-TETO).
+
+## Revalidação da volta 2 (E1.651, delta 61bcad6e..1406d4e0)
+Domínio lido por forge-check parecer delta: só tests/test_folga_anon_kernel.py (6 linhas). O teste da sonda S5 perdeu o skipTest("sem /proc/meminfo") e a pasta temporária do setUp virou TemporaryDirectory com addCleanup(pasta.cleanup). Código de produção e spec de mutantes não mudaram no delta.
+
+| Critério | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| S5: medir() com memory.stat forjado não passa do MemAvailable, sem pulo | test_sonda_s5_medir_nao_passa_do_memavailable | anon negativo (-20 GiB), /proc real | passou, roda sem pulo; de recuo, passa na base como esperado |
+| pasta temporária removida ao fim | setUp com addCleanup | vazamento na pasta temporária | passou, sem sobra |
+
+- Achados da volta 1 (skipTest na S5 e pasta sem limpeza): fechados. O grep de skip em tests/test_folga_anon_kernel.py volta vazio.
+- Execução: python3 -m unittest tests.test_folga_anon_kernel -v: 15 testes, OK, a S5 entre eles, 0 pulados.
+- Pulos: o teto de pulados do CI no 1406d4e0 fechou verde com a soma das 10 partes em 1 pulado, igual ao teto_pulados (1) de tests/config.json; as ocorrências de skipTest( em tests/ caíram de 66 para 65. Não reproduzi o número 41 do brief por nenhuma contagem (o brief não define o que conta); o teto do CI, que é o controle da regra, passa.
+- Defeito novo no delta: nenhum. A volta não toca a lógica da folga; só retira um pulo e limpa um recurso.
+- CI do Revisar-sha 1406d4e0: CI (bateria, 10 partes, python 3.14, instalação, teto de pulados), Catraca e Obsoletas concluídos em success. Os commits seguintes (7aae0e0f, 074ffb4e) só mexem em docs/reviews/ e docs/security/.
