@@ -650,6 +650,12 @@ semaforo_pesado() {
   { (umask 077; mkdir -p -- "$maq") && [ -w "$maq" ]; } 2>/dev/null || return 0
   printf -v evento '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
     "$$" "${cwd//\"/\\\"}"
+  # SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO: só dígitos, de 1 a 999999, antes de lançar o semáforo. A conta abaixo quebraria com
+  # 1.5 ou espaço (o hook sai e o semáforo fica órfão), rodaria o $( ) de `a[...]` e estouraria com 20 dígitos.
+  if [[ ! "$teto" =~ ^[1-9][0-9]{0,5}$ ]]; then
+    echo "pre-push: FORGE_SEMAFORO_ESPERA_S não é inteiro de 1 a 999999; uso o padrão de 300 s." >&2
+    teto=300
+  fi
   python3 -s -E hooks/pesado.py 9>&- >&2 <<<"$evento" &
   sem_pid=$!
   teto=$((SECONDS + teto))
