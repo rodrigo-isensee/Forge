@@ -1,0 +1,103 @@
+"""MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES (v049 E1.688): com `--log`, o `forge-mutante` grava a rodada no log de prova
+`$TMPDIR/forge-mutantes-<branch sanitizada>.log` (`head=<sha40>`, `branch=<branch>`, a saída e `rc=<n>`), no formato que o
+`forge-check entrega --mutantes` lê. Dois itens com o mesmo TMPDIR gravam logs distintos; o log de outra branch com o mesmo
+nome sanitizado, o link simbólico e o HEAD sem branch recusam antes de rodar. Biblioteca padrão; subprocesso com `python -I`
+e ambiente limpo."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+
+FERRAMENTA = Path(__file__).resolve().parent.parent / "bin" / "forge-mutante"
+LIB = "def limite(x):\n    if x > 10:\n        return 2\n    return 0\n"
+TESTE = ("import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
+         "    def test_borda(self):\n        self.assertEqual(lib.limite(11), 2)\n")
+SPEC = {"pedido": "x", "mutantes": [{"id": "M1", "guarda": "limite", "arquivo": "lib.py", "de": "x > 10", "para": "x >= 100",
+                                     "testes": ["tests.test_lib.T.test_borda"]}]}
+
+
+class LogPorBranch(unittest.TestCase):
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.base = Path(self._t.name)
+        self.tmp = self.base / "tmp"
+        self.tmp.mkdir()
+        self.env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.base), "LC_ALL": "C.UTF-8",
+                    "TMPDIR": str(self.tmp), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.spec = self.base / "spec.json"
+        self.spec.write_text(json.dumps(SPEC), encoding="utf-8")
+
+    def git(self, cwd, *args):
+        return subprocess.run(["git", *args], cwd=cwd, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+
+    def repo(self, nome, branch, texto=LIB):
+        pasta = self.base / nome
+        (pasta / "tests").mkdir(parents=True)
+        (pasta / "lib.py").write_text(texto, encoding="utf-8")
+        (pasta / "tests" / "test_lib.py").write_text(TESTE, encoding="utf-8")
+        (pasta / ".gitignore").write_text(".forge\n", encoding="utf-8")
+        self.git(pasta, "init", "-q", "-b", branch)
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-qm", "c")
+        return pasta
+
+    def rodar(self, pasta):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(self.spec), "--log"], cwd=pasta, env=self.env,
+                              capture_output=True, text=True, timeout=300)
+
+    def test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova(self):
+        a = self.repo("a", "melhoria/item-a")
+        b = self.repo("b", "melhoria/item-b", LIB + "\n# outro item\n")
+        for pasta in (a, b):
+            r = self.rodar(pasta)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for pasta, branch, nome in ((a, "melhoria/item-a", "melhoria-item-a"), (b, "melhoria/item-b", "melhoria-item-b")):
+            with self.subTest(branch=branch):
+                head = self.git(pasta, "rev-parse", "HEAD")
+                linhas = (self.tmp / f"forge-mutantes-{nome}.log").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(linhas[:2], [f"head={head}", f"branch={branch}"])
+                self.assertEqual(linhas[-1], "rc=0")
+                self.assertIn(f"forge-mutante: pedido=x rev={head[:12]} ", "\n".join(linhas))
+                self.assertIn("M1 · morreu · lib.py:2", linhas)
+        self.assertNotEqual(self.git(a, "rev-parse", "HEAD"), self.git(b, "rev-parse", "HEAD"))
+
+    def test_log_de_outra_branch_com_o_mesmo_nome_sanitizado_recusa_e_fica_intacto(self):
+        self.assertEqual(self.rodar(self.repo("a", "melhoria/a-b")).returncode, 0)
+        log = self.tmp / "forge-mutantes-melhoria-a-b.log"
+        antes = log.read_text(encoding="utf-8")
+        r = self.rodar(self.repo("b", "melhoria-a/b"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("é da branch melhoria/a-b", r.stderr)
+        self.assertNotIn("forge-mutante: pedido=", r.stdout)
+        self.assertEqual(log.read_text(encoding="utf-8"), antes)
+
+    def test_head_sem_branch_recusa_sem_rodar_nem_gravar(self):
+        pasta = self.repo("a", "melhoria/a")
+        self.git(pasta, "checkout", "-q", "--detach")
+        r = self.rodar(pasta)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("sem branch", r.stderr)
+        self.assertNotIn("forge-mutante: pedido=", r.stdout)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), [])
+
+    def test_link_simbolico_no_lugar_do_log_recusa_e_nao_escreve_no_alvo(self):
+        alvo = self.base / "alvo.txt"
+        alvo.write_text("intacto\n", encoding="utf-8")
+        (self.tmp / "forge-mutantes-melhoria-a.log").symlink_to(alvo)
+        r = self.rodar(self.repo("a", "melhoria/a"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("log de prova ilegível", r.stderr)
+        self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
