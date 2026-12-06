@@ -46,8 +46,8 @@
       "id": "V1-8",
       "guarda": "a marca (novo) do Ler deixa de dispensar a linha",
       "arquivo": "bin/forge-check",
-      "de": "for l in ler if NOVO not in l",
-      "para": "for l in ler if True",
+      "de": "for l in linhas if NOVO not in l",
+      "para": "for l in linhas if True",
       "testes": [
         "tests.test_citacao_p2.CaminhoDoLer.test_caminho_ausente_reprova_e_novo_passa"
       ]

@@ -9,6 +9,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
+# O locale em que o `[0-9]` do bash casa dígito de outra escrita (en_US.UTF-8) e o C, em que não casa (E1.646).
+LOCALES = ("en_US.UTF-8", "C")
+
 
 class FecharFaixas(unittest.TestCase):
     setUp = base.Fechar.setUp
@@ -35,6 +38,24 @@ class FecharFaixas(unittest.TestCase):
         for valor in ("abc", " 5", "5 ", "\u0663", "5\nabc", "-1", "1000"):
             r = self.fechar("p1", "--ref", "melhoria/x", FORGE_FECHAR_INTERVALO=valor)
             self.recusada_antes_do_passo_1(r, "FORGE_FECHAR_INTERVALO")
+
+    # ---- E1.646: a conferência de número não depende do locale (no en_US.UTF-8 o `[0-9]` do bash casa dígito de outra escrita) ----
+    def recusado_em_cada_locale(self, valor):
+        for loc in LOCALES:
+            with self.subTest(locale=loc, valor=valor):
+                self.registro.write_text("")  # cada locale lê só as chamadas dele
+                r = self.fechar("p1", "--ref", "melhoria/x", FORGE_FECHAR_INTERVALO=valor, LANG=loc, LC_ALL=loc)
+                self.recusada_antes_do_passo_1(r, "FORGE_FECHAR_INTERVALO pede um número inteiro")
+
+    def test_digito_arabe_indico_e_recusado_em_qualquer_locale(self):
+        self.recusado_em_cada_locale("\u0663\u0660")  # três e zero árabe-índicos
+
+    def test_digito_de_largura_cheia_e_recusado_em_qualquer_locale(self):
+        self.recusado_em_cada_locale("\uff13\uff10")  # três e zero de largura cheia
+
+    def test_numero_com_sinal_ou_espaco_e_recusado_em_qualquer_locale(self):
+        for valor in ("+30", "-30", " 30", "30 "):
+            self.recusado_em_cada_locale(valor)
 
     def test_intervalo_zero_e_pausa_zero_sem_modo_de_teste_sao_recusados(self):
         sem_teste = {"FORGE_FECHAR_TESTE": ""}  # vazio: a trava só vale com 1

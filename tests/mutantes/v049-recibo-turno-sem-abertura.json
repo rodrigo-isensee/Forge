@@ -1,0 +1,81 @@
+{
+  "pedido": "v049-recibo-turno-sem-abertura",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a fronteira do turno vale para qualquer registro seguinte, não só o user sem marca is*",
+      "arquivo": "hooks/recibo.py",
+      "de": "        and seguinte.get(\"type\") != \"assistant\" and not blocos(seguinte, \"tool_result\")",
+      "para": "        and seguinte.get(\"type\") == \"user\" and not any(MARCA.match(k) and v for k, v in seguinte.items()) and not blocos(seguinte, \"tool_result\")",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_r1_aviso_com_marca_ismeta_abre_turno_e_o_recibo_do_turno_vale",
+        "tests.test_hook_recibo.HookRecibo.test_r2_ingles_de_outro_turno_com_aviso_ismeta_nao_volta",
+        "tests.test_hook_recibo.HookRecibo.test_r3_sem_fala_do_dono_a_mensagem_de_outra_sessao_abre_turno",
+        "tests.test_hook_recibo.HookRecibo.test_r4_aviso_na_fila_abre_turno"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "resultado de ferramenta depois do texto não fecha o turno",
+      "arquivo": "hooks/recibo.py",
+      "de": "        and seguinte.get(\"type\") != \"assistant\" and not blocos(seguinte, \"tool_result\")",
+      "para": "        and seguinte.get(\"type\") != \"assistant\"",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_g5_resultado_de_ferramenta_depois_do_texto_nao_fecha_turno"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "texto e agente na mesma mensagem não é fala final",
+      "arquivo": "hooks/recibo.py",
+      "de": " and not blocos(registro, \"tool_use\") \\",
+      "para": " \\",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_g2_texto_e_agente_na_mesma_mensagem_nao_fecha_turno"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "registro do assistente sem texto não é fala final",
+      "arquivo": "hooks/recibo.py",
+      "de": " and bool(blocos(registro, \"text\"))",
+      "para": " and True",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_g6_registro_sem_texto_do_assistente_nao_fecha_turno"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "registro do usuário (dono, aviso, outra sessão) é da conversa e fecha a fala anterior",
+      "arquivo": "hooks/recibo.py",
+      "de": "in (\"assistant\", \"user\") \\",
+      "para": "in (\"assistant\",) \\",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_turno_aberto_pelo_aviso_e_medido"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "aviso na fila (attachment queued_command) é da conversa e fecha a fala anterior",
+      "arquivo": "hooks/recibo.py",
+      "de": "or registro.get(\"type\") == \"attachment\" and isinstance(anexo, dict) and anexo.get(\"type\") == \"queued_command\"",
+      "para": "or False",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_r4_aviso_na_fila_abre_turno"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "contabilidade do cliente (queue-operation, system) fica fora da conversa e não fecha a fala",
+      "arquivo": "hooks/recibo.py",
+      "de": "if de_conversa(r)]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_s1_seg_queue_operation_depois_da_fala_final_nao_esconde_o_agente_sem_recibo",
+        "tests.test_hook_recibo.HookRecibo.test_s2_seg_system_entre_o_recibo_e_o_agente_nao_parte_o_recibo",
+        "tests.test_hook_recibo.HookRecibo.test_s3_seg_system_entre_o_texto_e_o_contador_nao_larga_o_agente_de_antes"
+      ]
+    }
+  ]
+}

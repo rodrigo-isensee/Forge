@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-semaforo-real",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com /proc simulado e sem FORGE_CGROUP, a folga não lê o cgroup real",
+      "arquivo": "bin/forge-mutante",
+      "de": "if os.environ.get(\"FORGE_PROC\") and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    raiz = Path(os.environ.get(\"FORGE_CGROUP\") or padrao)",
+      "para": "if False:\n        return None\n    raiz = Path(os.environ.get(\"FORGE_CGROUP\") or padrao)",
+      "testes": [
+        "tests.test_forge_mutante_teto.FolgaRealSemCgroupReal.test_proc_simulado_nao_le_o_cgroup_real"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "memory.stat sem anon ou kernel devolve None (vale a medida do hook), sem quebrar",
+      "arquivo": "bin/forge-mutante",
+      "de": "except (OSError, ValueError, IndexError, KeyError):",
+      "para": "except (OSError, ValueError, IndexError):",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_sem_kernel_no_stat_vale_a_medida_do_hook"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "com o cgroup legível, a memória é a folga real (o cache não conta)",
+      "arquivo": "bin/forge-mutante",
+      "de": "memoria = memoria if folga is None else folga",
+      "para": "memoria = memoria if True else folga",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_cache_de_arquivo_nao_conta_como_uso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a fonte da memória na mensagem segue a medida usada",
+      "arquivo": "bin/forge-mutante",
+      "de": "fonte = \"medida do hook pesado\" if folga is None else",
+      "para": "fonte = \"medida do hook pesado\" if False else",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_sem_kernel_no_stat_vale_a_medida_do_hook"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a carga só entra na causa da recusa quando passou do teto",
+      "arquivo": "bin/forge-mutante",
+      "de": "if carga / nproc >= teto else []",
+      "para": "if True else []",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_anon_mais_kernel_apertado_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a memória abaixo do mínimo entra na causa da recusa, com o valor medido",
+      "arquivo": "bin/forge-mutante",
+      "de": "if memoria < piso else []",
+      "para": "if False else []",
+      "testes": [
+        "tests.test_forge_mutante_teto.TetoSemAVez.test_anon_mais_kernel_apertado_recusa_com_a_causa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem FORGE_CGROUP, a folga lê o cgroup do `padrao` (o caminho de produção)",
+      "arquivo": "bin/forge-mutante",
+      "de": "os.environ.get(\"FORGE_CGROUP\") or padrao)",
+      "para": "os.environ.get(\"FORGE_CGROUP\") or \"/nao/existe\")",
+      "testes": [
+        "tests.test_forge_mutante_teto.FolgaRealSemCgroupReal.test_caminho_padrao_sem_variaveis_le_o_padrao"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "só as linhas `chave valor` de anon e kernel entram; linha vazia ou fora do formato é pulada",
+      "arquivo": "bin/forge-mutante",
+      "de": "if len(c) == 2 and c[0] in (\"anon\", \"kernel\")}",
+      "para": "if c[0] in (\"anon\", \"kernel\")}",
+      "testes": [
+        "tests.test_forge_mutante_teto.FolgaRealSemCgroupReal.test_linha_vazia_no_stat_nao_derruba_a_leitura"
+      ]
+    }
+  ]
+}

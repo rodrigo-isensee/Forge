@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -288,7 +289,7 @@ class ArvoreQueMuda(unittest.TestCase):
     def setUpClass(cls):
         cls.f = carregar()
 
-    def rodada(self, sujar_depois_de):
+    def rodada(self, sujar_depois_de, sujeira=" M lib.py\n?? novo.txt\n"):
         """Dublês do `git status` e do `provar`: o mutante `sujar_depois_de` suja a árvore ao terminar; o M2 espera o
         sinal de parada (no máximo 5 s) e conta se o recebeu, se chegou a sair da fila; o M3 só anota que rodou."""
         estado, chamados, parada = {"status": ""}, [], []
@@ -303,7 +304,7 @@ class ArvoreQueMuda(unittest.TestCase):
                 parada.append(self.f.ABORTAR.wait(5))
                 time.sleep(0.5)  # a parada cancela o M3 antes de ele sair da fila
             if m["id"] == sujar_depois_de:
-                estado["status"] = " M lib.py\n?? novo.txt\n"
+                estado["status"] = sujeira
             return f"{m['id']} · morreu · lib.py:2", 0, True
 
         self.addCleanup(self.f.ABORTAR.clear)
@@ -334,6 +335,40 @@ class ArvoreQueMuda(unittest.TestCase):
         self.assertNotIn("árvore", erro)
         for ident in ("M1", "M2", "M3"):
             self.assertIn(f"{ident} · morreu", saida)
+
+    def na_pasta(self):
+        """Uma raiz de brinquedo como pasta atual, com docs/reviews, docs/qa, docs/security e bin/."""
+        pasta = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, pasta, True)
+        for sub in ("docs/reviews", "docs/qa", "docs/security", "bin"):
+            (pasta / sub).mkdir(parents=True)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(pasta)
+        return pasta
+
+    def test_parecer_solto_nas_tres_pastas_nao_para_a_rodada(self):
+        """I-289: o parecer ainda não commitado em docs/reviews, docs/qa ou docs/security não é mudança da árvore."""
+        self.na_pasta()
+        for pasta in ("reviews", "qa", "security"):
+            with self.subTest(pasta=pasta):
+                codigo, saida, erro, chamados, _, _ = self.rodada("M1", f"?? docs/{pasta}/v049.md\n")
+                self.assertEqual(codigo, 0, saida + erro)
+                self.assertEqual(chamados, ["M1", "M2", "M3"])
+                self.assertNotIn("árvore", erro)
+
+    def test_nao_rastreado_fora_do_parecer_ainda_para_a_rodada(self):
+        """Código, tests/ e bin/ não rastreados seguem parando a rodada; e os ataques ao filtro do parecer: código com
+        extensão .py em docs/reviews, link simbólico em docs/qa para bin/ e nome com ../."""
+        pasta = self.na_pasta()
+        (pasta / "bin" / "alvo").write_text("print(1)\n")
+        os.symlink(pasta / "bin" / "alvo", pasta / "docs" / "qa" / "v049.md")
+        for linha in ("?? tests/test_novo.py", "?? bin/novo", "?? novo.py", "?? docs/reviews/v049.py",
+                      "?? docs/qa/v049.md", "?? docs/reviews/../../bin/x.md", "?? docs/reviews/sub/v049.md"):
+            with self.subTest(linha=linha):
+                codigo, saida, erro, chamados, _, _ = self.rodada("M1", linha + "\n")
+                self.assertEqual(codigo, 2, saida + erro)
+                self.assertIn(f"  {linha}\n", erro)
+                self.assertNotIn("M3", chamados)
 
 
 class Execucao(unittest.TestCase):
