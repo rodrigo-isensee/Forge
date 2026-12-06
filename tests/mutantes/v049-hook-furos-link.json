@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "HFL-M1",
+      "guarda": "o link com -s e também -l (cp) conta como físico: na dúvida, recusa",
+      "arquivo": "hooks/conformidade.py",
+      "de": "fisico = not any(map(LINK_SIMBOLICO.fullmatch, args)) or any(map(LINK_FISICO_DO_CP.fullmatch, args))",
+      "para": "fisico = not any(map(LINK_SIMBOLICO.fullmatch, args))",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_a_head_pelo_rev_parse_recusa"
+      ]
+    },
+    {
+      "id": "HFL-M2",
+      "guarda": "o link simbólico a HEAD segue livre (#512)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "fisico = not any(map(LINK_SIMBOLICO.fullmatch, args)) or any(map(LINK_FISICO_DO_CP.fullmatch, args))",
+      "para": "fisico = True",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_simbolico_copia_e_outro_arquivo_seguem_livres"
+      ]
+    },
+    {
+      "id": "HFL-M3",
+      "guarda": "HEAD, refs e packed-refs resolvidos no .git são ref do git",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if REF_DO_GIT.fullmatch(Path(os.path.relpath(os.path.realpath(caminho), base)).as_posix()):",
+      "para": "            if False:",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_as_refs_pelo_rev_parse_recusa"
+      ]
+    },
+    {
+      "id": "HFL-M4",
+      "guarda": "o diretório comum da worktree também é base das refs",
+      "arquivo": "hooks/conformidade.py",
+      "de": "for base in filter(None, (Path(os.path.realpath(self.h.raiz)) / \".git\", topo and diretorio_comum(topo))):",
+      "para": "for base in filter(None, (Path(os.path.realpath(self.h.raiz)) / \".git\", None)):",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_por_curinga_na_worktree_recusa"
+      ]
+    },
+    {
+      "id": "HFL-M5",
+      "guarda": "origem do rev-parse sem curinga que é ref não se libera no link físico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "return not (fisico and self.ref_do_git(self.resolver(self.expandir(valor, pasta), pasta), pasta))",
+      "para": "return True",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_a_head_pelo_rev_parse_recusa"
+      ]
+    },
+    {
+      "id": "HFL-M6",
+      "guarda": "nome que o curinga expande e é ref não se libera no link físico",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if x and x[1] not in generico or fisico and self.ref_do_git(n, pasta):",
+      "para": "if x and x[1] not in generico:",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_por_curinga_recusa"
+      ]
+    },
+    {
+      "id": "HFL-M7",
+      "guarda": "o link físico chega à conferência da origem do rev-parse",
+      "arquivo": "hooks/conformidade.py",
+      "de": "self.origem_so_generica(v, pasta, generico, fisico)}",
+      "para": "self.origem_so_generica(v, pasta, generico)}",
+      "testes": [
+        "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_a_head_pelo_rev_parse_recusa"
+      ]
+    }
+  ]
+}
