@@ -3,12 +3,12 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-recibo-hook-turno
-commit: 6db7d7bde4e8f9d3ff24e57bb97f8754cc22dcff
+commit: 96e22ae20ed719c8c1d27c7187a939e4f2c89f94
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-05
 ---
-# Review: v049 (E1.521, PR 1219, hook recibo e o turno sem abertura do dono)
+# Review: v049 (E1.521 e E1.663, PR 1219, hook recibo e o turno sem abertura do dono)
 
 Instância diferente da do autor (E1.448 do QA, trecho do dono em 6d15e528, E1.511 do tech-lead). Review em paralelo com QA e segurança no mesmo head.
 
@@ -35,14 +35,23 @@ Instância diferente da do autor (E1.448 do QA, trecho do dono em 6d15e528, E1.5
 ## Verificações
 - Teste afetado: `LC_ALL=C.UTF-8 python3 -m unittest tests.test_hook_recibo` → `Ran 50 tests in 2.810s OK`.
 - Mutantes: não rodados aqui (sem mutação nesta máquina); vale o relato do autor na E1.511 (M25 a M28 morrem) e o `test_forge_mutante.ConferirTodas` verde no CI (as âncoras `de` acham a fonte).
-- ci: 6db7d7bde4e8f9d3ff24e57bb97f8754cc22dcff verde
+- ci da rodada 1: 6db7d7bd verde
 - `gh pr checks 1219` no head 6db7d7bd (PR em rascunho): suíte 10/10, instalação, verificações longas, teto de pulados, passos, pareceres, catraca e conferência verdes; só `bateria (espera parecer)` pendente, a que depende dos pareceres.
 
+## Revalidação E1.663 (delta 6db7d7bd..96e22ae2)
+- `forge-check parecer delta docs/reviews/v049-recibo-hook-turno.md` → intervalo `6db7d7bd..96e22ae2`; delta lido: `hooks/recibo.py` 55-59 (`de_conversa`, novo), 62-64 (docstring de `fecha_fala`) e 100-102 (o corte do turno sobre os índices de `de_conversa`); `changelog.d/v049-recibo-hook-turno.md` 2; `tests/test_hook_recibo.py` 25-26 e 311-326 (S1 a S3); `tests/mutantes/v049-recibo-turno-sem-abertura.json` M5 a M7; `tests/mutantes/v048-recibo-contador-hook-4.json` o `de` do M28 e a isenta do `abre_turno` retirada. O resto fica como lido na rodada 1; critério o mesmo, sem `critério mudou:`.
+- Código: `de_conversa` aceita `assistant`, `user` e `attachment` com `queued_command`; a precedência `a or (b and c and d)` está certa. `zip(conversa, conversa[1:])` nunca usa o último registro da conversa como fronteira (a fala final do Stop segue no turno, como antes com `registros[:-1]`) e `default=0` mantém a rodada inteira. `queue-operation` e `system` deixam de fechar a fala, o que só estreita o turno para o lado mais estrito do recibo (S1 a S3). O trecho em `hooks/` é do dono; o rótulo afrouxa-regra é dele e não entra no veredito.
+- Mutantes, lidos contra os testes: M5 (sem `user`) tira o aviso da conversa e o `test_turno_aberto_pelo_aviso_e_medido` cala onde espera volta; M6 (sem `queued_command`) junta o agente sem recibo de antes da fila e o `test_r4_aviso_na_fila_abre_turno` volta onde espera calar; M7 (`if True]`) faz a `queue-operation` fechar a fala e o S1 cala. O `de` do M28 aponta a linha nova. A isenta retirada citava `any(MARCA.match(...))`, que não existe mais na fonte: sai certa.
+- Achados da rodada 1: A1 fechado em 635cc31e (o fragmento descreve a fronteira na fala final). A2, A3 e A4 seguem abertos e recomendados: o docstring do módulo (linha 5) e o `MARCA` sem uso (linha 28) não mudaram, e as sondas S1 a S3 entraram como teste unitário, não como corpus em `tests/hooks/recibo/` com a forma real do aviso.
+- Defeito novo no delta: nenhum.
+- Teste afetado: `LC_ALL=C.UTF-8 python3 -m unittest tests.test_hook_recibo` → `Ran 53 tests in 3.267s OK`; âncoras das specs: `python3 -m unittest tests.test_forge_mutante.ConferirTodas` → `Ran 10 tests in 3.718s OK`. Mutação não rodada aqui (vale o CI).
+- ci: 96e22ae20ed719c8c1d27c7187a939e4f2c89f94 verde
+- `gh pr checks 1219` no head 96e22ae2: suíte 10/10, instalação, verificações longas, teto de pulados, passos, pareceres, catraca e conferência verdes; só `bateria (espera parecer)` pendente, a que depende dos pareceres.
+
 ## Achados
-- A1 (recomendado) changelog.d/v049-recibo-hook-turno.md:2 · o fragmento diz "à espera do patch de hooks/recibo.py", mas o patch entrou (6d15e528); a release levaria o texto velho ao CHANGELOG: descrever a correção (o turno começa na última fala final, qualquer registro seguinte).
 - A2 (recomendado) hooks/recibo.py:5 · o docstring do módulo ainda diz "o aviso de agente abre turno"; o desenho pede atualizá-lo para a fronteira pela fala final. Arquivo travado: trecho do dono.
 - A3 (recomendado) hooks/recibo.py:28 · `MARCA` ficou sem uso no hook, só o `para` do M1 da spec nova o cita; com o regex escrito no `para`, a linha sai (trecho do dono junto da spec).
 - A4 (recomendado) tests/hooks/recibo/turno-agente-sem-recibo-de-outro-turno-passa.json:1 · o corpus com a forma real do aviso (aviso-com-marca-abre-turno.json, do desenho) não veio; o critério de reversão (1) depende dele: cartão para o dono gravar a forma sanitizada.
 
 ## Parecer
-Aprovado. O código faz o desenho A, o trecho do dono é o testado, o tamanho cabe no teto e cada condição nova tem mutante e teste do ramo de falha. A1 a A4 são recomendados e viram cartão depois do merge, nas ideias (`R-REVIEW`).
+Aprovado. O código faz o desenho A, o trecho do dono é o testado, o tamanho cabe no teto e cada condição nova tem mutante e teste do ramo de falha. Na E1.663, o delta fecha o A1 e não traz defeito novo; A2 a A4 seguem recomendados e viram cartão depois do merge, nas ideias (`R-REVIEW`).
