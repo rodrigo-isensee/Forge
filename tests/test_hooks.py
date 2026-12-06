@@ -32,7 +32,7 @@ Formato do fixture:
               Em caminhos e textos, {marca} e {marca_wt} valem pela marca da sessão (`.git/forge/projeto-<hash da raiz>`) do
               projeto e da worktree `{tmp}/wt`
   esperado    codigo, saida (trecho do systemMessage; só o `vigia` e o `decisao`, no Stop, escrevem no stdout), pergunta (trecho do motivo: só o
-              `conformidade` pede confirmação, `permissionDecision: ask` no stdout, código 0), stderr (trecho), stderr_sem ([trechos] que a recusa não pode ter), estado {arquivo: {contem: [...], ausente: [...]}}, sem_arquivo [...],
+              `conformidade` pede confirmação, `permissionDecision: ask` no stdout, código 0), stderr (trecho), stderr_fim (o fim exato da recusa), stderr_sem ([trechos] que a recusa não pode ter), estado {arquivo: {contem: [...], ausente: [...]}}, sem_arquivo [...],
               sem_run (true: .forge/run/ não foi criado), erros_log (trecho)
               aviso (trecho; só o `agentes`, código 0: a linha no stderr e o mesmo trecho no `systemMessage` do stdout)
               sem_caminho ([caminho]: não existem; {tmp} vale)
@@ -76,6 +76,9 @@ HOOKS = RAIZ / "hooks"
 FIXTURES = Path(__file__).resolve().parent / "hooks"
 # Erro de caminho igual em toda versão do Python (a 3.14 engole o OSError de Path.exists): ver o módulo da pasta.
 PATHLIB_312 = Path(__file__).resolve().parent / "apoio_pathlib_312"
+# HOOK-CONFORMIDADE-CITA-TRECHO (v049 E1.546): ` (em `…`)`, a cauda de toda recusa do conformidade, depois do corte dos
+# 200 caracteres, com até 50 caracteres do trecho (`_comum.citacao`); a crase do trecho sai como `'`.
+CAUDA_DO_TRECHO = re.compile(r" \(em `[^`\n]{1,50}`\)$")
 CARTOES_DA_TRILHA_034 = ("SEGMENTO-CRASE-HOOK", "HOOK-CONTINUACAO-LINHA", "ROTULO-VARIAVEL", "K2-REC", "HOOK-MSG-SEGMENTO")  # as fixtures de cada cartão abrem a descrição com o ID dele
 PESADOS_DA_STACK = json.loads((RAIZ / "stacks/node-react/pesados.json").read_text(encoding="utf-8"))
 
@@ -918,12 +921,18 @@ class Hooks(unittest.TestCase):
         else:
             linha = r.stderr.rstrip("\n")
             self.assertNotIn("\n", linha, "uma linha só")
-            corpo, separador, cauda = linha.rpartition("; registro em ")  # a cauda (caminho) sai inteira: _comum.mensagem
+            citado = CAUDA_DO_TRECHO.search(linha)  # HOOK-CONFORMIDADE-CITA-TRECHO: a cauda vem depois do corte dos 200
+            if f.hook == "conformidade":
+                self.assertIsNotNone(citado, f"toda recusa do conformidade cita o trecho que a causou: {linha}")
+            medida = linha[:citado.start()] if citado else linha
+            corpo, separador, cauda = medida.rpartition("; registro em ")  # a cauda (caminho) sai inteira: _comum.mensagem
             if separador:
                 self.assertTrue(cauda.endswith("/.forge/run/agentes.json"), f"cauda fora da forma: {cauda}")
-            self.assertLessEqual(len(corpo if separador else linha), 200)
+            self.assertLessEqual(len(corpo if separador else medida), 200)
             self.assertRegex(linha, r"^R-[A-Z]+: ")
             self.assertIn(esperado["stderr"], linha)
+            if "stderr_fim" in esperado:
+                self.assertTrue(linha.endswith(esperado["stderr_fim"]), f"o fim da recusa: {linha}")
             for trecho in esperado.get("stderr_sem", []):
                 self.assertNotIn(trecho, linha)
         run = raiz / ".forge" / "run"
@@ -2747,7 +2756,8 @@ class Hooks(unittest.TestCase):
             fora = [f.caminho.stem for f in todas if "erros_log" in f.dados["esperado"]
                     or not bash_aceita(f.dados["entrada"]["tool_input"]["command"])]
             # 10: as duas sondas de extglob do PN7-DOLAR-INTERROG; o `bash -n` não roda o `shopt -s extglob` da 1ª linha
-            self.assertLessEqual(len(fora), 10, fora)
+            # 11 (v049 E1.546): hook-conformidade-cita-trecho-erro-interno-bloqueia, recusa por erro interno (`erros_log`)
+            self.assertLessEqual(len(fora), 11, fora)
             _CORPUS.extend(f.dados["entrada"]["tool_input"]["command"] for f in todas if f.caminho.stem not in fora)
         return minimo(_CORPUS, 500, "linhas de recusa de Bash")
 
@@ -3288,13 +3298,24 @@ class Hooks(unittest.TestCase):
         self.assertEqual(_comum.mensagem("R-X", "curto", cauda), "R-X: curto" + cauda)
         self.assertEqual(_comum.mensagem("R-X", "t" * 300), "R-X: " + "t" * (_comum.LIMITE_MENSAGEM - 6) + "…")
 
-    def test_trecho_so_entra_se_a_linha_inteira_cabe(self):  # HOOK-MSG-SEGMENTO, C-A6-3
-        _, conformidade, _ = modulos_dos_hooks()
-        resto = " (em `git push`). Corrigir: c"
-        cabe = "m" * (conformidade.LIMITE_MENSAGEM - len("R-X: ") - len(resto))
-        self.assertEqual(conformidade.com_trecho("R-X", cabe, "c", ["git", "push"]), cabe + resto)
-        self.assertEqual(conformidade.com_trecho("R-X", cabe + "m", "c", ["git", "push"]), cabe + "m. Corrigir: c")
-        self.assertEqual(conformidade.com_trecho("R-X", "m", "c", None), "m. Corrigir: c")
+    def test_trecho_so_entra_se_a_linha_inteira_cabe(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
+        # v049 E1.546: restaurado pelo nome (a catraca o acompanha). Com o trecho do dono, o `com_trecho` sai e a cauda
+        # ` (em `…`)` vem depois do corte: "a linha inteira" é o motivo com o `Corrigir:`, que o trecho nunca corta.
+        _comum, _, _ = modulos_dos_hooks()
+        texto = "m" * (_comum.LIMITE_MENSAGEM - len("R-X: ") - len(". Corrigir: c")) + ". Corrigir: c"
+        cauda = _comum.citacao(["git", "push"])
+        self.assertEqual(_comum.mensagem("R-X", texto, cauda), "R-X: " + texto + cauda)  # cabe: o Corrigir inteiro e o trecho
+        self.assertEqual(_comum.mensagem("R-X", "m" + texto, cauda), _comum.mensagem("R-X", "m" + texto) + cauda)  # o corte é o sem trecho
+        self.assertEqual(_comum.mensagem("R-X", "m. Corrigir: c", _comum.citacao(None)), "R-X: m. Corrigir: c")
+
+    def test_trecho_nunca_corta_o_motivo_nem_o_corrigir(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
+        _comum, _, _ = modulos_dos_hooks()
+        cabe = "m" * (_comum.LIMITE_MENSAGEM - len("R-X: "))
+        cauda = _comum.citacao(["git", "push"])
+        self.assertEqual(cauda, " (em `git push`)")
+        self.assertEqual(_comum.mensagem("R-X", cabe, cauda), "R-X: " + cabe + cauda)  # cabe inteiro, sem corte
+        self.assertEqual(_comum.mensagem("R-X", cabe + "m", cauda), "R-X: " + cabe[:-1] + "…" + cauda)  # o corte é o de antes
+        self.assertEqual(_comum.citacao(None), "")
 
     def test_fixtures_do_gh_merge_admin(self):  # GH-MERGE-ADMIN: a matriz, os abusos (a) a (g) e os legítimos do C-5
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures if f.dados.get("descricao", "").startswith("GH-MERGE-ADMIN")]
@@ -3988,7 +4009,9 @@ class RecusaComFifoNoPerfil(unittest.TestCase):  # A2 e S3 da segurança no #885
         raiz = self.montar(True, fifo=False)
         (raiz / ".forge" / "perfil").write_text("iniciante\n", encoding="utf-8")
         r = self.recusa(raiz, "git push --force origin feature/x")
-        self.assertEqual((r.returncode, r.stderr.strip()), (2, f"R-VERIFY: {conformidade.SIMPLES['forca']}"))
+        # v049 E1.546 (trecho do dono 5d5af2b9): o texto simples inteiro, seguido da cauda que cita o comando
+        self.assertEqual((r.returncode, r.stderr.strip()),
+                         (2, f"R-VERIFY: {conformidade.SIMPLES['forca']} (em `git push --force origin feature/x`)"))
 
     def test_fifo_no_perfil_nao_espera_e_vale_experiente(self):
         _, conformidade, _ = modulos_dos_hooks()

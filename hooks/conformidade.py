@@ -37,6 +37,7 @@ import parecer
 from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_LANCADOR, CONTORNO_DO_TETO, CORPO_DE_LACO, INTEGRACAO,
                     GIT_GRAVA_ARQUIVO, LancadorDemais, OPACO, TextoAbertoComLeituras, TextoDivididoAberto,
                     LIMITE_MENSAGEM, PLUGIN, PrazoVencido, PROFUNDIDADE, bloquear, comentarios,
+                    INVISIVEIS, PALAVRA_DO_CORPO, citacao, palavras_da_entrada,
                     construcao_nao_modelada, contorno_da_reavaliacao, juntar_continuacoes, formas_que_o_shell_le, conteudos_de_crase, contrib, corpo_so_lido, diretorio_comum,
                     e_clone_do_forge, em_contrib, excede_o_teto, executar, expandir_home, fora_da_gramatica_com_heredoc,
                     expandir_heredoc, fora_da_gramatica_de_leitura, FORMA_DO_HEREDOC, heredocs, motivo_da_reavaliacao,
@@ -47,9 +48,6 @@ from _comum import (CONTORNO_DA_GRAMATICA, CONTORNO_DO_LANCADOR, CONTORNO_DO_TET
 # custo de uma conferência cresce com o tamanho do texto, então o número delas não basta (A1 do review): conta também os
 # caracteres somados e o tempo, com folga para o timeout do hooks.json (10 s), que o Claude Code trata como liberado.
 TETO_DE_CONFERENCIAS = 400
-TETO_DO_TRECHO = 50  # HOOK-MSG-SEGMENTO: caracteres do comando citado na recusa (C-A6-3)
-TOKEN_DO_GITHUB = re.compile(r"(gh[pousr]_|github_pat_)[A-Za-z0-9_]+")  # mascarado no trecho citado
-INVISIVEIS = frozenset(("Cc", "Cf", "Zl", "Zp"))  # controle C0/C1 e formato (bidirecionais): fora do trecho (C-A6-1)
 TETO_DE_CARACTERES = 150_000  # a conferência de 290 mil caracteres levava 4,2 s (recomendação do review, volta 3)
 PRAZO_DA_LINHA_S = 3.0
 TETO_DO_CAMINHO = 4096  # VV-3 C-8: bytes do caminho vindo de texto (brief), na escrita pública
@@ -861,9 +859,6 @@ def juntar(partes):
         if len(valores) > TETO_DE_VALORES:
             return None
     return valores
-
-
-PALAVRA_DO_CORPO = re.compile(r"""(?:[^\s'"]+|'[^']*'|"[^"]*"|['"])+""")  # a aspa sem par fica na palavra (U4 recusa)
 
 
 def dividir_corpo(corpo):
@@ -1887,12 +1882,12 @@ class Guarda:
                 texto = SIMPLES[simples]
         except PrazoVencido:
             pass
-        texto = texto or com_trecho(rid, o_que, corrigir, self.trecho)
+        texto = texto or f"{o_que}. Corrigir: {corrigir}"
         try:  # a recusa já está decidida: o registro grava depois dela, e o prazo vencido nele não a troca
             registrar_recusa(self.h, "barrado", rid, grupo, alvo)
         except PrazoVencido:
             pass
-        bloquear(rid, texto)
+        bloquear(rid, texto, citacao(self.trecho or palavras_da_entrada(self.h.entrada)))
 
     def perguntar(self, texto):
         """Só no perfil iniciante: o ato é legítimo mas arriscado; a pessoa confirma na janela de permissão, com a
@@ -2799,7 +2794,7 @@ class Guarda:
                     self.ambiente[nome] = valor
 
     def segmento(self, palavras, pasta, ramos, nivel):
-        """HOOK-MSG-SEGMENTO: a recusa dentro do comando simples o cita (`com_trecho`); fora dele, volta o de antes."""
+        """HOOK-MSG-SEGMENTO: a recusa dentro do comando simples o cita (`citacao`); fora dele, volta o de antes."""
         anterior, self.trecho = self.trecho, palavras
         try:
             return self.segmento_lido(palavras, pasta, ramos, nivel)
@@ -4412,30 +4407,6 @@ class Guarda:
             self.barrar("R-CONFORMIDADE", f"{prog} {sub} {self.so_de(acao)} (papel: {self.papel})", dica)
 
 
-def mascarado(palavra):
-    """HOOK-MSG-SEGMENTO, A1 da segurança: a palavra citada sem o valor da atribuição (`GH_TOKEN=***`) e sem o corpo
-    de token do GitHub (`ghp_***`, `github_pat_***`)."""
-    nome, igual, _ = palavra.partition("=")
-    if igual and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nome):
-        palavra = f"{nome}=***"
-    return TOKEN_DO_GITHUB.sub(r"\1***", palavra)
-
-
-def com_trecho(rid, o_que, corrigir, palavras):
-    """HOOK-MSG-SEGMENTO: o texto da recusa com o comando simples que a disparou, `(em `…`)` antes do `Corrigir:`.
-    O trecho sai sem controle nem formato (C-A6-1), com crase trocada por `'` (C-A6-2) e até `TETO_DO_TRECHO`
-    caracteres; só entra se a linha inteira couber em `LIMITE_MENSAGEM`, para o motivo e o `Corrigir:` nunca se
-    cortarem por ele (C-A6-3). O valor de `NOME=valor` e o que tem cara de token do GitHub saem mascarados."""
-    texto = f"{o_que}. Corrigir: {corrigir}"
-    trecho = "".join("'" if c == "`" else c for c in " ".join(" ".join(map(mascarado, palavras or ())).split())
-                     if unicodedata.category(c) not in INVISIVEIS)
-    if not trecho:
-        return texto
-    trecho = trecho if len(trecho) <= TETO_DO_TRECHO else trecho[:TETO_DO_TRECHO - 1] + "…"
-    citado = f"{o_que} (em `{trecho}`). Corrigir: {corrigir}"
-    return citado if len(" ".join(f"{rid}: {citado}".split())) <= LIMITE_MENSAGEM else texto
-
-
 def entrada_valida(e):
     """Forma de uma entrada de `caminhos`: sem ela o hook cairia em KeyError/TypeError e liberaria (saída 0). Sem função
     por campo: roda para cada entrada em toda chamada do hook (custo do corpus, CORPUS-CUSTO-CONTADOR). Os itens se
@@ -5209,13 +5180,14 @@ def principal(hook):
                     raise
                 hook.registrar_erro(erro)
                 bloquear("R-CONTRIB", "erro interno ao conferir o rótulo afrouxa-regra; o hook não pôde decidir. "
-                                      "Corrigir: veja .forge/run/erros.log e leve ao dono do Forge (R-DECISAO)")
+                                      "Corrigir: veja .forge/run/erros.log e leve ao dono do Forge (R-DECISAO)",
+                         citacao(palavras_da_entrada(hook.entrada)))
         if na_sessao_do_forge and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo("agent_id"):
             alvo = entrada.get("file_path") or entrada.get("notebook_path") or ""
             fora = fora_da_propria_copia(alvo, hook.cwd(), raiz, hook.campo("agent_type"))
             if fora:
                 bloquear("R-CONFORMIDADE", f"{fora}: subagente grava só na própria cópia. Corrigir: use a sua "
-                                           "(forge-copia clone --papel <papel>)")
+                                           "(forge-copia clone --papel <papel>)", citacao(palavras_da_entrada(hook.entrada)))
         if not (com_lista and na_sessao_do_forge):
             prova_fora_de_projeto(hook, pol, papel, ferramenta, entrada, raiz, na_sessao_do_forge)
             return
@@ -5231,7 +5203,7 @@ def principal(hook):
         hook.registrar_erro(erro)
         bloquear("R-CONFORMIDADE", f"erro interno do hook conformidade para o papel {papel}, que só escreve na "
                                    "lista de permissão; ele não pôde decidir. Corrigir: veja .forge/run/erros.log e "
-                                   "leve ao usuário (R-DECISAO)")
+                                   "leve ao usuário (R-DECISAO)", citacao(palavras_da_entrada(hook.entrada)))
 
 
 # HOOK-PROPRIA-COPIA (v048 E14.340; docs/security/hook-propria-copia-sandbox.md): a cópia de trabalho de `wt/` (a de

@@ -1,0 +1,68 @@
+{
+  "pedido": "v049-hook-prazo-registro",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R1",
+      "guarda": "REGISTRO-RAIZ-DECLARADA (v049 E1.449, desvio 3): o recuo grava só na raiz declarada que é projeto ou clone do Forge",
+      "arquivo": "hooks/_comum.py",
+      "de": "or (raiz_de_estado(declarada) if declarada else None)",
+      "para": "or declarada",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_raiz_declarada_que_nao_e_projeto_nem_clone_fica_sem_erros_log"
+      ]
+    },
+    {
+      "id": "R2",
+      "guarda": "REGISTRO-RAIZ-DECLARADA (v049 E1.449): sem o recuo, o vigia que vence antes de achar a raiz perde a linha na cópia do Forge sem `.forge/`",
+      "arquivo": "hooks/_comum.py",
+      "de": "or (raiz_de_estado(declarada) if declarada else None)",
+      "para": "or None",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_copia_do_forge_sem_estado_a_linha_existe"
+      ]
+    },
+    {
+      "id": "R3",
+      "guarda": "REGISTRO-MEDIDA (v049 E1.449): a medida da máquina só entra na linha do prazo vencido (`self.medir`); medir sempre",
+      "arquivo": "hooks/_comum.py",
+      "de": "            if self.medir:  # lida aqui",
+      "para": "            if True:  # lida aqui",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_erro_interno_comum_nao_leva_a_medida_da_maquina"
+      ]
+    },
+    {
+      "id": "R4",
+      "guarda": "REGISTRO-MEDIDA (v049 E1.449): a linha do prazo vencido leva a medida; nunca medir",
+      "arquivo": "hooks/_comum.py",
+      "de": "            if self.medir:  # lida aqui",
+      "para": "            if False:  # lida aqui",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_a_linha_do_prazo_vencido_traz_carga_nucleos_cpu_e_passo",
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_copia_do_forge_sem_estado_a_linha_existe"
+      ]
+    },
+    {
+      "id": "R5",
+      "guarda": "REGISTRO-MEDIDA (v049 E1.449): a medida só se lê quando a linha é do prazo vencido; medir ao contrário",
+      "arquivo": "hooks/_comum.py",
+      "de": "            if self.medir:  # lida aqui",
+      "para": "            if not self.medir:  # lida aqui",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_a_linha_do_prazo_vencido_traz_carga_nucleos_cpu_e_passo",
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_erro_interno_comum_nao_leva_a_medida_da_maquina"
+      ]
+    },
+    {
+      "id": "R6",
+      "guarda": "REGISTRO-MEDIDA (v049 E1.449, A3 do review): a leitura que falha fica `campo=?`, sem sumir com o campo",
+      "arquivo": "hooks/_comum.py",
+      "de": "            campos.append(f\"{nome}=?\")",
+      "para": "            pass",
+      "testes": [
+        "tests.test_pr_hook_prazo.RegistroDoPrazoVencido.test_leitura_que_falha_fica_com_ponto_de_interrogacao"
+      ]
+    }
+  ]
+}

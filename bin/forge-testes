@@ -172,13 +172,13 @@ FORGE_CHECK = ("test_anotar", "test_atualizar_tolera_correcao", "test_comando_pr
                "test_testes_tocados", "test_pre_envio_brief", "test_brief_tamanho", "test_trilha_forge_check", "test_forge_abrir_pr", "test_volta_por_delta", "test_brief_sonda_escrita", "test_brief_ej34_sonda", "test_volta_alinhada", "test_voltas", "test_esperar_estado", "test_fechar_forge_check_real", "test_qa_lote_l08", "test_qa_lote_l09", "test_qa_lote_l10",
                "test_decisoes", "test_ordens", "test_fila_ocupacao", "test_proximo", "test_comportamento", "test_conferente_estavel", "test_historico_hora", "test_reval_delta", "test_revisor_wt", "test_governanca", "test_selo_e_entrega",
                "test_classe_risco", "test_parecer_conteudo", "test_pre_push_afetados", "test_aq5_parecer_novo", "test_brief_gerar_custo", "test_brief_volta_selada", "test_volta_conta_pelo_historico", "test_git_rede_config", "test_git_neutro", "test_criterios",
-               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_rascunho_por_agente") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
+               "test_t1_codigo_sem_teste", "test_acao_da_reprovacao", "test_forge_dono", "test_forge_check_entrega", "test_decisor", "test_forge_run", "test_meta", "test_pesado_fila", "test_aq1_texto", "test_textos_034", "test_r_limites", "test_forge_dora", "test_hooks_fila27", "test_hooks_pesado", "test_hooks_parecer_repo", "test_hooks_parecer_matriz", "test_metricas_portoes", "test_metricas_main_vermelha", "test_hook_git_comum", "test_pr_hook_prazo", "test_hook_destino_opaco", "test_conformidade_opaco", "test_conferencia_dois_pedidos", "test_pr_hook_rapido", "test_sessao_automatica", "test_autorizacao", "test_autorizacao_gravar", "test_conformidade_verde", "test_hooks_agentes_autor", "test_parecer_delta", "test_revisar_sha", "test_maquina", "test_maquina_teto", "test_meta85_entrega", "test_meta85_revalida", "test_meta85_item_arquivos", "test_conformidade_vscode_container", "test_forge_onde", "test_retro_pendentes", "test_comparar", "test_parecer_fora_do_delta", "test_forge_copia", "test_forge_status_estado", "test_hook_ordens_teto", "test_hooks_desarma_auto", "test_pr_pareceres_da_branch", "test_fixtures_libera_velhas", "test_historico_sem_remover_selo", "test_rascunho_por_agente", "test_classe_tres_pareceres", "test_hook_conformidade_trecho", "test_entrega_ancestral_pareceres") + VOLTA_UNICA  # COBERTURA-P6: confere que o shellcheck pula o forge-check pelo shebang
 # E1.120 (v047): quem reaproveita `Hooks.executar_em_lote` sem herdar de `Hooks` (git grep; os VOLTA_UNICA pela base de
 # `tests/apoio_volta_unica.py`) quebra quando o test_hooks muda o lote; pedir tests/test_hooks.py pelo caminho os roda junto.
 REAPROVEITAM_O_LOTE = ("test_esperar_estado", "test_hook_ansi_c", "test_hook_git_comum", "test_hooks_fila27", "test_hooks_parecer_repo",
                        "test_hooks_parecer_pasta", "test_hook_destino_opaco", "test_hook_erro_libera",
                        "test_estado_ilegivel", "test_hooks_agentes_autor", "test_conformidade_vscode_container",
-                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas") + VOLTA_UNICA
+                       "test_conformidade_pareceres", "test_hooks_desarma_auto", "test_fixtures_libera_velhas", "test_hook_conformidade_trecho") + VOLTA_UNICA
 JUNTO_DO_MODULO = {"test_hooks": REAPROVEITAM_O_LOTE}
 # Módulos que leem textos do Forge (agents/, skills/, docs/, templates/, stacks/): o filtro do pre-push tem de
 # rodá-los quando o texto muda (a conferência `MapaCobreOQueOsTestesLeem` prova a lista).
@@ -227,7 +227,7 @@ MAPA = [
     (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge")),  # S1a (v0481 E20.1): o status roda o contador
-    (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge")),  # v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO)
+    (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge_copia_gc", "test_forge")),  # v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO); v049 E1.591: o _gc (COPIA-GC-AUTO)
     # MAPA-FORGE-FECHAR (mp1311 E1.38): todos os test_fechar_* (a convenção só achava os que citam forge-fechar pelo nome; ficavam de fora
     # sha_conferido, ref_por_nome, log_check, aviso_rotulo, corrida_rotulo, espera_catraca, pr_numero, tmp e vars_vazias) e os outros módulos que rodam o script
     (r"bin/forge-fechar", ("test_fechar", "test_forge_fechar", "test_forge_check_pr", "test_fechar_auto_merge", "test_fechar_base_andou", "test_fechar_checks_exigidos", "test_fechar_config",
@@ -240,12 +240,12 @@ MAPA = [
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada",
-                                     "test_forge_testes")),
+                                     "test_forge_testes", "test_folga_anon_kernel")),
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
     (r"hooks/doutor\.py", ("test_atualizar", "test_hooks", "test_catraca", "test_sugerir", "test_forge", "test_doutor") + VOLTA_UNICA),
-    (r"hooks/(decisao\.py|estado\.py|recibo\.py|medir-maquina\.py|hooks\.json)", RODAM_OS_HOOKS + ("test_hook_decisao", "test_hook_estado", "test_hook_recibo", "test_hook_medir_maquina")),  # E14.1494: o test_hook_medir_maquina roda o hook e o hooks.json  # v0478 E172.15, v0481 E20.11 e v048 E14.854: os testes rodam o hook e leem o hooks.json
+    (r"hooks/(decisao\.py|estado\.py|recibo\.py|medir-maquina\.py|hooks\.json)", RODAM_OS_HOOKS + ("test_hook_decisao", "test_hook_estado", "test_hook_recibo", "test_hook_medir_maquina", "test_hook_medir_maquina_relogio")),  # E14.1494: o test_hook_medir_maquina roda o hook e o hooks.json  # v0478 E172.15, v0481 E20.11 e v048 E14.854: os testes rodam o hook e leem o hooks.json
     (r"hooks/pesado\.py", RODAM_OS_HOOKS + ("test_pre_push_semaforo", "test_pesado_fila", "test_semaforo_rodada", "test_forge_mutante_teto")),  # v048 E14.1394: o test_pre_push_semaforo lê o hooks/pesado.py
     (r"hooks/(ordens|ordens_teto)\.py", RODAM_OS_HOOKS + ("test_hook_ordens_teto",)),  # v0481 E20.11: o ordens_teto conta pelo ordens
     # hooks/agentes.py e hooks/_comum.py: o teto de agentes (R-TETO), o hash do brief (R-BRIEF) e a liberação do agente morto
@@ -647,6 +647,14 @@ def planejar_afetados(caminhos, raiz=Path(".")):
     if modulos:
         modulos.update(oraculos(raiz))
     return sorted(modulos), notas
+
+
+def motivo_sem_teste(caminhos, base):
+    """Por que o `--afetados` não rodou teste nenhum (E1.563, PREPUSH-AFETADOS-NO-OP-SEM-AVISO): diff vazio (HEAD na base)
+    ou arquivos mudados que nenhum teste lê. Sem o motivo, o "nada a rodar" passava por verde de quem esperava teste."""
+    if not caminhos:
+        return f"nenhum arquivo mudou desde o ancestral comum com {base} (HEAD na base ou envio sem diff)"
+    return f"{len(caminhos)} arquivo(s) mudado(s) e nenhum teste os lê (notas acima)"
 
 
 # E9.1 (v048, AFETADOS-CATRACA-E-CUSTO): o diff que toca hooks/, bin/, scripts/ ou um arquivo protegido da catraca
@@ -1545,7 +1553,8 @@ def main(argv=None):
               f" {total - contar_testes(detalhe)} testes ficam para o CI do PR, em {len(cortados)} módulos cortados:"
               f" {', '.join(cortados)}.", file=sys.stderr)
     if modo == "dirigido" and not detalhe and not catraca:
-        print("forge-testes: nada a rodar (nenhum teste afetado). O CI do PR roda a suíte inteira." if args.afetados
+        print(f"forge-testes: nada a rodar (nenhum teste afetado): nenhum teste rodou; {motivo_sem_teste(caminhos, args.base)}."
+              " O CI do PR roda a suíte inteira." if args.afetados
               else "forge-testes: nada alterado; nada a rodar.")
         return 0
 

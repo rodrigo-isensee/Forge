@@ -28,6 +28,10 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 LIMITE_MENSAGEM = 200
+TETO_DO_TRECHO = 50  # HOOK-MSG-SEGMENTO: caracteres do comando citado na recusa (C-A6-3)
+TOKEN_DO_GITHUB = re.compile(r"(gh[pousr]_|github_pat_)[A-Za-z0-9_]+")  # mascarado no trecho citado
+INVISIVEIS = frozenset(("Cc", "Cf", "Zl", "Zp"))  # controle C0/C1 e formato (bidirecionais): fora do trecho (C-A6-1)
+PALAVRA_DO_CORPO = re.compile(r"""(?:[^\s'"]+|'[^']*'|"[^"]*"|['"])+""")  # a aspa sem par fica na palavra (U4 recusa)
 LIMITE_LOG = 256 * 1024
 # Usados só se o modelo do projeto (templates/projeto/.forge/config.json) não puder ser lido.
 RESERVA = {"teto_agentes": 3, "pesados": []}  # a lista padrão vem da stack (forge-init)
@@ -2590,6 +2594,42 @@ def mensagem(rid, texto, cauda=""):
     return (linha if len(linha) <= LIMITE_MENSAGEM else linha[: LIMITE_MENSAGEM - 1] + "…") + cauda
 
 
+def mascarado(palavra):
+    """HOOK-MSG-SEGMENTO, A1 da segurança: a palavra citada sem o valor da atribuição (`GH_TOKEN=***`) e sem o corpo
+    de token do GitHub (`ghp_***`, `github_pat_***`)."""
+    nome, igual, _ = palavra.partition("=")
+    if igual and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", nome):
+        palavra = f"{nome}=***"
+    return TOKEN_DO_GITHUB.sub(r"\1***", palavra)
+
+
+def palavras_da_entrada(entrada):
+    """HOOK-CONFORMIDADE-CITA-TRECHO: o que a ferramenta recebeu, para a recusa fora de um comando simples. O comando,
+    em palavras de `PALAVRA_DO_CORPO` (`NOME="a b"` é uma só, e o `mascarado` esconde o valor inteiro); o caminho da
+    escrita, pelo fim (o nome do arquivo, não a pasta do começo), até `TETO_DO_TRECHO`; sem texto, ()."""
+    tool_input = entrada.get("tool_input") if isinstance(entrada, dict) else None
+    if not isinstance(tool_input, dict):
+        return ()
+    comando, caminho = tool_input.get("command"), tool_input.get("file_path") or tool_input.get("notebook_path")
+    if isinstance(comando, str) and comando:
+        return PALAVRA_DO_CORPO.findall(comando)
+    if isinstance(caminho, str) and caminho:
+        return [caminho if len(caminho) <= TETO_DO_TRECHO else "…" + caminho[1 - TETO_DO_TRECHO:]]
+    return ()
+
+
+def citacao(palavras):
+    """HOOK-MSG-SEGMENTO e HOOK-CONFORMIDADE-CITA-TRECHO: ` (em `…`)`, a cauda da recusa com o trecho que a disparou.
+    Vai depois do corte do `mensagem`, então nunca corta o motivo nem o `Corrigir:` (C-A6-3) e nunca some. O trecho sai
+    mascarado, sem controle nem formato (C-A6-1), com crase trocada por `'` (C-A6-2) e até `TETO_DO_TRECHO`
+    caracteres; sem trecho, ""."""
+    trecho = "".join("'" if c == "`" else c for c in " ".join(" ".join(map(mascarado, palavras or ())).split())
+                     if unicodedata.category(c) not in INVISIVEIS)
+    if not trecho:
+        return ""
+    return f" (em `{trecho if len(trecho) <= TETO_DO_TRECHO else trecho[:TETO_DO_TRECHO - 1] + '…'}`)"
+
+
 def bloquear(rid, texto, cauda=""):
     """Saída 2: o Claude Code bloqueia a ferramenta (PreToolUse) ou mostra o motivo (PostToolUse). A decisão já está
     tomada: o vigia de prazo se desarma, para o alarme não trocar a recusa por um prazo vencido."""
@@ -2629,6 +2669,8 @@ class Hook:
         self.marcado = None  # o texto da ação tem o marcador crítico? None: ainda não se sabe (`marcado`)
         self.prazo_s = None  # o prazo do vigia desta chamada, em s (`executar`, `estender_prazo`); None: sem vigia
         self.corpos_pendentes = 0  # corpos de heredoc tirados da linha e ainda não conferidos (`prazo_vencido`)
+        self.passo = "inicio"  # a etapa do `executar` em curso ("carga", "marcador", "decisao"), para a linha do prazo vencido
+        self.medir = False  # a próxima linha do erros.log leva a medida da máquina (`medida_da_maquina`; só o prazo vencido)
         self.contorno_do_prazo = None  # o "Corrigir" do prazo vencido, se o passo em curso tem um próprio; None: CONTORNO_DO_TETO
 
     # Entrada -------------------------------------------------------------------------------
@@ -2752,7 +2794,9 @@ class Hook:
         """Registra a falha interna numa linha do erros.log; quem decide é quem chama (ADR 0003, item 4, emendado pela ADR 0009,
         seção 7): o `executar` libera, menos onde a falha fecha (`falhar_fechado` e `prazo_vencido`, pelo marcador do hook)."""
         try:
-            raiz = self.raiz or raiz_do_projeto(self.cwd())
+            # v049 E1.449: o vigia que vence antes de o hook achar a raiz grava na raiz declarada (projeto ou clone do Forge)
+            declarada = raiz_declarada()
+            raiz = self.raiz or raiz_do_projeto(self.cwd()) or (raiz_de_estado(declarada) if declarada else None)
             if raiz is None:
                 return
             self.raiz = raiz
@@ -2765,6 +2809,8 @@ class Hook:
             if log.exists() and log.stat().st_size > LIMITE_LOG:
                 os.replace(log, pasta / "erros.log.1")
             linha = " ".join(f"{type(erro).__name__}: {erro}".split())[:300]
+            if self.medir:  # lida aqui, sob o vigia do registro (`registrar_sob_vigia`): um `/proc` lento não chega ao corte
+                linha += f" {medida_da_maquina()} passo={self.passo}"
             with open(log, "a", encoding="utf-8") as f:
                 f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {self.nome} {linha}\n")
         except Exception:  # noqa: BLE001 - registrar o erro nunca pode bloquear a ferramenta
@@ -2808,7 +2854,8 @@ def falhar_fechado(hook, critico, bruto, clone_do_forge=False):
             or not marcado(hook, critico, bruto) or not sessao_vigiada(hook, clone_do_forge)):
         return
     bloquear("R-CONFORMIDADE", f"erro interno do hook {hook.nome} diante de uma ação crítica; ele não pôde "
-                               "decidir. Corrigir: veja .forge/run/erros.log e leve ao usuário (R-DECISAO)")
+                               "decidir. Corrigir: veja .forge/run/erros.log e leve ao usuário (R-DECISAO)",
+             citacao(palavras_da_entrada(hook.entrada)))
 
 
 def desligado_na_config(hook):
@@ -2823,7 +2870,7 @@ def barrar_sem_versao(hook, critico, bruto):
     deixar os hooks se desligarem junto com o arquivo. Nunca depois da ferramenta; respeita `hooks_desligados`."""
     if (hook.entrada.get("hook_event_name") != "PostToolUse" and marcado(hook, critico, bruto)
             and versao_sumiu() and not desligado_na_config(hook)):
-        bloquear("R-CONFORMIDADE", TEXTO_DA_FALHA[motivo_da_falha()])
+        bloquear("R-CONFORMIDADE", TEXTO_DA_FALHA[motivo_da_falha()], citacao(palavras_da_entrada(hook.entrada)))
 
 
 # O vigia de prazo (bloco T da revalidação 10): o Claude Code mata o hook aos 10 s (`timeout` de hooks.json) e libera a
@@ -2859,6 +2906,20 @@ def carga_por_nucleo():
     return carga if math.isfinite(carga) else 0.0
 
 
+def medida_da_maquina():
+    """`carga=` (1 min), `nucleos=` (afinidade) e `cpu=` (s do processo e dos filhos) para a linha do prazo vencido (v049
+    E1.449, oráculo das hipóteses H1 a H3); a leitura que falha fica `?`, sem exceção."""
+    campos = []
+    for nome, ler, forma in (("carga", lambda: os.getloadavg()[0], "{:g}"),
+                             ("nucleos", lambda: len(os.sched_getaffinity(0)), "{}"),
+                             ("cpu", lambda: sum(os.times()[:4]), "{:.2f}")):
+        try:
+            campos.append(f"{nome}={forma.format(ler())}")
+        except (AttributeError, OSError, TypeError, ValueError):
+            campos.append(f"{nome}=?")
+    return " ".join(campos)
+
+
 def prazo_da_decisao():
     """`PRAZO_DA_DECISAO_S` vezes a carga por núcleo acima de 1, em décimos, nunca abaixo dele nem acima do maior entre
     ele e `PRAZO_DO_MERGE_S` (o prazo largo dos testes fica como está)."""
@@ -2869,6 +2930,7 @@ def alongar_pela_carga(hook, inicio, relogio, armar):
     """Com o vigia já armado no prazo comum (quem chama confere), troca o prazo por `prazo_da_decisao()` contado de
     `inicio`, rearmando por `armar`; nunca o encurta. A leitura da carga roda sob o vigia: se demorar, o prazo comum
     vence e recusa, em vez de o corte de 10 s liberar."""
+    hook.passo = "carga"
     prazo = prazo_da_decisao()
     if prazo <= hook.prazo_s:
         return
@@ -2963,6 +3025,7 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
             recusa = recusa and recusa_no_prazo(hook, critico, clone_do_forge)
     except (PrazoVencido, Exception):  # noqa: BLE001 - a sessão que não se decide recusa (falha fechado)
         pass
+    hook.medir = True
     registrar_sob_vigia(hook, Aviso(f"prazo de {prazo:g} s da decisão vencido"), armar, prazo_da_etapa(resta))
     if not recusa:
         return
@@ -2970,7 +3033,8 @@ def prazo_vencido(hook, critico, bruto, clone_do_forge, regra, armar=getattr(sig
                   if hook.marcado is False and hook.corpos_pendentes else
                   ("a chamada com ação crítica", hook.contorno_do_prazo or CONTORNO_DO_TETO))
     bloquear(regra, f"o hook não decidiu em {prazo:g} s {quem} (texto longo ou lento demais, ou um `git` "
-                    f"lento): recusa, em vez de deixar o timeout liberá-la. Corrigir: {como}")
+                    f"lento): recusa, em vez de deixar o timeout liberá-la. Corrigir: {como}",
+             citacao(palavras_da_entrada(hook.entrada)))
 
 
 def estender_prazo(hook, prazo_longo, inicio, relogio, armar):
@@ -3019,8 +3083,10 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
                 if armado and prazo_longo is not None:
                     estender_prazo(hook, prazo_longo, inicio, relogio, armar)
                 if critico is not None:
+                    hook.passo = "marcador"
                     marcado(hook, critico, bruto)
                     barrar_sem_versao(hook, critico, bruto)
+                hook.passo = "decisao"
                 funcao(hook)
     except PrazoVencido:
         prazo_vencido(hook, critico, bruto, clone_do_forge, regra_do_prazo, armar, resta)

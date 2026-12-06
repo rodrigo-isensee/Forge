@@ -153,9 +153,9 @@ class CaminhosDoIsolamento(unittest.TestCase):
         executavel(self.falsos / "bwrap", BWRAP_EMULADO)
         self.conserto = f"bash {self.persist}/Forge/scripts/preparar-estacao.sh --container"
 
-    def rodar(self, *args, umask=None):
+    def rodar(self, *args, umask=None, extra=None):
         env = {"HOME": str(self.home), "PATH": f"{self.falsos}:/usr/bin:/bin", "TMPDIR": str(self.home),
-               "FORGE_PERSISTENTE": str(self.persist), "FORGE_PREPARO_ESSENCIAL": "1"}
+               "FORGE_PERSISTENTE": str(self.persist), "FORGE_PREPARO_ESSENCIAL": "1", **(extra or {})}
         return subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                               preexec_fn=(lambda: os.umask(umask)) if umask is not None else None)
 
@@ -319,6 +319,57 @@ class CaminhosDoIsolamento(unittest.TestCase):
     def test_simular_nao_cria_nada(self):
         r = self.rodar("--container", "--simular")
         self.assertFalse(any(p.exists() or p.is_symlink() for p in self.caminhos()), r.stdout + r.stderr)
+
+    # E1.575 (ISOLAMENTO-PROVA-VERDE-FALSO): a variável do bwrap falso vinda de fora e a pasta que já era volume montado davam verde.
+    def test_forge_montagens_vinda_de_fora_e_recusada_com_a_causa(self):
+        """Fora de teste ninguém define FORGE_MONTAGENS: definida no ambiente, um arquivo forjado fazia o caminho parecer montado."""
+        executavel(self.falsos / "bwrap", SEM_ESCONDER)  # isolamento desligado, que passa o ambiente adiante como o bwrap real
+        (self.home / ".ssh").mkdir()
+        forjado = self.home / "forjado"
+        forjado.write_text(f"1 1 0:1 / {self.home / '.ssh'} rw - tmpfs x rw\n", encoding="utf-8")
+        r = self.rodar("--prova-isolamento", str(self.settings), extra={"FORGE_MONTAGENS": str(forjado)})
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("FORGE_MONTAGENS", r.stderr)
+        self.assertIn("unset FORGE_MONTAGENS", r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_pasta_ja_montada_fora_que_o_isolamento_nao_cobre_reprova_com_a_causa(self):
+        """Volume vazio já montado em ~/.ssh: o ponto de montagem aparece lá dentro sem o isolamento montar nada por cima."""
+        executavel(self.falsos / "bwrap", JA_MONTADA + SEM_ESCONDER_COM_MONTAGENS)
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(f"{self.home / '.ssh'} já era ponto de montagem fora do isolamento", r.stderr)
+        self.assertIn(f"Conserto: {self.conserto}", r.stderr)
+        self.assertNotIn("isolamento: ok", r.stdout)
+
+    def test_pasta_ja_montada_fora_que_o_isolamento_cobre_passa(self):
+        """O volume não condena a prova para sempre: com o isolamento montando por cima, a contagem sobe e a prova passa."""
+        executavel(self.falsos / "bwrap", BWRAP_EMULADO.replace("monta() {", JA_MONTADA.splitlines()[2] + "\nmonta() {", 1))
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("isolamento: ok", r.stdout)
+
+    def test_abertura_de_contagem_que_falha_reprova_com_a_causa_dela(self):
+        """A abertura sem nada escondido (a contagem de antes) falha: vermelho com a mensagem dela, sem seguir para a prova."""
+        recusa = '#!/bin/bash\ncase " $* " in *" --tmpfs "*) ;; *) echo "bwrap: contagem recusada" >&2; exit 1 ;; esac\n'
+        executavel(self.falsos / "bwrap", recusa + BWRAP_EMULADO.split("\n", 1)[1])
+        (self.home / ".ssh").mkdir()
+        r = self.provar()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("(bwrap rc=1): bwrap: contagem recusada", r.stderr)
+
+
+# Volume já montado em ~/.ssh antes do isolamento: o --ro-bind / / do bwrap o copia, e ele aparece em toda abertura.
+JA_MONTADA = """#!/bin/bash
+montagens="$(mktemp "$HOME/.montagens.XXXXXX")"
+echo "2 1 8:1 / $HOME/.ssh rw - ext4 /dev/volume rw" >> "$montagens"
+"""
+SEM_ESCONDER_COM_MONTAGENS = """while [ "$1" != -- ]; do shift; done
+shift
+FORGE_MONTAGENS="$montagens" "$@"; rc=$?; rm -f "$montagens"; exit $rc
+"""
 
 
 if __name__ == "__main__":
