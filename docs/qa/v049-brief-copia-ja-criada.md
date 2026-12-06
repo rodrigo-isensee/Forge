@@ -4,10 +4,10 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-copia-ja-criada
 commit: 80fb549287c952b77987224298b4dbc7acdca2cf
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-05
@@ -34,5 +34,9 @@ Diff: `bin/forge-check` (`copia_ja_criada`, `copia_sugerida(reusar)`, linha do b
 - Cobertura: `bin/forge-mutante --cobertura --base b190a739d557` · as 8 linhas de guarda mudadas têm mutante (M1 a M8), nenhuma sem.
 - CI do head: `gh pr checks 1272` · tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam parecer e rótulo; o `catraca` vermelho vem de uma rodada da conferência superada por outra mais nova no mesmo head, e a `catraca (conferência)` mais nova passou.
 - Suíte inteira não rodada aqui (vale o CI); as specs antigas realinhadas (`v0478-clone-nome-unico`, `v0481-docs-ok`) passaram na suíte do CI.
+
+## Achados
+- A1 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de link simbólico: a classe não cria `<branch>-<papel>` como link para a cópia de outro agente; o `realpath` de `copia_ja_criada` (linha 11183) a aceita (A1 da segurança). Sem teste, corrigir não fica provado.
+- A2 (bloqueante) tests/test_forge_copia.py:1057 · Falta a borda de origin diferente: clone de outro remoto, na mesma branch e limpo, sai como já criada e nenhum teste cai (A2 da segurança); o origin não é comparado.
 
 Risco conferido: `BriefCitaACopiaJaCriada` herda `BriefSugereACopia` e reexecuta os testes dela (cerca de 14 duplicados, segundos); redundância de custo baixo, não bloqueia.
