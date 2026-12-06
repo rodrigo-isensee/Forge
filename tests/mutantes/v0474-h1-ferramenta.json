@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "motivo vazio nao vale",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "linhas, [ \\t]*\\S\", re.M)",
-      "para": "linhas, \", re.M)",
+      "de": " and motivo_visivel(m.group(2))), None)",
+      "para": "), None)",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]
@@ -77,8 +77,8 @@
       "id": "M17",
       "guarda": "corpo ausente vale texto vazio",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "COMENTARIO_HTML.sub(\"\", corpo or \"\")",
-      "para": "COMENTARIO_HTML.sub(\"\", corpo)",
+      "de": "m.group(2)), corpo or \"\")",
+      "para": "m.group(2)), corpo)",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]

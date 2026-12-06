@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TMV-M9",
+      "guarda": "a instrução de processamento sem fechamento esconde até o fim",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"|<\\?.*?(?:\\?>|\\Z)\"",
+      "para": "r\"|<\\?.*?\\?>\"",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M10",
+      "guarda": "o CDATA sem fechamento esconde até o fim",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"|<!\\[CDATA\\[.*?(?:\\]\\]>|\\Z)\"",
+      "para": "r\"|<!\\[CDATA\\[.*?\\]\\]>\"",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M11",
+      "guarda": "a declaração sem fechamento esconde até o fim",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"|<![A-Za-z].*?(?:>|\\Z)\"",
+      "para": "r\"|<![A-Za-z].*?>\"",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M12",
+      "guarda": "o atributo entre aspas da tag esconde o `>` e as linhas de dentro",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"|</?[A-Za-z](?:[^>\\\"']|",
+      "para": "r\"|</?[A-Za-z](?:[^>]|",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M13",
+      "guarda": "o rótulo da definição de link atravessa a linha",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(?:[^\\\\\\]]|\\\\.){1,999}",
+      "para": "(?:[^\\\\\\]\\n]|\\\\.){1,999}",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M14",
+      "guarda": "o título da definição de link pode abrir na linha seguinte",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"(?:[ \\t]*\\n?[ \\t]*(?:\\\"",
+      "para": "r\"(?:[ \\t]*(?:\\\"",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_que_o_render_esconde_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M15",
+      "guarda": "a entidade com nome não é texto visível",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "|[A-Za-z][A-Za-z\\d]*);",
+      "para": ");",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_vazio_para_o_leitor_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M16",
+      "guarda": "o código inline não atravessa a linha nem o parágrafo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(.+?)(?<!`)\\1(?!`)\")",
+      "para": "(.+?)(?<!`)\\1(?!`)\", re.S)",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_abertura_de_html_em_codigo_inline_e_texto"
+      ]
+    }
+  ]
+}
