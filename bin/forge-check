@@ -85,7 +85,7 @@ cada `E<n>` do `## Escopo` do pedido está no `Entregar` (citação `(E<n>)`), e
 (`corte: etapa (ok)`, sem marca) ou como corte real com a marca completa (`corte: real (marca completa)`; sem ela,
 `corte: sem marca`). Uma linha por campo, `arquivo:` com tamanho e sha256 completo, e a última, `resultado: aprovado|reprovado`
 (saída 0 ou 1; 2 se o arquivo ou o pedido não abre). O que não reconhece sai `não verificável`, nunca reprovado.
-`--destino` também confere o caminho `docs/briefs/<pedido>-<destino>-<n>.md`. Também reprova, antes do conferente (M1): `etapa: papel errado` (o Entregar cita etapa de outro papel), `contradição:` (o Entregar manda o que o `Fora do escopo` do pedido exclui) e `commit:` (head local da branch ausente de `origin` ou à frente dele, nas etapas que não são `codigo`). Só avisa (P-N2): `aviso: etapa: branch nova <branch> sem etapa de code review no pedido` quando a `Branch:` ainda não está em `origin` (`git ls-remote`; sem rede, nada) e o `## Etapas` do pedido não tem `(tech-lead): code review`. `brief gerar` monta os blocos fixos (decisões
+`--destino` também confere o caminho `docs/briefs/<pedido>-<destino>-<n>.md`. Também reprova, antes do conferente (M1): `etapa: papel errado` (o Entregar cita etapa de outro papel), `contradição:` (o Entregar manda o que o `Fora do escopo` do pedido exclui) e `commit:` (head local da branch ausente de `origin` ou à frente dele, nas etapas que não são `codigo`; nas de parecer, a branch ausente do remoto conferido é só local e sai `aviso: commit:` com a ponta local no `Revisar-sha:`). Só avisa (P-N2): `aviso: etapa: branch nova <branch> sem etapa de code review no pedido` quando a `Branch:` ainda não está em `origin` (`git ls-remote`; sem rede, nada) e o `## Etapas` do pedido não tem `(tech-lead): code review`. `brief gerar` monta os blocos fixos (decisões
 do pedido copiadas literalmente, etapas de outro papel, marca de corte, formato das provas, Base-sha com `--branch`); o que
 o Jarvis decide fica em `PREENCHER`, e o `brief` reprova enquanto restar um. `gerar --etapa merge-integracao|pedido-de-merge-ao-dono`
 acrescenta o PQ de merge por ancestralidade, `git merge-base --is-ancestor <mergeCommit> origin/<base>` com `espera: rc=0` (S-18).
@@ -9127,7 +9127,8 @@ def so_pareceres_a_frente(raiz, remota, head):
 
 def estado_do_commit(raiz, texto):
     """M1: brief de etapa que não é `codigo`, com `Branch:` cujo head local não está em `origin/<branch>` (ausente ou atrás), lido do
-    remoto por `git ls-remote`: a prova `sha` ou `push` do brief aceitaria um commit só da worktree. Sem `Etapa:` ou `Branch:`, com etapa
+    remoto por `git ls-remote`: a prova `sha` ou `push` do brief aceitaria um commit só da worktree. Nas etapas de parecer, a branch
+    ausente do remoto conferido é só local e passa com aviso: o `Revisar-sha:` grava a ponta local (SUG-SELO-BRANCH-SO-LOCAL). Sem `Etapa:` ou `Branch:`, com etapa
     desconhecida ou `codigo` (o autor ainda vai commitar), sem commit local ou sem remoto conhecido, não há o que conferir (como
     `parecer_commitado`)."""
     cabecalho = cabecalho_do_brief(texto)
@@ -9140,6 +9141,9 @@ def estado_do_commit(raiz, texto):
         return []
     if remota and (head == remota or e_ancestral(raiz, head, remota)):
         return []
+    if conferido and not remota and etapa in ETAPAS_COM_PARECER_A_FRENTE:  # SUG-SELO-BRANCH-SO-LOCAL: o Revisar-sha grava a ponta local
+        return [(f"aviso: commit: {caminho_impresso(branch)} só existe local (ausente de origin pelo git ls-remote); selado com a ponta "
+                 f"{head[:7]} no Revisar-sha; envie antes do PR (R-BRIEF)", False)]
     fora = None
     if conferido and remota and etapa in ETAPAS_COM_PARECER_A_FRENTE:
         fora, n = so_pareceres_a_frente(raiz, remota, head)
