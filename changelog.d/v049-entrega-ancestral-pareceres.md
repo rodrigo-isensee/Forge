@@ -1,0 +1,2 @@
+### Corrigido
+- Conferência da entrega (`forge-check entrega --pedido`): com o código do autor no commit X e, depois dele, só commits de parecer dos portões, a etapa codigo aceita os pareceres ancorados sobre X como anexo do portão (sem registro de autoria) e grava a conferida, e a entrega de portão conta o intervalo a partir do `Revisar-sha:` X; commit que mexe em código depois de X segue fora (v049 E1.568)

@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-gc-auto-no-commit",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false no config local",
+      "arquivo": "bin/forge-copia",
+      "de": "    if git(\"clone\", *SEM_GC, \"--\", origem, real):",
+      "para": "    if git(\"clone\", \"--\", origem, real):",
+      "testes": [
+        "tests.test_forge_copia_gc.GcAuto.test_clone_nasce_com_gc_auto_0_e_sem_manutencao_automatica",
+        "tests.test_forge_copia_gc.GcAuto.test_commit_no_clone_nao_roda_a_limpeza_e_a_saida_fica_abaixo_de_4_kb"
+      ]
+    }
+  ]
+}

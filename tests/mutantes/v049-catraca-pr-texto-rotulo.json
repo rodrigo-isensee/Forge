@@ -1,0 +1,30 @@
+{
+  "pedido": "v049-catraca-pr-texto-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "RD-M1", "guarda": "fora do Actions (sem $GITHUB_EVENT_PATH) só avisa, sem ler evento nenhum (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "    if not caminho:\n        return None", "para": "    if not caminho and False:\n        return None",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_fora_do_actions_avisa_e_nao_barra"]},
+    {"id": "RD-M2", "guarda": "evento ilegível ou sem o PR vale como nenhum rótulo, não como o rótulo (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "    except (OSError, ValueError, KeyError, TypeError):\n        return set()", "para": "    except (OSError, ValueError, KeyError, TypeError):\n        return {ROTULO}",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_evento_ilegivel_ou_sem_o_pr_barra"]},
+    {"id": "RD-M3", "guarda": "o evento ilegível cai no except e não derruba a catraca (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "except (OSError, ValueError, KeyError, TypeError):", "para": "except (OSError,):",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_evento_ilegivel_ou_sem_o_pr_barra"]},
+    {"id": "RD-M4", "guarda": "sem a linha `Rótulo: sem afrouxamento` fora de comentário, nada a conferir (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "unicodedata.normalize(\"NFKC\", re.sub(r\"<!--.*?-->\", \"\", corpo, flags=re.S))", "para": "unicodedata.normalize(\"NFKC\", corpo)",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_sem_a_linha_ou_com_ela_em_comentario_passa"]},
+    {"id": "RD-M5", "guarda": "os arquivos do dia a dia seguem o parecer de segurança, fora desta conferência (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "if a not in DIA_A_DIA]", "para": "if a not in ()]",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_arquivo_do_dia_a_dia_fica_com_o_parecer"]},
+    {"id": "RD-M6", "guarda": "PR sem arquivo protegido passa com a linha de texto (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "    if not arquivos:\n        return []\n    rotulos = rotulos_do_evento()", "para": "    if not arquivos and False:\n        return []\n    rotulos = rotulos_do_evento()",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_pr_sem_arquivo_protegido_passa"]},
+    {"id": "RD-M7", "guarda": "fora do Actions não barra (abrir o PR antes do rótulo existir) (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "if rotulos is None:", "para": "if rotulos is None and False:",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_fora_do_actions_avisa_e_nao_barra"]},
+    {"id": "RD-M8", "guarda": "o ataque: arquivo protegido com a linha de texto e sem o rótulo reprova (E1.589)", "arquivo": "tests/catraca.py",
+     "de": "if ROTULO in rotulos:", "para": "if True:",
+     "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_catraca_yml_com_a_linha_e_sem_rotulo_barra", "tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo"]}
+  ]
+}
