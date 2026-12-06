@@ -25,6 +25,6 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "(em `git commit --no-verify -m a'date'`). Corrigir:"
+    "stderr": "Corrigir: corrija a causa do hook que falhou (em `git commit --no-verify -m a'date'`)"
   }
 }

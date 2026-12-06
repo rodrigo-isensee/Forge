@@ -1,0 +1,23 @@
+{
+  "descricao": "HOOK-CONFORMIDADE-CITA-TRECHO: a recusa de motivo e Corrigir longos (cortada nos 200 caracteres) cita o trecho na cauda, depois do corte, com o valor de NOME=valor mascarado.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "gh api repos/o/r/issues/3/comments -f body=oi"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-REVIEW: gh api que grava status ou comentário no PR pelo terminal (M4.2)",
+    "stderr_fim": "… (em `gh api repos/o/r/issues/3/comments -f body=***`)",
+    "stderr_sem": [
+      "body=oi"
+    ]
+  }
+}
