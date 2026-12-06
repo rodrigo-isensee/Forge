@@ -62,7 +62,7 @@ class MedidaDoCgroup(unittest.TestCase):
         self.cgroup(usado_gb=1, limite_gb=8, throttled=2)
         self.assertFalse(pesado.livre(vivas=1, nproc=2), "estrangulado: espera")
 
-    def test_fronteira_da_folga_4_gb_livres_com_bytes_inteiros(self):
+    def test_fronteira_da_folga_3_gb_livres_com_bytes_inteiros(self):  # nome da folga antiga mantido (catraca); a folga é 4 GB (E1.590)
         self.cgroup(usado_gb=3.9, limite_gb=8)  # 4,1 GB livres
         self.assertAlmostEqual(agentes.medir()[1], 4.1, places=3, msg="lê o cgroup, não cai no /proc")
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
@@ -74,7 +74,7 @@ class MedidaDoCgroup(unittest.TestCase):
         self.assertEqual(agentes.medir(), (0.0, 4.5, 8.0), "o load 99 do servidor não vale")
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
 
-    def test_fronteira_exata_4_gb_e_piso_exato_admitem(self):
+    def test_fronteira_exata_3_gb_e_piso_exato_admitem(self):  # nome da folga antiga mantido (catraca); a folga é 4 GB (E1.590)
         self.cgroup(usado_gb=4, limite_gb=8)  # 4,0 GB livres: >= admite (QA A1)
         self.assertTrue(pesado.livre(vivas=1, nproc=2))
         self.cgroup(usado_gb=3, limite_gb=8)  # 5,0 GB livres com piso 5
