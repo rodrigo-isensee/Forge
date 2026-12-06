@@ -361,6 +361,20 @@ class NaAbertura(ComRepositorio):
         self.commit("chore: submódulo")
         self.assertIn("R-REVIEW: 151 linhas de código", self.abertura())
 
+    def test_gitlink_com_ignore_all_no_gitmodules_recusa(self):
+        """A1 da segurança (E1.671, S1): o `.gitmodules` do próprio PR com `ignore = all` sumia o gitlink do `--numstat` e do `--raw`;
+        a medida dava 0 e o PR passava do teto sem a exceção do H1."""
+        # sonda S1 da segurança (0bec9a6), espera: vendor/lib marcado gitlink, 151:
+        # repo com .gitmodules [submodule lib] path=vendor/lib ignore=all e update-index --add --cacheinfo 160000,<base>,vendor/lib; contagens_do_intervalo(base, HEAD, tres_pontos, estrito, modos) e linhas_de_codigo
+        self.gravar(".gitmodules", '[submodule "lib"]\n\tpath = vendor/lib\n\turl = ./lib\n\tignore = all\n')
+        self.git("add", ".gitmodules")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{self.base},vendor/lib")
+        self.commit("chore: submódulo escondido")
+        numstat = fc.contagens_do_intervalo(self.proj, "develop", "HEAD", tres_pontos=True, estrito=True, modos=True)
+        self.assertEqual(numstat.get("vendor/lib"), ("-", tam().GITLINK))
+        self.assertEqual(tam().linhas_de_codigo(numstat, fc.e_codigo), 151)
+        self.assertIn("R-REVIEW: 151 linhas de código", self.abertura())
+
     def test_git_que_nao_le_os_modos_recusa(self):
         """Falha fechada (ADR 0009 seção 7): sem o `--raw`, a medida não confere os links e a abertura recusa."""
         self.item(10)

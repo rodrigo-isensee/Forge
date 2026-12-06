@@ -2745,12 +2745,16 @@ def nomes_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False):
     return (None if estrito else []) if cod else nomes_z(saida)
 
 
+SEM_IGNORAR_SUBMODULO = "--ignore-submodules=none"  # A1 da segurança (E1.671): vence o `ignore = all` do `.gitmodules` do PR
+
+
 def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False, modos=False):
     """{arquivo: (acrescentadas, removidas)} do `--numstat` do intervalo (`-` do binário fica `-`). Com `estrito`, a falha do git devolve None.
     Com `modos` (a medida do H1, I-146), o link e o gitlink do `--raw` saem marcados (`forge_tamanho.com_modos`); o `--raw` que falha
     devolve None (falha fechada)."""
     rev = f"{de}...{ate}" if tres_pontos else f"{de}..{ate}"
-    cod, saida = git(raiz, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", rev, "--", bruto=True)
+    cod, saida = git(raiz, "diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", SEM_IGNORAR_SUBMODULO, rev, "--",
+                     bruto=True)
     if cod and estrito:
         return None
     contagens = {}
@@ -2760,7 +2764,7 @@ def contagens_do_intervalo(raiz, de, ate, tres_pontos=False, estrito=False, modo
             contagens[partes[2]] = (partes[0], partes[1])
     if not modos or cod:
         return contagens
-    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", rev, "--", bruto=True)
+    cod, saida = git(raiz, "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", SEM_IGNORAR_SUBMODULO, rev, "--", bruto=True)
     return None if cod else modulo_do_bin("forge_tamanho").com_modos(contagens, nomes_z(saida))
 
 
