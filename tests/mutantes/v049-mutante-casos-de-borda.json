@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-mutante-casos-de-borda",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só a linha com o formato do parecer solto passa ao filtro",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if not PARECER_SOLTO.fullmatch(linha):\n        return False\n",
+      "para": "    if False:\n        return False\n",
+      "testes": [
+        "tests.test_forge_mutante.ArvoreQueMuda.test_nao_rastreado_fora_do_parecer_ainda_para_a_rodada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o parecer com link no caminho conta como mudança",
+      "arquivo": "bin/forge-mutante",
+      "de": "    return os.path.realpath(caminho) == os.path.join(os.path.realpath(\".\"), caminho)\n",
+      "para": "    return True\n",
+      "testes": [
+        "tests.test_forge_mutante.ArvoreQueMuda.test_nao_rastreado_fora_do_parecer_ainda_para_a_rodada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o parecer solto sai do estado da árvore",
+      "arquivo": "bin/forge-mutante",
+      "de": "splitlines() if not parecer_solto(linha))",
+      "para": "splitlines() if True)",
+      "testes": [
+        "tests.test_forge_mutante.ArvoreQueMuda.test_parecer_solto_nas_tres_pastas_nao_para_a_rodada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome do parecer não atravessa pasta nem foge do .md",
+      "arquivo": "bin/forge-mutante",
+      "de": "security)/[^/\"\\\\]+\\.md')",
+      "para": "security)/.+')",
+      "testes": [
+        "tests.test_forge_mutante.ArvoreQueMuda.test_nao_rastreado_fora_do_parecer_ainda_para_a_rodada"
+      ]
+    }
+  ]
+}
