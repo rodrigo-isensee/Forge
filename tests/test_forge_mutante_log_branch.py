@@ -80,7 +80,7 @@ class LogPorBranch(unittest.TestCase):
         antes = log.read_text(encoding="utf-8")
         r = self.rodar(self.repo("b", "melhoria-a/b"))
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("é da branch melhoria/a-b", r.stderr)
+        self.assertIn("não é da branch melhoria-a/b (2.ª linha: 'branch=melhoria/a-b')", r.stderr)
         self.assertNotIn("forge-mutante: pedido=", r.stdout)
         self.assertEqual(log.read_text(encoding="utf-8"), antes)
 
@@ -102,6 +102,13 @@ class LogPorBranch(unittest.TestCase):
         self.assertIn("log de prova ilegível", r.stderr)
         self.assertEqual(alvo.read_text(encoding="utf-8"), "intacto\n")
 
+
+    def test_sem_log_a_rodada_nao_grava_log_de_prova(self):
+        pasta = self.repo("a", "melhoria/a")
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), str(self.spec)], cwd=pasta, env=self.env,
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), [])
 
     def test_log_sem_spec_recusa(self):
         pasta = self.repo("a", "melhoria/a")

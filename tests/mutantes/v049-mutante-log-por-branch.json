@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_forge_mutante_log_branch.LogPorBranch.test_dois_itens_com_o_mesmo_tmpdir_gravam_logs_distintos_cada_um_com_a_sua_prova"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem --log, a rodada não grava log de prova",
+      "arquivo": "bin/forge-mutante",
+      "de": "log = log_da_branch() if args.log else None",
+      "para": "log = log_da_branch() if True else None",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_sem_log_a_rodada_nao_grava_log_de_prova"
+      ]
     }
   ]
 }

@@ -1009,7 +1009,7 @@ def log_da_branch():
     with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
         dono = f.read(4096).splitlines()[1:2]
     if dono != [f"branch={branch}"]:
-        return f"o log de prova {caminho} é da {dono[0].replace('=', ' ', 1) if dono else 'branch ilegível'}, não da {branch}"
+        return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
     return caminho, branch
 
 
