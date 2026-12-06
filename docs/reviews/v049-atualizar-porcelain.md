@@ -3,40 +3,30 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-atualizar-porcelain
-commit: ca81313db045221924c8a412f2922e6bc4526082
-parecer: reprovado
+commit: 72f319c287ffd548588e91eefe35f78e119c746d
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-06
 ---
-# Review: v049 (PR 1280, forge-atualizar lê o porcelain -z, E1.716)
+# Review: v049 (PR 1280, forge-atualizar lê o porcelain -z, revalidação da volta 1, E1.736)
 
-Diff contra a `develop` (Base-sha 3f1c3735) no head ca81313d: 4 arquivos, +60/-3. Código: `mudancas_nao_salvas` em `bin/forge-atualizar`, +13/-3 (dentro do teto H1, um comportamento só); o resto é teste, spec de mutante e fragmento do changelog.
+Revalidação só no delta (`forge-check parecer delta`, intervalo ca81313d..12c4885d; no domínio: `bin/forge-atualizar`, `changelog.d/v049-atualizar-porcelain.md`, `tests/mutantes/v049-atualizar-porcelain.json`, `tests/test_atualizar_tropecos.py`). O veredito anterior, reprovado no head ca81313d (bbd0c422), segue valendo para aquele commit.
 
-- ci: ca81313db045221924c8a412f2922e6bc4526082 verde
-- run 47603667142 com `headSha` igual ao commit e `conclusion: success`: suíte 1/10 a 10/10, bateria passos, python 3.14, verificações longas, instalação, teto de pulados, catraca conferência e árvore já provada, todos `pass`; pendente só `bateria (espera parecer)`, que espera os pareceres
+Diff total contra a `develop` (Base-sha 3f1c3735) no head 72f319c2: código só em `mudancas_nao_salvas`, `bin/forge-atualizar` +17/-3, dentro do teto H1, um comportamento só (a lista de não salvas); o resto é teste, spec de mutante, fragmento e pareceres.
+
+- ci: 72f319c287ffd548588e91eefe35f78e119c746d verde
+- run CI 47606295877 com `headSha` igual ao commit, `completed success`; o descendente 12c4885d só muda `docs/security/` e tem `gh pr checks 1280` todo `pass`, pendente só `bateria (espera parecer)`
 
 ## Achados
-- A1 (bloqueante) bin/forge-atualizar:53 · regressão: com `-z` o git dá o nome cru, e `text=True` estoura `UnicodeDecodeError` em nome que não é UTF-8 válido (S1); antes o `core.quotePath` padrão o escapava em ASCII e a lista saía. Sugestão: `errors="surrogateescape"` (ou ler bytes) e um caso no teste
-- A2 (recomendado) bin/forge_versoes.py:423 · `arquivos_alterados` lê o mesmo `--porcelain -z` sem pular a entrada de origem do renomeado: o nome velho entra aparado (`velho.txt` vira `ho.txt`). Um leitor único do `-z` em `forge_versoes`, usado pelos dois, fecha as duas cópias (cartão)
-
-## Sondas
-- S1 · repositório com `caf\xe9.txt` não versionado; `mudancas_nao_salvas(repo)` no head ca81313d · espera: lista com o arquivo (como o `git status --porcelain`, que dá `"caf\351.txt"`) · obtido: UnicodeDecodeError 'utf-8' codec can't decode byte 0xe9 in position 20
+- A2 (recomendado) bin/forge_versoes.py:423 · da 1.ª rodada, fora do delta e sem mudança: `arquivos_alterados` lê o `--porcelain -z` sem pular a origem do renomeado. Segue como cartão nas ideias, sem bloquear
 
 ## Parecer
-Reprovado por A1, que é ajuste de uma linha mais um caso de teste; o desenho está certo.
+Aprovado. O A1 (bloqueante) da 1.ª rodada está corrigido, e os achados da segurança que entraram na volta também.
 
-1. Escopo: o primeiro corte do cartão FORGE-ATUALIZAR-STATUS-PORCELAIN-PARSE (E1.710): renomeado e copiado pelo nome novo, nome com espaço ou aspas sem as aspas do git. O comando curto fica para outro corte, como o pedido diz.
-2. Desenho: o `-z` é o caminho certo (nome exato, sem aspas nem barra), e pular a entrada seguinte quando `R` ou `C` aparece em qualquer das duas colunas cobre o renomeado no índice e na árvore. A chamada direta do git, e não `fv.git`, se justifica: o `strip` de `fv.git` comeria o espaço da coluna de status da primeira entrada (` M x` vira `M x`, e `[3:]` cortaria uma letra do nome). O ambiente é o mesmo do resto do arquivo: `fv.git` chama `subprocess.run(["git", "-C", projeto, ...], capture_output=True, text=True)` sem `env`, e a chamada nova é idêntica nisso. O código de saída do git segue ignorado, como antes (`_, texto = git(...)`).
-3. Legibilidade: a docstring diz por que não usa `fv.git`; o comentário do `next` explica a ordem do `-z`.
-4. Entradas: ver A1. Nome UTF-8 válido (`ação.txt`) melhora: antes saía escapado em octal, agora sai legível.
-5. Segurança: nome hostil é do parecer do `security-engineer` (E1.718).
-6. Custo: um subprocesso, como antes.
-7. Testes: `test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato` commitado antes do conserto (edfe9126). Rodado na edfe9126: falha com `velho.txt -> novo.txt` e `"com espaco.txt"` na saída; no head, `tests.test_atualizar_tropecos` 8 OK. Mutantes da spec (`bin/forge-mutante --processos 1`): M1 morreu (linha 57), M2 morreu (linha 60); as duas guardas novas têm um mutante cada.
-8. Front: não se aplica.
-9. Commits: dois, teste vermelho e conserto, Conventional Commits em português; fragmento `changelog.d/v049-atualizar-porcelain.md` presente.
-10. Sem mecanismo novo.
-11. Os `assertNotIn` do teste procuram `->` e `"com espaco.txt"`, que a saída antiga tinha (conferido na falha da edfe9126).
-12. Sem falso de `git` ou `gh`: o teste usa um repositório real.
-13. Sem flag.
+1. A1 do review (nome não UTF-8, sonda S1): `bin/forge-atualizar:54,58` lê bytes e decodifica com `backslashreplace`. O nome só é exibido (`explicar_nao_salvas`, linha 313), então o escape não muda nenhuma decisão; a coluna de status (ASCII) e o NUL saem intactos. Teste `test_nome_que_nao_e_utf8_sai_na_lista_escapado`: rodei com o `bin/forge-atualizar` da ca81313d e ele falha; no head, passa.
+2. A1 da segurança (`status.showUntrackedFiles=no`): `-unormal` na linha 54. Mutante M4, teste `test_arquivo_novo_sai_mesmo_com_showuntrackedfiles_no_na_config`.
+3. A2 da segurança (rc do git ignorado): linhas 55-57, `SystemExit` com o stderr e "Não mudei nada.", falha fechada antes de qualquer passo que mude algo (chamada em `main`, linha 311). Mutante M3, teste `test_git_status_que_falha_para_sem_mexer`, com índice corrompido e um repositório real, não um falso.
+4. Desenho: segue igual ao da 1.ª rodada; o `stderr` também é decodificado com `backslashreplace`, o que é coerente. Guardas mudadas no delta: `if r.returncode != 0` (M3) e a lista de argumentos com `-unormal` (M4), um mutante por linha.
+5. Commits: teste antes do conserto (835f70c7, 72f319c2), Conventional Commits em português; fragmento do changelog atualizado.
 
-Rodado à mão, na cópia de revisão: o teste novo na edfe9126 e no head, e os dois mutantes declarados. Sem suíte completa (o CI do head basta).
+Rodado à mão na cópia de revisão: `tests.test_atualizar_tropecos` deu 11 testes OK, e `bin/forge-mutante tests/mutantes/v049-atualizar-porcelain.json` matou M1 (linha 61), M2 (linha 64), M3 (linha 55) e M4 (linha 54). Não rodei a suíte completa: o CI do head basta.
