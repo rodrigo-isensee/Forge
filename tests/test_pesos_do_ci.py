@@ -374,7 +374,51 @@ class DepoisDoF6(unittest.TestCase):
                 p.PESOS = Path(d) / "pesos.json"
                 p.PESOS.write_text(json.dumps(pesos), encoding="utf-8")
                 with unittest.mock.patch("sys.stderr"):
-                    self.assertEqual(p.main(["--repo", REPO, "--conferir"], env={}, conhecidas=CONHECIDAS), rc)
+                    self.assertEqual(p.main(["--repo", REPO, "--conferir"], env={}, ler=FalsaApi([], {}, {}),
+                                            conhecidas=CONHECIDAS), rc)
+
+    def conferir(self, pesos):
+        """(rc, stderr) do --conferir com os pesos dados e a API completa: medidos test_a 12 s, test_b 5 s e test_b.K 0.3 s."""
+        p = carregar()
+        jobs, notas = api_completa()
+        notas[12] = [nota("2/2", "3.12", {"test_b": 4.0, "test_b.K": 0.2})]
+        notas[22] = [nota("2/2", "3.14", {"test_b": 6.0, "test_b.K": 0.4})]
+        with tempfile.TemporaryDirectory() as d:
+            p.PESOS = Path(d) / "pesos.json"
+            p.PESOS.write_text(json.dumps(pesos), encoding="utf-8")
+            with unittest.mock.patch("sys.stderr", new_callable=__import__("io").StringIO) as erro:
+                rc = p.main(["--repo", REPO, "--conferir"], env={}, ler=FalsaApi([execucao(1)], jobs, notas),
+                            conhecidas=CONHECIDAS)
+        return rc, erro.getvalue()
+
+    def test_conferir_sai_1_com_peso_fora_do_tempo_medido_e_nomeia_o_modulo(self):  # E1.687: fator 5 dava rc 0
+        rc, erro = self.conferir({"test_a": 60.0, "test_b": 5.0, "test_b.K": 1.0})
+        self.assertEqual(rc, 1, erro)
+        self.assertIn("test_a: peso 60.0 s, medido 12.0 s", erro)
+        self.assertNotIn("test_b:", erro)
+        rc, erro = self.conferir({"test_a": 2.4, "test_b": 5.0, "test_b.K": 1.0})  # fator 5 para baixo também
+        self.assertEqual(rc, 1, erro)
+        self.assertIn("test_a: peso 2.4 s, medido 12.0 s", erro)
+
+    def test_conferir_tolera_ate_o_fator_e_a_diferenca_abaixo_do_piso(self):
+        for nome, pesos in {"dentro do fator 2": {"test_a": 20.0, "test_b": 3.0},
+                            "fator 3 mas menos de 2 s de diferença": {"test_a": 12.0, "test_b": 5.0, "test_b.K": 1.0},
+                            "peso igual ao medido": {"test_a": 12.0, "test_b": 5.0}}.items():
+            with self.subTest(nome):
+                rc, erro = self.conferir({"test_b.K": 0.3, **pesos})
+                self.assertEqual(rc, 0, erro)
+
+    def test_conferir_com_peso_que_nao_e_numero_nao_quebra_e_sem_amostra_avisa(self):
+        rc, erro = self.conferir({"test_a": "60", "test_b": True, "test_b.K": 1.0})
+        self.assertEqual(rc, 0, erro)
+        p = carregar()
+        with tempfile.TemporaryDirectory() as d:
+            p.PESOS = Path(d) / "pesos.json"
+            p.PESOS.write_text(json.dumps({"test_a": 60.0, "test_b": 5.0, "test_b.K": 1.0}), encoding="utf-8")
+            with unittest.mock.patch("sys.stderr", new_callable=__import__("io").StringIO) as erro:
+                rc = p.main(["--repo", REPO, "--conferir"], env={}, ler=FalsaApi([], {}, {}), conhecidas=CONHECIDAS)
+        self.assertEqual(rc, 0)
+        self.assertIn("sem amostra para conferir o tempo", erro.getvalue())
 
     def test_conferir_com_pesos_que_nao_sao_objeto_sai_1(self):  # M12: a lista com as mesmas chaves não pode passar por em dia
         with tempfile.TemporaryDirectory() as d:
