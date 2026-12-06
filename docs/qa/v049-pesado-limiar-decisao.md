@@ -43,7 +43,7 @@ Os 4 que passam na base guardam o que não mudou (carga, limite exato 4,0 que a 
 - `FOLGA_GB = 4.1`: 8 falhas (morreu).
 
 ## CI
-- ci: eaf3c3abdf4d65dcbb383b7afba38237f98e6601 pendente na leitura de `gh pr checks 1266` (bateria e instalação em andamento); ainda não é verde, e o merge confere o check-run `bateria` do mesmo sha (PARECER-LE-O-CI). Local: 87 testes dos módulos tocados, OK.
+- ci: eaf3c3abdf4d65dcbb383b7afba38237f98e6601 verde
 
 ## Cenários e resultado real
 Acessibilidade e E2E: n/a (hook interno, sem tela). Sem gatilho de segurança neste parecer; a segurança tem parecer próprio.
