@@ -77,6 +77,53 @@ class Funcoes(unittest.TestCase):
                 self.assertTrue(tam().tem_motivo(corpo))
         self.assertIsNotNone(tam().falta_de_motivo(180, "teto: excedido, 180 linhas, <!-- escondido -->", 7))
 
+    def test_motivo_que_o_render_esconde_nao_conta(self):
+        """TETO-EXCEDIDO-MOTIVO-VAZIO (E1.715, A1 da segurança 817bdaa): o que o GitHub não renderiza não libera o teto, com ou sem
+        fechamento: título de definição de link em várias linhas, instrução de processamento, declaração, CDATA, atributo de tag e
+        rótulo de definição de link. Sondas da revisao-seguranca 817bdaa (corpo no gh api markdown, gfm: render vazio):
+        S1 · tem_motivo('[r]: https://x "a\nteto: excedido, 180 linhas, x"\n', 180) e o corpo no gh api markdown (gfm)
+        S2 · tem_motivo('[r]: https://x (a\nteto: excedido, 180 linhas, x)\n', 180) e o corpo no gh api markdown (gfm)
+        S3 · tem_motivo('<?x\nteto: excedido, 180 linhas, x\n?>\n', 180) e o corpo no gh api markdown (gfm)
+        S4 · tem_motivo('<!X\nteto: excedido, 180 linhas, x\n>\n', 180) e o corpo no gh api markdown (gfm)
+        S5 · tem_motivo('<![CDATA[\nteto: excedido, 180 linhas, x\n]]>\n', 180) e o corpo no gh api markdown (gfm)"""
+        for corpo in ('[r]: https://x "a\nteto: excedido, 180 linhas, x"\n', "[r]: https://x (a\nteto: excedido, 180 linhas, x)\n",
+                      "[r]: https://x\n'a\nteto: excedido, 180 linhas, x'\n", '[r]: https://x "a\nteto: excedido, 180 linhas, x\n',
+                      "[r\nteto: excedido, 180 linhas, x]: https://x\n",
+                      "<?x\nteto: excedido, 180 linhas, x\n?>\n", "<?x\nteto: excedido, 180 linhas, x\n",
+                      "<!X\nteto: excedido, 180 linhas, x\n>\n", "<!X\nteto: excedido, 180 linhas, x\n",
+                      "<![CDATA[\nteto: excedido, 180 linhas, x\n]]>\n", "<![CDATA[\nteto: excedido, 180 linhas, x\n",
+                      '<a title="a\nteto: excedido, 180 linhas, x\n">y</a>', "<a title='>\nteto: excedido, 180 linhas, x\n'>y</a>",
+                      "<img\nteto: excedido, 180 linhas, x\n>"):
+            with self.subTest(corpo=corpo):
+                self.assertFalse(tam().tem_motivo(corpo, 180))
+        for corpo in ("[r]: https://x\nteto: excedido, 180 linhas, x", "<?x?>\nteto: excedido, 180 linhas, x",
+                      "<![CDATA[y]]>\nteto: excedido, 180 linhas, x", "<!X y>\nteto: excedido, 180 linhas, x",
+                      '<a title="y">\nteto: excedido, 180 linhas, x', "<details><summary>s</summary>\n\nteto: excedido, 180 linhas, x"):
+            with self.subTest(corpo=corpo):
+                self.assertTrue(tam().tem_motivo(corpo, 180))
+
+    def test_motivo_vazio_para_o_leitor_nao_conta(self):
+        """TETO-EXCEDIDO-MOTIVO-VAZIO (E1.715, A2 da segurança 817bdaa e A1 do QA): o motivo vale só com letra ou número visível.
+        Sondas da revisao-seguranca 817bdaa (corpo no gh api markdown, gfm: motivo em branco):
+        S6 · tem_motivo('teto: excedido, 180 linhas, U+200B\n', 180) e o corpo no gh api markdown (gfm)
+        S7 · tem_motivo('teto: excedido, 180 linhas, &nbsp;\n', 180) (idem com '&#8203;') e o corpo no gh api markdown (gfm)
+        S8 · tem_motivo('teto: excedido, 180 linhas, <x>\n', 180) e o corpo no gh api markdown (gfm)
+        S9 · tem_motivo('teto: excedido, 180 linhas, [](#)\n', 180) (idem com '<b></b>') e o corpo no gh api markdown (gfm)"""
+        for motivo in ("\u200b", "\u3164", "&nbsp;", "&#8203;", "&#x200B;", "<x>", "<br>", "[](#)", "![](a.png)", "![x](a.png)",
+                       "<b></b>", "**", "-- .", "\u200b<b>&nbsp;</b>[](#)"):
+            with self.subTest(motivo=motivo):
+                self.assertFalse(tam().tem_motivo(f"teto: excedido, 180 linhas, {motivo}\n", 180))
+        for motivo in ("à", "**corte quebra a suíte**", "[o teste](#t) fica vermelho", "`x`", "<b>a guarda</b>", "&amp; 1"):
+            with self.subTest(motivo=motivo):
+                self.assertTrue(tam().tem_motivo(f"teto: excedido, 180 linhas, {motivo}\n", 180))
+
+    def test_abertura_de_html_em_codigo_inline_e_texto(self):
+        """A1 do review 7b9888d4: `<!--` (e as outras aberturas) em código inline é texto visível; não esconde o resto do corpo."""
+        for codigo in ("`<!--`", "`<?`", "``<![CDATA[``", '`<a title="`'):
+            with self.subTest(codigo=codigo):
+                self.assertTrue(tam().tem_motivo(f"Usa {codigo} no texto.\nteto: excedido, 180 linhas, x\n", 180))
+        self.assertFalse(tam().tem_motivo("<!-- `\nteto: excedido, 180 linhas, x\n` -->", 180))  # o código não atravessa a linha
+
     def test_falta_de_motivo(self):
         self.assertIsNone(tam().falta_de_motivo(150, "", 7))
         self.assertIsNone(tam().falta_de_motivo(151, "teto: excedido, 151 linhas, a suíte quebra", 7))
