@@ -2702,5 +2702,61 @@ class SelarPremissas(Repositorio):
         self.assertEqual(rc, 0, saida)
 
 
+class SeloDeBranchSoLocal(Repositorio):
+    """SUG-SELO-BRANCH-SO-LOCAL (v049 E1.720): o `brief selar` de review, segurança ou QA aceita a branch que só existe no clone local
+    (ausente de `origin` pelo `git ls-remote`) e grava a ponta local no `Revisar-sha:`; antes, o selo reprovava com `commit: ... ausente`
+    e o Jarvis criava a branch vazia no remoto só para selar. Fora disso nada muda: sem rede (o remoto não conferido), nas etapas que
+    não são de parecer (`pr`) e com a branch atrás no remoto, segue reprovado."""
+    AUSENTE = "só existe na worktree (origin/melhoria/x ausente)"
+
+    def brief_da_etapa(self, etapa):
+        """O brief de código do `Repositorio` trocado para a `etapa`, com a entrega commitada só na branch local; devolve (arquivo, head)."""
+        arq = self.brief()
+        self.entregar()
+        arq.write_text(arq.read_text(encoding="utf-8").replace("Etapa: codigo", f"Etapa: {etapa}"), encoding="utf-8")
+        return arq, self.git("rev-parse", "HEAD")
+
+    def test_etapa_de_parecer_com_branch_so_local_sela_e_grava_a_ponta_local(self):
+        for etapa in ("review", "seguranca", "qa"):
+            with self.subTest(etapa=etapa):
+                self.setUp()
+                arq, head = self.brief_da_etapa(etapa)
+                self.assertEqual(self.git("ls-remote", "origin", "refs/heads/melhoria/x"), "")
+                rc, saida = self.selar(arq)
+                self.assertEqual(rc, 0, saida)
+                self.assertIn("resultado: selado", saida)
+                self.assertIn(f"aviso: commit: melhoria/x só existe local (ausente de origin pelo git ls-remote); selado com a ponta "
+                              f"{head[:7]} no Revisar-sha; envie antes do PR (R-BRIEF)", saida)
+                self.assertNotIn(self.AUSENTE, saida)
+                self.assertIn(f"\nRevisar-sha: {head}\n", arq.read_text(encoding="utf-8"))
+                self.assertIn(f"Revisar-sha: {head}", saida)
+
+    def test_etapa_pr_com_branch_so_local_segue_reprovada(self):
+        """Ramo de falha: o PR precisa da branch no remoto; só as etapas de parecer aceitam a ponta local."""
+        arq, head = self.brief_da_etapa("pr")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_sem_rede_o_remoto_nao_conferido_segue_reprovado(self):
+        """Ramo de falha: com o `ls-remote` que falha (origin inacessível), a ausência do ref de rastreio não prova a branch só local."""
+        arq, head = self.brief_da_etapa("seguranca")
+        self.git("remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_branch_atras_no_remoto_segue_reprovada(self):
+        """Ramo de falha: a branch que existe em `origin` e está atrás não é só local; segue o `commit: ... atrás`."""
+        arq, head = self.brief_da_etapa("review")
+        self.git("push", "-q", "origin", f"{self.base}:refs/heads/melhoria/x")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x só existe na worktree (origin/melhoria/x atrás)", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+
 if __name__ == "__main__":
     unittest.main()
