@@ -4813,10 +4813,6 @@ class FormaCompiladaDosControles(Base):
         self.assertEqual([a for a in arquivos if catraca.FORMA_COMPILADA.search(a)], [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ExcecaoDoAcrescimoNaAdr(unittest.TestCase):
     def test_adr_0008_registra_a_excecao_da_m9_e_o_que_continua_pedindo(self):
         texto = (AQUI.parent / catraca.ADR).read_text(encoding="utf-8")
@@ -5721,3 +5717,7 @@ class EsperaDoRotuloSoComAApiRespondendo(Base):
                 rc, saida = self.roda(**kw)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("não respondeu", saida)
+
+
+if __name__ == "__main__":
+    unittest.main()

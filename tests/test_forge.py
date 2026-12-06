@@ -4683,10 +4683,6 @@ class HookParecerGuardaDaVersaoNoForge(ap.ForgeFalso):
         self.assertIsNone(parecer.guarda_de_versao(fc, self.repo))  # sem SystemExit e sem saída (ADR 0003, item 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Transcricoes(unittest.TestCase):
     """ADR 0007: verificador offline de sessões gravadas, sem IA e sem rede."""
 
@@ -8618,3 +8614,7 @@ class AbrirPrApontadoNaSkill(unittest.TestCase):
         self.assertIn("o `tech-lead` o abre", self.linha)
         secao = self.skill.split(self.linha)[0].rsplit("\n## ", 1)[-1]
         self.assertFalse(secao.startswith("Antes de delegar"), "o ponteiro do PR voltou ao texto do brief")
+
+
+if __name__ == "__main__":
+    unittest.main()
