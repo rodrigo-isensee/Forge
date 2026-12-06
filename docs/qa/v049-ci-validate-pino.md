@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ci-validate-pino
-commit: b6b0d86ee64dd08bf0c57e7a958867163a6b5a70
+commit: 829ebe436123a183c128aa9afd2c3116bd9cec35
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-05
 ---
 # QA: v049-ci-validate-pino (E1.661, PR 1253, revalidação da volta 1)
 
-- ci: b6b0d86ee64dd08bf0c57e7a958867163a6b5a70 verde via 829ebe436123a183c128aa9afd2c3116bd9cec35 (o run do Revisar-sha foi cancelado pelo envio do parecer de devops; o diff b6b0d86e..829ebe43 é só docs/devops/v049-ci-validate-pino.md; no 829ebe43 todos os check-runs concluídos e verdes, fora os `skipped` de push na develop)
+- ci: 829ebe436123a183c128aa9afd2c3116bd9cec35 verde
 
 Escopo: delta do domínio do QA desde c4dea821 (`forge-check parecer delta`): `.github/workflows/ci.yml`, `tests/mutantes/v049-ci-validate-pino.json`, `tests/test_ci_validate_pino.py`; o resto até 2dd5d235 é só parecer de review. Mutantes rodam no CI (ordem do brief); aqui, só leitura e o módulo afetado: `python3 -m unittest tests.test_ci_validate_pino` → 12 OK.
 
