@@ -8,15 +8,20 @@
       "arquivo": ".github/workflows/ci.yml",
       "de": "grep -cx '⚠ Found 1 warning:' \"$RUNNER_TEMP/validate.txt\")\" = 1 ]",
       "para": "grep -cx '⚠ Found 1 warning:' \"$RUNNER_TEMP/validate.txt\")\" -ge 0 ]",
-      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_junto_do_de_bin_reprova"]
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_dois_blocos_de_um_aviso_reprovam"
+      ]
     },
     {
       "id": "M2",
-      "guarda": "o aviso aceito é o de bin/, não qualquer aviso",
+      "guarda": "o aviso aceito é o de bin/ e vem logo após o cabeçalho do aviso, não em qualquer linha",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "&& [ \"$(grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/' \"$RUNNER_TEMP/validate.txt\")\" = 1 ]",
-      "para": "&& [ \"$(grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/' \"$RUNNER_TEMP/validate.txt\")\" -ge 0 ]",
-      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_sozinho_reprova"]
+      "de": "sed -n 3p | grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/')\" = 1 ]",
+      "para": "sed -n 3p | grep -c '^  ❯ bin: claude.ai refuses a plugin with files in its bin/')\" -ge 0 ]",
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_sozinho_reprova",
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_aviso_de_bin_longe_do_cabecalho_reprova"
+      ]
     },
     {
       "id": "M3",
@@ -24,7 +29,9 @@
       "arquivo": ".github/workflows/ci.yml",
       "de": "= '✘ Validation failed (--strict treats warnings as errors)' ]; then",
       "para": "!= '' ]; then",
-      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_erro_real_com_o_aviso_de_bin_reprova"]
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_erro_real_com_o_aviso_de_bin_reprova"
+      ]
     },
     {
       "id": "M4",
@@ -32,7 +39,49 @@
       "arquivo": ".github/workflows/ci.yml",
       "de": "@anthropic-ai/claude-code@2.1.337 && node \"$(npm root -g)/@anthropic-ai/claude-code/install.cjs\"; }\n          instalar || { echo \"instalação falhou (rede); uma segunda tentativa\"; sleep 5; instalar; }\n          claude --version\n      - name: claude plugin validate",
       "para": "@anthropic-ai/claude-code@2.1.296 && node \"$(npm root -g)/@anthropic-ai/claude-code/install.cjs\"; }\n          instalar || { echo \"instalação falhou (rede); uma segunda tentativa\"; sleep 5; instalar; }\n          claude --version\n      - name: claude plugin validate",
-      "testes": ["tests.test_ci_validate_pino.ValidateDoCiTest.test_instalacao_da_validacao_usa_a_versao_do_time"]
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_instalacao_da_validacao_usa_a_versao_do_time"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "erro real (Found N errors) não passa por haver o aviso de bin/ e a última linha do --strict",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "! grep -Eq '^✘ Found [0-9]+ error|^⚠ Found [0-9]+ warnings:'",
+      "para": "! grep -Eq '^NUNCA_CASA_ERRO_OU_AVISOS'",
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_aviso_de_bin_com_erro_real_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "só o rc 1 do --strict é aceito; processo caído (outro rc) depois de imprimir o aviso reprova",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "&& [ \"$rc\" = 1 ] \\\n",
+      "para": "&& [ \"$rc\" != 99 ] \\\n",
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_aviso_de_bin_com_processo_caido_reprova_com_o_rc_original"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "rc 0 do validate sai logo com sucesso",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "[ \"$rc\" = 0 ] && exit 0\n          if [ \"$(grep -cx",
+      "para": "[ \"$rc\" = 0 ] && exit 1\n          if [ \"$(grep -cx",
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_validacao_limpa_passa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o que não é o aviso aceito sai com o rc original",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "exit \"$rc\"\n      - name: develop - mudança na fábrica",
+      "para": "exit 0\n      - name: develop - mudança na fábrica",
+      "testes": [
+        "tests.test_ci_validate_pino.ValidateDoCiTest.test_outro_aviso_sozinho_reprova"
+      ]
     }
   ]
 }

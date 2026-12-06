@@ -37,7 +37,7 @@ def rodar_passo(saida, rc):
         falso = pasta / "claude"
         falso.write_text(f'#!/bin/sh\ncat "{pasta}/saida.txt"\nexit {rc}\n', encoding="utf-8")
         falso.chmod(falso.stat().st_mode | stat.S_IEXEC)
-        env = {**os.environ, "PATH": f"{pasta}:{os.environ['PATH']}", "RUNNER_TEMP": d}
+        env = {"PATH": f"{pasta}:{os.environ['PATH']}", "RUNNER_TEMP": d, "HOME": d, "LANG": "C.UTF-8"}
         r = subprocess.run(["bash", "-e", "-c", passo_validate()], capture_output=True, text=True, env=env, cwd=d)
         return r.returncode, r.stdout
 
@@ -76,6 +76,35 @@ class ValidateDoCiTest(unittest.TestCase):
     def test_erro_real_com_o_aviso_de_bin_reprova(self):
         rc, _ = rodar_passo(saida_com(AVISO_BIN, final="✘ Validation failed"), 1)
         self.assertEqual(rc, 1)
+
+    def test_dois_blocos_de_um_aviso_reprovam(self):
+        """S2: o contador exige um só bloco `Found 1 warning`; só a cláusula do contador reprova aqui."""
+        saida = saida_com(AVISO_BIN) + "⚠ Found 1 warning:\n\n  ❯ agents: algo novo\n\n" + FALHA + "\n"
+        rc, _ = rodar_passo(saida, 1)
+        self.assertEqual(rc, 1)
+
+    def test_aviso_de_bin_com_erro_real_reprova(self):
+        """S3: com o aviso de bin/ e a última linha do --strict, só a cláusula dos erros reprova."""
+        saida = saida_com(AVISO_BIN, final="✘ Found 1 error:\n\n  ❯ x: quebrado\n\n" + FALHA)
+        rc, _ = rodar_passo(saida, 1)
+        self.assertEqual(rc, 1)
+
+    def test_aviso_de_bin_longe_do_cabecalho_reprova(self):
+        """O aviso de bin/ tem de vir logo após o cabeçalho do aviso, não em qualquer linha."""
+        saida = saida_com("  ❯ agents: algo novo\n" + AVISO_BIN)
+        rc, _ = rodar_passo(saida, 1)
+        self.assertEqual(rc, 1)
+
+    def test_aviso_de_bin_com_processo_caido_reprova_com_o_rc_original(self):
+        """rc 2 (processo caído depois de imprimir o aviso) não é o rc 1 do --strict: reprova com o rc 2."""
+        rc, _ = rodar_passo(saida_com(AVISO_BIN), 2)
+        self.assertEqual(rc, 2)
+
+    def test_validacao_que_cai_com_rc_zero_nao_e_aceita_pelo_aviso(self):
+        """rc 0 sai logo, sem a anotação; o aviso só importa com rc 1."""
+        rc, out = rodar_passo(saida_com(AVISO_BIN), 0)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("::warning", out)
 
     def test_passo_nao_usa_continue_on_error(self):
         self.assertNotRegex(CI.read_text(encoding="utf-8"), r"continue-on-error")
