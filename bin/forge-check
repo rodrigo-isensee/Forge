@@ -10325,8 +10325,14 @@ def registros_ausentes(raiz, corpo, proprio=None):
 def caminhos_ausentes_do_ler(raiz, texto, ler, proprio=None):
     """P2 (3): caminho da seção `Ler` existe (absoluto ou `~/` no disco; relativo na raiz, na cópia principal, numa raiz de brief,
     no `Base-sha` ou em `origin/<Base>`, como o G1) ou a linha traz `(novo)`. Relativo só com a primeira pasta na raiz (G1)."""
-    refs, saida = refs_de_leitura(texto), []
-    for linha in (l for l in ler if NOVO not in l):
+    return [(f"citação: Ler cita {nome_seguro(sem_controle(c))}, que não existe; marque (novo) se a entrega o cria", True)
+            for c in caminhos_que_faltam(raiz, texto, ler, proprio)]
+
+
+def caminhos_que_faltam(raiz, texto, linhas, proprio=None, refs=()):
+    """Os caminhos das `linhas` sem `(novo)` que não existem (a regra do P2 (3)), na ordem e sem repetir; `refs`, onde mais procurar."""
+    refs, saida = refs_de_leitura(texto) + list(refs), []
+    for linha in (l for l in linhas if NOVO not in l):
         for caminho in (c.rstrip(".") for c in CAMINHO_ABSOLUTO.findall(linha)):
             if not os.path.exists(os.path.expanduser(caminho)):
                 saida.append(caminho)
@@ -10337,8 +10343,44 @@ def caminhos_ausentes_do_ler(raiz, texto, ler, proprio=None):
                     or any(not git(raiz, "cat-file", "-e", f"{ref}:{rel}")[0] for ref in refs):
                 continue
             saida.append(rel)
-    return [(f"citação: Ler cita {nome_seguro(sem_controle(c))}, que não existe; marque (novo) se a entrega o cria", True)
-            for c in dict.fromkeys(saida)]
+    return list(dict.fromkeys(saida))
+
+
+# o número (ou a URL `/pull/<n>`) do PR depois da ação e das opções; a opção que leva valor (`-R o/r`, `--interval 5`) o consome
+PR_NA_PROVA = re.compile(r"\bgh\s+pr\s+(?:view|checks|diff|ready|merge)(?:\s+(?:(?:-[RqtibFA]|--(?:repo|jq|template|json|interval|color"
+                         r"|subject|body|body-file|match-head-commit|author-email))\s+[^\s`]+|(?!(?:-[RqtibFA]|--(?:repo|jq|template|json"
+                         r"|interval|color|subject|body|body-file|match-head-commit|author-email))\s)--?[\w-]+(?:=[^\s`]+)?))*"
+                         r"\s+(?:#?(\d+)|https://github\.com/[\w.-]+/[\w.-]+/pull/(\d+))\b")
+# o que a entrega cria: o caminho que segue o verbo de criar (até 6 palavras depois) e a linha copiada de parecer (sonda e achado)
+O_QUE_A_ENTREGA_CRIA = re.compile(r"^\s*[-*]\s+\((?:sonda\b|[\w-]+ [0-9a-f]{7,40} A\d+\)).*|(?<![\w./(-])(?:cri[ae]|criad[ao]s?|grav\w*"
+                                  r"|escrev\w*|ger[ae]|gerad[ao]s?|abr[ae]|nov[ao]s?|corpo|fragmento|parecer|spec)\b(?:\s+[^\s/]+){0,6}?"
+                                  r"\s+[^\s/]*/\S*", re.I)
+
+
+def premissas_do_brief(raiz, texto, secoes, proprio=None):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.545): reprova o brief cuja premissa conferível é falsa: (a) o número de PR de um
+    `gh pr <ação> <n>` do `Pronto quando` que não é o PR da `Branch:` (o `gh` sem rede só avisa); (b) caminho do `Entregar` que não
+    existe na raiz, na base nem na branch (a regra do `Ler`), fora do que a entrega cria: a linha `- arquivos:`, a linha com `(novo)`,
+    o caminho que segue o verbo de criar e a linha da sonda ou do achado copiados de parecer (`O_QUE_A_ENTREGA_CRIA`), a cópia em
+    .forge-contrib/wt/ e o /tmp/. A `Branch:` vem do texto e vai ao `gh`: só o nome de branch de trabalho (A1 da segurança)."""
+    saida, branch = [], grupo(CABECALHO_DE_BRIEF_CAMPOS["Branch"], cabecalho_do_brief(texto))
+    valida = branch_de_trabalho_valida(raiz, branch) if branch else None
+    citados = dict.fromkeys(int(a or b) for l in secoes.get("Pronto quando", []) for a, b in PR_NA_PROVA.findall(l))
+    if citados and branch:
+        pr, motivo = pr_da_branch(raiz, valida) if valida else (None, "Branch inválida")
+        for n in citados:
+            if pr is None:
+                saida.append((f"aviso: premissa: PR #{n} da prova não conferido com {caminho_impresso(branch)} ({motivo})", False))
+            elif pr.get("number") != n:
+                da_branch = f"o PR da branch é #{pr['number']}" if pr else "a branch não tem PR"
+                saida.append((f"premissa: a prova cita o PR #{n}, mas {da_branch} ({caminho_impresso(branch)})", True))
+    declarado = escopo_declarado(texto, branch)
+    entregar = [O_QUE_A_ENTREGA_CRIA.sub(" ", l) for l in secoes.get("Entregar", []) if not LINHA_DE_ARQUIVOS.match(l)]
+    refs = [f"refs/{p}/{valida}" for p in ("heads", "remotes/origin")] if valida else []
+    for c in caminhos_que_faltam(raiz, texto, entregar, proprio, refs):
+        if not (declarado(c) or "/.forge-contrib/wt/" in c or c.startswith("/tmp/")):
+            saida.append((f"premissa: o Entregar cita {nome_seguro(sem_controle(c))}, que não existe nem é criado pela entrega", True))
+    return saida
 
 
 def pqs_sem_definicao(secoes):
@@ -10414,6 +10456,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += avisos_da_etapa(raiz, texto, pedido_id)
     linhas += aviso_de_review_proprio(raiz, texto, ler_pedido_brief(pedido_txt))
     linhas += linha_do_comando_pr(texto)
+    linhas += premissas_do_brief(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
