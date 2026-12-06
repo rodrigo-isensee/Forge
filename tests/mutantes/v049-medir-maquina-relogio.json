@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-medir-maquina-relogio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-293: data do arquivo no futuro não conta como dentro do intervalo (vale para hooks/medir-maquina.py com o trecho do dono)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S:",
+      "para": "        if info.st_size and agora - info.st_mtime < INTERVALO_S:",
+      "testes": [
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaRelogio.test_i293_data_no_futuro_nao_para_a_anotacao_e_o_intervalo_volta_a_valer"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-291: a chamada que não pega a trava sai sem anotar (vale com o trecho do dono)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        except OSError:\n            return\n        info = os.fstat(fd)",
+      "para": "        except OSError:\n            pass\n        info = os.fstat(fd)",
+      "testes": [
+        "tests.test_hook_medir_maquina_relogio.MedirMaquinaRelogio.test_i291_duas_chamadas_paralelas_depois_do_intervalo_anotam_uma_linha_so"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o arquivo recém-criado (vazio, data de agora) recebe a primeira linha (vale com o trecho do dono)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S:",
+      "para": "        if 0 <= agora - info.st_mtime < INTERVALO_S:",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_anota_hora_boot_memoria_do_cgroup_e_carga_sem_saida"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "acima do teto apara depois de anotar, sob a trava (linha movida pelo trecho do dono)",
+      "arquivo": "hooks/medir-maquina.py",
+      "de": "        if info.st_size > TETO_BYTES:\n            aparar(caminho)",
+      "para": "        if False:\n            aparar(caminho)",
+      "testes": [
+        "tests.test_hook_medir_maquina.MedirMaquina.test_acima_do_teto_fica_a_metade_mais_nova_em_linhas_inteiras"
+      ]
+    }
+  ]
+}

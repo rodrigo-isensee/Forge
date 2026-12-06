@@ -1,0 +1,22 @@
+{
+  "descricao": "HOOK-CONFORMIDADE-CITA-TRECHO: a recusa por erro interno (config corrompida, ação crítica) também cita o comando que a disparou.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "config_bruta": "[1,",
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "git push origin feature/x"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "erro interno do hook conformidade",
+    "stderr_fim": "(R-DECISAO) (em `git push origin feature/x`)",
+    "erros_log": "conformidade JSONDecodeError"
+  }
+}

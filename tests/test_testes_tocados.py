@@ -782,8 +782,8 @@ class PlanoAfetados(unittest.TestCase):
                              set(self.plano(".githooks/pre-push")[0]))
         self.assertLessEqual({"test_suite_paralela", "test_suite_partes"}, set(self.plano("scripts/suite-paralela.py")[0]))
         # 0.45.4: o módulo comum dos dois scripts leva quem roda o forge-testes de verdade (o repositório falso do pre-push)
-        self.assertLessEqual({"test_pre_push_afetados", "test_pre_push_parecer_curto", "test_forge_mutante", "test_testes_tocados"},
-                             set(self.plano("bin/forge_apoio_testes.py")[0]))
+        self.assertLessEqual({"test_pre_push_afetados", "test_pre_push_parecer_curto", "test_forge_mutante", "test_testes_tocados",
+                              "test_folga_anon_kernel"}, set(self.plano("bin/forge_apoio_testes.py")[0]))
 
     def test_modulo_de_teste_roda_ele_quem_o_importa_e_quem_varre_tests(self):
         modulos = set(self.plano("tests/test_fechar.py")[0])
@@ -837,6 +837,26 @@ class ExecucaoAfetados(Execucao):
         git(self.dir, "switch", "-q", "-C", "melhoria/x")
 
     # Os testes herdados de Execucao continuam valendo com os scripts no repositório: o modo padrão não mudou.
+
+    def test_afetados_com_head_na_base_diz_que_nao_rodou_e_por_que(self):  # E1.563 PREPUSH-AFETADOS-NO-OP-SEM-AVISO
+        for extra in ((), ("--listar",)):
+            with self.subTest(extra=extra):
+                r = self.rodar("--afetados", *extra)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                primeira = r.stdout.splitlines()[0]
+                self.assertTrue(primeira.startswith("forge-testes: nada a rodar"), primeira)  # contrato do .githooks/pre-push
+                self.assertIn("nenhum teste rodou", primeira)
+                self.assertIn("nenhum arquivo mudou desde o ancestral comum com develop", primeira)
+                self.assertFalse((self.dir / ".forge" / "run" / "testes.log").exists())
+
+    def test_afetados_sem_teste_mapeado_diz_que_nao_rodou_e_por_que(self):  # E1.563
+        (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
+        for args in (("--afetados",), ("--afetados", "--", "novo.txt")):
+            with self.subTest(args=args):
+                r = self.rodar(*args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("nenhum teste rodou; 1 arquivo(s) mudado(s) e nenhum teste os lê", r.stdout)
+                self.assertNotIn("nenhum arquivo mudou", r.stdout)
 
     def test_afetados_rodam_em_paralelo_e_anotam_o_log(self):
         (self.dir / "bin" / "forge-sugerir").write_text("x = 2\n", encoding="utf-8")

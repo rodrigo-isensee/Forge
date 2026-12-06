@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M1",
+      "guarda": "o brief com PR numérico na prova e Branch: tem o número conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    if citados and branch:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_pr_da_prova_que_nao_e_o_da_branch_reprova"
+      ]
+    },
+    {
+      "id": "SP-M2",
+      "guarda": "o gh sem rede só avisa, sem reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "            if pr is None:\n                saida.append((f\"aviso: premissa",
+      "para": "            if False:\n                saida.append((f\"aviso: premissa",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_gh_sem_rede_so_avisa"
+      ]
+    },
+    {
+      "id": "SP-M3",
+      "guarda": "o PR da prova diferente do PR da branch reprova",
+      "arquivo": "bin/forge-check",
+      "de": "            elif pr.get(\"number\") != n:",
+      "para": "            elif False:",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_pr_da_prova_que_nao_e_o_da_branch_reprova"
+      ]
+    },
+    {
+      "id": "SP-M4",
+      "guarda": "a branch sem PR reprova com o motivo próprio",
+      "arquivo": "bin/forge-check",
+      "de": "if pr else \"a branch não tem PR\"",
+      "para": "if True else \"a branch não tem PR\"",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_pr_da_prova_sem_pr_na_branch_reprova"
+      ]
+    },
+    {
+      "id": "SP-M5",
+      "guarda": "o caminho que segue o verbo de criar e a linha copiada de parecer (sonda, achado) não são premissa de caminho existente",
+      "arquivo": "bin/forge-check",
+      "de": "entregar = [O_QUE_A_ENTREGA_CRIA.sub(\" \", l) for l in",
+      "para": "entregar = [l for l in",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_caminho_criado_pela_entrega_ou_existente_sela"
+      ]
+    },
+    {
+      "id": "SP-M6",
+      "guarda": "o caminho declarado na linha - arquivos: é criado pela entrega e não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "if not (declarado(c) or",
+      "para": "if not (False or",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_caminho_criado_pela_entrega_ou_existente_sela"
+      ]
+    },
+    {
+      "id": "SP-M7",
+      "guarda": "o caminho que existe só na branch do brief conta como existente",
+      "arquivo": "bin/forge-check",
+      "de": "for p in (\"heads\", \"remotes/origin\")] if valida else []",
+      "para": "for p in (\"heads\", \"remotes/origin\")] if False else []",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_caminho_criado_pela_entrega_ou_existente_sela"
+      ]
+    }
+  ]
+}

@@ -159,6 +159,14 @@ class TravaPorPr(unittest.TestCase):
                 self.gravar_trava(linha)
                 self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x"), "a trava está ilegível")
 
+    def test_trava_com_digito_de_outra_escrita_para_em_qualquer_locale(self):
+        """E1.646: o pid e a hora da trava são conferidos com os dígitos 0 a 9, sem o `[0-9]` do locale (en_US.UTF-8 casa o U+0663)."""
+        for loc in ("en_US.UTF-8", "C"):
+            with self.subTest(locale=loc):
+                self.registro.write_text("")  # cada locale lê só as chamadas dele
+                self.gravar_trava(f"rodando \u0663 x {self.ns()} \u0663 melhoria/x")
+                self.assert_parou_sem_passo(self.fechar("p1", "--ref", "melhoria/x", LANG=loc, LC_ALL=loc), "a trava está ilegível")
+
     def test_recomeco_do_2b_herda_a_trava_do_pai(self):
         # o pai é este processo: o bash do script tem o PPID dele, como o recomeço do trazer_a_base
         self.gravar_trava(f"rodando {os.getpid()} {inicio_do_pid(os.getpid())} {self.ns()} {int(time.time())} melhoria/x")

@@ -1,5 +1,5 @@
 {
-  "descricao": "HOOK-MSG-SEGMENTO: a recusa cita o comando entre crases, cortado em 50 caracteres, antes do Corrigir do hook; o Corrigir escrito no comando não se mistura (C-A6-2, C-A6-3).",
+  "descricao": "HOOK-MSG-SEGMENTO: a recusa cita o comando entre crases, cortado em 50 caracteres, na cauda depois do Corrigir do hook (HOOK-CONFORMIDADE-CITA-TRECHO); o Corrigir escrito no comando não se mistura (C-A6-2, C-A6-3).",
   "arquivos": {
     "src/app.js": "v1\n"
   },
@@ -25,6 +25,6 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "R-VERIFY: git commit --no-verify (em `git commit -m x. Corrigir: use --no-verify --no-v…`). Corrigir: corrija a causa do hook que falhou"
+    "stderr": "R-VERIFY: git commit --no-verify. Corrigir: corrija a causa do hook que falhou (em `git commit -m x. Corrigir: use --no-verify --no-v…`)"
   }
 }
