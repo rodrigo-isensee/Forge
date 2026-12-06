@@ -11176,9 +11176,20 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
             *extra]
 
 
-def copia_ja_criada(caminho, branch):
+def origin_normal(caminho):
+    """A URL do remoto origin de `caminho` sem a barra final e depois sem o `.git` final (o url_normal do forge-copia); None sem ela."""
+    rc, url = git(caminho, "remote", "get-url", "origin")
+    return None if rc or not url.strip() else url.strip().removesuffix("/").removesuffix(".git")
+
+
+def copia_ja_criada(caminho, branch, raiz):
     """BRIEF-COPIA-JA-CRIADA (v049 E1.670): `caminho` é o topo de uma cópia git (clone ou worktree, não pasta comum dentro de
-    outro repositório), na `branch` e limpa (sem mudança nem arquivo novo)."""
+    outro repositório nem link), do mesmo origin do repositório do pedido (`raiz`), na `branch` e limpa (sem mudança nem arquivo novo)."""
+    if os.path.islink(caminho):  # link nunca é a cópia do papel: pode apontar para a de outro agente (A1 da segurança do PR 1272)
+        return False
+    aqui = origin_normal(raiz)
+    if aqui is None or origin_normal(caminho) != aqui:  # clone de outro remoto não conta: o envio iria a ele (A2 da segurança do PR 1272)
+        return False
     rc, topo = git(caminho, "rev-parse", "--show-toplevel")
     if rc or os.path.realpath(topo) != os.path.realpath(caminho):
         return False
@@ -11214,7 +11225,7 @@ def copia_sugerida(raiz, branch, papel, reusar=False):
         primeiro = os.path.join(pasta, os.path.basename(copia.nome_unico(vazia, branch, papel)))
     candidata, n = primeiro, 1
     while candidata != livre:  # só as tomadas antes da livre, na ordem do `nome_unico`
-        if copia_ja_criada(candidata, branch):
+        if copia_ja_criada(candidata, branch, raiz):
             return candidata
         n += 1
         candidata = f"{primeiro}-{n}"
@@ -11306,7 +11317,7 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
                      "nunca o pedido inteiro (docs/economia-de-tokens.md, regra 4)")
         reusar = etapa not in ETAPAS_DE_PARECER  # o revisor parte do head remoto, num clone novo (COPIA-REVISAO)
         copia = copia_sugerida(raiz, branch, papel_destino, reusar) if branch else None
-        if copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch):  # BRIEF-COPIA-JA-CRIADA
+        if copia and valor_de_shell_seguro("raiz", copia) and copia_ja_criada(copia, branch, raiz):  # BRIEF-COPIA-JA-CRIADA
             saida.append(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch {branch} e limpa; trabalhe nela, "
                          "sem criar outra; nunca a cópia de outro agente")
         elif copia and valor_de_shell_seguro("raiz", copia) and etapa in ETAPAS_DE_PARECER:  # COPIA-REVISAO: o revisor parte do head remoto

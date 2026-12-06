@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "BRIEF-COPIA-JA-CRIADA: só a tomada que é cópia já criada do papel vale",
       "arquivo": "bin/forge-check",
-      "de": "        if copia_ja_criada(candidata, branch):",
+      "de": "        if copia_ja_criada(candidata, branch, raiz):",
       "para": "        if True:",
       "testes": [
         "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_em_outra_branch_nao_conta"
@@ -66,7 +66,7 @@
       "id": "M7",
       "guarda": "BRIEF-COPIA-JA-CRIADA: o brief cita a cópia já criada em vez de mandar criar",
       "arquivo": "bin/forge-check",
-      "de": "valor_de_shell_seguro(\"raiz\", copia) and copia_ja_criada(copia, branch):",
+      "de": "valor_de_shell_seguro(\"raiz\", copia) and copia_ja_criada(copia, branch, raiz):",
       "para": "valor_de_shell_seguro(\"raiz\", copia) and False:",
       "testes": [
         "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada"

@@ -939,9 +939,8 @@ PEDIDO_DO_BRIEF = ("---\nid: {id}\n---\n# Pedido P\n\n## Escopo\n- E1. X · `con
                    "## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-01-01): \"A\".\n")
 
 
-class BriefSugereACopia(unittest.TestCase):
-    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
-    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
+class BriefComum:
+    """O preparo do `brief gerar` das duas classes abaixo, sem test_* (cada classe roda só os seus; A2 do review do PR 1272)."""
 
     def setUp(self):
         from test_pre_envio_brief import fc
@@ -969,6 +968,11 @@ class BriefSugereACopia(unittest.TestCase):
                 mock.patch.object(fc, "portao_na_branch", return_value=(None, None)), \
                 mock.patch.object(fc, "base_sha_real", return_value="b" * 40), redirect_stderr(io.StringIO()):
             return fc.montar_brief(self.raiz, "p", "forge:dev-exemplo", branch, "develop", etapa=etapa, cobre="E1.1")
+
+
+class BriefSugereACopia(BriefComum, unittest.TestCase):
+    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
+    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
 
     def test_no_forge_o_nome_leva_branch_e_papel_na_pasta_das_copias(self):
         self.assertEqual(self.sugerida(True), str(self.home / ".forge-contrib" / "wt" / "x-tech-lead"))
@@ -1054,9 +1058,12 @@ class BriefSugereACopia(unittest.TestCase):
                 self.assertIn(f"- comece por `forge-check proximo {self.fc.PREENCHER} --etapa E1.1`", saida)
 
 
-class BriefCitaACopiaJaCriada(BriefSugereACopia):
+class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
     """BRIEF-COPIA-JA-CRIADA (v049 E1.670): a cópia do mesmo papel que já existe na branch e limpa (o Jarvis a cria antes de
-    delegar) sai no brief como já criada, e não a -2; suja, em outra branch ou pasta comum dentro de outro repositório não conta."""
+    delegar) sai no brief como já criada, e não a -2; suja, em outra branch, pasta comum dentro de outro repositório, link no nome
+    do papel ou clone de outro origin não conta."""
+
+    ORIGIN = "https://exemplo.invalid/fabrica.git"
 
     def git(self, cwd, *a):
         env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8",
@@ -1070,6 +1077,9 @@ class BriefCitaACopiaJaCriada(BriefSugereACopia):
         self.origem = self.tmp / "origem"
         self.git(self.tmp, "init", "-q", "-b", "develop", str(self.origem))
         self.git(self.origem, "commit", "-q", "--allow-empty", "-m", "i")
+        self.git(self.origem, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.raiz))  # o repositório do pedido, do mesmo origin
+        self.git(self.raiz, "remote", "add", "origin", self.ORIGIN)
 
     def worktree(self, nome, branch="melhoria/x"):
         self.git(self.origem, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
@@ -1114,6 +1124,51 @@ class BriefCitaACopiaJaCriada(BriefSugereACopia):
         ler = self.ler()
         self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{self.wt / 'x-dev-exemplo'}-2`", ler)
         self.assertNotIn("já criada", ler)
+
+    def test_link_no_nome_do_papel_nao_conta(self):
+        """S1 da segurança e do review do PR 1272: o link para a cópia de outro agente (ou para worktree limpa fora da pasta) nunca
+        é a cópia do papel, mesmo limpo e na branch; o brief manda criar a -2."""
+        for fora in (False, True):
+            with self.subTest(fora=fora):
+                destino = self.tmp / "fora" if fora else self.wt / "x-developer"
+                self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/x", str(destino))
+                atalho = self.wt / "x-dev-exemplo"
+                atalho.symlink_to(destino)
+                ler = self.ler()
+                self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{atalho}-2`", ler)
+                self.assertNotIn("já criada", ler)
+                with mock.patch.object(self.fc, "e_o_forge", return_value=True):
+                    self.assertEqual(self.fc.copia_sugerida(self.raiz, "melhoria/x", "dev-exemplo", True), f"{atalho}-2")
+                atalho.unlink()
+                self.git(self.origem, "worktree", "remove", "--force", str(destino))
+                self.git(self.origem, "branch", "-q", "-D", "melhoria/x")
+
+    def test_clone_de_outro_origin_nao_conta(self):
+        """S2 da segurança do PR 1272: clone de outro remoto, na branch e limpo, não é a cópia do papel (o trabalho iria a ele)."""
+        outro = self.tmp / "outro"
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(outro))
+        self.git(outro, "commit", "-q", "--allow-empty", "-m", "o")
+        copia = self.wt / "x-dev-exemplo"
+        self.git(self.tmp, "clone", "-q", "-b", "melhoria/x", str(outro), str(copia))
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_clone_do_mesmo_origin_conta(self):
+        """O clone (não só a worktree) do mesmo origin, com a URL em outra grafia (barra final), é a cópia já criada."""
+        copia = self.wt / "x-dev-exemplo"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(copia))
+        self.git(copia, "switch", "-q", "-c", "melhoria/x")
+        self.git(copia, "remote", "set-url", "origin", self.ORIGIN + "/")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def test_sem_origin_no_repositorio_do_pedido_nada_conta(self):
+        """Falha fechada: sem o origin do repositório do pedido não há com o que comparar; a cópia, também sem origin, não sai
+        como já criada (dois origins ausentes não são o mesmo)."""
+        copia = self.worktree("x-dev-exemplo")
+        self.git(self.raiz, "remote", "remove", "origin")
+        self.git(self.origem, "remote", "remove", "origin")
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", self.ler())
 
     def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
         copia = self.worktree("x-dev-exemplo")
