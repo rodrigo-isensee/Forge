@@ -136,8 +136,8 @@ class Cria(Base):
         r = self.copia("clone", str(d), "--branch", "quadro/x", "--origem", str(self.origem))
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertTrue(d.exists(), "a cópia nunca é apagada em falha")
-        self.assertIn("o git switch a partir de origin/develop falhou: ", r.stderr)  # FORGE-COPIA-MENSAGEM: a ref tentada
-        self.assertIn("refs/heads/quadro", r.stderr.split("falhou: ", 1)[1])  # a causa real, a do git, na mensagem
+        self.assertIn("o git switch a partir de origin/develop falhou (a causa é a linha do git acima)", r.stderr)  # a ref tentada
+        self.assertIn("refs/heads/quadro", r.stderr.split("forge-copia: não criei", 1)[0])  # a causa real, a do git, antes dela
         self.assertIn(f"a cópia fica em {d}", r.stderr)
 
     def test_mensagem_sem_ponto_cita_as_refs_tentadas_sem_origin_duplicado(self):

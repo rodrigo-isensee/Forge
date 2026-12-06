@@ -1,0 +1,59 @@
+{
+  "pedido": "v049-copia-branch-existente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE-COPIA-BRANCH-JA-EXISTE-APAGA-COPIA: a branch padrão da origem, já local no clone, é reposta no head remoto (-C)",
+      "arquivo": "bin/forge-copia",
+      "de": "[\"--no-track\", \"-C\", a.branch]",
+      "para": "[\"--no-track\", \"-c\", a.branch]",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_branch_padrao_da_origem_segue_a_remota"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem ponto de partida, a falha vira erro com as refs tentadas",
+      "arquivo": "bin/forge-copia",
+      "de": "    erro = None if ponto else falha_do_ponto(a.branch, a.base, a.revisao)",
+      "para": "    erro = None",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o git switch que falha vira erro (não segue como se tivesse criado)",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ponto and git(\"switch\", *alvo, ponto, cwd=real):",
+      "para": "    if ponto and git(\"switch\", *alvo, ponto, cwd=real) and False:",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_switch_que_falha_mantem_a_copia_e_diz_a_causa_do_git"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "com erro, sai 1 com a causa e o aviso de que a cópia fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if erro:  # FORGE-COPIA-BRANCH-JA-EXISTE-APAGA-COPIA",
+      "para": "    if False:  # FORGE-COPIA-BRANCH-JA-EXISTE-APAGA-COPIA",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_switch_que_falha_mantem_a_copia_e_diz_a_causa_do_git"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "em falha a cópia nunca é apagada",
+      "arquivo": "bin/forge-copia",
+      "de": "\"(sem a branch pedida): não trabalhe nela\", file=sys.stderr)",
+      "para": "\"(sem a branch pedida): não trabalhe nela\", file=sys.stderr); shutil.rmtree(real)",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_switch_que_falha_mantem_a_copia_e_diz_a_causa_do_git",
+        "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1",
+        "tests.test_forge_copia.Revisao.test_branch_fora_do_remoto_nao_cai_na_base",
+        "tests.test_forge_copia.D2.test_d2_sem_a_base_sai_1_e_o_clone_fica"
+      ]
+    }
+  ]
+}
