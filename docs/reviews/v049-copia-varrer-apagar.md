@@ -13,7 +13,8 @@ data: 2026-12-07
 ## Escopo lido
 Diff `f56da2dc..0ec42a60`: `bin/forge-copia` (+132/-9, 141 linhas, dentro do H1), `tests/test_forge_copia_varrer.py` (classe `Apagar`, 10 testes), `tests/mutantes/v049-copia-varrer-apagar{,-2,-3,-4}.json` (25 mutantes), `tests/mutantes/v049-copia-varrer-seco-3.json` (a guarda do `varrer` sem flag) e `changelog.d/v049-copia-varrer-apagar.md`. Confrontado com as condições 1 a 5, "Como sai" e A1, A4, A5, A9 de `docs/arquitetura/limpeza-clones-velhos.md`.
 
-- ci: 0ec42a60b44c671fa9b281aace97700c22055bbb verde (`gh pr checks 1294`: suíte 1/10 a 10/10, instalação, bateria passos/verificações longas/python 3.14, teto de pulados, catraca conferência todos `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer)
+- ci: 0ec42a60b44c671fa9b281aace97700c22055bbb verde
+- checks lidos (`gh pr checks 1294`): suíte 1/10 a 10/10, instalação, bateria passos/verificações longas/python 3.14, teto de pulados, catraca conferência todos `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer
 - teste do item: `python3 -m unittest tests.test_forge_copia_varrer` · Ran 24 tests, OK
 - mutantes: `bin/forge-mutante --processos 1` nas 4 specs do item · os 25 `morreu`; a guarda realinhada de `v049-copia-varrer-seco-3.json` (`bin/forge-copia:648`) e a de `v0476-stack-deps.json` (`bin/forge-copia:266`) · `morreu`; `--cobertura --base f56da2dc` · nenhuma linha sem mutante
 
