@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780, A1 do review e da segurança): o fim espera o filho do em_fundo antes de soltar a trava",
       "arquivo": "bin/forge-fechar",
-      "de": "  [ -z \"${dorme_pid:-}\" ] || wait \"$dorme_pid\" 2>/dev/null || true",
+      "de": "  [ -z \"${dorme_pid:-}\" ] || while kill -0 \"$dorme_pid\" 2>/dev/null; do sleep 0.1; done",
       "para": "  [ -z \"${dorme_pid:-}\" ] || true",
       "testes": [
         "tests.test_fechar_trava_pr.TravaPorPr.test_term_ao_pid_com_o_filho_do_2b_num_comando_em_primeiro_plano_espera_o_filho"
