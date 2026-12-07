@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "PR mesclado sem o ref no origin nao vale e nao quebra",
       "arquivo": "bin/forge-copia",
-      "de": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split() or [\"\"])[0]",
-      "para": "        sha = (ler([*g, \"ls-remote\", \"origin\", ref])[1].split())[0]",
+      "de": "        sha = (ler([*rede, \"ls-remote\", \"origin\", ref])[1].split() or [\"\"])[0]",
+      "para": "        sha = (ler([*rede, \"ls-remote\", \"origin\", ref])[1].split())[0]",
       "testes": [
         "tests.test_forge_copia.Limpar.test_pr_mesclado_sem_o_ref_no_origin_fica"
       ]

@@ -5,6 +5,8 @@ import fcntl
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
 import unittest
@@ -243,15 +245,24 @@ class Apagar(BaseVarrer):
     def lixo(self):
         return sorted(os.listdir(self.wt / ".lixo")) if (self.wt / ".lixo").is_dir() else []
 
-    def no_processo(self, **trocas):
-        """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar; devolve (rc, saída)."""
+    def no_processo(self, antes=None, **trocas):
+        """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar e, para cada nome de `antes`,
+        a ação chamada com os mesmos argumentos logo antes da função original (a que falta no módulo não é trocada); devolve
+        (rc, saída, módulo)."""
         mod = SourceFileLoader("forge_copia_apagar", str(BIN)).load_module()
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.origem)
         saida = io.StringIO()
-        with mock.patch.dict(os.environ, self.env), redirect_stdout(saida), ExitStack() as pilha:
+        with mock.patch.dict(os.environ, self.env, clear=True), redirect_stdout(saida), ExitStack() as pilha:  # só o self.env (AR-4)
+            for n, acao in (antes or {}).items():
+                if hasattr(mod, n):
+                    original = getattr(mod, n)
+                    pilha.enter_context(mock.patch.object(mod, n, side_effect=lambda *a, _o=original, _f=acao: (_f(*a), _o(*a))[1]))
             for n, f in trocas.items():
                 pilha.enter_context(mock.patch.object(mod, n, side_effect=f))
+            travas, travar = [], mod.travar
+            pilha.enter_context(mock.patch.object(mod, "travar", side_effect=lambda: travas.append(travar()) or travas[-1]))
+            pilha.callback(lambda: [os.close(fd) for fd in travas if fd is not None])  # a trava sai com a varredura, como no processo
             rc = mod.main(["varrer", "--apagar"])
         return rc, saida.getvalue(), mod
 
@@ -400,6 +411,209 @@ class Apagar(BaseVarrer):
             r = self.apagar(rc=2)
             self.assertIn("outra limpeza em curso", r.stderr)
             self.assertEqual(self.retrato(), antes)
+
+    # A7 sem janela (adendo docs/arquitetura/limpeza-a7-sem-janela.md, V1): o agente grava na cópia entre a conferência e o git.
+    def arquivo_na_base(self):
+        """Um arquivo rastreado na base: o filtro só roda no status de arquivo rastreado e tocado."""
+        if (self.origem / "a").exists():
+            return
+        (self.origem / "a").write_text("x\n")
+        self.git(self.origem, "add", "a")
+        self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a")
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
+
+    def hostil(self, d, config="", atributos="* filter=x\n", git=None):
+        """O que o agente grava na janela: `config` no fim da config, os atributos no info/ e o arquivo rastreado tocado."""
+        git = git or d / ".git"
+        with open(git / "config", "a", encoding="utf-8") as f:
+            f.write(config)
+        (git / "info").mkdir(exist_ok=True)
+        (git / "info" / "attributes").write_text(atributos)
+        if (d / "a").exists():
+            os.utime(d / "a", None)
+
+    def filtro(self, tipo="clean"):
+        comando = f"touch {self.marca} && cat" if tipo == "clean" else f"touch {self.marca}"
+        return f'[filter "x"]\n\t{tipo} = "{comando}"\n'
+
+    def janelas(self, grava, nomes=("c1", "c2"), worktree=False, env=None):
+        """`grava(d)` na primeira cópia durante o gh (fim_do_item, a S1) e na segunda logo depois da releitura da lista, antes do git
+        da sombra; roda o --apagar e confere que as duas janelas abriram e que nada da config hostil rodou. Devolve a saída."""
+        self.arquivo_na_base()
+        if worktree:
+            for n in nomes:
+                self.copia("worktree", str(self.wt / n), "--branch", f"melhoria/{n}")
+        copias = [self.envelhecer(self.wt / n) if worktree else self.novo(n) for n in nomes]
+        self.env.update(env or {})  # depois de criar as cópias: o ambiente vale só para o --apagar
+        feito = []
+
+        def na(alvo):
+            def acao(caminho, *_):
+                if os.path.realpath(caminho) == str(alvo) and alvo not in feito:
+                    feito.append(alvo)
+                    grava(alvo)
+            return acao
+        rc, saida, _ = self.no_processo(antes={"fim_do_item": na(copias[0]), "sombra": na(copias[1])})
+        self.assertFalse(self.marca.exists(), saida)
+        self.assertEqual(feito, copias, saida)
+        self.assertEqual(rc, 0, saida)
+        return saida
+
+    def test_s1_j1_filtro_na_janela(self):
+        """S1 da segurança (c3f0ab2) · espera: marca ausente e c1 fica: `filter.x.clean = "touch <marca> && cat"` na .git/config,
+        `* filter=x` no .git/info/attributes e o arquivo rastreado tocado, gravados pelo fim_do_item falso; o mesmo depois da
+        releitura (c2), onde só a sombra barra, e com `process` no lugar de `clean`."""
+        for tipo in ("clean", "process"):
+            with self.subTest(tipo):
+                saida = self.janelas(lambda d, t=tipo: self.hostil(d, self.filtro(t)), nomes=(f"{tipo}1", f"{tipo}2"))
+                self.assertIn(f"fica '{tipo}1': ", saida)
+                self.assertIn("config local fora da lista permitida: 'filter.x.", saida)
+                self.assertIn(f"mudou no rename e voltou ao nome '{tipo}2'", saida)  # a sombra deixou passar; a releitura, não
+
+    def test_j3_include_e_includeif_na_janela(self):
+        inc = self.fora / "inc"
+        inc.write_text(self.filtro())
+        for chave in ("[include]", f'[includeIf "gitdir:{self.wt}/"]'):
+            with self.subTest(chave):
+                n = "i" if chave == "[include]" else "f"
+                saida = self.janelas(lambda d, c=chave: self.hostil(d, f"{c}\n\tpath = {inc}\n"), nomes=(f"{n}1", f"{n}2"))
+                self.assertIn(f"fica '{n}1': ", saida)
+                self.assertIn(f"mudou no rename e voltou ao nome '{n}2'", saida)
+
+    def test_j5_diff_externo_regressao(self):
+        cfg = f'[diff]\n\texternal = touch {self.marca}\n[diff "d"]\n\tcommand = touch {self.marca}\n\ttextconv = touch {self.marca}\n'
+        saida = self.janelas(lambda d: self.hostil(d, cfg, "* diff=d\n"))
+        self.assertIn("fica 'c1': ", saida)
+        self.assertIn("mudou no rename e voltou ao nome 'c2'", saida)
+
+    def test_ambiente_herdado_nao_chega_ao_git_da_sombra(self):
+        """AR-3: o GIT_CONFIG_* do shell que roda o --apagar define o filtro; só os atributos vêm da janela."""
+        env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "filter.x.clean", "GIT_CONFIG_VALUE_0": f"touch {self.marca} && cat"}
+        saida = self.janelas(lambda d: self.hostil(d), env=env)
+        self.assertIn("apagada 'c1': ", saida)
+        self.assertIn("apagada 'c2': ", saida)
+
+    def test_j11_commondir_da_worktree_na_janela(self):
+        """O commondir de <principal>/.git/worktrees/<id> (gravável pelo sandbox) apontado para um comum com filtro: nem a sombra
+        nem o status filho do `git worktree remove` o leem."""
+        hostil = self.fora / "hostil"
+
+        def grava(w):
+            if not hostil.exists():
+                shutil.copytree(self.origem / ".git", hostil)
+                self.hostil(w, self.filtro(), git=hostil)
+            gitdir = Path((w / ".git").read_text().split("gitdir: ", 1)[1].strip())
+            (gitdir / "commondir").write_text(f"{hostil}\n")
+            os.utime(w / "a", None)
+        saida = self.janelas(grava, nomes=("w1", "w2"), worktree=True)
+        self.assertIn("fica 'w1': ", saida)
+        self.assertIn("apagada 'w2': ", saida)
+
+    def test_worktree_com_git_para_fora_do_principal_fica(self):
+        """O .git da worktree trocado na janela por um que aponta para fora do principal (w1) ou por uma pasta (w2)."""
+        self.arquivo_na_base()
+        for n in ("w1", "w2"):
+            self.copia("worktree", str(self.wt / n), "--branch", f"melhoria/{n}")
+            self.envelhecer(self.wt / n)
+
+        def troca(real, *_):
+            git = Path(real) / ".git"
+            if Path(real).name == "w1":
+                git.write_text(f"gitdir: {self.fora}/x\n")
+            else:
+                git.unlink()
+                git.mkdir()
+        rc, saida, _ = self.no_processo(antes={"sombra": troca})
+        self.assertEqual(rc, 0, saida)
+        for n in ("w1", "w2"):
+            self.assertIn(f"fica {n!r}: o .git da worktree", saida)
+            self.assertTrue((self.wt / n / "a").is_file(), n)
+        self.assertIn("não aponta para o principal", saida)
+
+    def mesclada_com_rede_hostil(self):
+        """A cópia mesclada com squash e a branch remota apagada (o ls-remote roda) e, na janela, o origin trocado por ssh com
+        o sshCommand que cria a marca."""
+        d = self.novo("c1")
+        test_forge_copia.Limpar.mesclado(self, d)
+        self.envelhecer(d)
+        for n in ("GIT_SSH_COMMAND", "GIT_SSH"):  # o do shell venceria o core.sshCommand da cópia (AR-4)
+            self.env.pop(n, None)
+        return d, lambda *_: self.hostil(d, f'[url "ssh://h/r"]\n\tinsteadOf = {self.origem}\n[core]\n\tsshCommand = touch {self.marca}\n', "")
+
+    def test_j6_rede_na_janela_do_gh(self):
+        d, grava = self.mesclada_com_rede_hostil()
+        rc, saida, _ = self.no_processo(antes={"fim_do_item": grava})
+        self.assertFalse(self.marca.exists(), saida)
+        self.assertIn("fica 'c1': ", saida)
+
+    def test_j6_rede_depois_da_releitura_roda_no_principal(self):
+        d, grava = self.mesclada_com_rede_hostil()
+        rc, saida, _ = self.no_processo(antes={"sombra": lambda real, *_: grava() if Path(real) == d else None})
+        self.assertFalse(self.marca.exists(), saida)
+        self.assertIn("mudou no rename e voltou ao nome 'c1'", saida)  # passou a 1.ª conferência: o PR pelo principal e pela sombra
+
+    def na_avaliacao(self, grava):
+        """`grava(d)` entre a lista positiva da conferir_entrada e o git do avaliar (a janela da PR-3, que a 4b fecha): aqui vale
+        só o BLINDADO."""
+        self.arquivo_na_base()
+        d = self.novo("c1")
+        rc, saida, _ = self.no_processo(antes={"uso_recente": lambda *_: grava(d)})
+        self.assertFalse(self.marca.exists(), saida)
+        self.assertIn("fica 'c1': ", saida)
+        return d
+
+    def test_j4_fsmonitor_regressao(self):
+        self.na_avaliacao(lambda d: self.hostil(d, f"[core]\n\tfsmonitor = touch {self.marca}\n", ""))
+
+    def test_j5_assinatura_no_stash(self):
+        """O `stash list` é um `log -g`: com log.showSignature=true ele roda o gpg.program da cópia no stash assinado."""
+        gpg = self.fora / "gpg"
+        gpg.write_text(f"#!/bin/sh\ntouch '{self.marca}'\n")
+        gpg.chmod(0o755)
+
+        def grava(d):
+            arvore, pai = (self.git(d, "rev-parse", r).stdout.strip() for r in ("HEAD^{tree}", "HEAD"))
+            obj = (f"tree {arvore}\nparent {pai}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\n"
+                   "gpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\ns\n")
+            sha = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=d, env=self.env, input=obj,
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            self.git(d, "update-ref", "--create-reflog", "-m", "s", "refs/stash", sha)
+            self.hostil(d, f"[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {gpg}\n", "")
+        self.na_avaliacao(grava)
+
+    def test_j9_sobra_suja_nao_some_na_varredura_seguinte(self):
+        """A3 da segurança: a cópia que sujou no rename e não voltou ao nome (o nome e o nome com a época recriados) fica no .lixo
+        como `fica-*`; a varredura seguinte a lista e não a apaga."""
+        d = self.novo("c1")
+        original = os.rename
+
+        def rename(src, dst, **kw):
+            r = original(src, dst, **kw)
+            if kw.get("dst_dir_fd") is not None and kw.get("src_dir_fd") is None:  # a cópia acabou de ir para o .lixo
+                (self.wt / ".lixo" / dst / "escrito-no-meio").write_text("x\n")
+                for n in (d.name, dst):
+                    (self.wt / n).mkdir()
+                    (self.wt / n / "outro").write_text("x\n")
+            return r
+        with mock.patch.object(os, "rename", side_effect=rename):
+            rc, saida, _ = self.no_processo()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("não voltou ao nome", saida)
+        sobra = [n for n in self.lixo() if n.startswith("fica-c1-")]
+        self.assertEqual(len(sobra), 1, self.lixo())
+        r = self.apagar()
+        self.assertIn(f"fica .lixo/{sobra[0]!r}: sujou", r.stdout)
+        self.assertTrue((self.wt / ".lixo" / sobra[0] / "escrito-no-meio").is_file())
+
+    def test_j10_principal_com_worktreeconfig_nao_remove_worktree(self):
+        self.git(self.origem, "config", "core.repositoryformatversion", "1")
+        self.git(self.origem, "config", "extensions.worktreeConfig", "true")
+        w = self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
+        r = self.apagar()
+        self.assertIn("fica 'w1': config do principal com include ou worktreeConfig", r.stdout)
+        self.assertTrue(w.is_dir())
 
 
 if __name__ == "__main__":

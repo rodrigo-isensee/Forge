@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M34",
+      "guarda": "COPIA-VARRER-SECO (A7, J4): o -c core.fsmonitor=false vence a config da janela",
+      "arquivo": "bin/forge-copia",
+      "de": "\"-c\", \"core.fsmonitor=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j4_fsmonitor_regressao"
+      ]
+    },
+    {
+      "id": "M35",
+      "guarda": "COPIA-VARRER-APAGAR (A7): a releitura da lista positiva faz a cópia hostil ficar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return f\"a cópia {real} tem {motivo}; ela fica\"\n",
+      "para": "    if False:\n        return f\"a cópia {real} tem {motivo}; ela fica\"\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_s1_j1_filtro_na_janela"
+      ]
+    },
+    {
+      "id": "M36",
+      "guarda": "COPIA-VARRER-APAGAR (A7): a sombra lê o .git da worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree:\n        try:\n",
+      "para": "    if False:\n        try:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J10): a config do principal com worktreeConfig não é confiável",
+      "arquivo": "bin/forge-copia",
+      "de": "return rc == 0 and not any(",
+      "para": "return rc == 0 or not any(",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j10_principal_com_worktreeconfig_nao_remove_worktree"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "COPIA-VARRER-APAGAR (A7): o .git da worktree trocado por pasta fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        except OSError:  # o .git trocado por pasta na janela\n",
+      "para": "        except ZeroDivisionError:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
+      ]
+    }
+  ]
+}
