@@ -3,34 +3,28 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-varrer-seco
-commit: e564db6b4380098787ff1cc9c54c1786ee6f0f8c
-parecer: reprovado
+commit: 99639bd3e1b5355b39fe5a5b5d02ee6d5c1f4005
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
 ---
-# Review: v049, forge-copia varrer --seco (PR #1291, E1.800; review E1.810)
+# Review: v049, forge-copia varrer --seco (PR #1291, E1.800; review E1.810, revalidação E1.821)
 
-Li o diff `29074b2c..e564db6b`: 5 commits e 8 arquivos. São eles `bin/forge-copia` (+99 −8), `bin/forge-testes` (o mapa), `tests/test_forge_copia_varrer.py` (11 testes), as specs `tests/mutantes/v049-copia-varrer-seco{,-2,-3}.json` (22 mutantes), um mutante realinhado em `v049-copia-limpar-seco.json` e o fragmento em `changelog.d/`. A referência é a PR-3 do desenho `docs/arquitetura/limpeza-clones-velhos.md` (condições 2 e 3; A3, A4, A7, A8 e A10).
+Volta 1. A 1.ª rodada (`9e7154a7`, head `e564db6b`) reprovou por A1: o varrer chegava ao `avaliar()`, que rodava git na cópia sem `core.hooksPath=/dev/null`, e a sonda S1 mostrou um hook da cópia executado numa varredura seca. Esta rodada lê só o delta (H3, `R-REVIEW`).
 
-- ci: e564db6b4380098787ff1cc9c54c1786ee6f0f8c verde
+- delta lido: `forge-check parecer delta` · intervalo `e564db6b..99639bd3` · no domínio `bin/forge-copia`, `tests/mutantes/v049-copia-varrer-seco-3.json`, `tests/test_forge_copia_varrer.py` (1 commit, `99639bd3`)
+- ci: 99639bd3e1b5355b39fe5a5b5d02ee6d5c1f4005 verde
 
-`gh pr checks 1291` no head `e564db6b`: passaram as 10 partes da suíte, `instalação (python 3.14)`, `bateria (verificações longas)`, `bateria (python 3.14)`, `bateria (passos)`, `teto de pulados`, `catraca` e `catraca (conferência)`. Só `bateria (espera parecer)` está pendente, à espera do parecer. Os jobs ignorados são os de push na develop.
+`gh pr checks 1291` no head `99639bd3`: passaram as 10 partes da suíte, `instalação (python 3.14)`, `bateria (verificações longas)`, `bateria (python 3.14)`, `bateria (passos)`, `bateria (pareceres)`, `teto de pulados`, `catraca` e `catraca (conferência)`. Só `bateria (espera parecer)` está pendente, à espera deste parecer.
 
-## O que foi conferido
-1. **Escopo da PR-3.** O `varrer --seco` lista cada entrada de `wt/` (no projeto, `.forge/wt`) com `sairia` ou `fica` e o motivo, e reusa o `avaliar()` da PR-2. O `varrer` sem `--seco` e o `varrer` com destino são recusados. Fora do `--seco`, nada muda nos outros modos.
-2. **Ordem das guardas.** Nome com `-` e nomes protegidos (`PROTEGIDOS`), depois `lstat` da entrada e do `.git` (link nunca seguido), depois o principal. Só então vem a leitura da config com `--no-includes` e a lista positiva (`fullmatch`, e o teste do `gc.autoDetach` prova que um prefixo não basta). Por fim, o origin normalizado, o commondir e a trava da worktree. Até aí só roda `git config` e `rev-parse`, como o desenho pede.
-3. **Testes.** `python3 -m unittest tests.test_forge_copia_varrer`: 11 testes, OK. O retrato (inode, tamanho, mtime) prova que nada foi apagado nem renomeado. Os casos hostis de A7 conferem a marca `pwned`.
-4. **Mutantes.** `bin/forge-mutante` nas três specs `tests/mutantes/v049-copia-varrer-seco*.json`: os 22 mutantes morreram. `--cobertura --base 29074b2c` não mostra guarda sem mutante. O mutante da guarda do `--seco` fora do limpar e do varrer (`bin/forge-copia:518`, em `v049-copia-limpar-seco.json`) só teve o `de` realinhado. Não o rerrodei porque a máquina estava acima do teto do semáforo, e a cobertura o dá como declarado.
-5. **`bin/forge-testes`.** O `test_forge_copia_varrer` entrou no `MAPA` de `bin/forge-copia` e no `FORGE_CHECK`, ao lado do `test_forge_copia`, cuja `Base` ele herda. O mapa está certo e foi exigido pelo `test_testes_tocados`.
-6. **Tamanho (H1).** O código soma cerca de 99 linhas em `bin/forge-copia` e 4 linhas de mapa, com um comportamento só.
-7. **Regras.** `R-CUSTO`: os testes usam um gh falso, sem rede. `R-NEUTRO` está respeitado. O fragmento está em `changelog.d/` e o `CHANGELOG.md` não foi tocado. Os commits seguem os Conventional Commits em português, e cada item do Entregar do autor tem commit.
+## O que foi conferido no delta
+1. **A1 corrigido.** `BLINDADO` (`bin/forge-copia:70`) é o prefixo único: `--no-lazy-fetch`, `--no-optional-locks`, `core.fsmonitor=false`, `core.hooksPath=/dev/null` e `protocol.ext.allow=never`. Ele é usado no `tomado` (:137), no `avaliar` (:380, que faz o fetch do PR mesclado) e no `conferir_entrada` (:460). Os três prefixos diferentes de antes viraram um, e o `--no-lazy-fetch` (git 2.53 aqui) substitui a variável. As outras chamadas de git sem o prefixo rodam no repositório principal ou na cópia que o próprio `clone` acabou de criar, fora do caminho do varrer e do limpar.
+2. **Testes do hook plantado.** São três: `test_a7_hook_da_copia_nunca_roda_no_varrer` (a S1 deste review), `..._com_refspec_do_pr` (a S2 da segurança, com `pre-auto-gc` e `post-checkout`) e `..._no_limpar`. Com o `bin/forge-copia` de `e564db6b`, os 3 falharam (a marca foi criada). No head, `python3 -m unittest tests.test_forge_copia_varrer` passou nos 14 testes. O teste confere o comportamento (a marca `pwned` ausente e a linha `sairia 'c1'`, que prova que o fetch rodou), não o texto da fonte.
+3. **Mutante novo de `tests/mutantes/v049-copia-varrer-seco-3.json` (a guarda `bin/forge-copia:70`).** Ele tira `core.hooksPath=/dev/null` do `BLINDADO` e tem os 3 testes acima. O `bin/forge-mutante` não rodou porque o semáforo deu a máquina acima do teto (load1/nproc 1.00). Por isso apliquei o `de`→`para` da spec à mão, uma ocorrência, e rodei os 3 testes: os 3 falharam, então o mutante morre. `--cobertura --base e564db6b` não lista guarda sem mutante.
+4. **Tamanho e regras.** O delta tem 5 linhas de código líquidas, com um comportamento só. O commit está em Conventional Commits em português e cobre o item do autor. `R-CUSTO` também foi conferido: os testes usam o gh falso.
 
 ## Achados
-- A1 (bloqueante) bin/forge-copia:378 · O varrer chega ao avaliar() (:477), que roda git sem core.hooksPath=/dev/null. Um hook em .git/hooks da cópia roda no fetch do PR mesclado (:308), ver S1. O A7 do desenho pede o prefixo blindado em todo git.
-- A2 (recomendado) bin/forge-copia:465 · Na worktree, o escopo local é a config do principal. Com core.hooksPath nele, toda worktree fica por "config fora da lista", com motivo enganoso. Falha segura; vira cartão: na worktree, conferir só o config.worktree.
-
-## Sondas
-- S1 · clone wt/c1 com PR mesclado e branch remota apagada, hook reference-transaction que cria uma marca, e varrer --seco · espera: marca ausente · obtido: "sairia 'c1'" e a marca criada
+- A2 (recomendado) bin/forge-copia:467 · Na worktree, o escopo local é a config do principal. Com core.hooksPath nele, toda worktree fica por "config fora da lista", com motivo enganoso. Falha segura; vira cartão: na worktree, conferir só o config.worktree (mantido da 1.ª rodada).
 
 ## Parecer
-**Reprovado** no head `e564db6b4380098787ff1cc9c54c1786ee6f0f8c`. As guardas novas estão certas e na ordem do desenho, os testes provam que nada é apagado e os 22 mutantes morrem. Mas o reuso do `avaliar()` leva o varrer a rodar git na cópia sem a blindagem que o A7 exige, e a sonda S1 mostra um hook da cópia executado por uma varredura "seca". A correção é de uma linha (o prefixo `g` do `avaliar`), com um teste do hook plantado que cai antes. A2 é recomendado e vira cartão.
+**Aprovado** no head `99639bd3e1b5355b39fe5a5b5d02ee6d5c1f4005`. O A1 está fechado: todo git que o varrer e o limpar rodam na cópia passa pelo `BLINDADO`. Os três testes de hook plantado caem no código de `e564db6b` e passam no head, e o mutante da guarda `bin/forge-copia:70` morre. O CI do head está verde. A2 segue recomendado e vira cartão depois do merge.
