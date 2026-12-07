@@ -13,7 +13,8 @@ ENTRADA, PESADA = re.compile(r"[a-z-]{1,20}"), re.compile(r"suite-paralela\.py|u
 def limites_do_cgroup(raiz=None):
     """E14.1478: o limite do container (cgroup v2; FORGE_CGROUP aponta outra raiz nos testes): (GB de memória livre dentro do
     limite: memory.max menos anon, shmem e kernel sem o slab recuperável de memory.stat, E1.592; GB do limite; CPUs de cpu.max).
-    Cada campo é None sem limite ("max") ou sem arquivo; o chamador cai no nó."""
+    Cada campo é None sem limite ("max"), sem arquivo ou malformado (cpu.max com cota ou período não positivo); o chamador
+    cai no nó."""
     raiz = Path(raiz or os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup")
 
     def ler(nome):
@@ -36,8 +37,10 @@ def limites_do_cgroup(raiz=None):
     except (ValueError, IndexError):
         livre = teto = None
     try:
-        cota, periodo = ler("cpu.max").split()[:2]
-        cpus = max(1, round(int(cota) / int(periodo)))
+        cota, periodo = (int(c) for c in ler("cpu.max").split()[:2])
+        if cota <= 0 or periodo <= 0:  # E1.838: período 0 dividia por zero; -1 é "sem limite" no v1; o chamador cai no nó
+            raise ValueError((cota, periodo))
+        cpus = max(1, round(cota / periodo))
     except (ValueError, IndexError):
         pass
     return livre, teto, cpus
