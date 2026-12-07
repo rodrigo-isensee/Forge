@@ -30,6 +30,10 @@ CHECK_SEGURA_NA = ('#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\n[
                    '[ ! -f "$ESTADO/morre" ] || kill -KILL $$\necho x >> "$ESTADO/prs"\n'
                    '[ "$(wc -l < "$ESTADO/prs")" -ge "$SEGURA_NA" ] || exit 0\ntouch "$ESTADO/segurando"\n'
                    'while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done\nexit 0\n')
+# gh embrulhado (formato da sonda S1 da segurança): o `pr merge` grava o pid de quem o chama em $ESTADO/merge_preso_ppid e fica preso até
+# $ESTADO/solta; o resto vai ao gh falso de sempre ($GH_REAL)
+GH_PRESO_NO_MERGE = ('#!/usr/bin/env bash\ncase "$*" in "pr merge"*) echo $PPID > "$ESTADO/merge_preso_ppid"; '
+                     'while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done ;; esac\nexec "$GH_REAL" "$@"\n')
 # mv falso: só o da trava morta (destino *.morta.*) muda; "falha" sai com 1 sem mover, "troca" grava uma trava nova antes de mover
 MV_FALSO = r'''#!/usr/bin/env bash
 case "${2-}" in
@@ -168,6 +172,40 @@ class TravaPorPr(unittest.TestCase):
         self.assertIn("recomeço a cadeia no head novo", (self.tmp / "saida").read_text())
         self.assertFalse(self.trava().exists(), "a trava ficou órfã depois do sinal")
         self.assertFalse(any(c.startswith("gh pr merge") for c in self.chamadas()))
+
+    def test_term_ao_pid_com_o_filho_do_2b_num_comando_em_primeiro_plano_espera_o_filho(self):
+        """A1 do review e da segurança (S1): com o filho do 2b preso no `gh pr merge`, o TERM ao pid do pai não solta a trava enquanto o
+        filho vive; ela só sai depois que ele acaba."""
+        andou.Teste.base_anda(self, {"outro.md": "x\n"})
+        embrulho = self.tmp / "gh_embrulho"
+        embrulho.write_text(GH_PRESO_NO_MERGE)
+        embrulho.chmod(0o755)
+        env = dict(self.env, FORGE_GH=str(embrulho), GH_REAL=str(self.tmp / "gh"))
+        marca = self.estado / "merge_preso_ppid"
+        with open(self.tmp / "saida", "w") as saida:
+            p = subprocess.Popen(["bash", str(SCRIPT), "p1", "--ref", "melhoria/x", "--sem-limpar"], cwd=self.proj, env=env,
+                                 stdout=saida, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            limite = time.monotonic() + 120
+            while not marca.exists():
+                self.assertIsNone(p.poll(), (self.tmp / "saida").read_text()[-3000:])
+                self.assertLess(time.monotonic(), limite, "o filho do 2b não chegou ao gh pr merge")
+                time.sleep(0.05)
+            filho = int(marca.read_text())
+            self.assertNotEqual(filho, p.pid)  # quem chama o merge é o filho --trazida, não o pai
+            os.kill(p.pid, signal.SIGTERM)
+            time.sleep(2)
+            self.assertIsNone(p.poll(), "o pai saiu com o filho preso no gh pr merge")
+            os.kill(filho, 0)  # o filho segue vivo (ProcessLookupError se não)
+            self.assertTrue(self.trava().exists(), "a trava saiu com o filho vivo no gh pr merge")
+            (self.estado / "solta").write_text("")
+            self.assertEqual(p.wait(timeout=60), 143, (self.tmp / "saida").read_text()[-3000:])
+        finally:
+            (self.estado / "solta").write_text("")
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+        self.assertFalse(self.trava().exists(), "a trava ficou órfã depois que o filho saiu")
 
     def test_filho_do_passo_1_morto_por_erro_fatal_solta_a_trava(self):
         (self.tmp / "check").write_text(CHECK_SEGURA_NA)

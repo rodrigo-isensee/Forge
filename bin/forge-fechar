@@ -577,6 +577,8 @@ fim() {
   trap - EXIT
   trap '' TERM INT HUP
   [ -z "${dorme_pid:-}" ] || kill "$dorme_pid" 2>/dev/null || true
+  # FECHAR-TRAVA-ORFA-NO-FATAL: o filho do em_fundo num comando em primeiro plano (gh pr merge, git push) só sai quando ele acaba; a trava fica até lá
+  [ -z "${dorme_pid:-}" ] || wait "$dorme_pid" 2>/dev/null || true
   # FECHAR-CRIA-BRANCH: parou antes do passo 3, a branch criada no passo 1 sai (só se segue no sha criado); a próxima rodada relê o servidor.
   [ -z "${branch_criada:-}" ] || ! git update-ref -d "refs/heads/$ref" "$branch_criada" 2>/dev/null \
     || echo "registro: apaguei a branch local $ref que o passo 1 criou; a próxima rodada a lê do servidor" >&2
