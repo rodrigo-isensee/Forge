@@ -66,10 +66,20 @@
       "id": "PRF-M7",
       "guarda": "a causa sai sem caractere de controle",
       "arquivo": "scripts/placar-mutacao.py",
-      "de": "c if c.isprintable() else \" \"",
-      "para": "c",
+      "de": "c.isprintable() else",
+      "para": "True else",
       "testes": [
         "tests.test_placar_mutacao.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
+      ]
+    },
+    {
+      "id": "PRF-M8",
+      "guarda": "a causa é a linha do stderr com a frase, não a primeira",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "if RECUSA in x)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_placar_mutacao.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
       ]
     }
   ]

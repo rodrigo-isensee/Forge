@@ -51,7 +51,7 @@ class RecusaPorFolga(unittest.TestCase):
         return r.stdout
 
     def test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas(self):  # ataque 1 (caía antes)
-        saida = self.placar({M + "folga.json": {"rc": 2, "stderr": FOLGA}})
+        saida = self.placar({M + "folga.json": {"rc": 2, "stderr": "pesado: semáforo indisponível\n" + FOLGA}})
         self.assertIn(f"spec: {M}folga.json rc=2 recusa=sem a vez (carga acima do teto). {FRASE}; tente de novo quando "
                       "a carga baixar.\n", saida)
         self.assertEqual(saida.splitlines()[-1], "placar: 0.49.3 mortos=1 sobreviveu=0 equivalente=0 invalido=0 "
