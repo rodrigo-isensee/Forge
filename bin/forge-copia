@@ -6,6 +6,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia clone    <destino> --origem <url|caminho> --d2 [--base origin/develop]   (clone D2: destacado na base, sem branch)
      forge-copia worktree <destino> --branch <nome> [--base origin/develop] [--papel <papel>]   (rode dentro do clone de origem)
      forge-copia limpar   <destino> [--base origin/develop] [--seco]
+     forge-copia varrer   --seco [--base origin/develop]   (rode no repositório principal)
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
 ponto de partida, o clone é apagado e sai 1 (nunca fica a cópia na branch padrão), com as refs de fato tentadas na mensagem.
@@ -39,13 +40,20 @@ COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
 COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
 ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
+COPIA-VARRER-SECO (varrer --seco): lista cada entrada da pasta das cópias (~/.forge-contrib/wt; num projeto, .forge/wt) com `sairia`
+ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que leia a árvore ou o remoto, a entrada fica se: o nome
+começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
+chave fora da lista permitida (sem seguir include); o origin dela não é o do repositório de onde roda; a worktree tem outro
+commondir ou está travada; é o próprio repositório principal. Passando isso, vale o avaliar do limpar.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
+import fnmatch
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -55,6 +63,12 @@ from forge_disco import LIMIAR_DISCO, uso_do_disco  # noqa: E402
 
 PASTA = ".forge-contrib"  # relativa ao HOME: as cópias do Forge (o allowWrite do sandbox da sessão do Forge)
 SEM_GC = ("-c", "gc.auto=0", "-c", "maintenance.auto=false")  # COPIA-GC-AUTO: o commit do agente não dispara a limpeza do git
+PROTEGIDOS = ("base", "dono-*")  # COPIA-VARRER-SECO (A8): os nomes que a varredura nunca solta, os mesmos da E1.766
+CONFIG_PERMITIDA = re.compile(  # COPIA-VARRER-SECO (A7): lista positiva da config local da cópia; outra chave faz ela ficar sem rodar nada
+    r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)|remote\.origin\.(url|fetch)"
+    r"|branch\..+\.(remote|merge)|gc\.auto|maintenance\.auto|extensions\.worktreeconfig")
+BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+            "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -120,7 +134,7 @@ def tomado(real, branch, papel):
     """Motivo da recusa do destino ocupado, com a branch da cópia que está lá e o nome único sugerido."""
     rc, dona = 1, ""
     if os.path.lexists(os.path.join(real, ".git")):  # só a cópia git dele, nunca o repositório em volta (a pasta do projeto)
-        rc, dona = ler(["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-C", real, "branch", "--show-current"])
+        rc, dona = ler(["git", *BLINDADO, "-C", real, "branch", "--show-current"])
     de_quem = f" (cópia da branch {dona.strip()})" if rc == 0 and dona.strip() else ""
     return (f"o destino já existe e não está vazio{de_quem}; nunca reuse a cópia de outro agente: "
             f"use o nome único {nome_unico(os.path.dirname(real), branch, papel)}")
@@ -363,7 +377,7 @@ def avaliar(destino, base):
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
-    g = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-C", real]
+    g = ["git", *BLINDADO, "-C", real]  # o fetch do PR mesclado roda na cópia: hook dela nunca (A7)
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
         return "o destino não é a raiz de uma cópia git", None
@@ -415,10 +429,83 @@ def limpar(destino, base, seco=False):
     return apagar(*copia)
 
 
+def principal():
+    """O repositório de onde a varredura roda: (topo, commondir, origin normalizado, worktrees travadas) ou None se não li."""
+    topo, comum = ler(["git", "rev-parse", "--show-toplevel"]), ler(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"])
+    url, lista = ler(["git", "config", "--get", "remote.origin.url"]), ler(["git", "worktree", "list", "--porcelain"])
+    if topo[0] or comum[0] or url[0] or lista[0] or not url[1].strip():
+        return None
+    travadas = {os.path.realpath(b.split("\n")[0].removeprefix("worktree ")) for b in lista[1].split("\n\n")
+                if any(linha == "locked" or linha.startswith("locked ") for linha in b.splitlines())}
+    return os.path.realpath(topo[1].strip()), os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas
+
+
+def conferir_entrada(caminho, dados, base):
+    """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
+    topo, comum, url, travadas = dados
+    nome = os.path.basename(caminho)
+    if nome.startswith("-"):
+        return "o nome começa com `-`", None
+    if any(fnmatch.fnmatchcase(nome, p) for p in PROTEGIDOS):
+        return "nome protegido (dono-*, base)", None
+    try:
+        modo, modo_git = os.lstat(caminho).st_mode, os.lstat(os.path.join(caminho, ".git")).st_mode
+    except OSError:
+        return "não é uma cópia git (sem .git)", None
+    if stat.S_ISLNK(modo) or stat.S_ISLNK(modo_git) or not stat.S_ISDIR(modo):
+        return "é link simbólico (não seguido) ou não é pasta", None
+    real = os.path.realpath(caminho)
+    if real == topo:
+        return "é o repositório principal", None
+    g = ["git", *BLINDADO, "-C", real]
+    rc, saida = ler([*g, "config", "--no-includes", "--show-scope", "--list", "-z"])
+    if rc:
+        return "a config da cópia é ilegível (git config falhou)", None
+    partes, dela = saida.split("\0"), None
+    for escopo, entrada in zip(partes[0::2], partes[1::2]):
+        chave, _, valor = entrada.partition("\n")
+        if escopo in ("local", "worktree") and not CONFIG_PERMITIDA.fullmatch(chave):
+            return f"config local fora da lista permitida: {chave!r}", None
+        if escopo == "local" and chave == "remote.origin.url":
+            dela = url_normal(valor)
+    if dela != url:
+        return "outro repositório (o origin dela não é o desta pasta)", None
+    if stat.S_ISREG(modo_git):
+        rc, dir_comum = ler([*g, "rev-parse", "--path-format=absolute", "--git-common-dir"])
+        if rc or os.path.realpath(dir_comum.strip()) != comum:
+            return "worktree de outro repositório (commondir de outro projeto)", None
+        if real in travadas:
+            return "worktree travada (git worktree lock)", None
+    return avaliar(real, base)
+
+
+def varrer(base):
+    """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Devolve 0 ou 2."""
+    dados = principal()
+    if not dados:
+        return recusa("rode no repositório principal (git com remoto origin)")
+    pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
+    try:
+        nomes = sorted(os.listdir(pasta))
+    except FileNotFoundError:
+        nomes = []
+    conta = {"sairia": 0, "fica": 0}
+    for nome in nomes:
+        motivo, copia = conferir_entrada(os.path.join(pasta, nome), dados, base)
+        veredito = "fica" if motivo else "sairia"
+        if copia:
+            branch, solto = copia[3], copia[4]
+            motivo = ("em --detach (clone do fechamento)" if solto else f"o item de {branch!r} acabou") + "; limpa e com tudo na origem"
+        conta[veredito] += 1
+        print(f"{veredito} {nome!r}: {motivo}")
+    print(f"forge-copia: --seco: {conta['sairia']} sairiam e {conta['fica']} ficam em {pasta!r}; nada apagado")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-copia", description=__doc__.split("\n")[0])
-    p.add_argument("modo", choices=("clone", "worktree", "limpar"))
-    p.add_argument("destino")
+    p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer"))
+    p.add_argument("destino", nargs="?")
     p.add_argument("--branch")
     p.add_argument("--base", default="origin/develop")
     p.add_argument("--origem")
@@ -426,12 +513,16 @@ def main(argv=None):
     p.add_argument("--instalar", action="store_true", help="instala as dependências da stack na cópia nova")
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
-    p.add_argument("--seco", action="store_true", help="limpar: só diz se a cópia sairia e por quê, sem apagar nada")
+    p.add_argument("--seco", action="store_true", help="limpar e varrer: só diz se a cópia sairia e por quê, sem apagar nada")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
         return recusa("base começa com `-`")
-    if a.seco and a.modo != "limpar":
-        return recusa("--seco é só do limpar")
+    if a.seco and a.modo not in ("limpar", "varrer"):
+        return recusa("--seco é só do limpar e do varrer")
+    if (a.modo == "varrer") == bool(a.destino):
+        return recusa("o varrer não leva destino; os outros modos pedem")
+    if a.modo == "varrer":
+        return varrer(a.base) if a.seco else recusa("o varrer, por ora, só roda com --seco")
     if a.modo == "limpar":
         return limpar(a.destino, a.base, a.seco)
     if a.d2 and (a.modo != "clone" or a.branch or a.revisao):

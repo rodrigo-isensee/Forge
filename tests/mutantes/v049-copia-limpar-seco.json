@@ -39,7 +39,7 @@
       "id": "M4",
       "guarda": "COPIA-LIMPAR-SECO: --seco fora do limpar é recusado",
       "arquivo": "bin/forge-copia",
-      "de": "if a.seco and a.modo != \"limpar\":",
+      "de": "if a.seco and a.modo not in (\"limpar\", \"varrer\"):",
       "para": "if False:",
       "testes": [
         "tests.test_forge_copia.Limpar.test_seco_fora_do_limpar_e_recusado"
