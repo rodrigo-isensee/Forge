@@ -24,7 +24,8 @@ A guarda nova (`bin/forge-fechar:581`, o `wait` trocado por `true`) tem mutante 
 Comportamento residual, julgado aceitável: com o TERM pendente, o filho termina o `gh pr merge` e sai pelo trap (143) sem gravar o `mesclado` nem limpar. A trava só sai depois disso, então nenhuma rodada concorrente mescla de novo; a rodada seguinte acha o PR já MERGED com este head e segue pelo caminho idempotente que já existe (cabeçalho `:60`; passo 6, "PR já MERGED não repete o merge"; passo 7, com prova de MERGED). Não se perde estado que só o filho tivesse.
 
 Verificações:
-- ci: 5187e99287d9aa5cdebb0f78d1feebcb27115a89 verde (`gh pr checks 1289`, run 47829118667 no headSha 5187e992: suíte 1/10 a 10/10, passos, verificações longas, instalação, catraca, teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer).
+- ci: 5187e99287d9aa5cdebb0f78d1feebcb27115a89 verde
+- leitura do CI: `gh pr checks 1289`, run 47829118667 no headSha 5187e992: suíte 1/10 a 10/10, passos, verificações longas, instalação, catraca, teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer.
 - `python3 -m unittest tests.test_fechar_trava_pr` (FORGE_SUITE_PROCS=1): 19 testes, OK.
 - `bin/forge-mutante tests/mutantes/v049-fechar-trava-orfa.json --processos 1`: os 6 mutantes declarados morreram (`:624`, `:626`, `:627`, `:2373`, `:1434`, `:581`).
 - `shellcheck bin/forge-fechar`: sem saída.
