@@ -15,7 +15,9 @@ data: 2026-12-07
 - O commit posterior `e64c22c2` só traz `docs/security/`; não muda o código revisado.
 
 ## Verificação
-- ci: 50131605bb499d2f8bdb22cc0de868ee4e6d2c2d verde (runs CI 47937178223 e Catraca 47937178340, todos os jobs `success` ou `skipped` de push na develop).
+- ci: 50131605bb499d2f8bdb22cc0de868ee4e6d2c2d verde
+- suíte: 50131605bb499d2f8bdb22cc0de868ee4e6d2c2d rc=0 módulos=test_agentes_refila_por_tempo
+- Runs no sha revisado: CI 47937178223 e Catraca 47937178340, todos os jobs `success` (ou `skipped`, os de push na develop).
 - Teste afetado, um processo: `python3 -m unittest tests.test_agentes_refila_por_tempo` · 15 testes, OK.
 - Mutantes declarados (`bin/forge-mutante tests/mutantes/v049-agentes-tempo-outra-sessao.json --processos 1`): os dois morreram na guarda `hooks/agentes.py:792` (a que exige `session_id` texto não vazio e `sessao` igual).
 - Cobertura de guardas do diff (`bin/forge-mutante --cobertura --base ac3cf44d`): `hooks/agentes.py:792` coberta pelos dois mutantes da spec; única linha de guarda mudada.
