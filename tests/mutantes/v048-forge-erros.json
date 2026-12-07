@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "E14.856 só linha com marca de erro conta",
       "arquivo": "bin/forge_erros.py",
-      "de": "or not MARCA_DE_ERRO.match(linha, d.end()) or",
-      "para": "or",
+      "de": "or not MARCA_DE_ERRO.search(CITADO.sub(\"`\", linha[d.end():]))",
+      "para": "",
       "testes": [
         "tests.test_forge_erros.LeituraDosErros.test_fora_do_historico_sem_marca_sem_data_ou_modelo_nao_contam"
       ]

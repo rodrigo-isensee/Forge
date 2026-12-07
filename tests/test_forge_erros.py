@@ -86,6 +86,28 @@ class LeituraDosErros(Base):
         self.assertEqual([(e["chave"], e["classe"]) for e in fe.erros_dos_pedidos(self.raiz)[0]],
                          [(chave("p1", livre), None), (chave("p1", completo), "estado")])
 
+    def test_marca_que_abre_frase_depois_da_narracao_conta(self):
+        """v049 E1.845, volta 1 (segurança A1): o erro anotado depois de uma frase (`. `, `; `, `(`) conta, como v049.md:2042."""
+        linhas = ("- 2026-12-05 19:50: E1.626 (tech-lead-346): review APROVADO, não R-TETO. ERRO-JARVIS: os briefs disseram x",
+                  "- 2026-12-05 19:51: E1.627 revalidado; ESCAPE: o QA não viu o vermelho",
+                  "- 2026-12-05 19:52: E1.628 entregue (ERRO DE base: o brief citou a branch errada)")
+        self.pedido("p1", *linhas)
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("p1", l) for l in linhas])
+
+    def test_hora_repetida_antes_da_marca_conta(self):
+        """v049 E1.845, volta 1 (review A1): `- <data hora>: 11:0x: ERRO-JARVIS: ...`, como v0474.md:613, conta."""
+        linhas = ("- 2026-11-17 10:57: 11:0x: ERRO-JARVIS: o autor relatou o teste vermelho",
+                  "- 2026-11-17 12:08: 15:40: CONGELAMENTO do time sem recibo")
+        self.pedido("p1", *linhas)
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("p1", l) for l in linhas])
+
+    def test_marca_entre_crases_ou_colada_em_hifen_ou_letra_nao_conta(self):
+        """v049 E1.845, volta 1: a abertura de frase citada entre crases, o cartão `ERRO-JARVIS-3` e `ESCAPES` não são erro."""
+        self.pedido("p1", "- 2026-12-05 20:00: E1.630 revalidado; `x. ERRO-JARVIS: estado: y. Prevenção: z` citado",
+                    "- 2026-12-05 20:01: E1.631 entregue. ERRO-JARVIS-3 fechado pelo teste",
+                    "- 2026-12-05 20:02: E1.632 entregue; ESCAPES da janela somados")
+        self.assertEqual(fe.erros_dos_pedidos(self.raiz), ([], []))
+
     def test_anotacao_dupla_conta_uma_vez(self):
         """Review ae127a8, A2: a mesma linha duas vezes no mesmo minuto dá a mesma chave e conta um erro só."""
         linha = linha_de_erro("2026-11-01 10:00")

@@ -20,7 +20,10 @@ agora = datetime.datetime.now  # o relógio do teto do fim da janela; os testes 
 TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma retro; o historico.md do quadro só cresce
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
-MARCA_DE_ERRO = re.compile(r"ERRO-[A-Z]+|ERRO DE |ESCAPE|CONGELAMENTO")  # as marcas do v048 (E14.852); só abrindo o texto, logo depois da hora (v049 E1.845)
+# As marcas do v048 (E14.852), só abrindo o texto depois da hora ou uma frase (`. `, `; `, `(`, outra hora), sem `-` nem letra colada,
+# fora de crase (v049 E1.845): a narração que só cita a marca não é erro.
+MARCA_DE_ERRO = re.compile(r"(?:^|[.;] |\(|\b\d{2}:[\dx]{2}: )(?:(?:ERRO-[A-Z]+|ESCAPE|CONGELAMENTO)(?![-\w])|ERRO DE )")
+CITADO = re.compile(r"`[^`]*`")
 LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a-z]+): .+\. Prevenção: .+")
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
@@ -65,7 +68,7 @@ def erros_dos_pedidos(raiz):
         for linha in texto.splitlines():
             secao = linha.strip() if linha.startswith("## ") else secao
             d = DATA_DA_LINHA.match(linha)
-            if secao != "## Histórico" or not d or not MARCA_DE_ERRO.match(linha, d.end()) or (quando := _data(d.group(1))) is None:
+            if secao != "## Histórico" or not d or not MARCA_DE_ERRO.search(CITADO.sub("`", linha[d.end():])) or (quando := _data(d.group(1))) is None:
                 continue
             m = LINHA_DE_ERRO.fullmatch(linha.rstrip())
             valida = m and m.group(1).lower() in AUTORES_DE_FALHA and m.group(2) in CLASSES and m.group(2) != "outra"
