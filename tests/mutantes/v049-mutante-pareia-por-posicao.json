@@ -42,5 +42,12 @@
         "tests.test_forge_mutante.Cobertura.test_a_velha_pareia_primeiro_com_a_nova_mais_parecida_em_ordem_trocada"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "falta[v[0]] and parecidas",
+      "motivo": "a guarda foi para descontar_editadas, na condição coberta por PP1 a PP3 e pelo M63 de guarda-sem-mutante-9.json; o trecho de diff diferente a deixa apagada aqui"
+    }
   ]
 }
