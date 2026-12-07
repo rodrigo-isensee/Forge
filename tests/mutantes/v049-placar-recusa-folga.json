@@ -9,7 +9,7 @@
       "de": "    if feito.returncode != 2 or RECUSA not in feito.stderr:",
       "para": "    if RECUSA not in feito.stderr:",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "    if feito.returncode != 2 or RECUSA not in feito.stderr:",
       "para": "    if feito.returncode != 2:",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "        if causa is not None:",
       "para": "        if False:",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "            continue\n        conta",
       "para": "            pass\n        conta",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_colunas_somam_so_a_spec_que_rodou"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_colunas_somam_so_a_spec_que_rodou"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": " if recusas else \"\"))",
       "para": " if False else \"\"))",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "[:TETO_DA_CAUSA]",
       "para": "",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "c.isprintable() else",
       "para": "True else",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "if RECUSA in x)",
       "para": "if True)",
       "testes": [
-        "tests.test_placar_mutacao.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
       ]
     }
   ]

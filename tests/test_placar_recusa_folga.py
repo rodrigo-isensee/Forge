@@ -8,12 +8,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 PLACAR = RAIZ / "scripts" / "placar-mutacao.py"
-# Ambiente limpo (AR-4): nada do CI nem do git do usuário.
-AMBIENTE = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/nonexistent", "LC_ALL": "C.UTF-8",
-            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
-            "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+# Ambiente limpo (AR-4): nada do CI nem do git do usuário; sem a manutenção automática do git (S-9).
+AMBIENTE = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/nonexistent",
+                           "LC_ALL": "C.UTF-8", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                           "GIT_COMMITTER_EMAIL": "t@t"})
 # `forge-mutante` falso: devolve o stdout, o stderr e o rc que a spec pede.
 FALSO = ("import json, sys\ns = json.load(open(sys.argv[2], encoding='utf-8'))\n"
          "sys.stdout.write(s.get('stdout', ''))\nsys.stderr.write(s.get('stderr', ''))\nsys.exit(s.get('rc', 0))\n")
