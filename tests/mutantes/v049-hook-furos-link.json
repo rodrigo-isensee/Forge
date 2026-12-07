@@ -72,5 +72,12 @@
         "tests.test_hook_conformidade_furos.LinkFisicoARefs.test_link_fisico_a_head_pelo_rev_parse_recusa"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "DIR_DO_GIT in v and self.origem_so_generica(v, pasta, generico)",
+      "motivo": "condição editada, não apagada: ganhou o argumento `fisico` na mesma compreensão (linha nova coberta pelo HFL-M7, G22 e G28); a análise casa a velha com a linha `fisico = ...` que entrou antes dela no hunk"
+    }
   ]
 }

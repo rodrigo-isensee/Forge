@@ -26,8 +26,8 @@
       "id": "OV-M11",
       "guarda": "hooks/conformidade.py:2229 o curinga que expande para objeto do .git segue só da regra genérica",
       "arquivo": "hooks/conformidade.py",
-      "de": "                    if x and x[1] not in generico:",
-      "para": "                    if x and x[1] != generico[0]:",
+      "de": "                    if x and x[1] not in generico or fisico and self.ref_do_git(n, pasta):",
+      "para": "                    if x and x[1] != generico[0] or fisico and self.ref_do_git(n, pasta):",
       "testes": [
         "tests.test_doutor_objetos_vazios.AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre"
       ]
