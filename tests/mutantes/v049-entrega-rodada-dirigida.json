@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ERD-M1",
+      "guarda": "E1.781: a rodada dirigida pelo --base que deixa mutante `fora do diff:` não prova a spec",
+      "arquivo": "bin/forge-check",
+      "de": "    if re.search(RODADA_DIRIGIDA_PARCIAL, texto):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_mutante_log_branch.LogPorBranch.test_base_num_commit_da_branch_deixa_o_sobrevivente_fora_e_a_entrega_recusa"
+      ]
+    }
+  ]
+}

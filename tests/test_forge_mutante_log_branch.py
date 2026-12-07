@@ -166,6 +166,30 @@ class LogPorBranch(unittest.TestCase):
         head = self.git(pasta, "rev-parse", "HEAD")
         self.assertEqual(linhas[:3], [f"head={head}", "branch=melhoria/a", f"base={base} mb={base} rev={head}"])
 
+    def test_base_num_commit_da_branch_deixa_o_sobrevivente_fora_e_a_entrega_recusa(self):
+        """Sonda S2 da revisão de segurança (fb4d97f, E1.781): o `--base` num commit da branch depois da spec deixa o mutante
+        sobrevivente `fora do diff:` com rc=0; a entrega recusa o log como recusa a rodada parcial do `--ids`."""
+        spec = {"pedido": "x", "mutantes": [SPEC["mutantes"][0], {**SPEC["mutantes"][0], "id": "M2", "arquivo": "lib2.py",
+                                                                   "de": "return x", "para": "return x + 1"}]}
+        self.spec.write_text(json.dumps(spec), encoding="utf-8")
+        pasta = self.repo("a", "melhoria/a")
+        (pasta / "lib2.py").write_text("def f(x):\n    return x\n", encoding="utf-8")
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-qm", "lib2")
+        base = self.git(pasta, "rev-parse", "HEAD")
+        (pasta / "lib.py").write_text(LIB + "\n# mudou\n", encoding="utf-8")
+        self.git(pasta, "commit", "-qam", "d")
+        r = self.rodar(pasta, "--base", base)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        log = self.tmp / "forge-mutantes-melhoria-a.log"
+        self.assertIn("fora do diff: M2 · lib2.py", log.read_text(encoding="utf-8").splitlines())
+        specs = {hashlib.sha256(self.spec.read_bytes()).hexdigest(): ("x", "spec.json")}
+        motivo = carregar(CHECK, "forge_check_log").motivo_da_prova(str(log), self.git(pasta, "rev-parse", "HEAD"),
+                                                                    "mutantes", specs)
+        self.assertEqual(motivo, "rodada dirigida parcial (`fora do diff:` do --base): a prova é a spec inteira")
+        r = self.rodar(pasta)  # a spec inteira, sem --base: o sobrevivente aparece e a rodada falha
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
     def test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia(self):
         """A3 da revisão de segurança (f0ce563): o log de outra branch que aparece entre a conferência e a gravação fica."""
         modulo = carregar(FERRAMENTA, "forge_mutante_log")
