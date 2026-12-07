@@ -3,29 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-trava-orfa
-commit: 5187e99287d9aa5cdebb0f78d1feebcb27115a89
+commit: fda317a3bcbe33a31da960049cb1f0205613533a
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
 ---
-# Review: v049 (E1.796, PR 1289, FECHAR-TRAVA-ORFA-NO-FATAL), volta 1
+# Review: v049 (E1.802, PR 1289, FECHAR-TRAVA-ORFA-NO-FATAL), volta 2
 
 ## Parecer
-Aprovado no 5187e992.
+Aprovado no fda317a3.
 
-Revalidação só no delta 50aae3ae..5187e992 (`forge-check parecer delta docs/reviews/v049-fechar-trava-orfa.md`, lido: `bin/forge-fechar` +2, `tests/test_fechar_trava_pr.py` +38, `tests/mutantes/v049-fechar-trava-orfa.json` +10; `revalida: sim`). Fora dele nada foi relido.
+Revalidação só no delta 5187e992..fda317a3 (`forge-check parecer delta docs/reviews/v049-fechar-trava-orfa.md`, lido: no domínio só `bin/forge-fechar` (o `wait` do `fim` trocado pelo laço, mais uma linha de comentário) e `tests/mutantes/v049-fechar-trava-orfa.json` (o `de` do mutante da guarda `:582`); `revalida: sim`). Fora dele nada foi relido; o aprovado anterior (5187e992, e2926078) vale para o resto.
 
-A1 (reprovado em a9b99433) resolvido: o `fim` agora faz `wait "$dorme_pid"` depois do `kill` e antes do `rm -f "$trava"` (`bin/forge-fechar:581`). Com `trap '' TERM INT HUP` já posto no `fim`, a espera não é interrompida; o filho tem trap de TERM, então ela dura só o comando em 1.º plano em curso, que é o que a trava protege. Para o `dormir` (sleep), o `wait` volta logo depois do `kill`.
+O `fim` agora espera o filho do `em_fundo` com `while kill -0 "$dorme_pid"; do sleep 0.1; done` (`bin/forge-fechar:582`), ainda depois do `kill` e do `trap '' TERM INT HUP` e antes do `rm -f "$trava"` (`:586`): a trava continua saindo só depois do filho. O laço não depende do segundo `wait` que travava sob carga (A1 da QA). O filho que acaba fica zumbi só até o bash o colher durante o `sleep` seguinte; a sonda abaixo mostra o laço saindo logo depois do filho, com os sinais ignorados como no `fim`. Filho que não morre segura a trava, como antes, e é o que ela protege.
 
-A2 resolvido: o teste novo (`test_term_ao_pid_com_o_filho_do_2b_num_comando_em_primeiro_plano_espera_o_filho`) prende o filho `--trazida` no `gh pr merge` (o embrulho grava o `$PPID` e espera `solta`), confere que quem chama o merge é o filho e não o pai, manda TERM ao pai e afirma pai vivo, filho vivo e trava presente; depois de soltar, o pai sai com 143 e a trava some. É o formato da S1 da segurança. O `finally` limpa o grupo com `killpg`.
-
-A guarda nova (`bin/forge-fechar:581`, o `wait` trocado por `true`) tem mutante declarado em `tests/mutantes/v049-fechar-trava-orfa.json`, um por guarda, e ele morre pelo teste novo.
-
-Comportamento residual, julgado aceitável: com o TERM pendente, o filho termina o `gh pr merge` e sai pelo trap (143) sem gravar o `mesclado` nem limpar. A trava só sai depois disso, então nenhuma rodada concorrente mescla de novo; a rodada seguinte acha o PR já MERGED com este head e segue pelo caminho idempotente que já existe (cabeçalho `:60`; passo 6, "PR já MERGED não repete o merge"; passo 7, com prova de MERGED). Não se perde estado que só o filho tivesse.
+O mutante da guarda `bin/forge-fechar:582` em `tests/mutantes/v049-fechar-trava-orfa.json` foi atualizado: o `de` é a linha nova, o `para` (`|| true`) tira a espera, e ele morre pelo teste do filho no `gh pr merge`.
 
 Verificações:
-- ci: 5187e99287d9aa5cdebb0f78d1feebcb27115a89 verde
-- leitura do CI: `gh pr checks 1289`, run 47829118667 no headSha 5187e992: suíte 1/10 a 10/10, passos, verificações longas, instalação, catraca, teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer.
+- ci: fda317a3bcbe33a31da960049cb1f0205613533a verde
+- leitura do CI: `gh pr checks 1289`, run 47836899672 (headSha fda317a3): suíte 1/10 a 10/10, passos, verificações longas, instalação, catraca, catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, à espera deste parecer.
 - `python3 -m unittest tests.test_fechar_trava_pr` (FORGE_SUITE_PROCS=1): 19 testes, OK.
-- `bin/forge-mutante tests/mutantes/v049-fechar-trava-orfa.json --processos 1`: os 6 mutantes declarados morreram (`:624`, `:626`, `:627`, `:2373`, `:1434`, `:581`).
+- `bin/forge-mutante tests/mutantes/v049-fechar-trava-orfa.json --processos 1`: os 6 mutantes declarados morreram (`:625`, `:627`, `:628`, `:2374`, `:1435`, `:582`).
 - `shellcheck bin/forge-fechar`: sem saída.
+- sonda: um `sleep 0.5` em segundo plano, `trap '' TERM INT HUP` e o mesmo laço de `kill -0` com `sleep 0.1`: imprime `saiu` em 0,52 s.
