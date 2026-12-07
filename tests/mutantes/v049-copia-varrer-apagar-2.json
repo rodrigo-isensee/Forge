@@ -27,7 +27,7 @@
       "guarda": "COPIA-VARRER-APAGAR (A9): falha ao apagar sai 1",
       "arquivo": "bin/forge-copia",
       "de": "        return 1 if falhas else 0\n",
-      "para": "        return 0\n",
+      "para": "        return 1 if False else 0\n",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia"
       ]

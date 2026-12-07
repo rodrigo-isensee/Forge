@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "COPIA-VARRER-APAGAR: o varrer roda com --apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "if a.seco or a.apagar else",
+      "para": "if a.seco else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    }
+  ]
+}

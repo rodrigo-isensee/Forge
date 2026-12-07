@@ -280,14 +280,21 @@ class Apagar(BaseVarrer):
         self.assertIn("2 apagadas e 3 ficam", r.stdout)
 
     def test_a1_escrita_durante_a_consulta_ao_gh_fica(self):
-        d = self.novo("c1")
+        """No clone e na worktree; nesta, o commit feito durante o gh, que o `git worktree remove` sozinho deixaria sair."""
+        d, w = self.novo("c1"), self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        self.envelhecer(w)
 
         def fim(*_):
             (d / "escrito-durante-o-gh").write_text("x\n")
+            self.git(w, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "durante o gh")
         rc, saida, _ = self.no_processo(fim_do_item=fim)
         self.assertEqual(rc, 0, saida)
         self.assertIn("fica 'c1': ", saida)
+        self.assertIn("fica 'w1': ", saida)
+        self.assertIn("mudou durante a conferência", saida)
         self.assertTrue((d / "escrito-durante-o-gh").is_file())
+        self.assertTrue(w.is_dir())
 
     def test_a4_lixo_que_e_link_recusa_e_nada_muda(self):
         self.novo("c1")
@@ -322,7 +329,8 @@ class Apagar(BaseVarrer):
         (run / ".forge" / "run" / "testes.log").write_text("x\n")
         (self.origem / ".forge" / "run").mkdir(parents=True)
         agentes = [{"id": "a" + "1" * 16, "desde": time.time(), "branches": ["melhoria/vig"]},
-                   {"id": "a" + "2" * 16, "desde": time.time() - 30 * 86400, "branches": ["melhoria/exp"]}]  # fora do prazo
+                   {"id": "a" + "2" * 16, "desde": time.time() - 30 * 86400, "branches": ["melhoria/exp"]},  # fora do prazo
+                   {"id": "a" + "3" * 16, "desde": time.time()}]  # vigente sem branch: não segura nada
         (self.origem / ".forge" / "run" / "agentes.json").write_text(json.dumps({"agentes": agentes}))
         r = self.apagar()
         self.assertIn("fica 'vig': agente vigente", r.stdout)

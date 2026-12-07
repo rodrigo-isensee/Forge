@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-VARRER-APAGAR (A5): agente vigente sem branch não segura nada",
+      "arquivo": "bin/forge-copia",
+      "de": "for b in a.get(\"branches\") or []}",
+      "para": "for b in a.get(\"branches\")}",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-VARRER-APAGAR (A5): arquivo de uso que falta não conta",
+      "arquivo": "bin/forge-copia",
+      "de": "if c == caminhos[0] or os.path.lexists(c))",
+      "para": "if True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-VARRER-APAGAR: a trava no XDG_STATE_HOME",
+      "arquivo": "bin/forge-copia",
+      "de": "os.environ.get(\"XDG_STATE_HOME\") or os.path.expanduser(\"~/.local/state\")",
+      "para": "os.path.expanduser(\"~/.local/state\")",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_trava_segura_outra_varredura"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-VARRER-APAGAR: a worktree sai por git worktree remove",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree:\n        return \"git worktree remove recusou\"",
+      "para": "    if False:\n        return \"git worktree remove recusou\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "COPIA-VARRER-APAGAR: o --seco não cria o .lixo",
+      "arquivo": "bin/forge-copia",
+      "de": "    lixo = abrir_lixo(pasta) if apagar else None\n",
+      "para": "    lixo = abrir_lixo(pasta) if True else None\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-VARRER-APAGAR (A9): o --apagar termina o .lixo antigo",
+      "arquivo": "bin/forge-copia",
+      "de": "    falhas = terminar_lixo(lixo) if apagar else 0\n",
+      "para": "    falhas = terminar_lixo(lixo) if False else 0\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "COPIA-VARRER-APAGAR (A5): a que voltou ao nome é listada como fica",
+      "arquivo": "bin/forge-copia",
+      "de": "(\"fica\", fica) if fica else (\"apagada\", motivo)",
+      "para": "(\"fica\", fica) if False else (\"apagada\", motivo)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_escrita_entre_a_conferencia_e_o_rename_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "COPIA-VARRER-APAGAR: a linha final do --apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if apagar:\n        print(f\"forge-copia: --apagar",
+      "para": "    if False:\n        print(f\"forge-copia: --apagar",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    }
+  ]
+}
