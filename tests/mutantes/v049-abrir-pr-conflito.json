@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-abrir-pr-conflito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o merge-tree limpo (rc 0) deixa seguir: o conflito (rc 1) não passa",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if cod == 0:\n        return []",
+      "para": "    if cod in (0, 1):\n        return []",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_branch_em_conflito_sai_1_com_os_arquivos_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "rc 1 sem a árvore no 1.º campo é erro do git, não conflito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if cod != 1 or not OID.fullmatch(campos[0]):",
+      "para": "    if cod != 1:",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_merge_tree_que_falha_nao_vira_conflito_e_nao_abre"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o merge-tree que falha é falta (recusa fechada), não liberação",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        return [f\"conflito: não consegui provar o conflito com {base} (git merge-tree saiu com {cod})\"]",
+      "para": "        return []",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_merge_tree_que_falha_nao_vira_conflito_e_nao_abre"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome do arquivo em conflito sai sem caractere de controle",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "CONTROLE.sub(\"?\", n.decode(\"utf-8\", \"replace\"))",
+      "para": "n.decode(\"utf-8\", \"replace\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nomes_sem_controle_e_cortados_em_5"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "acima de 5 arquivos, a falta diz quantos ficaram de fora",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if len(nomes) > 5 else \"\"",
+      "para": "if len(nomes) > 6 else \"\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nomes_sem_controle_e_cortados_em_5"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a falta lista só os 5 primeiros arquivos",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "', '.join(nomes[:5])",
+      "para": "', '.join(nomes[:6])",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nomes_sem_controle_e_cortados_em_5"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o main confere o conflito antes de criar o PR",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    faltas += conferir_conflito(fc, raiz, base)\n",
+      "para": "",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_branch_em_conflito_sai_1_com_os_arquivos_e_sem_gh"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o campo vazio do -z (o fim da saída) não vira nome de arquivo",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "for n in campos[1:] if n]",
+      "para": "for n in campos[1:] if n or True]",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nomes_sem_controle_e_cortados_em_5"
+      ]
+    }
+  ]
+}

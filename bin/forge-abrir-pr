@@ -16,7 +16,9 @@ esperando o rótulo antes do merge (ABRIR-PR-ROTULO-ANTES-DO-PR); qualquer outra
 carregados do diretório deste arquivo, como o `forge-fechar` faz; o `forge-mutante` roda por subprocesso. A catraca roda
 sem `GITHUB_TOKEN` (nada de API: a liberação pelo rótulo é do CI). O gh recebe pelo stdin (`--body-file -`) o texto
 que a catraca conferiu, sem reler arquivo; `--corpo -` é recusado. O `origin/<branch>` (lido por `git ls-remote`) tem de
-ser o HEAD conferido: push pendente ou remoto à frente é falta. Com --brief, cada arquivo do diff fora da linha `arquivos:`
+ser o HEAD conferido: push pendente ou remoto à frente é falta. Depois dele, o HEAD que conflita com a base (`git merge-tree
+--write-tree`) é falta `conflito com <base>: <até 5 arquivos>`, e o merge-tree que falha é falta sem afirmar conflito (o GitHub
+não roda o CI de PR em conflito). Com --brief, cada arquivo do diff fora da linha `arquivos:`
 do brief selado (lida pelo `escopo_declarado` do `forge-check` com a raiz, o HEAD e o merge-base, como no `entrega`: valem os
 realinhados, a spec de outro pedido realinhada e o caso `tests/hooks/<pasta>/` que o teste declarado lê) é falta `brief: ...`; não acusa testes `tests/test_*.py`,
 specs `tests/mutantes/<pedido>.json` e `<pedido>-<n>.json`, pareceres `.md` direto em `docs/reviews`, `docs/qa`,
@@ -46,6 +48,8 @@ MODELO = ".github/pull_request_template.md"
 EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
 CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
 CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `cartoes_do_corpo` do forge-fechar aceita
+OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
+CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def carregar(nome, caminho):
@@ -91,6 +95,22 @@ def conferir_remoto(fc, raiz, ramo):
     if cod == 0 and remoto == [head]:
         return []
     return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
+
+
+def conferir_conflito(fc, raiz, base):
+    """Falta `conflito com <base>: <até 5 arquivos>` se o HEAD conflita com a base (`git merge-tree --write-tree`: rc 1 e a árvore
+    no 1.º campo): o GitHub não dispara o CI de PR em conflito. O git que falha (rc 129 sem --write-tree, ou rc 1 sem árvore) é
+    falta sem afirmar conflito (ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI)."""
+    cod, saida = fc.git(raiz, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", base, "HEAD",
+                        bruto=True)
+    campos = saida.split(b"\0")
+    if cod == 0:
+        return []
+    if cod != 1 or not OID.fullmatch(campos[0]):
+        return [f"conflito: não consegui provar o conflito com {base} (git merge-tree saiu com {cod})"]
+    nomes = [CONTROLE.sub("?", n.decode("utf-8", "replace")) for n in campos[1:] if n]
+    resto = f" (e mais {len(nomes) - 5})" if len(nomes) > 5 else ""
+    return [f"conflito com {base}: {', '.join(nomes[:5])}{resto}: traga a base para a branch antes do PR"]
 
 
 def aplicados_pelo_dono(fc, raiz, pid, pedido, nomes, mb, base):
@@ -221,6 +241,7 @@ def main(argv=None):
     for modo in ("regras", "pr-texto"):
         faltas += rodar_catraca(catraca, modo, raiz, mb, corpo)
     faltas += conferir_remoto(fc, raiz, ramo)
+    faltas += conferir_conflito(fc, raiz, base)
     if faltas:
         print(f"forge-abrir-pr: {a.pedido}: falta resolver antes do PR (nada foi criado):")
         print("\n".join(faltas))
