@@ -351,7 +351,7 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não verificável (fora do `## Etapas` do pedido)")
 
     def test_todas_entregues_nao_vira_pedido_sem_etapas(self):
-        self.pedido(" 2026-10-19 10:00: aberto", " 2026-10-19 12:00: E1.1, E1.2 e E1.3 entregues")
+        self.pedido(" 2026-10-19 10:00: aberto", *(f" 2026-10-19 12:00: {e} entregue" for e in ("E1.1", "E1.2", "E1.3")))  # um id por linha (ataque 7)
         linhas = self.proximo()[1]
         self.assertFalse([l for l in linhas if "não tem `## Etapas`" in l or l.startswith("proximo: etapa ")], linhas)
         self.assertIn("proximo: etapas: 3 entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)", linhas)
@@ -424,6 +424,38 @@ class ProximoBranchMesclada(unittest.TestCase):
         self.commitar("pedido")
         self.git("branch", "-m", "develop", "main")
         self.assertEqual(set(self.estados().values()), {"em curso"})
+
+
+class ProximoEntreguePelaRegra(unittest.TestCase):
+    """PROXIMO-ENTREGUE-POR-PALAVRA: a linha do `## Histórico` só dá a etapa por entregue pela regra de `etapa_entregue_na_linha` (o id
+    logo antes de `entregue`, sem negação nem futuro), não por citar o id e conter a palavra. A entrega conferida e a branch mesclada
+    seguem fechando (`test_entrega_conferida_do_brief_selado_entrega_a_etapa_do_cobre`, `ProximoBranchMesclada`)."""
+    setUp, git, gravar, pedido, commitar, proximo = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar, Proximo.proximo
+
+    def estado(self, etapa, *historico):
+        self.pedido(" 2026-10-19 10:00: aberto", *historico)
+        rc, linhas = self.proximo("p1", "--etapa", etapa)
+        self.assertEqual(rc, 0, linhas)
+        return [l for l in linhas if l.startswith("proximo: etapa ")][0].split(" · ")[1]
+
+    def test_negacao_futuro_e_pergunta_nao_fecham_a_etapa(self):  # ataques 1 e 2
+        for linha in ("E1.2 não entregue, falta o teste", "E1.2 a ser entregue", "E1.2 entregue? não"):
+            self.assertEqual(self.estado("E1.2", f" 2026-12-07 10:00: {linha}"), NV, linha)
+
+    def test_id_logo_antes_de_entregue_segue_fechando(self):  # ataque 3
+        for linha in ("E1.2 (tech-lead) entregue", "E1.2 entregue"):
+            self.assertEqual(self.estado("E1.2", f" 2026-12-07 10:00: {linha}"), "entregue", linha)
+
+    def test_so_a_primeira_etapa_antes_do_ponto_e_virgula_fecha(self):  # ataque 4
+        linha = " 2026-12-07 10:00: E1.1 entregue; E1.2 despachado"
+        self.assertEqual((self.estado("E1.1", linha), self.estado("E1.2", linha)), ("entregue", "em curso"))
+
+    def test_linha_de_parecer_nao_entrega(self):  # ataque 6
+        self.assertEqual(self.estado("E1.2", " 2026-12-07 10:00: docs/reviews/p1.md=aprovado E1.2 entregue"), NV)
+
+    def test_dois_ids_com_entregues_no_fim_nao_fecham_nenhuma(self):  # ataque 7: a regra de `etapa_entregue_na_linha`, a do arquivamento
+        for linha in ("E1.1 e E1.2 entregues", "E1.1, E1.2 entregues"):
+            self.assertEqual({e: self.estado(e, f" 2026-12-07 10:00: {linha}") for e in ("E1.1", "E1.2")}, {"E1.1": NV, "E1.2": NV}, linha)
 
 
 class ProximoRapido(unittest.TestCase):

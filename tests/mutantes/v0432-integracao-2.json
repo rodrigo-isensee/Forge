@@ -148,10 +148,10 @@
     },
     {
       "id": "I27",
-      "guarda": "bin/forge-check:6988 etapa in conferidas or any(('entregue' in l.casefold() for l in citam)) (negada)",
+      "guarda": "bin/forge-check:6988 etapa in conferidas or etapa in entregues (negada)",
       "arquivo": "bin/forge-check",
-      "de": "        estado = \"entregue\" if etapa in conferidas or any(\"entregue\" in l.casefold() for l in citam) \\",
-      "para": "        estado = \"entregue\" if not (etapa in conferidas or any(\"entregue\" in l.casefold() for l in citam)) \\",
+      "de": "        estado = \"entregue\" if etapa in conferidas or etapa in entregues \\",
+      "para": "        estado = \"entregue\" if not (etapa in conferidas or etapa in entregues) \\",
       "testes": [
         "tests.test_classe_risco",
         "tests.test_proximo",
