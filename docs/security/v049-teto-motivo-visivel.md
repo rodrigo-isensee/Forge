@@ -3,51 +3,43 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-teto-motivo-visivel
-commit: a62a6dd60bb7a472a7bf3de390f866c18910fd59
+commit: b0ae46b8d50c73179789bbbe3a06fcdd4d705a4c
 parecer: reprovado
 revisor: forge:security-engineer
-data: 2026-12-06
+data: 2026-12-07
 ---
-# Review de segurança: v049 (E1.741, PR 1281, revalidação)
+# Review de segurança: v049 (E1.765, PR 1281, revalidação, volta 4)
 
 Gatilhos: controle do Forge (`bin/forge_tamanho.py`, exceção do teto H1 lida do corpo do PR)
 
 ## Delta lido
-`forge-check parecer delta` de `80270cb0..a62a6dd6`: no domínio, só `bin/forge_tamanho.py` (`INVISIVEL`, `CODIGO_INLINE`, `DESTINO_DE_LINK`, `LETRAS_EM_BRANCO`, `corpo_visivel`, `motivo_visivel`, `linha_de_motivo`). Mutantes e `tests/test_forge_tamanho.py` ficam fora do domínio. A rodada anterior fica no git.
+`forge-check parecer delta` de `a62a6dd6..b0ae46b8`. No domínio entra só `bin/forge_tamanho.py`: o `BLOCO_HTML` novo, o prefixo de contêiner e o escape no título da definição de link em `INVISIVEL`, o rótulo de referência em `DESTINO_DE_LINK` e o `corpo_visivel`. Os mutantes e `tests/test_forge_tamanho.py` ficam fora do domínio. A rodada anterior fica no git (d616503f).
 
 ## Achados anteriores
-- A1 (formas que o render some): resolvido. S1 a S5 dão `False` no head (`bin/forge_tamanho.py:20-27`).
-- A2 (motivo vazio para o leitor): resolvido para as formas provadas. S6 a S9 dão `False` (`bin/forge_tamanho.py:90-92`). Os controles legítimos (acento, código inline) seguem `True`.
+- A3 (escape no título): resolvido. S10 e S11 dão `False` no head (`bin/forge_tamanho.py:32`).
+- A4 (definição em contêiner): resolvido. S12 e S13 dão `False` (`bin/forge_tamanho.py:31`).
+- A5 (`[][r]`): resolvido. S14 dá `False`. `[motivo][r]` e o código inline no motivo seguem `True` (`bin/forge_tamanho.py:35`).
 
 ## Achados
-- A3 (bloqueante) bin/forge_tamanho.py:27 · O título da definição de link não respeita o escape: `\"` ou `\)` fecha o título na regex, mas não no GitHub. A linha do teto que vem depois continua escondida e libera o teto (S10, S11).
-- A4 (bloqueante) bin/forge_tamanho.py:26 · A definição de link só sai na margem (`^ {0,3}\[`). Dentro de item de lista ou de citação (com a linha preguiçosa), o GitHub também a esconde, e a linha do teto da continuação libera o teto (S12, S13).
-- A5 (bloqueante) bin/forge_tamanho.py:29 · `DESTINO_DE_LINK` só cobre a forma inline `](...)`. Um link por referência sem texto (`[][r]`) aparece vazio no render, mas o rótulo `r` conta como letra visível (S14).
+- A6 (bloqueante) bin/forge_tamanho.py:23 · `BLOCO_HTML` só reconhece o bloco HTML na margem. Em item de lista, a regex converte o `` `<!--` `` em letras por causa da crase, mas no GitHub o bloco HTML vence a crase e o comentário esconde a linha do teto, que mesmo assim libera o teto. explorável: S15
 
 ## Sondas
-- S10 · tem_motivo('[r]: https://x "a\\"\nteto: excedido, 180 linhas, x"\n', 180) e o corpo no gh api markdown (gfm) · espera: False (render vazio) · obtido: True; render vazio
-- S11 · tem_motivo('[r]: https://x (a\\)\nteto: excedido, 180 linhas, x)\n', 180) e o corpo no gh api markdown (gfm) · espera: False (render vazio) · obtido: True; render vazio
-- S12 · tem_motivo('- [r]: https://x "a\n  teto: excedido, 180 linhas, x"\n', 180) e o corpo no gh api markdown (gfm) · espera: False · obtido: True; render só com o item vazio
-- S13 · tem_motivo('> [r]: https://x "a\nteto: excedido, 180 linhas, x"\n', 180) e o corpo no gh api markdown (gfm) · espera: False · obtido: True; render só com a citação vazia
-- S14 · tem_motivo('teto: excedido, 180 linhas, [][r]\n\n[r]: https://x\n', 180) e o corpo no gh api markdown (gfm) · espera: False · obtido: True; render com âncora sem texto
+- S15 · tem_motivo('- <div>\n  `<!--`\n  teto: excedido, 180 linhas, x\n', 180) e o corpo no gh api markdown (gfm) · espera: False (render sem a linha) · obtido: True; render `<ul><li><div>` e a crase, sem a linha
+- S16 · tem_motivo('1. <div>\n   `<!--`\n\n   teto: excedido, 180 linhas, x\n', 180) e o render (gfm) · espera: False · obtido: True; render sem a linha
+- S17 · tem_motivo('* <p>\n  `<!--`\n  teto: excedido, 180 linhas, x\n', 180) e o render (gfm) · espera: False · obtido: True; render sem a linha
 
-## Detalhe dos achados
-Os três achados têm o mesmo caminho do A1 e do A2. O autor do corpo do PR declara a exceção do H1 de um jeito que o dono, lendo o PR renderizado, não vê, ou vê sem motivo. Mesmo assim, `tamanho_na_abertura`, a catraca e o `forge_pronto` aceitam a exceção. Severidade: média no A3 e no A4 (a linha some), baixa a média no A5 (a linha aparece sem motivo). Esforço P em cada um. Dono: tech-lead (autor da E1.715).
+## Detalhe do achado
+O A6 repete o A4 na correção nova: falta ao `BLOCO_HTML` o mesmo prefixo de contêiner que a definição de link ganhou. Caminho: o autor do corpo do PR declara a exceção do H1 numa linha que o dono não vê ao ler o PR renderizado. Mesmo assim, `tamanho_na_abertura`, a catraca e o `forge_pronto` aceitam a exceção. Severidade média (a linha some). Esforço P. Dono: tech-lead (autor da E1.715).
 
-**A3.** Correção mínima: no título, aceitar o escape, como já se faz no rótulo. `"(?:[^"\\]|\\.)*(?:"|\Z)`, `'(?:[^'\\]|\\.)*(?:'|\Z)` e `\((?:[^)\\]|\\.)*(?:\)|\Z)`. Teste para cada forma (S10, S11).
-
-**A4.** Correção mínima: aceitar, antes do `[`, o prefixo de contêiner. Isso inclui `>` repetido com espaços (citação, também aninhada) e marcador de lista (`-`, `*`, `+`, ou número com `.` ou `)`), seguidos de espaço. O título que continua nas linhas seguintes segue escondido até fechar, mesmo em linha preguiçosa sem `>`, ou com o recuo do item. Teste para lista com marcador, lista numerada e citação (S12, S13).
-
-**A5.** Correção mínima: em `DESTINO_DE_LINK`, tirar também o rótulo da referência (`\]\[[^\]]*\]`), para que `[][r]` fique vazio e `[texto][r]` continue com `texto`. Para manter o critério que já vale na forma inline, tirar também a imagem por referência (`!\[[^\]]*\]\[[^\]]*\]`). Teste com `[][r]` (barra) e `[motivo][r]` (passa).
+Correção mínima: em `BLOCO_HTML`, trocar `^ {0,3}<` pelo mesmo prefixo de contêiner de `INVISIVEL`, aceito antes do `<`: `^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*<`. Testar a lista com `-`, com `*` e numerada, com e sem linha em branco no item (S15 a S17). A citação (`> <div>` com `>` em cada linha) já dá `False` hoje e serve de controle.
 
 ## O que não é achado
-- Imagem por referência com texto alternativo (`![x][r]`): o render mostra a imagem. Não é linha escondida. Fica só como coerência dentro do A5.
-- Código inline em várias linhas e bloco de código: o render mostra o texto. A regex de uma linha só erra para o lado que barra.
-- Crase que a regex lê como código em torno de `<!--`: no GitHub, o bloco HTML que abre a linha vence a crase. A regex esconde mais do que o render, então barra, não libera.
+- Bloco HTML que a regex vê e o render não vê (linha que começa com `<` dentro de parágrafo, `<?` que atravessa linha em branco, bloco de código recuado): nesse caso o código inline não vira letras e `INVISIVEL` remove mais. O erro barra, não libera. No render, a citação com `<div>` seguida de linha preguiçosa e o bloco recuado mostram a linha, e o controle dá `True`, o que está correto.
+- Custo das regexes novas: entradas de 40 mil a 60 mil repetições (prefixo de citação, marcador de lista, marcador numerado, `<pre>` sem fechar, crases) rodam em menos de 0,02 s cada.
 
 ## Verificações
-- ci: a62a6dd60bb7a472a7bf3de390f866c18910fd59 verde (`gh pr checks 1281`: suíte 1 a 10/10, baterias, instalação, catraca (conferência) e teto de pulados em `pass`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`).
-- `python3 -m unittest tests.test_forge_tamanho tests.test_catraca.TamanhoNoTextoDoPr` (FORGE_SUITE_PROCS=1): 62 testes, OK.
+- ci: b0ae46b8d50c73179789bbbe3a06fcdd4d705a4c verde (`gh pr checks 1281`: suíte 1 a 10/10, baterias, instalação, catraca (conferência) e teto de pulados em `pass`; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`).
+- `python3 -m unittest tests.test_forge_tamanho tests.test_catraca.TamanhoNoTextoDoPr` (FORGE_SUITE_PROCS=1): 64 testes, OK.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Render conferido pela API de markdown do GitHub (gratuita, sem dado do projeto). Sem varredura de segredos no PATH (lacuna; o delta não traz credencial).
+Nenhum risco aceito. Render conferido pela API de markdown do GitHub (gratuita, só com as sondas sintéticas). Sem varredura de segredos no PATH (lacuna; o delta não traz credencial).
