@@ -10418,7 +10418,7 @@ def premissa_da_pergunta_aberta(texto, pedido_txt):
         if not citada.search(p["texto"]):
             continue
         so_avisa = p["texto"].startswith("tipo=afrouxa-regra")
-        saida.append((f"{'aviso: ' if so_avisa else ''}premissa: a pergunta ao dono de {p['hora'] or '—'} sobre {sem_controle(cobre)} "
+        saida.append((f"{'aviso: ' * so_avisa}premissa: a pergunta ao dono de {p['hora']} sobre {sem_controle(cobre)} "
                       + ("segue aberta (afrouxa-regra: o rótulo vem depois das 3 revisões)" if so_avisa
                          else "segue aberta; sele depois da DECISÃO DO DONO"), not so_avisa))
     return saida

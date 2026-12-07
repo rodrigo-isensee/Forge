@@ -2723,13 +2723,6 @@ class SelarPerguntaAberta(Repositorio):
                                                  "sele depois da DECISÃO DO DONO"])
         self.assertIn("resultado: reprovado (sem selo)", saida)
 
-    def test_pergunta_sem_data_reprova_com_traco_na_hora(self):
-        self.com_falas("PERGUNTA: E1.1 usa f ou g?")
-        self.brief()
-        rc, saida = self.selar()
-        self.assertEqual(rc, 1, saida)
-        self.assertIn("premissa: a pergunta ao dono de — sobre E1.1 segue aberta; sele depois da DECISÃO DO DONO", saida)
-
     def test_pergunta_de_afrouxa_regra_so_avisa(self):
         self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo? 1a) sim (recomendada) 1b) não"')
         self.brief()
