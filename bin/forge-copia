@@ -610,8 +610,8 @@ def varrer(base, apagar=False):
         if copia and apagar:
             try:
                 fica = remover(lixo, nome, copia)
-            except OSError as e:
-                fica, falhas = f"não consegui apagar ({e})", falhas + 1
+            except OSError as erro:
+                fica, falhas = f"não consegui apagar ({erro})", falhas + 1
             veredito, motivo = ("fica", fica) if fica else ("apagada", motivo)
         conta[veredito] += 1
         print(f"{veredito} {nome!r}: {motivo}")
