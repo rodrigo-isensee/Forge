@@ -14,7 +14,9 @@ data: 2026-12-07
 ---
 # QA: v049-fechar-promover-dryrun (E1.912, PR 1309, cartão C1)
 
-- ci: 12071320efb9f348992b3119168d981f9f996d03 verde (gh pr checks do PR: tudo pass no head, fora `bateria (espera parecer)`, pendente por desenho; os `skipping` são de push na develop)
+- ci: 12071320efb9f348992b3119168d981f9f996d03 verde
+
+O CI do head: tudo pass no `gh pr checks`, fora `bateria (espera parecer)`, pendente por desenho; os `skipping` são de push na develop.
 
 Diff lido: `bin/forge-fechar` (+12 linhas, só no bloco `--promover --dry-run`), uma frase em `docs/fechamento-integrador.md`, módulo novo e spec de 3 mutantes. O caminho real (`promover_marca`) não está no diff.
 
