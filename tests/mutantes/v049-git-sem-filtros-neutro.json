@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_forge_pareceres.GitLidoSemFiltros.test_clean_nao_roda_e_a_leitura_segue_certa"
       ]
+    },
+    {
+      "id": "GSF-M6",
+      "guarda": "só nome de chave lido vira --config-env (o vazio do fim da saída -z não vira opção)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for nome in filtros.stdout.split(\"\\0\") if nome]",
+      "para": "for nome in filtros.stdout.split(\"\\0\") if True]",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoSemFiltros.test_clean_nao_roda_e_a_leitura_segue_certa"
+      ]
     }
   ]
 }

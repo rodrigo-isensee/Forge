@@ -19,8 +19,8 @@ QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")
 
 
 def env_limpo():
-    return sem_git_herdado({k: v for k, v in os.environ.items() if not k.startswith(("FORGE_", "CLAUDE_"))},
-                           GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    """Sem as GIT_* herdadas e sem a config global e a de sistema de quem roda a suíte."""
+    return sem_git_herdado(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
 
 
 def sh_git(*args, cwd):
