@@ -1,17 +1,24 @@
 """bin/forge-copia varrer --seco (COPIA-VARRER-SECO, v049 E1.800): lista cada entrada de wt/ com `sairia` ou `fica` e o motivo,
 sem apagar nem renomear nada; barra A3, A4, A7, A8 e A10 do desenho docs/arquitetura/limpeza-clones-velhos.md antes de rodar
 qualquer git que leia a árvore ou o remoto da cópia. O gh é o falso de test_forge_copia (sem rede, R-CUSTO)."""
+import fcntl
+import io
+import json
 import os
 import sys
+import time
 import unittest
+from contextlib import ExitStack, redirect_stdout
+from importlib.machinery import SourceFileLoader
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia  # noqa: E402
-from test_forge_copia import GH_ESTADOS, Base  # noqa: E402
+from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
 
 
-class Varrer(Base):
+class BaseVarrer(Base):
     def setUp(self):
         super().setUp()
         fal = self.home.parent / "falsos"
@@ -20,7 +27,8 @@ class Varrer(Base):
         (fal / "gh").chmod(0o755)
         (self.home.parent / "estados").write_text("CLOSED false\n")
         self.env.update(PATH=f"{fal}:{os.environ['PATH']}", GH_ESTADOS=str(self.home.parent / "estados"),
-                        GH_FALHA=str(self.home.parent / "gh-falha"), GH_MESCLADOS=str(self.home.parent / "mesclados"))
+                        GH_FALHA=str(self.home.parent / "gh-falha"), GH_MESCLADOS=str(self.home.parent / "mesclados"),
+                        XDG_STATE_HOME=str(self.home.parent / "estado"))  # a trava do --apagar nunca é a da máquina (AR-4)
         self.wt = self.pasta / "wt"
         self.marca = self.home.parent / "pwned"  # o comando da config hostil a criaria se rodasse
         self.estados, self.mesclados = self.home.parent / "estados", self.home.parent / "mesclados"  # os do Limpar.mesclado
@@ -28,6 +36,15 @@ class Varrer(Base):
     def novo(self, nome, branch="melhoria/x"):
         d = self.wt / nome
         self.assertEqual(self.copia("clone", str(d), "--branch", branch, "--origem", str(self.origem)).returncode, 0)
+        return self.envelhecer(d)
+
+    def envelhecer(self, d, segundos=7200):
+        """COPIA-VARRER-APAGAR (A5): o último uso da cópia (HEAD, index, logs/HEAD, ORIG_HEAD e .forge/run) vai `segundos` atrás."""
+        git = Path(self.git(d, "rev-parse", "--absolute-git-dir").stdout.strip())
+        run = d / ".forge" / "run"
+        for c in [git / "HEAD", git / "index", git / "logs" / "HEAD", git / "ORIG_HEAD", *(run.iterdir() if run.is_dir() else ())]:
+            if c.exists():
+                os.utime(c, (time.time() - segundos,) * 2)
         return d
 
     def retrato(self):
@@ -59,6 +76,8 @@ class Varrer(Base):
         self.assertTrue(linhas[nome].startswith("fica "), linhas[nome])
         self.assertIn(motivo, linhas[nome])
 
+
+class Varrer(BaseVarrer):
     def test_lista_sairia_e_fica_e_nada_muda(self):
         self.novo("c1")
         (self.novo("c2") / "novo").write_text("x\n")
@@ -112,6 +131,7 @@ class Varrer(Base):
         self.copia("worktree", str(self.wt / "trava"), "--branch", "melhoria/t")
         self.git(self.origem, "worktree", "lock", str(self.wt / "trava"))
         self.copia("worktree", str(self.wt / "solta"), "--branch", "melhoria/s")
+        self.envelhecer(self.wt / "solta")
         linhas = self.varrer()
         for nome in ("base", "dono-1", "dono-x"):
             self.assertFica(linhas, nome, "nome protegido")
@@ -138,7 +158,7 @@ class Varrer(Base):
             h = d / ".git" / "hooks" / nome
             h.write_text(f"#!/bin/sh\ntouch '{self.marca}'\n")
             h.chmod(0o755)
-        return d
+        return self.envelhecer(d)
 
     def sairia_sem_hook(self, d):
         r = self.copia("varrer", "--seco")
@@ -168,8 +188,9 @@ class Varrer(Base):
     def test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda(self):
         self.novo("c1")
         antes = self.retrato()
-        for args, motivo in ((("varrer",), "só roda com --seco"), (("varrer", "--seco", str(self.wt / "c1")), "não leva destino"),
-                             (("limpar",), "os outros modos pedem")):
+        for args, motivo in ((("varrer",), "roda com --seco ou --apagar"), (("varrer", "--seco", str(self.wt / "c1")), "não leva destino"),
+                             (("limpar",), "os outros modos pedem"), (("varrer", "--seco", "--apagar"), "sem --seco"),
+                             (("limpar", str(self.wt / "c1"), "--apagar"), "só do varrer")):
             r = self.copia(*args)
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn(motivo, r.stderr)
@@ -203,11 +224,174 @@ class Varrer(Base):
         self.git(proj, "update-ref", "refs/remotes/origin/develop", "HEAD")
         d = proj / ".forge" / "wt" / "i1"
         self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/p", "--origem", str(proj), cwd=proj).returncode, 0)
+        self.envelhecer(d)
         r = self.copia("varrer", "--seco", cwd=proj)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("sairia 'i1': o item de 'melhoria/p' acabou", r.stdout)
         self.assertIn("fica '.gitignore': ", r.stdout)
         self.assertTrue(d.is_dir())
+
+
+class Apagar(BaseVarrer):
+    """COPIA-VARRER-APAGAR (v049 E1.828): `varrer --apagar` tira as cópias que o --seco diz que sairiam; cada teste é um ataque do
+    desenho (A1, A4, A5, A9) e cai sem a guarda dele."""
+    def apagar(self, rc=0):
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, rc, r.stderr + r.stdout)
+        return r
+
+    def lixo(self):
+        return sorted(os.listdir(self.wt / ".lixo")) if (self.wt / ".lixo").is_dir() else []
+
+    def no_processo(self, **trocas):
+        """Roda o `varrer --apagar` no processo, com as funções de `trocas` (nome: side_effect) no lugar; devolve (rc, saída)."""
+        mod = SourceFileLoader("forge_copia_apagar", str(BIN)).load_module()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)
+        saida = io.StringIO()
+        with mock.patch.dict(os.environ, self.env), redirect_stdout(saida), ExitStack() as pilha:
+            for n, f in trocas.items():
+                pilha.enter_context(mock.patch.object(mod, n, side_effect=f))
+            rc = mod.main(["varrer", "--apagar"])
+        return rc, saida.getvalue(), mod
+
+    def test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho(self):
+        quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+        self.novo("c1")
+        (self.novo("c2") / "novo").write_text("x\n")
+        c3 = self.novo("c3")
+        self.git(c3, *quem, "commit", "-q", "--allow-empty", "-m", "só aqui")
+        c4 = self.novo("c4")
+        (c4 / "s").write_text("x\n")
+        self.git(c4, "add", "s")
+        self.git(c4, *quem, "stash", "-q")
+        self.copia("worktree", str(self.wt / "w1"), "--branch", "melhoria/w")
+        for d in (c3, c4, self.wt / "w1"):
+            self.envelhecer(d)
+        r = self.apagar()
+        for nome in ("c1", "w1"):
+            self.assertIn(f"apagada {nome!r}: ", r.stdout)
+            self.assertFalse((self.wt / nome).exists())
+        self.assertNotIn(str(self.wt / "w1"), self.git(self.origem, "worktree", "list").stdout)
+        for nome, motivo in (("c2", "mudança ou arquivo novo"), ("c3", "commit fora da origem"), ("c4", "stash")):
+            self.assertTrue((self.wt / nome / ".git").is_dir(), nome)
+            self.assertIn(motivo, [lin for lin in r.stdout.splitlines() if lin.startswith(f"fica {nome!r}: ")][0])
+        self.assertEqual(self.lixo(), [])
+        self.assertIn("2 apagadas e 3 ficam", r.stdout)
+
+    def test_a1_escrita_durante_a_consulta_ao_gh_fica(self):
+        d = self.novo("c1")
+
+        def fim(*_):
+            (d / "escrito-durante-o-gh").write_text("x\n")
+        rc, saida, _ = self.no_processo(fim_do_item=fim)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'c1': ", saida)
+        self.assertTrue((d / "escrito-durante-o-gh").is_file())
+
+    def test_a4_lixo_que_e_link_recusa_e_nada_muda(self):
+        self.novo("c1")
+        alvo = self.fora / "importante"
+        alvo.mkdir()
+        (alvo / "dado").write_text("x\n")
+        (self.wt / ".lixo").symlink_to(alvo)
+        antes = self.retrato()
+        r = self.apagar(rc=2)
+        self.assertIn(".lixo", r.stderr)
+        self.assertEqual(self.retrato(), antes)
+        self.assertTrue((alvo / "dado").is_file())
+
+    def test_a4_link_para_uma_copia_de_fora_nunca_e_apagado(self):
+        alvo = self.fora / "importante"
+        self.assertEqual(self.copia("clone", str(self.pasta / "fonte"), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+        os.rename(self.pasta / "fonte", alvo)
+        self.envelhecer(alvo)
+        self.wt.mkdir()
+        (self.wt / "x").symlink_to(alvo)
+        r = self.apagar()
+        self.assertIn("fica 'x': é link simbólico", r.stdout)
+        self.assertTrue((self.wt / "x").is_symlink())
+        self.assertTrue((alvo / ".git").is_dir())
+
+    def test_a5_agente_vigente_e_uso_recente_ficam(self):
+        self.novo("vig", "melhoria/vig")
+        self.novo("expirado", "melhoria/exp")
+        self.envelhecer(self.novo("recente", "melhoria/r"), segundos=60)
+        run = self.novo("run", "melhoria/run")
+        (run / ".forge" / "run").mkdir(parents=True)
+        (run / ".forge" / "run" / "testes.log").write_text("x\n")
+        (self.origem / ".forge" / "run").mkdir(parents=True)
+        agentes = [{"id": "a" + "1" * 16, "desde": time.time(), "branches": ["melhoria/vig"]},
+                   {"id": "a" + "2" * 16, "desde": time.time() - 30 * 86400, "branches": ["melhoria/exp"]}]  # fora do prazo
+        (self.origem / ".forge" / "run" / "agentes.json").write_text(json.dumps({"agentes": agentes}))
+        r = self.apagar()
+        self.assertIn("fica 'vig': agente vigente", r.stdout)
+        self.assertIn("fica 'recente': uso recente", r.stdout)
+        self.assertIn("fica 'run': uso recente", r.stdout)
+        self.assertIn("apagada 'expirado': ", r.stdout)
+        for nome in ("vig", "recente", "run"):
+            self.assertTrue((self.wt / nome / ".git").is_dir(), nome)
+
+    def test_a5_agentes_ilegivel_segura_toda_copia(self):
+        self.novo("c1")
+        (self.origem / ".forge" / "run").mkdir(parents=True)
+        (self.origem / ".forge" / "run" / "agentes.json").write_text("{")
+        r = self.apagar()
+        self.assertIn("fica 'c1': agente vigente (ou não li o agentes.json)", r.stdout)
+        self.assertTrue((self.wt / "c1").is_dir())
+
+    def test_a5_escrita_entre_a_conferencia_e_o_rename_volta_ao_nome(self):
+        d = self.novo("c1")
+        original = os.rename
+
+        def rename(src, dst, **kw):
+            if kw.get("dst_dir_fd") is not None:  # o rename para .lixo: um agente escreve na cópia logo antes
+                (d / "escrito-no-meio").write_text("x\n")
+            return original(src, dst, **kw)
+        with mock.patch.object(os, "rename", side_effect=rename):
+            rc, saida, _ = self.no_processo()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'c1': ", saida)
+        self.assertIn("voltou ao nome", saida)
+        self.assertTrue((d / "escrito-no-meio").is_file())
+        self.assertEqual(self.lixo(), [])
+
+    def test_nunca_force_no_worktree_remove(self):
+        """A worktree suja que a conferência deixasse passar: o `git worktree remove` sem --force recusa e ela fica."""
+        w = self.wt / "w1"
+        self.copia("worktree", str(w), "--branch", "melhoria/w")
+        (w / "nao-enviado").write_text("x\n")
+        self.envelhecer(w)
+        rc, saida, _ = self.no_processo(sujeira=lambda *_: None)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("fica 'w1': git worktree remove recusou", saida)
+        self.assertTrue((w / "nao-enviado").is_file())
+
+    def test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia(self):
+        sobra = self.wt / ".lixo" / "c9-123"
+        (sobra / "sub").mkdir(parents=True)
+        (sobra / "sub" / "a").write_text("x\n")
+        (self.wt / ".lixo" / "link").symlink_to(self.fora)
+        (self.fora / "dado").write_text("x\n")
+        seco = self.copia("varrer", "--seco")
+        self.assertNotIn(".lixo", seco.stdout)
+        self.assertTrue(sobra.is_dir())
+        r = self.apagar(rc=1)  # o link no .lixo não é seguido: fica, e a varredura diz que falhou
+        self.assertIn("terminei .lixo/'c9-123'", r.stdout)
+        self.assertNotIn("fica '.lixo'", r.stdout)
+        self.assertEqual(self.lixo(), ["link"])
+        self.assertTrue((self.fora / "dado").is_file())
+
+    def test_trava_segura_outra_varredura(self):
+        self.novo("c1")
+        estado = self.home.parent / "estado" / "forge"
+        estado.mkdir(parents=True)
+        with open(estado / "limpeza.trava", "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            antes = self.retrato()
+            r = self.apagar(rc=2)
+            self.assertIn("outra limpeza em curso", r.stderr)
+            self.assertEqual(self.retrato(), antes)
 
 
 if __name__ == "__main__":

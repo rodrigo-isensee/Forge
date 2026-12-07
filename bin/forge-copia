@@ -6,7 +6,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia clone    <destino> --origem <url|caminho> --d2 [--base origin/develop]   (clone D2: destacado na base, sem branch)
      forge-copia worktree <destino> --branch <nome> [--base origin/develop] [--papel <papel>]   (rode dentro do clone de origem)
      forge-copia limpar   <destino> [--base origin/develop] [--seco]
-     forge-copia varrer   --seco [--base origin/develop]   (rode no repositório principal)
+     forge-copia varrer   --seco|--apagar [--base origin/develop]   (rode no repositório principal)
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
 ponto de partida, o clone é apagado e sai 1 (nunca fica a cópia na branch padrão), com as refs de fato tentadas na mensagem.
@@ -45,9 +45,15 @@ ou `fica` e o motivo, sem apagar nem renomear nada. Antes de qualquer git que le
 começa com `-` ou é protegido (`dono-*`, `base`); ela ou o .git dela é link (nunca seguido) ou não é pasta; a config local tem
 chave fora da lista permitida (sem seguir include); o origin dela não é o do repositório de onde roda; a worktree tem outro
 commondir ou está travada; é o próprio repositório principal. Passando isso, vale o avaliar do limpar.
+A entrada também fica com agente vigente na branch (agentes.json do principal; ilegível segura todas) ou uso há menos de 60 min.
+COPIA-VARRER-APAGAR (varrer --apagar): com o flock de ${XDG_STATE_HOME:-~/.local/state}/forge/limpeza.trava (outra varredura: sai 2),
+termina o que sobrou em .lixo/ (aberto sem seguir link) e tira as que sairiam: a worktree por `git worktree remove` sem --force; o
+clone, conferido de novo, vai para .lixo/<nome>-<epoch>, é conferido lá e só então apagado (sujou: volta ao nome). Falha ao apagar: sai 1.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
+import contextlib
+import fcntl
 import fnmatch
 import json
 import os
@@ -56,6 +62,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -69,6 +76,7 @@ CONFIG_PERMITIDA = re.compile(  # COPIA-VARRER-SECO (A7): lista positiva da conf
     r"|branch\..+\.(remote|merge)|gc\.auto|maintenance\.auto|extensions\.worktreeconfig")
 BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
             "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
+LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -437,12 +445,45 @@ def principal():
         return None
     travadas = {os.path.realpath(b.split("\n")[0].removeprefix("worktree ")) for b in lista[1].split("\n\n")
                 if any(linha == "locked" or linha.startswith("locked ") for linha in b.splitlines())}
-    return os.path.realpath(topo[1].strip()), os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas
+    topo = os.path.realpath(topo[1].strip())
+    return topo, os.path.realpath(comum[1].strip()), url_normal(url[1]), travadas, branches_vigentes(topo)
+
+
+def branches_vigentes(topo):
+    """COPIA-VARRER-APAGAR (A5): as branches dos agentes vigentes do agentes.json do principal (a leitura do `ocupacao()` do
+    jarvis-forge); sem o arquivo, nenhuma; None se não li (aí toda cópia fica)."""
+    try:
+        sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "hooks"))
+        import agentes
+        arquivo = agentes.arquivo_de_estado(Path(topo))
+        if arquivo is None or not os.path.lexists(arquivo):
+            return set()
+        hook = agentes.Hook("agentes")
+        hook.raiz = Path(topo)
+        estado = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+        return {b for a in agentes.vigentes(estado["agentes"], time.time(), hook.expira_s()) for b in a.get("branches") or []}
+    except Exception:  # noqa: BLE001 - dúvida segura toda cópia
+        return None
+
+
+def uso_recente(g, real):
+    """COPIA-VARRER-APAGAR (A5): o último uso (HEAD, index, logs/HEAD e ORIG_HEAD da pasta git e os arquivos de .forge/run) foi há
+    menos de RECENTE_S, ou o HEAD não foi lido."""
+    rc, pasta_git = ler([*g, "rev-parse", "--absolute-git-dir"])
+    caminhos = [os.path.join(pasta_git.strip(), n) for n in ("HEAD", "index", os.path.join("logs", "HEAD"), "ORIG_HEAD")]
+    run = os.path.join(real, ".forge", "run")
+    if os.path.isdir(run) and not os.path.islink(run):
+        caminhos += [os.path.join(run, n) for n in os.listdir(run)]
+    try:
+        uso = max(os.lstat(c).st_mtime for c in caminhos if c == caminhos[0] or os.path.lexists(c))
+    except OSError:
+        return True
+    return rc != 0 or time.time() - uso < RECENTE_S
 
 
 def conferir_entrada(caminho, dados, base):
     """COPIA-VARRER-SECO: (motivo para a entrada ficar, None) ou o que o avaliar devolve. Nada roda nela antes das condições 2 e 3."""
-    topo, comum, url, travadas = dados
+    topo, comum, url, travadas, vigentes = dados
     nome = os.path.basename(caminho)
     if nome.startswith("-"):
         return "o nome começa com `-`", None
@@ -476,28 +517,107 @@ def conferir_entrada(caminho, dados, base):
             return "worktree de outro repositório (commondir de outro projeto)", None
         if real in travadas:
             return "worktree travada (git worktree lock)", None
-    return avaliar(real, base)
+    if uso_recente(g, real):
+        return f"uso recente (menos de {RECENTE_S // 60} min)", None
+    motivo, copia = avaliar(real, base)
+    if copia and (vigentes is None or copia[3] in vigentes):
+        return "agente vigente (ou não li o agentes.json)", None
+    return motivo, copia
 
 
-def varrer(base):
-    """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Devolve 0 ou 2."""
+def travar():
+    """COPIA-VARRER-APAGAR: o fd com o flock exclusivo da limpeza, ou None se outra varredura o tem (ou não abri)."""
+    pasta = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "forge")
+    try:
+        os.makedirs(pasta, exist_ok=True)
+        fd = os.open(os.path.join(pasta, "limpeza.trava"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    return fd
+
+
+def abrir_lixo(pasta):
+    """COPIA-VARRER-APAGAR (A4): o fd do .lixo da pasta das cópias (criado se falta), aberto sem seguir link; None se não abri."""
+    with contextlib.suppress(OSError):
+        os.makedirs(os.path.join(pasta, LIXO), 0o700, exist_ok=True)
+    try:
+        return os.open(os.path.join(pasta, LIXO), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        return None
+
+
+def terminar_lixo(lixo):
+    """COPIA-VARRER-APAGAR (A9): apaga pelo fd o que sobrou no .lixo de uma varredura interrompida (o rmtree por fd não segue
+    link); devolve o número de falhas."""
+    falhas = 0
+    for nome in sorted(os.listdir(lixo)):
+        try:
+            shutil.rmtree(nome, dir_fd=lixo)
+            print(f"terminei {LIXO}/{nome!r}: sobra de uma varredura interrompida")
+        except OSError as e:
+            falhas += 1
+            print(f"fica {LIXO}/{nome!r}: não consegui apagar ({e})")
+    return falhas
+
+
+def remover(lixo, nome, copia):
+    """COPIA-VARRER-APAGAR: tira a cópia que sairia; None se saiu, senão o motivo para ela ficar. OSError ao renomear ou apagar sobe."""
+    g, real, worktree, branch, _ = copia
+    motivo = sujeira(g, real, worktree, branch)  # de novo, depois do gh (A1)
+    if motivo:
+        return f"{motivo} (mudou durante a conferência)"
+    if worktree:
+        return "git worktree remove recusou" if ler([*g, "worktree", "remove", real])[0] else None
+    novo = f"{nome}-{int(time.time())}"
+    os.rename(real, novo, dst_dir_fd=lixo)
+    dentro = os.path.join(os.path.dirname(real), LIXO, novo)
+    sujou = sujeira(["git", *BLINDADO, "-C", dentro], dentro, False, branch)  # a escrita entre a conferência e o rename (A5)
+    if sujou:
+        for volta in (real, os.path.join(os.path.dirname(real), novo)):
+            with contextlib.suppress(OSError):
+                os.rename(novo, volta, src_dir_fd=lixo)
+                return f"{sujou}; mudou no rename e voltou ao nome {os.path.basename(volta)!r}"
+        return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{novo!r}"
+    shutil.rmtree(novo, dir_fd=lixo)
+    return None
+
+
+def varrer(base, apagar=False):
+    """COPIA-VARRER-SECO: uma linha por entrada da pasta das cópias, `sairia` ou `fica` e o motivo; nunca apaga nem renomeia. Com
+    `apagar` (COPIA-VARRER-APAGAR), tira as que sairiam e diz `apagada`. Devolve 0, 1 (falhou ao apagar) ou 2."""
     dados = principal()
     if not dados:
         return recusa("rode no repositório principal (git com remoto origin)")
     pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
+    if apagar and travar() is None:
+        return recusa("outra limpeza em curso (ou não abri a trava)")
+    lixo = abrir_lixo(pasta) if apagar else None
+    if apagar and lixo is None:
+        return recusa(f"não abri {LIXO} em {pasta!r} (é link ou não é pasta)")
+    falhas = terminar_lixo(lixo) if apagar else 0
     try:
-        nomes = sorted(os.listdir(pasta))
+        nomes = sorted(n for n in os.listdir(pasta) if n != LIXO)
     except FileNotFoundError:
         nomes = []
-    conta = {"sairia": 0, "fica": 0}
+    conta = {"sairia": 0, "fica": 0, "apagada": 0}
     for nome in nomes:
         motivo, copia = conferir_entrada(os.path.join(pasta, nome), dados, base)
         veredito = "fica" if motivo else "sairia"
         if copia:
             branch, solto = copia[3], copia[4]
             motivo = ("em --detach (clone do fechamento)" if solto else f"o item de {branch!r} acabou") + "; limpa e com tudo na origem"
+        if copia and apagar:
+            try:
+                fica = remover(lixo, nome, copia)
+            except OSError as e:
+                fica, falhas = f"não consegui apagar ({e})", falhas + 1
+            veredito, motivo = ("fica", fica) if fica else ("apagada", motivo)
         conta[veredito] += 1
         print(f"{veredito} {nome!r}: {motivo}")
+    if apagar:
+        print(f"forge-copia: --apagar: {conta['apagada']} apagadas e {conta['fica']} ficam em {pasta!r}")
+        return 1 if falhas else 0
     print(f"forge-copia: --seco: {conta['sairia']} sairiam e {conta['fica']} ficam em {pasta!r}; nada apagado")
     return 0
 
@@ -514,15 +634,18 @@ def main(argv=None):
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
     p.add_argument("--seco", action="store_true", help="limpar e varrer: só diz se a cópia sairia e por quê, sem apagar nada")
+    p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
         return recusa("base começa com `-`")
     if a.seco and a.modo not in ("limpar", "varrer"):
         return recusa("--seco é só do limpar e do varrer")
+    if a.apagar and (a.modo != "varrer" or a.seco):
+        return recusa("--apagar é só do varrer, sem --seco")
     if (a.modo == "varrer") == bool(a.destino):
         return recusa("o varrer não leva destino; os outros modos pedem")
     if a.modo == "varrer":
-        return varrer(a.base) if a.seco else recusa("o varrer, por ora, só roda com --seco")
+        return varrer(a.base, a.apagar) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
     if a.modo == "limpar":
         return limpar(a.destino, a.base, a.seco)
     if a.d2 and (a.modo != "clone" or a.branch or a.revisao):
