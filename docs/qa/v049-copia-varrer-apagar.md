@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-varrer-apagar
-commit: 0ec42a60b44c671fa9b281aace97700c22055bbb
+commit: 6ce630fda6fb5c728b2707c5437fe9585c8c7e43
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,9 +14,9 @@ data: 2026-12-07
 ---
 # QA: v049 (PR 1294, `forge-copia varrer --apagar`, E1.830)
 
-- ci: 0ec42a60b44c671fa9b281aace97700c22055bbb verde
+- ci: 6ce630fda6fb5c728b2707c5437fe9585c8c7e43 verde
 
-`gh pr checks 1294`: todos os checks do head passam (suíte 1 a 10, instalação, teto de pulados, passos, pareceres, verificações longas, catraca de conferência); só `bateria (espera parecer)` está pendente, e ele espera este parecer.
+`gh pr checks 1294` no head 6ce630fd (run 47883417254, headSha conferido): todos os checks passam (suíte 1 a 10, instalação, teto de pulados, passos, pareceres, verificações longas, catraca de conferência); só `bateria (espera parecer)` está pendente, e ele espera este parecer.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -50,3 +50,18 @@ Os 13 que passam na base são testes herdados do `--seco`, que seguem verdes no 
 - Segunda varredura ao mesmo tempo sai 2.
 - Nada com trabalho não enviado sai (A1); agente vigente e uso < 60 min ficam (A5); agentes.json ilegível segura tudo.
 - Acessibilidade: n/a (CLI, sem UI).
+
+## Revalidação da volta 1 (E1.854, delta 0ec42a60..6ce630fd)
+Só o domínio listado por `forge-check parecer delta`: `bin/forge-copia`, `tests/test_forge_copia_varrer.py`, as specs de mutantes e o fragmento. A1 (filtro do git na janela), A3 (sobra `fica-*`), V1 (sombra com `env -i`, remove com a config do principal) e J11 (commondir da worktree) fechados no head.
+
+Vermelho: `bin/forge-testes --vermelho c3f0ab27 --modulos test_forge_copia_varrer.Apagar`, rc=0:
+```
+vermelho: base=c3f0ab2791c0 head=6ce630fda6fb módulos=test_forge_copia_varrer.Apagar (restrito por --modulos)
+revertidos à base: bin/forge-copia, changelog.d/v049-copia-varrer-apagar.md
+contagem: não prova (passa na base)=10; prova (asserção)=12
+```
+Os 12 testes novos (s1_j1_filtro_na_janela, j3, j4, j5_diff_externo, j5_assinatura_no_stash, j6_rede_na_janela_do_gh, j6_rede_depois_da_releitura, j9, j10, j11_commondir_da_worktree, ambiente_herdado_nao_chega_ao_git_da_sombra, worktree_com_git_para_fora_do_principal_fica) estão H=ok e B=falha. O brief dizia 14; o diff traz 12 (`git diff c3f0ab27..6ce630fd`); os 10 que passam na base são os herdados da 1.ª rodada.
+
+Mutação: `bin/forge-mutante tests/mutantes/v049-copia-varrer-apagar-5.json tests/mutantes/v049-copia-varrer-apagar-6.json`, rc=0, `rev=6ce630fda6fb`: M26 a M40 (15) todos `morreu`; M40 morreu por `(erro)` com o controle verde. `--cobertura --base 0ec42a60b44c`, rc=0: toda linha de guarda mudada sai `coberta`, mapeada em M26 a M40; `spec editada` para `v048-copia-limpar-pr-mesclado.json` e `v049-copia-caminho-real.json` (realinhamento de trecho; não rodadas aqui, ficam no CI de mutação).
+
+Teto do PR (258 linhas de código): o corte sugerido (PR 1 só `conferir_entrada`/`config_da_copia`, 149 linhas; PR 2 o resto) não quebra o A1 em si, mas o PR 1 seria refatoração sem comportamento novo. O fechamento do A1 (`conferida`, `sombra`, `remover`, `principal_confiavel` e a `rede` do PR mesclado) é uma peça só: a sombra sem a releitura, ou o contrário, deixa a janela aberta, e os testes J3, J6 e J11 exigem as duas partes juntas. O teto excedido se sustenta; dividir não adianta.
