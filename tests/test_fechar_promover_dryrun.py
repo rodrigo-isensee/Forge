@@ -3,7 +3,6 @@
 O `promover-homolog.py --conferir-ref` roda contra a origin/homolog local, como o 1c do --dry-run (`conferir_1c`), e a recusa para com rc 1
 antes da rodada real. Reaproveita o ambiente de `test_fechar` (repositório temporário, `gh`, `git` e `forge-check` falsos).
 """
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -99,8 +98,7 @@ class FecharPromoverDryRun(base.AmbienteFechar, unittest.TestCase):
                 self.assertEqual(self.foto(), antes)
 
     def test_o_sha_e_um_blob_nao_um_commit(self):
-        blob = subprocess.run(["git", "rev-parse", f"{self.marca}:a"], cwd=self.proj, env=self.env, capture_output=True,
-                              text=True, check=True).stdout.strip()
+        blob = self.git("rev-parse", f"{self.marca}:a")
         r = self.promover(sha=blob)
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("não é um commit deste clone", r.stderr)
