@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-teto-motivo-visivel
-commit: a62a6dd60bb7a472a7bf3de390f866c18910fd59
+commit: e1f145fea4456579de9353f724ff624b0cc61bd4
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-06
 ---
 # QA: v049 teto com motivo visível (E1.728, PR 1281)
 
-- ci: a62a6dd60bb7a472a7bf3de390f866c18910fd59 verde
+- ci: e1f145fea4456579de9353f724ff624b0cc61bd4 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -92,3 +92,10 @@ Saída 0. Os ids TMV-M5 a M8 e M16 não existem nas specs (numeração com falha
 
 ## CI
 `gh pr checks 1281` no head a62a6dd6 (headRefOid do PR igual): tudo verde. Ficam pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+
+## Volta 5 (delta a62a6dd6..e1f145fe: bin/forge_tamanho.py, teste por matriz, TMV-M16 a M28)
+- ci: e1f145fea4456579de9353f724ff624b0cc61bd4 verde (`gh pr checks 1281`, headRefOid igual: tudo verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`; o `catraca` de 4 s com fail é o que espera o rótulo).
+- `python3 -m unittest tests.test_forge_tamanho`: 56 testes, OK.
+- Vermelho (`bin/forge-testes --vermelho a62a6dd6 --modulos test_forge_tamanho`, saída 0): `vermelho: base=a62a6dd60bb7 head=e1f145fea445`; prova (asserção)=3: `Funcoes.test_crase_em_bloco_html_nao_e_codigo`, `Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde`, `Funcoes.test_regra_de_bloco_em_cada_conteiner`; não prova (passa na base)=53.
+- Mutantes: `forge-mutante` recusou pela carga (load1/nproc 1.00, teto 0.75; nada executado). Rodados à mão (troca de→para na cópia, teste da spec): TMV-M16, M18 a M28 (specs -3 e -4) e M17 de v0474-h1-ferramenta morreram, 13 de 13; cada `de` ocorre uma só vez. M27 e M28 mortos por `test_regra_de_bloco_em_cada_conteiner`. Nenhum sobrevivente.
+- Linhas de guarda do delta (CONTEINER, BLOCO_HTML, escape nos títulos, DESTINO_DE_LINK, partes if i % 2) têm mutante declarado.
