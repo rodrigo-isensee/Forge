@@ -14,7 +14,7 @@ data: 2026-12-07
 ---
 # QA: v049-hook-furos-link (E1.881, PR 1278, volta 1)
 
-- ci: 66349a65bfb04d805900835f848709c5ff9a844c verde via 81491fd50ea7edfbcf85e43ddb0df965eb010099 (gh pr checks 1278 no descendente, diff só em docs/security/: tudo verde fora bateria (pareceres), bateria e catraca; o CI do próprio 66349a65, run 47906439030, também concluiu em success)
+- ci: 66349a65bfb04d805900835f848709c5ff9a844c verde
 
 Revalidação só do delta 1b75dc9b..66349a65 (`forge-check parecer delta`): três fixtures novas e a spec `v048-git-objetos-vazios-2.json`; `hooks/` não muda. A rodada 1 (1b75dc9b, reprovada com A1 e A2) fica como estava; os dois achados foram refeitos.
 
