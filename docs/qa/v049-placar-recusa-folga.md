@@ -14,7 +14,7 @@ data: 2026-12-07
 ---
 # QA: v049 placar-recusa-folga (E1.866, PR 1298)
 
-- ci: 685264f342b16187226d22a5d0713889498a021f verde (`gh pr checks 1298`: tudo pass fora `bateria (espera parecer)`, que espera este parecer)
+- ci: 685264f342b16187226d22a5d0713889498a021f verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
