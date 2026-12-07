@@ -9,6 +9,9 @@ Uso: scripts/placar-mutacao.py --desde TAG [--versao VERSÃO]
   de veredito por padrão fechado, sem ecoar a saída dele. Imprime uma linha por spec e o total:
   `placar: <versão> mortos=<n> sobreviveu=<n> equivalente=<n> invalido=<n> sem-veredito=<n> sem-veredito-pulado=<n>
   specs=<n>`; spec com rc diferente de zero acrescenta ` falhas=<n> (<spec>, ...)` (a contagem dela não é confiável).
+  Spec recusada sem rodar (rc 2 com `Nada foi executado` no stderr: folga, vez ou log de prova) sai
+  `spec: <spec> rc=2 recusa=<causa>` (a linha do stderr, sem controle, até 200 caracteres), fica fora de `falhas=` e das
+  colunas e acrescenta ` recusadas=<n> (<spec>, ...)` (PLACAR-RECUSA-SILENCIOSA, v049 E1.848).
   `sem-veredito-pulado` é o sem veredito por teste declarado pulado, fora de `sem-veredito`: o sobrevivente com teste
   pulado deixou de contar em `sobreviveu` (v0478), e a queda dessa coluna pode vir daí, não de teste mais forte.
   `aviso: ...` quando --desde não é tag neste clone ou não é a tag da release imediatamente anterior à --versao. A marca
@@ -33,6 +36,8 @@ CLASSES = {"morreu": "mortos", "sobreviveu": "sobreviveu", "equivalente": "equiv
            "sem veredito": "sem-veredito", "controle vermelho": "sem-veredito"}
 PULADO = re.compile(r"^\S+ · sem veredito · \S+ · teste declarado pulado: ", re.MULTILINE)
 COLUNAS = (*dict.fromkeys(CLASSES.values()), "sem-veredito-pulado")
+RECUSA = "Nada foi executado"  # bin/forge-mutante: a recusa antes de rodar (folga, vez, log de prova), sempre com rc 2
+TETO_DA_CAUSA = 200
 
 
 def git(raiz, *args):
@@ -83,6 +88,15 @@ def contar(saida):
     return conta
 
 
+def causa_da_recusa(feito):
+    """A causa (1 linha, sem controle, até 200 caracteres) se o forge-mutante recusou sem rodar; None se rodou."""
+    if feito.returncode != 2 or RECUSA not in feito.stderr:
+        return None
+    linha = next(x for x in feito.stderr.splitlines() if RECUSA in x)
+    limpa = " ".join("".join(c if c.isprintable() else " " for c in linha).split())
+    return limpa.removeprefix("forge-mutante: ")[:TETO_DA_CAUSA]
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="placar-mutacao.py", description="Placar de mutação da release (não é portão).")
     p.add_argument("--desde", required=True, help="tag ou marca (commit na develop) da release anterior")
@@ -99,17 +113,23 @@ def main(argv=None):
         print(linha)
     amostra = [AMOSTRA, *novas[:TETO_DE_SPECS]]
     total = dict.fromkeys(COLUNAS, 0)
-    falhas = []
+    falhas, recusas = [], []  # recusas: o forge-mutante não rodou (as `recusada:` de nome ficam acima)
     for spec in amostra:  # uma rodada por spec, R-1: `--` antes do caminho
         feito = subprocess.run([sys.executable, str(raiz / "bin" / "forge-mutante"), "--", spec], cwd=raiz,
                                capture_output=True, text=True)
+        causa = causa_da_recusa(feito)
+        if causa is not None:
+            recusas.append(spec)
+            print(f"spec: {spec} rc=2 recusa={causa}")
+            continue
         conta = contar(feito.stdout)
         total = {k: total[k] + conta[k] for k in total}
         if feito.returncode:
             falhas.append(spec)
         print(f"spec: {spec} rc={feito.returncode} " + " ".join(f"{k}={v}" for k, v in conta.items()))
     print(f"placar: {a.versao} " + " ".join(f"{k}={v}" for k, v in total.items()) + f" specs={len(amostra)}"
-          + (f" falhas={len(falhas)} ({', '.join(falhas)})" if falhas else ""))
+          + (f" falhas={len(falhas)} ({', '.join(falhas)})" if falhas else "")
+          + (f" recusadas={len(recusas)} ({', '.join(recusas)})" if recusas else ""))
     return 0  # placar, não portão
 
 
