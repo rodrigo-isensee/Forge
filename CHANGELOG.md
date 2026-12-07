@@ -4,6 +4,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.2] - 2026-12-07
+### Adicionado
+- forge-copia limpar --seco: diz se a cópia sairia e o motivo, sem apagar nem renomear nada; a conferência vira avaliar(), separada de apagar(), e o limpar sem --seco segue igual (v049 E1.775)
+- forge-copia varrer --seco lista as cópias de wt/ com sairia ou fica e o motivo, sem apagar nada: barra nome com -, nomes protegidos (dono-*, base), link, config local fora da lista permitida, origin ou commondir de outro repositório, worktree travada e o próprio principal antes de rodar git na cópia (v049 E1.800)
+### Alterado
+- forge-check brief selar: nas etapas de review, segurança e QA, a branch ausente de origin (remoto conferido pelo git ls-remote) é só local e passa com `aviso: commit:`, com a ponta local gravada no `Revisar-sha:`; sem rede e nas etapas pr e de merge segue reprovada. Afrouxa a pré-condição `commit:` da R-BRIEF (caso de abuso 8 da versao-034 E2) (SUG-SELO-BRANCH-SO-LOCAL)
+### Corrigido
+- forge_apoio_testes: cpu.max com período 0, negativo ou cota não positiva não derruba mais a leitura do cgroup; os núcleos caem no nó (E1.838)
+- `forge atualizar` lista certo as mudanças não salvas com arquivo renomeado (o nome novo, não `velho -> novo`), com espaço ou aspas no nome (sem as aspas do `git status`) e com nome que não é UTF-8 (escapado, sem derrubar o comando); o arquivo novo entra mesmo com `status.showUntrackedFiles=no` na config, e `git status` com erro para sem mexer em vez de dar a árvore por limpa
+- forge-check brief gerar: a cópia do papel que já existe na branch e limpa sai como já criada, sem mandar criar a -2 (BRIEF-COPIA-JA-CRIADA)
+- forge-check entrega recusa como prova de mutação todo log da rodada dirigida pelo --base (linha `base= mb=`): ela deixa mutante `fora do diff:` (sonda S2 do PR 1277) e corta os testes do mutante (sonda S3 do PR 1288); a prova é a spec inteira (v049 E1.781)
+- Skill esperar-estado: o embrulho do envio longo grava o código real (`echo "rc=$?"`), e a saída 3 do `forge-fechar` (integrado, limpeza pendente) deixa de aparecer como `rc=1` (v049 E1.774).
+- bin/forge-fechar com --esperar-rotulo e o P6 do --promover não ficam presos na espera do rótulo do dono: com a catraca parada no rótulo, saem na hora com a linha `esperando rótulo <head>` e o código 6, sem mesclar, e o mesmo comando retoma depois do rótulo (v049 E1.669, FECHAR-ESPERA-ROTULO-SEM-PARADA-E-RC3-FALSO).
+- forge-fechar: TERM ou INT mandado só ao pid do script com o passo 1 ou o recomeço do 2b em curso solta a trava por PR na hora, sem esperar o filho (FECHAR-TRAVA-ORFA-NO-FATAL, v049 E1.780)
+- forge-check parecer publicar: o git_lido roda sem a config global e de sistema do usuário; um url.<x>.insteadOf nelas não desvia mais o origin lido, e só as chaves credential.* e safe.directory delas seguem valendo (GIT-LIDO-CONFIG-GLOBAL)
+- Leituras do git do forge-check e do git_lido não rodam o textconv nem o filtro clean da config da cópia (o textconv sai pelo --no-textconv nas porcelanas e, fora delas, zerado: falha fechada) (v049 E1.801)
+- A medida de linhas de código do teto (H1) conta o que escapava: link em bin/ ou scripts/ e gitlink valem o teto mais um (só passam com a exceção), e todo arquivo de bin/ e scripts/ fora do .md conta, qualquer extensão (I-146, v049 E1.671).
+- Mutantes das 2 guardas de `so_pareceres_depois` (bin/forge-check) vindas do PR 1267 declarados com teste do ramo de falha (v049 E1.696).
+- bin/forge-mutante --log grava a rodada no log de prova $TMPDIR/forge-mutantes-<branch>.log (head=, branch=, a saída com o só os ids: do --ids e o base= do --base, e rc=), um por item: o log de outra branch com o mesmo nome, o link simbólico e o HEAD sem branch recusam antes de rodar, e a prova de outro item não aparece (v049 E1.688, MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES).
+- `forge-mutante --cobertura` pareia a condição velha de cada trecho com a nova que de fato a substitui (a de mais nomes em comum), não pela ordem: uma condição nova sem relação antes da editada no mesmo trecho não deixa mais a velha como `apagada`
+- Hook pesado: a espera dos testes pesados usa a folga de 4 GB livres da decisão do dono de 05/12 (opção 1c), com a carga medida como hoje; testes fixam o limiar (v049 E1.590)
+- pesos do CI (v049 E1.687, PESOS-CONFERIR-RC0-COM-PESOS-ERRADOS): `scripts/pesos-do-ci.py --conferir` lê os tempos medidos no CI e sai 1 quando o peso de uma unidade difere do medido por mais de 2 vezes e 2 s, com uma linha por unidade; antes dava rc 0 com pesos errados por fator 5.
+- forge-check brief selar recusa o brief cuja etapa do Cobre: está numa pergunta ao dono ainda aberta no pedido; a pergunta tipo=afrouxa-regra só avisa (BRIEF-SELAR-CONFERE-PREMISSAS, v049 E1.820)
+- Selo do brief: a pergunta aberta ao dono casa a etapa sem caixa (e1.1) e a do tipo afrouxa-regra só avisa quando o literal da pergunta cita afrouxa-regra como palavra; a de negócio ou de guarda marcada assim, mesmo citando o rótulo, e a sem literal recusam o selo (v049 E1.832).
+- pre-push: FORGE_SEMAFORO_ESPERA_S que não é inteiro de 1 a 999999 (1.5, espaço, índice com substituição de comando, 20 dígitos, 0, 08, negativo) cai no padrão de 300 s com aviso, sem erro de conta e sem deixar o semáforo da máquina órfão; teste em tests/test_pre_push_semaforo.py e trecho do .githooks/pre-push entregue ao dono (SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO)
+- Arquivos de teste com classe ou função depois do `if __name__ == "__main__":` passam a ter o bloco no fim, e o teste `tests/test_main_por_ultimo.py` barra a volta: rodado direto, o `unittest.main()` saía antes das classes de baixo, que não rodavam (v049 E1.709, TESTE-CLASSE-DEPOIS-DO-MAIN).
+- O motivo da linha `teto: excedido, <n> linhas, <motivo>` do PR só vale visível: a linha num comentário HTML (`<!-- -->`), o motivo só comentado e o comentário sem fechamento não liberam o teto do H1 (TETO-EXCEDIDO-MOTIVO-VAZIO, v049 E1.715).
+
 ## [0.49.1] - 2026-12-05
 ### Alterado
 - Catraca `pr-texto` reprova o PR cujo corpo declara `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo e cujo diff muda arquivo protegido sem o rótulo `afrouxa-regra` no evento do PR; a linha do modelo fica com a espera do passo de regras, e lista, negrito, citação, acento decomposto e caractere invisível não escapam (v049 E1.589).
