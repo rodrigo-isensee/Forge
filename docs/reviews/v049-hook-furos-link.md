@@ -3,37 +3,31 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-hook-furos-link
-commit: 1b75dc9b18426a23c20758ebbfd310b3b4b93606
+commit: 66349a65bfb04d805900835f848709c5ff9a844c
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
 ---
 # Review: v049 (PR 1278, hook-furos-link)
 
-Etapa E1.874. Diff `6783ca1b..1b75dc9b`: o trecho do dono em `hooks/conformidade.py` (46db08e0, `REF_DO_GIT`, `ref_do_git` e o `fisico` na origem do rev-parse), o teste do ataque (56187058) e a correção E1.849 (373cbab7, 1b75dc9b).
+Etapa E1.880, revalidação da volta 1 do E1.849 no head 66349a65. A 1ª rodada (E1.874, aprovada no head 1b75dc9b) leu o diff `6783ca1b..1b75dc9b`: o trecho do dono em `hooks/conformidade.py`, o teste do ataque e a correção E1.849.
 
-- ci: 1b75dc9b18426a23c20758ebbfd310b3b4b93606 verde
+- ci: 66349a65bfb04d805900835f848709c5ff9a844c verde
+- delta lido: `forge-check parecer delta docs/reviews/v049-hook-furos-link.md`, intervalo `1b75dc9b..66349a65`. Commits do autor: 47865a99 (três fixtures) e 66349a65 (spec de mutantes). No domínio, só `tests/`: `tests/hooks/conformidade/gitcomum-v3-fora-do-git-fisico-bloqueia.json`, `gitcomum-v3-link-simbolico-destino-rev-parse-bloqueia.json`, `gitcomum-v3-link-simbolico-sufixo-bloqueia.json` e `tests/mutantes/v048-git-objetos-vazios-2.json`. `hooks/` e `bin/` não mudam. Os pareceres de QA e segurança do intervalo entram só como documentos e não foram relidos. Critério: o mesmo da 1ª rodada, sem `critério mudou:`.
 
-O CI do head é o run 47883938018, `success`: as 10 partes da suíte, a instalação, as verificações longas e a `catraca (conferência)` estão verdes. Pendente, só a `bateria (espera parecer)`.
-
-## Achados
-- A1 (recomendado) tests/hooks/conformidade/gitcomum-v3-fora-do-git-libera.json:19 · Com a fixture passada a `ln -s`, nenhum teste exercita o link físico com o cwd fora do git (`topo` nulo no `ref_do_git`); a recusa existe (sonda abaixo), mas falta a fixture `-barra` com `ln` físico fora do git que a prenda.
-- A2 (recomendado) tests/mutantes/v048-git-objetos-vazios-2.json:32 · A guarda realinhada (hooks/conformidade.py:2446, curinga que expande para objeto do .git) cita teste que não existe desde 8c6d0685; o forge-mutante dá controle vermelho. Já na develop, não vem deste PR; mesma falta na guarda da linha 22.
+O CI do head é o run 47906439030, `success`: as 10 partes da suíte, a instalação, as verificações longas e a `bateria (pareceres)` estão verdes. O Catraca (47906438844) também está verde. O head remoto atual, 81491fd5, só soma o parecer da segurança.
 
 ## Parecer
-**Aprovado no head 1b75dc9b.**
+**Aprovado no head 66349a65.** Os dois recomendados da 1ª rodada estão resolvidos.
 
-Trocar as três fixtures `gitcomum-v3-*-libera` para `ln -s` não esconde furo. O que elas guardavam (origem do rev-parse que só alcança a regra genérica `.git/` segue livre) continua valendo para o link simbólico, que o #512 libera de propósito porque o hook resolve o nome na escrita seguinte. O lado físico passou a ser recusado, e o `tests/test_hook_conformidade_furos.py` cobre isso na raiz, na worktree, por curinga e por variável. A fixture de fora do git, que o Controlador apontou, não é defeito do trecho. Com o cwd fora de qualquer cópia, o `git rev-parse` real falha e o link não chega ao `.git` da raiz. O hook mesmo assim recusa, pela falha fechada que já trata o `-C` de outro repositório como o `.git` da raiz. É um falso positivo conservador e coerente com o desenho, não uma liberação. Falta só o teste que o prenda (A1).
+**A1, link físico fora do git.** `gitcomum-v3-fora-do-git-fisico-bloqueia` prende a recusa que a sonda da 1ª rodada mostrou. Com o cwd fora de qualquer cópia, `ln "$(git rev-parse --git-dir)"/HEA? h` dá rc=2 pela falha fechada. Ela é o par físico de `gitcomum-v3-fora-do-git-libera` e passa em `test_hook_git_comum`.
 
-Sondas que rodei no hook do head, num repositório temporário (rc do hook):
-- `ln "$(git rev-parse --git-dir)"/HEA? h` e `.../HEAD h` com o cwd fora do git: 2 (recusa); `ln -s` igual: 0.
-- `ln --symbolic .../HEAD h`: 2 (opção longa não se libera, falha fechada); `ln -sfn`: 0; `cp -al`: 2.
-- `.../worktrees/../refs/heads/<branch>`: 2 (o nome resolvido casa `REF_DO_GIT`); `.../logs/HEAD`: 0 (não move a branch).
+**Fixtures `ln -s`.** As duas fixtures movem para o link simbólico a prova das guardas de opção do `ln` (`hooks/conformidade.py:2409`) e do corte `caminhos[:-1]` (`:2411`). O link físico a HEAD não provava essas guardas, porque já cai pela recusa da E1.689. Rodei os três mutantes delas em `tests/mutantes/v046-conformidade-caminho-git-4.json` e `-5.json`, com 1 processo. Em `--rev 1b75dc9b`, sem as fixtures, os três sobreviveram. No head 66349a65, os três morreram. Isso prova que a morte vem das fixtures novas.
 
-A isenta de `tests/mutantes/v049-hook-furos-link.json` se sustenta. A linha da base (2406) não foi apagada, só ganhou o argumento `fisico`. O `forge-mutante --cobertura --base 6783ca1b` a casa como `isenta`, e a linha nova (2413) sai `coberta` pela guarda que tira o `fisico` da chamada e pelas duas guardas realinhadas das specs v046.
+**Equivalentes de `tests/mutantes/v048-git-objetos-vazios-2.json`.** A declaração das guardas `hooks/conformidade.py:2356` e `:2446` se sustenta e não esconde guarda sem teste. Em `:2351`, `generico` é uma tupla de um item. Para toda entrada, inclusive `None`, `x in (g,)` vale o mesmo que `x == g`. As duas trocas declaradas não mudam o comportamento. A guarda real de cada linha segue com mutante vivo:
+- em `tests/mutantes/v046-conformidade-caminho-git-4.json`, a remoção do `x[1] in generico` e do `i in livres` em `:2356` morreu;
+- em `-5.json`, a remoção do `x[1] not in generico` e a troca dele por `True` em `:2446` morreram.
 
-Mutantes que rodei com 1 processo no head: todas as 7 guardas de `tests/mutantes/v049-hook-furos-link.json` morreram (linhas 2412, 2413, 2418, 2419, 2438, 2446). As guardas realinhadas de `tests/mutantes/v046-conformidade-caminho-git-4.json` (2413) e `-5.json` (2413, 2446) também morreram. A de `v048-git-objetos-vazios-2.json` deu controle vermelho, e a causa vem de antes deste PR (A2).
+Os dois testes citados existem (`tests/test_doutor_objetos_vazios.py:94` e `:121`) e passam. O `forge-mutante` da spec v048 saiu com rc=0. Antes ele dava controle vermelho; agora as duas linhas saem `equivalente` e os outros quatro mutantes morreram.
 
-Testes que o diff toca, rodados um por vez: `test_hook_conformidade_furos` (5 OK) e `test_hook_git_comum` (fixtures `gitcomum-*`, OK). A medida do corpus (`tests/apoio_volta_unica.py`) confere: 7170397 + 1626 = 7172023 = 7172483 − 460, +0,023% sobre a develop e +0,306% sobre 7150166, dentro da alçada de +0,5%. O teste dela passou no CI do head.
-
-O tamanho fica dentro do H1 (cerca de 20 linhas de código em `hooks/conformidade.py` e 1 em `bin/forge-testes`). O `test_hook_conformidade_furos` entrou em `RODAM_OS_HOOKS`, os commits são coerentes e o fragmento está em `changelog.d/`.
+Testes que o delta toca, rodados um por vez: `test_hook_git_comum` (OK, fixtures `gitcomum-*`) e os dois testes de `AgenteBarrado` (OK).
