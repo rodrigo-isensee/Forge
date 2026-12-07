@@ -778,14 +778,18 @@ def caidos_da_sessao(agentes, agora, expira_s):
     return saida
 
 
-def caidos_por_tempo(agentes, agora, expira_s, parado):
+def caidos_por_tempo(agentes, agora, expira_s, parado, sessao):
     """M2-REFILA-POR-TEMPO: os agentes iniciados (id de agente) com `briefs` cujo registro passou do prazo nesta gravação, prontos
     para `interrompidos` com o motivo `tempo` (o `vigentes` os tira sem rastro). `parado` (o `Liberacao.status`) deixa fora o
-    agente com notificação terminal, que acabou e não caiu. Cada registro à parte: o erro num deles o deixa fora."""
+    agente com notificação terminal, que acabou e não caiu. Só o registro da `sessao` do hook (AGENTES-STATUS-TEMPO-SEM-QUEDA):
+    o `parado` não lê o transcript de outra sessão, e o vencido alheio sai sem rastro, como no `vigentes`. Cada registro à
+    parte: o erro num deles o deixa fora."""
     saida = []
     for a in agentes:
         try:
             if not (isinstance(a, dict) and isinstance(a.get("id"), str) and ID_DE_AGENTE.fullmatch(a["id"])):
+                continue
+            if not (isinstance(sessao, str) and sessao and a.get("sessao") == sessao):
                 continue
             if not caiu_em_finito(a.get("desde")) or dentro_do_prazo(a, agora, expira_s):
                 continue
@@ -1717,7 +1721,8 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
         autores = autores_vigentes(estado, agora, hook.expira_s())  # H2
         interrompidos, vencidos = interrompidos_vigentes(estado, agora, hook.expira_s())  # BP3-S3
         caidos = caidos_da_sessao(estado.get("agentes", []), agora, hook.expira_s())
-        caidos += caidos_por_tempo(estado.get("agentes", []), agora, hook.expira_s(), liberacao.status)  # M2-REFILA-POR-TEMPO
+        caidos += caidos_por_tempo(estado.get("agentes", []), agora, hook.expira_s(), liberacao.status,
+                                  hook.campo("session_id"))  # M2-REFILA-POR-TEMPO
         interrompidos = (interrompidos + caidos)[-INTERROMPIDOS_MAX:]
         pendente = None
         if liberacao.soltos:  # C5: a liberação se grava antes de qualquer recusa abaixo
