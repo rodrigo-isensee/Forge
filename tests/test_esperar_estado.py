@@ -199,7 +199,7 @@ class LacoDoLog(unittest.TestCase):
             self.assertTrue(linha.endswith('; echo "rc=$?" >> <log>'), linha)
         texto = SKILL.read_text(encoding="utf-8") + DETALHE.read_text(encoding="utf-8")
         self.assertNotIn("echo rc=1", texto)
-        self.assertIn("o 3 do fechamento é sucesso com pendência", SKILL.read_text(encoding="utf-8"))
+        self.assertIn("(3 do fechamento: sucesso com pendência)", SKILL.read_text(encoding="utf-8"))
         self.assertIn("o `fim=rc=3` é sucesso com pendência", DETALHE.read_text(encoding="utf-8"))
 
     def test_log_sem_rc_sai_no_teto_depois_de_5_voltas(self):
