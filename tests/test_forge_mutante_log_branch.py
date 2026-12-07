@@ -166,6 +166,78 @@ class LogPorBranch(unittest.TestCase):
         head = self.git(pasta, "rev-parse", "HEAD")
         self.assertEqual(linhas[:3], [f"head={head}", "branch=melhoria/a", f"base={base} mb={base} rev={head}"])
 
+    def test_base_num_commit_da_branch_deixa_o_sobrevivente_fora_e_a_entrega_recusa(self):
+        """Sonda S2 da revisão de segurança (fb4d97f, E1.781): o `--base` num commit da branch depois da spec deixa o mutante
+        sobrevivente `fora do diff:` com rc=0; a entrega recusa o log como recusa a rodada parcial do `--ids`."""
+        spec = {"pedido": "x", "mutantes": [SPEC["mutantes"][0], {**SPEC["mutantes"][0], "id": "M2", "arquivo": "lib2.py",
+                                                                   "de": "return x", "para": "return x + 1"}]}
+        self.spec.write_text(json.dumps(spec), encoding="utf-8")
+        pasta = self.repo("a", "melhoria/a")
+        (pasta / "lib2.py").write_text("def f(x):\n    return x\n", encoding="utf-8")
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-qm", "lib2")
+        base = self.git(pasta, "rev-parse", "HEAD")
+        (pasta / "lib.py").write_text(LIB + "\n# mudou\n", encoding="utf-8")
+        self.git(pasta, "commit", "-qam", "d")
+        r = self.rodar(pasta, "--base", base)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        log = self.tmp / "forge-mutantes-melhoria-a.log"
+        self.assertIn("fora do diff: M2 · lib2.py", log.read_text(encoding="utf-8").splitlines())
+        specs = {hashlib.sha256(self.spec.read_bytes()).hexdigest(): ("x", "spec.json")}
+        motivo = carregar(CHECK, "forge_check_log").motivo_da_prova(str(log), self.git(pasta, "rev-parse", "HEAD"),
+                                                                    "mutantes", specs)
+        self.assertEqual(motivo, "rodada dirigida (`--base`): a prova é a spec inteira")
+        r = self.rodar(pasta)  # a spec inteira, sem --base: o sobrevivente aparece e a rodada falha
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+
+    def test_base_que_corta_o_teste_do_equivalente_sai_verde_e_a_entrega_recusa(self):
+        """Sonda S3 da revisão de segurança (e5599ba, E1.781): o `--base` num commit da branch depois da spec, com o arquivo do
+        mutante retocado, não imprime `fora do diff:` mas corta o teste que mata o equivalente declarado (`testes fora dos
+        módulos do diff:`); a rodada sai rc=0 e a entrega recusa o log por ser dirigida. A spec inteira dá o equivalente inválido."""
+        pasta = self.base / "s3"
+        (pasta / "tests" / "mutantes").mkdir(parents=True)
+        (pasta / "bin").mkdir()
+        (pasta / "bin" / "lim.py").write_text(LIB, encoding="utf-8")
+        carga = ("import importlib.util, unittest\nfrom pathlib import Path\nS = importlib.util.spec_from_file_location(\"lim\", "
+                 "Path(__file__).resolve().parent.parent / \"bin\" / \"lim.py\")\nlim = importlib.util.module_from_spec(S)\n"
+                 "S.loader.exec_module(lim)\n\n\n")
+        (pasta / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        (pasta / "tests" / "test_lim.py").write_text(
+            carga + "class T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(lim.limite(50), 2)\n", encoding="utf-8")
+        (pasta / "tests" / "test_b.py").write_text(
+            carga + "class T(unittest.TestCase):\n    def test_b(self):\n        self.assertEqual(lim.limite(11), 2)\n", encoding="utf-8")
+        (pasta / "tests" / "test_forge.py").write_text("import unittest\n", encoding="utf-8")
+        (pasta / ".gitignore").write_text(".forge\n", encoding="utf-8")
+        self.git(pasta, "init", "-q", "-b", "melhoria/s3")
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-qm", "base")
+        spec = pasta / "tests" / "mutantes" / "s3.json"
+        spec.write_text(json.dumps({"pedido": "x", "mutantes": [{
+            "id": "M1", "guarda": "limite", "arquivo": "bin/lim.py", "de": "x > 10", "para": "x >= 12",
+            "equivalente": "declarado equivalente sem ser, para a sonda S3",
+            "testes": ["tests.test_lim.T.test_a", "tests.test_b.T.test_b"]}]}), encoding="utf-8")
+        self.git(pasta, "add", "-A")
+        self.git(pasta, "commit", "-qm", "spec")
+        meio = self.git(pasta, "rev-parse", "HEAD")
+        (pasta / "bin" / "lim.py").write_text(LIB + "# mudou\n", encoding="utf-8")
+        self.git(pasta, "commit", "-qam", "lim")
+        head = self.git(pasta, "rev-parse", "HEAD")
+
+        def rodar(*extra):
+            return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "tests/mutantes/s3.json", "--log", *extra], cwd=pasta,
+                                  env=self.env, capture_output=True, text=True, timeout=300)
+
+        r = rodar("--base", meio)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        log = self.tmp / "forge-mutantes-melhoria-s3.log"
+        linhas = log.read_text(encoding="utf-8").splitlines()
+        self.assertIn("testes fora dos módulos do diff: M1 · tests.test_b.T.test_b", linhas)
+        self.assertFalse(any(linha.startswith("fora do diff: ") for linha in linhas), linhas)
+        specs = {hashlib.sha256(spec.read_bytes()).hexdigest(): ("x", "tests/mutantes/s3.json")}
+        motivo = carregar(CHECK, "forge_check_log_s3").motivo_da_prova(str(log), head, "mutantes", specs)
+        self.assertEqual(motivo, "rodada dirigida (`--base`): a prova é a spec inteira")
+        self.assertEqual(rodar().returncode, 2)  # a spec inteira: o teste que mata o equivalente roda e o invalida
+
     def test_gravar_o_log_reconfere_a_branch_e_nao_trunca_o_log_de_outra_criado_depois_da_conferencia(self):
         """A3 da revisão de segurança (f0ce563): o log de outra branch que aparece entre a conferência e a gravação fica."""
         modulo = carregar(FERRAMENTA, "forge_mutante_log")

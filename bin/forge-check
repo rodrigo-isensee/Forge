@@ -4287,6 +4287,7 @@ PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR
 LINHA_DO_MUTANTE = r"(?m)^forge-mutante: pedido=(\S+) rev=(\S+)(.*)$"
 HASH_DA_SPEC = r"\bspec=([0-9a-f]{64})\b"  # E14.773: o sha256 de cada spec rodada, na linha do forge-mutante
 RODADA_PARCIAL = r"(?m)^só os ids: "  # E14.773: o `--ids` roda só parte da spec
+RODADA_DIRIGIDA = r"(?m)^base=\S+ mb="  # E1.781: o `--base` dirige a rodada (mutante `fora do diff:`, testes cortados)
 TESTES_RODADOS = r"^Ran [1-9]\d* tests?\b|\b[1-9]\d* (?:tests? )?passed\b"
 SUITE_NAO_RODOU = r"suíte não roda|sem testes locais|nenhum teste afetado"
 PASTA_DAS_SPECS = "tests/mutantes/"
@@ -4351,13 +4352,16 @@ def motivo_da_prova(log, head, opcao, specs):
 def motivo_da_mutacao(linhas, head, specs):
     """E14.728: toda linha `forge-mutante: pedido= rev=` do log é do head entregue (`rev` = head[:12]) e de uma spec da branch; com spec na
     branch, a linha é obrigatória. Sem spec e sem a linha (mutação de outra stack), vale só o head= (o log do PR 1051 era de outro pedido).
-    E14.773: cada spec da branch rodada inteira no head (o `spec=<sha256>` do blob dela numa linha; sem `só os ids:`)."""
+    E14.773: cada spec da branch rodada inteira no head (o `spec=<sha256>` do blob dela numa linha; sem `só os ids:`); E1.781: nem
+    rodada dirigida pelo `--base` (a linha `base= mb=`: deixa mutante `fora do diff:` e corta os testes do mutante)."""
     texto = "\n".join(linhas)
     achadas, pedidos = re.findall(LINHA_DO_MUTANTE, texto), {pedido for pedido, _ in specs.values()}
     if specs and not achadas:
         return f"sem a linha `forge-mutante: pedido= rev=` da spec do diff ({caminho_impresso(', '.join(sorted(pedidos)))[:120]})"
     if re.search(RODADA_PARCIAL, texto):
         return "rodada parcial (`só os ids:`): a prova é a spec inteira"
+    if re.search(RODADA_DIRIGIDA, texto):
+        return "rodada dirigida (`--base`): a prova é a spec inteira"
     for pedido, rev, _ in achadas:
         if rev != head[:12]:
             return f"a linha do forge-mutante é de outro head (rev={caminho_impresso(rev)[:40]})"
