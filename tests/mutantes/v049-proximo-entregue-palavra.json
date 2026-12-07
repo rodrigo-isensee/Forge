@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-proximo-entregue-palavra",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a linha do Histórico só fecha a etapa pela regra de etapa_entregue_na_linha; a palavra solta (\"E1.2 não entregue\") não fecha",
+      "arquivo": "bin/forge-check",
+      "de": "etapa in conferidas or etapa in entregues",
+      "para": "etapa in conferidas or any(\"entregue\" in l.casefold() for l in citam)",
+      "testes": [
+        "tests.test_proximo.ProximoEntreguePelaRegra.test_negacao_futuro_e_pergunta_nao_fecham_a_etapa"
+      ]
+    }
+  ]
+}
