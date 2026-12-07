@@ -8173,7 +8173,7 @@ class TmpdirComRecuo(unittest.TestCase):
 
     # Só descreve, não manda caminho: a `esperar-estado` proíbe a expansão ao lado do envio.
     DESCRICOES = {
-        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?`,",),
+        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?` fora de aspas duplas,",),
         "skills/checagem-do-brief/SKILL.md": (),
         "agents/agile-coach.md": (),
     }

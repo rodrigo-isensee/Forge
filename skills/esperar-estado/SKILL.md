@@ -36,9 +36,9 @@ n=123; fim=""; sem=0; for i in $(seq 1 5); do e=$(gh pr view "$n" --json state -
 Cache do `gh` só de leitura: `XDG_CACHE_HOME` em pasta gravável (por exemplo, `${TMPDIR:-/tmp}`).
 
 ## O envio longo
-Lance com o `run_in_background`, trocando `<envio>` pelo comando e `<log>` pelo caminho absoluto de um log próprio (sem `$TMPDIR` nem `$?`, que a `conformidade` recusa ao lado do envio):
+Lance com o `run_in_background`, trocando `<envio>` pelo comando e `<log>` pelo caminho absoluto de um log próprio (sem `$TMPDIR` nem `$?` fora de aspas duplas, que a `conformidade` recusa ao lado do envio):
 
-`<envio> > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`
+`<envio> > <log> 2>&1; echo "rc=$?" >> <log>`
 
 No mesmo turno, em primeiro plano, espere o log, com o caminho literal 3 vezes (`envio-longo.md`):
 
@@ -46,4 +46,4 @@ No mesmo turno, em primeiro plano, espere o log, com o caminho literal 3 vezes (
 for i in $(seq 1 5); do grep -q '^rc=' <log> 2>/dev/null && break; sleep 30; done; echo "fim=$(grep -m 1 '^rc=' <log> 2>/dev/null || echo teto)"; test -f <log> && grep -q '^rc=' <log>
 ```
 
-`fim=rc=0` é sucesso; `fim=rc=1` é falha: leia o log. `fim=teto` (código 1) é o comando ainda rodando: repita, sem encerrar o turno. O `bin/forge-fechar <pedido> --ref <branch> --espera <s>` com espera longa: `envio-longo.md` nesta skill.
+`fim=rc=0` é sucesso; outro `fim=rc=<n>` é o código do envio: leia o log e o `--help` dele (o 3 do fechamento é sucesso com pendência). `fim=teto` (código 1) é o comando ainda rodando: repita, sem encerrar o turno. O `bin/forge-fechar <pedido> --ref <branch> --espera <s>` com espera longa: `envio-longo.md` nesta skill.

@@ -188,6 +188,20 @@ class LacoDoLog(unittest.TestCase):
         r, sonos = self.rodar(1)
         self.assertEqual((r.stdout, r.returncode, sonos), ("fim=rc=1\n", 0, 0))
 
+    def test_envio_com_saida_3_mostra_rc_3(self):  # E1.774: o 3 do forge-fechar (integrado, limpeza pendente) não vira rc=1
+        r, sonos = self.rodar(3)
+        self.assertEqual((r.stdout, r.returncode, sonos), ("fim=rc=3\n", 0, 0))
+
+    def test_embrulhos_gravam_o_codigo_real(self):  # E1.774: a skill e o detalhe, nenhum com o rc=1 fixo
+        linhas = re.findall(r"(?m)^`(.*<envio> > <log> 2>&1.*)`$", SKILL.read_text(encoding="utf-8") + DETALHE.read_text(encoding="utf-8"))
+        self.assertEqual(len(linhas), 2)
+        for linha in linhas:
+            self.assertTrue(linha.endswith('; echo "rc=$?" >> <log>'), linha)
+        texto = SKILL.read_text(encoding="utf-8") + DETALHE.read_text(encoding="utf-8")
+        self.assertNotIn("echo rc=1", texto)
+        self.assertIn("o 3 do fechamento é sucesso com pendência", SKILL.read_text(encoding="utf-8"))
+        self.assertIn("o `fim=rc=3` é sucesso com pendência", DETALHE.read_text(encoding="utf-8"))
+
     def test_log_sem_rc_sai_no_teto_depois_de_5_voltas(self):
         r, sonos = self.rodar()
         self.assertEqual((r.stdout, r.returncode, sonos), ("fim=teto\n", 1, VOLTAS))
