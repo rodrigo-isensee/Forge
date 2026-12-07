@@ -61,6 +61,23 @@
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_texto_com_mutante_na_linha_nova_sai_coberta_por_hunk"
       ]
+    },
+    {
+      "id": "M15",
+      "guarda": "condicao Python sem mutante conta no rc",
+      "arquivo": "bin/forge-mutante",
+      "de": "return 1 if any(x.startswith((\"sem mutante\",",
+      "para": "return 1 if any(x.startswith((\"sem mutantes\",",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_condicao_nova_sem_mutante_sai_1_e_com_mutante_declarado_sai_0"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "m[\"arquivo\"] == arquivo",
+      "motivo": "a condição saiu do laço dos hunks para o cálculo da faixa (linha nova coberta por M7), sem mudar o sentido"
     }
   ]
 }
