@@ -15,6 +15,8 @@ remoto origin dela; pasta sem remoto origin: recusa. A worktree também parte do
 worktree cria a branch de forma atômica antes do add e, se falha, apaga a branch que criou (FORGE-COPIA-FALHA-SEM-DESFAZER; a
 branch que já existia, mesmo criada por outro processo no meio, fica e a worktree sai 1).
 FORGE-COPIA-D2 (clone --d2): o clone da conferência D2, destacado na base (sem --branch, sem --revisao); sem a base, apaga o clone e sai 1.
+FORGE-COPIA-BRANCH-PADRAO (I-276): --branch que o clone novo já tem (a branch padrão da origem) e no commit do ponto de partida:
+a cópia segue nela, sem upstream; em outro commit, sai 1 dizendo que ela diverge (as outras falhas do clone não mudam).
 COPIA-SHA: criado o clone, diz o sha em que a branch nasceu e a ref de onde veio (o head remoto da branch ou a base).
 COPIA-REVISAO (clone --revisao): o clone do revisor (o caminho -rev, -qa ou -sec do brief) nasce no head remoto da branch, sem
 upstream e sem cair na base; branch que não está no remoto: apaga o clone e sai 1. Só no clone (a worktree esbarra no sandbox). No Forge, a pasta liberada é a do
@@ -205,6 +207,18 @@ def falha_do_ponto(branch, base, ponto, revisao):
         return f"o git switch falhou a partir de {ponto.removeprefix('refs/remotes/')}"
     tentadas = ([f"origin/{branch}"] if branch else []) + ([] if revisao else list(candidatas(base)))
     return f"nenhuma destas refs existe no clone: {', '.join(tentadas)}"
+
+
+def seguir_a_branch(copia, branch, ponto):
+    """FORGE-COPIA-BRANCH-PADRAO (I-276): a branch pedida já existe no clone novo (a branch padrão da origem). No commit do ponto,
+    a cópia fica nela, sem upstream, como o --no-track; fora dele, o motivo da falha, sem culpar o ponto, que existe."""
+    if ler(["git", "-C", copia, "rev-parse", f"refs/heads/{branch}"]) != ler(["git", "-C", copia, "rev-parse", ponto]):
+        return f"a branch {branch} já existe no clone e diverge de {ponto.removeprefix('refs/remotes/')}"
+    if git("switch", "-q", branch, cwd=copia):
+        return f"o git switch para {branch}, que já existe no clone, falhou"
+    if ler(["git", "-C", copia, "config", "--get", f"branch.{branch}.remote"])[0] == 0 and git("branch", "--unset-upstream", branch, cwd=copia):
+        return f"não consegui tirar o upstream de {branch}"
+    return ""
 
 
 def origem_real(origem):
@@ -777,10 +791,13 @@ def main(argv=None):
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
-    if not ponto or git("switch", *alvo, ponto, cwd=real):
+    if ponto and a.branch and existe(real, f"refs/heads/{a.branch}"):
+        falha = seguir_a_branch(real, a.branch, ponto)
+    else:
+        falha = "" if ponto and not git("switch", *alvo, ponto, cwd=real) else falha_do_ponto(a.branch, a.base, ponto, a.revisao)
+    if falha:
         shutil.rmtree(real, ignore_errors=True)  # COPIA-BASE: sem a branch criada, a cópia não fica (na branch padrão do clone)
-        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha_do_ponto(a.branch, a.base, ponto, a.revisao)}; apaguei a cópia",
-              file=sys.stderr)
+        print(f"forge-copia: não criei {a.branch or 'o clone D2'}: {falha}; apaguei a cópia", file=sys.stderr)
         return 1
     sha = ler(["git", "-C", real, "rev-parse", "HEAD"])[1].strip()  # COPIA-SHA: o commit de fato em que a branch nasceu
     print(f"forge-copia: criei {a.branch or 'o clone D2 destacado'} em {sha} (de {ponto.removeprefix('refs/remotes/')}) em {real}", file=sys.stderr)
