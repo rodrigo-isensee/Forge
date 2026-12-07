@@ -14,7 +14,9 @@ data: 2026-12-07
 ---
 # QA: v049-erros-linha-narrativa
 
-- ci: d986de19e97ac5307692d98aaffc878c98556d48 verde via fd5c7cce24ace7d9b1df0a81c3d5493aed1df66e (o diff dele só em docs/reviews/); `gh pr checks 1300` no descendente: tudo pass, fora `bateria (espera parecer)` pendente, que espera este parecer.
+- ci: d986de19e97ac5307692d98aaffc878c98556d48 verde via fd5c7cce24ace7d9b1df0a81c3d5493aed1df66e
+
+O diff do descendente é só docs/reviews/; `gh pr checks 1300` nele: tudo pass, fora `bateria (espera parecer)`.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
