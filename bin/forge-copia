@@ -345,7 +345,8 @@ def sujeira(g, real, worktree, branch, rede=None):
     """Motivo para a cópia ficar (mudança, arquivo ignorado, stash, commit fora da origem, no clone também o que só o reflog guarda,
     worktree ligada) ou None se ela está limpa. O commit que só o head de um PR mesclado da branch tem (branch remota apagada) conta
     como na origem (COPIA-LIMPAR-PR-MESCLADO)."""
-    conferir = [(["status", "--porcelain", "-z", "--ignored", "-uall"], "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
+    status = ["status", "--porcelain", "-z", "--ignored", "-uall", *(["--ignore-submodules=all"] if rede else [])]  # a sombra não desce (S2)
+    conferir = [(status, "mudança ou arquivo novo (ou ignorado)")]  # o ignorado some com a pasta
     if worktree:
         conferir.append((["rev-list", "HEAD", "--not", "--remotes"], "commit fora da origem"))
     else:
@@ -633,7 +634,12 @@ def conferida(real, worktree, comum, branch, rede):
     if motivo:
         return f"a cópia {real} tem {motivo}; ela fica"
     with sombra(real, worktree, comum) as g:
-        return sujeira(g, real, worktree, branch, rede) if g else f"o .git da worktree {real} não aponta para o principal; ela fica"
+        if not g:
+            return f"o .git da worktree {real} não aponta para o principal; ela fica"
+        rc, indice = ler([*g, "ls-files", "--stage", "-z"])  # o status de um submódulo lê a config dele, fora da sombra (S2)
+        if rc or any(e.startswith("160000 ") for e in indice.split("\0")):
+            return f"a cópia {real} tem submódulo (gitlink 160000) no índice (ou o índice não abre); ela fica"
+        return sujeira(g, real, worktree, branch, rede)
 
 
 def remover(lixo, nome, copia, topo, comum, wt_ok):

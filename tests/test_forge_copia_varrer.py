@@ -516,6 +516,47 @@ class Apagar(BaseVarrer):
         self.assertIn("fica 'w1': ", saida)
         self.assertIn("apagada 'w2': ", saida)
 
+    def submodulo(self, d):
+        """S2 da segurança (34fa493): `sub/` com .git próprio e filtro na config dele, `* filter=x` no .gitattributes dele, o
+        gitlink 160000 no índice da cópia (gravável pelo agente) e o arquivo do submódulo tocado."""
+        sub = d / "sub"
+        subprocess.run(["git", "init", "-q", str(sub)], check=True, env=sem_manutencao(self.env))
+        (sub / "f").write_text("y\n")
+        self.git(sub, "add", "f")
+        self.git(sub, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "s")
+        with open(sub / ".git" / "config", "a", encoding="utf-8") as f:
+            f.write(self.filtro())
+        (sub / ".gitattributes").write_text("* filter=x\n")
+        self.git(d, "update-index", "--add", "--cacheinfo", f"160000,{self.git(sub, 'rev-parse', 'HEAD').stdout.strip()},sub")
+        os.utime(sub / "f", (time.time() + 60,) * 2)
+
+    def test_s2_submodulo_na_janela_fica(self):
+        """S2 · espera: marca ausente: o submódulo populado gravado na janela do gh (1) e antes da sombra (2), no clone e na
+        worktree; o git da sombra nunca desce nele e a cópia com gitlink no índice fica."""
+        for n, worktree in (("c", False), ("w", True)):
+            with self.subTest(n):
+                saida = self.janelas(self.submodulo, nomes=(f"{n}1", f"{n}2"), worktree=worktree)
+                for i in (1, 2):
+                    self.assertIn(f"fica '{n}{i}': a cópia ", saida)
+                self.assertEqual(saida.count("submódulo (gitlink 160000) no índice"), 2, saida)
+
+    def test_s2_submodulo_depois_da_leitura_do_indice(self):
+        """O gitlink gravado entre a leitura do índice e o status da sombra: o status não desce (--ignore-submodules=all) e a
+        conferência depois do rename o vê."""
+        self.arquivo_na_base()
+        d = self.novo("c1")
+        feito = []
+
+        def grava(g, real, worktree, branch, rede=None):
+            if rede and real == str(d) and not feito:
+                feito.append(real)
+                self.submodulo(d)
+        rc, saida, _ = self.no_processo(antes={"sujeira": grava})
+        self.assertFalse(self.marca.exists(), saida)
+        self.assertEqual(feito, [str(d)], saida)
+        self.assertIn("mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertTrue((d / "sub" / "f").is_file())
+
     def test_worktree_com_git_para_fora_do_principal_fica(self):
         """O .git da worktree trocado na janela por um que aponta para fora do principal (w1) ou por uma pasta (w2)."""
         self.arquivo_na_base()

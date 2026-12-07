@@ -66,8 +66,8 @@
       "id": "M40",
       "guarda": "COPIA-VARRER-APAGAR (A7): sem a sombra, a worktree fica",
       "arquivo": "bin/forge-copia",
-      "de": "sujeira(g, real, worktree, branch, rede) if g else",
-      "para": "sujeira(g, real, worktree, branch, rede) if True else",
+      "de": "        if not g:\n            return f\"o .git da worktree",
+      "para": "        if False:\n            return f\"o .git da worktree",
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
       ]

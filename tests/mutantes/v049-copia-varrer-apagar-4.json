@@ -11,6 +11,26 @@
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
       ]
+    },
+    {
+      "id": "M41",
+      "guarda": "COPIA-VARRER-APAGAR (A7, S2): a cópia com gitlink no índice fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        if rc or any(e.startswith(\"160000 \") for e in indice.split(\"\\0\")):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_s2_submodulo_na_janela_fica"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": "COPIA-VARRER-APAGAR (A7, S2): o status da sombra não desce em submódulo",
+      "arquivo": "bin/forge-copia",
+      "de": "*([\"--ignore-submodules=all\"] if rede else [])",
+      "para": "*([\"--ignore-submodules=all\"] if False else [])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_s2_submodulo_depois_da_leitura_do_indice"
+      ]
     }
   ]
 }
