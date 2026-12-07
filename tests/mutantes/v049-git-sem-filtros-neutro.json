@@ -9,7 +9,7 @@
       "de": "    if args and args[0] in GIT_TEXTCONV:\n",
       "para": "    if False:\n",
       "testes": [
-        "tests.test_git_sem_filtros.GitDoForgeCheck.test_textconv_e_clean_nao_rodam_e_a_leitura_segue_certa"
+        "tests.test_git_neutro.TextconvECleanDaCopia.test_textconv_e_clean_nao_rodam_e_a_leitura_segue_certa"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "|diff[.].*[.]textconv|merge[.].*[.]driver)$\"",
       "para": "|merge[.].*[.]driver)$\"",
       "testes": [
-        "tests.test_git_sem_filtros.GitDoForgeCheck.test_textconv_com_opcao_antes_do_subcomando_falha_fechado"
+        "tests.test_git_neutro.TextconvECleanDaCopia.test_textconv_com_opcao_antes_do_subcomando_falha_fechado"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "        if filtros.returncode > 1:  # 1: nenhuma chave\n",
       "para": "        if False:  # 1: nenhuma chave\n",
       "testes": [
-        "tests.test_git_sem_filtros.GitLido.test_leitura_dos_filtros_falha_e_o_comando_nao_roda"
+        "tests.test_forge_pareceres.GitLidoSemFiltros.test_leitura_dos_filtros_falha_e_o_comando_nao_roda"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "required)|diff[.].*[.]textconv)$\"  # E1.801",
       "para": "required))$\"  # E1.801",
       "testes": [
-        "tests.test_git_sem_filtros.GitLido.test_textconv_nao_roda_e_falha_fechado"
+        "tests.test_forge_pareceres.GitLidoSemFiltros.test_textconv_nao_roda_e_falha_fechado"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "FILTROS_DA_COPIA = r\"^(filter[.].*[.](clean|smudge|process|required)|",
       "para": "FILTROS_DA_COPIA = r\"^(filter[.].*[.](smudge|process|required)|",
       "testes": [
-        "tests.test_git_sem_filtros.GitLido.test_clean_nao_roda_e_a_leitura_segue_certa"
+        "tests.test_forge_pareceres.GitLidoSemFiltros.test_clean_nao_roda_e_a_leitura_segue_certa"
       ]
     }
   ]

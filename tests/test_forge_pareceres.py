@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ambiente_git import remoto_sem_manutencao, sem_git_herdado, sem_manutencao  # noqa: E402
+from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 BRANCH, PEDIDO = "melhoria/v9-publicar", "v9"
@@ -414,6 +415,39 @@ class GitLidoConfigNeutra(unittest.TestCase):
             self.lido(path)
         (self.home / ".gitconfig").write_text(f"[safe]\n\tdirectory = {self.repo}\n", encoding="utf-8")
         self.assertEqual(self.lido(path), ("github.com", "dono", "repo"))
+
+
+class GitLidoSemFiltros(Armadilha):
+    """E1.801 (v049, GIT-LIDO-HERDA-CONFIG-DO-USUARIO, parte que faltou no PR 1283): o `git_lido` não roda o textconv nem
+    o clean da config da cópia."""
+
+    def test_clean_nao_roda_e_a_leitura_segue_certa(self):
+        for onde in ATRIBUTOS:
+            with self.subTest(atributos=onde):
+                atributos = self.com_atributos(onde)
+                lido = fp().git_lido(str(self.rep), "status", "--porcelain")
+                atributos.unlink()
+                self.assertEqual((lido[0], " M f" in lido[1].splitlines(), self.marcas()), (0, True, []))
+
+    def test_textconv_nao_roda_e_falha_fechado(self):
+        for onde in ATRIBUTOS:
+            for args in (("diff",), ("show", "HEAD")):
+                with self.subTest(atributos=onde, args=args):
+                    atributos = self.com_atributos(onde)
+                    cod = fp().git_lido(str(self.rep), *args)[0]
+                    atributos.unlink()
+                    self.assertEqual((cod != 0, self.marcas()), (True, []))
+
+    def test_leitura_dos_filtros_falha_e_o_comando_nao_roda(self):
+        """Ramo de falha: o `config` sai 2 (fora de "nenhuma chave"); o comando não roda e o `git_lido` dá (128, "")."""
+        falso = self.tmp / "bin"
+        falso.mkdir()
+        (falso / "git").write_text(f'#!/bin/sh\nfor a; do [ "$a" = --get-regexp ] && exit 2; done\ntouch "{self.tmp}/marca-git"\n',
+                                   encoding="utf-8")
+        (falso / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{falso}{os.pathsep}{os.environ.get('PATH', '')}"}):
+            self.assertEqual(fp().git_lido(str(self.rep), "status", "--porcelain"), (128, ""))
+        self.assertEqual(self.marcas(), [])
 
 
 class Agregado(GhFalso):
