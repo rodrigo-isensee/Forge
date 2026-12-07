@@ -41,6 +41,46 @@
       "testes": [
         "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
       ]
+    },
+    {
+      "id": "SPA-M5",
+      "guarda": "a pergunta sem data mostra o traço no lugar da hora",
+      "arquivo": "bin/forge-check",
+      "de": "de {p['hora'] or '—'} sobre",
+      "para": "de {p['hora']} sobre",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_sem_data_reprova_com_traco_na_hora"
+      ]
+    },
+    {
+      "id": "SPA-M6",
+      "guarda": "a pergunta tipo=afrouxa-regra sai com o prefixo aviso:",
+      "arquivo": "bin/forge-check",
+      "de": "{'aviso: ' if so_avisa else ''}premissa: a pergunta",
+      "para": "{''}premissa: a pergunta",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
+      ]
+    },
+    {
+      "id": "SPA-M7",
+      "guarda": "a pergunta tipo=afrouxa-regra diz por que só avisa",
+      "arquivo": "bin/forge-check",
+      "de": "3 revisões)\" if so_avisa\n",
+      "para": "3 revisões)\" if False\n",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
+      ]
+    },
+    {
+      "id": "SPA-M8",
+      "guarda": "a pergunta tipo=afrouxa-regra não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "DECISÃO DO DONO\"), not so_avisa))",
+      "para": "DECISÃO DO DONO\"), True))",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
+      ]
     }
   ]
 }
