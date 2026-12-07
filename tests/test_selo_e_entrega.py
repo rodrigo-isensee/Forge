@@ -2731,6 +2731,21 @@ class SelarPerguntaAberta(Repositorio):
                                                  "(afrouxa-regra: o rótulo vem depois das 3 revisões)"])
         self.assertEqual(rc, 0, saida)
 
+    def test_etapa_em_minuscula_na_pergunta_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "e1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(len(self.premissas(saida)), 1, saida)
+
+    def test_afrouxa_regra_sem_o_rotulo_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "E1.1: libera a guarda? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+
     def test_pergunta_respondida_ou_de_outra_etapa_sela(self):
         self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"',
                        'DECISÃO DO DONO (2026-01-02 10:00): "1a"',
