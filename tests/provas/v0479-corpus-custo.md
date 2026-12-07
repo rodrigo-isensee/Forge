@@ -596,3 +596,14 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - medida nova: 7170205 + 192 = 7170397 (+1106 sobre a develop; +20231 e +0,283% sobre 7150166), a soma exata das duas
   origens; subprocessos iguais (6816)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o CI do head da junção confere a medida
+
+## LINK-FISICO-A-REF (v049 E1.689 e E1.849, o PR 1278 no head 46db08e0, trecho do dono)
+- o trecho do dono 46db08e0 põe em `hooks/conformidade.py` o `ref_do_git` e o `fisico` na conferência da origem de
+  link pelo `rev-parse` (intocado nesta volta)
+- CI (run 47604602712, parte 3/10, Python 3.12, tmp a 3 níveis, head 46db08e0): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7172483, 'ambiente': 256}`, 1626 passos acima do teto de 7170857
+  (7170397 + 460 do nível a mais)
+- medido de novo com o comando do teste, Python 3.12.16, tmp a 2 níveis: 7171831 no head 46db08e0 e 7171831 com as
+  fixtures `gitcomum-v3-*-libera` passadas a `ln -s` (E1.849, custo igual); desvio -192 frente ao CI, o mesmo da JUNÇÃO
+- medida nova: 7170397 + 1626 = 7172023 (+0,023%; +21857 e +0,306% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
