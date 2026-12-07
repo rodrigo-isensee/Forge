@@ -49,9 +49,12 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            mesmo em série e em paralelo. Um erro ou o sinal encerra todos e apaga as cópias; um processo que falha não conta como morto
   --cobertura --base SHA  checagem do autor, sem rodar teste: lista a condição mudada no diff `merge-base(SHA, REV)..REV`
            que nenhum mutante das specs desse diff cobre, a condição apagada e o arquivo que a checagem não analisa
-           (`não coberto: <arquivo>`, uma vez por arquivo: shell, binário e tudo o que não é Python). Python: if, elif, while,
-           ternário, compreensão, assert, guarda de match, and/or, comparação, `not`, pelo `ast.parse`. Shell não se analisa, nem linha
-           a linha: o arquivo sai `não coberto`; `case`, `(( ))` e o resto do shell também. Nada do diff é importado nem executado; lê o commit
+           (`não coberto: <arquivo>`, uma vez por arquivo: binário, fora do UTF-8 e o texto removido). Python: if, elif, while,
+           ternário, compreensão, assert, guarda de match, and/or, comparação, `not`, pelo `ast.parse`. O texto que não é
+           Python (shell, YAML, JSON) sai por hunk, sem analisar a condição: `coberta · arq:L · <spec>:<id>` quando a 1.ª
+           ocorrência do `de` de um mutante do arquivo cai numa linha nova, senão `sem mutante · arq:L · <60 caracteres>`
+           (comentário `#` e linha em branco não contam; caminho e linha sem caractere de controle); essas linhas só
+           informam e ficam fora do rc. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
            sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
@@ -777,6 +780,43 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     return saida, textos
 
 
+class Informativa(str):
+    """Linha de `analisar_texto`: só informa e fica fora do rc da `cobertura` (o rc do texto é o A3)."""
+
+
+def sem_controle(texto):
+    """O texto com cada caractere de controle (quebra de linha, ESC, bidi) trocado por `?`."""
+    return "".join("?" if unicodedata.category(c).startswith("C") else c for c in texto)
+
+
+def analisar_texto(arquivo, hunks, dados, mutantes):
+    """Linhas de um arquivo que não é Python (shell, YAML, JSON), por hunk: `coberta · arq:L · <spec>:<id>` do mutante do
+    arquivo cuja 1.ª ocorrência do `de` (a que `mutar` troca) cai numa linha nova que conta, ou `sem mutante · arq:L · <60
+    caracteres>` na 1.ª que conta, sem nenhum; comentário (`#`) e linha em branco não contam. None se não lê (binário, fora
+    do UTF-8, `\\r` solto, grande demais): o arquivo segue `não coberto`."""
+    try:
+        texto = fonte(arquivo, dados)
+    except ValueError:
+        return None
+    if "\0" in texto:
+        return None
+    linhas, nome, saida = texto.split("\n"), sem_controle(arquivo), []
+    for _velho, novo in hunks:
+        contam = [n for n in novo if linhas[n - 1].strip() and not linhas[n - 1].lstrip().startswith("#")]
+        if not contam:
+            continue
+        cobertas = {}
+        for espec, m in mutantes:
+            onde = texto.find(m["de"]) if m["arquivo"] == arquivo else -1
+            ini = texto.count("\n", 0, onde) + 1
+            caem = [n for n in contam if ini <= n <= ini + m["de"].count("\n")]
+            if onde >= 0 and caem:
+                cobertas.setdefault(f"coberta · {nome}:{caem[0]} · {espec}:{m['id']}", None)
+        primeira = sem_controle(" ".join(linhas[contam[0] - 1].split())[:60])
+        saida += list(cobertas) or [f"sem mutante · {nome}:{contam[0]} · {primeira}"]
+    return [Informativa(x) for x in saida]
+
+
 def movidas(por_arquivo):
     """Troca por `movida · arq:L(base) · destino` a apagada cujo texto (espaços normalizados) entra coberta noutro
     arquivo do mesmo diff, uma coberta por vez apagada; a apagada sem cobertas bastantes segue `apagada`. No mesmo
@@ -981,8 +1021,9 @@ def cobertura(base, rev):
             depois = b"" if status == "D" else ler_no_commit(sha_rev, arquivo)
             antes = b"" if status == "A" else ler_no_commit(mb, arquivo)
             exemplo = antes or depois
-            if not eh_python(arquivo, exemplo):  # shell, binário e fora do UTF-8: só não coberto, por arquivo
-                por_arquivo.append(([f"não coberto: {arquivo}"], {}))
+            if not eh_python(arquivo, exemplo):  # shell, YAML, JSON: por hunk; removido e binário: só não coberto
+                lidas = None if status == "D" else analisar_texto(arquivo, hunks, depois, mutantes)
+                por_arquivo.append((lidas if lidas is not None else [f"não coberto: {sem_controle(arquivo)}"], {}))
                 continue
             por_arquivo.append(analisar_com_textos(arquivo, hunks, fonte(arquivo, antes), fonte(arquivo, depois),
                                                    mutantes, isentas, usadas))
@@ -997,7 +1038,8 @@ def cobertura(base, rev):
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
     sys.stdout.writelines(f"{x}\n" for x in saida)
-    return 1 if any(x.startswith(("sem mutante", "só equivalente", "apagada", "isenta velha")) for x in saida) else 0
+    return 1 if any(x.startswith(("sem mutante", "só equivalente", "apagada", "isenta velha"))
+                    and not isinstance(x, Informativa) for x in saida) else 0
 
 
 def isentas_na_base(spec, mb):

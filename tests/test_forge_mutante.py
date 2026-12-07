@@ -1167,25 +1167,84 @@ class Cobertura(unittest.TestCase):
                                     [("if aaa > 2: x = 3", "if aaa > 7: x = 3")]),
                          (1, [self.coberta(1, "M1"), "apagada · lib.py:2(base) · aaa < 9"]))
 
-    def test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha(self):
-        casos = {"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
-                 ".githooks/pre-x": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\nif [ -n a ]; then :; fi\n",
-                 "bin/run": "#!/usr/bin/env bash\ncat <<EOF\nit's\n  EOF\nit's\nEOF\nif [ -f /etc/x ]; then exit 1; fi\n",
-                 "sonda.sh": "#!/bin/sh\nbash -c 'echo a\n'\nif [ -f /etc/x ]; then exit 1; fi\nx=$[1]; cat <<\"$f\"\n"}
-        for nome, texto in casos.items():
+    def test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha(self):  # v049 E1.890: o nome é da base; sai por hunk, fora do rc
+        casos = {"run.sh": ("#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n", "if [ -f /etc/x ]; then exit 1; fi"),
+                 ".githooks/pre-x": ("#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\nif [ -n a ]; then :; fi\n",
+                                     "if [ -f /etc/x ]; then exit 1; fi"),
+                 "bin/run": ("#!/usr/bin/env bash\ncat <<EOF\nit's\n  EOF\nit's\nEOF\nif [ -f /etc/x ]; then exit 1; fi\n",
+                             "cat <<EOF"),
+                 "sonda.sh": ("#!/bin/sh\nbash -c 'echo a\n'\nif [ -f /etc/x ]; then exit 1; fi\nx=$[1]; cat <<\"$f\"\n",
+                              "bash -c 'echo a")}
+        for nome, (texto, primeira) in casos.items():
             with self.subTest(nome):
                 self.salvar({nome: texto})
                 r = self.cobertura()
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertEqual(r.stdout.splitlines()[1:], [f"não coberto: {nome}"])
+                self.assertEqual(r.stdout.splitlines()[1:], [f"sem mutante · {nome}:2 · {primeira}"])
                 self.salvar({nome: None})
 
     def test_isenta_para_arquivo_de_shell_e_velha_e_sai_1(self):  # v0478 E17.1: era rc 2 e escondia a cobertura
         self.salvar({"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
                      **self.isentas([{"arquivo": "run.sh", "trecho": "[ -f /etc/x ]", "motivo": self.MOTIVO}])})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["não coberto: run.sh",
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["sem mutante · run.sh:2 · if [ -f /etc/x ]; then exit 1; fi",
                          "isenta velha · tests/mutantes/i.json: run.sh · não cruza condição listada: '[ -f /etc/x ]'"]), r.stderr)
+
+    SH = "#!/bin/sh\necho antigo; echo fim\n"
+    SE = "if [ -f /etc/x ]; then exit 1; fi"
+
+    def texto(self, novo, *specs, base=None):
+        """O rc e as linhas de `--cobertura` com bin/x.sh de `base` (SH) para `novo` (None apaga), mais as specs."""
+        velhas = {f"tests/mutantes/{p.name}": None for p in (self.dir / "tests" / "mutantes").glob("*.json")}
+        self.salvar({"bin/x.sh": base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
+        self.salvar({"bin/x.sh": novo, **{k: v for s in specs for k, v in s.items()}})
+        r = self.cobertura()
+        return r.returncode, r.stdout.splitlines()[1:]
+
+    def test_texto_com_mutante_na_linha_nova_sai_coberta_por_hunk(self):  # v049 E1.890, ataque 1
+        spec = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, ["coberta · bin/x.sh:3 · tests/mutantes/x.json:M1"]))
+        dois = self.spec("echo a; echo b", "echo a", nome="y", arquivo="bin/x.sh")  # um hunk, dois mutantes
+        self.assertEqual(self.texto(self.SH + self.SE + "\necho a; echo b\n", spec, dois),
+                         (0, ["coberta · bin/x.sh:3 · tests/mutantes/x.json:M1", "coberta · bin/x.sh:4 · tests/mutantes/y.json:M1"]))
+
+    def test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda(self):  # ataque 2 (o rc é o A3)
+        novo = "#!/bin/sh\n" + self.SE + "\necho antigo; echo fim\n\n# nota\nset -e\n"
+        self.assertEqual(self.texto(novo), (0, [f"sem mutante · bin/x.sh:2 · {self.SE}", "sem mutante · bin/x.sh:6 · set -e"]))
+        outro = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/y.sh")  # mutante de outro arquivo não cobre
+        self.assertEqual(self.texto(self.SH + "  " + "x" * 70 + "\n" + self.SE + "\n", outro),
+                         (0, [f"sem mutante · bin/x.sh:3 · {'x' * 60}"]))
+
+    def test_texto_com_de_fora_das_linhas_novas_nao_cobre(self):  # ataque 3
+        spec = self.spec("echo antigo; echo fim", "echo antigo", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, [f"sem mutante · bin/x.sh:3 · {self.SE}"]))
+        em_comentario = self.spec("# [ -f /etc/x ]", "# [ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + "# [ -f /etc/x ]\n" + self.SE + "\n", em_comentario),
+                         (0, [f"sem mutante · bin/x.sh:4 · {self.SE}"]))
+
+    def test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada(self):  # ataque 4
+        self.assertEqual(self.texto(self.SH + "\n  # nota\n\t\n"), (0, []))
+        self.assertEqual(self.texto("#!/bin/sh\n", base=self.SH), (0, []))  # hunk que só apaga
+
+    def test_python_e_md_saem_como_antes_ao_lado_do_texto(self):  # ataque 5
+        self.salvar({"lib.py": self.COND, "doc.md": self.SE + "\n", "bin/x.sh": self.SE + "\n"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (1, [f"sem mutante · bin/x.sh:1 · {self.SE}", "sem mutante · lib.py:2 · x > 100"]))
+
+    def test_binario_fora_do_utf8_e_removido_seguem_nao_coberto(self):  # ataque 6
+        self.salvar({"bin/b.dat": b"#!/bin/sh\n\x00if x\n", "bin/c.sh": b"\xff\xfeif x\n", "bin/d.sh": "if a\r b\n"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (0, ["não coberto: bin/b.dat", "não coberto: bin/c.sh", "não coberto: bin/d.sh"]), r.stderr)
+        self.assertEqual(self.texto(None), (0, ["não coberto: bin/x.sh"]))
+
+    def test_caminho_e_linha_com_controle_saem_sem_controle(self):  # ataque 7
+        self.salvar({"bin/a\nb.sh": "if [ -f x ]; then echo \x1b[31m; fi\n", "bin/\x1b]8;;c.sh": b"\x00"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (0, ["não coberto: bin/?]8;;c.sh", "sem mutante · bin/a?b.sh:1 · if [ -f x ]; then echo ?[31m; fi"]),
+                         r.stdout + r.stderr)
 
     MOTIVO = "mensagem de erro sem efeito"
     ISENTA = {"arquivo": "lib.py", "trecho": "x > 100 and y", "motivo": MOTIVO}
@@ -1423,8 +1482,9 @@ class Cobertura(unittest.TestCase):
                      "novo.py": "if z:\n    pass\n"})
         self.salvar({"lib.py": None})
         r = self.cobertura()
-        self.assertEqual(r.stdout.splitlines()[1:], ["não coberto: .github/workflows/ci.yml", "sem mutante · novo.py:1 · z",
-                         "não coberto: run.sh", "sem mutante · tools/ferramenta:2 · y", "não coberto: tools/notas"])
+        self.assertEqual(r.stdout.splitlines()[1:], ["sem mutante · .github/workflows/ci.yml:1 · on: push",
+                         "sem mutante · novo.py:1 · z", "sem mutante · run.sh:2 · if [ -f x ]; then :; fi",
+                         "sem mutante · tools/ferramenta:2 · y", "sem mutante · tools/notas:1 · python = 1"])
         self.assertEqual(r.returncode, 1)
 
     def test_limites_e_nomes_de_arquivo_hostis(self):

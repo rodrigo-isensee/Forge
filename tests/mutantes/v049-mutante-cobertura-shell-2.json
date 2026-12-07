@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-mutante-cobertura-shell-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "de que nao esta no arquivo nao cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "if onde >= 0 and caem:",
+      "para": "if caem:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem mutante do texto fica fora do rc (o rc e o A3)",
+      "arquivo": "bin/forge-mutante",
+      "de": "and not isinstance(x, Informativa) for x in saida",
+      "para": "and not isinstance(x, int) for x in saida",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "caractere de controle sai como ?",
+      "arquivo": "bin/forge-mutante",
+      "de": "unicodedata.category(c).startswith(\"C\") else c",
+      "para": "unicodedata.category(c).startswith(\"X\") else c",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_caminho_e_linha_com_controle_saem_sem_controle"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "hunk sem mutante lista a linha sem mutante",
+      "arquivo": "bin/forge-mutante",
+      "de": "saida += list(cobertas) or [",
+      "para": "saida += list(cobertas) and [",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
+      ]
+    }
+  ]
+}
