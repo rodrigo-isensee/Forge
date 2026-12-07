@@ -56,8 +56,8 @@
       "id": "M6",
       "guarda": "o status lista cada arquivo ignorado",
       "arquivo": "bin/forge-copia",
-      "de": "\"--ignored\", \"-uall\"]",
-      "para": "\"--ignored\"]",
+      "de": "\"--ignored\", \"-uall\", *(",
+      "para": "\"--ignored\", *(",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_com_pycache_gerado_e_apagado"
       ]
