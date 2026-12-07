@@ -1,5 +1,6 @@
 """PLACAR-RECUSA-SILENCIOSA (v049 E1.848): a spec que o `forge-mutante` recusa sem rodar (rc 2 com `Nada foi executado`
 no stderr, folga ou vez) sai como recusada, com a causa limpa, e fica fora de `falhas=` e das colunas do placar."""
+import importlib.util
 import json
 import os
 import subprocess
@@ -13,6 +14,7 @@ from ambiente_git import sem_manutencao  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 PLACAR = RAIZ / "scripts" / "placar-mutacao.py"
+MUTANTE = RAIZ / "bin" / "forge-mutante"
 # Ambiente limpo (AR-4): nada do CI nem do git do usuário; sem a manutenção automática do git (S-9).
 AMBIENTE = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": "/nonexistent",
                            "LC_ALL": "C.UTF-8", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -96,6 +98,33 @@ class RecusaPorFolga(unittest.TestCase):
                                 f"spec: {M}nova.json rc=0 mortos=0 sobreviveu=1 {colunas}\n"
                                 f"spec: {M}quebra.json rc=1 mortos=1 sobreviveu=0 {colunas}\n"
                                 f"placar: 0.49.3 mortos=2 sobreviveu=1 {colunas} specs=3 falhas=1 ({M}quebra.json)\n")
+
+    def test_frase_ecoada_da_spec_invalida_continua_falha(self):  # A1 da segurança: a frase vem do valor da spec
+        stderr = ("forge-mutante: spec inválida; nada foi executado.\n"
+                  f"  - sem leitor de veredito para o executor '{FRASE}; tente de novo'\n")
+        saida = self.placar({M + "eco.json": {"rc": 2, "stderr": stderr}})
+        self.assertNotIn("recusa", saida)
+        self.assertTrue(saida.splitlines()[-1].endswith(f" specs=2 falhas=1 ({M}eco.json)"), saida)
+
+
+class SondaS1(unittest.TestCase):
+    """Sonda S1 da segurança (v049 E1.848) com o forge-mutante real: a spec inválida que traz a frase no executor sai
+    com rc 2 e a frase numa linha `  - <problema>`; a causa_da_recusa a trata como falha (None), não como recusa."""
+
+    def test_spec_invalida_com_a_frase_no_executor_nao_e_recusa(self):
+        carga = importlib.util.spec_from_file_location("placar_mutacao", PLACAR)
+        placar = importlib.util.module_from_spec(carga)
+        carga.loader.exec_module(placar)
+        for executor in (FRASE, f"{FRASE}; tente de novo"):
+            with self.subTest(executor), tempfile.TemporaryDirectory() as pasta:
+                git(pasta, "init", "-q")  # o forge-mutante só roda dentro de um repositório
+                spec = Path(pasta) / "s1.json"
+                spec.write_text(json.dumps({"pedido": "v049", "executor": executor, "mutantes": []}), encoding="utf-8")
+                feito = subprocess.run([sys.executable, "-I", str(MUTANTE), "--", str(spec)], cwd=pasta, env=AMBIENTE,
+                                       capture_output=True, text=True)
+                self.assertEqual(feito.returncode, 2, feito.stderr)
+                self.assertIn(f"executor {executor!r}", feito.stderr)
+                self.assertIsNone(placar.causa_da_recusa(feito))
 
 
 if __name__ == "__main__":

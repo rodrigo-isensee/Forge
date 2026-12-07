@@ -1,0 +1,27 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PRF-M9",
+      "guarda": "a linha de recusa começa com o prefixo do forge-mutante; a frase ecoada da spec numa linha de problema não vale (sonda S1)",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "    return linha.startswith(PREFIXO) and (",
+      "para": "    return (",
+      "testes": [
+        "tests.test_placar_recusa_folga.SondaS1.test_spec_invalida_com_a_frase_no_executor_nao_e_recusa",
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_frase_ecoada_da_spec_invalida_continua_falha"
+      ]
+    },
+    {
+      "id": "PRF-M10",
+      "guarda": "a recusa sem a folga termina na frase com ponto",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "(linha.endswith(f\"{RECUSA}.\") or",
+      "para": "(False or",
+      "testes": [
+        "tests.test_placar_recusa_folga.RecusaPorFolga.test_causa_sai_numa_linha_sem_controle_e_cortada_em_200"
+      ]
+    }
+  ]
+}

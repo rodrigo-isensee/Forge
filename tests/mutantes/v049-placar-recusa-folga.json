@@ -6,17 +6,17 @@
       "id": "PRF-M1",
       "guarda": "rc diferente de 2 não é recusa, mesmo com a frase no stderr",
       "arquivo": "scripts/placar-mutacao.py",
-      "de": "    if feito.returncode != 2 or RECUSA not in feito.stderr:",
-      "para": "    if RECUSA not in feito.stderr:",
+      "de": "    if feito.returncode != 2 or linha is None:",
+      "para": "    if linha is None:",
       "testes": [
         "tests.test_placar_recusa_folga.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
       ]
     },
     {
       "id": "PRF-M2",
-      "guarda": "rc 2 sem a frase no stderr não é recusa (spec inválida, controle vermelho)",
+      "guarda": "rc 2 sem a linha de recusa no stderr não é recusa (spec inválida, controle vermelho)",
       "arquivo": "scripts/placar-mutacao.py",
-      "de": "    if feito.returncode != 2 or RECUSA not in feito.stderr:",
+      "de": "    if feito.returncode != 2 or linha is None:",
       "para": "    if feito.returncode != 2:",
       "testes": [
         "tests.test_placar_recusa_folga.RecusaPorFolga.test_rc_ou_canal_diferente_continua_falha"
@@ -74,10 +74,10 @@
     },
     {
       "id": "PRF-M8",
-      "guarda": "a causa é a linha do stderr com a frase, não a primeira",
+      "guarda": "a causa é a linha de recusa do stderr, não a primeira",
       "arquivo": "scripts/placar-mutacao.py",
-      "de": "if RECUSA in x)",
-      "para": "if True)",
+      "de": "if linha_de_recusa(x)), None)",
+      "para": "if True), None)",
       "testes": [
         "tests.test_placar_recusa_folga.RecusaPorFolga.test_recusa_por_folga_sai_recusada_com_a_causa_e_fora_de_falhas"
       ]

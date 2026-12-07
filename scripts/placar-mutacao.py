@@ -37,6 +37,7 @@ CLASSES = {"morreu": "mortos", "sobreviveu": "sobreviveu", "equivalente": "equiv
 PULADO = re.compile(r"^\S+ · sem veredito · \S+ · teste declarado pulado: ", re.MULTILINE)
 COLUNAS = (*dict.fromkeys(CLASSES.values()), "sem-veredito-pulado")
 RECUSA = "Nada foi executado"  # bin/forge-mutante: a recusa antes de rodar (folga, vez, log de prova), sempre com rc 2
+PREFIXO = "forge-mutante: "  # a recusa é linha do próprio forge-mutante; as `  - <problema>` da spec não começam assim
 TETO_DA_CAUSA = 200
 
 
@@ -88,13 +89,19 @@ def contar(saida):
     return conta
 
 
+def linha_de_recusa(linha):
+    """Só a linha que o forge-mutante escreve ao recusar antes de rodar; a frase ecoada de um valor da spec (executor em
+    repr, numa linha `  - <problema>`) não vale (sonda S1, v049 E1.848)."""
+    return linha.startswith(PREFIXO) and (linha.endswith(f"{RECUSA}.") or f"{RECUSA}; tente de novo" in linha)
+
+
 def causa_da_recusa(feito):
     """A causa (1 linha, sem controle, até 200 caracteres) se o forge-mutante recusou sem rodar; None se rodou."""
-    if feito.returncode != 2 or RECUSA not in feito.stderr:
+    linha = next((x for x in feito.stderr.splitlines() if linha_de_recusa(x)), None)
+    if feito.returncode != 2 or linha is None:
         return None
-    linha = next(x for x in feito.stderr.splitlines() if RECUSA in x)
     limpa = " ".join("".join(c if c.isprintable() else " " for c in linha).split())
-    return limpa.removeprefix("forge-mutante: ")[:TETO_DA_CAUSA]
+    return limpa.removeprefix(PREFIXO)[:TETO_DA_CAUSA]
 
 
 def main(argv=None):
