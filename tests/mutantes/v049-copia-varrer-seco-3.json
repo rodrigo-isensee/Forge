@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-varrer-seco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "COPIA-VARRER-SECO: o varrer sem --seco é recusado (o --apagar é a PR-4)",
+      "arquivo": "bin/forge-copia",
+      "de": "return varrer(a.base) if a.seco else",
+      "para": "return varrer(a.base) if True else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda"
+      ]
+    }
+  ]
+}

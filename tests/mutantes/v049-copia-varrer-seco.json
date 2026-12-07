@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-seco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-VARRER-SECO (A10): nome que começa com `-` fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if nome.startswith(\"-\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a10_nome_hostil_sem_shell_e_com_repr"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-VARRER-SECO (A8): nomes protegidos dono-* e base ficam",
+      "arquivo": "bin/forge-copia",
+      "de": "if any(fnmatch.fnmatchcase(nome, p) for p in PROTEGIDOS):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a8_nomes_protegidos_e_worktree_travada_ficam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-VARRER-SECO (A4): link (a entrada ou o .git) nunca é seguido",
+      "arquivo": "bin/forge-copia",
+      "de": "if stat.S_ISLNK(modo) or stat.S_ISLNK(modo_git) or not stat.S_ISDIR(modo):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a4_link_nunca_e_seguido"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-VARRER-SECO (A8): o repositório principal dentro de wt/ fica",
+      "arquivo": "bin/forge-copia",
+      "de": "    if real == topo:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a8_o_principal_dentro_de_wt_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-VARRER-SECO: config que não li faz a cópia ficar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:\n        return \"não li a config da cópia\"",
+      "para": "    if False:\n        return \"não li a config da cópia\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_config_ilegivel_fica"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-VARRER-SECO (A7): chave local fora da lista permitida faz a cópia ficar",
+      "arquivo": "bin/forge-copia",
+      "de": "if escopo in (\"local\", \"worktree\") and not CONFIG_PERMITIDA.fullmatch(chave):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-VARRER-SECO (A7): a lista positiva é casada inteira, não por prefixo",
+      "arquivo": "bin/forge-copia",
+      "de": "CONFIG_PERMITIDA.fullmatch(chave)",
+      "para": "CONFIG_PERMITIDA.match(chave)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-VARRER-SECO (A3): o origin vem da config local da cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if escopo == \"local\" and chave == \"remote.origin.url\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    }
+  ]
+}

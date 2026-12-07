@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-copia-varrer-seco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-VARRER-SECO (A3): origin diferente do desta pasta fica sem rodar o gh",
+      "arquivo": "bin/forge-copia",
+      "de": "    if dela != url:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a3_outro_repositorio_fica_sem_rodar_o_gh",
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-VARRER-SECO (A3, A8): a worktree confere commondir e trava",
+      "arquivo": "bin/forge-copia",
+      "de": "    if stat.S_ISREG(modo_git):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a3_outro_repositorio_fica_sem_rodar_o_gh",
+        "tests.test_forge_copia_varrer.Varrer.test_a8_nomes_protegidos_e_worktree_travada_ficam"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-VARRER-SECO (A3): worktree com commondir de outro projeto fica",
+      "arquivo": "bin/forge-copia",
+      "de": "if rc or os.path.realpath(dir_comum.strip()) != comum:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a3_outro_repositorio_fica_sem_rodar_o_gh"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-VARRER-SECO (A8): worktree travada fica",
+      "arquivo": "bin/forge-copia",
+      "de": "        if real in travadas:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a8_nomes_protegidos_e_worktree_travada_ficam"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-VARRER-SECO: fora do repositório principal com origin, recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "if topo[0] or comum[0] or url[0] or lista[0] or not url[1].strip():",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_fora_de_repositorio_com_origin_e_recusado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-VARRER-SECO: sem o principal, recusa com 2",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not dados:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_fora_de_repositorio_com_origin_e_recusado"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-VARRER-SECO: a linha da que sairia diz o item e a origem",
+      "arquivo": "bin/forge-copia",
+      "de": "        if copia:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-VARRER-SECO: o varrer não leva destino e os outros modos pedem",
+      "arquivo": "bin/forge-copia",
+      "de": "if (a.modo == \"varrer\") == bool(a.destino):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda"
+      ]
+    }
+  ]
+}
