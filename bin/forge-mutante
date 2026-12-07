@@ -748,8 +748,7 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
     falta, saida = de_velhas - de_novas, []
     for velho, novo in hunks:
-        descontar_editadas([c for c in velhas if falta[c[0]] and toca(c, velho)],
-                           [c for c in mudadas if toca(c, novo)], falta)
+        descontar_editadas([c for c in velhas if toca(c, velho)], [c for c in mudadas if toca(c, novo)], falta)
     textos = {}
     for texto, ini, _fim, de, ate in mudadas:
         casados = [(f"{espec}:{m['id']}{par_com(depois, arquivo, m.get('par', ()))}", "equivalente" in m)
