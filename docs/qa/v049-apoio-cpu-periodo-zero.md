@@ -14,7 +14,9 @@ data: 2026-12-07
 ---
 # QA: v049 (E1.838, cpu.max com período 0 ou malformado)
 
-- ci: ee6f1eb75938270fea83745790317577d31a0c3b verde (`gh pr checks 1296`: todos os checks do head passam, suíte 1/10 a 10/10 incluída, fora `bateria (pareceres)`, `bateria` e `catraca` (PARECER-LE-O-CI), que esperam este parecer; o `bateria (espera parecer)` fica pendente por isso)
+- ci: ee6f1eb75938270fea83745790317577d31a0c3b verde
+
+Leitura de `gh pr checks 1296`: todos os checks do head passam, suíte 1/10 a 10/10 incluída, fora `bateria (pareceres)`, `bateria` e `catraca` (PARECER-LE-O-CI), que esperam este parecer; o `bateria (espera parecer)` fica pendente por isso.
 
 Escopo do diff (399f3d81..ee6f1eb7): `bin/forge_apoio_testes.py` (`limites_do_cgroup` lê `cpu.max` com os dois campos inteiros e só aceita ambos positivos), `bin/forge-testes` (mapa leva `test_apoio_testes_cgroup`), `tests/test_testes_tocados.py` (asserção do mapa), teste novo, spec de mutantes, fragmento de changelog. Nenhuma outra guarda mudou.
 
