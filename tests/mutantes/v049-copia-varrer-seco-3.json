@@ -11,6 +11,57 @@
       "testes": [
         "tests.test_forge_copia_varrer.Varrer.test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda"
       ]
+    },
+    {
+      "id": "M18",
+      "guarda": "COPIA-VARRER-SECO (A8): a trava sem motivo (linha locked) conta",
+      "arquivo": "bin/forge-copia",
+      "de": "if any(linha == \"locked\" or linha.startswith(\"locked \")",
+      "para": "if any(linha.startswith(\"locked \")",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a8_nomes_protegidos_e_worktree_travada_ficam"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "COPIA-VARRER-SECO: no projeto, a pasta das cópias é .forge/wt",
+      "arquivo": "bin/forge-copia",
+      "de": "pasta = raiz() if raiz_do_projeto() else",
+      "para": "pasta = raiz() if False else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_no_projeto_varre_a_pasta_forge_wt"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "COPIA-VARRER-SECO: com motivo, a entrada fica",
+      "arquivo": "bin/forge-copia",
+      "de": "veredito = \"fica\" if motivo else \"sairia\"",
+      "para": "veredito = \"fica\" if not motivo else \"sairia\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "COPIA-VARRER-SECO: a que sairia na branch diz o item (A10, repr)",
+      "arquivo": "bin/forge-copia",
+      "de": "motivo = (\"em --detach (clone do fechamento)\" if solto else",
+      "para": "motivo = (\"em --detach (clone do fechamento)\" if not solto else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda",
+        "tests.test_forge_copia_varrer.Varrer.test_a10_nome_hostil_sem_shell_e_com_repr"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "COPIA-VARRER-SECO: o modo varrer vai ao varrer, nunca ao limpar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.modo == \"varrer\":\n        return varrer",
+      "para": "    if False:\n        return varrer",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
     }
   ]
 }

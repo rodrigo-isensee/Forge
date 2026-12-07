@@ -152,6 +152,23 @@ class Varrer(Base):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("rode no repositório principal", r.stderr)
 
+    def test_no_projeto_varre_a_pasta_forge_wt(self):
+        proj = self.fora / "proj"
+        self.git(self.fora, "init", "-q", "-b", "develop", str(proj))
+        (proj / ".forge").mkdir()
+        (proj / ".forge" / "config.json").write_text("{}\n")
+        self.git(proj, "add", "-A")
+        self.git(proj, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "i")
+        self.git(proj, "remote", "add", "origin", str(proj))
+        self.git(proj, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        d = proj / ".forge" / "wt" / "i1"
+        self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/p", "--origem", str(proj), cwd=proj).returncode, 0)
+        r = self.copia("varrer", "--seco", cwd=proj)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sairia 'i1': o item de 'melhoria/p' acabou", r.stdout)
+        self.assertIn("fica '.gitignore': ", r.stdout)
+        self.assertTrue(d.is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
