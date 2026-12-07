@@ -3,28 +3,27 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-fechar-trava-orfa
-commit: 5187e99287d9aa5cdebb0f78d1feebcb27115a89
+commit: fda317a3bcbe33a31da960049cb1f0205613533a
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-07
 ---
-# Review de segurança: v049, trava órfã no forge-fechar (E1.780), PR 1289, volta 1
+# Review de segurança: v049, trava órfã no forge-fechar (E1.780), PR 1289, volta 2
 
 **Afrouxa: não.** Gatilhos: controle do Forge (`bin/forge-fechar`, guarda de merge), arquivo de estado da trava em `~/.forge-contrib/run`.
 
-Etapa E1.798. A rodada 1 (reprovada, head a9b99433) está no git. Delta lido (`forge-check parecer delta`): `a9b99433..5187e992`, `bin/forge-fechar` (o `wait "$dorme_pid"` no `fim`) e `tests/test_fechar_trava_pr.py` (o teste de abuso no formato da S1). CI do head 5187e992: catraca, instalação, as 10 partes da suíte e a bateria verdes (run 47829118667); só a `bateria (espera parecer)` aguarda este parecer. `tests.test_fechar_trava_pr` rodado aqui: 19 testes, OK.
+Etapa E1.804. As voltas anteriores estão no git (a última, aprovada, em 3da146c7). Delta lido (`forge-check parecer delta`): `5187e992..fda317a3`. No domínio só `bin/forge-fechar:582`, onde o `wait "$dorme_pid"` do `fim` virou `while kill -0 "$dorme_pid"; do sleep 0.1; done`. `tests/mutantes/...json` fica fora do domínio. CI do head fda317a3 (run 47836899672): catraca, instalação, as 10 partes da suíte e a bateria verdes. Só a `bateria (espera parecer)` aguarda este parecer. `tests.test_fechar_trava_pr` rodado aqui: 19 testes, OK.
 
 ## Achados anteriores
-- A1 (bloqueante): fechado. `bin/forge-fechar:581` espera o filho morto por `:579` antes do `rm -f "$trava"` (`:585`), com TERM, INT e HUP ignorados no `fim`, então o pai não sai no meio da espera. Prova: `test_term_ao_pid_com_o_filho_do_2b_num_comando_em_primeiro_plano_espera_o_filho` e a sonda S3.
+- A1 (bloqueante): continua fechado no head. Com o filho vivo, o laço não termina, e o `rm -f "$trava"` vem depois dele. TERM, INT e HUP seguem ignorados no `fim`. Prova: S4 e o teste de abuso do item.
 
 ## Conferido no delta
-- Caminho residual sem corrida nova: com o filho vivo, a 2.ª rodada para em 4 pela trava `rodando` do pai (S3). O filho recebe o TERM pendente e sai com 143 logo depois do comando em primeiro plano; a trava só sai depois disso e o merge foi feito uma vez só.
-- A marca `mesclado` não é gravada nesse caminho, porque o filho sai antes do `marcar_mesclado` (`:2604`). A rodada seguinte não mescla de novo: relê o PR, já MERGED, e segue pelo caminho idempotente (S3, 1 merge ao todo). Não há corrida, já que não sobra processo vivo com a trava solta. Não é achado.
-- A espera não tem teto. Se o filho ficar preso no `gh`, o pai segura a trava, e a rodada nova para em 4 (o lado seguro). Com KILL, a trava é liberada pelo pid morto, como antes.
-- `wait` num pid já colhido ou que não é filho devolve 127, e o `|| true` absorve. O `sleep` do `dormir` sai na hora.
+- Zumbi: o filho morto e ainda não colhido responderia ao `kill -0`. O bash o colhe no próprio `sleep 0.1` em primeiro plano, que chama waitpid sobre todos os filhos. Na S4 o laço saiu 61 ms depois de o filho sair.
+- Pid reaproveitado: o laço só passa a esperar um processo estranho se o pid for reusado entre a colheita e o próximo `kill -0`, uma janela de até 0,1 s. Para isso o contador teria de dar a volta inteira (`pid_max` 4194304 nesta estação). Um processo de outro usuário devolve EPERM e encerra o laço. Só um processo do mesmo usuário prenderia a trava, e o efeito é o lado seguro (a rodada nova para em 4). Ele não solta a trava com um filho vivo. Não há ganho para um atacante. Não é achado.
+- A espera sem teto com o filho preso no `gh` é a mesma da volta 1: a trava fica, a rodada nova para em 4, e o KILL a libera pelo pid morto.
 
 ## Sondas
-- S3 · head 5187e992, gh preso em `pr merge`, TERM só ao pai, 2.ª rodada com o filho vivo e 3.ª depois (sonda_residual.py) · espera: 2.ª para em 4, um merge só · obtido: 2.ª rc=4, pai rc=143, trava ausente no fim, 1 merge, 3.ª sem merge novo
+- S4 · `s4.sh` (o `fim` do head com o filho `bash -c 'trap "" TERM; sleep 2'`), TERM ao pai em 0,5 s · espera: o fim só depois da saída do filho, e logo depois · obtido: filho sai 1796652837.749, fim 1796652837.810, rc=143
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: leitura estática do delta, o arquivo de testes do item e a sonda S3, locais e passivas.
+Nenhum risco aceito. Ferramentas: leitura estática do delta, o arquivo de testes do item e a sonda S4, todas locais e passivas.
