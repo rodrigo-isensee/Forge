@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TMV-M25",
+      "guarda": "o rótulo do link por referência ([][r]) não é texto do motivo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "|\\](?:\\([^)]*\\)|\\[[^\\]]*\\])\")",
+      "para": "|\\]\\([^)]*\\)\")",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M26",
+      "guarda": "a imagem por referência (![x][r]) não é texto do motivo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "!\\[[^\\]]*\\](?:\\([^)]*\\)|\\[[^\\]]*\\])|",
+      "para": "!\\[[^\\]]*\\]\\([^)]*\\)|",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_definicao_de_link_com_escape_ou_em_conteiner_esconde"
+      ]
+    },
+    {
+      "id": "TMV-M27",
+      "guarda": "o bloco HTML abre depois do contêiner (item de lista e citação), não só na margem",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "\"(\" + CONTEINER + r\"<(?:",
+      "para": "\"(^ {0,3}\" + r\"<(?:",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_regra_de_bloco_em_cada_conteiner"
+      ]
+    },
+    {
+      "id": "TMV-M28",
+      "guarda": "o item de lista com marcador (-, *, +) é contêiner das regras de bloco",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "|[-*+][ \\t]|",
+      "para": "|",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_regra_de_bloco_em_cada_conteiner"
+      ]
+    }
+  ]
+}

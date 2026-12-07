@@ -1,0 +1,53 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TMV-M1",
+      "guarda": "o que o render esconde (comentário HTML e afins) sai do corpo antes da busca do motivo do teto",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "LINHA_DE_MOTIVO.finditer(corpo_visivel(corpo))",
+      "para": "LINHA_DE_MOTIVO.finditer(corpo or \"\")",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_escondido_em_comentario_html_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M2",
+      "guarda": "o comentário HTML sem fechamento esconde até o fim do corpo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "r\"<!--.*?(?:-->|\\Z)\"",
+      "para": "r\"<!--.*?-->\"",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_escondido_em_comentario_html_nao_conta"
+      ]
+    },
+    {
+      "id": "TMV-M3",
+      "guarda": "a linha do motivo vale só com o número que cobre o tamanho medido",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "int(m.group(1)) >= total and ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_numero_do_motivo_cobre_o_total"
+      ]
+    },
+    {
+      "id": "TMV-M4",
+      "guarda": "sem linha visível de motivo, não há motivo",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "return linha_de_motivo(corpo, total) is not None",
+      "para": "return True",
+      "testes": [
+        "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "tests/catraca.py",
+      "trecho": "int(m.group(1)) >= total",
+      "motivo": "a condição saiu da catraca para forge_tamanho.linha_de_motivo, onde o TMV-M3 a muta e test_numero_do_motivo_cobre_o_total a mata; a catraca só imprime a linha devolvida"
+    }
+  ]
+}
