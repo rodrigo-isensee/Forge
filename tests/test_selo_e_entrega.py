@@ -2702,6 +2702,45 @@ class SelarPremissas(Repositorio):
         self.assertEqual(rc, 0, saida)
 
 
+class SelarPerguntaAberta(Repositorio):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.820, ideia BRIEF-SELA-COM-PERGUNTA-ABERTA): o `brief selar` recusa o brief cuja etapa
+    do `Cobre:` está numa pergunta ao dono ainda aberta no pedido; a pergunta `tipo=afrouxa-regra` só avisa, e a respondida, a de
+    outra etapa (prefixo ou subetapa) e o pedido sem pergunta selam."""
+
+    def com_falas(self, *linhas):
+        texto = self.pedido().replace("\n## Histórico\n", "".join(f"{l}\n" for l in linhas) + "\n## Histórico\n", 1)
+        self.gravar("docs/pedidos/exemplo.md", texto)
+
+    def premissas(self, saida):
+        return [linha for linha in saida.splitlines() if "premissa:" in linha]
+
+    def test_pergunta_aberta_sobre_a_etapa_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_pergunta_de_afrouxa_regra_so_avisa(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta "
+                                                 "(afrouxa-regra: o rótulo vem depois das 3 revisões)"])
+        self.assertEqual(rc, 0, saida)
+
+    def test_pergunta_respondida_ou_de_outra_etapa_sela(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"',
+                       'DECISÃO DO DONO (2026-01-02 10:00): "1a"',
+                       'PERGUNTA AO DONO (2026-01-03 09:00): tipo=duas-leituras → "E1.12 e E1.1.3: h? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+
 class SeloDeBranchSoLocal(Repositorio):
     """SUG-SELO-BRANCH-SO-LOCAL (v049 E1.720): o `brief selar` de review, segurança ou QA aceita a branch que só existe no clone local
     (ausente de `origin` pelo `git ls-remote`) e grava a ponta local no `Revisar-sha:`; antes, o selo reprovava com `commit: ... ausente`

@@ -10405,6 +10405,25 @@ def premissas_do_brief(raiz, texto, secoes, proprio=None):
     return saida
 
 
+def premissa_da_pergunta_aberta(texto, pedido_txt):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.820, ideia BRIEF-SELA-COM-PERGUNTA-ABERTA): reprova o brief cuja etapa do `Cobre:`
+    está citada numa pergunta ao dono ainda aberta no pedido (`forge_dono.perguntas_do_pedido`): a premissa de que o dono já
+    decidiu é falsa. A pergunta `tipo=afrouxa-regra` só avisa: o rótulo vem depois das 3 revisões, e a etapa segue até lá."""
+    cobre, dono = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)), modulo_do_dono()
+    if not cobre or dono is None:
+        return []
+    citada = re.compile(rf"(?<![\w.]){re.escape(cobre)}(?!\w|\.\d)")
+    saida = []
+    for p in dono.perguntas_do_pedido("", pedido_txt):
+        if not citada.search(p["texto"]):
+            continue
+        so_avisa = p["texto"].startswith("tipo=afrouxa-regra")
+        saida.append((f"{'aviso: ' * so_avisa}premissa: a pergunta ao dono de {p['hora']} sobre {sem_controle(cobre)} "
+                      + ("segue aberta (afrouxa-regra: o rótulo vem depois das 3 revisões)" if so_avisa
+                         else "segue aberta; sele depois da DECISÃO DO DONO"), not so_avisa))
+    return saida
+
+
 def pqs_sem_definicao(secoes):
     """P2 (4): todo `PQ-n` citado fora do `Pronto quando` abre um item do `Pronto quando`."""
     definidos = {m.group(1) for l in secoes.get("Pronto quando", []) for m in [PQ.match(ITEM.sub("", l, count=1))] if m}
@@ -10479,6 +10498,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += aviso_de_review_proprio(raiz, texto, ler_pedido_brief(pedido_txt))
     linhas += linha_do_comando_pr(texto)
     linhas += premissas_do_brief(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
+    linhas += premissa_da_pergunta_aberta(texto, pedido_txt)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
