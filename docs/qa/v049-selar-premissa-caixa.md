@@ -3,56 +3,43 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selar-premissa-caixa
-commit: ae5dba1027447dacaac67e324babf4b76938a042
-parecer: reprovado
-escopo: completo
+commit: 157eed309c1a962fd60cb1d1a73b3c31f0eb3221
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-07
 ---
-# QA: v049 pergunta aberta casa a etapa sem caixa e só avisa no rótulo (E1.836, PR 1295)
+# QA: v049 pergunta aberta casa a etapa sem caixa e só avisa com afrouxa-regra no literal (E1.857, PR 1295, volta 1)
 
-Escopo: diff `399f3d81..ae5dba10` (1 commit): `premissa_da_pergunta_aberta` em `bin/forge-check`, 2 testes em `SelarPerguntaAberta`, spec de mutantes e changelog. Obrigação: E1.832 (furos A1 e A3 do parecer de segurança do PR 1293).
+Escopo: delta `ae5dba10..157eed30` (`forge-check parecer delta`): `bin/forge-check` (AFROUXA_REGRA_NO_LITERAL, `premissa_da_pergunta_aberta`), 7 testes novos em `SelarPerguntaAberta`, spec de mutantes e changelog. Obrigação: E1.832, A1 (comum aos 3 pareceres) e A2 (review e QA) da rodada anterior.
 
-- ci: ae5dba1027447dacaac67e324babf4b76938a042 verde
+- ci: 157eed309c1a962fd60cb1d1a73b3c31f0eb3221 verde
 
-`gh pr checks 1295`: tudo verde no run do head fora `bateria (espera parecer)`, `catraca` e `catraca (espera rótulo)`, que esperam o parecer ou o rótulo.
-
-## Achados
-- A1 (bloqueante) bin/forge-check:10421 · pergunta tipo=afrouxa-regra de negócio com a palavra "rótulo" no texto ("E1.1: o rótulo do campo pode ficar opcional?") só avisa (rc=0, sondado S1); o pedido E1.832 manda recusar a de negócio. Exigir `afrouxa-regra` fora do prefixo do tipo.
-- A2 (recomendado) bin/forge-check:10421 · "aplica o afrouxa-regra?" sem a palavra rótulo reprova (rc=1); procurar também `afrouxa-regra` depois do cabeçalho do tipo fecha A1 e este.
+`gh pr checks 1295` no head: suíte partes 1 a 10, bateria (passos, python 3.14, verificações longas, pareceres), instalação, teto de pulados e catraca (conferência) verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam parecer e rótulo.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| etapa casa sem caixa (E1.832 A1) | SelarPerguntaAberta.test_etapa_em_minuscula_na_pergunta_reprova (mutante da casa sem caixa, 10416) | `e1.1` minúscula | passou; vermelho na base |
-| pergunta do rótulo só avisa | SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa (mutantes das linhas 10421 a 10424) | tipo afrouxa-regra com rótulo | passou |
-| afrouxa-regra sem rótulo reprova | SelarPerguntaAberta.test_afrouxa_regra_sem_o_rotulo_reprova (mutante do rótulo, 10421) | pergunta de exceção ou guarda sem a palavra | passou; vermelho na base |
-| afrouxa-regra de negócio com "rótulo" solto reprova | sonda S1 (sem teste no diff) | palavra por acaso | FALHOU: rc=0, só avisa |
-| respondida, outra etapa, subetapa, pedido sem pergunta selam | test_pergunta_respondida_ou_de_outra_etapa_sela (mutantes das linhas 10416 e 10419) | E1.10 e E1.1.3 contra E1.1 | passou |
-| várias perguntas | test_pergunta_aberta_sobre_a_etapa_reprova e a da afrouxa-regra (uma linha de premissa por pergunta) | n/a | passou |
+| A1: "rótulo" de negócio reprova | test_afrouxa_regra_de_negocio_com_rotulo_reprova, test_afrouxa_regra_rotulo_do_campo_opcional_reprova | palavra solta no literal | passou; vermelho na base |
+| A1: rótulo só no contexto reprova | test_afrouxa_regra_com_rotulo_so_no_contexto_reprova | fora do literal | passou; vermelho na base |
+| A1: guarda com "rótulo de exceção" reprova | test_afrouxa_regra_de_guarda_com_rotulo_de_excecao_reprova, test_afrouxa_regra_guarda_antes_e_rotulo_depois_reprova | rótulo sem a palavra | passou; vermelho na base |
+| A2: palavra no literal basta, sem "rótulo" | test_afrouxa_regra_no_literal_sem_o_rotulo_so_avisa | aviso rc=0 | passou; vermelho na base |
+| pergunta sem literal reprova | test_afrouxa_regra_sem_literal_reprova | tipo no prefixo não conta | passou (guarda de regressão: passa na base por outro caminho) |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 399f3d816b5861d63f280a956935f9a6ff335ad4 --modulos test_selo_e_entrega` (rc=0):
+`bin/forge-testes --vermelho ae5dba10 --modulos test_selo_e_entrega` (rc=0):
 ```
-vermelho: base=399f3d816b58 head=ae5dba102744 módulos=test_selo_e_entrega (restrito por --modulos)
-tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_sem_o_rotulo_reprova · H=ok · B=falha · prova (asserção)
-tests.test_selo_e_entrega.SelarPerguntaAberta.test_etapa_em_minuscula_na_pergunta_reprova · H=ok · B=falha · prova (asserção)
-contagem: não prova (passa na base)=226; prova (asserção)=2
+vermelho: base=ae5dba102744 head=157eed309c1a módulos=test_selo_e_entrega (restrito por --modulos)
+6 testes novos · H=ok · B=falha · prova (asserção): afrouxa_regra_com_rotulo_so_no_contexto, _de_guarda_com_rotulo_de_excecao, _de_negocio_com_rotulo, _guarda_antes_e_rotulo_depois, _no_literal_sem_o_rotulo_so_avisa, _rotulo_do_campo_opcional
+contagem: não prova (passa na base)=229; prova (asserção)=6
 ```
-Os 2 testes novos caem na base e passam no head; nenhum teste cai no head.
+Nenhum teste cai no head. `python3 -m unittest tests.test_selo_e_entrega.SelarPerguntaAberta`: 12 testes, OK.
 
 ## Mutação
-`bin/forge-mutante tests/mutantes/v049-selar-premissa-aberta.json` (rc=0): 9 mutantes, 9 morreram (linhas 10414 a 10424). `--cobertura --base 399f3d81` lista só `bin/forge-check:10421` como coberta pelos mutantes da guarda do tipo e do rótulo; nenhuma guarda descoberta. Os mutantes só provam o que a guarda atual faz; não cobrem o A1.
-
-## Sondas (fixture de `SelarPerguntaAberta`, `Cobre: E1.1`, tipo=afrouxa-regra)
-- S1 · "E1.1: o rótulo do campo pode ficar opcional? ..." · espera rc=1 · obtido rc=0 (aviso)
-- S2 · "E1.1: o campo nome pode ficar opcional? ..." · rc=1, ok
-- S3 · "E1.1: aplica o rótulo afrouxa-regra? ..." · rc=0 (aviso), ok
-- S4 · "E1.10: aplica o rótulo? ..." · rc=0, ok (outra etapa)
-- S5 · "E1.1.3: libera a guarda? ..." · rc=0, ok (subetapa)
+`bin/forge-mutante tests/mutantes/v049-selar-premissa-aberta.json --base ae5dba10` (rc=0), linha `base=ae5dba1027447dacaac67e324babf4b76938a042`: SPA-M1 a SPA-M10, 10 de 10 morreram (linhas 10419 a 10430). `--cobertura --base ae5dba10`: 10426 e 10427 cobertas por SPA-M10, SPA-M4 e SPA-M5; nenhuma guarda sem mutante.
 
 ## Parecer
-Reprovado no head ae5dba10. A etapa sem caixa e a pergunta sem rótulo estão corretas e provadas (vermelho na base, 9 mutantes mortos). Resta o A1: a palavra "rótulo" em qualquer sentido ainda devolve o aviso à pergunta de negócio. Volta ao autor da E1.832, com S1 virando teste que reprova; coincide com o A1 do review (E1.835).
+Aprovado no head 157eed30. O literal da pergunta é a única fonte do aviso: a palavra afrouxa-regra inteira (sem hífen ou letra colada) avisa; rótulo solto, tipo no prefixo e pergunta sem literal reprovam. A1 e A2 da rodada anterior fechados; nada novo no delta.
