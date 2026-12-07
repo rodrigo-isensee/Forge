@@ -144,7 +144,7 @@ class Varrer(Base):
 
     def test_config_ilegivel_fica(self):
         (self.novo("z") / ".git" / "config").write_text("[quebrada\n")
-        self.assertFica(self.varrer(), "z", "não li a config da cópia")
+        self.assertFica(self.varrer(), "z", "a config da cópia é ilegível")
 
     def test_fora_de_repositorio_com_origin_e_recusado(self):
         self.git(self.origem, "remote", "remove", "origin")

@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "COPIA-VARRER-SECO: config que não li faz a cópia ficar",
       "arquivo": "bin/forge-copia",
-      "de": "    if rc:\n        return \"não li a config da cópia\"",
-      "para": "    if False:\n        return \"não li a config da cópia\"",
+      "de": "    if rc:\n        return \"a config da cópia é ilegível",
+      "para": "    if False:\n        return \"a config da cópia é ilegível",
       "testes": [
         "tests.test_forge_copia_varrer.Varrer.test_config_ilegivel_fica"
       ]

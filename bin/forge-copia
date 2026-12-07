@@ -458,7 +458,7 @@ def conferir_entrada(caminho, dados, base):
     g = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", real]
     rc, saida = ler([*g, "config", "--no-includes", "--show-scope", "--list", "-z"])
     if rc:
-        return "não li a config da cópia", None
+        return "a config da cópia é ilegível (git config falhou)", None
     partes, dela = saida.split("\0"), None
     for escopo, entrada in zip(partes[0::2], partes[1::2]):
         chave, _, valor = entrada.partition("\n")
