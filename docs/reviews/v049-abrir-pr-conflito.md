@@ -3,7 +3,7 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-abrir-pr-conflito
-commit: 099c856076ec571eaf6a6e87f4ee52a6895e1184
+commit: 0d41da0ac3fc97781f9149b4307f94e2f866898e
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
@@ -25,8 +25,23 @@ Escopo: diff `399f3d81..099c8560` (o Base-sha é a merge-base com a develop), 1 
 - Item do Entregar (E1.868, metade do E1.846 que o commit cita) bate com o commit.
 - Integração: pelo brief, o PR só entra na develop depois da promoção da 0.49.2.
 
-## Achados
-- A1 (recomendado) tests/test_forge_abrir_pr.py:652 · o teste da base com traço sai com rc 2 no `base_da_entrega` (o rev-parse de `-x` falha antes), então nunca chega ao merge-tree: o `--end-of-options` fica sem teste que o exerça; renomeie o teste ou prove a defesa com um git falso.
+Achado da rodada 1: A1 (recomendado) em tests/test_forge_abrir_pr.py:652, o `--end-of-options` sem teste que o exercesse.
+
+Parecer da rodada 1: aprovado no head 099c8560.
+
+## Rodada 2 (E1.898, head 0d41da0a, revalidação)
+Delta lido: `forge-check parecer delta docs/reviews/v049-abrir-pr-conflito.md`, intervalo `099c8560..0d41da0a`, no domínio `bin/forge-abrir-pr`, `changelog.d/v049-abrir-pr-conflito.md`, `tests/mutantes/v049-abrir-pr-conflito.json`, `tests/mutantes/v049-abrir-pr-conflito-2.json` e `tests/test_forge_abrir_pr.py`; o resto do delta são pareceres.
+
+- ci: 0d41da0ac3fc97781f9149b4307f94e2f866898e verde
+  - Run 47921303727 (headSha 0d41da0a): suíte 1 a 10, verificações longas, passos, instalação, teto de pulados, python 3.14 e `bateria (suíte verde, falta parecer)` todos `success`. O head atual 73a76047 só soma o parecer da segurança em docs/security/.
+- Testes afetados, um por vez: `python3 -m unittest tests.test_forge_abrir_pr.ConflitoComABase` dá `Ran 8 tests`, `OK`.
+- Mutantes no head 0d41da0a: as duas specs (`tests/mutantes/v049-abrir-pr-conflito.json` e `-2.json`) com todos mortos. As guardas novas têm mutante: a faixa C1 do `CONTROLE` (`bin/forge-abrir-pr:53`), o ramo Cf do `sem_controle` (`:103`) e o `--end-of-options` do merge-tree (`:110`); a guarda de saneamento antiga foi reapontada para a chamada do `sem_controle` (`:117`).
+- Leitura:
+  - `sem_controle` troca C0, DEL, C1 e categoria Cf por `?`, caractere a caractere; o `CONTROLE` só é usado ali, então ampliar a faixa não muda outro caminho. O decode com `replace` gera U+FFFD, que não é controle e passa.
+  - O teste do C1 e do Cf usa nome real em conflito (U+009B e U+202E) e confere a saída `a?31mB?C` e a ausência dos dois caracteres; o do `--end-of-options` grava os argumentos do merge-tree num `git` falso da pasta temporária do teste e repassa ao git de verdade. Nenhum lê a fonte.
+  - O A1 da rodada 1 fechou: a defesa agora tem teste que a exerce e mutante que morre.
+  - O fragmento do changelog descreve o saneamento novo; o teto H1 segue folgado (+10/-2 no código).
+- Nenhum furo novo no delta.
 
 ## Parecer
-Aprovado no head 099c8560: a recusa faz o que o E1.846 pede, falha fechada no erro do git, saída sem caractere de controle, guardas todas com mutante morto e CI do head verde. O A1 é cosmético na cobertura (a defesa existe e outro portão a barra antes) e vira cartão depois do merge.
+Aprovado no head 0d41da0a: a volta 1 do E1.846 fecha a sonda da segurança (C1 e Cf viram `?`) e o A1 do review, com teste de comportamento e mutante morto para cada guarda nova, e CI do head verde.
