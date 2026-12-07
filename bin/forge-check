@@ -10405,11 +10405,15 @@ def premissas_do_brief(raiz, texto, secoes, proprio=None):
     return saida
 
 
+AFROUXA_REGRA_NO_LITERAL = re.compile(r"(?<![\w-])afrouxa-regra(?![\w-])", re.I)
+
+
 def premissa_da_pergunta_aberta(texto, pedido_txt):
     """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.820, ideia BRIEF-SELA-COM-PERGUNTA-ABERTA): reprova o brief cuja etapa do `Cobre:`
     está citada numa pergunta ao dono ainda aberta no pedido (`forge_dono.perguntas_do_pedido`): a premissa de que o dono já
-    decidiu é falsa. A pergunta `tipo=afrouxa-regra` que fala do rótulo só avisa: o rótulo vem depois das 3 revisões, e a etapa
-    segue até lá; a do mesmo tipo sem o rótulo (exceção ou guarda liberada antes do trabalho) reprova. A etapa casa sem caixa."""
+    decidiu é falsa. A pergunta `tipo=afrouxa-regra` cujo literal (entre aspas, depois da seta) cita `afrouxa-regra` como palavra
+    só avisa: o rótulo vem depois das 3 revisões, e a etapa segue até lá; a do mesmo tipo sem a palavra no literal (de negócio,
+    exceção ou guarda liberada antes do trabalho) ou sem literal reprova (v049 E1.832). A etapa casa sem caixa."""
     cobre, dono = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)), modulo_do_dono()
     if not cobre or dono is None:
         return []
@@ -10418,7 +10422,8 @@ def premissa_da_pergunta_aberta(texto, pedido_txt):
     for p in dono.perguntas_do_pedido("", pedido_txt):
         if not citada.search(p["texto"]):
             continue
-        so_avisa = p["texto"].startswith("tipo=afrouxa-regra") and bool(re.search(r"r[óo]tulo", p["texto"], re.I))
+        literal = p["pergunta"] if p["pergunta"] != p["texto"] else ""
+        so_avisa = p["texto"].startswith("tipo=afrouxa-regra") and bool(AFROUXA_REGRA_NO_LITERAL.search(literal))
         saida.append((f"{'aviso: ' * so_avisa}premissa: a pergunta ao dono de {p['hora']} sobre {sem_controle(cobre)} "
                       + ("segue aberta (afrouxa-regra: o rótulo vem depois das 3 revisões)" if so_avisa
                          else "segue aberta; sele depois da DECISÃO DO DONO"), not so_avisa))
