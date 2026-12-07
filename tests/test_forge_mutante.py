@@ -1812,6 +1812,115 @@ class ConferirTodas(unittest.TestCase):
                 self.assertEqual(sorted(proprios & outros), [])
 
 
+class ConferirIdRepetido(unittest.TestCase):
+    """MUTANTE-ID-REPETIDO-SO-NO-CI (v049 E1.878): o `--conferir` acusa o id que duas specs do mesmo pedido repetem (a
+    rodada, uma por pedido, recusa o repetido com rc 2), antes do QA e do CI."""
+    REPETIDO = "tests/mutantes/{}.json: id de mutante repetido: M1 (também em tests/mutantes/{}.json)\n"
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.dir = Path(self._t.name)
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.dir), "LANG": "C.UTF-8",
+                                   "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
+                                   "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        subprocess.run(["git", "init", "-q", "-b", "develop"], cwd=self.dir, env=self.env, capture_output=True, check=True)
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n"})
+        self.base = self.rodar_git("rev-parse", "HEAD").strip()
+
+    def rodar_git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
+
+    def escrever(self, arquivos):
+        for nome, texto in arquivos.items():
+            (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / nome).write_text(texto, encoding="utf-8")
+
+    def salvar(self, arquivos):
+        self.escrever(arquivos)
+        self.rodar_git("add", "-A")
+        self.rodar_git("commit", "-qm", "c")
+
+    @staticmethod
+    def spec(nome, pedido="x", ident="M1"):
+        dados = {"pedido": pedido, "mutantes": [mutante(ident=ident, de="if x > 100000:", para="if x > 1:")]}
+        return {f"tests/mutantes/{nome}.json": json.dumps(dados)}
+
+    def conferir(self, *args):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--conferir", *args], cwd=self.dir, env=self.env,
+                              capture_output=True, text=True, timeout=120)
+
+    def test_ataque_1_todas_com_m1_em_duas_specs_do_pedido_sai_1_com_as_duas_specs(self):
+        self.salvar({**self.spec("a"), **self.spec("b")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stderr), (1, ""), r.stdout)
+        self.assertEqual(r.stdout, self.REPETIDO.format("a", "b") + self.REPETIDO.format("b", "a"))
+
+    def test_spec_dividida_conta_como_o_mesmo_pedido(self):  # `x-2.json` com pedido `x-2` é do pedido `x`
+        self.salvar({**self.spec("x"), **self.spec("x-2", pedido="x-2")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("x-2", "x"), r.stdout)
+
+    def test_ataque_2_base_acusa_a_spec_do_diff_contra_a_que_ja_esta_no_rev(self):
+        self.salvar(self.spec("a"))
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.splitlines()[1:], [self.REPETIDO.format("b", "a").strip()])
+
+    def test_base_na_arvore_acusa_a_spec_nova_ainda_sem_commit(self):
+        self.salvar(self.spec("a"))
+        self.escrever(self.spec("b"))
+        r = self.conferir("--base", self.base)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("b", "a"), r.stdout)
+
+    def test_spec_fora_do_diff_invalida_so_sai_da_comparacao(self):
+        self.salvar({"tests/mutantes/a.json": "{nao e json", "tests/mutantes/c.json": json.dumps({"pedido": "x"})})
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
+
+    def test_base_compara_com_a_arvore_sem_rev_e_com_o_commit_com_rev(self):
+        self.salvar(self.spec("a"))
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        (self.dir / "tests" / "mutantes" / "a.json").unlink()  # apagada só na árvore
+        self.assertEqual(self.conferir("--base", base).returncode, 0)
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("b", "a"), r.stdout)
+
+    def test_ataque_3_pedidos_diferentes_nao_acusam(self):
+        self.salvar({**self.spec("a"), **self.spec("b", pedido="y")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+
+    def test_ataque_4_ids_que_so_diferem_na_caixa_nao_contam(self):
+        self.salvar({**self.spec("a"), **self.spec("b", ident="m1")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+
+    def test_ataque_5_spec_invalida_segue_rc_2_pela_mensagem_de_hoje(self):
+        self.salvar({**self.spec("a"), **self.spec("b"), "tests/mutantes/c.json": json.dumps({"pedido": "x", "mutantes": []})})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("tests/mutantes/c.json: spec inválida (de 1 a ", r.stderr)
+
+    def test_ataque_6_sem_repeticao_a_saida_fica_igual(self):
+        self.salvar({**self.spec("a"), **self.spec("b", ident="M2")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("c", ident="M3"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["conferidas: o trecho de cada spec do diff está no lugar"]))
+
+
 PLACAR = RAIZ / "scripts" / "placar-mutacao.py"
 # `forge-mutante` falso: anota a chamada, recusa sem `--` e pedido misto (como o de verdade) e imprime uma linha por classe.
 FALSO = ("import json, sys\na = sys.argv[1:]\nopen('.git/chamadas', 'a').write(json.dumps(a) + '\\n')\n"
