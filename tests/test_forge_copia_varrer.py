@@ -94,7 +94,8 @@ class Varrer(Base):
     def test_a7_config_fora_da_lista_fica_antes_de_qualquer_git(self):
         hostis = {"core.fsmonitor": f"touch {self.marca}", "filter.f.clean": f"touch {self.marca}", "core.sshCommand": "x",
                   "url.ext::sh.insteadOf": "x", "include.path": "../x", "credential.helper": f"!touch {self.marca}",
-                  "uploadpack.packObjectsHook": "x", "core.hooksPath": "/tmp"}
+                  "uploadpack.packObjectsHook": "x", "core.hooksPath": "/tmp",
+                  "gc.autoDetach": "false"}  # prefixo de chave permitida (gc.auto) não basta: a lista é casada inteira
         for chave, valor in hostis.items():
             self.git(self.novo(chave.replace(".", "_")), "config", chave, valor)
         self.git(self.novo("ext"), "config", "remote.origin.url", f"ext::sh -c touch% {self.marca}")
