@@ -1124,6 +1124,49 @@ class Cobertura(unittest.TestCase):
         r = self.cobertura()
         self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 2), r.stdout)
 
+    # MUTANTE-PAREIA-CONDICOES-POR-ORDEM (v049 E1.839): a velha do hunk pareia com a nova que a substitui, não por ordem.
+    def pares(self, base, head, trocas):
+        """Base `base`, head `head` com um mutante por troca (de, para); devolve (rc, linhas sem o cabeçalho)."""
+        self.salvar({"lib.py": base}, base=True)
+        mutantes = [mutante(f"M{n}", de=de, para=para) for n, (de, para) in enumerate(trocas, 1)]
+        self.salvar({"lib.py": head, "tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": mutantes})})
+        r = self.cobertura()
+        return r.returncode, r.stdout.splitlines()[1:]
+
+    def coberta(self, linha, ident):
+        return f"coberta · lib.py:{linha} · tests/mutantes/x.json:{ident} · declarado, não provado"
+
+    def test_nova_sem_relacao_antes_da_editada_no_mesmo_hunk_nao_deixa_a_velha_apagada(self):  # o caso do cartão
+        self.assertEqual(self.pares("x = 1\nif x > 100:\n    x = 2\n",
+                                    "x = 1\nif novo_flag:\n    x = 3\nif x >= 100:\n    x = 2\n",
+                                    [("if novo_flag:", "if not novo_flag:"), ("if x >= 100:", "if x >= 101:")]),
+                         (0, [self.coberta(2, "M1"), self.coberta(4, "M2")]))
+
+    def test_a_velha_pareia_primeiro_com_a_nova_mais_parecida_em_ordem_trocada(self):
+        self.assertEqual(self.pares("if aaa > lim: x = 1\nif bbb > 1: x = 2\n", "if bbb or lim: x = 3\nif aaa >= lim: x = 4\n",
+                                    [("if bbb or lim:", "if bbb and lim:"), ("if aaa >= lim:", "if aaa <= lim:")]),
+                         (0, [self.coberta(1, "M1"), self.coberta(2, "M2")]))
+
+    def test_nova_sem_relacao_deixa_a_velha_apagada(self):
+        self.assertEqual(self.pares("if aaa > 100:\n    pass\n", "if zzz == 7:\n    pass\n", [("if zzz == 7:", "if zzz == 8:")]),
+                         (1, [self.coberta(1, "M1"), "apagada · lib.py:1(base) · aaa > 100"]))
+
+    def test_velhas_identicas_repetidas_nao_descontam_a_falta_duas_vezes(self):
+        self.assertEqual(self.pares("if a > 1: x = 1\nif a > 1: x = 2\n", "if a > 1: x = 9\nif a > 2: x = 8\nif a > 3: x = 7\n",
+                                    [("if a > 2: x = 8", "if a > 9: x = 8"), ("if a > 3: x = 7", "if a > 9: x = 7")]),
+                         (0, [self.coberta(2, "M1"), self.coberta(3, "M2")]))
+
+    def test_cada_velha_pareia_com_uma_nova_so_e_a_outra_copia_apagada_segue_apagada(self):
+        self.assertEqual(self.pares("if aaa > 1: x = 1\nx = 2\nx = 3\nx = 4\nif aaa > 1: x = 5\n",
+                                    "if aaa > 2: x = 1\nif aaa > 3: x = 6\nx = 2\nx = 3\nx = 4\n",
+                                    [("if aaa > 2: x = 1", "if aaa > 9: x = 1"), ("if aaa > 3: x = 6", "if aaa > 9: x = 6")]),
+                         (1, [self.coberta(1, "M1"), self.coberta(2, "M2"), "apagada · lib.py:1(base) · aaa > 1"]))
+
+    def test_cada_nova_pareia_com_uma_velha_so(self):
+        self.assertEqual(self.pares("if aaa > 1: x = 1\nif aaa < 9: x = 2\n", "if aaa > 2: x = 3\n",
+                                    [("if aaa > 2: x = 3", "if aaa > 7: x = 3")]),
+                         (1, [self.coberta(1, "M1"), "apagada · lib.py:2(base) · aaa < 9"]))
+
     def test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha(self):
         casos = {"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
                  ".githooks/pre-x": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\nif [ -n a ]; then :; fi\n",
