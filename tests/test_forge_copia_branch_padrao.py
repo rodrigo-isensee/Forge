@@ -1,12 +1,16 @@
 """bin/forge-copia, FORGE-COPIA-BRANCH-PADRAO (I-276): `clone --branch` igual à branch padrão do clone segue a branch que já existe."""
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_forge_copia import Base  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
+
+BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-copia"
 
 # Falso do git: repassa tudo ao git real, salvo o comando marcado em FALSO_GIT (o nome exato do subcomando, como o forge-copia o chama).
 FALSO = """#!/bin/sh
@@ -21,9 +25,24 @@ exec "$GIT_REAL" "$@"
 """
 
 
-class BranchPadrao(Base):
+class BranchPadrao(unittest.TestCase):
+    """O ambiente do `Base` de tests/test_forge_copia.py (git sem config global, origem na develop), sem importar aquele módulo,
+    que puxa o forge-check para o mapa do forge-testes."""
+
     def setUp(self):
-        super().setUp()
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.pasta = Path(t.name).resolve() / "home" / ".forge-contrib"
+        self.pasta.mkdir(parents=True)
+        self.fora = Path(t.name).resolve() / "fora"
+        self.fora.mkdir()
+        self.env = sem_manutencao({**os.environ, "HOME": str(self.pasta.parent), "GIT_CONFIG_GLOBAL": "/dev/null",
+                                   "GIT_CONFIG_SYSTEM": "/dev/null"})
+        self.origem = self.pasta / "origem"
+        self.git(self.pasta, "init", "-q", "-b", "develop", str(self.origem))
+        self.git(self.origem, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i")
+        self.git(self.origem, "remote", "add", "origin", str(self.origem))
+        self.git(self.origem, "update-ref", "refs/remotes/origin/develop", "HEAD")
         self.dev = self.git(self.origem, "rev-parse", "develop").stdout.strip()
         self.d = self.pasta / "c-dev"
 
@@ -34,6 +53,15 @@ class BranchPadrao(Base):
         (pasta / "git").chmod(0o755)
         self.env = {**self.env, "PATH": f"{pasta}:{self.env['PATH']}", "GIT_REAL": shutil.which("git", path=self.env["PATH"]),
                     "FALSO_GIT": modo}
+
+    def git(self, cwd, *a):
+        return subprocess.run(["git", *a], cwd=cwd, env=self.env, capture_output=True, text=True, check=True)
+
+    def copia(self, *a):
+        return subprocess.run(["python3", "-I", str(BIN), *a], cwd=self.origem, env=self.env, capture_output=True, text=True)
+
+    def branch_de(self, d):
+        return self.git(d, "branch", "--show-current").stdout.strip()
 
     def upstream(self, branch):
         return subprocess.run(["git", "config", "--get", f"branch.{branch}.remote"], cwd=self.d, env=self.env, capture_output=True)
