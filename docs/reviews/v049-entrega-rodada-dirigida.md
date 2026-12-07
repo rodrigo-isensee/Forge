@@ -10,7 +10,9 @@ data: 2026-12-07
 ---
 # Review: v049 (E1.783, PR 1288, E1.781)
 
-- ci: 32f94b835ca4a3cd4dd820f197fae8699a6b6a4d verde (run 47822997299 success no head; `gh pr checks 1288`: tudo pass fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo)
+- ci: 32f94b835ca4a3cd4dd820f197fae8699a6b6a4d verde
+
+CI lido: run 47822997299 success no head; `gh pr checks 1288` todo pass fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo.
 
 ## Achados
 - A1 (recomendado) agents/tech-lead.md:26 · O V2 e a skill de QA (skills/qa-testing/SKILL.md:75) mandam `--base <head aprovado>` na volta, mas não dizem que esse log (com `--log`, sobrescreve o da branch) não serve ao `forge-check entrega --mutantes`; a volta da entrega pede a spec inteira. Uma frase nos dois evita a recusa surpresa.
