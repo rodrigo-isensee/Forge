@@ -2724,12 +2724,64 @@ class SelarPerguntaAberta(Repositorio):
         self.assertIn("resultado: reprovado (sem selo)", saida)
 
     def test_pergunta_de_afrouxa_regra_so_avisa(self):
-        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo? 1a) sim (recomendada) 1b) não"')
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo afrouxa-regra? 1a) sim (recomendada) 1b) não"')
         self.brief()
         rc, saida = self.selar()
         self.assertEqual(self.premissas(saida), ["aviso: premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta "
                                                  "(afrouxa-regra: o rótulo vem depois das 3 revisões)"])
         self.assertEqual(rc, 0, saida)
+
+    def test_etapa_em_minuscula_na_pergunta_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "e1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(len(self.premissas(saida)), 1, saida)
+
+    def test_afrouxa_regra_sem_o_rotulo_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "E1.1: libera a guarda? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+
+    def test_afrouxa_regra_no_literal_sem_o_rotulo_so_avisa(self):
+        """A2 do review e da QA (d6cdf6b): a palavra no literal basta, sem `rótulo`."""
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o afrouxa-regra? 1a) sim 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual([l.startswith("aviso: ") for l in self.premissas(saida)], [True], saida)
+        self.assertEqual(rc, 0, saida)
+
+    def reprova_sem_a_palavra_no_literal(self, corpo):
+        """A1 da segurança, do review e da QA (d6cdf6b): `rótulo` no literal ou no contexto não basta, o tipo no prefixo não conta."""
+        self.com_falas(f"PERGUNTA AO DONO (2026-01-02 09:00): {corpo}")
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertEqual(rc, 1, saida)
+
+    def test_afrouxa_regra_de_negocio_com_rotulo_reprova(self):  # S1 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo fica Nome ou Apelido? 1a) Nome 1b) Apelido"')
+
+    def test_afrouxa_regra_com_rotulo_so_no_contexto_reprova(self):  # S2 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra · ver rótulo depois → "E1.1: f ou g? 1a) f 1b) g"')
+
+    def test_afrouxa_regra_de_guarda_com_rotulo_de_excecao_reprova(self):  # S3 da segurança
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libero a guarda antes do trabalho (o rótulo de exceção)? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_rotulo_do_campo_opcional_reprova(self):  # S1 do review, A1 da QA
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo pode ficar opcional? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_guarda_antes_e_rotulo_depois_reprova(self):  # S2 do review
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libera a guarda antes do trabalho e o rótulo vem depois? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_sem_literal_reprova(self):
+        self.reprova_sem_a_palavra_no_literal("tipo=afrouxa-regra · afrouxa-regra em E1.1 sem literal")
 
     def test_pergunta_respondida_ou_de_outra_etapa_sela(self):
         self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"',

@@ -26,20 +26,56 @@
       "id": "SPA-M3",
       "guarda": "a subetapa (E1.1.3) não é a etapa do Cobre: (E1.1)",
       "arquivo": "bin/forge-check",
-      "de": "{re.escape(cobre)}(?!\\w|\\.\\d)\")",
-      "para": "{re.escape(cobre)}(?!\\w)\")",
+      "de": "{re.escape(cobre)}(?!\\w|\\.\\d)\", re.I)",
+      "para": "{re.escape(cobre)}(?!\\w)\", re.I)",
       "testes": [
         "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_respondida_ou_de_outra_etapa_sela"
+      ]
+    },
+    {
+      "id": "SPA-M9",
+      "guarda": "a etapa da pergunta casa sem caixa",
+      "arquivo": "bin/forge-check",
+      "de": "(?!\\w|\\.\\d)\", re.I)",
+      "para": "(?!\\w|\\.\\d)\", 0)",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_etapa_em_minuscula_na_pergunta_reprova"
       ]
     },
     {
       "id": "SPA-M4",
       "guarda": "a pergunta tipo=afrouxa-regra só avisa",
       "arquivo": "bin/forge-check",
-      "de": "        so_avisa = p[\"texto\"].startswith(\"tipo=afrouxa-regra\")",
-      "para": "        so_avisa = False",
+      "de": "        so_avisa = p[\"texto\"].startswith(\"tipo=afrouxa-regra\") and",
+      "para": "        so_avisa = False and",
       "testes": [
         "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
+      ]
+    },
+    {
+      "id": "SPA-M5",
+      "guarda": "a pergunta tipo=afrouxa-regra só avisa quando o literal cita afrouxa-regra como palavra (E1.832)",
+      "arquivo": "bin/forge-check",
+      "de": " and bool(re.search(AFROUXA_REGRA_NO_LITERAL, literal, re.I))",
+      "para": " and bool(re.search(r\"r[óo]tulo\", p[\"texto\"], re.I))",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_sem_o_rotulo_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_de_negocio_com_rotulo_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_com_rotulo_so_no_contexto_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_de_guarda_com_rotulo_de_excecao_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_rotulo_do_campo_opcional_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_guarda_antes_e_rotulo_depois_reprova",
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_no_literal_sem_o_rotulo_so_avisa"
+      ]
+    },
+    {
+      "id": "SPA-M10",
+      "guarda": "a pergunta sem literal não lê o corpo inteiro (o tipo no prefixo não conta; E1.832)",
+      "arquivo": "bin/forge-check",
+      "de": "if p[\"pergunta\"] != p[\"texto\"] else \"\"",
+      "para": "if True else \"\"",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_sem_literal_reprova"
       ]
     },
     {
