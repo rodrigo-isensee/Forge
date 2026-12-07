@@ -606,7 +606,10 @@ GIT_CONFIG_DO_AMBIENTE = re.compile(r"GIT_CONFIG_(?:COUNT|PARAMETERS|KEY_[0-9]+|
 # permissão vazia do ambiente vence toda chave `protocol.*` da pasta (S10 de hooks/conformidade.py, `SEM_PROTOCOLO`) e fecha a
 # busca preguiçosa do clone parcial, que rodaria o `remote.<n>.uploadpack`; o `GIT_NO_LAZY_FETCH` a fecha também no git 2.44+.
 GIT_NEUTRO = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false")
-GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
+GIT_FILTRO = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv|merge[.].*[.]driver)$"  # ERE do `git config --get-regexp`
+# E1.801 (v049): o `textconv` zerado (vazio) faz o git falhar em vez de rodá-lo (falha fechada); nas porcelanas que o rodam por
+# padrão, com o subcomando no 1.º argumento, o `--no-textconv` logo depois dele: a leitura segue certa sem ler a config.
+GIT_TEXTCONV = {"diff", "log", "show"}
 GIT_VAZIO = "FORGE_GIT_VAZIO"
 GIT_FALHA = "FORGE_GIT_FALHA"
 GIT_VALORES = {GIT_VAZIO: "", GIT_FALHA: "false"}
@@ -621,7 +624,7 @@ GIT_FILTROS_LIDOS = {}  # (raiz, ambiente) -> opções: uma leitura por pasta no
 
 def git_sem_filtros(raiz, env, chave_do_cache):
     """`--config-env=<chave>=FORGE_GIT_VAZIO` para cada chave de filtro da config vista em `raiz` (vazio: sem filtro, nem
-    obrigatório) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
+    obrigatório; no `textconv`, erro em vez do programa) e `=FORGE_GIT_FALHA` para cada driver de merge (`false`: conflito), ou None se a leitura falhar (o código
     1 é "nenhuma chave"; outro, o git do comando falharia igual: na dúvida, não roda). Sem laço em Python, só duas trocas
     do `re` sobre os nomes (`chave\\0` cada um): o custo do corpus não muda com as chaves da máquina (o `filter.lfs.*` da
     config do sistema do runner do CI somava 12 passos por leitura, A2 e A3 do #996)."""
@@ -650,6 +653,8 @@ def git(raiz, *args, bruto=False, entrada=None, ambiente=None):
                    else git_sem_filtros(raiz, env, chave))
     if sem_filtros is None:
         return 128, (b"" if bruto else "")
+    if args and args[0] in GIT_TEXTCONV:
+        args = (args[0], "--no-textconv", *args[1:])
     r = subprocess.run(["git", "-C", str(raiz), *GIT_NEUTRO, *sem_filtros, *args], capture_output=True, text=not bruto, env=env,
                        timeout=GIT_TIMEOUT_S, input=entrada)
     return r.returncode, (r.stdout if bruto else r.stdout.strip())

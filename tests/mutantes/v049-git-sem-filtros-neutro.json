@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "GSF-M1",
+      "guarda": "as porcelanas que rodam o textconv por padrão ganham o --no-textconv logo depois do subcomando",
+      "arquivo": "bin/forge-check",
+      "de": "    if args and args[0] in GIT_TEXTCONV:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_git_sem_filtros.GitDoForgeCheck.test_textconv_e_clean_nao_rodam_e_a_leitura_segue_certa"
+      ]
+    },
+    {
+      "id": "GSF-M2",
+      "guarda": "o textconv da config entra na lista zerada pelo git_sem_filtros (falha fechada fora das porcelanas)",
+      "arquivo": "bin/forge-check",
+      "de": "|diff[.].*[.]textconv|merge[.].*[.]driver)$\"",
+      "para": "|merge[.].*[.]driver)$\"",
+      "testes": [
+        "tests.test_git_sem_filtros.GitDoForgeCheck.test_textconv_com_opcao_antes_do_subcomando_falha_fechado"
+      ]
+    },
+    {
+      "id": "GSF-M3",
+      "guarda": "sem a leitura dos filtros da cópia, o git_lido não roda o comando e dá 128",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if filtros.returncode > 1:  # 1: nenhuma chave\n",
+      "para": "        if False:  # 1: nenhuma chave\n",
+      "testes": [
+        "tests.test_git_sem_filtros.GitLido.test_leitura_dos_filtros_falha_e_o_comando_nao_roda"
+      ]
+    },
+    {
+      "id": "GSF-M4",
+      "guarda": "o textconv da cópia entra na lista zerada pelo git_lido",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "required)|diff[.].*[.]textconv)$\"  # E1.801",
+      "para": "required))$\"  # E1.801",
+      "testes": [
+        "tests.test_git_sem_filtros.GitLido.test_textconv_nao_roda_e_falha_fechado"
+      ]
+    },
+    {
+      "id": "GSF-M5",
+      "guarda": "o filtro clean da cópia entra na lista zerada pelo git_lido",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "FILTROS_DA_COPIA = r\"^(filter[.].*[.](clean|smudge|process|required)|",
+      "para": "FILTROS_DA_COPIA = r\"^(filter[.].*[.](smudge|process|required)|",
+      "testes": [
+        "tests.test_git_sem_filtros.GitLido.test_clean_nao_roda_e_a_leitura_segue_certa"
+      ]
+    }
+  ]
+}
