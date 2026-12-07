@@ -40,6 +40,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -49,7 +50,7 @@ EXIGIDAS = ("Projeto de origem", "Situação observada", "Como medir")
 CABECALHO = re.compile(r"^## +(.+?)\s*$", re.M)
 CARTAO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")  # a mesma forma que o `cartoes_do_corpo` do forge-fechar aceita
 OID = re.compile(rb"[0-9a-f]{40}|[0-9a-f]{64}")
-CONTROLE = re.compile(r"[\x00-\x1f\x7f]")
+CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1, como o forge-status
 
 
 def carregar(nome, caminho):
@@ -97,6 +98,11 @@ def conferir_remoto(fc, raiz, ramo):
     return [f"remoto: origin/{ramo} (lido: {remoto}) difere do HEAD {head}: envie a branch antes do PR"]
 
 
+def sem_controle(nome):
+    """O nome com cada caractere de controle (C0, DEL, C1) ou de formato invisível (Cf, ex.: a inversão bidi) trocado por `?`."""
+    return "".join("?" if CONTROLE.fullmatch(c) or unicodedata.category(c) == "Cf" else c for c in nome)
+
+
 def conferir_conflito(fc, raiz, base):
     """Falta `conflito com <base>: <até 5 arquivos>` se o HEAD conflita com a base (`git merge-tree --write-tree`: rc 1 e a árvore
     no 1.º campo): o GitHub não dispara o CI de PR em conflito. O git que falha (rc 129 sem --write-tree, ou rc 1 sem árvore) é
@@ -108,7 +114,7 @@ def conferir_conflito(fc, raiz, base):
         return []
     if cod != 1 or not OID.fullmatch(campos[0]):
         return [f"conflito: não consegui provar o conflito com {base} (git merge-tree saiu com {cod})"]
-    nomes = [CONTROLE.sub("?", n.decode("utf-8", "replace")) for n in campos[1:] if n]
+    nomes = [sem_controle(n.decode("utf-8", "replace")) for n in campos[1:] if n]
     resto = f" (e mais {len(nomes) - 5})" if len(nomes) > 5 else ""
     return [f"conflito com {base}: {', '.join(nomes[:5])}{resto}: traga a base para a branch antes do PR"]
 

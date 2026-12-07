@@ -36,7 +36,7 @@
       "id": "M4",
       "guarda": "o nome do arquivo em conflito sai sem caractere de controle",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "CONTROLE.sub(\"?\", n.decode(\"utf-8\", \"replace\"))",
+      "de": "sem_controle(n.decode(\"utf-8\", \"replace\"))",
       "para": "n.decode(\"utf-8\", \"replace\")",
       "testes": [
         "tests.test_forge_abrir_pr.ConflitoComABase.test_nomes_sem_controle_e_cortados_em_5"

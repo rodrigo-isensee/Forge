@@ -649,6 +649,30 @@ class ConflitoComABase(Repo):
         self.assertNotIn("\x1b", r.stdout)
         self.assertEqual(self.chamadas_do_gh(), [])
 
+    def test_nome_com_c1_e_formato_invisivel_sai_sem_eles(self):
+        """Sonda S1 da segurança (d59b376): o CSI de 8 bits (U+009B, C1) e a inversão bidi (U+202E, Cf) viram `?`."""
+        self.em_conflito(("a\u009b31mB‮C",))
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("conflito com develop: a?31mB?C:", r.stdout)
+        self.assertNotIn("\u009b", r.stdout)
+        self.assertNotIn("‮", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_merge_tree_recebe_end_of_options_antes_da_base_e_do_head(self):
+        """A1 do review (82317aa9): a base e o HEAD vão ao merge-tree depois do `--end-of-options`, que os impede de virar opção."""
+        self.salvar("if x > 9:")
+        registro = self.dir.parent / "merge-tree.args"
+        falso = Path(self.env["PATH"].split(":")[0]) / "git"
+        falso.write_text(f"#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = merge-tree ] && printf '%s\\n' \"$@\" > '{registro}'; done\n"
+                         f"exec {shutil.which('git')} \"$@\"\n", encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        args = registro.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[-3:], ["--end-of-options", "develop", "HEAD"])
+
     def test_base_que_comeca_por_traco_nao_vira_opcao(self):
         self.salvar("if x > 9:")
         r = self.abrir("--base=-x")
