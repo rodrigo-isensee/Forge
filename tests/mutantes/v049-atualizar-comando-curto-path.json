@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-atualizar-comando-curto-path",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "comando_forge: o comando curto exige ~/.local/bin no PATH, não só o atalho executável",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if os.access(pasta / \"forge\", os.X_OK) and pasta_no_path(pasta):",
+      "para": "    if os.access(pasta / \"forge\", os.X_OK):",
+      "testes": [
+        "tests.test_atualizar_tropecos.ComandoCurto.test_atalho_executavel_fora_do_path_da_o_caminho_completo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "comando_forge: o comando curto exige o atalho executável, não só a pasta no PATH",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if os.access(pasta / \"forge\", os.X_OK) and pasta_no_path(pasta):",
+      "para": "    if pasta_no_path(pasta):",
+      "testes": [
+        "tests.test_atualizar_tropecos.ComandoCurto.test_atalho_sem_execucao_ou_link_quebrado_da_o_caminho_completo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pasta_no_path: entrada vazia, ponto ou relativa do PATH não conta",
+      "arquivo": "bin/forge-atualizar",
+      "de": "any(os.path.isabs(e) and os.path.realpath(e) == real",
+      "para": "any(os.path.realpath(e) == real",
+      "testes": [
+        "tests.test_atualizar_tropecos.ComandoCurto.test_entrada_vazia_ponto_ou_relativa_nao_conta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "pasta_no_path: a entrada do PATH é comparada pelo caminho real (barra no fim e link contam)",
+      "arquivo": "bin/forge-atualizar",
+      "de": "os.path.isabs(e) and os.path.realpath(e) == real",
+      "para": "os.path.isabs(e) and e == str(pasta)",
+      "testes": [
+        "tests.test_atualizar_tropecos.ComandoCurto.test_barra_no_fim_ou_link_para_a_pasta_conta"
+      ]
+    }
+  ]
+}
