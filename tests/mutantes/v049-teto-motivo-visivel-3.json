@@ -26,8 +26,8 @@
       "id": "TMV-M19",
       "guarda": "o bloco <pre> (e afins) vai até a tag que fecha, atravessando a linha em branco",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "r\"(^ {0,3}<(?:(?i:pre|",
-      "para": "r\"(^ {0,3}<(?:(?i:xpre|",
+      "de": "+ r\"<(?:(?i:pre|",
+      "para": "+ r\"<(?:(?i:xpre|",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_crase_em_bloco_html_nao_e_codigo"
       ]

@@ -18,9 +18,12 @@ LINHA_DE_MOTIVO = re.compile(r"^[ \t]*(?:[-*][ \t]+)?teto: excedido, (\d+) linha
 # de link (rótulo e título em várias linhas, com escape, também no item de lista e na citação) e entidade. O código inline, de
 # uma linha só, é texto: fica só com as letras dele, fora do bloco HTML (`BLOCO_HTML`), onde a crase é texto e o HTML vale.
 CODIGO_INLINE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a sequência de crases inteira abre: linear no corpo
+# O contêiner de bloco (A4 do review e A6 da segurança 1aa661c): margem, citação e item de lista com marcador; toda regra de bloco
+# (o bloco HTML e a definição de link) abre depois dele, como o GitHub.
+CONTEINER = r"^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*"
 # O bloco HTML (A2 do review e2c8f32): da linha que abre com `<` à linha em branco, e o `<pre>` (e afins) e o comentário até fechar.
 BLOCO_HTML = re.compile(
-    r"(^ {0,3}<(?:(?i:pre|script|style|textarea)\b.*?(?:</(?i:pre|script|style|textarea)>|\Z)"
+    "(" + CONTEINER + r"<(?:(?i:pre|script|style|textarea)\b.*?(?:</(?i:pre|script|style|textarea)>|\Z)"
     r"|!--.*?(?:-->|\Z)|[A-Za-z/!?]).*?(?:\n[ \t]*\n|\Z))", re.S | re.M)
 INVISIVEL = re.compile(
     r"<!--.*?(?:-->|\Z)"
@@ -28,7 +31,7 @@ INVISIVEL = re.compile(
     r"|<!\[CDATA\[.*?(?:\]\]>|\Z)"
     r"|<![A-Za-z].*?(?:>|\Z)"
     r"|</?[A-Za-z](?:[^>\"']|\"[^\"]*(?:\"|\Z)|'[^']*(?:'|\Z))*(?:>|\Z)"
-    r"|^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*[ \t]*\[(?:[^\\\]]|\\.){1,999}\]:[ \t]*\n?[ \t]*(?:<[^>\n]*>|\S+)"
+    r"|" + CONTEINER + r"\[(?:[^\\\]]|\\.){1,999}\]:[ \t]*\n?[ \t]*(?:<[^>\n]*>|\S+)"
     r"(?:[ \t]*\n?[ \t]*(?:\"(?:[^\"\\]|\\.)*(?:\"|\Z)|'(?:[^'\\]|\\.)*(?:'|\Z)|\((?:[^)\\]|\\.)*(?:\)|\Z)))?"
     r"|&(?:#\d+|#[xX][\da-fA-F]+|[A-Za-z][A-Za-z\d]*);", re.S | re.M)
 # A imagem, o destino do link e o rótulo da referência (`[texto][r]`) não são texto do motivo.

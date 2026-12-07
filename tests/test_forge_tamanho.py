@@ -158,6 +158,50 @@ class Funcoes(unittest.TestCase):
                 self.assertFalse(tam().tem_motivo(corpo, 180))
         self.assertTrue(tam().tem_motivo("teto: excedido, 180 linhas, [motivo][r]\n\n[r]: https://x\n", 180))
 
+    def test_regra_de_bloco_em_cada_conteiner(self):
+        """A4 do review e A6 da revisao-seguranca 1aa661c (render no gh api markdown, gfm): toda regra de bloco (bloco HTML, comentário,
+        `<pre>`, definição de link) vale na margem, no item de lista (`-`, `*`, `+`, `1.`, `1)`) e na citação; a linha do motivo que
+        ela esconde não libera o teto. Fora do bloco HTML, no mesmo contêiner, a linha visível passa.
+        S1 · tem_motivo('<div>\n`<!--`\nteto: excedido, 180 linhas, x\n-->\n</div>\n', 180) e o corpo no gh api markdown (gfm)
+        S2 · tem_motivo('a `b\n<!--\n` \nteto: excedido, 180 linhas, x\n-->\n', 180) e o corpo no gh api markdown (gfm)
+        S3 · tem_motivo('- <div>\n  `<!--`\n  teto: excedido, 180 linhas, x\n  -->\n  </div>\n', 180) e o corpo no gh api markdown (gfm)
+        S4 · tem_motivo('1. <div>\n   `<!--`\n   teto: excedido, 180 linhas, x\n   -->\n   </div>\n', 180) e o corpo no gh api markdown (gfm)
+        S15 · tem_motivo('- <div>\n  `<!--`\n  teto: excedido, 180 linhas, x\n', 180) e o corpo no gh api markdown (gfm)
+        S16 · tem_motivo('1. <div>\n   `<!--`\n\n   teto: excedido, 180 linhas, x\n', 180) e o render (gfm)
+        S17 · tem_motivo('* <p>\n  `<!--`\n  teto: excedido, 180 linhas, x\n', 180) e o render (gfm)"""
+        motivo = "teto: excedido, 180 linhas, x"
+        conteineres = (("", ""), ("- ", "  "), ("* ", "  "), ("+ ", "  "), ("1. ", "   "), ("1) ", "   "), ("> ", "> "))
+        regras = {"bloco HTML com crase": ("<div>", "`<!--`", motivo, "-->", "</div>"),
+                  "bloco HTML sem fechar": ("<div>", "`<!--`", motivo),
+                  "bloco HTML com linha em branco": ("<div>", "`<!--`", "", motivo),
+                  "parágrafo HTML": ("<p>", "`<!--`", motivo),
+                  "comentário": ("<!--", motivo, "-->"),
+                  "pre com linha em branco": ("<pre>", "", "`<!--`", motivo, "-->", "</pre>"),
+                  "definição de link": ('[r]: https://x "a', motivo + '"')}
+        visiveis = {"depois do bloco HTML": ("<div>", "</div>", "", motivo),
+                    "código inline fora do bloco": ("Usa `<!--` no texto.", motivo)}
+
+        def corpo(abertura, recuo, linhas):
+            return "".join((abertura if i == 0 else recuo if linha else recuo.rstrip()) + linha + "\n"
+                           for i, linha in enumerate(linhas))
+
+        for abertura, recuo in conteineres:
+            for nome, linhas in regras.items():
+                with self.subTest(conteiner=abertura, regra=nome):
+                    self.assertFalse(tam().tem_motivo(corpo(abertura, recuo, linhas), 180))
+            for nome, linhas in visiveis.items():
+                if abertura.startswith(">"):
+                    continue  # a linha do motivo não aceita o `>` da citação (LINHA_DE_MOTIVO): na citação, nada passa
+                with self.subTest(conteiner=abertura, visivel=nome):
+                    self.assertTrue(tam().tem_motivo(corpo(abertura, recuo, linhas), 180))
+        for sonda in ("<div>\n`<!--`\nteto: excedido, 180 linhas, x\n-->\n</div>\n", "a `b\n<!--\n` \nteto: excedido, 180 linhas, x\n-->\n",
+                      "- <div>\n  `<!--`\n  teto: excedido, 180 linhas, x\n  -->\n  </div>\n",
+                      "1. <div>\n   `<!--`\n   teto: excedido, 180 linhas, x\n   -->\n   </div>\n",
+                      "- <div>\n  `<!--`\n  teto: excedido, 180 linhas, x\n", "1. <div>\n   `<!--`\n\n   teto: excedido, 180 linhas, x\n",
+                      "* <p>\n  `<!--`\n  teto: excedido, 180 linhas, x\n"):
+            with self.subTest(sonda=sonda):
+                self.assertFalse(tam().tem_motivo(sonda, 180))
+
     def test_falta_de_motivo(self):
         self.assertIsNone(tam().falta_de_motivo(150, "", 7))
         self.assertIsNone(tam().falta_de_motivo(151, "teto: excedido, 151 linhas, a suíte quebra", 7))
