@@ -62,7 +62,7 @@ Todas as specs da leva estão com 1 a 8 mutantes por arquivo (teto de 16 por spe
 - Vermelho antes do verde: não rerrodado por mim; a marca não traz teste novo e cada item o colou no seu parecer (acima). O teste de cada item é do próprio PR, já no head.
 
 ## Achados
-- A1 (recomendado) tests/mutantes/placar.json:42 · o sem-veredito `pn6-base-recusada-M1` do placar é spec envelhecida: o teste `VoltaComABaseDoDono.test_base_do_dono_no_base_sha_passa_como_no_entrega` não existe mais (renomeado no commit 9a6e0de9, v048 E14.875), então o mutante não roda; o trecho `de` segue no `bin/forge-check:3118`. Idem em `tests/mutantes/pn6-base-recusada.json:12`. Trocar pelo teste vivo (ex.: `test_sem_conferida_o_base_sha_vale_como_a_branch_inteira`, o do pn1-desde-base-M1) e conferir que o M1 morre; cartão para a próxima versão. Anterior à leva, fora do diff.
+- A1 (recomendado) tests/mutantes/placar.json:42 · a spec pn6-base-recusada-M1 está envelhecida: o teste foi renomeado em 9a6e0de9 e o mutante não roda; idem em pn6-base-recusada.json:12. Trocar pelo teste vivo e ver o M1 morrer; cartão, não bloqueia.
 
 ## Veredito
 Aprovado no head c03e6b31. A leva tem teste que cai sem o item e mutante declarado nos 23 itens (o bump do dependabot não tem regra de código), o CI do head está verde fora os checks que esperam este parecer, 0 bugs críticos e altos abertos e `forge-check docs --base main` passa. O A1 é pré-existente e não bloqueia.
