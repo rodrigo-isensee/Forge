@@ -72,6 +72,20 @@ class LeituraDosErros(Base):
                     linha_de_erro("2026-11-01 10:02", classe="outra"))
         self.assertEqual([e["classe"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [None, None, None])
 
+    def test_marca_no_meio_da_frase_nao_conta(self):
+        """v049 E1.845, ataques 1 e 4: a narração que cita a marca no meio da frase (ou entre crases) não é erro."""
+        self.pedido("p1", "- 2026-12-05 11:26: E1.502 entregue (agile-coach): retro com 5 chaves, 1 ESCAPE e 2 menções",
+                    "- 2026-12-05 11:27: E1.626 revalidado; o `ERRO-JARVIS: estado: x. Prevenção: y` citado não conta",
+                    "- 2026-12-05 11:28: Jarvis: anotei o ERRO DE base e o CONGELAMENTO da véspera")
+        self.assertEqual(fe.erros_dos_pedidos(self.raiz), ([], []))
+
+    def test_erro_jarvis_em_texto_livre_conta_sem_classe_e_o_completo_mantem_a_classe(self):
+        """v049 E1.845, ataques 2 e 3: a marca que abre o texto conta, com ou sem a forma completa."""
+        livre, completo = "- 2026-12-05 11:20: ERRO-JARVIS: o brief copiou a mutação grande", linha_de_erro("2026-12-05 11:21")
+        self.pedido("p1", livre, completo)
+        self.assertEqual([(e["chave"], e["classe"]) for e in fe.erros_dos_pedidos(self.raiz)[0]],
+                         [(chave("p1", livre), None), (chave("p1", completo), "estado")])
+
     def test_anotacao_dupla_conta_uma_vez(self):
         """Review ae127a8, A2: a mesma linha duas vezes no mesmo minuto dá a mesma chave e conta um erro só."""
         linha = linha_de_erro("2026-11-01 10:00")

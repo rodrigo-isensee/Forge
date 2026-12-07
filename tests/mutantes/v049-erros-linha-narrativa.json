@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-erros-linha-narrativa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só a marca que abre o texto logo depois da hora vira erro; a citada no meio da frase não (E1.845)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "MARCA_DE_ERRO.match(linha, d.end())",
+      "para": "MARCA_DE_ERRO.search(linha)",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_no_meio_da_frase_nao_conta"
+      ]
+    }
+  ]
+}
