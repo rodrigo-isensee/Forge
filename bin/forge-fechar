@@ -28,6 +28,8 @@
 # `rodando` de processo vivo (pid com o mesmo início, campo 22 do /proc, no mesmo espaço de pids; de outro, até 6 h) para com 4; pid que não existe
 # ou foi reciclado (outro início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
 # para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
+# FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): toda saída solta a própria trava, também por erro fatal ou por TERM, INT e HUP mandado só ao
+# pid do script com o passo 1 ou o recomeço do 2b em curso (em_fundo); só o KILL a deixa, e a rodada seguinte a libera pelo pid morto.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
 # efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
 # LIMPEZA-AO-FIM-DO-ITEM: --limpar sem PR MERGED nem aberto passa as cópias de $ref ao `forge-copia limpar` (PR fechado ou `vazio: sim`;
@@ -575,6 +577,9 @@ fim() {
   trap - EXIT
   trap '' TERM INT HUP
   [ -z "${dorme_pid:-}" ] || kill "$dorme_pid" 2>/dev/null || true
+  # FECHAR-TRAVA-ORFA-NO-FATAL: o filho do em_fundo num comando em primeiro plano (gh pr merge, git push) só sai quando ele acaba; a trava fica até lá.
+  # Por kill -0, não por `wait`: depois do TERM ao grupo cortar o `wait` do dormir, um segundo `wait` no fim às vezes não volta sob carga (A1 da QA)
+  [ -z "${dorme_pid:-}" ] || while kill -0 "$dorme_pid" 2>/dev/null; do sleep 0.1; done
   # FECHAR-CRIA-BRANCH: parou antes do passo 3, a branch criada no passo 1 sai (só se segue no sha criado); a próxima rodada relê o servidor.
   [ -z "${branch_criada:-}" ] || ! git update-ref -d "refs/heads/$ref" "$branch_criada" 2>/dev/null \
     || echo "registro: apaguei a branch local $ref que o passo 1 criou; a próxima rodada a lê do servidor" >&2
@@ -611,6 +616,17 @@ dormir() {
   dorme_pid=$!
   wait "$dorme_pid"
   dorme_pid=""
+}
+# em_fundo <comando...>: o filho longo que roda com a trava por PR (FECHAR-TRAVA-ORFA-NO-FATAL: o forge-check do passo 1 e o recomeço do 2b)
+# roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
+# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho.
+em_fundo() {
+  local rc=0
+  "$@" &
+  dorme_pid=$!
+  wait "$dorme_pid" || rc=$?
+  dorme_pid=""
+  return "$rc"
 }
 
 # run_do_link <link>: define run_n e job_n com os números da execução e do job lidos do link de um check (`/runs/<n>/job/<j>`, só dígitos, até 20);
@@ -1416,7 +1432,7 @@ trazer_a_base() {
   echo "merge limpo de $base em $ref: $novo (árvore do merge-tree); envio com o pre-push de sempre."
   git push origin "$novo:$ramo" || die "parou no passo 2b: o envio do merge foi recusado; o commit $novo não subiu (nada foi aberto); confira e envie com git push origin $ref"
   echo "recomeço a cadeia no head novo $novo."
-  FORGE_FECHAR_LOTE_PAI="$$" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
+  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
   exit "$rc"
 }
 
@@ -2355,7 +2371,7 @@ if ! git rev-parse -q --verify refs/remotes/origin/homolog >/dev/null 2>&1; then
   git fetch -q origin homolog >/dev/null 2>&1 || echo "aviso: sem origin/homolog neste clone e a busca falhou; sigo para o forge-check pr." >&2
 fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
-FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
+em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
 local_sha="$(head_atual || true)"
 [ "$local_sha" = "$sha_conferido" ] || die "parou no passo 1: o head de $ref mudou durante a conferência dos pareceres (conferido $sha_conferido, agora ${local_sha:-ausente}); os pareceres valem para o sha conferido; confira e rode de novo"
 passo "1c" "promovível: $promover --conferir-ref $sha_conferido (ou o merge dele com $base, se ela não está no head)"
