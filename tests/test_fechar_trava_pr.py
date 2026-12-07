@@ -7,6 +7,7 @@ Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+import test_fechar_base_andou as andou  # noqa: E402  (idem)
 SCRIPT = base.SCRIPT
 
 # forge-check falso que, no `pr`, segura só a primeira sessão (a que cria $ESTADO/segura) até o arquivo $ESTADO/solta existir; a
@@ -22,6 +24,12 @@ SCRIPT = base.SCRIPT
 CHECK_QUE_SEGURA = ('#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\n'
                     '[ "$1" != pr ] || ! mkdir "$ESTADO/segura" 2>/dev/null || while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done\n'
                     'exit 0\n')
+# FECHAR-TRAVA-ORFA-NO-FATAL: forge-check falso cujo `pr` de número $SEGURA_NA (1 o do passo 1, 2 o do recomeço do 2b) grava
+# $ESTADO/segurando e fica preso até $ESTADO/solta; com $ESTADO/morre, o `pr` morre por KILL (o erro fatal do filho)
+CHECK_SEGURA_NA = ('#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\n[ "$1" = pr ] || exit 0\n'
+                   '[ ! -f "$ESTADO/morre" ] || kill -KILL $$\necho x >> "$ESTADO/prs"\n'
+                   '[ "$(wc -l < "$ESTADO/prs")" -ge "$SEGURA_NA" ] || exit 0\ntouch "$ESTADO/segurando"\n'
+                   'while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done\nexit 0\n')
 # mv falso: só o da trava morta (destino *.morta.*) muda; "falha" sai com 1 sem mover, "troca" grava uma trava nova antes de mover
 MV_FALSO = r'''#!/usr/bin/env bash
 case "${2-}" in
@@ -112,6 +120,62 @@ class TravaPorPr(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x", CHECK_RC="1")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertFalse(self.trava().exists())
+
+    def morto_com_o_filho_preso(self, sinal, segura_na):
+        """FECHAR-TRAVA-ORFA-NO-FATAL: roda com o `pr` de número `segura_na` preso, manda `sinal` só ao pid do script (não ao grupo, que
+        mataria o filho junto) e devolve o código de saída; antes da correção, o sinal esperava o filho e o processo não saía."""
+        original = (self.tmp / "check").read_text()
+        (self.tmp / "check").write_text(CHECK_SEGURA_NA)
+        env = dict(self.env, SEGURA_NA=str(segura_na))
+        with open(self.tmp / "saida", "w") as saida:
+            p = subprocess.Popen(["bash", str(SCRIPT), "p1", "--ref", "melhoria/x", "--sem-limpar"], cwd=self.proj, env=env,
+                                 stdout=saida, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            limite = time.monotonic() + 60
+            while not (self.estado / "segurando").exists():
+                self.assertIsNone(p.poll(), (self.tmp / "saida").read_text())
+                self.assertLess(time.monotonic(), limite, "o forge-check preso não chegou")
+                time.sleep(0.05)
+            self.assertTrue(self.trava().read_text().startswith(f"rodando {p.pid} "), self.trava().read_text())
+            os.kill(p.pid, sinal)
+            try:
+                rc = p.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                self.fail(f"{sinal.name} ao pid não saiu com o forge-check preso em primeiro plano; trava: {self.trava().exists()}")
+        finally:
+            (self.estado / "solta").write_text("")
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+        (self.tmp / "check").write_text(original)
+        return rc
+
+    def test_term_e_int_ao_pid_com_o_passo_1_em_curso_soltam_a_trava(self):
+        for sinal, codigo in ((signal.SIGTERM, 143), (signal.SIGINT, 130)):
+            with self.subTest(sinal=sinal.name):
+                self.tearDown()
+                self.setUp()
+                self.assertEqual(self.morto_com_o_filho_preso(sinal, 1), codigo, (self.tmp / "saida").read_text())
+                self.assertFalse(self.trava().exists(), "a trava ficou órfã depois do sinal")
+                self.assertFalse(any(c.startswith("gh pr merge") for c in self.chamadas()))
+                r = self.fechar("p1", "--ref", "melhoria/x", CHECK_RC="1")  # a rodada seguinte passa da trava e para no passo 1
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("parou no passo 1: forge-check pr acusou", r.stderr)
+
+    def test_term_ao_pid_com_o_recomeco_do_2b_em_curso_solta_a_trava(self):
+        andou.Teste.base_anda(self, {"outro.md": "x\n"})
+        self.assertEqual(self.morto_com_o_filho_preso(signal.SIGTERM, 2), 143, (self.tmp / "saida").read_text())
+        self.assertIn("recomeço a cadeia no head novo", (self.tmp / "saida").read_text())
+        self.assertFalse(self.trava().exists(), "a trava ficou órfã depois do sinal")
+        self.assertFalse(any(c.startswith("gh pr merge") for c in self.chamadas()))
+
+    def test_filho_do_passo_1_morto_por_erro_fatal_solta_a_trava(self):
+        (self.tmp / "check").write_text(CHECK_SEGURA_NA)
+        (self.estado / "morre").write_text("")
+        r = self.fechar("p1", "--ref", "melhoria/x", SEGURA_NA="1")
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 1: forge-check pr acusou", r.stderr)
+        self.assertFalse(self.trava().exists(), "a trava ficou órfã depois do erro fatal")
 
     def test_trava_de_pid_que_nao_existe_e_liberada(self):
         morto = subprocess.Popen(["true"])
