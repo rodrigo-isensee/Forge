@@ -23,7 +23,8 @@ Sem UX nem API. A obrigação é o cartão E1.780: TERM, INT ou HUP só ao pid d
 | TERM no grupo de processos grava `fim: código 143` (A1) | `test_fechar_sinal.Teste.test_l5_term_no_grupo_de_processos_tambem_grava_fim_codigo_143` | grupo inteiro recebe o sinal, sob carga | 24 de 24 OK simultâneas |
 
 ## CI
-- ci: fda317a3bcbe33a31da960049cb1f0205613533a verde (`gh pr checks 1289`: bateria em passos, pareceres, verificações longas, python 3.14, suíte 1/10 a 10/10, teto de pulados e catraca verdes; só `bateria (espera parecer)` pendente, que espera este parecer; run 47836899672, headSha conferido)
+- ci: fda317a3bcbe33a31da960049cb1f0205613533a verde
+- leitura: `gh pr checks 1289`: bateria em passos, pareceres, verificações longas, python 3.14, suíte 1/10 a 10/10, teto de pulados e catraca verdes; só `bateria (espera parecer)` pendente, que espera este parecer; run 47836899672, headSha conferido
 
 ## Provas da volta 2
 - A1 fechado: 24 execuções simultâneas do l5 de grupo (`FORGE_SUITE_PROCS=1`, 4 CPUs): 24 OK, 0 `TimeoutExpired` (no head anterior, 5 de 24 estouravam).
