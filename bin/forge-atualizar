@@ -47,9 +47,23 @@ def comando_forge(sub):
 
 
 def mudancas_nao_salvas(projeto):
-    """Os arquivos com mudança não salva (versionados ou novos), como o `git status` os mostra."""
-    _, texto = git(projeto, "status", "--porcelain")
-    return [linha.split(maxsplit=1)[-1] for linha in texto.splitlines()]
+    """Os arquivos com mudança não salva (versionados ou novos), pelo nome exato: lê o `git status --porcelain -z` (sem aspas nem
+    barra no nome com espaço ou aspas) e dá o renomeado ou copiado pelo nome novo. Sem o `git` de `forge_versoes`, que apara as
+    pontas e comeria o espaço da coluna de status da primeira entrada. O `-unormal` vence o `status.showUntrackedFiles=no` da
+    config, e o nome que não é UTF-8 sai escapado (`caf\\xe9.txt`). Git com erro não dá a árvore por limpa: para sem mexer."""
+    r = subprocess.run(["git", "-C", str(projeto), "status", "--porcelain", "-z", "-unormal"], capture_output=True)
+    if r.returncode != 0:
+        erro = r.stderr.decode("utf-8", "backslashreplace").strip()
+        raise SystemExit(f"forge atualizar: o git status falhou ({erro}); não sei se há mudanças não salvas. Não mudei nada.")
+    entradas = iter(r.stdout.decode("utf-8", "backslashreplace").split("\0"))
+    arquivos = []
+    for entrada in entradas:
+        if not entrada:
+            continue
+        arquivos.append(entrada[3:])
+        if {"R", "C"} & set(entrada[:2]):
+            next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
+    return arquivos
 
 
 def explicar_nao_salvas(arquivos):

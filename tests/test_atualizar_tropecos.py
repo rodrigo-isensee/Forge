@@ -1,6 +1,7 @@
 """Os três tropeços do `forge atualizar` (ATUALIZAR-TROPECOS-DO-COMANDO): fora do PATH, mudanças não salvas sem lista nem saída,
 e a marketplace presa numa versão nas configurações do projeto. Mesmo ambiente sem rede de `test_atualizar` (Base)."""
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -54,6 +55,54 @@ class NaoSalvas(Base):
         self.assertIn("  ... e mais 5", saida)
         self.assertIn("novo-19.txt", saida)
         self.assertNotIn("novo-20.txt", saida)
+
+
+    def test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato(self):
+        """FORGE-ATUALIZAR-STATUS-PORCELAIN-PARSE: o renomeado sai pelo nome novo (não `velho -> novo`) e o nome com espaço
+        ou aspas sai sem as aspas e a barra que o `git status --porcelain` sem `-z` põe."""
+        self.escrever("velho.txt", "conteudo\n")
+        self.git("add", "velho.txt")
+        self.git("commit", "-q", "-m", "chore: velho")
+        self.git("mv", "velho.txt", "novo.txt")
+        self.escrever("com espaco.txt", "x\n")
+        self.escrever('aspa"s.txt', "y\n")
+        codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("(3 arquivo(s))", saida)
+        self.assertIn("  - novo.txt\n", saida)
+        self.assertIn("  - com espaco.txt\n", saida)
+        self.assertIn('  - aspa"s.txt\n', saida)
+        self.assertNotIn("->", saida)
+        self.assertNotIn('"com espaco.txt"', saida)
+        self.assertEqual(self.chamadas_do_claude(), [])
+
+    def test_nome_que_nao_e_utf8_sai_na_lista_escapado(self):
+        """Com `-z` o git dá o nome cru; nome que não é UTF-8 válido sai na lista, escapado, em vez de derrubar o comando."""
+        (self.proj / os.fsdecode(b"caf\xe9.txt")).write_bytes(b"x\n")
+        codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("(1 arquivo(s))", saida)
+        self.assertIn("  - caf\\xe9.txt\n", saida)
+        self.assertNotIn("Traceback", saida)
+        self.assertEqual(self.chamadas_do_claude(), [])
+
+    def test_arquivo_novo_sai_mesmo_com_showuntrackedfiles_no_na_config(self):
+        self.git("config", "--global", "status.showUntrackedFiles", "no")
+        self.escrever("novo.txt", "trabalho meu\n")
+        codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("  - novo.txt\n", saida)
+        self.assertEqual(self.chamadas_do_claude(), [])
+
+    def test_git_status_que_falha_para_sem_mexer(self):
+        """Índice corrompido: o git status sai com erro, e a guarda para em vez de dar a árvore por limpa."""
+        (self.proj / ".git" / "index").write_bytes(b"lixo")
+        codigo, saida = self.rodar(ATUALIZAR, respostas=["s"])
+        self.assertEqual(codigo, 1, saida)
+        self.assertIn("o git status falhou", saida)
+        self.assertIn("Não mudei nada.", saida)
+        self.assertEqual(self.chamadas_do_claude(), [])
+        self.assertEqual(self.pontos(), [])
 
 
 class MarketplacePresa(Base):

@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "cpu.max com cota ou periodo nao positivo da None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if cota <= 0 or periodo <= 0:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_periodo_zero_nao_cai"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "periodo zero da None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "or periodo <= 0:",
+      "para": "or periodo < 0:",
+      "testes": [
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_periodo_zero_nao_cai"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "cota zero da None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if cota <= 0 or",
+      "para": "if cota < 0 or",
+      "testes": [
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_cota_zero_da_none"
+      ]
+    }
+  ]
+}

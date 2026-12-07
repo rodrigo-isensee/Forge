@@ -4683,10 +4683,6 @@ class HookParecerGuardaDaVersaoNoForge(ap.ForgeFalso):
         self.assertIsNone(parecer.guarda_de_versao(fc, self.repo))  # sem SystemExit e sem saída (ADR 0003, item 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Transcricoes(unittest.TestCase):
     """ADR 0007: verificador offline de sessões gravadas, sem IA e sem rede."""
 
@@ -8177,7 +8173,7 @@ class TmpdirComRecuo(unittest.TestCase):
 
     # Só descreve, não manda caminho: a `esperar-estado` proíbe a expansão ao lado do envio.
     DESCRICOES = {
-        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?`,",),
+        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?` sem aspas,",),
         "skills/checagem-do-brief/SKILL.md": (),
         "agents/agile-coach.md": (),
     }
@@ -8618,3 +8614,7 @@ class AbrirPrApontadoNaSkill(unittest.TestCase):
         self.assertIn("o `tech-lead` o abre", self.linha)
         secao = self.skill.split(self.linha)[0].rsplit("\n## ", 1)[-1]
         self.assertFalse(secao.startswith("Antes de delegar"), "o ponteiro do PR voltou ao texto do brief")
+
+
+if __name__ == "__main__":
+    unittest.main()

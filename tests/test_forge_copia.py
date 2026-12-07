@@ -835,6 +835,76 @@ class Limpar(Base):
         self.assertTrue(d.is_dir())
 
 
+    # COPIA-LIMPAR-SECO: o --seco faz a mesma conferência do limpar e nunca apaga nem renomeia nada.
+    def arvore(self, d):
+        """Cada caminho da cópia e da pasta .git do repositório de origem (a da worktree mora lá) com o inode, o tamanho e o mtime:
+        o --seco que apaga, renomeia ou reescreve muda o retrato."""
+        retrato = set()
+        for topo in (d, self.origem / ".git"):
+            for pasta, subpastas, arquivos in os.walk(topo):
+                for nome in subpastas + arquivos:
+                    st = os.lstat(os.path.join(pasta, nome))
+                    retrato.add((os.path.join(pasta, nome), st.st_ino, st.st_size, st.st_mtime_ns))
+        self.assertGreater(len([c for c in retrato if c[0].startswith(str(d) + os.sep)]), 0)  # o retrato nunca sai sem a cópia
+        return retrato
+
+    def seco(self, d, rc):
+        antes = self.arvore(d)
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual(r.returncode, rc, r.stderr)
+        self.assertEqual(self.arvore(d), antes)
+        return r
+
+    def test_seco_diz_que_sairia_sem_apagar_e_o_limpar_concorda(self):
+        d = self.clone()
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch 'melhoria/x' (item acabou) sairia", r.stdout)
+        self.assertIn("nada apagado", r.stdout)
+        self.assertEqual(self.copia("limpar", str(d)).returncode, 0)
+        self.assertFalse(d.exists())
+
+    def test_seco_na_worktree_sairia_e_ela_segue_ligada(self):
+        d = self.pasta / "wt" / "w5"
+        self.copia("worktree", str(d), "--branch", "melhoria/w5")
+        self.assertIn("sairia", self.seco(d, 0).stdout)
+        self.assertIn(str(d), self.git(self.origem, "worktree", "list").stdout)
+        self.assertTrue((self.origem / ".git" / "worktrees" / "w5").is_dir())
+
+    def test_a1_seco_com_trabalho_diz_o_motivo_de_ficar_e_nada_muda(self):
+        quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+        trabalhos = {
+            "mudança ou arquivo novo": lambda d: (d / "novo").write_text("x\n"),
+            "stash": lambda d: ((d / "s").write_text("x\n"), self.git(d, "add", "s"), self.git(d, *quem, "stash", "-q")),
+            "commit fora da origem": lambda d: self.git(d, *quem, "commit", "-q", "--allow-empty", "-m", "local"),
+        }
+        for motivo, trabalho in trabalhos.items():
+            with self.subTest(motivo=motivo):
+                d = self.pasta / "wt" / motivo.split()[0]
+                self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+                trabalho(d)
+                r = self.seco(d, 2)
+                self.assertIn("recusado:", r.stderr)
+                self.assertIn(motivo, r.stderr)
+                self.assertNotIn("sairia", r.stdout)
+
+    def test_seco_com_pr_aberto_diz_o_motivo_do_limpar(self):
+        self.estados.write_text("OPEN false\n")
+        self.assertIn("a branch tem PR aberto", self.seco(self.clone(), 2).stderr)
+
+    def test_a10_seco_com_nome_hostil_nao_roda_shell_e_mostra_com_repr(self):
+        branch, d = "melhoria/$(touch${IFS}pwned)", self.pasta / "wt" / "-x $(touch pwned) a"
+        self.assertEqual(self.copia("clone", str(d), "--branch", branch, "--origem", str(self.origem)).returncode, 0)
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch {branch!r} (item acabou) sairia", r.stdout)
+        self.assertEqual([p for p in self.home.parent.rglob("pwned")] + [p for p in Path.cwd().glob("pwned")], [])
+
+    def test_seco_fora_do_limpar_e_recusado(self):
+        d = self.pasta / "wt" / "c9"
+        r = self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem), "--seco")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--seco é só do limpar", r.stderr)
+        self.assertFalse(d.exists())
+
 class Projeto(Base):
     """MODELO-COPIAS-EM-PASTA-PROPRIA: num projeto (.forge/config.json, sem .claude-plugin/), a cópia é um clone em <projeto>/.forge/wt,
     gravável no sandbox dele e fora do git por um .gitignore `*`; o projeto não usa ~/.forge-contrib (R-LIMITES); o Forge segue nela."""
@@ -939,9 +1009,8 @@ PEDIDO_DO_BRIEF = ("---\nid: {id}\n---\n# Pedido P\n\n## Escopo\n- E1. X · `con
                    "## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-01-01): \"A\".\n")
 
 
-class BriefSugereACopia(unittest.TestCase):
-    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
-    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
+class BriefComum:
+    """O preparo do `brief gerar` das duas classes abaixo, sem test_* (cada classe roda só os seus; A2 do review do PR 1272)."""
 
     def setUp(self):
         from test_pre_envio_brief import fc
@@ -969,6 +1038,11 @@ class BriefSugereACopia(unittest.TestCase):
                 mock.patch.object(fc, "portao_na_branch", return_value=(None, None)), \
                 mock.patch.object(fc, "base_sha_real", return_value="b" * 40), redirect_stderr(io.StringIO()):
             return fc.montar_brief(self.raiz, "p", "forge:dev-exemplo", branch, "develop", etapa=etapa, cobre="E1.1")
+
+
+class BriefSugereACopia(BriefComum, unittest.TestCase):
+    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
+    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
 
     def test_no_forge_o_nome_leva_branch_e_papel_na_pasta_das_copias(self):
         self.assertEqual(self.sugerida(True), str(self.home / ".forge-contrib" / "wt" / "x-tech-lead"))
@@ -1052,6 +1126,180 @@ class BriefSugereACopia(unittest.TestCase):
                 self.assertEqual(rc, 0, erros)
                 self.assertNotIn(f"proximo {id_}", saida)
                 self.assertIn(f"- comece por `forge-check proximo {self.fc.PREENCHER} --etapa E1.1`", saida)
+
+
+class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
+    """BRIEF-COPIA-JA-CRIADA (v049 E1.670): a cópia do mesmo papel que já existe na branch e limpa (o Jarvis a cria antes de
+    delegar) sai no brief como já criada, e não a -2; suja, em outra branch, pasta comum dentro de outro repositório, link no nome
+    do papel ou clone de outro origin não conta."""
+
+    ORIGIN = "https://exemplo.invalid/fabrica.git"
+
+    def git(self, cwd, *a):
+        env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8",
+                              "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        subprocess.run(["git", *AUTOR, *a], cwd=cwd, env=env, capture_output=True, text=True, check=True)
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.home / ".forge-contrib" / "wt"
+        self.wt.mkdir(parents=True)
+        self.origem = self.tmp / "origem"
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.origem))
+        self.git(self.origem, "commit", "-q", "--allow-empty", "-m", "i")
+        self.git(self.origem, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.raiz))  # o repositório do pedido, do mesmo origin
+        self.git(self.raiz, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.raiz, "commit", "-q", "--allow-empty", "-m", "i")
+
+    def worktree(self, nome, branch="melhoria/x"):
+        """A worktree do repositório do pedido (a do Jarvis no Forge); a de outro repositório não é a cópia do papel (S4)."""
+        self.git(self.raiz, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
+        return self.wt / nome
+
+    def ler(self, etapa="codigo"):
+        saida, rc, erros = self.gerar(etapa=etapa)
+        self.assertEqual(rc, 0, erros)
+        return saida.split("## Ler", 1)[1].split("\n## ", 1)[0]
+
+    def test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler()
+        self.assertIn(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch melhoria/x e limpa; trabalhe nela, "
+                      "sem criar outra; nunca a cópia de outro agente", ler)
+        self.assertNotIn(f"{copia}-2", ler)
+
+    def test_a_ja_criada_pode_ser_a_de_sufixo(self):
+        self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        copia = self.worktree("x-dev-exemplo-2")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def test_copia_suja_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo")
+        (copia / "novo.txt").write_text("x")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_copia_em_outra_branch_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta(self):
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(self.wt))
+        self.git(self.wt, "remote", "add", "origin", self.ORIGIN)  # do mesmo origin: só o topo a recusa
+        (self.wt / "x-dev-exemplo").mkdir()
+        (self.wt / "x-dev-exemplo" / "a").write_text("a")
+        self.git(self.wt, "add", ".")
+        self.git(self.wt, "commit", "-q", "-m", "a")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{self.wt / 'x-dev-exemplo'}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def reusada(self, papel):
+        with mock.patch.object(self.fc, "e_o_forge", return_value=True):
+            return self.fc.copia_sugerida(self.raiz, "melhoria/x", papel, True)
+
+    def test_link_no_nome_do_papel_nao_conta(self):
+        """S1 do review do PR 1272: o link para worktree limpa na branch fora da pasta das cópias nunca é a cópia do papel; o brief
+        manda criar a -2. Sonda: worktree limpa em melhoria/x fora de wt, `ln -s` dela para wt/x-dev-exemplo; `forge-check brief gerar` de código para dev-exemplo"""
+        fora = self.tmp / "fora"
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/x", str(fora))
+        atalho = self.wt / "x-dev-exemplo"
+        atalho.symlink_to(fora)
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{atalho}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_link_para_a_copia_de_outro_agente_nao_conta(self):
+        """S1 da segurança do PR 1272: o link no nome do papel para a cópia de outro agente não é a cópia do papel. Sonda:
+        `ln -s wt/x-developer wt/x-qa-engineer` (x-developer worktree limpa em melhoria/x); `copia_sugerida(raiz, "melhoria/x", "qa-engineer", True)`"""
+        self.worktree("x-developer")
+        atalho = self.wt / "x-qa-engineer"
+        atalho.symlink_to(self.wt / "x-developer")
+        self.assertEqual(self.reusada("qa-engineer"), f"{atalho}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))  # a cópia de verdade segue valendo para o dono
+
+    def test_clone_de_outro_origin_nao_conta(self):
+        """S2 da segurança do PR 1272: clone de outro remoto, na branch e limpo, não é a cópia do papel (o trabalho iria a ele).
+        Sonda: `git clone -b melhoria/x <outro-repo> wt/x-devops-engineer`; `copia_sugerida(raiz, "melhoria/x", "devops-engineer", True)`"""
+        outro = self.tmp / "outro"
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(outro))
+        self.git(outro, "commit", "-q", "--allow-empty", "-m", "o")
+        for papel in ("dev-exemplo", "devops-engineer"):
+            self.git(self.tmp, "clone", "-q", "-b", "melhoria/x", str(outro), str(self.wt / f"x-{papel}"))
+        copia = self.wt / "x-dev-exemplo"
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+        self.assertEqual(self.reusada("devops-engineer"), str(self.wt / "x-devops-engineer-2"))
+
+    def test_clone_do_mesmo_origin_conta(self):
+        """O clone (não só a worktree) do mesmo origin, com a URL em outra grafia (barra final), é a cópia já criada."""
+        copia = self.wt / "x-dev-exemplo"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(copia))
+        self.git(copia, "switch", "-q", "-c", "melhoria/x")
+        self.git(copia, "remote", "set-url", "origin", self.ORIGIN + "/")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def clone_do_developer(self):
+        """wt/x-developer: clone do mesmo origin em melhoria/x, limpo, com o arquivo `a` commitado."""
+        dev = self.wt / "x-developer"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(dev))
+        self.git(dev, "remote", "set-url", "origin", self.ORIGIN)
+        self.git(dev, "switch", "-q", "-c", "melhoria/x")
+        (dev / "a").write_text("a")
+        self.git(dev, "add", "a")
+        self.git(dev, "commit", "-q", "-m", "a")
+        return dev
+
+    def test_gitfile_para_o_git_de_outro_agente_nao_conta(self):
+        """S3 da segurança do PR 1272: a pasta com `.git` (gitfile) para o `.git` do clone de outro agente e os arquivos da árvore
+        não é a cópia do papel (o commit cairia no repositório e na ref dele). Sonda: wt/x-architect com `.git` =
+        `gitdir: wt/x-developer/.git` e os arquivos da árvore; `copia_sugerida(raiz, "melhoria/x", "architect", True)`"""
+        dev = self.clone_do_developer()
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {dev / '.git'}\n")
+        (pasta / "a").write_text("a")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(dev))  # o clone próprio segue valendo para o dono
+
+    def test_worktree_do_clone_de_outro_agente_nao_conta(self):
+        """S4 da segurança do PR 1272: a worktree do clone de outro agente (repositório dele, não o do pedido) não é a cópia do papel.
+        Sonda: `git -C wt/x-developer worktree add wt/x-designer melhoria/x` (developer em --detach); `copia_sugerida(raiz, "melhoria/x", "designer", True)`"""
+        dev = self.clone_do_developer()
+        self.git(dev, "switch", "-q", "--detach")
+        self.git(dev, "worktree", "add", "-q", str(self.wt / "x-designer"), "melhoria/x")
+        self.assertEqual(self.reusada("designer"), str(self.wt / "x-designer-2"))
+
+    def test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta(self):
+        """A pasta com gitfile para a worktree de outro agente no repositório do pedido tem o git-common-dir dele, mas não é uma
+        worktree registrada: não é a cópia do papel (o commit moveria a branch e o índice da outra)."""
+        self.worktree("x-developer")
+        admin = self.raiz / ".git" / "worktrees" / "x-developer"
+        self.assertTrue((admin / "HEAD").is_file())
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {admin}\n")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))
+
+    def test_sem_origin_no_repositorio_do_pedido_nada_conta(self):
+        """Falha fechada: sem o origin do repositório do pedido não há com o que comparar; a cópia, também sem origin, não sai
+        como já criada (dois origins ausentes não são o mesmo)."""
+        copia = self.worktree("x-dev-exemplo")
+        self.git(self.raiz, "remote", "remove", "origin")
+        self.git(self.origem, "remote", "remove", "origin")
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", self.ler())
+
+    def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler(etapa="review")
+        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao`", ler)
+        self.assertNotIn("já criada", ler)
 
 
 # v048 E4.1: a origem local clona do remoto dela (FORGE-COPIA-ORIGEM-LOCAL), a worktree parte da branch remota e desfaz a branch

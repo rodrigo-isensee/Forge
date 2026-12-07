@@ -20,12 +20,16 @@
 # FECHAR-NUNCA-AUTO (decisão do dono de 24/11): antes de tudo (também --dry-run e --limpar), busca a origin/develop e recusa (código 1, nada feito)
 # se este arquivo difere do bin/forge-fechar dela (cópia velha); e o merge exige todo check-run do head verde, não só os obrigatórios.
 # Código de saída: 0 fechado e limpo; 1 parou; 3 fechado (o merge ocorreu) com limpeza pendente (o resumo "limpeza: ..." lista o comando de cada parte);
-# 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR).
+# 4 outra sessão fecha (ou fechou) o mesmo PR: parou antes do passo 1, sem enviar, mesclar nem limpar nada (FECHAR-TRAVA-POR-PR);
+# 6 esperando o rótulo do dono (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo afrouxa-regra e nada dela roda; a linha
+# `esperando rótulo <head>` vai à saída, nada foi mesclado, e o mesmo comando, depois do rótulo, retoma do PR aberto (com o head igual).
 # FECHAR-TRAVA-POR-PR (v049 E1.158, cartão I-152): antes do passo 1 (e do --limpar), uma trava por PR (origin e branch) em
 # ~/.forge-contrib/run/fechar-trava (sem HOME, no git-common-dir), vista por todos os clones da máquina, criada por `ln` atômico. Trava
 # `rodando` de processo vivo (pid com o mesmo início, campo 22 do /proc, no mesmo espaço de pids; de outro, até 6 h) para com 4; pid que não existe
 # ou foi reciclado (outro início) é trava morta, liberada. Depois do merge a trava vira `mesclado`: outra rodada normal em até 24 h
 # para com 4 e aponta o --limpar, que a apaga. O recomeço do 2b (--trazida) herda a do pai. Entre máquinas, a releitura do PR antes do merge.
+# FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): toda saída solta a própria trava, também por erro fatal ou por TERM, INT e HUP mandado só ao
+# pid do script com o passo 1 ou o recomeço do 2b em curso (em_fundo); só o KILL a deixa, e a rodada seguinte a libera pelo pid morto.
 # --limpar: roda só o passo 7, sem forge-check nem merge, e só com prova de PR MERGED na develop para a branch; cada parte é "se existe" (repete sem
 # efeito colateral). Rodado de dentro da worktree da própria branch, sai dela para a principal antes de remover. Só apaga a branch (local e remota) se o sha é o do PR mesclado ou já está na base; nunca usa a opção que força.
 # LIMPEZA-AO-FIM-DO-ITEM: --limpar sem PR MERGED nem aberto passa as cópias de $ref ao `forge-copia limpar` (PR fechado ou `vazio: sim`;
@@ -43,6 +47,9 @@
 # (a cada FORGE_FECHAR_INTERVALO, até --espera) e segue para o merge preso ao head quando o rótulo está no PR e a Catraca verde. Nessa
 # espera o check `catraca` vermelho conta como pendente (é ele que pede o rótulo); qualquer outro check vermelho para. O head do PR
 # mudar durante a espera para. Prazo esgotado para como sem a opção. O script nunca aplica rótulo nem marca item do checklist.
+# FECHAR-ESPERA-ROTULO-PARA (v049 E1.669): com o rótulo ainda ausente e a catraca parada nele (nada dela rodando), a espera não prende o
+# processo até --espera: sai na hora com o código 6 e a linha `esperando rótulo <head>`; rodar de novo depois do rótulo retoma. O P6 do
+# --promover e o passo 6 fazem o mesmo quando o check-run `catraca` falta e o da conferência verde que espera o rótulo está no head.
 # I-013: sem --esperar-rotulo, a catraca parada no rótulo (nada dela rodando) para o passo 4 na hora (FECHAR-ROTULO-PERDIDO-PARA); o 2b não
 # envia o merge da base para PR aberto que já tem o rótulo, que o head novo invalidaria na catraca (FECHAR-2B-SEM-ROTULO-PERDIDO); a parada
 # diz o caminho: sem arquivo em comum com o que a base andou, o dono junta pelo GitHub; com arquivo em comum, o time traz a base (E1.544).
@@ -570,6 +577,9 @@ fim() {
   trap - EXIT
   trap '' TERM INT HUP
   [ -z "${dorme_pid:-}" ] || kill "$dorme_pid" 2>/dev/null || true
+  # FECHAR-TRAVA-ORFA-NO-FATAL: o filho do em_fundo num comando em primeiro plano (gh pr merge, git push) só sai quando ele acaba; a trava fica até lá.
+  # Por kill -0, não por `wait`: depois do TERM ao grupo cortar o `wait` do dormir, um segundo `wait` no fim às vezes não volta sob carga (A1 da QA)
+  [ -z "${dorme_pid:-}" ] || while kill -0 "$dorme_pid" 2>/dev/null; do sleep 0.1; done
   # FECHAR-CRIA-BRANCH: parou antes do passo 3, a branch criada no passo 1 sai (só se segue no sha criado); a próxima rodada relê o servidor.
   [ -z "${branch_criada:-}" ] || ! git update-ref -d "refs/heads/$ref" "$branch_criada" 2>/dev/null \
     || echo "registro: apaguei a branch local $ref que o passo 1 criou; a próxima rodada a lê do servidor" >&2
@@ -606,6 +616,17 @@ dormir() {
   dorme_pid=$!
   wait "$dorme_pid"
   dorme_pid=""
+}
+# em_fundo <comando...>: o filho longo que roda com a trava por PR (FECHAR-TRAVA-ORFA-NO-FATAL: o forge-check do passo 1 e o recomeço do 2b)
+# roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
+# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho.
+em_fundo() {
+  local rc=0
+  "$@" &
+  dorme_pid=$!
+  wait "$dorme_pid" || rc=$?
+  dorme_pid=""
+  return "$rc"
 }
 
 # run_do_link <link>: define run_n e job_n com os números da execução e do job lidos do link de um check (`/runs/<n>/job/<j>`, só dígitos, até 20);
@@ -650,6 +671,18 @@ tira_c1() {
 # verde e sem `catraca` nem `catraca (conferência)` pendente: nada dela roda (sem o rótulo, ou com ele aplicado antes do último push).
 catraca_parada_no_rotulo() {
   printf '%s\n' "$1" | awk -F'\t' '$1 ~ /^catraca \((conferência verde, falta rótulo|espera rótulo)\)$/ {f = 1} $1 == "catraca" && $2 == "pass" {anda = 1} $1 ~ /^catraca( \(conferência\))?$/ && $2 ~ /^(pending|queued|in_progress)$/ {anda = 1} END {exit !(f && !anda)}'
+}
+# esperando_rotulo <passo> (FECHAR-ESPERA-ROTULO-PARA, v049 E1.669): a catraca pede o rótulo do dono no head conferido e nada dela roda; a
+# espera não segura processo (o segundo plano do agente morre no fim do turno): a linha `esperando rótulo <head>` e o código 6, sem merge.
+esperando_rotulo() {
+  echo "esperando rótulo $remoto_sha"
+  echo "forge-fechar: parou no passo $1 esperando o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12}: a catraca o pede e nada dela roda; nada foi mesclado (código 6). Depois do rótulo, rode o mesmo comando: com o head igual, retoma do PR aberto; o script nunca aplica rótulo" >&2
+  exit 6
+}
+# catraca_parada_nos_runs <check-runs em tsv: nome, id, status, conclusão>: o check-run da conferência verde que espera o rótulo está no head e
+# nem `catraca` nem `catraca (conferência)` estão rodando (a execução do evento do rótulo ainda não existe).
+catraca_parada_nos_runs() {
+  printf '%s\n' "$1" | awk -F'\t' '$1 == "catraca (conferência verde, falta rótulo)" {f = 1} $1 ~ /^catraca( \(conferência\))?$/ && $3 != "completed" {roda = 1} END {exit !(f && !roda)}'
 }
 aviso_do_rotulo() {
   local ruins outros
@@ -1232,6 +1265,7 @@ checks_do_head_verdes() {
       esac
     done < <(printf '%s\n' "$runs" | awk -F'\t' 'NF >= 4 && $4 != "skipped" && (!($1 in id) || $2 + 0 > id[$1]) {id[$1] = $2 + 0; e[$1] = $3 "/" $4} END {for (n in e) print n "\t" e[n]}' | LC_ALL=C sort)
     [ -n "$falta" ] || break
+    if [ "$falta" = catraca ] && [ "$falta_e" = ausente ] && catraca_parada_nos_runs "$runs"; then esperando_rotulo "$1"; fi
     [ $((SECONDS - ini)) -lt "$espera" ] \
       || die "parou no passo $1: o $falta_q $falta do head ${remoto_sha:0:12} não está verde (completed/success) na execução mais recente (lida: $falta_e) após ${espera}s; nada foi mesclado (o bypass do ruleset deixaria a conta do dono mesclar)"
     echo "check-runs do head ${remoto_sha:0:12}: espero $falta ($falta_e); releio em ${intervalo}s."
@@ -1398,7 +1432,7 @@ trazer_a_base() {
   echo "merge limpo de $base em $ref: $novo (árvore do merge-tree); envio com o pre-push de sempre."
   git push origin "$novo:$ramo" || die "parou no passo 2b: o envio do merge foi recusado; o commit $novo não subiu (nada foi aberto); confira e envie com git push origin $ref"
   echo "recomeço a cadeia no head novo $novo."
-  FORGE_FECHAR_LOTE_PAI="$$" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
+  em_fundo env FORGE_FECHAR_LOTE_PAI="$$" bash "$eu" "${args_originais[@]}" --trazida || rc=$?
   exit "$rc"
 }
 
@@ -1880,7 +1914,7 @@ carregador = importlib.machinery.SourceFileLoader("forge_check", sys.argv[1])
 fc = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_check", carregador))
 carregador.exec_module(fc)
 raiz = pathlib.Path.cwd()
-numstat = fc.contagens_do_intervalo(raiz, "refs/remotes/origin/main", "HEAD", tres_pontos=True, estrito=True)
+numstat = fc.contagens_do_intervalo(raiz, "refs/remotes/origin/main", "HEAD", tres_pontos=True, estrito=True, modos=True)
 if numstat is None:
     sys.exit("medir_a_marca: o git não leu o diff --numstat da origin/main")
 tamanho = fc.modulo_do_bin("forge_tamanho")
@@ -2337,7 +2371,7 @@ if ! git rev-parse -q --verify refs/remotes/origin/homolog >/dev/null 2>&1; then
   git fetch -q origin homolog >/dev/null 2>&1 || echo "aviso: sem origin/homolog neste clone e a busca falhou; sigo para o forge-check pr." >&2
 fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
-FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
+em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
 local_sha="$(head_atual || true)"
 [ "$local_sha" = "$sha_conferido" ] || die "parou no passo 1: o head de $ref mudou durante a conferência dos pareceres (conferido $sha_conferido, agora ${local_sha:-ausente}); os pareceres valem para o sha conferido; confira e rode de novo"
 passo "1c" "promovível: $promover --conferir-ref $sha_conferido (ou o merge dele com $base, se ela não está no head)"
@@ -2464,6 +2498,8 @@ if [ "$ja_mesclado" = 0 ]; then
       dicas_de_log
       die "parou no passo 4: há check vermelho ou desconhecido; corrija e rode de novo"
     fi
+    # FECHAR-ESPERA-ROTULO-PARA (v049 E1.669): com --esperar-rotulo e o rótulo ainda ausente, a catraca parada nele sai com 6, sem segurar o processo.
+    if [ "$esperar" = 1 ] && [ "$rotulo_ok" = 0 ] && catraca_parada_no_rotulo "$saida"; then esperando_rotulo 4; fi
     # FECHAR-ROTULO-PERDIDO-PARA (I-013): sem --esperar-rotulo, a catraca parada no rótulo não anda sozinha: para na hora, sem gastar o --espera.
     if [ "$esperar" = 0 ] && catraca_parada_no_rotulo "$saida"; then
       die "parou no passo 4: a catraca espera o rótulo afrouxa-regra do dono no head ${remoto_sha:0:12} e nada dela está rodando (sem o rótulo, ou com ele aplicado antes do último push, que não vale); nada foi mesclado; peça ao dono que aplique (ou reaplique) o rótulo e rode de novo com --esperar-rotulo"

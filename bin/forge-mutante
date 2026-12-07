@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Forge: mutantes declarados do pedido (OK-14 e M-1). Só biblioteca padrão.
 
-Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--prazo SEGUNDOS] [--processos K]
+Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--prazo SEGUNDOS] [--processos K] [--log]
      forge-mutante --cobertura --base SHA [--rev REV]
      forge-mutante --conferir --base SHA [--rev REV]
      forge-mutante --conferir --todas [--rev REV]
@@ -39,6 +39,11 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
   --ids M1,M2  com SPEC, roda só os mutantes destes ids (o resto da spec não roda; a linha `só os ids: ...` diz quais);
            o id que nenhuma spec declara sai 2, sem rodar nada, com a lista dos ids das specs. Com --base, a escolha vem antes
            da mutação dirigida.
+  --log    com SPEC, grava também a rodada no log de prova `$TMPDIR/forge-mutantes-<branch>.log` (a branch do HEAD, com
+           todo caractere fora de `[A-Za-z0-9._-]` trocado por `-`): `head=<sha40>`, `branch=<branch>`, a saída (com o
+           `só os ids:` do --ids e o `base=` do --base) e `rc=<n>`, a forma que o `forge-check entrega --mutantes` lê
+           (MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES). Cada item tem o seu log, e a prova de outro não aparece: o log de outra
+           branch com o mesmo nome, o link simbólico no lugar do log e o HEAD sem branch saem 2, antes de rodar e sem escrever.
   --prazo  por execução de testes, em segundos (padrão 600)
   --processos  quantos mutantes rodam de cada vez, de 1 a 4 (padrão 1, em série); cada um na sua cópia, e o veredito é o
            mesmo em série e em paralelo. Um erro ou o sinal encerra todos e apaga as cópias; um processo que falha não conta como morto
@@ -49,8 +54,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            a linha: o arquivo sai `não coberto`; `case`, `(( ))` e o resto do shell também. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
-           sai e uma nova com nome ou número em comum entra no mesmo hunk, na mesma posição) é coberta pelo mutante da
-           nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
+           sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
+           da mesma posição) é coberta pelo mutante da nova; a nova sem relação deixa a velha como `apagada`. A apagada cujo texto idêntico (espaços normalizados)
            entra coberta noutro arquivo do mesmo diff sai `movida · arq:L(base) · destino:L` e não pede isenta; cada
            coberta serve a uma apagada. `isentas` na spec do diff (até 8 somadas):
            [{"arquivo", "trecho" exato com 8+ não brancos e dentro do nó, "motivo" de 20+ caracteres}] libera a
@@ -109,9 +114,11 @@ A rodada é evidência do QA; `--cobertura` é a checagem do autor; o CI não a 
 import argparse
 import ast
 import concurrent.futures
+import contextlib
 import functools
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -706,8 +713,21 @@ def isenta(isentas, usadas, arquivo, texto, ini, fim, pelo_texto, nova=None):
 
 
 def parecidas(velha, nova):
-    """A condição editada guarda ao menos um nome ou número da velha; sem nenhum em comum é outra condição."""
-    return bool(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)))
+    """Quantos nomes e números a nova guarda da velha; a editada guarda ao menos um, sem nenhum é outra condição."""
+    return len(set(re.findall(r"\w+", velha)) & set(re.findall(r"\w+", nova)))
+
+
+def descontar_editadas(velhas, novas, falta):
+    """Desconta de `falta` cada velha do hunk editada numa nova do mesmo hunk: o par de mais nomes e números em comum
+    primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha)."""
+    pares = sorted((-parecidas(v[0], n[0]), i, j) for i, v in enumerate(velhas) for j, n in enumerate(novas))
+    soltas_v, soltas_n = set(range(len(velhas))), set(range(len(novas)))
+    for _nota, i, j in pares:
+        v, n = velhas[i], novas[j]
+        if i in soltas_v and j in soltas_n and falta[v[0]] and parecidas(v[0], n[0]):
+            falta[v[0]] -= 1
+            soltas_v.remove(i)
+            soltas_n.remove(j)
 
 
 def analisar(arquivo, hunks, antes, depois, mutantes, isentas, usadas):
@@ -718,7 +738,7 @@ def analisar(arquivo, hunks, antes, depois, mutantes, isentas, usadas):
 def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas):
     """Linhas de saída de um arquivo: a condição nova (texto que aparece mais vezes que no merge-base, em linha nova)
     coberta, isenta ou sem mutante, e a apagada (texto que aparece menos vezes que no merge-base) isenta ou não. A
-    editada (a velha sai num hunk em que entra uma nova, na mesma posição do nó e com nome ou número em comum) é coberta
+    editada (a velha sai num hunk em que entra uma nova com nome ou número em comum, `descontar_editadas`) é coberta
     pelo mutante da nova; a nova sem relação com a velha deixa a velha apagada. Os textos: {posição na saída: (texto
     com espaços normalizados, vezes)} da coberta (1) e da apagada (as vezes que faltam), para `movidas`."""
     novas, velhas = condicoes(depois), condicoes(antes)
@@ -728,9 +748,7 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
     falta, saida = de_velhas - de_novas, []
     for velho, novo in hunks:
-        for v, n in zip([c for c in velhas if falta[c[0]] and toca(c, velho)], [c for c in mudadas if toca(c, novo)]):
-            if falta[v[0]] and parecidas(v[0], n[0]):
-                falta[v[0]] -= 1
+        descontar_editadas([c for c in velhas if toca(c, velho)], [c for c in mudadas if toca(c, novo)], falta)
     textos = {}
     for texto, ini, _fim, de, ate in mudadas:
         casados = [(f"{espec}:{m['id']}{par_com(depois, arquivo, m.get('par', ()))}", "equivalente" in m)
@@ -981,6 +999,66 @@ def anotar(segundos, codigo):
             f.write(f"{agora} modo=mutante modulos=- duracao={segundos:.1f}s saida={codigo}{contexto()}\n")
     except OSError as erro:  # candidata 8 da retro 0.45.6
         print(f"forge-mutante: aviso: não gravei {LOG} ({erro}); o veredito acima vale.", file=sys.stderr)
+
+
+def log_da_branch():
+    """MUTANTE-LOG-SOBRESCRITO-ENTRE-AGENTES (E1.688): (caminho, branch) do log de prova da rodada, por branch, no TMPDIR
+    comum a todos os agentes; o log que já existe só se reusa se for da mesma branch. A recusa sai como texto (str)."""
+    try:
+        branch = git("symbolic-ref", "--short", "-q", "HEAD").strip()
+    except RuntimeError:
+        branch = ""
+    if not branch:
+        return "HEAD sem branch: o log de prova leva o nome da branch (troque para a branch do item)"
+    caminho = Path(tempfile.gettempdir()) / f"forge-mutantes-{re.sub(r'[^A-Za-z0-9._-]', '-', branch)}.log"
+    try:
+        fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return caminho, branch
+    except OSError as erro:
+        return f"log de prova ilegível ({caminho}: {erro})"
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as f:
+        dono = f.read(4096).splitlines()[1:2]
+    if dono != [f"branch={branch}"]:
+        return f"o log de prova {caminho} não é da branch {branch} (2.ª linha: {''.join(dono)!r})"
+    return caminho, branch
+
+
+class Eco(io.TextIOBase):
+    """A saída da rodada no terminal e no log de prova ao mesmo tempo (os processos do `--processos` também imprimem)."""
+
+    def __init__(self, *saidas):
+        self.saidas = saidas
+
+    def write(self, texto):
+        for saida in self.saidas:
+            saida.write(texto)
+            saida.flush()
+        return len(texto)
+
+
+def com_log(caminho, branch, sha, preambulo, rodada):
+    """A `rodada` com a saída também no log de prova: `head=`, `branch=`, o `preambulo` (o `só os ids:` e o `base=` já
+    impressos), a saída e `rc=` (E1.688). A 2.ª linha se reconfere no fd aberto, antes de truncar (segurança A3)."""
+    try:
+        f = os.fdopen(os.open(caminho, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+", encoding="utf-8",
+                      errors="replace")
+    except OSError as erro:
+        print(f"forge-mutante: log de prova ilegível ({caminho}: {erro}). Nada foi executado.", file=sys.stderr)
+        return 2
+    with f:
+        texto = f.read(4096)
+        if texto and texto.splitlines()[1:2] != [f"branch={branch}"]:
+            print(f"forge-mutante: o log de prova {caminho} não é da branch {branch}. Nada foi executado.", file=sys.stderr)
+            return 2
+        f.seek(0)
+        f.truncate()
+        f.write(f"head={sha}\nbranch={branch}\n{preambulo}")
+        with contextlib.redirect_stdout(Eco(sys.stdout, f)):
+            codigo = rodada()
+        f.write(f"rc={codigo}\n")
+    print(f"forge-mutante: log de prova em {caminho}", file=sys.stderr)
+    return codigo
 
 
 class Controles:
@@ -1375,6 +1453,7 @@ def main(argv=None):
     p.add_argument("--todas", action="store_true", help="com --conferir e sem --base: todas as specs de tests/mutantes/ (AR-12)")
     p.add_argument("--base", help="commit-base do diff da --cobertura (o Base-sha do brief)")
     p.add_argument("--ids", help="com SPEC: só os mutantes destes ids, separados por vírgula (M22,M32)")
+    p.add_argument("--log", action="store_true", help="com SPEC: a rodada também em $TMPDIR/forge-mutantes-<branch>.log")
     p.add_argument("--executar", nargs="+", help=argparse.SUPPRESS)  # interno: o leitor de veredito do `unittest`
     p.add_argument("--registro", help=argparse.SUPPRESS)
     args = p.parse_args(argv)
@@ -1383,6 +1462,8 @@ def main(argv=None):
         return executar(args.executar, args.registro)
     if args.ids is not None and not args.spec:
         p.error("--ids vem com SPEC")
+    if args.log and not args.spec:
+        p.error("--log vem com SPEC")
     if args.todas:
         if not args.conferir or args.base or args.spec or args.cobertura:
             p.error("--todas vem com --conferir, sem --base, SPEC nem --cobertura")
@@ -1422,8 +1503,11 @@ def main(argv=None):
         print("forge-mutante: spec inválida; nada foi executado.", file=sys.stderr)
         print("\n".join(f"  - {x}" for x in problemas), file=sys.stderr)
         return 2
+    preambulo = io.StringIO()  # E1.688 (segurança A1, A2): o que `escolher` e `dirigir` imprimem vai também ao log
+    saida = Eco(sys.stdout, preambulo) if args.log else sys.stdout
     if args.ids is not None:
-        specs = escolher(specs, args.ids)
+        with contextlib.redirect_stdout(saida):
+            specs = escolher(specs, args.ids)
         if specs is None:
             return 2
     if any("executor" not in dados for _, dados in specs) and not list(Path("tests").glob("test_*.py")):
@@ -1440,13 +1524,20 @@ def main(argv=None):
               "executado.", file=sys.stderr)
         return 2
     if args.base:
-        specs = dirigir(specs, caminhos, args.base, sha)
+        with contextlib.redirect_stdout(saida):
+            specs = dirigir(specs, caminhos, args.base, sha)
         if specs is None:
             return 2
+    log = log_da_branch() if args.log else None
+    if isinstance(log, str):  # E1.688: a recusa do log de prova, antes de pedir a vez
+        print(f"forge-mutante: {log}. Nada foi executado.", file=sys.stderr)
+        return 2
     recusa = esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
         print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
         return 2
+    if log:
+        return com_log(*log, sha, preambulo.getvalue(), lambda: principal(specs, sha, args.prazo, args.processos))
     return principal(specs, sha, args.prazo, args.processos)
 
 

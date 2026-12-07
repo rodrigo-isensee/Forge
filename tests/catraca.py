@@ -2241,7 +2241,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     forge-check, com o corte sugerido); com a linha, passa e a imprime. O git que falha barra (falha fechada)."""
     fc = forge_check()
     b = base_efetiva(raiz, base, head)
-    numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True)
+    numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         raise ErroDeGit(msg_falha_git(f"o `git diff --numstat` de {b}...{head} falhou (H1)"))
     tamanho = fc.modulo_do_bin("forge_tamanho")
@@ -2251,8 +2251,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     recusa = fc.tamanho_na_abertura(raiz, b, head, corpo)
     if recusa:
         return [recusa]
-    linha = next(corpo[m.start():].split("\n", 1)[0] for m in tamanho.LINHA_DE_MOTIVO.finditer(corpo) if int(m.group(1)) >= total)
-    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {linha.strip()}")
+    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {tamanho.linha_de_motivo(corpo, total)}")
     return []
 
 

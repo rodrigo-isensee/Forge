@@ -19,7 +19,9 @@ O que entra (A2 do parecer de segurança, o mesmo filtro de `scripts/arvore-test
     `merged_at`, base `develop`, `head.sha` igual ao da execução, `head.repo` igual ao `--repo`; fork nunca), com as pernas
     `suíte (python X.Y, parte K/N)`. Mesmos filtros de anotação e de unidade.
   - `--conferir`: não gera nada; sai 1 se o arquivo atual tem chave que não é unidade do plano ou mais de 25% das unidades do
-    plano sem peso (pesos velhos). É o passo final da marca de versão (dono: o tech-lead, `ritmo-e-corte.md`).
+    plano sem peso (pesos velhos), ou se o peso de uma unidade medida no CI difere do tempo medido por mais de
+    FATOR_TOLERADO vezes e PISO_S segundos (uma linha por unidade); sem amostra, avisa e confere só as chaves. É o passo
+    final da marca de versão (dono: o tech-lead, `ritmo-e-corte.md`).
 Cada unidade vale a média, entre os Pythons, da média das amostras de cada um; a unidade sem amostra mantém o peso do
 arquivo atual (e o script avisa em stderr quais).
 """
@@ -45,6 +47,8 @@ TETO_S = 900.0  # o `timeout-minutes` de 15 da perna: unidade acima disto é adu
 LIMITE_DE_EXECUCOES = 10
 LIMITE_SEM_PESO = 0.25  # fração das unidades do plano sem peso a partir da qual os pesos estão velhos
 PRAZO_DA_API_S = 20
+FATOR_TOLERADO = 2.0  # --conferir: peso fora de [medido / 2, medido * 2] está errado
+PISO_S = 2.0  # --conferir: diferença abaixo disto é ruído da máquina, não peso errado
 
 
 def campo(obj, caminho, tipo):
@@ -92,6 +96,19 @@ def pesos_velhos(atuais, conhecidas, limite=LIMITE_SEM_PESO):
     if conhecidas and len(sem_peso) > limite * len(conhecidas):
         motivos.append(f"{len(sem_peso)} de {len(conhecidas)} unidades sem peso: {', '.join(sem_peso[:5])}")
     return motivos
+
+
+def pesos_fora_do_medido(atuais, medidos, fator=FATOR_TOLERADO, piso=PISO_S):
+    """[linha]: uma por unidade medida cujo peso atual difere do tempo medido por mais de `fator` vezes e de `piso` segundos;
+    a unidade sem peso numérico fica com `pesos_velhos`."""
+    fora = []
+    for unidade, medido in sorted(medidos.items()):
+        peso = atuais.get(unidade)
+        if type(peso) not in (int, float) or abs(peso - medido) < piso:
+            continue
+        if max(peso, medido) > fator * min(peso, medido):
+            fora.append(f"{unidade}: peso {peso} s, medido {medido} s")
+    return fora
 
 
 def perna_valida(job, de_pr=False):
@@ -221,7 +238,7 @@ def main(argv=None, env=None, ler=None, conhecidas=None):
     p = argparse.ArgumentParser(prog="pesos-do-ci", description="refaz tests/pesos-d4.json com os tempos do CI")
     p.add_argument("--repo", default=env.get("GITHUB_REPOSITORY", ""), help="DONO/REPO (padrão: GITHUB_REPOSITORY)")
     p.add_argument("--execucoes", type=int, default=LIMITE_DE_EXECUCOES)
-    p.add_argument("--conferir", action="store_true", help="só confere se os pesos atuais estão velhos (rc 1)")
+    p.add_argument("--conferir", action="store_true", help="só confere os pesos contra o plano e o tempo do CI (rc 1)")
     p.add_argument("--saida", help="arquivo de saída (padrão: stdout); nunca o próprio tests/pesos-d4.json sem querer")
     a = p.parse_args(argv)
     if not REPOSITORIO.fullmatch(a.repo) or not 1 <= a.execucoes <= 30:
@@ -229,13 +246,19 @@ def main(argv=None, env=None, ler=None, conhecidas=None):
         return 2
     try:
         conhecidas = unidades_do_plano() if conhecidas is None else conhecidas
+        ler = ler or leitor_da_api(env)
         if a.conferir:
             atuais = json.loads(PESOS.read_text(encoding="utf-8"))
             motivos = pesos_velhos(atuais, conhecidas) if isinstance(atuais, dict) else ["arquivo não é um objeto"]
+            if isinstance(atuais, dict):
+                amostras, resumo = coletar(a.repo, ler, conhecidas, a.execucoes)
+                if not (medidos := juntar(amostras)):
+                    print(f"pesos-do-ci: sem amostra para conferir o tempo ({resumo}); só as chaves", file=sys.stderr)
+                motivos += [f"peso fora do tempo medido: {m}" for m in pesos_fora_do_medido(atuais, medidos)]
             for m in motivos:
                 print(f"pesos-do-ci: pesos velhos: {m}; regere com --saida tests/pesos-d4.json", file=sys.stderr)
             return 1 if motivos else 0
-        amostras, resumo = coletar(a.repo, ler or leitor_da_api(env), conhecidas, a.execucoes)
+        amostras, resumo = coletar(a.repo, ler, conhecidas, a.execucoes)
     except Exception as erro:  # rede, HTTP, JSON, plano: sem detalhe que possa trazer o token
         print(f"pesos-do-ci: erro ao ler a API ({type(erro).__name__})", file=sys.stderr)
         return 1

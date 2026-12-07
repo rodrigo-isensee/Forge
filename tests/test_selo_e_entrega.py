@@ -2702,5 +2702,152 @@ class SelarPremissas(Repositorio):
         self.assertEqual(rc, 0, saida)
 
 
+class SelarPerguntaAberta(Repositorio):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.820, ideia BRIEF-SELA-COM-PERGUNTA-ABERTA): o `brief selar` recusa o brief cuja etapa
+    do `Cobre:` está numa pergunta ao dono ainda aberta no pedido; a pergunta `tipo=afrouxa-regra` só avisa, e a respondida, a de
+    outra etapa (prefixo ou subetapa) e o pedido sem pergunta selam."""
+
+    def com_falas(self, *linhas):
+        texto = self.pedido().replace("\n## Histórico\n", "".join(f"{l}\n" for l in linhas) + "\n## Histórico\n", 1)
+        self.gravar("docs/pedidos/exemplo.md", texto)
+
+    def premissas(self, saida):
+        return [linha for linha in saida.splitlines() if "premissa:" in linha]
+
+    def test_pergunta_aberta_sobre_a_etapa_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_pergunta_de_afrouxa_regra_so_avisa(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo afrouxa-regra? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta "
+                                                 "(afrouxa-regra: o rótulo vem depois das 3 revisões)"])
+        self.assertEqual(rc, 0, saida)
+
+    def test_etapa_em_minuscula_na_pergunta_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "e1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(len(self.premissas(saida)), 1, saida)
+
+    def test_afrouxa_regra_sem_o_rotulo_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "E1.1: libera a guarda? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+
+    def test_afrouxa_regra_no_literal_sem_o_rotulo_so_avisa(self):
+        """A2 do review e da QA (d6cdf6b): a palavra no literal basta, sem `rótulo`."""
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o afrouxa-regra? 1a) sim 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual([l.startswith("aviso: ") for l in self.premissas(saida)], [True], saida)
+        self.assertEqual(rc, 0, saida)
+
+    def reprova_sem_a_palavra_no_literal(self, corpo):
+        """A1 da segurança, do review e da QA (d6cdf6b): `rótulo` no literal ou no contexto não basta, o tipo no prefixo não conta."""
+        self.com_falas(f"PERGUNTA AO DONO (2026-01-02 09:00): {corpo}")
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertEqual(rc, 1, saida)
+
+    def test_afrouxa_regra_de_negocio_com_rotulo_reprova(self):  # S1 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo fica Nome ou Apelido? 1a) Nome 1b) Apelido"')
+
+    def test_afrouxa_regra_com_rotulo_so_no_contexto_reprova(self):  # S2 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra · ver rótulo depois → "E1.1: f ou g? 1a) f 1b) g"')
+
+    def test_afrouxa_regra_de_guarda_com_rotulo_de_excecao_reprova(self):  # S3 da segurança
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libero a guarda antes do trabalho (o rótulo de exceção)? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_rotulo_do_campo_opcional_reprova(self):  # S1 do review, A1 da QA
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo pode ficar opcional? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_guarda_antes_e_rotulo_depois_reprova(self):  # S2 do review
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libera a guarda antes do trabalho e o rótulo vem depois? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_sem_literal_reprova(self):
+        self.reprova_sem_a_palavra_no_literal("tipo=afrouxa-regra · afrouxa-regra em E1.1 sem literal")
+
+    def test_pergunta_respondida_ou_de_outra_etapa_sela(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"',
+                       'DECISÃO DO DONO (2026-01-02 10:00): "1a"',
+                       'PERGUNTA AO DONO (2026-01-03 09:00): tipo=duas-leituras → "E1.12 e E1.1.3: h? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+
+class SeloDeBranchSoLocal(Repositorio):
+    """SUG-SELO-BRANCH-SO-LOCAL (v049 E1.720): o `brief selar` de review, segurança ou QA aceita a branch que só existe no clone local
+    (ausente de `origin` pelo `git ls-remote`) e grava a ponta local no `Revisar-sha:`; antes, o selo reprovava com `commit: ... ausente`
+    e o Jarvis criava a branch vazia no remoto só para selar. Fora disso nada muda: sem rede (o remoto não conferido), nas etapas que
+    não são de parecer (`pr`) e com a branch atrás no remoto, segue reprovado."""
+    AUSENTE = "só existe na worktree (origin/melhoria/x ausente)"
+
+    def brief_da_etapa(self, etapa):
+        """O brief de código do `Repositorio` trocado para a `etapa`, com a entrega commitada só na branch local; devolve (arquivo, head)."""
+        arq = self.brief()
+        self.entregar()
+        arq.write_text(arq.read_text(encoding="utf-8").replace("Etapa: codigo", f"Etapa: {etapa}"), encoding="utf-8")
+        return arq, self.git("rev-parse", "HEAD")
+
+    def test_etapa_de_parecer_com_branch_so_local_sela_e_grava_a_ponta_local(self):
+        for etapa in ("review", "seguranca", "qa"):
+            with self.subTest(etapa=etapa):
+                self.setUp()
+                arq, head = self.brief_da_etapa(etapa)
+                self.assertEqual(self.git("ls-remote", "origin", "refs/heads/melhoria/x"), "")
+                rc, saida = self.selar(arq)
+                self.assertEqual(rc, 0, saida)
+                self.assertIn("resultado: selado", saida)
+                self.assertIn(f"aviso: commit: melhoria/x só existe local (ausente de origin pelo git ls-remote); selado com a ponta "
+                              f"{head[:7]} no Revisar-sha; envie antes do PR (R-BRIEF)", saida)
+                self.assertNotIn(self.AUSENTE, saida)
+                self.assertIn(f"\nRevisar-sha: {head}\n", arq.read_text(encoding="utf-8"))
+                self.assertIn(f"Revisar-sha: {head}", saida)
+
+    def test_etapa_pr_com_branch_so_local_segue_reprovada(self):
+        """Ramo de falha: o PR precisa da branch no remoto; só as etapas de parecer aceitam a ponta local."""
+        arq, head = self.brief_da_etapa("pr")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_sem_rede_o_remoto_nao_conferido_segue_reprovado(self):
+        """Ramo de falha: com o `ls-remote` que falha (origin inacessível), a ausência do ref de rastreio não prova a branch só local."""
+        arq, head = self.brief_da_etapa("seguranca")
+        self.git("remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_branch_atras_no_remoto_segue_reprovada(self):
+        """Ramo de falha: a branch que existe em `origin` e está atrás não é só local; segue o `commit: ... atrás`."""
+        arq, head = self.brief_da_etapa("review")
+        self.git("push", "-q", "origin", f"{self.base}:refs/heads/melhoria/x")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x só existe na worktree (origin/melhoria/x atrás)", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+
 if __name__ == "__main__":
     unittest.main()

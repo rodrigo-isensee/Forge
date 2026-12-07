@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-fechar-espera-rotulo-para",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "passo 4: com --esperar-rotulo, o rótulo ausente e a catraca parada nele, sai com 6 (sem prender o processo)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "para": "if false && [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.EsperarRotulo.test_catraca_parada_no_rotulo_sai_6_e_a_proxima_chamada_retoma_e_mescla"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "passo 4: com o rótulo já lido no PR, não sai com 6 (espera a execução do evento dele)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "para": "if [ \"$esperar\" = 1 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.EsperarRotulo.test_com_o_rotulo_ja_no_pr_nao_sai_6_e_espera_a_catraca_do_rotulo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "passo 4: sem --esperar-rotulo, a parada segue a do I-013 (código 1), não a de 6",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar\" = 1 ] && [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "para": "if [ \"$rotulo_ok\" = 0 ] && catraca_parada_no_rotulo \"$saida\"; then esperando_rotulo 4; fi",
+      "testes": [
+        "tests.test_fechar_rotulo_perdido.RotuloPerdidoNo4.test_catraca_parada_no_rotulo_para_na_hora_sem_gastar_a_espera"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "P6 e passo 6: catraca ausente com a conferência verde que espera o rótulo sai com 6, sem mesclar",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "para": "if false && [ \"$falta\" = catraca ] && [ \"$falta_e\" = ausente ] && catraca_parada_nos_runs \"$runs\"; then esperando_rotulo \"$1\"; fi",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_catraca_parada_no_rotulo_sai_6_sem_mesclar_e_retoma"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "catraca_parada_nos_runs: a conferência da catraca rodando não é parada (a execução do rótulo já anda)",
+      "arquivo": "bin/forge-fechar",
+      "de": "$1 ~ /^catraca( \\(conferência\\))?$/ && $3 != \"completed\" {roda = 1}",
+      "para": "$1 ~ /^catraca( \\(conferência\\))?$/ && $3 == \"nunca\" {roda = 1}",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_conferencia_da_catraca_rodando_nao_sai_6"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "catraca_parada_nos_runs: só o check-run da conferência verde que espera o rótulo marca o pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "$1 == \"catraca (conferência verde, falta rótulo)\" {f = 1}",
+      "para": "{f = 1}",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_catraca_ausente_sem_o_pedido_do_rotulo_nao_sai_6"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "esperando_rotulo sai com o código 6 documentado, não com o 1 de parada",
+      "arquivo": "bin/forge-fechar",
+      "de": "  exit 6\n}",
+      "para": "  exit 1\n}",
+      "testes": [
+        "tests.test_fechar_espera_rotulo_para.EsperarRotulo.test_catraca_parada_no_rotulo_sai_6_e_a_proxima_chamada_retoma_e_mescla",
+        "tests.test_fechar_espera_rotulo_para.PromoverEsperaRotulo.test_p6_com_a_catraca_parada_no_rotulo_sai_6_sem_mesclar_e_retoma"
+      ]
+    }
+  ]
+}

@@ -22,6 +22,7 @@ DESCRICAO = re.compile(r"(aprovado|riscos-aceitos|reprovado) · sha256 ([0-9a-f]
 REGISTRO = "pareceres-publicados.jsonl"  # M4.1, na pasta de controle
 LISTA_FECHADA = ".github/pareceres-lista-fechada.json"  # M20.1, gravada no C5a; o mesmo nome do hook `conformidade` (C1b-2)
 SEM_CONFIG_DA_COPIA = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=", "-c", "protocol.ext.allow=never")  # A3 do #947
+FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
 
 
 class Recusa(Exception):
@@ -314,12 +315,35 @@ def rodada_anterior(raiz, repo, aberto, pedido, tipo, dela, contas, registro):
     return None
 
 
+def config_repassada(raiz, env):
+    """As chaves `credential.*` e `safe.directory` da config de sistema e da global, em `GIT_CONFIG_KEY_<n>` (escopo de comando,
+    que vale para o `safe.directory`): a credencial do `origin` https e a cópia de outro dono seguem lidas pelo `git_lido`, e o
+    `insteadOf` e o `include` delas ficam fora (A1 da segurança e do review de E1.721; lista positiva, AR-3)."""
+    pares = []
+    for escopo in ("--system", "--global"):
+        saida = subprocess.run(["git", "config", escopo, "--no-includes", "-z", "--get-regexp", r"^(credential\..*|safe\.directory)$"],
+                               cwd=raiz, capture_output=True, text=True, timeout=30, env=env).stdout
+        pares += [item.partition("\n")[::2] for item in saida.split("\0") if item]
+    return {"GIT_CONFIG_COUNT": str(len(pares)),
+            **{f"GIT_CONFIG_{nome}_{i}": v for i, par in enumerate(pares) for nome, v in zip(("KEY", "VALUE"), par)}}
+
+
 def git_lido(raiz, *args):
     """(código, stdout) do `git` na cópia, sem as variáveis GIT_* herdadas nem hooks, fsmonitor e `ext::` da cópia (o hook
-    parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`); sem `git` ou sem resposta: (128, "")."""
+    parecer roda fora do sandbox; A3 do #947, como `bin/forge-adotar`), nem a config global e de sistema do usuário (um
+    `url.<x>.insteadOf` nelas desviaria o `origin` lido; E1.721), salvo as chaves de `config_repassada`, nem os filtros e o
+    `textconv` da config da cópia (zerados pelo nome; o `textconv` vazio é erro, não programa; E1.801); sem `git`, sem
+    resposta ou sem a leitura dos filtros: (128, "")."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     try:
-        r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *args], cwd=raiz, capture_output=True, text=True, timeout=30, env=env)
+        env |= config_repassada(raiz, env) | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "FORGE_GIT_VAZIO": ""}
+        filtros = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, "config", "-z", "--name-only", "--get-regexp", FILTROS_DA_COPIA],
+                                 cwd=raiz, capture_output=True, text=True, timeout=30, env=env)
+        if filtros.returncode > 1:  # 1: nenhuma chave
+            return 128, ""
+        zerados = [f"--config-env={nome}=FORGE_GIT_VAZIO" for nome in filtros.stdout.split("\0") if nome]
+        r = subprocess.run(["git", *SEM_CONFIG_DA_COPIA, *zerados, *args], cwd=raiz, capture_output=True, text=True, timeout=30,
+                           env=env)
     except (OSError, subprocess.TimeoutExpired):
         return 128, ""
     return r.returncode, r.stdout
