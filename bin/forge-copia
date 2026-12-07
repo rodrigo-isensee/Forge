@@ -678,7 +678,7 @@ def varrer(base, apagar=False):
     if apagar and lixo is None:
         return recusa(f"não abri {LIXO} em {pasta!r} (é link ou não é pasta)")
     falhas = terminar_lixo(lixo) if apagar else 0
-    wt_ok = apagar and principal_confiavel(dados[1])
+    wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
         nomes = sorted(n for n in os.listdir(pasta) if n != LIXO)
     except FileNotFoundError:

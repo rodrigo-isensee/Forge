@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
       ]
+    },
+    {
+      "id": "M39",
+      "guarda": "COPIA-VARRER-SECO (A7, condição 3): a config fora da lista faz a entrada ficar",
+      "arquivo": "bin/forge-copia",
+      "de": "    motivo, dela = config_da_copia(g)\n    if motivo:\n",
+      "para": "    motivo, dela = config_da_copia(g)\n    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "COPIA-VARRER-APAGAR (A7): sem a sombra, a worktree fica",
+      "arquivo": "bin/forge-copia",
+      "de": "sujeira(g, real, worktree, branch, rede) if g else",
+      "para": "sujeira(g, real, worktree, branch, rede) if True else",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
+      ]
     }
   ]
 }
