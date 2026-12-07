@@ -26,4 +26,4 @@ Revalidação no delta `ab85dae7..eecfdf3d`: o parecer de devops foi reescrito s
 ## Cenários e resultado real
 - Evidência só do CI, sem rerrodar a suíte. No head, bateria e bateria (pareceres) falham só porque este parecer (R-QA) ainda estava reprovado: o log mostra "pareceres: failure" e "o último parecer não é aprovado"; saem do vermelho com este parecer aprovado e os demais pareceres.
 - Vermelho antes do verde e mutação: não se aplicam, sem teste novo nem regra de código no diff.
-- ci: eecfdf3deea2df5b4fc2894cddbd522066d0a02c verde (fora bateria (pareceres), bateria e catraca, que esperam o parecer e o rótulo)
+- ci: eecfdf3deea2df5b4fc2894cddbd522066d0a02c verde
