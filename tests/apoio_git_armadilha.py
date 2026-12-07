@@ -7,12 +7,14 @@ segue certa (o conteúdo cru) ou falha fechada (código diferente de 0)."""
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from ambiente_git import sem_git_herdado
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_git_herdado  # noqa: E402
 
 ATRIBUTOS = (".gitattributes", ".git/info/attributes")  # o atributo na árvore e no `info/attributes`
 QUEM = ("-c", "user.name=t", "-c", "user.email=t@t")

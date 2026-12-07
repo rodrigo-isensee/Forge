@@ -16,8 +16,8 @@
       "id": "C2B-M26",
       "guarda": "o git do hook parecer não roda config da cópia (A3 do #947)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "r = subprocess.run([\"git\", *SEM_CONFIG_DA_COPIA, *args],",
-      "para": "r = subprocess.run([\"git\", *args],",
+      "de": "r = subprocess.run([\"git\", *SEM_CONFIG_DA_COPIA, *zerados, *args],",
+      "para": "r = subprocess.run([\"git\", *zerados, *args],",
       "testes": [
         "tests.test_forge_pareceres.ListaFechada.test_sonda_s3_hook_da_copia_nao_roda_no_fetch"
       ]

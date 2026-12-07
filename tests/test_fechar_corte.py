@@ -49,7 +49,7 @@ GIT_LOG = r'''#!/usr/bin/env bash
 if [ -f "$ESTADO/log_falha" ] && [ "$1 $2" = "log -1" ]; then exit 128; fi
 sub=""; seguinte=""; valor=0
 for a; do
-  if [ -n "$sub" ]; then seguinte=$a; break; fi
+  if [ -n "$sub" ]; then [ "$a" = --no-textconv ] && continue; seguinte=$a; break; fi  # o git() o põe depois do diff (E1.801)
   if [ "$valor" = 1 ]; then valor=0; continue; fi
   case $a in -C|-c) valor=1 ;; -*) ;; *) sub=$a ;; esac
 done
