@@ -3,12 +3,12 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-varrer-apagar
-commit: 6ce630fda6fb5c728b2707c5437fe9585c8c7e43
+commit: 0acfe874bbe387d21d3f798b639ce01f5f1cfc15
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
 ---
-# Review: v049 E1.829 e revalidação E1.853 (PR 1294, `forge-copia varrer --apagar`, PR-4 do desenho limpeza-clones-velhos)
+# Review: v049 E1.829 e revalidações E1.853 e E1.892 (PR 1294, `forge-copia varrer --apagar`, PR-4 do desenho limpeza-clones-velhos)
 
 ## Escopo lido
 Diff `f56da2dc..0ec42a60`: `bin/forge-copia` (+132/-9, 141 linhas, dentro do H1), `tests/test_forge_copia_varrer.py` (classe `Apagar`, 10 testes), `tests/mutantes/v049-copia-varrer-apagar{,-2,-3,-4}.json` (25 mutantes), `tests/mutantes/v049-copia-varrer-seco-3.json` (a guarda do `varrer` sem flag) e `changelog.d/v049-copia-varrer-apagar.md`. Confrontado com as condições 1 a 5, "Como sai" e A1, A4, A5, A9 de `docs/arquitetura/limpeza-clones-velhos.md`.
@@ -28,6 +28,7 @@ Diff `f56da2dc..0ec42a60`: `bin/forge-copia` (+132/-9, 141 linhas, dentro do H1)
 - A2 (recomendado) bin/forge-copia:581 · Cópia que sujou e não voltou ao nome fica em .lixo/ com rc 0, e a próxima varredura a apaga pelo terminar_lixo sem sujeira(): trabalho não enviado sai. Raro (dois renames falham), mas contar como falha (rc 1) e conferir no terminar_lixo fecha o caminho.
 - A3 (recomendado) bin/forge-copia:556 · Link dentro de .lixo/ nunca sai (rmtree recusa link) e toda varredura seguinte sai 1 para sempre; os.unlink(nome, dir_fd=lixo) no link é seguro (não segue) e encerra a sobra.
 - A4 (recomendado) bin/forge-copia:623 · principal_confiavel só reconhece extensions.worktreeconfig=true; o git aceita yes, on e 1 como verdadeiro. Ler com git config --type=bool --get (ou normalizar o valor) fecha a grafia alternativa; gatilho só pela config do principal, que o sandbox não escreve. (rodada 2)
+- A5 (recomendado) bin/forge-copia:348 · O --ignore-submodules=all depende de rede ser verdadeiro, que hoje só a conferida passa; o vínculo "rede, logo sombra" é implícito. Um parâmetro próprio (sombra=True) ou a flag sempre ligada no status deixa a barreira explícita. (rodada 3)
 
 ## Parecer da rodada 1
 Aprovado no head 0ec42a60. Faz o que a PR-4 pede, sem PR-5 a PR-7 misturadas; guardas com mutante e teste do ramo de falha; CI do head verde. Os três achados são recomendados (nenhum tem gatilho alcançável hoje fora de erro do sistema de arquivos ou escrita no estado protegido) e viram cartões depois do merge.
@@ -52,3 +53,22 @@ O corte sugerido pelo `forge-check pr` (PR 1 `conferir_entrada` 149, PR 2 o rest
 
 ## Parecer
 Aprovado no head 6ce630fd. A volta fecha o A1 e o A3 da segurança, a V1 do adendo e o J11, com mutante e teste de comportamento por guarda; CI do head verde. O teto excedido se sustenta. O A4 é recomendado e vira cartão depois do merge, com o A1 a A3 da rodada 1.
+
+## Revalidação no head 0acfe874 (E1.892, volta 2 do E1.828)
+Delta lido: `forge-check parecer delta docs/reviews/v049-copia-varrer-apagar.md`, intervalo `6ce630fd..0acfe874`, no domínio `bin/forge-copia` (status com `--ignore-submodules=all` quando há `rede`; a `conferida` lê o índice pela sombra e segura a cópia com gitlink 160000 ou índice ilegível), `tests/test_forge_copia_varrer.py` (2 testes da S2), `tests/mutantes/v049-copia-varrer-apagar-4.json` (2 guardas novas: gitlink no índice e status sem descer), a guarda "sem a sombra, a worktree fica" de `-6.json`, a do arquivo ignorado de `v049-copia-caminho-real-2.json` e a do `-uall` de `v049-copia-limpar-clone-d2.json` realinhadas ao texto novo. Nada fora do delta foi relido.
+
+- ci: 0acfe874bbe387d21d3f798b639ce01f5f1cfc15 verde
+- checks lidos (`gh pr checks melhoria/v049-copia-varrer-apagar`, head 0acfe874): suíte 1/10 a 10/10, instalação, bateria passos/verificações longas/python 3.14/pareceres/suíte verde, teto de pulados, catraca e catraca conferência, todos `pass`; só `bateria (espera parecer)` pendente
+- testes do delta, um por vez (`FORGE_SUITE_PROCS=1`): os 2 da S2, `test_worktree_com_git_para_fora_do_principal_fica` e os 2 de `tests.test_forge_copia.Limpar` das guardas realinhadas · Ran 5 tests, OK
+- mutantes (`bin/forge-mutante --processos 1 --ids`, uma guarda por vez): gitlink no índice (`bin/forge-copia:640`) `morreu`; status sem descer, arquivo ignorado e `-uall` (`bin/forge-copia:348`) `morreu`; sem a sombra a worktree fica (`bin/forge-copia:637`) `morreu` por erro (sem a guarda, o `g` None quebra o `ls-files`); `--cobertura --base 6ce630fd` · as linhas 348, 637 e 640 cobertas
+
+### O que a volta fecha
+- **S2 da segurança (submódulo na janela):** a `conferida` lê o índice pela sombra e a cópia com gitlink fica (`test_s2_submodulo_na_janela_fica`, clone e worktree, janelas 1 e 2); o gitlink gravado depois da leitura do índice não faz o status descer (`--ignore-submodules=all`), e a conferência depois do rename o vê e devolve a cópia ao nome (`test_s2_submodulo_depois_da_leitura_do_indice`). O veredito de segurança é do `security-engineer`; a lógica está correta e coberta.
+- **Janela entre a conferência e o `worktree remove`:** sondada à mão (S1); o git recusa a worktree com submódulo antes do status filho, sem executar o filtro.
+- **Teto (266 linhas):** a volta soma 8 linhas à mesma V1; o julgamento da revalidação anterior vale, e a linha `teto: excedido, 266 linhas, ...` está no corpo do PR.
+
+## Sondas
+- S1 · worktree com gitlink no índice e `sub/` com filtro na config dele; `git worktree remove` com o comum do principal e `env -i` (git 2.53.0) · espera: recusa sem rodar o filtro · obtido: rc 128, "working trees containing submodules cannot be moved or removed", sem a marca
+
+## Parecer da rodada 3
+Aprovado no head 0acfe874. A volta fecha a S2 da segurança com mutante e teste de comportamento por guarda, sem furo novo no delta; CI do head verde. O A5 é recomendado e vira cartão depois do merge, com o A1 a A4.
