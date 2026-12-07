@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-mutante-pareia-por-posicao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PP1",
+      "guarda": "a velha pareia uma vez só: a outra cópia apagada segue apagada",
+      "arquivo": "bin/forge-mutante",
+      "de": "if i in soltas_v and j in soltas_n",
+      "para": "if True and j in soltas_n",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_cada_velha_pareia_com_uma_nova_so_e_a_outra_copia_apagada_segue_apagada"
+      ]
+    },
+    {
+      "id": "PP2",
+      "guarda": "a nova pareia com uma velha só: a outra velha sai apagada",
+      "arquivo": "bin/forge-mutante",
+      "de": "and j in soltas_n and falta[v[0]]",
+      "para": "and True and falta[v[0]]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_cada_nova_pareia_com_uma_velha_so"
+      ]
+    },
+    {
+      "id": "PP3",
+      "guarda": "cópias idênticas da velha não descontam a falta abaixo de zero",
+      "arquivo": "bin/forge-mutante",
+      "de": "and falta[v[0]] and parecidas",
+      "para": "and True and parecidas",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_velhas_identicas_repetidas_nao_descontam_a_falta_duas_vezes"
+      ]
+    },
+    {
+      "id": "PP4",
+      "guarda": "o par de mais nomes em comum vem antes da ordem no hunk",
+      "arquivo": "bin/forge-mutante",
+      "de": "(-parecidas(v[0], n[0]), i, j)",
+      "para": "(0, i, j)",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_a_velha_pareia_primeiro_com_a_nova_mais_parecida_em_ordem_trocada"
+      ]
+    }
+  ]
+}
