@@ -2794,6 +2794,17 @@ class TamanhoNoTextoDoPr(Base):
         self.assertIn(": - teto: excedido, 151 linhas,", saida)
         self.assertNotIn("120 linhas", saida)
 
+    def test_motivo_em_comentario_html_barra_e_o_visivel_imprime_a_linha_lida(self):
+        """TETO-EXCEDIDO-MOTIVO-VAZIO (E1.715): a linha escondida num comentário HTML barra; a visível depois de um comentário passa
+        e sai como o leitor a vê."""
+        self.codigo(151)
+        achadas, saida = self.tamanho("<!--\n" + self.EXCECAO + "-->\n")
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertEqual(saida, "")
+        achadas, saida = self.tamanho("<!-- nota -->" + self.EXCECAO)
+        self.assertEqual(achadas, [])
+        self.assertIn("(151 linhas de código): - teto: excedido, 151 linhas, cortar mais deixa a suíte vermelha\n", saida)
+
     def test_linha_com_numero_menor_que_o_medido_barra(self):
         self.codigo(151)
         achadas, saida = self.tamanho("teto: excedido, 150 linhas, item que cresceu nas voltas\n")
@@ -2803,6 +2814,16 @@ class TamanhoNoTextoDoPr(Base):
     def test_so_testes_passa(self):
         self.codigo(500, "tests/test_grande.py")
         self.assertEqual(self.tamanho(), ([], ""))
+
+    def test_link_de_bin_para_fora_da_lista_barra(self):
+        """MEDIDA-DE-CODIGO-ESCAPA-POR-LINK (I-146, E1.671): o link bin/t.py para docs/ conta o teto mais um, não a linha do alvo."""
+        self.repo.escreve("docs/t.py", "".join(f"x{i} = {i}\n" for i in range(400)))
+        (self.repo.dir / "bin").mkdir(exist_ok=True)
+        os.symlink("../docs/t.py", self.repo.dir / "bin" / "t.py")
+        self.repo.commit()
+        achadas, _ = self.tamanho()
+        self.assertEqual(len(achadas), 1, achadas)
+        self.assertRegex(achadas[0], r"^R-REVIEW: 151 linhas de código acima do teto")
 
     def test_git_que_falha_vira_erro_de_git(self):
         self.codigo(151)
@@ -4803,10 +4824,6 @@ class FormaCompiladaDosControles(Base):
         self.assertEqual([a for a in arquivos if catraca.FORMA_COMPILADA.search(a)], [])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ExcecaoDoAcrescimoNaAdr(unittest.TestCase):
     def test_adr_0008_registra_a_excecao_da_m9_e_o_que_continua_pedindo(self):
         texto = (AQUI.parent / catraca.ADR).read_text(encoding="utf-8")
@@ -5711,3 +5728,7 @@ class EsperaDoRotuloSoComAApiRespondendo(Base):
                 rc, saida = self.roda(**kw)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("não respondeu", saida)
+
+
+if __name__ == "__main__":
+    unittest.main()

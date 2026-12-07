@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-trava-orfa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o filho do em_fundo roda em segundo plano, e o sinal ao pid corta a espera",
+      "arquivo": "bin/forge-fechar",
+      "de": "  \"$@\" &\n  dorme_pid=$!",
+      "para": "  \"$@\"\n  dorme_pid=$!",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_e_int_ao_pid_com_o_passo_1_em_curso_soltam_a_trava"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o em_fundo guarda o código do filho que falha",
+      "arquivo": "bin/forge-fechar",
+      "de": "  wait \"$dorme_pid\" || rc=$?",
+      "para": "  wait \"$dorme_pid\" || rc=0",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_filho_do_passo_1_morto_por_erro_fatal_solta_a_trava"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o em_fundo devolve o código do filho",
+      "arquivo": "bin/forge-fechar",
+      "de": "  dorme_pid=\"\"\n  return \"$rc\"",
+      "para": "  dorme_pid=\"\"\n  return 0",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_filho_do_passo_1_morto_por_erro_fatal_solta_a_trava"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o forge-check do passo 1 roda pelo em_fundo",
+      "arquivo": "bin/forge-fechar",
+      "de": "em_fundo env FORGE_FECHAR_PASSO_1=1 \"$check\" pr",
+      "para": "FORGE_FECHAR_PASSO_1=1 \"$check\" pr",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_e_int_ao_pid_com_o_passo_1_em_curso_soltam_a_trava"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o recomeço do 2b roda pelo em_fundo",
+      "arquivo": "bin/forge-fechar",
+      "de": "em_fundo env FORGE_FECHAR_LOTE_PAI=\"$$\" bash \"$eu\"",
+      "para": "FORGE_FECHAR_LOTE_PAI=\"$$\" bash \"$eu\"",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_ao_pid_com_o_recomeco_do_2b_em_curso_solta_a_trava"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780, A1 do review e da segurança): o fim espera o filho do em_fundo antes de soltar a trava",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ -z \"${dorme_pid:-}\" ] || while kill -0 \"$dorme_pid\" 2>/dev/null; do sleep 0.1; done",
+      "para": "  [ -z \"${dorme_pid:-}\" ] || true",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_ao_pid_com_o_filho_do_2b_num_comando_em_primeiro_plano_espera_o_filho"
+      ]
+    }
+  ]
+}

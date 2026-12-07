@@ -1,7 +1,8 @@
 """I-013 (v049 E1.250): o forge-fechar não invalida nem espera à toa o rótulo afrouxa-regra.
 
 FECHAR-2B-SEM-ROTULO-PERDIDO: com o rótulo já no PR aberto, o passo 2b não envia o merge da base (o head novo o invalidaria na catraca); para.
-FECHAR-ROTULO-PERDIDO-PARA: sem --esperar-rotulo, a catraca que espera o rótulo sem nada dela rodando para o passo 4 na hora, sem gastar o --espera.
+FECHAR-ROTULO-PERDIDO-PARA: sem --esperar-rotulo, a catraca que espera o rótulo sem nada dela rodando para o passo 4 na hora, sem gastar o --espera
+(com a opção, a parada retomável de código 6: test_fechar_espera_rotulo_para).
 
 Reaproveita o ambiente de `test_fechar_base_andou.Teste` (repositório temporário, `gh`, `git` e `forge-check` falsos).
 """
@@ -165,9 +166,11 @@ class RotuloPerdidoNo4(Ambiente):
                 self.assertNotIn("a catraca espera o rótulo", r.stderr)
 
     def test_com_esperar_rotulo_a_espera_continua(self):
+        # FECHAR-ESPERA-ROTULO-PARA (v049 E1.669): com a opção, a espera continua noutra rodada: a parada é a retomável (código 6), não a do I-013 (código 1)
         self.checks(f"{FALTA}\tpass\t5s\turl")
         (self.estado / "texto").write_text("feat: x\n")
         r = self.fechar("p1", "--ref", "melhoria/x", "--esperar-rotulo", "--espera", "0")
+        self.assertEqual(r.returncode, 6, r.stderr + r.stdout)
         self.assertNotIn("a catraca espera o rótulo", r.stderr)
 
 

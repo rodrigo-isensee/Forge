@@ -12,10 +12,10 @@
     },
     {
       "id": "M2",
-      "guarda": "o lançamento grava rc=1 no log quando o envio falha; sem ela, o laço só sai no teto",
+      "guarda": "o lançamento grava no log o código real do envio (o 3 do forge-fechar não vira rc=1, v049 E1.774)",
       "arquivo": "skills/esperar-estado/SKILL.md",
-      "de": " || echo rc=1 >> <log>",
-      "para": "",
+      "de": "; echo \"rc=$?\" >> <log>",
+      "para": "; echo \"rc=1\" >> <log>",
       "testes": ["tests.test_esperar_estado.LacoDoLog"]
     },
     {

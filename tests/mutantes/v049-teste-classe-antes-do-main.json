@@ -1,0 +1,14 @@
+{
+  "pedido": "v049-teste-classe-antes-do-main",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "M1", "guarda": "E1.709 (QA A1): rodado direto, o ID `__main__.` de um arquivo de tests/ vale pelo nome do arquivo", "arquivo": "tests/apoio_sandbox.py",
+     "de": "    if ident.startswith(\"__main__.\") and arquivo and Path(arquivo).resolve().parent == AQUI:",
+     "para": "    if False:",
+     "testes": ["tests.test_apoio_sandbox.Exigir.test_rodado_direto_de_tests_vale_pelo_nome_do_arquivo_e_de_fora_reprova"]},
+    {"id": "M2", "guarda": "E1.709 (QA A1): o arquivo rodado direto fora de tests/ não ganha o nome de um teste da lista", "arquivo": "tests/apoio_sandbox.py",
+     "de": "    if ident.startswith(\"__main__.\") and arquivo and Path(arquivo).resolve().parent == AQUI:",
+     "para": "    if ident.startswith(\"__main__.\") and arquivo:",
+     "testes": ["tests.test_apoio_sandbox.Exigir.test_rodado_direto_de_tests_vale_pelo_nome_do_arquivo_e_de_fora_reprova"]}
+  ]
+}

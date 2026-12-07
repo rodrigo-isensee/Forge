@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-selo-branch-local",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o remoto conferido pelo git ls-remote prova a branch só local; sem rede, a ausência do ref de rastreio segue reprovada",
+      "arquivo": "bin/forge-check",
+      "de": "    if conferido and not remota and etapa in ETAPAS_COM_PARECER_A_FRENTE:  # SUG-SELO-BRANCH-SO-LOCAL",
+      "para": "    if not remota and etapa in ETAPAS_COM_PARECER_A_FRENTE:  # SUG-SELO-BRANCH-SO-LOCAL",
+      "testes": [
+        "tests.test_selo_e_entrega.SeloDeBranchSoLocal.test_sem_rede_o_remoto_nao_conferido_segue_reprovado"
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -140,6 +141,15 @@ class Exigir(unittest.TestCase):
             with self.subTest(capacidade):
                 self.assertEqual(self.exigir(capacidade, {})[:2], ("reprova", 0))
                 self.assertIn("PODEM_PULAR", self.alvo.fail.call_args.args[0])
+
+    def test_rodado_direto_de_tests_vale_pelo_nome_do_arquivo_e_de_fora_reprova(self):
+        """v049 E1.709 (QA A1): `python3 tests/x.py` dá o ID `__main__.Y.test_z`; só o arquivo de tests/ vira `x.`."""
+        self.alvo.id.return_value = "__main__.Y.test_z"
+        with tempfile.TemporaryDirectory() as fora:
+            for arquivo, esperado in ((AQUI / "x.py", "pula"), (Path(fora) / "x.py", "reprova"), (None, "reprova")):
+                principal = types.SimpleNamespace(**({"__file__": str(arquivo)} if arquivo else {}))  # sem: `-c`
+                with self.subTest(arquivo=arquivo), mock.patch.dict(sys.modules, {"__main__": principal}):
+                    self.assertEqual(self.exigir("x", {})[0], esperado)
 
     def test_chown_real_em_einval_reprova_com_ci_e_pula_sem(self):
         """C1 e C4 com a sonda de verdade (só o `os.chown` simulado)."""
