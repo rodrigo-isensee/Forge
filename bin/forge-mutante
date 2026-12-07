@@ -77,6 +77,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            commit (a spec nova não versionada entra; a apagada sai; link simbólico no caminho não se segue e conta como
            ausente). Árvore suja avisa no stderr que leu a árvore, não o commit; árvore limpa é o HEAD (o CI). Com
            `--rev REV` (também `--rev HEAD`), lê o commit, como antes.
+           Nos dois modos, a spec conferida que repete o id (com a caixa) de outra spec do mesmo pedido, do diff ou não,
+           dá `<spec>: id de mutante repetido: <id> (também em <outra spec>)` (saída 1): a rodada é uma por pedido.
   --conferir --base SHA  em segundos, sem rodar teste nem analisar condição: nas specs que o diff adiciona ou edita, o
            `de` de cada mutante uma vez no arquivo do rev e a `linha_base` de cada isenta numa condição da base com o trecho
            (saída 1 com `<spec>: <id> · ...` por desencontro; 0 sem spec no diff; 2 entrada inválida).
@@ -902,6 +904,27 @@ def specs_do_rev(rev, arvore=False):
     return sha_rev, nomes
 
 
+def ids_repetidos(conferidas, nomes, lido):
+    """`<spec>: id de mutante repetido: <id> (também em <outra>)` de cada spec conferida que repete o id (com a caixa)
+    de outra spec do mesmo pedido: a rodada é uma por pedido e recusa o repetido (rc 2), que só aparecia no QA ou no CI.
+    As specs de `nomes` fora das conferidas só entram na comparação; a ilegível ou inválida fica de fora."""
+    todas = dict(conferidas)
+    for nome in filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes) - set(conferidas))):
+        try:
+            dados = json.loads(fonte(nome, ler(lido, nome), MAXIMO_DA_SPEC))
+        except ValueError:  # ilegível, fora do UTF-8 ou JSON quebrado: não é do diff, não barra a conferência
+            continue
+        if not validar_spec(dados):
+            todas[nome] = dados
+    donos = {}
+    for nome in sorted(todas):
+        for m in todas[nome]["mutantes"]:
+            donos.setdefault((pedido_da_spec(todas[nome]["pedido"], nome), m["id"]), []).append(nome)
+    return [f"{spec}: id de mutante repetido: {m['id']} (também em {outras[0]})" for spec, dados in conferidas.items()
+            for m in dados["mutantes"]
+            if (outras := [n for n in donos[(pedido_da_spec(dados["pedido"], spec), m["id"])] if n != spec])]
+
+
 def conferir(base, rev, todas=False, arvore=False):
     """`--conferir --base`, em segundos e sem rodar teste: nas specs que o diff `merge-base(base, rev)..rev` adiciona ou
     edita, o `de` de cada mutante uma vez no arquivo do `rev` e a `linha_base` de cada isenta na base (a linha que
@@ -920,13 +943,17 @@ def conferir(base, rev, todas=False, arvore=False):
         if arvore and git("status", "--porcelain"):
             print(f"forge-mutante: aviso: árvore de trabalho suja; conferi a árvore, não o commit {sha_rev[:12]} "
                   "(--rev HEAD confere o commit).", file=sys.stderr)
-        saida, specs = [], list(filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes))))
+        saida, specs, conferidas = [], list(filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes)))), {}
         for spec in specs:
             dados = json.loads(fonte(spec, ler(lido, spec), MAXIMO_DA_SPEC))
             problemas = validar_spec(dados)
             if problemas:
                 raise ValueError(f"{spec}: spec inválida ({'; '.join(problemas)})")
+            conferidas[spec] = dados
             saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": []} if todas else dados, mb, lido)]
+        if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
+            nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
+        saida += ids_repetidos(conferidas, nomes, lido)
     except (RuntimeError, ValueError, OSError) as erro:
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
