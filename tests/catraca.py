@@ -2251,8 +2251,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     recusa = fc.tamanho_na_abertura(raiz, b, head, corpo)
     if recusa:
         return [recusa]
-    linha = next(corpo[m.start():].split("\n", 1)[0] for m in tamanho.LINHA_DE_MOTIVO.finditer(corpo) if int(m.group(1)) >= total)
-    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {linha.strip()}")
+    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {tamanho.linha_de_motivo(corpo, total)}")
     return []
 
 
