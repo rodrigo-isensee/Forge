@@ -333,10 +333,11 @@ class ArquivosDoBrief(Repo):
             f"# Pedido x\n\n## Histórico\n- 2026-11-29 10:00: brief selado docs/briefs/x-tech-lead-1.md {sha}\n", encoding="utf-8")
 
     def commitar(self, nomes):
-        for nome in nomes:
+        for i, nome in enumerate(nomes, 2):
             (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
-            spec = self.dir / "tests" / "mutantes" / "x.json"  # spec válida: o forge-mutante --conferir lê todas
-            (self.dir / nome).write_text(spec.read_text(encoding="utf-8") if nome.endswith(".json") else "x\n", encoding="utf-8")
+            spec = json.loads((self.dir / "tests" / "mutantes" / "x.json").read_text(encoding="utf-8"))  # spec válida:
+            spec["mutantes"][0]["id"] = f"M{i}"  # o --conferir lê todas e acusa id repetido no pedido (v049 E1.878)
+            (self.dir / nome).write_text(json.dumps(spec) if nome.endswith(".json") else "x\n", encoding="utf-8")
         self.git("add", *nomes)
         self.git("commit", "-qm", "arquivos")
         self.git("push", "-q", "origin", "melhoria/x")
