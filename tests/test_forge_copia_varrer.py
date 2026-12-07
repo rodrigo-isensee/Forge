@@ -487,11 +487,17 @@ class Apagar(BaseVarrer):
         self.assertIn("mudou no rename e voltou ao nome 'c2'", saida)
 
     def test_ambiente_herdado_nao_chega_ao_git_da_sombra(self):
-        """AR-3: o GIT_CONFIG_* do shell que roda o --apagar define o filtro; só os atributos vêm da janela."""
+        """AR-3: o GIT_CONFIG_* do shell que roda o --apagar define o filtro; da janela vem só o `.gitattributes` da árvore, que
+        o git lê sempre (o info/attributes da cópia a sombra não lê)."""
         env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "filter.x.clean", "GIT_CONFIG_VALUE_0": f"touch {self.marca} && cat"}
-        saida = self.janelas(lambda d: self.hostil(d), env=env)
-        self.assertIn("apagada 'c1': ", saida)
-        self.assertIn("apagada 'c2': ", saida)
+
+        def grava(d):
+            (d / ".gitattributes").write_text("* filter=x\n")
+            os.utime(d / "a", None)
+        saida = self.janelas(grava, env=env)
+        self.assertIn("fica 'c1': ", saida)
+        self.assertIn("fica 'c2': ", saida)
+        self.assertIn("mudança ou arquivo novo", saida)
 
     def test_j11_commondir_da_worktree_na_janela(self):
         """O commondir de <principal>/.git/worktrees/<id> (gravável pelo sandbox) apontado para um comum com filtro: nem a sombra
