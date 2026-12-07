@@ -835,6 +835,76 @@ class Limpar(Base):
         self.assertTrue(d.is_dir())
 
 
+    # COPIA-LIMPAR-SECO: o --seco faz a mesma conferência do limpar e nunca apaga nem renomeia nada.
+    def arvore(self, d):
+        """Cada caminho da cópia e da pasta .git do repositório de origem (a da worktree mora lá) com o inode, o tamanho e o mtime:
+        o --seco que apaga, renomeia ou reescreve muda o retrato."""
+        retrato = set()
+        for topo in (d, self.origem / ".git"):
+            for pasta, subpastas, arquivos in os.walk(topo):
+                for nome in subpastas + arquivos:
+                    st = os.lstat(os.path.join(pasta, nome))
+                    retrato.add((os.path.join(pasta, nome), st.st_ino, st.st_size, st.st_mtime_ns))
+        self.assertGreater(len([c for c in retrato if c[0].startswith(str(d) + os.sep)]), 0)  # o retrato nunca sai sem a cópia
+        return retrato
+
+    def seco(self, d, rc):
+        antes = self.arvore(d)
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual(r.returncode, rc, r.stderr)
+        self.assertEqual(self.arvore(d), antes)
+        return r
+
+    def test_seco_diz_que_sairia_sem_apagar_e_o_limpar_concorda(self):
+        d = self.clone()
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch 'melhoria/x' (item acabou) sairia", r.stdout)
+        self.assertIn("nada apagado", r.stdout)
+        self.assertEqual(self.copia("limpar", str(d)).returncode, 0)
+        self.assertFalse(d.exists())
+
+    def test_seco_na_worktree_sairia_e_ela_segue_ligada(self):
+        d = self.pasta / "wt" / "w5"
+        self.copia("worktree", str(d), "--branch", "melhoria/w5")
+        self.assertIn("sairia", self.seco(d, 0).stdout)
+        self.assertIn(str(d), self.git(self.origem, "worktree", "list").stdout)
+        self.assertTrue((self.origem / ".git" / "worktrees" / "w5").is_dir())
+
+    def test_a1_seco_com_trabalho_diz_o_motivo_de_ficar_e_nada_muda(self):
+        quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+        trabalhos = {
+            "mudança ou arquivo novo": lambda d: (d / "novo").write_text("x\n"),
+            "stash": lambda d: ((d / "s").write_text("x\n"), self.git(d, "add", "s"), self.git(d, *quem, "stash", "-q")),
+            "commit fora da origem": lambda d: self.git(d, *quem, "commit", "-q", "--allow-empty", "-m", "local"),
+        }
+        for motivo, trabalho in trabalhos.items():
+            with self.subTest(motivo=motivo):
+                d = self.pasta / "wt" / motivo.split()[0]
+                self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+                trabalho(d)
+                r = self.seco(d, 2)
+                self.assertIn("recusado:", r.stderr)
+                self.assertIn(motivo, r.stderr)
+                self.assertNotIn("sairia", r.stdout)
+
+    def test_seco_com_pr_aberto_diz_o_motivo_do_limpar(self):
+        self.estados.write_text("OPEN false\n")
+        self.assertIn("a branch tem PR aberto", self.seco(self.clone(), 2).stderr)
+
+    def test_a10_seco_com_nome_hostil_nao_roda_shell_e_mostra_com_repr(self):
+        branch, d = "melhoria/$(touch${IFS}pwned)", self.pasta / "wt" / "-x $(touch pwned) a"
+        self.assertEqual(self.copia("clone", str(d), "--branch", branch, "--origem", str(self.origem)).returncode, 0)
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch {branch!r} (item acabou) sairia", r.stdout)
+        self.assertEqual([p for p in self.home.parent.rglob("pwned")] + [p for p in Path.cwd().glob("pwned")], [])
+
+    def test_seco_fora_do_limpar_e_recusado(self):
+        d = self.pasta / "wt" / "c9"
+        r = self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem), "--seco")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--seco é só do limpar", r.stderr)
+        self.assertFalse(d.exists())
+
 class Projeto(Base):
     """MODELO-COPIAS-EM-PASTA-PROPRIA: num projeto (.forge/config.json, sem .claude-plugin/), a cópia é um clone em <projeto>/.forge/wt,
     gravável no sandbox dele e fora do git por um .gitignore `*`; o projeto não usa ~/.forge-contrib (R-LIMITES); o Forge segue nela."""

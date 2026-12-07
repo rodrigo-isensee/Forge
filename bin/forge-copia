@@ -5,7 +5,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia clone    <destino> --branch <nome> --origem <url|caminho> --revisao   (clone de revisão: a branch do remoto)
      forge-copia clone    <destino> --origem <url|caminho> --d2 [--base origin/develop]   (clone D2: destacado na base, sem branch)
      forge-copia worktree <destino> --branch <nome> [--base origin/develop] [--papel <papel>]   (rode dentro do clone de origem)
-     forge-copia limpar   <destino> [--base origin/develop]
+     forge-copia limpar   <destino> [--base origin/develop] [--seco]
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
 ponto de partida, o clone é apagado e sai 1 (nunca fica a cópia na branch padrão), com as refs de fato tentadas na mensagem.
@@ -37,6 +37,8 @@ da develop que o forge-fechar pede), sem ler o gh: só clone (não worktree), co
 na base e a mesma conferência de limpeza (o PR mesclado não vale para ele); senão fica.
 COPIA-LIMPAR-PYCACHE: o bytecode que o Python gera e o git ignora (`__pycache__/*.pyc`, de um import ou do --dry-run do forge-fechar)
 não segura a cópia, que sai com a pasta; outro arquivo ignorado, mesmo dentro do `__pycache__`, segura.
+COPIA-LIMPAR-SECO (limpar --seco): a mesma conferência do limpar, sem apagar nem renomear nada; sai 0 e diz que a cópia sairia,
+ou sai 2 com o motivo de ela ficar (o mesmo do limpar).
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -355,27 +357,33 @@ def fora_do_fechamento(g, real, worktree, base):
     return None
 
 
-def limpar(destino, base):
-    """Apaga a cópia do item que acabou, só limpa e com tudo na origem (LIMPEZA-AO-FIM-DO-ITEM). Devolve 0, 1 ou 2."""
+def avaliar(destino, base):
+    """A conferência do limpar, sem apagar nada (LIMPEZA-AO-FIM-DO-ITEM): (motivo para a cópia ficar, None) ou (None, a cópia que
+    sairia, como (g, real, worktree, branch, solto))."""
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
-        return recusa(f"a cópia fica fora de {b} ou é a própria pasta")
+        return f"a cópia fica fora de {b} ou é a própria pasta", None
     g = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-C", real]
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
-        return recusa("o destino não é a raiz de uma cópia git")
+        return "o destino não é a raiz de uma cópia git", None
     rc, ref = ler([*g, "symbolic-ref", "-q", "HEAD"])
     solto, worktree = rc != 0 or not ref.startswith("refs/heads/"), os.path.isfile(os.path.join(real, ".git"))
     motivo = fora_do_fechamento(g, real, worktree, base) if solto else None
     if motivo:
-        return recusa(motivo)
+        return motivo, None
     branch = ref.strip().removeprefix("refs/heads/")  # em --detach, o symbolic-ref não imprime nada: branch vazia
     antes = sujeira(g, real, worktree, branch)
     if antes:
-        return recusa(antes)
+        return antes, None
     motivo = None if solto else fim_do_item(real, branch, base)  # o clone em --detach não é de item: basta estar limpo e na origem
     if motivo:
-        return recusa(f"o item de {branch} não acabou: {motivo}; a cópia fica")
+        return f"o item de {branch} não acabou: {motivo}; a cópia fica", None
+    return None, (g, real, worktree, branch, solto)
+
+
+def apagar(g, real, worktree, branch, solto):
+    """Apaga a cópia que o avaliar soltou, depois de conferir a sujeira de novo. Devolve 0, 1 ou 2."""
     depois = sujeira(g, real, worktree, branch)  # de novo, logo antes de apagar: a escrita feita durante a consulta ao gh não se perde (A2)
     if depois:
         return recusa(f"{depois} (mudou durante a consulta ao gh)")
@@ -393,6 +401,20 @@ def limpar(destino, base):
     return 0
 
 
+def limpar(destino, base, seco=False):
+    """Apaga a cópia do item que acabou, só limpa e com tudo na origem (LIMPEZA-AO-FIM-DO-ITEM). Com `seco`, só diz se ela sairia e
+    por quê, sem apagar nem renomear nada (COPIA-LIMPAR-SECO). Devolve 0, 1 ou 2."""
+    motivo, copia = avaliar(destino, base)
+    if motivo:
+        return recusa(motivo)
+    if seco:
+        _, real, _, branch, solto = copia
+        de = "em --detach (clone do fechamento)" if solto else f"da branch {branch!r} (item acabou)"
+        print(f"forge-copia: --seco: a cópia {real!r} {de} sairia: limpa e com tudo na origem; nada apagado")
+        return 0
+    return apagar(*copia)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-copia", description=__doc__.split("\n")[0])
     p.add_argument("modo", choices=("clone", "worktree", "limpar"))
@@ -404,11 +426,14 @@ def main(argv=None):
     p.add_argument("--instalar", action="store_true", help="instala as dependências da stack na cópia nova")
     p.add_argument("--revisao", action="store_true", help="clone de revisão: a branch no head remoto, sem cair na base")
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
+    p.add_argument("--seco", action="store_true", help="limpar: só diz se a cópia sairia e por quê, sem apagar nada")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
         return recusa("base começa com `-`")
+    if a.seco and a.modo != "limpar":
+        return recusa("--seco é só do limpar")
     if a.modo == "limpar":
-        return limpar(a.destino, a.base)
+        return limpar(a.destino, a.base, a.seco)
     if a.d2 and (a.modo != "clone" or a.branch or a.revisao):
         return recusa("--d2 é só do clone, sem --branch e sem --revisao")
     if not a.branch and not a.d2:

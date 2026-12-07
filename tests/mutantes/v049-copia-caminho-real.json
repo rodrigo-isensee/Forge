@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "o motivo da conferência do fechamento recusa",
       "arquivo": "bin/forge-copia",
-      "de": "    if motivo:\n        return recusa(motivo)\n    branch = ",
-      "para": "    if False:\n        return recusa(motivo)\n    branch = ",
+      "de": "    if motivo:\n        return motivo, None\n    branch = ",
+      "para": "    if False:\n        return motivo, None\n    branch = ",
       "testes": [
         "tests.test_forge_copia.Limpar.test_head_solto_fica"
       ]
