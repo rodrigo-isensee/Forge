@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_forge_copia  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 from test_forge_copia import BIN, GH_ESTADOS, Base  # noqa: E402
 
 
@@ -581,7 +582,7 @@ class Apagar(BaseVarrer):
             arvore, pai = (self.git(d, "rev-parse", r).stdout.strip() for r in ("HEAD^{tree}", "HEAD"))
             obj = (f"tree {arvore}\nparent {pai}\nauthor t <t@t> 1 +0000\ncommitter t <t@t> 1 +0000\n"
                    "gpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\ns\n")
-            sha = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=d, env=self.env, input=obj,
+            sha = subprocess.run(["git", "hash-object", "-t", "commit", "-w", "--stdin"], cwd=d, env=sem_manutencao(self.env), input=obj,
                                  capture_output=True, text=True, check=True).stdout.strip()
             self.git(d, "update-ref", "--create-reflog", "-m", "s", "refs/stash", sha)
             self.hostil(d, f"[log]\n\tshowSignature = true\n[gpg]\n\tprogram = {gpg}\n", "")
