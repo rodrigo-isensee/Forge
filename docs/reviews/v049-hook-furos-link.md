@@ -12,7 +12,9 @@ data: 2026-12-07
 
 Etapa E1.874. Diff `6783ca1b..1b75dc9b`: o trecho do dono em `hooks/conformidade.py` (46db08e0, `REF_DO_GIT`, `ref_do_git` e o `fisico` na origem do rev-parse), o teste do ataque (56187058) e a correção E1.849 (373cbab7, 1b75dc9b).
 
-- ci: 1b75dc9b18426a23c20758ebbfd310b3b4b93606 verde (run 47883938018, `success` no head; as 10 partes da suíte, instalação, verificações longas e `catraca (conferência)` verdes; pendente só `bateria (espera parecer)`)
+- ci: 1b75dc9b18426a23c20758ebbfd310b3b4b93606 verde
+
+O CI do head é o run 47883938018, `success`: as 10 partes da suíte, a instalação, as verificações longas e a `catraca (conferência)` estão verdes. Pendente, só a `bateria (espera parecer)`.
 
 ## Achados
 - A1 (recomendado) tests/hooks/conformidade/gitcomum-v3-fora-do-git-libera.json:19 · Com a fixture passada a `ln -s`, nenhum teste exercita o link físico com o cwd fora do git (`topo` nulo no `ref_do_git`); a recusa existe (sonda abaixo), mas falta a fixture `-barra` com `ln` físico fora do git que a prenda.
