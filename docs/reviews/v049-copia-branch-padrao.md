@@ -10,7 +10,9 @@ data: 2026-12-07
 ---
 # Review: v049 (E1.927, PR 1313, cartão F1, fatia I-276)
 
-- ci: 0b0694ab4eda0a640b7267c5c97c9757a886e6f2 verde (run 47946255818 no head; todos os checks concluídos e verdes fora `bateria (espera parecer)`, pendente à espera deste parecer)
+- ci: 0b0694ab4eda0a640b7267c5c97c9757a886e6f2 verde
+
+O CI lido é o run 47946255818, no head: todos os checks concluídos e verdes, fora `bateria (espera parecer)`, que espera este parecer.
 
 ## Escopo lido
 Diff `436483d2..0b0694ab`: `bin/forge-copia` (função `seguir_a_branch` e o desvio no `main`), `bin/forge-testes` (uma linha no mapa), `changelog.d/v049-copia-branch-padrao.md`, `tests/test_forge_copia_branch_padrao.py` (novo), `tests/test_forge_copia.py` (o caso do switch que falha passou a `--branch develop/x`), `tests/mutantes/v049-copia-branch-padrao.json` (7 guardas) e a reâncora das guardas do switch em `tests/mutantes/v048-forge-copia-origem-3.json` e `tests/mutantes/v0481-copia-base.json`. Código: cerca de 20 linhas, dentro do H1, um comportamento só.
