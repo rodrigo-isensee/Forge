@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_forge_copia  # noqa: E402
 from test_forge_copia import GH_ESTADOS, Base  # noqa: E402
 
 
@@ -22,6 +23,7 @@ class Varrer(Base):
                         GH_FALHA=str(self.home.parent / "gh-falha"), GH_MESCLADOS=str(self.home.parent / "mesclados"))
         self.wt = self.pasta / "wt"
         self.marca = self.home.parent / "pwned"  # o comando da config hostil a criaria se rodasse
+        self.estados, self.mesclados = self.home.parent / "estados", self.home.parent / "mesclados"  # os do Limpar.mesclado
 
     def novo(self, nome, branch="melhoria/x"):
         d = self.wt / nome
@@ -124,6 +126,44 @@ class Varrer(Base):
         self.assertEqual(linhas["a $(touch pwned) b"], f"sairia 'a $(touch pwned) b': o item de {branch!r} acabou; limpa e com tudo na origem")
         self.assertFica(linhas, "-x", "começa com `-`")
         self.assertEqual(list(self.home.parent.rglob("pwned")) + list(Path.cwd().glob("pwned")), [])
+
+    def com_hooks(self, nomes=("reference-transaction",), refspec=False):
+        """A cópia c1 mesclada com squash e a branch remota apagada (o fetch do refs/pull roda nela, BLINDADO do A7) e hooks
+        executáveis no .git dela, que criariam a marca; a config fica na lista permitida."""
+        d = self.novo("c1")
+        test_forge_copia.Limpar.mesclado(self, d)  # gh com `7 false`
+        if refspec:
+            self.git(d, "config", "--add", "remote.origin.fetch", "+refs/pull/*/head:refs/remotes/origin/pr/*")
+        for nome in nomes:
+            h = d / ".git" / "hooks" / nome
+            h.write_text(f"#!/bin/sh\ntouch '{self.marca}'\n")
+            h.chmod(0o755)
+        return d
+
+    def sairia_sem_hook(self, d):
+        r = self.copia("varrer", "--seco")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sairia 'c1': o item de 'melhoria/x' acabou", r.stdout)  # chegou ao fetch do PR mesclado
+        self.assertFalse(self.marca.exists())
+        self.assertTrue(d.is_dir())
+
+    def test_a7_hook_da_copia_nunca_roda_no_varrer(self):
+        """As sondas S1 da segurança e S1 do review (e294eb9) · espera: marca ausente:
+        cópia mesclada com squash (branch remota apagada, gh com `7 false`) e só o arquivo executável `.git/hooks/reference-transaction` que faz `touch <marca>`; `forge-copia varrer --seco`
+        clone wt/c1 com PR mesclado e branch remota apagada, hook reference-transaction que cria uma marca, e varrer --seco"""
+        self.sairia_sem_hook(self.com_hooks())
+
+    def test_a7_hook_da_copia_nunca_roda_no_varrer_com_refspec_do_pr(self):
+        """S2 da segurança (e294eb9) · espera: marca ausente:
+        o mesmo, mais `remote.origin.fetch=+refs/pull/*/head:refs/remotes/origin/pr/*` (chave da lista permitida)"""
+        self.sairia_sem_hook(self.com_hooks(("reference-transaction", "pre-auto-gc", "post-checkout"), refspec=True))
+
+    def test_a7_hook_da_copia_nunca_roda_no_limpar(self):
+        d = self.com_hooks(("reference-transaction", "pre-auto-gc", "post-checkout"), refspec=True)
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists())
+        self.assertFalse(self.marca.exists())
 
     def test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda(self):
         self.novo("c1")

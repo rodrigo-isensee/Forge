@@ -67,6 +67,8 @@ PROTEGIDOS = ("base", "dono-*")  # COPIA-VARRER-SECO (A8): os nomes que a varred
 CONFIG_PERMITIDA = re.compile(  # COPIA-VARRER-SECO (A7): lista positiva da config local da cópia; outra chave faz ela ficar sem rodar nada
     r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)|remote\.origin\.(url|fetch)"
     r"|branch\..+\.(remote|merge)|gc\.auto|maintenance\.auto|extensions\.worktreeconfig")
+BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+            "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -132,7 +134,7 @@ def tomado(real, branch, papel):
     """Motivo da recusa do destino ocupado, com a branch da cópia que está lá e o nome único sugerido."""
     rc, dona = 1, ""
     if os.path.lexists(os.path.join(real, ".git")):  # só a cópia git dele, nunca o repositório em volta (a pasta do projeto)
-        rc, dona = ler(["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-C", real, "branch", "--show-current"])
+        rc, dona = ler(["git", *BLINDADO, "-C", real, "branch", "--show-current"])
     de_quem = f" (cópia da branch {dona.strip()})" if rc == 0 and dona.strip() else ""
     return (f"o destino já existe e não está vazio{de_quem}; nunca reuse a cópia de outro agente: "
             f"use o nome único {nome_unico(os.path.dirname(real), branch, papel)}")
@@ -375,7 +377,7 @@ def avaliar(destino, base):
     real, b = str(Path(destino).expanduser().resolve()), raiz()
     if real == b or os.path.commonpath([b, real]) != b:
         return f"a cópia fica fora de {b} ou é a própria pasta", None
-    g = ["git", "--no-optional-locks", "-c", "core.fsmonitor=", "-C", real]
+    g = ["git", *BLINDADO, "-C", real]  # o fetch do PR mesclado roda na cópia: hook dela nunca (A7)
     rc, topo = ler([*g, "rev-parse", "--show-toplevel"])
     if rc or os.path.realpath(topo.strip()) != real:
         return "o destino não é a raiz de uma cópia git", None
@@ -455,7 +457,7 @@ def conferir_entrada(caminho, dados, base):
     real = os.path.realpath(caminho)
     if real == topo:
         return "é o repositório principal", None
-    g = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-C", real]
+    g = ["git", *BLINDADO, "-C", real]
     rc, saida = ler([*g, "config", "--no-includes", "--show-scope", "--list", "-z"])
     if rc:
         return "a config da cópia é ilegível (git config falhou)", None
