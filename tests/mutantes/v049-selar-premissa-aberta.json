@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SPA-M1",
+      "guarda": "o brief sem Cobre: (ou sem o forge_dono) não confere pergunta; com ele, confere",
+      "arquivo": "bin/forge-check",
+      "de": "    if not cobre or dono is None:\n        return []\n    citada",
+      "para": "    if True:\n        return []\n    citada",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_aberta_sobre_a_etapa_reprova"
+      ]
+    },
+    {
+      "id": "SPA-M2",
+      "guarda": "a pergunta que não cita a etapa do Cobre: não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "        if not citada.search(p[\"texto\"]):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_respondida_ou_de_outra_etapa_sela"
+      ]
+    },
+    {
+      "id": "SPA-M3",
+      "guarda": "a subetapa (E1.1.3) não é a etapa do Cobre: (E1.1)",
+      "arquivo": "bin/forge-check",
+      "de": "{re.escape(cobre)}(?!\\w|\\.\\d)\")",
+      "para": "{re.escape(cobre)}(?!\\w)\")",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_respondida_ou_de_outra_etapa_sela"
+      ]
+    },
+    {
+      "id": "SPA-M4",
+      "guarda": "a pergunta tipo=afrouxa-regra só avisa",
+      "arquivo": "bin/forge-check",
+      "de": "        so_avisa = p[\"texto\"].startswith(\"tipo=afrouxa-regra\")",
+      "para": "        so_avisa = False",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPerguntaAberta.test_pergunta_de_afrouxa_regra_so_avisa"
+      ]
+    }
+  ]
+}
