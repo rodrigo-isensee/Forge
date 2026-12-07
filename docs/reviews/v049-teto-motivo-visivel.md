@@ -3,12 +3,12 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-teto-motivo-visivel
-commit: b0ae46b8d50c73179789bbbe3a06fcdd4d705a4c
-parecer: reprovado
+commit: e1f145fea4456579de9353f724ff624b0cc61bd4
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-07
 ---
-# Review: v049 (E1.727, revalidações E1.739 e E1.763), PR 1281, motivo do teto visível
+# Review: v049 (E1.727, revalidações E1.739, E1.763 e E1.768), PR 1281, motivo do teto visível
 
 ## Rodada 1 (E1.727, head 80270cb0)
 Escopo: diff `e098df6c..80270cb0`, da merge-base com a develop até o Revisar-sha. O Base-sha do brief, `3f1c3735`, é ancestral de `e098df6c`; o que fica entre os dois é o PR 1279, que já está na develop. São 4 commits (`2fc9b25c`, `461325e1`, `c0c83d11` e `80270cb0`) em 7 arquivos: `bin/forge_tamanho.py`, `tests/catraca.py`, os testes, 3 specs de mutante e o changelog.
@@ -59,8 +59,18 @@ Delta lido, pela saída de `forge-check parecer delta docs/reviews/v049-teto-mot
 - A2 fechado só na margem: o corpo da S1 dá False. Mas o `BLOCO_HTML` (linha 23) só reconhece o bloco que abre com até 3 espaços. No item de lista (`- <div>` ou `1. <div>`), o GitHub abre o mesmo bloco HTML (S3, S4), e o código o lê como texto: a crase apaga o `<!--`, e a linha escondida libera o teto. No 80270cb0 dava False: é a mesma regressão do A2, agora no contêiner. O delta já trata o contêiner na definição de link, mas não no bloco HTML.
 - Tamanho (H1): +15/-6 no código, abaixo do teto; segue um comportamento só.
 
-## Achados
-- A4 (bloqueante) bin/forge_tamanho.py:23 · O BLOCO_HTML só vê o bloco HTML na margem (até 3 espaços). No item de lista (`- <div>`, `1. <div>`) o GitHub abre o mesmo bloco e esconde a linha depois de `<!--`; o código lê a crase como código, apaga a abertura e libera o teto (S3, S4). No 80270cb0: False. Resto do A2; falta teste com esse corpo.
+## Revalidação (E1.768, head e1f145fe, volta 5)
+Delta lido, pela saída de `forge-check parecer delta docs/reviews/v049-teto-motivo-visivel.md`: intervalo `b0ae46b8..e1f145fe`. No domínio:
+- `bin/forge_tamanho.py` (+5/-2): `CONTEINER` novo, usado pelo `BLOCO_HTML` e pela definição de link no `INVISIVEL`;
+- `tests/test_forge_tamanho.py` (+44): `test_regra_de_bloco_em_cada_conteiner`, uma matriz de 7 contêineres por 7 regras de bloco, mais os casos visíveis e as sondas S1 a S4 e S15 a S17;
+- `tests/mutantes/v049-teto-motivo-visivel-3.json` (o `de` da guarda do `<pre>`) e `-4.json` (2 mutantes novos: o contêiner antes do bloco HTML e o item com marcador).
+
+- ci: e1f145fea4456579de9353f724ff624b0cc61bd4 verde
+  - Run 47813518475 (CI, `completed success`) e run 47813529148 (Catraca, `completed success`), os dois no headSha e1f145fe. Em `gh pr checks 1281`, com e2e (instalação) incluso, ficam de fora só os checks que esperam parecer ou rótulo: `catraca`, `bateria (espera parecer)` e `catraca (espera rótulo)`.
+- Testes afetados no head: `python3 -m unittest tests.test_forge_tamanho tests.test_catraca.TamanhoNoTextoDoPr` dá `Ran 65 tests`, `OK`.
+- Mutantes: o `bin/forge-mutante` recusou pela carga da máquina (load1/nproc 1.00, teto 0.75). Apliquei as trocas do delta à mão, uma por vez, e rodei os testes declarados: morreram a guarda do `<pre>` (`bin/forge_tamanho.py:26`, `failures=1`), a do contêiner antes do bloco HTML (linha 26, `failures=30`) e a do item com marcador (linha 23, `failures=21`). O `--conferir --base b0ae46b8` mostra o trecho de cada spec no lugar, e o `de` de toda spec de `bin/forge_tamanho.py` aparece uma vez só. O `--cobertura --base b0ae46b8` deu rc=0.
+- A4 fechado: o `BLOCO_HTML` e a definição de link usam agora o mesmo prefixo de contêiner (margem, citação, item com `-`, `*`, `+`, `1.` e `1)`). A matriz traz os corpos da S3 e da S4. O recuo sem limite do `CONTEINER` (`    <div>`, que é bloco de código) só recusa a mais. O prefixo repetido em 20 mil níveis roda em menos de 0,01 s, sem backtracking.
+- Tamanho (H1): +5/-2 no código; segue um comportamento só.
 
 ## Sondas
 - S1 · tem_motivo('<div>\n`<!--`\nteto: excedido, 180 linhas, x\n-->\n</div>\n', 180) no head a62a6dd6, e o corpo no gh api markdown (gfm) · espera: False (render: só o div com uma crase, sem a linha) · obtido: True (no 80270cb0: False)
@@ -69,8 +79,4 @@ Delta lido, pela saída de `forge-check parecer delta docs/reviews/v049-teto-mot
 - S4 · tem_motivo('1. <div>\n   `<!--`\n   teto: excedido, 180 linhas, x\n   -->\n   </div>\n', 180) no head b0ae46b8, e o corpo no gh api markdown (gfm) · espera: False (render: só o li com o div e uma crase, sem a linha) · obtido: True
 
 ## Parecer
-Reprovado no head b0ae46b8. O CI do Revisar-sha está todo verde, os testes afetados passam, os mutantes declarados no delta morrem e a ordem do dono da volta 4 (o `de` da guarda do corpo ausente) está cumprida. O A3 fechou, e o A2 fechou para o bloco HTML na margem.
-
-O A2 segue aberto no contêiner (A4): o `BLOCO_HTML` não vê o bloco HTML que abre no item de lista, e a linha que o leitor não vê volta a liberar o teto do H1 (S3, S4).
-
-O ajuste fica com o autor, com um teste que use os corpos da S3 e da S4. Sugestão: aceitar, antes do `<` do `BLOCO_HTML`, o mesmo prefixo de contêiner que a definição de link já aceita no `INVISIVEL` (citação, item de lista com ou sem número), o que só barra a mais. Na citação, o corpo análogo já dá False hoje porque a linha do motivo não aceita o `>`.
+Aprovado no head e1f145fe. O CI do Revisar-sha está todo verde, e2e incluso. Os testes afetados passam e os mutantes do delta morrem. O A4 fechou com o prefixo de contêiner único e a matriz de teste, e não há achado novo no delta.
