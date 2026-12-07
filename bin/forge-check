@@ -10405,7 +10405,8 @@ def premissas_do_brief(raiz, texto, secoes, proprio=None):
     return saida
 
 
-AFROUXA_REGRA_NO_LITERAL = re.compile(r"(?<![\w-])afrouxa-regra(?![\w-])", re.I)
+# texto, compilado só no uso: os hooks carregam este módulo (CORPUS-CUSTO-CONTADOR)
+AFROUXA_REGRA_NO_LITERAL = r"(?<![\w-])afrouxa-regra(?![\w-])"
 
 
 def premissa_da_pergunta_aberta(texto, pedido_txt):
@@ -10423,7 +10424,7 @@ def premissa_da_pergunta_aberta(texto, pedido_txt):
         if not citada.search(p["texto"]):
             continue
         literal = p["pergunta"] if p["pergunta"] != p["texto"] else ""
-        so_avisa = p["texto"].startswith("tipo=afrouxa-regra") and bool(AFROUXA_REGRA_NO_LITERAL.search(literal))
+        so_avisa = p["texto"].startswith("tipo=afrouxa-regra") and bool(re.search(AFROUXA_REGRA_NO_LITERAL, literal, re.I))
         saida.append((f"{'aviso: ' * so_avisa}premissa: a pergunta ao dono de {p['hora']} sobre {sem_controle(cobre)} "
                       + ("segue aberta (afrouxa-regra: o rótulo vem depois das 3 revisões)" if so_avisa
                          else "segue aberta; sele depois da DECISÃO DO DONO"), not so_avisa))

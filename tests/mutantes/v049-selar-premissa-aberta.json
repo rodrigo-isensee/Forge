@@ -56,7 +56,7 @@
       "id": "SPA-M5",
       "guarda": "a pergunta tipo=afrouxa-regra só avisa quando o literal cita afrouxa-regra como palavra (E1.832)",
       "arquivo": "bin/forge-check",
-      "de": " and bool(AFROUXA_REGRA_NO_LITERAL.search(literal))",
+      "de": " and bool(re.search(AFROUXA_REGRA_NO_LITERAL, literal, re.I))",
       "para": " and bool(re.search(r\"r[óo]tulo\", p[\"texto\"], re.I))",
       "testes": [
         "tests.test_selo_e_entrega.SelarPerguntaAberta.test_afrouxa_regra_sem_o_rotulo_reprova",
