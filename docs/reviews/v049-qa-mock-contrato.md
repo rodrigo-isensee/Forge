@@ -3,26 +3,23 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-qa-mock-contrato
-commit: 6e4c74c70f1bc53262fb8c911e0c3ee7b7e6841b
+commit: 94e93932c575987dd6dfffc87ade7896e5f404ae
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-07
+data: 2026-12-08
 ---
-# Review: v049 (PR 1316, cartão I1, E1.946)
+# Review: v049 (PR 1316, cartão I1, E1.946), revalidação
 
-Diff lido: `git diff 436483d2..6e4c74c7` (4 arquivos: `skills/qa-testing/SKILL.md`, `bin/forge-testes`, `tests/test_qa_mock_contrato.py`, `changelog.d/v049-qa-mock-contrato.md`).
+Revalidação no head 94e93932 (merge da `origin/develop` d818a600 com o conflito do mapa de `bin/forge-testes` resolvido). Parecer anterior: aprovado no head 6e4c74c7.
 
 ## Verificações
-- ci: 6e4c74c70f1bc53262fb8c911e0c3ee7b7e6841b verde
+- ci: 94e93932c575987dd6dfffc87ade7896e5f404ae verde
 
-- CI: run 47958570253 com `headSha` igual ao `commit:`; `gh pr checks 1316` todo `pass` (suíte 10/10, instalação, catraca, teto de pulados, bateria passos/verificações longas); só `bateria (espera parecer)` pendente, que espera este parecer.
-- Critério não afrouxa: a frase anterior segue palavra por palavra, só quebrada em duas linhas do mesmo parágrafo (quebra mole do Markdown, mesmo sentido); a exigência nova soma uma condição ao pronto, sem tirar nenhuma.
-- Mapa do `bin/forge-testes`: o `planejar` para no primeiro casamento (`break`); comparei a regra que casa `skills/qa-testing/SKILL.md` na base e no head carregando os dois mapas: perdidos `set()`, ganhos `{test_qa_mock_contrato}`; outro arquivo da pasta (`skills/qa-testing/outro.md`) segue na regra de grupo, igual à base.
-- Nenhum teste, script ou regra lia a frase antiga em linha única (busca em `tests/`, `bin/`, `scripts/`, `templates/`, `docs/regras/` vazia).
-- Sem guarda nova (só texto e uma tupla do mapa); sem mutante declarado, como o brief diz.
-- Testes que o delta toca, um por vez, `FORGE_SUITE_PROCS=1`: `tests.test_qa_mock_contrato` OK, `tests.test_comando_pronto` OK, `tests.test_metricas_texto` OK.
-- Neutralidade (`R-NEUTRO`): o critério não nomeia ferramenta de mock; o teste guarda isso.
-- Commits: dois, Conventional Commits em português, vermelho antes do verde; fragmento em `changelog.d/`.
+- Delta lido: `forge-check parecer delta docs/reviews/v049-qa-mock-contrato.md` aponta só `bin/forge-testes` (revalida: sim); `git diff 6e4c74c7 94e93932 -- bin/forge-testes` traz só o que a develop já tinha (VERMELHO por teste, `test_voltas_historico`, `test_forge_copia_branch_padrao`, constituição, `R-QA`, `comandos.md`, `README.md`), nada do cartão mudou.
+- Diff do PR contra `origin/develop` d818a600 (ancestral do head): os mesmos 4 arquivos do cartão mais os pareceres; em `bin/forge-testes`, só as duas linhas do cartão (comentário e regra de `skills/qa-testing/SKILL.md`).
+- Conflito resolvido mantendo as duas regras: `SKILL.md` e `comandos.md` vêm antes da regra de grupo da pasta, e cada uma casa só o seu arquivo; nenhuma tira módulo da outra. `forge-testes --listar` dos dois arquivos lista `test_qa_mock_contrato`, `test_comando_pronto` e `test_comandos_gh_dica`.
+- CI: run 48051603027 com `headSha` igual ao `commit:`, `completed success`; `gh pr checks 1316` todo `pass`, só `bateria (espera parecer)` pendente, que espera este parecer.
+- Testes que o delta toca, um por vez, `FORGE_SUITE_PROCS=1`, carga abaixo de 10: `tests.test_qa_mock_contrato` OK (8), `tests.test_comando_pronto` OK, `tests.test_comandos_gh_dica` OK.
 
 ## Parecer
-Aprovado no head 6e4c74c7. Faz o que o cartão I1 pede, sem afrouxar o critério anterior, e a regra nova do mapa é superconjunto da regra de grupo para o arquivo da skill.
+Aprovado no head 94e93932. O merge da develop não mudou o patch do cartão; a resolução do conflito preserva as duas regras do mapa.
