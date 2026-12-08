@@ -14,8 +14,8 @@
       "id": "M8",
       "guarda": "espera 0 ou com zero a esquerda e recusada",
       "arquivo": "templates/projeto/.githooks/pre-push",
-      "de": "''|*[!0-9]*|0*|???????*)",
-      "para": "''|*[!0-9]*|???????*)",
+      "de": "case \"$espera\" in ''|*[!0-9]*|0*|???????*)",
+      "para": "case \"$espera\" in ''|*[!0-9]*|???????*)",
       "testes": [
         "tests.test_prepush_so_docs.TravaDaChecagem.test_espera_invalida_recusa"
       ]
@@ -24,8 +24,8 @@
       "id": "M9",
       "guarda": "espera com texto ou aritmetica e recusada so por case (G-2)",
       "arquivo": "templates/projeto/.githooks/pre-push",
-      "de": "''|*[!0-9]*|0*|",
-      "para": "''|0*|",
+      "de": "case \"$espera\" in ''|*[!0-9]*|0*|",
+      "para": "case \"$espera\" in ''|0*|",
       "testes": [
         "tests.test_prepush_so_docs.TravaDaChecagem.test_espera_invalida_recusa"
       ]
