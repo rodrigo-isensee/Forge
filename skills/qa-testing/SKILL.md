@@ -42,6 +42,10 @@ Para cada critério de aceite da especificação, pelo menos um cenário. A tabe
 - Navegador padrão no desenvolvimento; os demais no CI.
 - **Rodada de mais de 10 min (suíte ou E2E):** grave o JSON de cada caso ao terminar, em `relatorios/<rodada>/` no projeto, nunca em `/tmp`, que some; acrescente `relatorios/` ao `.gitignore` antes da rodada. Exemplo: `<executor-e2e> <caso> --reporter json > relatorios/<rodada>/<caso>.json`.
 - **Teste que não rodou não aprova:** teste de banco ou de navegador que não executou (pulado, sem serviço no ar, sem navegador) vale como não rodado, nunca como aprovado; o parecer cita o comando e a saída, ou devolve o item como pendente.
+- **Janela de carga (velocidade e E2E):** o parecer registra a carga do início e do fim da
+  rodada, lida no cgroup: `cpu.pressure`, ou `cpu.stat` (usage, throttled) quando ele não existe
+  (PSI desligado no kernel). O `/proc/loadavg` não vale: é do nó inteiro. Sem essa janela, o
+  parecer sai inconclusivo, nunca aprovado.
 
 ## Acessibilidade
 - Verificação automática em todas as telas dos fluxos principais, com as tags WCAG 2.2 AA.

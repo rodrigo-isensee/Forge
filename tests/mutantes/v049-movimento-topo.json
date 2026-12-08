@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-movimento-topo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a posição 0 (o primeiro cartão do --topo) ainda é topo: compara com None, não com a verdade (o fim sem --topo é o AE8 da v0481)",
+      "arquivo": "bin/forge-check",
+      "de": "tabela[-1] + 1 if topo is None else min(",
+      "para": "tabela[-1] + 1 if not topo else min(",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque1_topo_poe_o_cartao_antes_dos_dois_da_coluna"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --topo chega ao quadro: sem ele a linha vai ao fim",
+      "arquivo": "bin/forge-check",
+      "de": "posicao if topo else None)",
+      "para": "posicao if False else None)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque1_topo_poe_o_cartao_antes_dos_dois_da_coluna",
+        "tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque4_varios_com_topo_mantem_a_ordem_dada_antes_da_fila"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a posição além das linhas para no fim da tabela, sem invadir a seção seguinte",
+      "arquivo": "bin/forge-check",
+      "de": "else min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)",
+      "para": "else tabela[0] + 2 + topo, nova)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoTopo.test_posicao_alem_das_linhas_para_no_fim_da_tabela"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "vários cartões com --topo: cada um na sua posição, na ordem dada",
+      "arquivo": "bin/forge-check",
+      "de": "                                posicao if topo else None)",
+      "para": "                                0 if topo else None)",
+      "testes": [
+        "tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque4_varios_com_topo_mantem_a_ordem_dada_antes_da_fila"
+      ]
+    }
+  ]
+}
