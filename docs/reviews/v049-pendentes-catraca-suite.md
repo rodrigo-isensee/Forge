@@ -19,7 +19,8 @@ Review do head `42d6e6e5` (E1.1032, cartão MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-F
 ## Parecer
 Aprovado no head `42d6e6e539359f2cfb7575067ead114d25d427bd`.
 
-- ci: 42d6e6e539359f2cfb7575067ead114d25d427bd verde (`gh pr checks 1334`, run 48133331849 com headSha conferido; tudo `pass` fora `bateria (espera parecer)`, que espera este parecer).
+- ci: 42d6e6e539359f2cfb7575067ead114d25d427bd verde
+- Fonte da linha acima: `gh pr checks 1334`, run 48133331849 com headSha conferido; tudo `pass` fora `bateria (espera parecer)`, que espera este parecer.
 - Escopo (item 1 do checklist): o diff toca só 2 specs, a lista de pendentes e o fragmento de changelog; nenhuma fonte editada, sem guarda nova; a catraca só encolhe a lista (26 para 24), nada afrouxa.
 - Âncoras conferidas na fonte: o `de` novo do corte da decisão tem 1 ocorrência (tests/catraca.py:1877, corpo de `neutralizar`; o `[:CORTE_DA_DECISAO]` antigo tinha 4: 1034, 1112, 1172, 1877); o da volta única tem 1 (bin/forge-testes:178), agora sem depender do último módulo da lista, que é o que o quebrou.
 - Mutantes rodados nesta cópia (1 processo, `bin/forge-mutante --ids`): morreu em tests/catraca.py:1877; morreu em bin/forge-testes:178.
