@@ -103,6 +103,8 @@ class AtaquesNoTexto(unittest.TestCase):
                 " sem ela, inconclusivo.")
         self.assertIn("falta cpu.pressure", faltas(item))
 
+    # Sonda S1 do review 4a4617c, sem arquivo nos dois caminhos; o cpu.stat existe:
+    # `ls /sys/fs/cgroup/cpu.pressure /proc/pressure` (kernel 6.12 uek, cgroup2)
     def test_sem_cpu_stat_reprova(self):  # volta 1, A1: host sem PSI fica sem fonte
         item = ("- Carga do início e do fim pelo `cpu.pressure`; o `/proc/loadavg` não vale;"
                 " senão inconclusivo.")
