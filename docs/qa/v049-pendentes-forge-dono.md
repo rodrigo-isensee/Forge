@@ -14,7 +14,9 @@ data: 2026-12-08
 ---
 # QA: v049 pendentes do forge_dono (PR 1333, E1.1030)
 
-- ci: d6dbf6c0d5f609a8be7ee6a150dd024b91ad92d3 verde (`gh pr checks 1333`: tudo pass, fora `bateria (espera parecer)`, que espera este parecer)
+- ci: d6dbf6c0d5f609a8be7ee6a150dd024b91ad92d3 verde
+
+Lido em `gh pr checks 1333`: tudo pass, fora `bateria (espera parecer)`, que espera este parecer.
 
 Diff do head contra a base (d5f4827e): changelog.d, tests/fixtures/mutantes-pendentes.txt (26 para 23, as 3 linhas removidas são M12, M14 e M22), duas specs em tests/mutantes/. `bin/forge_dono.py` não muda; classe T, sem guarda nova, sem linha de guarda mudada.
 
