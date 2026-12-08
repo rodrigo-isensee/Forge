@@ -54,9 +54,12 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            Python (shell, YAML, JSON) sai por hunk, sem analisar a condição: `coberta · arq:L · <spec>:<id>` quando o
            `de`, único no arquivo, de um mutante cai numa linha nova, senão `texto sem mutante · arq:L · <60 caracteres>`
            (comentário `#` e linha em branco não contam; caminho e linha sem caractere de controle nem U+2028/U+2029);
-           essas linhas só informam e ficam fora do rc. No `.yml` e `.yaml`, a chave `if:` ou `run:` com as linhas mais
-           recuadas que a seguem (o corpo de `run: |`) é guarda: sai uma vez por bloco, pela 1.ª linha nova, `coberta` ou
-           `sem mutante · arq:L · <60 caracteres>` (rc 1); a tabulação na coluna 0 deixa o YAML `não coberto`. Nada do diff é importado nem executado; lê o commit
+           essas linhas só informam e ficam fora do rc. No `.yml` e `.yaml`, a chave `if:` ou `run:` (com aspas,
+           tag, âncora, `? if` ou num mapa em fluxo `{if: x}`) com as linhas mais recuadas que a seguem (o corpo
+           de `run: |`) é guarda: sai uma vez por bloco, pela 1.ª linha nova, `coberta`, `isenta · arq:L ·
+           motivo` ou `sem mutante · arq:L · <60 caracteres>` (rc 1); a tabulação na coluna 0 fora de comentário
+           deixa o YAML `não coberto`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a
+           âncora muda) e o `: x` da chave complexa não são guarda. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
            sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
@@ -126,6 +129,7 @@ import functools
 import hashlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -788,32 +792,40 @@ def sem_controle(texto):
     return "".join("?" if unicodedata.category(c).startswith("C") or c in "\u2028\u2029" else c for c in texto)
 
 
-CHAVE_DE_GUARDA = re.compile(r"[ ]*(?:-[ ]+)*(?=(?:if|run)[ ]*:(?:[ \t]|$))")
+# a chave if/run em bloco, com aspas, tag ou âncora e `? if` (chave complexa); no fluxo, depois de `{` ou `,`
+CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?=(["']?)(?:if|run)\2[ ]*(?::(?:[ \t]|$)|(?(1)$|(?!))))""")
+CHAVE_EM_FLUXO = re.compile(r"""[{,][ ]*(["']?)(?:if|run)\1[ ]*:""")
 
 
 def guardas_do_yaml(linhas, novas):
     """As linhas `novas` de cada chave `if:` ou `run:` do YAML, uma lista por chave: a da chave e as mais recuadas que a
-    seguem (o corpo de `run: |`), linha em branco inclusive. None com tabulação na coluna 0 (recuo que o YAML recusa):
-    o arquivo segue `não coberto`. Sem parser de YAML: o resto inválido segue lido por linha."""
+    seguem (o corpo de `run: |`), linha em branco inclusive; a linha de mapa em fluxo com a chave (`- {if: x}`) abre o
+    bloco no seu recuo. None com tabulação na coluna 0 fora de comentário (recuo que o YAML recusa): o arquivo segue
+    `não coberto`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a âncora muda) e o valor da
+    chave complexa (`? if` e, abaixo, `: x`) não são guarda; a chave em fluxo dentro de texto entre aspas é."""
     blocos, coluna, chave = {}, None, None
     for n, linha in enumerate(linhas, 1):
-        if linha.startswith("\t") and linha.strip():
+        if linha.startswith("\t") and linha.strip() and not linha.lstrip().startswith("#"):
             return None
-        if coluna is None or linha.strip() and len(linha) - len(linha.lstrip(" ")) <= coluna:
+        recuo = len(linha) - len(linha.lstrip(" "))
+        if coluna is None or linha.strip() and recuo <= coluna:
             m = CHAVE_DE_GUARDA.match(linha)
-            coluna, chave = (m.end(), n) if m else (None, None)
+            fluxo = not m and not linha.lstrip().startswith("#") and CHAVE_EM_FLUXO.search(linha)
+            coluna, chave = (m.end(), n) if m else (recuo, n) if fluxo else (None, None)
         if n in novas and coluna is not None:
             blocos.setdefault(chave, []).append(n)
     return list(blocos.values())
 
 
-def analisar_texto(arquivo, hunks, dados, mutantes):
+def analisar_texto(arquivo, hunks, dados, mutantes, isentas=(), usadas=None):
     """Linhas de um arquivo que não é Python (shell, YAML, JSON), por hunk: `coberta · arq:L · <spec>:<id>` do mutante do
     arquivo cujo `de`, único no arquivo (como o `mutar` pede), cai numa linha nova que conta, ou `texto sem mutante · arq:L
     · <60 caracteres>` na 1.ª que conta, sem nenhum; comentário (`#`) e linha em branco não contam. As linhas só informam:
     o prefixo próprio as deixa fora do rc. No `.yml` e `.yaml`, cada bloco de `if:` ou `run:` (`guardas_do_yaml`) sai à
-    parte, na ordem das linhas, como guarda: `coberta` ou `sem mutante`, que conta no rc. None se não lê (binário, fora do
-    UTF-8, `\\r` solto, grande demais, YAML com tabulação na coluna 0): o arquivo segue `não coberto`."""
+    parte, na ordem das linhas, como guarda: `coberta`, `isenta · arq:L · motivo` (o trecho único no arquivo e dentro
+    das linhas novas do bloco, como `cruza`) ou `sem mutante`, que conta no rc. None se não lê (binário, fora do
+    UTF-8, `\\r` solto, grande demais, YAML com tabulação na coluna 0 fora de comentário): o arquivo segue
+    `não coberto`."""
     try:
         texto = fonte(arquivo, dados)
     except ValueError:
@@ -821,6 +833,7 @@ def analisar_texto(arquivo, hunks, dados, mutantes):
     if "\0" in texto:
         return None
     linhas, nome, saida, faixas = texto.split("\n"), sem_controle(arquivo), [], []
+    inicio = list(itertools.accumulate((len(x.encode("utf-8")) + 1 for x in linhas), initial=0))  # byte de cada linha
     for espec, m in mutantes:  # a faixa de linhas de cada mutante sai uma vez por arquivo, fora do laço dos hunks
         if m["arquivo"] == arquivo and texto.count(m["de"]) == 1:
             ini = texto.count("\n", 0, texto.find(m["de"])) + 1
@@ -842,6 +855,11 @@ def analisar_texto(arquivo, hunks, dados, mutantes):
             caem = [n for n in contam if ini <= n <= fim]
             if caem:
                 cobertas.setdefault(f"coberta · {nome}:{caem[0]} · {rotulo}", None)
+        motivo = guarda and not cobertas and isenta(isentas, usadas, arquivo, texto, inicio[contam[0] - 1],
+                                                     inicio[novo[-1]] - 1, False)
+        if motivo:
+            saida.append(f"isenta · {nome}:{contam[0]} · {motivo}")
+            continue
         primeira = sem_controle(" ".join(linhas[contam[0] - 1].split())[:60])
         saida += list(cobertas) or [f"texto sem mutante · {nome}:{contam[0]} · {primeira}".removeprefix("texto " if guarda else "")]
     return saida
@@ -1052,7 +1070,7 @@ def cobertura(base, rev):
             antes = b"" if status == "A" else ler_no_commit(mb, arquivo)
             exemplo = antes or depois
             if not eh_python(arquivo, exemplo):  # shell, YAML, JSON: por hunk; removido e binário: só não coberto
-                lidas = None if status == "D" else analisar_texto(arquivo, hunks, depois, mutantes)
+                lidas = None if status == "D" else analisar_texto(arquivo, hunks, depois, mutantes, isentas, usadas)
                 por_arquivo.append((lidas if lidas is not None else [f"não coberto: {sem_controle(arquivo)}"], {}))
                 continue
             por_arquivo.append(analisar_com_textos(arquivo, hunks, fonte(arquivo, antes), fonte(arquivo, depois),
