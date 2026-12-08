@@ -1878,9 +1878,11 @@ def promocao(raiz, ref, base):
     """A9 e A10 do review do L08: True na promoção do fluxo, `develop` -> `homolog` -> `main`: a base é `homolog` ou `main` e o head é,
     commit a commit, a ponta de uma branch de integração anterior (`origin/develop` ou `origin/homolog`, ou a local sem remoto), agora ou
     num merge anterior (`ponta_da_integracao`, E31). Uma branch de trabalho não vira promoção trocando o `--base`: o head dela não foi a
-    ponta da integração."""
+    ponta da integração. A base perde o prefixo (`origin/`, `refs/heads/`, `refs/remotes/origin/`), como em `tres_da_catraca`; sha,
+    vazia, `None` ou outro nome seguem item (CLASSE-PROMOCAO-POR-SHA), e ela nunca chega ao git."""
     head = sha_do_commit(raiz, ref or "HEAD")
-    anteriores = {"homolog": ("develop",), "main": ("develop", "homolog")}.get(base, ())
+    nome = BASE_SEM_PREFIXO.sub("", base or "")
+    anteriores = {"homolog": ("develop",), "main": ("develop", "homolog")}.get(nome, ())
     return bool(head) and any(ponta_da_integracao(raiz, head, b) for b in anteriores)
 
 
@@ -9355,15 +9357,17 @@ def etapas_conferidas(raiz, caminho, historico, selados=None):
 
 
 def etapas_do_proximo(pedido_txt, historico, conferidas=frozenset()):
-    """[(id, papel, texto, estado)] das etapas do pedido; o estado vem só do `## Histórico` (`entregue`, pela linha que cita a etapa ou
-    pela `entrega conferida` do brief selado que a cobre, A4; `em curso` só com verbo de início na linha; senão `não verificável`)."""
+    """[(id, papel, texto, estado)] das etapas do pedido; o estado vem só do `## Histórico` (`entregue`, pela linha que a dá como entregue
+    pela regra de `etapa_entregue_na_linha`, não pela palavra solta: PROXIMO-ENTREGUE-POR-PALAVRA, ou pela `entrega conferida` do brief
+    selado que a cobre, A4; `em curso` só com verbo de início na linha; senão `não verificável`)."""
     saida, por_termo = [], {}
+    entregues = {etapa_entregue_na_linha(linha) for linha in historico}  # o None das linhas sem entrega não casa etapa
     for linha in historico:  # FORGE-CHECK-PROXIMO-LENTO: um índice por termo `[\w.]+` em vez de uma busca por etapa em cada linha
         for termo in set(re.findall(r"[\w.]+", linha)):
             por_termo.setdefault(termo, []).append(linha)
     for etapa, (papel, texto) in ler_pedido_brief(pedido_txt)["etapas"].items():
         citam = por_termo.get(etapa, [])  # o id (`E1.3b`, ETAPA_DO_PEDIDO) é um termo inteiro: nem `E1.30` nem `E1.3.1` o citam
-        estado = "entregue" if etapa in conferidas or any("entregue" in l.casefold() for l in citam) \
+        estado = "entregue" if etapa in conferidas or etapa in entregues \
             else "em curso" if any(VERBO_DE_INICIO.search(l) for l in citam) else NAO_VERIFICAVEL
         saida.append((etapa, papel, texto, estado))
     return saida

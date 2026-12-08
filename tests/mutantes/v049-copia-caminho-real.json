@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o clone em --detach não usa o PR mesclado de branch nenhuma",
       "arquivo": "bin/forge-copia",
-      "de": "pr = head_do_pr_mesclado(g, real, branch) if branch else None",
-      "para": "pr = head_do_pr_mesclado(g, real, branch) if True else None",
+      "de": "pr = head_do_pr_mesclado(g, real, branch, rede or g) if branch else None",
+      "para": "pr = head_do_pr_mesclado(g, real, branch, rede or g) if True else None",
       "testes": [
         "tests.test_forge_copia.Limpar.test_clone_em_detach_com_commit_so_no_reflog_fica_mesmo_com_pr_mesclado"
       ]

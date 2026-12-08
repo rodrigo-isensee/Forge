@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-mutante-id-repetido",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a spec fora do diff que não valida sai da comparação (sem ela, a falta de chave derruba o --conferir)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not validar_spec(dados):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_spec_fora_do_diff_invalida_so_sai_da_comparacao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a spec fora do diff ilegível ou com JSON quebrado não barra a conferência das specs do diff",
+      "arquivo": "bin/forge-mutante",
+      "de": "except ValueError:  # ilegível, fora do UTF-8 ou JSON quebrado",
+      "para": "except KeyError:  # ilegível, fora do UTF-8 ou JSON quebrado",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_spec_fora_do_diff_invalida_so_sai_da_comparacao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o --base compara a spec do diff com as specs do rev fora do diff (ataque 2)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if conferidas and not todas:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_ataque_2_base_acusa_a_spec_do_diff_contra_a_que_ja_esta_no_rev"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "sem --rev a comparação lê a árvore; com --rev, o commit",
+      "arquivo": "bin/forge-mutante",
+      "de": "nomes = specs_na_arvore() if arvore else git(\"ls-tree\"",
+      "para": "nomes = specs_na_arvore() if not arvore else git(\"ls-tree\"",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_base_compara_com_a_arvore_sem_rev_e_com_o_commit_com_rev"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a spec não se acusa a si mesma: só outra spec do pedido com o id conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n != spec]",
+      "para": "if n]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirIdRepetido.test_ataque_6_sem_repeticao_a_saida_fica_igual"
+      ]
+    }
+  ]
+}

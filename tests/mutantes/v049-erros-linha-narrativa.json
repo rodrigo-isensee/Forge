@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-erros-linha-narrativa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a marca citada entre crases não conta: a crase sai antes da busca (E1.845, volta 1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "MARCA_DE_ERRO.search(CITADO.sub(\"`\", linha[d.end():]))",
+      "para": "MARCA_DE_ERRO.search(linha[d.end():])",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_entre_crases_ou_colada_em_hifen_ou_letra_nao_conta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a marca com `-` ou letra colada (cartão ERRO-JARVIS-3, ESCAPES) não conta (E1.845, volta 1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(?![-\\w])",
+      "para": "",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_entre_crases_ou_colada_em_hifen_ou_letra_nao_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a marca depois de uma hora repetida conta (review A1, E1.845, volta 1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "|\\b\\d{2}:[\\dx]{2}: ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_hora_repetida_antes_da_marca_conta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a marca que abre o texto logo depois da hora conta (E1.845)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(?:^|[.;] |",
+      "para": "(?:[.;] |",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_erro_jarvis_em_texto_livre_conta_sem_classe_e_o_completo_mantem_a_classe"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a marca depois de `; ` conta (segurança A1, E1.845, volta 1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "|[.;] |",
+      "para": "|[.] |",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_que_abre_frase_depois_da_narracao_conta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a marca depois de `(` conta (segurança A1, E1.845, volta 1)",
+      "arquivo": "bin/forge_erros.py",
+      "de": " |\\(|\\b",
+      "para": " |\\b",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_que_abre_frase_depois_da_narracao_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só a marca que abre o texto ou uma frase vira erro; a citada no meio da frase não (E1.845)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "re.compile(r\"(?:^",
+      "para": "re.compile(r\"(?:|^",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_marca_no_meio_da_frase_nao_conta"
+      ]
+    }
+  ]
+}

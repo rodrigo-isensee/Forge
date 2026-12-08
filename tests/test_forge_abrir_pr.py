@@ -5,6 +5,7 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -333,10 +334,11 @@ class ArquivosDoBrief(Repo):
             f"# Pedido x\n\n## Histórico\n- 2026-11-29 10:00: brief selado docs/briefs/x-tech-lead-1.md {sha}\n", encoding="utf-8")
 
     def commitar(self, nomes):
-        for nome in nomes:
+        for i, nome in enumerate(nomes, 2):
             (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
-            spec = self.dir / "tests" / "mutantes" / "x.json"  # spec válida: o forge-mutante --conferir lê todas
-            (self.dir / nome).write_text(spec.read_text(encoding="utf-8") if nome.endswith(".json") else "x\n", encoding="utf-8")
+            spec = json.loads((self.dir / "tests" / "mutantes" / "x.json").read_text(encoding="utf-8"))  # spec válida:
+            spec["mutantes"][0]["id"] = f"M{i}"  # o --conferir lê todas e acusa id repetido no pedido (v049 E1.878)
+            (self.dir / nome).write_text(json.dumps(spec) if nome.endswith(".json") else "x\n", encoding="utf-8")
         self.git("add", *nomes)
         self.git("commit", "-qm", "arquivos")
         self.git("push", "-q", "origin", "melhoria/x")
@@ -581,6 +583,112 @@ class RotuloDepoisDoPr(Repo):
         self.assertIn("catraca regras: R-CONFORMIDADE: mudança em .githooks/pre-push", r.stdout)
         self.assertIn("catraca regras: R-CUSTO", r.stdout)
         self.assertNotIn("só falta o rótulo", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+
+class ConflitoComABase(Repo):
+    """ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI (v049 E1.846): a branch que conflita com a base não vira PR (o GitHub não dispara o
+    CI de PR em conflito); o `git merge-tree --write-tree` que falha não vira conflito falso, mas também não deixa abrir."""
+    def em_conflito(self, nomes=("c.txt",)):
+        for n in nomes:
+            (self.dir / n).write_text("da branch\n", encoding="utf-8")
+        self.git("add", "--", *nomes)
+        self.git("commit", "-qm", "branch")
+        self.git("switch", "-q", "develop")
+        for n in nomes:
+            (self.dir / n).write_text("da base\n", encoding="utf-8")
+        self.git("add", "--", *nomes)
+        self.git("commit", "-qm", "base andou")
+        self.git("switch", "-q", "melhoria/x")
+
+    def git_falso(self, rc, erro):
+        """`git` no PATH que responde ao merge-tree com o código dado e repassa o resto ao git de verdade."""
+        falso = Path(self.env["PATH"].split(":")[0]) / "git"
+        falso.write_text(f"#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = merge-tree ] && {{ echo '{erro}' >&2; exit {rc}; }}; done\n"
+                         f"exec {shutil.which('git')} \"$@\"\n", encoding="utf-8")
+        falso.chmod(0o755)
+
+    def test_branch_em_conflito_sai_1_com_os_arquivos_e_sem_gh(self):
+        self.em_conflito()
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("conflito com develop: c.txt", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_base_andada_sem_conflito_abre_o_rascunho(self):
+        self.salvar("if x > 9:")
+        self.git("switch", "-q", "develop")
+        (self.dir / "outro.txt").write_text("só na base\n", encoding="utf-8")
+        self.git("add", "outro.txt")
+        self.git("commit", "-qm", "base andou")
+        self.git("switch", "-q", "melhoria/x")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("conflito", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_merge_tree_que_falha_nao_vira_conflito_e_nao_abre(self):
+        self.salvar("if x > 9:")
+        casos = {"git sem --write-tree": ("129", "usage: git merge-tree"), "erro de leitura com rc 1": ("1", "fatal: not something")}
+        for nome, (rc, erro) in casos.items():
+            with self.subTest(nome):
+                self.git_falso(rc, erro)
+                r = self.abrir()
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("não consegui provar o conflito com develop", r.stdout)
+                self.assertNotIn("conflito com develop:", r.stdout)
+                self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_nomes_sem_controle_e_cortados_em_5(self):
+        self.em_conflito(("a\x1bb\nc", "f1", "f2", "f3", "f4", "f5"))
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        linha = next(ln for ln in r.stdout.splitlines() if ln.startswith("conflito com develop:"))
+        self.assertIn("conflito com develop: a?b?c, f1, f2, f3, f4 (e mais 1)", linha)
+        self.assertNotIn("\x1b", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_nome_com_c1_e_formato_invisivel_sai_sem_eles(self):
+        """Sonda S1 da segurança (d59b376): o CSI de 8 bits (U+009B, C1) e a inversão bidi (U+202E, Cf) viram `?`."""
+        self.em_conflito(("a\u009b31mB‮C",))
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("conflito com develop: a?31mB?C:", r.stdout)
+        self.assertNotIn("\u009b", r.stdout)
+        self.assertNotIn("‮", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_merge_tree_recebe_end_of_options_antes_da_base_e_do_head(self):
+        """A1 do review (82317aa9): a base e o HEAD vão ao merge-tree depois do `--end-of-options`, que os impede de virar opção."""
+        self.salvar("if x > 9:")
+        registro = self.dir.parent / "merge-tree.args"
+        falso = Path(self.env["PATH"].split(":")[0]) / "git"
+        falso.write_text(f"#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = merge-tree ] && printf '%s\\n' \"$@\" > '{registro}'; done\n"
+                         f"exec {shutil.which('git')} \"$@\"\n", encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        args = registro.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args[-3:], ["--end-of-options", "develop", "HEAD"])
+
+    def test_base_que_comeca_por_traco_nao_vira_opcao(self):
+        self.salvar("if x > 9:")
+        r = self.abrir("--base=-x")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_mutante_e_catraca_seguem_na_frente_do_conflito(self):
+        self.em_conflito()
+        self.salvar("if x > 8:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        linhas = r.stdout.splitlines()
+        mutante = next(i for i, ln in enumerate(linhas) if ln.startswith("mutante:"))
+        conflito = next(i for i, ln in enumerate(linhas) if ln.startswith("conflito com develop:"))
+        self.assertLess(mutante, conflito)
         self.assertEqual(self.chamadas_do_gh(), [])
 
 

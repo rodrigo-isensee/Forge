@@ -26,7 +26,7 @@
       "id": "G22",
       "guarda": "volta 3 (A1): só a origem que vem de `git rev-parse` se libera; a literal `.git/…` segue barrada",
       "arquivo": "hooks/conformidade.py",
-      "de": "if DIR_DO_GIT in v and self.origem_so_generica(v, pasta, generico)}",
+      "de": "if DIR_DO_GIT in v and self.origem_so_generica(v, pasta, generico, fisico)}",
       "para": "if True}",
       "testes": [
         "tests.test_hook_git_comum.HookGitComum.test_fixtures_gitcomum"

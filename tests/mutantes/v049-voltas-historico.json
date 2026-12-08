@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VH1",
+      "guarda": "o link para um brief válido passa a provar o selo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": ", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)",
+      "para": ", os.O_RDONLY | os.O_NONBLOCK)",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_selado_sem_prova_sai_em_sem_prova"
+      ]
+    },
+    {
+      "id": "VH2",
+      "guarda": "o brief apagado derruba o comando",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    except OSError:\n        return None  # apagado, ou o nome",
+      "para": "    except IsADirectoryError:\n        return None  # apagado, ou o nome",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_selado_sem_prova_sai_em_sem_prova"
+      ]
+    },
+    {
+      "id": "VH3",
+      "guarda": "a pasta com o nome do brief deixa de ser recusada",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not stat.S_ISREG(os.fstat(fd).st_mode):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_so_sem_prova_e_nao_medido"
+      ]
+    },
+    {
+      "id": "VH4",
+      "guarda": "o brief um byte acima do teto passa a provar",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if len(conteudo) > TETO_DO_BRIEF:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_teto_exato_prova_e_um_byte_acima_nao"
+      ]
+    },
+    {
+      "id": "VH5",
+      "guarda": "o brief alterado depois do selo passa a provar",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if hashlib.sha256(conteudo).hexdigest() not in shas:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_selado_sem_prova_sai_em_sem_prova"
+      ]
+    },
+    {
+      "id": "VH6",
+      "guarda": "o título deixa de abrir e fechar o bloco Entregar",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        if linha.startswith(\"#\"):\n            dentro",
+      "para": "        if False:\n            dentro",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque1_mede_o_pedido_sem_cartao_com_o_nome_dele"
+      ]
+    },
+    {
+      "id": "VH7",
+      "guarda": "a marca depois de Recomendados passa a contar a origem",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        elif linha.startswith(\"Recomendados\"):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque5_cabecalho_origem_e_recomendados"
+      ]
+    },
+    {
+      "id": "VH8",
+      "guarda": "a marca fora do Entregar passa a contar a origem",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        elif dentro and (m := MARCA_DA_ORIGEM.match(linha)):",
+      "para": "        elif (m := MARCA_DA_ORIGEM.match(linha)):",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque5_cabecalho_origem_e_recomendados"
+      ]
+    }
+  ]
+}

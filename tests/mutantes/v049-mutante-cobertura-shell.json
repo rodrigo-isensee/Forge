@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-cobertura-shell",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o texto removido segue nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "lidas = None if status == \"D\" else",
+      "para": "lidas = None if status == \"Z\" else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_binario_fora_do_utf8_e_removido_seguem_nao_coberto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "hunk que nao lista nada nao vira nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "lidas if lidas is not None else",
+      "para": "lidas if lidas else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "fora do UTF-8 ou com \\r solto segue nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "    except ValueError:\n        return None\n    if \"\\0\" in texto:",
+      "para": "    except ValueError:\n        return []\n    if \"\\0\" in texto:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_binario_fora_do_utf8_e_removido_seguem_nao_coberto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "binario (NUL) segue nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "if \"\\0\" in texto:\n        return None",
+      "para": "if \"\\0\" in texto and False:\n        return None",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_binario_fora_do_utf8_e_removido_seguem_nao_coberto"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "comentario nao conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "and not linhas[n - 1].lstrip().startswith(\"#\")]",
+      "para": "and not linhas[n - 1].lstrip().startswith(\"#!\")]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "hunk sem linha que conta nao lista nada",
+      "arquivo": "bin/forge-mutante",
+      "de": "if not contam:\n            continue",
+      "para": "if False:\n            continue",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "mutante de outro arquivo nao cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "if m[\"arquivo\"] == arquivo and texto.count",
+      "para": "if True and texto.count",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "de em linha antiga nao cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "caem = [n for n in contam if ini <= n <= fim]",
+      "para": "caem = [n for n in contam if ini <= n]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_com_de_fora_das_linhas_novas_nao_cobre"
+      ]
+    }
+  ]
+}

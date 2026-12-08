@@ -38,8 +38,8 @@
       "id": "M51",
       "guarda": "só homolog e main são base de promoção (A9)",
       "arquivo": "bin/forge-check",
-      "de": "anteriores = {\"homolog\": (\"develop\",), \"main\": (\"develop\", \"homolog\")}.get(base, ())",
-      "para": "anteriores = {\"homolog\": (\"develop\",), \"main\": (\"develop\", \"homolog\")}.get(base, (\"develop\",))",
+      "de": "anteriores = {\"homolog\": (\"develop\",), \"main\": (\"develop\", \"homolog\")}.get(nome, ())",
+      "para": "anteriores = {\"homolog\": (\"develop\",), \"main\": (\"develop\", \"homolog\")}.get(nome, (\"develop\",))",
       "testes": [
         "tests.test_forge.ConferenciaPresaAoHead.test_promocao_nao_cobra_a_conferencia_e_branch_de_trabalho_segue_cobrada"
       ]

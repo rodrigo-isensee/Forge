@@ -1,0 +1,85 @@
+{
+  "pedido": "v049-copia-varrer-fd",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-VARRER-APAGAR (fd): a pasta das cópias abre sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "        casa = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)\n",
+      "para": "        casa = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY)\n",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_3_pasta_das_copias_que_ja_e_link_recusa_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-VARRER-APAGAR (fd): a pasta das cópias que não abre recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        return None, None\n    with contextlib.suppress(OSError):\n        os.mkdir(LIXO",
+      "para": "        casa = None\n    with contextlib.suppress(OSError):\n        os.mkdir(LIXO",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_4_pasta_das_copias_que_nao_abre_deixa_a_copia"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-VARRER-APAGAR (fd): o .lixo abre pelo fd da pasta sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=casa)",
+      "para": "os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY, dir_fd=casa)",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_6_lixo_trocado_por_link_recusa_e_a_copia_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-VARRER-APAGAR (fd): sem os fds, o --apagar recusa e nada muda",
+      "arquivo": "bin/forge-copia",
+      "de": "    if apagar and lixo is None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_4_pasta_das_copias_que_nao_abre_deixa_a_copia"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-VARRER-APAGAR (fd): o git só confere o caminho que dá no inode movido",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not mesma(dentro, novo, lixo):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_5_troca_por_link_depois_do_rename_com_copia_limpa_plantada_nao_apaga_a_suja"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-VARRER-APAGAR (fd): o caminho que não abre não é a mesma pasta",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError:\n        return False\n    return (a.st_dev",
+      "para": "    except OSError:\n        return True\n    return (a.st_dev",
+      "equivalente": "o caminho do .lixo que não abre também reprova na conferência do git (cópia ilegível), então a cópia fica do mesmo jeito; o ramo de falha roda no ataque 1"
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-VARRER-APAGAR (fd): mesma pasta é mesmo dispositivo e inode",
+      "arquivo": "bin/forge-copia",
+      "de": "    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)\n",
+      "para": "    return True\n",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_5_troca_por_link_depois_do_rename_com_copia_limpa_plantada_nao_apaga_a_suja"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-VARRER-APAGAR (fd): o rename para o .lixo sai pelo fd da pasta, não pelo caminho",
+      "arquivo": "bin/forge-copia",
+      "de": "    os.rename(nome, novo, src_dir_fd=casa, dst_dir_fd=lixo)",
+      "para": "    os.rename(real, novo, dst_dir_fd=lixo)",
+      "testes": [
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_1_troca_por_link_logo_antes_do_rename_nao_move_a_pasta_de_fora",
+        "tests.test_forge_copia.VarrerPorFd.test_ataque_2_troca_dupla_nunca_traz_a_pasta_de_fora_para_a_area_gravavel"
+      ]
+    }
+  ]
+}

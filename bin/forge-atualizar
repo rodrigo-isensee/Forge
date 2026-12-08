@@ -37,10 +37,19 @@ def confirmar(pergunta, principal=False):
 git = fv.git  # FILA-31 F3: o mesmo dos dois scripts mora em bin/forge_versoes.py
 
 
+def pasta_no_path(pasta):
+    """`pasta` está no PATH do processo, comparada pelo caminho real (barra no fim e link contam); entrada vazia, `.` ou relativa
+    não conta, porque depende da pasta atual e não vale no terminal da pessoa."""
+    real = os.path.realpath(pasta)
+    return any(os.path.isabs(e) and os.path.realpath(e) == real for e in os.environ.get("PATH", "").split(os.pathsep))
+
+
 def comando_forge(sub):
-    """O comando exato para o terminal: `forge <sub>` se o atalho está instalado; senão o caminho completo e como instalar o atalho
-    (dentro do Claude o `forge` está no PATH, mas no terminal da pessoa só com o atalho de scripts/instalar-atalho.sh)."""
-    if os.access(Path.home() / ".local" / "bin" / "forge", os.X_OK):
+    """O comando exato para o terminal: `forge <sub>` só com o atalho executável em ~/.local/bin E essa pasta no PATH; senão o
+    caminho completo e como instalar o atalho (dentro do Claude o `forge` está no PATH, mas no terminal da pessoa só com o atalho
+    de scripts/instalar-atalho.sh)."""
+    pasta = Path.home() / ".local" / "bin"
+    if os.access(pasta / "forge", os.X_OK) and pasta_no_path(pasta):
         return f"forge {sub}"
     return (f"{shlex.quote(str(RAIZ / 'bin' / 'forge'))} {sub} (o comando forge não está no PATH do terminal; para tê-lo: "
             f"bash {shlex.quote(str(RAIZ / 'scripts' / 'instalar-atalho.sh'))})")
