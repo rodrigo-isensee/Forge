@@ -222,6 +222,18 @@ class CorpoPeloModelo(Repo):
                          "## Como medir\nRodar o teste do comando e ver o código de saída 0 e o rascunho criado.\n\n"
                          "## Checklist\n- [ ] a\n")
 
+    def test_modelo_do_forge_sem_texto_nas_secoes_opcionais_abre_o_pr(self):
+        """PR-REVERSAO-E-CANO (v049 C1): `Critério de reversão` e `O que não foi verificado` vazias não barram a abertura."""
+        modelo = (RAIZ / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+        (self.dir / ".github" / "pull_request_template.md").write_text(modelo, encoding="utf-8")
+        self.git("commit", "-qam", "modelo do Forge")
+        self.salvar("if x > 9:")
+        r = self.abrir("--secao", "Situação observada=nada montava", corpo=("--secoes", "secoes.md"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        corpo = self.corpo_gh.read_text(encoding="utf-8")
+        for t in ("Critério de reversão", "O que não foi verificado"):
+            self.assertRegex(corpo, rf"(?m)^## {t}\n\s*^## ")  # fica vazia, sem o comentário do modelo
+
     def test_sem_etapa_o_que_muda_traz_so_o_pedido_e_os_arquivos(self):
         self.salvar("if x > 9:")
         r = self.abrir("--secao", "Situação observada=nada montava", corpo=("--secoes", "secoes.md"))

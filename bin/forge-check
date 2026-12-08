@@ -9313,6 +9313,9 @@ LARGURA_DO_PROXIMO = 160
 NAO_VERIFICAVEL = "não verificável"
 ESPERAS_DO_PROXIMO = ("aguardando o dono", "sem credencial", "bloqueado")  # colunas (sem acento) em que o cartão do pedido está parado
 PAINEL_DO_DONO = "aguardando o dono"
+# PROXIMO-DEPENDE-DE-PEDIDO-ABERTO: colunas (sem acento) em que o pedido de origem, o primeiro do `Depende de:` da marca
+# `release-<n>.<n>.<n>`, não a bloqueia; fora da marca e para as outras dependências, só "Pronto" libera.
+PUXADAS_DA_MARCA = ("em andamento", "code review", "qa", "aguardando sua validacao", "pronto")
 # O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só main, custo, trava e escopo vão ao dono, declarados na Obs do cartão
 CLASSE_DO_DONO = re.compile(r"(?<![\w-])dono:\s*(main|custo|trava|escopo)(?![\w-])")
 REGISTRO_DO_JARVIS = "no Histórico (`forge-check anotar --tipo historico`)"
@@ -9731,8 +9734,10 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
                for _, i, classe in painel if not classe]
     linhas += passos
-    bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in dependencias_do_texto(pedido_txt)[0]
-                 if not pedido_em_coluna(raiz, d, ("pronto",))]
+    depende = dependencias_do_texto(pedido_txt)[0]
+    origem = next(iter(depende), None) if RELEASE_COMO_PEDIDO.fullmatch(pedido_id) else None  # a marca nasce com a origem aberta (A1, 0.49.4)
+    bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in depende
+                 if not pedido_em_coluna(raiz, d, PUXADAS_DA_MARCA if d == origem else ("pronto",))]
     bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids)
                   if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]
     bloqueios += dict.fromkeys(f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna, _, classe in painel if classe)
