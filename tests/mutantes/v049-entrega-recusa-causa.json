@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-entrega-recusa-causa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o campo do brief selado que falta entra na causa",
+      "arquivo": "bin/forge-check",
+      "de": "((\"Base\", base), (\"Base-sha\", base_sha)) if not valor]",
+      "para": "((\"Base\", base), (\"Base-sha\", base_sha)) if valor]",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_brief_sem_base_sha_diz_o_campo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a causa do brief só sai quando falta Base ou Base-sha",
+      "arquivo": "bin/forge-check",
+      "de": "    if faltam:\n        causas.append(f\"o brief selado",
+      "para": "    if not faltam:\n        causas.append(f\"o brief selado",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_brief_sem_base_diz_o_campo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a causa da branch só sai quando a branch não resolve a um commit",
+      "arquivo": "bin/forge-check",
+      "de": "    if not head:\n        causas.append(f\"a branch",
+      "para": "    if head:\n        causas.append(f\"a branch",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_branch_que_nao_resolve_diz_o_nome_e_a_pasta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o nome da branch na recusa passa por nome_seguro(sem_controle(...))",
+      "arquivo": "bin/forge-check",
+      "de": "f\"a branch {nome_seguro(sem_controle(branch))} não resolve",
+      "para": "f\"a branch {branch} não resolve",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_nome_com_controle_nao_vira_controle_na_saida"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "na entrega, a base que falta é o --base-sha, não o origin/<base>",
+      "arquivo": "bin/forge-check",
+      "de": "    if a.cmd == \"entrega\":\n        return (f\"a entrega não tem --base-sha",
+      "para": "    if a.cmd != \"entrega\":\n        return (f\"a entrega não tem --base-sha",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_base_que_nao_resolve_diz_qual_e_como_informar"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a ref da base procurada passa por nome_seguro(sem_controle(...))",
+      "arquivo": "bin/forge-check",
+      "de": "não resolve {nome_seguro(sem_controle(ref))} a um commit",
+      "para": "não resolve {ref} a um commit",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_nome_com_controle_nao_vira_controle_na_saida"
+      ]
+    }
+  ]
+}

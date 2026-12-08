@@ -12206,6 +12206,18 @@ def ponto_da_integracao(raiz, base, base_sha, head, ancoras):
     return ponto
 
 
+def causa_da_recusa(raiz, branch, base, base_sha, head):
+    """ENTREGA-RECUSA-WORKTREE (v049 E1.1033): qual das coisas recusou a entrega, cada uma dita (o campo do brief selado que falta,
+    ou a branch que não resolve, com o nome e a pasta onde olhou)."""
+    causas = []
+    faltam = [campo for campo, valor in (("Base", base), ("Base-sha", base_sha)) if not valor]
+    if faltam:
+        causas.append(f"o brief selado não tem {' nem '.join(faltam)} no cabeçalho (Base-sha: o sha40)")
+    if not head:
+        causas.append(f"a branch {nome_seguro(sem_controle(branch))} não resolve a um commit em {caminho_impresso(raiz)}")
+    return "; ".join(causas)
+
+
 def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação, grava
@@ -12236,7 +12248,7 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     print(f"brief: {caminho_impresso(arquivo)} sha256 {sha_brief} (selado)")
     print(f"etapa: {etapa} (a do brief selado)")
     if not (base and base_sha and head):
-        print("entrega: o brief selado não tem Base e Base-sha, ou a branch não é um commit")
+        print(f"entrega: {causa_da_recusa(raiz, branch, base, base_sha, head)}")
         print("resultado: não cumpriu")
         return 1
     if head in entregas_conferidas(texto):  # já conferido e gravado: o Desde seria o próprio head (intervalo vazio)
@@ -12436,8 +12448,20 @@ def base_do_repositorio(raiz, a):
     (padrão develop). None se não der para saber."""
     if a.cmd == "entrega":
         return a.base_sha if SHA40.match(a.base_sha or "") else None
-    nome = (getattr(a, "base", None) or "develop").removeprefix("origin/")  # um prefixo só, como o `pr` (C-15)
-    return sha_do_commit(raiz, f"refs/remotes/origin/{nome}")
+    return sha_do_commit(raiz, f"refs/remotes/origin/{nome_da_base(a)}")
+
+
+def nome_da_base(a):
+    return (getattr(a, "base", None) or "develop").removeprefix("origin/")  # um prefixo só, como o `pr` (C-15)
+
+
+def base_que_nao_resolve(a):
+    """E1.1033: a base que `base_do_repositorio` procurou e não resolveu, e como informá-la."""
+    if a.cmd == "entrega":
+        return (f"a entrega não tem --base-sha sha40 ({nome_seguro(sem_controle(a.base_sha or ''))}) para comparar; "
+                "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
+    ref = f"refs/remotes/origin/{nome_da_base(a)}"
+    return f"o repositório não resolve {nome_seguro(sem_controle(ref))} a um commit para comparar (`git fetch origin`)"
 
 
 def comparar_com_o_forge(raiz, a):
@@ -12447,7 +12471,7 @@ def comparar_com_o_forge(raiz, a):
         return "ok", ""  # a cópia em uso é o próprio repositório conferido
     base = base_do_repositorio(raiz, a)
     if base is None:
-        return "erro", "o repositório não tem a base (origin/develop ou --base-sha) para comparar"
+        return "erro", base_que_nao_resolve(a)
     topo_da_copia = git(PLUGIN, "rev-parse", "--show-toplevel")
     if topo_da_copia[0] != 0 or Path(topo_da_copia[1]).resolve() != PLUGIN:
         return comparar_copia_sem_git(raiz, base)

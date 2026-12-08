@@ -1,14 +1,18 @@
 """ENTREGA-ESCOPO-SPEC-N (v048 E14.505): a conferência da entrega não acusa como fora do declarado a spec `<slug>-N.json` da regra dos
 8 mutantes, o fragmento `changelog.d/*.md` apagado pela branch de marca e o caso `tests/hooks/<pasta>/*.json` de um teste declarado
 que lê a pasta. Nada além disso fica isento. Repositório temporário (o de `test_selo_e_entrega`)."""
+import argparse
+import hashlib
 import inspect
 import json
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_selo_e_entrega import Repositorio, fc  # noqa: E402
+from test_selo_e_entrega import FORGE_CHECK, Repositorio, fc  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 TESTE_QUE_LE = 'FIXTURES = Path(__file__).parent / "hooks"\nPASTA = FIXTURES / "conformidade"\n'
@@ -245,6 +249,100 @@ class TesteESpecRealinhados(Repositorio):
         self.assertEqual(self.casa(base, "bin/app", "bin/lib")("tests/mutantes/outro.json"), "tests/mutantes/outro.json (spec realinhada)")
         self.assertIsNone(self.casa(base, "bin/app")("tests/mutantes/nova.json"))  # não existe na base
         self.assertIsNone(self.casa(None, "bin/app", "bin/lib")("tests/mutantes/outro.json"))  # sem a base, nada a comparar
+
+
+class EntregaDiziACausa(Repositorio):
+    """ENTREGA-RECUSA-WORKTREE (v049 E1.1033): a recusa da conferência diz qual das três coisas falhou (Base ou Base-sha ausente no
+    brief selado, a branch que não resolve, com nome e pasta, ou a base que não resolve); rc e `resultado: não cumpriu` iguais."""
+
+    def conferir(self, raiz=None, branch="melhoria/x"):
+        r = subprocess.run([sys.executable, str(FORGE_CHECK), "--raiz", str(raiz or self.proj), "entrega", "--pedido", "exemplo",
+                            "--branch", branch, "--etapa", "codigo", "--sem-gravar"], capture_output=True, text=True, env=self.env,
+                           timeout=300)
+        return r.returncode, r.stdout + r.stderr
+
+    def selado(self, de=None, para=None):
+        """Brief selado e a entrega na branch. Com `de`, o brief troca `de` por `para` depois do selo e o selo do `## Histórico`
+        segue o brief novo (o `brief selar` recalcula o Base-sha e recusa o brief sem ele)."""
+        arq = self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        if de:
+            antes = hashlib.sha256(arq.read_bytes()).hexdigest()
+            texto = arq.read_text(encoding="utf-8")
+            self.assertIn(de, fc.cabecalho_do_brief(texto))
+            arq.write_text(texto.replace(de, para, 1), encoding="utf-8")
+            pedido = self.proj / "docs/pedidos/exemplo.md"
+            pedido.write_text(self.pedido().replace(antes, hashlib.sha256(arq.read_bytes()).hexdigest()), encoding="utf-8")
+        self.entregar()
+
+    def assertRecusa(self, rc, saida, causa):
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"entrega: {causa}\nresultado: não cumpriu\n", saida)
+
+    def test_branch_que_nao_resolve_diz_o_nome_e_a_pasta(self):
+        """Ataque 1: brief selado com Base e Base-sha e a branch apagada: a recusa culpa a branch, com o nome e a pasta."""
+        self.selado()
+        self.git("switch", "-q", "develop")
+        self.git("branch", "-q", "-D", "melhoria/x")
+        rc, saida = self.conferir()
+        self.assertRecusa(rc, saida, f'a branch "melhoria/x" não resolve a um commit em {self.proj}')
+        self.assertNotIn("o brief selado não tem", saida)
+
+    def recusa_sem(self, de, falta):
+        """Ataque 2: o brief selado sem o campo e a branch resolvendo: a recusa diz o campo, sem culpar a branch."""
+        self.selado(de, "")
+        rc, saida = self.conferir()
+        self.assertRecusa(rc, saida, f"o brief selado não tem {falta} no cabeçalho (Base-sha: o sha40)")
+        self.assertNotIn("a branch", saida.split("entrega: ", 1)[-1])
+
+    def test_brief_sem_base_sha_diz_o_campo(self):
+        self.recusa_sem(f"Base-sha: {self.base}", "Base-sha")
+
+    def test_brief_sem_base_diz_o_campo(self):
+        self.recusa_sem("Base: develop", "Base")
+
+    def test_as_duas_causas_juntas(self):
+        self.assertEqual(fc.causa_da_recusa(self.proj, "melhoria/x", None, None, None),
+                         f'o brief selado não tem Base nem Base-sha no cabeçalho (Base-sha: o sha40); '
+                         f'a branch "melhoria/x" não resolve a um commit em {self.proj}')
+
+    def test_base_que_nao_resolve_diz_qual_e_como_informar(self):
+        """Ataque 3: sem origin/<base> nem --base-sha, `comparar_com_o_forge` diz a base que procurou; o estado segue `erro`."""
+        estado, texto = fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="entrega", base_sha="abc"))
+        self.assertEqual(estado, "erro")
+        self.assertEqual(texto, 'a entrega não tem --base-sha sha40 ("abc") para comparar; '
+                                "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
+        estado, texto = fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="pr", base="origin/nada"))
+        self.assertEqual(estado, "erro")
+        self.assertEqual(texto, 'o repositório não resolve "refs/remotes/origin/nada" a um commit para comparar (`git fetch origin`)')
+        self.assertIsNotNone(fc.base_do_repositorio(self.proj, argparse.Namespace(cmd="pr", base="origin/develop")))
+
+    def test_nome_com_controle_nao_vira_controle_na_saida(self):
+        """Ataque 5: a branch e a base com ESC ou quebra de linha não forjam linha nem cor na recusa."""
+        forjado = "a\x1b[31m\nresultado: cumpriu"
+        textos = (fc.causa_da_recusa(self.proj, forjado, "develop", self.base, None),
+                  fc.base_que_nao_resolve(argparse.Namespace(cmd="pr", base=forjado)),
+                  fc.base_que_nao_resolve(argparse.Namespace(cmd="entrega", base_sha=forjado)))
+        for texto in textos:
+            with self.subTest(texto=texto):
+                self.assertNotIn("\x1b", texto)
+                self.assertNotIn("\n", texto)
+                self.assertIn("a [31m resultado: cumpriu", texto)
+
+    def test_worktree_de_um_repositorio_confere_como_o_clone(self):
+        """Ataque 4 (a sonda do cartão): numa worktree (`git worktree add --no-track`, no TMPDIR do teste) com o brief, a branch e
+        o origin/develop, a conferência cumpre como no clone."""
+        self.selado()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        wt = self.tmp / "wt"
+        self.git("worktree", "add", "-q", "--no-track", "-b", "sonda", str(wt), "develop")
+        for rel in ("docs/pedidos/exemplo.md", "docs/briefs/exemplo-node-backend-1.md"):
+            (wt / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.proj / rel, wt / rel)
+        rc, saida = self.conferir(wt)
+        self.assertEqual(rc, 0, saida)
 
 
 if __name__ == "__main__":
