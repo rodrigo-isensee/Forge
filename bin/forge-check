@@ -1878,9 +1878,11 @@ def promocao(raiz, ref, base):
     """A9 e A10 do review do L08: True na promoção do fluxo, `develop` -> `homolog` -> `main`: a base é `homolog` ou `main` e o head é,
     commit a commit, a ponta de uma branch de integração anterior (`origin/develop` ou `origin/homolog`, ou a local sem remoto), agora ou
     num merge anterior (`ponta_da_integracao`, E31). Uma branch de trabalho não vira promoção trocando o `--base`: o head dela não foi a
-    ponta da integração."""
+    ponta da integração. A base perde o prefixo (`origin/`, `refs/heads/`, `refs/remotes/origin/`), como em `tres_da_catraca`; sha,
+    vazia, `None` ou outro nome seguem item (CLASSE-PROMOCAO-POR-SHA), e ela nunca chega ao git."""
     head = sha_do_commit(raiz, ref or "HEAD")
-    anteriores = {"homolog": ("develop",), "main": ("develop", "homolog")}.get(base, ())
+    nome = BASE_SEM_PREFIXO.sub("", base or "")
+    anteriores = {"homolog": ("develop",), "main": ("develop", "homolog")}.get(nome, ())
     return bool(head) and any(ponta_da_integracao(raiz, head, b) for b in anteriores)
 
 

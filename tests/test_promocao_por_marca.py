@@ -84,6 +84,25 @@ class PromocaoPorMarca(RepoComOrigem):
         self.assertFalse(fc.promocao(self.repo, trabalho, "main"))
         self.assertTrue(fc.promocao(self.repo, ponta, "main"))
 
+    def test_base_com_prefixo_vale_como_o_nome_nu_e_sha_vazia_ou_opcao_nao(self):  # CLASSE-PROMOCAO-POR-SHA (v049 E1.901)
+        fc = self.fc()
+        ponta = fc.ref_da_base(self.repo, "develop")
+        for base in ("origin/homolog", "refs/remotes/origin/main", "refs/heads/homolog", "refs/heads/main", "origin/main"):
+            with self.subTest(base):  # ataques 1 e 2: o prefixo sai, como em tres_da_catraca
+                self.assertTrue(fc.promocao(self.repo, ponta, base))
+        homolog = git("rev-parse", "origin/homolog", cwd=self.repo).stdout.strip()
+        chamadas = []
+        real = fc.git
+        espia = lambda raiz, *args, **kw: chamadas.append(args) or real(raiz, *args, **kw)
+        with mock.patch.object(fc, "git", espia):
+            for base in (homolog, None, "", "develop", "origin/develop", "outra", "-homolog", "--upload-pack=x"):
+                with self.subTest(base):  # ataques 3, 4 e 6: sha, vazia, outro nome ou opção seguem item
+                    self.assertFalse(fc.promocao(self.repo, ponta, base))
+        self.assertFalse([a for a in chamadas if any(str(x).startswith(("-homolog", "--upload")) for x in a)])
+        trabalho = self.head_da_branch()  # ataque 5: a branch de trabalho não vira promoção pelo prefixo
+        self.assertFalse(fc.promocao(self.repo, trabalho, "origin/main"))
+        self.assertFalse(fc.promocao(self.repo, trabalho, "refs/remotes/origin/homolog"))
+
     def test_avanco_rapido_na_develop_local_sem_remoto_nao_vira_promocao(self):  # E31.6 (segurança A1, sonda S1)
         intermediario = self.head_da_branch()
         correcao = self.commitar(self.repo, {"src/x.txt": "x1 corrigido\nx2\nx3\nx4\nx5\nx6\nx7\nx8\n"}, "correção")
