@@ -1,5 +1,5 @@
 {
-  "pedido": "v049-limpeza-9",
+  "pedido": "v049-limpeza-jarvis-forge",
   "executor": "unittest",
   "mutantes": [
     {
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "teto da limpeza (timeout)",
       "arquivo": "scripts/jarvis-forge",
-      "de": "timeout \"$teto_limpeza\" \"$ferramenta\" varrer --apagar",
-      "para": "\"$ferramenta\" varrer --apagar",
+      "de": "timeout \"$teto_limpeza\" python3 -I \"$ferramenta\" varrer --apagar",
+      "para": "python3 -I \"$ferramenta\" varrer --apagar",
       "testes": [
         "tests.test_jarvis_forge_limpeza.Limpeza.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
       ]

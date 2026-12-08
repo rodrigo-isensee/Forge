@@ -116,14 +116,15 @@ print(len(agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())))' "
   echo "espere: testes de módulo: não conferidos; reinicie quando a suíte terminar, nenhum agente estiver ativo e nenhum teste de módulo ou mutante rodar (confira com .githooks/pre-push --status)"
 }
 # A ferramenta é sempre a da vigente (a sessão não a edita), nunca a do ~/Forge; o script não apaga nada por conta própria:
-# a forge-copia já recusa cópia suja, com commit fora do remoto ou com agente vigente.
+# a forge-copia já recusa cópia suja, com commit fora do remoto ou com agente vigente. Roda num python3 -I (fora do sandbox,
+# sem PYTHONPATH nem o site do usuário; desenho, linha 26).
 limpar_copias() {
   local ferramenta="$vigente/bin/forge-copia"
   if [ ! -x "$ferramenta" ] || ! grep -qF '"varrer"' "$ferramenta"; then
     echo "jarvis-forge: a cópia vigente não tem 'forge-copia varrer'; não limpei as cópias: atualize a vigente com 'jarvis-forge --atualizar-vigente'." >&2
     return 1
   fi
-  (cd "$HOME/Forge" && timeout "$teto_limpeza" "$ferramenta" varrer --apagar)
+  (cd "$HOME/Forge" && timeout "$teto_limpeza" python3 -I "$ferramenta" varrer --apagar)
 }
 # Ao fechar: a saída da ferramenta vai ao registro (arquivo, para o teto não esperar filho que segure a saída) e a tela
 # recebe uma linha, mais uma de aviso se a limpeza falhou; a falha nunca vira o código da sessão.
@@ -348,7 +349,8 @@ if [ "$sem_tmux" = 0 ] && [ -z "${TMUX:-}" ] && command -v tmux >/dev/null 2>&1;
   repasse=(); [ "$dev" = 1 ] && repasse=(--dev)
   sessao=jarvis-Forge; [ "$dev" = 1 ] && sessao=jarvis-Forge-dev  # um nome por modo: -A não reaproveita a sessão do outro modo
   eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 "$eu" ${repasse[@]+"${repasse[@]}"})"
+  # a sessão nova recebe o ambiente do servidor tmux, não o deste terminal: o opt-out e o teto (já validados) vão pelo env
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${repasse[@]+"${repasse[@]}"})"
 fi
 plugin_dir="$vigente"; [ "$dev" = 1 ] && plugin_dir=.
 nome_remoto="Jarvis - Forge"; [ "$dev" = 1 ] && nome_remoto="Jarvis - Forge (dev)"
