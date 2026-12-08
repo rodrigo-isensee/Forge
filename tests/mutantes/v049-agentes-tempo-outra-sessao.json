@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-agentes-tempo-outra-sessao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o vencido de outra sessão (sessao diferente da do hook) não vira interrompido com motivo tempo",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not (isinstance(sessao, str) and sessao and a.get(\"sessao\") == sessao):",
+      "para": "if not (isinstance(sessao, str) and sessao):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.OutraSessao.test_vencido_de_outra_sessao_sai_sem_virar_interrompido",
+        "tests.test_agentes_refila_por_tempo.OutraSessao.test_sessao_ausente_vazia_ou_nao_texto_conta_como_outra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem session_id em texto não vazio no hook, nenhum registro vira tempo (nem o de sessao vazia igual)",
+      "arquivo": "hooks/agentes.py",
+      "de": "if not (isinstance(sessao, str) and sessao and a.get(\"sessao\") == sessao):",
+      "para": "if not (a.get(\"sessao\") == sessao):",
+      "testes": [
+        "tests.test_agentes_refila_por_tempo.OutraSessao.test_sem_session_id_no_hook_nada_vira_tempo"
+      ]
+    }
+  ]
+}
