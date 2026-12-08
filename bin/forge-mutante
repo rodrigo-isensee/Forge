@@ -797,7 +797,7 @@ def sem_controle(texto):
 # escape (`"\x69f"` é `if`); em bloco e, no fluxo, depois de `{`, `[` ou `,`; no fluxo, fora o comentário da linha sem aspas;
 # a chave complexa em mais de uma linha: `? "` sem fecho na linha (`? "i\` e, abaixo, `f"` é `if`) e, em bloco, `? |` e `? >`
 # e o `?` sem chave na linha (só tag, âncora ou comentário): a chave vem abaixo, mais recuada que o `?`; `? if # c` também
-CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?(?:[ ]+|$))?(?:[!&]\S*[ ]+)*(?=(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
+CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?(?:[ ]++|$))?(?:[!&]\S*+[ ]++)*(?=(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
                              r"""[ ]*(?::(?:[ \t]|$)|(?(1)(?:(?<=[ "'])#.*)?$|(?!)))"""
                              r"""|(?(1)(?:"[^"\\]*(?:\\.[^"\\]*)*\\?$|[|>]|(?P<abaixo>(?:[!&]\S*)?[ ]*(?:(?<=[ ])#.*)?$))|(?!)))""")
 # no fluxo, a tag e a âncora param no indicador de fluxo (YAML 1.2): cada início lê só até o próximo, em tempo linear
@@ -805,8 +805,10 @@ CHAVE_EM_FLUXO = re.compile(r"""[{,\[][ ]*(\?[ ]+)?(?:[!&][^\s,\[\]{}]*[ ]+)*(?:
                             r"""|"[^"\\]*(?:\\.[^"\\]*)+")"""
                             r"""[ ]*(?::|(?(1)(?=[,}\]]|$)|(?!)))|(?(1)"[^"\\]*(?:\\.[^"\\]*)*\\?$|(?!)))""")
 # a tag que o PyYAML lê no fluxo passa por `,`, `[` e `]` (`{!a,b if: x}` é `if`): vira `!`, e a linha relida a acha;
-# a âncora não: para na `,` (`{k: &q, !a,b if: x}` é `if`)
+# a âncora não: para na `,` (`{k: &q, !a,b if: x}` é `if`); a 3.ª releitura troca também a âncora larga, para o `!` de um
+# escalar antes da `,&b` (`{&a,b !a,&b !a,b run: v}` é `run`, tag `!a,b`)
 TAG_LARGA = re.compile(r"(?<![^\s{,\[])!\S*")
+TAG_OU_ANCORA_LARGA = re.compile(r"(?<![^\s{,\[])[!&]\S*")
 COMENTARIO = re.compile(r"[ \t]#.*")
 
 
@@ -819,7 +821,8 @@ def guardas_do_yaml(linhas, novas):
     bloco na linha do `?`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a âncora muda) e o valor da
     chave complexa (`? if` e, abaixo, `: x`) não são guarda; a chave em fluxo dentro de texto entre aspas é, e na linha com
     aspas o comentário também (sem aspas, o `#` depois de espaço corta), como a `, run:` num escalar simples, que o YAML
-    recusa."""
+    recusa. O `?` sem chave na linha (só tag, âncora ou comentário) abre o bloco sem olhar a linha de baixo: as mais
+    recuadas que ele são guarda seja qual for a chave (`? !!str` e, abaixo, `nome`), falha fechada."""
     blocos, coluna, chave = {}, None, None
     for n, linha in enumerate(linhas, 1):
         if linha.startswith("\t") and linha.strip() and not linha.lstrip().startswith("#"):
@@ -829,7 +832,8 @@ def guardas_do_yaml(linhas, novas):
             m = CHAVE_DE_GUARDA.match(linha)
             util = linha if "'" in linha or '"' in linha else COMENTARIO.sub("", linha)  # com aspas, o `#` não corta
             fluxo = not m and not linha.lstrip().startswith("#") and (
-                CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub("!", util)))
+                CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub("!", util))
+                or CHAVE_EM_FLUXO.search(TAG_OU_ANCORA_LARGA.sub("!", util)))
             coluna, chave = (m.start(1) if m["abaixo"] is not None else m.end(), n) if m else (recuo, n) if fluxo else (None, None)
         if n in novas and coluna is not None:
             blocos.setdefault(chave, []).append(n)

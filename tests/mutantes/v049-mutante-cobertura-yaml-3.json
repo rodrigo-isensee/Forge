@@ -77,8 +77,8 @@
       "id": "M24",
       "guarda": "a linha relida com a tag larga do PyYAML",
       "arquivo": "bin/forge-mutante",
-      "de": "CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub(\"!\", util)))",
-      "para": "CHAVE_EM_FLUXO.search(util) or False)",
+      "de": "CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub(\"!\", util))",
+      "para": "CHAVE_EM_FLUXO.search(util) or False",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
       ]
