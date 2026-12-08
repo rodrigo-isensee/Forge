@@ -3,26 +3,21 @@ tipo: review
 contrato: 1
 pedido: release-0.49.3
 branch: melhoria/v049-pareceres-promocao-0493
-commit: 14c06fd506d6b0dfc86f3faa592195bc3492b2dc
-parecer: reprovado
+commit: c7af69d07421334fa02a24d2da9c9fbd4b26f67f
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-08
 ---
 # Review: pareceres da promoção da 0.49.3 para a develop (PR #1328)
 
-- ci: 14c06fd506d6b0dfc86f3faa592195bc3492b2dc verde
+- ci: c7af69d07421334fa02a24d2da9c9fbd4b26f67f verde
 
 ## Conferido
-- `git diff --stat origin/develop...14c06fd5`: só os três pareceres da promoção (`docs/reviews/`, `docs/qa/`, `docs/security/release-0.49.3-promocao.md`), 91 linhas, sem código nem regra; 3 commits, um por papel.
-- Os três trazem `branch: promocao/0.49.3`, `commit: cb5bf17b8709fd6fa288628e0e19d76984146de2`, `parecer: aprovado` e a linha `- ci:` do head da promoção.
-- `gh pr checks 1328` no head 14c06fd5: todos `pass`, fora `bateria (espera parecer)`, pendente por este parecer.
-- `bin/forge-check docs` na branch (14c06fd5): sai com erro só no parecer de QA (5 linhas de `## Sondas` fora do formato, R-QA); o resto da árvore passa.
-
-## Achados
-- A1 (bloqueante) docs/qa/release-0.49.3-promocao.md:22 · As linhas 22 a 26 do `## Sondas` não seguem `- S<n> · <entrada> · espera: <esperado> · obtido: <obtido>`; `forge-check docs` recusa (R-QA) e o merge deixaria a develop vermelha nesse comando. Corrige o qa-engineer (reformatar as sondas ou movê-las para `## Conferido`).
-
-## Sondas
-- S1 · `bin/forge-check docs` na cópia em 14c06fd5 · espera: saída 0 · obtido: saída não zero, 5 linhas "sondas: linha do bloco ## Sondas fora do formato" em docs/qa/release-0.49.3-promocao.md
+- 1.ª rodada (14c06fd5): o diff é só os três pareceres da promoção (`docs/reviews/`, `docs/qa/`, `docs/security/release-0.49.3-promocao.md`), sem código nem regra; reprovado só pelo A1 (sondas do parecer de QA fora do formato).
+- Revalidação (H3): `forge-check parecer delta docs/reviews/v049-pareceres-promocao-0493.md` em c7af69d0: "delta: nenhum arquivo do domínio mudou", "revalida: sim".
+- Delta lido `git diff 0d293f46 c7af69d0`: 2 arquivos, 10 inserções e 9 remoções, só `## Sondas` de `docs/qa/release-0.49.3-promocao.md` (S1 a S6) e `docs/qa/v049-pareceres-promocao-0493.md` (S1 a S4), agora no formato `- S<n> · <entrada> · espera: · obtido:`; o conteúdo das sondas é o mesmo, a S6 nova registra o `forge-check docs`; `## Parecer` e o frontmatter dos dois não mudaram (vereditos aprovados mantidos). A1 resolvido.
+- `bin/forge-check docs` na cópia em c7af69d0: `docs: ok`, saída 0.
+- `gh pr checks 1328` no head c7af69d0: 19 `pass`, os demais `skipping` (jobs de push na develop); `bateria` e `bateria (pareceres)` vermelhos à espera deste parecer.
 
 ## Parecer
-Reprovado no head 14c06fd5: o diff é só os três pareceres da promoção e o CI está verde, mas o parecer de QA falha no `forge-check docs` (A1). Volta ao qa-engineer; na volta, leio só o delta desse arquivo.
+Aprovado no head c7af69d0: o A1 foi corrigido só com a reformatação das sondas, sem mudar veredito, o `forge-check docs` passa e o CI do head está verde fora o que espera o parecer.
