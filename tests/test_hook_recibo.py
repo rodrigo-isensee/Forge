@@ -12,6 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 HOOKS = RAIZ / "hooks"
 LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2], run_name='__main__')"
@@ -349,8 +352,9 @@ class HookRecibo(unittest.TestCase):
     def contador_do_projeto_novo(self, cartoes=0):
         """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um
         quadro com `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado)."""
-        novo, ambiente = self.tmp / "novo", {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
-                                             "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"}
+        novo = self.tmp / "novo"
+        ambiente = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
+                                   "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"})
         for args in (["init", "-q", "-b", "develop", str(novo)],
                      ["-C", str(novo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "início"]):
             subprocess.run(["git", *args], check=True, env=ambiente, capture_output=True)
