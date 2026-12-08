@@ -12,7 +12,9 @@ data: 2026-12-08
 
 Etapa E1.1046, rodada 1, sobre o head `2f53d794` (item E1.1041, cartão MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE). Classe T.
 
-CI do head: o run 48138631323 de `2f53d794` caiu só na parte 2/10 (`test_semaforo_rodada`, tempo, alheio ao diff), e o run 48150532554 do descendente `1e29349a` (só `docs/qa/`) caiu só na parte 3/10 (`test_folga_anon_kernel`, medida de memória do runner, alheio ao diff). A linha `ci:` entra quando um descendente só de pareceres fechar verde.
+- ci: 2f53d794be93a58a064f57d3cd5a9f901c3b4f26 verde via 0235d3dd06ba78e5e80a31f5d223541caf96e538
+
+O run 48153413472 de `0235d3dd` fechou verde: suíte 10/10, instalação, bateria (passos, python 3.14, verificações longas, pareceres), catraca e teto de pulados. O diff `2f53d794..0235d3dd` muda só `docs/qa/` e `docs/reviews/` (G3.7), então a árvore de código é a do `commit:`. Antes dele, o run 48138631323 de `2f53d794` caiu só na parte 2/10 (`test_semaforo_rodada`, tempo, alheio ao diff), e o run 48150532554 do descendente `1e29349a` (só `docs/qa/`) caiu só na parte 3/10 (`test_folga_anon_kernel`, medida de memória do runner, alheio ao diff). Os dois são testes de tempo e de medida, cada um verde no outro run.
 
 ## O que foi revisado
 Diff `b0916f1d..2f53d794`, 5 arquivos, +12 -15, sem código: `tests/mutantes/lote-m8-hook.json:9-10`, `tests/mutantes/z075-prepush-relogio.json:9-10,19-20`, `tests/mutantes/prepush-projeto-trava-2.json:17-18,27-28`, `tests/fixtures/mutantes-pendentes.txt` (5 linhas a menos) e o fragmento `changelog.d/v049-pendentes-prepush.md`. Os hooks do dono ficam fora do diff (`git diff --quiet b0916f1d 2f53d794 -- .githooks templates/projeto/.githooks`: sem diferença).
