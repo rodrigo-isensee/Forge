@@ -24,10 +24,10 @@
     },
     {
       "id": "M3",
-      "guarda": "linha fora de if/run nao abre bloco",
+      "guarda": "so a chave if/run abre bloco",
       "arquivo": "bin/forge-mutante",
       "de": "(m.end(), n) if m else (None, None)",
-      "para": "(m.end(), n) if m else (0, None)",
+      "para": "(m.end(), n) if not m else (None, None)",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_outra_chave_e_comentario_saem_como_texto"
       ]
