@@ -66,8 +66,8 @@
       "id": "M31",
       "guarda": "a chave abaixo do ? fica no bloco pelo recuo do ?",
       "arquivo": "bin/forge-mutante",
-      "de": "m.start(1) if m[\"abaixo\"] is not None else m.end()",
-      "para": "m.end() if m[\"abaixo\"] is not None else m.end()",
+      "de": "m[\"abaixo\"] is not None",
+      "para": "m[\"abaixo\"] is None",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
       ]
