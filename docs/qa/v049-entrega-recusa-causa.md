@@ -14,7 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-entrega-recusa-causa (E1.1043)
 
-- ci: e6003ba6cad5e40de3113a196ab259b766f10079 pendente: `gh pr checks 1336` no head tem só a `suíte (python 3.12, parte 8/10)` vermelha (e a `bateria` que depende dela); as outras 9 partes, instalação e verificações longas passam. A queda é `tests/test_pre_envio_brief.py:101`, arquivo fora do diff; rodado aqui, `python3 -m unittest tests.test_pre_envio_brief` dá 38 testes OK (instável). A linha vira `verde` quando o CI rodar de novo com o envio dos pareceres.
+- ci: e6003ba6cad5e40de3113a196ab259b766f10079 verde via eeee9ecec60865a87f011d768a155c229c96e23b
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
