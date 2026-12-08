@@ -12,7 +12,8 @@ data: 2026-12-08
 
 Revalidação (H3, R-REVIEW) do parecer reprovado no head 119ed2be. Li só o delta 119ed2be..ecd32548 que `forge-check parecer delta` aponta no domínio: `scripts/jarvis-forge`, `tests/test_jarvis_forge_limpeza.py` e as specs de mutante (`v049-limpeza-9*.json` saíram, `v049-limpeza-jarvis-forge.json` e `-2.json` entraram).
 
-- ci: ecd325480e2736396b7d9ea7ef80f44600351d17 verde (todos os checks concluídos e verdes, `instalação (python 3.14)` incluso, fora `catraca` e `catraca (conferência)`, que esperam o parecer)
+- ci: ecd325480e2736396b7d9ea7ef80f44600351d17 verde
+- checks do sha revisado: todos concluídos e verdes, `instalação (python 3.14)` incluso, fora `catraca` e `catraca (conferência)`, que esperam o parecer.
 - testes afetados (1 processo): `python3 -m unittest tests.test_jarvis_forge_limpeza` deu 13 testes OK.
 - mutantes: `bin/forge-mutante --processos 1` com as duas specs numa rodada só (rc 0): os 15 declarados morreram. `--cobertura --base cb5bf17b`: todas as guardas do diff cobertas, nenhuma linha descoberta.
 - shellcheck `scripts/jarvis-forge`: limpo.
