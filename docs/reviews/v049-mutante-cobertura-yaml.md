@@ -3,26 +3,28 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1
-parecer: aprovado
+commit: 127213e137c1dacac01776547e5f8d69b5008b0a
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-08
 ---
-# Review: v049 (E1.973, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 2)
+# Review: v049 (E1.977, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 3)
 
-- ci: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1 verde
-- run do CI: 48062612406 e catraca 48062697553, todos pass no sha revisado; pendente só `bateria (espera parecer)`; jobs de push na develop pulados
-- delta lido: d0759676..45e65e9d (`forge-check parecer delta`), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml-2.json, tests/mutantes/v049-mutante-cobertura-yaml-3.json, skills/qa-testing/referencia.md
+- ci: 127213e137c1dacac01776547e5f8d69b5008b0a verde
+- run do CI: 48071902756 e catraca 48071902577, todos pass no sha revisado; pendente só `bateria (espera parecer)`; jobs de push na develop pulados
+- delta lido: 45e65e9d..127213e1 (`forge-check parecer delta`), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml-2.json, tests/mutantes/v049-mutante-cobertura-yaml-3.json, tests/mutantes/v049-mutante-cobertura-yaml-4.json
 
 ## Achados
-- A6 (recomendado) bin/forge-mutante:800 · `(?:[!&]\S*[ ]+)*` depois de cada `[{,\[]` deixa o CHAVE_EM_FLUXO quadrático: linha com `, !a` repetido leva 1,1 s com 20 KB, 4,3 s com 40 KB e 38 s com 120 KB (S1). Só o autor escreve a entrada e o rc não amolece (o teto do CI falha fechado); vai às ideias.
+- A7 (bloqueante) bin/forge-mutante:806 · o TAG_LARGA troca também a âncora que passa da vírgula (`&q,`), mas no PyYAML a âncora para na `,`: `- {k: &q, !a,b if: v}` é `if` para o parser, era guarda em 45e65e9d e agora sai texto (S1). O rc amolece. Correção: só `!` no TAG_LARGA, com teste.
+- A8 (recomendado) bin/forge-mutante:800 · a chave explícita em bloco ainda escapa quando a chave vem na linha de baixo (`?`, `? `, `? !!str`, `? &a`, `? # c` e, abaixo, `if`) e quando há comentário depois dela (`? if # c`, `? "if" #c`); o parser lê `if` (S2). Já escapava antes do delta.
 
 ## Sondas
-- S1 · linha nova `      - [` seguida de `, !a` repetido 30000 vezes · espera: abaixo de 1 s, como as 60 mil tags da volta 1 · obtido: 38,1 s; só o CHAVE_EM_FLUXO.search: 0,27 s com 2500, 1,07 s com 5000, 4,25 s com 10000
+- S1 · linha nova `      - {k: &q, !a,b if: v}` (e `{k: &q,!a,b if: v}`) · espera: guarda, como em 45e65e9d; `yaml.compose` lê a chave `if` · obtido: sem guarda; com `(?<![^\s{,\[])!\S*` no TAG_LARGA, volta a ser guarda
+- S2 · linhas novas `      ? # c`, `        if`, `      : v` (e `? `, `?`, `? !!str`, `? &a`, `? if # c`) · espera: guarda; o parser lê `if: v` · obtido: sem guarda em 45e65e9d e em 127213e1
 
 ## Parecer
-Aprovado no head 45e65e9d. A A4 da segurança fecha com o `[` no CHAVE_EM_FLUXO; a A5 da segurança, com tag, âncora e `?` no fluxo e a chave entre aspas duplas com escape tratada como guarda sem decodificar, limite escrito na ajuda, na docstring e na referencia.md; a minha A5 da volta 1 fecha no ramo do comentário depois do conteúdo (sem aspas, o ` #` corta, e no YAML ele sempre abre comentário fora de aspas; com aspas segue guarda, falha fechada). O `, run:` em escalar simples segue guarda, também escrito.
+Reprovado no head 127213e1 pela A7: o delta promete que o rc só endurece, e a troca da âncora junto com a tag tira guarda que a volta 2 pegava. A correção é de uma linha (só `!` no TAG_LARGA, porque a âncora do PyYAML não passa de `,`, `[`, `]`, `{` nem `}`) e pede um caso com `&q,` antes da tag no teste da tag larga.
 
-Nenhuma combinação sondada escapa: `{"if":x}`, `{name: b, "\x69f":x}`, `[b,` com `run: x]` na linha seguinte, `{name: b, !<tag:yaml.org,2002:str> if: x}`, `{? !!str &a if : x}`, `{name: b,` com `if: x}` abaixo, `"run": x` em bloco, `{name: b, ? if}` e `? "\x69f"` com `: x` abaixo saem guarda, e o PyYAML lê em todas a chave if ou run. `- name: a # {if: x}` sai texto; `- name: a # it's {if: x}` sai guarda (aspas no comentário, limite escrito). A tabulação como separador no fluxo (`{name: b,\tif: x}`) o PyYAML recusa, como na volta 1.
+O resto do delta está certo. A chave complexa em mais de uma linha com `? "` sem fecho, `? |`, `? >`, `? |2-`, `? !!str |-` e `? &a |-` em bloco, e `{? "i\` e `[? "i\` no fluxo, agora sai guarda, e o parser lê `if` em todas. A comparação entre as duas versões com o parser como oráculo (`yaml.compose`, 100 mil linhas de fluxo sorteadas) só achou linhas que deixaram de ser guarda e que o parser recusa; a S1 saiu de sonda dirigida. Não há caso quadrático novo: 20 a 60 mil repetições de `, ? "\a`, `, ? "`, `{`, `\` e `,!a` com `!b,` levam de 0,003 s a 0,018 s. A A6 da volta 2 (38 s) fecha.
 
-O rc só endurece: o CHAVE_DE_GUARDA e o CHAVE_EM_FLUXO só ganham alternativas, e o único ramo que tira guarda é o corte do comentário sem aspas, que só alcança texto que o YAML descarta. O teste gerado cruza 6 posições com 20 chaves (14 guardas e 6 `ifx`, com o mínimo de 120 casos afirmado), e as sondas S4 a S6 da segurança entram literais. Mutantes: todos os de tests/mutantes/v049-mutante-cobertura-yaml-2.json e tests/mutantes/v049-mutante-cobertura-yaml-3.json `morreu` (FORGE_SUITE_PROCS=1), inclusive os das guardas bin/forge-mutante:798, 800 e 821; `--cobertura --base d0759676` dá as guardas 821 e 822 `coberta`, rc 0. A classe `Cobertura` passa (70 testes). Tamanho do delta: cerca de 15 linhas de código, mesmo comportamento.
+Mutantes: os quatro novos de tests/mutantes/v049-mutante-cobertura-yaml-3.json (guardas bin/forge-mutante:800, 800, 804 e 829) e os dois de tests/mutantes/v049-mutante-cobertura-yaml-4.json (802 e 806) `morreu`, FORGE_SUITE_PROCS=1, um processo. Os dois testes novos passam. A A8 é a mesma família da A6 da segurança (forma escrita de propósito) e já existia, por isso fica como recomendado; cabe na mesma volta, se o autor quiser: o `?` sem chave na linha, ou com comentário depois da chave, vira guarda (falha fechada). Tamanho do delta: cerca de 15 linhas de código, mesmo comportamento.
