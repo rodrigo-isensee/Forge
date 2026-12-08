@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-movimento-topo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a posição 0 (o primeiro cartão do --topo) ainda é topo: compara com None, não com a verdade",
+      "arquivo": "bin/forge-check",
+      "de": "    if tabela and topo is not None:",
+      "para": "    if tabela and topo:",
+      "testes": ["tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque1_topo_poe_o_cartao_antes_dos_dois_da_coluna"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o --topo chega ao quadro: sem ele a linha vai ao fim",
+      "arquivo": "bin/forge-check",
+      "de": "                                posicao if topo else None)",
+      "para": "                                None)",
+      "testes": ["tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque1_topo_poe_o_cartao_antes_dos_dois_da_coluna", "tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque4_varios_com_topo_mantem_a_ordem_dada_antes_da_fila"]
+    },
+    {
+      "id": "M3",
+      "guarda": "sem --topo, a tabela existente recebe a linha no fim (não ganha outra tabela)",
+      "arquivo": "bin/forge-check",
+      "de": "    elif tabela:\n        linhas.insert(tabela[-1] + 1, nova)",
+      "para": "    elif False:\n        linhas.insert(tabela[-1] + 1, nova)",
+      "testes": ["tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque2_sem_topo_a_linha_vai_ao_fim_byte_a_byte"]
+    },
+    {
+      "id": "M4",
+      "guarda": "a posição além das linhas para no fim da tabela, sem invadir a seção seguinte",
+      "arquivo": "bin/forge-check",
+      "de": "linhas.insert(min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)",
+      "para": "linhas.insert(tabela[0] + 2 + topo, nova)",
+      "testes": ["tests.test_sobreposicao_quadro.MovimentoTopo.test_posicao_alem_das_linhas_para_no_fim_da_tabela"]
+    },
+    {
+      "id": "M5",
+      "guarda": "vários cartões com --topo: cada um na sua posição, na ordem dada",
+      "arquivo": "bin/forge-check",
+      "de": "                                posicao if topo else None)",
+      "para": "                                0 if topo else None)",
+      "testes": ["tests.test_sobreposicao_quadro.MovimentoTopo.test_ataque4_varios_com_topo_mantem_a_ordem_dada_antes_da_fila"]
+    }
+  ]
+}
