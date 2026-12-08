@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: dea12bd2b365eeed4ebaf87bcc02df0030bc288c
+commit: 56beb4474495f64345fb23ad8b19098c573adc6a
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-mutante-cobertura-yaml (E1.957, PR 1319)
 
-- ci: dea12bd2b365eeed4ebaf87bcc02df0030bc288c verde
+- ci: 56beb4474495f64345fb23ad8b19098c573adc6a verde
 
 ## Critério → teste → resultado
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
@@ -75,3 +75,12 @@ data: 2026-12-08
 - Tempo linear: 30 mil repetições de `, &a`, `, !a` com `k: &q`, `,&a,!b`, `? &a` e `- ? !a`, cada uma abaixo de 0,05 s.
 - rc só endurece: a linha nova vira `sem mutante` só onde antes era texto e agora é guarda; nenhuma guarda deixou de ser guarda.
 - CI do head dea12bd2 (`gh pr checks 1319`): tudo pass; só `bateria` e `bateria (pareceres)` pendentes, que esperam os pareceres.
+
+## Volta 5 (delta dea12bd2..56beb447, E1.998)
+- Delta lido: `bin/forge-mutante` (CHAVE_DE_GUARDA com quantificadores possessivos, TAG_OU_ANCORA_LARGA como 3.ª releitura, docstring), `tests/test_forge_mutante.py`, specs -3 e -4. O remoto avançou depois só com os pareceres de review e segurança (docs/reviews, docs/security); código igual.
+- `FORGE_SUITE_PROCS=1 python3 -m unittest tests.test_forge_mutante.Cobertura`: 73 testes OK (43 s).
+- `FORGE_SUITE_PROCS=1 bin/forge-mutante` nas 4 specs: os 32 mutantes `morreu`, rc 0 (um novo, na linha 836, e dois com texto alinhado, nas linhas 800 e 835).
+- Sonda própria (`qa-engineer-231/p.py`, 60 mil linhas de fluxo com átomos `{ [ , !a &a &b ? if: run: # aspas !!str`, mais pares de linhas, antigo dea12bd2 contra novo): regressões 0 (nada que era guarda virou texto), ganhos 33 (só endurece); `- {&a,b !a,&b !a,b run: v}` sai `sem mutante` no novo e texto no antigo.
+- Sem caso quadrático: `?` ou `? &a` com 200 mil espaços, `- ? !a` com 200 mil espaços, `&b` e mais 200 mil, 40 mil `, &a !b,c`, 40 mil `, &a,!b ` e 40 mil `&a,b !a,`: cada uma entre 0,01 s e 0,06 s.
+- rc só endurece: a possessividade só tira o retrocesso, não muda o que casa; a 3.ª releitura só soma chaves reconhecidas.
+- CI do head 56beb447 (`gh pr checks 1319`): tudo pass; só `bateria (espera parecer)` pendente, que espera este parecer.
