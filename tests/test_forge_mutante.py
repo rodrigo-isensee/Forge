@@ -1317,8 +1317,8 @@ class Cobertura(unittest.TestCase):
         for passo in (f"- {{name: b, if: {x}, run: echo b}}", f"- &a {{if: {x}}}", f"- {{'run': echo b}}"):
             with self.subTest(passo):
                 self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
-        self.assertEqual(self.yaml(self.YML + "      # {if: x}\n        name: y\n"),
-                         (0, [f"texto sem mutante · {self.WF}:9 · name: y"]))  # fluxo em comentário não abre bloco
+        self.assertEqual(self.yaml(self.YML + "      # {if: 'x'}\n        name: y\n"),
+                         (0, [f"texto sem mutante · {self.WF}:9 · name: y"]))  # fluxo em comentário (com aspas) não abre bloco
         for passo in ("- {name: b, with: {x: 1}}", "- {name: b, ifx: 1}", "- name: \"{if}\""):
             with self.subTest(passo):
                 self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (0, [f"texto sem mutante · {self.WF}:8 · {passo}"]))
