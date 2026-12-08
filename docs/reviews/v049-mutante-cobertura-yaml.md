@@ -3,26 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: d0759676f1734a5ba440772da45bb4ae9dec4639
+commit: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-08
 ---
-# Review: v049 (E1.964, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 1)
+# Review: v049 (E1.973, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 2)
 
-- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde
-- run do CI: 48053696470, completed success no sha revisado; só os jobs de push na develop pulados
-- delta lido: 07cb3980..d0759676 (`forge-check parecer delta`: revalida sim), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml{,-2}.json, skills/qa-testing/referencia.md, changelog.d/v049-mutante-cobertura-yaml.md
+- ci: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1 verde
+- run do CI: 48062612406 e catraca 48062697553, todos pass no sha revisado; pendente só `bateria (espera parecer)`; jobs de push na develop pulados
+- delta lido: d0759676..45e65e9d (`forge-check parecer delta`), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml-2.json, tests/mutantes/v049-mutante-cobertura-yaml-3.json, skills/qa-testing/referencia.md
 
 ## Achados
-- A5 (recomendado) bin/forge-mutante:797 · CHAVE_EM_FLUXO casa `, run:` em escalar simples (`- name: build a, run: b`) e `{if:` em comentário depois do conteúdo (`- name: a # {if: x}`): abrem guarda e saem `sem mutante`, rc 1 (S4, S5); falha fechada, com saída pela isenta; vai às ideias.
+- A6 (recomendado) bin/forge-mutante:800 · `(?:[!&]\S*[ ]+)*` depois de cada `[{,\[]` deixa o CHAVE_EM_FLUXO quadrático: linha com `, !a` repetido leva 1,1 s com 20 KB, 4,3 s com 40 KB e 38 s com 120 KB (S1). Só o autor escreve a entrada e o rc não amolece (o teto do CI falha fechado); vai às ideias.
 
 ## Sondas
-- S1 · `"if": x`, `'if': x`, `'run': x`, `!!str if: x`, `&a if: x`, `? if` antes do run: · espera: rc 1, sem mutante :7 · obtido: rc 1, sem mutante :7 (teste novo e sonda `"run": |` com corpo: uma linha, rc 1)
-- S2 · isenta {arquivo: x.yml, trecho: "github.ref == 'refs/heads/main'"} no if: novo · espera: rc 0, isenta · arq:7 · obtido: rc 0, isenta · arq:7; o mesmo trecho fora da guarda segue isenta velha, rc 1
-- S3 · `\t# n` antes do if: novo · espera: rc 1, sem mutante · obtido: rc 1, sem mutante :8; `\tif: x` real segue `não coberto`
-- S4 · `      - name: build a, run: b` novo · espera: texto sem mutante, rc 0 · obtido: rc 1, sem mutante :8
-- S5 · `      - name: a # {if: x}` novo · espera: texto sem mutante, rc 0 · obtido: rc 1, sem mutante :8
+- S1 · linha nova `      - [` seguida de `, !a` repetido 30000 vezes · espera: abaixo de 1 s, como as 60 mil tags da volta 1 · obtido: 38,1 s; só o CHAVE_EM_FLUXO.search: 0,27 s com 2500, 1,07 s com 5000, 4,25 s com 10000
 
 ## Parecer
-Aprovado no head d0759676. Os achados da rodada anterior fecharam: A1 (aspas) com o regex de aspas opcionais e o teste das duas aspas e de `'run'` (S1); A2 (isenta) pelo `isenta(...)` com a faixa de bytes do bloco, só na guarda sem mutante, com teste do ramo isenta e do ramo isenta velha (S2); A3 com fluxo, tag, âncora e `? if` agora guarda, e o limite sem parser (`if: *c`, o `: x` da chave complexa) na ajuda, na docstring e na referencia.md; A4 com o uso quebrado no recuo do bloco (a linha 66 de 169 colunas é anterior ao PR, dabba91b0). O rc só endurece fora da isenta, que segue a regra da condição Python: o comentário com tabulação passa de `não coberto` (rc 0) a lido (S3) e o fluxo abre guardas novas. Mutantes: os 8 de tests/mutantes/v049-mutante-cobertura-yaml.json e os 5 de tests/mutantes/v049-mutante-cobertura-yaml-2.json `morreu` (FORGE_SUITE_PROCS=1); `--cobertura --base 07cb3980` dá as 6 linhas de guarda do delta (808, 811, 813, 814, 858, 860) `coberta`, rc 0. A classe `Cobertura` passa (68 testes). Tamanho do delta: cerca de 20 linhas de código, mesmo comportamento.
+Aprovado no head 45e65e9d. A A4 da segurança fecha com o `[` no CHAVE_EM_FLUXO; a A5 da segurança, com tag, âncora e `?` no fluxo e a chave entre aspas duplas com escape tratada como guarda sem decodificar, limite escrito na ajuda, na docstring e na referencia.md; a minha A5 da volta 1 fecha no ramo do comentário depois do conteúdo (sem aspas, o ` #` corta, e no YAML ele sempre abre comentário fora de aspas; com aspas segue guarda, falha fechada). O `, run:` em escalar simples segue guarda, também escrito.
+
+Nenhuma combinação sondada escapa: `{"if":x}`, `{name: b, "\x69f":x}`, `[b,` com `run: x]` na linha seguinte, `{name: b, !<tag:yaml.org,2002:str> if: x}`, `{? !!str &a if : x}`, `{name: b,` com `if: x}` abaixo, `"run": x` em bloco, `{name: b, ? if}` e `? "\x69f"` com `: x` abaixo saem guarda, e o PyYAML lê em todas a chave if ou run. `- name: a # {if: x}` sai texto; `- name: a # it's {if: x}` sai guarda (aspas no comentário, limite escrito). A tabulação como separador no fluxo (`{name: b,\tif: x}`) o PyYAML recusa, como na volta 1.
+
+O rc só endurece: o CHAVE_DE_GUARDA e o CHAVE_EM_FLUXO só ganham alternativas, e o único ramo que tira guarda é o corte do comentário sem aspas, que só alcança texto que o YAML descarta. O teste gerado cruza 6 posições com 20 chaves (14 guardas e 6 `ifx`, com o mínimo de 120 casos afirmado), e as sondas S4 a S6 da segurança entram literais. Mutantes: todos os de tests/mutantes/v049-mutante-cobertura-yaml-2.json e tests/mutantes/v049-mutante-cobertura-yaml-3.json `morreu` (FORGE_SUITE_PROCS=1), inclusive os das guardas bin/forge-mutante:798, 800 e 821; `--cobertura --base d0759676` dá as guardas 821 e 822 `coberta`, rc 0. A classe `Cobertura` passa (70 testes). Tamanho do delta: cerca de 15 linhas de código, mesmo comportamento.
