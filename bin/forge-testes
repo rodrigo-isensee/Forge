@@ -243,7 +243,8 @@ MAPA = [
     # E14.1: o módulo comum é carregado pelo forge-testes e pelo forge-mutante, e os testes do forge-mutante não o citam
     (r"bin/forge_apoio_testes\.py", ("test_testes_tocados", "test_forge_mutante", "test_pre_push_afetados",
                                      "test_pre_push_parecer_curto", "test_forge", "test_pre_push_link_apoio", "test_semaforo_rodada",
-                                     "test_forge_testes", "test_folga_anon_kernel", "test_apoio_testes_cgroup")),
+                                     "test_forge_testes", "test_folga_anon_kernel", "test_apoio_testes_cgroup",
+                                     "test_forge_testes_corte_barato")),  # v049 E1.983: o PeloComando copia o apoio
     # v047 E6.4: o núcleo do FORGE-SEMPRE-ATUAL; o oráculo do QA o roda como processo e lê o código dele (RD11)
     (r"bin/(forge-sempre-atual|forge_sempre_atual\.py)", ("test_sempre_atual", "test_oraculo_sempre_atual", "test_forge")),
     (r"bin/forge", ("test_doutor", "test_novo_projeto", "test_salvar_desfazer", "test_forge", "test_atualizar", "test_atualizar_tropecos", "test_sempre_atual")),  # v047 E2.532: test_sempre_atual roda o trampolim ~/.local/bin/forge
