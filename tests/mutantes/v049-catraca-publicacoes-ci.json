@@ -143,6 +143,26 @@
       "testes": [
         "tests.test_ci_workflow.PublicacoesDoPr.test_a1_comentarios_grandes_nao_estouram_o_argv"
       ]
+    },
+    {
+      "id": "PC-M15",
+      "guarda": "if do --help declara --publicacoes (só então passa o JSON)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "grep -q -e '--publicacoes'; then extra",
+      "para": "true; then extra",
+      "testes": [
+        "tests.test_ci_workflow.PassaPublicacoesSoSeOScriptDeclara"
+      ]
+    },
+    {
+      "id": "PC-M16",
+      "guarda": "if do --help declara --publicacoes (só então passa o JSON)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "grep -q -e '--publicacoes'; then extra",
+      "para": "false; then extra",
+      "testes": [
+        "tests.test_ci_workflow.PassaPublicacoesSoSeOScriptDeclara"
+      ]
     }
   ]
 }
