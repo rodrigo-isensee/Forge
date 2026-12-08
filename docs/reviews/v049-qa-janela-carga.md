@@ -3,23 +3,19 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-qa-janela-carga
-commit: 7abcb5fb0cc667b52d33c4f0054fc065d0a8ae49
-parecer: reprovado
+commit: aa3e5ef954aa607ad0a229551919774853d43139
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-08
 ---
-# Review: v049 (E1.988, PR 1324, cartão SUG-JANELA-DE-CARGA-QA)
+# Review: v049 (E1.994, PR 1324, cartão SUG-JANELA-DE-CARGA-QA, volta 1)
 
-- ci: 7abcb5fb0cc667b52d33c4f0054fc065d0a8ae49 verde (run 48080368307, headSha conferido; fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer)
-- teste do item: `python3 -m unittest tests.test_qa_janela_carga` · `Ran 12 tests ... OK` (FORGE_SUITE_PROCS=1, load1 abaixo de 10)
-- mapa: `bin/forge-testes --listar skills/qa-testing/SKILL.md` lista `test_qa_janela_carga`
-- guardas: nenhuma linha de guarda em código (a tupla do MAPA é dado); sem mutante a declarar
-
-## Achados
-- A1 (bloqueante) skills/qa-testing/SKILL.md:46 · Manda ler só `cpu.pressure`, ausente com PSI desligado no kernel (sonda S1 neste host); aí todo parecer de velocidade ou E2E sai inconclusivo. O cartão dizia `cpu.pressure, cpu.stat`: cite `cpu.stat` (usage/throttled) quando o `cpu.pressure` não existe, e ajuste o teste.
-
-## Sondas
-- S1 · `ls /sys/fs/cgroup/cpu.pressure /proc/pressure` (kernel 6.12 uek, cgroup2) · espera: arquivo presente para a regra ser cumprível · obtido: No such file or directory nos dois; `/sys/fs/cgroup/cpu.stat` presente (usage_usec, user_usec, system_usec)
+- ci: aa3e5ef954aa607ad0a229551919774853d43139 verde (run 48085047971, headSha conferido; fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer)
+- delta lido: `forge-check parecer delta docs/reviews/v049-qa-janela-carga.md`, 7abcb5fb..aa3e5ef9, no domínio: `changelog.d/v049-qa-janela-carga.md`, `skills/qa-testing/SKILL.md`, `tests/test_qa_janela_carga.py`
+- teste do item: `python3 -m unittest tests.test_qa_janela_carga` · `Ran 13 tests ... OK` (FORGE_SUITE_PROCS=1, load1 8.37)
+- mutante à mão: `cpu.stat` trocado por `cpu.xstat` na linha 47 da skill · `test_item_cumpre_tudo` reprova com `['falta cpu.stat']` (morto)
+- tetos: item em 4 linhas, todas até 100 colunas (91, 97, 95, 43); linhas acima de 100 colunas no arquivo: 30 antes e 30 depois; skill com 11086 caracteres
+- guardas: nenhuma linha de guarda em código (o `if` novo é do teste); sem mutante a declarar
 
 ## Parecer
-Reprovado. O item faz o que o cartão pede no formato (3 linhas, até 100 colunas, item anterior preservado, sem prometer comando do Forge, CI verde com neutralidade e métricas), mas a fonte única que o texto exige não existe em hosts sem PSI, inclusive o desta fábrica: ali a regra vira "inconclusivo sempre". O cartão no quadro trazia `cpu.stat` como segunda fonte; o texto a perdeu. Ajuste: na linha 46, "`cpu.pressure`, ou `cpu.stat` quando ele não existe" (refluindo o item até 100 colunas), e no teste aceitar a alternativa, com um caso que reprove o item sem ela. Severidade: bloqueia (defeito provado pela sonda S1).
+Aprovado. O A1 está resolvido: o item lê `cpu.pressure` ou, sem PSI no kernel, `cpu.stat` (usage, throttled), que existe neste host sem PSI (sonda S1 da 1.ª rodada), então a regra é cumprível nele. Nada afrouxa: `cpu.pressure` segue exigido, o `/proc/loadavg` segue "não vale" e a falta da janela segue inconclusiva. O teste exige as duas fontes e `test_sem_cpu_stat_reprova` prova o ramo novo; o changelog acompanha. Commits limpos (vermelho antes do verde). O merge segue a condição do pedido: só depois da 0.49.3 na main.
