@@ -46,8 +46,8 @@
       "id": "M21",
       "guarda": "COPIA-VARRER-APAGAR: o --seco não cria o .lixo",
       "arquivo": "bin/forge-copia",
-      "de": "    lixo = abrir_lixo(pasta) if apagar else None\n",
-      "para": "    lixo = abrir_lixo(pasta) if True else None\n",
+      "de": "    casa, lixo = abrir_pasta(pasta) if apagar else (None, None)\n",
+      "para": "    casa, lixo = abrir_pasta(pasta) if True else (None, None)\n",
       "testes": [
         "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
       ]
