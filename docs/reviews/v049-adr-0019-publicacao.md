@@ -32,7 +32,8 @@ Não. A emenda acrescenta uma condição ao job `pareceres` e um passo ao portã
 `bin/forge-check:3789` (o texto "Sem `registros` (o CI), a autoria não se confere"), `tests/catraca.py:1448` (`parecer_publicado_nao_afrouxa`), `bin/forge_pareceres.py:12` e `:32` (`CONTEXTOS`, `normalizar`), ADR 0019 linha 31 ("Código confiável", seção 3) e linha 77 ("a mesma conta"): todas existem como citadas.
 
 ## Verificação
-- ci: 4703ce8d35b61cd229f6c88d937d29b1ad2a8c80 verde (`gh pr checks 1335`: tudo `pass`, só `bateria (espera parecer)` pendente, que espera este parecer).
+- ci: 4703ce8d35b61cd229f6c88d937d29b1ad2a8c80 verde
+- Leitura do `gh pr checks 1335` no head: tudo `pass`, só `bateria (espera parecer)` pendente, que espera este parecer.
 - Testes que o delta toca, um por vez, `FORGE_SUITE_PROCS=1`: `tests.test_changelog` (102 OK), `tests.test_forge.NotaSquashNaDevelop` (lê a ADR 0019, OK), `tests.test_forge.Neutralidade` (OK), `tests.test_clareza` (OK). A suíte inteira fica no CI.
 
 ## Parecer
