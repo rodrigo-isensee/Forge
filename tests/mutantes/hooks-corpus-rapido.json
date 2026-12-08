@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "HOOKS-CORPUS-RAPIDO: os módulos da volta única rodam na regra do bin/forge-check (FORGE_CHECK)",
       "arquivo": "bin/forge-testes",
-      "de": "\"test_conferencia_dois_pedidos\") + VOLTA_UNICA  # COBERTURA-P6",
-      "para": "\"test_conferencia_dois_pedidos\")  # COBERTURA-P6",
+      "de": ") + VOLTA_UNICA  # COBERTURA-P6",
+      "para": ")  # COBERTURA-P6",
       "testes": [
         "tests.test_testes_tocados.Mapa.test_modulos_da_volta_unica_rodam_onde_o_test_hooks_roda"
       ]
