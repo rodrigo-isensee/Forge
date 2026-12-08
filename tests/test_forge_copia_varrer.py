@@ -365,7 +365,7 @@ class Apagar(BaseVarrer):
         original = os.rename
 
         def rename(src, dst, **kw):
-            if kw.get("dst_dir_fd") is not None:  # o rename para .lixo: um agente escreve na cópia logo antes
+            if os.path.basename(src) == d.name:  # o rename para .lixo (pelo caminho ou pelo fd): um agente escreve na cópia logo antes
                 (d / "escrito-no-meio").write_text("x\n")
             return original(src, dst, **kw)
         with mock.patch.object(os, "rename", side_effect=rename):
@@ -637,7 +637,7 @@ class Apagar(BaseVarrer):
 
         def rename(src, dst, **kw):
             r = original(src, dst, **kw)
-            if kw.get("dst_dir_fd") is not None and kw.get("src_dir_fd") is None:  # a cópia acabou de ir para o .lixo
+            if os.path.basename(src) == d.name:  # a cópia acabou de ir para o .lixo (pelo caminho ou pelo fd)
                 (self.wt / ".lixo" / dst / "escrito-no-meio").write_text("x\n")
                 for n in (d.name, dst):
                     (self.wt / n).mkdir()

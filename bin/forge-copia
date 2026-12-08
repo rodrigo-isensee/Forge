@@ -49,12 +49,14 @@ chave fora da lista permitida (sem seguir include); o origin dela não é o do r
 commondir ou está travada; é o próprio repositório principal. Passando isso, vale o avaliar do limpar.
 A entrada também fica com agente vigente na branch (agentes.json do principal; ilegível segura todas) ou uso há menos de 60 min.
 COPIA-VARRER-APAGAR (varrer --apagar): com o flock de ${XDG_STATE_HOME:-~/.local/state}/forge/limpeza.trava (outra varredura: sai 2),
-termina o que sobrou em .lixo/ (aberto sem seguir link) e tira as que sairiam: a worktree por `git worktree remove` sem --force; o
-clone, conferido de novo, vai para .lixo/<nome>-<epoch>, é conferido lá e só então apagado (sujou: volta ao nome; sem voltar, fica
-em .lixo/fica-<nome>-<epoch>, que a varredura lista e nunca apaga). Falha ao apagar: sai 1. A7 sem janela: depois da consulta ao
-gh, a lista positiva é relida (o sinal) e todo git que decide roda pela sombra, um GIT_COMMON_DIR nosso em ${XDG_STATE_HOME}/forge/
-sombra, com ambiente positivo e sem abrir a config nem o info/ da cópia; a rede do PR mesclado roda no principal e o worktree remove
-com o comum do principal no ambiente; com include ou worktreeConfig na config do principal, nenhuma worktree sai.
+abre por fd, sem seguir link, a pasta das cópias e o .lixo/ dela (um não abre: sai 2; todo rename vai pelos fds, e o git só confere
+no .lixo/ o caminho que dá no inode movido), termina o que sobrou no .lixo/ e tira as que sairiam: a worktree por `git worktree
+remove` sem --force; o clone, conferido de novo, vai para .lixo/<nome>-<epoch>, é conferido lá e só então apagado (sujou:
+volta ao nome; sem voltar, fica em .lixo/fica-<nome>-<epoch>, que a varredura lista e nunca apaga). Falha ao apagar: sai 1. A7 sem
+janela: depois da consulta ao gh, a lista positiva é relida (o sinal) e todo git que decide roda pela sombra, um GIT_COMMON_DIR
+nosso em ${XDG_STATE_HOME}/forge/sombra, com ambiente positivo e sem abrir a config nem o info/ da cópia; a rede do PR mesclado
+roda no principal e o worktree remove com o comum do principal no ambiente;
+com include ou worktreeConfig na config do principal, nenhuma worktree sai.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -297,9 +299,10 @@ def instalar(copia):
 
 
 def ler(cmd, cwd=None):
-    """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127."""
+    """(rc, saída) de um comando só de leitura; o comando ausente vira rc 127. O byte que não é UTF-8 (nome de arquivo no status -z,
+    caminho de cópia) vira substituto, nunca UnicodeDecodeError (COPIA-LIMPAR-NOME-NAO-UTF8)."""
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="surrogateescape")
     except OSError:
         return 127, ""
     return r.returncode, r.stdout
@@ -346,8 +349,9 @@ def head_do_pr_mesclado(g, real, branch, rede):
 
 def gerado(entrada):
     """COPIA-LIMPAR-PYCACHE: a entrada do status é o bytecode que o Python gera e o git ignora (o __pycache__ de um import ou do
-    --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura."""
-    if not entrada.startswith("!! "):
+    --dry-run do forge-fechar): refeito sozinho, não é trabalho e não segura a cópia; outro arquivo ignorado, mesmo no __pycache__, segura,
+    e o de nome que não é UTF-8 (o substituto do `ler`) também (COPIA-LIMPAR-NOME-NAO-UTF8)."""
+    if not entrada.startswith("!! ") or any("\udc80" <= c <= "\udcff" for c in entrada):  # nome não UTF-8: o Python não o gera
         return False
     partes = entrada[3:].split("/")
     if len(partes) < 2 or partes[-2] != "__pycache__":
@@ -574,14 +578,22 @@ def travar():
     return fd
 
 
-def abrir_lixo(pasta):
-    """COPIA-VARRER-APAGAR (A4): o fd do .lixo da pasta das cópias (criado se falta), aberto sem seguir link; None se não abri."""
+def abrir_pasta(pasta):
+    """COPIA-VARRER-APAGAR (A4 e fd): os fds da pasta das cópias e do .lixo dela (criado pelo fd se falta), cada um aberto
+    sem seguir link; todo rename e rmtree do --apagar vai por eles. (None, None) se um não abriu: a varredura recusa e nada muda."""
     with contextlib.suppress(OSError):
-        os.makedirs(os.path.join(pasta, LIXO), 0o700, exist_ok=True)
+        os.makedirs(pasta, exist_ok=True)
     try:
-        return os.open(os.path.join(pasta, LIXO), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        casa = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
-        return None
+        return None, None
+    with contextlib.suppress(OSError):
+        os.mkdir(LIXO, 0o700, dir_fd=casa)
+    try:
+        return casa, os.open(LIXO, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=casa)
+    except OSError:
+        os.close(casa)
+        return None, None
 
 
 def terminar_lixo(lixo):
@@ -656,7 +668,17 @@ def conferida(real, worktree, comum, branch, rede):
         return sujeira(g, real, worktree, branch, rede)
 
 
-def remover(lixo, nome, copia, topo, comum, wt_ok):
+def mesma(caminho, nome, fd):
+    """COPIA-VARRER-APAGAR (fd): o `caminho`, sem seguir link no fim, é a pasta `nome` do fd (mesmo dispositivo e inode); sem abrir,
+    não é."""
+    try:
+        a, b = os.stat(caminho, follow_symlinks=False), os.stat(nome, dir_fd=fd, follow_symlinks=False)
+    except OSError:
+        return False
+    return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
+
+
+def remover(casa, lixo, nome, copia, topo, comum, wt_ok):
     """COPIA-VARRER-APAGAR: tira a cópia que sairia; None se saiu, senão o motivo para ela ficar. OSError ao renomear ou apagar sobe.
     Nenhum git daqui abre a config da cópia: a sujeira roda pela sombra, a rede no principal e o worktree remove com o comum dele."""
     _, real, worktree, branch, _ = copia
@@ -671,14 +693,17 @@ def remover(lixo, nome, copia, topo, comum, wt_ok):
     if worktree:
         return "git worktree remove recusou" if ler([*g, "worktree", "remove", real])[0] else None
     novo = f"{nome}-{int(time.time())}"
-    os.rename(real, novo, dst_dir_fd=lixo)
+    os.rename(nome, novo, src_dir_fd=casa, dst_dir_fd=lixo)  # pelos fds: a pasta trocada por link no meio não move nada de fora
     dentro = os.path.join(os.path.dirname(real), LIXO, novo)
-    sujou = conferida(dentro, False, comum, branch, rede)  # a escrita entre a conferência e o rename (A5)
+    if not mesma(dentro, novo, lixo):  # o git confere por caminho: ele tem de dar na pasta que o fd moveu
+        sujou = "a pasta das cópias mudou durante a varredura"
+    else:
+        sujou = conferida(dentro, False, comum, branch, rede)  # a escrita entre a conferência e o rename (A5)
     if sujou:
-        for volta in (real, os.path.join(os.path.dirname(real), novo)):
+        for volta in (nome, novo):
             with contextlib.suppress(OSError):
-                os.rename(novo, volta, src_dir_fd=lixo)
-                return f"{sujou}; mudou no rename e voltou ao nome {os.path.basename(volta)!r}"
+                os.rename(novo, volta, src_dir_fd=lixo, dst_dir_fd=casa)
+                return f"{sujou}; mudou no rename e voltou ao nome {volta!r}"
         os.rename(novo, f"fica-{novo}", src_dir_fd=lixo, dst_dir_fd=lixo)  # o terminar_lixo nunca a apaga (J9)
         return f"{sujou}; mudou no rename e não voltou ao nome: está em {LIXO}/{'fica-' + novo!r}"
     shutil.rmtree(novo, dir_fd=lixo)
@@ -694,9 +719,9 @@ def varrer(base, apagar=False):
     pasta = raiz() if raiz_do_projeto() else os.path.join(raiz(), "wt")
     if apagar and travar() is None:
         return recusa("outra limpeza em curso (ou não abri a trava)")
-    lixo = abrir_lixo(pasta) if apagar else None
+    casa, lixo = abrir_pasta(pasta) if apagar else (None, None)
     if apagar and lixo is None:
-        return recusa(f"não abri {LIXO} em {pasta!r} (é link ou não é pasta)")
+        return recusa(f"não abri {pasta!r} nem o {LIXO} dela sem seguir link (é link ou não é pasta)")
     falhas = terminar_lixo(lixo) if apagar else 0
     wt_ok = principal_confiavel(dados[1])  # lida uma vez: o sandbox não escreve a config do principal
     try:
@@ -712,7 +737,7 @@ def varrer(base, apagar=False):
             motivo = ("em --detach (clone do fechamento)" if solto else f"o item de {branch!r} acabou") + "; limpa e com tudo na origem"
         if copia and apagar:
             try:
-                fica = remover(lixo, nome, copia, dados[0], dados[1], wt_ok)
+                fica = remover(casa, lixo, nome, copia, dados[0], dados[1], wt_ok)
             except OSError as erro:
                 fica, falhas = f"não consegui apagar ({erro})", falhas + 1
             veredito, motivo = ("fica", fica) if fica else ("apagada", motivo)
@@ -805,4 +830,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # caminho não UTF-8 sai escapado, nunca cru (COPIA-LIMPAR-NOME-NAO-UTF8)
     sys.exit(main())

@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o bytecode não ignorado (??) segura a cópia",
       "arquivo": "bin/forge-copia",
-      "de": "if not entrada.startswith(\"!! \"):",
-      "para": "if False:",
+      "de": "if not entrada.startswith(\"!! \") or ",
+      "para": "if False or ",
       "testes": [
         "tests.test_forge_copia.Limpar.test_o_que_nao_e_bytecode_ignorado_no_pycache_fica"
       ]
