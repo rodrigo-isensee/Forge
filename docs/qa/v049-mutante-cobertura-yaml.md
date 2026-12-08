@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: 127213e137c1dacac01776547e5f8d69b5008b0a
+commit: dea12bd2b365eeed4ebaf87bcc02df0030bc288c
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-mutante-cobertura-yaml (E1.957, PR 1319)
 
-- ci: 127213e137c1dacac01776547e5f8d69b5008b0a verde
+- ci: dea12bd2b365eeed4ebaf87bcc02df0030bc288c verde
 
 ## Critério → teste → resultado
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
@@ -63,3 +63,15 @@ data: 2026-12-08
 - Linhas de fluxo com tag: nenhuma deixou de ser guarda. Fuzz de 150 mil linhas `- <tokens de fluxo>` e grade de 476 combinações tag x prefixo x chave, antigo contra novo: 0 linhas guarda no antigo e texto no novo; o novo só soma (`{!a, ? "i\` e 3 parecidas). O rc só endurece.
 - Sem caso quadrático: 3 mil a 100 mil repetições de `, !a`, `,!a`, `, &a !b,c`, `, ? !a`, `, !a,&b`, `, !!a,b` em `[` e `{`, nenhuma acima de 0,3 s; `? "` com 30 mil `a\`, `\` e `, ? "` abaixo de 0,02 s.
 - ci: `gh pr checks 1319` no head 127213e1: tudo pass; só `bateria (espera parecer)` pendente.
+
+## Volta 4 (delta 127213e1..dea12bd2, E1.986)
+- Delta lido: `bin/forge-mutante` (TAG_LARGA só na `!`; CHAVE_DE_GUARDA com `?` sem chave na linha e `? if # c`), `tests/test_forge_mutante.py`, specs -3 e -4 e a spec principal.
+- `FORGE_SUITE_PROCS=1 python3 -m unittest tests.test_forge_mutante.Cobertura`: 73 testes OK.
+- Vermelho: `bin/forge-testes --vermelho 127213e1 --modulos test_forge_mutante`: `contagem: não prova (passa na base)=209; prova (asserção)=3` (chave abaixo ou com comentário, âncora no fluxo e o teste que as junta); nenhum cai no head.
+- `FORGE_SUITE_PROCS=1 bin/forge-mutante` nas 4 specs: os 31 mutantes `morreu`, rc 0 (cinco novos, nas linhas 800, 801, 802, 802 e 833, e quatro com texto atualizado).
+- `bin/forge-mutante --cobertura --base 127213e1`: a linha 833 `coberta`; nenhuma `sem mutante`.
+- Fuzz de várias linhas do autor (`fuzz2.py`, antigo contra novo, 2 sementes, 3318 casos com PyYAML como oráculo): escapa 0, perdeu 0.
+- Sonda própria (22 mil linhas `- <átomos de fluxo, tag, âncora, ?, comentário>`, PyYAML como oráculo): perdeu 0 (o novo só soma). Escapam 68, todos `- ? ? if` (chave explícita dentro de chave explícita); a base 127213e1 também os deixa passar, e o `if` fica dentro de uma chave de mapa, não é a guarda do passo; fora do delta e do rc, não bloqueia.
+- Tempo linear: 30 mil repetições de `, &a`, `, !a` com `k: &q`, `,&a,!b`, `? &a` e `- ? !a`, cada uma abaixo de 0,05 s.
+- rc só endurece: a linha nova vira `sem mutante` só onde antes era texto e agora é guarda; nenhuma guarda deixou de ser guarda.
+- CI do head dea12bd2 (`gh pr checks 1319`): tudo pass; só `bateria` e `bateria (pareceres)` pendentes, que esperam os pareceres.
