@@ -347,19 +347,15 @@ class HookRecibo(unittest.TestCase):
 
     # projeto novo (v049 E1.1054): sem marca nem changelog.d/ o contador diz "sem contagem" no lugar do N
     def contador_do_projeto_novo(self, cartoes=0):
-        """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e o
-        KANBAN.md do modelo com `cartoes` cartões em Pronto para fazer."""
+        """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um
+        quadro com `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado)."""
         novo, ambiente = self.tmp / "novo", {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
                                              "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"}
         for args in (["init", "-q", "-b", "develop", str(novo)],
                      ["-C", str(novo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "início"]):
             subprocess.run(["git", *args], check=True, env=ambiente, capture_output=True)
-        quadro = (RAIZ / "templates" / "projeto" / "KANBAN.md").read_text(encoding="utf-8")
-        if cartoes:
-            cabeca = "## Pronto para fazer (WIP 5)\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n" \
-                     "|---|---|---|---|---|---|---|\n"
-            self.assertIn(cabeca, quadro)
-            quadro = quadro.replace(cabeca, cabeca + "".join(f"| K-{i} | c | p | r | e | d | o |\n" for i in range(cartoes)))
+        quadro = "# Quadro\n\n## Pronto para fazer (WIP 5)\n| ID | Cartão | Obs. |\n|---|---|---|\n" \
+            + "".join(f"| K-{i} | c | o |\n" for i in range(cartoes)) + "\n## Pronto\n| ID | Cartão | Obs. |\n|---|---|---|\n"
         (novo / "KANBAN.md").write_text(quadro, encoding="utf-8")
         r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-contador"), "--raiz", str(novo),
                             "--quadro", str(novo / "KANBAN.md")], capture_output=True, text=True, env=ambiente,

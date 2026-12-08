@@ -229,7 +229,7 @@ MAPA = [
     (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
     (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
-    (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge")),  # S1a (v0481 E20.1): o status roda o contador
+    (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge", "test_hook_recibo")),  # S1a (v0481 E20.1): o status roda o contador; v049 E1.1054: o recibo lê a saída real num projeto novo
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge_copia_gc", "test_forge_copia_varrer", "test_forge_copia_branch_padrao", "test_forge_copia_worktree_msg", "test_forge", "test_jarvis_forge_limpeza")),  # v049 E1.1000: o _worktree_msg roda o script (I-247); v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO); v049 E1.591: o _gc (COPIA-GC-AUTO)
     # MAPA-FORGE-FECHAR (mp1311 E1.38): todos os test_fechar_* (a convenção só achava os que citam forge-fechar pelo nome; ficavam de fora
     # sha_conferido, ref_por_nome, log_check, aviso_rotulo, corrida_rotulo, espera_catraca, pr_numero, tmp e vars_vazias) e os outros módulos que rodam o script
