@@ -80,6 +80,7 @@
 # só lê, com a base andada sem conflito, a lista de PRs da branch e os rótulos do aberto: em melhoria/*, com o rótulo afrouxa-regra, para no 2b
 # com a frase e o código 1 da rodada real; leitura que falha para com 1 (FECHAR-DRYRUN-DIVERGE-DO-REAL).
 # Rodado da cópia principal na própria branch, o --dry-run para antes do passo 1 como a rodada real (FECHAR-DRYRUN-COPIA-CERTA).
+# Com --promover, o --dry-run roda de verdade só o P2 (o mesmo --conferir-ref, só leitura, sem busca; FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE).
 # Para teste, com FORGE_FECHAR_TESTE=1: FORGE_CHECK, FORGE_GH, FORGE_PROMOVER (substituem os comandos) e FORGE_FECHAR_INTERVALO
 # (segundos entre leituras dos checks). Sem FORGE_FECHAR_TESTE=1 as três primeiras são ignoradas, com aviso.
 # FORGE_FECHAR_TETO_DELETE (segundos, 1 a 75, padrão 75): limite de cada uma das 3 tentativas do `git push --delete` da limpeza (com `timeout`);
@@ -2104,9 +2105,19 @@ if [ "$seco" = 1 ] && [ "$lote" = 1 ]; then
   exit 0
 fi
 if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
-  echo "forge-fechar --promover --dry-run: nada será executado."
+  echo "forge-fechar --promover --dry-run: nada será executado além do P2, que só lê (contra a origin/homolog local, sem busca)."
   passo P1 "o commit $promover_sha está na develop do servidor; a versão vem do .claude-plugin/plugin.json dele"
   passo P2 "python3 -I $promover --conferir-ref $promover_sha"
+  # FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE (v049 E1.906): o P2 roda de verdade, só leitura e sem busca, como o 1c do --dry-run; a recusa que
+  # o real daria (versão menor que a da homolog, retro, teto) para aqui com 1, antes da rodada real.
+  git cat-file -e "$promover_sha^{commit}" 2>/dev/null \
+    || die "parou no passo P2 do --dry-run: $promover_sha não é um commit deste clone; rode git fetch origin develop e repita (nada foi aberto nem mesclado)"
+  homolog_dry="$(git rev-parse -q --verify "refs/remotes/origin/homolog^{commit}" 2>/dev/null)" \
+    || die "parou no passo P2 do --dry-run: sem a origin/homolog neste clone, o P2 não roda (o --dry-run não busca no servidor); rode git fetch origin homolog e repita (nada foi aberto nem mesclado)"
+  alvo=homolog  # como no promover_marca: a mensagem da recusa fala da homolog
+  conferir_1c "$promover_sha" "
+--dry-run: conferido contra a origin/homolog local (${homolog_dry:0:12}), sem busca; se ela estiver velha, rode git fetch origin homolog e repita"
+  echo "P2: promovível (contra a origin/homolog local ${homolog_dry:0:12}, sem busca)."
   passo P3 "$gh run list --branch develop --event push --commit $promover_sha: verde (cancelado avisa e segue; o CI do PR decide)"
   passo P4 "git push origin $promover_sha:refs/heads/promocao/<versão> (se já existe no mesmo sha, retoma)"
   passo P5 "$gh pr create --base homolog --head promocao/<versão> (reusa o aberto ou o MERGED)"
