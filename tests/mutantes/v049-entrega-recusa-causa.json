@@ -53,6 +53,16 @@
       ]
     },
     {
+      "id": "M7",
+      "guarda": "sem --base-sha, a recusa mostra o valor vazio, não `None`",
+      "arquivo": "bin/forge-check",
+      "de": "nome_seguro(sem_controle(a.base_sha or ''))",
+      "para": "nome_seguro(sem_controle(a.base_sha))",
+      "testes": [
+        "tests.test_forge_check_entrega.EntregaDiziACausa.test_base_que_nao_resolve_diz_qual_e_como_informar"
+      ]
+    },
+    {
       "id": "M6",
       "guarda": "a ref da base procurada passa por nome_seguro(sem_controle(...))",
       "arquivo": "bin/forge-check",

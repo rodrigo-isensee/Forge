@@ -313,6 +313,7 @@ class EntregaDiziACausa(Repositorio):
         self.assertEqual(estado, "erro")
         self.assertEqual(texto, 'a entrega não tem --base-sha sha40 ("abc") para comparar; '
                                 "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
+        self.assertIn('--base-sha sha40 ("") para', fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="entrega", base_sha=None))[1])
         estado, texto = fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="pr", base="origin/nada"))
         self.assertEqual(estado, "erro")
         self.assertEqual(texto, 'o repositório não resolve "refs/remotes/origin/nada" a um commit para comparar (`git fetch origin`)')
