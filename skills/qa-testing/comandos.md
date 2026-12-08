@@ -55,3 +55,11 @@ u=$(git remote get-url origin) && d=$(mktemp -d) && git clone -q --no-hardlinks 
 ```bash
 cd <pasta impressa> && git merge --no-ff --no-edit refs/remotes/origin/<base>
 ```
+
+## Ler o estado de um PR sem a dica
+- `gh pr view` e `gh pr create` imprimem no stderr uma dica de várias linhas sobre o `gh event listen`, a cada
+  chamada; `gh pr checks`, `gh pr list` e `gh run list` não a imprimem. Nenhuma flag nem variável do `gh` a desliga.
+- Para ler o estado, peça os campos e cale só o stderr: `gh pr view <n> --json <campos> --jq <expr> 2>/dev/null`
+  (por exemplo `gh pr view <n> --json state --jq .state 2>/dev/null`). O erro real do `gh` volta pelo rc, não pelo
+  stderr: confira o rc (os laços da skill `esperar-estado` saem com `fim=erro`).
+- No `gh pr create`, não cale o stderr: lá vêm o erro e o URL do PR.
