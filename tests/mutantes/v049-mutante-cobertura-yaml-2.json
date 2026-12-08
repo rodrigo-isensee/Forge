@@ -51,6 +51,38 @@
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_guarda_sem_mutante_aceita_isenta_como_a_condicao_python"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "sequencia em fluxo abre a chave depois de [",
+      "arquivo": "bin/forge-mutante",
+      "de": "CHAVE_EM_FLUXO = re.compile(r\"\"\"[{,\\[]",
+      "para": "CHAVE_EM_FLUXO = re.compile(r\"\"\"[{,]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
+        "tests.test_forge_mutante.Cobertura.test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "tag ou ancora antes da chave no fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&]\\S*[ ]+)*(?:(",
+      "para": "[{,\\[][ ]*(\\?[ ]+)?(?:(",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
+        "tests.test_forge_mutante.Cobertura.test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "chave complexa no fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&]",
+      "para": "[{,\\[][ ]*()(?:[!&]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda"
+      ]
     }
   ]
 }

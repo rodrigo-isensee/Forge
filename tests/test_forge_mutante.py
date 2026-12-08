@@ -3,6 +3,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import io
+import itertools
 import json
 import os
 import shutil
@@ -1321,6 +1322,43 @@ class Cobertura(unittest.TestCase):
         for passo in ("- {name: b, with: {x: 1}}", "- {name: b, ifx: 1}", "- name: \"{if}\""):
             with self.subTest(passo):
                 self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (0, [f"texto sem mutante · {self.WF}:8 · {passo}"]))
+
+    def test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda(self):  # volta 2: segurança A4/A5 (S4 a S6), gerado
+        decoracoes = ("{k}", "'{k}'", '"{k}"', "!!str {k}", "&a {k}", '!!str &a "{k}"')
+        posicoes = {"bloco": (self.YML.replace("        run:", "        {d}: v\n        run:"), 7),
+                    "mapa em fluxo": (self.YML + "      - {{name: b, {d}: v}}\n", 8),
+                    "sequência em fluxo": (self.YML + "  u:\n    runs-on: x\n    steps: [{d}: v]\n", 10),
+                    "sequência em fluxo, 2.º item": (self.YML + "      - [b, {d}: v]\n", 8),
+                    "chave complexa": (self.YML.replace("        run:", "        ? {d}\n        : v\n        run:"), 7),
+                    "chave complexa em fluxo": (self.YML + "      - {{? {d} : v}}\n", 8)}
+        chaves = [(d.format(k=k), True) for d in decoracoes for k in ("if", "run")] + [('"\\x69f"', True), ('"\\x72un"', True)]
+        chaves += [(d.format(k="ifx"), False) for d in decoracoes]  # a chave que não é guarda segue texto, em toda posição
+        self.assertGreaterEqual(len(posicoes) * len(chaves), 6 * 20)
+        for (posicao, (modelo, linha)), (chave, guarda) in itertools.product(posicoes.items(), chaves):
+            with self.subTest(posicao=posicao, chave=chave):
+                rc, linhas = self.yaml(modelo.format(d=chave))
+                achou = [x for x in linhas if x.startswith(f"sem mutante · {self.WF}:{linha} · ")]
+                self.assertEqual((rc, len(achou)), (1, 1) if guarda else (0, 0), linhas)
+
+    def test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante(self):  # volta 2: S4 a S6, a entrada literal do parecer
+        sondas = ((r"linhas novas `  u:` / `    runs-on: x` / `    steps: [run: echo evil]` no fim do workflow",
+                   self.YML + "  u:\n    runs-on: x\n    steps: [run: echo evil]\n", 10),
+                  (r"linha nova `      - {name: b, !!str if: github.ref == 'x'}`",
+                   self.YML + "      - {name: b, !!str if: github.ref == 'x'}\n", 8),
+                  (r"""linha nova `        "\x69f": github.ref == 'x'` antes de `run:`""",
+                   self.YML.replace("        run:", "        \"\\x69f\": github.ref == 'x'\n        run:"), 7))
+        for entrada, novo, linha in sondas:
+            with self.subTest(entrada):
+                rc, linhas = self.yaml(novo)
+                self.assertEqual((rc, [x for x in linhas if x.startswith(f"sem mutante · {self.WF}:{linha} · ")] != []), (1, True), linhas)
+
+    def test_yaml_fluxo_em_comentario_depois_do_conteudo_nao_abre_guarda(self):  # volta 2: review A5
+        self.assertEqual(self.yaml(self.YML + "      - name: a # {if: x}\n"),
+                         (0, [f"texto sem mutante · {self.WF}:8 · - name: a # {{if: x}}"]))
+        self.assertEqual(self.yaml(self.YML + "      - name: a\t# [run: x]\n")[0], 0)
+        for passo in ("- {n: a 'b, m: ' #', if: x}", '- {n: "a #", if: x}'):  # com aspas, o `#` não corta: segue guarda
+            with self.subTest(passo):
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
 
     def test_yaml_comentario_com_tabulacao_nao_esconde_a_guarda(self):  # volta 1: segurança A2
         novo = self.YML.replace("        run:", self.IF + "        run:") + "\t# nota\n\t\n"

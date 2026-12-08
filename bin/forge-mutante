@@ -55,7 +55,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            `de`, único no arquivo, de um mutante cai numa linha nova, senão `texto sem mutante · arq:L · <60 caracteres>`
            (comentário `#` e linha em branco não contam; caminho e linha sem caractere de controle nem U+2028/U+2029);
            essas linhas só informam e ficam fora do rc. No `.yml` e `.yaml`, a chave `if:` ou `run:` (com aspas,
-           tag, âncora, `? if` ou num mapa em fluxo `{if: x}`) com as linhas mais recuadas que a seguem (o corpo
+           tag, âncora, `? if`, num mapa ou sequência em fluxo `{if: x}`, `[run: x]`, e toda chave entre aspas duplas com
+           escape, `"\\x69f"`, sem decodificar) com as linhas mais recuadas que a seguem (o corpo
            de `run: |`) é guarda: sai uma vez por bloco, pela 1.ª linha nova, `coberta`, `isenta · arq:L ·
            motivo` ou `sem mutante · arq:L · <60 caracteres>` (rc 1); a tabulação na coluna 0 fora de comentário
            deixa o YAML `não coberto`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a
@@ -792,17 +793,24 @@ def sem_controle(texto):
     return "".join("?" if unicodedata.category(c).startswith("C") or c in "\u2028\u2029" else c for c in texto)
 
 
-# a chave if/run em bloco, com aspas, tag ou âncora e `? if` (chave complexa); no fluxo, depois de `{` ou `,`
-CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?=(["']?)(?:if|run)\2[ ]*(?::(?:[ \t]|$)|(?(1)$|(?!))))""")
-CHAVE_EM_FLUXO = re.compile(r"""[{,][ ]*(["']?)(?:if|run)\1[ ]*:""")
+# a chave if/run com aspas, tag ou âncora, `? if` (chave complexa) e, sem decodificar, toda chave entre aspas duplas com
+# escape (`"\x69f"` é `if`); em bloco e, no fluxo, depois de `{`, `[` ou `,`; no fluxo, fora o comentário da linha sem aspas
+CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?=(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
+                             r"""[ ]*(?::(?:[ \t]|$)|(?(1)$|(?!))))""")
+CHAVE_EM_FLUXO = re.compile(r"""[{,\[][ ]*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
+                            r"""[ ]*(?::|(?(1)(?=[,}\]]|$)|(?!)))""")
+COMENTARIO = re.compile(r"[ \t]#.*")
 
 
 def guardas_do_yaml(linhas, novas):
     """As linhas `novas` de cada chave `if:` ou `run:` do YAML, uma lista por chave: a da chave e as mais recuadas que a
-    seguem (o corpo de `run: |`), linha em branco inclusive; a linha de mapa em fluxo com a chave (`- {if: x}`) abre o
-    bloco no seu recuo. None com tabulação na coluna 0 fora de comentário (recuo que o YAML recusa): o arquivo segue
+    seguem (o corpo de `run: |`), linha em branco inclusive; a linha de mapa ou sequência em fluxo com a chave (`- {if: x}`,
+    `[run: x]`, com tag, âncora ou `?` também) abre o bloco no seu recuo; a chave entre aspas duplas com escape (`"\\x69f"`)
+    conta sem decodificar. None com tabulação na coluna 0 fora de comentário (recuo que o YAML recusa): o arquivo segue
     `não coberto`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a âncora muda) e o valor da
-    chave complexa (`? if` e, abaixo, `: x`) não são guarda; a chave em fluxo dentro de texto entre aspas é."""
+    chave complexa (`? if` e, abaixo, `: x`) não são guarda; a chave em fluxo dentro de texto entre aspas é, e na linha com
+    aspas o comentário também (sem aspas, o `#` depois de espaço corta), como a `, run:` num escalar simples, que o YAML
+    recusa."""
     blocos, coluna, chave = {}, None, None
     for n, linha in enumerate(linhas, 1):
         if linha.startswith("\t") and linha.strip() and not linha.lstrip().startswith("#"):
@@ -810,7 +818,8 @@ def guardas_do_yaml(linhas, novas):
         recuo = len(linha) - len(linha.lstrip(" "))
         if coluna is None or linha.strip() and recuo <= coluna:
             m = CHAVE_DE_GUARDA.match(linha)
-            fluxo = not m and not linha.lstrip().startswith("#") and CHAVE_EM_FLUXO.search(linha)
+            util = linha if "'" in linha or '"' in linha else COMENTARIO.sub("", linha)  # com aspas, o `#` não corta
+            fluxo = not m and not linha.lstrip().startswith("#") and CHAVE_EM_FLUXO.search(util)
             coluna, chave = (m.end(), n) if m else (recuo, n) if fluxo else (None, None)
         if n in novas and coluna is not None:
             blocos.setdefault(chave, []).append(n)
