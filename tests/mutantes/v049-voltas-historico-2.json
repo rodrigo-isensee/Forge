@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VH9",
+      "guarda": "o pedido sem arquivo derruba a lista",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    except OSError:\n        return None\n    shas = {}",
+      "para": "    except IsADirectoryError:\n        return None\n    shas = {}",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque6_lista_sem_pedido_inclui_o_que_so_tem_historico"
+      ]
+    },
+    {
+      "id": "VH10",
+      "guarda": "linha de texto livre com `brief selado` passa a contar como selo",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        if m := SELO.match(linha):",
+      "para": "        if m := re.search(r\"brief selado \\S*?(docs/briefs/\\S+) (\\S+)\", linha):",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque2_texto_livre_e_selo_fora_do_historico_nunca_contam"
+      ]
+    },
+    {
+      "id": "VH11",
+      "guarda": "o pedido sem selo passa a imprimir a linha historico",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not shas:\n        return None",
+      "para": "    if False:\n        return None",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque2_texto_livre_e_selo_fora_do_historico_nunca_contam"
+      ]
+    },
+    {
+      "id": "VH12",
+      "guarda": "o selado sem prova derruba o comando",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        if brief is None:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_selado_sem_prova_sai_em_sem_prova"
+      ]
+    },
+    {
+      "id": "VH13",
+      "guarda": "o cabeçalho passa a ser o brief inteiro (Volta-de no corpo conta)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "enumerate(linhas) if linha.startswith(\"#\")), len(linhas))",
+      "para": "enumerate(linhas) if False), len(linhas))",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque5_cabecalho_origem_e_recomendados"
+      ]
+    },
+    {
+      "id": "VH14",
+      "guarda": "o brief sem Volta-de passa a contar como volta",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        if not VOLTA_DE.search(\"\\n\".join(linhas[:fim])):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque1_mede_o_pedido_sem_cartao_com_o_nome_dele"
+      ]
+    },
+    {
+      "id": "VH15",
+      "guarda": "só sem prova vira zero medido",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if medida[\"sem-prova\"] == len(shas):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque3_so_sem_prova_e_nao_medido"
+      ]
+    },
+    {
+      "id": "VH16",
+      "guarda": "o pedido só com Histórico volta a ser pulado na lista",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "not relogios and medida is None:",
+      "para": "not relogios:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque6_lista_sem_pedido_inclui_o_que_so_tem_historico"
+      ]
+    }
+  ]
+}
