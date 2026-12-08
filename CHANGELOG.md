@@ -4,6 +4,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.4] - 2026-12-08
+### Adicionado
+- catraca: conferência pura da publicação de um parecer que aprova (vale, falta ou diverge pelo status mais novo da conta dona), ainda sem chamador (corte PR-1 do CATRACA-APROVADO-FORJADO-SEM-AUTORIA, ADR 0019 emenda CA)
+- jarvis-forge: limpa as cópias sem uso ao fechar a sessão (forge-copia varrer --apagar da cópia vigente, uma vez, teto de 300 s, aviso de uma linha, FORGE_LIMPEZA=0 desliga; a sessão sai com o código do claude) e com --limpar, que sai com o código da ferramenta (LIMPEZA-CLONES-VELHOS, PR-9)
+- forge-check movimento --topo: a linha do cartão entra no topo da tabela da coluna de destino (vários cartões na ordem dada); sem a opção, nada muda (MOVIMENTO-TOPO)
+- Modelo do PR do Forge ganha as seções opcionais Critério de reversão e O que não foi verificado, cada uma com comentário de uma linha; a catraca não as exige e o forge-abrir-pr abre sem elas (cartão PR-REVERSAO-E-CANO, metade do modelo).
+- Skill qa-testing: o parecer de velocidade ou de E2E registra a janela de carga (início e fim, pelo `cpu.pressure` do cgroup ou, sem PSI no kernel, pelo `cpu.stat`; não pelo /proc/loadavg); sem ela, sai inconclusivo (v049 E1.984).
+### Alterado
+- ADR 0019, emenda CA: antes da virada do G2, o parecer em arquivo que aprova só conta no job pareceres com o status da conta dona publicado pelo forge-check parecer publicar (corte PR-0 do CATRACA-APROVADO-FORJADO-SEM-AUTORIA, só texto)
+- `forge-mutante --cobertura` no `.yml` e `.yaml`: a chave `if:` ou `run:` nova (com o corpo de `run: |`, uma linha por bloco) é guarda (também entre aspas, com tag ou âncora, `? if` e no mapa em fluxo `{if: x}`) e sai `coberta`, `isenta` ou `sem mutante`, que conta no código de saída como a condição Python; as outras linhas do YAML seguem `texto sem mutante`, fora do rc; YAML com tabulação na coluna 0 fora de comentário sai `não coberto`.
+### Corrigido
+- forge-copia worktree: o git que recusa criar a branch que não existe (o .git só leitura do sandbox) não diz mais que a branch já existe; manda usar o forge-copia clone (I-247)
+- forge-check: a recusa da conferência da entrega (`entrega --pedido`) e o aviso de versão sem base dizem qual coisa falhou (o campo Base ou Base-sha do brief selado, a branch que não resolve, com nome e pasta, ou a base procurada e como informá-la); rc e resultado iguais (v049 E1.1033)
+- Mutantes M22 (acelera-p3c-rotulados-funcao-2) e M5 (hooks-corpus-rapido) voltam a ancorar numa ocorrência única da fonte e saem de tests/fixtures/mutantes-pendentes.txt (v049 E1.1032)
+- mutantes: as specs v0441-o4-resposta (M12, M14) e v0441-review-3 (M22) voltam a apontar um trecho único de bin/forge_dono.py e saem da lista de pendentes (MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE, v049 E1.1028)
+- Mutantes: M6 de lote-m8-hook, M1 e M2 de z075-prepush-relogio e M8 e M9 de prepush-projeto-trava-2 ancorados numa ocorrência só do pre-push (com o contexto do bloco da guarda) e fora da lista de pendentes (AR-12).
+- forge-check proximo: a marca release-<n>.<n>.<n> não lista como bloqueio o pedido de origem (o primeiro do Depende de:) com cartão de Em andamento a Pronto; as outras dependências e o pedido que não é marca seguem exigindo Pronto (PROXIMO-DEPENDE-DE-PEDIDO-ABERTO)
+- Hook `recibo`: num projeto sem marca nem changelog.d/ o `forge-contador --quadro` diz `<versão>: sem contagem de 20`, e o hook passa a montar a linha esperada com `sem contagem` no lugar do N (antes recusava toda fala e pedia o contador de novo); o caso comum com N segue igual (DEFEITO-RECIBO-SEM-CONTAGEM, E1.1054).
+- forge-testes --afetados: o plano reduzido (acima de 1.000 testes) leva o test_ambiente_git quando o diff toca arquivo de bin/, hooks/ ou scripts/ que roda git, sem tirar vaga da regra do mapa (FORGE-TESTES-AFETADOS-DEIXA-DE-FORA-TESTE-BARATO, v049 E1.983)
+
 ## [0.49.3] - 2026-12-08
 ### Adicionado
 - skills/qa-testing/comandos.md traz a forma pronta de ler o estado de um PR sem a dica do gh event listen (gh pr view <n> --json <campos> --jq <expr> 2>/dev/null), diz quais comandos a imprimem e que o stderr do gh pr create não se cala (v049 E1.932, fatia de texto do GH-DICA-EVENT-LISTEN)
