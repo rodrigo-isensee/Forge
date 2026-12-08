@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: d0759676f1734a5ba440772da45bb4ae9dec4639
+commit: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-mutante-cobertura-yaml (E1.957, PR 1319)
 
-- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde
+- ci: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1 verde
 
 ## Critério → teste → resultado
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
@@ -41,3 +41,14 @@ data: 2026-12-08
 - `--cobertura --base 74eae991`: nenhuma linha sem mutante; `--base 07cb3980`: as linhas 808, 811, 813, 814, 858, 860 `coberta`.
 - Vermelho: `bin/forge-testes --vermelho 07cb3980 --modulos test_forge_mutante`: `contagem: não prova (passa na base)=202; prova (asserção)=4`.
 - CI do head d0759676: `gh pr checks 1319` tudo pass; só `bateria (espera parecer)` pendente.
+
+## Volta 2 (delta d0759676..45e65e9d, E1.974)
+- Delta lido: `bin/forge-mutante` (CHAVE_DE_GUARDA, CHAVE_EM_FLUXO, COMENTARIO e o corte do comentário), `tests/test_forge_mutante.py`, as specs -2 e -3 e `skills/qa-testing/referencia.md`.
+- Nenhuma combinação escapa: sonda própria de `guardas_do_yaml` com 33 entradas além do teste gerado (6 posições x 20 decorações), entre elas `[[run: x]]`, `[{if: x}]`, `[? if]`, `{? run , a: 1}`, tag e âncora em qualquer ordem, `!<tag:...>`, `"if"` e `"\x69f"` em mapa e sequência, vírgula no início de linha de continuação, `,` sem espaço, comentário no meio de fluxo multilinha. Todas saem guarda. Só `'\x69f'` (aspas simples, literal no YAML) e o comentário real fora de aspas saem texto, certo.
+- O corte do comentário não abre fuga: só age na linha sem aspas e só em `#` precedido de espaço ou tabulação, que o YAML lê sempre como comentário; com aspas na linha o `#` não corta. Resíduo conservador: apóstrofo em comentário (`# it's {if: x}`) mantém a linha como guarda (falso positivo que endurece o rc; limite escrito no docstring).
+- rc só endurece: o corte só tira o falso positivo do comentário real, que não é guarda; as demais mudanças só somam chaves reconhecidas como guarda.
+- `python3 -m unittest tests.test_forge_mutante.Cobertura`: 70 testes OK.
+- `FORGE_SUITE_PROCS=1 bin/forge-mutante` nas 3 specs: 20 de 20 `morreu`, rc 0 (os 7 novos nas specs -2 e -3).
+- `bin/forge-mutante --cobertura --base d0759676`: as linhas 821 e 822 `coberta`; nenhuma `sem mutante`.
+- Vermelho: os 3 testes novos contra o `bin/forge-mutante` de d0759676 (cópia em `$TMPDIR`): `FAILED (failures=52)`; `bin/forge-testes --vermelho d0759676 --modulos test_forge_mutante` rc 0, 290 s.
+- CI do head 45e65e9d (run 48062612406): todos os jobs success, `bateria (verificações longas)` e `teto de pulados` inclusos.
