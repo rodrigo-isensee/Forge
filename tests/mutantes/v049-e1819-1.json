@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-e1819-1",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "commits que não são lista levantam (falha fechada; texto no lugar da lista casaria por substring)",
+      "arquivo": "tests/catraca.py",
+      "de": "if not isinstance(commits, list):",
+      "para": "if not isinstance(commits, (list, str)):",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_publicacoes_fora_da_forma_levantam"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o filtro pela conta dona vem antes de escolher o mais novo (CA1, M1.2)",
+      "arquivo": "tests/catraca.py",
+      "de": " and fp.login(s[\"creator\"]) == conta), key=lambda x: x[0])",
+      "para": "), key=lambda x: x[0])",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a5_filtro_pela_conta_antes_de_escolher_o_mais_novo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o `commit:` fora dos commits do PR é defeito, com ou sem status (A2, base trazida)",
+      "arquivo": "tests/catraca.py",
+      "de": "if campos.get(\"commit\") not in commits:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a2_commit_da_base_trazida_nao_conta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "sem status da dona no contexto é `falta`, nunca segue à escolha do mais novo (A1, A4)",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not dela:\n",
+      "para": "        if dela is None:\n",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a1_aprovado_no_commit_do_autor_sem_publicacao_espera",
+        "tests.test_catraca_autoria.Ataques.test_a4_autor_do_commit_nao_prova_autoria"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "vale o status mais novo, não qualquer um (A7, C0-1)",
+      "arquivo": "tests/catraca.py",
+      "de": "_, origem, s = dela[-1]",
+      "para": "_, origem, s = dela[0]",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a7_aprovado_novo_depois_de_reprovado_antigo_vale"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "status mais novo em `failure` diverge, mesmo com a descrição aprovada (A7)",
+      "arquivo": "tests/catraca.py",
+      "de": " or s[\"state\"] != \"success\" or ",
+      "para": " or ",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a7_estado_failure_com_descricao_aprovada_reprova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "descrição `reprovado` diverge mesmo com o estado `success` (A7)",
+      "arquivo": "tests/catraca.py",
+      "de": " or fp.ESTADOS[d[1]] != \"success\" or not u",
+      "para": " or not u",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a7_descricao_reprovada_com_estado_success_reprova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o `target_url` aponta um comentário deste PR (A2)",
+      "arquivo": "tests/catraca.py",
+      "de": " or int(u[4]) != pr:",
+      "para": ":",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a2_parecer_e_status_de_outro_pr_reprova"
+      ]
+    }
+  ]
+}
