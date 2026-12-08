@@ -22,9 +22,6 @@ tests/mutantes/prepush-projeto-trava-2.json: M8
 tests/mutantes/prepush-projeto-trava-2.json: M9
 tests/mutantes/s8-verde-protegido.json: M3
 tests/mutantes/t1-conf-escopo.json: M14
-tests/mutantes/v0441-o4-resposta.json: M12
-tests/mutantes/v0441-o4-resposta.json: M14
-tests/mutantes/v0441-review-3.json: M22
 tests/mutantes/v0451-n1n3.json: A5
 tests/mutantes/v0457-escopo-ponto-3.json: M17
 tests/mutantes/v0457-escopo-ponto-3.json: M20
