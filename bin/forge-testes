@@ -283,7 +283,7 @@ MAPA = [
     (r"docs/engineering/v0479-sandbox-controle\.patch", CONTEUDO + ("test_sandbox_controle",)),  # v0478 E29.1: o teste aplica o patch
     (r"docs/propostas/k152-pre-push\.md", CONTEUDO + ("test_prepush_k152",)),  # v0478 E81.1: o teste aplica o diff da proposta
     (r"(agents|skills|docs)/.*", CONTEUDO),
-    (r"README\.md", ("test_forge", "test_doutor", "test_guia_varios_projetos")),  # PY-MINIMO: test_doutor confere o Python mínimo no README
+    (r"README\.md", ("test_forge", "test_doutor", "test_guia_varios_projetos", "test_readme_sandbox_sed")),  # PY-MINIMO: test_doutor confere o Python mínimo no README; SED-AVISO-SANDBOX
     (r"CONTRIBUTING\.md", ("test_forge", "test_changelog")),
     (r"(CHANGELOG\.md|changelog\.d/.*)", ("test_forge", "test_changelog")),
     (r"tests/comportamento/.*", ("test_comportamento",)),
