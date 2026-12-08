@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-copia-worktree-msg",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-247: sem a branch, a recusa do update-ref manda usar o clone e não culpa a branch",
+      "arquivo": "bin/forge-copia",
+      "de": "        if existe(\".\", ref):\n            print(f\"forge-copia: não criei a worktree de {branch}: a branch já existe",
+      "para": "        if True:\n            print(f\"forge-copia: não criei a worktree de {branch}: a branch já existe",
+      "testes": [
+        "tests.test_forge_copia_worktree_msg.RecusaDoGit.test_update_ref_recusado_sem_a_branch_manda_usar_o_clone"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-247: a branch que existe de fato segue com a mensagem de hoje",
+      "arquivo": "bin/forge-copia",
+      "de": "        if existe(\".\", ref):\n            print(f\"forge-copia: não criei a worktree de {branch}: a branch já existe",
+      "para": "        if False:\n            print(f\"forge-copia: não criei a worktree de {branch}: a branch já existe",
+      "testes": [
+        "tests.test_forge_copia_worktree_msg.RecusaDoGit.test_branch_que_existe_de_fato_segue_com_a_mensagem_de_hoje"
+      ]
+    }
+  ]
+}
