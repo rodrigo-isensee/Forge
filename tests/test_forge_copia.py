@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
@@ -994,6 +994,136 @@ class NomeNaoUtf8(Base):
         saida = self.varrer()
         self.assertIn(f"fica {os.fsdecode(os.path.basename(estranha))!r}: a cópia ", saida)
         self.assertIn("mudança ou arquivo novo (ou ignorado); ela fica", saida)
+
+
+class VarrerPorFd(Base):
+    """COPIA-VARRER-FD (v049 E1.976, A1 da segurança da release-0.49.3): o `varrer --apagar` move a cópia só pelo fd da pasta das cópias
+    (aberta sem seguir link) e pelo do .lixo dela; a pasta trocada por link no meio nunca leva uma pasta de fora para o .lixo nem para a
+    área gravável, e a pasta que não abre deixa tudo como está (sai 2). Cada teste é um ataque; do 1 ao 5, caem sem a correção."""
+    def setUp(self):
+        super().setUp()
+        fal = self.home.parent / "falsos"  # o gh falso do Limpar (sem rede, R-CUSTO): o PR da branch está fechado
+        fal.mkdir()
+        (fal / "gh").write_text(GH_ESTADOS)
+        (fal / "gh").chmod(0o755)
+        (self.home.parent / "estados").write_text("CLOSED false\n")
+        self.env.update(PATH=f"{fal}:{os.environ['PATH']}", GH_ESTADOS=str(self.home.parent / "estados"),
+                        XDG_STATE_HOME=str(self.home.parent / "estado"))  # a trava do --apagar nunca é a da máquina (AR-4)
+        self.wt, self.guardada = self.pasta / "wt", self.fora / "wt-real"
+        self.espelho = self.fora / "espelho"  # a pasta de fora que o link aponta, com uma `c1` de mesmo nome
+        (self.espelho / "c1").mkdir(parents=True)
+        (self.espelho / "c1" / "dado").write_text("x\n")
+        d = self.wt / "c1"
+        self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+        for c in ("HEAD", "index", "logs/HEAD"):  # o último uso 2 h atrás: o uso recente não segura a cópia (A5)
+            os.utime(d / ".git" / c, (1, 1))
+
+    def trocar(self, rename):
+        """A pasta das cópias sai do lugar e um link para o espelho entra no nome dela (o que um agente no sandbox faz)."""
+        rename(self.wt, self.guardada)
+        os.symlink(self.espelho, self.wt)
+
+    def destrocar(self, rename):
+        os.unlink(self.wt)
+        rename(self.guardada, self.wt)
+
+    def no_processo(self, depois_do_1o=None, antes_do_1o=None):
+        """Roda o `varrer --apagar` no processo; a ação `antes_do_1o` roda logo antes do rename da cópia para o .lixo e `depois_do_1o`,
+        logo depois; devolve (rc, saída, [a c1 do espelho estava no lugar depois de cada rename])."""
+        mod = SourceFileLoader("forge_copia_fd", str(BIN)).load_module()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)
+        original, no_lugar, saida = os.rename, [], io.StringIO()
+
+        def rename(src, dst, **kw):
+            primeiro = not no_lugar and kw.get("dst_dir_fd") is not None
+            if primeiro and antes_do_1o:
+                antes_do_1o(original)
+            r = original(src, dst, **kw)
+            no_lugar.append((self.espelho / "c1" / "dado").is_file())
+            if primeiro and depois_do_1o:
+                depois_do_1o(original)
+            return r
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(os, "rename", side_effect=rename), \
+                redirect_stdout(saida), redirect_stderr(io.StringIO()):
+            rc = mod.main(["varrer", "--apagar"])
+        return rc, saida.getvalue(), no_lugar
+
+    def assertEspelhoIntacto(self):
+        self.assertEqual(sorted(os.listdir(self.espelho)), ["c1"])
+        self.assertEqual((self.espelho / "c1" / "dado").read_text(), "x\n")
+
+    def test_ataque_1_troca_por_link_logo_antes_do_rename_nao_move_a_pasta_de_fora(self):
+        rc, saida, no_lugar = self.no_processo(antes_do_1o=self.trocar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(no_lugar and all(no_lugar), no_lugar)  # nem por um instante a pasta de fora foi para o .lixo
+        self.assertEspelhoIntacto()
+        self.assertIn("fica 'c1': ", saida)
+        self.assertTrue((self.guardada / "c1" / ".git").is_dir())  # a cópia volta ao nome pelo fd, na pasta de verdade
+
+    def test_ataque_2_troca_dupla_nunca_traz_a_pasta_de_fora_para_a_area_gravavel(self):
+        rc, saida, no_lugar = self.no_processo(antes_do_1o=self.trocar, depois_do_1o=self.destrocar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(all(no_lugar), no_lugar)
+        self.assertEspelhoIntacto()
+        self.assertEqual(sorted(n for n in os.listdir(self.wt) if n != ".lixo"), [])  # nada de fora entrou em wt/
+        self.assertEqual(os.listdir(self.wt / ".lixo"), [])
+        self.assertIn("apagada 'c1': ", saida)  # a cópia conferida duas vezes, e só ela, saiu
+
+    def test_ataque_3_pasta_das_copias_que_ja_e_link_recusa_e_nada_muda(self):
+        os.rename(self.wt, self.guardada)
+        self.wt.symlink_to(self.guardada)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertIn("sem seguir link", r.stderr)
+        self.assertTrue((self.guardada / "c1" / ".git").is_dir())
+        self.assertFalse((self.guardada / ".lixo").exists())
+
+    def test_ataque_4_pasta_das_copias_que_nao_abre_deixa_a_copia(self):
+        abrir, pasta = os.open, str(self.wt)
+
+        def open_(caminho, flags, *a, **kw):
+            if caminho == pasta:
+                raise PermissionError(13, "negado", caminho)
+            return abrir(caminho, flags, *a, **kw)
+        with mock.patch.object(os, "open", side_effect=open_):
+            rc, saida, no_lugar = self.no_processo()
+        self.assertEqual(rc, 2, saida)
+        self.assertEqual(no_lugar, [])
+        self.assertTrue((self.wt / "c1" / ".git").is_dir())
+
+    def test_ataque_5_troca_por_link_depois_do_rename_com_copia_limpa_plantada_nao_apaga_a_suja(self):
+        """O agente suja a cópia já no .lixo e troca a pasta por um link para o espelho, onde planta uma cópia limpa no caminho do .lixo:
+        o git, que confere por caminho, veria a limpa; a cópia de verdade, suja, volta ao nome pelo fd."""
+        def plantar(rename):
+            novo = os.listdir(self.wt / ".lixo")[0]
+            shutil.copytree(self.wt / ".lixo" / novo, self.espelho / ".lixo" / novo, symlinks=True)
+            (self.wt / ".lixo" / novo / "escrito-no-meio").write_text("x\n")
+            self.trocar(rename)
+        rc, saida, no_lugar = self.no_processo(depois_do_1o=plantar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(all(no_lugar), no_lugar)  # a volta ao nome nunca vai pelo link para fora
+        self.assertIn("fica 'c1': a pasta das cópias mudou durante a varredura; mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertTrue((self.guardada / "c1" / "escrito-no-meio").is_file())
+        self.assertEqual(os.listdir(self.guardada / ".lixo"), [])
+
+    def test_ataque_6_lixo_trocado_por_link_recusa_e_a_copia_fica(self):
+        alvo = self.fora / "importante"
+        alvo.mkdir()
+        (self.wt / ".lixo").symlink_to(alvo)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertIn(".lixo", r.stderr)
+        self.assertTrue((self.wt / "c1" / ".git").is_dir())
+        self.assertEqual(os.listdir(alvo), [])
+
+    def test_ataque_7_sem_troca_a_copia_limpa_sai_pelo_fd_e_o_lixo_fica_vazio(self):
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("apagada 'c1': ", r.stdout)
+        self.assertFalse((self.wt / "c1").exists())
+        self.assertEqual(os.listdir(self.wt / ".lixo"), [])
+        self.assertEspelhoIntacto()
 
 
 class Projeto(Base):
