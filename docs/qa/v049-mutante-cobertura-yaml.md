@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1
+commit: 127213e137c1dacac01776547e5f8d69b5008b0a
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-mutante-cobertura-yaml (E1.957, PR 1319)
 
-- ci: 45e65e9d23ddc2feff7df3077185ed75f18c0ce1 verde
+- ci: 127213e137c1dacac01776547e5f8d69b5008b0a verde
 
 ## Critério → teste → resultado
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
@@ -52,3 +52,14 @@ data: 2026-12-08
 - `bin/forge-mutante --cobertura --base d0759676`: as linhas 821 e 822 `coberta`; nenhuma `sem mutante`.
 - Vermelho: os 3 testes novos contra o `bin/forge-mutante` de d0759676 (cópia em `$TMPDIR`): `FAILED (failures=52)`; `bin/forge-testes --vermelho d0759676 --modulos test_forge_mutante` rc 0, 290 s.
 - CI do head 45e65e9d (run 48062612406): todos os jobs success, `bateria (verificações longas)` e `teto de pulados` inclusos.
+
+## Volta 3 (delta 45e65e9d..127213e1, E1.978)
+- Delta lido: `bin/forge-mutante` (CHAVE_DE_GUARDA, CHAVE_EM_FLUXO linear, TAG_LARGA), `tests/test_forge_mutante.py`, specs -2, -3 e -4.
+- `python3 -m unittest tests.test_forge_mutante.Cobertura`: 72 testes OK (FORGE_SUITE_PROCS=1).
+- Vermelho: os 2 testes novos contra o `bin/forge-mutante` de 45e65e9d (cópia): chave explícita `FAILED (failures=6)`, tag e tempo linear `FAILED (failures=3)`; no head, OK.
+- `FORGE_SUITE_PROCS=1 bin/forge-mutante` nas 4 specs: M1 a M26 `morreu`, rc 0 (M21 a M26 novos).
+- `bin/forge-mutante --cobertura --base 45e65e9d`: linha 828 `coberta` (M10, M24); specs -2 e -3 `spec editada`; nenhuma `sem mutante`.
+- Nenhuma combinação escapa: sonda de 24 chaves explícitas multilinha (`? "i\`, `? |`, `? >`, com tag, âncora, `- ?`, `- - ?`, dentro de `{`, `[`, `, ?`) todas guarda; `? "ab" #c`, `? 'i`, `? nome |`, `? a > b` texto (certo).
+- Linhas de fluxo com tag: nenhuma deixou de ser guarda. Fuzz de 150 mil linhas `- <tokens de fluxo>` e grade de 476 combinações tag x prefixo x chave, antigo contra novo: 0 linhas guarda no antigo e texto no novo; o novo só soma (`{!a, ? "i\` e 3 parecidas). O rc só endurece.
+- Sem caso quadrático: 3 mil a 100 mil repetições de `, !a`, `,!a`, `, &a !b,c`, `, ? !a`, `, !a,&b`, `, !!a,b` em `[` e `{`, nenhuma acima de 0,3 s; `? "` com 30 mil `a\`, `\` e `, ? "` abaixo de 0,02 s.
+- ci: `gh pr checks 1319` no head 127213e1: tudo pass; só `bateria (espera parecer)` pendente.
