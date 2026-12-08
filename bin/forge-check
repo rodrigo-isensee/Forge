@@ -12443,25 +12443,16 @@ def e_o_forge(raiz):
         return False
 
 
+BASE_PADRAO_PROCURADA = "refs/remotes/origin/develop"
+
+
 def base_do_repositorio(raiz, a):
-    """sha40 da base do repositório sob conferência: a base declarada na entrega (`--base-sha`) ou o commit de `origin/<base>`
-    (padrão develop). None se não der para saber."""
+    """(sha40 ou None, a ref procurada) da base do repositório sob conferência: a base declarada na entrega (`--base-sha`; ref None)
+    ou o commit de `origin/<base>` (padrão develop). sha None se não der para saber."""
     if a.cmd == "entrega":
-        return a.base_sha if SHA40.match(a.base_sha or "") else None
-    return sha_do_commit(raiz, f"refs/remotes/origin/{nome_da_base(a)}")
-
-
-def nome_da_base(a):
-    return (getattr(a, "base", None) or "develop").removeprefix("origin/")  # um prefixo só, como o `pr` (C-15)
-
-
-def base_que_nao_resolve(a):
-    """E1.1033: a base que `base_do_repositorio` procurou e não resolveu, e como informá-la."""
-    if a.cmd == "entrega":
-        return (f"a entrega não tem --base-sha sha40 ({nome_seguro(sem_controle(a.base_sha or ''))}) para comparar; "
-                "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
-    ref = f"refs/remotes/origin/{nome_da_base(a)}"
-    return f"o repositório não resolve {nome_seguro(sem_controle(ref))} a um commit para comparar (`git fetch origin`)"
+        return (a.base_sha if SHA40.match(a.base_sha or "") else None), None
+    ref = f"refs/remotes/origin/{(getattr(a, 'base', None) or 'develop').removeprefix('origin/')}"  # um prefixo só, como o `pr` (C-15)
+    return sha_do_commit(raiz, ref), ref
 
 
 def comparar_com_o_forge(raiz, a):
@@ -12469,9 +12460,14 @@ def comparar_com_o_forge(raiz, a):
     toplevel = git(raiz, "rev-parse", "--show-toplevel")
     if toplevel[0] == 0 and Path(toplevel[1]).resolve() == PLUGIN:
         return "ok", ""  # a cópia em uso é o próprio repositório conferido
-    base = base_do_repositorio(raiz, a)
-    if base is None:
-        return "erro", base_que_nao_resolve(a)
+    base, procurada = base_do_repositorio(raiz, a)
+    if base is None:  # E1.1033: diz a base que procurou e como informá-la
+        if a.cmd == "entrega":
+            return "erro", (f"a entrega não tem --base-sha sha40 ({nome_seguro(sem_controle(a.base_sha or ''))}) para comparar; "
+                            "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
+        # a padrão sai sem chamada: o hook `parecer` passa aqui a cada decisão, sem `--base` (teto do corpus, CORPUS-CUSTO-CONTADOR)
+        citada = f'"{procurada}"' if procurada == BASE_PADRAO_PROCURADA else nome_seguro(sem_controle(procurada))
+        return "erro", f"o repositório não resolve {citada} a um commit para comparar (`git fetch origin`)"
     topo_da_copia = git(PLUGIN, "rev-parse", "--show-toplevel")
     if topo_da_copia[0] != 0 or Path(topo_da_copia[1]).resolve() != PLUGIN:
         return comparar_copia_sem_git(raiz, base)

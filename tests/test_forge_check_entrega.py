@@ -317,14 +317,17 @@ class EntregaDiziACausa(Repositorio):
         estado, texto = fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="pr", base="origin/nada"))
         self.assertEqual(estado, "erro")
         self.assertEqual(texto, 'o repositório não resolve "refs/remotes/origin/nada" a um commit para comparar (`git fetch origin`)')
-        self.assertIsNotNone(fc.base_do_repositorio(self.proj, argparse.Namespace(cmd="pr", base="origin/develop")))
+        self.assertIsNotNone(fc.base_do_repositorio(self.proj, argparse.Namespace(cmd="pr", base="origin/develop"))[0])
+        self.git("update-ref", "-d", "refs/remotes/origin/develop")
+        self.assertEqual(fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="pr", base=None)),
+                         ("erro", 'o repositório não resolve "refs/remotes/origin/develop" a um commit para comparar (`git fetch origin`)'))
 
     def test_nome_com_controle_nao_vira_controle_na_saida(self):
         """Ataque 5: a branch e a base com ESC ou quebra de linha não forjam linha nem cor na recusa."""
         forjado = "a\x1b[31m\nresultado: cumpriu"
         textos = (fc.causa_da_recusa(self.proj, forjado, "develop", self.base, None),
-                  fc.base_que_nao_resolve(argparse.Namespace(cmd="pr", base=forjado)),
-                  fc.base_que_nao_resolve(argparse.Namespace(cmd="entrega", base_sha=forjado)))
+                  fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="pr", base=forjado))[1],
+                  fc.comparar_com_o_forge(self.proj, argparse.Namespace(cmd="entrega", base_sha=forjado))[1])
         for texto in textos:
             with self.subTest(texto=texto):
                 self.assertNotIn("\x1b", texto)
