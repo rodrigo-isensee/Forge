@@ -1193,11 +1193,11 @@ class Cobertura(unittest.TestCase):
     SH = "#!/bin/sh\necho antigo; echo fim\n"
     SE = "if [ -f /etc/x ]; then exit 1; fi"
 
-    def texto(self, novo, *specs, base=None):
-        """O rc e as linhas de `--cobertura` com bin/x.sh de `base` (SH) para `novo` (None apaga), mais as specs."""
+    def texto(self, novo, *specs, base=None, arquivo="bin/x.sh"):
+        """O rc e as linhas de `--cobertura` com o `arquivo` de `base` (SH) para `novo` (None apaga), mais as specs."""
         velhas = {f"tests/mutantes/{p.name}": None for p in (self.dir / "tests" / "mutantes").glob("*.json")}
-        self.salvar({"bin/x.sh": base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
-        self.salvar({"bin/x.sh": novo, **{k: v for s in specs for k, v in s.items()}})
+        self.salvar({arquivo: base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
+        self.salvar({arquivo: novo, **{k: v for s in specs for k, v in s.items()}})
         r = self.cobertura()
         return r.returncode, r.stdout.splitlines()[1:]
 
@@ -1265,6 +1265,45 @@ class Cobertura(unittest.TestCase):
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["texto sem mutante · bin/a?b?c.sh:1 · echo a coberta · x"]),
                          r.stdout + r.stderr)
+
+    WF = ".github/workflows/x.yml"
+    YML = "on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - name: a\n        run: echo a\n"
+    IF = "        if: github.ref == 'refs/heads/main'\n"
+
+    def yaml(self, novo, *specs, arquivo=WF, base=YML):
+        return self.texto(novo, *specs, base=base, arquivo=arquivo)
+
+    def test_yaml_if_novo_sem_mutante_sai_1_e_com_mutante_sai_coberta(self):  # v049 E1.955, ataques 1 e 2
+        novo = self.YML.replace("        run:", self.IF + "        run:")
+        self.assertEqual(self.yaml(novo), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'"]))
+        spec = self.spec("github.ref == 'refs/heads/main'", "github.ref != 'refs/heads/main'", arquivo=self.WF)
+        self.assertEqual(self.yaml(novo, spec), (0, [f"coberta · {self.WF}:7 · tests/mutantes/x.json:M1"]))
+        self.assertEqual(self.yaml(novo.replace("        if", "      - if"), arquivo="ci.yaml"),
+                         (1, ["sem mutante · ci.yaml:7 · - if: github.ref == 'refs/heads/main'"]))
+
+    def test_yaml_bloco_de_run_sai_uma_vez_pela_primeira_linha_nova(self):  # ataque 3
+        tres = self.YML.replace("run: echo a", "run: |\n          echo a\n          echo b\n          echo c")
+        self.assertEqual(self.yaml(tres), (1, [f"sem mutante · {self.WF}:7 · run: |"]))
+        corpo = self.YML.replace("run: echo a", "run: |\n          echo a")
+        self.assertEqual(self.yaml(tres, base=corpo), (1, [f"sem mutante · {self.WF}:9 · echo b"]))
+        dois = self.YML.replace("        run:", self.IF + "\n        run: |\n          echo b\n        run:")
+        self.assertEqual(self.yaml(dois), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'",
+                                               f"sem mutante · {self.WF}:9 · run: |"]))
+
+    def test_yaml_outra_chave_e_comentario_saem_como_texto(self):  # ataques 4 e 5
+        com = self.YML + "        with:\n          x: 1\n"
+        self.assertEqual(self.yaml(com), (0, [f"texto sem mutante · {self.WF}:8 · with:"]))
+        depois = self.YML.replace("run: echo a", "run: |\n          echo a") + "      - name: b\n"
+        self.assertEqual(self.yaml(depois, base=self.YML.replace("run: echo a", "run: |\n          echo a")),
+                         (0, [f"texto sem mutante · {self.WF}:9 · - name: b"]))
+        self.assertEqual(self.yaml(self.YML + "        # if: x\n#run: y\n"), (0, []))
+        self.assertEqual(self.yaml(self.YML + "        ifx: 1\n"), (0, [f"texto sem mutante · {self.WF}:8 · ifx: 1"]))
+
+    def test_yaml_com_tabulacao_ou_invalido_nao_quebra(self):  # ataque 6
+        self.assertEqual(self.yaml(self.YML + "\tif: x\n"), (0, [f"não coberto: {self.WF}"]))
+        self.assertEqual(self.yaml(self.YML + "if: [\n: : :\n  - ]\n"),
+                         (1, [f"sem mutante · {self.WF}:8 · if: [", f"texto sem mutante · {self.WF}:9 · : : :"]))
+        self.assertEqual(self.texto(self.SH + "run: x\n"), (0, ["texto sem mutante · bin/x.sh:3 · run: x"]))  # shell segue A2
 
     MOTIVO = "mensagem de erro sem efeito"
     ISENTA = {"arquivo": "lib.py", "trecho": "x > 100 and y", "motivo": MOTIVO}

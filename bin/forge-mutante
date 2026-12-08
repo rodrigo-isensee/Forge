@@ -54,7 +54,9 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            Python (shell, YAML, JSON) sai por hunk, sem analisar a condição: `coberta · arq:L · <spec>:<id>` quando o
            `de`, único no arquivo, de um mutante cai numa linha nova, senão `texto sem mutante · arq:L · <60 caracteres>`
            (comentário `#` e linha em branco não contam; caminho e linha sem caractere de controle nem U+2028/U+2029);
-           essas linhas só informam e ficam fora do rc. Nada do diff é importado nem executado; lê o commit
+           essas linhas só informam e ficam fora do rc. No `.yml` e `.yaml`, a chave `if:` ou `run:` com as linhas mais
+           recuadas que a seguem (o corpo de `run: |`) é guarda: sai uma vez por bloco, pela 1.ª linha nova, `coberta` ou
+           `sem mutante · arq:L · <60 caracteres>` (rc 1); a tabulação na coluna 0 deixa o YAML `não coberto`. Nada do diff é importado nem executado; lê o commit
            com `git show`, nunca a árvore. Cobrir é ter o trecho `de` do mutante, único no arquivo, com a troca dentro
            do nó da condição, `de` de 8+ caracteres e, em Python, troca que muda o `ast`. A condição editada (a velha
            sai e uma nova com nome ou número em comum entra no mesmo hunk; pareia antes a de mais nomes em comum, não a
@@ -786,12 +788,32 @@ def sem_controle(texto):
     return "".join("?" if unicodedata.category(c).startswith("C") or c in "\u2028\u2029" else c for c in texto)
 
 
+CHAVE_DE_GUARDA = re.compile(r"[ ]*(?:-[ ]+)*(?=(?:if|run)[ ]*:(?:[ \t]|$))")
+
+
+def guardas_do_yaml(linhas, novas):
+    """As linhas `novas` de cada chave `if:` ou `run:` do YAML, uma lista por chave: a da chave e as mais recuadas que a
+    seguem (o corpo de `run: |`), linha em branco inclusive. None com tabulação na coluna 0 (recuo que o YAML recusa):
+    o arquivo segue `não coberto`. Sem parser de YAML: o resto inválido segue lido por linha."""
+    blocos, coluna, chave = {}, None, None
+    for n, linha in enumerate(linhas, 1):
+        if linha.startswith("\t") and linha.strip():
+            return None
+        if coluna is None or linha.strip() and len(linha) - len(linha.lstrip(" ")) <= coluna:
+            m = CHAVE_DE_GUARDA.match(linha)
+            coluna, chave = (m.end(), n) if m else (None, None)
+        if n in novas and coluna is not None:
+            blocos.setdefault(chave, []).append(n)
+    return list(blocos.values())
+
+
 def analisar_texto(arquivo, hunks, dados, mutantes):
     """Linhas de um arquivo que não é Python (shell, YAML, JSON), por hunk: `coberta · arq:L · <spec>:<id>` do mutante do
     arquivo cujo `de`, único no arquivo (como o `mutar` pede), cai numa linha nova que conta, ou `texto sem mutante · arq:L
     · <60 caracteres>` na 1.ª que conta, sem nenhum; comentário (`#`) e linha em branco não contam. As linhas só informam:
-    o prefixo próprio as deixa fora do rc. None se não lê (binário, fora do UTF-8, `\\r` solto, grande demais): o arquivo
-    segue `não coberto`."""
+    o prefixo próprio as deixa fora do rc. No `.yml` e `.yaml`, cada bloco de `if:` ou `run:` (`guardas_do_yaml`) sai à
+    parte, na ordem das linhas, como guarda: `coberta` ou `sem mutante`, que conta no rc. None se não lê (binário, fora do
+    UTF-8, `\\r` solto, grande demais, YAML com tabulação na coluna 0): o arquivo segue `não coberto`."""
     try:
         texto = fonte(arquivo, dados)
     except ValueError:
@@ -803,7 +825,15 @@ def analisar_texto(arquivo, hunks, dados, mutantes):
         if m["arquivo"] == arquivo and texto.count(m["de"]) == 1:
             ini = texto.count("\n", 0, texto.find(m["de"])) + 1
             faixas.append((ini, ini + m["de"].count("\n"), f"{espec}:{m['id']}"))
-    for _velho, novo in hunks:
+    grupos = [(novo, False) for _velho, novo in hunks]  # (linhas novas, é guarda do YAML)
+    if arquivo.endswith((".yml", ".yaml")):
+        blocos = guardas_do_yaml(linhas, {n for novo, _ in grupos for n in novo})
+        if blocos is None:
+            return None
+        dentro = {n for b in blocos for n in b}
+        grupos = sorted([(b, True) for b in blocos] + [([n for n in novo if n not in dentro], False) for novo, _ in grupos],
+                        key=lambda g: g[0][:1])
+    for novo, guarda in grupos:
         contam = [n for n in novo if linhas[n - 1].strip() and not linhas[n - 1].lstrip().startswith("#")]
         if not contam:
             continue
@@ -813,7 +843,7 @@ def analisar_texto(arquivo, hunks, dados, mutantes):
             if caem:
                 cobertas.setdefault(f"coberta · {nome}:{caem[0]} · {rotulo}", None)
         primeira = sem_controle(" ".join(linhas[contam[0] - 1].split())[:60])
-        saida += list(cobertas) or [f"texto sem mutante · {nome}:{contam[0]} · {primeira}"]
+        saida += list(cobertas) or [f"texto sem mutante · {nome}:{contam[0]} · {primeira}".removeprefix("texto " if guarda else "")]
     return saida
 
 
