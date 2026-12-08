@@ -274,8 +274,9 @@ MAPA = [
     (r"docs/hooks-fixtures\.md", CONTEUDO + ("test_indice_fixtures", "test_prepush_unico")),  # Fase C: o índice gerado confere em dia; v0478 E94.1 e E174.9: o envio leve o confere
     (r"docs/indice-forge\.md", CONTEUDO + ("test_indice_forge",)),  # H7 (v0478 E8.1): o índice gerado confere em dia
     (r"docs/(security|devops)/_modelo\.md", CONTEUDO + ("test_volta_por_delta", "test_modelos_parecer_avisos_2", "test_textos_034")),
-    (r"skills/esperar-estado/.*", CONTEUDO + ("test_esperar_estado", "test_comando_pronto")),  # v0478 E96.1: os dois leem a skill
+    (r"skills/esperar-estado/.*", CONTEUDO + ("test_esperar_estado", "test_comando_pronto", "test_comandos_gh_dica")),  # v0478 E96.1; v049 E1.932: lê os laços
     (r"agents/tech-lead\.md", CONTEUDO + ("test_esperar_estado",)),
+    (r"skills/qa-testing/comandos\.md", CONTEUDO + ("test_comando_pronto", "test_comandos_gh_dica")),  # v049 E1.932: o teste lê a seção da dica
     (r"skills/(briefs-e-conferencia|fluxo-do-pedido|trabalho-em-paralelo|qa-testing)/.*", CONTEUDO + ("test_comando_pronto",)),  # v0478 E66.1 e E96.1: o teste lê as cinco
     (r"skills/observabilidade-incidentes/.*", CONTEUDO + ("test_skills_v0442", "test_modelo_rollback")),  # v048 E14.1097: o teste lê a skill
     (r"skills/ci-cd/.*", CONTEUDO + ("test_modelo_rollback",)),  # v048 E14.1097: o teste lê a skill
