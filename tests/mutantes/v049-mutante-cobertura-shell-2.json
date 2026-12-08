@@ -4,20 +4,20 @@
   "mutantes": [
     {
       "id": "M9",
-      "guarda": "de que nao esta no arquivo nao cobre",
+      "guarda": "de repetido no arquivo nao cobre",
       "arquivo": "bin/forge-mutante",
-      "de": "if onde >= 0 and caem:",
-      "para": "if caem:",
+      "de": "and texto.count(m[\"de\"]) == 1:",
+      "para": "and texto.count(m[\"de\"]) >= 1:",
       "testes": [
-        "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
+        "tests.test_forge_mutante.Cobertura.test_texto_com_de_repetido_nao_cobre"
       ]
     },
     {
       "id": "M10",
-      "guarda": "sem mutante do texto fica fora do rc (o rc e o A3)",
+      "guarda": "texto sem mutante fica fora do rc (o rc e o A3)",
       "arquivo": "bin/forge-mutante",
-      "de": "and not isinstance(x, Informativa) for x in saida",
-      "para": "and not isinstance(x, int) for x in saida",
+      "de": "f\"texto sem mutante · {nome}",
+      "para": "f\"sem mutante · {nome}",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
       ]
@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "caractere de controle sai como ?",
       "arquivo": "bin/forge-mutante",
-      "de": "unicodedata.category(c).startswith(\"C\") else c",
-      "para": "unicodedata.category(c).startswith(\"X\") else c",
+      "de": "unicodedata.category(c).startswith(\"C\") or",
+      "para": "unicodedata.category(c).startswith(\"X\") or",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_caminho_e_linha_com_controle_saem_sem_controle"
       ]
@@ -41,6 +41,43 @@
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
       ]
+    },
+    {
+      "id": "M13",
+      "guarda": "U+2028 e U+2029 saem como ?",
+      "arquivo": "bin/forge-mutante",
+      "de": "or c in \"\\u2028\\u2029\" else c",
+      "para": "or c in \"\\u2029\" else c",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_separador_de_linha_e_de_paragrafo_saem_como_controle"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "de na linha nova cobre",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if caem:\n                cobertas",
+      "para": "            if caem and False:\n                cobertas",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_texto_com_mutante_na_linha_nova_sai_coberta_por_hunk"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "condicao Python sem mutante conta no rc",
+      "arquivo": "bin/forge-mutante",
+      "de": "return 1 if any(x.startswith((\"sem mutante\",",
+      "para": "return 1 if any(x.startswith((\"sem mutantes\",",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_condicao_nova_sem_mutante_sai_1_e_com_mutante_declarado_sai_0"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "m[\"arquivo\"] == arquivo",
+      "motivo": "a condição saiu do laço dos hunks para o cálculo da faixa (linha nova coberta por M7), sem mudar o sentido"
     }
   ]
 }

@@ -1180,14 +1180,14 @@ class Cobertura(unittest.TestCase):
                 self.salvar({nome: texto})
                 r = self.cobertura()
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertEqual(r.stdout.splitlines()[1:], [f"sem mutante · {nome}:2 · {primeira}"])
+                self.assertEqual(r.stdout.splitlines()[1:], [f"texto sem mutante · {nome}:2 · {primeira}"])
                 self.salvar({nome: None})
 
     def test_isenta_para_arquivo_de_shell_e_velha_e_sai_1(self):  # v0478 E17.1: era rc 2 e escondia a cobertura
         self.salvar({"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
                      **self.isentas([{"arquivo": "run.sh", "trecho": "[ -f /etc/x ]", "motivo": self.MOTIVO}])})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["sem mutante · run.sh:2 · if [ -f /etc/x ]; then exit 1; fi",
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["texto sem mutante · run.sh:2 · if [ -f /etc/x ]; then exit 1; fi",
                          "isenta velha · tests/mutantes/i.json: run.sh · não cruza condição listada: '[ -f /etc/x ]'"]), r.stderr)
 
     SH = "#!/bin/sh\necho antigo; echo fim\n"
@@ -1210,17 +1210,17 @@ class Cobertura(unittest.TestCase):
 
     def test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda(self):  # ataque 2 (o rc é o A3)
         novo = "#!/bin/sh\n" + self.SE + "\necho antigo; echo fim\n\n# nota\nset -e\n"
-        self.assertEqual(self.texto(novo), (0, [f"sem mutante · bin/x.sh:2 · {self.SE}", "sem mutante · bin/x.sh:6 · set -e"]))
+        self.assertEqual(self.texto(novo), (0, [f"texto sem mutante · bin/x.sh:2 · {self.SE}", "texto sem mutante · bin/x.sh:6 · set -e"]))
         outro = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/y.sh")  # mutante de outro arquivo não cobre
         self.assertEqual(self.texto(self.SH + "  " + "x" * 70 + "\n" + self.SE + "\n", outro),
-                         (0, [f"sem mutante · bin/x.sh:3 · {'x' * 60}"]))
+                         (0, [f"texto sem mutante · bin/x.sh:3 · {'x' * 60}"]))
 
     def test_texto_com_de_fora_das_linhas_novas_nao_cobre(self):  # ataque 3
         spec = self.spec("echo antigo; echo fim", "echo antigo", arquivo="bin/x.sh")
-        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, [f"sem mutante · bin/x.sh:3 · {self.SE}"]))
+        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, [f"texto sem mutante · bin/x.sh:3 · {self.SE}"]))
         em_comentario = self.spec("# [ -f /etc/x ]", "# [ ! -f /etc/x ]", arquivo="bin/x.sh")
         self.assertEqual(self.texto(self.SH + "# [ -f /etc/x ]\n" + self.SE + "\n", em_comentario),
-                         (0, [f"sem mutante · bin/x.sh:4 · {self.SE}"]))
+                         (0, [f"texto sem mutante · bin/x.sh:4 · {self.SE}"]))
 
     def test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada(self):  # ataque 4
         self.assertEqual(self.texto(self.SH + "\n  # nota\n\t\n"), (0, []))
@@ -1230,7 +1230,7 @@ class Cobertura(unittest.TestCase):
         self.salvar({"lib.py": self.COND, "doc.md": self.SE + "\n", "bin/x.sh": self.SE + "\n"})
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
-                         (1, [f"sem mutante · bin/x.sh:1 · {self.SE}", "sem mutante · lib.py:2 · x > 100"]))
+                         (1, [f"texto sem mutante · bin/x.sh:1 · {self.SE}", "sem mutante · lib.py:2 · x > 100"]))
 
     def test_binario_fora_do_utf8_e_removido_seguem_nao_coberto(self):  # ataque 6
         self.salvar({"bin/b.dat": b"#!/bin/sh\n\x00if x\n", "bin/c.sh": b"\xff\xfeif x\n", "bin/d.sh": "if a\r b\n"})
@@ -1243,7 +1243,27 @@ class Cobertura(unittest.TestCase):
         self.salvar({"bin/a\nb.sh": "if [ -f x ]; then echo \x1b[31m; fi\n", "bin/\x1b]8;;c.sh": b"\x00"})
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
-                         (0, ["não coberto: bin/?]8;;c.sh", "sem mutante · bin/a?b.sh:1 · if [ -f x ]; then echo ?[31m; fi"]),
+                         (0, ["não coberto: bin/?]8;;c.sh", "texto sem mutante · bin/a?b.sh:1 · if [ -f x ]; then echo ?[31m; fi"]),
+                         r.stdout + r.stderr)
+
+    def test_texto_com_muitos_hunks_e_mutantes_sai_em_tempo(self):  # v049 E1.890, A1 da segurança: a faixa sai uma vez por arquivo
+        texto = "".join(f"echo {i}\n" for i in range(20000)) + "fim de tudo; exit 0\n"
+        hunks = [([], [n]) for n in range(1, 20001, 2)]  # 10 mil hunks: antes, uns 20 s
+        mutantes = [("tests/mutantes/x.json", mutante(f"M{i}", de="fim de tudo", arquivo="bin/x.sh")) for i in range(16)]
+        inicio = time.monotonic()
+        saida = self.f.analisar_texto("bin/x.sh", hunks, texto.encode(), mutantes)
+        self.assertLess(time.monotonic() - inicio, 3)
+        self.assertEqual((len(saida), saida[0]), (10000, "texto sem mutante · bin/x.sh:1 · echo 0"))
+
+    def test_texto_com_de_repetido_nao_cobre(self):  # A3 da segurança: cobrir pede `de` único, como no `mutar`
+        spec = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n" + self.SE + "\n", spec),
+                         (0, [f"texto sem mutante · bin/x.sh:3 · {self.SE}"]))
+
+    def test_separador_de_linha_e_de_paragrafo_saem_como_controle(self):  # A2 da segurança: o `splitlines` parte em U+2028/9
+        self.salvar({"bin/a\u2028b\u2029c.sh": "echo a\u2029coberta · x\n"})  # na linha, o `split` já os troca por espaço
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["texto sem mutante · bin/a?b?c.sh:1 · echo a coberta · x"]),
                          r.stdout + r.stderr)
 
     MOTIVO = "mensagem de erro sem efeito"
@@ -1482,9 +1502,9 @@ class Cobertura(unittest.TestCase):
                      "novo.py": "if z:\n    pass\n"})
         self.salvar({"lib.py": None})
         r = self.cobertura()
-        self.assertEqual(r.stdout.splitlines()[1:], ["sem mutante · .github/workflows/ci.yml:1 · on: push",
-                         "sem mutante · novo.py:1 · z", "sem mutante · run.sh:2 · if [ -f x ]; then :; fi",
-                         "sem mutante · tools/ferramenta:2 · y", "sem mutante · tools/notas:1 · python = 1"])
+        self.assertEqual(r.stdout.splitlines()[1:], ["texto sem mutante · .github/workflows/ci.yml:1 · on: push",
+                         "sem mutante · novo.py:1 · z", "texto sem mutante · run.sh:2 · if [ -f x ]; then :; fi",
+                         "sem mutante · tools/ferramenta:2 · y", "texto sem mutante · tools/notas:1 · python = 1"])
         self.assertEqual(r.returncode, 1)
 
     def test_limites_e_nomes_de_arquivo_hostis(self):

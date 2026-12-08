@@ -120,7 +120,7 @@ class Cria(Base):
 
     def test_switch_que_falha_apaga_a_copia(self):
         d = self.pasta / "c6"
-        r = self.copia("clone", str(d), "--branch", "develop", "--origem", str(self.origem))  # `develop` já existe no clone
+        r = self.copia("clone", str(d), "--branch", "develop/x", "--origem", str(self.origem))  # `develop` no clone impede `develop/x`
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertFalse(d.exists())
         self.assertIn("o git switch falhou a partir de origin/develop", r.stderr)  # FORGE-COPIA-MENSAGEM: a ref tentada
