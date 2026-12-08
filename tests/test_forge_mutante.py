@@ -1367,8 +1367,31 @@ class Cobertura(unittest.TestCase):
                 novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
                 self.assertEqual(self.yaml(novo)[0], 0)
 
+    def test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda(self):  # volta 4: review A8 (S2), segurança A7
+        x = "github.ref == 'x'"
+        for topo in ("? # c", "?", "? ", "? !!str", "? &a", "? &a !!str # c"):  # S2, S9 a S11: o `if` abaixo
+            for chave in ("if", "'run'", '"if"'):
+                with self.subTest(topo=topo, chave=chave):
+                    novo = self.YML.replace("        run:", f"        {topo}\n          {chave}\n        : {x}\n        run:")
+                    rc, linhas = self.yaml(novo)
+                    self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
+        rc, linhas = self.yaml(self.YML + "      - ? # c\n          if\n        : v\n")  # no item: abaixo do `?`, não do `-`
+        self.assertEqual((rc, linhas[0]), (1, f"sem mutante · {self.WF}:8 · - ? # c"))  # o `: v` segue texto (docstring)
+        so_a_chave = self.YML.replace("        run:", f"        ? # c\n          if\n        : {x}\n        run:")
+        rc, linhas = self.yaml(so_a_chave, base=self.YML.replace("        run:", f"        ? # c\n          ifx\n        : {x}\n        run:"))
+        self.assertEqual((rc, linhas), (1, [f"sem mutante · {self.WF}:8 · if"]))  # só a chave abaixo nova: o `?` abre o bloco
+        for chave in ("? if # c", '? "if" #c', "? 'if'#c", "? run #: v"):  # S2: o comentário depois da chave
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 1)
+        for chave in ("? ifx # c", "? if#c", "? x: y"):  # outra chave, o `#` colado (é texto) e a chave mapa
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 0)
+
     def test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear(self):  # volta 3: review A6 (S1)
-        for passo in ("- {!a,b if: v}", "- [!a,!b,c run: v]", "- {!a,if: v}", "- {x!y,!a,b if: v}"):  # a tag que passa
+        for passo in ("- {!a,b if: v}", "- [!a,!b,c run: v]", "- {!a,if: v}", "- {x!y,!a,b if: v}",  # a tag que passa
+                      "- {k: &q, !a,b if: v}", "- {k: &q,!a,b if: v}"):  # volta 4: review A7 (S1), a âncora para na `,`
             with self.subTest(passo):  # pela `,` (como o PyYAML lê) e a que acaba nela (YAML 1.2)
                 self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
         for linha in ("      - [" + ", !a" * 30000, "      - [" + ",!a" * 30000, "      - {" + ", &a !b,c" * 15000,

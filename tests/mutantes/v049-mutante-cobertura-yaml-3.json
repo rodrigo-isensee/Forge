@@ -47,8 +47,8 @@
       "id": "M21",
       "guarda": "chave complexa em bloco com aspas duplas sem fecho na linha",
       "arquivo": "bin/forge-mutante",
-      "de": "(?(1)(?:\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\\\\?$|[|>])|(?!))",
-      "para": "(?(1)(?:[|>])|(?!))",
+      "de": "(?(1)(?:\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\\\\?$|[|>]|(?P<abaixo>",
+      "para": "(?(1)(?:[|>]|(?P<abaixo>",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda"
       ]
@@ -57,8 +57,8 @@
       "id": "M22",
       "guarda": "chave complexa em bloco com escalar de bloco",
       "arquivo": "bin/forge-mutante",
-      "de": "\\\\?$|[|>])|(?!)))\"\"\"",
-      "para": "\\\\?$)|(?!)))\"\"\"",
+      "de": "\\\\?$|[|>]|(?P<abaixo>",
+      "para": "\\\\?$|(?P<abaixo>",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda"
       ]
