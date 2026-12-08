@@ -4,6 +4,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.3] - 2026-12-08
+### Adicionado
+- skills/qa-testing/comandos.md traz a forma pronta de ler o estado de um PR sem a dica do gh event listen (gh pr view <n> --json <campos> --jq <expr> 2>/dev/null), diz quais comandos a imprimem e que o stderr do gh pr create não se cala (v049 E1.932, fatia de texto do GH-DICA-EVENT-LISTEN)
+- Modelo da constituição: portão de qualidade pede, em contrato mudado, o mock do consumidor atualizado e o E2E de aceite rodando contra ele (`R-QA`, skill `qa-testing`).
+- forge-copia varrer --apagar remove as cópias que o --seco diz que sairiam: trava por flock, agente vigente e uso há menos de 60 min seguram a cópia, o clone vai para .lixo/ e é conferido de novo antes de apagar, e a varredura termina o .lixo/ que sobrou, menos a sobra que sujou (fica-*), que ela lista; o git que decide depois da consulta ao gh nunca abre a config da cópia (sombra no GIT_COMMON_DIR, ambiente positivo, rede no principal) (v049 E1.828)
+- README: a seção Sandbox do Bash explica que o aviso "preserving permissions ... Invalid argument" do `sed -i` não é falha e manda usar a ferramenta Edit (ou Write) (SED-AVISO-SANDBOX)
+### Alterado
+- qa-testing: com contrato mudado, pronto exige o mock do consumidor e o E2E de aceite contra ele.
+### Corrigido
+- forge-abrir-pr recusa abrir o PR da branch que conflita com a base (git merge-tree --write-tree), com até 5 arquivos na falta, os nomes sem caractere de controle (C0, DEL, C1) nem de formato invisível (Cf); o merge-tree que falha também recusa, sem afirmar conflito (v049 E1.846, metade do ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI)
+- Hook agentes: o registro vencido de agente de outra sessão (sessao diferente, ausente ou não texto) sai do estado sem virar `interrompidos` com motivo `tempo`; só o da sessão do hook, cujo transcript a liberação lê, vira queda por tempo (v049 E1.907).
+- `forge atualizar` só sugere o comando curto `forge <sub>` quando o atalho de `~/.local/bin` é executável e essa pasta está no PATH (comparada pelo caminho real); senão dá o caminho completo e como instalar o atalho.
+- forge-check pr: a promoção normaliza a base (origin/homolog, refs/heads/main e refs/remotes/origin/main valem como homolog e main, como em tres_da_catraca); sha, vazia, None ou outro nome seguem item, e a promoção segue exigindo o head na ponta da integração anterior (CLASSE-PROMOCAO-POR-SHA, E1.901)
+- forge-copia clone --branch igual à branch padrão do clone (a develop com a origem na develop) segue a branch que o clone já tem, sem upstream, em vez de falhar, apagar a cópia e culpar o ponto de partida; a branch do clone em outro commit sai 1 dizendo que diverge (v049 E1.922)
+- forge_erros: só conta como erro a linha do Histórico em que a marca abre o texto depois da hora ou abre uma frase (depois de `. `, `; `, `(` ou de outra hora), fora de crase e sem `-` ou letra colada; a narração que cita ESCAPE ou ERRO-JARVIS no meio da frase não para mais a retro, e o erro anotado depois da narração segue contando (v049 E1.845)
+- forge-fechar --promover <sha> --dry-run roda de verdade o P2 (promover-homolog.py --conferir-ref, só leitura, contra a origin/homolog local) e para com código 1 quando ele recusa, como o real; sha que não é commit ou sem a origin/homolog local param antes do script (FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE).
+- Hook conformidade: o link físico a HEAD, às refs e ao packed-refs pelo git rev-parse passa a ser recusado; o link simbólico e a cópia seguem livres. Teste do ataque em tests/test_hook_conformidade_furos.py; a guarda chega pelo trecho do dono v049-hook-furos-link (v049 E1.689).
+- `forge-mutante --cobertura` no texto que não é Python: a faixa de linhas de cada mutante sai uma vez por arquivo (10 mil hunks e 16 mutantes, de uns 20 s para menos de 1 s); `de` repetido no arquivo não cobre, como no `mutar`; U+2028 e U+2029 no caminho saem `?`; a linha sem mutante sai `texto sem mutante`, distinta da condição Python que conta no rc.
+- `forge-mutante --cobertura` em arquivo que não é Python (shell, YAML, JSON) lista por hunk `coberta · <arquivo>:<linha> · <spec>:<id>` quando o `de`, único no arquivo, de um mutante declarado cai nas linhas novas, ou `texto sem mutante · <arquivo>:<linha> · <trecho>`, em vez de só `não coberto: <arquivo>`; essas linhas só informam e não mudam o código de saída; binário, fora do UTF-8 e o arquivo removido seguem `não coberto`.
+- forge-mutante --conferir acusa id de mutante repetido entre specs do mesmo pedido (rc 1), antes do QA e do CI (v049 E1.878)
+- Placar de mutação: a spec que o forge-mutante recusa sem rodar (rc 2 com "Nada foi executado", folga ou vez) sai como `recusa=<causa>` e em `recusadas=`, fora de `falhas=` e das colunas (v049 E1.848).
+- forge-check proximo: a etapa só sai entregue pela linha do Histórico que a dá como entregue (id logo antes de entregue, sem negação nem futuro); "E1.2 não entregue" e "E1.2 a ser entregue" deixam de fechá-la (E1.879)
+- forge-testes --vermelho --modulos aceita M.Classe.teste: roda só esse teste nas duas cópias e dá o veredito dele; o teste que o HEAD não tem fica sem veredito (rc 2), e M.Classe e o módulo inteiro seguem como antes (v049 E1.923).
+- forge-check voltas: o pedido sem cartão com o nome dele mede as voltas pelos briefs de volta selados e provados no Histórico (linha voltas: <p> historico: ...), com a origem por portão; selado sem prova sai em sem-prova e o que não tem selo segue nao-medido (VOLTAS-NAO-MEDIDO-NO-V049, v049 E1.950)
+- forge-copia limpar e varrer não caem mais com UnicodeDecodeError diante de arquivo de nome não UTF-8 na cópia: a cópia fica (rc 2, como qualquer arquivo não limpo), o .pyc de nome não UTF-8 no __pycache__ segura e o caminho sai escapado, nunca cru (v049 E1.961, COPIA-LIMPAR-NOME-NAO-UTF8)
+- forge-copia varrer --apagar move a cópia só pelo fd da pasta das cópias e pelo do .lixo (abertos sem seguir link): a pasta trocada por link no meio não leva pasta de fora para o .lixo nem para a área gravável, o git só confere no .lixo o caminho que dá no inode movido e a pasta que não abre recusa (sai 2) com a cópia no lugar (v049 E1.976, A1 da segurança da release-0.49.3)
+
 ## [0.49.2] - 2026-12-07
 ### Adicionado
 - forge-copia limpar --seco: diz se a cópia sairia e o motivo, sem apagar nem renomear nada; a conferência vira avaliar(), separada de apagar(), e o limpar sem --seco segue igual (v049 E1.775)

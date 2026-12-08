@@ -1167,25 +1167,104 @@ class Cobertura(unittest.TestCase):
                                     [("if aaa > 2: x = 3", "if aaa > 7: x = 3")]),
                          (1, [self.coberta(1, "M1"), "apagada · lib.py:2(base) · aaa < 9"]))
 
-    def test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha(self):
-        casos = {"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
-                 ".githooks/pre-x": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\nif [ -n a ]; then :; fi\n",
-                 "bin/run": "#!/usr/bin/env bash\ncat <<EOF\nit's\n  EOF\nit's\nEOF\nif [ -f /etc/x ]; then exit 1; fi\n",
-                 "sonda.sh": "#!/bin/sh\nbash -c 'echo a\n'\nif [ -f /etc/x ]; then exit 1; fi\nx=$[1]; cat <<\"$f\"\n"}
-        for nome, texto in casos.items():
+    def test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha(self):  # v049 E1.890: o nome é da base; sai por hunk, fora do rc
+        casos = {"run.sh": ("#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n", "if [ -f /etc/x ]; then exit 1; fi"),
+                 ".githooks/pre-x": ("#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\nif [ -n a ]; then :; fi\n",
+                                     "if [ -f /etc/x ]; then exit 1; fi"),
+                 "bin/run": ("#!/usr/bin/env bash\ncat <<EOF\nit's\n  EOF\nit's\nEOF\nif [ -f /etc/x ]; then exit 1; fi\n",
+                             "cat <<EOF"),
+                 "sonda.sh": ("#!/bin/sh\nbash -c 'echo a\n'\nif [ -f /etc/x ]; then exit 1; fi\nx=$[1]; cat <<\"$f\"\n",
+                              "bash -c 'echo a")}
+        for nome, (texto, primeira) in casos.items():
             with self.subTest(nome):
                 self.salvar({nome: texto})
                 r = self.cobertura()
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-                self.assertEqual(r.stdout.splitlines()[1:], [f"não coberto: {nome}"])
+                self.assertEqual(r.stdout.splitlines()[1:], [f"texto sem mutante · {nome}:2 · {primeira}"])
                 self.salvar({nome: None})
 
     def test_isenta_para_arquivo_de_shell_e_velha_e_sai_1(self):  # v0478 E17.1: era rc 2 e escondia a cobertura
         self.salvar({"run.sh": "#!/bin/sh\nif [ -f /etc/x ]; then exit 1; fi\n",
                      **self.isentas([{"arquivo": "run.sh", "trecho": "[ -f /etc/x ]", "motivo": self.MOTIVO}])})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["não coberto: run.sh",
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, ["texto sem mutante · run.sh:2 · if [ -f /etc/x ]; then exit 1; fi",
                          "isenta velha · tests/mutantes/i.json: run.sh · não cruza condição listada: '[ -f /etc/x ]'"]), r.stderr)
+
+    SH = "#!/bin/sh\necho antigo; echo fim\n"
+    SE = "if [ -f /etc/x ]; then exit 1; fi"
+
+    def texto(self, novo, *specs, base=None):
+        """O rc e as linhas de `--cobertura` com bin/x.sh de `base` (SH) para `novo` (None apaga), mais as specs."""
+        velhas = {f"tests/mutantes/{p.name}": None for p in (self.dir / "tests" / "mutantes").glob("*.json")}
+        self.salvar({"bin/x.sh": base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
+        self.salvar({"bin/x.sh": novo, **{k: v for s in specs for k, v in s.items()}})
+        r = self.cobertura()
+        return r.returncode, r.stdout.splitlines()[1:]
+
+    def test_texto_com_mutante_na_linha_nova_sai_coberta_por_hunk(self):  # v049 E1.890, ataque 1
+        spec = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, ["coberta · bin/x.sh:3 · tests/mutantes/x.json:M1"]))
+        dois = self.spec("echo a; echo b", "echo a", nome="y", arquivo="bin/x.sh")  # um hunk, dois mutantes
+        self.assertEqual(self.texto(self.SH + self.SE + "\necho a; echo b\n", spec, dois),
+                         (0, ["coberta · bin/x.sh:3 · tests/mutantes/x.json:M1", "coberta · bin/x.sh:4 · tests/mutantes/y.json:M1"]))
+
+    def test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda(self):  # ataque 2 (o rc é o A3)
+        novo = "#!/bin/sh\n" + self.SE + "\necho antigo; echo fim\n\n# nota\nset -e\n"
+        self.assertEqual(self.texto(novo), (0, [f"texto sem mutante · bin/x.sh:2 · {self.SE}", "texto sem mutante · bin/x.sh:6 · set -e"]))
+        outro = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/y.sh")  # mutante de outro arquivo não cobre
+        self.assertEqual(self.texto(self.SH + "  " + "x" * 70 + "\n" + self.SE + "\n", outro),
+                         (0, [f"texto sem mutante · bin/x.sh:3 · {'x' * 60}"]))
+
+    def test_texto_com_de_fora_das_linhas_novas_nao_cobre(self):  # ataque 3
+        spec = self.spec("echo antigo; echo fim", "echo antigo", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n", spec), (0, [f"texto sem mutante · bin/x.sh:3 · {self.SE}"]))
+        em_comentario = self.spec("# [ -f /etc/x ]", "# [ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + "# [ -f /etc/x ]\n" + self.SE + "\n", em_comentario),
+                         (0, [f"texto sem mutante · bin/x.sh:4 · {self.SE}"]))
+
+    def test_texto_hunk_so_de_comentario_ou_branco_nao_lista_nada(self):  # ataque 4
+        self.assertEqual(self.texto(self.SH + "\n  # nota\n\t\n"), (0, []))
+        self.assertEqual(self.texto("#!/bin/sh\n", base=self.SH), (0, []))  # hunk que só apaga
+
+    def test_python_e_md_saem_como_antes_ao_lado_do_texto(self):  # ataque 5
+        self.salvar({"lib.py": self.COND, "doc.md": self.SE + "\n", "bin/x.sh": self.SE + "\n"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (1, [f"texto sem mutante · bin/x.sh:1 · {self.SE}", "sem mutante · lib.py:2 · x > 100"]))
+
+    def test_binario_fora_do_utf8_e_removido_seguem_nao_coberto(self):  # ataque 6
+        self.salvar({"bin/b.dat": b"#!/bin/sh\n\x00if x\n", "bin/c.sh": b"\xff\xfeif x\n", "bin/d.sh": "if a\r b\n"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (0, ["não coberto: bin/b.dat", "não coberto: bin/c.sh", "não coberto: bin/d.sh"]), r.stderr)
+        self.assertEqual(self.texto(None), (0, ["não coberto: bin/x.sh"]))
+
+    def test_caminho_e_linha_com_controle_saem_sem_controle(self):  # ataque 7
+        self.salvar({"bin/a\nb.sh": "if [ -f x ]; then echo \x1b[31m; fi\n", "bin/\x1b]8;;c.sh": b"\x00"})
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]),
+                         (0, ["não coberto: bin/?]8;;c.sh", "texto sem mutante · bin/a?b.sh:1 · if [ -f x ]; then echo ?[31m; fi"]),
+                         r.stdout + r.stderr)
+
+    def test_texto_com_muitos_hunks_e_mutantes_sai_em_tempo(self):  # v049 E1.890, A1 da segurança: a faixa sai uma vez por arquivo
+        texto = "".join(f"echo {i}\n" for i in range(20000)) + "fim de tudo; exit 0\n"
+        hunks = [([], [n]) for n in range(1, 20001, 2)]  # 10 mil hunks: antes, uns 20 s
+        mutantes = [("tests/mutantes/x.json", mutante(f"M{i}", de="fim de tudo", arquivo="bin/x.sh")) for i in range(16)]
+        inicio = time.monotonic()
+        saida = self.f.analisar_texto("bin/x.sh", hunks, texto.encode(), mutantes)
+        self.assertLess(time.monotonic() - inicio, 3)
+        self.assertEqual((len(saida), saida[0]), (10000, "texto sem mutante · bin/x.sh:1 · echo 0"))
+
+    def test_texto_com_de_repetido_nao_cobre(self):  # A3 da segurança: cobrir pede `de` único, como no `mutar`
+        spec = self.spec("[ -f /etc/x ]", "[ ! -f /etc/x ]", arquivo="bin/x.sh")
+        self.assertEqual(self.texto(self.SH + self.SE + "\n" + self.SE + "\n", spec),
+                         (0, [f"texto sem mutante · bin/x.sh:3 · {self.SE}"]))
+
+    def test_separador_de_linha_e_de_paragrafo_saem_como_controle(self):  # A2 da segurança: o `splitlines` parte em U+2028/9
+        self.salvar({"bin/a\u2028b\u2029c.sh": "echo a\u2029coberta · x\n"})  # na linha, o `split` já os troca por espaço
+        r = self.cobertura()
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["texto sem mutante · bin/a?b?c.sh:1 · echo a coberta · x"]),
+                         r.stdout + r.stderr)
 
     MOTIVO = "mensagem de erro sem efeito"
     ISENTA = {"arquivo": "lib.py", "trecho": "x > 100 and y", "motivo": MOTIVO}
@@ -1423,8 +1502,9 @@ class Cobertura(unittest.TestCase):
                      "novo.py": "if z:\n    pass\n"})
         self.salvar({"lib.py": None})
         r = self.cobertura()
-        self.assertEqual(r.stdout.splitlines()[1:], ["não coberto: .github/workflows/ci.yml", "sem mutante · novo.py:1 · z",
-                         "não coberto: run.sh", "sem mutante · tools/ferramenta:2 · y", "não coberto: tools/notas"])
+        self.assertEqual(r.stdout.splitlines()[1:], ["texto sem mutante · .github/workflows/ci.yml:1 · on: push",
+                         "sem mutante · novo.py:1 · z", "texto sem mutante · run.sh:2 · if [ -f x ]; then :; fi",
+                         "sem mutante · tools/ferramenta:2 · y", "texto sem mutante · tools/notas:1 · python = 1"])
         self.assertEqual(r.returncode, 1)
 
     def test_limites_e_nomes_de_arquivo_hostis(self):
@@ -1810,6 +1890,115 @@ class ConferirTodas(unittest.TestCase):
         for nome, outros in ids.items():
             with self.subTest(nome):
                 self.assertEqual(sorted(proprios & outros), [])
+
+
+class ConferirIdRepetido(unittest.TestCase):
+    """MUTANTE-ID-REPETIDO-SO-NO-CI (v049 E1.878): o `--conferir` acusa o id que duas specs do mesmo pedido repetem (a
+    rodada, uma por pedido, recusa o repetido com rc 2), antes do QA e do CI."""
+    REPETIDO = "tests/mutantes/{}.json: id de mutante repetido: M1 (também em tests/mutantes/{}.json)\n"
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.dir = Path(self._t.name)
+        self.env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.dir), "LANG": "C.UTF-8",
+                                   "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
+                                   "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+        subprocess.run(["git", "init", "-q", "-b", "develop"], cwd=self.dir, env=self.env, capture_output=True, check=True)
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n"})
+        self.base = self.rodar_git("rev-parse", "HEAD").strip()
+
+    def rodar_git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.dir, env=self.env, capture_output=True, text=True, check=True).stdout
+
+    def escrever(self, arquivos):
+        for nome, texto in arquivos.items():
+            (self.dir / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.dir / nome).write_text(texto, encoding="utf-8")
+
+    def salvar(self, arquivos):
+        self.escrever(arquivos)
+        self.rodar_git("add", "-A")
+        self.rodar_git("commit", "-qm", "c")
+
+    @staticmethod
+    def spec(nome, pedido="x", ident="M1"):
+        dados = {"pedido": pedido, "mutantes": [mutante(ident=ident, de="if x > 100000:", para="if x > 1:")]}
+        return {f"tests/mutantes/{nome}.json": json.dumps(dados)}
+
+    def conferir(self, *args):
+        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--conferir", *args], cwd=self.dir, env=self.env,
+                              capture_output=True, text=True, timeout=120)
+
+    def test_ataque_1_todas_com_m1_em_duas_specs_do_pedido_sai_1_com_as_duas_specs(self):
+        self.salvar({**self.spec("a"), **self.spec("b")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stderr), (1, ""), r.stdout)
+        self.assertEqual(r.stdout, self.REPETIDO.format("a", "b") + self.REPETIDO.format("b", "a"))
+
+    def test_spec_dividida_conta_como_o_mesmo_pedido(self):  # `x-2.json` com pedido `x-2` é do pedido `x`
+        self.salvar({**self.spec("x"), **self.spec("x-2", pedido="x-2")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("x-2", "x"), r.stdout)
+
+    def test_ataque_2_base_acusa_a_spec_do_diff_contra_a_que_ja_esta_no_rev(self):
+        self.salvar(self.spec("a"))
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(r.stdout.splitlines()[1:], [self.REPETIDO.format("b", "a").strip()])
+
+    def test_base_na_arvore_acusa_a_spec_nova_ainda_sem_commit(self):
+        self.salvar(self.spec("a"))
+        self.escrever(self.spec("b"))
+        r = self.conferir("--base", self.base)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("b", "a"), r.stdout)
+
+    def test_spec_fora_do_diff_invalida_so_sai_da_comparacao(self):
+        self.salvar({"tests/mutantes/a.json": "{nao e json", "tests/mutantes/c.json": json.dumps({"pedido": "x"})})
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout)
+        self.assertIn("conferidas: o trecho de cada spec do diff está no lugar", r.stdout)
+
+    def test_base_compara_com_a_arvore_sem_rev_e_com_o_commit_com_rev(self):
+        self.salvar(self.spec("a"))
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("b"))
+        (self.dir / "tests" / "mutantes" / "a.json").unlink()  # apagada só na árvore
+        self.assertEqual(self.conferir("--base", base).returncode, 0)
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn(self.REPETIDO.format("b", "a"), r.stdout)
+
+    def test_ataque_3_pedidos_diferentes_nao_acusam(self):
+        self.salvar({**self.spec("a"), **self.spec("b", pedido="y")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+
+    def test_ataque_4_ids_que_so_diferem_na_caixa_nao_contam(self):
+        self.salvar({**self.spec("a"), **self.spec("b", ident="m1")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+
+    def test_ataque_5_spec_invalida_segue_rc_2_pela_mensagem_de_hoje(self):
+        self.salvar({**self.spec("a"), **self.spec("b"), "tests/mutantes/c.json": json.dumps({"pedido": "x", "mutantes": []})})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("tests/mutantes/c.json: spec inválida (de 1 a ", r.stderr)
+
+    def test_ataque_6_sem_repeticao_a_saida_fica_igual(self):
+        self.salvar({**self.spec("a"), **self.spec("b", ident="M2")})
+        r = self.conferir("--todas", "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout), (0, "conferidas: 2 specs, o trecho de cada mutante no lugar\n"), r.stderr)
+        base = self.rodar_git("rev-parse", "HEAD").strip()
+        self.salvar(self.spec("c", ident="M3"))
+        r = self.conferir("--base", base, "--rev", "HEAD")
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["conferidas: o trecho de cada spec do diff está no lugar"]))
 
 
 PLACAR = RAIZ / "scripts" / "placar-mutacao.py"

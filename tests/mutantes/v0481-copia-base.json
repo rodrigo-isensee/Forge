@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "COPIA-BASE: sem ponto de partida, a cópia é apagada e sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "    if not ponto or git(\"switch\", *alvo, ponto, cwd=real):",
-      "para": "    if git(\"switch\", *alvo, ponto, cwd=real):",
+      "de": "\"\" if ponto and not git(\"switch\", *alvo, ponto, cwd=real) else",
+      "para": "\"\" if not git(\"switch\", *alvo, ponto, cwd=real) else",
       "testes": [
         "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"
       ]

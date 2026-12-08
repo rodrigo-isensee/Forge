@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-VARRER-APAGAR (A5): sujou depois do rename volta ao nome",
+      "arquivo": "bin/forge-copia",
+      "de": "    if sujou:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_escrita_entre_a_conferencia_e_o_rename_volta_ao_nome"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-VARRER-APAGAR (A9): o .lixo não conta como cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "if n != LIXO)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-VARRER-APAGAR (A9): falha ao apagar sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "        return 1 if falhas else 0\n",
+      "para": "        return 1 if False else 0\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a9_lixo_antigo_e_terminado_e_nao_conta_como_copia"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-VARRER-APAGAR (A5): o limite de 60 min",
+      "arquivo": "bin/forge-copia",
+      "de": "    return rc != 0 or time.time() - uso < RECENTE_S\n",
+      "para": "    return rc != 0\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-VARRER-APAGAR (A5): os arquivos de .forge/run contam como uso",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.isdir(run) and not os.path.islink(run):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-VARRER-APAGAR (A5): sem agentes.json, nenhum agente vigente",
+      "arquivo": "bin/forge-copia",
+      "de": "        if arquivo is None or not os.path.lexists(arquivo):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_apaga_a_limpa_e_deixa_cada_tipo_de_trabalho"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-VARRER-APAGAR: --apagar só do varrer e sem --seco",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.apagar and (a.modo != \"varrer\" or a.seco):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_varrer_sem_seco_ou_com_destino_e_recusado_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-VARRER-APAGAR: o --seco nunca apaga",
+      "arquivo": "bin/forge-copia",
+      "de": "        if copia and apagar:\n",
+      "para": "        if copia:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_lista_sairia_e_fica_e_nada_muda"
+      ]
+    }
+  ]
+}

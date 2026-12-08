@@ -563,6 +563,12 @@ DIR_DO_GIT = "FORGE_DIR_DO_GIT"
 # qualquer forma de chamar o git (`git -C <pasta>`, `-c a=b`, `\git`, `/usr/bin/git`), opções antes da do diretório
 # (`-q`, `--path-format=x`), argumento entre aspas e redirecionamento dentro (`2>/dev/null`). Falha fechada: `-C` de outro
 # repositório também vale como o `.git` da raiz, e o argumento do `--git-path` que não é caminho simples, como o próprio `.git`.
+# HOOK-FUROS-DE-LINK-E-GIT-CONFIG (v049 E1.689, I-188): o link físico a HEAD (e aos `*_HEAD`), às refs e ao `packed-refs`,
+# também os de `worktrees/<n>/`, dá ao ponteiro do git um nome em que se grava: a branch muda sem passar pelo git. A origem
+# pelo `rev-parse` não se libera para ele; o link simbólico, sim (o hook resolve o nome na escrita seguinte, #512).
+REF_DO_GIT = re.compile(r"(?:worktrees/[^/]+/)?(?:(?:\w+_)?HEAD|AUTO_MERGE|refs(?:/.*)?)|packed-refs", re.I)
+LINK_SIMBOLICO = re.compile(r"-[^-]*s\w*")  # `ln -s`, `cp -s`: só as opções curtas chegam (`origens_do_rev_parse`)
+LINK_FISICO_DO_CP = re.compile(r"-[^-]*l\w*")  # `cp -ls` (o cp recusa os dois): na dúvida, físico
 REV_PARSE_DO_GIT = re.compile(r"\$\((?P<sub>[^()`]*)\)|`(?P<crase>[^`]*)`")
 OPCOES_DO_DIR_DO_GIT = frozenset({"--git-dir", "--git-common-dir", "--absolute-git-dir"})
 CAMINHO_SIMPLES = re.compile(r"[\w./-]+")
@@ -2403,23 +2409,33 @@ class Guarda:
         if self.rev_parse_misto or any(a.startswith("-") and not re.fullmatch(r"-[^-St=]+", a) for a in args):
             return set()  # A10: com rev-parse de mais de um comando na linha, nenhuma
         valores = (VARIAVEL_INTEIRA.sub(lambda m: self.ambiente.get(m[1] or m[2], m[0]), a) for a in caminhos[:-1])
-        return {i for i, v in enumerate(valores) if DIR_DO_GIT in v and self.origem_so_generica(v, pasta, generico)}
+        fisico = not any(map(LINK_SIMBOLICO.fullmatch, args)) or any(map(LINK_FISICO_DO_CP.fullmatch, args))
+        return {i for i, v in enumerate(valores) if DIR_DO_GIT in v and self.origem_so_generica(v, pasta, generico, fisico)}
 
-    def origem_so_generica(self, valor, pasta, generico):
+    def ref_do_git(self, caminho, pasta):
+        """E1.689 (v049): o caminho (resolvido) é HEAD, ref ou `packed-refs` no `.git` da raiz ou no diretório comum."""
+        topo = self.raiz_git(pasta)
+        for base in filter(None, (Path(os.path.realpath(self.h.raiz)) / ".git", topo and diretorio_comum(topo))):
+            if REF_DO_GIT.fullmatch(Path(os.path.relpath(os.path.realpath(caminho), base)).as_posix()):
+                return True
+        return False
+
+    def origem_so_generica(self, valor, pasta, generico, fisico=False):
         """Volta 4 (A11 da segurança E20.31, A4 do QA E20.32, v046): o resto depois do `DIR_DO_GIT` com chaves
         (`conf{i,}g`) não se libera (o hook não expande chaves: falha fechada); com curinga (`c?nfig`, `hook[s]/pre-push`),
         só se nenhum nome que o glob de cada prefixo do resto expande no `.git` da raiz e no diretório comum (o de
         `pastas_do_curinga`) cair em regra que não seja a genérica `.git/`. Volta 5 (A11 da segurança E20.37, A1 do review
         E20.36): o glob do Python não lê o colchete do bash (`[^x]`, `[[:alpha:]]`, `[[=c=]]`, `[[.c.]]`), então resto com
         `[` também não se libera, salvo o colchete só de dígitos (`[0-9]`, que os dois leem igual); com `?` e `*`, cada letra
-        casa as duas caixas (`shopt -s nocaseglob` com `CONFI?`)."""
+        casa as duas caixas (`shopt -s nocaseglob` com `CONFI?`). E1.689 (v049): no link físico, HEAD e as refs
+        (`REF_DO_GIT`) também não se liberam, pelo nome resolvido ou pelo que o curinga expande."""
         resto = valor.rsplit(DIR_DO_GIT, 1)[1].lstrip("}").strip("/")
         if "{" in resto:
             return False
         if "[" in COLCHETE_DE_DIGITO.sub("", resto):
             return False
         if not CURINGA.search(resto):
-            return True
+            return not (fisico and self.ref_do_git(self.resolver(self.expandir(valor, pasta), pasta), pasta))
         git = Path(os.path.realpath(self.h.raiz)) / ".git"
         topo = self.raiz_git(pasta)
         partes = sem_caixa(resto).split("/")
@@ -2427,7 +2443,7 @@ class Guarda:
             for k in range(1, len(partes) + 1):
                 for n in glob.glob(f"{glob.escape(base)}/{'/'.join(partes[:k])}"):
                     x = self.caminho_barrado(Path(os.path.normpath(git / os.path.relpath(n, base))))
-                    if x and x[1] not in generico:
+                    if x and x[1] not in generico or fisico and self.ref_do_git(n, pasta):
                         return False
         return True
 
