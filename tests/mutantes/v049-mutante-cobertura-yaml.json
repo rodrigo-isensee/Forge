@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "tabulacao na coluna 0 deixa o YAML nao coberto",
       "arquivo": "bin/forge-mutante",
-      "de": "if linha.startswith(\"\\t\") and linha.strip():",
-      "para": "if linha.startswith(\"\\t\\t\") and linha.strip():",
+      "de": "if linha.startswith(\"\\t\") and linha.strip() and not",
+      "para": "if linha.startswith(\"\\t\\t\") and linha.strip() and not",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_com_tabulacao_ou_invalido_nao_quebra"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "chave no mesmo recuo fecha o bloco anterior",
       "arquivo": "bin/forge-mutante",
-      "de": ".lstrip(\" \")) <= coluna:",
-      "para": ".lstrip(\" \")) < coluna:",
+      "de": "linha.strip() and recuo <= coluna:",
+      "para": "linha.strip() and recuo < coluna:",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_bloco_de_run_sai_uma_vez_pela_primeira_linha_nova"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "so a chave if/run abre bloco",
       "arquivo": "bin/forge-mutante",
-      "de": "(m.end(), n) if m else (None, None)",
-      "para": "(m.end(), n) if not m else (None, None)",
+      "de": "(m.end(), n) if m else (recuo, n)",
+      "para": "(m.end(), n) if not m else (recuo, n)",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_outra_chave_e_comentario_saem_como_texto"
       ]
