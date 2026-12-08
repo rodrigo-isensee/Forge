@@ -675,6 +675,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eo pipefail
           saida="$RUNNER_TEMP/publicacoes.json"
@@ -695,6 +696,9 @@ jobs:
           # Os JSON grandes (um comentário chega a 65536 caracteres) vão por arquivo e stdin, nunca pelo argv do jq (limite de 128 KB por argumento; A1 da volta 1).
           commits=$(ler "repos/$BASE_REPO/pulls/$PR_NUMBER/commits" '[.[].sha]' | jq -sc 'add') || falha "commits do PR ilegíveis ou truncados"
           jq -e 'all(.[]; type == "string" and test("^[0-9a-f]{40}$"))' <<<"$commits" > /dev/null || falha "commit fora da forma"
+          # A1 (volta 3): a API devolve no máximo 250 commits (3ª página com 50), então a leitura não vê o corte; 250 ou mais é truncamento, e o head tem de estar na lista.
+          [ "$(jq length <<<"$commits")" -lt 250 ] || falha "PR com 250 commits ou mais (a API corta em 250)"
+          jq -e --arg h "$HEAD_SHA" 'index($h) != null' <<<"$commits" > /dev/null || falha "o head do PR não está na lista de commits"
           printf '%s' "$commits" > "$tmp/commits.json"
           echo '{}' > "$tmp/statuses.json"
           for sha in $(jq -r '.[]' <<<"$commits"); do

@@ -325,7 +325,7 @@ class PublicacoesDoPr(unittest.TestCase):
         (self.d / "mundo.json").write_text(json.dumps(self.mundo), encoding="utf-8")
         env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
                               "MUNDO": str(self.d / "mundo.json"), "MUNDO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
-                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r"})
+                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": C_HEAD})
         return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True, timeout=60)
 
     def publicacoes(self):
@@ -382,8 +382,37 @@ class PublicacoesDoPr(unittest.TestCase):
                 self.mundo[chave] = [pagina, pagina, pagina]
                 self.assertEqual(self.rodar().returncode, 1)
                 self.assertFalse((self.d / "publicacoes.json").exists())
-                self.mundo[chave] = [pagina, pagina[:2]]
+                self.mundo[chave] = [pagina, pagina[:1] + [{"sha": C_HEAD}] if "commits" in chave else pagina[:2]]
+                self.mundo[f"{RAIZ_API}/commits/{C_HEAD}/statuses"] = [[]]
                 self.assertEqual(self.rodar().returncode, 0)
+
+    def test_a1_pr_com_300_commits_a_api_corta_em_250_e_derruba(self):
+        """v049 E1.1085 (A1 da volta 3): pulls/n/commits devolve no máximo 250 (páginas de 100, 100 e 50); o PR de 300 commits chega
+        sem o head, e a leitura achava a lista completa porque a terceira página vem curta. Tem de derrubar, sem JSON."""
+        antigos = [f"{n:040x}" for n in range(1, 251)]
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": c} for c in antigos[:100]], [{"sha": c} for c in antigos[100:200]],
+                                                          [{"sha": c} for c in antigos[200:]]]
+        for c in antigos:
+            self.mundo[f"{RAIZ_API}/commits/{c}/statuses"] = [[]]
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits(self):
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": C_UM}]]
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_a1_com_249_commits_e_o_head_na_lista_passa(self):
+        antigos = [f"{n:040x}" for n in range(1, 249)] + [C_HEAD]
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": c} for c in antigos[:100]], [{"sha": c} for c in antigos[100:200]],
+                                                          [{"sha": c} for c in antigos[200:]]]
+        for c in antigos:
+            self.mundo[f"{RAIZ_API}/commits/{c}/statuses"] = [[]]
+        self.assertEqual(self.rodar().returncode, 0)
 
     def test_a8_commit_fora_da_forma_nao_vira_caminho_da_api(self):
         self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": "../x"}]]
