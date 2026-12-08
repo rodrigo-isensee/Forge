@@ -6534,10 +6534,8 @@ def linha_movida(texto, cartao, para, hora, obs, atributos, topo=None):
     inicio = next(i for i, l in enumerate(linhas) if l.startswith("## ") and nome_da_secao(l[3:]) == destino)
     fim = next((i for i in range(inicio + 1, len(linhas)) if linhas[i].startswith("## ")), len(linhas))
     tabela = [i for i in range(inicio + 1, fim) if linhas[i].startswith("|")]
-    if tabela and topo is not None:
-        linhas.insert(min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)  # depois do cabeçalho e do separador
-    elif tabela:
-        linhas.insert(tabela[-1] + 1, nova)
+    if tabela:
+        linhas.insert(tabela[-1] + 1 if topo is None else min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)  # topo: após cabeçalho e separador
     else:
         linhas[inicio + 1:inicio + 1] = ["| " + " | ".join(COLUNAS) + " |", "|" + "---|" * len(COLUNAS), nova]
     return "\n".join(linhas), None
