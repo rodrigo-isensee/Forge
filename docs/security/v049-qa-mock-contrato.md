@@ -3,31 +3,30 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-qa-mock-contrato
-commit: 6e4c74c70f1bc53262fb8c911e0c3ee7b7e6841b
+commit: 94e93932c575987dd6dfffc87ade7896e5f404ae
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-07
+data: 2026-12-08
 ---
-# Review de segurança: v049 (PR 1316, mock do consumidor com contrato mudado, E1.948)
+# Review de segurança: v049 (PR 1316, mock do consumidor com contrato mudado, E1.948), revalidação
 
-Primeira rodada, diff inteiro contra a `develop` (Base-sha 436483d2) no head 6e4c74c7; depois dele, na branch, só os commits dos pareceres de review (833e22da) e de QA (dcadd6e2), fora do código.
+Volta por delta: a rodada anterior (aprovada no head 6e4c74c7) fica no git. Head novo 94e93932, merge da `develop` (d818a600) com conflito em `bin/forge-testes` resolvido.
 
 Gatilhos: mapa de seleção de testes do Forge (`bin/forge-testes`, controle que decide o que roda no envio).
 
-## O que conferi
-- Critério não afrouxa: `skills/qa-testing/SKILL.md:91-92` é a frase antiga palavra por palavra, só quebrada em duas linhas (quebra branda do Markdown, mesmo parágrafo, mesmo sentido); `:93-94` só acrescenta exigência. `tests/config.json` não foi tocado, então o teto `linhas_longas` não mudou; as invariantes da skill não estão na seção mexida.
-- Mapa: `bin/forge-testes:388-391`, `:625` e `:741` usam a primeira regra que casa. A regra nova (`:278`) dá `CONTEUDO + test_comando_pronto + test_qa_mock_contrato`, superconjunto do que a regra de grupo (`:279`) dava ao mesmo arquivo; os outros arquivos de `skills/qa-testing/` seguem na regra de grupo. Nenhum módulo sai do plano.
-- Teste novo `tests/test_qa_mock_contrato.py`: só leitura de arquivo do repositório e textos literais; sem rede, subprocesso nem escrita.
-- Rodei, um por vez, `FORGE_SUITE_PROCS=1`, `python3 -m unittest`: `tests.test_qa_mock_contrato` (8 OK), `tests.test_comando_pronto` (3 OK), `tests.test_testes_tocados` (219 OK, 1 pulado, já existente).
-- CI do PR no head dcadd6e2 (mesmo código de 6e4c74c7): suíte 10/10, instalação, verificações longas e catraca `pass`.
-- ci: dcadd6e24b23c1a0e03639ad229b1e72ee022545 verde
+## Delta lido
+- `forge-check parecer delta` (6e4c74c7..94e93932, sem o que veio da base): no domínio, só `bin/forge-testes`.
+- `git show --cc 94e93932 -- bin/forge-testes`: a resolução mantém as duas linhas, a da branch (`bin/forge-testes:280-281`, `skills/qa-testing/SKILL.md`) e a da `develop` (`:282`, `skills/qa-testing/comandos.md`), ambas antes da regra de grupo de `skills/qa-testing/` (`:283`); como a primeira regra que casa vence, cada arquivo segue com um superconjunto do que a regra de grupo daria.
+- `git diff d818a600 94e93932 -- bin/forge-testes`: só as duas linhas da branch sobre a `develop`; o resto do delta (vermelho por teste, regras novas do mapa) é código da `develop`, já revisado no PR de origem.
+- Nenhum módulo sumiu do mapa: os nomes `test_*` das linhas removidas no diff 6e4c74c7..94e93932 estão todos nas linhas acrescentadas.
+- Rodei `FORGE_SUITE_PROCS=1 python3 -m unittest tests.test_qa_mock_contrato` (8 OK) e conferi a sintaxe do `bin/forge-testes` (`ast.parse`).
+- CI do PR no head 94e93932 (run 48051603027): suíte 10/10, teto de pulados e árvore provada `pass`; só a bateria espera o parecer.
+- ci: 94e93932c575987dd6dfffc87ade7896e5f404ae verde
 
-## Achados
-
-## Sondas
+Achados anteriores: nenhum.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Varredores de segredo, de workflow e de dependências não rodados: o delta não toca workflow, dependência nem segredo. Revisão estática e testes locais.
+Nenhum risco aceito. Varredores de segredo, workflow e dependências não rodados: o delta não toca nenhum desses.
 
 ## Parecer
-Aprovado no head 6e4c74c7, sem achado: o critério só ganha exigência e a regra nova do mapa não tira módulo.
+Aprovado no head 94e93932: a resolução do conflito só junta as duas regras do mapa, sem tirar módulo nem mudar a ordem que decide o que roda.
