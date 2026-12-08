@@ -1391,11 +1391,14 @@ class Cobertura(unittest.TestCase):
 
     def test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear(self):  # volta 3: review A6 (S1)
         for passo in ("- {!a,b if: v}", "- [!a,!b,c run: v]", "- {!a,if: v}", "- {x!y,!a,b if: v}",  # a tag que passa
-                      "- {k: &q, !a,b if: v}", "- {k: &q,!a,b if: v}"):  # volta 4: review A7 (S1), a âncora para na `,`
+                      "- {k: &q, !a,b if: v}", "- {k: &q,!a,b if: v}",  # volta 4: review A7 (S1), a âncora para na `,`
+                      "- {&a,b !a,&b !a,b run: v}"):  # volta 5: segurança A9 (S14), o `!` de escalar antes da `,&b`
             with self.subTest(passo):  # pela `,` (como o PyYAML lê) e a que acaba nela (YAML 1.2)
                 self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
         for linha in ("      - [" + ", !a" * 30000, "      - [" + ",!a" * 30000, "      - {" + ", &a !b,c" * 15000,
-                      "      - [" + ", ? !a" * 20000):
+                      "      - [" + ", ? !a" * 20000, "?" + " " * 30000 + "x", "? &a" + " " * 30000 + "x",  # volta 5:
+                      "- ? &a" + " " * 30000 + "x", "? !a" + " " * 30000 + "x",  # review A9 (S3), segurança A8 (S13)
+                      "? &a" + " " * 30000 + "&b" + " " * 30000 + "y"):
             with self.subTest(linha[:16]):
                 inicio = time.monotonic()
                 self.assertEqual(self.f.guardas_do_yaml([linha], {1}), [])
