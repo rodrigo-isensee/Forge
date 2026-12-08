@@ -654,6 +654,9 @@ jobs:
     permissions:
       contents: read
       checks: read
+      statuses: read
+      issues: read
+      pull-requests: read
     outputs:
       espera: ${{ steps.pareceres.outputs.espera }}
     steps:
@@ -664,6 +667,39 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Publicações do PR para a conferência de autoria (CATRACA-APROVADO-FORJADO, v049 E1.1060, PR-2)
+        # O passo lê, com o token de leitura, os commits do PR, os statuses de parecer de cada um (de todas as contas: quem vale é a
+        # dona, e o script decide) e os comentários, e grava o JSON de entrada de conferir_publicacao. Falha fechada (A8): leitura
+        # que falha, passa de 3 páginas de 100 ou sai da forma derruba o job e não deixa JSON. Até o PR-4 o JSON só é gravado.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          set -eo pipefail
+          saida="$RUNNER_TEMP/publicacoes.json"
+          rm -f "$saida"
+          falha() { echo "publicações: $1; rode de novo (falha fechada)"; exit 1; }
+          ler() { # $1 = caminho da API, $2 = filtro jq de cada página; sai 1 na falha ou com 3 páginas cheias
+            local n=1 pg
+            while [ "$n" -le 3 ]; do
+              pg=$(gh api "$1?per_page=100&page=$n") || return 1
+              printf '%s' "$pg" | jq -ce "$2" || return 1
+              [ "$(printf '%s' "$pg" | jq 'length')" -lt 100 ] && return 0
+              n=$((n + 1))
+            done
+            return 1
+          }
+          commits=$(ler "repos/$BASE_REPO/pulls/$PR_NUMBER/commits" '[.[].sha]' | jq -sc 'add') || falha "commits do PR ilegíveis ou truncados"
+          jq -e 'all(.[]; type == "string" and test("^[0-9a-f]{40}$"))' <<<"$commits" > /dev/null || falha "commit fora da forma"
+          statuses='{}'
+          for sha in $(jq -r '.[]' <<<"$commits"); do
+            st=$(ler "repos/$BASE_REPO/commits/$sha/statuses" '[.[] | select(.context | test("^parecer-(review|qa|seguranca|devops)$")) | {id, created_at, context, state, description, target_url, creator: {login: .creator.login}}]' | jq -sc 'add') || falha "statuses de $sha ilegíveis ou truncados"
+            statuses=$(jq -c --arg s "$sha" --argjson v "$st" '. + {($s): $v}' <<<"$statuses")
+          done
+          comentarios=$(ler "repos/$BASE_REPO/issues/$PR_NUMBER/comments" '[.[] | {id, html_url, body, user: {login: .user.login}}]' | jq -sc 'add') || falha "comentários do PR ilegíveis ou truncados"
+          jq -n --argjson c "$commits" --argjson s "$statuses" --argjson m "$comentarios" '{commits: $c, statuses: $s, comentarios: $m}' > "$saida.tmp" || falha "JSON não montado"
+          mv "$saida.tmp" "$saida"
       - name: Parecer de review (e de QA para a homolog) quando o PR toca código que governa os agentes
         # Roda o script da base (a introdução usa o do PR); promoções ficam fora do job (ADR 0008, seção 3).
         id: pareceres
@@ -682,8 +718,11 @@ jobs:
             git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
             script="$RUNNER_TEMP/base/tests/catraca.py"
           fi
+          # Só passa o JSON se o script da base o declara no --help (até o PR-4 ele não o lê).
+          extra=()
+          if python3 "$script" --help 2>&1 | grep -q -e '--publicacoes'; then extra=(--publicacoes "$RUNNER_TEMP/publicacoes.json"); fi
           rc=0
-          env -u TOKEN_DE_LEITURA python3 "$script" --modo pareceres --base "$BASE" --head "$HEAD_SHA" --ramo="$HEAD_REF" --base-ref "$BASE_REF" || rc=$?
+          env -u TOKEN_DE_LEITURA python3 "$script" --modo pareceres --base "$BASE" --head "$HEAD_SHA" --ramo="$HEAD_REF" --base-ref "$BASE_REF" "${extra[@]}" || rc=$?
           [ "$rc" = 3 ] || exit "$rc"
           ultimo=$(GH_TOKEN="$TOKEN_DE_LEITURA" gh api "repos/$BASE_REPO/commits/$HEAD_SHA/check-runs?check_name=bateria&per_page=100" --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | if . == null then "nenhum" else .conclusion end') || { echo "espera: a API não leu o check bateria do head; vermelho (falha fechada)"; exit 1; }
           case "$ultimo" in nenhum|failure|cancelled|timed_out|action_required|stale) ;; *) echo "espera: o último bateria do head está '$ultimo' (verde, pulado, neutro ou em andamento); vermelho para ele não valer"; exit 1;; esac

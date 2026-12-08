@@ -2,6 +2,8 @@
 mudado é parecer, o run anterior gravou a base testada e tem as 11 jobs da suíte verdes. O `run` do passo é extraído do ci.yml e executado de
 verdade num repositório descartável, com um `gh` falso que confere a consulta e devolve o JSON que a API devolveria (os filtros são de
 scripts/ci-reaproveita.py); qualquer guarda faltando roda a suíte inteira."""
+import hashlib
+import importlib
 import json
 import os
 import re
@@ -258,6 +260,191 @@ class EsperaAmarelaSemNomeIgual(unittest.TestCase):
         for arq in sorted(f for f in os.listdir(WF) if f.endswith(".yml")):
             for nome in re.findall(r"(?m)^    name: (.+?)\s*$", ler_wf(arq)):
                 self.assertNotIn(nome, proibidos, f"{arq}: job com o nome {nome!r}")
+
+
+def run_de(nome_do_passo):
+    """O `run` do passo `nome_do_passo` do job `pareceres`, tirado do ci.yml sem a indentação do YAML."""
+    job = CI.split("\n  pareceres:\n", 1)[1].split("\n  verificacoes:\n", 1)[0]
+    corpo = job.split(f"      - name: {nome_do_passo}", 1)[1].split("        run: |\n", 1)[1]
+    linhas = []
+    for linha in corpo.splitlines():
+        if linha.strip() and not linha.startswith("          "):
+            break
+        linhas.append(linha[10:])
+    return "\n".join(linhas) + "\n"
+
+
+PASSO_PUBLICACOES = "Publicações do PR para a conferência de autoria"
+PASSO_PARECERES = "Parecer de review (e de QA para a homolog)"
+GH_DO_MUNDO = ('#!/usr/bin/env python3\nimport json, os, sys\nc = sys.argv[2]\nopen(os.environ["MUNDO_LOG"], "a").write(c + "\\n")\n'
+               'caminho, _, q = c.partition("?")\npagina = int(q.split("&page=")[1])\nmundo = json.load(open(os.environ["MUNDO"]))\n'
+               'if caminho not in mundo or mundo[caminho] == "erro":\n    sys.stderr.write("api: " + c + "\\n")\n    sys.exit(1)\n'
+               'paginas = mundo[caminho]\nprint(json.dumps(paginas[pagina - 1] if pagina <= len(paginas) else []))\n')
+DONA_DA_BASE, PR_N, RAMO_DO_PR = "dona", 7, "melhoria/x"
+C_UM, C_HEAD = "1" * 40, "2" * 40
+RAIZ_API = "repos/o/r"
+CATRACA = importlib.import_module("catraca")
+FP = CATRACA.forge_pareceres()
+
+
+def texto_de_review(commit=C_HEAD):
+    return (f"---\ntipo: review\ncontrato: 1\npedido: v1\nbranch: {RAMO_DO_PR}\ncommit: {commit}\nparecer: aprovado\n"
+            f"revisor: r\ndata: 2026-12-08\n---\n# Parecer\nok\n")
+
+
+def status_de(corpo, conta, ident=5, contexto="parecer-review"):
+    sha = hashlib.sha256(FP.normalizar(corpo).encode()).hexdigest()
+    return {"id": ident, "created_at": "2026-12-08T10:00:00Z", "context": contexto, "state": "success", "creator": {"login": conta, "id": 9},
+            "description": f"aprovado · sha256 {sha} · 0 bloqueantes · 0 recomendados", "node_id": "x",
+            "target_url": f"https://github.com/{DONA_DA_BASE}/forge/pull/{PR_N}#issuecomment-{ident}"}
+
+
+def comentario_de(corpo, conta, ident=5):
+    return {"id": ident, "html_url": f"https://github.com/{DONA_DA_BASE}/forge/pull/{PR_N}#issuecomment-{ident}", "body": corpo,
+            "user": {"login": conta, "id": 9}, "reactions": {}}
+
+
+class PublicacoesDoPr(unittest.TestCase):
+    """v049 E1.1060 (PR-2 do desenho CATRACA-APROVADO-FORJADO-SEM-AUTORIA): o passo lê commits, statuses e comentários do PR e
+    grava o JSON de entrada de conferir_publicacao. A5 (status de outra conta segue no JSON, a dona é decidida pelo script) e A8
+    (leitura que falha, trunca ou sai da forma derruba o job sem deixar JSON). O `gh` é um falso que serve a API de um dicionário."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.d = Path(self._t.name)
+        (self.d / "bin").mkdir()
+        (self.d / "bin" / "gh").write_text(GH_DO_MUNDO, encoding="utf-8")
+        (self.d / "bin" / "gh").chmod(0o755)
+        self.texto = texto_de_review()
+        self.mundo = {f"{RAIZ_API}/pulls/{PR_N}/commits": [[{"sha": C_UM, "extra": 1}, {"sha": C_HEAD}]],
+                      f"{RAIZ_API}/commits/{C_UM}/statuses": [[]], f"{RAIZ_API}/commits/{C_HEAD}/statuses": [[]],
+                      f"{RAIZ_API}/issues/{PR_N}/comments": [[]]}
+
+    def rodar(self):
+        (self.d / "mundo.json").write_text(json.dumps(self.mundo), encoding="utf-8")
+        env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
+                              "MUNDO": str(self.d / "mundo.json"), "MUNDO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
+                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r"})
+        return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True, timeout=60)
+
+    def publicacoes(self):
+        return json.loads((self.d / "publicacoes.json").read_text(encoding="utf-8"))
+
+    def conferir(self, pub):
+        return CATRACA.conferir_publicacao(FP, "review", self.texto, PR_N, RAMO_DO_PR, DONA_DA_BASE, pub)
+
+    def publicar(self, conta):
+        self.mundo[f"{RAIZ_API}/commits/{C_HEAD}/statuses"] = [[status_de(self.texto, conta), status_de(self.texto, conta, 6, "bateria")]]
+        self.mundo[f"{RAIZ_API}/issues/{PR_N}/comments"] = [[comentario_de(self.texto, conta)]]
+
+    def test_a5_status_de_outra_conta_segue_no_json_e_nao_vale(self):
+        self.publicar("github-actions[bot]")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        pub = self.publicacoes()
+        self.assertEqual([s["creator"]["login"] for s in pub["statuses"][C_HEAD]], ["github-actions[bot]"])
+        self.assertEqual(self.conferir(pub), "falta")
+
+    def test_legitimo_da_dona_vale_e_so_com_os_campos_do_contrato(self):
+        self.publicar(DONA_DA_BASE)
+        self.assertEqual(self.rodar().returncode, 0)
+        pub = self.publicacoes()
+        self.assertEqual(self.conferir(pub), "vale")
+        self.assertEqual(pub["commits"], [C_UM, C_HEAD])
+        self.assertEqual([s["context"] for s in pub["statuses"][C_HEAD]], ["parecer-review"])
+        self.assertEqual(sorted(pub["statuses"][C_HEAD][0]), sorted(["id", "created_at", "context", "state", "description", "target_url", "creator"]))
+        self.assertEqual(sorted(pub["comentarios"][0]), ["body", "html_url", "id", "user"])
+
+    def test_contextos_do_filtro_sao_os_da_lista_fechada(self):
+        lista = re.search(r'test\("\^parecer-\(([a-z|]+)\)\$"\)', run_de(PASSO_PUBLICACOES))[1].split("|")
+        self.assertEqual(sorted("parecer-" + c for c in lista), sorted(FP.CONTEXTOS.values()))
+
+    def test_a8_leitura_que_falha_derruba_sem_json(self):
+        for chave in list(self.mundo):
+            with self.subTest(chave=chave):
+                (self.d / "publicacoes.json").write_text("{}", encoding="utf-8")  # sobra de rodada anterior não pode valer
+                antes, self.mundo[chave] = self.mundo[chave], "erro"
+                r = self.rodar()
+                self.mundo[chave] = antes
+                self.assertEqual(r.returncode, 1, r.stdout)
+                self.assertFalse((self.d / "publicacoes.json").exists())
+                self.assertIn("falha fechada", r.stdout)
+
+    def test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao(self):
+        cheia = [{"sha": f"{n:040x}"} for n in range(100)]
+        cheia_de_comentarios = [{"id": n, "html_url": "u", "body": "b", "user": {"login": "x"}} for n in range(100)]
+        for chave, pagina in ((f"{RAIZ_API}/pulls/{PR_N}/commits", cheia), (f"{RAIZ_API}/issues/{PR_N}/comments", cheia_de_comentarios)):
+            with self.subTest(chave=chave):
+                self.setUp()
+                for c in cheia:
+                    self.mundo[f"{RAIZ_API}/commits/{c['sha']}/statuses"] = [[]]
+                self.mundo[chave] = [pagina, pagina, pagina]
+                self.assertEqual(self.rodar().returncode, 1)
+                self.assertFalse((self.d / "publicacoes.json").exists())
+                self.mundo[chave] = [pagina, pagina[:2]]
+                self.assertEqual(self.rodar().returncode, 0)
+
+    def test_a8_commit_fora_da_forma_nao_vira_caminho_da_api(self):
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": "../x"}]]
+        self.assertEqual(self.rodar().returncode, 1)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+        self.assertNotIn("../x", (self.d / "gh.log").read_text(encoding="utf-8"))
+
+    def test_a8_resposta_que_nao_e_lista_derruba(self):
+        self.mundo[f"{RAIZ_API}/issues/{PR_N}/comments"] = [{"message": "Not Found"}]
+        self.assertEqual(self.rodar().returncode, 1)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_job_so_le_com_as_permissoes_de_leitura(self):
+        job = CI.split("\n  pareceres:\n", 1)[1].split("\n  verificacoes:\n", 1)[0]
+        bloco = job.split("    permissions:\n", 1)[1].split("    outputs:\n", 1)[0]
+        self.assertEqual(sorted(bloco.split()), sorted("contents: read checks: read statuses: read issues: read pull-requests: read".split()))
+        self.assertIn("env -u TOKEN_DE_LEITURA python3", job)
+
+
+class PassaPublicacoesSoSeOScriptDeclara(unittest.TestCase):
+    """O passo do script da base só passa `--publicacoes` quando o `--help` dele a declara (até o PR-4 a base não a tem)."""
+
+    def rodar(self, declara):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            repo = d / "repo"
+            (repo / "tests").mkdir(parents=True)
+            falso = ("import sys\nif '--help' in sys.argv:\n    print('usage: catraca" + (" [--publicacoes P]" if declara else "") + "')\n"
+                     "else:\n    open(sys.argv[0] + '.args', 'w').write(' '.join(sys.argv[1:]))\n")
+            (repo / "tests" / "catraca.py").write_text(falso, encoding="utf-8")
+            env = sem_manutencao({"PATH": os.environ["PATH"], "HOME": t, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                                  "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+                                  "RUNNER_TEMP": str(d / "tmp"), "GITHUB_OUTPUT": str(d / "out"), "TOKEN_DE_LEITURA": "x", "HEAD_REF": "x",
+                                  "BASE_REF": "develop", "HEAD_REPO": "o/r", "BASE_REPO": "o/r", "PR_AUTOR": "a"})
+            (d / "tmp").mkdir()
+
+            def git(*a):
+                return subprocess.run(["git", *a], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout.strip()
+            git("init", "-q", "-b", "main")
+            git("add", "-A")
+            git("commit", "-qm", "base")
+            git("switch", "-q", "-c", "x")
+            (repo / "a").write_text("1", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "x")
+            git("switch", "-q", "main")
+            (repo / "b").write_text("1", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", "b")
+            git("merge", "-q", "--no-ff", "-m", "m", "x")
+            env["HEAD_SHA"] = git("rev-parse", "HEAD")
+            r = subprocess.run(["bash", "-c", run_de(PASSO_PARECERES)], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (d / "tmp" / "base" / "tests" / "catraca.py.args").read_text(encoding="utf-8"), str(d / "tmp")
+
+    def test_base_que_declara_recebe_o_json(self):
+        args, tmp = self.rodar(True)
+        self.assertTrue(args.endswith(f"--publicacoes {tmp}/publicacoes.json"), args)
+
+    def test_base_que_nao_declara_nao_recebe(self):
+        self.assertNotIn("--publicacoes", self.rodar(False)[0])
 
 
 if __name__ == "__main__":
