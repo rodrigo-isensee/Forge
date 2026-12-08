@@ -389,7 +389,7 @@ class PublicacoesDoPr(unittest.TestCase):
     def test_a1_pr_com_300_commits_a_api_corta_em_250_e_derruba(self):
         """v049 E1.1085 (A1 da volta 3): pulls/n/commits devolve no máximo 250 (páginas de 100, 100 e 50); o PR de 300 commits chega
         sem o head, e a leitura achava a lista completa porque a terceira página vem curta. Tem de derrubar, sem JSON."""
-        antigos = [f"{n:040x}" for n in range(1, 251)]
+        antigos = [f"{n:040x}" for n in range(1, 250)] + [C_HEAD]  # com o head dentro: só a guarda de tamanho pode derrubar
         self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": c} for c in antigos[:100]], [{"sha": c} for c in antigos[100:200]],
                                                           [{"sha": c} for c in antigos[200:]]]
         for c in antigos:
