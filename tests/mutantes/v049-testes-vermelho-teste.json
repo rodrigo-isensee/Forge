@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-testes-vermelho-teste",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o --modulos aceita M.Classe.teste",
+      "arquivo": "bin/forge-testes",
+      "de": "NOME_DE_MODULO = re.compile(r\"(?!tests\\.)(?:[a-z0-9_]+\\.)*test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*(?:\\.test[A-Za-z0-9_]*)?)?\")",
+      "para": "NOME_DE_MODULO = re.compile(r\"(?!tests\\.)(?:[a-z0-9_]+\\.)*test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*)?\")",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_teste_pedido_roda_so_ele_e_da_o_veredito_dele"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o nome do teste é só letra, dígito e _ (vai ao loadTestsFromName)",
+      "arquivo": "bin/forge-testes",
+      "de": "NOME_DE_MODULO = re.compile(r\"(?!tests\\.)(?:[a-z0-9_]+\\.)*test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*(?:\\.test[A-Za-z0-9_]*)?)?\")",
+      "para": "NOME_DE_MODULO = re.compile(r\"(?!tests\\.)(?:[a-z0-9_]+\\.)*test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*(?:\\.[^,]*)?)?\")",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_nome_de_teste_fora_da_forma_e_recusado_antes_de_rodar"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o nome do teste sai junto com a Classe para achar o arquivo do módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "CLASSE_NO_FIM = re.compile(r\"\\.[A-Z][A-Za-z0-9_]*(?:\\.test[A-Za-z0-9_]*)?$\")",
+      "para": "CLASSE_NO_FIM = re.compile(r\"\\.[A-Z][A-Za-z0-9_]*$\")",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_teste_pedido_roda_so_ele_e_da_o_veredito_dele"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "teste pedido que o HEAD não tem fica sem veredito (nunca verde sem rodar)",
+      "arquivo": "bin/forge-testes",
+      "de": "if TESTE_NO_FIM.search(modulo) and f\"tests.{modulo}\" not in lados[\"H\"]:",
+      "para": "if False and f\"tests.{modulo}\" not in lados[\"H\"]:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_teste_que_nao_existe_fica_sem_veredito_com_o_nome_pedido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "só o nome com .Classe.teste passa pela checagem do id (M.Classe e o módulo seguem como hoje)",
+      "arquivo": "bin/forge-testes",
+      "de": "if TESTE_NO_FIM.search(modulo) and f\"tests.{modulo}\" not in lados[\"H\"]:",
+      "para": "if f\"tests.{modulo}\" not in lados[\"H\"]:",
+      "testes": [
+        "tests.test_forge_testes_vermelho_teste.VermelhoPorTeste.test_classe_e_modulo_inteiro_seguem_como_hoje"
+      ]
+    }
+  ]
+}

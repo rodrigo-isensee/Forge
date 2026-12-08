@@ -66,8 +66,8 @@
       "id": "M7",
       "guarda": "mutante de outro arquivo nao cobre",
       "arquivo": "bin/forge-mutante",
-      "de": "if m[\"arquivo\"] == arquivo else -1",
-      "para": "if True else -1",
+      "de": "if m[\"arquivo\"] == arquivo and texto.count",
+      "para": "if True and texto.count",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_texto_sem_mutante_lista_a_linha_de_cada_hunk_e_o_rc_nao_muda"
       ]
@@ -76,7 +76,7 @@
       "id": "M8",
       "guarda": "de em linha antiga nao cobre",
       "arquivo": "bin/forge-mutante",
-      "de": "caem = [n for n in contam if ini <= n <= ini + m[\"de\"].count(\"\\n\")]",
+      "de": "caem = [n for n in contam if ini <= n <= fim]",
       "para": "caem = [n for n in contam if ini <= n]",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_texto_com_de_fora_das_linhas_novas_nao_cobre"

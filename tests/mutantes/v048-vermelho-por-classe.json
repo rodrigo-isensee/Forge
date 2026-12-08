@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "VERMELHO-POR-CLASSE: o nome de módulo aceita `.Classe` no fim",
       "arquivo": "bin/forge-testes",
-      "de": "test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*)?\")",
+      "de": "test_[a-z0-9_]+(?:\\.[A-Z][A-Za-z0-9_]*(?:\\.test[A-Za-z0-9_]*)?)?\")",
       "para": "test_[a-z0-9_]+\")",
       "testes": [
         "tests.test_testes_tocados.Vermelho.test_vermelho_por_classe_roda_so_a_classe_pedida_e_da_o_veredito_dela"
