@@ -3,36 +3,24 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: dea12bd2b365eeed4ebaf87bcc02df0030bc288c
-parecer: reprovado
+commit: 56beb4474495f64345fb23ad8b19098c573adc6a
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-08
 ---
-# Review de segurança: v049 (PR 1319, cartão A3), volta 4
+# Review de segurança: v049 (PR 1319, cartão A3), volta 5
 
 Gatilhos: controle do Forge (`bin/forge-mutante --cobertura`, analisador de entrada que decide o rc da guarda sem mutante).
 
-Delta lido (`forge-check parecer delta`, `127213e1..dea12bd2`): no domínio, só `bin/forge-mutante` (`CHAVE_DE_GUARDA`, `TAG_LARGA` e a coluna do `?` em `guardas_do_yaml`). Os testes e os JSON de mutantes ficam fora do domínio. A rodada anterior fica no git.
+Delta lido (`forge-check parecer delta`, `dea12bd2..56beb447`): no domínio, só `bin/forge-mutante` (quantificadores possessivos em `CHAVE_DE_GUARDA`, a `TAG_OU_ANCORA_LARGA` e a 3.ª releitura do fluxo, a docstring). Os testes e os JSON de mutantes ficam fora do domínio. A rodada anterior fica no git.
 
-- ci: PR 1319 no head dea12bd2: a suíte (10 partes), a instalação e a catraca estão verdes; `bateria (pareceres)` e `bateria` estão vermelhos à espera dos pareceres do head
+- ci: PR 1319 no head 56beb447: a suíte (10 partes), a instalação, a catraca e as baterias estão verdes; só `bateria (espera parecer)` está pendente, à espera dos pareceres deste head
 
 ## Estado dos achados anteriores
-- A7 (fechado) as sondas S9 a S11 da volta 3 agora saem `sem mutante · .github/workflows/x.yml:7`, rc 1 (`bin/forge-mutante:800`, grupo `abaixo`). O teste `tests/test_forge_mutante.py:1370` passou quando o rodei sozinho. O fuzz do autor (`fuzz2.py`, outra semente, 8.407 casos) e o meu, de várias linhas (15.091 casos, com tab, `- - ?`, comentário e linha em branco entre o `?` e a chave, e chave em duas linhas), dão 0 fugas e 0 perdas.
+- A8 (fechado) `bin/forge-mutante:800` usa `[ ]++` e `\S*+[ ]++`, a correção proposta. A S13 cai de 5,9 s para 0,002 s (20 mil espaços) e 0,009 s (100 mil). Outras formas também saem lineares, com no máximo 0,06 s para 100 mil repetições: `? !a !a ...`, `- - - ... ? x`, `{&a,&a,...`, `{ !a,&b ...`, `[ &a &a ...` e `{ ? &a &a ...`. O possessivo não muda o que casa: `\S` não lê espaço, e o que vem depois começa sem espaço ou aceita `[ ]*` vazio. O Python mínimo é 3.12 (README), que já aceita a sintaxe.
+- A9 (fechado) a 3.ª releitura (`bin/forge-mutante:811` e `:836`) só soma um `or`, e por isso o rc só endurece. A S14 sai `[[1]]`. O fuzz de fluxo dá 0 perdas contra `127213e1` (3 sementes, 34 mil linhas aceitas) e 0 contra `dea12bd2`. O de várias linhas dá 0 fugas e 0 perdas contra `dea12bd2` e contra `127213e1` (11 mil casos), e o A7 não reabre. Os dois testes do delta passaram, rodados sozinhos.
 
-## Achados
-- A8 (bloqueante) bin/forge-mutante:800 · tempo quadrático novo: `?` (ou `? &a`, `? !a`, `- ? &a`) seguido de N espaços e um texto que não é chave. O `[ ]+` volta um espaço por vez e o grupo `abaixo` relê o resto da linha. Com 20 mil espaços, 6 s por linha (S13); `127213e1` leva 0,002 s
-- A9 (bloqueante) bin/forge-mutante:809 · o rc afrouxa: sem o `&` em `TAG_LARGA`, a linha `- {&a,b !a,&b !a,b run: v}` deixa de ser guarda. O PyYAML lê a chave `run` (tag `!a,b`), e `127213e1` a pegava (S14). O fuzz de fluxo acha de 4 a 8 perdas a cada 26 mil linhas
-
-## Detalhe dos achados
-**A8.** Correção mínima: quantificadores possessivos em `bin/forge-mutante:800`, `(\?(?:[ ]++|$))?(?:[!&]\S*[ ]++)*`, mais um caso de tempo no teste de `:1392`. Na cópia de rascunho, com 100 mil espaços, isso levou 0,006 s, e os dois fuzzes de várias linhas seguem com 0 fugas e 0 perdas em relação ao head. Caminho de ataque: quem escreve o YAML do diff trava a checagem local e o CI. O limite é `MAXIMO_DO_ARQUIVO` (1 MiB), e a falha é fechada (o job vence o tempo e fica vermelho). Severidade baixa, esforço P, dono: o autor do PR 1319.
-
-**A9.** A releitura com `TAG_LARGA` toma o `!` de um escalar simples (`b !a`) por tag e engole a `,&b` que separa a chave. A versão antiga pegava esses casos por acaso, porque trocava também o `&a,b`. Correção mínima: em `bin/forge-mutante:832`, somar uma terceira releitura com a troca antiga, `CHAVE_EM_FLUXO.search(re.sub(r"(?<![^\s{,\[])[!&]\S*", "!", util))`, para que o rc só endureça, e pôr a S14 no teste. Na cópia de rascunho, o fuzz de fluxo dá 0 perdas em 3 sementes (78 mil linhas) e o de várias linhas segue com 0 e 0. Caminho de ataque: o mesmo da A6, uma forma deliberada que tira a guarda da exigência de mutante. Severidade baixa, esforço P, dono: o autor do PR 1319.
-
-Cartão, fora do delta e sem bloquear: as linhas de fluxo com `!` num escalar simples antes da chave (`- {x !a,&b !a,b run: v}`) escapam em `127213e1` e no head, de 7 a 8 a cada 26 mil linhas, e a correção da A9 não as fecha. Também já existia antes: o `?` seguido de tabulação não é lido como indicador, mas o PyYAML recusa essa forma, e não provei que o Actions a aceite.
-
-## Sondas
-- S13 · python3 -c 'm.guardas_do_yaml(["? &a" + " " * 20000 + "x"], {1})' (m = bin/forge-mutante no head) · espera: menos de 0,01 s, como em 127213e1 (0,002 s) · obtido: 5,9 s; com 10 mil espaços, 1,5 s
-- S14 · m.guardas_do_yaml(["- {&a,b !a,&b !a,b run: v}"], {1}) · espera: guarda (PyYAML lê a chave run, tag !a,b; 127213e1 dá True) · obtido: [] (o head dá False)
+Cartão já registrado, fora do delta e sem bloquear: `- {x !a,&b !a,b run: v}` escapa também em `127213e1`, de 2 a 4 linhas a cada 11 mil.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Fiz análise estática na cópia própria e sondas com o PyYAML, que já estava instalado. Rodei sozinho só o teste novo do delta. A suíte inteira fica no CI. O validador de workflows e os varredores de segredo e de SAST não estão no PATH (lacuna), e nenhum deles se aplica a este delta.
+Nenhum risco aceito. Fiz análise estática e sondas na cópia própria, com o PyYAML que já estava instalado. A suíte inteira fica no CI. O validador de workflows e os varredores de segredo e de SAST não estão no PATH (lacuna), e nenhum deles se aplica a este delta.
