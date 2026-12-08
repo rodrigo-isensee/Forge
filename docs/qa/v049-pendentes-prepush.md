@@ -16,6 +16,8 @@ data: 2026-12-08
 
 CI do head, lido em `gh pr checks 1337`: tudo pass fora `suíte (python 3.12, parte 2/10)` e `bateria` (esta depende da parte 2). A parte 2 caiu em `test_semaforo_rodada.SemaforoDaRodada.test_rodada_sob_a_vez_da_sessao_que_a_lancou_nao_espera` (`0.00036 not greater than or equal to 3`), teste de tempo que o diff não alcança (só specs JSON, fixture e changelog). Por isso a linha `ci:` não está gravada: o CI do head não está verde e este parecer não a afirma. Ela entra quando o run do envio dos pareceres fechar verde.
 
+- ci: 2f53d794be93a58a064f57d3cd5a9f901c3b4f26 verde via 3e3d8f007631649ad438ab15f8d59cc6e21ac5a1
+
 Diff contra a base (b0916f1d): `tests/mutantes/lote-m8-hook.json` (M6), `tests/mutantes/z075-prepush-relogio.json` (M1, M2), `tests/mutantes/prepush-projeto-trava-2.json` (M8, M9), `tests/fixtures/mutantes-pendentes.txt` (29 para 24 linhas, as 5 removidas são exatamente essas) e o fragmento de changelog. Os hooks não mudam; classe T, sem guarda nova, sem linha de guarda mudada.
 
 ## Achados
