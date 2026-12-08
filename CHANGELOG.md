@@ -28,6 +28,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check proximo: a etapa só sai entregue pela linha do Histórico que a dá como entregue (id logo antes de entregue, sem negação nem futuro); "E1.2 não entregue" e "E1.2 a ser entregue" deixam de fechá-la (E1.879)
 - forge-testes --vermelho --modulos aceita M.Classe.teste: roda só esse teste nas duas cópias e dá o veredito dele; o teste que o HEAD não tem fica sem veredito (rc 2), e M.Classe e o módulo inteiro seguem como antes (v049 E1.923).
 - forge-check voltas: o pedido sem cartão com o nome dele mede as voltas pelos briefs de volta selados e provados no Histórico (linha voltas: <p> historico: ...), com a origem por portão; selado sem prova sai em sem-prova e o que não tem selo segue nao-medido (VOLTAS-NAO-MEDIDO-NO-V049, v049 E1.950)
+- forge-copia limpar e varrer não caem mais com UnicodeDecodeError diante de arquivo de nome não UTF-8 na cópia: a cópia fica (rc 2, como qualquer arquivo não limpo), o .pyc de nome não UTF-8 no __pycache__ segura e o caminho sai escapado, nunca cru (v049 E1.961, COPIA-LIMPAR-NOME-NAO-UTF8)
+- forge-copia varrer --apagar move a cópia só pelo fd da pasta das cópias e pelo do .lixo (abertos sem seguir link): a pasta trocada por link no meio não leva pasta de fora para o .lixo nem para a área gravável, o git só confere no .lixo o caminho que dá no inode movido e a pasta que não abre recusa (sai 2) com a cópia no lugar (v049 E1.976, A1 da segurança da release-0.49.3)
 
 ## [0.49.2] - 2026-12-07
 ### Adicionado
