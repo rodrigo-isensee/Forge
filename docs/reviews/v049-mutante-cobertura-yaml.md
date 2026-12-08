@@ -3,27 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: 07cb3980dc2125c5ee61acb4d41bc30db58c125b
-parecer: reprovado
+commit: d0759676f1734a5ba440772da45bb4ae9dec4639
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-08
 ---
-# Review: v049 (E1.956, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML)
+# Review: v049 (E1.964, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 1)
 
-- ci: 07cb3980dc2125c5ee61acb4d41bc30db58c125b verde (run 48047732207, headSha conferido; só `bateria (espera parecer)` pendente, que espera este parecer)
+- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde (run 48053696470, CI completed success; só os jobs de push na develop pulados)
+- delta lido: 07cb3980..d0759676 (`forge-check parecer delta`: revalida sim), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml{,-2}.json, skills/qa-testing/referencia.md, changelog.d/v049-mutante-cobertura-yaml.md
 
 ## Achados
-- A1 (bloqueante) bin/forge-mutante:791 · chave entre aspas escapa: `"if": x` e `'if': x` são a chave if (YAML válido) e saem `texto sem mutante`, rc 0 (S1, S2); o cartão pede que a chave if: nova conte. Aceitar aspas opcionais em volta de if/run no CHAVE_DE_GUARDA, com teste.
-- A2 (bloqueante) bin/forge-mutante:846 · a guarda do YAML sem mutante não tem saída por isenta: a isenta com o trecho do if: sai `isenta velha` e o rc fica 1 (S3); o cartão manda tratar como a condição Python, que aceita isenta. Cruzar as isentas do arquivo com o bloco, com teste.
-- A3 (recomendado) bin/forge-mutante:791 · mapa de fluxo (`- {name: b, if: x}`) e valor ancorado (`x: &c ...` usado em `if: *c`, só a âncora muda) saem texto, rc 0 (S4, S5); sem parser não fecha; registrar o limite na docstring e na referencia.md.
-- A4 (recomendado) bin/forge-mutante:59 · linha do uso com 169 colunas, fora do recuo das vizinhas; quebrar como o resto do bloco.
+- A5 (recomendado) bin/forge-mutante:797 · CHAVE_EM_FLUXO casa `, run:` em escalar simples (`- name: build a, run: b`) e `{if:` em comentário depois do conteúdo (`- name: a # {if: x}`): abrem guarda e saem `sem mutante`, rc 1 (S4, S5); falha fechada, com saída pela isenta; vai às ideias.
 
 ## Sondas
-- S1 · YML do teste com `        "if": github.ref == 'x'` antes do run: · espera: rc 1, sem mutante :7 · obtido: rc 0, texto sem mutante :7
-- S2 · YML do teste com `        'if': github.ref == 'x'` antes do run: · espera: rc 1, sem mutante :7 · obtido: rc 0, texto sem mutante :7
-- S3 · if: novo do teste mais isenta {arquivo: .github/workflows/x.yml, trecho: "github.ref == 'refs/heads/main'"} · espera: rc 0, isenta · arq:7 · obtido: rc 1, sem mutante :7 e isenta velha
+- S1 · `"if": x`, `'if': x`, `'run': x`, `!!str if: x`, `&a if: x`, `? if` antes do run: · espera: rc 1, sem mutante :7 · obtido: rc 1, sem mutante :7 (teste novo e sonda `"run": |` com corpo: uma linha, rc 1)
+- S2 · isenta {arquivo: x.yml, trecho: "github.ref == 'refs/heads/main'"} no if: novo · espera: rc 0, isenta · arq:7 · obtido: rc 0, isenta · arq:7; o mesmo trecho fora da guarda segue isenta velha, rc 1
+- S3 · `\t# n` antes do if: novo · espera: rc 1, sem mutante · obtido: rc 1, sem mutante :8; `\tif: x` real segue `não coberto`
+- S4 · `      - name: build a, run: b` novo · espera: texto sem mutante, rc 0 · obtido: rc 1, sem mutante :8
+- S5 · `      - name: a # {if: x}` novo · espera: texto sem mutante, rc 0 · obtido: rc 1, sem mutante :8
 
 ## Parecer
-Reprovado no head 07cb3980. O resto confere: o rc só endurece (antes todo o YAML saía texto, rc 0; a tabulação na coluna 0 vira `não coberto`, também fora do rc, sem nada que hoje dá 1 passar a 0); comentário, `name:`, `with:` e `ifx:` não contam; YAML inválido (`if: [`, `: : :`) é lido por linha sem quebrar; `- if:`, `if: >-` e o bloco `run: |` saem uma vez pela 1.ª linha nova. A classe `Cobertura` passa (64 testes, FORGE_SUITE_PROCS=1) e os 8 mutantes declarados em tests/mutantes/v049-mutante-cobertura-yaml.json morreram, um por linha de guarda mudada (800, 802, 804, 805, 829, 831, 834, 846). Tamanho: cerca de 35 linhas de código, um comportamento.
-
-Volta: A1 é uma troca no regex com teste das duas aspas; A2 faz a guarda do YAML seguir a isenta como a Python (sem isso, todo `if:` novo de workflow exige mutante com teste que o mate, sem saída). A3 e A4 vão às ideias depois do merge, se não entrarem na volta.
+Aprovado no head d0759676. Os achados da rodada anterior fecharam: A1 (aspas) com o regex de aspas opcionais e o teste das duas aspas e de `'run'` (S1); A2 (isenta) pelo `isenta(...)` com a faixa de bytes do bloco, só na guarda sem mutante, com teste do ramo isenta e do ramo isenta velha (S2); A3 com fluxo, tag, âncora e `? if` agora guarda, e o limite sem parser (`if: *c`, o `: x` da chave complexa) na ajuda, na docstring e na referencia.md; A4 com o uso quebrado no recuo do bloco (a linha 66 de 169 colunas é anterior ao PR, dabba91b0). O rc só endurece fora da isenta, que segue a regra da condição Python: o comentário com tabulação passa de `não coberto` (rc 0) a lido (S3) e o fluxo abre guardas novas. Mutantes: os 8 de tests/mutantes/v049-mutante-cobertura-yaml.json e os 5 de tests/mutantes/v049-mutante-cobertura-yaml-2.json `morreu` (FORGE_SUITE_PROCS=1); `--cobertura --base 07cb3980` dá as 6 linhas de guarda do delta (808, 811, 813, 814, 858, 860) `coberta`, rc 0. A classe `Cobertura` passa (68 testes). Tamanho do delta: cerca de 20 linhas de código, mesmo comportamento.
