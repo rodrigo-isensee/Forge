@@ -19,11 +19,12 @@ data: 2026-12-08
 Parecer da promoção; o parecer da release é `docs/qa/release-0.49.3.md` (não tocado).
 
 ## Sondas
-- Árvore: `git rev-parse origin/homolog^{tree}` e `origin/main^{tree}` são iguais (7ab0c5f4); a homolog tem a árvore da main.
-- Conteúdo promovido: `git diff --raw origin/homolog cb5bf17b` e `git diff --raw origin/main 29746b45` (a leva aprovada) listam 167 arquivos, com os mesmos blobs em todos, exceto os 4 pareceres da release (devops, qa, reviews, security: só o texto dos pareceres difere, 54 linhas). Código, testes e docs da leva são idênticos ao aprovado.
-- Histórico: `git log --first-parent origin/homolog..cb5bf17b` mostra 23 commits, todos merges (22 itens e a marca #1322).
-- PR 1326: head `cb5bf17b`, base homolog, rascunho; os checks do run 48096042786 passam (bateria, bateria (pareceres), passos, python 3.14, verificações longas, suíte partes 1 a 10, teto de pulados, instalação, árvore já provada, catraca (conferência)). Pendente só `catraca (espera rótulo)`, que espera o rótulo do dono.
-- Suíte e mutação não rodadas localmente (PARECER-LE-O-CI); o diff é a leva já aprovada.
+- S1 · git rev-parse origin/homolog^{tree} e origin/main^{tree} · espera: árvores iguais · obtido: iguais (7ab0c5f4); a homolog tem a árvore da main
+- S2 · git diff --raw origin/homolog cb5bf17b e git diff --raw origin/main 29746b45 (a leva aprovada) · espera: mesmos blobs, exceto os pareceres da release · obtido: 167 arquivos, mesmos blobs, exceto os 4 pareceres da release (54 linhas de texto); código, testes e docs idênticos ao aprovado
+- S3 · git log --first-parent origin/homolog..cb5bf17b · espera: só merges · obtido: 23 commits, todos merges (22 itens e a marca #1322)
+- S4 · gh pr checks do PR 1326 no head cb5bf17b (run 48096042786) · espera: tudo verde fora o que espera o rótulo · obtido: todos passam (bateria, suíte partes 1 a 10, instalação, teto de pulados e demais); pendente só catraca (espera rótulo)
+- S5 · suíte e mutação locais · espera: não rodadas (PARECER-LE-O-CI) · obtido: não rodadas; o diff é a leva já aprovada
+- S6 · bin/forge-check docs na cópia, a partir de 14c06fd5, com os dois pareceres de QA reformatados · espera: saída 0 · obtido: docs: ok (em 14c06fd5 as sondas antigas eram recusadas)
 
 ## Parecer
 Aprovado. O conteúdo promovido é a leva já aprovada pelo parecer da release, a homolog tem a árvore da main, os 23 merges conferem e o CI do head está verde fora o que espera o rótulo.

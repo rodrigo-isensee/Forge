@@ -18,10 +18,10 @@ data: 2026-12-08
 Escopo: o PR 1328 (`melhoria/v049-pareceres-promocao-0493` -> `develop`, head `14c06fd5`) só leva à develop os três pareceres da promoção do PR 1326. Sem critério de aceite novo e sem código: a obrigação é o diff ser só documento e os pareceres serem coerentes e aprovados.
 
 ## Sondas
-- Diff `origin/develop..14c06fd5`: 3 arquivos, 91 inserções, só `docs/reviews/`, `docs/qa/` e `docs/security/` de `release-0.49.3-promocao.md`. Sem código, regra, hook ou teste.
-- Frontmatter dos três: `pedido: release-0.49.3`, `branch: promocao/0.49.3`, `commit: cb5bf17b8709fd6fa288628e0e19d76984146de2`, `parecer: aprovado`.
-- Head remoto da branch igual ao local (`14c06fd5`).
-- Sem suíte nem mutação local: sem código no diff; vale o CI do head.
+- S1 · git diff origin/develop..14c06fd5 · espera: só pareceres, sem código, regra, hook ou teste · obtido: 3 arquivos, 91 inserções, só docs/reviews, docs/qa e docs/security de release-0.49.3-promocao.md
+- S2 · frontmatter dos três pareceres · espera: pedido release-0.49.3, branch promocao/0.49.3, commit cb5bf17b, aprovado · obtido: confere nos três
+- S3 · head remoto da branch contra o local · espera: iguais · obtido: iguais (14c06fd5)
+- S4 · suíte e mutação locais · espera: não rodadas, sem código no diff · obtido: não rodadas; vale o CI do head
 
 ## Parecer
 Aprovado. Nenhum achado. Os checks do PR 1328 estão verdes no head; só `bateria (espera parecer)` está pendente, que espera o parecer.
