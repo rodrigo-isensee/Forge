@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-limpeza-9",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "--limpar sai com o rc da ferramenta (AR-6: || rc=$?, nunca || true)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "rc=0; limpar_copias || rc=$?",
+      "para": "rc=0; limpar_copias || true",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpar_roda_varrer_apagar_da_vigente_no_forge_e_sai_com_o_rc_dela"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem exec no fim: o claude sai e a limpeza roda, com o rc dele preservado",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "rc=0; claude \"${args[@]}\" || rc=$?",
+      "para": "exec claude \"${args[@]}\"",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_fechar_a_sessao_limpa_uma_vez_e_preserva_o_rc_do_claude"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "teto da limpeza (timeout)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "timeout \"$teto_limpeza\" \"$ferramenta\" varrer --apagar",
+      "para": "\"$ferramenta\" varrer --apagar",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FORGE_LIMPEZA=0 desliga a limpeza ao fechar",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "[ \"$limpeza\" = 1 ] || return 0",
+      "para": "[ -n \"$limpeza\" ] || return 0",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_forge_limpeza_0_desliga_e_valor_estranho_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "--limpar recusa --dev e --atualizar-vigente",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$limpar\" = 1 ] && { [ \"$dev\" = 1 ] || [ \"$atualizar\" = 1 ]; }; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpar_nao_combina_com_dev_nem_atualizar_vigente"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FORGE_LIMPEZA fora de 0 e 1 recusa com rc 2 antes de abrir",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza",
+      "para": "nada foi feito.\" >&2 ;;\nesac\nteto_limpeza",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_forge_limpeza_0_desliga_e_valor_estranho_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FORGE_LIMPEZA_TETO acima de 300 recusa",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "|| [ \"$teto_limpeza\" -gt 300 ]; then",
+      "para": "; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_teto_fora_da_faixa_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "vigente sem o subcomando varrer não roda a ferramenta",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ ! -x \"$ferramenta\" ] || ! grep -qF '\"varrer\"' \"$ferramenta\"; then",
+      "para": "if [ ! -x \"$ferramenta\" ]; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_vigente_sem_varrer_avisa_e_limpar_sai_1_sem_usar_o_forge"
+      ]
+    }
+  ]
+}

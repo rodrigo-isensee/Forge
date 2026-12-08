@@ -7,21 +7,25 @@
 # `forge-check fontes`, a fonte de harness e mostra uma linha se houver versão nova. Retoma a última conversa, com
 # chat remoto e, se instalado, o canal do Telegram. Carrega também o plugin de desenvolvimento `forge-dev` (a pasta
 # `dev/` da mesma cópia, com o agente AQ), só nesta sessão. Dentro do tmux (criado/anexado automaticamente) a sessão sobrevive ao fechamento do terminal. Recusa abrir (sai 1) com commit fora do remoto ou cópia suja no ~/Forge ou nas cópias das branches do agentes.json das últimas 24 h.
-# Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente
+# Ao fechar a sessão, limpa as cópias sem uso uma vez (forge-copia varrer --apagar da vigente, teto FORGE_LIMPEZA_TETO, 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
+# Uso: jarvis-forge [--sem-tmux] [--dev] | jarvis-forge --atualizar-vigente | jarvis-forge --limpar
 #   --sem-tmux           abre direto no terminal, sem criar ou anexar a sessão do tmux
 #   --atualizar-vigente  atualiza a cópia vigente para a origin/develop (recusa se tiver mudanças ou commits locais) e sai
+#   --limpar             roda só a limpeza das cópias sem uso (forge-copia varrer --apagar da vigente) e sai com o código dela
 #   --dev                teste manual do dono: usa a cópia de trabalho (--plugin-dir . e ./dev), sem a proteção da cópia vigente
 #   -h, --help           mostra esta ajuda
 set -euo pipefail
 sem_tmux=0
 dev=0
 atualizar=0
+limpar=0
 for a in "$@"; do
   case "$a" in
     --sem-tmux) sem_tmux=1 ;;
     --dev) dev=1 ;;
     --atualizar-vigente) atualizar=1 ;;
-    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --limpar) limpar=1 ;;
+    -h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "jarvis-forge: argumento desconhecido: $a (veja jarvis-forge --help)" >&2; exit 2 ;;
   esac
 done
@@ -37,6 +41,19 @@ esac
 vigente="$dados/forge/vigente"
 if [ "$atualizar" = 1 ] && [ "$dev" = 1 ]; then
   echo "jarvis-forge: --atualizar-vigente e --dev não combinam." >&2; exit 2
+fi
+if [ "$limpar" = 1 ] && { [ "$dev" = 1 ] || [ "$atualizar" = 1 ]; }; then
+  echo "jarvis-forge: --limpar não combina com --dev nem com --atualizar-vigente." >&2; exit 2
+fi
+# LIMPEZA-CLONES-VELHOS (PR-9 de docs/arquitetura/limpeza-clones-velhos.md): recusa antes de abrir o claude, sem limpar
+limpeza="${FORGE_LIMPEZA:-1}"
+case "$limpeza" in
+  0|1) ;;
+  *) echo "jarvis-forge: FORGE_LIMPEZA deve ser 0 (desliga a limpeza ao fechar) ou 1 (recebi '$limpeza'); nada foi feito." >&2; exit 2 ;;
+esac
+teto_limpeza="${FORGE_LIMPEZA_TETO:-300}"
+if ! [[ "$teto_limpeza" =~ ^[0-9]{1,3}$ ]] || [ "$teto_limpeza" -lt 1 ] || [ "$teto_limpeza" -gt 300 ]; then
+  echo "jarvis-forge: FORGE_LIMPEZA_TETO deve ser um inteiro de 1 a 300 segundos (recebi '$teto_limpeza'); nada foi feito." >&2; exit 2
 fi
 criar_vigente() {
   local origem
@@ -98,7 +115,36 @@ print(len(agentes.vigentes(estado["agentes"], time.time(), hook.expira_s())))' "
   # testes de módulo fora da trava (até a 0.44 I9): sem essa fonte o aviso nunca diz "seguro"; só pede para esperar
   echo "espere: testes de módulo: não conferidos; reinicie quando a suíte terminar, nenhum agente estiver ativo e nenhum teste de módulo ou mutante rodar (confira com .githooks/pre-push --status)"
 }
+# A ferramenta é sempre a da vigente (a sessão não a edita), nunca a do ~/Forge; o script não apaga nada por conta própria:
+# a forge-copia já recusa cópia suja, com commit fora do remoto ou com agente vigente.
+limpar_copias() {
+  local ferramenta="$vigente/bin/forge-copia"
+  if [ ! -x "$ferramenta" ] || ! grep -qF '"varrer"' "$ferramenta"; then
+    echo "jarvis-forge: a cópia vigente não tem 'forge-copia varrer'; não limpei as cópias: atualize a vigente com 'jarvis-forge --atualizar-vigente'." >&2
+    return 1
+  fi
+  (cd "$HOME/Forge" && timeout "$teto_limpeza" "$ferramenta" varrer --apagar)
+}
+# Ao fechar: a saída da ferramenta vai ao registro (arquivo, para o teto não esperar filho que segure a saída) e a tela
+# recebe uma linha, mais uma de aviso se a limpeza falhou; a falha nunca vira o código da sessão.
+limpar_ao_fechar() {
+  local estado registro rc=0
+  [ "$limpeza" = 1 ] || return 0
+  estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
+  registro="$estado/limpeza-ao-fechar.log"
+  echo "jarvis-forge: limpando as cópias sem uso (forge-copia varrer --apagar, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2
+  { mkdir -p "$estado" && limpar_copias > "$registro" 2>&1; } || rc=$?
+  if [ "$rc" = 124 ]; then
+    echo "jarvis-forge: aviso: a limpeza das cópias passou do teto de $teto_limpeza s e foi cortada; a próxima termina o que ficou." >&2
+  elif [ "$rc" != 0 ]; then
+    echo "jarvis-forge: aviso: a limpeza das cópias saiu com $rc: $(tail -n 1 "$registro" 2>/dev/null || true)" >&2
+  fi
+}
 conferir_vigente
+if [ "$limpar" = 1 ]; then
+  rc=0; limpar_copias || rc=$?
+  exit "$rc"
+fi
 if [ "$atualizar" = 1 ]; then
   if [ ! -e "$vigente" ]; then criar_vigente; exit 0; fi
   if [ -n "$(git -C "$vigente" status --porcelain)" ]; then
@@ -321,4 +367,7 @@ if claude plugin list 2>/dev/null | grep -q 'telegram@claude-plugins-official'; 
     args+=(--channels plugin:telegram@claude-plugins-official)
   fi
 fi
-exec claude "${args[@]}"
+# Sem exec: quando o claude sai, limpa uma vez (só este processo abre o claude; o do tmux saiu pelo exec acima) e sai com o código dele.
+rc=0; claude "${args[@]}" || rc=$?
+limpar_ao_fechar || true
+exit "$rc"
