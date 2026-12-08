@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-cobertura-yaml",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "tabulacao na coluna 0 deixa o YAML nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "if linha.startswith(\"\\t\") and linha.strip() and not",
+      "para": "if linha.startswith(\"\\t\\t\") and linha.strip() and not",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_com_tabulacao_ou_invalido_nao_quebra"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "chave no mesmo recuo fecha o bloco anterior",
+      "arquivo": "bin/forge-mutante",
+      "de": "linha.strip() and recuo <= coluna:",
+      "para": "linha.strip() and recuo < coluna:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_bloco_de_run_sai_uma_vez_pela_primeira_linha_nova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "so a chave if/run abre bloco",
+      "arquivo": "bin/forge-mutante",
+      "de": "else m.end(), n) if m else (recuo, n)",
+      "para": "else m.end(), n) if not m else (recuo, n)",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_outra_chave_e_comentario_saem_como_texto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "so linha dentro de bloco vira guarda",
+      "arquivo": "bin/forge-mutante",
+      "de": "if n in novas and coluna is not None:",
+      "para": "if n in novas:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_outra_chave_e_comentario_saem_como_texto"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "so .yml e .yaml tem guarda de workflow",
+      "arquivo": "bin/forge-mutante",
+      "de": "arquivo.endswith((\".yml\", \".yaml\"))",
+      "para": "arquivo.endswith((\".yaml\",))",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_if_novo_sem_mutante_sai_1_e_com_mutante_sai_coberta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "YAML ilegivel sai nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "if blocos is None:\n            return None",
+      "para": "if blocos is None and False:\n            return None",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_com_tabulacao_ou_invalido_nao_quebra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "linha de guarda nao repete como texto",
+      "arquivo": "bin/forge-mutante",
+      "de": "[n for n in novo if n not in dentro]",
+      "para": "[n for n in novo if True]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_if_novo_sem_mutante_sai_1_e_com_mutante_sai_coberta"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "guarda do YAML sai sem mutante e conta no rc",
+      "arquivo": "bin/forge-mutante",
+      "de": ".removeprefix(\"texto \" if guarda else \"\")",
+      "para": ".removeprefix(\"texto \" if not guarda else \"\")",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_if_novo_sem_mutante_sai_1_e_com_mutante_sai_coberta"
+      ]
+    }
+  ]
+}
