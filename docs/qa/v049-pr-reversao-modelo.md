@@ -14,7 +14,8 @@ data: 2026-12-08
 ---
 # QA: v049 PR-REVERSAO-E-CANO (modelo do PR, E1.1021)
 
-- ci: 4a131cb841532bb49ed307461413db167be8be91 verde (check-runs do sha, fora `bateria (pareceres)`, `bateria` e `catraca`: todos success; suíte 1 a 10/10, instalação, teto de pulados)
+- ci: 4a131cb841532bb49ed307461413db167be8be91 verde
+- Lido nos check-runs do sha, fora `bateria (pareceres)`, `bateria` e `catraca`: todos success (suíte 1 a 10/10, instalação, teto de pulados).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
