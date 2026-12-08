@@ -905,6 +905,97 @@ class Limpar(Base):
         self.assertIn("--seco é só do limpar", r.stderr)
         self.assertFalse(d.exists())
 
+class NomeNaoUtf8(Base):
+    """COPIA-LIMPAR-NOME-NAO-UTF8 (v049 E1.961): arquivo com nome que não é UTF-8 na cópia não derruba o limpar nem o varrer com
+    UnicodeDecodeError; a cópia fica (rc 2), como com qualquer arquivo não limpo, e o nome cru nunca sai na tela."""
+    NOME = b"\xff\xfe.txt"
+    clone, fica, d2, ignorar, arvore, seco = Limpar.clone, Limpar.fica, Limpar.d2, Limpar.ignorar, Limpar.arvore, Limpar.seco
+
+    def setUp(self):
+        """O gh falso do Limpar (sem rede, R-CUSTO): a branch tem PR fechado, o item acabou."""
+        super().setUp()
+        fal = self.home.parent / "falsos"
+        fal.mkdir()
+        (fal / "gh").write_text(GH_ESTADOS)
+        (fal / "gh").chmod(0o755)
+        estados = self.home.parent / "estados"
+        estados.write_text("CLOSED false\n")
+        self.env.update(PATH=f"{fal}:{os.environ['PATH']}", GH_ESTADOS=str(estados), GH_FALHA=str(self.home.parent / "gh-falha"),
+                        GH_MESCLADOS=str(self.home.parent / "mesclados"), XDG_STATE_HOME=str(self.home.parent / "estado"))
+
+    def criar(self, pasta, nome=NOME):
+        """O arquivo com o nome em bytes, criado por os.open (o Path em str não leva byte que não é UTF-8)."""
+        os.makedirs(pasta, exist_ok=True)
+        os.close(os.open(os.path.join(os.fsencode(pasta), nome), os.O_WRONLY | os.O_CREAT, 0o600))
+
+    def sem_traceback(self, r):
+        for texto in ("Traceback", "UnicodeDecodeError", "UnicodeEncodeError"):
+            self.assertNotIn(texto, r.stderr + r.stdout)
+
+    def test_ataque_1_limpar_com_arquivo_de_nome_nao_utf8_fica(self):
+        d = self.clone()
+        self.criar(d)
+        r = self.copia("limpar", str(d))
+        self.sem_traceback(r)
+        self.fica(d, "mudança ou arquivo novo (ou ignorado); ela fica")
+        self.assertTrue(os.path.lexists(os.path.join(os.fsencode(d), self.NOME)))
+
+    def test_ataque_2_seco_diz_o_mesmo_motivo_e_nada_muda(self):
+        d = self.clone()
+        self.criar(d)
+        r = self.seco(d, 2)
+        self.sem_traceback(r)
+        self.assertIn("mudança ou arquivo novo (ou ignorado); ela fica", r.stderr)
+        self.assertNotIn("sairia", r.stdout)
+
+    def test_ataque_3_pyc_de_nome_nao_utf8_no_pycache_ignorado_fica(self):
+        """Decisão: o Python só gera bytecode com nome UTF-8 (o nome do módulo); o .pyc de nome não UTF-8 não é o gerado e segura."""
+        for nome, d in (("detach", self.d2()), ("branch", self.clone())):
+            with self.subTest(nome=nome):
+                self.ignorar(d, "__pycache__/", "bin/__pycache__/ok.cpython-312.pyc")
+                self.criar(d / "bin" / "__pycache__", b"m\xff.cpython-312.pyc")
+                r = self.copia("limpar", str(d))
+                self.sem_traceback(r)
+                self.fica(d, "ou ignorado")
+
+    def test_ataque_4_copia_limpa_sem_arquivo_estranho_sai(self):
+        d = self.clone()
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists())
+
+    def test_ataque_6_nome_com_quebra_de_linha_e_nao_utf8_segura_inteiro(self):
+        d = self.clone()
+        self.criar(d, b"a\n\xff")
+        r = self.copia("limpar", str(d))
+        self.sem_traceback(r)
+        self.fica(d, "mudança ou arquivo novo")
+
+    def varrer(self):
+        """O varrer --seco no principal; a trava e a sombra ficam fora da máquina (XDG_STATE_HOME do setUp, AR-4)."""
+        r = self.copia("varrer", "--seco")
+        self.sem_traceback(r)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("nada apagado", r.stdout)
+        return r.stdout
+
+    def test_ataque_5_varrer_com_entrada_de_nome_nao_utf8_lista_com_repr(self):
+        self.criar(self.pasta / "wt")
+        saida = self.varrer()
+        self.assertIn(f"fica {os.fsdecode(self.NOME)!r}: não é uma cópia git", saida)
+
+    def test_ataque_7_varrer_com_copia_de_nome_nao_utf8_suja_fica_sem_nome_cru(self):
+        d = self.clone()
+        self.criar(d)
+        estranha = os.path.join(os.fsencode(d.parent), b"c\xff")
+        os.rename(os.fsencode(d), estranha)
+        for c in (b"HEAD", b"index", b"logs/HEAD"):  # o último uso vai 2 h atrás: o uso recente não esconde a sujeira (A5)
+            os.utime(os.path.join(estranha, b".git", c), (1, 1))
+        saida = self.varrer()
+        self.assertIn(f"fica {os.fsdecode(os.path.basename(estranha))!r}: a cópia ", saida)
+        self.assertIn("mudança ou arquivo novo (ou ignorado); ela fica", saida)
+
+
 class Projeto(Base):
     """MODELO-COPIAS-EM-PASTA-PROPRIA: num projeto (.forge/config.json, sem .claude-plugin/), a cópia é um clone em <projeto>/.forge/wt,
     gravável no sandbox dele e fora do git por um .gitignore `*`; o projeto não usa ~/.forge-contrib (R-LIMITES); o Forge segue nela."""
