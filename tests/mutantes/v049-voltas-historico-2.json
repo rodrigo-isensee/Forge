@@ -74,12 +74,12 @@
     },
     {
       "id": "VH16",
-      "guarda": "o pedido só com Histórico volta a ser pulado na lista",
+      "guarda": "a volta sem marca some das origens em vez de ir a sem-origem",
       "arquivo": "bin/forge_voltas.py",
-      "de": "not relogios and medida is None:",
-      "para": "not relogios:",
+      "de": "return origens or {\"sem-origem\"}",
+      "para": "return origens or set()",
       "testes": [
-        "tests.test_voltas_historico.Historico.test_ataque6_lista_sem_pedido_inclui_o_que_so_tem_historico"
+        "tests.test_voltas_historico.Historico.test_ataque5_cabecalho_origem_e_recomendados"
       ]
     }
   ]

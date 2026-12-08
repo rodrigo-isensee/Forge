@@ -4,6 +4,16 @@
   "mutantes": [
     {
       "id": "VH17",
+      "guarda": "o pedido só com Histórico volta a ser pulado na lista",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "not relogios and medida is None:",
+      "para": "not relogios:",
+      "testes": [
+        "tests.test_voltas_historico.Historico.test_ataque6_lista_sem_pedido_inclui_o_que_so_tem_historico"
+      ]
+    },
+    {
+      "id": "VH18",
       "guarda": "a linha historico some",
       "arquivo": "bin/forge_voltas.py",
       "de": "        if medida:\n            print(linha_do_historico",
@@ -13,7 +23,7 @@
       ]
     },
     {
-      "id": "VH18",
+      "id": "VH19",
       "guarda": "o pedido só sem prova soma nao-medido no total",
       "arquivo": "bin/forge_voltas.py",
       "de": "        elif medida and medida[\"voltas\"] != NAO_MEDIDO:",
@@ -23,7 +33,7 @@
       ]
     },
     {
-      "id": "VH19",
+      "id": "VH20",
       "guarda": "o total com fonte medida e pedido nao-medido vira nao-medido",
       "arquivo": "bin/forge_voltas.py",
       "de": "voltas = \"nao-medido\" if nao_medidos and not soma[0] else soma[1]",
@@ -33,7 +43,7 @@
       ]
     },
     {
-      "id": "VH20",
+      "id": "VH21",
       "guarda": "os minutos do pedido só do Histórico viram zero inventado",
       "arquivo": "bin/forge_voltas.py",
       "de": "minutos = \"nao-medido\" if (nao_medidos or historicos) and",
@@ -43,11 +53,11 @@
       ]
     },
     {
-      "id": "VH21",
+      "id": "VH22",
       "guarda": "o total deixa de dizer quantos pedidos vieram do Histórico",
       "arquivo": "bin/forge_voltas.py",
-      "de": "(f\" historico={historicos}\" if historicos else \"\")",
-      "para": "\"\"",
+      "de": "(f\" historico={historicos}\" if historicos else",
+      "para": "(f\" historico={historicos}\" if False else",
       "testes": [
         "tests.test_voltas_historico.Historico.test_ataque1_mede_o_pedido_sem_cartao_com_o_nome_dele"
       ]
