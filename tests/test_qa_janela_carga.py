@@ -1,6 +1,7 @@
 """SUG-JANELA-DE-CARGA-QA (v049 E1.984, lote I2): na seção ## E2E da skill de QA, o parecer de
 velocidade ou de E2E registra a carga do início e do fim da rodada, lida pela pressão de CPU do
-cgroup (cpu.pressure), não pelo /proc/loadavg; sem essa janela, sai inconclusivo.
+cgroup (cpu.pressure ou, sem PSI no kernel, cpu.stat), não pelo /proc/loadavg; sem essa janela,
+sai inconclusivo.
 
 Só texto: a prova é de leitura. A medida pela ferramenta é o cartão de código, que segue aberto."""
 import unittest
@@ -46,6 +47,8 @@ def faltas(item):
     erros = [f"falta {p!r}" for p in EXIGIDAS if p not in baixo]
     if "cpu.pressure" not in baixo:
         erros.append("falta cpu.pressure")
+    if "cpu.stat" not in baixo:  # volta 1, A1: sem PSI no kernel, o cpu.pressure não existe
+        erros.append("falta cpu.stat")
     if "/proc/loadavg" in baixo and "não vale" not in baixo:
         erros.append("manda ler o /proc/loadavg")
     if "/proc/loadavg" not in baixo:
@@ -81,7 +84,8 @@ class AtaquesNoTexto(unittest.TestCase):
     """Os ataques contra os auxiliares: texto sintético que deve reprovar."""
 
     BOM = ("- Velocidade e E2E: o parecer registra a carga do início e do fim da rodada pelo\n"
-           "  `cpu.pressure` do cgroup; o `/proc/loadavg` não vale. Sem a janela, sai inconclusivo.")
+           "  `cpu.pressure` do cgroup, ou `cpu.stat` sem ele; o `/proc/loadavg` não vale.\n"
+           "  Sem a janela, sai inconclusivo.")
 
     def test_bom_passa(self):
         self.assertEqual(faltas(item_da_janela(self.BOM)), [])
@@ -95,8 +99,14 @@ class AtaquesNoTexto(unittest.TestCase):
         self.assertIn("manda ler o /proc/loadavg", faltas(item))
 
     def test_sem_cpu_pressure_reprova(self):  # ataque 2
-        item = "- Carga do início e do fim; o `/proc/loadavg` não vale; sem ela, inconclusivo."
+        item = ("- Carga do início e do fim pelo `cpu.stat`; o `/proc/loadavg` não vale;"
+                " sem ela, inconclusivo.")
         self.assertIn("falta cpu.pressure", faltas(item))
+
+    def test_sem_cpu_stat_reprova(self):  # volta 1, A1: host sem PSI fica sem fonte
+        item = ("- Carga do início e do fim pelo `cpu.pressure`; o `/proc/loadavg` não vale;"
+                " senão inconclusivo.")
+        self.assertEqual(faltas(item), ["falta cpu.stat"])
 
     def test_prometer_ferramenta_reprova(self):  # ataque 5
         item = self.BOM + " O `forge-check` já mede."
