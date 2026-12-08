@@ -88,4 +88,7 @@ Campos (severidade, responsável sugerido, ambiente, passos, esperado, obtido, e
 - **Baixa:** cosmético, texto, alinhamento.
 
 ## Critério de pronto
-Todos os cenários de prioridade alta passando, nenhum bug crítico ou alto aberto e a acessibilidade aprovada.
+Todos os cenários de prioridade alta passando, nenhum bug crítico ou alto aberto
+e a acessibilidade aprovada.
+Com contrato mudado, o mock do consumidor é atualizado no mesmo item
+e o E2E de aceite roda contra ele; sem isso, o item não está pronto.
