@@ -10,7 +10,8 @@ data: 2026-12-08
 ---
 # Review: v049 (E1.994, PR 1324, cartão SUG-JANELA-DE-CARGA-QA, volta 1)
 
-- ci: aa3e5ef954aa607ad0a229551919774853d43139 verde (run 48085047971, headSha conferido; fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer)
+- ci: aa3e5ef954aa607ad0a229551919774853d43139 verde
+- run do CI: 48085047971, headSha conferido, fora `bateria (pareceres)`, `bateria` e `catraca`, que esperam o parecer
 - delta lido: `forge-check parecer delta docs/reviews/v049-qa-janela-carga.md`, 7abcb5fb..aa3e5ef9, no domínio: `changelog.d/v049-qa-janela-carga.md`, `skills/qa-testing/SKILL.md`, `tests/test_qa_janela_carga.py`
 - teste do item: `python3 -m unittest tests.test_qa_janela_carga` · `Ran 13 tests ... OK` (FORGE_SUITE_PROCS=1, load1 8.37)
 - mutante à mão: `cpu.stat` trocado por `cpu.xstat` na linha 47 da skill · `test_item_cumpre_tudo` reprova com `['falta cpu.stat']` (morto)
