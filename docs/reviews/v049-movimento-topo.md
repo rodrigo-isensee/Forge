@@ -17,7 +17,8 @@ Diff de d818a600 a 9861e1e9: bin/forge-check (14 linhas de código, sob o teto H
 ## Parecer
 Aprovado no head 9861e1e93f47401fce034e302b1bffbdabc9d500.
 
-- ci: 9861e1e93f47401fce034e302b1bffbdabc9d500 verde (run 48057195569, CI, success; run 48059975356 do descendente 387c1df7, só pareceres, também verde).
+- ci: 9861e1e93f47401fce034e302b1bffbdabc9d500 verde
+- CI lido: run 48057195569 (workflow CI, success) no sha revisado; o run 48059975356 do descendente 387c1df7, só pareceres, também verde.
 - Faz o que o cartão pede: `--topo` vira `posicao` por cartão (bin/forge-check:6503) e a inserção usa `min(tabela[0] + 2 + topo, tabela[-1] + 1)` (bin/forge-check:6538), logo depois do cabeçalho e do separador; vários cartões entram na ordem dada antes dos que já estavam, porque cada um vai à posição seguinte à do anterior e os anteriores ficam acima do ponto de remoção (cartão repetido na chamada já é recusado, bin/forge-check:6463).
 - Sem `--topo` o ramo é o de hoje (`topo is None`, fim da tabela); o histórico não recebe o parâmetro, e o teste do ataque 5 confere a mesma linha com e sem a opção.
 - Quadro sem perda nem duplicata: a remoção das linhas achadas segue antes da inserção (cartão em duas seções sai de todas, ataque 6); o mesmo destino da origem sobe o cartão (ataque 7); o `min` impede passar do fim e invadir a seção seguinte (teste da posição além das linhas). Tabela ausente segue o ramo de hoje que cria cabeçalho, separador e linha (ataque 3); tabela só com cabeçalho e separador cai no `min` e dá o mesmo lugar do fim.
