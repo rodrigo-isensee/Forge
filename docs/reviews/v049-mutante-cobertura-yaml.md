@@ -10,7 +10,8 @@ data: 2026-12-08
 ---
 # Review: v049 (E1.964, PR 1319, cartão MUTANTE-COBERTURA-SO-LE-PYTHON, fatia YAML, volta 1)
 
-- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde (run 48053696470, CI completed success; só os jobs de push na develop pulados)
+- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde
+- run do CI: 48053696470, completed success no sha revisado; só os jobs de push na develop pulados
 - delta lido: 07cb3980..d0759676 (`forge-check parecer delta`: revalida sim), bin/forge-mutante, tests/test_forge_mutante.py, tests/mutantes/v049-mutante-cobertura-yaml{,-2}.json, skills/qa-testing/referencia.md, changelog.d/v049-mutante-cobertura-yaml.md
 
 ## Achados
