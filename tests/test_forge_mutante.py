@@ -1352,6 +1352,32 @@ class Cobertura(unittest.TestCase):
                 rc, linhas = self.yaml(novo)
                 self.assertEqual((rc, [x for x in linhas if x.startswith(f"sem mutante · {self.WF}:{linha} · ")] != []), (1, True), linhas)
 
+    def test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda(self):  # volta 3: segurança A6 (S7 e S8)
+        x = "github.ref == 'x'"
+        for chave in ('? "i\\\n          f"', "? |-\n          if", "? >-\n          if", '? !!str "i\\\n          f"',
+                      '? "\\x69\n          f"'):
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                rc, linhas = self.yaml(novo)
+                self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
+        rc, linhas = self.yaml(self.YML + '      - {? "i\\\n          f" : v}\n')  # no fluxo, só as aspas duplas
+        self.assertEqual((rc, linhas[0]), (1, f'sem mutante · {self.WF}:8 · - {{? "i\\'))
+        for chave in ('? "nome"', "? 'i\n          f'", '? nome |'):  # fechada, aspas simples (a quebra vira espaço), `|` no meio
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 0)
+
+    def test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear(self):  # volta 3: review A6 (S1)
+        for passo in ("- {!a,b if: v}", "- [!a,!b,c run: v]", "- {!a,if: v}", "- {x!y,!a,b if: v}"):  # a tag que passa
+            with self.subTest(passo):  # pela `,` (como o PyYAML lê) e a que acaba nela (YAML 1.2)
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
+        for linha in ("      - [" + ", !a" * 30000, "      - [" + ",!a" * 30000, "      - {" + ", &a !b,c" * 15000,
+                      "      - [" + ", ? !a" * 20000):
+            with self.subTest(linha[:16]):
+                inicio = time.monotonic()
+                self.assertEqual(self.f.guardas_do_yaml([linha], {1}), [])
+                self.assertLess(time.monotonic() - inicio, 1)
+
     def test_yaml_fluxo_em_comentario_depois_do_conteudo_nao_abre_guarda(self):  # volta 2: review A5
         self.assertEqual(self.yaml(self.YML + "      - name: a # {if: x}\n"),
                          (0, [f"texto sem mutante · {self.WF}:8 · - name: a # {{if: x}}"]))

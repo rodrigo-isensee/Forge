@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-mutante-cobertura-yaml",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "no fluxo a tag para no indicador de fluxo (tempo linear)",
+      "arquivo": "bin/forge-mutante",
+      "de": "(?:[!&][^\\s,\\[\\]{}]*[ ]+)*",
+      "para": "(?:[!&]\\S*[ ]+)*",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a tag larga vira um so caractere",
+      "arquivo": "bin/forge-mutante",
+      "de": "TAG_LARGA = re.compile(r\"(?<![^\\s{,\\[])[!&]\\S*\")",
+      "para": "TAG_LARGA = re.compile(r\"(?<![^\\s{,\\[])[!&]\")",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    }
+  ]
+}

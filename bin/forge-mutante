@@ -794,11 +794,16 @@ def sem_controle(texto):
 
 
 # a chave if/run com aspas, tag ou âncora, `? if` (chave complexa) e, sem decodificar, toda chave entre aspas duplas com
-# escape (`"\x69f"` é `if`); em bloco e, no fluxo, depois de `{`, `[` ou `,`; no fluxo, fora o comentário da linha sem aspas
+# escape (`"\x69f"` é `if`); em bloco e, no fluxo, depois de `{`, `[` ou `,`; no fluxo, fora o comentário da linha sem aspas;
+# a chave complexa em mais de uma linha: `? "` sem fecho na linha (`? "i\` e, abaixo, `f"` é `if`) e, em bloco, `? |` e `? >`
 CHAVE_DE_GUARDA = re.compile(r"""[ ]*(?:-[ ]+)*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?=(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
-                             r"""[ ]*(?::(?:[ \t]|$)|(?(1)$|(?!))))""")
-CHAVE_EM_FLUXO = re.compile(r"""[{,\[][ ]*(\?[ ]+)?(?:[!&]\S*[ ]+)*(?:(["']?)(?:if|run)\2|"[^"\\]*(?:\\.[^"\\]*)+")"""
-                            r"""[ ]*(?::|(?(1)(?=[,}\]]|$)|(?!)))""")
+                             r"""[ ]*(?::(?:[ \t]|$)|(?(1)$|(?!)))|(?(1)(?:"[^"\\]*(?:\\.[^"\\]*)*\\?$|[|>])|(?!)))""")
+# no fluxo, a tag e a âncora param no indicador de fluxo (YAML 1.2): cada início lê só até o próximo, em tempo linear
+CHAVE_EM_FLUXO = re.compile(r"""[{,\[][ ]*(\?[ ]+)?(?:[!&][^\s,\[\]{}]*[ ]+)*(?:(?:(["']?)(?:if|run)\2"""
+                            r"""|"[^"\\]*(?:\\.[^"\\]*)+")"""
+                            r"""[ ]*(?::|(?(1)(?=[,}\]]|$)|(?!)))|(?(1)"[^"\\]*(?:\\.[^"\\]*)*\\?$|(?!)))""")
+# a tag que o PyYAML lê no fluxo passa por `,`, `[` e `]` (`{!a,b if: x}` é `if`): vira `!`, e a linha relida a acha
+TAG_LARGA = re.compile(r"(?<![^\s{,\[])[!&]\S*")
 COMENTARIO = re.compile(r"[ \t]#.*")
 
 
@@ -807,7 +812,8 @@ def guardas_do_yaml(linhas, novas):
     seguem (o corpo de `run: |`), linha em branco inclusive; a linha de mapa ou sequência em fluxo com a chave (`- {if: x}`,
     `[run: x]`, com tag, âncora ou `?` também) abre o bloco no seu recuo; a chave entre aspas duplas com escape (`"\\x69f"`)
     conta sem decodificar. None com tabulação na coluna 0 fora de comentário (recuo que o YAML recusa): o arquivo segue
-    `não coberto`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a âncora muda) e o valor da
+    `não coberto`. A chave complexa em mais de uma linha (`? "i\\` sem fecho na linha e, em bloco, `? |` e `? >`) abre o
+    bloco na linha do `?`. Sem parser de YAML, lido por linha: o valor de âncora (`if: *c`, só a âncora muda) e o valor da
     chave complexa (`? if` e, abaixo, `: x`) não são guarda; a chave em fluxo dentro de texto entre aspas é, e na linha com
     aspas o comentário também (sem aspas, o `#` depois de espaço corta), como a `, run:` num escalar simples, que o YAML
     recusa."""
@@ -819,7 +825,8 @@ def guardas_do_yaml(linhas, novas):
         if coluna is None or linha.strip() and recuo <= coluna:
             m = CHAVE_DE_GUARDA.match(linha)
             util = linha if "'" in linha or '"' in linha else COMENTARIO.sub("", linha)  # com aspas, o `#` não corta
-            fluxo = not m and not linha.lstrip().startswith("#") and CHAVE_EM_FLUXO.search(util)
+            fluxo = not m and not linha.lstrip().startswith("#") and (
+                CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub("!", util)))
             coluna, chave = (m.end(), n) if m else (recuo, n) if fluxo else (None, None)
         if n in novas and coluna is not None:
             blocos.setdefault(chave, []).append(n)

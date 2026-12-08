@@ -67,7 +67,7 @@
       "id": "M15",
       "guarda": "tag ou ancora antes da chave no fluxo",
       "arquivo": "bin/forge-mutante",
-      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&]\\S*[ ]+)*(?:(",
+      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&][^\\s,\\[\\]{}]*[ ]+)*(?:(",
       "para": "[{,\\[][ ]*(\\?[ ]+)?(?:(",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
