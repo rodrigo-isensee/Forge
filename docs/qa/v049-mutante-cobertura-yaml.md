@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-cobertura-yaml
-commit: 07cb3980dc2125c5ee61acb4d41bc30db58c125b
+commit: d0759676f1734a5ba440772da45bb4ae9dec4639
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,10 +14,7 @@ data: 2026-12-08
 ---
 # QA: v049-mutante-cobertura-yaml (E1.957, PR 1319)
 
-- ci: 07cb3980dc2125c5ee61acb4d41bc30db58c125b verde
-
-## Achados
-- A1 (recomendado) bin/forge-mutante:791 · `"if":` ou `'run':` entre aspas, `{if: x}` em fluxo, `&a {if: x}` e `? if` escapam do bloco de guarda e saem como texto sem mutante, rc 0 (o rc de hoje, sem endurecer); o limite "sem parser" está só no docstring, não na ajuda.
+- ci: d0759676f1734a5ba440772da45bb4ae9dec4639 verde
 
 ## Critério → teste → resultado
 | Critério (brief) | Teste | Fronteira protegida | Resultado |
@@ -35,3 +32,12 @@ data: 2026-12-08
 - Vermelho, `bin/forge-testes --vermelho 74eae991 --modulos test_forge_mutante`: `contagem: não prova (passa na base)=199; prova (asserção)=4` (os 4 testes novos).
 - Sonda direta de `guardas_do_yaml`: `if :` com espaço, `- - if:`, `run: >`, `run:` sem valor e âncora com `if:` em linha própria são guarda; aspas, fluxo e `? if` não (A1).
 - CI: `gh pr checks 1319` no head 07cb3980: tudo pass; só `bateria (espera parecer)` pendente, que espera este parecer.
+
+## Volta 1 (delta 07cb3980..d0759676, E1.965)
+- A1 da rodada anterior fechou com teste: test_yaml_chave_entre_aspas_em_fluxo_com_tag_ou_complexa_e_guarda cobre "if", 'if', 'run', !!str if, &a if, ? if, {if: x}, &a {if: x} e {'run': ..} (sem mutante, rc 1) e os que seguem texto; o limite `if: *c` está na ajuda, no docstring e em referencia.md.
+- Tabulação em comentário: test_yaml_comentario_com_tabulacao_nao_esconde_a_guarda. Isenta no YAML: test_yaml_guarda_sem_mutante_aceita_isenta_como_a_condicao_python (isenta, não cruza e velha). O rc só endurece ou fica igual: a isenta troca `sem mutante` (rc 1) por `isenta` (rc 0) só com trecho declarado na spec.
+- `python3 -m unittest tests.test_forge_mutante.Cobertura`: 67 testes OK.
+- `FORGE_SUITE_PROCS=1 bin/forge-mutante` nas duas specs: M1 a M13 `morreu`, rc 0.
+- `--cobertura --base 74eae991`: nenhuma linha sem mutante; `--base 07cb3980`: as linhas 808, 811, 813, 814, 858, 860 `coberta`.
+- Vermelho: `bin/forge-testes --vermelho 07cb3980 --modulos test_forge_mutante`: `contagem: não prova (passa na base)=202; prova (asserção)=4`.
+- CI do head d0759676: `gh pr checks 1319` tudo pass; só `bateria (espera parecer)` pendente.
