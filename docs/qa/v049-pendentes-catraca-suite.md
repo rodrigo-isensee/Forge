@@ -14,7 +14,9 @@ data: 2026-12-08
 ---
 # QA: v049 pendentes da catraca e da suíte (PR 1334, E1.1032)
 
-- ci: 42d6e6e539359f2cfb7575067ead114d25d427bd verde (`gh pr checks 1334`: todos os checks do head concluídos e verdes, e2e e a suíte nas 10 partes inclusas, fora `bateria (espera parecer)`, que aguarda o parecer)
+- ci: 42d6e6e539359f2cfb7575067ead114d25d427bd verde
+
+Leitura: `gh pr checks 1334` no head, todos os checks concluídos e verdes, a suíte nas 10 partes inclusa, fora `bateria (espera parecer)`, que aguarda o parecer.
 
 ## Escopo
 Diff da entrega: duas specs de `tests/mutantes/` reancoradas (mutantes de `tests/catraca.py:1877` e de `bin/forge-testes:178`), duas linhas a menos em `tests/fixtures/mutantes-pendentes.txt` (26 entradas na base, 24 no head) e o fragmento de changelog. Nenhuma fonte editada.
