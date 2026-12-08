@@ -1,0 +1,158 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PC-M1",
+      "guarda": "guarda: a leitura que falha (gh api) devolve 1",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "pg=$(gh api \"$1?per_page=100&page=$n\") || return 1\n              printf '%s' \"$pg\" | jq -e 'type == \"array\"' > /dev/null",
+      "para": "pg=$(gh api \"$1?per_page=100&page=$n\") || pg='[]'\n              printf '%s' \"$pg\" | jq -e 'type == \"array\"' > /dev/null",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M2",
+      "guarda": "A7: a página tem de ser lista",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "jq -e 'type == \"array\"' > /dev/null || return 1",
+      "para": "jq -e 'true' > /dev/null || return 1",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a7_pagina_que_e_objeto_de_objetos_derruba"
+      ]
+    },
+    {
+      "id": "PC-M3",
+      "guarda": "a página que não é lista derruba (filtro com erro devolve 1)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "jq -ce \"$2\" || return 1",
+      "para": "jq -ce \"$2\" || true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_resposta_que_nao_e_lista_derruba"
+      ]
+    },
+    {
+      "id": "PC-M4",
+      "guarda": "página cheia segue (-lt 100)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "-lt 100 ] && return 0",
+      "para": "-lt 1000 ] && return 0",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao"
+      ]
+    },
+    {
+      "id": "PC-M5",
+      "guarda": "teto de 3 páginas",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "while [ \"$n\" -le 3 ]; do",
+      "para": "while [ \"$n\" -le 30 ]; do",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao"
+      ]
+    },
+    {
+      "id": "PC-M6",
+      "guarda": "truncamento depois das 3 páginas (return 1 final)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "              n=$((n + 1))\n            done\n            return 1",
+      "para": "              n=$((n + 1))\n            done\n            return 0",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao"
+      ]
+    },
+    {
+      "id": "PC-M7",
+      "guarda": "falha dos commits derruba",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"commits do PR ilegíveis ou truncados\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao",
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M8",
+      "guarda": "commit fora da forma derruba",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"commit fora da forma\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_commit_fora_da_forma_nao_vira_caminho_da_api"
+      ]
+    },
+    {
+      "id": "PC-M9",
+      "guarda": "forma do sha (40 hex)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "test(\"^[0-9a-f]{40}$\"))' <<<\"$commits\"",
+      "para": "test(\"^[0-9a-f./]+$\"))' <<<\"$commits\"",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_commit_fora_da_forma_nao_vira_caminho_da_api"
+      ]
+    },
+    {
+      "id": "PC-M10",
+      "guarda": "falha dos statuses derruba",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"statuses de $sha ilegíveis ou truncados\"",
+      "para": "|| echo '[]' > \"$tmp/st.json\"",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M11",
+      "guarda": "falha dos comentários derruba",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"comentários do PR ilegíveis ou truncados\"",
+      "para": "|| echo '[]' > \"$tmp/comentarios.json\"",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M12",
+      "guarda": "o JSON velho sai antes da leitura",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "rm -f \"$saida\"\n",
+      "para": "true\n",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M13",
+      "guarda": "pipefail: a falha do ler passa pelo jq",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "set -eo pipefail\n          saida=",
+      "para": "set -e\n          saida=",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_tres_paginas_cheias_sao_truncamento_e_duas_nao",
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a8_leitura_que_falha_derruba_sem_json"
+      ]
+    },
+    {
+      "id": "PC-M14",
+      "guarda": "filtro de contextos (lista fechada)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "^parecer-(review|qa|seguranca|devops)$",
+      "para": "^parecer-(review|qa|seguranca)$",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_contextos_do_filtro_sao_os_da_lista_fechada"
+      ]
+    },
+    {
+      "id": "PC-M15",
+      "guarda": "A1: o comentário grande vai por arquivo (slurpfile), não pelo argv",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "--slurpfile m \"$tmp/comentarios.json\"",
+      "para": "--argjson m \"$(cat \"$tmp/comentarios.json\")\"",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a1_comentarios_grandes_nao_estouram_o_argv"
+      ]
+    }
+  ]
+}

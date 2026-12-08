@@ -396,6 +396,30 @@ class PublicacoesDoPr(unittest.TestCase):
         self.assertEqual(self.rodar().returncode, 1)
         self.assertFalse((self.d / "publicacoes.json").exists())
 
+    def test_a1_comentarios_grandes_nao_estouram_o_argv(self):
+        """v049 E1.1067 A1: três comentários de 60 mil caracteres (limite do GitHub: 65536) passam; o JSON não pode ir pelo argv do jq."""
+        self.publicar(DONA_DA_BASE)
+        chave = f"{RAIZ_API}/issues/{PR_N}/comments"
+        self.mundo[chave] = [self.mundo[chave][0] + [comentario_de("x" * 60000, "outra", n) for n in (10, 11, 12)]]
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr[-300:])
+        pub = self.publicacoes()
+        self.assertEqual([len(c["body"]) for c in pub["comentarios"][1:]], [60000] * 3)
+        self.assertEqual(self.conferir(pub), "vale")
+
+    def test_a7_pagina_que_e_objeto_de_objetos_derruba(self):
+        """A7: a forma "é lista" é conferida na página (jq -e type == array), não só pelo filtro errar em `.[]`."""
+        self.mundo[f"{RAIZ_API}/issues/{PR_N}/comments"] = [{"a": {"id": 1}, "b": {"id": 2}}]
+        self.assertEqual(self.rodar().returncode, 1)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_a6_mede_commits_e_tempo_no_log(self):
+        """A6 (medir): o log diz quantos commits e quantos segundos; as 3 páginas cheias (300 commits) são o teto da leitura (falha fechada)."""
+        self.publicar(DONA_DA_BASE)
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, r"publicações: 2 commits, \d+s")
+
     def test_job_so_le_com_as_permissoes_de_leitura(self):
         job = CI.split("\n  pareceres:\n", 1)[1].split("\n  verificacoes:\n", 1)[0]
         bloco = job.split("    permissions:\n", 1)[1].split("    outputs:\n", 1)[0]
@@ -421,7 +445,7 @@ class PassaPublicacoesSoSeOScriptDeclara(unittest.TestCase):
             (d / "tmp").mkdir()
 
             def git(*a):
-                return subprocess.run(["git", *a], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout.strip()
+                return subprocess.run(["git", *a], cwd=repo, env=sem_manutencao(env), capture_output=True, text=True, check=True).stdout.strip()
             git("init", "-q", "-b", "main")
             git("add", "-A")
             git("commit", "-qm", "base")

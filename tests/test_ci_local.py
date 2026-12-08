@@ -349,7 +349,7 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
         self.assertEqual(sum("--modo pareceres" in p["run"] for j in jobs.values() for p in j["passos"]), 1)
         bloco = re.search(r"(?ms)^  pareceres:\n(.*?)(?=^  \S+:\n)", texto).group(1)
         # CI-GUARDA-PERMISSOES-ENV: sem env: no job; E47.1: checks: read só para ler o último `bateria` do head na espera
-        self.assertEqual(permissoes_e_env_do_job(bloco), ({"contents": "read", "checks": "read"}, set()))
+        self.assertEqual(permissoes_e_env_do_job(bloco), ({"contents": "read", "checks": "read", "statuses": "read", "issues": "read", "pull-requests": "read"}, set()))
         self.assertEqual(token_sem_permissao(texto), [])
         self.assertIn("\n    timeout-minutes: 5\n", bloco)
 
@@ -359,8 +359,8 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
         bloco = re.search(r"(?ms)^  pareceres:\n(.*?)(?=^  \S+:\n)", texto).group(1)
         com_env = bloco.replace("    steps:", "    env:\n      GH_TOKEN: ${{ github.token }}\n    steps:", 1)
         antiga = re.findall(r"(?m)^      (\S+): (\S+)$", com_env.split("    steps:")[0])
-        self.assertEqual(antiga, [("contents", "read"), ("checks", "read")], "a guarda antiga deixava passar o env do job")
-        self.assertEqual(permissoes_e_env_do_job(com_env), ({"contents": "read", "checks": "read"}, {"GH_TOKEN"}))
+        self.assertEqual(antiga, [("contents", "read"), ("checks", "read"), ("statuses", "read"), ("issues", "read"), ("pull-requests", "read")], "a guarda antiga deixava passar o env do job")
+        self.assertEqual(permissoes_e_env_do_job(com_env), ({"contents": "read", "checks": "read", "statuses": "read", "issues": "read", "pull-requests": "read"}, {"GH_TOKEN"}))
         sem_permissao = com_env.replace("    permissions:\n      contents: read\n      checks: read\n", "")
         self.assertEqual(token_sem_permissao("\njobs:\n  pareceres:\n" + sem_permissao), ["pareceres"])
         no_passo = bloco.replace("    permissions:\n      contents: read\n      checks: read\n", "").replace(
