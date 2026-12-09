@@ -66,7 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge import RAIZ, ambiente_limpo, git, minimo  # noqa: E402
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
-from modelo_git import copiar_modelo  # noqa: E402
+from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402
 from prova_de_carga import (APROVEITAMENTO_MINIMO, FOLGA_DA_CPU_NO_PRAZO_S, PARCELA_DE_DISPUTA,  # noqa: E402
                             aproveitamento_da_cpu, carga_explica_a_recusa, referencia_da_cpu)
 from apoio_sandbox import exigir, sinais_de_ci  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
@@ -851,7 +851,7 @@ class Hooks(unittest.TestCase):
         return verificados + puladas
 
     def _pasta_temporaria(self):
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         return tmp
 
@@ -1729,7 +1729,7 @@ class Hooks(unittest.TestCase):
         do manifesto e pasta sem manifesto não é clone."""
         sys.path.insert(0, str(HOOKS))
         import _comum
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         clone, wt, projeto, alheio = tmp / "Forge", tmp / "wt" / "aa", tmp / "proj", tmp / "alheio"
         for pasta in (clone, projeto, alheio):
@@ -1773,7 +1773,7 @@ class Hooks(unittest.TestCase):
         sys.path.insert(0, str(HOOKS))
         import _comum
         import pesado
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         clone, projeto = tmp / "Forge", tmp / "proj"
         for pasta in (clone, projeto):
@@ -1805,7 +1805,7 @@ class Hooks(unittest.TestCase):
         self.assertFalse(pesado.pesado("python3 scripts/suite-paralela.py", pesado.pesados_da_raiz(hook, raiz)))
 
     def test_entrada_invalida_libera(self):
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         for hook in ("agentes", "conformidade", "parecer", "pesado", "quadro", "vigia"):
             for entrada in ("", "não é json", "[1, 2]"):
@@ -1840,7 +1840,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(len(politicas), 14)
         for nome, politica in politicas.items():
             with self.subTest(nome):
-                tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+                tmp = pasta_temporaria("forge-hook-")
                 self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
                 shutil.copytree(HOOKS, tmp / "plugin" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
                 (tmp / "plugin" / "hooks" / "conformidade.json").write_text(json.dumps(politica), encoding="utf-8")
@@ -1930,7 +1930,7 @@ class Hooks(unittest.TestCase):
     def test_erro_interno_com_lista_de_permissao_falha_fechado(self):
         """ADR 0009, seções 6.6 e 7: erro interno na decisão do papel com `escrita_permitida` barra (o caminho não
         tem marcador crítico, e sem isso o hook liberaria). Outro papel segue a regra geral (libera)."""
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         raiz = tmp / "proj"
         (raiz / ".forge").mkdir(parents=True)
@@ -1957,7 +1957,7 @@ class Hooks(unittest.TestCase):
 
     def rodar_com_politica(self, politica, comando, agent_type):
         """Roda o hook sobre uma cópia do plugin com a política dada; devolve o processo."""
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         shutil.copytree(HOOKS, tmp / "plugin" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         (tmp / "plugin" / "hooks" / "conformidade.json").write_text(json.dumps(politica), encoding="utf-8")
@@ -2032,7 +2032,7 @@ class Hooks(unittest.TestCase):
     def test_varredura_do_vigia_nao_desce_em_pastas_ignoradas(self):
         sys.path.insert(0, str(HOOKS))
         import vigia
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         raiz = tmp / "proj"
         (raiz / ".git").mkdir(parents=True)
@@ -2078,7 +2078,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(vigia.caminho_da_linha("R  .githooks/a -> .githooks/b"), ".githooks/b")
         self.assertEqual(vigia.caminho_da_linha('?? ".claude/novo arquivo.md"'), ".claude/novo arquivo.md")
         self.assertEqual(vigia.caminho_da_linha(" M .githooks/pre-push"), ".githooks/pre-push")
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         log = tmp / "violacoes.jsonl"
         log.write_text("x" * (vigia.LIMITE_LOG + 1), encoding="utf-8")
@@ -3748,7 +3748,7 @@ class PesadoClassePelosArgumentos(unittest.TestCase):
         import _comum
         import pesado
         self.pesado = pesado
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         self.clone, self.projeto = tmp / "Forge", tmp / "proj"
         for pasta in (self.clone, self.projeto):

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-teste-temp-fora-da-copia",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: a raiz da cópia não serve de base (TMPDIR na raiz)",
+      "arquivo": "tests/modelo_git.py",
+      "de": "        if pasta != raiz and raiz not in pasta.parents and os.access(pasta, os.W_OK):",
+      "para": "        if raiz not in pasta.parents and os.access(pasta, os.W_OK):",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_a1_tmpdir_na_raiz_da_copia_cai_fora"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: subpasta da cópia não serve de base",
+      "arquivo": "tests/modelo_git.py",
+      "de": "        if pasta != raiz and raiz not in pasta.parents and os.access(pasta, os.W_OK):",
+      "para": "        if pasta != raiz and os.access(pasta, os.W_OK):",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_a2_tmpdir_numa_subpasta_da_copia_cai_fora"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: base sem escrita é pulada",
+      "arquivo": "tests/modelo_git.py",
+      "de": "        if pasta != raiz and raiz not in pasta.parents and os.access(pasta, os.W_OK):",
+      "para": "        if pasta != raiz and raiz not in pasta.parents:",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_base_sem_escrita_e_pulada"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: link para a cópia é resolvido antes da comparação",
+      "arquivo": "tests/modelo_git.py",
+      "de": "        pasta = Path(candidata).resolve()",
+      "para": "        pasta = Path(candidata)",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_a4_tmpdir_por_link_para_a_copia_cai_fora"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: sem base fora da cópia, falha com motivo",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    raise RuntimeError(f\"nenhuma pasta temporária gravável fora da cópia {raiz}\")",
+      "para": "    return str(raiz.parent)",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_sem_base_valida_falha_com_motivo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: a pasta acima da cópia é o último recurso",
+      "arquivo": "tests/modelo_git.py",
+      "de": "\"/var/tmp\")), raiz.parent):",
+      "para": "\"/var/tmp\")), ):",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_pasta_acima_da_copia_e_o_ultimo_recurso"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: sem candidatas, o padrão (TMPDIR, /tmp, /var/tmp); com elas, só elas",
+      "arquivo": "tests/modelo_git.py",
+      "de": "candidatas or (tempfile.gettempdir()",
+      "para": "candidatas and (tempfile.gettempdir()",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.BaseForaDaCopia.test_a1_tmpdir_na_raiz_da_copia_cai_fora"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA: o mkdtemp dos testes recebe a base fora da cópia",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    return Path(tempfile.mkdtemp(prefix=prefixo, dir=pasta_temporaria_base()))",
+      "para": "    return Path(tempfile.mkdtemp(prefix=prefixo))",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.TmpdirNaRaizDeVerdade.test_modelos_e_pasta_temporaria_fora_da_raiz"
+      ]
+    }
+  ]
+}

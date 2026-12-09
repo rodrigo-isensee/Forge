@@ -29,7 +29,7 @@ import apoio_versao_defasada as ap  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
-from modelo_git import copiar_modelo  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
+from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
 from catraca import FORMA_COMPILADA  # noqa: E402  (NEUTRO-PYCACHE: a lista única do K10-CAT, sem cópia no teste)
 
@@ -1307,7 +1307,7 @@ class HookPrePush(unittest.TestCase):
     """O hook do modelo de projeto bloqueia a main e respeita o pre-push.local."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        self.tmp = pasta_temporaria("forge-hook-")
         self.remoto = self.tmp / "remoto.git"
         self.repo = self.tmp / "repo"
         git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
