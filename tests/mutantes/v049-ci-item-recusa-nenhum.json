@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-ci-item-recusa-nenhum",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o parecer da branch tem o bloco ## Achados no estrito no forge-check pr (a linha - Nenhum. reprova)",
+      "arquivo": "bin/forge-check",
+      "de": "        if da_branch:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "para": "        if False:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "testes": [
+        "tests.test_ci_item_recusa_nenhum.NenhumNoParecerDaBranch.test_nenhum_no_parecer_da_branch_reprova"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem parecer da branch (a promoção), o mais recente do pedido segue no modo de hoje",
+      "arquivo": "bin/forge-check",
+      "de": "        if da_branch:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "para": "        if True:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "testes": [
+        "tests.test_ci_item_recusa_nenhum.NenhumNoParecerDaBranch.test_sem_branch_de_trabalho_segue_o_modo_de_hoje"
+      ]
+    }
+  ]
+}
