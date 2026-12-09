@@ -1,0 +1,28 @@
+{
+  "pedido": "v049-teto-maquina-memoria",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M8",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA (segurança A1): JSON fundo demais no config de outro projeto dá None, não recusa o disparo",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError, TypeError, AttributeError, RecursionError):",
+      "para": "    except (OSError, ValueError, TypeError, AttributeError):",
+      "testes": [
+        "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_json_fundo_demais_da_none"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA (segurança A1): o config de outro projeto se lê só regular, sem link nem FIFO, até o teto de bytes",
+      "arquivo": "hooks/agentes.py",
+      "de": "json.loads(_maquina.ler_regular(Path(pasta) / \".forge\" / \"config.json\", _maquina.TETO_DE_BYTES))",
+      "para": "json.loads((Path(pasta) / \".forge\" / \"config.json\").read_text(encoding=\"utf-8\"))",
+      "testes": [
+        "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_fifo_da_none_na_hora",
+        "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_link_simbolico_da_none",
+        "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_acima_do_teto_de_bytes_da_none"
+      ]
+    }
+  ]
+}

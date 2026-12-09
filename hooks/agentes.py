@@ -298,11 +298,12 @@ def calcular_teto(config, proc=None, ritmo=RITMO_PADRAO):
 def teto_configurado(pasta):
     """TETO-MAQUINA-PELA-MEMORIA (v049, dono 09/12 08:08): o teto do projeto da `pasta` com `teto_agentes` no .forge/config.json,
     como o hook dele o calcula (`teto_maximo` e `ritmo` limitam); None sem `teto_agentes`, com config ilegível ou teto fora da
-    forma (não inteiro positivo): aí a máquina fica no total de antes."""
+    forma (não inteiro positivo): aí a máquina fica no total de antes. O config é de outro projeto e se lê sob a trava da
+    máquina: só arquivo regular, sem link nem FIFO, até `_maquina.TETO_DE_BYTES` (segurança A1 do PR 1363)."""
     try:
-        config = json.loads((Path(pasta) / ".forge" / "config.json").read_text(encoding="utf-8"))
+        config = json.loads(_maquina.ler_regular(Path(pasta) / ".forge" / "config.json", _maquina.TETO_DE_BYTES))
         teto = calcular_teto(config, ritmo=ritmo_do_projeto(pasta))[0] if config.get("teto_agentes") else None
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):  # A1 da segurança: link, FIFO, grande, fundo
         return None
     return teto if type(teto) is int and teto > 0 else None
 

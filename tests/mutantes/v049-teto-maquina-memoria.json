@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "TETO-MAQUINA-PELA-MEMORIA: config que não é objeto ou teto_maximo fora da forma não derruba a conta (None)",
       "arquivo": "hooks/agentes.py",
-      "de": "    except (OSError, ValueError, TypeError, AttributeError):\n        return None",
-      "para": "    except (OSError, ValueError):\n        return None",
+      "de": "ValueError, TypeError, AttributeError, RecursionError):",
+      "para": "ValueError, RecursionError):",
       "testes": [
         "tests.test_teto_maquina_memoria.TetoConfigurado.test_sem_teto_agentes_ou_fora_da_forma_nao_ha_teto_configurado"
       ]

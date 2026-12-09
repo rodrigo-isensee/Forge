@@ -2,7 +2,9 @@
 é a soma do teto configurado de cada projeto ativo, não o nproc; a trava de memória (piso) segue recusando antes, e sem a
 medida de memória o total é o de hoje."""
 import json
+import os
 import shutil
+import signal
 import sys
 import time
 import unittest
@@ -145,6 +147,52 @@ class TetoConfigurado(Base):
                       self.maquina("alfa").recusa(0, 4, agentes.teto_configurado))
         (self.raiz("beta") / ".forge" / "config.json").write_text('{"teto_agentes": 6}', encoding="utf-8")
         self.assertIsNone(self.maquina("alfa").recusa(0, 4, agentes.teto_configurado), "os dois com teto: 12 vagas")
+
+
+class Esperou(BaseException):
+    """Fora de OSError: o alarme não se confunde com a recusa que `teto_configurado` captura."""
+
+
+class LeituraDoOutroProjeto(Base):
+    """Segurança A1 (PR 1363): o config de outro projeto ativo se lê sob a trava da máquina; link, FIFO, arquivo grande
+    ou JSON fundo demais dão None (o total de antes), na hora, como `_maquina.ler_regular`."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.raiz("beta") / ".forge" / "config.json"
+        self.config.unlink(missing_ok=True)
+
+    def test_fifo_da_none_na_hora(self):
+        os.mkfifo(self.config)
+
+        def esperou(*_):
+            raise Esperou
+
+        antes = signal.signal(signal.SIGALRM, esperou)
+        signal.alarm(3)
+        try:
+            self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
+        except Esperou:
+            self.fail("teto_configurado esperou o FIFO do outro projeto sob a trava da máquina")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_link_simbolico_da_none(self):
+        fora = self.tmp / "fora.json"
+        fora.write_text('{"teto_agentes": 6}', encoding="utf-8")
+        self.config.symlink_to(fora)
+        self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
+
+    def test_json_fundo_demais_da_none(self):
+        self.config.write_text("[" * 100000, encoding="utf-8")
+        self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
+
+    def test_acima_do_teto_de_bytes_da_none(self):
+        self.config.write_text(json.dumps({"teto_agentes": 6, "x": "a" * agentes._maquina.TETO_DE_BYTES}), encoding="utf-8")
+        self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
+        self.config.write_text(json.dumps({"teto_agentes": 6}), encoding="utf-8")
+        self.assertEqual(agentes.teto_configurado(str(self.raiz("beta"))), 6, "o mesmo config, pequeno, vale")
 
 
 if __name__ == "__main__":
