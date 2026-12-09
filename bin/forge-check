@@ -2306,7 +2306,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 saida.append(f"{caminho_impresso(nome)}: blob diferente do último parecer conferido {p[:7]} ({rid})")
         achados = []
         for rel, texto in documentos(raiz, tipo, ref):
-            campos, viol = validar_documento(rel, texto)
+            # CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.1205): na branch de trabalho, o bloco de achados no estrito, como o `docs --base`
+            campos, viol = validar_documento(rel, texto, estrito=de_trabalho)
             if campos is not None and campos.get("pedido") == pedido:
                 achados.append((campos.get("data", ""), rel, campos, viol, texto))
         if not achados:
@@ -2318,8 +2319,6 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
             ausente(f"{pasta}: {tipo}: sem parecer da branch {nome_seguro(branch)} para o pedido `{pedido}` ({rid})")
             continue
         _, rel, campos, viol, texto = sorted(da_branch or achados, key=lambda a: a[:2])[-1]  # o mais recente (da branch da ref, se houver)
-        if da_branch:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.1205): o da branch no estrito, como o `docs --base`; o legado, não
-            viol = validar_documento(rel, texto, estrito=True)[1]
         if divergentes := pareceres_divergentes(da_branch or achados, campos):  # FC-PR-PARECER-FORJADO
             saida.append(f"{pasta}: {tipo}: {divergentes} ({rid})")
         extra, campo, motivo = pendencias_do_texto(raiz, pedido, tipo, rel, texto, campos, ref, base, branch, de_trabalho, suite, ci)

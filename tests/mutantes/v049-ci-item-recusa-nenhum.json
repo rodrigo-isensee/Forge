@@ -4,20 +4,20 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "o parecer da branch tem o bloco ## Achados no estrito no forge-check pr (a linha - Nenhum. reprova)",
+      "guarda": "na branch de trabalho, o forge-check pr cobra o bloco ## Achados no estrito (a linha - Nenhum. reprova)",
       "arquivo": "bin/forge-check",
-      "de": "        if da_branch:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
-      "para": "        if False:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "de": "            campos, viol = validar_documento(rel, texto, estrito=de_trabalho)",
+      "para": "            campos, viol = validar_documento(rel, texto, estrito=False)",
       "testes": [
         "tests.test_ci_item_recusa_nenhum.NenhumNoParecerDaBranch.test_nenhum_no_parecer_da_branch_reprova"
       ]
     },
     {
       "id": "M2",
-      "guarda": "sem parecer da branch (a promoção), o mais recente do pedido segue no modo de hoje",
+      "guarda": "fora da branch de trabalho (a promoção), o parecer do pedido segue no modo de hoje",
       "arquivo": "bin/forge-check",
-      "de": "        if da_branch:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
-      "para": "        if True:  # CI-ITEM-ACEITA-NENHUM-NO-PARECER",
+      "de": "            campos, viol = validar_documento(rel, texto, estrito=de_trabalho)",
+      "para": "            campos, viol = validar_documento(rel, texto, estrito=True)",
       "testes": [
         "tests.test_ci_item_recusa_nenhum.NenhumNoParecerDaBranch.test_sem_branch_de_trabalho_segue_o_modo_de_hoje"
       ]
