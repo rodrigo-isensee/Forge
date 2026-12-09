@@ -2,9 +2,10 @@
 """Abre o pedido release-X.Y.Z.md na pasta de pedidos, com o corte do pedido da release anterior; nunca sobrescreve.
 
 Uso: scripts/abrir-pedido-release.py --versao X.Y.Z --pedidos <pasta docs/pedidos> [--depende-de <pedido>]
-O `Depende de:` vem de --depende-de ou do maior release-*.md da pasta. Só grava o arquivo: não commita nem envia.
+O `Depende de:` vem de --depende-de ou do maior release-*.md da pasta (só arquivo comum, sem link). Só grava o
+arquivo: não commita nem envia. X, Y e Z: dígitos ASCII, sem zero à esquerda, até 6 cada.
 Saída: 0 gravado; 1 o pedido já existe (fica como está); 2 versão fora da forma X.Y.Z, pasta inexistente ou link
-simbólico, `Depende de:` fora da forma ou sem origem. Só biblioteca padrão.
+simbólico, `Depende de:` fora da forma ou sem origem, origem ilegível ou erro ao gravar. Só biblioteca padrão.
 """
 import argparse
 import datetime
@@ -13,9 +14,10 @@ import re
 import sys
 from pathlib import Path
 
-VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+PARTE = r"(0|[1-9][0-9]{0,5})"  # só ASCII: \d aceitaria homóglifos (٠, ０, 𝟎) e duplicaria o pedido da versão
+VERSAO = re.compile(rf"{PARTE}\.{PARTE}\.{PARTE}")
 PEDIDO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-RELEASE = re.compile(r"release-(\d+)\.(\d+)\.(\d+)\.md")
+RELEASE = re.compile(rf"release-{PARTE}\.{PARTE}\.{PARTE}\.md")
 DEPENDE = re.compile(r"(?m)^- \*\*Depende de:\*\* (\S+)\s*$")
 
 MODELO = """---
@@ -68,10 +70,16 @@ class Recusa(Exception):
 
 def depende_do_anterior(pasta):
     """`Depende de:` do maior release-*.md da pasta (ordem numérica da versão), ou None sem origem."""
-    achados = [(tuple(map(int, m.groups())), p) for p in pasta.iterdir() if (m := RELEASE.fullmatch(p.name))]
+    achados = [(tuple(map(int, m.groups())), p) for p in pasta.iterdir()
+               if (m := RELEASE.fullmatch(p.name)) and p.is_file() and not p.is_symlink()]
     if not achados:
         return None
-    linha = DEPENDE.search(max(achados)[1].read_text(encoding="utf-8"))
+    origem = max(achados)[1]
+    try:
+        texto = origem.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as erro:
+        raise Recusa(f"origem {origem.name} ilegível: {erro}") from None
+    linha = DEPENDE.search(texto)
     return linha.group(1) if linha else None
 
 
@@ -96,6 +104,8 @@ def abrir(versao, pasta, depende=None):
         fd = os.open(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
     except FileExistsError:
         return None
+    except OSError as erro:
+        raise Recusa(f"{alvo}: não gravou: {erro}") from None
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(texto_do_pedido(versao, depende, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
     return alvo

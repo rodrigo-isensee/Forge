@@ -41,6 +41,47 @@
       "testes": [
         "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_5_sem_origem_pede_depende_de"
       ]
+    },
+    {
+      "id": "RAP-M13",
+      "guarda": "versão e origem só com dígitos ASCII (\\d aceita homóglifo)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "PARTE = r\"(0|[1-9][0-9]{0,5})\"",
+      "para": "PARTE = r\"(\\d+)\"",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar",
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_so_de_nome_ascii_sem_zeros_a_esquerda"
+      ]
+    },
+    {
+      "id": "RAP-M14",
+      "guarda": "origem só arquivo comum (pasta ou FIFO fora)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "and p.is_file() and not p.is_symlink()",
+      "para": "and not p.is_symlink()",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_que_nao_e_arquivo_comum_fica_de_fora"
+      ]
+    },
+    {
+      "id": "RAP-M15",
+      "guarda": "origem sem link simbólico",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "and p.is_file() and not p.is_symlink()",
+      "para": "and p.is_file()",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_que_nao_e_arquivo_comum_fica_de_fora"
+      ]
+    },
+    {
+      "id": "RAP-M16",
+      "guarda": "origem com UTF-8 inválido recusa (rc 2)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "except (OSError, UnicodeDecodeError) as erro:",
+      "para": "except OSError as erro:",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_ilegivel_sai_2_sem_gravar"
+      ]
     }
   ],
   "isentas": [
