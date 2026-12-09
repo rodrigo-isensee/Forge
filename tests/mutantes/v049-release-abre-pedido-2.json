@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M9",
+      "id": "RAP-M9",
       "guarda": "pedido já existente sai 1",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if alvo is None:\n        print(",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "RAP-M10",
       "guarda": "recusa sai 2",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "        return 2",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "RAP-M11",
       "guarda": "origem só de release-X.Y.Z.md pelo nome inteiro (fullmatch)",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "(m := RELEASE.fullmatch(p.name))",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "RAP-M12",
       "guarda": "--depende-de informado vence a origem da pasta",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if depende is None:\n        depende = ",

@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "RAP-M1",
       "guarda": "versão só na forma X.Y.Z (fullmatch)",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if not VERSAO.fullmatch(versao):",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "RAP-M2",
       "guarda": "pasta de pedidos que é link simbólico recusa",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if pasta.is_symlink() or not pasta.is_dir():",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "RAP-M3",
       "guarda": "pasta de pedidos inexistente recusa",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if pasta.is_symlink() or not pasta.is_dir():",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "RAP-M4",
       "guarda": "sem release-*.md não há origem",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if not achados:",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "RAP-M5",
       "guarda": "release anterior sem Depende de: conta como sem origem",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    return linha.group(1) if linha else None",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "RAP-M6",
       "guarda": "sem origem e sem --depende-de recusa",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "        if depende is None:\n            raise Recusa",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "RAP-M7",
       "guarda": "Depende de: só na forma de id de pedido (fullmatch)",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    if not PEDIDO.fullmatch(depende):",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "RAP-M8",
       "guarda": "nunca sobrescreve (O_EXCL)",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW",
