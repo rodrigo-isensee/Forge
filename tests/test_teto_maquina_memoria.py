@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_agentes_clone import montar_proc  # noqa: E402
@@ -194,6 +195,49 @@ class LeituraDoOutroProjeto(Base):
         self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
         self.config.write_text(json.dumps({"teto_agentes": 6}), encoding="utf-8")
         self.assertEqual(agentes.teto_configurado(str(self.raiz("beta"))), 6, "o mesmo config, pequeno, vale")
+
+
+class UmaAberturaSo(Base):
+    """Segurança A2 (PR 1363): o `ritmo` sai do config já lido e validado; o arquivo trocado depois da leitura (por FIFO ou
+    por link) não é reaberto."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = self.raiz("beta") / ".forge" / "config.json"
+
+    def trocar_depois_de_ler(self, troca):
+        ler = agentes._maquina.ler_regular
+
+        def ler_e_trocar(*args, **kwargs):
+            bruto = ler(*args, **kwargs)
+            self.config.unlink()
+            troca()
+            return bruto
+        return mock.patch.object(agentes._maquina, "ler_regular", ler_e_trocar)
+
+    def test_trocado_por_fifo_depois_de_ler_nao_espera(self):
+        self.config.write_text(json.dumps({"teto_agentes": 6}), encoding="utf-8")
+
+        def esperou(*_):
+            raise Esperou
+
+        antes = signal.signal(signal.SIGALRM, esperou)
+        signal.alarm(3)
+        try:
+            with self.trocar_depois_de_ler(lambda: os.mkfifo(self.config)):
+                self.assertEqual(agentes.teto_configurado(str(self.raiz("beta"))), 6)
+        except Esperou:
+            self.fail("teto_configurado reabriu o config trocado por FIFO e esperou sob a trava da máquina")
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, antes)
+
+    def test_trocado_por_link_depois_de_ler_vale_o_config_validado(self):
+        self.config.write_text(json.dumps({"teto_agentes": 6}), encoding="utf-8")
+        fora = self.tmp / "fora.json"
+        fora.write_text('{"ritmo": "economico"}', encoding="utf-8")
+        with self.trocar_depois_de_ler(lambda: self.config.symlink_to(fora)):
+            self.assertEqual(agentes.teto_configurado(str(self.raiz("beta"))), 6, "o ritmo do arquivo não validado não vale")
 
 
 if __name__ == "__main__":

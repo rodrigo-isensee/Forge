@@ -23,6 +23,17 @@
         "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_link_simbolico_da_none",
         "tests.test_teto_maquina_memoria.LeituraDoOutroProjeto.test_acima_do_teto_de_bytes_da_none"
       ]
+    },
+    {
+      "id": "M10",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA (segurança A2): o ritmo sai do config já lido e validado, sem reabrir o arquivo do outro projeto",
+      "arquivo": "hooks/agentes.py",
+      "de": "ritmo = ritmo_valido(config.get(\"ritmo\")) or RITMO_PADRAO",
+      "para": "ritmo = ritmo_do_projeto(pasta)",
+      "testes": [
+        "tests.test_teto_maquina_memoria.UmaAberturaSo.test_trocado_por_fifo_depois_de_ler_nao_espera",
+        "tests.test_teto_maquina_memoria.UmaAberturaSo.test_trocado_por_link_depois_de_ler_vale_o_config_validado"
+      ]
     }
   ]
 }
