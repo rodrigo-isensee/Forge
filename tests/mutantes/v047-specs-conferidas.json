@@ -36,8 +36,8 @@
       "id": "T4",
       "guarda": "--todas não confere linha_base (é do --base)",
       "arquivo": "bin/forge-mutante",
-      "de": "if todas else dados, mb, lido)",
-      "para": "if False else dados, mb, lido)",
+      "de": "if todas or spec in do_trecho",
+      "para": "if False or spec in do_trecho",
       "testes": [
         "tests.test_forge_mutante.ConferirTodas.test_spec_antiga_fora_do_diff_que_envelheceu_sai_1_e_a_alinhada_sai_0"
       ]
