@@ -6,6 +6,7 @@ Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`): lidos a rodada desde 
 1. agente (Agent ou Task) acionado sem antes um texto do turno que abra com a linha do contador (o recibo);
 2. fala final que não abre com `<versão>: N de T · para fazer: P` da saída do Bash da rodada que chama o
    `forge-contador --quadro` (a versão e o "Pronto para fazer" do `backlog:`); sem ela, a volta pede o contador;
+   N é `sem contagem` quando o contador o diz (projeto sem marca nem changelog.d/, v049 E1.1054);
    quadro lido sem cartões (`0 abertos`) não dita o P, só a versão e a forma (v049 E1.287);
 3. texto do turno ou fala final em outro idioma que o do dono (`idioma_da_mensagem` e `idioma_do_dono` do `meta`).
 Falha: saída 2, uma linha no stderr (ADR 0003, item 1). Silêncio com `stop_hook_active`, fora do Forge ou do Jarvis,
@@ -20,8 +21,9 @@ from vigia import sessao_do_jarvis, texto_do_dono
 
 TETO_DA_LEITURA = 20000  # caracteres de cada texto, como o do `decisao`
 AGENTES = ("Agent", "Task")  # o matcher do R-TETO no hooks.json
-LINHA = re.compile(r"\d+\.\d+\.\d+: \d+ de \d+ · para fazer: \d+")
-DO_CONTADOR = re.compile(r"^(\d+\.\d+\.\d+): (\d+) de (\d+)(?: \(.*\))?$", re.M)
+N = r"(?:\d+|sem contagem)"  # o forge-contador diz "sem contagem" sem marca nem changelog.d/ (v049 E1.1054)
+LINHA = re.compile(rf"\d+\.\d+\.\d+: {N} de \d+ · para fazer: \d+")
+DO_CONTADOR = re.compile(rf"^(\d+\.\d+\.\d+): ({N}) de (\d+)(?: \(.*\))?$", re.M)
 BACKLOG = re.compile(r"^backlog: (\d+) abertos \(([^)]*)\)", re.M)
 PRONTO = re.compile(r"(?:^| · )Pronto para fazer (\d+)(?= · |$)")
 CONTADOR = re.compile(r"\bforge-contador\b[^;&|\n]*\s--quadro\b")

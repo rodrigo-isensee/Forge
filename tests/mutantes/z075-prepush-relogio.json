@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "PP-1/C-1: .duracoes que é link não é seguido nem trocado",
       "arquivo": ".githooks/pre-push",
-      "de": "[ ! -L \"$arq\" ] && { [ ! -e \"$arq\" ]",
-      "para": "{ [ ! -e \"$arq\" ]",
+      "de": "local arq=\"${trava%.lock}.duracoes\" novo\n  [ ! -L \"$arq\" ] && { [ ! -e \"$arq\" ]",
+      "para": "local arq=\"${trava%.lock}.duracoes\" novo\n  { [ ! -e \"$arq\" ]",
       "testes": [
         "tests.test_pre_push_trava.PrePushTrava.test_duracoes_que_e_link_nao_e_seguido"
       ]
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "PP-1/C-1: .duracoes de outro dono não é tocado",
       "arquivo": ".githooks/pre-push",
-      "de": "{ [ ! -e \"$arq\" ] || [ -O \"$arq\" ]; } || return 0",
-      "para": "{ [ ! -e \"$arq\" ] || true; } || return 0",
+      "de": "local arq=\"${trava%.lock}.duracoes\" novo\n  [ ! -L \"$arq\" ] && { [ ! -e \"$arq\" ] || [ -O \"$arq\" ]; } || return 0",
+      "para": "local arq=\"${trava%.lock}.duracoes\" novo\n  [ ! -L \"$arq\" ] && { [ ! -e \"$arq\" ] || true; } || return 0",
       "testes": [
         "tests.test_pre_push_trava.PrePushTrava.test_duracoes_de_outro_dono_nao_e_tocado"
       ]

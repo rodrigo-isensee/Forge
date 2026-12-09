@@ -1,0 +1,37 @@
+{
+  "pedido": "v049-proximo-depende-release",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o nome inteiro release-<n>.<n>.<n> é marca (fullmatch; search aceitaria xrelease-0.49.0 e release-0.49.0x)",
+      "arquivo": "bin/forge-check",
+      "de": "if RELEASE_COMO_PEDIDO.fullmatch(pedido_id) else None",
+      "para": "if RELEASE_COMO_PEDIDO.search(pedido_id) else None",
+      "testes": [
+        "tests.test_proximo.ProximoDependeDaRelease.test_nome_parecido_com_marca_nao_e_marca"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só a origem da marca é aliviada; a outra dependência e o pedido que não é marca seguem exigindo Pronto",
+      "arquivo": "bin/forge-check",
+      "de": "PUXADAS_DA_MARCA if d == origem else (\"pronto\",)",
+      "para": "PUXADAS_DA_MARCA if d else (\"pronto\",)",
+      "testes": [
+        "tests.test_proximo.ProximoDependeDaRelease.test_pedido_que_nao_e_marca_segue_exigindo_pronto",
+        "tests.test_proximo.ProximoDependeDaRelease.test_marca_com_duas_dependencias_so_a_origem_e_aliviada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a origem em Em andamento já não bloqueia a marca (o ataque 1)",
+      "arquivo": "bin/forge-check",
+      "de": "PUXADAS_DA_MARCA = (\"em andamento\", \"code review\"",
+      "para": "PUXADAS_DA_MARCA = (\"code review\"",
+      "testes": [
+        "tests.test_proximo.ProximoDependeDaRelease.test_marca_com_origem_puxada_nao_bloqueia"
+      ]
+    }
+  ]
+}

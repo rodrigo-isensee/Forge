@@ -3,6 +3,7 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import io
+import itertools
 import json
 import os
 import shutil
@@ -1193,11 +1194,11 @@ class Cobertura(unittest.TestCase):
     SH = "#!/bin/sh\necho antigo; echo fim\n"
     SE = "if [ -f /etc/x ]; then exit 1; fi"
 
-    def texto(self, novo, *specs, base=None):
-        """O rc e as linhas de `--cobertura` com bin/x.sh de `base` (SH) para `novo` (None apaga), mais as specs."""
+    def texto(self, novo, *specs, base=None, arquivo="bin/x.sh"):
+        """O rc e as linhas de `--cobertura` com o `arquivo` de `base` (SH) para `novo` (None apaga), mais as specs."""
         velhas = {f"tests/mutantes/{p.name}": None for p in (self.dir / "tests" / "mutantes").glob("*.json")}
-        self.salvar({"bin/x.sh": base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
-        self.salvar({"bin/x.sh": novo, **{k: v for s in specs for k, v in s.items()}})
+        self.salvar({arquivo: base or self.SH, **velhas}, base=True)  # a spec da rodada anterior sai do diff
+        self.salvar({arquivo: novo, **{k: v for s in specs for k, v in s.items()}})
         r = self.cobertura()
         return r.returncode, r.stdout.splitlines()[1:]
 
@@ -1265,6 +1266,166 @@ class Cobertura(unittest.TestCase):
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (0, ["texto sem mutante · bin/a?b?c.sh:1 · echo a coberta · x"]),
                          r.stdout + r.stderr)
+
+    WF = ".github/workflows/x.yml"
+    YML = "on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - name: a\n        run: echo a\n"
+    IF = "        if: github.ref == 'refs/heads/main'\n"
+
+    def yaml(self, novo, *specs, arquivo=WF, base=YML):
+        return self.texto(novo, *specs, base=base, arquivo=arquivo)
+
+    def test_yaml_if_novo_sem_mutante_sai_1_e_com_mutante_sai_coberta(self):  # v049 E1.955, ataques 1 e 2
+        novo = self.YML.replace("        run:", self.IF + "        run:")
+        self.assertEqual(self.yaml(novo), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'"]))
+        spec = self.spec("github.ref == 'refs/heads/main'", "github.ref != 'refs/heads/main'", arquivo=self.WF)
+        self.assertEqual(self.yaml(novo, spec), (0, [f"coberta · {self.WF}:7 · tests/mutantes/x.json:M1"]))
+        self.assertEqual(self.yaml(novo.replace("        if", "      - if"), arquivo="ci.yaml"),
+                         (1, ["sem mutante · ci.yaml:7 · - if: github.ref == 'refs/heads/main'"]))
+
+    def test_yaml_bloco_de_run_sai_uma_vez_pela_primeira_linha_nova(self):  # ataque 3
+        tres = self.YML.replace("run: echo a", "run: |\n          echo a\n          echo b\n          echo c")
+        self.assertEqual(self.yaml(tres), (1, [f"sem mutante · {self.WF}:7 · run: |"]))
+        corpo = self.YML.replace("run: echo a", "run: |\n          echo a")
+        self.assertEqual(self.yaml(tres, base=corpo), (1, [f"sem mutante · {self.WF}:9 · echo b"]))
+        dois = self.YML.replace("        run:", self.IF + "\n        run: |\n          echo b\n        run:")
+        self.assertEqual(self.yaml(dois), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'",
+                                               f"sem mutante · {self.WF}:9 · run: |"]))
+
+    def test_yaml_outra_chave_e_comentario_saem_como_texto(self):  # ataques 4 e 5
+        com = self.YML + "        with:\n          x: 1\n"
+        self.assertEqual(self.yaml(com), (0, [f"texto sem mutante · {self.WF}:8 · with:"]))
+        depois = self.YML.replace("run: echo a", "run: |\n          echo a") + "      - name: b\n"
+        self.assertEqual(self.yaml(depois, base=self.YML.replace("run: echo a", "run: |\n          echo a")),
+                         (0, [f"texto sem mutante · {self.WF}:9 · - name: b"]))
+        self.assertEqual(self.yaml(self.YML + "        # if: x\n#run: y\n"), (0, []))
+        self.assertEqual(self.yaml(self.YML + "        ifx: 1\n"), (0, [f"texto sem mutante · {self.WF}:8 · ifx: 1"]))
+
+    def test_yaml_com_tabulacao_ou_invalido_nao_quebra(self):  # ataque 6
+        self.assertEqual(self.yaml(self.YML + "\tif: x\n"), (0, [f"não coberto: {self.WF}"]))
+        self.assertEqual(self.yaml(self.YML + "if: [\n: : :\n  - ]\n"),
+                         (1, [f"sem mutante · {self.WF}:8 · if: [", f"texto sem mutante · {self.WF}:9 · : : :"]))
+        self.assertEqual(self.texto(self.SH + "run: x\n"), (0, ["texto sem mutante · bin/x.sh:3 · run: x"]))  # shell segue A2
+
+    def test_yaml_chave_entre_aspas_em_fluxo_com_tag_ou_complexa_e_guarda(self):  # volta 1: review A1/A3, segurança A1/A3, QA A1
+        x = "github.ref == 'x'"
+        for chave, linha in (('"if"', 7), ("'if'", 7), ("'run'", 7), ("!!str if", 7), ("&a if", 7), ("? if", 7)):
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}: {x}\n        run:")
+                self.assertEqual(self.yaml(novo), (1, [f"sem mutante · {self.WF}:{linha} · {chave}: {x}"]))
+        rc, linhas = self.yaml(self.YML.replace("        run:", f"        ? if\n        : {x}\n        run:"))
+        self.assertEqual((rc, linhas[0]), (1, f"sem mutante · {self.WF}:7 · ? if"))  # o `: x` abaixo segue texto (docstring)
+        for passo in (f"- {{name: b, if: {x}, run: echo b}}", f"- &a {{if: {x}}}", f"- {{'run': echo b}}"):
+            with self.subTest(passo):
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
+        self.assertEqual(self.yaml(self.YML + "      # {if: 'x'}\n        name: y\n"),
+                         (0, [f"texto sem mutante · {self.WF}:9 · name: y"]))  # fluxo em comentário (com aspas) não abre bloco
+        for passo in ("- {name: b, with: {x: 1}}", "- {name: b, ifx: 1}", "- name: \"{if}\""):
+            with self.subTest(passo):
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (0, [f"texto sem mutante · {self.WF}:8 · {passo}"]))
+
+    def test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda(self):  # volta 2: segurança A4/A5 (S4 a S6), gerado
+        decoracoes = ("{k}", "'{k}'", '"{k}"', "!!str {k}", "&a {k}", '!!str &a "{k}"')
+        posicoes = {"bloco": (self.YML.replace("        run:", "        {d}: v\n        run:"), 7),
+                    "mapa em fluxo": (self.YML + "      - {{name: b, {d}: v}}\n", 8),
+                    "sequência em fluxo": (self.YML + "  u:\n    runs-on: x\n    steps: [{d}: v]\n", 10),
+                    "sequência em fluxo, 2.º item": (self.YML + "      - [b, {d}: v]\n", 8),
+                    "chave complexa": (self.YML.replace("        run:", "        ? {d}\n        : v\n        run:"), 7),
+                    "chave complexa em fluxo": (self.YML + "      - {{? {d} : v}}\n", 8)}
+        chaves = [(d.format(k=k), True) for d in decoracoes for k in ("if", "run")] + [('"\\x69f"', True), ('"\\x72un"', True)]
+        chaves += [(d.format(k="ifx"), False) for d in decoracoes]  # a chave que não é guarda segue texto, em toda posição
+        self.assertGreaterEqual(len(posicoes) * len(chaves), 6 * 20)
+        for (posicao, (modelo, linha)), (chave, guarda) in itertools.product(posicoes.items(), chaves):
+            with self.subTest(posicao=posicao, chave=chave):
+                rc, linhas = self.yaml(modelo.format(d=chave))
+                achou = [x for x in linhas if x.startswith(f"sem mutante · {self.WF}:{linha} · ")]
+                self.assertEqual((rc, len(achou)), (1, 1) if guarda else (0, 0), linhas)
+
+    def test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante(self):  # volta 2: S4 a S6, a entrada literal do parecer
+        sondas = ((r"linhas novas `  u:` / `    runs-on: x` / `    steps: [run: echo evil]` no fim do workflow",
+                   self.YML + "  u:\n    runs-on: x\n    steps: [run: echo evil]\n", 10),
+                  (r"linha nova `      - {name: b, !!str if: github.ref == 'x'}`",
+                   self.YML + "      - {name: b, !!str if: github.ref == 'x'}\n", 8),
+                  (r"""linha nova `        "\x69f": github.ref == 'x'` antes de `run:`""",
+                   self.YML.replace("        run:", "        \"\\x69f\": github.ref == 'x'\n        run:"), 7))
+        for entrada, novo, linha in sondas:
+            with self.subTest(entrada):
+                rc, linhas = self.yaml(novo)
+                self.assertEqual((rc, [x for x in linhas if x.startswith(f"sem mutante · {self.WF}:{linha} · ")] != []), (1, True), linhas)
+
+    def test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda(self):  # volta 3: segurança A6 (S7 e S8)
+        x = "github.ref == 'x'"
+        for chave in ('? "i\\\n          f"', "? |-\n          if", "? >-\n          if", '? !!str "i\\\n          f"',
+                      '? "\\x69\n          f"'):
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                rc, linhas = self.yaml(novo)
+                self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
+        rc, linhas = self.yaml(self.YML + '      - {? "i\\\n          f" : v}\n')  # no fluxo, só as aspas duplas
+        self.assertEqual((rc, linhas[0]), (1, f'sem mutante · {self.WF}:8 · - {{? "i\\'))
+        for chave in ('? "nome"', "? 'i\n          f'", '? nome |'):  # fechada, aspas simples (a quebra vira espaço), `|` no meio
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 0)
+
+    def test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda(self):  # volta 4: review A8 (S2), segurança A7
+        x = "github.ref == 'x'"
+        for topo in ("? # c", "?", "? ", "? !!str", "? &a", "? &a !!str # c"):  # S2, S9 a S11: o `if` abaixo
+            for chave in ("if", "'run'", '"if"'):
+                with self.subTest(topo=topo, chave=chave):
+                    novo = self.YML.replace("        run:", f"        {topo}\n          {chave}\n        : {x}\n        run:")
+                    rc, linhas = self.yaml(novo)
+                    self.assertEqual((rc, [y for y in linhas if y.startswith(f"sem mutante · {self.WF}:7 · ")] != []), (1, True), linhas)
+        rc, linhas = self.yaml(self.YML + "      - ? # c\n          if\n        : v\n")  # no item: abaixo do `?`, não do `-`
+        self.assertEqual((rc, linhas[0]), (1, f"sem mutante · {self.WF}:8 · - ? # c"))  # o `: v` segue texto (docstring)
+        so_a_chave = self.YML.replace("        run:", f"        ? # c\n          if\n        : {x}\n        run:")
+        rc, linhas = self.yaml(so_a_chave, base=self.YML.replace("        run:", f"        ? # c\n          ifx\n        : {x}\n        run:"))
+        self.assertEqual((rc, linhas), (1, [f"sem mutante · {self.WF}:8 · if"]))  # só a chave abaixo nova: o `?` abre o bloco
+        for chave in ("? if # c", '? "if" #c', "? 'if'#c", "? run #: v"):  # S2: o comentário depois da chave
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 1)
+        for chave in ("? ifx # c", "? if#c", "? x: y"):  # outra chave, o `#` colado (é texto) e a chave mapa
+            with self.subTest(chave):
+                novo = self.YML.replace("        run:", f"        {chave}\n        : {x}\n        run:")
+                self.assertEqual(self.yaml(novo)[0], 0)
+
+    def test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear(self):  # volta 3: review A6 (S1)
+        for passo in ("- {!a,b if: v}", "- [!a,!b,c run: v]", "- {!a,if: v}", "- {x!y,!a,b if: v}",  # a tag que passa
+                      "- {k: &q, !a,b if: v}", "- {k: &q,!a,b if: v}",  # volta 4: review A7 (S1), a âncora para na `,`
+                      "- {&a,b !a,&b !a,b run: v}"):  # volta 5: segurança A9 (S14), o `!` de escalar antes da `,&b`
+            with self.subTest(passo):  # pela `,` (como o PyYAML lê) e a que acaba nela (YAML 1.2)
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
+        for linha in ("      - [" + ", !a" * 30000, "      - [" + ",!a" * 30000, "      - {" + ", &a !b,c" * 15000,
+                      "      - [" + ", ? !a" * 20000, "?" + " " * 30000 + "x", "? &a" + " " * 30000 + "x",  # volta 5:
+                      "- ? &a" + " " * 30000 + "x", "? !a" + " " * 30000 + "x",  # review A9 (S3), segurança A8 (S13)
+                      "? &a" + " " * 30000 + "&b" + " " * 30000 + "y"):
+            with self.subTest(linha[:16]):
+                inicio = time.monotonic()
+                self.assertEqual(self.f.guardas_do_yaml([linha], {1}), [])
+                self.assertLess(time.monotonic() - inicio, 1)
+
+    def test_yaml_fluxo_em_comentario_depois_do_conteudo_nao_abre_guarda(self):  # volta 2: review A5
+        self.assertEqual(self.yaml(self.YML + "      - name: a # {if: x}\n"),
+                         (0, [f"texto sem mutante · {self.WF}:8 · - name: a # {{if: x}}"]))
+        self.assertEqual(self.yaml(self.YML + "      - name: a\t# [run: x]\n")[0], 0)
+        for passo in ("- {n: a 'b, m: ' #', if: x}", '- {n: "a #", if: x}'):  # com aspas, o `#` não corta: segue guarda
+            with self.subTest(passo):
+                self.assertEqual(self.yaml(self.YML + f"      {passo}\n"), (1, [f"sem mutante · {self.WF}:8 · {passo}"]))
+
+    def test_yaml_comentario_com_tabulacao_nao_esconde_a_guarda(self):  # volta 1: segurança A2
+        novo = self.YML.replace("        run:", self.IF + "        run:") + "\t# nota\n\t\n"
+        self.assertEqual(self.yaml(novo), (1, [f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'"]))
+
+    def test_yaml_guarda_sem_mutante_aceita_isenta_como_a_condicao_python(self):  # volta 1: review A2 (S3)
+        novo = self.YML.replace("        run:", self.IF + "        run:")
+        isenta = {"arquivo": self.WF, "trecho": "github.ref == 'refs/heads/main'", "motivo": self.MOTIVO}
+        self.assertEqual(self.yaml(novo, self.isentas([isenta])), (0, [f"isenta · {self.WF}:7 · {self.MOTIVO}"]))
+        velha = "isenta velha · tests/mutantes/i.json: " + self.WF
+        duas = novo + "      - name: github.ref == 'refs/heads/main'\n"  # o trecho fora da guarda: não cruza
+        rc, linhas = self.yaml(duas, self.isentas([isenta]))
+        self.assertEqual((rc, linhas[0], linhas[-1][:len(velha)]), (1, f"sem mutante · {self.WF}:7 · if: github.ref == 'refs/heads/main'", velha))
+        rc, linhas = self.yaml(self.YML + "      - name: github.ref == 'refs/heads/main'\n", self.isentas([isenta]))
+        self.assertEqual((rc, linhas[-1][:len(velha)]), (1, velha))  # isenta de linha que não é guarda segue velha
 
     MOTIVO = "mensagem de erro sem efeito"
     ISENTA = {"arquivo": "lib.py", "trecho": "x > 100 and y", "motivo": MOTIVO}

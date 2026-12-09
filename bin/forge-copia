@@ -14,6 +14,7 @@ FORGE-COPIA-ORIGEM-LOCAL: --origem que é uma pasta local (o repositório princi
 remoto origin dela; pasta sem remoto origin: recusa. A worktree também parte do head remoto da branch que já existe no remoto, e a
 worktree cria a branch de forma atômica antes do add e, se falha, apaga a branch que criou (FORGE-COPIA-FALHA-SEM-DESFAZER; a
 branch que já existia, mesmo criada por outro processo no meio, fica e a worktree sai 1).
+I-247: o git que recusa criar a branch que não existe (o .git só leitura do sandbox) sai 1 mandando usar o clone, sem culpar a branch.
 FORGE-COPIA-D2 (clone --d2): o clone da conferência D2, destacado na base (sem --branch, sem --revisao); sem a base, apaga o clone e sai 1.
 FORGE-COPIA-BRANCH-PADRAO (I-276): --branch que o clone novo já tem (a branch padrão da origem) e no commit do ponto de partida:
 a cópia segue nela, sem upstream; em outro commit, sai 1 dizendo que ela diverge (as outras falhas do clone não mudam).
@@ -245,7 +246,11 @@ def worktree(real, branch, base):
         return 1
     sha = ler(["git", "rev-parse", "--verify", "-q", f"{ponto}^{{commit}}"])[1].strip()
     if ler(["git", "update-ref", "-m", "forge-copia: worktree", ref, sha, ""])[0]:  # valor antigo vazio: falha se ela já existe
-        print(f"forge-copia: não criei a worktree de {branch}: a branch já existe (ou o git recusou criá-la)", file=sys.stderr)
+        if existe(".", ref):
+            print(f"forge-copia: não criei a worktree de {branch}: a branch já existe (ou o git recusou criá-la)", file=sys.stderr)
+        else:  # I-247: sem a branch, a recusa é do git (o .git só leitura do sandbox), não da branch
+            print(f"forge-copia: não criei a worktree de {branch}: o git recusou criar a branch {branch} (o .git sem escrita, "
+                  "como no sandbox); use forge-copia clone", file=sys.stderr)
         return 1
     if git("worktree", "add", "--", real, branch) == 0:
         return 0

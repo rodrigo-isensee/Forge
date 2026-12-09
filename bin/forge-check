@@ -6445,14 +6445,15 @@ def erro_dos_atributos(motivo, atributos):
     return None
 
 
-def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
+def cmd_movimento(raiz, cartoes, de, para, motivo, atributos, topo=False):
     """Anota um movimento do quadro em docs/kanban/historico.md (PA-9): hora real ISO 8601 com fuso, cartão,
     coluna de origem e de destino. Só acrescenta; cria o arquivo com o cabeçalho se não existir. Ao parar o cartão (EXT-3), o motivo leva
     `custo do trecho: N tokens` (ou `lacuna`); no Pronto, `custo total`. Os atributos (EST-M12) vão por último, na marca `· atributos:`;
     o `·` do --titulo vira `-` (o `·` separa a marca). AE2: gravado o histórico, a linha do cartão muda de seção no KANBAN.md.
     M2-MOVER-VARIOS: vários cartões numa chamada, todos conferidos antes de gravar o primeiro (falha fechada: nada gravado); com mais de
     um, cada cartão precisa estar no KANBAN.md (cartão novo: `--de —`). MOVIMENTO-ID-REPETIDO: o ID em mais de uma linha do quadro
-    recusa, sem fundir as linhas."""
+    recusa, sem fundir as linhas. MOVIMENTO-TOPO: com `topo`, as linhas entram no topo da tabela do destino, na ordem dada; o histórico
+    não muda."""
     def limpo(t):
         return re.sub(r"[\x00-\x1f\x7f]", "", re.sub(r"\s+", " ", t.replace("|", "/"))).strip()
     nomes, de, para, motivo = [limpo(x) for x in cartoes], limpo(de), limpo(para), limpo(motivo)
@@ -6490,7 +6491,7 @@ def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
         if recusa := sem_entrada_em_bloqueado(arq, nome, de):
             return [recusa]
     saida = []
-    for nome in nomes:
+    for posicao, nome in enumerate(nomes):
         agora = datetime.datetime.now().astimezone()
         hora = agora.isoformat(timespec="seconds")
         custo = custo_do_movimento(raiz, nome, para, arq, agora)  # L16: só no `movimento`, só acrescentando (C-16a)
@@ -6498,7 +6499,8 @@ def cmd_movimento(raiz, cartoes, de, para, motivo, atributos):
             MARCA_DE_ATRIBUTOS + "; ".join(f"{k}={limpo(v)}" for k, v in atributos.items()) if atributos else "")  # a marca por último
         linha = f"| {hora} | {nome} | {de} | {para} | {texto} |\n"
         acrescentar_ao_arquivo(arq, linha, "| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n")
-        aviso = mover_no_quadro(raiz, nome, para, hora, texto.partition(MARCA_DE_ATRIBUTOS)[0], {k: limpo(v) for k, v in atributos.items()})
+        aviso = mover_no_quadro(raiz, nome, para, hora, texto.partition(MARCA_DE_ATRIBUTOS)[0], {k: limpo(v) for k, v in atributos.items()},
+                                posicao if topo else None)
         saida += [linha.rstrip("\n")] + ([f"movimento: aviso: {aviso}; o histórico foi gravado (kanban --gerar refaz o quadro)"] if aviso else [])
     return saida
 
@@ -6509,9 +6511,10 @@ def secao_de_destino(secoes, para):
     return canonicas.get(_sem_acento(para)) or canonicas.get(_sem_acento(COLUNA_DO_ESTADO.get(_sem_acento(para), "Bloqueado")))
 
 
-def linha_movida(texto, cartao, para, hora, obs, atributos):
+def linha_movida(texto, cartao, para, hora, obs, atributos, topo=None):
     """AE2, sem IO: (KANBAN.md com as linhas do cartão tiradas de onde estão e a última posta no fim da tabela da seção de destino, ou None; aviso).
-    Cartão sem linha nasce com `—` nos atributos não dados; seção sem tabela ganha a tabela. Entrou fica; Na coluna desde e Obs. mudam."""
+    Cartão sem linha nasce com `—` nos atributos não dados; seção sem tabela ganha a tabela. Entrou fica; Na coluna desde e Obs. mudam.
+    MOVIMENTO-TOPO: com `topo` (0, 1, ...), a linha entra nessa posição entre as linhas de cartão da tabela, sem passar do fim."""
     linhas, secoes, secao, achadas = texto.split("\n"), set(), None, []
     for i, l in enumerate(linhas):
         secao = nome_da_secao(l[3:]) if l.startswith("## ") else secao
@@ -6532,13 +6535,13 @@ def linha_movida(texto, cartao, para, hora, obs, atributos):
     fim = next((i for i in range(inicio + 1, len(linhas)) if linhas[i].startswith("## ")), len(linhas))
     tabela = [i for i in range(inicio + 1, fim) if linhas[i].startswith("|")]
     if tabela:
-        linhas.insert(tabela[-1] + 1, nova)
+        linhas.insert(tabela[-1] + 1 if topo is None else min(tabela[0] + 2 + topo, tabela[-1] + 1), nova)  # topo: após cabeçalho e separador
     else:
         linhas[inicio + 1:inicio + 1] = ["| " + " | ".join(COLUNAS) + " |", "|" + "---|" * len(COLUNAS), nova]
     return "\n".join(linhas), None
 
 
-def mover_no_quadro(raiz, cartao, para, hora, obs, atributos):
+def mover_no_quadro(raiz, cartao, para, hora, obs, atributos, topo=None):
     """AE2: move a linha do cartão no KANBAN.md sob a trava do quadro (C-10), lendo sem seguir link (C-1) e trocando por temporário e
     `os.replace` (C-2), como o `kanban --gerar`. Devolve o aviso (o quadro fica intacto) ou None."""
     try:
@@ -6547,7 +6550,7 @@ def mover_no_quadro(raiz, cartao, para, hora, obs, atributos):
             atual, erro = _ler_regular(raiz / "KANBAN.md", estrito=True)
             if erro:
                 return f"KANBAN.md {erro}; quadro intacto"
-            texto, aviso = linha_movida(atual, cartao, para, hora, obs, atributos)
+            texto, aviso = linha_movida(atual, cartao, para, hora, obs, atributos, topo)
             if texto is None:
                 return aviso
             tmp_fd, tmp = tempfile.mkstemp(dir=raiz, prefix=".KANBAN.")
@@ -9310,6 +9313,9 @@ LARGURA_DO_PROXIMO = 160
 NAO_VERIFICAVEL = "não verificável"
 ESPERAS_DO_PROXIMO = ("aguardando o dono", "sem credencial", "bloqueado")  # colunas (sem acento) em que o cartão do pedido está parado
 PAINEL_DO_DONO = "aguardando o dono"
+# PROXIMO-DEPENDE-DE-PEDIDO-ABERTO: colunas (sem acento) em que o pedido de origem, o primeiro do `Depende de:` da marca
+# `release-<n>.<n>.<n>`, não a bloqueia; fora da marca e para as outras dependências, só "Pronto" libera.
+PUXADAS_DA_MARCA = ("em andamento", "code review", "qa", "aguardando sua validacao", "pronto")
 # O4-PROXIMO-SO-DO-DONO (ordem do dono 28/11 21:44, item 4): só main, custo, trava e escopo vão ao dono, declarados na Obs do cartão
 CLASSE_DO_DONO = re.compile(r"(?<![\w-])dono:\s*(main|custo|trava|escopo)(?![\w-])")
 REGISTRO_DO_JARVIS = "no Histórico (`forge-check anotar --tipo historico`)"
@@ -9728,8 +9734,10 @@ def cmd_proximo(raiz, pedido, item=None, etapa=None):
     passos += [f"proximo: passo: decida pela sua recomendação e registre no Histórico ({i} sem `dono: main|custo|trava|escopo`)"
                for _, i, classe in painel if not classe]
     linhas += passos
-    bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in dependencias_do_texto(pedido_txt)[0]
-                 if not pedido_em_coluna(raiz, d, ("pronto",))]
+    depende = dependencias_do_texto(pedido_txt)[0]
+    origem = next(iter(depende), None) if RELEASE_COMO_PEDIDO.fullmatch(pedido_id) else None  # a marca nasce com a origem aberta (A1, 0.49.4)
+    bloqueios = [f"proximo: bloqueio: depende de {nome_seguro(sem_controle(d))}, que não está em Pronto no quadro" for d in depende
+                 if not pedido_em_coluna(raiz, d, PUXADAS_DA_MARCA if d == origem else ("pronto",))]
     bloqueios += [f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna in colunas_do_pedido(raiz, ids)
                   if _sem_acento(coluna) in ESPERAS_DO_PROXIMO and _sem_acento(coluna) != PAINEL_DO_DONO]
     bloqueios += dict.fromkeys(f"proximo: bloqueio: cartão em {sem_controle(coluna)}" for coluna, _, classe in painel if classe)
@@ -12198,6 +12206,18 @@ def ponto_da_integracao(raiz, base, base_sha, head, ancoras):
     return ponto
 
 
+def causa_da_recusa(raiz, branch, base, base_sha, head):
+    """ENTREGA-RECUSA-WORKTREE (v049 E1.1033): qual das coisas recusou a entrega, cada uma dita (o campo do brief selado que falta,
+    ou a branch que não resolve, com o nome e a pasta onde olhou)."""
+    causas = []
+    faltam = [campo for campo, valor in (("Base", base), ("Base-sha", base_sha)) if not valor]
+    if faltam:
+        causas.append(f"o brief selado não tem {' nem '.join(faltam)} no cabeçalho (Base-sha: o sha40)")
+    if not head:
+        causas.append(f"a branch {nome_seguro(sem_controle(branch))} não resolve a um commit em {caminho_impresso(raiz)}")
+    return "; ".join(causas)
+
+
 def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True, so_leitura=False):
     """P2 (0.43.1): a conferência de entrega por ferramenta. Acha o brief selado da branch e da etapa, calcula Base, Base-sha e Desde
     (nada digitado), roda o escopo do `entrega` com o escopo declarado no brief, as provas e a contagem de commits; sem reprovação, grava
@@ -12228,7 +12248,7 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     print(f"brief: {caminho_impresso(arquivo)} sha256 {sha_brief} (selado)")
     print(f"etapa: {etapa} (a do brief selado)")
     if not (base and base_sha and head):
-        print("entrega: o brief selado não tem Base e Base-sha, ou a branch não é um commit")
+        print(f"entrega: {causa_da_recusa(raiz, branch, base, base_sha, head)}")
         print("resultado: não cumpriu")
         return 1
     if head in entregas_conferidas(texto):  # já conferido e gravado: o Desde seria o próprio head (intervalo vazio)
@@ -12423,13 +12443,16 @@ def e_o_forge(raiz):
         return False
 
 
+BASE_PADRAO_PROCURADA = "refs/remotes/origin/develop"
+
+
 def base_do_repositorio(raiz, a):
-    """sha40 da base do repositório sob conferência: a base declarada na entrega (`--base-sha`) ou o commit de `origin/<base>`
-    (padrão develop). None se não der para saber."""
+    """(sha40 ou None, a ref procurada) da base do repositório sob conferência: a base declarada na entrega (`--base-sha`; ref None)
+    ou o commit de `origin/<base>` (padrão develop). sha None se não der para saber."""
     if a.cmd == "entrega":
-        return a.base_sha if SHA40.match(a.base_sha or "") else None
-    nome = (getattr(a, "base", None) or "develop").removeprefix("origin/")  # um prefixo só, como o `pr` (C-15)
-    return sha_do_commit(raiz, f"refs/remotes/origin/{nome}")
+        return (a.base_sha if SHA40.match(a.base_sha or "") else None), None
+    ref = f"refs/remotes/origin/{(getattr(a, 'base', None) or 'develop').removeprefix('origin/')}"  # um prefixo só, como o `pr` (C-15)
+    return sha_do_commit(raiz, ref), ref
 
 
 def comparar_com_o_forge(raiz, a):
@@ -12437,9 +12460,14 @@ def comparar_com_o_forge(raiz, a):
     toplevel = git(raiz, "rev-parse", "--show-toplevel")
     if toplevel[0] == 0 and Path(toplevel[1]).resolve() == PLUGIN:
         return "ok", ""  # a cópia em uso é o próprio repositório conferido
-    base = base_do_repositorio(raiz, a)
-    if base is None:
-        return "erro", "o repositório não tem a base (origin/develop ou --base-sha) para comparar"
+    base, procurada = base_do_repositorio(raiz, a)
+    if base is None:  # E1.1033: diz a base que procurou e como informá-la
+        if a.cmd == "entrega":
+            return "erro", (f"a entrega não tem --base-sha sha40 ({nome_seguro(sem_controle(a.base_sha or ''))}) para comparar; "
+                            "informe-o: `entrega <pedido> --base <base> --base-sha <sha40>`")
+        # a padrão sai sem chamada: o hook `parecer` passa aqui a cada decisão, sem `--base` (teto do corpus, CORPUS-CUSTO-CONTADOR)
+        citada = f'"{procurada}"' if procurada == BASE_PADRAO_PROCURADA else nome_seguro(sem_controle(procurada))
+        return "erro", f"o repositório não resolve {citada} a um commit para comparar (`git fetch origin`)"
     topo_da_copia = git(PLUGIN, "rev-parse", "--show-toplevel")
     if topo_da_copia[0] != 0 or Path(topo_da_copia[1]).resolve() != PLUGIN:
         return comparar_copia_sem_git(raiz, base)
@@ -12784,6 +12812,7 @@ def main():
     mv.add_argument("cartao", nargs="+", help="um ou mais cartões; com vários, todos são conferidos antes de gravar e todos precisam estar no KANBAN.md (cartão novo: --de —)")
     mv.add_argument("--de", required=True, help="coluna de origem (Bloqueado exige a linha de entrada do cartão em Bloqueado; sem ela, rc 2: K170)")
     mv.add_argument("--para", required=True, help="coluna de destino")
+    mv.add_argument("--topo", action="store_true", help="a linha do cartão entra no topo da tabela da coluna de destino (vários: na ordem dada); sem ela, no fim")
     mv.add_argument("--motivo", default="", help="motivo do movimento (padrão: —; até 500 caracteres, sem `atributos:`)")
     for nome, ajuda in (("--titulo", "título do cartão (até 120 caracteres)"), ("--pedido", "id do pedido do cartão"),
                         ("--responsavel", "forge:<agente> ou usuário")):
@@ -13083,7 +13112,7 @@ def executar(a, raiz):
     if a.cmd in ("sobreposicao", "movimento"):
         linhas = (cmd_sobreposicao(raiz, a.base) if a.cmd == "sobreposicao"
                   else cmd_movimento(raiz, a.cartao, a.de, a.para, a.motivo,
-                                     {"titulo": a.titulo, "pedido": a.pedido, "responsavel": a.responsavel}))
+                                     {"titulo": a.titulo, "pedido": a.pedido, "responsavel": a.responsavel}, a.topo))
         extra, rc = release_em_curso(raiz, a.ref) if a.cmd == "sobreposicao" and a.ref else ([], 0)
         for linha in linhas + extra:
             print(linha)
