@@ -67,7 +67,7 @@
       "guarda": "a spec que o trecho apaga sai da conferência",
       "arquivo": "bin/forge-mutante",
       "de": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not None]",
-      "para": "nomes = [n for n in [*nomes, *do_trecho]]",
+      "para": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not False]",
       "testes": [
         "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia"
       ]
@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "a spec fora do diff que só o trecho traz confere o de, sem as isentas",
       "arquivo": "bin/forge-mutante",
-      "de": "sem_isentas = todas or spec in do_trecho and spec not in nomes_do_modo",
-      "para": "sem_isentas = todas",
+      "de": "isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else",
+      "para": "isentas = [] if todas else",
       "testes": [
         "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_isenta_de_spec_fora_do_diff_fica_fora_e_a_do_diff_segue_conferida"
       ]

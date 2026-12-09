@@ -1119,8 +1119,8 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
             if problemas:
                 raise ValueError(f"{spec}: spec inválida ({'; '.join(problemas)})")
             conferidas[spec] = dados
-            sem_isentas = todas or spec in do_trecho and spec not in nomes_do_modo
-            saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": []} if sem_isentas else dados, mb, lido)]
+            isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else dados.get("isentas", [])
+            saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": isentas}, mb, lido)]
         if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
             nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
         saida += ids_repetidos(conferidas, nomes, lido)

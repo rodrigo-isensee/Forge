@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-mutante-ancora-trecho-do-dono-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "só entra a spec com mutante num arquivo que o trecho toca",
+      "arquivo": "bin/forge-mutante",
+      "de": "toca = any(m[\"arquivo\"] in TRECHO for m in dados[\"mutantes\"])",
+      "para": "toca = any(m[\"arquivo\"] not in TRECHO for m in dados[\"mutantes\"])",
+      "testes": [
+        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_spec_de_arquivo_que_o_trecho_nao_toca_fica_fora_do_base"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "com --rev, as specs que o trecho alcança vêm do commit, não da árvore",
+      "arquivo": "bin/forge-mutante",
+      "de": "do_trecho = specs_do_trecho((specs_na_arvore() if arvore else git(",
+      "para": "do_trecho = specs_do_trecho((specs_na_arvore() if True else git(",
+      "testes": [
+        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_com_rev_as_specs_do_trecho_vem_do_commit_e_sem_rev_da_arvore"
+      ]
+    }
+  ]
+}

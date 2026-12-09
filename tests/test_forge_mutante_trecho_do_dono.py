@@ -117,6 +117,15 @@ class TrechoDoDono(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("tests/mutantes/velha.json: isenta 1 · linha_base 40 de hooks/travado.py", r.stdout)
 
+    def test_com_rev_as_specs_do_trecho_vem_do_commit_e_sem_rev_da_arvore(self):
+        patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
+        (self.dir / "tests/mutantes/velha.json").unlink()  # só na árvore; o commit ainda a tem
+        r = self.conferir("--base", self.base, "--rev", "HEAD", "--trecho", patch)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("tests/mutantes/velha.json: M25 · o trecho aparece 0 vezes", r.stdout)
+        r = self.conferir("--base", self.base, "--trecho", patch)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia(self):
         (self.dir / "tests/mutantes/velha.json").unlink()
         patch = self.trecho({"hooks/travado.py": TRAVADO.replace("77777", "88888")})
