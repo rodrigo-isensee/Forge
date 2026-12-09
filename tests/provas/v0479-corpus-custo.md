@@ -607,3 +607,12 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   fixtures `gitcomum-v3-*-libera` passadas a `ln -s` (E1.849, custo igual); desvio -192 frente ao CI, o mesmo da JUNÇÃO
 - medida nova: 7170397 + 1626 = 7172023 (+0,023%; +21857 e +0,306% sobre 7150166); subprocessos iguais (6816)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## TRAVA-PR-READY-PRAZO-3S (v049 E1.1161, PR 1362 no head 1e531364)
+- o `MERGE_DE_PR.search` de `hooks/parecer.py` casa também a linha com o comando de tirar o PR do rascunho, que passa a
+  ganhar o prazo longo do merge (`estender_prazo` rearma o vigia): o custo a mais vem dos casos do corpus com esse comando
+- CI (run 48311802972, parte 3/10, Python 3.12, tmp a 3 níveis, head 1e531364): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7173295, 'ambiente': 256}`, 812 passos acima do teto de 7172483
+  (7172023 + 460 do nível a mais)
+- medida nova: 7172023 + 812 = 7172835 (+0,011%; +22669 e +0,317% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review

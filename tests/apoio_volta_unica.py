@@ -308,8 +308,12 @@ if _pasta:
 # head 46db08e0, tmp a 3 níveis: 7172483 - 460) e com Python 3.12.16 a 2 níveis (7171831, desvio -192); subprocessos
 # iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
 # "LINK-FISICO-A-REF".
+# TRAVA-PR-READY-PRAZO-3S (v049 E1.1161, o `gh pr ready` ganha o prazo longo do merge: a linha dele passa pelo
+# `estender_prazo`): 7172023 -> 7172835 (+812; +22669 e +0,317% sobre 7150166), medido no CI (run 48311802972, parte
+# 3/10, head 1e531364, tmp a 3 níveis: 7173295 - 460), subprocessos iguais. Na alçada de custo dos hooks até +0,5%
+# (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "TRAVA-PR-READY-PRAZO-3S".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7172023}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7172835}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
