@@ -2742,6 +2742,45 @@ class ConferirTrechoDoDono(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
                 self.assertIn(motivo, r.stderr)
 
+    def patch_de(self, nome, cabeca, corpo):
+        """Patch escrito à mão (o `git diff` não gera o caminho do ataque), fora do repositório."""
+        caminho = self.raiz / f"{nome}.patch"
+        caminho.write_text(f"diff --git {cabeca}\n{corpo}", encoding="utf-8")
+        return str(caminho)
+
+    def vitima_com_espelho(self, nome):
+        """Arquivo fora da cópia e, na árvore, o de mesmo caminho relativo, que a leitura sem --rev acharia."""
+        vitima = self.raiz / "alvo" / nome
+        vitima.parent.mkdir(exist_ok=True)
+        vitima.write_text("ORIGINAL\n", encoding="utf-8")
+        self.escrever({str(vitima).lstrip("/"): "PAYLOAD\n"})
+        return vitima
+
+    def test_trecho_com_caminho_absoluto_sai_2_sem_gravar_fora_da_copia(self):  # S1 do review e da segurança
+        vitima = self.vitima_com_espelho("vitima.py")
+        patch = self.patch_de("abs", f"a/{vitima} b/{vitima}", f"--- a/{vitima}\n+++ b/{vitima}\n@@ -1 +1 @@\n-x\n+y\n")
+        r = self.conferir("--base", self.base, "--trecho", patch)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertEqual(vitima.read_text(encoding="utf-8"), "ORIGINAL\n")
+        self.assertIn("caminho inválido", r.stderr)
+
+    def test_trecho_com_ponto_ponto_sai_2_sem_criar_pasta_fora_da_copia(self):  # S2
+        patch = self.patch_de("dotdot", "a/../fora/novo/z.py b/../fora/novo/z.py",
+                              "--- a/../fora/novo/z.py\n+++ b/../fora/novo/z.py\n@@ -1 +1 @@\n-x\n+y\n")
+        r = self.conferir("--base", self.base, "--trecho", patch)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertFalse((self.raiz / "fora").exists())
+        self.assertIn("caminho inválido", r.stderr)
+
+    def test_trecho_que_cria_nome_com_tabulacao_sai_2_sem_gravar_fora(self):  # S3: o nome não se parte no TAB
+        vitima = self.vitima_com_espelho("v3.py")
+        patch = self.patch_de("tab", f'"a/x\\t{vitima}" "b/x\\t{vitima}"',
+                              f'new file mode 100644\n--- /dev/null\n+++ "b/x\\t{vitima}"\n@@ -0,0 +1 @@\n+r\n')
+        r = self.conferir("--base", self.base, "--trecho", patch)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr)
+        self.assertEqual(vitima.read_text(encoding="utf-8"), "ORIGINAL\n")
+        self.assertIn("caminho inválido (caractere de controle)", r.stderr)  # o nome inteiro, não o pedaço depois do TAB
+
     def test_trecho_vem_so_com_conferir(self):
         patch = self.trecho({"hooks/travado.py": TRAVADO + "z = 0\n"})
         for args in (("--trecho", patch), ("tests/mutantes/nova.json", "--trecho", patch),

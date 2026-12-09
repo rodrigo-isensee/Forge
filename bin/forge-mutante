@@ -1002,9 +1002,24 @@ def desencontros_da_spec(dados, mb, rev):
                     if "linha_base" in i and not linha_base_bate(i, mb)]
 
 
+def nomes_do_numstat(saida):
+    """Os caminhos do `git apply --numstat -z`: o terceiro campo de cada registro, inteiro (o nome pode ter tabulação)."""
+    return [registro.split("\t", 2)[2] for registro in saida.split("\0") if registro]
+
+
+def caminho_na_copia(copia, arquivo):
+    """O `arquivo` do trecho dentro da `copia`. ValueError (saída 2) antes de criar ou gravar qualquer coisa: caractere
+    de controle, caminho absoluto, parte `..`, `.` ou vazia, ou destino que o `resolve()` leva para fora da cópia."""
+    if any(ord(c) < 32 or ord(c) == 127 for c in arquivo):
+        raise ValueError(f"o trecho toca caminho inválido (caractere de controle): {arquivo!r}")
+    if any(p in ("", ".", "..") for p in arquivo.split("/")) or copia.resolve() not in (copia / arquivo).resolve().parents:
+        raise ValueError(f"o trecho toca caminho inválido (absoluto, com '..', '.' ou parte vazia): {arquivo!r}")
+    return copia / arquivo
+
+
 def aplicar_trecho(patch, lido):
     """Preenche TRECHO: os arquivos que o `patch` toca, lidos do commit `lido` (ou da árvore), numa cópia temporária com
-    `git init` própria, onde o `git apply` (que recusa `..`, caminho absoluto e escrita além de link) aplica o patch."""
+    `git init` própria, onde o `git apply` aplica o patch; o caminho de cada um é conferido antes de ser gravado."""
     texto = Path(patch).read_bytes()
     with tempfile.TemporaryDirectory() as pasta:
         copia, caminhos = Path(pasta), []
@@ -1013,11 +1028,12 @@ def aplicar_trecho(patch, lido):
             r = subprocess.run(["git", "apply", *args, "-"], cwd=copia, input=texto, capture_output=True)
             if r.returncode:  # também o vazio: `No valid patches in input`
                 raise ValueError(f"o trecho não aplica ({patch}): {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
-            for arquivo in filter(None, (c.split("\t")[-1] for c in r.stdout.decode("utf-8").split("\0"))):
+            for arquivo in nomes_do_numstat(r.stdout.decode("utf-8")):
+                destino = caminho_na_copia(copia, arquivo)
                 caminhos.append(arquivo)
                 with contextlib.suppress(ValueError):  # ValueError: o patch cria o arquivo
-                    (copia / arquivo).parent.mkdir(parents=True, exist_ok=True)
-                    (copia / arquivo).write_bytes(ler(lido, arquivo))
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    destino.write_bytes(ler(lido, arquivo))
         for arquivo in caminhos:
             try:
                 TRECHO[arquivo] = alvo_seguro(copia, arquivo).read_bytes()

@@ -21,6 +21,37 @@
       "testes": [
         "tests.test_forge_mutante.ConferirTrechoDoDono.test_com_rev_as_specs_do_trecho_vem_do_commit_e_sem_rev_da_arvore"
       ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o caminho do trecho com caractere de controle (o TAB do S3) sai 2 antes de gravar",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if any(ord(c) < 32 or ord(c) == 127 for c in arquivo):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_cria_nome_com_tabulacao_sai_2_sem_gravar_fora"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "caminho absoluto, com '..', '.' ou parte vazia, ou fora da cópia, sai 2 antes de criar pasta ou gravar",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if any(p in (\"\", \".\", \"..\") for p in arquivo.split(\"/\")) or copia.resolve() not in",
+      "para": "    if False and copia.resolve() not in",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_com_caminho_absoluto_sai_2_sem_gravar_fora_da_copia",
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_com_ponto_ponto_sai_2_sem_criar_pasta_fora_da_copia"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o nome do --numstat -z é o terceiro campo inteiro, não o pedaço depois do último TAB",
+      "arquivo": "bin/forge-mutante",
+      "de": "registro.split(\"\\t\", 2)[2]",
+      "para": "registro.split(\"\\t\")[-1]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_cria_nome_com_tabulacao_sai_2_sem_gravar_fora"
+      ]
     }
   ]
 }
