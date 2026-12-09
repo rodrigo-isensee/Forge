@@ -12,7 +12,9 @@ data: 2026-12-09
 
 Base 9d7aca27, head eded2e00; cópia própria por `forge-copia clone ... --revisao`. Revalidação (H3): li só o delta de `forge-check parecer delta` (c0f40899..eded2e00: scripts/abrir-pedido-release.py, tests/test_abrir_pedido_release.py, tests/mutantes/v049-release-abre-pedido-2.json e -3.json, changelog.d/v049-release-abre-pedido.md).
 
-- ci: eded2e002d543db1c820171673ce5c0da837aa34 verde (`gh run list --commit eded2e00`: CI, Catraca e Obsoletas completed success; o descendente c3f24107, só com docs/security/, também verde: as 10 partes da suíte, instalação, bateria (passos, verificações longas, python 3.14) e catraca (conferência) em pass)
+- ci: eded2e002d543db1c820171673ce5c0da837aa34 verde
+
+Leitura do CI: (`gh run list --commit eded2e00`: CI, Catraca e Obsoletas completed success; o descendente c3f24107, só com docs/security/, também verde: as 10 partes da suíte, instalação, bateria (passos, verificações longas, python 3.14) e catraca (conferência) em pass)
 
 ## Achados
 - A1 (recomendado) scripts/abrir-pedido-release.py:73 · `pasta.iterdir()` fora do try: pasta sem permissão de leitura (usuário comum) sai com traceback e rc 1, o código de "já existe"; capture OSError e levante Recusa (rc 2), como na leitura da origem.
