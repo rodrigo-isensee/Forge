@@ -4286,9 +4286,6 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
 
 PROVAS_DA_ENTREGA = (("mutantes", "mutação"), ("pronto", "pronto"))  # META85-ENTREGA-COM-MUTANTES: (opção, nome na linha)
 TETO_DA_PROVA = 8 * 1024 * 1024
-# o PQ do autor que a volta do `brief gerar` escreve (o primeiro brief: `provas_do_pq`). E34.18: os logs ficam no temporário, fora da raiz; `.forge/run/` é estado dos hooks, que
-# ninguém grava (hooks/conformidade.json), e o `brief selar` recusava todo brief de código gerado (escrita barrada e G1, R-PROVA)
-PROVAS_DO_PQ = " --mutantes ${TMPDIR:-/tmp}/forge-mutantes.log --pronto ${TMPDIR:-/tmp}/forge-pronto.log"
 # E14.728: a linha que o `forge-mutante` imprime ao começar; o pronto que rodou testes (unittest, pytest, vitest, jest) e o que não rodou.
 # Texto, compilado só no uso: os hooks carregam este módulo, e o `re.compile` aqui pesa no teto do corpus (CORPUS-CUSTO-CONTADOR)
 LINHA_DO_MUTANTE = r"(?m)^forge-mutante: pedido=(\S+) rev=(\S+)(.*)$"
@@ -5684,6 +5681,11 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
         entregar.append(f"- {marca_da_inclusao(parecer, achado)} {texto_do_achado(achado)}\n")
     if not bloqueantes and not incluidas and not any(not p["tem_bloco"] for p in pareceres):
         entregar.append(f"- {PREENCHER}: nenhum achado bloqueante lido dos pareceres\n")
+    seguro = interpolacao_segura(pedido=pedido_id, branch=branch, base=a.base, sha=sha_base)  # G-5: a Branch do anterior é `\S+`
+    provas = provas_do_pq(pedido_id, branch, nome_do_papel(destino))
+    if seguro:  # BRIEF-VOLTA-LOGS-DE-NOME-COMUM: o Entregar cria os logs que o PQ do autor lê (a conferência do brief, EJ 96)
+        _, mutantes, _, pronto_log = provas.split()
+        entregar.append(f"- grave a rodada de mutantes em {mutantes} e a de pronto em {pronto_log} (os logs do PQ do autor, por pedido, branch e papel)\n")
     for p in pareceres:
         for achado in p["achados"]:
             if achado["gravidade"] == "recomendado" and (p["rel"], achado["id"]) not in incluidos:
@@ -5707,8 +5709,7 @@ def gerar_volta(raiz, caminho_pedido, pedido_txt, a):
     saida += acrescentar(["## Decisões e restrições (decisões do dono por referência ao bloco do pedido; R-BRIEF)\n"], decisoes + erros)
     bases = bases_do_pedido(pedido_txt)  # a `conferida` e a base do dono, como o `entrega`
     proximo = max([int(x) for x in re.findall(r"\bPQ-(\d+)", "".join(blocos.get("Pronto quando", [])))] or [0]) + 1
-    seguro = interpolacao_segura(pedido=pedido_id, branch=branch, base=a.base, sha=sha_base)  # G-5: a Branch do anterior é `\S+`
-    pronto = [f"- PQ-{proximo} (cmd, do autor): `forge-check entrega {caminho_impresso(pedido_id)} --branch {caminho_impresso(branch)} --base {caminho_impresso(a.base)} --base-sha {sha_base}{PROVAS_DO_PQ} "
+    pronto = [f"- PQ-{proximo} (cmd, do autor): `forge-check entrega {caminho_impresso(pedido_id)} --branch {caminho_impresso(branch)} --base {caminho_impresso(a.base)} --base-sha {sha_base}{provas} "
               f"--etapa codigo --desde {desde_da_branch(raiz, pedido_txt, ref, sha_base, ref_da_base(raiz, a.base))[0] if bases else PREENCHER}` · espera: rc=0"] if seguro else []
     if a.etapa in ETAPAS_DE_MERGE:
         pronto.append(pq_de_merge(a.base).replace("PQ-N", f"PQ-{proximo + len(pronto)}"))
@@ -10972,9 +10973,14 @@ def valor_de_shell_seguro(tipo, valor):
 def provas_do_pq(pedido, branch, papel):
     """RASCUNHO-POR-AGENTE (v048 E14.1261): as opções de log do PQ do autor, com caminho literal por pedido, branch e papel. O nome
     comum a todos os agentes deixava um sobrescrever a prova do outro, e o `${...}` o hook conformidade recusa. A pasta é o TMPDIR de
-    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`."""
+    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`. BRIEF-VOLTA-LOGS-DE-NOME-COMUM:
+    a subpasta de /tmp sem o id do pedido nem a marca da sessão (`TMP_PROPRIO`) é pasta comum que a conferência do brief recusa no
+    Entregar que nomeia o log (EJ 88); aí o log fica em /tmp, com o nome único."""
     pasta = os.environ.get("TMPDIR", "")
     if not (pasta.startswith("/") and valor_de_shell_seguro("raiz", pasta)):
+        pasta = "/tmp"
+    partes = Path(pasta).parts
+    if len(partes) > 2 and partes[1] == "tmp" and pedido not in partes[2] and not partes[2].startswith(TMP_PROPRIO):
         pasta = "/tmp"
     if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):
         papel = "autor"

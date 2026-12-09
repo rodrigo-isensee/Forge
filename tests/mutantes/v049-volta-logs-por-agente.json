@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-volta-logs-por-agente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o PQ do autor da volta leva o papel do destino no nome do log (agentes em paralelo não sobrescrevem a prova)",
+      "arquivo": "bin/forge-check",
+      "de": "provas = provas_do_pq(pedido_id, branch, nome_do_papel(destino))",
+      "para": "provas = provas_do_pq(pedido_id, branch, None)",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_papeis_diferentes_tem_logs_diferentes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o PQ do autor da volta leva a branch no nome do log",
+      "arquivo": "bin/forge-check",
+      "de": "provas = provas_do_pq(pedido_id, branch, nome_do_papel(destino))",
+      "para": "provas = provas_do_pq(pedido_id, 'x', nome_do_papel(destino))",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_tmpdir_seguro_da_logs_por_pedido_branch_e_papel"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "com os valores seguros, o Entregar da volta nomeia os logs que o PQ do autor lê (EJ 96 na conferência do brief)",
+      "arquivo": "bin/forge-check",
+      "de": "    if seguro:  # BRIEF-VOLTA-LOGS-DE-NOME-COMUM",
+      "para": "    if False:  # BRIEF-VOLTA-LOGS-DE-NOME-COMUM",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_entregar_cria_os_logs_e_a_conferencia_aceita"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a subpasta de /tmp sem o pedido nem a marca da sessão (pasta comum, EJ 88) leva o log a /tmp",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(partes) > 2 and partes[1] == \"tmp\" and pedido not in partes[2] and not partes[2].startswith(TMP_PROPRIO):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_subpasta_comum_de_tmp_cai_no_tmp_e_a_conferencia_aceita"
+      ]
+    }
+  ]
+}
