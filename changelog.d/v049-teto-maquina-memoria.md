@@ -1,2 +1,0 @@
-### Alterado
-- Com dois ou mais projetos ativos na máquina, o total de agentes que o hook de agentes divide por peso passa a ser a soma do teto_agentes de cada projeto ativo, não o nproc: teto_agentes 6 em dois projetos dá 6 a cada um. A trava de memória (piso) segue recusando antes; sem a medida de memória ou com um projeto ativo sem teto_agentes, o total de antes (TETO-MAQUINA-PELA-MEMORIA, afrouxa R-TETO por decisão do dono).
