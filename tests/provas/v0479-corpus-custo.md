@@ -616,3 +616,12 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   (7172023 + 460 do nível a mais)
 - medida nova: 7172023 + 812 = 7172835 (+0,011%; +22669 e +0,317% sobre 7150166); subprocessos iguais (6816)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159 e E1.1179, PR 1364 no head d0b8b952)
+- o `bin/forge-check`, que os hooks carregam como módulo, ganha a regex `MUDA_O_FORGE_CHECK` e a função
+  `forge_check_da_entrega` no nível do módulo: o custo a mais é a carga delas em cada execução do corpus
+- CI (run 48334088510, parte 3/10, Python 3.12, tmp a 3 níveis, head d0b8b952): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7173848, 'ambiente': 256}`, 553 passos acima do teto de 7173295
+  (7172835 + 460 do nível a mais)
+- medida nova: 7172835 + 553 = 7173388 (+0,008%; +23222 e +0,325% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
