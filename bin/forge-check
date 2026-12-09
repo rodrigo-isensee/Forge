@@ -3838,12 +3838,16 @@ PEDIDO_NO_ENTREGAR = re.compile(r"\bpedido:\s*`?([\w.-]+)")  # CONFERENCIA-DOIS-
 COMMIT_NO_ENTREGAR = re.compile(r"\bcommit:\s*`?([0-9a-f]{40})\b")
 
 
-def parecer_mandado_pelo_portao(raiz, base_sha, head, nome, tipo, branch, pedido_id):
+def parecer_mandado_pelo_portao(raiz, base_sha, head, nome, tipo, branch, pedido_id, autores, ultimos):
     """CONFERENCIA-DOIS-PEDIDOS: o parecer de portão da própria branch é anexo do portão quando um brief selado do portão do `tipo`
     (o `Agente destino:` do papel) para esta branch, deste pedido ou de outro cujos briefs citam a branch, manda gravá-lo: declara o
     `nome` no Entregar e o `pedido:` e o `commit:` do frontmatter são os do brief (o `Pedido:` e o `Revisar-sha:` do cabeçalho, ou um
     `pedido: <id>` e um `commit: <sha40>` do Entregar). O resto é o do `parecer_de_portao_da_branch` (tipo, branch, veredito e nenhum
-    veredito trocado no mesmo `commit:`). O registro que ancora segue sendo do Jarvis; o que muda é só o pedido onde ele foi selado."""
+    veredito trocado no mesmo `commit:`). O registro que ancora segue sendo do Jarvis; o que muda é só o pedido onde ele foi selado.
+    PARECER-MANDADO-SEM-AUTORES-DA-VOLTA (v049, como o E50.6): com o papel do tipo autor da volta (`autores`; sem nenhum, falha
+    fechada), só vale com o blob do último `parecer conferido` do Histórico (`ultimos`)."""
+    if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):
+        return False  # a barreira por papel não separa a instância autora da revisora
     fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
         return False
@@ -4260,7 +4264,7 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
         elif ancorado:
             linhas.append((f"escopo: ok (anexo do portão: parecer de {PAPEL_DO_PARECER[tipo]} da própria branch) {mostrado}", False))
         elif etapa in ETAPAS_DE_CODIGO and tipo and not com_controle(nome) and parecer_mandado_pelo_portao(
-                raiz, base_sha, head, nome, tipo, branch, pedido_id):
+                raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), ultimos):
             linhas.append((f"escopo: ok (anexo do portão: parecer de {PAPEL_DO_PARECER[tipo]} mandado por brief selado do portão da branch) {mostrado}", False))
         elif etapa in ETAPAS_DE_CODIGO and valido and tipo and not com_controle(nome) and parecer_mesclado_na_volta(  # E50.1
                 raiz, base_sha, valido, head, nome, tipo, branch, pedido_id, slug, autores_da_volta(raiz, caminho, texto, branch, pedido_id), ultimos):
