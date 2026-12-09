@@ -21,8 +21,10 @@ TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma r
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
 # As marcas do v048 (E14.852), só abrindo o texto depois da hora ou uma frase (`. `, `; `, `(`, outra hora), sem `-` nem letra colada,
-# fora de crase (v049 E1.845): a narração que só cita a marca não é erro.
-MARCA_DE_ERRO = re.compile(r"(?:^|[.;] |\(|\b\d{2}:[\dx]{2}: )(?:(?:ERRO-[A-Z]+|ESCAPE|CONGELAMENTO)(?![-\w])|ERRO DE )")
+# fora de crase (v049 E1.845): a narração que só cita a marca não é erro. Em texto livre, `ERRO-<AUTOR>: <texto>` em qualquer
+# ponto da linha também conta, sem `-`, letra ou aspa colada antes (v049 E1.1096); `0 ERRO-JARVIS)` e `ERRO-JARVIS:,` não.
+MARCA_DE_ERRO = re.compile(r"(?:^|[.;] |\(|\b\d{2}:[\dx]{2}: )(?:(?:ERRO-[A-Z]+|ESCAPE|CONGELAMENTO)(?![-\w])|ERRO DE )"
+                           r"|(?<![-\w'\"])ERRO-[A-Z]+: ")
 CITADO = re.compile(r"`[^`]*`")
 LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a-z]+): .+\. Prevenção: .+")
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
