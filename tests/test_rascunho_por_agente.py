@@ -68,7 +68,7 @@ class VoltaPorAgente(vd.BriefDeVolta):
     """BRIEF-VOLTA-LOGS-DE-NOME-COMUM (v049 E1.1090): o PQ do autor que o `brief gerar --volta` escreve usa os mesmos logs literais
     por pedido, branch e papel do primeiro brief; antes trazia `${TMPDIR:-/tmp}/forge-mutantes.log`, comum a todos e recusado pelo hook."""
 
-    def volta_com(self, tmpdir, destino="forge:dev-exemplo"):
+    def volta_com(self, tmpdir, destino="forge:dev-exemplo", brief=False):
         vd.selar(self.pedido, self.repo / self.rel_anterior)
         vd.conferida(self.pedido, self.c1)
         env = dict(vd.ambiente_limpo(), HOME=str(self.home), TMPDIR=tmpdir)
@@ -79,7 +79,18 @@ class VoltaPorAgente(vd.BriefDeVolta):
         self.assertNotIn("${", r.stdout)  # ataque 5: nenhum `${` em parte alguma do brief da volta
         linhas = re.findall(r"^- PQ-\d+ \(cmd, do autor\): `forge-check entrega .*$", r.stdout, re.M)
         self.assertEqual(len(linhas), 1, r.stdout)
-        return linhas[0]
+        return r.stdout if brief else linhas[0]
+
+    def test_entregar_cria_os_logs_e_a_conferencia_aceita(self):
+        """O Entregar da volta nomeia os logs do PQ: a conferência do brief recusa o PQ que lê em /tmp/<pasta>/ o que o Entregar
+        não cria (EJ 96), e o brief gerado e preenchido passa nela com o TMPDIR numa subpasta de /tmp."""
+        pasta = str(self.tmp)
+        saida = self.volta_com(pasta, brief=True)
+        entregar = saida.split("## Entregar (volta 1)")[1].split("## Fora do escopo")[0]
+        nome = "pedido-sintetico-melhoria-x-dev-exemplo.log"
+        self.assertIn(f"- grave a rodada de mutantes em {pasta}/forge-mutantes-{nome} e a de pronto em {pasta}/forge-pronto-{nome} ", entregar)
+        rc, conferencia = self.conferir(self.preenchido(saida))
+        self.assertEqual(rc, 0, conferencia)
 
     def test_tmpdir_seguro_da_logs_por_pedido_branch_e_papel(self):
         pasta = str(self.tmp / "t")
