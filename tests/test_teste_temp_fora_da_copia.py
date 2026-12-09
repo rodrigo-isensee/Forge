@@ -65,12 +65,13 @@ class TmpdirNaRaizDeVerdade(unittest.TestCase):
     """Medida de pronto: com TMPDIR na raiz desta cópia, os temporários dos módulos tocados nascem fora dela."""
 
     def test_modelos_e_pasta_temporaria_fora_da_raiz(self):
-        codigo = ("import sys; sys.path.insert(0, sys.argv[1]); import modelo_git as m; "
+        codigo = ("import sys, os, tempfile; sys.path.insert(0, sys.argv[1]); import modelo_git as m; "
+                  "tempfile.tempdir = None; os.environ['TMPDIR'] = sys.argv[2]; "  # sem o desvio da carga (passo 2)
                   "print(m._pasta_dos_modelos()); p = m.pasta_temporaria('forge-hook-'); print(p); "
                   "import shutil; shutil.rmtree(p)")
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
         env["TMPDIR"] = str(RAIZ)
-        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(AQUI)], env=env, capture_output=True, text=True,
+        r = subprocess.run([sys.executable, "-I", "-c", codigo, str(AQUI), str(RAIZ)], env=env, capture_output=True, text=True,
                            timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         pastas = [Path(linha).resolve() for linha in r.stdout.split()]
@@ -95,6 +96,54 @@ class TmpdirNaRaizDeVerdade(unittest.TestCase):
                 else:
                     self.assertIn("dir", [k.arg for k in no.keywords], f"{nome}:{no.lineno}")
         self.assertGreaterEqual(pela_base, 12)
+
+
+class DesvioNaCarga(unittest.TestCase):
+    """Passo 2: com o TMPDIR na cópia, a carga de `modelo_git` desvia o `mkdtemp` e o `TemporaryDirectory` sem `dir`
+    (e o TMPDIR dos filhos) para fora dela; com o TMPDIR fora, nada muda."""
+
+    CODIGO = ("import os, subprocess, sys, tempfile; sys.path.insert(0, sys.argv[1]); import modelo_git; "
+              "d = tempfile.mkdtemp(prefix='forge-ataque-'); print(d); os.rmdir(d); "
+              "t = tempfile.TemporaryDirectory(prefix='forge-ataque-'); print(t.name); t.cleanup(); "
+              "print(os.environ['TMPDIR']); print(subprocess.run([sys.executable, '-I', '-c', "
+              "'import tempfile; print(tempfile.gettempdir())'], capture_output=True, text=True).stdout.strip())")
+
+    def rodar(self, tmpdir):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
+        env["TMPDIR"] = str(tmpdir)
+        r = subprocess.run([sys.executable, "-I", "-c", self.CODIGO, str(AQUI)], env=env, capture_output=True,
+                           text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        pastas = [Path(linha).resolve() for linha in r.stdout.split()]
+        self.assertEqual(len(pastas), 4, r.stdout)
+        return pastas
+
+    def assertForaDaCopia(self, pastas):
+        for pasta in pastas:
+            self.assertNotIn(RAIZ, [pasta, *pasta.parents], pasta)
+
+    def test_a1_tmpdir_na_raiz_da_copia_desvia_tudo(self):
+        self.assertForaDaCopia(self.rodar(RAIZ))
+
+    def test_a2_tmpdir_numa_subpasta_da_copia_desvia_tudo(self):
+        self.assertForaDaCopia(self.rodar(AQUI))
+
+    def test_a3_tmpdir_fora_da_copia_fica_como_esta(self):
+        base = modelo_git.pasta_temporaria_base(candidatas=(tempfile.gettempdir(),))
+        fora = Path(tempfile.mkdtemp(prefix="forge-tempfora-", dir=base)).resolve()
+        self.addCleanup(shutil.rmtree, fora, ignore_errors=True)
+        pastas = self.rodar(fora)
+        self.assertEqual(pastas[0].parent, fora)
+        self.assertEqual(pastas[1].parent, fora)
+        self.assertEqual(pastas[2:], [fora, fora])
+
+    def test_a4_tmpdir_por_link_para_a_copia_desvia_tudo(self):
+        base = modelo_git.pasta_temporaria_base(candidatas=(tempfile.gettempdir(),))
+        tmp = Path(tempfile.mkdtemp(prefix="forge-templink-", dir=base))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        link = tmp / "link"
+        link.symlink_to(RAIZ, target_is_directory=True)
+        self.assertForaDaCopia(self.rodar(link))
 
 
 if __name__ == "__main__":

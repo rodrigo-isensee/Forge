@@ -33,6 +33,24 @@ def pasta_temporaria_base(raiz=RAIZ, candidatas=None):
     raise RuntimeError(f"nenhuma pasta temporária gravável fora da cópia {raiz}")
 
 
+def desviar_temporarios_da_copia(raiz=RAIZ):
+    """Com o TMPDIR dentro da cópia, aponta o `tempfile` do processo (e o TMPDIR dos filhos) para a base fora dela e
+    devolve a base; fora da cópia, não muda nada e devolve None. Roda na carga deste módulo: as ~300 chamadas de
+    `mkdtemp` e `TemporaryDirectory` sem `dir` dos testes passam a nascer fora da cópia sem trocá-las uma a uma
+    (TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA, passo 2). Não vai em `tests/__init__.py`: o `discover -s tests` não o carrega."""
+    raiz = Path(raiz).resolve()
+    atual = Path(tempfile.gettempdir()).resolve()
+    if atual != raiz and raiz not in atual.parents:
+        return None
+    base = pasta_temporaria_base(raiz)
+    tempfile.tempdir = base
+    os.environ["TMPDIR"] = base
+    return base
+
+
+desviar_temporarios_da_copia()
+
+
 def pasta_temporaria(prefixo):
     """`tempfile.mkdtemp` com o prefixo dado, sempre fora da cópia (ver `pasta_temporaria_base`)."""
     return Path(tempfile.mkdtemp(prefix=prefixo, dir=pasta_temporaria_base()))
