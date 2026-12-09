@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "CSR-M1",
       "guarda": "E1.1219: sem base, dois instantes de cpu.stat no proprio processo",
       "arquivo": "hooks/agentes.py",
       "de": "    if antes is None:\n        time.sleep",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "CSR-M2",
       "guarda": "E1.1219: cpu.stat ilegivel no segundo instante nao mede (None, nunca 0)",
       "arquivo": "hooks/agentes.py",
       "de": "            antes, atual = atual, nr_throttled()\n        except (OSError, ValueError, IndexError, KeyError):\n            return None",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "CSR-M3",
       "guarda": "E1.1219: cerca de 1 s entre os instantes",
       "arquivo": "hooks/agentes.py",
       "de": "CPU_INTERVALO_S = 1.0",
@@ -37,7 +37,7 @@
     {
       "arquivo": "hooks/agentes.py",
       "trecho": "atual / periodos >= CPU_RAZAO",
-      "motivo": "E1.1219: a razao acumulada sai por inteiro (o defeito); o ramo sem base agora e o dos dois instantes, coberto por M1 a M3"
+      "motivo": "E1.1219: a razao acumulada sai por inteiro (o defeito); o ramo sem base agora e o dos dois instantes, coberto por CSR-M1 a CSR-M3"
     }
   ]
 }

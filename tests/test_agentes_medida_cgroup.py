@@ -126,6 +126,7 @@ class MedidaDoCgroup(unittest.TestCase):
     def test_sem_base_a_razao_acumulada_alta_sem_subida_nao_estrangula(self):
         """E1.1219 (DEFEITO-MUTANTE-CARGA-ACUMULADA): 620/1000 acumulado desde o início do cgroup, máquina parada agora."""
         self.cgroup(usado_gb=2, limite_gb=12, throttled=620, periodos=1000)
+        self.entre_instantes = lambda: self.cpu_stat(throttled=620, periodos=1010)  # os períodos andam; o aperto, não
         self.assertEqual(agentes.medir()[0], 0.0, "a razão acumulada não prende em estrangulado")
         self.assertEqual(len(self.sleep.call_args_list), 1, "sem base: um segundo instante no próprio processo")
         self.assertTrue(0.5 <= self.sleep.call_args.args[0] <= 2, "cerca de 1 s entre os instantes")
