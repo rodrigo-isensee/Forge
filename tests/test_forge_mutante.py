@@ -689,6 +689,19 @@ class Execucao(unittest.TestCase):
         for caminho in (a, b, c):
             self.assertIn("spec=" + hashlib.sha256(Path(caminho).read_bytes()).hexdigest(), "\n".join(linhas))
 
+    def test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo(self):  # v049 E1.1211
+        y = self.spec(mutante("M1", para="x > 9"), nome="y.json", pedido="y")
+        x = self.spec(mutante("M1"), nome="x.json")
+        r = self.rodar(y, x, "--log")
+        self.assertEqual(r.returncode, 1, "o rc combina todas as rodadas, não só a última: " + r.stdout + r.stderr)
+        self.assertEqual([linha.split(" rev=")[0] for linha in r.stdout.splitlines()
+                          if linha.startswith("forge-mutante: pedido=")],
+                         ["forge-mutante: pedido=y", "forge-mutante: pedido=x"], "o pedido com sobrevivente vem antes")
+        self.assertIn("M1 · sobreviveu · lib.py:2", r.stdout)
+        self.assertIn("M1 · morreu · lib.py:2", r.stdout)
+        linhas = (self.tmp / "forge-mutantes-develop.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(linhas[-1], "rc=1")
+
     def test_pedido_sem_mutante_escolhido_nao_roda_rodada_vazia(self):  # v049 E1.1206
         a = self.spec(mutante("M1"), nome="x.json")
         b = self.spec(mutante("M2"), nome="y.json", pedido="y")

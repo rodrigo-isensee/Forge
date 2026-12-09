@@ -22,6 +22,26 @@
       "testes": [
         "tests.test_forge_mutante.Execucao.test_pedido_sem_mutante_escolhido_nao_roda_rodada_vazia"
       ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o rc combinado é o pior de todas as rodadas, não o da última (sobrevivente no 1.º pedido dá rc 1)",
+      "arquivo": "bin/forge-mutante",
+      "de": "return max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g))",
+      "para": "return [principal(g, sha, prazo, processos) for g in grupos.values() if any(d[\"mutantes\"] for _, d in g)][-1]",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "as specs se agrupam por pedido (a dividida <pedido>-<n>.json roda na mesma rodada), não por arquivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "grupos.setdefault(pedido_da_spec(spec[1][\"pedido\"], nome), [])",
+      "para": "grupos.setdefault(nome, [])",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_specs_de_pedidos_diferentes_rodam_uma_rodada_por_pedido_num_log_so"
+      ]
     }
   ],
   "isentas": [
