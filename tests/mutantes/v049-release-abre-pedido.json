@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "versão só na forma X.Y.Z (fullmatch)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if not VERSAO.fullmatch(versao):",
+      "para": "    if not VERSAO.match(versao):",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "pasta de pedidos que é link simbólico recusa",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if pasta.is_symlink() or not pasta.is_dir():",
+      "para": "    if not pasta.is_dir():",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_4_pasta_link_ou_inexistente_sai_2_sem_gravar"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "pasta de pedidos inexistente recusa",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if pasta.is_symlink() or not pasta.is_dir():",
+      "para": "    if pasta.is_symlink():",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_4_pasta_link_ou_inexistente_sai_2_sem_gravar"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "sem release-*.md não há origem",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if not achados:\n        return None",
+      "para": "    if not achados:\n        pass",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_5_sem_origem_pede_depende_de"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "release anterior sem Depende de: conta como sem origem",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    return linha.group(1) if linha else None",
+      "para": "    return linha.group(1) if linha else \"\"",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_release_anterior_sem_depende_de_conta_como_sem_origem"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem origem e sem --depende-de recusa",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "        if depende is None:\n            raise Recusa",
+      "para": "        if False:\n            raise Recusa",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_5_sem_origem_pede_depende_de"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "Depende de: só na forma de id de pedido (fullmatch)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if not PEDIDO.fullmatch(depende):",
+      "para": "    if not PEDIDO.match(depende):",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_depende_de_fora_da_forma_sai_2_sem_gravar"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "nunca sobrescreve (O_EXCL)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW",
+      "para": "os.O_WRONLY | os.O_CREAT | os.O_TRUNC",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_2_segunda_rodada_sai_1_e_nao_toca_o_pedido"
+      ]
+    }
+  ]
+}

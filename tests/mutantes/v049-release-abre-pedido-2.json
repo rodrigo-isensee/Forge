@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "pedido já existente sai 1",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if alvo is None:\n        print(",
+      "para": "    if False:\n        print(",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_2_segunda_rodada_sai_1_e_nao_toca_o_pedido"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "recusa sai 2",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "        return 2",
+      "para": "        return 1",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar"
+      ]
+    }
+  ]
+}
