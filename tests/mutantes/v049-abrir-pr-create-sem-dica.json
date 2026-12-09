@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-abrir-pr-create-sem-dica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GH-DICA-EVENT-LISTEN: o stderr do gh pr create é capturado (a dica não vai à tela no rc 0)",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "input=corpo, text=True, capture_output=True)",
+      "para": "input=corpo, text=True, capture_output=False)",
+      "testes": [
+        "tests.test_abrir_pr_create_sem_dica.AbrirPRSemDica.test_rc_0_traz_a_url_e_o_aviso_sem_a_dica_do_event_listen"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "GH-DICA-EVENT-LISTEN: a URL do stdout do gh é repassada",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    print(r.stdout, end=\"\")  # a URL do PR",
+      "para": "    pass  # a URL do PR",
+      "testes": [
+        "tests.test_abrir_pr_create_sem_dica.AbrirPRSemDica.test_rc_0_traz_a_url_e_o_aviso_sem_a_dica_do_event_listen"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "GH-DICA-EVENT-LISTEN: o erro do gh sai inteiro no rc diferente de 0",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "        print(r.stderr, end=\"\", file=sys.stderr)",
+      "para": "        pass",
+      "testes": [
+        "tests.test_abrir_pr_create_sem_dica.AbrirPRSemDica.test_rc_1_traz_o_erro_do_gh_inteiro_e_o_codigo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "GH-DICA-EVENT-LISTEN: o rc diferente de 0 do gh sai 1 com o erro",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "    if r.returncode:  # o stderr só sai no erro",
+      "para": "    if False:  # o stderr só sai no erro",
+      "testes": [
+        "tests.test_abrir_pr_create_sem_dica.AbrirPRSemDica.test_rc_1_traz_o_erro_do_gh_inteiro_e_o_codigo"
+      ]
+    }
+  ]
+}
