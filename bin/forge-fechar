@@ -116,6 +116,8 @@
 # release-<versão>, e a tela, a classe; com o ramo já no origin, o fragmento novo da develop entra na seção (--anexar) antes do merge da
 # marca; o V3 imprime o pedido do rótulo afrouxa-regra ao dono quando a promoção o levou.
 # VERSAO-COM-20 (v0481 E36.1, ordem do dono de 26/11): a versão fecha só com o contador no teto (20 itens); abaixo dele, nada corta.
+# RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (v049 E1.1157): com o PR da marca aberto, ou o ramo dela já no origin, o V5 abre o pedido
+# release-<versão> em <--quadro>/docs/pedidos (scripts/abrir-pedido-release.py); pedido já existente fica igual e a falha é só aviso.
 # Aceita só --base, --espera, --espera-ci e --dry-run (lê e imprime o que faria). O --laco que termina com 0 roda o --corte no fim.
 # FORGE_FECHAR_PAUSA (segundos, padrão 3) é a espera entre as tentativas de leitura repetida.
 # Faixas (recusadas antes do passo 1, com a faixa na mensagem): FORGE_FECHAR_PAUSA 1 a 30; FORGE_FECHAR_INTERVALO 5 a 120 (o piso cai
@@ -2029,6 +2031,19 @@ itens_com_rotulo() {
   echo "Itens da versão com o rótulo afrouxa-regra:${achados:+$achados;} não li$nao_li (confira à mão)."
   printf '%s' "$linhas_itens"
 }
+# abrir_pedido_da_marca <versão> (RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA, v049 E1.1157): abre <quadro>/docs/pedidos/release-<versão>.md pelo
+# scripts/abrir-pedido-release.py ao lado do bin/, antes do primeiro brief da marca; nunca sobrescreve, e a falha é só aviso (a marca fica).
+abrir_pedido_da_marca() {
+  local abre pasta="$quadro/docs/pedidos" rc=0
+  abre="$(dirname "$(dirname "$eu")")/scripts/abrir-pedido-release.py"
+  if [ "$seco" = 1 ]; then echo "  rodaria: python3 -I $abre --versao $1 --pedidos $pasta"; return 0; fi
+  python3 -I "$abre" --versao "$1" --pedidos "$pasta" > /dev/null || rc=$?
+  case $rc in
+    0) echo "pedido release-$1 aberto: $pasta/release-$1.md" ;;
+    1) echo "pedido release-$1 já existia: $pasta/release-$1.md" ;;
+    *) echo "aviso: pedido release-$1 não aberto (abrir-pedido-release.py saiu com $rc); abra-o: python3 $abre --versao $1 --pedidos $pasta" >&2 ;;
+  esac
+}
 # corte_da_versao (CORTE-PELO-CONTADOR, D4 do estudo determinístico): ver o cabeçalho. Volta com 0; o que para sai pelo die ou pelo código do --promover.
 corte_da_versao() {
   local v_dev v_hom v_main pr_main marca linha v rc=0 tmp url ramo r
@@ -2078,8 +2093,10 @@ $(itens_com_rotulo "$v_hom")")" \
   if [ -n "$r" ]; then
     echo "corte: $ramo já existe no origin (ou a leitura falhou); o PR da marca segue o fluxo de sempre (pareceres e o --laco)."
     if [ "$r" != erro ]; then anexar_na_marca "$v" "$ramo" "$linha"; fi
+    if [ "$r" != erro ]; then abrir_pedido_da_marca "$v"; fi
     return 0
   fi
+  if [ "$seco" = 1 ]; then abrir_pedido_da_marca "$v"; fi
   if [ "$seco" = 1 ]; then echo "  rodaria: forge-changelog release $v <hoje> sobre a origin/develop, commit, git push origin HEAD:refs/heads/$ramo e $gh pr create --draft"; return 0; fi
   tmp="$(mktemp -d)"
   # A data da seção é o dia local (TZ do ambiente), não o UTC: o corte da noite não sai com o dia seguinte (v0481 E13.15).
@@ -2094,6 +2111,7 @@ $(itens_com_rotulo "$v_hom")")" \
   url="$(criar_pr --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
     || die "parou no passo V5: $ramo foi enviado, mas o PR não foi aberto; abra-o com $gh pr create --draft --base develop --head $ramo"
   echo "PR da marca em rascunho: $url; segue o fluxo de sempre (pareceres da classe e o --laco)."
+  abrir_pedido_da_marca "$v"
 }
 
 # ci_do_item: o passo 8 do item que este script mesclou; o item de lote deixa o CI para o lote, e o head já na base não trouxe merge novo.
