@@ -3,14 +3,14 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-varios-pedidos
-commit: b2c24cd9bb5fb388b270d647f7531c195521b3bf
+commit: a314af89ddccc0363c2180478d913eea5d2931ef
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-09
 ---
-# Review: v049 (MUTANTE-ENTREGA-DE-VARIOS-PEDIDOS-E-LOG-SHA40; E1.1206, PR 1366)
+# Review: v049 (MUTANTE-ENTREGA-DE-VARIOS-PEDIDOS-E-LOG-SHA40; E1.1206 e revalidação E1.1216, PR 1366)
 
-- ci: b2c24cd9bb5fb388b270d647f7531c195521b3bf verde
+- ci: a314af89ddccc0363c2180478d913eea5d2931ef verde
 
 ## Escopo lido
 Diff `9e5c478d..b2c24cd9` (2 commits): `bin/forge-mutante` (`validar_specs`, `rodadas` nova, `main` e a docstring do módulo), `tests/test_forge_mutante.py`, `tests/mutantes/v049-mutante-varios-pedidos.json` (nova), `tests/mutantes/lote-mutante.json` e `tests/mutantes/v047-mutante-diagnostico-2.json` (realinhadas), e o fragmento `changelog.d/v049-mutante-varios-pedidos.md`. Classe C (controle do Forge). Código: 34 linhas em `bin/forge-mutante`, um comportamento, dentro do teto (H1).
@@ -26,8 +26,18 @@ Diff `9e5c478d..b2c24cd9` (2 commits): `bin/forge-mutante` (`validar_specs`, `ro
 - **CI:** run 48352768092 no head b2c24cd9 (conferido pelo `gh run view --json headSha`), todos os checks concluídos verdes, fora `bateria (espera parecer)` e `catraca (espera rótulo)`.
 - **Commits:** dois, Conventional Commits em português; o `import shlex` que só servia à mensagem retirada sai junto.
 
+## Revalidação (E1.1216, volta 1)
+Delta lido: `forge-check parecer delta docs/reviews/v049-mutante-varios-pedidos.md`, intervalo `b2c24cd9..a314af89`, no domínio só `tests/test_forge_mutante.py` e `tests/mutantes/v049-mutante-varios-pedidos.json` (commit a314af89; os outros três commits do intervalo são pareceres). O código de `bin/forge-mutante` não mudou.
+- **Teste novo** `test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo`: o pedido `y` (sobrevivente) roda antes de `x` (morto); exige rc 1, a ordem `y`, `x` e `rc=1` no fim do log. Fecha o buraco do teste anterior, em que o sobrevivente vinha por último e o rc da última rodada passaria.
+- **M3** (`max` trocado pelo rc da última rodada, `bin/forge-mutante:1450`): com o teste novo, a última rodada é `x`, de rc 0; o mutante sai 0 e o teste cai. A âncora `de` existe no head.
+- **M4** (agrupar por arquivo, `bin/forge-mutante:1449`): o teste citado usa `x-1.json` e `x-2.json` do mesmo pedido; por arquivo seriam três rodadas e a asserção de duas linhas `pedido=` cai. A âncora `de` existe no head.
+- **Log do autor** `/tmp/claude-0/forge-mutantes-v049-melhoria-v049-mutante-varios-pedidos-tech-lead.log`: `head=a314af89...`, M1 a M4 da spec v049 mortos, os das outras duas specs mortos, `rc=0`; os `spec=` batem com o `sha256sum` das três specs no head.
+- Rodei os 2 testes do item: saem 2 aqui pelo semáforo da máquina ("load1/nproc 1.00 no teto 0.75 ou acima. Nada foi executado"), falha de ambiente, não do teste; valem o log do autor e o CI.
+- **CI:** run 48369718695 no head a314af89 (`gh run view --json headSha`: a314af89, success), todos os checks concluídos verdes, fora `bateria (espera parecer)`, `catraca (espera rótulo)` e `catraca`, que esperam o parecer e o rótulo `afrouxa-regra` do dono.
+- O A1 anterior segue como estava (recomendado).
+
 ## Achados
 - A1 (recomendado) bin/forge-mutante:1450 · `rodadas` roda todas as rodadas mesmo depois de uma sair 2 (árvore mudou, erro de cópia); a rodada seguinte gasta tempo e o rc já é 2. Parar no primeiro 2 deixa o log mais curto e honra o "recomeça do zero".
 
 ## Parecer
-Aprovado. A mudança troca a recusa de pedidos diferentes por uma rodada por pedido com rc combinado e log único, sem enfraquecer o que a recusa protegia: id repetido no mesmo pedido, spec inválida e o rc pior seguem provados por teste e mutante, e os mutantes retirados das duas specs antigas tinham por alvo só a linha apagada, agora isenta. A1 é recomendado e vira cartão depois do merge. O merge ainda depende do rótulo `afrouxa-regra` do dono.
+Aprovado. A mudança troca a recusa de pedidos diferentes por uma rodada por pedido com rc combinado e log único, sem enfraquecer o que a recusa protegia: id repetido no mesmo pedido, spec inválida e o rc pior seguem provados por teste e mutante, e os mutantes retirados das duas specs antigas tinham por alvo só a linha apagada, agora isenta. Na volta 1, o delta (um teste e os mutantes M3 e M4) fecha os A1 da segurança e do QA sem tocar o código; segue aprovado. A1 é recomendado e vira cartão depois do merge. O merge ainda depende do rótulo `afrouxa-regra` do dono.
