@@ -52,6 +52,16 @@
       "testes": [
         "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_cria_nome_com_tabulacao_sai_2_sem_gravar_fora"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "o registro vazio do fim do --numstat -z fica fora dos nomes",
+      "arquivo": "bin/forge-mutante",
+      "de": "for registro in saida.split(\"\\0\") if registro]",
+      "para": "for registro in saida.split(\"\\0\") if True]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_leva_a_spec_junto_sai_0_e_a_spec_nova_do_trecho_e_conferida"
+      ]
     }
   ]
 }
