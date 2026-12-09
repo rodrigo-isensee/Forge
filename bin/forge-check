@@ -3846,11 +3846,11 @@ def parecer_mandado_pelo_portao(raiz, base_sha, head, nome, tipo, branch, pedido
     veredito trocado no mesmo `commit:`). O registro que ancora segue sendo do Jarvis; o que muda é só o pedido onde ele foi selado.
     PARECER-MANDADO-SEM-AUTORES-DA-VOLTA (v049, como o E50.6): com o papel do tipo autor da volta (`autores`; sem nenhum, falha
     fechada), só vale com o blob do último `parecer conferido` do Histórico (`ultimos`)."""
+    if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):
+        return False  # a barreira por papel não separa a instância autora da revisora
     fm = ler_frontmatter(git(raiz, "show", f"{head}:{nome}")[1])[0] or {}
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("parecer") not in ("aprovado", "reprovado"):
         return False
-    if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):
-        return False  # a barreira por papel não separa a instância autora da revisora
     for outro in sorted({pedido_id, *etapas_dos_briefs_da_branch(raiz, branch)}):
         try:
             caminho = caminho_do_pedido(raiz, outro)

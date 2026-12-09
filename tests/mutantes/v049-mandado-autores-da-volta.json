@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "o parecer mandado do papel autor da volta, sem o blob conferido, não é anexo",
       "arquivo": "bin/forge-check",
-      "de": "if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
+      "de": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
       "para": "if False:\n        return False  # a barreira por papel",
       "testes": [
         "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a1_qa_autor_da_volta_sem_blob_conferido_segue_fora"
@@ -16,7 +16,7 @@
       "id": "M2",
       "guarda": "sem nenhum autor lido, falha fechada",
       "arquivo": "bin/forge-check",
-      "de": "if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
+      "de": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
       "para": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
       "testes": [
         "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a4_sem_autor_lido_falha_fechada"
@@ -26,7 +26,7 @@
       "id": "M3",
       "guarda": "o papel do tipo entre os autores da volta pede o blob conferido",
       "arquivo": "bin/forge-check",
-      "de": "if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
+      "de": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
       "para": "if (not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
       "testes": [
         "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a1_qa_autor_da_volta_sem_blob_conferido_segue_fora"
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "o blob do último parecer conferido libera o parecer do autor da volta",
       "arquivo": "bin/forge-check",
-      "de": "if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
-      "para": "if (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):\n        return False  # a barreira por papel",
+      "de": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores) and not parecer_trazido(raiz, ultimos, head, nome):\n        return False  # a barreira por papel",
+      "para": "if (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores or not autores):\n        return False  # a barreira por papel",
       "testes": [
         "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a3_qa_autor_com_o_parecer_trazido_segue_anexo"
       ]
