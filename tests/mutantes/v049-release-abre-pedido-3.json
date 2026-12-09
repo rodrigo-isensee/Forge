@@ -1,0 +1,47 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RAP-M17",
+      "guarda": "origem com erro de leitura recusa (rc 2)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "except (OSError, UnicodeDecodeError) as erro:",
+      "para": "except UnicodeDecodeError as erro:",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_erro_de_leitura_ou_gravacao_sai_2"
+      ]
+    },
+    {
+      "id": "RAP-M18",
+      "guarda": "erro ao gravar recusa (rc 2)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    except OSError as erro:\n        raise Recusa(f\"{alvo}",
+      "para": "    except ValueError as erro:\n        raise Recusa(f\"{alvo}",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_erro_de_leitura_ou_gravacao_sai_2"
+      ]
+    },
+    {
+      "id": "RAP-M19",
+      "guarda": "parte da versão sem zero à esquerda",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "PARTE = r\"(0|[1-9][0-9]{0,5})\"",
+      "para": "PARTE = r\"([0-9]{1,6})\"",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar",
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_so_de_nome_ascii_sem_zeros_a_esquerda"
+      ]
+    },
+    {
+      "id": "RAP-M20",
+      "guarda": "parte da versão até 6 dígitos",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "PARTE = r\"(0|[1-9][0-9]{0,5})\"",
+      "para": "PARTE = r\"(0|[1-9][0-9]*)\"",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar"
+      ]
+    }
+  ]
+}
