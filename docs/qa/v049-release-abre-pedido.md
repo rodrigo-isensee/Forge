@@ -16,7 +16,9 @@ data: 2026-12-09
 
 Base 9d7aca27. Revalidação só do delta (`forge-check parecer delta`: script, 12 testes, specs -2 e -3, changelog). Cópia própria por `forge-copia clone ... --revisao`; um teste por vez, `FORGE_SUITE_PROCS=1`. Parecer anterior (8963b03d, reprovado por A1) substituído por este.
 
-- ci: eded2e002d543db1c820171673ce5c0da837aa34 verde (`gh pr checks 1357` no head: as 10 partes da suíte, bateria (passos, python 3.14, verificações longas, pareceres, suíte verde falta parecer), instalação, teto de pulados, catraca e catraca (conferência) em pass; só `bateria (espera parecer)` pendente)
+- ci: eded2e002d543db1c820171673ce5c0da837aa34 verde
+
+Leitura do CI (`gh pr checks 1357` no head: as 10 partes da suíte, bateria (passos, python 3.14, verificações longas, pareceres, suíte verde falta parecer), instalação, teto de pulados, catraca e catraca (conferência) em pass; só `bateria (espera parecer)` pendente)
 
 ## Achados
 - A4 (recomendado) scripts/abrir-pedido-release.py:5 · na virada de minor o `Depende de:` herdado é o da versão anterior; o uso não diz que --depende-de é obrigatório ali (o review e a segurança aceitaram deixar para cartão).
