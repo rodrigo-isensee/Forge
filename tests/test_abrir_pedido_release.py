@@ -57,6 +57,25 @@ class AbrirPedidoRelease(unittest.TestCase):
         self.assertIn("pedido aberto pela ferramenta", texto.split("## Histórico", 1)[1])
         self.assertNotIn("0.49.4", texto)
 
+    def test_e3_1_lista_os_pre_requisitos_que_o_1c_do_forge_fechar_confere(self):
+        # E1.1242: o 1c (promover-homolog.py --conferir-ref) para sem a retro, com fragmento em changelog.d/ ou sem a versão nova
+        r = rodar("--versao", "0.49.5", "--pedidos", str(self.pedidos))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        texto = (self.pedidos / "release-0.49.5.md").read_text(encoding="utf-8")
+        e3_1 = [l for l in texto.splitlines() if l.startswith("- E3.1 (tech-lead): ")]
+        self.assertEqual(len(e3_1), 1, texto)
+        exigidos = {
+            "retro": ("a retro dos erros da 0.49.5 em docs/retrospectivas/erros-0.49.5.md",),
+            "fragmentos": ("bin/forge-changelog release", "`## [0.49.5]`", "`## [Não publicado]` vazio",
+                           "nenhum fragmento em changelog.d/"),
+            "versao": ("a versão 0.49.5 no .claude-plugin/plugin.json do commit promovido, maior que a da homolog",),
+        }
+        for nome, trechos in exigidos.items():
+            for trecho in trechos:
+                with self.subTest(pre_requisito=nome, trecho=trecho):
+                    self.assertIn(trecho, e3_1[0])
+        self.assertIn("o 1c do forge-fechar (scripts/promover-homolog.py --conferir-ref) só promove com: ", e3_1[0])
+
     def test_ataque_2_segunda_rodada_sai_1_e_nao_toca_o_pedido(self):
         self.assertEqual(rodar("--versao", "0.49.5", "--pedidos", str(self.pedidos)).returncode, 0)
         alvo = self.pedidos / "release-0.49.5.md"

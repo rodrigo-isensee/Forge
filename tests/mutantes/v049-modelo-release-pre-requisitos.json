@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-modelo-release-pre-requisitos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a E3.1 do MODELO lista a retro dos erros da versão, que o 1c do forge-fechar confere",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "a retro dos erros da {v} em docs/retrospectivas/erros-{v}.md (repositório de controle), com todo erro da janela \\\nclassificado; \\\n",
+      "para": "",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_e3_1_lista_os_pre_requisitos_que_o_1c_do_forge_fechar_confere"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a E3.1 do MODELO lista os fragmentos juntados no CHANGELOG.md, que o 1c do forge-fechar confere",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "os fragmentos juntados no CHANGELOG.md pelo bin/forge-changelog release (`## [{v}]` presente, `## [Não publicado]` \\\nvazio e nenhum fragmento em changelog.d/); \\\n",
+      "para": "",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_e3_1_lista_os_pre_requisitos_que_o_1c_do_forge_fechar_confere"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a E3.1 do MODELO lista a versão nova no plugin.json, que o 1c do forge-fechar confere",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "; \\\na versão {v} no .claude-plugin/plugin.json do commit promovido, maior que a da homolog",
+      "para": "",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_e3_1_lista_os_pre_requisitos_que_o_1c_do_forge_fechar_confere"
+      ]
+    }
+  ]
+}
