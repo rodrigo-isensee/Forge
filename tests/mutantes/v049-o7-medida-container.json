@@ -23,17 +23,6 @@
       ]
     },
     {
-      "id": "M3",
-      "guarda": "E1.272: sem base, a razao de estrangulamento decide",
-      "arquivo": "hooks/agentes.py",
-      "de": "atual / periodos >= CPU_RAZAO",
-      "para": "atual / periodos <= CPU_RAZAO",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor",
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_base_a_razao_de_estrangulamento_pesa"
-      ]
-    },
-    {
       "id": "M4",
       "guarda": "E1.272: cgroup legivel usa a medida do container",
       "arquivo": "hooks/agentes.py",

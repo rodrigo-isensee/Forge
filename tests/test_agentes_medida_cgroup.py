@@ -28,12 +28,19 @@ class MedidaDoCgroup(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         agentes._THROTTLED.clear()
+        self.entre_instantes = lambda: None  # E1.1219: o que acontece no cgroup durante a espera entre os dois instantes
+        espera = mock.patch.object(agentes.time, "sleep", side_effect=lambda _s: self.entre_instantes())
+        self.sleep = espera.start()
+        self.addCleanup(espera.stop)
 
     def cgroup(self, usado_gb=1, limite_gb=8, throttled=0, periodos=1000):
         """Bytes inteiros (review A1): f"{3.5 * GB}" gravaria "3758096384.0" e o int() cairia no /proc."""
         (self.cg / "memory.max").write_text(f"{int(limite_gb * GB)}\n", encoding="utf-8")
         (self.cg / "memory.current").write_text(f"{int(usado_gb * GB)}\n", encoding="utf-8")
         (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
+        self.cpu_stat(throttled, periodos)
+
+    def cpu_stat(self, throttled=0, periodos=1000):
         (self.cg / "cpu.stat").write_text(f"usage_usec 1\nnr_periods {periodos}\nnr_throttled {throttled}\n", encoding="utf-8")
 
     def processo_novo(self):
@@ -104,15 +111,38 @@ class MedidaDoCgroup(unittest.TestCase):
         self.processo_novo()
         self.cgroup(usado_gb=1, limite_gb=12, throttled=90)
         with mock.patch.object(agentes.time, "time", return_value=agentes.time.time() + agentes.CPU_VALIDADE_S + 1):
-            self.assertEqual(agentes.medir()[0], 0.0, "base velha: sem base, 90/1000 abaixo da razão")
+            self.assertEqual(agentes.medir()[0], 0.0, "base velha: dois instantes no processo, sem subida")
 
     def test_sem_base_a_razao_de_estrangulamento_pesa(self):
         self.cgroup(usado_gb=2, limite_gb=12, throttled=999, periodos=1000)  # processo novo, nada gravado
         (self.cg / "cpu.max").write_text("400000 100000\n", encoding="utf-8")  # 4 núcleos (S2 do review)
-        self.assertEqual(agentes.medir()[0], 4.0)
+        self.entre_instantes = lambda: self.cpu_stat(throttled=1005, periodos=1010)
+        self.assertEqual(agentes.medir()[0], 4.0, "E1.1219: carga real (subiu entre os dois instantes) segue estrangulada")
         self.processo_novo()
         (self.maq / "cpu-anterior.json").unlink()
+        self.entre_instantes = lambda: self.cpu_stat(throttled=1010, periodos=1020)
         self.assertFalse(pesado.livre(vivas=1, nproc=4), "S2 do review: a CPU pesa na decisão")
+
+    def test_sem_base_a_razao_acumulada_alta_sem_subida_nao_estrangula(self):
+        """E1.1219 (DEFEITO-MUTANTE-CARGA-ACUMULADA): 620/1000 acumulado desde o início do cgroup, máquina parada agora."""
+        self.cgroup(usado_gb=2, limite_gb=12, throttled=620, periodos=1000)
+        self.assertEqual(agentes.medir()[0], 0.0, "a razão acumulada não prende em estrangulado")
+        self.assertEqual(len(self.sleep.call_args_list), 1, "sem base: um segundo instante no próprio processo")
+        self.assertTrue(0.5 <= self.sleep.call_args.args[0] <= 2, "cerca de 1 s entre os instantes")
+
+    def test_sem_base_cpu_stat_ilegivel_no_segundo_instante_nao_mede(self):
+        self.cgroup(usado_gb=1, limite_gb=12, throttled=5)
+        self.entre_instantes = lambda: (self.cg / "cpu.stat").unlink()
+        with mock.patch.object(agentes, "_AVISADO", [1]):
+            self.assertEqual(agentes.medir(), (None, 11.0, 12.0), "carga não medida, nunca 0")
+
+    def test_com_base_valida_nao_espera_o_segundo_instante(self):
+        self.cgroup(usado_gb=1, limite_gb=12, throttled=5)
+        agentes.medir()
+        self.sleep.reset_mock()
+        self.processo_novo()
+        self.assertEqual(agentes.medir()[0], 0.0)
+        self.sleep.assert_not_called()
 
     def test_sem_nr_throttled_avisa_uma_linha_e_nao_mede_a_carga(self):
         import contextlib
@@ -164,7 +194,7 @@ class MedidaDoCgroup(unittest.TestCase):
             os.environ.pop("FORGE_CGROUP")
             with mock.patch.object(Path, "read_text", ler):
                 agentes.aperto_da_cpu()
-        self.assertEqual(lidos, ["/sys/fs/cgroup/cpu.stat"])
+        self.assertEqual(set(lidos), {"/sys/fs/cgroup/cpu.stat"})
 
     def test_aviso_sem_cgroup_uma_vez(self):
         import contextlib

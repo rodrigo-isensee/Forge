@@ -43,16 +43,6 @@
       ]
     },
     {
-      "id": "M5",
-      "guarda": "E1.272: sem base nenhuma, vale a razao",
-      "arquivo": "hooks/agentes.py",
-      "de": "    if antes is None:\n        return periodos",
-      "para": "    if antes is not None:\n        return periodos",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_aperto_e_nr_throttled_subindo_entre_duas_leituras"
-      ]
-    },
-    {
       "id": "M6",
       "guarda": "E1.272: FORGE_CGROUP aperta a memoria pelo no",
       "arquivo": "hooks/agentes.py",
