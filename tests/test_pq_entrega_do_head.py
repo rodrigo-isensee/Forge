@@ -70,6 +70,11 @@ class Gerar(unittest.TestCase):
             self.assertEqual(fc.forge_check_da_entrega(self.tmp, "- arquivos: bin/forge-check, tests/test_x.py"), "bin/forge-check")
             self.assertEqual(fc.forge_check_da_entrega(self.tmp, "o `bin/forge_tamanho.py`."), "bin/forge-check")
 
+    def test_8_sem_cobre_segue_o_vigente_sem_quebrar(self):
+        (self.tmp / "docs" / "pedidos" / "exemplo.md").write_text(PEDIDO, encoding="utf-8")  # papel sem etapa: o brief sai sem `Cobre:`
+        saida = base.Gerar.gerar(self, "codigo", None, destino="forge:outro-exemplo")
+        self.assertTrue(self.linha(saida).startswith(VIGENTE))
+
     def test_4_ataque_a_conferencia_nao_roda_nem_reprova_o_pq_do_head(self):
         linha = self.linha(self.gerar("E1.1")).replace("PQ-N", "PQ-1")
         brief = f"Agente destino: forge:dev-exemplo\n\n## Pronto quando\n{linha}\n"

@@ -32,6 +32,16 @@
       "testes": [
         "tests.test_pq_entrega_do_head.Volta.test_5_volta_com_o_forge_check_nos_arquivos_roda_o_da_copia"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: o brief de codigo sem Cobre nao le a etapa (segue o vigente)",
+      "arquivo": "bin/forge-check",
+      "de": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if coberta else \"\")",
+      "para": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if True else \"\")",
+      "testes": [
+        "tests.test_pq_entrega_do_head.Gerar.test_8_sem_cobre_segue_o_vigente_sem_quebrar"
+      ]
     }
   ]
 }
