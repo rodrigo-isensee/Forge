@@ -23,6 +23,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 - forge-check proximo: a marca release-<n>.<n>.<n> não lista como bloqueio o pedido de origem (o primeiro do Depende de:) com cartão de Em andamento a Pronto; as outras dependências e o pedido que não é marca seguem exigindo Pronto (PROXIMO-DEPENDE-DE-PEDIDO-ABERTO)
 - Hook `recibo`: num projeto sem marca nem changelog.d/ o `forge-contador --quadro` diz `<versão>: sem contagem de 20`, e o hook passa a montar a linha esperada com `sem contagem` no lugar do N (antes recusava toda fala e pedia o contador de novo); o caso comum com N segue igual (DEFEITO-RECIBO-SEM-CONTAGEM, E1.1054).
 - forge-testes --afetados: o plano reduzido (acima de 1.000 testes) leva o test_ambiente_git quando o diff toca arquivo de bin/, hooks/ ou scripts/ que roda git, sem tirar vaga da regra do mapa (FORGE-TESTES-AFETADOS-DEIXA-DE-FORA-TESTE-BARATO, v049 E1.983)
+- Mutantes: M103, M104 e M105 de hk3-parecer-pasta-14, M106 de hk3-parecer-pasta-15, M4 de pesado-trava-fundo, M3 de s8-verde-protegido e A5 de v0451-n1n3 ancorados numa ocorrência só de hooks/parecer.py, hooks/pesado.py e hooks/conformidade.py (com o contexto do bloco da guarda) e fora da lista de pendentes (AR-12).
 
 ## [0.49.3] - 2026-12-08
 ### Adicionado
