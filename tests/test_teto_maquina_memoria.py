@@ -185,7 +185,8 @@ class LeituraDoOutroProjeto(Base):
         self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
 
     def test_json_fundo_demais_da_none(self):
-        self.config.write_text("[" * 100000, encoding="utf-8")
+        fundo = "[" * (agentes._maquina.TETO_DE_BYTES - 1)  # abaixo do teto de bytes: chega ao json.loads
+        self.config.write_text(fundo, encoding="utf-8")
         self.assertIsNone(agentes.teto_configurado(str(self.raiz("beta"))))
 
     def test_acima_do_teto_de_bytes_da_none(self):
