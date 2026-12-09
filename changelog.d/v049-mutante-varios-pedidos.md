@@ -1,0 +1,2 @@
+### Alterado
+- O `forge-mutante` com specs de pedidos diferentes numa chamada roda uma rodada por pedido, na ordem, e dá o pior rc delas, em vez de sair 2 com o texto das chamadas; com `--log`, todas vão a um log só, com `head=<sha40>` na 1.ª linha e o `rc=` combinado, a forma que o `forge-check entrega --mutantes` lê. O id repetido só é recusado dentro do mesmo pedido (MUTANTE-ENTREGA-DE-VARIOS-PEDIDOS-E-LOG-SHA40).

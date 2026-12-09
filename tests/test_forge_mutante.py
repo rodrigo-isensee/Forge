@@ -244,12 +244,13 @@ class ValidacaoDaSpec(unittest.TestCase):
         dezessete = {"pedido": "x", "mutantes": [mutante(f"B{i}") for i in range(1, 18)]}
         self.assertTrue(self.f.validar_specs([oito, dezessete]), "o teto de 16 continua por spec")
 
-    def test_varias_specs_com_pedido_diferente_ou_id_repetido_sao_invalidas(self):  # MUTANTE-TETO
+    def test_id_repetido_so_e_invalido_no_mesmo_pedido(self):  # MUTANTE-TETO; v049 E1.1206: pedidos diferentes passam
         a = {"pedido": "x", "mutantes": [mutante("M1")]}
-        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M2")]}]),
-                         ["as specs são de pedidos diferentes; uma chamada por pedido, com as mesmas opções: "
-                          "forge-mutante spec1.json (pedido x) ; forge-mutante spec2.json (pedido y)"])
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]))
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M2")]}]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M1")]}]), [],
+                         "cada pedido roda na sua rodada: o mesmo id em pedidos diferentes não colide")
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]),
+                         ["id de mutante repetido entre as specs: M1"])
         self.assertTrue(self.f.validar_specs([]))
 
     def test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido(self):  # E14.77
@@ -258,14 +259,18 @@ class ValidacaoDaSpec(unittest.TestCase):
         c = {"pedido": "x-3", "mutantes": [mutante("M3")]}
         self.assertEqual(self.f.validar_specs([a, b, c], ["tests/mutantes/x.json", "tests/mutantes/x-2.json",
                                                          "x-3.json"]), [])
+        # o mesmo id só colide no mesmo pedido (E1.1206): a dividida certa repete, a de pedido diferente roda à parte
+        repetido = ["id de mutante repetido entre as specs: M1"]
+        b1 = {"pedido": "x-2", "mutantes": [mutante("M1")]}
+        self.assertEqual(self.f.validar_specs([a, b1], ["x.json", "tests/mutantes/x-2.json"]), repetido)
         # o sufixo do pedido sem o do nome, ou o contrário, ou sufixo diferente do nome: pedidos diferentes
         for nome in ("x.json", "x-3.json", "y-2.json", "x-2.txt"):
             with self.subTest(nome=nome):
-                self.assertTrue(self.f.validar_specs([a, b], ["x.json", nome]))
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M2")]}],
-                                             ["x.json", "x-2.json"]))
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M2")]}],
-                                             ["x.json", "x-a.json"]), "o sufixo é número")
+                self.assertEqual(self.f.validar_specs([a, b1], ["x.json", nome]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M1")]}],
+                                              ["x.json", "x-2.json"]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M1")]}],
+                                              ["x.json", "x-a.json"]), [], "o sufixo é número")
 
 
 class Encerramento(unittest.TestCase):
@@ -665,15 +670,32 @@ class Execucao(unittest.TestCase):
         self.assertIn("nada foi executado", r.stderr)
         self.assertNotIn("morreu", r.stdout)
 
-    def test_specs_de_pedidos_diferentes_saem_2_com_uma_chamada_por_pedido(self):  # v047 E1.283
+    def test_specs_de_pedidos_diferentes_rodam_uma_rodada_por_pedido_num_log_so(self):  # v049 E1.1206
         a = self.spec(mutante("M1"), nome="x-1.json")
-        b = self.spec(mutante("M2"), nome="y 1.json", pedido="y")
+        b = self.spec(mutante("M1", para="x > 9"), nome="y 1.json", pedido="y")
         c = self.spec(mutante("M3"), nome="x-2.json")
-        r = self.rodar(a, b, c)
-        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn(f"uma chamada por pedido, com as mesmas opções: forge-mutante {a} {c} (pedido x) ; "
-                      f"forge-mutante '{b}' (pedido y)", r.stderr)
-        self.assertNotIn("morreu", r.stdout)
+        r = self.rodar(a, b, c, "--log")
+        self.assertEqual(r.returncode, 1, "o rc é o pior das rodadas: " + r.stdout + r.stderr)
+        self.assertEqual([linha.split(" rev=")[0] for linha in r.stdout.splitlines()
+                          if linha.startswith("forge-mutante: pedido=")],
+                         ["forge-mutante: pedido=x", "forge-mutante: pedido=y"], "uma rodada por pedido, na ordem")
+        self.assertIn("M1 · morreu · lib.py:2", r.stdout)
+        self.assertIn("M3 · morreu · lib.py:2", r.stdout)
+        self.assertIn("M1 · sobreviveu · lib.py:2", r.stdout)
+        linhas = (self.tmp / "forge-mutantes-develop.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(linhas[0], "head=" + git(self.dir, "rev-parse", "HEAD").strip())
+        self.assertEqual(linhas[-1], "rc=1")
+        self.assertEqual(sum(linha.startswith("forge-mutante: pedido=") for linha in linhas), 2, "um log só, com as duas")
+        for caminho in (a, b, c):
+            self.assertIn("spec=" + hashlib.sha256(Path(caminho).read_bytes()).hexdigest(), "\n".join(linhas))
+
+    def test_pedido_sem_mutante_escolhido_nao_roda_rodada_vazia(self):  # v049 E1.1206
+        a = self.spec(mutante("M1"), nome="x.json")
+        b = self.spec(mutante("M2"), nome="y.json", pedido="y")
+        r = self.rodar(a, b, "--ids", "M1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("pedido=y", r.stdout)
+        self.assertNotIn("nenhum teste rodou", r.stderr)
 
     def test_arvore_suja_com_spec_diferente_da_do_commit_recusa_antes_de_rodar(self):  # v047 E1.283
         self.gravar("tests/mutantes/x.json", json.dumps({"pedido": "x", "mutantes": [mutante()]}))

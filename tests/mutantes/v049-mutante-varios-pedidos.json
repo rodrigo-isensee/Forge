@@ -1,0 +1,34 @@
+{
+  "pedido": "v049-mutante-varios-pedidos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o id repetido no mesmo pedido segue recusado (a cópia de cada mutante tem o nome do id)",
+      "arquivo": "bin/forge-mutante",
+      "de": "for i in ids if ids.count(i) > 1})",
+      "para": "for i in ids if ids.count(i) > 2})",
+      "testes": [
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_id_repetido_so_e_invalido_no_mesmo_pedido",
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o pedido sem mutante escolhido (--ids, --base) não roda rodada vazia, que sairia 2",
+      "arquivo": "bin/forge-mutante",
+      "de": "for g in grupos.values() if any(d[\"mutantes\"] for _, d in g))",
+      "para": "for g in grupos.values() if True)",
+      "testes": [
+        "tests.test_forge_mutante.Execucao.test_pedido_sem_mutante_escolhido_nao_roda_rodada_vazia"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-mutante",
+      "trecho": "len(por_pedido) > 1",
+      "motivo": "E1.1206: a recusa de pedidos diferentes sai por decisão do cartão; cada pedido roda na sua rodada (testes de Execucao e ValidacaoDaSpec)"
+    }
+  ]
+}
