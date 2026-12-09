@@ -47,9 +47,14 @@ from _gh_api import expande, textos_do_gh_api  # GH-API-LEITURA-UNICA: a palavra
 
 MERGE = r"merge(?!-base\b)"  # `git merge-base` só lê o grafo (HK3-PARECER, E2): não é merge
 PREFILTRO = re.compile(rf"\bgh\b.*\bpr\b.*\b(create|{MERGE}|ready)\b|\bgh\b.*\bapi\b|\bgit\b.*\b({MERGE}|pull)\b", re.S)
+# TRAVA-PR-READY-PRAZO-3S (v049 E1.1161): o `gh pr ready` decide pelo mesmo `verificar` do merge, com o mesmo atalho do resultado
+# gravado, e a decisão leva cerca de 3 s de CPU com a máquina folgada (erros.log de 09/12: carga 1,7 em 12 núcleos, `passo=decisao`)
+COMANDOS_DO_PRAZO_LONGO = frozenset({("gh", "pr", "merge"), ("gh", "pr", "ready")})
+
+
 class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a interface de um regex (`.search`)
-    """A linha com `gh pr merge` como palavras de um comando ganha o prazo `PRAZO_DO_MERGE_S` (v0455; com a máquina carregada,
-    o `forge-check pr` passa dele, e o resultado gravado do mesmo head decide antes: E2.117). A menção em comentário, string ou corpo de heredoc não ganha (A1 da segurança da 0.45.5).
+    """A linha com `gh pr merge` ou `gh pr ready` como palavras de um comando ganha o prazo `PRAZO_DO_MERGE_S` (v0455; com a
+    máquina carregada, o `forge-check pr` passa dele, e o resultado gravado do mesmo head decide antes: E2.117). A menção em comentário, string ou corpo de heredoc não ganha (A1 da segurança da 0.45.5).
     Só dá mais prazo, nunca libera; o prazo vencido segue recusando, e a dúvida ao ler fica com os 3 s."""
 
     @staticmethod
@@ -60,7 +65,7 @@ class MERGE_DE_PR:  # noqa: N801 - o `prazo_longo` do `executar`, que espera a i
             return None
         for comando in simples:
             valores = [Path(p.valor).name if i == 0 else p.valor for i, p in enumerate(comando.palavras)]
-            if any(tuple(valores[i:i + 3]) == ("gh", "pr", "merge") for i in range(len(valores))):
+            if any(tuple(valores[i:i + 3]) in COMANDOS_DO_PRAZO_LONGO for i in range(len(valores))):
                 return True
         return None
 CRITICO = re.compile(rf"\bpr\b.*\b(create|{MERGE}|ready)\b|\bapi\b|\b({MERGE}|pull)\b", re.S)

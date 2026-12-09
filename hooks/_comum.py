@@ -2884,6 +2884,7 @@ PRAZO_DA_DECISAO_S = 3.0
 # com folga; estourado, recusa como o de 3 s. O resultado gravado pelo `forge-check pr` é um arquivo que o agente pode escrever
 # (v0455): o `gh pr create` o lê (PR-HOOK-PRAZO, v046); no `gh pr ready` e no `gh pr merge` (E2.117) o aprovado libera só no
 # clone do Forge, onde o CI de pareceres é o segundo portão, e o reprovado recusa em todo lugar; no projeto, o merge confere.
+# O `gh pr ready` ganha o mesmo prazo: decide pelo mesmo `verificar` (TRAVA-PR-READY-PRAZO-3S, v049 E1.1161).
 # 7,5 s (A5 da segurança no #888): somado aos dois vigias abaixo, deixa 1,5 s de parede para a saída do processo.
 PRAZO_DO_MERGE_S = 7.5
 # E7.23: com o prazo vencido, a decisão da sessão (leitura do disco) e, depois, o registro têm cada um este prazo, limitado
