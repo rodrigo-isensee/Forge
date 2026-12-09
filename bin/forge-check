@@ -11238,8 +11238,9 @@ def linha_do_ci_do_parecer(raiz, branch, etapa=None):
     extra = [LINHA_LE_O_CI] if le_o_ci else []
     pr, _ = pr_da_branch(raiz, branch)
     if pr:
-        return [f"- PQ-N (cmd): `gh pr checks {pr['number']}` · espera: rc=0 · aprova só com o CI do head todo verde, e2e incluso; "
-                "check pendente ou vermelho não aprova", *extra]
+        # PQ-PARECER-CHECKS-DE-ESPERA (v049 E1.1119): rc=0 nunca fecha (os checks de espera ficam pendentes até o parecer e o rótulo)
+        return [f"- PQ-N (pr): `gh pr checks {pr['number']}` no head · espera: concluídos e verdes {FORA_DA_LINHA_DO_CI} · aprova só "
+                "com o CI do head todo verde, e2e incluso, fora deles; check pendente ou vermelho não aprova", *extra]
     if pr == {}:
         return [SEM_PR_NO_PORTAO if le_o_ci else
                 "- sem PR para a branch: a suíte inteira fica para o CI do PR; o parecer cita o PQ do autor e não afirma CI verde", *extra]

@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-pq-parecer-checks-espera",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o PQ de CI do parecer com PR não espera rc=0 do gh pr checks (nunca fecha com os checks de espera)",
+      "arquivo": "bin/forge-check",
+      "de": "no head · espera: concluídos e verdes {FORA_DA_LINHA_DO_CI} · aprova só",
+      "para": "no head · espera: rc=0 {FORA_DA_LINHA_DO_CI} · aprova só",
+      "testes": [
+        "tests.test_pq_parecer_checks_espera.PQParecerChecksEspera.test_1_a_linha_do_ci_nao_espera_rc_0"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o PQ de CI do parecer cita as exclusões de CHECKS_FORA_DA_LINHA_DO_CI pela constante",
+      "arquivo": "bin/forge-check",
+      "de": "no head · espera: concluídos e verdes {FORA_DA_LINHA_DO_CI} · aprova só",
+      "para": "no head · espera: concluídos e verdes · aprova só",
+      "testes": [
+        "tests.test_pq_parecer_checks_espera.PQParecerChecksEspera.test_2_cita_as_exclusoes_da_constante"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "check pendente ou vermelho segue sem aprovar o parecer",
+      "arquivo": "bin/forge-check",
+      "de": "com o CI do head todo verde, e2e incluso, fora deles; check pendente ou vermelho não aprova\", *extra]",
+      "para": "com o CI do head todo verde, e2e incluso, fora deles\", *extra]",
+      "testes": [
+        "tests.test_pq_parecer_checks_espera.PQParecerChecksEspera.test_3_check_pendente_ou_vermelho_nao_aprova"
+      ]
+    }
+  ]
+}
