@@ -130,20 +130,25 @@ _THROTTLED = []  # E1.272: o nr_throttled da leitura anterior de cpu.stat neste 
 _AVISADO = []
 CPU_ARQUIVO = "cpu-anterior.json"  # na pasta da máquina: {"nr": nr_throttled, "t": hora}; cada hook é um processo novo
 CPU_VALIDADE_S = 60  # leitura gravada mais velha que isso não serve de base
-CPU_RAZAO = 0.5  # sem base, nr_throttled/nr_periods desde o início do cgroup a partir da qual conta como estrangulado
+CPU_INTERVALO_S = 1.0  # E1.1219: sem base, a espera entre os dois instantes de cpu.stat no próprio processo
+
+
+def nr_throttled():
+    """O nr_throttled de cpu.stat do cgroup v2 (FORGE_CGROUP aponta outra raiz); erro de leitura ou de forma sobe."""
+    linhas = (Path(os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup") / "cpu.stat").read_text(encoding="utf-8").splitlines()
+    return {l.split()[0]: int(l.split()[1]) for l in linhas if len(l.split()) == 2}["nr_throttled"]
 
 
 def aperto_da_cpu(simulado=False):
     """E1.272: True se o container foi estrangulado (nr_throttled de cpu.stat subiu) desde a leitura anterior, False se não; a
     leitura anterior é a deste processo ou, em processo novo, a gravada na pasta da máquina há menos de CPU_VALIDADE_S; sem
-    nenhuma, vale a razão nr_throttled/nr_periods >= CPU_RAZAO. None sem cgroup v2 legível ou sem nr_throttled (carga não medida,
-    nunca 0). FORGE_CGROUP aponta outra raiz (testes)."""
+    nenhuma (E1.1219: não a razão nr_throttled/nr_periods acumulada desde o início do cgroup, que fica alta para sempre), dois
+    instantes no próprio processo, CPU_INTERVALO_S um do outro. None sem cgroup v2 legível ou sem nr_throttled em qualquer dos
+    instantes (carga não medida, nunca 0). FORGE_CGROUP aponta outra raiz (testes)."""
     if simulado and not os.environ.get("FORGE_CGROUP"):
         return None
     try:
-        linhas = (Path(os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup") / "cpu.stat").read_text(encoding="utf-8").splitlines()
-        campos = {l.split()[0]: int(l.split()[1]) for l in linhas if len(l.split()) == 2}
-        atual, periodos = campos["nr_throttled"], campos.get("nr_periods", 0)
+        atual = nr_throttled()
     except (OSError, ValueError, IndexError, KeyError):
         return None
     agora = time.time()
@@ -152,13 +157,18 @@ def aperto_da_cpu(simulado=False):
         gravado = _maquina.ler(CPU_ARQUIVO)
         if isinstance(gravado.get("nr"), int) and isinstance(gravado.get("t"), (int, float)) and 0 <= agora - gravado["t"] < CPU_VALIDADE_S:
             antes = gravado["nr"]
+    if antes is None:
+        time.sleep(CPU_INTERVALO_S)
+        try:
+            antes, atual = atual, nr_throttled()
+        except (OSError, ValueError, IndexError, KeyError):
+            return None
+        agora = time.time()
     _THROTTLED[:] = [atual]
     try:
         _maquina.gravar(CPU_ARQUIVO, {"nr": atual, "t": agora})
     except OSError:
         pass
-    if antes is None:
-        return periodos > 0 and atual / periodos >= CPU_RAZAO
     return atual > antes
 
 

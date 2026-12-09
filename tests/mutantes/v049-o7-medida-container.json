@@ -23,17 +23,6 @@
       ]
     },
     {
-      "id": "M3",
-      "guarda": "E1.272: sem base, a razao de estrangulamento decide",
-      "arquivo": "hooks/agentes.py",
-      "de": "atual / periodos >= CPU_RAZAO",
-      "para": "atual / periodos <= CPU_RAZAO",
-      "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor",
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_base_a_razao_de_estrangulamento_pesa"
-      ]
-    },
-    {
       "id": "M4",
       "guarda": "E1.272: cgroup legivel usa a medida do container",
       "arquivo": "hooks/agentes.py",
@@ -47,10 +36,11 @@
       "id": "M5",
       "guarda": "E1.272: a linha lida e nr_throttled",
       "arquivo": "hooks/agentes.py",
-      "de": "campos[\"nr_throttled\"]",
-      "para": "campos[\"nr_periods\"]",
+      "de": "}[\"nr_throttled\"]",
+      "para": "}[\"nr_periods\"]",
       "testes": [
-        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor"
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_memoria_e_limite_menos_uso_sem_ler_o_servidor",
+        "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_sem_base_a_razao_acumulada_alta_sem_subida_nao_estrangula"
       ]
     },
     {
@@ -77,8 +67,8 @@
       "id": "M8",
       "guarda": "E1.272: simulado sem FORGE_CGROUP nao le o cgroup real",
       "arquivo": "hooks/agentes.py",
-      "de": "    if simulado and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        linhas",
-      "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        linhas",
+      "de": "    if simulado and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        atual",
+      "para": "    if False and not os.environ.get(\"FORGE_CGROUP\"):\n        return None\n    try:\n        atual",
       "testes": [
         "tests.test_agentes_medida_cgroup.MedidaDoCgroup.test_simulado_sem_forge_cgroup_nao_le_o_real"
       ]
