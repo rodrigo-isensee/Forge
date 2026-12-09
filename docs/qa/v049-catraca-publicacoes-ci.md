@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-publicacoes-ci
-commit: d76871e85fefb5083cd532f7455ac04f72fdd37a
+commit: 0b708abf400586bea4dca055823570f944315918
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -12,9 +12,9 @@ bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-08
 ---
-# QA: v049 (E1.1070), PR 1340, PR-2 do desenho catraca-aprovado-forjado (job `pareceres` grava publicacoes.json)
+# QA: v049 (E1.1070), PR 1340, PR-2 do desenho catraca-aprovado-forjado (job `pareceres` grava publicacoes.json), volta 3
 
-- ci: d76871e85fefb5083cd532f7455ac04f72fdd37a verde
+- ci: 0b708abf400586bea4dca055823570f944315918 verde
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -31,12 +31,13 @@ data: 2026-12-08
 | Permissões só de leitura; script sem token | `test_job_so_le_com_as_permissoes_de_leitura` | escrita | passou; vermelho na base |
 | CA5: `--publicacoes` só vai se o `--help` da base declara | `PassaPublicacoesSoSeOScriptDeclara` (2 testes) | base sem a opção (argparse estrito) | passou (o "não declara" passa também na base, como esperado) |
 
-## Cenários e resultado real (volta 2, head d76871e8)
-- Delta 98b35926..d76871e8 (`forge-check parecer delta`): só `tests/mutantes/v049-catraca-publicacoes-ci.json` no domínio do QA, com PC-M15 (`grep -q -e '--publicacoes'; then extra` por `true; then extra`) e PC-M16 (por `false; then extra`), ambos contra `PassaPublicacoesSoSeOScriptDeclara`. O `ci.yml` não mudou.
-- Cobertura (`bin/forge-mutante --cobertura --base a26f36fb88047a8c3a92c5e9fcbcc18b32ced152`): todas as linhas `coberta`, inclusive `.github/workflows/ci.yml:730` com PC-M15 e PC-M16; nenhuma `sem mutante`.
-- Mutantes do delta (`bin/forge-mutante tests/mutantes/v049-catraca-publicacoes-ci.json --base 98b35926a15e5ed854e21eae720b722cb689881d`): `base=98b35926a15e5ed854e21eae720b722cb689881d mb=98b35926a15e5ed854e21eae720b722cb689881d rev=d76871e85fefb5083cd532f7455ac04f72fdd37a`; PC-M1 a PC-M16 todos `morreu`, rc=0 (PC-M15 e PC-M16 em `ci.yml:730`).
-- Vermelho antes do verde, afetados e demais cenários: da rodada anterior (98b35926), sem mudança de teste ou de código no delta.
-- Suíte inteira: no CI do PR. `gh pr checks 1340` no head d76871e8: tudo `pass` fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo do dono; `skipping` só nos jobs de push na develop.
+## Cenários e resultado real (volta 3, head 0b708abf)
+- Delta d76871e8..0b708abf no domínio do QA: `ci.yml` (HEAD_SHA no env; `[ length -lt 250 ]` falha fechado; `index($h) != null` exige o head na lista), `tests/test_ci_workflow.py` (3 testes em `PublicacoesDoPr`: 300 commits derruba, lista sem o head derruba com poucos commits, 249 com o head passa) e a spec `v049-catraca-publicacoes-ci-a1.json`.
+- Cobertura (`--cobertura --base d76871e8`): linhas 700 e 701 `coberta` (PA-M1 a PA-M4); a linha 678 (`HEAD_SHA:` no env) sai `texto sem mutante`, sem decisão: é declaração de variável, e a remoção dela é morta por PA-M3 e PA-M4 (head vazio nunca está na lista).
+- Mutantes (`bin/forge-mutante tests/mutantes/v049-catraca-publicacoes-ci-a1.json --base d76871e8 --processos 1`; as duas primeiras tentativas foram recusadas pela carga, a terceira rodou): `base=d76871e85fefb5083cd532f7455ac04f72fdd37a mb=d76871e85fefb5083cd532f7455ac04f72fdd37a rev=0b708abf400586bea4dca055823570f944315918`; PA-M1 e PA-M2 (`ci.yml:700`) `morreu`; PA-M3 e PA-M4 (`ci.yml:701`) `morreu`. Todos mortos.
+- Afetados: `python3 -m unittest tests.test_ci_workflow.PublicacoesDoPr` com `FORGE_SUITE_PROCS=1`: 14 testes, OK.
+- Vermelho: cada guarda nova cai sob o mutante que a desfaz (PA-M1 a PA-M4), então os 3 testes novos não passam sem o código novo.
+- Suíte inteira: no CI. Check-runs do commit 0b708abf: suítes 1/10 a 10/10, `bateria (pareceres/passos/python 3.14/verificações longas)`, `instalação`, `teto de pulados`, `catraca (conferência)` e `(conferência verde, falta rótulo)`, `árvore já provada` todos `success`; `bateria (suíte verde, falta parecer)` espera este parecer e a `catraca` espera o rótulo; `skipped` só nos jobs de push na develop.
 
 ## Bugs
 Nenhum (0).
