@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-mutante-cobertura-yaml",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "chave entre aspas duplas com escape no fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "|\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)+\")\"\"\"\n                            r\"\"\"[ ]*(?::|",
+      "para": ")\"\"\"\n                            r\"\"\"[ ]*(?::|",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "chave entre aspas duplas com escape em bloco",
+      "arquivo": "bin/forge-mutante",
+      "de": "|\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)+\")\"\"\"\n                             r\"\"\"[ ]*(?::(?:",
+      "para": ")\"\"\"\n                             r\"\"\"[ ]*(?::(?:",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
+        "tests.test_forge_mutante.Cobertura.test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "sem aspas o comentario da linha nao abre fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "else COMENTARIO.sub(\"\", linha)  #",
+      "para": "else linha  #",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_fluxo_em_comentario_depois_do_conteudo_nao_abre_guarda"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "com aspas o # nao corta o fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "util = linha if \"'\" in linha or '\"' in linha else",
+      "para": "util = linha if False else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_fluxo_em_comentario_depois_do_conteudo_nao_abre_guarda"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "chave complexa em bloco com aspas duplas sem fecho na linha",
+      "arquivo": "bin/forge-mutante",
+      "de": "(?(1)(?:\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\\\\?$|[|>]|(?P<abaixo>",
+      "para": "(?(1)(?:[|>]|(?P<abaixo>",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "chave complexa em bloco com escalar de bloco",
+      "arquivo": "bin/forge-mutante",
+      "de": "\\\\?$|[|>]|(?P<abaixo>",
+      "para": "\\\\?$|(?P<abaixo>",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "chave complexa no fluxo com aspas duplas sem fecho na linha",
+      "arquivo": "bin/forge-mutante",
+      "de": "|(?(1)\"[^\"\\\\]*(?:\\\\.[^\"\\\\]*)*\\\\?$|(?!)))\"\"\"",
+      "para": ")\"\"\"",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_em_mais_de_uma_linha_e_guarda"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "a linha relida com a tag larga do PyYAML",
+      "arquivo": "bin/forge-mutante",
+      "de": "CHAVE_EM_FLUXO.search(util) or CHAVE_EM_FLUXO.search(TAG_LARGA.sub(\"!\", util))",
+      "para": "CHAVE_EM_FLUXO.search(util) or False",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    }
+  ]
+}

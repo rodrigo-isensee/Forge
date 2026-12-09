@@ -12,6 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 HOOKS = RAIZ / "hooks"
 LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2], run_name='__main__')"
@@ -344,6 +347,61 @@ class HookRecibo(unittest.TestCase):
                            resultado(SAIDA_DO_CONTADOR, id_="c1")]):
             with self.subTest(registros=registros[1]):
                 self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "rode forge-contador --quadro")
+
+    # projeto novo (v049 E1.1054): sem marca nem changelog.d/ o contador diz "sem contagem" no lugar do N
+    def contador_do_projeto_novo(self, cartoes=0):
+        """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um
+        quadro com `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado)."""
+        novo = self.tmp / "novo"
+        ambiente = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
+                                   "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"})
+        for args in (["init", "-q", "-b", "develop", str(novo)],
+                     ["-C", str(novo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "início"]):
+            subprocess.run(["git", *args], check=True, env=ambiente, capture_output=True)
+        quadro = "# Quadro\n\n## Pronto para fazer (WIP 5)\n| ID | Cartão | Obs. |\n|---|---|---|\n" \
+            + "".join(f"| K-{i} | c | o |\n" for i in range(cartoes)) + "\n## Pronto\n| ID | Cartão | Obs. |\n|---|---|---|\n"
+        (novo / "KANBAN.md").write_text(quadro, encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-contador"), "--raiz", str(novo),
+                            "--quadro", str(novo / "KANBAN.md")], capture_output=True, text=True, env=ambiente,
+                           cwd=novo, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("0.0.1: sem contagem de 20 ("), r.stdout)
+        return r.stdout
+
+    def test_projeto_novo_sem_contagem_com_a_linha_cala(self):
+        saida = self.contador_do_projeto_novo()
+        self.assertIn("backlog: 0 abertos (nenhum)", saida)
+        linha = "0.0.1: sem contagem de 20 · para fazer: 0"
+        self.assertCala(self.rodar(f"{linha}\n\n{CORPO}", [dono(), *contador(saida)]))
+        registros = [dono(), *contador(saida), texto(f"{linha}\n\nVou chamar o time."), agente()]
+        self.assertCala(self.rodar(f"{linha}\n\n{CORPO}", registros))
+
+    def test_projeto_novo_sem_contagem_com_cartoes_impoe_o_para_fazer(self):
+        saida = self.contador_do_projeto_novo(cartoes=3)
+        self.assertCala(self.rodar(f"0.0.1: sem contagem de 20 · para fazer: 3\n\n{CORPO}", [dono(), *contador(saida)]))
+        r = self.rodar(f"0.0.1: sem contagem de 20 · para fazer: 2\n\n{CORPO}", [dono(), *contador(saida)])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: 3")
+
+    def test_projeto_novo_sem_contagem_sem_a_linha_volta(self):
+        saida = self.contador_do_projeto_novo()
+        r = self.rodar(CORPO, [dono(), *contador(saida)])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: P (o quadro lido")
+        r = self.rodar(f"{CORPO}\n\n{CORPO}", [dono(), *contador(saida), texto(f"{CORPO}"), agente()])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem", "recibo (texto que abre")
+
+    def test_projeto_novo_numero_inventado_no_lugar_de_sem_contagem_volta(self):
+        saida = self.contador_do_projeto_novo()
+        for primeira in ("0.0.1: 0 de 20 · para fazer: 0", "0.0.1: 7 de 20 · para fazer: 0",
+                         "0.0.1: sem contagem de 21 · para fazer: 0", "0.0.2: sem contagem de 20 · para fazer: 0"):
+            with self.subTest(primeira=primeira):
+                r = self.rodar(f"{primeira}\n\n{CORPO}", [dono(), *contador(saida)])
+                self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: P")
+
+    def test_caso_comum_com_n_nao_aceita_sem_contagem(self):
+        r = self.rodar(f"0.48.5: sem contagem de 20 · para fazer: 59\n\n{CORPO}", [dono(), *contador(SAIDA_DO_CONTADOR)])
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
+        r = self.rodar(f"0.48.5: sem contagem de 20 · para fazer: 0\n\n{CORPO}", [dono(), *contador(VAZIO)])
+        self.assertVolta(r, "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: P (o quadro lido")
 
     # quando cala
     def test_segunda_parada_nao_volta_de_novo(self):

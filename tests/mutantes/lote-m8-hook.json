@@ -6,8 +6,8 @@
       "id": "M6",
       "guarda": "a base é refs/remotes/origin/develop",
       "arquivo": ".githooks/pre-push",
-      "de": "git rev-parse --verify -q 'refs/remotes/origin/develop^{commit}'",
-      "para": "git rev-parse --verify -q 'origin/develop^{commit}'",
+      "de": "base_dev=\"$(git rev-parse --verify -q 'refs/remotes/origin/develop^{commit}'",
+      "para": "base_dev=\"$(git rev-parse --verify -q 'origin/develop^{commit}'",
       "testes": [
         "tests.test_pre_push_afetados.PrePushAfetados.test_base_e_a_ref_remota_mesmo_com_branch_local_de_mesmo_nome"
       ]

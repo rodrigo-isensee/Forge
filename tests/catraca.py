@@ -2449,6 +2449,42 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
     return achadas
 
 
+def conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes):
+    """CA1 e CA2 da ADR 0019 (Emenda CA; v049 E1.1045, PR-1 do desenho CATRACA-APROVADO-FORJADO-SEM-AUTORIA), pura e ainda sem
+    chamador: o parecer `texto` que aprova, da pasta do `tipo`, contra as `publicacoes` já lidas do PR `pr` (`commits`,
+    `statuses` por commit e `comentarios`). Vale o status mais novo do contexto do `tipo` entre os da `dona` (o filtro pela conta
+    vem antes de escolher, M1.2): `falta` sem nenhum; `diverge` com o `commit:` fora do PR ou o status mais novo em `failure`,
+    noutro commit, apontando comentário de outro PR ou de outra conta, com sha256 diferente do comentário ou do texto
+    (`fp.normalizar`), ou com `branch:`, `tipo:` ou veredito diferentes; senão `vale`. Autor e committer não entram (A4).
+    Publicações fora da forma: ValueError (falha fechada, nunca `falta` nem `vale`)."""
+    def sha256(corpo):
+        return hashlib.sha256(fp.normalizar(corpo).encode()).hexdigest()
+    try:
+        contexto, campos, commits, conta = fp.CONTEXTOS[tipo], fp.frontmatter(texto), publicacoes["commits"], dona.lower()
+        if not isinstance(commits, list):
+            raise TypeError("commits fora da forma")
+        dela = sorted(((fp.quando(s), c, s) for c in commits for s in publicacoes["statuses"].get(c, [])
+                       if s["context"] == contexto and fp.login(s["creator"]) == conta), key=lambda x: x[0])
+        if campos.get("commit") not in commits:
+            return "diverge"
+        if not dela:
+            return "falta"
+        _, origem, s = dela[-1]
+        d, u = fp.DESCRICAO.fullmatch(s["description"] or ""), fp.URL_DO_COMENTARIO.fullmatch(s["target_url"] or "")
+        if not d or s["state"] != "success" or fp.ESTADOS[d[1]] != "success" or not u or int(u[4]) != pr:
+            return "diverge"
+        c = next((c for c in publicacoes["comentarios"] if c["id"] == int(u[5])), None)
+        if c is None or c["html_url"] != u[0] or fp.login(c["user"]) != conta:
+            return "diverge"
+        if not sha256(str(c["body"])) == d[2] == sha256(texto):
+            return "diverge"
+        if (campos.get("commit"), campos.get("branch"), campos.get("tipo"), campos.get("parecer")) != (origem, ramo, tipo, d[1]):
+            return "diverge"
+        return "vale"
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"publicações fora da forma ({type(e).__name__})") from None
+
+
 def volta_do_autor(raiz, fc, ped, commit, head, base):
     """PARECERES-ESPERA-AMARELA (v048 E14.491): o reprovado é de um commit já respondido pelo autor, decidido só pelo `commit:` e
     pelo git: o commit existe, é ancestral do head e diferente dele, e um commit do autor depois dele (sem merge e fora da `base`)

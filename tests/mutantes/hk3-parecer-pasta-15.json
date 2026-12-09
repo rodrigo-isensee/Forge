@@ -6,8 +6,8 @@
       "id": "M106",
       "guarda": "until abre a condicao",
       "arquivo": "hooks/parecer.py",
-      "de": "\"until\", \"!\"",
-      "para": "\"!\"",
+      "de": "\"until\", \"!\", \"time\"",
+      "para": "\"!\", \"time\"",
       "testes": [
         "tests.test_hooks_parecer_pasta.PastaDoGit.test_corpus_pasta_passa_e_barra"
       ]
