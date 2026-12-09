@@ -26,7 +26,8 @@ Não. A mudança só aperta. O único efeito novo é um `return False` antecipad
 - Sem nenhum brief `codigo` deste pedido para a branch, o conjunto `autores` fica vazio e o parecer de qualquer papel precisa do conferido. A falha fechada é deliberada e coerente com o E50.6 (`test_a4`).
 
 ## Verificações
-- ci: 8814cfae8ceb08392c22dfaf15b619f63cebf913 verde (check-runs do sha: as 10 partes da suíte, as baterias, os passos, a instalação (python 3.14), a catraca (conferência) e o teto de pulados estão em success; `catraca (conferência verde, falta rótulo)` espera o rótulo do dono).
+- ci: 8814cfae8ceb08392c22dfaf15b619f63cebf913 verde
+- Nos check-runs desse sha estão em success as 10 partes da suíte, as baterias, os passos, a instalação (python 3.14), a catraca (conferência) e o teto de pulados. `catraca (conferência verde, falta rótulo)` espera o rótulo do dono.
 - Testes do delta, um módulo por vez, com `FORGE_SUITE_PROCS=1`: `bin/forge-testes tests/test_entrega_mandado_autores.py`, 5 testes OK; `bin/forge-testes tests/test_conferencia_dois_pedidos.py`, 109 testes OK, sem regressão no mandado anterior.
 - Mutação: `bin/forge-mutante tests/mutantes/v049-mandado-autores-da-volta.json`, 6 de 6 mortos (guarda em `bin/forge-check:3849`, chamada em `bin/forge-check:4267`). Cada termo da guarda (papel autor, nenhum autor, blob conferido) e cada argumento novo da chamada tem mutante próprio.
 - Tamanho: cerca de 7 linhas de código, dentro do H1. Commits em Conventional Commits, em português.
