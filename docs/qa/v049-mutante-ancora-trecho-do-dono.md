@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-ancora-trecho-do-dono
-commit: 5cba56a2a74cfab74dae4848fdcb410e0a96f378
+commit: 4d56eeafe43b246caf7b1d2ec4bdc61651e65e79
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,7 +16,7 @@ data: 2026-12-09
 
 QA do PR 1356 (E1.1136, cobre E1.1133, `MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE`) no head `5cba56a2`. Cópia própria (`forge-copia`), só os testes do delta, um por vez, `FORGE_SUITE_PROCS=1`; a suíte inteira fica no CI.
 
-- ci: 5cba56a2a74cfab74dae4848fdcb410e0a96f378 verde
+- ci: 4d56eeafe43b246caf7b1d2ec4bdc61651e65e79 verde
 
 `gh pr checks 1356` no head: todos os checks concluídos verdes (suíte 1 a 10 de 10, instalação, catraca (conferência), pareceres, passos, verificações longas, teto de pulados, árvore já provada); só `bateria (espera parecer)` pendente, que espera este parecer.
 
@@ -47,3 +47,15 @@ QA do PR 1356 (E1.1136, cobre E1.1133, `MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE
 
 ## Provas
 - `forge-testes --vermelho`: rc 0 (acima). `forge-mutante` das duas specs: rc 0. T4: `morreu`.
+
+## Volta 1: revalidação do delta 5cba56a2..4d56eeaf (head 4d56eeaf)
+O parecer acima (feito no 5cba56a2) ficou desatualizado porque `bin/forge-mutante` mudou (conserto 5474d8f2 e mutantes 4d56eeaf). Cópia própria (`forge-copia`), só o delta, um teste por vez, `FORGE_SUITE_PROCS=1`. O CI do head `4d56eeaf` (CI, Catraca, Obsoletas) concluiu `success`; `gh pr checks 1356` no head atual: tudo verde, só `bateria (espera parecer)` pendente.
+
+- A1 fechou: `caminho_na_copia` recusa com rc 2, antes de qualquer mkdir ou gravação, caminho com controle, absoluto, parte `..`, `.` ou vazia e destino cujo `resolve()` sai da cópia; `aplicar_trecho` a chama antes do `mkdir` e do `write_bytes`. Os ataques de caminho absoluto e de `..` saem 2 sem criar nada fora.
+- A2 fechou: `nomes_do_numstat` toma o terceiro campo inteiro do `--numstat -z`; nome com TAB não se parte e cai na recusa de controle (a mensagem cita o nome inteiro). Renomeação sai rc 2 (o `-z` só dá o nome novo): falha fechada, sem escrita.
+- Outro caminho de escrita fora da cópia: o único `mkdir`/`write_bytes` do trecho é o de `aplicar_trecho`, agora guardado; a leitura final segue por `alvo_seguro`. Não achei outro. Afrouxamento de regra: nenhum, o delta só acrescenta recusas.
+- Os 12 testes de `ConferirTrechoDoDono` e os 10 de `ConferirTodas`, um por vez: 22 de 22 `OK`.
+- Vermelho do delta: `bin/forge-testes --vermelho 5cba56a2a74cfab74dae4848fdcb410e0a96f378 --modulos test_forge_mutante`, rc 0: `contagem: não prova (passa na base)=220; prova (asserção)=4`, nenhum caiu no head. Os 4 que provam, falhos na base `5cba56a2` e passando no head: `ConferirTrechoDoDono` com caminho absoluto, com `..` e com nome com TAB, e `ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes`. Numa repetição, com a máquina carregada (load 7), 24 testes de `Execucao` caíram no head (rc 1, transitório): a classe inteira, 47 testes, passa `OK` no head rodada sozinha e a 1.ª rodada não teve regressão. O veredito vale pela rodada limpa; a repetição fica aqui à vista.
+- Mutantes das duas specs do pedido (14), `bin/forge-mutante tests/mutantes/v049-mutante-ancora-trecho-do-dono.json tests/mutantes/v049-mutante-ancora-trecho-do-dono-2.json`: rc 0, todos `morreu`: bin/forge-mutante:1682, :959, :960, :1029, :1053, :1123, :1127, :1138, :1050, :1125 e, do delta, :1013, :1015, :1007, :1007 (recusa de controle, de caminho fora da cópia, de parte vazia ou `..`, filtro do registro vazio do `-z`).
+- Caso real do PR 1219 (troca da âncora de `hooks/recibo.py`), `--conferir --todas --rev HEAD --trecho`: segue acusado (`v048-recibo-contador-hook-4.json: ... o trecho aparece 0 vezes em hooks/recibo.py`).
+- Segurança aprovou o delta (b1e6b1cc).
