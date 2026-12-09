@@ -9,7 +9,7 @@
       "de": "if args.trecho is not None and (not args.conferir or args.spec or args.cobertura):",
       "para": "if args.trecho is not None and not args.conferir:",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_vem_so_com_conferir"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_vem_so_com_conferir"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "    if arquivo in TRECHO:\n",
       "para": "    if False:\n",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "        if TRECHO[arquivo] is None:\n",
       "para": "        if False:\n",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_apaga_o_arquivo_ou_poe_link_no_lugar_tira_a_ancora"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_o_arquivo_ou_poe_link_no_lugar_tira_a_ancora"
       ]
     },
     {
@@ -39,7 +39,7 @@
       "de": "            if r.returncode:  # também o vazio",
       "para": "            if False:  # também o vazio",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_nao_aplica_ilegivel_ou_vazio_sai_2_sem_conferir"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_nao_aplica_ilegivel_ou_vazio_sai_2_sem_conferir"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "de": "        if toca or nome in TRECHO and TRECHO[nome] is not None:",
       "para": "        if toca:",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_leva_a_spec_junto_sai_0_e_a_spec_nova_do_trecho_e_conferida"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_leva_a_spec_junto_sai_0_e_a_spec_nova_do_trecho_e_conferida"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "de": "        if trecho is not None:\n",
       "para": "        if False:\n",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "de": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not None]",
       "para": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not False]",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia"
       ]
     },
     {
@@ -79,7 +79,7 @@
       "de": "isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else",
       "para": "isentas = [] if todas else",
       "testes": [
-        "tests.test_forge_mutante_trecho_do_dono.TrechoDoDono.test_isenta_de_spec_fora_do_diff_fica_fora_e_a_do_diff_segue_conferida"
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_isenta_de_spec_fora_do_diff_fica_fora_e_a_do_diff_segue_conferida"
       ]
     }
   ]
