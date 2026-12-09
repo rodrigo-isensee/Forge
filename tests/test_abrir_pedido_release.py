@@ -97,6 +97,7 @@ class AbrirPedidoRelease(unittest.TestCase):
     def test_origem_e_a_maior_versao_pela_ordem_numerica(self):
         (self.pedidos / "release-0.49.10.md").write_text("- **Depende de:** v0410\n", encoding="utf-8")
         (self.pedidos / "release-0.49.9.md").write_text("- **Depende de:** v049\n", encoding="utf-8")
+        (self.pedidos / "release-9.9.9.md.bak").write_text("- **Depende de:** errado\n", encoding="utf-8")  # nome inteiro
         r = rodar("--versao", "0.49.11", "--pedidos", str(self.pedidos))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("\n- **Depende de:** v0410\n", (self.pedidos / "release-0.49.11.md").read_text(encoding="utf-8"))

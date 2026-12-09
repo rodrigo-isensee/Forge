@@ -79,7 +79,7 @@ def texto_do_pedido(versao, depende, agora):
     return MODELO.format(v=versao, dep=depende, agora=agora)
 
 
-def abrir(versao, pasta, depende=None, agora=None):
+def abrir(versao, pasta, depende=None):
     """Grava release-<versao>.md em pasta; devolve o caminho, ou None se o pedido já existe. Recusa levanta Recusa."""
     if not VERSAO.fullmatch(versao):
         raise Recusa(f"--versao {versao!r} fora da forma X.Y.Z")
@@ -91,14 +91,13 @@ def abrir(versao, pasta, depende=None, agora=None):
             raise Recusa("nenhum release-*.md com `Depende de:` na pasta: informe --depende-de <pedido>")
     if not PEDIDO.fullmatch(depende):
         raise Recusa(f"--depende-de {depende!r} fora da forma de um id de pedido")
-    agora = agora or datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     alvo = pasta / f"release-{versao}.md"
     try:
         fd = os.open(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
     except FileExistsError:
         return None
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(texto_do_pedido(versao, depende, agora))
+        f.write(texto_do_pedido(versao, depende, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
     return alvo
 
 

@@ -21,6 +21,33 @@
       "testes": [
         "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_3_versao_fora_da_forma_sai_2_sem_gravar"
       ]
+    },
+    {
+      "id": "M11",
+      "guarda": "origem só de release-X.Y.Z.md pelo nome inteiro (fullmatch)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "(m := RELEASE.fullmatch(p.name))",
+      "para": "(m := RELEASE.match(p.name))",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_origem_e_a_maior_versao_pela_ordem_numerica"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "--depende-de informado vence a origem da pasta",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if depende is None:\n        depende = ",
+      "para": "    if depende is not None:\n        depende = ",
+      "testes": [
+        "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_5_sem_origem_pede_depende_de"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "trecho": "__name__ == \"__main__\"",
+      "motivo": "ponto de entrada do script: os testes o executam por subprocesso e nunca o importam, então a troca não tem ramo observável"
     }
   ]
 }

@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "sem release-*.md não há origem",
       "arquivo": "scripts/abrir-pedido-release.py",
-      "de": "    if not achados:\n        return None",
-      "para": "    if not achados:\n        pass",
+      "de": "    if not achados:",
+      "para": "    if achados is None:",
       "testes": [
         "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_ataque_5_sem_origem_pede_depende_de"
       ]
@@ -47,7 +47,7 @@
       "guarda": "release anterior sem Depende de: conta como sem origem",
       "arquivo": "scripts/abrir-pedido-release.py",
       "de": "    return linha.group(1) if linha else None",
-      "para": "    return linha.group(1) if linha else \"\"",
+      "para": "    return linha.group(1) if linha or True else None",
       "testes": [
         "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_release_anterior_sem_depende_de_conta_como_sem_origem"
       ]
