@@ -31,6 +31,16 @@
       "testes": [
         "tests.test_rascunho_por_agente.VoltaPorAgente.test_entregar_cria_os_logs_e_a_conferencia_aceita"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a subpasta de /tmp sem o pedido nem a marca da sessão (pasta comum, EJ 88) leva o log a /tmp",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(partes) > 2 and partes[1] == \"tmp\" and pedido not in partes[2] and not partes[2].startswith(TMP_PROPRIO):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_subpasta_comum_de_tmp_cai_no_tmp_e_a_conferencia_aceita"
+      ]
     }
   ]
 }

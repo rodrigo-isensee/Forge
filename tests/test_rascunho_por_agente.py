@@ -16,6 +16,7 @@ import test_volta_por_delta as vd  # noqa: E402  (a volta com o brief anterior s
 
 FORGE_CHECK = Path(__file__).resolve().parent.parent.joinpath("bin", "forge-check")
 fc = eb.carregar_forge_check()
+FORA_DO_TMP = "/var/forge-teste"  # o TMPDIR não precisa existir: o gerar só escreve o caminho
 PQ_DO_AUTOR = re.compile(r"^- PQ-N \(cmd, do autor\): `forge-check entrega .*$", re.M)
 
 
@@ -33,7 +34,7 @@ class LogsPorAgente(eb.Repo):
         return linhas[0]
 
     def test_duas_branches_tem_logs_distintos_e_sem_cifrao(self):
-        pasta = str(self.tmp)
+        pasta = FORA_DO_TMP  # fora de /tmp: a pasta do TMPDIR fica (a de /tmp sem o pedido cai em /tmp, EJ 88)
         x, y = self.gerar_com("melhoria/x", pasta), self.gerar_com("melhoria/y", pasta)
         for linha in (x, y):
             self.assertNotIn("$", linha)
@@ -84,7 +85,7 @@ class VoltaPorAgente(vd.BriefDeVolta):
     def test_entregar_cria_os_logs_e_a_conferencia_aceita(self):
         """O Entregar da volta nomeia os logs do PQ: a conferência do brief recusa o PQ que lê em /tmp/<pasta>/ o que o Entregar
         não cria (EJ 96), e o brief gerado e preenchido passa nela com o TMPDIR numa subpasta de /tmp."""
-        pasta = str(self.tmp)
+        pasta = "/tmp/claude-teste/s"  # a da sessão (TMP_PROPRIO): o PQ cai na EJ 96
         saida = self.volta_com(pasta, brief=True)
         entregar = saida.split("## Entregar (volta 1)")[1].split("## Fora do escopo")[0]
         nome = "pedido-sintetico-melhoria-x-dev-exemplo.log"
@@ -93,13 +94,13 @@ class VoltaPorAgente(vd.BriefDeVolta):
         self.assertEqual(rc, 0, conferencia)
 
     def test_tmpdir_seguro_da_logs_por_pedido_branch_e_papel(self):
-        pasta = str(self.tmp / "t")
+        pasta = FORA_DO_TMP + "/t"
         linha = self.volta_com(pasta)
         self.assertIn(f" --mutantes {pasta}/forge-mutantes-pedido-sintetico-melhoria-x-dev-exemplo.log"
                       f" --pronto {pasta}/forge-pronto-pedido-sintetico-melhoria-x-dev-exemplo.log --etapa codigo --desde {self.c1}`", linha)
 
     def test_papeis_diferentes_tem_logs_diferentes(self):
-        pasta = str(self.tmp)
+        pasta = FORA_DO_TMP
         logs = lambda linha: set(re.findall(r"--(?:mutantes|pronto) (\S+)", linha))  # noqa: E731
         autor, outro = logs(self.volta_com(pasta)), logs(self.volta_com(pasta, "forge:qa"))
         self.assertEqual(len(autor | outro), 4)
@@ -110,8 +111,18 @@ class VoltaPorAgente(vd.BriefDeVolta):
             with self.subTest(tmpdir=ruim):
                 self.assertIn(" --mutantes /tmp/forge-mutantes-pedido-sintetico-melhoria-x-dev-exemplo.log", self.volta_com(ruim))
 
+    def test_subpasta_comum_de_tmp_cai_no_tmp_e_a_conferencia_aceita(self):
+        """A subpasta de /tmp sem o pedido nem a marca da sessão (o TMPDIR do CI) é pasta comum que a EJ 88 recusa no Entregar:
+        o log vai a /tmp, com o nome único, e o brief preenchido passa na conferência. Com o pedido no nome da pasta, ela fica."""
+        nome = "pedido-sintetico-melhoria-x-dev-exemplo.log"
+        saida = self.volta_com("/tmp/comum-teste/p1", brief=True)
+        self.assertIn(f" --mutantes /tmp/forge-mutantes-{nome} --pronto /tmp/forge-pronto-{nome} ", saida)
+        rc, conferencia = self.conferir(self.preenchido(saida))
+        self.assertEqual(rc, 0, conferencia)
+        self.assertIn(f" --mutantes /tmp/pedido-sintetico-x/forge-mutantes-{nome} ", self.volta_com("/tmp/pedido-sintetico-x"))
+
     def test_papel_fora_da_forma_vira_autor(self):
-        self.assertIn(f"{self.tmp}/forge-mutantes-pedido-sintetico-melhoria-x-autor.log", self.volta_com(str(self.tmp), "forge:-x"))
+        self.assertIn(f"{FORA_DO_TMP}/forge-mutantes-pedido-sintetico-melhoria-x-autor.log", self.volta_com(FORA_DO_TMP, "forge:-x"))
 
 
 for _nome in [n for n in dir(vd.BriefDeVolta) if n.startswith("test")]:

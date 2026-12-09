@@ -10973,9 +10973,14 @@ def valor_de_shell_seguro(tipo, valor):
 def provas_do_pq(pedido, branch, papel):
     """RASCUNHO-POR-AGENTE (v048 E14.1261): as opções de log do PQ do autor, com caminho literal por pedido, branch e papel. O nome
     comum a todos os agentes deixava um sobrescrever a prova do outro, e o `${...}` o hook conformidade recusa. A pasta é o TMPDIR de
-    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`."""
+    quem gera, se absoluto e na forma segura (G-5); senão /tmp. Papel ausente ou fora da forma vira `autor`. BRIEF-VOLTA-LOGS-DE-NOME-COMUM:
+    a subpasta de /tmp sem o id do pedido nem a marca da sessão (`TMP_PROPRIO`) é pasta comum que a conferência do brief recusa no
+    Entregar que nomeia o log (EJ 88); aí o log fica em /tmp, com o nome único."""
     pasta = os.environ.get("TMPDIR", "")
     if not (pasta.startswith("/") and valor_de_shell_seguro("raiz", pasta)):
+        pasta = "/tmp"
+    partes = Path(pasta).parts
+    if len(partes) > 2 and partes[1] == "tmp" and pedido not in partes[2] and not partes[2].startswith(TMP_PROPRIO):
         pasta = "/tmp"
     if not (papel and NOME_SEGURO_DE_BRIEF.fullmatch(papel)):
         papel = "autor"
