@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_falso import com_gh_falso  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 import test_estado_da_branch as eb  # noqa: E402  (o repositório com origin e o pedido de exemplo)
+import test_volta_por_delta as vd  # noqa: E402  (a volta com o brief anterior selado e o parecer reprovado)
 
 FORGE_CHECK = Path(__file__).resolve().parent.parent.joinpath("bin", "forge-check")
 fc = eb.carregar_forge_check()
@@ -61,6 +62,49 @@ class PapelDoLog(unittest.TestCase):
 
     def test_papel_na_forma_entra_no_nome(self):
         self.assertIn("forge-pronto-p-melhoria-x-qa.log", fc.provas_do_pq("p", "melhoria/x", "qa"))
+
+
+class VoltaPorAgente(vd.BriefDeVolta):
+    """BRIEF-VOLTA-LOGS-DE-NOME-COMUM (v049 E1.1090): o PQ do autor que o `brief gerar --volta` escreve usa os mesmos logs literais
+    por pedido, branch e papel do primeiro brief; antes trazia `${TMPDIR:-/tmp}/forge-mutantes.log`, comum a todos e recusado pelo hook."""
+
+    def volta_com(self, tmpdir, destino="forge:dev-exemplo"):
+        vd.selar(self.pedido, self.repo / self.rel_anterior)
+        vd.conferida(self.pedido, self.c1)
+        env = dict(vd.ambiente_limpo(), HOME=str(self.home), TMPDIR=tmpdir)
+        r = subprocess.run([sys.executable, "-I", str(FORGE_CHECK), "--raiz", str(self.repo), "brief", "gerar", "--pedido", str(self.pedido),
+                            "--destino", destino, "--volta", self.rel_anterior, "--ref", "melhoria/x"],
+                           capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("${", r.stdout)  # ataque 5: nenhum `${` em parte alguma do brief da volta
+        linhas = re.findall(r"^- PQ-\d+ \(cmd, do autor\): `forge-check entrega .*$", r.stdout, re.M)
+        self.assertEqual(len(linhas), 1, r.stdout)
+        return linhas[0]
+
+    def test_tmpdir_seguro_da_logs_por_pedido_branch_e_papel(self):
+        pasta = str(self.tmp / "t")
+        linha = self.volta_com(pasta)
+        self.assertIn(f" --mutantes {pasta}/forge-mutantes-pedido-sintetico-melhoria-x-dev-exemplo.log"
+                      f" --pronto {pasta}/forge-pronto-pedido-sintetico-melhoria-x-dev-exemplo.log --etapa codigo --desde {self.c1}`", linha)
+
+    def test_papeis_diferentes_tem_logs_diferentes(self):
+        pasta = str(self.tmp)
+        logs = lambda linha: set(re.findall(r"--(?:mutantes|pronto) (\S+)", linha))  # noqa: E731
+        autor, outro = logs(self.volta_com(pasta)), logs(self.volta_com(pasta, "forge:qa"))
+        self.assertEqual(len(autor | outro), 4)
+        self.assertIn(f"{pasta}/forge-pronto-pedido-sintetico-melhoria-x-qa.log", outro)
+
+    def test_tmpdir_fora_da_forma_cai_no_tmp(self):
+        for ruim in ("", "relativo/pasta", "/r $(id)"):
+            with self.subTest(tmpdir=ruim):
+                self.assertIn(" --mutantes /tmp/forge-mutantes-pedido-sintetico-melhoria-x-dev-exemplo.log", self.volta_com(ruim))
+
+    def test_papel_fora_da_forma_vira_autor(self):
+        self.assertIn(f"{self.tmp}/forge-mutantes-pedido-sintetico-melhoria-x-autor.log", self.volta_com(str(self.tmp), "forge:-x"))
+
+
+for _nome in [n for n in dir(vd.BriefDeVolta) if n.startswith("test")]:
+    setattr(VoltaPorAgente, _nome, None)  # só os ataques desta classe; os de BriefDeVolta rodam no módulo dele
 
 
 if __name__ == "__main__":

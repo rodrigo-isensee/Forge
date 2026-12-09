@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-volta-logs-por-agente",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o PQ do autor da volta leva o papel do destino no nome do log (agentes em paralelo não sobrescrevem a prova)",
+      "arquivo": "bin/forge-check",
+      "de": "{provas_do_pq(pedido_id, branch, nome_do_papel(destino))} ",
+      "para": "{provas_do_pq(pedido_id, branch, None)} ",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_papeis_diferentes_tem_logs_diferentes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o PQ do autor da volta leva a branch no nome do log",
+      "arquivo": "bin/forge-check",
+      "de": "{provas_do_pq(pedido_id, branch, nome_do_papel(destino))} ",
+      "para": "{provas_do_pq(pedido_id, 'x', nome_do_papel(destino))} ",
+      "testes": [
+        "tests.test_rascunho_por_agente.VoltaPorAgente.test_tmpdir_seguro_da_logs_por_pedido_branch_e_papel"
+      ]
+    }
+  ]
+}

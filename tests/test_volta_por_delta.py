@@ -924,7 +924,13 @@ class BriefDeVolta(Repositorio):
         self.assertRegex(entregar, r"\(review \w{7} A2\) nome pouco claro \[src/app.txt:7\] · PREENCHER: entra ou corta")
         self.assertIn("esta volta só corrige os achados abaixo (E1, E1.1, E2)", saida)  # o escopo original e a etapa seguem cobertos no corte por IDs
         self.assertRegex(saida.split("## Decisões e restrições")[1], r"\n- decisões: pedido pedido-sintetico até [0-9a-f]{64} \(2 linhas")  # P4
-        self.assertIn(f"- PQ-4 (cmd, do autor): `forge-check entrega pedido-sintetico --branch melhoria/x --base develop --base-sha {self.base} --mutantes ${{TMPDIR:-/tmp}}/forge-mutantes.log --pronto ${{TMPDIR:-/tmp}}/forge-pronto.log --etapa codigo --desde {self.c1}` · espera: rc=0", saida)  # E14.875: a volta parte da conferida
+        # E14.875: a volta parte da conferida; BRIEF-VOLTA-LOGS-DE-NOME-COMUM: logs literais por pedido, branch e papel, na mesma pasta absoluta
+        m = re.search(re.escape(f"- PQ-4 (cmd, do autor): `forge-check entrega pedido-sintetico --branch melhoria/x --base develop --base-sha {self.base} --mutantes ")
+                      + r"(/[^\s$]*)/forge-mutantes-pedido-sintetico-melhoria-x-dev-exemplo\.log --pronto (/[^\s$]*)/forge-pronto-pedido-sintetico-melhoria-x-dev-exemplo\.log"
+                      + re.escape(f" --etapa codigo --desde {self.c1}` · espera: rc=0"), saida)
+        self.assertIsNotNone(m, saida)
+        self.assertEqual(m.group(1), m.group(2))
+        self.assertNotIn("${", saida)
         self.assertIn("- PQ-1 (sha): `git log -1 --format=%h` da branch", saida)  # os PQs do anterior continuam
         self.assertIn(f"- PQ-5 (cmd, do autor): `bin/forge-mutante --cobertura --base {self.base}` · espera: rc=0", saida)
 
