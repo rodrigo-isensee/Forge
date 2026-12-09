@@ -369,6 +369,14 @@ ler() {
     dormir "$pausa"
   done
 }
+# criar_pr <argumentos do gh pr create>: abre o PR; o stdout do gh (a URL) segue para quem chama. GH-DICA-EVENT-LISTEN (v049 E1.1124): com
+# rc 0, o stderr do gh (a dica de 8 linhas do `gh event listen`) não vai à tela nem ao log; com rc diferente de 0, sai inteiro antes do die.
+criar_pr() {
+  local erro_gh rc_gh=0
+  { erro_gh="$("$gh" pr create "$@" 2>&1 1>&3 3>&-)"; } 3>&1 || rc_gh=$?
+  if [ "$rc_gh" != 0 ]; then printf '%s\n' "$erro_gh" >&2; fi
+  return "$rc_gh"
+}
 # com_teto <segundos> <comando...>: roda o comando com limite de tempo quando há `timeout` (sem ele, roda sem limite); o `exec` do teste fica no processo.
 com_teto() {
   local t="$1"; shift
@@ -1867,7 +1875,7 @@ Tempo do commit da marca até o PR para a main pronto, por versão (diretriz 27,
 
 ## Checklist
 - [ ] Rótulo \`afrouxa-regra\` pedido ao dono (marque só se a leva afrouxa regra protegida; o dono aplica o rótulo)"
-      url="$("$gh" pr create --base homolog --head "$ramo" --title "chore(promoção): $versao para a homolog" --body "$corpo_p")" || die "parou no passo P5: não consegui abrir o PR"
+      url="$(criar_pr --base homolog --head "$ramo" --title "chore(promoção): $versao para a homolog" --body "$corpo_p")" || die "parou no passo P5: não consegui abrir o PR"
       pr_n=""
       if [ "$(printf '%s\n' "$url" | grep -c .)" = 1 ] && [[ "$url" =~ ^https://[^[:space:]]+/pull/([0-9]{1,9})$ ]]; then pr_n="${BASH_REMATCH[1]}"; fi
       [ -n "$pr_n" ] || die "parou no passo P5: o PR foi criado, mas o número não foi lido; rode de novo (retoma o PR aberto)"
@@ -2051,7 +2059,7 @@ corte_da_versao() {
   if [ "$v_hom" != "$v_main" ] && [ -z "$pr_main" ]; then
     passo V3 "PR homolog -> main da $v_hom (o merge é só do dono, R-MAIN)"
     if [ "$seco" = 1 ]; then echo "  rodaria: $gh pr create --base main --head homolog --title 'release $v_hom'"; return 0; fi
-    url="$("$gh" pr create --base main --head homolog --title "release $v_hom" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).
+    url="$(criar_pr --base main --head homolog --title "release $v_hom" --body "Versão $v_hom, promovida para a homolog pelo commit da marca (forge-fechar --corte). O merge é só do dono (R-MAIN).
 
 $(itens_com_rotulo "$v_hom")")" \
       || die "parou no passo V3: não abri o PR homolog -> main da $v_hom; rode o mesmo comando"
@@ -2083,7 +2091,7 @@ $(itens_com_rotulo "$v_hom")")" \
   fi
   git worktree remove "$tmp/marca" || echo "aviso: não removi a cópia $tmp/marca; rode: git worktree remove $tmp/marca" >&2
   echo "classe do PR da marca: $(head -n 1 "$tmp/medida"); a promoção exige os pareceres release-$v (review, QA e segurança)."
-  url="$("$gh" pr create --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
+  url="$(criar_pr --draft --base develop --head "$ramo" --title "chore(release): marca da $v na develop" --body "$(corpo_da_marca "$v" "$linha" "$tmp/medida")")" \
     || die "parou no passo V5: $ramo foi enviado, mas o PR não foi aberto; abra-o com $gh pr create --draft --base develop --head $ramo"
   echo "PR da marca em rascunho: $url; segue o fluxo de sempre (pareceres da classe e o --laco)."
 }
@@ -2428,7 +2436,7 @@ else
       [ "$aberto_head" = "$remoto_sha" ] || die "parou no passo 3: o PR aberto #$pr_n tem o head ${aberto_head:-desconhecido}, não o conferido no passo 2 ($remoto_sha); envie a branch de novo ou feche o PR"
       echo "PR #$pr_n já aberto; reusado."
     else
-      url_pr="$("$gh" pr create --base "$alvo" --head "$ref" --title "$titulo" --body "$corpo")" || die "parou no passo 3: não consegui abrir o PR"
+      url_pr="$(criar_pr --base "$alvo" --head "$ref" --title "$titulo" --body "$corpo")" || die "parou no passo 3: não consegui abrir o PR"
       # O número vem da URL que o create imprime (uma só, terminando em /pull/<n>, só dígitos); sem ele o script para (o PR criado é reusado na rodada seguinte).
       pr_n=""
       if [ "$(printf '%s\n' "$url_pr" | grep -c .)" = 1 ] && [[ "$url_pr" =~ ^https://[^[:space:]]+/pull/([0-9]{1,9})$ ]]; then pr_n="${BASH_REMATCH[1]}"; fi
