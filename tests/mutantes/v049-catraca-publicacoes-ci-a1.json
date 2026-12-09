@@ -1,0 +1,47 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PA-M1",
+      "guarda": "A1: 250 commits ou mais é truncamento da API",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "-lt 250 ]",
+      "para": "-lt 2500 ]",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a1_pr_com_300_commits_a_api_corta_em_250_e_derruba"
+      ]
+    },
+    {
+      "id": "PA-M2",
+      "guarda": "A1: 250 commits ou mais é truncamento da API (limite 249 passa)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "-lt 250 ]",
+      "para": "-lt 249 ]",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a1_com_249_commits_e_o_head_na_lista_passa"
+      ]
+    },
+    {
+      "id": "PA-M3",
+      "guarda": "A1: o head tem de estar na lista",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "index($h) != null",
+      "para": "index($h) == null",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits",
+        "tests.test_ci_workflow.PublicacoesDoPr.test_legitimo_da_dona_vale_e_so_com_os_campos_do_contrato"
+      ]
+    },
+    {
+      "id": "PA-M4",
+      "guarda": "A1: o head tem de estar na lista (guarda sempre verdadeira)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "index($h) != null",
+      "para": "true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits"
+      ]
+    }
+  ]
+}
