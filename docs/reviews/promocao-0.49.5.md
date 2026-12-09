@@ -4,7 +4,7 @@ contrato: 1
 pedido: v049
 branch: promocao/0.49.5
 commit: ac420853bacc1a6b709e7330b20e1247725251fc
-parecer: aprovado
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-09
 ---
@@ -28,7 +28,9 @@ Promoção sem commit próprio: o head da branch é a `develop` no commit da mar
 - Check-runs do sha lidos pelo `gh api`: todos `completed`, nenhum `failure` nem `cancelled`; suíte 1/10 a 10/10, instalação, bateria (passos, python 3.14, verificações longas, pareceres) em `success`; `catraca (conferência verde, falta rótulo)` em `success`, esperando só o rótulo do dono.
 
 ## Achados
-- A1 (recomendado) docs/pedidos/v049.md:3515 · #1352, #1353, #1356 e #1357 entraram na develop sem a linha NNNN sem volta e sem aceite do dono registrado, ao contrário de #1340 a #1351 (item 2 de 07:50); pareceres aprovados no head mesclado. Pedir ao dono o aceite, no PR homolog→main.
+- A1 (bloqueante) docs/pedidos/v049.md:3515 · critério mudou: requisito do brief 690, e a mesma conta mesclou pelo Controlador (#1340 a #1351). #1352, #1353, #1356 e #1357 entraram sem NNNN sem volta e sem aceite do dono registrado. Saída: aceite do dono no pedido (R-DECISAO).
 
 ## Parecer
-Aprovado. Entre a homolog e o head só há os 20 itens da 0.49.5 e a marca (#1370), sem commit fora deles; cada item tem os três pareceres aprovados e o CI do head está verde, fora a catraca, que espera o rótulo do dono. O A1 é de registro, não de código: os quatro merges foram feitos pela conta do dono no head conferido; vai ao Jarvis para levar ao dono junto do PR da main.
+Reprovado só pelo A1. Entre a homolog e o head só há os 20 itens da 0.49.5 e a marca (#1370), sem commit fora deles; cada item tem os três pareceres aprovados e o CI do head está verde, fora a catraca, que espera o rótulo do dono. Falta o requisito do brief de cada item ter a linha "sem volta" ou o aceite do dono: os quatro merges de 10:47 a 10:50Z foram feitos pela conta do dono, que também mesclou pelo Controlador, então a conta sozinha não prova quem mesclou. O A1 é de registro, não de código, e o head não muda: com a DECISÃO DO DONO que aceite as quatro junções no pedido, a revalidação aprova o mesmo ac420853.
+
+Primeira versão deste parecer (1af6657b): aprovada, com o A1 como recomendado. Passei o A1 a bloqueante depois de ler o parecer do QA (docs/qa/promocao-0.49.5.md, A1), que achou o mesmo furo sem combinar comigo.
