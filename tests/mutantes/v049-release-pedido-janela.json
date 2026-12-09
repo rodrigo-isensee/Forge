@@ -1,0 +1,47 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RPJ-M1",
+      "guarda": "a janela começa no fim da retro anterior, não no início",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "desde {retro['fim']:%Y-%m-%d %H:%M}",
+      "para": "desde {retro['inicio']:%Y-%m-%d %H:%M}",
+      "testes": [
+        "tests.test_abrir_pedido_janela.JanelaDaRetro.test_ataque_1_janela_comeca_no_fim_da_retro_anterior"
+      ]
+    },
+    {
+      "id": "RPJ-M2",
+      "guarda": "retro anterior que não vale vira janela não lida, e o pedido abre (rc 0)",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "        return f\"janela não lida: {retro}\"",
+      "para": "        raise Recusa(retro)",
+      "testes": [
+        "tests.test_abrir_pedido_janela.JanelaDaRetro.test_ataque_2_retro_anterior_ilegivel_abre_com_janela_nao_lida",
+        "tests.test_abrir_pedido_janela.JanelaDaRetro.test_ataque_4_fim_no_futuro_vira_janela_nao_lida"
+      ]
+    },
+    {
+      "id": "RPJ-M3",
+      "guarda": "sem retro anterior pede o início",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if anterior is None:\n        return \"sem retro anterior",
+      "para": "    if False:\n        return \"sem retro anterior",
+      "testes": [
+        "tests.test_abrir_pedido_janela.JanelaDaRetro.test_ataque_3_sem_retro_anterior_pede_o_inicio"
+      ]
+    },
+    {
+      "id": "RPJ-M4",
+      "guarda": "retro que não vale (str) não é lida como dict",
+      "arquivo": "scripts/abrir-pedido-release.py",
+      "de": "    if isinstance(retro, str):  # o motivo de a retro não valer",
+      "para": "    if False:  # o motivo de a retro não valer",
+      "testes": [
+        "tests.test_abrir_pedido_janela.JanelaDaRetro.test_ataque_2_retro_anterior_ilegivel_abre_com_janela_nao_lida"
+      ]
+    }
+  ]
+}

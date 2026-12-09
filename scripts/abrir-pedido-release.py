@@ -4,11 +4,14 @@
 Uso: scripts/abrir-pedido-release.py --versao X.Y.Z --pedidos <pasta docs/pedidos> [--depende-de <pedido>]
 O `Depende de:` vem de --depende-de ou do maior release-*.md da pasta (só arquivo comum, sem link). Só grava o
 arquivo: não commita nem envia. X, Y e Z: dígitos ASCII, sem zero à esquerda, até 6 cada.
+A linha E2.5 traz a janela da retro dos erros: do fim da retro anterior (docs/retrospectivas/erros-<anterior>.md na
+pasta acima de docs/pedidos, lida por bin/forge_erros.py) até a marca; retro ilegível ou ausente não impede o pedido.
 Saída: 0 gravado; 1 o pedido já existe (fica como está); 2 versão fora da forma X.Y.Z, pasta inexistente ou link
 simbólico, `Depende de:` fora da forma ou sem origem, origem ilegível ou erro ao gravar. Só biblioteca padrão.
 """
 import argparse
 import datetime
+import importlib.util
 import os
 import re
 import sys
@@ -50,7 +53,7 @@ docs/devops/release-{v}.md
 - E2.4 (security-engineer): [branch melhoria/release-{v}] segurança da leva da {v} contra a main, num parecer só em \
 docs/security/release-{v}.md
 - E2.5 (agile-coach): retro dos erros da {v} em docs/retrospectivas/erros-{v}.md (repositório de controle), exigida \
-pelo forge-fechar antes da promoção
+pelo forge-fechar antes da promoção; janela: {janela}
 - E3.1 (tech-lead): [branch melhoria/release-{v}] com os quatro pareceres e o CI verdes, abrir o PR dos pareceres \
 para a develop; depois do merge, promover develop → homolog (forge-fechar) e abrir o PR homolog → main com a tabela \
 das regras afrouxadas, sem mesclar a main
@@ -83,8 +86,23 @@ def depende_do_anterior(pasta):
     return linha.group(1) if linha else None
 
 
-def texto_do_pedido(versao, depende, agora):
-    return MODELO.format(v=versao, dep=depende, agora=agora)
+def janela_da_retro(raiz, versao):
+    """Texto da janela da retro da `versao` (já validada), do fim da retro anterior; nunca levanta Recusa."""
+    spec = importlib.util.spec_from_file_location(
+        "forge_erros", Path(__file__).resolve().parent.parent / "bin" / "forge_erros.py")
+    forge_erros = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(forge_erros)
+    anterior = forge_erros.anterior(raiz, versao)
+    if anterior is None:
+        return "sem retro anterior: informe o início"
+    retro = forge_erros.retro(raiz, anterior)
+    if isinstance(retro, str):  # o motivo de a retro não valer
+        return f"janela não lida: {retro}"
+    return f"desde {retro['fim']:%Y-%m-%d %H:%M} (fim de docs/retrospectivas/erros-{anterior}.md) até a marca"
+
+
+def texto_do_pedido(versao, depende, agora, janela):
+    return MODELO.format(v=versao, dep=depende, agora=agora, janela=janela)
 
 
 def abrir(versao, pasta, depende=None):
@@ -99,6 +117,7 @@ def abrir(versao, pasta, depende=None):
             raise Recusa("nenhum release-*.md com `Depende de:` na pasta: informe --depende-de <pedido>")
     if not PEDIDO.fullmatch(depende):
         raise Recusa(f"--depende-de {depende!r} fora da forma de um id de pedido")
+    janela = janela_da_retro(pasta.parent.parent, versao)
     alvo = pasta / f"release-{versao}.md"
     try:
         fd = os.open(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
@@ -107,7 +126,7 @@ def abrir(versao, pasta, depende=None):
     except OSError as erro:
         raise Recusa(f"{alvo}: não gravou: {erro}") from None
     with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(texto_do_pedido(versao, depende, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")))
+        f.write(texto_do_pedido(versao, depende, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), janela))
     return alvo
 
 
