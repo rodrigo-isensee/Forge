@@ -34,6 +34,8 @@ Verificação própria:
   - RPJ-M3 (`if False` no `anterior is None`): `retro(raiz, None)` devolve "versão None fora da forma", a linha vira `janela não lida`; `test_ataque_3` exige `sem retro anterior`. Morre.
   - RPJ-M4 (`if False` no `isinstance`): `retro['fim']` sobre str levanta TypeError, rc 1; `test_ataque_2` exige rc 0. Morre.
 
-- ci: d0ca7cf8e6a91ccf4bed7b26075897de9db3a736 verde (`gh pr checks 1361`: todos `pass`, fora `bateria (espera parecer)`, pendente à espera deste parecer; os `skipping` são os jobs de push na develop).
+CI lido em `gh pr checks 1361` no head: todos `pass`, fora `bateria (espera parecer)`, pendente à espera deste parecer; os `skipping` são os jobs de push na develop.
+
+- ci: d0ca7cf8e6a91ccf4bed7b26075897de9db3a736 verde
 
 Segurança e QA têm parecer próprio no mesmo head (`R-SEGURANCA`, `R-QA`); não refeitos aqui.
