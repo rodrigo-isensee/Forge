@@ -3,28 +3,24 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-ancora-trecho-do-dono
-commit: 5cba56a2a74cfab74dae4848fdcb410e0a96f378
-parecer: reprovado
+commit: 4d56eeafe43b246caf7b1d2ec4bdc61651e65e79
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-09
 ---
-# Review: v049 (E1.1135, PR 1356, MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE, trecho do dono)
+# Review: v049 (E1.1141, PR 1356, MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE, trecho do dono), volta 1
 
-- ci: 5cba56a2a74cfab74dae4848fdcb410e0a96f378 verde
-
-## Achados
-- A1 (bloqueante) bin/forge-mutante:1019 · aplicar_trecho cria pastas e grava copia/arquivo antes do git apply validar o caminho; caminho absoluto no patch escreve fora da pasta temporária (S1, S2), contra a docstring da 1007. Recuse absoluto e `..` antes de gravar, com teste do ramo.
-
-## Sondas
-- S1 · patch `diff --git a/<S>/escrito.py` absoluto, com `<cwd>/<S>/escrito.py` na árvore, `--conferir --todas --trecho` · espera: rc 2 e nada gravado fora do tmp · obtido: rc 2 e `<S>/escrito.py` criado com o conteúdo do repositório (sobrescreve se existir)
-- S2 · patch com caminho `../../fora/sub/x.py` (e absoluto `<S>/absfora/y.py`), `--conferir --todas --trecho` · espera: rc 2 sem efeito fora do tmp · obtido: rc 2 e as pastas `<S>/fora/sub` e `<S>/absfora` criadas
+- ci: 4d56eeafe43b246caf7b1d2ec4bdc61651e65e79 verde
 
 ## Parecer
-Reprovado no head 5cba56a2 por A1 (escrita fora da pasta temporária; o brief pede conferir "caminho fora"). O resto confere:
+Aprovado no head 4d56eeaf. Revalidação (H3, R-REVIEW): li só o delta de `forge-check parecer delta` (5cba56a2..4d56eeaf, no domínio: `bin/forge-mutante`, o fragmento do changelog, `tests/mutantes/v049-mutante-ancora-trecho-do-dono-2.json` e `tests/test_forge_mutante.py`).
 
-- Comportamento: o trecho aplica numa pasta com `git init` própria; rc 1 para âncora que some (os três modos), rc 2 para trecho que não aplica, vazio ou ausente (o `ValueError`/`OSError` cai no `except` do `conferir`, saída 2 e stdout vazio; nunca vira aprovação). Apagado ou link no lugar conta como ausente (`alvo_seguro`). A árvore de trabalho não muda pelo caminho normal (o patch só toca a cópia); com A1, muda por caminho absoluto.
-- Desvio do módulo novo para a classe `ConferirTrechoDoDono` de `tests/test_forge_mutante.py`: justo, o mapa do `forge-testes` era proibido e o módulo já é mapeado.
-- Mutante realinhado de `tests/mutantes/v047-specs-conferidas.json` (guarda da linha 1122): a nova âncora `if todas or spec in do_trecho` segue a mesma guarda (`--todas` não confere `linha_base`); sem `--trecho`, `do_trecho` é vazio e o mutante `False or ...` volta a conferir as isentas. Rodei esse mutante: morreu (`bin/forge-mutante:1122`). Não afrouxa regra: o `{**dados, "isentas": []} if todas else dados` antigo equivale ao novo com `dados.get("isentas", [])`.
-- Tamanho: +67 -5 em `bin/forge-mutante`, dentro do H1; um comportamento.
-- Testes: os 9 de `ConferirTrechoDoDono` passaram um a um (`FORGE_SUITE_PROCS=1`); `--conferir --base 7f062093 --rev HEAD` saiu 0. As duas specs `tests/mutantes/v049-mutante-ancora-trecho-do-dono*.json` declaram um mutante por guarda nova.
-- Correção sugerida: em `aplicar_trecho`, antes do `mkdir`, recusar (ValueError, saída 2) o caminho absoluto ou com parte `..` (ou ler com `ler` antes e criar só dentro de `copia` conferido por `resolve()`), com teste do ramo de falha que afirma rc 2 e nenhum arquivo fora do `TMPDIR`, e mutante declarado da guarda.
+- A1 do review anterior (gravação antes de validar o caminho) fechou: `caminho_na_copia` (`bin/forge-mutante:1010`) roda antes do `mkdir` e do `write_bytes` em `aplicar_trecho` e recusa com ValueError (saída 2) controle, absoluto, parte `..`, `.` ou vazia e destino que o `resolve()` leva para fora da cópia.
+- A2 da segurança (nome com TAB partido) fechou: `nomes_do_numstat` (`bin/forge-mutante:1005`) pega o terceiro campo inteiro do registro do `--numstat -z`; o nome com TAB cai na guarda de controle.
+- Sondas de novo, em pasta descartável minha (scratchpad `tech-lead-634`), sem `--rev`, com o espelho do alvo na árvore: S1 (absoluto) rc 2, alvo intacto (`ORIGINAL`); S2 (`../fora/novo/z.py`) rc 2, nenhuma pasta `fora` criada; S3 (arquivo novo `x<TAB>/<abs>/v3.py`) rc 2 com "caractere de controle", alvo intacto.
+- Outro caminho de escrita fora da cópia: não achei. Sondas extras, todas rc 2 sem efeito fora do tmp: renomeação (o numstat dá só o nome novo; o apply falha), `.git/config` (grava só na cópia e o apply recusa), `sub/.git/x` (`invalid path`), link seguido de arquivo sob ele (`beyond a symbolic link`), nome não UTF-8 (UnicodeDecodeError é ValueError). Na cópia não há link no momento da gravação: o laço grava tudo antes do `git apply` e o segundo passe não tem saída no stdout.
+- Mutantes do `-2.json` (as quatro guardas novas: controle, absoluto/`..`/fora, terceiro campo do numstat, registro vazio): todos morreram. A máquina estava acima do teto de carga (o `forge-mutante` recusou, rc 3 do semáforo); apliquei cada troca `de`→`para` numa cópia descartável e rodei só os testes declarados, um processo.
+- Testes: os 12 de `ConferirTrechoDoDono` passaram um a um (`FORGE_SUITE_PROCS=1`), os três novos inclusive; eles afirmam rc 2, stdout vazio e o alvo intacto, comportamento e não texto da fonte.
+- Afrouxa regra? Não: o delta só acrescenta recusas e testes; nenhum invariante tocado.
+- Tamanho: +20 -5 no delta; o item segue dentro do H1, um comportamento.
+- CI: run 48262384227 do 4d56eeaf todo verde (suíte 10/10, instalação, verificações longas, teto de pulados).
