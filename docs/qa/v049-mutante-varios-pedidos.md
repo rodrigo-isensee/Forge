@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-varios-pedidos
-commit: b2c24cd9bb5fb388b270d647f7531c195521b3bf
+commit: a314af89ddccc0363c2180478d913eea5d2931ef
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,12 +14,9 @@ data: 2026-12-09
 ---
 # QA: v049-mutante-varios-pedidos (PR 1366, E1.1209)
 
-- ci: b2c24cd9bb5fb388b270d647f7531c195521b3bf verde
+- ci: a314af89ddccc0363c2180478d913eea5d2931ef verde
 
 Diff conferido: 9e5c478d..b2c24cd9 (`bin/forge-mutante`, `tests/test_forge_mutante.py`, três specs em `tests/mutantes/`, fragmento). Obrigação: cartão MUTANTE-ENTREGA-DE-VARIOS-PEDIDOS-E-LOG-SHA40 (rodada por pedido, log só, rc pior, id repetido só no mesmo pedido).
-
-## Achados
-- A1 (recomendado) tests/mutantes/v049-mutante-varios-pedidos.json:1 · sem mutante declarado para o `max` das rodadas nem para o agrupamento por pedido em `rodadas` (bin/forge-mutante:1447-1450); o teste de rodada os mataria, mas a spec não o prova.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
@@ -59,3 +56,14 @@ cgroup sem `cpu.pressure`; `cpu.stat` no início: usage_usec 50527955324, nr_thr
 ## Provas
 - CI: `gh run view 48352768092` com headSha b2c24cd9, success; check-runs do commit sem falha (os `espera` aguardam parecer e rótulo).
 - `--cobertura` e `--conferir --base`: sem mutante faltando nem trecho fora do lugar.
+
+## Volta 1 (E1.1217): delta b7d8ea56..a314af89
+Delta no domínio do QA: `tests/test_forge_mutante.py` (+13) e `tests/mutantes/v049-mutante-varios-pedidos.json` (+20); o resto são pareceres. O `forge-check parecer delta` do parecer anterior só viu pareceres (o intervalo dele termina no commit do parecer); o delta de teste foi lido no `git diff b7d8ea56 a314af89`.
+- Teste novo `Execucao.test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo`: pedido y (sobrevivente) antes de x (limpo), exige rc 1, a ordem das rodadas, as linhas `sobreviveu` e `morreu` e `rc=1` no fim do log. Responde ao A1: o `max` trocado pelo rc da última rodada daria 0.
+- M3 (`max(...)` trocado por lista `[-1]`): o teste acima cai (rc 0 em vez de 1). M4 (agrupar por `nome` em vez de pedido): `test_specs_de_pedidos_diferentes_...` cai (x-1, y 1 e x-2 viram 3 rodadas e a asserção de 2 rodadas no log falha). Cada um declara na spec o teste que o mata; o trecho `de` confere com `bin/forge-mutante:1449-1450`.
+- Log do autor no head (`/tmp/claude-0/forge-mutantes-v049-melhoria-v049-mutante-varios-pedidos-tech-lead.log`): `head=a314af89ddccc0363c2180478d913eea5d2931ef`, `rc=0`; v049 M1, M2, M3, M4 morreram (M3 em :1450, M4 em :1449); lote M2 a M8 e v047 MD9 a MD12 e MD14 a MD16 morreram. Nenhum sobrevivente.
+- Rodada local recusada pela carga: os dois testes de `Execucao` caem com "semáforo ... load1/nproc 1.00 no teto 0.75 ou acima" (rc 2), inconclusiva. O veredito apoia-se no log do autor e na leitura de cada mutante contra o teste (decisão do time de 11:11). Não rodei mutante à mão.
+- Vermelho do teste novo: o M3 o derruba (log do autor), prova de que falha sem a guarda; o `--vermelho` local ficaria sob a mesma recusa de carga. A suíte inteira vale pelo CI.
+- A1 anterior (recomendado): atendido, fechado.
+- Janela de carga: cgroup sem `cpu.pressure`; `cpu.stat` no início usage_usec 58459200255; no fim usage_usec 58461705068, nr_throttled 90816, throttled_usec 14704067358.
+- CI do head: `gh pr checks 1366`, run 48369718695 com headSha a314af89: tudo `pass` (suíte 10 partes, pareceres, passos, instalação) fora `catraca` (espera o rótulo do dono; o PR pede `afrouxa-regra` pelos testes renomeados) e os `espera` pendentes (parecer e rótulo).
