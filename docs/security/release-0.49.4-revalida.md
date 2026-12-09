@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.49.4
 branch: melhoria/release-0.49.4-revalida
-commit: fc80c7fbe125da282ac1247e0763e23040e2cbb0
+commit: 0e6c434b61b4315e5d001aba8f19621f4516d2e7
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-08
@@ -12,7 +12,7 @@ data: 2026-12-08
 
 Escopo: `origin/develop..fc80c7fb` (base de merge 0e6c434b), dois commits: 9b9d7ed7 (review revalidado, E3.6) e fc80c7fb (QA revalidado, E3.7).
 
-- ci: fc80c7fbe125da282ac1247e0763e23040e2cbb0 verde
+- ci: 0e6c434b61b4315e5d001aba8f19621f4516d2e7 verde
 
 ## Gatilhos
 Gatilhos: nenhum
@@ -21,6 +21,7 @@ Gatilhos: nenhum
 - Diff: `git diff --name-only origin/develop...HEAD` lista só `docs/qa/release-0.49.4.md` e `docs/reviews/release-0.49.4.md` (2 arquivos, +33 −81). Nada em `bin/`, `hooks/`, `scripts/`, `tests/`, `.github/` nem manifestos: nenhum código, workflow ou controle entra.
 - Conteúdo: só frontmatter (branch, commit 0e6c434b, escopo, data) e prosa dos pareceres; sem URL, credencial nem padrão de segredo no diff (busca por padrões de token, chave e URL vazia).
 - CI do PR 1346 no fc80c7fb (`gh run list --commit fc80c7fb…`): CI 48203330433, Catraca 48203330705 e Obsoletas 48203330506 `completed success`. PR em rascunho, head igual ao fc80c7fb.
+- CI de push da develop no 0e6c434b (`gh run list --commit 0e6c434b…`): CI `completed success`.
 - Suíte: não rodada aqui; vale o CI.
 
 ## Achados
