@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-teto-maquina-memoria",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: só o projeto com teto_agentes tem teto configurado (sem ele, o total de antes)",
+      "arquivo": "hooks/agentes.py",
+      "de": "[0] if config.get(\"teto_agentes\") else None",
+      "para": "[0] if True else None",
+      "testes": [
+        "tests.test_teto_maquina_memoria.TetoConfigurado.test_sem_teto_agentes_ou_fora_da_forma_nao_ha_teto_configurado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: config que não é objeto ou teto_maximo fora da forma não derruba a conta (None)",
+      "arquivo": "hooks/agentes.py",
+      "de": "    except (OSError, ValueError, TypeError, AttributeError):\n        return None",
+      "para": "    except (OSError, ValueError):\n        return None",
+      "testes": [
+        "tests.test_teto_maquina_memoria.TetoConfigurado.test_sem_teto_agentes_ou_fora_da_forma_nao_ha_teto_configurado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: teto fora da forma (texto, booleano, negativo, fração) não entra na soma",
+      "arquivo": "hooks/agentes.py",
+      "de": "    return teto if type(teto) is int and teto > 0 else None",
+      "para": "    return teto",
+      "testes": [
+        "tests.test_teto_maquina_memoria.TetoConfigurado.test_sem_teto_agentes_ou_fora_da_forma_nao_ha_teto_configurado"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: sem teto_de (sem medida de memória), o total de antes",
+      "arquivo": "hooks/agentes.py",
+      "de": "if teto_de else [None]",
+      "para": "if True else [None]",
+      "testes": [
+        "tests.test_teto_maquina_memoria.Ataques.test_5_sem_medida_o_padrao_de_hoje"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: a soma só vale com o teto de todos os ativos",
+      "arquivo": "hooks/agentes.py",
+      "de": "            if None not in tetos:\n                total = sum(tetos)",
+      "para": "            if any(tetos):\n                total = sum(t or 0 for t in tetos)",
+      "testes": [
+        "tests.test_teto_maquina_memoria.TetoConfigurado.test_um_ativo_sem_teto_agentes_deixa_o_total_de_antes"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: sem a medida de memória a trava não vale e a soma não entra",
+      "arquivo": "hooks/agentes.py",
+      "de": "        teto_de = None if memoria is None else teto_configurado",
+      "para": "        teto_de = teto_configurado",
+      "testes": [
+        "tests.test_teto_maquina_memoria.Ataques.test_5_sem_medida_o_padrao_de_hoje"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: o teto do próprio projeto entra na soma",
+      "arquivo": "hooks/agentes.py",
+      "de": "for p in (self.pasta, *sorted(outros))]",
+      "para": "for p in sorted(outros)]",
+      "testes": [
+        "tests.test_teto_maquina_memoria.Ataques.test_1_a_parte_de_cada_um_e_6_de_12"
+      ]
+    }
+  ]
+}

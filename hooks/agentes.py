@@ -59,9 +59,10 @@ H2-RESERVA-DA-RETOMADA-PRAZO (v0478, E87.1): o prazo de cada registro sai de `pr
 o retomado cujo `SubagentStart` chega depois de RESERVA_S reserva de novo as branches do id dele em `autores`.
 H2-RETOMADO-CONFLITO (v0478, E92.1): ele mantém todas as branches, mesmo a que outra reserva de escrita viva tomou; o conflito vai ao erros.log.
 MP3 (diretriz 35, dono 17/11 21:11): com um projeto ativo na máquina (registro do MP2, `_maquina`), o teto de sempre. Com dois ou
-mais, depois do teto do projeto (`teto_agentes` fixo vira só o máximo dele), a parte garantida de cada um sai do teto adaptativo
-da máquina dividido pelos pesos (`peso` em .forge/config.json, padrão 1); a vaga parada de um vai a outro, e o dono da vaga que
-achou a máquina cheia tem a próxima, antes de um disparo novo de quem está acima da parte (sem interromper agente). O uso de cada
+mais, depois do teto do projeto (`teto_agentes` fixo vira só o máximo dele), a parte garantida de cada um sai do total da máquina
+(TETO-MAQUINA-PELA-MEMORIA, v049: a soma dos `teto_agentes` dos ativos, sob a trava de memória; sem a medida de memória ou
+sem `teto_agentes` num deles, o teto adaptativo de antes) dividido pelos pesos (`peso` em .forge/config.json, padrão 1); a vaga
+parada de um vai a outro, e o dono da vaga que achou a máquina cheia tem a próxima, antes de um disparo novo de quem está acima da parte (sem interromper agente). O uso de cada
 projeto fica em `~/.forge/maquina/agentes.json`, pela pasta da cópia principal (`_maquina.identidade`, a mesma do registro); projeto
 que fecha ou para de bater sai da conta na hora. Registro ilegível recusa e nomeia o arquivo, que o usuário pode apagar.
 AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente de escrita cuja entrega foi conferida passa a parado
@@ -294,6 +295,18 @@ def calcular_teto(config, proc=None, ritmo=RITMO_PADRAO):
     return teto, origem
 
 
+def teto_configurado(pasta):
+    """TETO-MAQUINA-PELA-MEMORIA (v049, dono 09/12 08:08): o teto do projeto da `pasta` com `teto_agentes` no .forge/config.json,
+    como o hook dele o calcula (`teto_maximo` e `ritmo` limitam); None sem `teto_agentes`, com config ilegível ou teto fora da
+    forma (não inteiro positivo): aí a máquina fica no total de antes."""
+    try:
+        config = json.loads((Path(pasta) / ".forge" / "config.json").read_text(encoding="utf-8"))
+        teto = calcular_teto(config, ritmo=ritmo_do_projeto(pasta))[0] if config.get("teto_agentes") else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return teto if type(teto) is int and teto > 0 else None
+
+
 USO_DA_MAQUINA = "agentes.json"  # MP3: {pasta do projeto: {"uso", "peso", "espera"}} na pasta da máquina (`_maquina`)
 PESO_MAXIMO = 10  # `peso` em .forge/config.json, de 0 (exclusive) a 10; fora disso, 1
 
@@ -347,9 +360,9 @@ class Maquina:
     parte e achou a máquina cheia deixa `espera`: até RESERVA_S, o disparo novo de quem está acima da parte é recusado."""
 
     def __init__(self, hook, agora):
-        (self.nome, self.proprio), self.agora = _maquina.identidade(hook), agora
+        (self.nome, self.proprio), self.agora, self.pasta = _maquina.identidade(hook), agora, pasta_da_config(hook)
         try:
-            dados = json.loads((Path(pasta_da_config(hook)) / ".forge" / "config.json").read_text(encoding="utf-8"))
+            dados = json.loads((Path(self.pasta) / ".forge" / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             dados = {}
         self.peso = peso_valido(dados.get("peso") if isinstance(dados, dict) else None)
@@ -364,11 +377,15 @@ class Maquina:
             usos = ler_da_maquina(USO_DA_MAQUINA)
             self.gravar(usos, projetos_ativos(self.proprio, self.agora), uso, uso_de(usos.get(self.proprio, {}))[2])
 
-    def recusa(self, meu, total):
-        """None se o disparo cabe (e o uso já sai anotado com ele), ou o texto da recusa com a parte e o uso."""
+    def recusa(self, meu, total, teto_de=None):
+        """None se o disparo cabe (e o uso já sai anotado com ele), ou o texto da recusa com a parte e o uso. Com `teto_de`
+        (TETO-MAQUINA-PELA-MEMORIA), o total é a soma do `teto_de` deste projeto e de cada outro ativo, se todos o têm."""
         with _maquina.trava():
             ativos, usos = projetos_ativos(self.proprio, self.agora), ler_da_maquina(USO_DA_MAQUINA)
             outros = {p: uso_de(usos.get(p, {})) for p in ativos - {self.proprio}}
+            tetos = [teto_de(p) for p in (self.pasta, *sorted(outros))] if teto_de else [None]
+            if None not in tetos:
+                total = sum(tetos)
             soma = self.peso + sum(peso for _, peso, _ in outros.values())
             parte = {p: max(1, math.floor(total * peso / soma)) for p, (_, peso, _) in outros.items()}
             minha = max(1, math.floor(total * self.peso / soma))
@@ -1541,11 +1558,14 @@ def conferir_brief(hook):
 
 
 def recusar_pela_maquina(hook, agentes, agora, medida):
-    """MP3: a parte da máquina, por último (a vaga que a recusa conta já é do disparo); ilegível recusa (falha fechada)."""
+    """MP3: a parte da máquina, por último (a vaga que a recusa conta já é do disparo); ilegível recusa (falha fechada).
+    TETO-MAQUINA-PELA-MEMORIA: com a memória medida (a trava do piso já passou), o total é a soma do `teto_configurado` dos
+    projetos ativos; sem a medida a trava não vale, e sem `teto_agentes` num deles, o total é o de antes (`teto_adaptativo`)."""
     carga, memoria, total, nproc = medida
     cauda = "espere um agente terminar antes de lançar outro"
     try:
-        vez = Maquina(hook, agora).recusa(len(agentes), teto_adaptativo(carga, memoria, total, nproc))
+        teto_de = None if memoria is None else teto_configurado
+        vez = Maquina(hook, agora).recusa(len(agentes), teto_adaptativo(carga, memoria, total, nproc), teto_de)
     except Ilegivel as erro:
         hook.registrar_erro(erro)
         vez, cauda = f"registro da máquina ilegível: {erro}", "o usuário pode apagá-lo; o uso se refaz no próximo evento"
