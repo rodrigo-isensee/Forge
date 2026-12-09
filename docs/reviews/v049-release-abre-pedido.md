@@ -3,35 +3,35 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-release-abre-pedido
-commit: c0f408991c7f488cb036ca6ca2f4475c347b7ec9
-parecer: reprovado
+commit: eded2e002d543db1c820171673ce5c0da837aa34
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-09
 ---
-# Review: v049 (E1.1144, PR 1357, RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA fatia 1)
+# Review: v049 (E1.1153, PR 1357, RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA fatia 1, volta 1)
 
-Base 9d7aca27, head c0f40899; cópia própria por `forge-copia clone ... --revisao`.
+Base 9d7aca27, head eded2e00; cópia própria por `forge-copia clone ... --revisao`. Revalidação (H3): li só o delta de `forge-check parecer delta` (c0f40899..eded2e00: scripts/abrir-pedido-release.py, tests/test_abrir_pedido_release.py, tests/mutantes/v049-release-abre-pedido-2.json e -3.json, changelog.d/v049-release-abre-pedido.md).
 
-- ci: c0f408991c7f488cb036ca6ca2f4475c347b7ec9 verde (`gh pr checks 1357`: as 10 partes da suíte, bateria, instalação e catraca (conferência) em pass; só `bateria (espera parecer)` pendente, que espera este parecer)
+- ci: eded2e002d543db1c820171673ce5c0da837aa34 verde (`gh run list --commit eded2e00`: CI, Catraca e Obsoletas completed success; o descendente c3f24107, só com docs/security/, também verde: as 10 partes da suíte, instalação, bateria (passos, verificações longas, python 3.14) e catraca (conferência) em pass)
 
 ## Achados
-- A1 (bloqueante) scripts/abrir-pedido-release.py:16 · VERSAO usa `\d` sem re.ASCII: `--versao ٠.٤٩.٥` (dígitos arábico-índicos) sai 0 e grava release-٠.٤٩.٥.md; a guarda da forma X.Y.Z deixa passar. Troque por `[0-9]` (ou re.ASCII, também em RELEASE) e ponha o caso no subTest do ataque 3.
-- A2 (recomendado) scripts/abrir-pedido-release.py:74 · o maior release-*.md ilegível (link pendente, pasta homônima) derruba o script com traceback e rc 1, o código de "já existe"; capture OSError e saia 2 (Recusa).
-- A3 (recomendado) scripts/abrir-pedido-release.py:70 · na troca de minor (0.50.0) o `Depende de:` herdado do maior release-*.md é o pedido da versão anterior (v049); vale dizer no uso que --depende-de é obrigatório na virada.
+- A1 (recomendado) scripts/abrir-pedido-release.py:73 · `pasta.iterdir()` fora do try: pasta sem permissão de leitura (usuário comum) sai com traceback e rc 1, o código de "já existe"; capture OSError e levante Recusa (rc 2), como na leitura da origem.
+- A2 (recomendado) scripts/abrir-pedido-release.py:109 · erro na escrita depois do os.open (ENOSPC, EIO) sai com traceback e rc 1 e deixa release-X.Y.Z.md vazio; a rodada seguinte diz "já existe". Capture OSError, apague o alvo e levante Recusa.
+- A3 (recomendado) scripts/abrir-pedido-release.py:72 · na virada de minor o `Depende de:` herdado é o pedido da versão anterior; dizer no uso que --depende-de é obrigatório na virada (cartão, como o brief já decidiu).
 
 ## Sondas
-- S1 · `abrir-pedido-release.py --versao ٠.٤٩.٥ --pedidos <fixture com release-0.49.4.md>` · espera: rc=2, nada gravado · obtido: rc=0, gravado release-٠.٤٩.٥.md
 
 ## Parecer
-Reprovado por A1: a guarda declarada da forma X.Y.Z (rc 2) falha aberta com dígitos Unicode e grava o pedido com rc 0 (S1, sonda em fixture no scratchpad, `python3 -I`). A correção é de uma linha; o mutante da guarda da versão (scripts/abrir-pedido-release.py:84, fullmatch) segue valendo e o caso novo entra no ataque 3.
+Aprovado no eded2e00. O bloqueante A1 da rodada anterior fechou; o A2 recomendado (origem ilegível) fechou; o A3 recomendado anterior segue como cartão (agora A3).
 
-O resto confere:
-- Texto gerado: as etapas E2.1 a E2.5 e E3.1 batem com o corte do release-0.49.4.md do repositório de controle (diff com a versão trocada: só "no 495f6eff" virou "no commit da marca"); `forge-check proximo release-0.49.5` numa fixture lê as seis etapas, o passo E2.1 e o `Depende de: v049`.
-- Injeção: `--depende-de` passa por PEDIDO.fullmatch (sem quebra de linha); a versão, por VERSAO.fullmatch; "0.49.5\n" e "v049\n## Etapas" saem 2 (ataques 3 e 8).
-- Link e corrida: O_CREAT|O_EXCL não segue link (link pendente no alvo com --depende-de: rc 1, "já existe", nada criado fora da pasta); O_NOFOLLOW é redundante com O_EXCL, por isso sem mutante. A checagem de pasta link é antes do open (janela teórica, a pasta é do próprio operador).
-- Nunca commita nem envia: o script não chama git nem subprocesso.
-- CITACOES_CONHECIDAS: a contagem é exata (1 linha, a E2.5 do MODELO); citação nova no script faria 2 e reprova pelo (a), e leitura (`read_text(`, `open(`) na mesma linha reprova pelo (d); não esconde citação real.
-- Mapa do forge-testes: só acrescenta testes ao script novo. Não afrouxa regra: nenhum invariante, regra ou guarda existente mudou.
-- Mutantes: rodei eu mesmo `bin/forge-mutante --processos 1` nas duas specs (tests/mutantes/v049-release-abre-pedido.json e -2.json): os 12 morreram (rev c0f408991c7f); `--cobertura --base 9d7aca27` sem guarda descoberta (122 isenta, ponto de entrada); `--conferir` ok.
-- Testes do item, um por vez: test_abrir_pedido_release (8 OK), test_reval_delta (10 OK), test_testes_tocados (219 OK, 1 pulado).
-- Tamanho: 123 linhas de código, dentro do teto H1.
+Conferido por sondas próprias em fixture descartável no scratchpad (`python3 -I`, ambiente limpo):
+- A1 anterior (S1): `--versao` com `٠.٤٩.٥`, `０.49.5`, `𝟎.49.5`, `0.049.5`, `0.49.1234567` e `0.49.5\n` saem 2 com "fora da forma X.Y.Z"; a pasta fica só com release-0.49.4.md.
+- Origem (S2): com release-𝟗.99.99.md e release-0.050.0.md na pasta, o maior válido segue o 0.49.4 e o pedido gravado diz `Depende de: v049`.
+- Origem que não é arquivo comum (S3): release-9.9.9.md como link para fora, link pendente, pasta e FIFO ficam de fora (rc 0, `Depende de: v049`, sem travar no FIFO).
+- A2 anterior: origem com UTF-8 inválido sai 2 com "ilegível", sem traceback e sem gravar; pasta só leitura (/sys) sai 2 com "não gravou: Read-only file system".
+- Traceback com rc 1 que sobra: só os dois de A1 e A2 deste parecer (iterdir e escrita, provados com mock no processo); nenhum com gatilho de segurança, a pasta é do operador, por isso recomendados.
+- Mutantes: rodei `bin/forge-mutante --processos 1` nas três specs (tests/mutantes/v049-release-abre-pedido.json, -2.json e -3.json, rev eded2e002d54): os 20 morreram (três por erro do teste declarado sob o mutante, que passa sem ele: origem só arquivo comum, linha 74, e erro de leitura e de gravação, linhas 80 e 107); `--cobertura --base c0f40899` sem guarda descoberta; `--conferir --base c0f40899`: trechos no lugar.
+- Testes do item, um por vez com FORGE_SUITE_PROCS=1: test_abrir_pedido_release (12 OK), test_reval_delta (OK).
+- Afrouxa regra: não; o delta só aperta as guardas (forma da versão, tipo da origem, E/S como recusa), sem mexer em invariante, regra ou guarda existente.
+- Tamanho: o delta soma cerca de 10 linhas de código ao script; segue dentro do teto H1.
+- Changelog: o fragmento descreve as recusas novas e a origem só arquivo comum, de acordo com o código.
