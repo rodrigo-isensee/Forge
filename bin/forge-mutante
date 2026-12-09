@@ -5,6 +5,7 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
      forge-mutante --cobertura --base SHA [--rev REV]
      forge-mutante --conferir --base SHA [--rev REV]
      forge-mutante --conferir --todas [--rev REV]
+     forge-mutante --conferir (--base SHA | --todas) [--rev REV] --trecho PATCH
   SPEC     arquivo JSON versionado na branch (`tests/mutantes/<pedido>.json`; pedido com mais de 16 mutantes
            divide em `tests/mutantes/<pedido>-<n>.json` e passa todas, do mesmo pedido e sem id repetido):
            {"pedido": "<id>", "executor": "unittest",
@@ -95,6 +96,12 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            sem diff (AR-12: a spec envelhece quando outro commit muda a linha que ela muta; o CI roda, em
            tests/test_forge_mutante.py); a `linha_base` das isentas fica com o --base. Saída 1 com `<spec>: <id> · ...` por
            desencontro, 0 tudo no lugar, 2 entrada inválida ou nenhuma spec.
+  --conferir ... --trecho PATCH  o trecho proposto ao dono para arquivo travado (MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE),
+           no formato dos `docs/engineering/*.patch` (o `git diff`, aplicável com `git apply`), aplicado numa cópia
+           temporária dos arquivos que ele toca, lidos do rev ou da árvore; a árvore de trabalho não muda. A conferência
+           lê esses arquivos com o trecho (o apagado e o link simbólico contam como ausentes) e soma às specs do modo as
+           de tests/mutantes/ que mutam um arquivo do trecho, do diff ou não (só o `de`, sem as isentas), e as specs
+           que o próprio trecho cria ou edita. Trecho ilegível, vazio ou que não aplica: saída 2.
 
 Para cada mutante, uma cópia nova do commit em $TMPDIR (clone local com `.git` próprio). O controle (os testes
 declarados, sem a troca) tem de passar. Aí o `de` tem de aparecer uma vez só no arquivo, a troca é aplicada e os
@@ -943,8 +950,16 @@ def base_do_diff(base, rev):
     return sha_base, sha_rev, mb
 
 
+TRECHO = {}  # --trecho: caminho -> bytes com o patch do dono aplicado (None: o trecho apaga ou põe link)
+
+
 def ler(sha, arquivo):
-    """`sha` None é a árvore de trabalho do `--conferir` (I-074), sem seguir link simbólico; senão, o commit. ValueError."""
+    """`sha` None é a árvore de trabalho do `--conferir` (I-074), sem seguir link simbólico; senão, o commit; o arquivo
+    do `--trecho`, com o patch aplicado. ValueError."""
+    if arquivo in TRECHO:
+        if TRECHO[arquivo] is None:
+            raise ValueError(f"{arquivo}: ausente com o trecho do dono")
+        return TRECHO[arquivo]
     if sha is not None:
         return ler_no_commit(sha, arquivo)
     try:
@@ -985,6 +1000,43 @@ def desencontros_da_spec(dados, mb, rev):
     return saida + [f"isenta {n} · linha_base {i['linha_base']} de {i['arquivo']} sem condição com o trecho na base · "
                     f"{i['trecho'][:60]!r}" for n, i in enumerate(dados.get("isentas", []), 1)
                     if "linha_base" in i and not linha_base_bate(i, mb)]
+
+
+def aplicar_trecho(patch, lido):
+    """Preenche TRECHO: os arquivos que o `patch` toca, lidos do commit `lido` (ou da árvore), numa cópia temporária com
+    `git init` própria, onde o `git apply` (que recusa `..`, caminho absoluto e escrita além de link) aplica o patch."""
+    texto = Path(patch).read_bytes()
+    with tempfile.TemporaryDirectory() as pasta:
+        copia, caminhos = Path(pasta), []
+        git("init", "-q", cwd=copia)
+        for args in (("--numstat", "-z"), ("--whitespace=nowarn",)):
+            r = subprocess.run(["git", "apply", *args, "-"], cwd=copia, input=texto, capture_output=True)
+            if r.returncode:  # também o vazio: `No valid patches in input`
+                raise ValueError(f"o trecho não aplica ({patch}): {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+            for arquivo in filter(None, (c.split("\t")[-1] for c in r.stdout.decode("utf-8").split("\0"))):
+                caminhos.append(arquivo)
+                with contextlib.suppress(ValueError):  # ValueError: o patch cria o arquivo
+                    (copia / arquivo).parent.mkdir(parents=True, exist_ok=True)
+                    (copia / arquivo).write_bytes(ler(lido, arquivo))
+        for arquivo in caminhos:
+            try:
+                TRECHO[arquivo] = alvo_seguro(copia, arquivo).read_bytes()
+            except ValueError:  # apagado pelo trecho, ou link simbólico no caminho
+                TRECHO[arquivo] = None
+
+
+def specs_do_trecho(nomes, lido):
+    """As specs (de `nomes` e as que o trecho cria) que mutam um arquivo do trecho ou que o próprio trecho edita."""
+    saida = []
+    for nome in filter(SPEC_DO_DIFF.fullmatch, sorted(set(nomes) | set(TRECHO))):
+        try:
+            dados = json.loads(fonte(nome, ler(lido, nome), MAXIMO_DA_SPEC))
+            toca = any(m["arquivo"] in TRECHO for m in dados["mutantes"])
+        except (ValueError, KeyError, TypeError):  # ilegível ou inválida: só a que o trecho edita, para acusar
+            toca = False
+        if toca or nome in TRECHO and TRECHO[nome] is not None:
+            saida.append(nome)
+    return saida
 
 
 def specs_na_arvore(*desde):
@@ -1036,7 +1088,7 @@ def ids_repetidos(conferidas, nomes, lido):
             if (outras := [n for n in donos[(pedido_da_spec(dados["pedido"], spec), m["id"])] if n != spec])]
 
 
-def conferir(base, rev, todas=False, arvore=False):
+def conferir(base, rev, todas=False, arvore=False, trecho=None):
     """`--conferir --base`, em segundos e sem rodar teste: nas specs que o diff `merge-base(base, rev)..rev` adiciona ou
     edita, o `de` de cada mutante uma vez no arquivo do `rev` e a `linha_base` de cada isenta na base (a linha que
     envelhece depois de um merge da develop). Com `todas` (AR-12), o `de` de todas as specs do `rev`, sem base nem isenta.
@@ -1051,6 +1103,12 @@ def conferir(base, rev, todas=False, arvore=False):
                 "--literal-pathspecs", "diff", "--name-only", "--diff-filter=AM", "-z", "--no-renames", mb, sha_rev, "--",
                 "tests/mutantes/").split("\0")
         lido = None if arvore else sha_rev
+        do_trecho, nomes_do_modo = [], set(nomes)
+        if trecho is not None:
+            aplicar_trecho(trecho, lido)
+            do_trecho = specs_do_trecho((specs_na_arvore() if arvore else git(
+                "ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")), lido)
+            nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b"") is not None]  # a spec que o trecho apaga sai
         if arvore and git("status", "--porcelain"):
             print(f"forge-mutante: aviso: árvore de trabalho suja; conferi a árvore, não o commit {sha_rev[:12]} "
                   "(--rev HEAD confere o commit).", file=sys.stderr)
@@ -1061,7 +1119,8 @@ def conferir(base, rev, todas=False, arvore=False):
             if problemas:
                 raise ValueError(f"{spec}: spec inválida ({'; '.join(problemas)})")
             conferidas[spec] = dados
-            saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": []} if todas else dados, mb, lido)]
+            sem_isentas = todas or spec in do_trecho and spec not in nomes_do_modo
+            saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": []} if sem_isentas else dados, mb, lido)]
         if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
             nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
         saida += ids_repetidos(conferidas, nomes, lido)
@@ -1591,6 +1650,7 @@ def main(argv=None):
     p.add_argument("--conferir", action="store_true", help="o trecho de cada spec do diff no lugar (exige --base)")
     p.add_argument("--todas", action="store_true", help="com --conferir e sem --base: todas as specs de tests/mutantes/ (AR-12)")
     p.add_argument("--base", help="commit-base do diff da --cobertura (o Base-sha do brief)")
+    p.add_argument("--trecho", help="com --conferir: o patch proposto ao dono para arquivo travado, aplicado antes")
     p.add_argument("--ids", help="com SPEC: só os mutantes destes ids, separados por vírgula (M22,M32)")
     p.add_argument("--log", action="store_true", help="com SPEC: a rodada também em $TMPDIR/forge-mutantes-<branch>.log")
     p.add_argument("--executar", nargs="+", help=argparse.SUPPRESS)  # interno: o leitor de veredito do `unittest`
@@ -1603,14 +1663,16 @@ def main(argv=None):
         p.error("--ids vem com SPEC")
     if args.log and not args.spec:
         p.error("--log vem com SPEC")
+    if args.trecho is not None and (not args.conferir or args.spec or args.cobertura):
+        p.error("--trecho vem com --conferir, sem SPEC nem --cobertura")
     if args.todas:
         if not args.conferir or args.base or args.spec or args.cobertura:
             p.error("--todas vem com --conferir, sem --base, SPEC nem --cobertura")
-        return conferir(None, args.rev, todas=True, arvore=arvore)
+        return conferir(None, args.rev, todas=True, arvore=arvore, trecho=args.trecho)
     if args.conferir:
         if not args.base or args.spec or args.cobertura:
             p.error("--conferir vem com --base, sem SPEC nem --cobertura")
-        return conferir(args.base, args.rev, arvore=arvore)
+        return conferir(args.base, args.rev, arvore=arvore, trecho=args.trecho)
     if args.cobertura or (args.base and not args.spec):
         if not (args.cobertura and args.base) or args.spec:
             p.error("--cobertura e --base vêm juntos e sem SPEC (--base com SPEC: só os mutantes do diff)")
