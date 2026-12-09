@@ -41,6 +41,26 @@
       "testes": [
         "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a3_qa_autor_com_o_parecer_trazido_segue_anexo"
       ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a conferência passa ao mandado os autores lidos da volta",
+      "arquivo": "bin/forge-check",
+      "de": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), ultimos):",
+      "para": "raiz, base_sha, head, nome, tipo, branch, pedido_id, {\"node-backend\"}, ultimos):",
+      "testes": [
+        "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a1_qa_autor_da_volta_sem_blob_conferido_segue_fora"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a conferência passa ao mandado os pareceres conferidos do Histórico",
+      "arquivo": "bin/forge-check",
+      "de": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), ultimos):",
+      "para": "raiz, base_sha, head, nome, tipo, branch, pedido_id, autores(), {}):",
+      "testes": [
+        "tests.test_entrega_mandado_autores.MandadoSemAutores.test_a3_qa_autor_com_o_parecer_trazido_segue_anexo"
+      ]
     }
   ]
 }
