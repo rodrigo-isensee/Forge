@@ -11164,16 +11164,6 @@ PENDENTE_ATE_O_PR = (" · pendente até o PR: a branch ainda não tem PR e esta 
                      "`não cumprido` (BRIEF-SEM-PR-PROVA-PENDENTE)")
 
 
-def corpo_do_pr(branch):
-    """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o arquivo do corpo do PR em caminho literal, `~/.forge-contrib/corpo-<branch
-    sem prefixo>.md` (o `corpo-*.md` da `AREA_BRANCA`), porque a conformidade recusa o `$TMPDIR` na linha que cita a catraca. None com a
-    branch ou o caminho fora da forma de shell (G-5): o brief fica com o marcador."""
-    if not branch or valor_de_shell_seguro("branch", branch) is None:
-        return None
-    caminho = os.path.join(os.path.realpath(os.path.expanduser("~")), ".forge-contrib", f"corpo-{branch.rpartition('/')[2]}.md")
-    return valor_de_shell_seguro("raiz", caminho)
-
-
 # PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159): o item que muda o conferente (o script ou um módulo dele) confere a própria entrega
 # com o da cópia, como o PQ do mutante roda o `bin/forge-mutante`: o vigente pode ter o defeito que o item corrige (falso vermelho)
 MUDA_O_FORGE_CHECK = re.compile(r"(?<![\w./-])(?:\./)?bin/(?:forge-check|forge_[\w*]*\.py)(?![\w-])")
@@ -11183,6 +11173,16 @@ def forge_check_da_entrega(raiz, texto):
     """O comando do PQ `forge-check entrega` do autor: `bin/forge-check` no Forge com `bin/forge-check` ou `bin/forge_*.py` no
     `texto` (o Entregar com a linha `- arquivos:`); senão o vigente. Só o texto do PQ: a conferência segue a mesma."""
     return "bin/forge-check" if e_o_forge(Path(raiz)) and MUDA_O_FORGE_CHECK.search(texto) else "forge-check"
+
+
+def corpo_do_pr(branch):
+    """BRIEF-D2-CORPO-E-CAMINHO-LITERAL (v048 E14.1262): o arquivo do corpo do PR em caminho literal, `~/.forge-contrib/corpo-<branch
+    sem prefixo>.md` (o `corpo-*.md` da `AREA_BRANCA`), porque a conformidade recusa o `$TMPDIR` na linha que cita a catraca. None com a
+    branch ou o caminho fora da forma de shell (G-5): o brief fica com o marcador."""
+    if not branch or valor_de_shell_seguro("branch", branch) is None:
+        return None
+    caminho = os.path.join(os.path.realpath(os.path.expanduser("~")), ".forge-contrib", f"corpo-{branch.rpartition('/')[2]}.md")
+    return valor_de_shell_seguro("raiz", caminho)
 
 
 def pqs_de_pre_envio(raiz, etapa, entregar, branch=None):
