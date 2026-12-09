@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pq-entrega-forge-check-do-head
-commit: 5d1f0429eb767c5a0073c983fa0dcdc128fe9561
+commit: 4ad5d75f741578a7899a8d6d2d90ed919a97ee8f
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,7 +16,7 @@ data: 2026-12-09
 
 Classe C (sensível da catraca: `bin/forge-check`). Diff testado: `c6f8567d..5d1f0429` (base efetiva após o rebase do autor). Sem especificação de UX nem contrato de API: as obrigações são as do cartão e do corpo do PR; o teste do autor (8 testes) foi lido contra elas.
 
-- ci: 5d1f0429eb767c5a0073c983fa0dcdc128fe9561 verde
+- ci: 4ad5d75f741578a7899a8d6d2d90ed919a97ee8f verde
 
 ## Critério → teste → resultado
 | Critério (obrigação do cartão) | Teste | Fronteira protegida | Resultado |
@@ -63,3 +63,10 @@ Esse veredito é apoio de leitura, não rodada minha.
 
 ## Acessibilidade e permissões
 Sem interface. Sem permissão nova: a função só escolhe o texto do PQ.
+
+## Revalidação no head 4ad5d75f (E1.1201, escopo incremental)
+O que mudou desde o parecer em 5d1f0429: só o merge da develop c625a89e. O forge-check parecer delta aponta bin/forge-testes (o conflito do merge, resolvido mantendo as duas linhas da tupla); o restante do merge é da develop (outros pedidos) e não toca o código nem os testes deste pedido.
+- Confere: git diff c625a89e 4ad5d75f -- bin/forge-testes mostra uma linha só, a tupla FORGE_CHECK com "test_pq_entrega_do_head", "test_teto_maquina_memoria". O mapa de bin/forge-check (forge-testes --listar bin/forge-check) roda os dois módulos. Nada mais do pedido mudou: bin/forge-check, tests/test_pq_entrega_do_head.py e tests/mutantes/v049-pq-entrega-do-head.json iguais ao parecer anterior.
+- Rodados: python3 -m unittest tests.test_pq_entrega_do_head = Ran 8 tests ... OK; python3 -m unittest tests.test_teto_maquina_memoria = Ran 15 tests ... OK.
+- Sem mutante novo: o delta não muda linha de guarda; o veredito M1 a M4 do parecer anterior segue valendo.
+- CI do head (gh pr checks 1364, run no 4ad5d75f): verdes a suíte (10 partes), catraca (conferência), instalação, teto de pulados, árvore já provada na develop, bateria (passos), bateria (python 3.14), bateria (verificações longas), bateria (suíte verde, falta parecer) e bateria (pareceres). Fora do critério, por esperarem parecer ou rótulo: bateria e catraca.
