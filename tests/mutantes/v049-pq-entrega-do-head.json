@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-pq-entrega-do-head",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: o bin/forge-check da copia so no Forge e so com o conferente no texto (as duas condicoes juntas)",
+      "arquivo": "bin/forge-check",
+      "de": "return \"bin/forge-check\" if e_o_forge(Path(raiz)) and MUDA_O_FORGE_CHECK.search(texto) else \"forge-check\"",
+      "para": "return \"bin/forge-check\" if e_o_forge(Path(raiz)) or MUDA_O_FORGE_CHECK.search(texto) else \"forge-check\"",
+      "testes": [
+        "tests.test_pq_entrega_do_head.Gerar.test_3_ataque_parecidos_ou_fora_do_forge_seguem_o_vigente",
+        "tests.test_pq_entrega_do_head.Volta.test_6_volta_sem_o_forge_check_ou_fora_do_forge_segue_o_vigente"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: caminho que so termina em bin/forge-check (stacks/x/bin/forge-check) nao e o conferente",
+      "arquivo": "bin/forge-check",
+      "de": "MUDA_O_FORGE_CHECK = re.compile(r\"(?<![\\w./-])(?:\\./)?bin/",
+      "para": "MUDA_O_FORGE_CHECK = re.compile(r\"(?:\\./)?bin/",
+      "testes": [
+        "tests.test_pq_entrega_do_head.Gerar.test_3_ataque_parecidos_ou_fora_do_forge_seguem_o_vigente"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: a volta le a linha - arquivos: do brief anterior, nao so os achados novos",
+      "arquivo": "bin/forge-check",
+      "de": "comando = forge_check_da_entrega(raiz, anteriores + \"\".join(entregar))",
+      "para": "comando = forge_check_da_entrega(raiz, \"\".join(entregar))",
+      "testes": [
+        "tests.test_pq_entrega_do_head.Volta.test_5_volta_com_o_forge_check_nos_arquivos_roda_o_da_copia"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE: o brief de codigo sem Cobre nao le a etapa (segue o vigente)",
+      "arquivo": "bin/forge-check",
+      "de": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if coberta else \"\")",
+      "para": "comando = forge_check_da_entrega(raiz, dados[\"etapas\"][coberta][1] if True else \"\")",
+      "testes": [
+        "tests.test_pq_entrega_do_head.Gerar.test_8_sem_cobre_segue_o_vigente_sem_quebrar"
+      ]
+    }
+  ]
+}
