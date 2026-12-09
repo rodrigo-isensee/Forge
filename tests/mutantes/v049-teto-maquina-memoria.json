@@ -24,10 +24,10 @@
     },
     {
       "id": "M3",
-      "guarda": "TETO-MAQUINA-PELA-MEMORIA: teto fora da forma (texto, booleano, negativo, fração) não entra na soma",
+      "guarda": "TETO-MAQUINA-PELA-MEMORIA: teto zero ou negativo não entra na soma",
       "arquivo": "hooks/agentes.py",
-      "de": "    return teto if type(teto) is int and teto > 0 else None",
-      "para": "    return teto",
+      "de": "type(teto) is int and teto > 0 else None",
+      "para": "type(teto) is int and teto > -3 else None",
       "testes": [
         "tests.test_teto_maquina_memoria.TetoConfigurado.test_sem_teto_agentes_ou_fora_da_forma_nao_ha_teto_configurado"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "TETO-MAQUINA-PELA-MEMORIA: a soma só vale com o teto de todos os ativos",
       "arquivo": "hooks/agentes.py",
-      "de": "            if None not in tetos:\n                total = sum(tetos)",
-      "para": "            if any(tetos):\n                total = sum(t or 0 for t in tetos)",
+      "de": "            if None not in tetos:",
+      "para": "            if tetos:",
       "testes": [
         "tests.test_teto_maquina_memoria.TetoConfigurado.test_um_ativo_sem_teto_agentes_deixa_o_total_de_antes"
       ]
@@ -57,7 +57,7 @@
       "guarda": "TETO-MAQUINA-PELA-MEMORIA: sem a medida de memória a trava não vale e a soma não entra",
       "arquivo": "hooks/agentes.py",
       "de": "        teto_de = None if memoria is None else teto_configurado",
-      "para": "        teto_de = teto_configurado",
+      "para": "        teto_de = None if False else teto_configurado",
       "testes": [
         "tests.test_teto_maquina_memoria.Ataques.test_5_sem_medida_o_padrao_de_hoje"
       ]
