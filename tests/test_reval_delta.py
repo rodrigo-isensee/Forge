@@ -147,7 +147,10 @@ CITACOES_CONHECIDAS = {**{(a, "README.md"): (n, "nome") for a, n in _NOME.items(
                        # v048 E14.1058 (P4): o nome da retro de erros na docstring do promover-homolog, que a lê pelo forge_erros
                        # (portão da promoção); tirar `erros-*` do TEXTO segue no P6, na faixa do bin/forge-check
                        ("scripts/promover-homolog.py", "docs/retrospectivas/"): (1, "nome"),
-                       ("scripts/abrir-pedido-release.py", "docs/retrospectivas/"): (1, "prosa"),  # v049 E1.1140: texto da E2.5 no pedido gravado; o script não lê a pasta
+                       # v049 E1.1140: texto da E2.5 no pedido gravado; E1.1158: + a docstring e a janela da E2.5; a retro
+                       # anterior é lida só pelo forge_erros (anterior e retro), o script não abre a pasta
+                       ("scripts/abrir-pedido-release.py", "docs/retrospectivas/"): (3, "prosa"),
+                       ("tests/test_abrir_pedido_janela.py", "docs/retrospectivas/"): (2, "prosa"),  # E1.1158: o texto esperado na E2.5
                        # 0.45.7 E1: o texto da R-WIP mora em docs/regras/README.md; o invariante, o teste e o apoio o leem
                        ("tests/test_jarvis_nucleo.py", "README.md"): (1, "teste-le"),  # lê a linha da R-WIP em docs/regras/README.md
                        ("tests/config.json", "README.md"): (2, "teste-le"), ("tests/apoio_regra_id.py", "README.md"): (1, "teste-le"),
