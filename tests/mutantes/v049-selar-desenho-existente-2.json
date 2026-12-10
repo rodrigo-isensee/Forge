@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M9",
+      "id": "SDE-M9",
       "guarda": "só os IDs do quadro contam (igualdade exata sem caixa)",
       "arquivo": "bin/forge-check",
       "de": "    ids = [i for i in dict.fromkeys(re.findall(rf\"(?<![\\w-]){ID_DE_CARTAO}(?![\\w-])\", etapa)) if i.casefold() in conhecidos]",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M10",
+      "id": "SDE-M10",
       "guarda": "acima de 10 cartões no Cobre, avisa",
       "arquivo": "bin/forge-check",
       "de": "    avisos = [(f\"aviso: premissa: mais de {teto} cartões no Cobre; conferidos os {teto} primeiros\", False)] if len(ids) > teto else []",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "SDE-M11",
       "guarda": "pasta de desenho além do teto é marcada",
       "arquivo": "bin/forge-check",
       "de": "            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "SDE-M12",
       "guarda": "o excedente da pasta vira aviso",
       "arquivo": "bin/forge-check",
       "de": "    if excedeu:\n        saida.append((f\"aviso: premissa: desenhos além",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "SDE-M13",
       "guarda": "brief que não escreve desenho sai antes de qualquer leitura",
       "arquivo": "bin/forge-check",
       "de": "    if not proprios:\n        return []\n    ids, saida = cartoes_do_cobre",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M14",
+      "id": "SDE-M14",
       "guarda": "pasta de desenho ausente é pulada, não derruba o selo",
       "arquivo": "bin/forge-check",
       "de": "            except OSError:  # pasta ausente ou ilegível: nada a conferir nela\n                continue",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M15",
+      "id": "SDE-M15",
       "guarda": "o desenho citado pelo nome no Ler ou no Entregar está dispensado",
       "arquivo": "bin/forge-check",
       "de": "                   and not re.search(rf\"(?<![\\w.-]){re.escape(Path(rel).name)}(?![\\w-])\", citado)]",
@@ -74,7 +74,7 @@
       ]
     },
     {
-      "id": "M16",
+      "id": "SDE-M16",
       "guarda": "só o cartão com desenho achado reprova",
       "arquivo": "bin/forge-check",
       "de": "        if achados:\n            saida.append((f\"premissa: o cartão",
