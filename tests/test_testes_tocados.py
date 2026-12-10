@@ -386,6 +386,54 @@ class MapaDosNovos(unittest.TestCase):
         self.assertIn("test_forge_mutante", self.f.planejar(["bin/forge_apoio_testes.py"], RAIZ)[1])
 
 
+class LeitoresSemLista(unittest.TestCase):
+    """v049 E1.1276 (FORGE-TESTES-MAPA-DE-LEITORES-E-NOVOS): o teste novo que lê um arquivo de agents/ ou skills/ entra
+    no plano dirigido e no afetado sem lista à mão, e o scripts/promover-homolog.py leva aos testes que o leem."""
+
+    LEITORES = {
+        "tests/test_novo_leitor.py": 'from pathlib import Path\nRAIZ = Path(__file__).parent.parent\nA = RAIZ / "agents" / "qa.md"\nN = 1\n',  # N: literal que não é texto
+        "tests/test_ler_skill.py": 'def ler(rel):\n    return rel\nB = ler("skills/x/SKILL.md")\n',
+        "tests/test_outra_pasta.py": 'C = ("templates", "qa.md", "agents-x")\n',  # tem o nome, mas não o caminho
+        "tests/test_quebrado.py": '"qa.md" (\n',  # o ast não lê e cita o nome: entra (na dúvida, o módulo entra)
+        "tests/test_quebrado_sem_nome.py": 'def (\n',  # o ast não lê e não cita o nome: fica de fora
+        "tests/test_le_docs.py": 'D = RAIZ / "docs" / "qa.md"\n',
+        "tests/test_joinpath.py": 'E = RAIZ.joinpath("skills", "x", "SKILL.md")\n',
+        "tests/test_partido.py": 'F = {"agents/" + "qa.md": False}\n',  # o nome partido de propósito não lê o arquivo
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def brinquedo(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        raiz = Path(t.name)
+        arquivos = {**{f"tests/{m}.py": "x = 1\n" for m in self.f.CONTEUDO}, **self.LEITORES}
+        for rel, texto in arquivos.items():
+            (raiz / rel).parent.mkdir(parents=True, exist_ok=True)
+            (raiz / rel).write_text(texto, encoding="utf-8")
+        return raiz
+
+    def test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado(self):
+        raiz = self.brinquedo()
+        for caminho, leitores in (("agents/qa.md", {"test_novo_leitor", "test_quebrado"}),
+                                  ("skills/x/SKILL.md", {"test_ler_skill", "test_joinpath"})):
+            with self.subTest(caminho):
+                self.assertEqual(self.f.planejar([caminho], raiz), ("dirigido", sorted({*self.f.CONTEUDO, *leitores})))
+                self.assertLessEqual(leitores, set(self.f.planejar_afetados([caminho], raiz)[0]))
+
+    def test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam(self):
+        raiz = self.brinquedo()
+        self.assertEqual(self.f.leem_o_caminho("agents/qa.md", raiz), {"test_novo_leitor", "test_quebrado"})
+        self.assertEqual(self.f.leem_o_caminho("docs/qa.md", raiz), set())
+        self.assertEqual(self.f.planejar(["docs/qa.md"], raiz), ("dirigido", sorted(self.f.CONTEUDO)))
+
+    def test_promover_homolog_leva_aos_testes_que_o_leem_no_plano_afetado(self):  # I-093, sem lista à mão
+        leitores = {"test_promover_homolog", "test_qa_lote_l08", "test_reval_delta", "test_fechar"}
+        self.assertLessEqual(leitores, set(na_raiz(carregar()).planejar_afetados(["scripts/promover-homolog.py"], RAIZ)[0]))
+
+
 class QuemImporta(unittest.TestCase):
     """E1.253 (v047, TESTE-RITMO-SEM-MAPA): o hook leva a quem o importa, lido do texto, pelo fecho (hook, apoio e módulo
     de teste que importa outro); o apoio de tests/ no diff segue na suíte completa (decisão 7 do dono)."""
