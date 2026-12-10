@@ -37,19 +37,42 @@ def confirmar(pergunta, principal=False):
 git = fv.git  # FILA-31 F3: o mesmo dos dois scripts mora em bin/forge_versoes.py
 
 
+def pasta_no_path(pasta):
+    """`pasta` está no PATH do processo, comparada pelo caminho real (barra no fim e link contam); entrada vazia, `.` ou relativa
+    não conta, porque depende da pasta atual e não vale no terminal da pessoa."""
+    real = os.path.realpath(pasta)
+    return any(os.path.isabs(e) and os.path.realpath(e) == real for e in os.environ.get("PATH", "").split(os.pathsep))
+
+
 def comando_forge(sub):
-    """O comando exato para o terminal: `forge <sub>` se o atalho está instalado; senão o caminho completo e como instalar o atalho
-    (dentro do Claude o `forge` está no PATH, mas no terminal da pessoa só com o atalho de scripts/instalar-atalho.sh)."""
-    if os.access(Path.home() / ".local" / "bin" / "forge", os.X_OK):
+    """O comando exato para o terminal: `forge <sub>` só com o atalho executável em ~/.local/bin E essa pasta no PATH; senão o
+    caminho completo e como instalar o atalho (dentro do Claude o `forge` está no PATH, mas no terminal da pessoa só com o atalho
+    de scripts/instalar-atalho.sh)."""
+    pasta = Path.home() / ".local" / "bin"
+    if os.access(pasta / "forge", os.X_OK) and pasta_no_path(pasta):
         return f"forge {sub}"
     return (f"{shlex.quote(str(RAIZ / 'bin' / 'forge'))} {sub} (o comando forge não está no PATH do terminal; para tê-lo: "
             f"bash {shlex.quote(str(RAIZ / 'scripts' / 'instalar-atalho.sh'))})")
 
 
 def mudancas_nao_salvas(projeto):
-    """Os arquivos com mudança não salva (versionados ou novos), como o `git status` os mostra."""
-    _, texto = git(projeto, "status", "--porcelain")
-    return [linha.split(maxsplit=1)[-1] for linha in texto.splitlines()]
+    """Os arquivos com mudança não salva (versionados ou novos), pelo nome exato: lê o `git status --porcelain -z` (sem aspas nem
+    barra no nome com espaço ou aspas) e dá o renomeado ou copiado pelo nome novo. Sem o `git` de `forge_versoes`, que apara as
+    pontas e comeria o espaço da coluna de status da primeira entrada. O `-unormal` vence o `status.showUntrackedFiles=no` da
+    config, e o nome que não é UTF-8 sai escapado (`caf\\xe9.txt`). Git com erro não dá a árvore por limpa: para sem mexer."""
+    r = subprocess.run(["git", "-C", str(projeto), "status", "--porcelain", "-z", "-unormal"], capture_output=True)
+    if r.returncode != 0:
+        erro = r.stderr.decode("utf-8", "backslashreplace").strip()
+        raise SystemExit(f"forge atualizar: o git status falhou ({erro}); não sei se há mudanças não salvas. Não mudei nada.")
+    entradas = iter(r.stdout.decode("utf-8", "backslashreplace").split("\0"))
+    arquivos = []
+    for entrada in entradas:
+        if not entrada:
+            continue
+        arquivos.append(entrada[3:])
+        if {"R", "C"} & set(entrada[:2]):
+            next(entradas, None)  # com -z, o nome de origem do renomeado ou copiado vem na entrada seguinte
+    return arquivos
 
 
 def explicar_nao_salvas(arquivos):

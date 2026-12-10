@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-cobertura-yaml",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M25",
+      "guarda": "no fluxo a tag para no indicador de fluxo (tempo linear)",
+      "arquivo": "bin/forge-mutante",
+      "de": "(?:[!&][^\\s,\\[\\]{}]*[ ]+)*",
+      "para": "(?:[!&]\\S*[ ]+)*",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    },
+    {
+      "id": "M26",
+      "guarda": "a tag larga troca so a tag, nao a ancora",
+      "arquivo": "bin/forge-mutante",
+      "de": "TAG_LARGA = re.compile(r\"(?<![^\\s{,\\[])!\\S*\")",
+      "para": "TAG_LARGA = re.compile(r\"(?<![^\\s{,\\[])[!&]\\S*\")",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "o ? sozinho no fim da linha abre a chave explicita",
+      "arquivo": "bin/forge-mutante",
+      "de": "(\\?(?:[ ]++|$))?",
+      "para": "(\\?[ ]++)?",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "comentario depois da chave explicita",
+      "arquivo": "bin/forge-mutante",
+      "de": "(?(1)(?:(?<=[ \"'])#.*)?$|(?!)))",
+      "para": "(?(1)$|(?!)))",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "o ? so com comentario: a chave vem abaixo",
+      "arquivo": "bin/forge-mutante",
+      "de": "[ ]*(?:(?<=[ ])#.*)?$))",
+      "para": "[ ]*$))",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "o ? so com tag ou ancora sem espaco depois: a chave vem abaixo",
+      "arquivo": "bin/forge-mutante",
+      "de": "(?P<abaixo>(?:[!&]\\S*)?",
+      "para": "(?P<abaixo>",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "a chave abaixo do ? fica no bloco pelo recuo do ?",
+      "arquivo": "bin/forge-mutante",
+      "de": "m[\"abaixo\"] is not None",
+      "para": "m[\"abaixo\"] is None",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_explicita_na_linha_de_baixo_ou_com_comentario_e_guarda"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "a linha relida com a tag e a âncora largas (o ! de escalar antes da ,&b)",
+      "arquivo": "bin/forge-mutante",
+      "de": "or CHAVE_EM_FLUXO.search(TAG_OU_ANCORA_LARGA.sub(\"!\", util)))",
+      "para": "or False)",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_tag_lida_pelas_duas_regras_do_fluxo_e_em_tempo_linear"
+      ]
+    }
+  ]
+}

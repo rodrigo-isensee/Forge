@@ -6,6 +6,7 @@ Stop da sessão do Jarvis (`sessao_do_jarvis` do `vigia`): lidos a rodada desde 
 1. agente (Agent ou Task) acionado sem antes um texto do turno que abra com a linha do contador (o recibo);
 2. fala final que não abre com `<versão>: N de T · para fazer: P` da saída do Bash da rodada que chama o
    `forge-contador --quadro` (a versão e o "Pronto para fazer" do `backlog:`); sem ela, a volta pede o contador;
+   N é `sem contagem` quando o contador o diz (projeto sem marca nem changelog.d/, v049 E1.1054);
    quadro lido sem cartões (`0 abertos`) não dita o P, só a versão e a forma (v049 E1.287);
 3. texto do turno ou fala final em outro idioma que o do dono (`idioma_da_mensagem` e `idioma_do_dono` do `meta`).
 Falha: saída 2, uma linha no stderr (ADR 0003, item 1). Silêncio com `stop_hook_active`, fora do Forge ou do Jarvis,
@@ -20,8 +21,9 @@ from vigia import sessao_do_jarvis, texto_do_dono
 
 TETO_DA_LEITURA = 20000  # caracteres de cada texto, como o do `decisao`
 AGENTES = ("Agent", "Task")  # o matcher do R-TETO no hooks.json
-LINHA = re.compile(r"\d+\.\d+\.\d+: \d+ de \d+ · para fazer: \d+")
-DO_CONTADOR = re.compile(r"^(\d+\.\d+\.\d+): (\d+) de (\d+)(?: \(.*\))?$", re.M)
+N = r"(?:\d+|sem contagem)"  # o forge-contador diz "sem contagem" sem marca nem changelog.d/ (v049 E1.1054)
+LINHA = re.compile(rf"\d+\.\d+\.\d+: {N} de \d+ · para fazer: \d+")
+DO_CONTADOR = re.compile(rf"^(\d+\.\d+\.\d+): ({N}) de (\d+)(?: \(.*\))?$", re.M)
 BACKLOG = re.compile(r"^backlog: (\d+) abertos \(([^)]*)\)", re.M)
 PRONTO = re.compile(r"(?:^| · )Pronto para fazer (\d+)(?= · |$)")
 CONTADOR = re.compile(r"\bforge-contador\b[^;&|\n]*\s--quadro\b")
@@ -52,12 +54,18 @@ def blocos(registro, *tipos):
     return [b for b in conteudo if isinstance(b, dict) and b.get("type") in tipos] if isinstance(conteudo, list) else []
 
 
-def abre_turno(registro):
-    """`user` de texto sem marca `is*` (meta, resumo) nem resultado de ferramenta: fala do dono ou aviso de agente."""
-    mensagem = registro.get("message") if registro.get("type") == "user" else None
-    if not isinstance(mensagem, dict) or any(MARCA.match(chave) and valor for chave, valor in registro.items()):
-        return False
-    return isinstance(mensagem.get("content"), str) or blocos(registro, "text") and not blocos(registro, "tool_result")
+def de_conversa(registro):
+    """Registro da conversa (assistente, usuário ou aviso na fila); os que o cliente grava sozinho ficam de fora."""
+    anexo = registro.get("attachment")
+    return registro.get("type") in ("assistant", "user") \
+        or registro.get("type") == "attachment" and isinstance(anexo, dict) and anexo.get("type") == "queued_command"
+
+
+def fecha_fala(registro, seguinte):
+    """Fala final (texto, sem `tool_use` na mensagem) seguida do próximo registro da conversa (`de_conversa`), que não
+    é do assistente nem resultado."""
+    return registro.get("type") == "assistant" and bool(blocos(registro, "text")) and not blocos(registro, "tool_use") \
+        and seguinte.get("type") != "assistant" and not blocos(seguinte, "tool_result")
 
 
 def texto_do_resultado(bloco):
@@ -91,7 +99,9 @@ def falhas(hook, raiz):
     if not isinstance(final, str) or not final.strip():
         return []
     registros, textos, recibo, motivos = rodada(hook.campo("transcript_path")), [final[:TETO_DA_LEITURA]], False, []
-    turno = registros[max((i + 1 for i, r in enumerate(registros) if abre_turno(r)), default=0):]
+    conversa = [i for i, r in enumerate(registros) if de_conversa(r)]
+    turno = registros[max((i + 1 for i, j in zip(conversa, conversa[1:]) if fecha_fala(registros[i], registros[j])),
+                          default=0):]
     for registro in (r for r in turno if r.get("type") == "assistant"):
         for bloco in blocos(registro, "text", "tool_use"):
             if isinstance(bloco.get("text"), str):

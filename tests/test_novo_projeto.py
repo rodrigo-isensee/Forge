@@ -521,10 +521,6 @@ class PerfilEJarvis(unittest.TestCase):
         self.assertIn("com o que não pode quebrar", iniciar)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PythonMinimoNoInit(unittest.TestCase):
     """E21: o `forge-init` confere o Python mínimo (3.12) antes de mexer em qualquer arquivo, com a frase para leigo."""
 
@@ -580,3 +576,7 @@ class PythonMinimoNoInit(unittest.TestCase):
         doutor = (RAIZ / "bin/forge-doutor").read_text(encoding="utf-8")
         x, y = re.search(r"^PYTHON_MINIMO = \((\d+), (\d+)\)", doutor, re.M).groups()
         self.assertIn(f'python_minimo="{x}.{y}"', init)
+
+
+if __name__ == "__main__":
+    unittest.main()

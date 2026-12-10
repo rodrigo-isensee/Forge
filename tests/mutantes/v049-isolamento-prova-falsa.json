@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-isolamento-prova-falsa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a prova do isolamento recusa FORGE_MONTAGENS vinda do ambiente (variavel de teste fora de teste)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if [ -n \"${FORGE_MONTAGENS+x}\" ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_forge_montagens_vinda_de_fora_e_recusada_com_a_causa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "cada caminho tem dentro do isolamento mais pontos de montagem que na abertura sem nada escondido (pasta ja montada fora reprova)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "[ \"$(conta \"$2\")\" -gt \"$3\" ] 2>/dev/null ||",
+      "para": "[ \"$(conta \"$2\")\" -gt 0 ] 2>/dev/null ||",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_pasta_ja_montada_fora_que_o_isolamento_nao_cobre_reprova_com_a_causa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a pasta ja montada fora reprova dizendo a causa (ja era ponto de montagem)",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if [ \"$3\" -gt 0 ] 2>/dev/null; then echo \"ja-montado: $2\";",
+      "para": "if false; then echo \"ja-montado: $2\";",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_pasta_ja_montada_fora_que_o_isolamento_nao_cobre_reprova_com_a_causa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a abertura de contagem que falha reprova com a mensagem dela, sem seguir para a prova",
+      "arquivo": "scripts/preparar-estacao.sh",
+      "de": "if [ \"$rc\" = 0 ]; then\n    mapfile",
+      "para": "if true; then\n    mapfile",
+      "testes": [
+        "tests.test_preparar_estacao.CaminhosDoIsolamento.test_abertura_de_contagem_que_falha_reprova_com_a_causa_dela"
+      ]
+    }
+  ]
+}

@@ -72,10 +72,6 @@ class TestNomeDoPedidoNeutro(unittest.TestCase):
         self.assertIn("nunca uma exceção", t)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class VersaoNomeada(unittest.TestCase):
     def test_regra_exige_versao_nomeada_e_versao_cheia_passa_adiante(self):
         t = ler("docs/regras/R-DECISAO.md")
@@ -86,3 +82,7 @@ class VersaoNomeada(unittest.TestCase):
         t = ler("agents/agile-coach.md")
         self.assertIn("Na retrospectiva, confere que cada linha `DECISÃO DO DONO`", t)
         self.assertIn("`versão:` nomeada", t)
+
+
+if __name__ == "__main__":
+    unittest.main()

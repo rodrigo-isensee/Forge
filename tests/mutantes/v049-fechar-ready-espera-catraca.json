@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "FECHAR-READY-ANTES-DA-CATRACA (A1 da seguranca, PR 1207): depois da espera do pronto, o PR (base, head, nome) e relido antes do merge",
       "arquivo": "bin/forge-fechar",
-      "de": "      [ -n \"$mesclado_por\" ] || ler_pr_antes_do_merge\n",
-      "para": "      [ -n \"$mesclado_por\" ] || :\n",
+      "de": "      esperar_merge_liberado\n      ler_pr_antes_do_merge\n",
+      "para": "      esperar_merge_liberado\n      :\n",
       "testes": [
         "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_base_trocada_para_homolog_na_espera_do_pronto_para_sem_merge",
         "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_base_trocada_para_main_na_espera_do_pronto_para_sem_merge",

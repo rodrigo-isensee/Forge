@@ -59,9 +59,10 @@ H2-RESERVA-DA-RETOMADA-PRAZO (v0478, E87.1): o prazo de cada registro sai de `pr
 o retomado cujo `SubagentStart` chega depois de RESERVA_S reserva de novo as branches do id dele em `autores`.
 H2-RETOMADO-CONFLITO (v0478, E92.1): ele mantém todas as branches, mesmo a que outra reserva de escrita viva tomou; o conflito vai ao erros.log.
 MP3 (diretriz 35, dono 17/11 21:11): com um projeto ativo na máquina (registro do MP2, `_maquina`), o teto de sempre. Com dois ou
-mais, depois do teto do projeto (`teto_agentes` fixo vira só o máximo dele), a parte garantida de cada um sai do teto adaptativo
-da máquina dividido pelos pesos (`peso` em .forge/config.json, padrão 1); a vaga parada de um vai a outro, e o dono da vaga que
-achou a máquina cheia tem a próxima, antes de um disparo novo de quem está acima da parte (sem interromper agente). O uso de cada
+mais, depois do teto do projeto (`teto_agentes` fixo vira só o máximo dele), a parte garantida de cada um sai do total da máquina
+(TETO-MAQUINA-PELA-MEMORIA, v049: a soma dos `teto_agentes` dos ativos, sob a trava de memória; sem a medida de memória ou
+sem `teto_agentes` num deles, o teto adaptativo de antes) dividido pelos pesos (`peso` em .forge/config.json, padrão 1); a vaga
+parada de um vai a outro, e o dono da vaga que achou a máquina cheia tem a próxima, antes de um disparo novo de quem está acima da parte (sem interromper agente). O uso de cada
 projeto fica em `~/.forge/maquina/agentes.json`, pela pasta da cópia principal (`_maquina.identidade`, a mesma do registro); projeto
 que fecha ou para de bater sai da conta na hora. Registro ilegível recusa e nomeia o arquivo, que o usuário pode apagar.
 AGENTE-ENCERRA-NA-ENTREGA (v048 E14.849, dono 1c de 30/11): no disparo, o agente de escrita cuja entrega foi conferida passa a parado
@@ -129,20 +130,25 @@ _THROTTLED = []  # E1.272: o nr_throttled da leitura anterior de cpu.stat neste 
 _AVISADO = []
 CPU_ARQUIVO = "cpu-anterior.json"  # na pasta da máquina: {"nr": nr_throttled, "t": hora}; cada hook é um processo novo
 CPU_VALIDADE_S = 60  # leitura gravada mais velha que isso não serve de base
-CPU_RAZAO = 0.5  # sem base, nr_throttled/nr_periods desde o início do cgroup a partir da qual conta como estrangulado
+CPU_INTERVALO_S = 1.0  # E1.1219: sem base, a espera entre os dois instantes de cpu.stat no próprio processo
+
+
+def nr_throttled():
+    """O nr_throttled de cpu.stat do cgroup v2 (FORGE_CGROUP aponta outra raiz); erro de leitura ou de forma sobe."""
+    linhas = (Path(os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup") / "cpu.stat").read_text(encoding="utf-8").splitlines()
+    return {l.split()[0]: int(l.split()[1]) for l in linhas if len(l.split()) == 2}["nr_throttled"]
 
 
 def aperto_da_cpu(simulado=False):
     """E1.272: True se o container foi estrangulado (nr_throttled de cpu.stat subiu) desde a leitura anterior, False se não; a
     leitura anterior é a deste processo ou, em processo novo, a gravada na pasta da máquina há menos de CPU_VALIDADE_S; sem
-    nenhuma, vale a razão nr_throttled/nr_periods >= CPU_RAZAO. None sem cgroup v2 legível ou sem nr_throttled (carga não medida,
-    nunca 0). FORGE_CGROUP aponta outra raiz (testes)."""
+    nenhuma (E1.1219: não a razão nr_throttled/nr_periods acumulada desde o início do cgroup, que fica alta para sempre), dois
+    instantes no próprio processo, CPU_INTERVALO_S um do outro. None sem cgroup v2 legível ou sem nr_throttled em qualquer dos
+    instantes (carga não medida, nunca 0). FORGE_CGROUP aponta outra raiz (testes)."""
     if simulado and not os.environ.get("FORGE_CGROUP"):
         return None
     try:
-        linhas = (Path(os.environ.get("FORGE_CGROUP") or "/sys/fs/cgroup") / "cpu.stat").read_text(encoding="utf-8").splitlines()
-        campos = {l.split()[0]: int(l.split()[1]) for l in linhas if len(l.split()) == 2}
-        atual, periodos = campos["nr_throttled"], campos.get("nr_periods", 0)
+        atual = nr_throttled()
     except (OSError, ValueError, IndexError, KeyError):
         return None
     agora = time.time()
@@ -151,13 +157,18 @@ def aperto_da_cpu(simulado=False):
         gravado = _maquina.ler(CPU_ARQUIVO)
         if isinstance(gravado.get("nr"), int) and isinstance(gravado.get("t"), (int, float)) and 0 <= agora - gravado["t"] < CPU_VALIDADE_S:
             antes = gravado["nr"]
+    if antes is None:
+        time.sleep(CPU_INTERVALO_S)
+        try:
+            antes, atual = atual, nr_throttled()
+        except (OSError, ValueError, IndexError, KeyError):
+            return None
+        agora = time.time()
     _THROTTLED[:] = [atual]
     try:
         _maquina.gravar(CPU_ARQUIVO, {"nr": atual, "t": agora})
     except OSError:
         pass
-    if antes is None:
-        return periodos > 0 and atual / periodos >= CPU_RAZAO
     return atual > antes
 
 
@@ -294,6 +305,21 @@ def calcular_teto(config, proc=None, ritmo=RITMO_PADRAO):
     return teto, origem
 
 
+def teto_configurado(pasta):
+    """TETO-MAQUINA-PELA-MEMORIA (v049, dono 09/12 08:08): o teto do projeto da `pasta` com `teto_agentes` no .forge/config.json,
+    como o hook dele o calcula (`teto_maximo` e `ritmo` limitam); None sem `teto_agentes`, com config ilegível ou teto fora da
+    forma (não inteiro positivo): aí a máquina fica no total de antes. O config é de outro projeto e se lê sob a trava da
+    máquina: só arquivo regular, sem link nem FIFO, até `_maquina.TETO_DE_BYTES` (segurança A1 do PR 1363), numa
+    abertura só: o `ritmo` sai do mesmo dict (segurança A2)."""
+    try:
+        config = json.loads(_maquina.ler_regular(Path(pasta) / ".forge" / "config.json", _maquina.TETO_DE_BYTES))
+        ritmo = ritmo_valido(config.get("ritmo")) or RITMO_PADRAO  # A2 da segurança: do dict lido, sem reabrir o arquivo
+        teto = calcular_teto(config, ritmo=ritmo)[0] if config.get("teto_agentes") else None
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):  # A1 da segurança: link, FIFO, grande, fundo
+        return None
+    return teto if type(teto) is int and teto > 0 else None
+
+
 USO_DA_MAQUINA = "agentes.json"  # MP3: {pasta do projeto: {"uso", "peso", "espera"}} na pasta da máquina (`_maquina`)
 PESO_MAXIMO = 10  # `peso` em .forge/config.json, de 0 (exclusive) a 10; fora disso, 1
 
@@ -347,9 +373,9 @@ class Maquina:
     parte e achou a máquina cheia deixa `espera`: até RESERVA_S, o disparo novo de quem está acima da parte é recusado."""
 
     def __init__(self, hook, agora):
-        (self.nome, self.proprio), self.agora = _maquina.identidade(hook), agora
+        (self.nome, self.proprio), self.agora, self.pasta = _maquina.identidade(hook), agora, pasta_da_config(hook)
         try:
-            dados = json.loads((Path(pasta_da_config(hook)) / ".forge" / "config.json").read_text(encoding="utf-8"))
+            dados = json.loads((Path(self.pasta) / ".forge" / "config.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             dados = {}
         self.peso = peso_valido(dados.get("peso") if isinstance(dados, dict) else None)
@@ -364,11 +390,15 @@ class Maquina:
             usos = ler_da_maquina(USO_DA_MAQUINA)
             self.gravar(usos, projetos_ativos(self.proprio, self.agora), uso, uso_de(usos.get(self.proprio, {}))[2])
 
-    def recusa(self, meu, total):
-        """None se o disparo cabe (e o uso já sai anotado com ele), ou o texto da recusa com a parte e o uso."""
+    def recusa(self, meu, total, teto_de=None):
+        """None se o disparo cabe (e o uso já sai anotado com ele), ou o texto da recusa com a parte e o uso. Com `teto_de`
+        (TETO-MAQUINA-PELA-MEMORIA), o total é a soma do `teto_de` deste projeto e de cada outro ativo, se todos o têm."""
         with _maquina.trava():
             ativos, usos = projetos_ativos(self.proprio, self.agora), ler_da_maquina(USO_DA_MAQUINA)
             outros = {p: uso_de(usos.get(p, {})) for p in ativos - {self.proprio}}
+            tetos = [teto_de(p) for p in (self.pasta, *sorted(outros))] if teto_de else [None]
+            if None not in tetos:
+                total = sum(tetos)
             soma = self.peso + sum(peso for _, peso, _ in outros.values())
             parte = {p: max(1, math.floor(total * peso / soma)) for p, (_, peso, _) in outros.items()}
             minha = max(1, math.floor(total * self.peso / soma))
@@ -778,14 +808,18 @@ def caidos_da_sessao(agentes, agora, expira_s):
     return saida
 
 
-def caidos_por_tempo(agentes, agora, expira_s, parado):
+def caidos_por_tempo(agentes, agora, expira_s, parado, sessao):
     """M2-REFILA-POR-TEMPO: os agentes iniciados (id de agente) com `briefs` cujo registro passou do prazo nesta gravação, prontos
     para `interrompidos` com o motivo `tempo` (o `vigentes` os tira sem rastro). `parado` (o `Liberacao.status`) deixa fora o
-    agente com notificação terminal, que acabou e não caiu. Cada registro à parte: o erro num deles o deixa fora."""
+    agente com notificação terminal, que acabou e não caiu. Só o registro da `sessao` do hook (AGENTES-STATUS-TEMPO-SEM-QUEDA):
+    o `parado` não lê o transcript de outra sessão, e o vencido alheio sai sem rastro, como no `vigentes`. Cada registro à
+    parte: o erro num deles o deixa fora."""
     saida = []
     for a in agentes:
         try:
             if not (isinstance(a, dict) and isinstance(a.get("id"), str) and ID_DE_AGENTE.fullmatch(a["id"])):
+                continue
+            if not (isinstance(sessao, str) and sessao and a.get("sessao") == sessao):
                 continue
             if not caiu_em_finito(a.get("desde")) or dentro_do_prazo(a, agora, expira_s):
                 continue
@@ -1537,11 +1571,14 @@ def conferir_brief(hook):
 
 
 def recusar_pela_maquina(hook, agentes, agora, medida):
-    """MP3: a parte da máquina, por último (a vaga que a recusa conta já é do disparo); ilegível recusa (falha fechada)."""
+    """MP3: a parte da máquina, por último (a vaga que a recusa conta já é do disparo); ilegível recusa (falha fechada).
+    TETO-MAQUINA-PELA-MEMORIA: com a memória medida (a trava do piso já passou), o total é a soma do `teto_configurado` dos
+    projetos ativos; sem a medida a trava não vale, e sem `teto_agentes` num deles, o total é o de antes (`teto_adaptativo`)."""
     carga, memoria, total, nproc = medida
     cauda = "espere um agente terminar antes de lançar outro"
     try:
-        vez = Maquina(hook, agora).recusa(len(agentes), teto_adaptativo(carga, memoria, total, nproc))
+        teto_de = None if memoria is None else teto_configurado
+        vez = Maquina(hook, agora).recusa(len(agentes), teto_adaptativo(carga, memoria, total, nproc), teto_de)
     except Ilegivel as erro:
         hook.registrar_erro(erro)
         vez, cauda = f"registro da máquina ilegível: {erro}", "o usuário pode apagá-lo; o uso se refaz no próximo evento"
@@ -1717,7 +1754,8 @@ def atualizar_estado(hook, evento, ferramenta, lidos, recusa=None):
         autores = autores_vigentes(estado, agora, hook.expira_s())  # H2
         interrompidos, vencidos = interrompidos_vigentes(estado, agora, hook.expira_s())  # BP3-S3
         caidos = caidos_da_sessao(estado.get("agentes", []), agora, hook.expira_s())
-        caidos += caidos_por_tempo(estado.get("agentes", []), agora, hook.expira_s(), liberacao.status)  # M2-REFILA-POR-TEMPO
+        caidos += caidos_por_tempo(estado.get("agentes", []), agora, hook.expira_s(), liberacao.status,
+                                  hook.campo("session_id"))  # M2-REFILA-POR-TEMPO
         interrompidos = (interrompidos + caidos)[-INTERROMPIDOS_MAX:]
         pendente = None
         if liberacao.soltos:  # C5: a liberação se grava antes de qualquer recusa abaixo

@@ -46,8 +46,8 @@
       "id": "A5",
       "guarda": "alias de shell recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "        if expansao.startswith(\"!\"):",
-      "para": "        if False:",
+      "de": "        if expansao.startswith(\"!\"):\n            self.barrar(\"R-REVIEW\", f\"git {sub}",
+      "para": "        if False:\n            self.barrar(\"R-REVIEW\", f\"git {sub}",
       "testes": [
         "tests.test_hooks.Hooks.test_fixtures_do_n1"
       ]

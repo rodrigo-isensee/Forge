@@ -1,5 +1,5 @@
 {
-  "descricao": "HOOK-MSG-SEGMENTO: a linha que o hook não lê recusa como antes, sem trecho.",
+  "descricao": "HOOK-MSG-SEGMENTO: a linha que o hook não lê recusa como antes e cita o começo da linha (HOOK-CONFORMIDADE-CITA-TRECHO).",
   "arquivos": {
     "src/app.js": "v1\n"
   },
@@ -26,8 +26,6 @@
   "esperado": {
     "codigo": 2,
     "stderr": "aspas sem par na leitura do hook",
-    "stderr_sem": [
-      "(em `"
-    ]
+    "stderr_fim": " (em `echo 'a`)"
   }
 }

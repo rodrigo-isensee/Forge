@@ -5,8 +5,13 @@ biblioteca padrão.
 Importado pelo `bin/forge-check` só quando um desses dois roda. `ctx` traz do forge-check os nomes que ele divide com `retro`, `medida`,
 `transcricao custo` e o quadro (`_sem_acento`, `_ler_tabela`, `_hora`, `_minutos`, `_numero`, `ISO8601`, `rodadas_de_brief`,
 `relogios_do_cartao`, `tipo_da_espera`, `linhas_da_secao`, `cartoes_do_pedido`, `nome_seguro` e `sem_controle`).
+VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido também saem dos briefs de volta (docs/briefs) selados e provados no `## Histórico`.
 """
 import datetime
+import hashlib
+import os
+import re
+import stat
 import sys
 from pathlib import Path
 
@@ -145,9 +150,89 @@ def linha_do_tempo(nome, movimentos, rodadas, ctx):
             + f" razao_processo={razao}")
 
 
+# ---- VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido pelos briefs de volta selados e provados no `## Histórico` (só leitura) ----
+SELO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: brief selado (docs/briefs/[A-Za-z0-9][A-Za-z0-9._-]*\.md) ([0-9a-f]{64})\s*$")  # = BRIEF_SELADO do forge-check
+VOLTA_DE = re.compile(r"^Volta-de:\s*(\S+)\s+sha256\s+([0-9a-f]{64})\s*$", re.M)  # = VOLTA_DE do forge-check (o teste acusa a deriva)
+TETO_DO_BRIEF = 1 << 20  # = TETO_DO_BRIEF_SELADO: acima disso, sem prova e sem ler
+MARCA_DA_ORIGEM = re.compile(r"^- \((?:sonda |incluído )?(review|qa|revisao-seguranca|revisao-devops) ")  # as marcas do `brief gerar --volta`
+ORIGEM_DO_TIPO = {"review": "review", "qa": "qa", "revisao-seguranca": "seguranca", "revisao-devops": "devops"}
+ORIGENS = ("review", "qa", "seguranca", "devops", "sem-origem")
+
+
+def _brief_provado(pasta, nome, shas):
+    """O texto do brief selado `nome` se ele é arquivo comum (sem seguir link), até TETO_DO_BRIEF e com o sha256 dos bytes em `shas`;
+    None sem prova."""
+    try:
+        fd = os.open(pasta / nome, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None  # apagado, ou o nome aponta para outro arquivo
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        return None  # pasta ou fila: o fdopen nem abre
+    with os.fdopen(fd, "rb") as f:
+        conteudo = f.read(TETO_DO_BRIEF + 1)  # nunca mais que o teto e um byte
+    if len(conteudo) > TETO_DO_BRIEF:
+        return None
+    if hashlib.sha256(conteudo).hexdigest() not in shas:
+        return None
+    return conteudo.decode("utf-8", errors="replace")
+
+
+def _origens_do_brief(linhas):
+    """As origens das marcas do bloco `## Entregar…` até `Recomendados`; `sem-origem` sem nenhuma."""
+    origens, dentro = set(), False
+    for linha in linhas:
+        if linha.startswith("#"):
+            dentro = linha.startswith("## Entregar")
+        elif linha.startswith("Recomendados"):
+            dentro = False
+        elif dentro and (m := MARCA_DA_ORIGEM.match(linha)):
+            origens.add(ORIGEM_DO_TIPO[m.group(1)])
+    return origens or {"sem-origem"}
+
+
+def voltas_do_historico(raiz, nome, ctx):
+    """None sem pedido ou sem selo no `## Histórico`; senão {voltas, origens…, selos, sem-prova}. Um nome selado é um brief (os sha256 dele
+    formam um conjunto); a volta é o provado com `Volta-de:` no cabeçalho; o sem prova fica fora e, se todos são, tudo é nao-medido."""
+    try:
+        texto = (raiz / "docs" / "pedidos" / f"{nome}.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    shas = {}
+    for linha in ctx["linhas_da_secao"](texto, "Histórico"):
+        if m := SELO.match(linha):
+            shas.setdefault(Path(m.group(1)).name, set()).add(m.group(2))
+    if not shas:
+        return None
+    medida = dict.fromkeys(("voltas", *ORIGENS, "sem-prova"), 0)
+    for arquivo, conjunto in sorted(shas.items()):
+        brief = _brief_provado(raiz / "docs" / "briefs", arquivo, conjunto)
+        if brief is None:
+            medida["sem-prova"] += 1
+            continue
+        linhas = brief.splitlines()
+        fim = next((i for i, linha in enumerate(linhas) if linha.startswith("#")), len(linhas))
+        if not VOLTA_DE.search("\n".join(linhas[:fim])):
+            continue
+        medida["voltas"] += 1
+        for origem in _origens_do_brief(linhas[fim:]):
+            medida[origem] += 1
+    if medida["sem-prova"] == len(shas):
+        medida.update(dict.fromkeys(("voltas", *ORIGENS), NAO_MEDIDO))
+    medida["selos"] = len(shas)
+    return medida
+
+
+def linha_do_historico(nome, medida):
+    """`voltas: <pedido> historico: voltas=… review=… qa=… seguranca=… devops=… sem-origem=… ci=nao-medido selos=… sem-prova=…`."""
+    return (f"voltas: {nome} historico: voltas={medida['voltas']} " + " ".join(f"{o}={medida[o]}" for o in ORIGENS)
+            + f" ci={NAO_MEDIDO} selos={medida['selos']} sem-prova={medida['sem-prova']}")
+
+
 def cmd_voltas(raiz, pedido, ctx, tempo=False):
-    """Imprime as voltas por pedido (linhas fixas, números e tipos); com `tempo` (A15), também a linha `tempo:` de cada pedido.
-    Só lê docs/kanban/historico.md, conferencias.md, docs/briefs e docs/pedidos."""
+    """Imprime as voltas por pedido (linhas fixas, números e tipos); com `tempo` (A15), também a linha `tempo:` de cada pedido; e a linha
+    `historico:` do pedido com selo no `## Histórico` (VOLTAS-NAO-MEDIDO-NO-V049): o total a soma só no pedido sem movimento no quadro
+    (uma fonte por pedido). Só lê docs/kanban/historico.md, conferencias.md, docs/briefs e docs/pedidos."""
     _ler_tabela, _hora, ISO8601, _numero = ctx["_ler_tabela"], ctx["_hora"], ctx["ISO8601"], ctx["_numero"]
     rodadas_de_brief, relogios_do_cartao = ctx["rodadas_de_brief"], ctx["relogios_do_cartao"]
     historico = raiz / "docs" / "kanban" / "historico.md"
@@ -173,14 +258,15 @@ def cmd_voltas(raiz, pedido, ctx, tempo=False):
         return 1
     escolhidos = [pedido.casefold()] if pedido else sorted(pedidos)
     pedidos.setdefault(pedido.casefold() if pedido else "", pedido or "")
-    soma, nao_medidos = [0, 0, 0.0], 0
+    soma, nao_medidos, historicos = [0, 0, 0.0], 0, 0
     for chave in escolhidos:
         voltas, construcao = voltas_do_cartao(sorted(por_cartao.get(chave, []), key=lambda m: m[0]), ctx)
         rodadas = rodadas_de_brief(raiz, chave)
         linhas = [("brief", h, m, f" ref={o}") for o, _r, h, m in rodadas["extras"]] + \
                  [(t, h.isoformat(timespec="seconds"), m, "") for t, h, m in voltas]
         relogios = relogios_do_cartao(sorted(por_cartao.get(chave, []), key=lambda m: m[0]))  # L49 (D-4): os dois relógios
-        if not linhas and not pedido and not relogios:
+        medida = voltas_do_historico(raiz, pedidos[chave], ctx)
+        if not linhas and not pedido and not relogios and medida is None:
             continue  # o pedido que andou sem volta segue na lista pelo relógio
         movimento = chave in por_cartao  # E147.1: sem cartão com movimento, o que vem do quadro é nao-medido, não 0
         nome, contagem = pedidos[chave], {t: 0 if movimento or t == "brief" else "nao-medido" for t in TIPOS_DE_VOLTA}
@@ -195,6 +281,8 @@ def cmd_voltas(raiz, pedido, ctx, tempo=False):
         razao = f"{total / construcao:.2f}" if construcao else "-"
         print(f"voltas: {nome} resumo: " + " ".join(f"{t}={n}" for t, n in contagem.items())
               + f" minutos={_numero(total) if movimento or linhas else 'nao-medido'} construcao={_numero(construcao) if construcao is not None else '-'} razao={razao}")
+        if medida:
+            print(linha_do_historico(nome, medida))
         if relogios:
             aberto, pronto = relogios
             dentro = "-" if pronto is None else "sim" if pronto <= META_PRONTO_ATE_DEVELOP else "nao"
@@ -206,10 +294,13 @@ def cmd_voltas(raiz, pedido, ctx, tempo=False):
             print(f"voltas: {nome} reversoes={reversoes}")
         if movimento or linhas:
             soma = [soma[0] + 1, soma[1] + len(linhas), soma[2] + total]
+        elif medida and medida["voltas"] != NAO_MEDIDO:  # só o pedido sem a fonte do quadro: volta nunca em dobro
+            soma, historicos = [soma[0] + 1, soma[1] + medida["voltas"], soma[2]], historicos + 1
         else:
             nao_medidos += 1
-    voltas, minutos = ("nao-medido", "nao-medido") if nao_medidos and not soma[0] else (soma[1], _numero(soma[2]))
-    print(f"voltas: total: pedidos={soma[0]} voltas={voltas} minutos={minutos}"
+    voltas = "nao-medido" if nao_medidos and not soma[0] else soma[1]
+    minutos = "nao-medido" if (nao_medidos or historicos) and soma[0] == historicos else _numero(soma[2])  # o Histórico não tem minutos
+    print(f"voltas: total: pedidos={soma[0]} voltas={voltas} minutos={minutos}" + (f" historico={historicos}" if historicos else "")
           + (f" nao-medidos={nao_medidos}" if nao_medidos else ""))
     return 0
 

@@ -1,0 +1,38 @@
+{
+  "pedido": "v049-fechar-promover-dryrun",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE: o --dry-run do --promover recusa sha que nao e commit deste clone antes do script",
+      "arquivo": "bin/forge-fechar",
+      "de": "  git cat-file -e \"$promover_sha^{commit}\" 2>/dev/null \\\n    || die \"parou no passo P2 do --dry-run",
+      "para": "  true \\\n    || die \"parou no passo P2 do --dry-run",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRun.test_sha_mal_formado_ou_sem_commit_recusa_sem_rodar_o_script",
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRun.test_o_sha_e_um_blob_nao_um_commit"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE: sem a origin/homolog local, o P2 do --dry-run para com o fetch que resolve",
+      "arquivo": "bin/forge-fechar",
+      "de": "    || die \"parou no passo P2 do --dry-run: sem a origin/homolog neste clone",
+      "para": "    || true \"parou no passo P2 do --dry-run: sem a origin/homolog neste clone",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRun.test_sem_origin_homolog_para_com_o_fetch_que_resolve_sem_rodar_o_script"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FORGE-FECHAR-PROMOVER-DESCOBRE-TARDE: o P2 do --dry-run roda o --conferir-ref e para com 1 na recusa",
+      "arquivo": "bin/forge-fechar",
+      "de": "  conferir_1c \"$promover_sha\" \"",
+      "para": "  : \"$promover_sha\" \"",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRun.test_p2_que_recusa_para_com_1_e_a_saida_do_conferir_ref",
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRun.test_script_ausente_para_com_1"
+      ]
+    }
+  ]
+}

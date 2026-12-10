@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "o switch que falha apaga a copia",
       "arquivo": "bin/forge-copia",
-      "de": "    if not ponto or git(\"switch\", *alvo, ponto, cwd=real):",
-      "para": "    if not ponto:",
+      "de": "\"\" if ponto and not git(\"switch\", *alvo, ponto, cwd=real) else",
+      "para": "\"\" if ponto else",
       "testes": [
         "tests.test_forge_copia.Cria.test_switch_que_falha_apaga_a_copia"
       ]

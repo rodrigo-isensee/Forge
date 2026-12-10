@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-abrir-pr-conflito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o C1 (U+0080 a U+009F, ex.: o CSI de 8 bits) também vira `?` no nome em conflito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "CONTROLE = re.compile(r\"[\\x00-\\x1f\\x7f-\\x9f]\")",
+      "para": "CONTROLE = re.compile(r\"[\\x00-\\x1f\\x7f]\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nome_com_c1_e_formato_invisivel_sai_sem_eles"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o formato invisível (Cf, ex.: a inversão bidi) também vira `?` no nome em conflito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": " or unicodedata.category(c) == \"Cf\" else c",
+      "para": " else c",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_nome_com_c1_e_formato_invisivel_sai_sem_eles"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a base e o HEAD vão ao merge-tree depois do --end-of-options",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "\"-z\", \"--end-of-options\", base, \"HEAD\"",
+      "para": "\"-z\", base, \"HEAD\"",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_merge_tree_recebe_end_of_options_antes_da_base_e_do_head"
+      ]
+    }
+  ]
+}

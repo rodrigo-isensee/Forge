@@ -289,8 +289,39 @@ if _pasta:
 # extraída do `cmd_pr`): 6725582 -> 6725773 (+191, medido no CI, run 47277454008, parte 3/10, tmp a 3 níveis: 6726233 - 460;
 # +0,003%), subprocessos iguais. Decisão do time, abaixo de 0,5% no total; prova em tests/provas/v0479-corpus-custo.md,
 # "PENDENCIAS-DO-TEXTO".
+# CLASSE-T-CONTRA-CI (v049 E1.363 e E1.483, no Forge o `cmd_pr` pede os três pareceres da catraca do CI fora da promoção e
+# confere QA e segurança nos casos do corpus): 6048 -> 6816 subprocessos (+768, +12,7%) e 6725773 -> 7150166 passos
+# (+424393, +6,3%), medidos no CI (run 47523990015, parte 3/10, head f8bfd2b7, tmp a 3 níveis: 7150626 - 460). Acima da
+# alçada do time (0,5%): DECISÃO DO DONO de 2026-12-05 10:34 no pedido v049 (1a, "sobe o teto do corpus dos hooks para
+# 6816 subprocessos e +6,7% de passos"); o teto dos passos fica na medida, abaixo dos +6,7% autorizados (7176400).
+# TRECHO-DO-DONO-CITADO (v049 E1.633, trecho do dono 5d5af2b9 no PR 1256: a recusa do `conformidade` cita o trecho):
+# 7150166 -> 7169291 (+19125, +0,27%), medido no CI (run 47579489530, parte 3/10, head 302086cd, tmp a 3 níveis:
+# 7169751 - 460), subprocessos iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em
+# tests/provas/v0479-corpus-custo.md, "TRECHO-DO-DONO-CITADO".
+# SELAR-PREMISSAS (v049 E1.545, as duas regex de nível de módulo do `brief selar` no `bin/forge-check` que os hooks
+# carregam, PR 1255): +1106 sobre 7150166 (run 47546810066, parte 3/10). JUNÇÃO (v049 E1.648, PR 1255 sobre a develop
+# em 2aebb533, as duas origens juntas): 7169291 -> 7170397 (+1106; +20231 e +0,283% sobre 7150166), medido de novo
+# com Python 3.12.16 e tmp a 2 níveis, desvio constante de -192 frente ao CI nos dois lados; subprocessos iguais. Na
+# alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "JUNÇÃO".
+# LINK-FISICO-A-REF (v049 E1.689 e E1.849, trecho do dono 46db08e0 no PR 1278: `ref_do_git` e o `fisico` na origem do
+# rev-parse): 7170397 -> 7172023 (+1626; +21857 e +0,306% sobre 7150166), medido no CI (run 47604602712, parte 3/10,
+# head 46db08e0, tmp a 3 níveis: 7172483 - 460) e com Python 3.12.16 a 2 níveis (7171831, desvio -192); subprocessos
+# iguais. Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
+# "LINK-FISICO-A-REF".
+# TRAVA-PR-READY-PRAZO-3S (v049 E1.1161, o `gh pr ready` ganha o prazo longo do merge: a linha dele passa pelo
+# `estender_prazo`): 7172023 -> 7172835 (+812; +22669 e +0,317% sobre 7150166), medido no CI (run 48311802972, parte
+# 3/10, head 1e531364, tmp a 3 níveis: 7173295 - 460), subprocessos iguais. Na alçada de custo dos hooks até +0,5%
+# (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "TRAVA-PR-READY-PRAZO-3S".
+# PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159 e E1.1179, a regex e a função de nível de módulo do `bin/forge-check`
+# que os hooks carregam): 7172835 -> 7173388 (+553; +23222 e +0,325% sobre 7150166), medido no CI (run 48334088510,
+# parte 3/10, PR 1364 no head d0b8b952, tmp a 3 níveis: 7173848 - 460), subprocessos iguais. Na alçada de custo dos hooks
+# até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE".
+# HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261, o `executar` mede a partida do vigia: `relogio()`, `os.times()` e `sum`, 3
+# passos em cada uma das 553 execuções armadas): 7173388 -> 7175047 (+1659; +24881 e +0,348% sobre 7150166), pela conta
+# sobre o CI (run 48459873461, parte 3/10: 7 passos por execução deram +3871), subprocessos iguais. Na alçada de custo
+# dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PRAZO-3S-CLONE-RECEM".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6048, "interpretador": 6725773}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7175047}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

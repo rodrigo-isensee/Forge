@@ -242,7 +242,8 @@ def release(args):
     gravar_versao(manifestos)
     for a in arquivos:
         a.unlink()
-    print(f"[{args.versao}]: {len(arquivos)} fragmento(s) juntado(s) e apagado(s)")
+    entradas = sum(l.startswith("- ") for l in antigas) + sum(len(v) for v in agrupado.values())  # continuação junta
+    print(f"[{args.versao}]: {len(arquivos)} fragmento(s) juntado(s) e apagado(s); {entradas} entrada(s) na seção")
     avisar_avaliacao(Path.cwd())
     avisar_medidas(Path.cwd(), args.versao)
 

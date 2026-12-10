@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+from apoio_git_armadilha import ATRIBUTOS, Armadilha  # noqa: E402
 from test_forge import carregar_forge_check  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -274,6 +275,32 @@ class GitNeutro(unittest.TestCase):
             self.assertEqual(rodar.call_count, 3)
             self.assertEqual(self.fc.git(self.rep, "diff", "--name-only")[0], 0)
             self.assertEqual(rodar.call_count, 4)
+
+
+class TextconvECleanDaCopia(Armadilha):
+    """E1.801 (v049, GIT-LIDO-HERDA-CONFIG-DO-USUARIO): o `git()` não roda o textconv nem o clean da config da cópia."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.fc = carregar_forge_check()
+
+    def test_textconv_e_clean_nao_rodam_e_a_leitura_segue_certa(self):
+        """Na base, o `diff`, o `show` e o `log -p` rodam o textconv (o `show` e o `log` nem leem a config)."""
+        for onde in ATRIBUTOS:
+            for args, esperado in ((("diff",), "+y"), (("show", "HEAD"), "+x"), (("log", "-p", "-1"), "+x"),
+                                   (("status", "--porcelain"), "M f")):
+                with self.subTest(atributos=onde, args=args):
+                    atributos = self.com_atributos(onde)
+                    cod, saida = self.fc.git(self.rep, *args)
+                    atributos.unlink()
+                    self.assertEqual((cod, self.marcas()), (0, []))
+                    self.assertIn(esperado, saida.splitlines())
+
+    def test_textconv_com_opcao_antes_do_subcomando_falha_fechado(self):
+        """Opção global antes do subcomando: sem o `--no-textconv`, o textconv zerado pela leitura da config faz o git falhar."""
+        self.com_atributos(".gitattributes")
+        cod, _ = self.fc.git(self.rep, "--literal-pathspecs", "diff")
+        self.assertEqual((cod != 0, self.marcas()), (True, []))
 
 
 if __name__ == "__main__":

@@ -55,9 +55,9 @@
     {
       "id": "M6",
       "guarda": "F5: a exceção impressa é a linha que cobre o total medido",
-      "arquivo": "tests/catraca.py",
-      "de": "if int(m.group(1)) >= total)",
-      "para": "if int(m.group(1)) >= 0)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "if int(m.group(1)) >= total and",
+      "para": "if int(m.group(1)) >= 0 and",
       "testes": [
         "tests.test_catraca.TamanhoNoTextoDoPr.test_imprime_a_linha_que_cobre_o_medido_e_nao_a_menor"
       ]

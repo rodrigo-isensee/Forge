@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "SEG-GIT: GIT_CONFIG_COUNT herdado fora da forma para antes de todo git",
       "arquivo": "bin/forge-fechar",
-      "de": "=~ ^[0-9]{1,3}$ ]] || die \"GIT_CONFIG_COUNT",
-      "para": "=~ ^[0-9]{1,3}$ ]] || : \"GIT_CONFIG_COUNT",
+      "de": "=~ ^[0123456789]{1,3}$ ]] || die \"GIT_CONFIG_COUNT",
+      "para": "=~ ^[0123456789]{1,3}$ ]] || : \"GIT_CONFIG_COUNT",
       "testes": [
         "tests.test_fechar_git_neutro.Teste.test_contador_herdado_fora_da_forma_nao_e_avaliado"
       ]

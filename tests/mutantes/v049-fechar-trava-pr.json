@@ -56,7 +56,7 @@
       "id": "M6",
       "guarda": "FECHAR-TRAVA-POR-PR (v049 E1.158): trava ilegível (pid ou data fora da forma) para",
       "arquivo": "bin/forge-fechar",
-      "de": "[[ \"${pid:-}\" =~ ^[0-9]{1,10}$ && \"${ep:-}\" =~ ^[0-9]{1,12}$ ]] || parar_trava",
+      "de": "[[ \"${pid:-}\" =~ ^[0123456789]{1,10}$ && \"${ep:-}\" =~ ^[0123456789]{1,12}$ ]] || parar_trava",
       "para": "true || parar_trava",
       "testes": [
         "tests.test_fechar_trava_pr.TravaPorPr.test_trava_ilegivel_para"

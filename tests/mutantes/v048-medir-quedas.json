@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "no máximo uma amostra a cada 5 min",
       "arquivo": "hooks/medir-maquina.py",
-      "de": "        if agora - info.st_mtime < INTERVALO_S:",
+      "de": "        if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S:",
       "para": "        if False:",
       "testes": [
         "tests.test_hook_medir_maquina.MedirMaquina.test_dentro_do_intervalo_nao_anota_e_depois_dele_anota"
@@ -111,6 +111,13 @@
       "testes": [
         "tests.test_hook_medir_maquina.MedirMaquina.test_cgroup_ausente_anota_traco_e_nao_falha"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/medir-maquina.py",
+      "trecho": "agora - info.st_mtime < INTERVALO_S",
+      "motivo": "guarda do intervalo movida pelo trecho do dono (3b47d160) para dentro da trava, lida pelo fstat; a nova (if info.st_size and 0 <= agora - info.st_mtime < INTERVALO_S) tem o M1 desta spec e o M1 e M3 de v049-medir-maquina-relogio (decisão do time, não afrouxa)"
     }
   ]
 }

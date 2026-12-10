@@ -1,0 +1,81 @@
+{
+  "pedido": "v049-brief-copia-ja-criada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: link no nome do papel nunca é a cópia dele (A1 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if os.path.islink(caminho):  # link nunca",
+      "para": "    if False:  # link nunca",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_link_no_nome_do_papel_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_link_para_a_copia_de_outro_agente_nao_conta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: clone de outro origin não conta (A2 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if aqui is None or origin_normal(caminho) != aqui:",
+      "para": "    if aqui is None:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_clone_de_outro_origin_nao_conta"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: sem origin no repositório do pedido, nada conta (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if aqui is None or origin_normal(caminho) != aqui:",
+      "para": "    if origin_normal(caminho) != aqui:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_sem_origin_no_repositorio_do_pedido_nada_conta"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: origin ausente ou vazio vira None, não texto vazio igual ao do outro lado",
+      "arquivo": "bin/forge-check",
+      "de": "    if rc or not url:  # sem origin",
+      "para": "    if False:  # sem origin",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_sem_origin_no_repositorio_do_pedido_nada_conta"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: o git-common-dir da cópia é o .git dela ou o do repositório do pedido (S3 e S4 do A3 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if rc or os.path.realpath(comum) not in (os.path.realpath(os.path.join(caminho, \".git\")), os.path.realpath(do_pedido)):",
+      "para": "    if rc:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_o_git_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_worktree_do_clone_de_outro_agente_nao_conta"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: a cópia é uma worktree registrada no repositório dela (gitfile para a worktree de outro agente)",
+      "arquivo": "bin/forge-check",
+      "de": "    return rc == 0 and os.path.realpath(caminho) in registradas",
+      "para": "    return rc == 0",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: copia_ja_criada recusa o repositório que não é o próprio (A3 da segurança do PR 1272)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not repositorio_proprio(caminho, raiz):  # pasta comum",
+      "para": "    if False:  # pasta comum",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_o_git_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_worktree_do_clone_de_outro_agente_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta",
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta"
+      ]
+    }
+  ]
+}

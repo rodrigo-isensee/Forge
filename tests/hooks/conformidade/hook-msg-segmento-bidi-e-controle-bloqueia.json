@@ -25,7 +25,7 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "apagar o reposit\u00f3rio (em `gh repo delete dono/proj --yes`). Corrigir:",
+    "stderr": "apagar o reposit\u00f3rio. Corrigir: s\u00f3 o usu\u00e1rio, pelo site do GitHub (R-DECISAO) (em `gh repo delete dono/proj --yes`)",
     "stderr_sem": [
       "\u202e",
       "\u001b"

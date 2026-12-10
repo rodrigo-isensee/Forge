@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-hook-cita-trecho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: a recusa fora do comando simples cita o que a ferramenta recebeu",
+      "arquivo": "hooks/conformidade.py",
+      "de": "citacao(self.trecho or palavras_da_entrada(self.h.entrada))",
+      "para": "citacao(self.trecho)",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PeloHook.test_fixtures_do_item"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: entrada que não é dicionário não cita nem quebra",
+      "arquivo": "hooks/_comum.py",
+      "de": "    tool_input = entrada.get(\"tool_input\") if isinstance(entrada, dict) else None",
+      "para": "    tool_input = entrada.get(\"tool_input\") if True else None",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_entrada_sem_forma_nao_cita_nem_quebra"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: tool_input que não é dicionário não cita nem quebra",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if not isinstance(tool_input, dict):\n        return ()",
+      "para": "    if False:\n        return ()",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_entrada_sem_forma_nao_cita_nem_quebra"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: comando vazio dá lugar ao caminho",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if isinstance(comando, str) and comando:",
+      "para": "    if isinstance(comando, str):",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_comando_vence_o_caminho_e_o_vazio_nao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: caminho que não é texto não cita",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if isinstance(caminho, str) and caminho:",
+      "para": "    if caminho:",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_entrada_sem_forma_nao_cita_nem_quebra"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: caminho de até 50 caracteres sai inteiro (limite)",
+      "arquivo": "hooks/_comum.py",
+      "de": "caminho if len(caminho) <= TETO_DO_TRECHO else",
+      "para": "caminho if len(caminho) < TETO_DO_TRECHO else",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.PalavrasDaEntrada.test_caminho_de_exatamente_50_inteiro"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "HOOK-CONFORMIDADE-CITA-TRECHO: sem trecho, sem cauda",
+      "arquivo": "hooks/_comum.py",
+      "de": "    if not trecho:\n        return \"\"",
+      "para": "    if False:\n        return \"\"",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.Citacao.test_sem_trecho_sem_cauda"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "HOOK-MSG-SEGMENTO C-A6-3: trecho de até 50 caracteres sai inteiro (limite)",
+      "arquivo": "hooks/_comum.py",
+      "de": "trecho if len(trecho) <= TETO_DO_TRECHO else",
+      "para": "trecho if len(trecho) < TETO_DO_TRECHO else",
+      "testes": [
+        "tests.test_hook_conformidade_trecho.Citacao.test_corta_em_50_com_reticencias_e_nao_antes"
+      ]
+    }
+  ]
+}

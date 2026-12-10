@@ -7,6 +7,10 @@ envio sem fila, ou o semáforo que barra o envio. Variantes: dirigido (pede, ant
 parecer (não pede), semáforo que falha ou ausente (o envio segue), semáforo que é link simbólico (não roda), pasta da máquina
 não gravável como no sandbox (pula sem erro), semáforo que passa do teto (é encerrado e o envio segue) e hook parado (encerra
 o semáforo).
+
+SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO (v049 E1.645): FORGE_SEMAFORO_ESPERA_S que não é inteiro de 1 a 999999 (1.5, `$( )` em
+índice, número que estoura a conta, valor com espaço, negativo) cai no padrão de 300 s com aviso, sem erro de conta e sem
+deixar o semáforo órfão.
 """
 import json
 import os
@@ -184,6 +188,74 @@ class PrePushSemaforo(unittest.TestCase):
         hook.send_signal(signal.SIGTERM)
         self.assertEqual(hook.wait(timeout=30), 1)
         self.assertFalse(self.vivo(pid), "parar o hook leva o semáforo junto")
+
+
+    # SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO (v049 E1.645): o semáforo de mentira dorme 3 s, grava semaforo.json e sai; com o
+    # padrão de 300 s o hook espera por ele e só então roda o teste ("antes"). A conta quebrada aborta a função com o semáforo
+    # já em segundo plano: o teste roda junto dele ("depois") e o semáforo sobra vivo se o envio acaba primeiro.
+    AVISO_ESPERA = "FORGE_SEMAFORO_ESPERA_S não é inteiro de 1 a 999999"
+
+    def roda_com_espera(self, valor):
+        dorme = "import os, pathlib, time\npathlib.Path('semaforo.pid').write_text(str(os.getpid()))\ntime.sleep(3)\npathlib.Path('semaforo.json').write_text('{}')\n"
+        self.commit("semaforo dorme 3 s", hooks__pesado_py=dorme, bin__forge_sugerir="x = 2\n")
+        (self.repo / "semaforo.pid").unlink(missing_ok=True)
+        self.env["FORGE_SEMAFORO_ESPERA_S"] = valor
+        codigo, erro = self.roda()
+        arquivo = self.repo / "semaforo.pid"  # o semáforo encerrado antes de gravar o pid não sobra vivo
+        pid = int(arquivo.read_text()) if arquivo.exists() and arquivo.read_text() else None
+        vivo = pid is not None and self.vivo(pid)
+        if vivo:
+            self.addCleanup(os.kill, pid, signal.SIGKILL)
+        return codigo, erro, vivo
+
+    def confere_padrao(self, valor):
+        codigo, erro, vivo = self.roda_com_espera(valor)
+        self.assertEqual(codigo, 0, erro)
+        self.assertFalse(vivo, "o semáforo não sobra vivo depois do envio")
+        self.assertEqual(erro.count(self.AVISO_ESPERA), 1, erro)
+        self.assertNotIn("passou do teto", erro, "o padrão de 300 s espera o semáforo de 3 s")
+        self.assertNotIn("arithmetic", erro)
+        self.assertEqual((self.repo / "rodou-ordem").read_text(), "antes", "o envio espera a vez e depois roda o teste")
+        return erro
+
+    def test_espera_nao_inteira_cai_em_300_sem_orfao(self):
+        self.confere_padrao("1.5")
+
+    def test_espera_com_substituicao_de_comando_nao_executa(self):
+        """Ataque 1: a conta do bash avalia o índice de `a[...]` e roda o `$( )` dele; o valor nunca chega à conta."""
+        self.confere_padrao("a[$(touch invadiu)]")
+        self.assertFalse((self.repo / "invadiu").exists(), "o $( ) do valor não roda")
+
+    def test_espera_com_crase_nao_executa(self):
+        self.confere_padrao("a[`touch invadiu`]")
+        self.assertFalse((self.repo / "invadiu").exists(), "a crase do valor não roda")
+
+    def test_espera_enorme_nao_estoura_a_conta(self):
+        """Ataque 2: 20 dígitos estouram o inteiro do bash e viram teto sem fim (ou negativo); cai em 300."""
+        self.confere_padrao("99999999999999999999")
+
+    def test_espera_com_espaco_cai_em_300(self):
+        """Ataque 3: valor com espaço quebra a conta; cai em 300."""
+        self.confere_padrao("1 0")
+
+    def test_espera_negativa_zero_ou_com_zero_a_esquerda_cai_em_300(self):
+        for valor in ("-5", "0", "08"):
+            with self.subTest(valor=valor):
+                self.confere_padrao(valor)
+
+    def test_espera_vazia_cai_em_300_sem_aviso(self):
+        codigo, erro, vivo = self.roda_com_espera("")
+        self.assertEqual(codigo, 0, erro)
+        self.assertFalse(vivo)
+        self.assertNotIn(self.AVISO_ESPERA, erro)
+        self.assertNotIn("passou do teto", erro)
+
+    def test_espera_inteira_valida_vale_sem_aviso(self):
+        codigo, erro, vivo = self.roda_com_espera("1")
+        self.assertEqual(codigo, 0, erro)
+        self.assertFalse(vivo)
+        self.assertIn("passou do teto", erro, "1 s é teto válido e vence antes dos 3 s")
+        self.assertNotIn(self.AVISO_ESPERA, erro)
 
 
 if __name__ == "__main__":

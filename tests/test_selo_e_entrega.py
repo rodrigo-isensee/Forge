@@ -126,6 +126,10 @@ class Repositorio(unittest.TestCase):
         return self.rodar("brief", "selar", "--arquivo", f"docs/briefs/{(arq or self.proj / 'docs/briefs/exemplo-node-backend-1.md').name}",
                           "--pedido", "exemplo")
 
+    def enviar(self, branch="melhoria/x"):
+        """E1.493 (PR 0 do ENTREGA-POR-BRANCH-RESTO): a entrega que grava `entrega conferida` é a ponta enviada ao `origin` local."""
+        self.git("push", "-q", "origin", f"{branch}:refs/heads/{branch}")
+
     def entregar(self, *extra):
         self.gravar("docs/notas/a.md", "nota\n")
         self.gravar("bin/app", "x\ny\n")
@@ -285,6 +289,7 @@ class Entrega(Repositorio):
     def test_cumpriu_grava_uma_vez(self):
         self.selado()
         head = self.entregar()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         for linha in ('escopo: ok (declarado no brief: bin/app) "bin/app"', "prova: PQ-1 (cmd): ok", "prova: PQ-2 (arquivo): ok",
@@ -355,6 +360,7 @@ class Entrega(Repositorio):
         """A 1.a entrega conferida e, depois dela, o merge da develop com o parecer de outro lote."""
         self.selado()
         self.entregar()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         self.merge_da_develop({"docs/reviews/outro-1.md": "---\ntipo: review\nparecer: aprovado\n---\n# outro lote\n",
@@ -398,6 +404,7 @@ class Entrega(Repositorio):
     def merge_da_develop_cumpre(self, squash):
         self.conferida_e_merge_da_develop(squash)
         head = self.gravar_app_de_novo()
+        self.enviar()
         rc, saida = self.conferir()
         self.assertEqual(rc, 0, saida)
         self.assertNotIn("outro-1.md", saida)
@@ -480,6 +487,7 @@ class Entrega(Repositorio):
         agregados = [{"name": par.split("/", 1)[1], "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
         self.gh_falso(head, agregados + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
                                          {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}])
+        self.enviar()
         rc, saida = self.conferir("--worktree", str(self.proj))  # a cópia no head, para os PQ cmd do brief
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"prova: CI do PR #7 concluído e verde no head {head[:12]} ({len(agregados) + 1} checks", saida)
@@ -1055,6 +1063,7 @@ class JanelaDaEntrega(Conferencia):
         self.brief()
         self.assertEqual(self.selar()[0], 0)
         head = self.entregar()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.commitar_parecer("reviews", "review", revisado=head)
@@ -1559,6 +1568,7 @@ class JuncaoLimpa(Conferencia):
         self.brief()
         self.assertEqual(self.selar()[0], 0)
         feito = self.entregar()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         return feito
@@ -1575,6 +1585,7 @@ class JuncaoLimpa(Conferencia):
     def test_caso_real_duas_juncoes_limpas_cumprem_e_gravam(self):
         feito = self.conferida()
         head = self.juncao("a\n", "a\nb\n")
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"escopo: junção limpa da base (só merge da \"develop\" sem resolução à mão; a entrega conferida {feito[:12]}", saida)
@@ -2394,6 +2405,7 @@ class CicloDo878(Conferencia):
 
     def test_ciclo_do_878_o_desde_e_o_revisar_sha_e_a_conferencia_cobre_o_head(self):
         revisado = self.ciclo()
+        self.enviar()
         rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "codigo")
         self.assertEqual(rc, 0, saida)
         self.assertIn(f"intervalo: {revisado}..", saida)
@@ -2561,6 +2573,280 @@ class CicloDo878(Conferencia):
         self.git("fetch", "-q", "origin")
         self.mesclar_develop()
         self.assertEqual(self.chamar(valido=conferida), revisado)
+
+
+FALSO_GH = """#!{python} -I
+import sys
+with open({registro!r}, "a", encoding="utf-8") as registro:
+    registro.write(repr(sys.argv[1:]) + "\\n")
+if sys.argv[1:] != ["pr", "view", "melhoria/x", "--json", "number,state,headRefOid"]:
+    sys.stderr.write("falso: chamada fora do contrato\\n")
+    sys.exit(1)
+{corpo}
+"""
+COM_PR = 'print(\'{"number": 7, "state": "OPEN", "headRefOid": "' + "a" * 40 + '"}\')'
+SEM_PR = 'sys.stderr.write(\'no pull requests found for branch "melhoria/x"\\n\'); sys.exit(1)'
+SEM_REDE = 'sys.stderr.write("error connecting to api.github.com\\n"); sys.exit(1)'
+
+
+class SelarPremissas(Repositorio):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.545): o `brief selar` recusa o brief cuja premissa conferível é falsa: o número de PR de
+    uma prova (`gh pr checks <n>`) que não é o PR da `Branch:` e o caminho citado no Entregar que não existe nem é criado pela entrega.
+    O `gh` é um falso que só responde a `pr view <a branch exata> --json number,state,headRefOid` (o nome exato, como o script pede)."""
+
+    def falso_gh(self, corpo):
+        pasta = self.tmp / "falso-bin"
+        pasta.mkdir(exist_ok=True)
+        gh = pasta / "gh"
+        self.chamadas_do_gh = self.tmp / "gh-argv.log"
+        gh.write_text(FALSO_GH.format(python=sys.executable, corpo=corpo, registro=str(self.chamadas_do_gh)), encoding="utf-8")
+        gh.chmod(0o755)
+        self.env["PATH"] = f"{pasta}:{self.env.get('PATH', '')}"
+
+    def com_entregar(self, arq, linha):
+        texto = arq.read_text(encoding="utf-8")
+        arq.write_text(texto.replace("- a função f em bin/app (E1.1)\n", f"- a função f em bin/app (E1.1)\n{linha}\n"), encoding="utf-8")
+
+    def premissas(self, saida):
+        return [linha for linha in saida.splitlines() if "premissa:" in linha]
+
+    def test_pr_da_prova_que_nao_e_o_da_branch_reprova(self):
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("premissa: a prova cita o PR #9, mas o PR da branch é #7 (melhoria/x)", saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_pr_da_prova_igual_ao_da_branch_sela(self):
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 7` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.premissas(saida), [])
+
+    def test_pr_da_prova_sem_pr_na_branch_reprova(self):
+        self.falso_gh(SEM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr view 7 --json state` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("premissa: a prova cita o PR #7, mas a branch não tem PR (melhoria/x)", saida)
+
+    def test_gh_sem_rede_so_avisa(self):
+        self.falso_gh(SEM_REDE)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: PR #9 da prova não conferido com melhoria/x (gh sem rede ou sem acesso)"])
+
+    def test_caminho_inexistente_no_entregar_reprova(self):
+        arq = self.brief()
+        self.com_entregar(arq, "- leia bin/apps antes de mudar (E1.1)")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('premissa: o Entregar cita "bin/apps", que não existe nem é criado pela entrega', saida)
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_caminho_criado_pela_entrega_ou_existente_sela(self):
+        self.gravar("bin/so-na-branch", "x\n")  # existe só na branch (o achado copiado de parecer cita arquivo do head)
+        self.git("add", "bin/so-na-branch")
+        self.commit("na branch")
+        (self.proj / "bin" / "so-na-branch").unlink()  # fora do disco: só a ref da branch o tem
+        arq = self.brief(arquivos="bin/app, bin/da-lista, docs/notas/")
+        for linha in ("- leia bin/app e bin/so-na-branch (E1.1)", "- mude também bin/da-lista (E1.1)",
+                      "- crie bin/outro-novo com o teste (E1.1)", f"- (sonda review {self.base[:7]} S1) grave bin/da-sonda · espera: rc=2",
+                      f"- (review {self.base[:7]} A1) o laço lê bin/do-achado (E1.1)"):
+            self.com_entregar(arq, linha)
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+    def test_branch_que_vira_opcao_do_gh_so_avisa(self):
+        """S1 da segurança (aa2adc0): a `Branch:` do texto com hífen inicial não chega ao `gh` como opção; só avisa."""
+        self.falso_gh(COM_PR)
+        self.brief(pq_extra="- PQ-4 (cmd): `gh pr checks 9` · espera: rc=0\n",
+                   decisoes=lambda t: t.replace("Branch: melhoria/x", "Branch: --repo=o/r", 1))
+        _, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: PR #9 da prova não conferido com --repo=o/r (Branch inválida)"])
+        chamadas = self.chamadas_do_gh.read_text(encoding="utf-8") if self.chamadas_do_gh.exists() else ""
+        self.assertNotIn("--repo=o/r", chamadas)
+
+    def test_pr_com_opcao_antes_do_numero_ou_url_e_conferido(self):
+        """S2 da segurança e A2 do QA (aa2adc0): a opção antes do número e a URL `/pull/<n>` não escapam da conferência."""
+        self.falso_gh(COM_PR)
+        arq = self.brief(pq_extra="- PQ-4 (cmd): `PROVA` · espera: rc=0\n")
+        modelo = arq.read_text(encoding="utf-8")
+        for prova in ("gh pr checks --required 9", "gh pr checks -R o/r 9", "gh pr view https://github.com/o/r/pull/9",
+                      "gh pr checks --watch 9"):
+            with self.subTest(prova=prova):
+                arq.write_text(modelo.replace("`PROVA`", f"`{prova}`"), encoding="utf-8")
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("premissa: a prova cita o PR #9, mas o PR da branch é #7 (melhoria/x)", saida)
+
+    def test_palavra_de_criar_so_dispensa_o_caminho_que_a_segue(self):
+        """A2 do review (aa2adc0): `parecer` depois do caminho não dispensa a linha inteira."""
+        arq = self.brief()
+        self.com_entregar(arq, "- mude bin/apps conforme o parecer (E1.1)")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('premissa: o Entregar cita "bin/apps", que não existe nem é criado pela entrega', saida)
+
+    def test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados(self):
+        """A3 do review e do QA (aa2adc0): a cópia em .forge-contrib/wt/ e o /tmp/ citados no Entregar não reprovam."""
+        arq = self.brief()
+        for linha in ("- confira /root/.forge-contrib/wt/x/bin/nada (E1.1)", "- confira /tmp/exemplo-sem-pasta/saida.log (E1.1)"):
+            self.com_entregar(arq, linha)
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+
+class SelarPerguntaAberta(Repositorio):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.820, ideia BRIEF-SELA-COM-PERGUNTA-ABERTA): o `brief selar` recusa o brief cuja etapa
+    do `Cobre:` está numa pergunta ao dono ainda aberta no pedido; a pergunta `tipo=afrouxa-regra` só avisa, e a respondida, a de
+    outra etapa (prefixo ou subetapa) e o pedido sem pergunta selam."""
+
+    def com_falas(self, *linhas):
+        texto = self.pedido().replace("\n## Histórico\n", "".join(f"{l}\n" for l in linhas) + "\n## Histórico\n", 1)
+        self.gravar("docs/pedidos/exemplo.md", texto)
+
+    def premissas(self, saida):
+        return [linha for linha in saida.splitlines() if "premissa:" in linha]
+
+    def test_pergunta_aberta_sobre_a_etapa_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertIn("resultado: reprovado (sem selo)", saida)
+
+    def test_pergunta_de_afrouxa_regra_so_avisa(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o rótulo afrouxa-regra? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["aviso: premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta "
+                                                 "(afrouxa-regra: o rótulo vem depois das 3 revisões)"])
+        self.assertEqual(rc, 0, saida)
+
+    def test_etapa_em_minuscula_na_pergunta_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "e1.1: f ou g? 1a) f (recomendada) 1b) g"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(len(self.premissas(saida)), 1, saida)
+
+    def test_afrouxa_regra_sem_o_rotulo_reprova(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "E1.1: libera a guarda? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+
+    def test_afrouxa_regra_no_literal_sem_o_rotulo_so_avisa(self):
+        """A2 do review e da QA (d6cdf6b): a palavra no literal basta, sem `rótulo`."""
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=afrouxa-regra → "PR 7 (E1.1): aplica o afrouxa-regra? 1a) sim 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual([l.startswith("aviso: ") for l in self.premissas(saida)], [True], saida)
+        self.assertEqual(rc, 0, saida)
+
+    def reprova_sem_a_palavra_no_literal(self, corpo):
+        """A1 da segurança, do review e da QA (d6cdf6b): `rótulo` no literal ou no contexto não basta, o tipo no prefixo não conta."""
+        self.com_falas(f"PERGUNTA AO DONO (2026-01-02 09:00): {corpo}")
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), ["premissa: a pergunta ao dono de 2026-01-02 09:00 sobre E1.1 segue aberta; "
+                                                 "sele depois da DECISÃO DO DONO"])
+        self.assertEqual(rc, 1, saida)
+
+    def test_afrouxa_regra_de_negocio_com_rotulo_reprova(self):  # S1 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo fica Nome ou Apelido? 1a) Nome 1b) Apelido"')
+
+    def test_afrouxa_regra_com_rotulo_so_no_contexto_reprova(self):  # S2 da segurança
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra · ver rótulo depois → "E1.1: f ou g? 1a) f 1b) g"')
+
+    def test_afrouxa_regra_de_guarda_com_rotulo_de_excecao_reprova(self):  # S3 da segurança
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libero a guarda antes do trabalho (o rótulo de exceção)? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_rotulo_do_campo_opcional_reprova(self):  # S1 do review, A1 da QA
+        self.reprova_sem_a_palavra_no_literal('tipo=afrouxa-regra → "E1.1: o rótulo do campo pode ficar opcional? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_guarda_antes_e_rotulo_depois_reprova(self):  # S2 do review
+        self.reprova_sem_a_palavra_no_literal(
+            'tipo=afrouxa-regra → "E1.1: libera a guarda antes do trabalho e o rótulo vem depois? 1a) sim 1b) não"')
+
+    def test_afrouxa_regra_sem_literal_reprova(self):
+        self.reprova_sem_a_palavra_no_literal("tipo=afrouxa-regra · afrouxa-regra em E1.1 sem literal")
+
+    def test_pergunta_respondida_ou_de_outra_etapa_sela(self):
+        self.com_falas('PERGUNTA AO DONO (2026-01-02 09:00): tipo=duas-leituras → "E1.1: f ou g? 1a) f (recomendada) 1b) g"',
+                       'DECISÃO DO DONO (2026-01-02 10:00): "1a"',
+                       'PERGUNTA AO DONO (2026-01-03 09:00): tipo=duas-leituras → "E1.12 e E1.1.3: h? 1a) sim (recomendada) 1b) não"')
+        self.brief()
+        rc, saida = self.selar()
+        self.assertEqual(self.premissas(saida), [])
+        self.assertEqual(rc, 0, saida)
+
+
+class SeloDeBranchSoLocal(Repositorio):
+    """SUG-SELO-BRANCH-SO-LOCAL (v049 E1.720): o `brief selar` de review, segurança ou QA aceita a branch que só existe no clone local
+    (ausente de `origin` pelo `git ls-remote`) e grava a ponta local no `Revisar-sha:`; antes, o selo reprovava com `commit: ... ausente`
+    e o Jarvis criava a branch vazia no remoto só para selar. Fora disso nada muda: sem rede (o remoto não conferido), nas etapas que
+    não são de parecer (`pr`) e com a branch atrás no remoto, segue reprovado."""
+    AUSENTE = "só existe na worktree (origin/melhoria/x ausente)"
+
+    def brief_da_etapa(self, etapa):
+        """O brief de código do `Repositorio` trocado para a `etapa`, com a entrega commitada só na branch local; devolve (arquivo, head)."""
+        arq = self.brief()
+        self.entregar()
+        arq.write_text(arq.read_text(encoding="utf-8").replace("Etapa: codigo", f"Etapa: {etapa}"), encoding="utf-8")
+        return arq, self.git("rev-parse", "HEAD")
+
+    def test_etapa_de_parecer_com_branch_so_local_sela_e_grava_a_ponta_local(self):
+        for etapa in ("review", "seguranca", "qa"):
+            with self.subTest(etapa=etapa):
+                self.setUp()
+                arq, head = self.brief_da_etapa(etapa)
+                self.assertEqual(self.git("ls-remote", "origin", "refs/heads/melhoria/x"), "")
+                rc, saida = self.selar(arq)
+                self.assertEqual(rc, 0, saida)
+                self.assertIn("resultado: selado", saida)
+                self.assertIn(f"aviso: commit: melhoria/x só existe local (ausente de origin pelo git ls-remote); selado com a ponta "
+                              f"{head[:7]} no Revisar-sha; envie antes do PR (R-BRIEF)", saida)
+                self.assertNotIn(self.AUSENTE, saida)
+                self.assertIn(f"\nRevisar-sha: {head}\n", arq.read_text(encoding="utf-8"))
+                self.assertIn(f"Revisar-sha: {head}", saida)
+
+    def test_etapa_pr_com_branch_so_local_segue_reprovada(self):
+        """Ramo de falha: o PR precisa da branch no remoto; só as etapas de parecer aceitam a ponta local."""
+        arq, head = self.brief_da_etapa("pr")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_sem_rede_o_remoto_nao_conferido_segue_reprovado(self):
+        """Ramo de falha: com o `ls-remote` que falha (origin inacessível), a ausência do ref de rastreio não prova a branch só local."""
+        arq, head = self.brief_da_etapa("seguranca")
+        self.git("remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x {self.AUSENTE}", saida)
+        self.assertNotIn("selado com a ponta", saida)
+
+    def test_branch_atras_no_remoto_segue_reprovada(self):
+        """Ramo de falha: a branch que existe em `origin` e está atrás não é só local; segue o `commit: ... atrás`."""
+        arq, head = self.brief_da_etapa("review")
+        self.git("push", "-q", "origin", f"{self.base}:refs/heads/melhoria/x")
+        rc, saida = self.selar(arq)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(f"commit: o head {head[:7]} de melhoria/x só existe na worktree (origin/melhoria/x atrás)", saida)
+        self.assertNotIn("selado com a ponta", saida)
 
 
 if __name__ == "__main__":

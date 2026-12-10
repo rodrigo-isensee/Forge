@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "so arquivo de codigo conta (testes e documentacao fora)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if not e_codigo(nome):\n            continue",
+      "de": "        if not conta(nome, menos, e_codigo):\n            continue",
       "para": "        if False:\n            continue",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora"
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "binario fora do codigo nao conta (v048 E14.1135: so o de codigo vale o teto mais um)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if not e_codigo(nome):\n            continue",
-      "para": "        if not e_codigo(nome):\n            pass",
+      "de": "        if not conta(nome, menos, e_codigo):\n            continue",
+      "para": "        if not conta(nome, menos, e_codigo):\n            pass",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora"
       ]
@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "motivo vazio nao vale",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "linhas, [ \\t]*\\S\", re.M)",
-      "para": "linhas, \", re.M)",
+      "de": " and motivo_visivel(m.group(2))), None)",
+      "para": "), None)",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]
@@ -77,8 +77,8 @@
       "id": "M17",
       "guarda": "corpo ausente vale texto vazio",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "LINHA_DE_MOTIVO.finditer(corpo or \"\")",
-      "para": "LINHA_DE_MOTIVO.finditer(corpo)",
+      "de": "BLOCO_HTML.split(corpo or \"\")",
+      "para": "BLOCO_HTML.split(corpo)",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_motivo_no_corpo"
       ]

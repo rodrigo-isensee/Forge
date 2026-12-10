@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-copia-utf8",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LIMPAR-NOME-NAO-UTF8: o .pyc de nome não UTF-8 no __pycache__ ignorado não é o gerado e segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not entrada.startswith(\"!! \") or any(\"\\udc80\" <= c <= \"\\udcff\" for c in entrada):",
+      "para": "    if not entrada.startswith(\"!! \"):",
+      "testes": [
+        "tests.test_forge_copia.NomeNaoUtf8.test_ataque_3_pyc_de_nome_nao_utf8_no_pycache_ignorado_fica"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LIMPAR-NOME-NAO-UTF8: o ler decodifica com substituto, sem UnicodeDecodeError",
+      "arquivo": "bin/forge-copia",
+      "de": "capture_output=True, text=True, errors=\"surrogateescape\")",
+      "para": "capture_output=True, text=True)",
+      "testes": [
+        "tests.test_forge_copia.NomeNaoUtf8.test_ataque_1_limpar_com_arquivo_de_nome_nao_utf8_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LIMPAR-NOME-NAO-UTF8: a saída escapa o caminho não UTF-8, sem UnicodeEncodeError nem nome cru",
+      "arquivo": "bin/forge-copia",
+      "de": "    sys.stdout.reconfigure(errors=\"backslashreplace\")",
+      "para": "    pass",
+      "testes": [
+        "tests.test_forge_copia.NomeNaoUtf8.test_ataque_7_varrer_com_copia_de_nome_nao_utf8_suja_fica_sem_nome_cru"
+      ]
+    }
+  ]
+}

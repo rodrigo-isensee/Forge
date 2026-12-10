@@ -29,7 +29,7 @@ import apoio_versao_defasada as ap  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
-from modelo_git import copiar_modelo  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
+from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402  (S-SUITE-RAPIDA: repositório de partida montado uma vez)
 from apoio_forge_check_rapido import comando_do_forge_check  # noqa: E402  (S-SUITE-RAPIDA: o forge-check sem recompilar)
 from catraca import FORMA_COMPILADA  # noqa: E402  (NEUTRO-PYCACHE: a lista única do K10-CAT, sem cópia no teste)
 
@@ -1307,7 +1307,7 @@ class HookPrePush(unittest.TestCase):
     """O hook do modelo de projeto bloqueia a main e respeita o pre-push.local."""
 
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        self.tmp = pasta_temporaria("forge-hook-")
         self.remoto = self.tmp / "remoto.git"
         self.repo = self.tmp / "repo"
         git("init", "-q", "--bare", str(self.remoto), cwd=self.tmp)
@@ -4681,10 +4681,6 @@ class HookParecerGuardaDaVersaoNoForge(ap.ForgeFalso):
     def test_no_forge_a_copia_atrasada_nao_bloqueia_e_o_hook_fica_mudo(self):
         parecer, fc = hook_parecer_com(self.antiga_sem_objeto)
         self.assertIsNone(parecer.guarda_de_versao(fc, self.repo))  # sem SystemExit e sem saída (ADR 0003, item 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class Transcricoes(unittest.TestCase):
@@ -8177,7 +8173,7 @@ class TmpdirComRecuo(unittest.TestCase):
 
     # Só descreve, não manda caminho: a `esperar-estado` proíbe a expansão ao lado do envio.
     DESCRICOES = {
-        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?`,",),
+        "skills/esperar-estado/SKILL.md": ("(sem `$TMPDIR` nem `$?` sem aspas,",),
         "skills/checagem-do-brief/SKILL.md": (),
         "agents/agile-coach.md": (),
     }
@@ -8618,3 +8614,7 @@ class AbrirPrApontadoNaSkill(unittest.TestCase):
         self.assertIn("o `tech-lead` o abre", self.linha)
         secao = self.skill.split(self.linha)[0].rsplit("\n## ", 1)[-1]
         self.assertFalse(secao.startswith("Antes de delegar"), "o ponteiro do PR voltou ao texto do brief")
+
+
+if __name__ == "__main__":
+    unittest.main()

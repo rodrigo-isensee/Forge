@@ -8,14 +8,16 @@ O laço do log cita o mesmo caminho literal nas três vezes, sem variável: com 
 outra marca de ação crítica é recusado pela `conformidade`.
 
 ## O `bin/forge-fechar <pedido> --ref <branch> --espera <s>` acima de 170 s
-Vale a mesma forma do envio longo: lance-o no lugar de `<envio>` e, com `fim=rc=1`, leia no log a linha
-`fim: código <n>` (3 é integrado com limpeza pendente).
+Vale a mesma forma do envio longo: lance-o no lugar de `<envio>`; o `fim=rc=<n>` é o código de saída dele (E1.774), e a
+linha `fim: código <n>` do log diz o mesmo. 0 é fechado e limpo; o `fim=rc=3` é sucesso com pendência (integrado,
+limpeza pendente), nunca falha (rode o comando da linha `limpeza:`, ou o `--limpar`); 1 parou; 4 outra sessão fecha o mesmo
+PR; 6 espera o rótulo do dono (o mesmo comando retoma depois dele).
 
 ## Pasta temporária no mesmo comando
 O comando longo que escreve em pasta temporária cria a sua no mesmo comando, fora de `~/.forge-contrib` (o `mktemp -d`
 usa o `TMPDIR` da sessão), e grava o log com caminho literal:
 
-`TMPDIR=$(mktemp -d) <envio> > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`
+`TMPDIR=$(mktemp -d) <envio> > <log> 2>&1; echo "rc=$?" >> <log>`
 
 ## O CI do PR sem teto (regra 6): `forge-vigiar-ci`
 Para a sessão principal, lance com o `run_in_background` o comando (no PATH com o plugin ativo; no Forge,
@@ -28,12 +30,15 @@ forge-vigiar-ci 123
 
 Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente e os exigidos já estão no rollup (rollup
 vazio é pendente). Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
-`--exige <check>`, que soma. Um exigido só conta em success. O nome de espera (`bateria (espera parecer)`, `catraca
-(espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho: <checks>` (1, os reprovados, STALE
-inclusive, e o exigido pulado ou neutro), `fim=espera: <nomes>` (3, só falta o exigido que tem o nome de espera
-no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou `fim=CLOSED` (1) se o
-PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino ou o estado é desconhecido. O aviso é
-a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem custo; nunca dentro de hook (ADR 0003).
+`--exige <check>`, que soma. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
+rollup, e o verde só vale com o PR MERGEABLE (UNKNOWN relê, até 10 leituras com o CI verde). O nome de espera
+(`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho:
+<checks>` (1, os reprovados, STALE inclusive, e o exigido pulado ou neutro), `fim=conflito` (1, o GitHub não roda o CI
+nem mescla o PR em conflito: traga a base e envie de novo), `fim=espera: <nomes>` (3, só falta o exigido que tem o
+nome de espera no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou
+`fim=CLOSED` (1) se o PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino, o estado é
+desconhecido ou o `mergeable` não chega no teto. O aviso é a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem
+custo; nunca dentro de hook (ADR 0003).
 
 ## O laço do PR sem teto, à mão
 Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_background`; a mesma saída do laço com

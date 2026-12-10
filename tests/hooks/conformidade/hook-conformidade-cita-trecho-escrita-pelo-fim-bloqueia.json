@@ -1,0 +1,20 @@
+{
+  "descricao": "HOOK-CONFORMIDADE-CITA-TRECHO: a recusa da escrita de arquivo cita o caminho pelo fim (os últimos 49 caracteres, o nome do arquivo), não pela pasta temporária do começo.",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "entrada": {
+    "tool_name": "Write",
+    "tool_input": {
+      "file_path": "{raiz}/docs/security/aceites/aceite-de-nome-comprido.md"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "docs/security/aceites/",
+    "stderr_fim": " (em `…/docs/security/aceites/aceite-de-nome-comprido.md`)"
+  }
+}

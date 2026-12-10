@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-VARRER-APAGAR: outra varredura com a trava sai 2 sem mexer",
+      "arquivo": "bin/forge-copia",
+      "de": "    if apagar and travar() is None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_trava_segura_outra_varredura"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-VARRER-APAGAR (A4): .lixo que não abre (link) recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "    if apagar and lixo is None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a4_lixo_que_e_link_recusa_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-VARRER-APAGAR (A4): o .lixo abre sem seguir link",
+      "arquivo": "bin/forge-copia",
+      "de": "os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)",
+      "para": "os.O_RDONLY | os.O_DIRECTORY)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a4_lixo_que_e_link_recusa_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-VARRER-APAGAR (A5): uso recente segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if uso_recente(g, real):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-VARRER-APAGAR (A5): agente vigente segura a cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "    if copia and (vigentes is None or copia[3] in vigentes):\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agente_vigente_e_uso_recente_ficam",
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agentes_ilegivel_segura_toda_copia"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-VARRER-APAGAR (A5): agentes.json ilegível segura toda cópia",
+      "arquivo": "bin/forge-copia",
+      "de": "(vigentes is None or copia[3] in vigentes)",
+      "para": "(vigentes is not None and copia[3] in vigentes)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a5_agentes_ilegivel_segura_toda_copia"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-VARRER-APAGAR (A1): a sujeira de novo depois do gh",
+      "arquivo": "bin/forge-copia",
+      "de": "    if motivo:\n        return f\"{motivo} (mudou durante a conferência)\"",
+      "para": "    if False:\n        return f\"{motivo} (mudou durante a conferência)\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_a1_escrita_durante_a_consulta_ao_gh_fica"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-VARRER-APAGAR: nunca --force no git worktree remove",
+      "arquivo": "bin/forge-copia",
+      "de": "ler([*g, \"worktree\", \"remove\", real])",
+      "para": "ler([*g, \"worktree\", \"remove\", \"--force\", real])",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_nunca_force_no_worktree_remove"
+      ]
+    }
+  ]
+}

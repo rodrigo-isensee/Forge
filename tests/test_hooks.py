@@ -32,7 +32,7 @@ Formato do fixture:
               Em caminhos e textos, {marca} e {marca_wt} valem pela marca da sessão (`.git/forge/projeto-<hash da raiz>`) do
               projeto e da worktree `{tmp}/wt`
   esperado    codigo, saida (trecho do systemMessage; só o `vigia` e o `decisao`, no Stop, escrevem no stdout), pergunta (trecho do motivo: só o
-              `conformidade` pede confirmação, `permissionDecision: ask` no stdout, código 0), stderr (trecho), stderr_sem ([trechos] que a recusa não pode ter), estado {arquivo: {contem: [...], ausente: [...]}}, sem_arquivo [...],
+              `conformidade` pede confirmação, `permissionDecision: ask` no stdout, código 0), stderr (trecho), stderr_fim (o fim exato da recusa), stderr_sem ([trechos] que a recusa não pode ter), estado {arquivo: {contem: [...], ausente: [...]}}, sem_arquivo [...],
               sem_run (true: .forge/run/ não foi criado), erros_log (trecho)
               aviso (trecho; só o `agentes`, código 0: a linha no stderr e o mesmo trecho no `systemMessage` do stdout)
               sem_caminho ([caminho]: não existem; {tmp} vale)
@@ -66,7 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge import RAIZ, ambiente_limpo, git, minimo  # noqa: E402
 from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
-from modelo_git import copiar_modelo  # noqa: E402
+from modelo_git import copiar_modelo, pasta_temporaria  # noqa: E402
 from prova_de_carga import (APROVEITAMENTO_MINIMO, FOLGA_DA_CPU_NO_PRAZO_S, PARCELA_DE_DISPUTA,  # noqa: E402
                             aproveitamento_da_cpu, carga_explica_a_recusa, referencia_da_cpu)
 from apoio_sandbox import exigir, sinais_de_ci  # noqa: E402  (ENVIO-DO-SANDBOX: pula só no sandbox fora do CI)
@@ -76,6 +76,9 @@ HOOKS = RAIZ / "hooks"
 FIXTURES = Path(__file__).resolve().parent / "hooks"
 # Erro de caminho igual em toda versão do Python (a 3.14 engole o OSError de Path.exists): ver o módulo da pasta.
 PATHLIB_312 = Path(__file__).resolve().parent / "apoio_pathlib_312"
+# HOOK-CONFORMIDADE-CITA-TRECHO (v049 E1.546): ` (em `…`)`, a cauda de toda recusa do conformidade, depois do corte dos
+# 200 caracteres, com até 50 caracteres do trecho (`_comum.citacao`); a crase do trecho sai como `'`.
+CAUDA_DO_TRECHO = re.compile(r" \(em `[^`\n]{1,50}`\)$")
 CARTOES_DA_TRILHA_034 = ("SEGMENTO-CRASE-HOOK", "HOOK-CONTINUACAO-LINHA", "ROTULO-VARIAVEL", "K2-REC", "HOOK-MSG-SEGMENTO")  # as fixtures de cada cartão abrem a descrição com o ID dele
 PESADOS_DA_STACK = json.loads((RAIZ / "stacks/node-react/pesados.json").read_text(encoding="utf-8"))
 
@@ -848,7 +851,7 @@ class Hooks(unittest.TestCase):
         return verificados + puladas
 
     def _pasta_temporaria(self):
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         return tmp
 
@@ -918,12 +921,18 @@ class Hooks(unittest.TestCase):
         else:
             linha = r.stderr.rstrip("\n")
             self.assertNotIn("\n", linha, "uma linha só")
-            corpo, separador, cauda = linha.rpartition("; registro em ")  # a cauda (caminho) sai inteira: _comum.mensagem
+            citado = CAUDA_DO_TRECHO.search(linha)  # HOOK-CONFORMIDADE-CITA-TRECHO: a cauda vem depois do corte dos 200
+            if f.hook == "conformidade":
+                self.assertIsNotNone(citado, f"toda recusa do conformidade cita o trecho que a causou: {linha}")
+            medida = linha[:citado.start()] if citado else linha
+            corpo, separador, cauda = medida.rpartition("; registro em ")  # a cauda (caminho) sai inteira: _comum.mensagem
             if separador:
                 self.assertTrue(cauda.endswith("/.forge/run/agentes.json"), f"cauda fora da forma: {cauda}")
-            self.assertLessEqual(len(corpo if separador else linha), 200)
+            self.assertLessEqual(len(corpo if separador else medida), 200)
             self.assertRegex(linha, r"^R-[A-Z]+: ")
             self.assertIn(esperado["stderr"], linha)
+            if "stderr_fim" in esperado:
+                self.assertTrue(linha.endswith(esperado["stderr_fim"]), f"o fim da recusa: {linha}")
             for trecho in esperado.get("stderr_sem", []):
                 self.assertNotIn(trecho, linha)
         run = raiz / ".forge" / "run"
@@ -1720,7 +1729,7 @@ class Hooks(unittest.TestCase):
         do manifesto e pasta sem manifesto não é clone."""
         sys.path.insert(0, str(HOOKS))
         import _comum
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         clone, wt, projeto, alheio = tmp / "Forge", tmp / "wt" / "aa", tmp / "proj", tmp / "alheio"
         for pasta in (clone, projeto, alheio):
@@ -1764,7 +1773,7 @@ class Hooks(unittest.TestCase):
         sys.path.insert(0, str(HOOKS))
         import _comum
         import pesado
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         clone, projeto = tmp / "Forge", tmp / "proj"
         for pasta in (clone, projeto):
@@ -1796,7 +1805,7 @@ class Hooks(unittest.TestCase):
         self.assertFalse(pesado.pesado("python3 scripts/suite-paralela.py", pesado.pesados_da_raiz(hook, raiz)))
 
     def test_entrada_invalida_libera(self):
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         for hook in ("agentes", "conformidade", "parecer", "pesado", "quadro", "vigia"):
             for entrada in ("", "não é json", "[1, 2]"):
@@ -1831,7 +1840,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(len(politicas), 14)
         for nome, politica in politicas.items():
             with self.subTest(nome):
-                tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+                tmp = pasta_temporaria("forge-hook-")
                 self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
                 shutil.copytree(HOOKS, tmp / "plugin" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
                 (tmp / "plugin" / "hooks" / "conformidade.json").write_text(json.dumps(politica), encoding="utf-8")
@@ -1921,7 +1930,7 @@ class Hooks(unittest.TestCase):
     def test_erro_interno_com_lista_de_permissao_falha_fechado(self):
         """ADR 0009, seções 6.6 e 7: erro interno na decisão do papel com `escrita_permitida` barra (o caminho não
         tem marcador crítico, e sem isso o hook liberaria). Outro papel segue a regra geral (libera)."""
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         raiz = tmp / "proj"
         (raiz / ".forge").mkdir(parents=True)
@@ -1948,7 +1957,7 @@ class Hooks(unittest.TestCase):
 
     def rodar_com_politica(self, politica, comando, agent_type):
         """Roda o hook sobre uma cópia do plugin com a política dada; devolve o processo."""
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         shutil.copytree(HOOKS, tmp / "plugin" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
         (tmp / "plugin" / "hooks" / "conformidade.json").write_text(json.dumps(politica), encoding="utf-8")
@@ -2023,7 +2032,7 @@ class Hooks(unittest.TestCase):
     def test_varredura_do_vigia_nao_desce_em_pastas_ignoradas(self):
         sys.path.insert(0, str(HOOKS))
         import vigia
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         raiz = tmp / "proj"
         (raiz / ".git").mkdir(parents=True)
@@ -2069,7 +2078,7 @@ class Hooks(unittest.TestCase):
         self.assertEqual(vigia.caminho_da_linha("R  .githooks/a -> .githooks/b"), ".githooks/b")
         self.assertEqual(vigia.caminho_da_linha('?? ".claude/novo arquivo.md"'), ".claude/novo arquivo.md")
         self.assertEqual(vigia.caminho_da_linha(" M .githooks/pre-push"), ".githooks/pre-push")
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         log = tmp / "violacoes.jsonl"
         log.write_text("x" * (vigia.LIMITE_LOG + 1), encoding="utf-8")
@@ -2747,7 +2756,8 @@ class Hooks(unittest.TestCase):
             fora = [f.caminho.stem for f in todas if "erros_log" in f.dados["esperado"]
                     or not bash_aceita(f.dados["entrada"]["tool_input"]["command"])]
             # 10: as duas sondas de extglob do PN7-DOLAR-INTERROG; o `bash -n` não roda o `shopt -s extglob` da 1ª linha
-            self.assertLessEqual(len(fora), 10, fora)
+            # 11 (v049 E1.546): hook-conformidade-cita-trecho-erro-interno-bloqueia, recusa por erro interno (`erros_log`)
+            self.assertLessEqual(len(fora), 11, fora)
             _CORPUS.extend(f.dados["entrada"]["tool_input"]["command"] for f in todas if f.caminho.stem not in fora)
         return minimo(_CORPUS, 500, "linhas de recusa de Bash")
 
@@ -3288,13 +3298,24 @@ class Hooks(unittest.TestCase):
         self.assertEqual(_comum.mensagem("R-X", "curto", cauda), "R-X: curto" + cauda)
         self.assertEqual(_comum.mensagem("R-X", "t" * 300), "R-X: " + "t" * (_comum.LIMITE_MENSAGEM - 6) + "…")
 
-    def test_trecho_so_entra_se_a_linha_inteira_cabe(self):  # HOOK-MSG-SEGMENTO, C-A6-3
-        _, conformidade, _ = modulos_dos_hooks()
-        resto = " (em `git push`). Corrigir: c"
-        cabe = "m" * (conformidade.LIMITE_MENSAGEM - len("R-X: ") - len(resto))
-        self.assertEqual(conformidade.com_trecho("R-X", cabe, "c", ["git", "push"]), cabe + resto)
-        self.assertEqual(conformidade.com_trecho("R-X", cabe + "m", "c", ["git", "push"]), cabe + "m. Corrigir: c")
-        self.assertEqual(conformidade.com_trecho("R-X", "m", "c", None), "m. Corrigir: c")
+    def test_trecho_so_entra_se_a_linha_inteira_cabe(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
+        # v049 E1.546: restaurado pelo nome (a catraca o acompanha). Com o trecho do dono, o `com_trecho` sai e a cauda
+        # ` (em `…`)` vem depois do corte: "a linha inteira" é o motivo com o `Corrigir:`, que o trecho nunca corta.
+        _comum, _, _ = modulos_dos_hooks()
+        texto = "m" * (_comum.LIMITE_MENSAGEM - len("R-X: ") - len(". Corrigir: c")) + ". Corrigir: c"
+        cauda = _comum.citacao(["git", "push"])
+        self.assertEqual(_comum.mensagem("R-X", texto, cauda), "R-X: " + texto + cauda)  # cabe: o Corrigir inteiro e o trecho
+        self.assertEqual(_comum.mensagem("R-X", "m" + texto, cauda), _comum.mensagem("R-X", "m" + texto) + cauda)  # o corte é o sem trecho
+        self.assertEqual(_comum.mensagem("R-X", "m. Corrigir: c", _comum.citacao(None)), "R-X: m. Corrigir: c")
+
+    def test_trecho_nunca_corta_o_motivo_nem_o_corrigir(self):  # HOOK-MSG-SEGMENTO, C-A6-3; HOOK-CONFORMIDADE-CITA-TRECHO
+        _comum, _, _ = modulos_dos_hooks()
+        cabe = "m" * (_comum.LIMITE_MENSAGEM - len("R-X: "))
+        cauda = _comum.citacao(["git", "push"])
+        self.assertEqual(cauda, " (em `git push`)")
+        self.assertEqual(_comum.mensagem("R-X", cabe, cauda), "R-X: " + cabe + cauda)  # cabe inteiro, sem corte
+        self.assertEqual(_comum.mensagem("R-X", cabe + "m", cauda), "R-X: " + cabe[:-1] + "…" + cauda)  # o corte é o de antes
+        self.assertEqual(_comum.citacao(None), "")
 
     def test_fixtures_do_gh_merge_admin(self):  # GH-MERGE-ADMIN: a matriz, os abusos (a) a (g) e os legítimos do C-5
         lote = [(f"{f.hook}/{f.caminho.stem}", f) for f in self.fixtures if f.dados.get("descricao", "").startswith("GH-MERGE-ADMIN")]
@@ -3727,7 +3748,7 @@ class PesadoClassePelosArgumentos(unittest.TestCase):
         import _comum
         import pesado
         self.pesado = pesado
-        tmp = Path(tempfile.mkdtemp(prefix="forge-hook-"))
+        tmp = pasta_temporaria("forge-hook-")
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         self.clone, self.projeto = tmp / "Forge", tmp / "proj"
         for pasta in (self.clone, self.projeto):
@@ -3988,7 +4009,9 @@ class RecusaComFifoNoPerfil(unittest.TestCase):  # A2 e S3 da segurança no #885
         raiz = self.montar(True, fifo=False)
         (raiz / ".forge" / "perfil").write_text("iniciante\n", encoding="utf-8")
         r = self.recusa(raiz, "git push --force origin feature/x")
-        self.assertEqual((r.returncode, r.stderr.strip()), (2, f"R-VERIFY: {conformidade.SIMPLES['forca']}"))
+        # v049 E1.546 (trecho do dono 5d5af2b9): o texto simples inteiro, seguido da cauda que cita o comando
+        self.assertEqual((r.returncode, r.stderr.strip()),
+                         (2, f"R-VERIFY: {conformidade.SIMPLES['forca']} (em `git push --force origin feature/x`)"))
 
     def test_fifo_no_perfil_nao_espera_e_vale_experiente(self):
         _, conformidade, _ = modulos_dos_hooks()
@@ -5330,10 +5353,6 @@ class RecusaComFifoNoRegistro(unittest.TestCase):  # S1 a S3 do review do #885, 
                     self.assertNotIn("não decidiu", r.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b): o `pesado` espera a vez e a tarefa comum segue sem recusa; o mutante e a suíte dirigida recusam no teto (E14.1511)
     """Pelo hook de verdade: com a vez de outra sessão viva, a tarefa pesada espera o teto da fila (FORGE_PESADO_ESPERA_S)
     e segue (saída 0) com o aviso, sem tomar a vez de quem a tem; a branch em "Aguardando o dono" também só espera."""
@@ -5376,3 +5395,7 @@ class PesadoEsperaESegue(unittest.TestCase):  # E14.588 (dono, 29/11, opção 1b
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertGreaterEqual(demora, espera)
         self.assertIn(f"R-TETO: aviso: segue sem a vez após {espera} s", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -46,8 +46,8 @@
       "id": "M103",
       "guarda": "if abre a condicao",
       "arquivo": "hooks/parecer.py",
-      "de": "{\"if\", \"elif\"",
-      "para": "{\"elif\"",
+      "de": "CONDICAO = {\"if\", \"elif\"",
+      "para": "CONDICAO = {\"elif\"",
       "testes": [
         "tests.test_hooks_parecer_pasta.PastaDoGit.test_corpus_pasta_passa_e_barra"
       ]
@@ -56,8 +56,8 @@
       "id": "M104",
       "guarda": "elif abre a condicao",
       "arquivo": "hooks/parecer.py",
-      "de": "\"elif\", \"while\"",
-      "para": "\"while\"",
+      "de": "CONDICAO = {\"if\", \"elif\", \"while\"",
+      "para": "CONDICAO = {\"if\", \"while\"",
       "testes": [
         "tests.test_hooks_parecer_pasta.PastaDoGit.test_corpus_pasta_passa_e_barra"
       ]
@@ -66,8 +66,8 @@
       "id": "M105",
       "guarda": "while abre a condicao",
       "arquivo": "hooks/parecer.py",
-      "de": "\"while\", \"until\", \"!\"",
-      "para": "\"until\", \"!\"",
+      "de": "\"while\", \"until\", \"!\", \"time\"",
+      "para": "\"until\", \"!\", \"time\"",
       "testes": [
         "tests.test_hooks_parecer_pasta.PastaDoGit.test_corpus_pasta_passa_e_barra"
       ]

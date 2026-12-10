@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-limpeza-jarvis-forge-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "limpeza que falha ao fechar dá uma linha de aviso",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "elif [ \"$rc\" != 0 ]; then",
+      "para": "elif false; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpeza_que_falha_avisa_e_nao_vira_o_rc_da_sessao"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "limpeza cortada pelo teto diz que passou do teto",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "if [ \"$rc\" = 124 ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a reentrada no tmux repassa FORGE_LIMPEZA (o servidor tmux não traz o do terminal)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA=\"$limpeza\" ",
+      "para": "env FORGE_ABERTURA_FEITA=1 ",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_dentro_do_tmux_o_opt_out_e_o_teto_chegam_a_sessao"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a reentrada no tmux repassa FORGE_LIMPEZA_TETO",
+      "arquivo": "scripts/jarvis-forge",
+      "de": " FORGE_LIMPEZA_TETO=\"$teto_limpeza\" \"$eu\"",
+      "para": " \"$eu\"",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_dentro_do_tmux_o_opt_out_e_o_teto_chegam_a_sessao"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "a ferramenta roda num python3 -I (sem PYTHONPATH nem site do usuário)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "timeout \"$teto_limpeza\" python3 -I \"$ferramenta\"",
+      "para": "timeout \"$teto_limpeza\" python3 \"$ferramenta\"",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_a_ferramenta_roda_isolada_mesmo_com_pythonpath"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "sem --limpar, o padrão abre a sessão (limpar=0)",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "limpar=0\nfor a in",
+      "para": "limpar=1\nfor a in",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_fechar_a_sessao_limpa_uma_vez_e_preserva_o_rc_do_claude"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "--limpar liga o modo só de limpeza",
+      "arquivo": "scripts/jarvis-forge",
+      "de": "--limpar) limpar=1 ;;",
+      "para": "--limpar) ;;",
+      "testes": [
+        "tests.test_jarvis_forge_limpeza.Limpeza.test_limpar_roda_varrer_apagar_da_vigente_no_forge_e_sai_com_o_rc_dela"
+      ]
+    }
+  ]
+}

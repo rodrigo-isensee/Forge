@@ -28,8 +28,9 @@ class FecharComOForgeCheckReal(unittest.TestCase):
         self.env["FORGE_CHECK"] = str(real)
         self.git("switch", "-q", "melhoria/x")
         self.entrega = self.git("rev-parse", "HEAD")
-        for pasta, tipo, extra in (("reviews", "review", "revisor: forge:tech-lead\n"),
-                                   ("qa", "qa", "escopo: completo\nbugs_criticos: 0\nbugs_altos: 0\nbugs_medios: 0\nbugs_baixos: 0\n")):
+        for pasta, tipo, extra in (("reviews", "review", "revisor: forge:tech-lead\n"),  # no Forge, os três da catraca (E1.363)
+                                   ("qa", "qa", "escopo: completo\nbugs_criticos: 0\nbugs_altos: 0\nbugs_medios: 0\nbugs_baixos: 0\n"),
+                                   ("security", "revisao-seguranca", "revisor: forge:security-engineer\n")):
             (self.proj / "docs" / pasta).mkdir(parents=True)
             (self.proj / "docs" / pasta / "x.md").write_text(
                 f"---\ntipo: {tipo}\ncontrato: 1\npedido: x\nbranch: melhoria/x\ncommit: {self.entrega}\nparecer: aprovado\n{extra}"

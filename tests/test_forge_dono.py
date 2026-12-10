@@ -820,13 +820,13 @@ class PerguntasAbertas(unittest.TestCase):  # diretriz 29 (FOCO-NAS-DECISOES, v0
     def test_quadro_ilegivel_vira_aviso(self):  # QA A1, bug V047-PA-01
         self.pedido("a", 'PERGUNTA AO DONO (2026-11-03 10:00): → "pode A?"')
         (self.raiz / "KANBAN.md").write_text(self.QUADRO, encoding="utf-8")
-        abrir = Path.open
+        abrir = os.open
 
-        def open_(caminho, *args, **kw):  # a leitura com teto (A2 da segurança, MP8) abre pelo Path.open
-            if caminho.name == "KANBAN.md":
+        def open_(caminho, *args, **kw):  # a leitura com teto abre por os.open, sem seguir link nem bloquear (I-050)
+            if Path(caminho).name == "KANBAN.md":
                 raise PermissionError(13, "Permission denied")
             return abrir(caminho, *args, **kw)
-        with unittest.mock.patch.object(Path, "open", open_):
+        with unittest.mock.patch.object(os, "open", open_):
             linhas = self.abertas()
         self.assertEqual([linhas[0], linhas[-1]], ["abertas: aviso: KANBAN.md ilegível (PermissionError); fora da lista", "abertas: total=1"])
 
@@ -848,6 +848,70 @@ class PerguntasAbertas(unittest.TestCase):  # diretriz 29 (FOCO-NAS-DECISOES, v0
         inicio = time.perf_counter()
         self.assertEqual(self.dono.perguntas_do_pedido("a", texto), [])
         self.assertLess(time.perf_counter() - inicio, 1.0)
+
+
+FIFO_NO_PEDIDO = """import sys
+sys.path.insert(0, sys.argv[2])
+import forge_dono
+from pathlib import Path
+raiz = Path(sys.argv[1])
+if sys.argv[3] == "abertas":
+    linhas, rc = forge_dono.cmd_abertas(raiz)
+else:
+    rc, linhas = 0, forge_dono.busca_antes_de_perguntar(raiz, raiz / "docs" / "pedidos" / "a.md", "", "pode A?", "outro")[1]
+print(chr(10).join(linhas))
+sys.exit(rc)
+"""
+
+
+class FifoEmPedidos(unittest.TestCase):  # I-050 com o I-051 (v049 E1.491): só arquivo regular é lido; o resto vira aviso, sem travar
+    def setUp(self):
+        self.raiz = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.raiz)
+        pedidos = self.raiz / "docs" / "pedidos"
+        pedidos.mkdir(parents=True)
+        (pedidos / "a.md").write_text('# p\n\n## Decisões\nPERGUNTA AO DONO (2026-11-03 10:00): → "pode A?"\n', encoding="utf-8")
+        os.mkfifo(pedidos / "x.md")  # sem escritor: o open bloqueante trava
+
+    def rodar(self, modo):
+        try:  # prazo (AR-2): sem a guarda, o FIFO trava e o teste falha em vez de travar a suíte
+            r = subprocess.run([sys.executable, "-I", "-c", FIFO_NO_PEDIDO, str(self.raiz), str(Path(FORGE_CHECK).parent), modo],
+                               capture_output=True, text=True, timeout=10, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"})
+        except subprocess.TimeoutExpired:
+            self.fail(f"{modo}: o FIFO em docs/pedidos travou a leitura")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def test_fifo_nao_trava_as_abertas_e_vira_aviso(self):
+        linhas = self.rodar("abertas")
+        self.assertIn("abertas: aviso: x.md ilegível (OSError); fora da lista", linhas)
+        self.assertEqual(linhas[-1], "abertas: total=1")
+
+    def test_fifo_nao_trava_a_busca_nos_outros_pedidos_e_vira_aviso(self):
+        self.assertIn("anotar: aviso: x.md ilegível; busca parcial", self.rodar("busca"))
+
+
+class DiretorioEmPedidos(FifoEmPedidos):  # ataque 5 do E1.490 (A1 e A2 da segurança no e0ddcae): diretório x.md avisa e não vaza fd
+    def setUp(self):
+        self.raiz = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.raiz)
+        pedidos = self.raiz / "docs" / "pedidos"
+        pedidos.mkdir(parents=True)
+        (pedidos / "a.md").write_text('# p\n\n## Decisões\nPERGUNTA AO DONO (2026-11-03 10:00): → "pode A?"\n', encoding="utf-8")
+        (pedidos / "x.md").mkdir()
+
+    def test_diretorio_nao_vaza_descritor(self):
+        # Sonda do e0ddcae (corpus da branch, PAR-P1), feita por este teste:
+        # segurança S1 · um a.md regular e um diretório x.md na pasta de pedidos de uma raiz temporária; 50 chamadas a forge_dono._ler_com_teto(x.md) contando /proc/self/fd (sonda_v049.py, bin do head b3425323)
+        sys.path.insert(0, str(Path(FORGE_CHECK).parent))
+        self.addCleanup(sys.path.remove, str(Path(FORGE_CHECK).parent))
+        import forge_dono  # noqa: PLC0415
+        alvo = self.raiz / "docs" / "pedidos" / "x.md"
+        antes = len(os.listdir("/proc/self/fd"))
+        for _ in range(50):
+            with self.assertRaises(OSError):
+                forge_dono._ler_com_teto(alvo)
+        self.assertEqual(len(os.listdir("/proc/self/fd")), antes)
 
 
 class FiltroDaPergunta(BaseCamadas):  # D5 (v0480, E173.3): a pergunta declara o tipo e tem mais de uma opção por questão

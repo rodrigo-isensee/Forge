@@ -958,10 +958,6 @@ class Entrada(unittest.TestCase):
                     self.assertNotRegex(no.value, r"^FORGE_[A-Z_]+$", f"{arq.name}:{no.lineno}: variável FORGE_* lida em produção")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Entradas(Mundo):
     """Entradas do FORGE-SEMPRE-ATUAL (E6.5): atalhos, trampolins e o preparo do container; o que o oráculo do QA não prende."""
 
@@ -1417,3 +1413,7 @@ class ProcessoDeOutraParteDaSuite(unittest.TestCase):
         with mock.patch.object(fsa, "pids_do_proc", lambda: [str(os.getpid()), claude]):
             achados = fsa.processos_de_interesse()
         self.assertEqual((achados["claude"], achados["fechar"], achados["duvida"]), (["/p/a"], [], False))
+
+
+if __name__ == "__main__":
+    unittest.main()

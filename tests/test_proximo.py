@@ -351,7 +351,7 @@ class ProximoPorEtapa(unittest.TestCase):
         self.assertEqual(linhas[-1], "proximo: etapa E1.12345: não verificável (fora do `## Etapas` do pedido)")
 
     def test_todas_entregues_nao_vira_pedido_sem_etapas(self):
-        self.pedido(" 2026-10-19 10:00: aberto", " 2026-10-19 12:00: E1.1, E1.2 e E1.3 entregues")
+        self.pedido(" 2026-10-19 10:00: aberto", *(f" 2026-10-19 12:00: {e} entregue" for e in ("E1.1", "E1.2", "E1.3")))  # um id por linha (ataque 7)
         linhas = self.proximo()[1]
         self.assertFalse([l for l in linhas if "não tem `## Etapas`" in l or l.startswith("proximo: etapa ")], linhas)
         self.assertIn("proximo: etapas: 3 entregues ou com PR mesclado fora da lista (`--etapa <id>` mostra uma)", linhas)
@@ -426,6 +426,38 @@ class ProximoBranchMesclada(unittest.TestCase):
         self.assertEqual(set(self.estados().values()), {"em curso"})
 
 
+class ProximoEntreguePelaRegra(unittest.TestCase):
+    """PROXIMO-ENTREGUE-POR-PALAVRA: a linha do `## Histórico` só dá a etapa por entregue pela regra de `etapa_entregue_na_linha` (o id
+    logo antes de `entregue`, sem negação nem futuro), não por citar o id e conter a palavra. A entrega conferida e a branch mesclada
+    seguem fechando (`test_entrega_conferida_do_brief_selado_entrega_a_etapa_do_cobre`, `ProximoBranchMesclada`)."""
+    setUp, git, gravar, pedido, commitar, proximo = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar, Proximo.proximo
+
+    def estado(self, etapa, *historico):
+        self.pedido(" 2026-10-19 10:00: aberto", *historico)
+        rc, linhas = self.proximo("p1", "--etapa", etapa)
+        self.assertEqual(rc, 0, linhas)
+        return [l for l in linhas if l.startswith("proximo: etapa ")][0].split(" · ")[1]
+
+    def test_negacao_futuro_e_pergunta_nao_fecham_a_etapa(self):  # ataques 1 e 2
+        for linha in ("E1.2 não entregue, falta o teste", "E1.2 a ser entregue", "E1.2 entregue? não"):
+            self.assertEqual(self.estado("E1.2", f" 2026-12-07 10:00: {linha}"), NV, linha)
+
+    def test_id_logo_antes_de_entregue_segue_fechando(self):  # ataque 3
+        for linha in ("E1.2 (tech-lead) entregue", "E1.2 entregue"):
+            self.assertEqual(self.estado("E1.2", f" 2026-12-07 10:00: {linha}"), "entregue", linha)
+
+    def test_so_a_primeira_etapa_antes_do_ponto_e_virgula_fecha(self):  # ataque 4
+        linha = " 2026-12-07 10:00: E1.1 entregue; E1.2 despachado"
+        self.assertEqual((self.estado("E1.1", linha), self.estado("E1.2", linha)), ("entregue", "em curso"))
+
+    def test_linha_de_parecer_nao_entrega(self):  # ataque 6
+        self.assertEqual(self.estado("E1.2", " 2026-12-07 10:00: docs/reviews/p1.md=aprovado E1.2 entregue"), NV)
+
+    def test_dois_ids_com_entregues_no_fim_nao_fecham_nenhuma(self):  # ataque 7: a regra de `etapa_entregue_na_linha`, a do arquivamento
+        for linha in ("E1.1 e E1.2 entregues", "E1.1, E1.2 entregues"):
+            self.assertEqual({e: self.estado(e, f" 2026-12-07 10:00: {linha}") for e in ("E1.1", "E1.2")}, {"E1.1": NV, "E1.2": NV}, linha)
+
+
 class ProximoRapido(unittest.TestCase):
     """FORGE-CHECK-PROXIMO-LENTO: o `proximo` lê os commits de cada branch uma vez, não um `rev-parse` e um `merge-base` por par de
     conferida e brief selado (o v047, com 526 selos e 72 conferidas, passava de 120 s)."""
@@ -462,8 +494,62 @@ class ProximoRapido(unittest.TestCase):
         self.assertIn("proximo: etapa E1.1 (dev-exemplo) · não verificável · implementar o recurso", linhas)
 
 
+class ProximoDependeDaRelease(unittest.TestCase):
+    """PROXIMO-DEPENDE-DE-PEDIDO-ABERTO (0.49.4, lote A1): o pedido de marca `release-<n>.<n>.<n>` nasce com o pedido de origem (o primeiro
+    do `Depende de:`) aberto; a origem com cartão já puxado (Em andamento até Pronto) não bloqueia a marca. O resto segue exigindo Pronto."""
+    setUp, git, gravar, pedido, commitar = Proximo.setUp, Proximo.git, Proximo.gravar, Proximo.pedido, Proximo.commitar
+
+    def proximo_de(self, nome, depende, cartoes):
+        """`proximo` do pedido `nome` com `Depende de: depende` e o quadro com `cartoes` [(coluna, pedido)], um cartão por linha."""
+        self.gravar(f"docs/pedidos/{nome}.md", f"# Pedido {nome}\n\n- **Depende de:** {depende}\n\n" + PEDIDO.format(historico="").split("\n", 2)[2])
+        colunas = {}
+        for n, (coluna, pedido) in enumerate(cartoes):
+            colunas.setdefault(coluna, []).append(f"| K-{n} | x | {pedido} | forge:jarvis | 2026-10-19 | 2026-10-19 | — |\n")
+        self.gravar("KANBAN.md", "# Quadro\n" + "".join(
+            f"\n## {coluna}\n\n| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n" + "".join(linhas)
+            for coluna, linhas in colunas.items()))
+        r = subprocess.run([sys.executable, "-I", FORGE_CHECK, "--raiz", str(self.tmp), "proximo", nome], capture_output=True, text=True,
+                           env=dict(AMBIENTE, HOME=str(self.tmp / "home")))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout.splitlines()
+
+    @staticmethod
+    def bloqueio(d):
+        return f'proximo: bloqueio: depende de "{d}", que não está em Pronto no quadro'
+
+    def test_marca_com_origem_puxada_nao_bloqueia(self):  # ataque 1: o que caía antes da correção
+        for coluna in ("Em andamento", "Code review", "QA", "Aguardando sua validação", "Pronto", "Em andamento (WIP 1 por agente)",
+                       "Code review (WIP 2)"):  # o título real leva o limite de WIP
+            with self.subTest(coluna):
+                linhas = self.proximo_de("release-0.49.0", "v049", [(coluna, "v049")])
+                self.assertNotIn(self.bloqueio("v049"), linhas)
+                self.assertIn("proximo: bloqueios: nenhum no registro", linhas)
+
+    def test_pedido_que_nao_e_marca_segue_exigindo_pronto(self):  # ataque 2
+        self.assertIn(self.bloqueio("p0"), self.proximo_de("p1", "p0", [("Em andamento", "p0")]))
+
+    def test_marca_com_origem_sem_cartao_ou_nao_puxada_bloqueia(self):  # ataque 3
+        for cartoes in ([], [("Entrada", "v049")], [("Pronto para fazer", "v049")], [("Entrada", "v049"), ("Pronto para fazer", "v049")],
+                        [("Pronto para fazer (WIP 5)", "v049")], [("Em andamento", "outro")], [("Bloqueado", "v049")]):
+            with self.subTest(cartoes):
+                self.assertIn(self.bloqueio("v049"), self.proximo_de("release-0.49.0", "v049", cartoes))
+
+    def test_marca_com_duas_dependencias_so_a_origem_e_aliviada(self):  # ataque 4: a outra dependência segue exigindo Pronto
+        linhas = self.proximo_de("release-0.49.0", "v049, p9", [("QA", "v049"), ("Em andamento", "p9")])
+        self.assertNotIn(self.bloqueio("v049"), linhas)
+        self.assertIn(self.bloqueio("p9"), linhas)
+
+    def test_nome_parecido_com_marca_nao_e_marca(self):  # ataque 5: fullmatch, nunca startswith nem search
+        for nome in ("release-x", "release-0.49", "xrelease-0.49.0", "release-0.49.0x", "release-0.49.0.1"):
+            with self.subTest(nome):
+                self.assertIn(self.bloqueio("v049"), self.proximo_de(nome, "v049", [("Em andamento", "v049")]))
+
+    def test_marca_sem_dependencia_nao_quebra(self):  # a marca sem `Depende de:` útil: sem origem, sem bloqueio, rc 0
+        self.assertIn("proximo: bloqueios: nenhum no registro", self.proximo_de("release-0.49.0", "nenhum", [("Em andamento", "v049")]))
+
+
 NV = "não verificável"
-IMPLEMENTAR = "proximo: passo-item implementar · dono coordenador (nenhum brief de implementação do item)"
+IMPLEMENTAR ="proximo: passo-item implementar · dono coordenador (nenhum brief de implementação do item)"
 GERAR = "proximo: comando-item: forge-check brief gerar --pedido p1 --destino forge:<agente> --cobre <etapa> --etapa codigo --gravar"
 SEM_BRANCH = f"proximo: passo-item {NV} (branch do item ausente, fora da forma ou mais de uma)"
 

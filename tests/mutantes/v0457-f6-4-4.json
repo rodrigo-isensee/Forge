@@ -54,8 +54,8 @@
       "id": "M29",
       "guarda": "bin/forge_voltas.py:131 not linhas and (not pedido) and (not relogios)",
       "arquivo": "bin/forge_voltas.py",
-      "de": "        if not linhas and not pedido and not relogios:",
-      "para": "        if (not (not linhas and not pedido and not relogios)):",
+      "de": "        if not linhas and not pedido and not relogios and medida is None:",
+      "para": "        if (not (not linhas and not pedido and not relogios and medida is None)):",
       "testes": [
         "tests.test_voltas.Voltas",
         "tests.test_voltas.RodadasDeBrief",

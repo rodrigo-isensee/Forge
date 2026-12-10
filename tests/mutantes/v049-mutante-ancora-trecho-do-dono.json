@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-ancora-trecho-do-dono",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "--trecho só com --conferir, sem SPEC nem --cobertura",
+      "arquivo": "bin/forge-mutante",
+      "de": "if args.trecho is not None and (not args.conferir or args.spec or args.cobertura):",
+      "para": "if args.trecho is not None and not args.conferir:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_vem_so_com_conferir"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o arquivo do trecho se lê com o patch aplicado, não do rev",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if arquivo in TRECHO:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o arquivo que o trecho apaga ou troca por link conta como ausente",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if TRECHO[arquivo] is None:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_o_arquivo_ou_poe_link_no_lugar_tira_a_ancora"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "trecho que não aplica (ou vazio) sai 2, sem conferir",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if r.returncode:  # também o vazio",
+      "para": "            if False:  # também o vazio",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_nao_aplica_ilegivel_ou_vazio_sai_2_sem_conferir"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a spec que o próprio trecho cria ou edita entra na conferência",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if toca or nome in TRECHO and TRECHO[nome] is not None:",
+      "para": "        if toca:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_leva_a_spec_junto_sai_0_e_a_spec_nova_do_trecho_e_conferida"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "com --trecho, o patch é aplicado antes de conferir",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if trecho is not None:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_a_ancora_de_spec_fora_do_diff_sai_1_nos_tres_modos"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a spec que o trecho apaga sai da conferência",
+      "arquivo": "bin/forge-mutante",
+      "de": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not None]",
+      "para": "nomes = [n for n in [*nomes, *do_trecho] if TRECHO.get(n, b\"\") is not False]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_trecho_que_apaga_uma_spec_tira_ela_da_conferencia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a spec fora do diff que só o trecho traz confere o de, sem as isentas",
+      "arquivo": "bin/forge-mutante",
+      "de": "isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else",
+      "para": "isentas = [] if todas else",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTrechoDoDono.test_isenta_de_spec_fora_do_diff_fica_fora_e_a_do_diff_segue_conferida"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
       "id": "AT-M1",
       "guarda": "sem o atalho em ~/.local/bin, o comando para o terminal é o caminho completo e diz como instalar o atalho",
       "arquivo": "bin/forge-atualizar",
-      "de": "    if os.access(Path.home() / \".local\" / \"bin\" / \"forge\", os.X_OK):",
+      "de": "    if os.access(pasta / \"forge\", os.X_OK) and pasta_no_path(pasta):",
       "para": "    if False:",
       "testes": [
         "tests.test_atualizar_tropecos.ForaDoPath.test_com_o_atalho_a_recusa_da_o_comando_curto"

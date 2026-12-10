@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-classe-promocao-sha",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a base sem valor vira texto vazio antes da normalização: None segue item, sem erro",
+      "arquivo": "bin/forge-check",
+      "de": "    nome = BASE_SEM_PREFIXO.sub(\"\", base or \"\")",
+      "para": "    nome = BASE_SEM_PREFIXO.sub(\"\", base)",
+      "testes": [
+        "tests.test_promocao_por_marca.PromocaoPorMarca.test_base_com_prefixo_vale_como_o_nome_nu_e_sha_vazia_ou_opcao_nao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a promoção decide pela base normalizada: origin/homolog e refs/remotes/origin/main valem como homolog e main",
+      "arquivo": "bin/forge-check",
+      "de": "\"main\": (\"develop\", \"homolog\")}.get(nome, ())",
+      "para": "\"main\": (\"develop\", \"homolog\")}.get(base, ())",
+      "testes": [
+        "tests.test_promocao_por_marca.PromocaoPorMarca.test_base_com_prefixo_vale_como_o_nome_nu_e_sha_vazia_ou_opcao_nao"
+      ]
+    }
+  ]
+}

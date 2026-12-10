@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-copia-branch-padrao",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a branch pedida que o clone já tem segue o caminho dela, não o switch -c",
+      "arquivo": "bin/forge-copia",
+      "de": "if ponto and a.branch and existe(real, f\"refs/heads/{a.branch}\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_branch_padrao.BranchPadrao.test_branch_padrao_do_clone_segue_nela_no_head_remoto"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a branch do clone em outro commit que o ponto falha sem culpar o ponto",
+      "arquivo": "bin/forge-copia",
+      "de": "if ler([\"git\", \"-C\", copia, \"rev-parse\", f\"refs/heads/{branch}\"]) != ler(",
+      "para": "if False and ler([\"git\", \"-C\", copia, \"rev-parse\", f\"refs/heads/{branch}\"]) != ler(",
+      "testes": [
+        "tests.test_forge_copia_branch_padrao.BranchPadrao.test_branch_que_diverge_do_head_remoto_falha_sem_culpar_o_ponto"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o switch para a branch que já existe que falha sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "if git(\"switch\", \"-q\", branch, cwd=copia):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_branch_padrao.BranchPadrao.test_switch_para_a_branch_que_ja_existe_falha_com_1"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a branch que já existe fica sem upstream",
+      "arquivo": "bin/forge-copia",
+      "de": "f\"branch.{branch}.remote\"])[0] == 0 and",
+      "para": "f\"branch.{branch}.remote\"])[0] == 99 and",
+      "testes": [
+        "tests.test_forge_copia_branch_padrao.BranchPadrao.test_branch_padrao_fica_sem_upstream"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "tirar o upstream que falha sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "and git(\"branch\", \"--unset-upstream\", branch, cwd=copia):",
+      "para": "and False:",
+      "testes": [
+        "tests.test_forge_copia_branch_padrao.BranchPadrao.test_upstream_que_nao_sai_falha_com_1"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o switch -c que falha vira falha do clone",
+      "arquivo": "bin/forge-copia",
+      "de": "ponto and not git(\"switch\", *alvo, ponto, cwd=real)",
+      "para": "ponto and (git(\"switch\", *alvo, ponto, cwd=real) or True)",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_switch_que_falha_apaga_a_copia"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a falha do clone apaga a cópia e sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "    if falha:\n        shutil.rmtree(real",
+      "para": "    if False:\n        shutil.rmtree(real",
+      "testes": [
+        "tests.test_forge_copia.Cria.test_clone_com_base_que_nao_existe_falha_com_1"
+      ]
+    }
+  ]
+}

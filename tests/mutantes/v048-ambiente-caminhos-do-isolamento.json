@@ -109,8 +109,8 @@
       "id": "M11",
       "guarda": "a prova exige cada caminho como ponto de montagem dentro do isolamento (verde falso com pastas vazias)",
       "arquivo": "scripts/preparar-estacao.sh",
-      "de": "{ ok = 1 } END { exit !ok }",
-      "para": "{ ok = 1 } END { exit 0 }",
+      "de": "[ \"$(conta \"$2\")\" -gt \"$3\" ] 2>/dev/null ||",
+      "para": "true ||",
       "testes": [
         "tests.test_preparar_estacao.CaminhosDoIsolamento.test_prova_nao_da_verde_falso_com_pastas_vazias_e_isolamento_que_nao_esconde"
       ]

@@ -19,18 +19,22 @@
       "de": "if x and not (i in livres and x[1] in generico)), None)",
       "para": "if x and not (i in livres and x[1] == generico[0])), None)",
       "testes": [
-        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre"
-      ]
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_para_objeto_pelo_rev_parse_recusa",
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_copia_e_link_fora_dos_objetos_seguem_livres"
+      ],
+      "equivalente": "desde 80a81f6f (LN-OBJETOS-GIT-ESCRITA) o `generico` tem só o texto da regra `.git/` (hooks/conformidade.py:2351, tupla de um item): `x[1] in generico` e `x[1] == generico[0]` dão o mesmo valor para toda entrada; a origem em objeto do .git deixou de se liberar (M1 de v048-ln-objetos-git-escrita) e o teste citado saiu com essa troca. A linha segue provada por G23 e G24 (v046-conformidade-caminho-git-4)."
     },
     {
       "id": "OV-M11",
       "guarda": "hooks/conformidade.py:2229 o curinga que expande para objeto do .git segue só da regra genérica",
       "arquivo": "hooks/conformidade.py",
-      "de": "                    if x and x[1] not in generico:",
-      "para": "                    if x and x[1] != generico[0]:",
+      "de": "                    if x and x[1] not in generico or fisico and self.ref_do_git(n, pasta):",
+      "para": "                    if x and x[1] != generico[0] or fisico and self.ref_do_git(n, pasta):",
       "testes": [
-        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_ln_lendo_objeto_pelo_rev_parse_segue_livre"
-      ]
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_link_para_objeto_pelo_rev_parse_recusa",
+        "tests.test_doutor_objetos_vazios.AgenteBarrado.test_copia_e_link_fora_dos_objetos_seguem_livres"
+      ],
+      "equivalente": "desde 80a81f6f (LN-OBJETOS-GIT-ESCRITA) o `generico` tem só o texto da regra `.git/` (hooks/conformidade.py:2351, tupla de um item): `x[1] not in generico` e `x[1] != generico[0]` dão o mesmo valor para toda entrada; o curinga que expande para objeto do .git deixou de se liberar e o teste citado saiu com essa troca. A linha segue provada por G31 e G32 (v046-conformidade-caminho-git-5)."
     },
     {
       "id": "OV-M12",

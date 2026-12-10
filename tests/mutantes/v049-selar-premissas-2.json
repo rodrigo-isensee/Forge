@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M8",
+      "guarda": "a Branch: do texto que não é nome de branch de trabalho não chega ao gh (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "pr_da_branch(raiz, valida) if valida else (None, \"Branch inválida\")",
+      "para": "pr_da_branch(raiz, branch) if branch else (None, \"Branch inválida\")",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_branch_que_vira_opcao_do_gh_so_avisa"
+      ]
+    },
+    {
+      "id": "SP-M9",
+      "guarda": "a cópia de trabalho em .forge-contrib/wt/ citada no Entregar não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "or \"/.forge-contrib/wt/\" in c or",
+      "para": "or False or",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados"
+      ]
+    },
+    {
+      "id": "SP-M10",
+      "guarda": "o caminho em /tmp/ citado no Entregar não reprova",
+      "arquivo": "bin/forge-check",
+      "de": "or c.startswith(\"/tmp/\")):",
+      "para": "or False):",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_copia_de_trabalho_e_tmp_no_entregar_sao_dispensados"
+      ]
+    },
+    {
+      "id": "SP-M11",
+      "guarda": "sem Branch: no cabeçalho, a validação da branch não roda e nada vai ao gh",
+      "arquivo": "bin/forge-check",
+      "de": "valida = branch_de_trabalho_valida(raiz, branch) if branch else None",
+      "para": "valida = branch_de_trabalho_valida(raiz, branch) if False else None",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_pr_da_prova_que_nao_e_o_da_branch_reprova"
+      ]
+    },
+    {
+      "id": "SP-M12",
+      "guarda": "o número do PR vem do grupo da URL /pull/<n> quando a prova não traz o número solto",
+      "arquivo": "bin/forge-check",
+      "de": "int(a or b) for l in",
+      "para": "int(a or 0) for l in",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_pr_com_opcao_antes_do_numero_ou_url_e_conferido"
+      ]
+    },
+    {
+      "id": "SP-M13",
+      "guarda": "a Branch: inválida não chega ao gh: o PR só é lido com a branch validada",
+      "arquivo": "bin/forge-check",
+      "de": "pr_da_branch(raiz, valida) if valida else (None, \"Branch inválida\")",
+      "para": "pr_da_branch(raiz, valida) if True else (None, \"Branch inválida\")",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_branch_que_vira_opcao_do_gh_so_avisa"
+      ]
+    },
+    {
+      "id": "SP-M14",
+      "guarda": "a linha comum do Entregar é lida (só a linha - arquivos: fica fora da conferência de caminho)",
+      "arquivo": "bin/forge-check",
+      "de": "if not LINHA_DE_ARQUIVOS.match(l)]",
+      "para": "if LINHA_DE_ARQUIVOS.match(l)]",
+      "testes": [
+        "tests.test_selo_e_entrega.SelarPremissas.test_caminho_inexistente_no_entregar_reprova"
+      ]
+    }
+  ]
+}

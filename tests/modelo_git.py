@@ -8,6 +8,7 @@ relê o conteúdo dos arquivos na primeira leitura, como num clone. O modelo nun
 """
 import atexit
 import itertools
+import os
 import shutil
 import tempfile
 import threading
@@ -17,11 +18,47 @@ _MODELOS = {}
 _PASTA = []
 _TRAVA = threading.Lock()  # as fixtures de hooks montam em threads (pool): a primeira montagem de cada modelo é uma só
 _NUMERO = itertools.count()
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def pasta_temporaria_base(raiz=RAIZ, candidatas=None):
+    """Base dos temporários dos testes: a primeira candidata gravável fora da cópia `raiz` (padrão: o TMPDIR, /tmp e
+    /var/tmp) e, por último, a pasta acima da cópia. No sandbox o TMPDIR pode ser a raiz da cópia, e o `mkdtemp` sem
+    `dir` deixava lá as pastas que um processo morto não limpa (TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA)."""
+    raiz = Path(raiz).resolve()
+    for candidata in (*(candidatas or (tempfile.gettempdir(), "/tmp", "/var/tmp")), raiz.parent):
+        pasta = Path(candidata).resolve()
+        if pasta != raiz and raiz not in pasta.parents and os.access(pasta, os.W_OK):
+            return str(pasta)
+    raise RuntimeError(f"nenhuma pasta temporária gravável fora da cópia {raiz}")
+
+
+def desviar_temporarios_da_copia(raiz=RAIZ):
+    """Com o TMPDIR dentro da cópia, aponta o `tempfile` do processo (e o TMPDIR dos filhos) para a base fora dela e
+    devolve a base; fora da cópia, não muda nada e devolve None. Roda na carga deste módulo: as ~300 chamadas de
+    `mkdtemp` e `TemporaryDirectory` sem `dir` dos testes passam a nascer fora da cópia sem trocá-las uma a uma
+    (TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA, passo 2). Não vai em `tests/__init__.py`: o `discover -s tests` não o carrega."""
+    raiz = Path(raiz).resolve()
+    atual = Path(tempfile.gettempdir()).resolve()
+    if atual != raiz and raiz not in atual.parents:
+        return None
+    base = pasta_temporaria_base(raiz)
+    tempfile.tempdir = base
+    os.environ["TMPDIR"] = base
+    return base
+
+
+desviar_temporarios_da_copia()
+
+
+def pasta_temporaria(prefixo):
+    """`tempfile.mkdtemp` com o prefixo dado, sempre fora da cópia (ver `pasta_temporaria_base`)."""
+    return Path(tempfile.mkdtemp(prefix=prefixo, dir=pasta_temporaria_base()))
 
 
 def _pasta_dos_modelos():
     if not _PASTA:
-        pasta = Path(tempfile.mkdtemp(prefix="forge-modelos-"))
+        pasta = pasta_temporaria("forge-modelos-")
         atexit.register(shutil.rmtree, pasta, True)
         _PASTA.append(pasta)
     return _PASTA[0]

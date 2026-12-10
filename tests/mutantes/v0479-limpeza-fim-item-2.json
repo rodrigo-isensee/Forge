@@ -26,8 +26,8 @@
       "id": "M11",
       "guarda": "LIMPEZA-AO-FIM-DO-ITEM: item não acabou: a cópia fica",
       "arquivo": "bin/forge-copia",
-      "de": "    if motivo:\n        return recusa(f\"o item",
-      "para": "    if False:\n        return recusa(f\"o item",
+      "de": "    if motivo:\n        return f\"o item",
+      "para": "    if False:\n        return f\"o item",
       "testes": [
         "tests.test_forge_copia.Limpar.test_pr_aberto_fica"
       ]

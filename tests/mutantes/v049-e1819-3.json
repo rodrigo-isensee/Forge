@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-e1819-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "status da dona sem `description` (nulo na API) diverge, não levanta",
+      "arquivo": "tests/catraca.py",
+      "de": "fullmatch(s[\"description\"] or \"\")",
+      "para": "fullmatch(s[\"description\"])",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_status_da_dona_sem_descricao_ou_sem_url_reprova"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "status da dona sem `target_url` (nulo na API) diverge, não levanta",
+      "arquivo": "tests/catraca.py",
+      "de": "fullmatch(s[\"target_url\"] or \"\")",
+      "para": "fullmatch(s[\"target_url\"])",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_status_da_dona_sem_descricao_ou_sem_url_reprova"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o comentário é o do id do `target_url`, não o primeiro do PR",
+      "arquivo": "tests/catraca.py",
+      "de": "if c[\"id\"] == int(u[5])), None)",
+      "para": "if True), None)",
+      "testes": [
+        "tests.test_catraca_autoria.Legitimos.test_legitimo_entre_outros_comentarios_do_pr_vale"
+      ]
+    }
+  ]
+}

@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "erro de leitura por processo e pulado, nao vira vivo (C-5, T-3)",
       "arquivo": "hooks/pesado.py",
-      "de": "        except OSError:\n            continue",
-      "para": "        except OSError:\n            return True",
+      "de": ".split(\"\\0\")\n        except OSError:\n            continue",
+      "para": ".split(\"\\0\")\n        except OSError:\n            return True",
       "testes": [
         "tests.test_hooks.TravaPesadaEmSegundoPlano.test_c5_erros_do_proc_abrem_na_duvida"
       ]

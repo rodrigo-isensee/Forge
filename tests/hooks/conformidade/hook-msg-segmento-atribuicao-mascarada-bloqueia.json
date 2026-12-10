@@ -25,7 +25,7 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "(em `GH_TOKEN=*** git push origin main`). Corrigir:",
+    "stderr": "a main é do usuário (em `GH_TOKEN=*** git push origin main`)",
     "stderr_sem": [
       "ghp_",
       "FAKE"

@@ -36,8 +36,8 @@
       "id": "M15",
       "guarda": "o id gravado só leva caractere imprimível (C-32b)",
       "arquivo": "scripts/suite-paralela.py",
-      "de": "if c.isprintable()",
-      "para": "if True",
+      "de": "if c.isprintable()) for i in caidos]",
+      "para": "if True) for i in caidos]",
       "testes": [
         "tests.test_suite_paralela.Brinquedo.test_o_id_gravado_so_leva_caractere_imprimivel"
       ]

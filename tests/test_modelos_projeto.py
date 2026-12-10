@@ -148,10 +148,6 @@ class ModeloPedidoEBrief(unittest.TestCase):
         self.assertRegex(fluxo, r"crie a worktree na sua sessão antes de delegar e confira `git status -sb`")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 PRATICAS = "templates/projeto/docs/engineering/praticas.md"
 # Os 4 trechos de `invariantes` (tests/config.json) do modelo praticas.md seguem depois da meta (E3a, M-4).
 INVARIANTES_PRATICAS = ("## Regras e quem as decide", "**ferramenta**", "**leitura**",
@@ -220,3 +216,7 @@ class PraticasDoForge(unittest.TestCase):
         quem = self.linhas.get("Cobertura por arquivo não cai", "")
         self.assertTrue(quem.startswith("pendência"), quem)
         self.assertIn("C3", quem)
+
+
+if __name__ == "__main__":
+    unittest.main()

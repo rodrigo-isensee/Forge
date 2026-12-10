@@ -39,12 +39,12 @@ class Livre(unittest.TestCase):
         self.assertTrue(pesado.livre(self.proc(8.99, 18.0), vivas=1, nproc=12))
 
     def test_memoria_no_piso_mais_folga_admite_e_abaixo_espera(self):
-        self.assertTrue(pesado.livre(self.proc(1.0, 3.1), vivas=1, nproc=12))  # E1.272: 3 GB livres no total, não somados ao piso
-        self.assertFalse(pesado.livre(self.proc(1.0, 2.9), vivas=1, nproc=12))
+        self.assertTrue(pesado.livre(self.proc(1.0, 4.1), vivas=1, nproc=12))  # E1.590 (decisão 05/12 18:26): 4 GB livres no total, não somados ao piso
+        self.assertFalse(pesado.livre(self.proc(1.0, 3.9), vivas=1, nproc=12))
 
     def test_piso_do_projeto_maior_que_a_folga_continua_valendo(self):
-        self.assertFalse(pesado.livre(self.proc(1.0, 3.9), vivas=1, nproc=12, piso=4))
-        self.assertTrue(pesado.livre(self.proc(1.0, 4.1), vivas=1, nproc=12, piso=4))
+        self.assertFalse(pesado.livre(self.proc(1.0, 4.9), vivas=1, nproc=12, piso=5))
+        self.assertTrue(pesado.livre(self.proc(1.0, 5.1), vivas=1, nproc=12, piso=5))
 
     def test_carga_alta_com_memoria_sobrando_espera(self):
         self.assertFalse(pesado.livre(self.proc(37.0, 18.0), vivas=1, nproc=12))

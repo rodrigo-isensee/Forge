@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from unittest import mock
@@ -120,7 +120,7 @@ class Cria(Base):
 
     def test_switch_que_falha_apaga_a_copia(self):
         d = self.pasta / "c6"
-        r = self.copia("clone", str(d), "--branch", "develop", "--origem", str(self.origem))  # `develop` já existe no clone
+        r = self.copia("clone", str(d), "--branch", "develop/x", "--origem", str(self.origem))  # `develop` no clone impede `develop/x`
         self.assertEqual(r.returncode, 1, r.stderr)
         self.assertFalse(d.exists())
         self.assertIn("o git switch falhou a partir de origin/develop", r.stderr)  # FORGE-COPIA-MENSAGEM: a ref tentada
@@ -835,6 +835,297 @@ class Limpar(Base):
         self.assertTrue(d.is_dir())
 
 
+    # COPIA-LIMPAR-SECO: o --seco faz a mesma conferência do limpar e nunca apaga nem renomeia nada.
+    def arvore(self, d):
+        """Cada caminho da cópia e da pasta .git do repositório de origem (a da worktree mora lá) com o inode, o tamanho e o mtime:
+        o --seco que apaga, renomeia ou reescreve muda o retrato."""
+        retrato = set()
+        for topo in (d, self.origem / ".git"):
+            for pasta, subpastas, arquivos in os.walk(topo):
+                for nome in subpastas + arquivos:
+                    st = os.lstat(os.path.join(pasta, nome))
+                    retrato.add((os.path.join(pasta, nome), st.st_ino, st.st_size, st.st_mtime_ns))
+        self.assertGreater(len([c for c in retrato if c[0].startswith(str(d) + os.sep)]), 0)  # o retrato nunca sai sem a cópia
+        return retrato
+
+    def seco(self, d, rc):
+        antes = self.arvore(d)
+        r = self.copia("limpar", "--seco", str(d))
+        self.assertEqual(r.returncode, rc, r.stderr)
+        self.assertEqual(self.arvore(d), antes)
+        return r
+
+    def test_seco_diz_que_sairia_sem_apagar_e_o_limpar_concorda(self):
+        d = self.clone()
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch 'melhoria/x' (item acabou) sairia", r.stdout)
+        self.assertIn("nada apagado", r.stdout)
+        self.assertEqual(self.copia("limpar", str(d)).returncode, 0)
+        self.assertFalse(d.exists())
+
+    def test_seco_na_worktree_sairia_e_ela_segue_ligada(self):
+        d = self.pasta / "wt" / "w5"
+        self.copia("worktree", str(d), "--branch", "melhoria/w5")
+        self.assertIn("sairia", self.seco(d, 0).stdout)
+        self.assertIn(str(d), self.git(self.origem, "worktree", "list").stdout)
+        self.assertTrue((self.origem / ".git" / "worktrees" / "w5").is_dir())
+
+    def test_a1_seco_com_trabalho_diz_o_motivo_de_ficar_e_nada_muda(self):
+        quem = ("-c", "user.name=t", "-c", "user.email=t@t")
+        trabalhos = {
+            "mudança ou arquivo novo": lambda d: (d / "novo").write_text("x\n"),
+            "stash": lambda d: ((d / "s").write_text("x\n"), self.git(d, "add", "s"), self.git(d, *quem, "stash", "-q")),
+            "commit fora da origem": lambda d: self.git(d, *quem, "commit", "-q", "--allow-empty", "-m", "local"),
+        }
+        for motivo, trabalho in trabalhos.items():
+            with self.subTest(motivo=motivo):
+                d = self.pasta / "wt" / motivo.split()[0]
+                self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+                trabalho(d)
+                r = self.seco(d, 2)
+                self.assertIn("recusado:", r.stderr)
+                self.assertIn(motivo, r.stderr)
+                self.assertNotIn("sairia", r.stdout)
+
+    def test_seco_com_pr_aberto_diz_o_motivo_do_limpar(self):
+        self.estados.write_text("OPEN false\n")
+        self.assertIn("a branch tem PR aberto", self.seco(self.clone(), 2).stderr)
+
+    def test_a10_seco_com_nome_hostil_nao_roda_shell_e_mostra_com_repr(self):
+        branch, d = "melhoria/$(touch${IFS}pwned)", self.pasta / "wt" / "-x $(touch pwned) a"
+        self.assertEqual(self.copia("clone", str(d), "--branch", branch, "--origem", str(self.origem)).returncode, 0)
+        r = self.seco(d, 0)
+        self.assertIn(f"a cópia {str(d)!r} da branch {branch!r} (item acabou) sairia", r.stdout)
+        self.assertEqual([p for p in self.home.parent.rglob("pwned")] + [p for p in Path.cwd().glob("pwned")], [])
+
+    def test_seco_fora_do_limpar_e_recusado(self):
+        d = self.pasta / "wt" / "c9"
+        r = self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem), "--seco")
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("--seco é só do limpar", r.stderr)
+        self.assertFalse(d.exists())
+
+class NomeNaoUtf8(Base):
+    """COPIA-LIMPAR-NOME-NAO-UTF8 (v049 E1.961): arquivo com nome que não é UTF-8 na cópia não derruba o limpar nem o varrer com
+    UnicodeDecodeError; a cópia fica (rc 2), como com qualquer arquivo não limpo, e o nome cru nunca sai na tela."""
+    NOME = b"\xff\xfe.txt"
+    clone, fica, d2, ignorar, arvore, seco = Limpar.clone, Limpar.fica, Limpar.d2, Limpar.ignorar, Limpar.arvore, Limpar.seco
+
+    def setUp(self):
+        """O gh falso do Limpar (sem rede, R-CUSTO): a branch tem PR fechado, o item acabou."""
+        super().setUp()
+        fal = self.home.parent / "falsos"
+        fal.mkdir()
+        (fal / "gh").write_text(GH_ESTADOS)
+        (fal / "gh").chmod(0o755)
+        estados = self.home.parent / "estados"
+        estados.write_text("CLOSED false\n")
+        self.env.update(PATH=f"{fal}:{os.environ['PATH']}", GH_ESTADOS=str(estados), GH_FALHA=str(self.home.parent / "gh-falha"),
+                        GH_MESCLADOS=str(self.home.parent / "mesclados"), XDG_STATE_HOME=str(self.home.parent / "estado"))
+
+    def criar(self, pasta, nome=NOME):
+        """O arquivo com o nome em bytes, criado por os.open (o Path em str não leva byte que não é UTF-8)."""
+        os.makedirs(pasta, exist_ok=True)
+        os.close(os.open(os.path.join(os.fsencode(pasta), nome), os.O_WRONLY | os.O_CREAT, 0o600))
+
+    def sem_traceback(self, r):
+        for texto in ("Traceback", "UnicodeDecodeError", "UnicodeEncodeError"):
+            self.assertNotIn(texto, r.stderr + r.stdout)
+
+    def test_ataque_1_limpar_com_arquivo_de_nome_nao_utf8_fica(self):
+        d = self.clone()
+        self.criar(d)
+        r = self.copia("limpar", str(d))
+        self.sem_traceback(r)
+        self.fica(d, "mudança ou arquivo novo (ou ignorado); ela fica")
+        self.assertTrue(os.path.lexists(os.path.join(os.fsencode(d), self.NOME)))
+
+    def test_ataque_2_seco_diz_o_mesmo_motivo_e_nada_muda(self):
+        d = self.clone()
+        self.criar(d)
+        r = self.seco(d, 2)
+        self.sem_traceback(r)
+        self.assertIn("mudança ou arquivo novo (ou ignorado); ela fica", r.stderr)
+        self.assertNotIn("sairia", r.stdout)
+
+    def test_ataque_3_pyc_de_nome_nao_utf8_no_pycache_ignorado_fica(self):
+        """Decisão: o Python só gera bytecode com nome UTF-8 (o nome do módulo); o .pyc de nome não UTF-8 não é o gerado e segura."""
+        for nome, d in (("detach", self.d2()), ("branch", self.clone())):
+            with self.subTest(nome=nome):
+                self.ignorar(d, "__pycache__/", "bin/__pycache__/ok.cpython-312.pyc")
+                self.criar(d / "bin" / "__pycache__", b"m\xff.cpython-312.pyc")
+                r = self.copia("limpar", str(d))
+                self.sem_traceback(r)
+                self.fica(d, "ou ignorado")
+
+    def test_ataque_4_copia_limpa_sem_arquivo_estranho_sai(self):
+        d = self.clone()
+        r = self.copia("limpar", str(d))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(d.exists())
+
+    def test_ataque_6_nome_com_quebra_de_linha_e_nao_utf8_segura_inteiro(self):
+        d = self.clone()
+        self.criar(d, b"a\n\xff")
+        r = self.copia("limpar", str(d))
+        self.sem_traceback(r)
+        self.fica(d, "mudança ou arquivo novo")
+
+    def varrer(self):
+        """O varrer --seco no principal; a trava e a sombra ficam fora da máquina (XDG_STATE_HOME do setUp, AR-4)."""
+        r = self.copia("varrer", "--seco")
+        self.sem_traceback(r)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("nada apagado", r.stdout)
+        return r.stdout
+
+    def test_ataque_5_varrer_com_entrada_de_nome_nao_utf8_lista_com_repr(self):
+        self.criar(self.pasta / "wt")
+        saida = self.varrer()
+        self.assertIn(f"fica {os.fsdecode(self.NOME)!r}: não é uma cópia git", saida)
+
+    def test_ataque_7_varrer_com_copia_de_nome_nao_utf8_suja_fica_sem_nome_cru(self):
+        d = self.clone()
+        self.criar(d)
+        estranha = os.path.join(os.fsencode(d.parent), b"c\xff")
+        os.rename(os.fsencode(d), estranha)
+        for c in (b"HEAD", b"index", b"logs/HEAD"):  # o último uso vai 2 h atrás: o uso recente não esconde a sujeira (A5)
+            os.utime(os.path.join(estranha, b".git", c), (1, 1))
+        saida = self.varrer()
+        self.assertIn(f"fica {os.fsdecode(os.path.basename(estranha))!r}: a cópia ", saida)
+        self.assertIn("mudança ou arquivo novo (ou ignorado); ela fica", saida)
+
+
+class VarrerPorFd(Base):
+    """COPIA-VARRER-FD (v049 E1.976, A1 da segurança da release-0.49.3): o `varrer --apagar` move a cópia só pelo fd da pasta das cópias
+    (aberta sem seguir link) e pelo do .lixo dela; a pasta trocada por link no meio nunca leva uma pasta de fora para o .lixo nem para a
+    área gravável, e a pasta que não abre deixa tudo como está (sai 2). Cada teste é um ataque; do 1 ao 5, caem sem a correção."""
+    def setUp(self):
+        super().setUp()
+        fal = self.home.parent / "falsos"  # o gh falso do Limpar (sem rede, R-CUSTO): o PR da branch está fechado
+        fal.mkdir()
+        (fal / "gh").write_text(GH_ESTADOS)
+        (fal / "gh").chmod(0o755)
+        (self.home.parent / "estados").write_text("CLOSED false\n")
+        self.env.update(PATH=f"{fal}:{os.environ['PATH']}", GH_ESTADOS=str(self.home.parent / "estados"),
+                        XDG_STATE_HOME=str(self.home.parent / "estado"))  # a trava do --apagar nunca é a da máquina (AR-4)
+        self.wt, self.guardada = self.pasta / "wt", self.fora / "wt-real"
+        self.espelho = self.fora / "espelho"  # a pasta de fora que o link aponta, com uma `c1` de mesmo nome
+        (self.espelho / "c1").mkdir(parents=True)
+        (self.espelho / "c1" / "dado").write_text("x\n")
+        d = self.wt / "c1"
+        self.assertEqual(self.copia("clone", str(d), "--branch", "melhoria/x", "--origem", str(self.origem)).returncode, 0)
+        for c in ("HEAD", "index", "logs/HEAD"):  # o último uso 2 h atrás: o uso recente não segura a cópia (A5)
+            os.utime(d / ".git" / c, (1, 1))
+
+    def trocar(self, rename):
+        """A pasta das cópias sai do lugar e um link para o espelho entra no nome dela (o que um agente no sandbox faz)."""
+        rename(self.wt, self.guardada)
+        os.symlink(self.espelho, self.wt)
+
+    def destrocar(self, rename):
+        os.unlink(self.wt)
+        rename(self.guardada, self.wt)
+
+    def no_processo(self, depois_do_1o=None, antes_do_1o=None):
+        """Roda o `varrer --apagar` no processo; a ação `antes_do_1o` roda logo antes do rename da cópia para o .lixo e `depois_do_1o`,
+        logo depois; devolve (rc, saída, [a c1 do espelho estava no lugar depois de cada rename])."""
+        mod = SourceFileLoader("forge_copia_fd", str(BIN)).load_module()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.origem)
+        original, no_lugar, saida = os.rename, [], io.StringIO()
+
+        def rename(src, dst, **kw):
+            primeiro = not no_lugar and kw.get("dst_dir_fd") is not None
+            if primeiro and antes_do_1o:
+                antes_do_1o(original)
+            r = original(src, dst, **kw)
+            no_lugar.append((self.espelho / "c1" / "dado").is_file())
+            if primeiro and depois_do_1o:
+                depois_do_1o(original)
+            return r
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(os, "rename", side_effect=rename), \
+                redirect_stdout(saida), redirect_stderr(io.StringIO()):
+            rc = mod.main(["varrer", "--apagar"])
+        return rc, saida.getvalue(), no_lugar
+
+    def assertEspelhoIntacto(self):
+        self.assertEqual(sorted(os.listdir(self.espelho)), ["c1"])
+        self.assertEqual((self.espelho / "c1" / "dado").read_text(), "x\n")
+
+    def test_ataque_1_troca_por_link_logo_antes_do_rename_nao_move_a_pasta_de_fora(self):
+        rc, saida, no_lugar = self.no_processo(antes_do_1o=self.trocar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(no_lugar and all(no_lugar), no_lugar)  # nem por um instante a pasta de fora foi para o .lixo
+        self.assertEspelhoIntacto()
+        self.assertIn("fica 'c1': ", saida)
+        self.assertTrue((self.guardada / "c1" / ".git").is_dir())  # a cópia volta ao nome pelo fd, na pasta de verdade
+
+    def test_ataque_2_troca_dupla_nunca_traz_a_pasta_de_fora_para_a_area_gravavel(self):
+        rc, saida, no_lugar = self.no_processo(antes_do_1o=self.trocar, depois_do_1o=self.destrocar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(all(no_lugar), no_lugar)
+        self.assertEspelhoIntacto()
+        self.assertEqual(sorted(n for n in os.listdir(self.wt) if n != ".lixo"), [])  # nada de fora entrou em wt/
+        self.assertEqual(os.listdir(self.wt / ".lixo"), [])
+        self.assertIn("apagada 'c1': ", saida)  # a cópia conferida duas vezes, e só ela, saiu
+
+    def test_ataque_3_pasta_das_copias_que_ja_e_link_recusa_e_nada_muda(self):
+        os.rename(self.wt, self.guardada)
+        self.wt.symlink_to(self.guardada)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertIn("sem seguir link", r.stderr)
+        self.assertTrue((self.guardada / "c1" / ".git").is_dir())
+        self.assertFalse((self.guardada / ".lixo").exists())
+
+    def test_ataque_4_pasta_das_copias_que_nao_abre_deixa_a_copia(self):
+        abrir, pasta = os.open, str(self.wt)
+
+        def open_(caminho, flags, *a, **kw):
+            if caminho == pasta:
+                raise PermissionError(13, "negado", caminho)
+            return abrir(caminho, flags, *a, **kw)
+        with mock.patch.object(os, "open", side_effect=open_):
+            rc, saida, no_lugar = self.no_processo()
+        self.assertEqual(rc, 2, saida)
+        self.assertEqual(no_lugar, [])
+        self.assertTrue((self.wt / "c1" / ".git").is_dir())
+
+    def test_ataque_5_troca_por_link_depois_do_rename_com_copia_limpa_plantada_nao_apaga_a_suja(self):
+        """O agente suja a cópia já no .lixo e troca a pasta por um link para o espelho, onde planta uma cópia limpa no caminho do .lixo:
+        o git, que confere por caminho, veria a limpa; a cópia de verdade, suja, volta ao nome pelo fd."""
+        def plantar(rename):
+            novo = os.listdir(self.wt / ".lixo")[0]
+            shutil.copytree(self.wt / ".lixo" / novo, self.espelho / ".lixo" / novo, symlinks=True)
+            (self.wt / ".lixo" / novo / "escrito-no-meio").write_text("x\n")
+            self.trocar(rename)
+        rc, saida, no_lugar = self.no_processo(depois_do_1o=plantar)
+        self.assertEqual(rc, 0, saida)
+        self.assertTrue(all(no_lugar), no_lugar)  # a volta ao nome nunca vai pelo link para fora
+        self.assertIn("fica 'c1': a pasta das cópias mudou durante a varredura; mudou no rename e voltou ao nome 'c1'", saida)
+        self.assertTrue((self.guardada / "c1" / "escrito-no-meio").is_file())
+        self.assertEqual(os.listdir(self.guardada / ".lixo"), [])
+
+    def test_ataque_6_lixo_trocado_por_link_recusa_e_a_copia_fica(self):
+        alvo = self.fora / "importante"
+        alvo.mkdir()
+        (self.wt / ".lixo").symlink_to(alvo)
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 2, r.stderr + r.stdout)
+        self.assertIn(".lixo", r.stderr)
+        self.assertTrue((self.wt / "c1" / ".git").is_dir())
+        self.assertEqual(os.listdir(alvo), [])
+
+    def test_ataque_7_sem_troca_a_copia_limpa_sai_pelo_fd_e_o_lixo_fica_vazio(self):
+        r = self.copia("varrer", "--apagar")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("apagada 'c1': ", r.stdout)
+        self.assertFalse((self.wt / "c1").exists())
+        self.assertEqual(os.listdir(self.wt / ".lixo"), [])
+        self.assertEspelhoIntacto()
+
+
 class Projeto(Base):
     """MODELO-COPIAS-EM-PASTA-PROPRIA: num projeto (.forge/config.json, sem .claude-plugin/), a cópia é um clone em <projeto>/.forge/wt,
     gravável no sandbox dele e fora do git por um .gitignore `*`; o projeto não usa ~/.forge-contrib (R-LIMITES); o Forge segue nela."""
@@ -939,9 +1230,8 @@ PEDIDO_DO_BRIEF = ("---\nid: {id}\n---\n# Pedido P\n\n## Escopo\n- E1. X · `con
                    "## Decisões do usuário (registro literal)\nDECISÃO DO DONO (2026-01-01): \"A\".\n")
 
 
-class BriefSugereACopia(unittest.TestCase):
-    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
-    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
+class BriefComum:
+    """O preparo do `brief gerar` das duas classes abaixo, sem test_* (cada classe roda só os seus; A2 do review do PR 1272)."""
 
     def setUp(self):
         from test_pre_envio_brief import fc
@@ -969,6 +1259,11 @@ class BriefSugereACopia(unittest.TestCase):
                 mock.patch.object(fc, "portao_na_branch", return_value=(None, None)), \
                 mock.patch.object(fc, "base_sha_real", return_value="b" * 40), redirect_stderr(io.StringIO()):
             return fc.montar_brief(self.raiz, "p", "forge:dev-exemplo", branch, "develop", etapa=etapa, cobre="E1.1")
+
+
+class BriefSugereACopia(BriefComum, unittest.TestCase):
+    """CLONE-NOME-UNICO (E172.7): o `brief gerar` sugere a cópia só do agente (branch e papel), livre na hora; e BRIEF-PEDIDO-ID-CRU:
+    o `id:` do pedido fora da forma sai como PREENCHER (ia cru, com crase, ao `comece por` e às `decisões:`), e o selo recusa PREENCHER."""
 
     def test_no_forge_o_nome_leva_branch_e_papel_na_pasta_das_copias(self):
         self.assertEqual(self.sugerida(True), str(self.home / ".forge-contrib" / "wt" / "x-tech-lead"))
@@ -1052,6 +1347,180 @@ class BriefSugereACopia(unittest.TestCase):
                 self.assertEqual(rc, 0, erros)
                 self.assertNotIn(f"proximo {id_}", saida)
                 self.assertIn(f"- comece por `forge-check proximo {self.fc.PREENCHER} --etapa E1.1`", saida)
+
+
+class BriefCitaACopiaJaCriada(BriefComum, unittest.TestCase):
+    """BRIEF-COPIA-JA-CRIADA (v049 E1.670): a cópia do mesmo papel que já existe na branch e limpa (o Jarvis a cria antes de
+    delegar) sai no brief como já criada, e não a -2; suja, em outra branch, pasta comum dentro de outro repositório, link no nome
+    do papel ou clone de outro origin não conta."""
+
+    ORIGIN = "https://exemplo.invalid/fabrica.git"
+
+    def git(self, cwd, *a):
+        env = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "LANG": "C.UTF-8",
+                              "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+        subprocess.run(["git", *AUTOR, *a], cwd=cwd, env=env, capture_output=True, text=True, check=True)
+
+    def setUp(self):
+        super().setUp()
+        self.wt = self.home / ".forge-contrib" / "wt"
+        self.wt.mkdir(parents=True)
+        self.origem = self.tmp / "origem"
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.origem))
+        self.git(self.origem, "commit", "-q", "--allow-empty", "-m", "i")
+        self.git(self.origem, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.tmp, "init", "-q", "-b", "develop", str(self.raiz))  # o repositório do pedido, do mesmo origin
+        self.git(self.raiz, "remote", "add", "origin", self.ORIGIN)
+        self.git(self.raiz, "commit", "-q", "--allow-empty", "-m", "i")
+
+    def worktree(self, nome, branch="melhoria/x"):
+        """A worktree do repositório do pedido (a do Jarvis no Forge); a de outro repositório não é a cópia do papel (S4)."""
+        self.git(self.raiz, "worktree", "add", "-q", "-b", branch, str(self.wt / nome))
+        return self.wt / nome
+
+    def ler(self, etapa="codigo"):
+        saida, rc, erros = self.gerar(etapa=etapa)
+        self.assertEqual(rc, 0, erros)
+        return saida.split("## Ler", 1)[1].split("\n## ", 1)[0]
+
+    def test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler()
+        self.assertIn(f"- cópia só sua (já criada) (CLONE-NOME-UNICO): `{copia}`, já na branch melhoria/x e limpa; trabalhe nela, "
+                      "sem criar outra; nunca a cópia de outro agente", ler)
+        self.assertNotIn(f"{copia}-2", ler)
+
+    def test_a_ja_criada_pode_ser_a_de_sufixo(self):
+        self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        copia = self.worktree("x-dev-exemplo-2")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def test_copia_suja_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo")
+        (copia / "novo.txt").write_text("x")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_copia_em_outra_branch_nao_conta(self):
+        copia = self.worktree("x-dev-exemplo", branch="melhoria/outra")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_pasta_comum_dentro_de_repositorio_na_branch_nao_conta(self):
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(self.wt))
+        self.git(self.wt, "remote", "add", "origin", self.ORIGIN)  # do mesmo origin: só o topo a recusa
+        (self.wt / "x-dev-exemplo").mkdir()
+        (self.wt / "x-dev-exemplo" / "a").write_text("a")
+        self.git(self.wt, "add", ".")
+        self.git(self.wt, "commit", "-q", "-m", "a")
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{self.wt / 'x-dev-exemplo'}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def reusada(self, papel):
+        with mock.patch.object(self.fc, "e_o_forge", return_value=True):
+            return self.fc.copia_sugerida(self.raiz, "melhoria/x", papel, True)
+
+    def test_link_no_nome_do_papel_nao_conta(self):
+        """S1 do review do PR 1272: o link para worktree limpa na branch fora da pasta das cópias nunca é a cópia do papel; o brief
+        manda criar a -2. Sonda: worktree limpa em melhoria/x fora de wt, `ln -s` dela para wt/x-dev-exemplo; `forge-check brief gerar` de código para dev-exemplo"""
+        fora = self.tmp / "fora"
+        self.git(self.origem, "worktree", "add", "-q", "-b", "melhoria/x", str(fora))
+        atalho = self.wt / "x-dev-exemplo"
+        atalho.symlink_to(fora)
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{atalho}-2`", ler)
+        self.assertNotIn("já criada", ler)
+
+    def test_link_para_a_copia_de_outro_agente_nao_conta(self):
+        """S1 da segurança do PR 1272: o link no nome do papel para a cópia de outro agente não é a cópia do papel. Sonda:
+        `ln -s wt/x-developer wt/x-qa-engineer` (x-developer worktree limpa em melhoria/x); `copia_sugerida(raiz, "melhoria/x", "qa-engineer", True)`"""
+        self.worktree("x-developer")
+        atalho = self.wt / "x-qa-engineer"
+        atalho.symlink_to(self.wt / "x-developer")
+        self.assertEqual(self.reusada("qa-engineer"), f"{atalho}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))  # a cópia de verdade segue valendo para o dono
+
+    def test_clone_de_outro_origin_nao_conta(self):
+        """S2 da segurança do PR 1272: clone de outro remoto, na branch e limpo, não é a cópia do papel (o trabalho iria a ele).
+        Sonda: `git clone -b melhoria/x <outro-repo> wt/x-devops-engineer`; `copia_sugerida(raiz, "melhoria/x", "devops-engineer", True)`"""
+        outro = self.tmp / "outro"
+        self.git(self.tmp, "init", "-q", "-b", "melhoria/x", str(outro))
+        self.git(outro, "commit", "-q", "--allow-empty", "-m", "o")
+        for papel in ("dev-exemplo", "devops-engineer"):
+            self.git(self.tmp, "clone", "-q", "-b", "melhoria/x", str(outro), str(self.wt / f"x-{papel}"))
+        copia = self.wt / "x-dev-exemplo"
+        ler = self.ler()
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", ler)
+        self.assertNotIn("já criada", ler)
+        self.assertEqual(self.reusada("devops-engineer"), str(self.wt / "x-devops-engineer-2"))
+
+    def test_clone_do_mesmo_origin_conta(self):
+        """O clone (não só a worktree) do mesmo origin, com a URL em outra grafia (barra final), é a cópia já criada."""
+        copia = self.wt / "x-dev-exemplo"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(copia))
+        self.git(copia, "switch", "-q", "-c", "melhoria/x")
+        self.git(copia, "remote", "set-url", "origin", self.ORIGIN + "/")
+        self.assertIn(f"(já criada) (CLONE-NOME-UNICO): `{copia}`", self.ler())
+
+    def clone_do_developer(self):
+        """wt/x-developer: clone do mesmo origin em melhoria/x, limpo, com o arquivo `a` commitado."""
+        dev = self.wt / "x-developer"
+        self.git(self.tmp, "clone", "-q", str(self.origem), str(dev))
+        self.git(dev, "remote", "set-url", "origin", self.ORIGIN)
+        self.git(dev, "switch", "-q", "-c", "melhoria/x")
+        (dev / "a").write_text("a")
+        self.git(dev, "add", "a")
+        self.git(dev, "commit", "-q", "-m", "a")
+        return dev
+
+    def test_gitfile_para_o_git_de_outro_agente_nao_conta(self):
+        """S3 da segurança do PR 1272: a pasta com `.git` (gitfile) para o `.git` do clone de outro agente e os arquivos da árvore
+        não é a cópia do papel (o commit cairia no repositório e na ref dele). Sonda: wt/x-architect com `.git` =
+        `gitdir: wt/x-developer/.git` e os arquivos da árvore; `copia_sugerida(raiz, "melhoria/x", "architect", True)`"""
+        dev = self.clone_do_developer()
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {dev / '.git'}\n")
+        (pasta / "a").write_text("a")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(dev))  # o clone próprio segue valendo para o dono
+
+    def test_worktree_do_clone_de_outro_agente_nao_conta(self):
+        """S4 da segurança do PR 1272: a worktree do clone de outro agente (repositório dele, não o do pedido) não é a cópia do papel.
+        Sonda: `git -C wt/x-developer worktree add wt/x-designer melhoria/x` (developer em --detach); `copia_sugerida(raiz, "melhoria/x", "designer", True)`"""
+        dev = self.clone_do_developer()
+        self.git(dev, "switch", "-q", "--detach")
+        self.git(dev, "worktree", "add", "-q", str(self.wt / "x-designer"), "melhoria/x")
+        self.assertEqual(self.reusada("designer"), str(self.wt / "x-designer-2"))
+
+    def test_gitfile_para_a_worktree_de_outro_agente_no_pedido_nao_conta(self):
+        """A pasta com gitfile para a worktree de outro agente no repositório do pedido tem o git-common-dir dele, mas não é uma
+        worktree registrada: não é a cópia do papel (o commit moveria a branch e o índice da outra)."""
+        self.worktree("x-developer")
+        admin = self.raiz / ".git" / "worktrees" / "x-developer"
+        self.assertTrue((admin / "HEAD").is_file())
+        pasta = self.wt / "x-architect"
+        pasta.mkdir()
+        (pasta / ".git").write_text(f"gitdir: {admin}\n")
+        self.assertEqual(self.reusada("architect"), f"{pasta}-2")
+        self.assertEqual(self.reusada("developer"), str(self.wt / "x-developer"))
+
+    def test_sem_origin_no_repositorio_do_pedido_nada_conta(self):
+        """Falha fechada: sem o origin do repositório do pedido não há com o que comparar; a cópia, também sem origin, não sai
+        como já criada (dois origins ausentes não são o mesmo)."""
+        copia = self.worktree("x-dev-exemplo")
+        self.git(self.raiz, "remote", "remove", "origin")
+        self.git(self.origem, "remote", "remove", "origin")
+        self.assertIn(f"(novo) (CLONE-NOME-UNICO): `{copia}-2`", self.ler())
+
+    def test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao(self):
+        copia = self.worktree("x-dev-exemplo")
+        ler = self.ler(etapa="review")
+        self.assertIn(f"`forge-copia clone {copia}-2 --branch melhoria/x --papel dev-exemplo --revisao`", ler)
+        self.assertNotIn("já criada", ler)
 
 
 # v048 E4.1: a origem local clona do remoto dela (FORGE-COPIA-ORIGEM-LOCAL), a worktree parte da branch remota e desfaz a branch

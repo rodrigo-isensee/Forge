@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "conformidade.py:703: checar_texto barra a prova citada no programa inline ou no heredoc",
       "arquivo": "hooks/conformidade.py",
-      "de": "if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in",
-      "para": "if False and any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in",
+      "de": "if any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in re.split(",
+      "para": "if False and any(MARCA_DA_SUITE.fullmatch(Path(t).name) for t in re.split(",
       "testes": [
         "tests.test_conformidade_verde.ProvaDaSuite.test_escrita_na_prova_recusa"
       ]

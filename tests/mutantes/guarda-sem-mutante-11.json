@@ -24,20 +24,20 @@
     },
     {
       "id": "M112",
-      "guarda": "o arquivo de shell sai nao coberto pelo nome",
+      "guarda": "o arquivo que nao e Python e nao se le (binario, removido) sai nao coberto pelo nome",
       "arquivo": "bin/forge-mutante",
-      "de": "por_arquivo.append(([f\"não coberto: {arquivo}\"], {}))",
-      "para": "por_arquivo.append(([f\"coberto: {arquivo}\"], {}))",
+      "de": "[f\"não coberto: {sem_controle(arquivo)}\"], {}))",
+      "para": "[f\"coberto: {sem_controle(arquivo)}\"], {}))",
       "testes": [
-        "tests.test_forge_mutante.Cobertura.test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha"
+        "tests.test_forge_mutante.Cobertura.test_binario_fora_do_utf8_e_removido_seguem_nao_coberto"
       ]
     },
     {
       "id": "M113",
-      "guarda": "o arquivo de shell nao segue para a analise linha a linha",
+      "guarda": "o arquivo de shell nao segue para a analise do Python",
       "arquivo": "bin/forge-mutante",
-      "de": "[f\"não coberto: {arquivo}\"], {}))\n                continue",
-      "para": "[f\"não coberto: {arquivo}\"], {}))\n                pass",
+      "de": "[f\"não coberto: {sem_controle(arquivo)}\"], {}))\n                continue",
+      "para": "[f\"não coberto: {sem_controle(arquivo)}\"], {}))\n                pass",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_arquivo_de_shell_sai_nao_coberto_uma_vez_sem_olhar_a_linha"
       ]

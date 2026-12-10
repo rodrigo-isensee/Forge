@@ -3,7 +3,7 @@
 
 Só biblioteca padrão. Lê a base com `git show <base>:<arquivo>` (a base efetiva é o merge-base com o HEAD).
 Exceção estreita: PR de `dependabot[bot]` que só troca SHA de `uses:` em workflows passa sem rótulo (os pareceres, não: E14.727).
-Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o T1: código sem teste), `pareceres` e `degrau` (o "Nada pula degrau" do CI).
+Modos (`--modo`): `regras` (padrão), `pr-texto` (corpo do PR em $PR_BODY, com o T1: código sem teste, e o `Rótulo: sem afrouxamento` contra os protegidos), `pareceres` e `degrau` (o "Nada pula degrau" do CI).
 Exceção única das regras (menos `R-CUSTO`, que só tem `custo_permitido`): rótulo `afrouxa-regra` aplicado pelo `dono` (de tests/config.json da base) depois do
 último push, ou cujos arquivos protegidos (VIGIADOS_DO_ROTULO e forma compilada: mesmo blob e modo) e a piora dos testes não
 mudaram desde o rótulo (P9), ou cujo diff efetivo (merge-base, fora dos pareceres dos pedidos desta branch) não mudou desde ele, e
@@ -1063,7 +1063,7 @@ def regra_teto_pulados(cb, ch):
 
 
 # MUTANTES-SPEC-HOOKS: diff que muda linha de guarda em código Python de controle (a classe C do `forge-check classe`, pela
-# mesma lista: `motivo_de_controle`; hooks/, bin/, scripts/, templates/projeto/...; fora os testes) pede mutante declarado
+# mesma lista: `motivo_de_controle`; hooks/, bin/, scripts/, templates/projeto/...; fora os testes, salvo os PROTEGIDOS de tests/) pede mutante declarado
 # numa spec de tests/mutantes/ do próprio diff. A análise é a do `bin/forge-mutante --cobertura` (uma fonte só), carregado ao lado
 # deste script (no CI, o da base), sobre o diff merge-base..head; Python é `*.py` ou o script com shebang de python.
 SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[^/]+\.json")
@@ -1137,13 +1137,14 @@ def e_python(raiz, b, h, arq):
 
 def guardas_do_diff(raiz, b, h, mudados):
     """(arquivos Python de controle do diff, violação): a classe C do `forge-check classe` (`motivo_de_controle`, com os
-    PROTEGIDOS e SENSIVEIS daqui), fora os testes (`TESTE`). Sem o forge-check, falha fechada."""
+    PROTEGIDOS e SENSIVEIS daqui), fora os testes (`TESTE`); o PROTEGIDO de tests/ (esta catraca, a neutralidade) é controle e
+    entra (E1.567). Sem o forge-check, falha fechada."""
     try:
         fc = forge_check()
     except (OSError, SyntaxError, ImportError) as e:
         return [], [msg_guarda(f"não consegui carregar bin/forge-check para achar o código de controle do diff ({type(e).__name__})")]
     listas = argparse.Namespace(PROTEGIDOS=PROTEGIDOS, SENSIVEIS=SENSIVEIS, FORMA_COMPILADA=FORMA_COMPILADA)
-    return [a for a in mudados if fc.motivo_de_controle(a, listas) and not fc.TESTE.search(a)
+    return [a for a in mudados if fc.motivo_de_controle(a, listas) and (a.startswith(PROTEGIDOS) or not fc.TESTE.search(a))
             and e_python(raiz, b, h, a)], []
 
 
@@ -2240,7 +2241,7 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     forge-check, com o corte sugerido); com a linha, passa e a imprime. O git que falha barra (falha fechada)."""
     fc = forge_check()
     b = base_efetiva(raiz, base, head)
-    numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True)
+    numstat = fc.contagens_do_intervalo(raiz, b, head, tres_pontos=True, estrito=True, modos=True)
     if numstat is None:
         raise ErroDeGit(msg_falha_git(f"o `git diff --numstat` de {b}...{head} falhou (H1)"))
     tamanho = fc.modulo_do_bin("forge_tamanho")
@@ -2250,9 +2251,48 @@ def violacoes_do_tamanho(raiz, base, head, corpo):
     recusa = fc.tamanho_na_abertura(raiz, b, head, corpo)
     if recusa:
         return [recusa]
-    linha = next(corpo[m.start():].split("\n", 1)[0] for m in tamanho.LINHA_DE_MOTIVO.finditer(corpo) if int(m.group(1)) >= total)
-    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {linha.strip()}")
+    print(f"pr-texto: exceção do H1 usada ({total} linhas de código): {tamanho.linha_de_motivo(corpo, total)}")
     return []
+
+
+def rotulos_do_evento():
+    """Nomes dos rótulos do PR no evento do Actions ($GITHUB_EVENT_PATH); None fora do Actions; evento ilegível ou sem o PR:
+    nenhum rótulo (falha fechada)."""
+    caminho = os.environ.get("GITHUB_EVENT_PATH")
+    if not caminho:
+        return None
+    try:
+        return {r["name"] for r in json_raso(Path(caminho).read_text(encoding="utf-8"))["pull_request"]["labels"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def violacoes_do_rotulo_declarado(raiz, base, head, corpo):
+    """CATRACA-PR-TEXTO-ROTULO-VS-ARQUIVOS (v049 E1.589): `Rótulo: sem afrouxamento` sem o qualificador `real (catraca)` do modelo
+    do PR não basta quando o diff muda arquivo protegido (`regra_protegidos`, fora do DIA_A_DIA, que segue o parecer de
+    segurança) e o rótulo do dono falta no evento do PR: o corpo contradiz o check (defeito de texto, vermelho). A linha do
+    modelo, com o qualificador, pede o rótulo ao dono e fica com a espera do passo de regras (amarelo; vermelho só por defeito,
+    ordem do dono de 27/11). Quem pôs o rótulo, o passo de regras confere; fora do Actions (abrir o PR, `forge_pronto`), só o
+    aviso. O corpo entra em NFKC, sem caractere invisível, e a linha aceita marcação no início (lista, citação, negrito).
+    A linha fica sem constante no módulo: o hook `parecer` carrega a catraca e o corpus conta os passos da carga."""
+    texto = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", unicodedata.normalize("NFKC", re.sub(r"<!--.*?-->", "", corpo, flags=re.S)))
+    linha = r"^[\s>*_+-]*R[óo]tulo[*_]*\s*:[*_\s]*sem\s+afrouxamento(?![*_\s]+real\s*\(catraca\))"
+    if not re.search(linha, texto, re.M | re.I):
+        return []
+    arquivos = [a for a in map(arquivo_da_violacao, regra_protegidos(raiz, base_efetiva(raiz, base, head), head)) if a not in DIA_A_DIA]
+    if not arquivos:
+        return []
+    rotulos = rotulos_do_evento()
+    if rotulos is None:
+        print(f"pr-texto: sem $GITHUB_EVENT_PATH, não conferi o rótulo `{ROTULO}` de {', '.join(arquivos)}; o CI confere")
+        return []
+    if ROTULO in rotulos:
+        return []
+    return [msg("R-CONFORMIDADE", "o corpo declara `Rótulo: sem afrouxamento` sem o `real (catraca)` do modelo e o diff muda "
+                f"{', '.join(arquivos)} sem o rótulo `{ROTULO}`",
+                "a catraca trata esses arquivos como afrouxamento, e o corpo chegaria ao dono contradizendo o check",
+                f"escreva a linha do modelo `Rótulo: sem afrouxamento real (catraca)` (a espera do rótulo `{ROTULO}` fica com o passo "
+                "de regras), peça o rótulo ao dono ou tire o arquivo do PR", ADR)]
 
 
 def com_motivo(caminho, achados, texto):
@@ -2407,6 +2447,42 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
                                "o último parecer do tipo não aprova (ou `riscos-aceitos` sem o aceite do usuário), e a mudança entraria mesmo assim",
                                f"corrija e peça novo parecer, e confira com `bin/forge-check pr {ped}`", f"docs/regras/{rid}.md"))
     return achadas
+
+
+def conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes):
+    """CA1 e CA2 da ADR 0019 (Emenda CA; v049 E1.1045, PR-1 do desenho CATRACA-APROVADO-FORJADO-SEM-AUTORIA), pura e ainda sem
+    chamador: o parecer `texto` que aprova, da pasta do `tipo`, contra as `publicacoes` já lidas do PR `pr` (`commits`,
+    `statuses` por commit e `comentarios`). Vale o status mais novo do contexto do `tipo` entre os da `dona` (o filtro pela conta
+    vem antes de escolher, M1.2): `falta` sem nenhum; `diverge` com o `commit:` fora do PR ou o status mais novo em `failure`,
+    noutro commit, apontando comentário de outro PR ou de outra conta, com sha256 diferente do comentário ou do texto
+    (`fp.normalizar`), ou com `branch:`, `tipo:` ou veredito diferentes; senão `vale`. Autor e committer não entram (A4).
+    Publicações fora da forma: ValueError (falha fechada, nunca `falta` nem `vale`)."""
+    def sha256(corpo):
+        return hashlib.sha256(fp.normalizar(corpo).encode()).hexdigest()
+    try:
+        contexto, campos, commits, conta = fp.CONTEXTOS[tipo], fp.frontmatter(texto), publicacoes["commits"], dona.lower()
+        if not isinstance(commits, list):
+            raise TypeError("commits fora da forma")
+        dela = sorted(((fp.quando(s), c, s) for c in commits for s in publicacoes["statuses"].get(c, [])
+                       if s["context"] == contexto and fp.login(s["creator"]) == conta), key=lambda x: x[0])
+        if campos.get("commit") not in commits:
+            return "diverge"
+        if not dela:
+            return "falta"
+        _, origem, s = dela[-1]
+        d, u = fp.DESCRICAO.fullmatch(s["description"] or ""), fp.URL_DO_COMENTARIO.fullmatch(s["target_url"] or "")
+        if not d or s["state"] != "success" or fp.ESTADOS[d[1]] != "success" or not u or int(u[4]) != pr:
+            return "diverge"
+        c = next((c for c in publicacoes["comentarios"] if c["id"] == int(u[5])), None)
+        if c is None or c["html_url"] != u[0] or fp.login(c["user"]) != conta:
+            return "diverge"
+        if not sha256(str(c["body"])) == d[2] == sha256(texto):
+            return "diverge"
+        if (campos.get("commit"), campos.get("branch"), campos.get("tipo"), campos.get("parecer")) != (origem, ramo, tipo, d[1]):
+            return "diverge"
+        return "vale"
+    except (KeyError, TypeError, AttributeError) as e:
+        raise ValueError(f"publicações fora da forma ({type(e).__name__})") from None
 
 
 def volta_do_autor(raiz, fc, ped, commit, head, base):
@@ -2592,7 +2668,7 @@ def _main(a):
         return 0
     if a.modo == "pr-texto":
         corpo = os.environ.get("PR_BODY", "")
-        viol = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo)
+        viol = violacoes_do_texto(corpo) + violacoes_do_t1(raiz, a.base, a.head, corpo) + violacoes_do_rotulo_declarado(raiz, a.base, a.head, corpo)
         viol, titulo = viol + violacoes_do_tamanho(raiz, a.base, a.head, corpo), "pr-texto"
     elif a.modo == "degrau":
         viol, titulo = violacoes_do_degrau(raiz, a.ramo, a.base_ref, a.head, os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "degrau"

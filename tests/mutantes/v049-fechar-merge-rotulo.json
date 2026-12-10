@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-fechar-merge-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN: leitura do estado de merge que falha para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      || die \"parou no passo 6: não consegui ler o estado de merge",
+      "para": "      || linha=\"CLEAN $remoto_sha\" || die \"x",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_leitura_do_estado_que_falha_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN (A1.3): head lido diferente do conferido para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ \"$m_head\" = \"$remoto_sha\" ] \\",
+      "para": "    [ -n \"$m_head\" ] \\",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_clean_de_outro_head_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN (A1.1): so CLEAN exato libera o merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      \"CLEAN $remoto_sha\") echo",
+      "para": "      \"CLEAN\"*) echo",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_estado_fora_da_lista_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN: BLOCKED espera em vez de parar",
+      "arquivo": "bin/forge-fechar",
+      "de": "      \"BLOCKED $remoto_sha\"|\"UNKNOWN $remoto_sha\") ;;",
+      "para": "      \"UNKNOWN $remoto_sha\") ;;",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_merge_espera_o_estado_sair_de_blocked"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN (A1.1): estado fora da lista para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "      *) die \"parou no passo 6: o estado de merge do PR #$pr_n é",
+      "para": "      *) return 0; die \"x",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_estado_fora_da_lista_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN (A1.5): prazo esgotado para sem merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ $((SECONDS - ini_estado)) -lt \"$espera\" ] \\",
+      "para": "    [ $((SECONDS - ini_estado)) -lt 99999 ] \\",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_blocked_ate_o_fim_da_espera_para_sem_merge"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN (A1.2): a espera vem antes da releitura final do PR e da base",
+      "arquivo": "bin/forge-fechar",
+      "de": "      esperar_merge_liberado\n      ler_pr_antes_do_merge\n      conferir_base_no_merge\n",
+      "para": "      ler_pr_antes_do_merge\n      conferir_base_no_merge\n      esperar_merge_liberado\n",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_base_anda_durante_a_espera_do_estado_rele_o_6a"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "FECHAR-MERGE-ESPERA-CLEAN: sem merge feito por outro, o passo 6 espera o estado antes do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if [ -z \"$mesclado_por\" ]; then\n      esperar_merge_liberado",
+      "para": "    if [ -n \"$mesclado_por\" ]; then\n      esperar_merge_liberado",
+      "testes": [
+        "tests.test_fechar_ready_espera_catraca.FecharReadyEsperaCatraca.test_merge_espera_o_estado_sair_de_blocked"
+      ]
+    }
+  ]
+}

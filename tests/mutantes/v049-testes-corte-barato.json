@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-testes-corte-barato",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só arquivo de bin/, hooks/ ou scripts/ leva o barato do git",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not caminho.startswith(PASTAS_DA_CATRACA):\n        return False\n    try:\n        return bool(RODA_GIT",
+      "para": "    if False:\n        return False\n    try:\n        return bool(RODA_GIT",
+      "testes": ["tests.test_forge_testes_corte_barato.CorteLevaOBarato.test_diff_so_em_docs_nao_leva"]
+    },
+    {
+      "id": "M2",
+      "guarda": "arquivo que não roda git não leva o barato",
+      "arquivo": "bin/forge-testes",
+      "de": "        return bool(RODA_GIT.search((raiz / caminho).read_text(encoding=\"utf-8\")))",
+      "para": "        return True or bool(RODA_GIT.search((raiz / caminho).read_text(encoding=\"utf-8\")))",
+      "testes": ["tests.test_forge_testes_corte_barato.CorteLevaOBarato.test_arquivo_de_bin_que_nao_roda_git_nao_leva"]
+    },
+    {
+      "id": "M3",
+      "guarda": "arquivo apagado no diff ou ilegível não derruba o corte",
+      "arquivo": "bin/forge-testes",
+      "de": "encoding=\"utf-8\")))\n    except (OSError, ValueError):\n        return False",
+      "para": "encoding=\"utf-8\")))\n    except ():\n        return False",
+      "testes": ["tests.test_forge_testes_corte_barato.CorteLevaOBarato.test_arquivo_apagado_ou_ilegivel_no_diff_nao_derruba"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o barato entra só se algum arquivo do diff roda git",
+      "arquivo": "bin/forge-testes",
+      "de": "    if any(roda_git(caminho, raiz) for caminho in caminhos):",
+      "para": "    if True:",
+      "testes": ["tests.test_forge_testes_corte_barato.CorteLevaOBarato.test_arquivo_de_bin_que_nao_roda_git_nao_leva"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o barato sem arquivo na raiz fica de fora",
+      "arquivo": "bin/forge-testes",
+      "de": "        plano.update(m for m in BARATOS_DO_GIT if arquivo_do_modulo(m, raiz).is_file())",
+      "para": "        plano.update(m for m in BARATOS_DO_GIT if True)",
+      "testes": ["tests.test_forge_testes_corte_barato.CorteLevaOBarato.test_sem_o_arquivo_do_barato_fica_de_fora_sem_excecao"]
+    }
+  ]
+}

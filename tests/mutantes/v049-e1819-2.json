@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-e1819-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o comentário achado pelo id tem o `html_url` do `target_url` (A2)",
+      "arquivo": "tests/catraca.py",
+      "de": "c is None or c[\"html_url\"] != u[0] or ",
+      "para": "c is None or ",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a2_comentario_de_outro_pr_com_o_mesmo_id_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o comentário é da conta dona (A5, M5.2)",
+      "arquivo": "tests/catraca.py",
+      "de": " or fp.login(c[\"user\"]) != conta:",
+      "para": ":",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a5_comentario_de_outra_conta_reprova"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o sha256 do status é o do texto do arquivo (A1)",
+      "arquivo": "tests/catraca.py",
+      "de": "== d[2] == sha256(texto):",
+      "para": "== d[2]:",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a1_aprovado_com_status_de_outro_texto_reprova"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o sha256 do status é o do comentário relido (A6, M5.1)",
+      "arquivo": "tests/catraca.py",
+      "de": "if not sha256(str(c[\"body\"])) == d[2] ==",
+      "para": "if not d[2] ==",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a6_comentario_editado_reprova"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o status está no commit do `commit:` do arquivo (A2)",
+      "arquivo": "tests/catraca.py",
+      "de": "!= (origem, ramo, tipo, d[1]):",
+      "para": "!= (campos.get(\"commit\"), ramo, tipo, d[1]):",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a2_status_noutro_commit_do_pr_reprova"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a `branch:` do arquivo é o ramo do PR (A2)",
+      "arquivo": "tests/catraca.py",
+      "de": "!= (origem, ramo, tipo, d[1]):",
+      "para": "!= (origem, campos.get(\"branch\"), tipo, d[1]):",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a2_branch_de_outro_pr_reprova"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o `tipo:` do arquivo é o da pasta (A3)",
+      "arquivo": "tests/catraca.py",
+      "de": "!= (origem, ramo, tipo, d[1]):",
+      "para": "!= (origem, ramo, campos.get(\"tipo\"), d[1]):",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_a3_texto_de_qa_na_pasta_de_review_reprova"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "forma errada vira ValueError, nunca outra exceção solta (falha fechada)",
+      "arquivo": "tests/catraca.py",
+      "de": "    except (KeyError, TypeError, AttributeError) as e:\n        raise ValueError(f\"publicações fora da forma",
+      "para": "    except () as e:\n        raise ValueError(f\"publicações fora da forma",
+      "testes": [
+        "tests.test_catraca_autoria.Ataques.test_publicacoes_fora_da_forma_levantam"
+      ]
+    }
+  ]
+}

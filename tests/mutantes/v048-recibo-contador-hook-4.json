@@ -4,40 +4,40 @@
   "mutantes": [
     {
       "id": "M25",
-      "guarda": "só registro user abre turno",
+      "guarda": "só registro do assistente fecha a fala (o user com texto, meta ou de outra sessão, não fecha)",
       "arquivo": "hooks/recibo.py",
-      "de": "if registro.get(\"type\") == \"user\" else",
-      "para": "if True else",
+      "de": "return registro.get(\"type\") == \"assistant\" and bool(",
+      "para": "return True and bool(",
       "testes": [
-        "tests.test_hook_recibo.HookRecibo.test_agente_sem_recibo_antes_volta"
+        "tests.test_hook_recibo.HookRecibo.test_g7_registro_user_com_texto_nao_fecha_turno"
       ]
     },
     {
       "id": "M26",
-      "guarda": "registro com marca is* não abre turno",
+      "guarda": "registro seguinte do assistente (a mesma mensagem partida, nota antes do agente) não fecha a fala",
       "arquivo": "hooks/recibo.py",
-      "de": "    if not isinstance(mensagem, dict) or any(MARCA.match(chave) and valor for chave, valor in registro.items()):",
-      "para": "    if not isinstance(mensagem, dict):",
+      "de": "seguinte.get(\"type\") != \"assistant\"",
+      "para": "True",
       "testes": [
-        "tests.test_hook_recibo.HookRecibo.test_registro_meta_no_meio_do_turno_nao_abre_turno"
+        "tests.test_hook_recibo.HookRecibo.test_recibo_vale_ate_o_agente_mesmo_com_nota_no_meio"
       ]
     },
     {
       "id": "M27",
-      "guarda": "o aviso de agente (texto puro) abre turno",
+      "guarda": "o registro seguinte com texto (aviso ou mensagem de outra sessão) fecha a fala e abre turno",
       "arquivo": "hooks/recibo.py",
-      "de": "    return isinstance(mensagem.get(\"content\"), str) or blocos(registro, \"text\") and not blocos(registro, \"tool_result\")",
-      "para": "    return blocos(registro, \"text\") and not blocos(registro, \"tool_result\")",
+      "de": "not blocos(seguinte, \"tool_result\")",
+      "para": "not blocos(seguinte, \"tool_result\", \"text\")",
       "testes": [
-        "tests.test_hook_recibo.HookRecibo.test_s1_agente_sem_recibo_de_outro_turno_nao_volta_de_novo"
+        "tests.test_hook_recibo.HookRecibo.test_r3_sem_fala_do_dono_a_mensagem_de_outra_sessao_abre_turno"
       ]
     },
     {
       "id": "M28",
       "guarda": "recibo e idioma medem só o turno do Stop",
       "arquivo": "hooks/recibo.py",
-      "de": "abre_turno(r)),",
-      "para": "False),",
+      "de": "if fecha_fala(registros[i], registros[j])),",
+      "para": "if False),",
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_s2_ingles_de_outro_turno_nao_volta_de_novo"
       ]
@@ -91,6 +91,13 @@
       "testes": [
         "tests.test_hook_recibo.HookRecibo.test_texto_em_ingles_de_registro_user_meta_no_turno_cala"
       ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/recibo.py",
+      "trecho": "isinstance(mensagem.get(\"content\"), str)",
+      "motivo": "condição do abre_turno, removido pelo trecho do dono (6d15e528): o aviso de texto puro fecha a fala anterior pelo fecha_fala (registro seguinte que não é do assistente nem resultado), sem olhar a forma do conteúdo; coberto pelo M27 e pelo M1 da v049"
     }
   ]
 }

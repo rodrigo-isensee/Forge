@@ -138,6 +138,14 @@ class Teste(unittest.TestCase):
         self.assertFalse(marca.exists())
         self.assertFalse((self.estado / "chamadas_git").exists(), "nenhum git rodou")
 
+    def test_contador_herdado_com_digito_de_outra_escrita_para_em_qualquer_locale(self):
+        """E1.646: o contador é conferido com os dígitos 0 a 9, sem o `[0-9]` do locale (en_US.UTF-8 casa o U+0663)."""
+        for loc in ("en_US.UTF-8", "C"):
+            with self.subTest(locale=loc):
+                r = self.fechar("p1", "--ref", "melhoria/x", GIT_CONFIG_COUNT="\u0663", LANG=loc, LC_ALL=loc)
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn("GIT_CONFIG_COUNT do ambiente fora da forma", r.stderr)
+
     def test_contador_herdado_valido_fica_e_vale_no_envio(self):
         """A config herdada pelo ambiente continua (as chaves do script vêm depois dela): o gancho dado por ela roda no push."""
         ganchos = self.tmp / "ganchos-herdados"

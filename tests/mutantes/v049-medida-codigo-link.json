@@ -1,0 +1,91 @@
+{
+  "pedido": "v049-medida-codigo-link",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o gitlink fica marcado em qualquer pasta",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "if MODO_DE_GITLINK in modos:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_gitlink_recusa_em_qualquer_pasta",
+        "tests.test_forge_tamanho.Funcoes.test_com_modos_marca_link_e_gitlink"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o link fica sem contagem",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "elif MODO_DE_LINK in modos:",
+      "para": "elif False:",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_link_de_bin_para_fora_da_lista_recusa",
+        "tests.test_forge_tamanho.Funcoes.test_com_modos_marca_link_e_gitlink"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o gitlink conta fora das pastas de código",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "menos == GITLINK or",
+      "para": "False or",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_gitlink_recusa_em_qualquer_pasta",
+        "tests.test_forge_tamanho.Funcoes.test_com_modos_marca_link_e_gitlink"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "bin/ e scripts/ contam qualquer extensão",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "(nome.startswith(PASTAS_DE_CODIGO) and",
+      "para": "(False and",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o texto .md de bin/ segue fora",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "and not nome.endswith(\".md\"))",
+      "para": "and True)",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "a medida usa a regra nova",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "if not conta(nome, menos, e_codigo):",
+      "para": "if not e_codigo(nome):",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_extensao_estranha_em_bin_e_scripts_conta_e_md_nao",
+        "tests.test_forge_tamanho.NaAbertura.test_gitlink_recusa_em_qualquer_pasta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a medida lê os modos do --raw",
+      "arquivo": "bin/forge-check",
+      "de": "    if not modos or cod:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_link_de_bin_para_fora_da_lista_recusa",
+        "tests.test_forge_tamanho.NaAbertura.test_gitlink_recusa_em_qualquer_pasta"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o --raw que falha recusa",
+      "arquivo": "bin/forge-check",
+      "de": "return None if cod else modulo_do_bin(\"forge_tamanho\").com_modos",
+      "para": "return None if False else modulo_do_bin(\"forge_tamanho\").com_modos",
+      "testes": [
+        "tests.test_forge_tamanho.NaAbertura.test_git_que_nao_le_os_modos_recusa"
+      ]
+    }
+  ]
+}
