@@ -2895,6 +2895,20 @@ PRAZO_DA_SESSAO_S = 0.5
 # com a carga de 1 min por núcleo, lida do kernel (`os.getloadavg`, sem ambiente nem rede: nada de fora o alonga), até
 # `PRAZO_DO_MERGE_S`, cujo teto (mais os dois vigias de `PRAZO_DA_SESSAO_S`) já cabe no `timeout` de 10 s com folga.
 # Sem a leitura (Windows, `/proc` ilegível) ou com valor inválido, fica o prazo comum.
+# HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261): na cópia recém-criada o hook vencia os 3 s trabalhando (a linha do E1.449:
+# `cpu=2.58` em 3 s, carga 0,95 por núcleo). O vencimento com a CPU dos `git` filhos já colhidos (`os.times`, contada pelo
+# kernel: nem marca na pasta nem mtime) em pelo menos metade da parede rearma uma vez até o teto; o `git` parado (FIFO,
+# sono, rede) e a CPU do próprio hook (texto longo, a busca do `re`) recusam no prazo comum, e o que não acaba, no teto.
+
+
+def teto_do_prazo():
+    """O maior prazo da decisão, o mesmo teto de `prazo_da_decisao`: o rearme por trabalho nunca passa dele."""
+    return max(PRAZO_DA_DECISAO_S, PRAZO_DO_MERGE_S)
+
+
+def cpu_dos_filhos():
+    """Segundos de CPU dos processos filhos já colhidos (o `git`), contados pelo kernel; a do próprio hook fica fora."""
+    return sum(os.times()[2:4])
 
 
 def carga_por_nucleo():
@@ -2947,14 +2961,31 @@ def _vencer(signo, quadro):
     raise PrazoVencido()
 
 
+def vencer_ou_rearmar(hook, inicio, relogio, armar):
+    """O tratador do vigia da decisão: com o prazo abaixo do teto e a CPU dos filhos gasta desde agora (a partida do
+    `executar`, também no driver do lote, que vive mais) em pelo menos metade da parede desde agora, rearma até o teto
+    contado de `inicio` (uma vez: o prazo fica no teto); senão, `PrazoVencido`."""
+    partida, cpu_na_partida = relogio(), cpu_dos_filhos()
+
+    def vencer(signo, quadro):
+        teto = teto_do_prazo()
+        if hook.prazo_s < teto and cpu_dos_filhos() - cpu_na_partida >= (relogio() - partida) / 2:
+            hook.prazo_s = teto
+            armar(signal.ITIMER_REAL, max(teto - (relogio() - inicio), 0.001))
+            return
+        raise PrazoVencido()
+    return vencer
+
+
 @contextmanager
-def vigia_de_prazo(segundos, armar):
+def vigia_de_prazo(segundos, armar, ao_vencer=_vencer):
     """Arma o alarme de `segundos` s (None: não arma) e o desarma na saída, por qualquer caminho; entrega se armou.
-    `armar` (BP1): o `signal.setitimer`, ou o vigia falso de um teste em processo (`executar`)."""
+    `armar` (BP1): o `signal.setitimer`, ou o vigia falso de um teste em processo (`executar`). `ao_vencer`: o tratador
+    do sinal (o da decisão pode rearmar, `vencer_ou_rearmar`)."""
     if not segundos or not hasattr(signal, "setitimer") or threading.current_thread() is not threading.main_thread():
         yield False
         return
-    anterior = signal.signal(signal.SIGALRM, _vencer)
+    anterior = signal.signal(signal.SIGALRM, ao_vencer)
     armar(signal.ITIMER_REAL, segundos)
     try:
         yield True
@@ -3056,7 +3087,7 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
     fechada seletiva (`clone_do_forge`: também no clone do Forge); `FORGE_GUARDA_ABERTA=1` no ambiente do processo
     (só o dono) abre a guarda desses hooks. `regra_do_prazo` (a regra que o hook cita ao recusar) liga o vigia de prazo:
     o marcador se calcula primeiro, e a decisão toda roda sob `PRAZO_DA_DECISAO_S`, alongado pela carga da máquina
-    (`alongar_pela_carga`); com a linha casando `prazo_longo`
+    (`alongar_pela_carga`) ou, vencido com o processo trabalhando, até o teto (`vencer_ou_rearmar`); com a linha casando `prazo_longo`
     (regex), sob `PRAZO_DO_MERGE_S` (`estender_prazo`). `relogio` e `armar` (BP1, só por palavra-chave): o relógio e o
     alarme do vigia; só um teste em processo os troca (relógio falso), e nenhum hook nem o driver do lote os passa.
     VIGIA-AGENTES-PESADO (decisão do dono, 24/11): o vigia arma também sem `critico` (`agentes`, `pesado`); lá o prazo
@@ -3066,6 +3097,7 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
     2 x `PRAZO_DA_SESSAO_S` contado dela (`prazo_da_etapa`)."""
     hook = Hook(nome)
     inicio = relogio() - (idade_do_processo(nome) if idade is None else idade)
+    vencer = vencer_ou_rearmar(hook, inicio, relogio, armar)
 
     def resta():
         return (hook.prazo_s or PRAZO_DA_DECISAO_S) + 2 * PRAZO_DA_SESSAO_S - (relogio() - inicio)
@@ -3074,7 +3106,7 @@ def executar(nome, funcao, critico=None, clone_do_forge=False, regra_do_prazo=No
         sys.exit(0)
     try:
         hook.prazo_s = max(prazo_do_hook or 0, PRAZO_DA_DECISAO_S) if regra_do_prazo else None
-        with vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar) as armado:
+        with vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar, vencer) as armado:
             # CORPUS-CUSTO-CONTADOR: só lê a carga quando ela pode alongar (o prazo do hook abaixo do teto do merge)
             if armado and hook.prazo_s < PRAZO_DO_MERGE_S:
                 alongar_pela_carga(hook, inicio, relogio, armar)
