@@ -21,6 +21,11 @@ literal e a linha `rc=` no fim, e a espera segue o laço do log da skill `espera
 
 O `rc=` guarda o código: no vermelho e na rodada de mutantes, 2 é sem veredito, que não vale como prova.
 
+Nunca espere processo com `pgrep -f '<texto>'` quando o texto está no próprio comando: o laço casa consigo e nunca sai.
+Espere a linha `rc=` do log. Encerre só o que você lançou, pelo id da tarefa do `run_in_background`, nunca pelo texto
+do comando, que pega o mesmo teste de outro agente. Toda espera em primeiro plano tem teto de 170 s: aos 180 s o Claude
+Code a manda sozinha ao segundo plano, e a espera que não sai prende o agente.
+
 ## Vermelho antes do verde
 Com a árvore limpa (commite antes):
 
