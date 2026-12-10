@@ -4,6 +4,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.6] - 2026-12-10
+### Adicionado
+- forge-mutante: guardas de que o hook do semáforo e a medida sem a vez vêm sempre do plugin, nunca da pasta da rodada, com mutantes declarados (v049 E1.1457)
+- O `brief selar` reprova o brief que escreve um desenho novo em `docs/arquitetura/` para um cartão da etapa do `Cobre:` (tirado do pedido) que outro desenho já cita, salvo se o `## Ler` ou o `## Entregar` o citam pelo nome: o time evolui o desenho que existe em vez de duplicá-lo (BRIEF-SELAR-CONFERE-PREMISSAS, P1a).
+### Alterado
+- skills qa-testing (comandos.md) e esperar-estado: nunca esperar com pgrep -f cujo texto está no próprio comando (casa consigo e nunca sai); encerrar só pelo id da tarefa lançada; teto de 170 s por espera em primeiro plano, com invariante novo (v049 E1.1474).
+- forge-mutante: no `--cobertura` e na catraca, a condição Python nova de raiz and/or pede um mutante com teste por operando, cuja troca, com os pares do mutante juntos e o texto fora da condição igual, tire do `ast` só esse operando; a folha sem crédito sai `sem mutante · arq:L · operando <texto>` com o `por quê` (MUTANTE-COBERTURA-POR-OPERANDO, P1b; a condição editada segue pelo piso até o P2)
+- forge-mutante: o teto de 5000 condições por arquivo do `--cobertura` e da catraca soma os operandos de and/or, e a análise das condições sai em peças (nós, intervalo, folhas, pares da editada) para o crédito por operando (MUTANTE-COBERTURA-POR-OPERANDO, P1a)
+- forge-copia varrer: a cópia com core.hooksPath=.githooks (valor exato, um só) segue apagável; outro valor, prefixo ou dois valores fazem a cópia ficar, como antes (v049 E1.1408, PR 1a do PARECER-NEUTRALIDADE-NO-ENVIO)
+- Fechamento: o pedido release-<versão> da marca nasce pela ferramenta scripts/abrir-pedido-release.py; à mão só se ela recusar (sai 2) (v049 E1.1241).
+- O `forge-mutante` com specs de pedidos diferentes numa chamada roda uma rodada por pedido, na ordem, e dá o pior rc delas, em vez de sair 2 com o texto das chamadas; com `--log`, todas vão a um log só, com `head=<sha40>` na 1.ª linha e o `rc=` combinado, a forma que o `forge-check entrega --mutantes` lê. O id repetido só é recusado dentro do mesmo pedido (MUTANTE-ENTREGA-DE-VARIOS-PEDIDOS-E-LOG-SHA40).
+### Corrigido
+- forge-abrir-pr: o conferir_conflito roda o merge-tree com os atributos da árvore vazia (--attr-source), e o merge=union da branch não esconde mais o conflito com a base (v049 E1.1377).
+- O `forge-check pr`, que a catraca do CI de cada PR para a develop roda, cobra no estrito o bloco `## Achados` do parecer da branch, como o `forge-check docs --base`: a linha "- Nenhum." reprova já no PR do item, e não só na marca (CI-ITEM-ACEITA-NENHUM-NO-PARECER).
+- Hooks: o prazo de 3 s da decisão vencido com o processo trabalhando (CPU contada pelo kernel em pelo menos metade da parede, como o git da cópia recém-criada) rearma uma vez até o teto de 7,5 s; o processo parado recusa em 3 s e o que não acaba recusa no teto (v049 E1.1261).
+- O pedido release-X.Y.Z aberto pelo scripts/abrir-pedido-release.py lista, na E3.1, os pré-requisitos que o 1c do forge-fechar confere: a retro dos erros, os fragmentos juntados no CHANGELOG.md e a versão nova no plugin.json (v049 E1.1242).
+- O `forge-mutante` parado pelo SIGTERM ou pelo SIGHUP (o segundo plano que o fim do turno encerra) sai com `sem veredito · a rodada parou pelo sinal` e quantos mutantes ficaram prontos, apaga as cópias e fecha o log de prova com `rc=`; antes saía mudo, sem `rc=` no log, e o SIGHUP deixava a cópia em $TMPDIR (MUTANTE-SEM-VEREDITO-EM-CASOS-DE-BORDA, E1.1282).
+- Hooks: o `salvar` volta a salvar nas cópias do `forge-copia clone` e do `git clone --no-tags`; a config local aceita `gc.auto=0`, `maintenance.auto=false` e `remote.origin.tagopt=--no-tags` por chave e valor exatos, e outro valor ou chave vizinha seguem recusados (v049 E1.1407).
+- O semáforo do hook pesado vale também num projeto: a rodada pesada do forge-mutante e do forge-testes, que pede a vez com --rodada, pega a vez quando o hook roda na pasta do projeto, e o PreToolUse comum do projeto continua filtrado pelos pesados da config (E1.1286, PR-1 de SEMAFORO-FORA-DO-CLONE-DO-FORGE).
+- Specs de mutante velhas: o `de` de nove mutantes em oito specs aparecia 0, 2, 3 ou 4 vezes no arquivo e ganhou âncora única (o M2 de hooks-corpus-rapido vira equivalente declarado); tests/fixtures/mutantes-pendentes.txt fica vazia e a catraca ConferirTodas passa a barrar qualquer spec fora do lugar (v049 E1.1268).
+- Teste da medida do cgroup (tests/test_agentes_medida_cgroup.py) troca só o time do módulo agentes e deixa de contar o sleep de outros testes do mesmo processo do CI (v049 E1.1341).
+- tests/test_folga_anon_kernel: a sonda S5 lê um /proc forjado (FORGE_PROC, MemAvailable de 3 GiB) e não o MemAvailable real, que oscilava entre as duas leituras e derrubava o CI em PRs alheios; a prova de que medir() não passa do MemAvailable fica (v049 E1.1419).
+- forge-testes: o teste novo que lê um arquivo de agents/ ou skills/ entra no plano dirigido e no afetado sem lista à mão, pelos literais do caminho (v049 E1.1276)
+- O `forge-vigiar-ci` lê o `mergeable` do PR: em conflito (CONFLICTING), onde o GitHub não roda o CI nem mescla, sai `fim=conflito` (1) em vez de esperar para sempre ou dar o verde de um head antigo; `fim=verde` só com o PR MERGEABLE, e o UNKNOWN relê até 10 leituras e sai `fim=erro` (2) (ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI, corte 2).
+
 ## [0.49.5] - 2026-12-09
 ### Adicionado
 - ci(pareceres): o job lê commits, statuses e comentários do PR com o token de leitura e grava o JSON de entrada da conferência de publicação (falha fechada); só o passa ao script da base se o --help o declara (corte PR-2 do CATRACA-APROVADO-FORJADO-SEM-AUTORIA)
