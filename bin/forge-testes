@@ -574,8 +574,8 @@ def leitores(nome, raiz=Path(".")):
 
 def leem_o_caminho(caminho, raiz=Path(".")):
     """Os módulos de teste que leem um arquivo de agents/ ou skills/ (LIDO_POR_PARTES): cada parte do caminho é um
-    literal do código ou um trecho entre barras de um literal; o texto que o ast não lê entra (na dúvida, o módulo
-    entra). Vazio fora das duas pastas."""
+    pedaço de caminho do código (pedacos_dos_literais); o texto que o ast não lê entra (na dúvida, o módulo entra).
+    Vazio fora das duas pastas."""
     if not LIDO_POR_PARTES.fullmatch(caminho):
         return set()
     partes, nome = set(caminho.split("/")), caminho.rsplit("/", 1)[-1]
@@ -591,13 +591,21 @@ def leem_o_caminho(caminho, raiz=Path(".")):
 
 @functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
 def pedacos_dos_literais(texto):
-    """Os trechos entre barras de toda string do código, ou None se o ast não lê o texto."""
+    """Os trechos entre barras das strings que montam caminho, ou None se o ast não lê o texto. Monta caminho a string
+    com barra e a que é operando de `/` ou argumento de `joinpath` (as formas da MapaCobreOQueOsTestesLeem); a
+    string sem barra solta, como "agents/" + "x.md", não lê o arquivo."""
     try:
         arvore = ast.parse(texto)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return None
+    em_caminho = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):
+            em_caminho |= {id(no.left), id(no.right)}
+        elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr == "joinpath":
+            em_caminho |= {id(arg) for arg in no.args}
     return frozenset(pedaco for no in ast.walk(arvore) if isinstance(no, ast.Constant) and isinstance(no.value, str)
-                     for pedaco in no.value.split("/"))
+                     and ("/" in no.value or id(no) in em_caminho) for pedaco in no.value.split("/"))
 
 
 def modulos_da_spec(arquivo):

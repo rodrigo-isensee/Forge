@@ -37,8 +37,8 @@
       "id": "M4",
       "guarda": "o ast que não lê o texto devolve None, não o vazio",
       "arquivo": "bin/forge-testes",
-      "de": "        return None\n    return frozenset(pedaco",
-      "para": "        return frozenset()\n    return frozenset(pedaco",
+      "de": "        return None\n    em_caminho = set()",
+      "para": "        return frozenset()\n    em_caminho = set()",
       "testes": [
         "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
         "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
@@ -66,12 +66,22 @@
     },
     {
       "id": "M7",
-      "guarda": "só a string entra nos pedaços (o número não tem split)",
+      "guarda": "só a string entra nos pedaços (o número não tem barra nem split)",
       "arquivo": "bin/forge-testes",
-      "de": "isinstance(no, ast.Constant) and isinstance(no.value, str)\n                     for pedaco",
-      "para": "isinstance(no, ast.Constant)\n                     for pedaco",
+      "de": "if isinstance(no, ast.Constant) and isinstance(no.value, str)\n",
+      "para": "if isinstance(no, ast.Constant)\n",
       "testes": [
         "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a string sem barra fora de `/` e de joinpath não é pedaço de caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "and (\"/\" in no.value or id(no) in em_caminho) for pedaco",
+      "para": "for pedaco",
+      "testes": [
         "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
       ]
     }

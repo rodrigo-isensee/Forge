@@ -396,7 +396,9 @@ class LeitoresSemLista(unittest.TestCase):
         "tests/test_outra_pasta.py": 'C = ("templates", "qa.md", "agents-x")\n',  # tem o nome, mas não o caminho
         "tests/test_quebrado.py": '"qa.md" (\n',  # o ast não lê e cita o nome: entra (na dúvida, o módulo entra)
         "tests/test_quebrado_sem_nome.py": 'def (\n',  # o ast não lê e não cita o nome: fica de fora
-        "tests/test_le_docs.py": 'D = ("docs", "qa.md")\n',
+        "tests/test_le_docs.py": 'D = RAIZ / "docs" / "qa.md"\n',
+        "tests/test_joinpath.py": 'E = RAIZ.joinpath("skills", "x", "SKILL.md")\n',
+        "tests/test_partido.py": 'F = {"agents/" + "qa.md": False}\n',  # o nome partido de propósito não lê o arquivo
     }
 
     @classmethod
@@ -416,7 +418,7 @@ class LeitoresSemLista(unittest.TestCase):
     def test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado(self):
         raiz = self.brinquedo()
         for caminho, leitores in (("agents/qa.md", {"test_novo_leitor", "test_quebrado"}),
-                                  ("skills/x/SKILL.md", {"test_ler_skill"})):
+                                  ("skills/x/SKILL.md", {"test_ler_skill", "test_joinpath"})):
             with self.subTest(caminho):
                 self.assertEqual(self.f.planejar([caminho], raiz), ("dirigido", sorted({*self.f.CONTEUDO, *leitores})))
                 self.assertLessEqual(leitores, set(self.f.planejar_afetados([caminho], raiz)[0]))
