@@ -632,6 +632,85 @@ class MovimentoVarios(unittest.TestCase):  # M2-MOVER-VARIOS e MOVIMENTO-ID-REPE
         self.assertFalse(self.arq.exists())
 
 
+class MovimentoTopo(unittest.TestCase):  # MOVIMENTO-TOPO (v049 E1.960): `--topo` põe a linha no topo da tabela do destino
+    mover = MovimentoVarios.mover  # ambiente limpo e Python isolado (AR-4, AR-5)
+
+    def setUp(self):
+        MovimentoVarios.setUp(self)
+        self.quadro.write_text(self.quadro.read_text(encoding="utf-8").replace(
+            "| K-3 | três | p2 | forge:qa | 2026-11-03 | 2026-11-03 | — |\n",
+            "| K-3 | três | p2 | forge:qa | 2026-11-03 | 2026-11-03 | — |\n| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n"),
+            encoding="utf-8")
+
+    def ids_em(self, secao):
+        corpo = self.quadro.read_text(encoding="utf-8").split(f"## {secao}\n", 1)[1].split("\n## ", 1)[0]
+        return [l.split("|")[1].strip() for l in corpo.split("\n") if l.startswith("| K-") or l.startswith("| N-")]
+
+    def sem_hora(self, texto):
+        return re.sub(ISO, "H", texto)
+
+    def test_ataque1_topo_poe_o_cartao_antes_dos_dois_da_coluna(self):
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review", "--topo")
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.ids_em("Code review"), ["K-1", "K-3", "K-4"])
+        corpo = self.quadro.read_text(encoding="utf-8").split("## Code review\n", 1)[1].split("\n")
+        self.assertEqual(corpo[:2], CAB.rstrip("\n").split("\n"))  # cabeçalho e separador antes da linha
+        self.assertRegex(corpo[2], rf"^\| K-1 \| um \| p1 \| forge:qa \| 2026-11-01 \| {ISO} \| — \|$")
+
+    def test_ataque2_sem_topo_a_linha_vai_ao_fim_byte_a_byte(self):
+        antes = self.quadro.read_text(encoding="utf-8")
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review")
+        self.assertEqual(rc, 0, saida)
+        linha = "| K-1 | um | p1 | forge:qa | 2026-11-01 | H | — |\n"
+        esperado = antes.replace("| K-1 | um | p1 | forge:qa | 2026-11-01 | 2026-11-01 | — |\n", "").replace(
+            "| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n",
+            "| K-4 | quatro | p2 | forge:qa | 2026-11-04 | 2026-11-04 | — |\n" + linha)
+        self.assertEqual(self.sem_hora(self.quadro.read_text(encoding="utf-8")), esperado)
+
+    def test_ataque3_destino_sem_tabela_ganha_a_tabela_com_topo(self):
+        rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Pronto", "--topo")
+        self.assertEqual(rc, 0, saida)
+        pronto = self.quadro.read_text(encoding="utf-8").split("## Pronto\n", 1)[1].split("\n")
+        self.assertEqual(pronto[:2], CAB.rstrip("\n").split("\n"))
+        self.assertRegex(pronto[2], r"^\| K-1 \| um \|")
+        self.assertEqual(self.ids_em("Pronto"), ["K-1"])
+
+    def test_ataque4_varios_com_topo_mantem_a_ordem_dada_antes_da_fila(self):
+        rc, saida = self.mover("K-2", "K-1", "--de", "Em andamento", "--para", "Code review", "--topo")
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.ids_em("Code review"), ["K-2", "K-1", "K-3", "K-4"])
+
+    def test_ataque5_historico_igual_com_e_sem_topo(self):
+        linhas = []
+        for extra in ((), ("--topo",)):
+            self.setUp()
+            rc, saida = self.mover("K-1", "--de", "Em andamento", "--para", "Code review", "--motivo", "m", *extra)
+            self.assertEqual(rc, 0, saida)
+            linhas.append(self.sem_hora(self.arq.read_text(encoding="utf-8")))
+        self.assertEqual(linhas[0], linhas[1])
+        self.assertIn("| H | K-1 | Em andamento | Code review | m |\n", linhas[1])
+
+    def test_ataque6_cartao_em_duas_secoes_sai_de_todas_e_entra_no_topo_uma_vez(self):
+        texto = self.quadro.read_text(encoding="utf-8").replace("| K-2 | dois |", "| K-4 | dois |")
+        novo, aviso = fc.linha_movida(texto, "K-4", "Code review", "2026-11-05T10:00:00+00:00", "—", {}, topo=0)
+        self.assertIsNone(aviso)
+        self.assertEqual(novo.count("| K-4 |"), 1)
+        revisao = novo.split("## Code review\n", 1)[1].split("\n")
+        self.assertRegex(revisao[2], r"^\| K-4 \| quatro \|")  # a última linha achada é a que anda
+        self.assertRegex(revisao[3], r"^\| K-3 \|")
+
+    def test_ataque7_topo_dentro_da_mesma_coluna_sobe_o_cartao(self):
+        rc, saida = self.mover("K-4", "--de", "Code review", "--para", "Code review", "--topo")
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.ids_em("Code review"), ["K-4", "K-3"])
+
+    def test_posicao_alem_das_linhas_para_no_fim_da_tabela(self):  # defesa da função sem IO: não invade a seção seguinte
+        texto = self.quadro.read_text(encoding="utf-8")
+        novo, _ = fc.linha_movida(texto, "K-1", "Code review", "2026-11-05T10:00:00+00:00", "—", {}, topo=9)
+        revisao = novo.split("## Code review\n", 1)[1].split("\n")
+        self.assertRegex(revisao[4], r"^\| K-1 \| um \|")
+        self.assertEqual(revisao[5:7], ["", "## Bloqueado"])
+
 class RegrasEmTexto(unittest.TestCase):
     def texto(self, rel):
         return (RAIZ / rel).read_text(encoding="utf-8")

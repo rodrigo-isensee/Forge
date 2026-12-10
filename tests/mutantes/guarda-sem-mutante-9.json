@@ -53,16 +53,6 @@
       ]
     },
     {
-      "id": "M62",
-      "guarda": "velha do hunk so se ficou faltando",
-      "arquivo": "bin/forge-mutante",
-      "de": "if falta[c[0]] and toca(c, velho)",
-      "para": "if toca(c, velho)",
-      "testes": [
-        "tests.test_forge_mutante.Cobertura.test_condicao_so_reformatada_no_hunk_nao_toma_o_lugar_da_editada"
-      ]
-    },
-    {
       "id": "M63",
       "guarda": "velha e nova pareadas precisam de relacao",
       "arquivo": "bin/forge-mutante",

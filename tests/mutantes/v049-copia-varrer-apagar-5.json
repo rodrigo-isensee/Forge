@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-varrer-apagar",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M26",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J1): a sombra é o GIT_COMMON_DIR do git que decide",
+      "arquivo": "bin/forge-copia",
+      "de": "f\"GIT_COMMON_DIR={s}\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_s1_j1_filtro_na_janela"
+      ]
+    },
+    {
+      "id": "M27",
+      "guarda": "COPIA-VARRER-APAGAR (A7, AR-3): o git da sombra não herda o ambiente",
+      "arquivo": "bin/forge-copia",
+      "de": "[\"/usr/bin/env\", \"-i\", *AMBIENTE, f\"HOME={s}\"",
+      "para": "[\"/usr/bin/env\", *AMBIENTE, f\"HOME={s}\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_ambiente_herdado_nao_chega_ao_git_da_sombra"
+      ]
+    },
+    {
+      "id": "M28",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J6): o ls-remote e o fetch do PR rodam no principal",
+      "arquivo": "bin/forge-copia",
+      "de": "head_do_pr_mesclado(g, real, branch, rede or g)",
+      "para": "head_do_pr_mesclado(g, real, branch, g)",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j6_rede_depois_da_releitura_roda_no_principal"
+      ]
+    },
+    {
+      "id": "M29",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J10): principal com worktreeConfig não remove worktree",
+      "arquivo": "bin/forge-copia",
+      "de": "    if worktree and not wt_ok:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j10_principal_com_worktreeconfig_nao_remove_worktree"
+      ]
+    },
+    {
+      "id": "M30",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J11): o worktree remove lê o comum do ambiente",
+      "arquivo": "bin/forge-copia",
+      "de": "f\"GIT_DIR={comum}\", f\"GIT_COMMON_DIR={comum}\", \"git\"",
+      "para": "f\"GIT_DIR={comum}\", \"git\"",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j11_commondir_da_worktree_na_janela"
+      ]
+    },
+    {
+      "id": "M31",
+      "guarda": "COPIA-VARRER-APAGAR (A3, J9): a sobra fica-* nunca sai do .lixo",
+      "arquivo": "bin/forge-copia",
+      "de": "        if nome.startswith(\"fica-\"):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j9_sobra_suja_nao_some_na_varredura_seguinte"
+      ]
+    },
+    {
+      "id": "M32",
+      "guarda": "COPIA-VARRER-APAGAR (A7): o .git da worktree aponta para o principal",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.path.dirname(gitdir) != os.path.join(comum, \"worktrees\"):\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_worktree_com_git_para_fora_do_principal_fica"
+      ]
+    },
+    {
+      "id": "M33",
+      "guarda": "COPIA-VARRER-APAGAR (A7, J5): sem o gpg.program da cópia no stash list",
+      "arquivo": "bin/forge-copia",
+      "de": "\"-c\", \"log.showSignature=false\", ",
+      "para": "",
+      "testes": [
+        "tests.test_forge_copia_varrer.Apagar.test_j5_assinatura_no_stash"
+      ]
+    }
+  ]
+}

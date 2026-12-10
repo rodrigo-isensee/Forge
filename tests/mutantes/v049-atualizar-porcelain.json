@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-atualizar-porcelain",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "mudancas_nao_salvas: a entrada vazia do fim da saída com -z não vira arquivo",
+      "arquivo": "bin/forge-atualizar",
+      "de": "        if not entrada:\n            continue\n        arquivos.append(entrada[3:])",
+      "para": "        if False:\n            continue\n        arquivos.append(entrada[3:])",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "mudancas_nao_salvas: o nome de origem do renomeado não entra na lista",
+      "arquivo": "bin/forge-atualizar",
+      "de": "if {\"R\", \"C\"} & set(entrada[:2]):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_renomeado_e_nome_com_espaco_ou_aspas_saem_com_o_nome_exato"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "mudancas_nao_salvas: git status com erro para em vez de dar a árvore por limpa",
+      "arquivo": "bin/forge-atualizar",
+      "de": "    if r.returncode != 0:\n        erro = r.stderr",
+      "para": "    if False:\n        erro = r.stderr",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_git_status_que_falha_para_sem_mexer"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "mudancas_nao_salvas: o -unormal vence o status.showUntrackedFiles=no da config",
+      "arquivo": "bin/forge-atualizar",
+      "de": "\"-z\", \"-unormal\"]",
+      "para": "\"-z\"]",
+      "testes": [
+        "tests.test_atualizar_tropecos.NaoSalvas.test_arquivo_novo_sai_mesmo_com_showuntrackedfiles_no_na_config"
+      ]
+    }
+  ]
+}

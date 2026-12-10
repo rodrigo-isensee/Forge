@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-brief-copia-ja-criada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M2",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: cópia em outra branch não conta",
+      "arquivo": "bin/forge-check",
+      "de": "    if rc or atual != branch:",
+      "para": "    if rc:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_em_outra_branch_nao_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: cópia suja não conta",
+      "arquivo": "bin/forge-check",
+      "de": "    return rc == 0 and not mudancas",
+      "para": "    return rc == 0",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_suja_nao_conta"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: sem reusar, sai a livre de sempre",
+      "arquivo": "bin/forge-check",
+      "de": "    if not reusar:\n        return livre",
+      "para": "    if True:\n        return livre",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: percorre as tomadas antes da livre, também a de sufixo",
+      "arquivo": "bin/forge-check",
+      "de": "    while candidata != livre:",
+      "para": "    while False:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_a_ja_criada_pode_ser_a_de_sufixo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: só a tomada que é cópia já criada do papel vale",
+      "arquivo": "bin/forge-check",
+      "de": "        if copia_ja_criada(candidata, branch, raiz):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_em_outra_branch_nao_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: o brief cita a cópia já criada em vez de mandar criar",
+      "arquivo": "bin/forge-check",
+      "de": "valor_de_shell_seguro(\"raiz\", copia) and copia_ja_criada(copia, branch, raiz):",
+      "para": "valor_de_shell_seguro(\"raiz\", copia) and False:",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_copia_do_papel_na_branch_e_limpa_sai_como_ja_criada"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "BRIEF-COPIA-JA-CRIADA: o parecer não reusa a cópia, cria o clone de revisão",
+      "arquivo": "bin/forge-check",
+      "de": "        reusar = etapa not in ETAPAS_DE_PARECER",
+      "para": "        reusar = True",
+      "testes": [
+        "tests.test_forge_copia.BriefCitaACopiaJaCriada.test_parecer_nao_reusa_a_copia_e_cria_o_clone_de_revisao"
+      ]
+    }
+  ]
+}

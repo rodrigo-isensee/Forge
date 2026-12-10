@@ -386,6 +386,54 @@ class MapaDosNovos(unittest.TestCase):
         self.assertIn("test_forge_mutante", self.f.planejar(["bin/forge_apoio_testes.py"], RAIZ)[1])
 
 
+class LeitoresSemLista(unittest.TestCase):
+    """v049 E1.1276 (FORGE-TESTES-MAPA-DE-LEITORES-E-NOVOS): o teste novo que lê um arquivo de agents/ ou skills/ entra
+    no plano dirigido e no afetado sem lista à mão, e o scripts/promover-homolog.py leva aos testes que o leem."""
+
+    LEITORES = {
+        "tests/test_novo_leitor.py": 'from pathlib import Path\nRAIZ = Path(__file__).parent.parent\nA = RAIZ / "agents" / "qa.md"\nN = 1\n',  # N: literal que não é texto
+        "tests/test_ler_skill.py": 'def ler(rel):\n    return rel\nB = ler("skills/x/SKILL.md")\n',
+        "tests/test_outra_pasta.py": 'C = ("templates", "qa.md", "agents-x")\n',  # tem o nome, mas não o caminho
+        "tests/test_quebrado.py": '"qa.md" (\n',  # o ast não lê e cita o nome: entra (na dúvida, o módulo entra)
+        "tests/test_quebrado_sem_nome.py": 'def (\n',  # o ast não lê e não cita o nome: fica de fora
+        "tests/test_le_docs.py": 'D = RAIZ / "docs" / "qa.md"\n',
+        "tests/test_joinpath.py": 'E = RAIZ.joinpath("skills", "x", "SKILL.md")\n',
+        "tests/test_partido.py": 'F = {"agents/" + "qa.md": False}\n',  # o nome partido de propósito não lê o arquivo
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def brinquedo(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        raiz = Path(t.name)
+        arquivos = {**{f"tests/{m}.py": "x = 1\n" for m in self.f.CONTEUDO}, **self.LEITORES}
+        for rel, texto in arquivos.items():
+            (raiz / rel).parent.mkdir(parents=True, exist_ok=True)
+            (raiz / rel).write_text(texto, encoding="utf-8")
+        return raiz
+
+    def test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado(self):
+        raiz = self.brinquedo()
+        for caminho, leitores in (("agents/qa.md", {"test_novo_leitor", "test_quebrado"}),
+                                  ("skills/x/SKILL.md", {"test_ler_skill", "test_joinpath"})):
+            with self.subTest(caminho):
+                self.assertEqual(self.f.planejar([caminho], raiz), ("dirigido", sorted({*self.f.CONTEUDO, *leitores})))
+                self.assertLessEqual(leitores, set(self.f.planejar_afetados([caminho], raiz)[0]))
+
+    def test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam(self):
+        raiz = self.brinquedo()
+        self.assertEqual(self.f.leem_o_caminho("agents/qa.md", raiz), {"test_novo_leitor", "test_quebrado"})
+        self.assertEqual(self.f.leem_o_caminho("docs/qa.md", raiz), set())
+        self.assertEqual(self.f.planejar(["docs/qa.md"], raiz), ("dirigido", sorted(self.f.CONTEUDO)))
+
+    def test_promover_homolog_leva_aos_testes_que_o_leem_no_plano_afetado(self):  # I-093, sem lista à mão
+        leitores = {"test_promover_homolog", "test_qa_lote_l08", "test_reval_delta", "test_fechar"}
+        self.assertLessEqual(leitores, set(na_raiz(carregar()).planejar_afetados(["scripts/promover-homolog.py"], RAIZ)[0]))
+
+
 class QuemImporta(unittest.TestCase):
     """E1.253 (v047, TESTE-RITMO-SEM-MAPA): o hook leva a quem o importa, lido do texto, pelo fecho (hook, apoio e módulo
     de teste que importa outro); o apoio de tests/ no diff segue na suíte completa (decisão 7 do dono)."""
@@ -587,8 +635,9 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
                          com_oraculos(self.f, ["test_conferir_reversao", "test_forge", "test_indice_forge", "test_testes_tocados"]))
 
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
-        self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_forge", "test_forge_mutante", "test_forge_mutante_teto",
-                                                                                     "test_indice_forge", "test_pre_push_patch", "test_semaforo_rodada"]))
+        self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
+                                                                                     "test_forge_mutante_teto", "test_indice_forge", "test_placar_recusa_folga",
+                                                                                     "test_pre_push_patch", "test_semaforo_rodada"]))
 
 
 class Execucao(unittest.TestCase):
@@ -673,7 +722,8 @@ class Execucao(unittest.TestCase):
         self.assertIn("suíte completa (tests/config.json altera o mapa ou a configuração)", r.stdout)
 
     def test_arquivo_mapeado_renomeado_inclui_os_modulos_do_caminho_antigo(self):
-        for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto"):  # o mapa de bin/forge-mutante os cita
+        for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto",
+                       "test_forge_mutante_log_branch", "test_placar_recusa_folga"):  # o mapa de bin/forge-mutante os cita
             (self.dir / "tests" / f"{modulo}.py").write_text("x = 1\n", encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "bin")
@@ -681,7 +731,8 @@ class Execucao(unittest.TestCase):
         git(self.dir, "mv", "bin/forge-sugerir", "bin/forge-mutante")
         r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
                            env=AMBIENTE, capture_output=True, text=True)
-        self.assertIn("dirigido (test_forge, test_forge_mutante, test_forge_mutante_teto, test_pre_push_patch, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
+        self.assertIn("dirigido (test_forge, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_placar_recusa_folga, "
+                      "test_pre_push_patch, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
 
     # FORGE-TESTES-CAMINHOS: classe "a ferramenta recusa a forma de chamada que os briefs mandam usar". Variantes:
     # caminho relativo, absoluto, com `..`, a partir de subpasta, vários, fora do repositório, junto de opção
@@ -782,7 +833,8 @@ class PlanoAfetados(unittest.TestCase):
                              set(self.plano(".githooks/pre-push")[0]))
         self.assertLessEqual({"test_suite_paralela", "test_suite_partes"}, set(self.plano("scripts/suite-paralela.py")[0]))
         # 0.45.4: o módulo comum dos dois scripts leva quem roda o forge-testes de verdade (o repositório falso do pre-push)
-        self.assertLessEqual({"test_pre_push_afetados", "test_pre_push_parecer_curto", "test_forge_mutante", "test_testes_tocados"},
+        self.assertLessEqual({"test_pre_push_afetados", "test_pre_push_parecer_curto", "test_forge_mutante", "test_testes_tocados",
+                              "test_folga_anon_kernel", "test_apoio_testes_cgroup"},
                              set(self.plano("bin/forge_apoio_testes.py")[0]))
 
     def test_modulo_de_teste_roda_ele_quem_o_importa_e_quem_varre_tests(self):
@@ -837,6 +889,26 @@ class ExecucaoAfetados(Execucao):
         git(self.dir, "switch", "-q", "-C", "melhoria/x")
 
     # Os testes herdados de Execucao continuam valendo com os scripts no repositório: o modo padrão não mudou.
+
+    def test_afetados_com_head_na_base_diz_que_nao_rodou_e_por_que(self):  # E1.563 PREPUSH-AFETADOS-NO-OP-SEM-AVISO
+        for extra in ((), ("--listar",)):
+            with self.subTest(extra=extra):
+                r = self.rodar("--afetados", *extra)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                primeira = r.stdout.splitlines()[0]
+                self.assertTrue(primeira.startswith("forge-testes: nada a rodar"), primeira)  # contrato do .githooks/pre-push
+                self.assertIn("nenhum teste rodou", primeira)
+                self.assertIn("nenhum arquivo mudou desde o ancestral comum com develop", primeira)
+                self.assertFalse((self.dir / ".forge" / "run" / "testes.log").exists())
+
+    def test_afetados_sem_teste_mapeado_diz_que_nao_rodou_e_por_que(self):  # E1.563
+        (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
+        for args in (("--afetados",), ("--afetados", "--", "novo.txt")):
+            with self.subTest(args=args):
+                r = self.rodar(*args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("nenhum teste rodou; 1 arquivo(s) mudado(s) e nenhum teste os lê", r.stdout)
+                self.assertNotIn("nenhum arquivo mudou", r.stdout)
 
     def test_afetados_rodam_em_paralelo_e_anotam_o_log(self):
         (self.dir / "bin" / "forge-sugerir").write_text("x = 2\n", encoding="utf-8")

@@ -10,6 +10,12 @@
 ## Como medir
 <!-- OBRIGATÓRIA (a catraca barra o PR sem ela): mínimo de 20 caracteres fora de comentários. Como saber se melhorou (ver docs/melhoria-continua.md). -->
 
+## Critério de reversão
+<!-- Opcional: o sinal medido que manda desfazer a mudança e como desfazê-la (o commit a reverter, a flag a desligar). -->
+
+## O que não foi verificado
+<!-- Opcional: o que ficou sem teste ou sem prova (caso, ambiente, plataforma) e por quê; sem nada a dizer, apague a seção. -->
+
 ## Sem teste
 <!-- OBRIGATÓRIA quando o código muda sem teste mudado ou novo (T1; local, `forge-check pr` dá `sem teste:`): a catraca do CI barra o PR sem ela. Uma linha por arquivo, com o caminho inteiro e o motivo (mínimo de 20 caracteres por arquivo além dos caminhos); o review confere o mérito. Sem o aviso, apague a seção. -->
 

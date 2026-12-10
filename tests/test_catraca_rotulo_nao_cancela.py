@@ -1,8 +1,10 @@
 """ROTULO-CANCELA-CATRACA (v048 E14.1322, refeito em E14.1395): nenhum evento cancela a rodada da catraca (o cancelado ficava
 preso na checagem obrigatória). Modelo em série: um grupo único por PR com `cancel-in-progress: false`; a em andamento termina,
 só a pendente mais nova espera na fila e o evento MAIS NOVO do PR decide (a revogação do rótulo, a edição e o push vencem)."""
+import os
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -170,6 +172,40 @@ class RerunParcialNaoRepoeVerde(unittest.TestCase):
     def test_conferencia_exporta_a_tentativa_e_agregador_segue_sem_token(self):
         self.assertIn("      tentativa: ${{ github.run_attempt }}\n", YML)
         self.assertRegex(YML, r"(?m)^    permissions: \{\}\s*$")
+
+
+class MensagemDaEspera(unittest.TestCase):
+    """E1.416 (PR 2 de E1.383): na espera do rótulo, o último catraca do head vermelho é da rodada substituída; falta o rótulo."""
+
+    def espera(self, ultimo):
+        linhas = YML.splitlines()
+        ini = next(i for i, l in enumerate(linhas) if l.strip().startswith('case "$ultimo" in nenhum|'))
+        fim = next(i for i, l in enumerate(linhas) if i > ini and l.strip().startswith('echo "espera='))
+        trecho = "\n".join(l.strip() for l in linhas[ini:fim + 1])
+        with tempfile.TemporaryDirectory() as d:
+            saida, resumo = Path(d, "out"), Path(d, "sum")
+            saida.touch()
+            resumo.touch()
+            env = {"PATH": os.environ["PATH"], "ultimo": ultimo, "GITHUB_OUTPUT": str(saida), "GITHUB_STEP_SUMMARY": str(resumo)}
+            r = subprocess.run(["bash", "-c", trecho], env=env, capture_output=True, text=True)
+            return r.returncode, r.stdout, resumo.read_text(encoding="utf-8"), saida.read_text(encoding="utf-8")
+
+    def test_vermelho_do_head_diz_que_e_da_rodada_substituida_e_falta_o_rotulo(self):
+        for ultimo in ("failure", "cancelled"):
+            with self.subTest(ultimo=ultimo):
+                rc, log, resumo, saida = self.espera(ultimo)
+                self.assertEqual(rc, 0)
+                for texto in (log, resumo):
+                    self.assertIn("rodada substituída", texto)
+                    self.assertIn("rótulo do dono", texto)
+                self.assertIn("espera=", saida)
+
+    def test_demais_conclusoes_nao_mudam(self):
+        rc, log, resumo, _ = self.espera("nenhum")
+        self.assertEqual((rc, log, resumo), (0, "", ""))
+        for ultimo in ("success", "skipped", "in_progress"):
+            with self.subTest(ultimo=ultimo):
+                self.assertEqual(self.espera(ultimo)[0], 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-abrir-pr-escopo-raiz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a spec realinhada compara com o merge-base, não com o próprio HEAD (spec nova de outro pedido segue falta)",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "fc.escopo_declarado(texto, ramo, raiz, \"HEAD\", mb)",
+      "para": "fc.escopo_declarado(texto, ramo, raiz, \"HEAD\", \"HEAD\")",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_spec_nova_de_outro_pedido_e_caso_de_outra_pasta_seguem_faltas"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o main passa a raiz ao fora_do_brief: sem ela, o realinhado sai cedo e o falso bloqueio volta",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "                               raiz, mb)",
+      "para": "                               None, mb)",
+      "testes": [
+        "tests.test_forge_abrir_pr.RealinhadoComoNoEntrega.test_sonda_da_e1_454_spec_realinhada_e_caso_lido_criam_o_rascunho"
+      ]
+    }
+  ]
+}

@@ -588,9 +588,9 @@ class QuatroDefeitosDoScript(Repo):
         self.local({"docs/reviews/p.md": "x\n"}, "parecer")  # o remoto andou e o local não o tem
         rc, saida = self.conferir(self.brief_de())
         self.assertEqual((rc, "aviso: commit:" in saida), (1, False), saida)
-        self.git("push", "-q", "origin", "--delete", "melhoria/x")  # branch nunca enviada
+        self.git("push", "-q", "origin", "--delete", "melhoria/x")  # branch nunca enviada: só local (SUG-SELO-BRANCH-SO-LOCAL, v049 E1.720)
         rc, saida = self.conferir(self.brief_de())
-        self.assertEqual((rc, "aviso: commit:" in saida), (1, False), saida)
+        self.assertEqual((rc, "aviso: commit: melhoria/x só existe local" in saida), (0, True), saida)
 
     def test_head_com_a_arvore_do_remoto_mais_um_parecer_mas_sem_descender_dele_reprova_pela_ancestralidade(self):  # E2, C-2, review A1
         """Amend: o remoto tem a entrega e um parecer; o head local refaz o commit do parecer e acrescenta outro. A diferença de árvore

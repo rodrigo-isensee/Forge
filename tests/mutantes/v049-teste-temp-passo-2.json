@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-teste-temp-passo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: TMPDIR na raiz da cópia é desviado na carga",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    if atual != raiz and raiz not in atual.parents:",
+      "para": "    if raiz not in atual.parents:",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a1_tmpdir_na_raiz_da_copia_desvia_tudo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: TMPDIR numa subpasta da cópia é desviado na carga",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    if atual != raiz and raiz not in atual.parents:",
+      "para": "    if atual != raiz:",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a2_tmpdir_numa_subpasta_da_copia_desvia_tudo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: link para a cópia é resolvido antes da comparação",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    atual = Path(tempfile.gettempdir()).resolve()",
+      "para": "    atual = Path(tempfile.gettempdir())",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a4_tmpdir_por_link_para_a_copia_desvia_tudo"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: o tempfile do processo recebe a base fora da cópia",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    tempfile.tempdir = base",
+      "para": "    pass",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a1_tmpdir_na_raiz_da_copia_desvia_tudo"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: o TMPDIR dos filhos também sai da cópia",
+      "arquivo": "tests/modelo_git.py",
+      "de": "    os.environ[\"TMPDIR\"] = base",
+      "para": "    pass",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a1_tmpdir_na_raiz_da_copia_desvia_tudo"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "TESTE-TEMPORARIOS-NA-RAIZ-DA-COPIA passo 2: o desvio roda na carga do módulo",
+      "arquivo": "tests/modelo_git.py",
+      "de": "\ndesviar_temporarios_da_copia()\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_teste_temp_fora_da_copia.DesvioNaCarga.test_a1_tmpdir_na_raiz_da_copia_desvia_tudo"
+      ]
+    }
+  ]
+}

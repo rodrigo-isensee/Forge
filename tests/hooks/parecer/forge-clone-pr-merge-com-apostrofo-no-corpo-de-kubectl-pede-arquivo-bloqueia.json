@@ -46,6 +46,19 @@
           "data: 2026-10-15",
           "---",
           "# QA"
+        ],
+        "docs/security/p1.md": [
+          "---",
+          "tipo: revisao-seguranca",
+          "contrato: 1",
+          "pedido: p1",
+          "branch: feature/x",
+          "commit: {HEAD}",
+          "parecer: aprovado",
+          "revisor: forge:security-engineer",
+          "data: 2026-10-15",
+          "---",
+          "# Review de segurança"
         ]
       },
       "commit": "docs: pareceres"

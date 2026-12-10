@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-release-abre-pedido-corte",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): no --dry-run o script do pedido não roda, só a linha rodaria",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$seco\" = 1 ]; then echo \"  rodaria: python3 -I $abre",
+      "para": "if [ \"$seco\" = 9 ]; then echo \"  rodaria: python3 -I $abre",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_dry_run_so_diz_que_rodaria"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): o script que falha não para o corte (o código é lido, sem die)",
+      "arquivo": "bin/forge-fechar",
+      "de": "--pedidos \"$pasta\" > /dev/null || rc=$?",
+      "para": "--pedidos \"$pasta\" > /dev/null || die \"pedido não aberto\"",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_script_que_falha_so_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): pedido já existente (rc 1) é dito, não vira aviso",
+      "arquivo": "bin/forge-fechar",
+      "de": "    1) echo \"pedido release-$1 já existia",
+      "para": "    7) echo \"pedido release-$1 já existia",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_pedido_ja_existente_fica_igual"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): a falha do script é só aviso e nunca desfaz a marca",
+      "arquivo": "bin/forge-fechar",
+      "de": "    *) echo \"aviso: pedido release-$1 não aberto",
+      "para": "    *) die \"aviso: pedido release-$1 não aberto",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_script_que_falha_so_avisa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): com o ramo da marca já no origin, o pedido que falta é aberto",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$r\" != erro ]; then abrir_pedido_da_marca",
+      "para": "if [ \"$r\" = erro ]; then abrir_pedido_da_marca",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_marca_ja_no_origin_abre_o_pedido_que_falta"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "RELEASE-ABRE-PEDIDO-PELA-FERRAMENTA (E1.1157): o --dry-run diz que rodaria o script antes de voltar",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$seco\" = 1 ]; then abrir_pedido_da_marca",
+      "para": "if [ \"$seco\" = 9 ]; then abrir_pedido_da_marca",
+      "testes": [
+        "tests.test_fechar_corte_pedido.CortePedido.test_dry_run_so_diz_que_rodaria"
+      ]
+    }
+  ]
+}

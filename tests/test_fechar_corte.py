@@ -49,7 +49,7 @@ GIT_LOG = r'''#!/usr/bin/env bash
 if [ -f "$ESTADO/log_falha" ] && [ "$1 $2" = "log -1" ]; then exit 128; fi
 sub=""; seguinte=""; valor=0
 for a; do
-  if [ -n "$sub" ]; then seguinte=$a; break; fi
+  if [ -n "$sub" ]; then [ "$a" = --no-textconv ] && continue; seguinte=$a; break; fi  # o git() o põe depois do diff (E1.801)
   if [ "$valor" = 1 ]; then valor=0; continue; fi
   case $a in -C|-c) valor=1 ;; -*) ;; *) sub=$a ;; esac
 done
@@ -360,6 +360,16 @@ class Corte(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
         self.assertNotIn("teto: excedido", self.corpo_criado())
         self.assertIn("\n- docs/qa/release-0.9.1.md (QA)\n", self.corpo_criado())
+
+    def test_marca_com_gitlink_sai_com_a_linha_de_teto(self):
+        """A1 do QA (E1.671, I-146): a marca mede com os modos; o gitlink fora das pastas de código conta o teto mais um."""
+        topo = self.git("rev-parse", "HEAD")
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{topo},vendor/lib")
+        self.git("commit", "-q", "-m", "chore: submódulo")
+        self.fragmentos(2)
+        r = self.fechar("--corte")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("\nteto: excedido, 151 linhas, marca de versão\n", self.corpo_criado())
 
     def test_marca_que_nao_mede_nao_envia(self):
         self.fragmentos(2)

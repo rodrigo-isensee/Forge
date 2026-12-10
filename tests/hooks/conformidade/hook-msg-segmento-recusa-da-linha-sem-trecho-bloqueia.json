@@ -1,5 +1,5 @@
 {
-  "descricao": "HOOK-MSG-SEGMENTO: a recusa da linha inteira, depois dos comandos dela, não cita o último comando lido.",
+  "descricao": "HOOK-MSG-SEGMENTO: a recusa da linha inteira, depois dos comandos dela, não cita o último comando lido; cita o começo da linha (HOOK-CONFORMIDADE-CITA-TRECHO).",
   "arquivos": {
     "src/app.js": "v1\n"
   },
@@ -27,7 +27,8 @@
     "codigo": 2,
     "stderr": "`${` com ação crítica: o hook não modela. Corrigir:",
     "stderr_sem": [
-      "(em `"
-    ]
+      "(em `git push origin ${B}`)"
+    ],
+    "stderr_fim": " (em `git status && git push origin ${B}`)"
   }
 }

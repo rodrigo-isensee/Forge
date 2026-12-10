@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+AQUI = Path(__file__).resolve().parent
 UID_ALHEIO = 65534  # nobody: o mesmo que os testes de dono alheio usam
 SINAIS_DE_CI = ("CI", "GITHUB_ACTIONS")
 CI_NA_CARGA = frozenset(nome for nome in SINAIS_DE_CI if os.environ.get(nome))  # antes de um teste mexer no ambiente
@@ -107,9 +108,19 @@ def sinais_de_ci():
     return sorted(CI_NA_CARGA | {nome for nome in SINAIS_DE_CI if os.environ.get(nome)})
 
 
+def identificador(teste):
+    """ID do teste sem o prefixo `tests.`; rodado direto (`python3 tests/test_x.py`), o `__main__.` vira o nome do
+    arquivo, só se ele está na pasta deste módulo (tests/)."""
+    ident = teste.id().removeprefix("tests.")
+    arquivo = getattr(sys.modules.get("__main__"), "__file__", None)
+    if ident.startswith("__main__.") and arquivo and Path(arquivo).resolve().parent == AQUI:
+        ident = Path(arquivo).stem + ident.removeprefix("__main__")
+    return ident
+
+
 def exigir(teste, capacidade):
     """Segue com a capacidade; sem ela, pula fora do CI (motivo e contagem em stderr) e reprova com CI definido."""
-    ident = teste.id().removeprefix("tests.")
+    ident = identificador(teste)
     if ident not in PODEM_PULAR:
         teste.fail(f"{ident} chamou exigir fora de PODEM_PULAR (tests/apoio_sandbox.py)")
     motivo = falta(capacidade)

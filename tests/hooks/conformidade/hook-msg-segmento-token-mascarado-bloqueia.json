@@ -25,7 +25,7 @@
   },
   "esperado": {
     "codigo": 2,
-    "stderr": "(em `gh repo delete dono/proj --yes github_pat_***`). Corrigir:",
+    "stderr": "(R-DECISAO) (em `gh repo delete dono/proj --yes github_pat_***`)",
     "stderr_sem": [
       "11ABCDEF"
     ]

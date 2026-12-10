@@ -1,0 +1,47 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "git_lido: GIT_CONFIG_GLOBAL=/dev/null, sem a config global do usuário (url.<x>.insteadOf em $HOME/.gitconfig não desvia o origin; E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "{\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\", ",
+      "para": "{\"GIT_CONFIG_NOSYSTEM\": \"1\", ",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_config_global_do_usuario_ignorada"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "git_lido: GIT_CONFIG_NOSYSTEM=1, sem a config de sistema (url.<x>.insteadOf nela não desvia o origin; E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "{\"GIT_CONFIG_GLOBAL\": os.devnull, \"GIT_CONFIG_NOSYSTEM\": \"1\", ",
+      "para": "{\"GIT_CONFIG_GLOBAL\": os.devnull, ",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_config_de_sistema_ignorada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "config_repassada: só os itens não vazios da saída -z do git config viram GIT_CONFIG_KEY_<n> (o último item, vazio, daria chave vazia; A1 da segurança de E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for item in saida.split(\"\\0\") if item]",
+      "para": "for item in saida.split(\"\\0\") if True]",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_sonda_s1_credential_helper_da_config_global_segue"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "git_lido: credential.* e safe.directory da config global repassados (S1 da segurança e A1 do review de E1.721)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "env |= config_repassada(raiz, env) | {",
+      "para": "env |= {",
+      "testes": [
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_sonda_s1_credential_helper_da_config_global_segue",
+        "tests.test_forge_pareceres.GitLidoConfigNeutra.test_safe_directory_da_config_global_segue"
+      ]
+    }
+  ]
+}

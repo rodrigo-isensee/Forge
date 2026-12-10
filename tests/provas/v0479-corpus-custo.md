@@ -566,3 +566,73 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   6726042 (6725582 + 460 do nível a mais); subprocessos iguais (6048)
 - medida nova: 6725582 + 191 = 6725773 (+0,003%), a chamada a mais e os argumentos da função extraída
 - decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## SELAR-PREMISSAS (v049 E1.545, BRIEF-SELAR-CONFERE-PREMISSAS, o PR 1255 sobre a develop em d2dd4dd2)
+- o `bin/forge-check` que os hooks carregam como módulo ganha duas regex de nível de módulo (`PR_NA_PROVA` e
+  `O_QUE_A_ENTREGA_CRIA`, a volta 1 troca a `LINHA_QUE_CRIA` por ela): duas chamadas a `re.compile` por carga do módulo
+- CI (run 47546810066, parte 3/10, Python 3.12, tmp a 3 níveis, head 756a3057): a branch mede 7151732 passos, 1106
+  acima do teto de 7150626 (7150166 + 460 do nível a mais); subprocessos iguais (6816)
+- a volta 1 mantém as duas chamadas de nível de módulo (a terceira regex não entrou; a validação da `Branch:` e a
+  troca de regex só rodam no `brief selar`, fora dos hooks): a mesma diferença, +1106
+- medida nova: 7150166 + 1106 = 7151272 (+0,015%), as duas regex por carga; subprocessos iguais
+- decisão do time (autor; o tech-lead revisor confere no review), na alçada do time (até +0,5%)
+
+## TRECHO-DO-DONO-CITADO (v049 E1.633, o PR 1256 sobre a develop em 41fce499)
+- o trecho do dono 5d5af2b9 faz toda recusa do `conformidade` citar o trecho que a causou (`hooks/_comum.py`,
+  `hooks/conformidade.py`, intocados nesta volta)
+- CI (run 47579489530, parte 3/10, Python 3.12, tmp a 3 níveis, head 302086cd): a branch mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7169751, 'ambiente': 256}`, 19125 passos acima do teto de 7150626
+  (7150166 + 460 do nível a mais)
+- medida nova: 7150166 + 19125 = 7169291 (+0,27%), a citação montada em cada recusa; subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## JUNÇÃO (v049 E1.648, o PR 1255 sobre a develop em 2aebb533, com o PR 1256 e o PR 1267)
+- as duas origens juntas: SELAR-PREMISSAS (+1106, duas regex de nível de módulo no `bin/forge-check`) e
+  TRECHO-DO-DONO-CITADO (+19125, a citação em cada recusa do `conformidade`); o PR 1267 muda o `bin/forge-check`
+  fora do caminho dos hooks: a develop com ele mede o mesmo que o CI do PR 1256 (desvio -192)
+- medido de novo com o comando do teste (`test_corpus_nos_dois_hooks`), Python 3.12.16, tmp a 2 níveis, 557 execuções,
+  256 variáveis: develop em 2aebb533 mede 7169099 (CI 7169291), o head d0f021ee do PR 1255 mede 7151080 (CI 7151272),
+  a junção mede 7170205; o desvio do 3.12.16 frente ao CI é o mesmo nos dois lados (-192)
+- medida nova: 7170205 + 192 = 7170397 (+1106 sobre a develop; +20231 e +0,283% sobre 7150166), a soma exata das duas
+  origens; subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o CI do head da junção confere a medida
+
+## LINK-FISICO-A-REF (v049 E1.689 e E1.849, o PR 1278 no head 46db08e0, trecho do dono)
+- o trecho do dono 46db08e0 põe em `hooks/conformidade.py` o `ref_do_git` e o `fisico` na conferência da origem de
+  link pelo `rev-parse` (intocado nesta volta)
+- CI (run 47604602712, parte 3/10, Python 3.12, tmp a 3 níveis, head 46db08e0): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7172483, 'ambiente': 256}`, 1626 passos acima do teto de 7170857
+  (7170397 + 460 do nível a mais)
+- medido de novo com o comando do teste, Python 3.12.16, tmp a 2 níveis: 7171831 no head 46db08e0 e 7171831 com as
+  fixtures `gitcomum-v3-*-libera` passadas a `ln -s` (E1.849, custo igual); desvio -192 frente ao CI, o mesmo da JUNÇÃO
+- medida nova: 7170397 + 1626 = 7172023 (+0,023%; +21857 e +0,306% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## TRAVA-PR-READY-PRAZO-3S (v049 E1.1161, PR 1362 no head 1e531364)
+- o `MERGE_DE_PR.search` de `hooks/parecer.py` casa também a linha com o comando de tirar o PR do rascunho, que passa a
+  ganhar o prazo longo do merge (`estender_prazo` rearma o vigia): o custo a mais vem dos casos do corpus com esse comando
+- CI (run 48311802972, parte 3/10, Python 3.12, tmp a 3 níveis, head 1e531364): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7173295, 'ambiente': 256}`, 812 passos acima do teto de 7172483
+  (7172023 + 460 do nível a mais)
+- medida nova: 7172023 + 812 = 7172835 (+0,011%; +22669 e +0,317% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE (v049 E1.1159 e E1.1179, PR 1364 no head d0b8b952)
+- o `bin/forge-check`, que os hooks carregam como módulo, ganha a regex `MUDA_O_FORGE_CHECK` e a função
+  `forge_check_da_entrega` no nível do módulo: o custo a mais é a carga delas em cada execução do corpus
+- CI (run 48334088510, parte 3/10, Python 3.12, tmp a 3 níveis, head d0b8b952): mede `{'execucoes': 557,
+  'subprocessos': 6816, 'sono': 0, 'interpretador': 7173848, 'ambiente': 256}`, 553 passos acima do teto de 7173295
+  (7172835 + 460 do nível a mais)
+- medida nova: 7172835 + 553 = 7173388 (+0,008%; +23222 e +0,325% sobre 7150166); subprocessos iguais (6816)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261, PR 1378)
+- o `executar` de `hooks/_comum.py` mede a partida do vigia da decisão (`relogio()` e a CPU dos filhos por
+  `sum(os.times()[2:4])`) para o tratador que rearma até o teto quando o `git` trabalha: 3 passos por execução armada
+- CI (run 48459873461, parte 3/10, Python 3.12, tmp a 3 níveis, head 48a9d0e4, com o tratador numa função à parte):
+  mede `interpretador` 7177719, 3871 passos acima do teto de 7173848 (7173388 + 460 do nível a mais), isto é, 7 passos
+  (2 chamadas de função Python com o início de cada uma e 3 chamadas) em 553 execuções armadas
+- com o tratador dentro do `executar` (3 chamadas: `relogio`, `os.times`, `sum`), a conta dá 553 x 3 = 1659
+- medida nova: 7173388 + 1659 = 7175047 (+0,023%; +24881 e +0,348% sobre 7150166); subprocessos iguais (6816); o CI do
+  head novo confere a conta (sem passo acima do teto)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review

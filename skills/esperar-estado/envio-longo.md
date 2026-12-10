@@ -8,14 +8,16 @@ O laço do log cita o mesmo caminho literal nas três vezes, sem variável: com 
 outra marca de ação crítica é recusado pela `conformidade`.
 
 ## O `bin/forge-fechar <pedido> --ref <branch> --espera <s>` acima de 170 s
-Vale a mesma forma do envio longo: lance-o no lugar de `<envio>` e, com `fim=rc=1`, leia no log a linha
-`fim: código <n>` (3 é integrado com limpeza pendente).
+Vale a mesma forma do envio longo: lance-o no lugar de `<envio>`; o `fim=rc=<n>` é o código de saída dele (E1.774), e a
+linha `fim: código <n>` do log diz o mesmo. 0 é fechado e limpo; o `fim=rc=3` é sucesso com pendência (integrado,
+limpeza pendente), nunca falha (rode o comando da linha `limpeza:`, ou o `--limpar`); 1 parou; 4 outra sessão fecha o mesmo
+PR; 6 espera o rótulo do dono (o mesmo comando retoma depois dele).
 
 ## Pasta temporária no mesmo comando
 O comando longo que escreve em pasta temporária cria a sua no mesmo comando, fora de `~/.forge-contrib` (o `mktemp -d`
 usa o `TMPDIR` da sessão), e grava o log com caminho literal:
 
-`TMPDIR=$(mktemp -d) <envio> > <log> 2>&1 && echo rc=0 >> <log> || echo rc=1 >> <log>`
+`TMPDIR=$(mktemp -d) <envio> > <log> 2>&1; echo "rc=$?" >> <log>`
 
 ## O CI do PR sem teto (regra 6): `forge-vigiar-ci`
 Para a sessão principal, lance com o `run_in_background` o comando (no PATH com o plugin ativo; no Forge,

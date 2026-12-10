@@ -1,0 +1,30 @@
+{
+  "descricao": "E1.849 (v049, A1 do review e0e3f51): par físico de `gitcomum-v3-fora-do-git-libera`. Com o cwd fora de qualquer cópia de git não há diretório comum (`topo` nulo no `ref_do_git`), mas o curinga `HEA?` expande no .git da raiz e cai em HEAD: o link físico recusa (falha fechada, E1.689).",
+  "arquivos": {
+    "src/app.js": "v1\n",
+    "docs/nota.md": "n\n",
+    "x": "x\n"
+  },
+  "env": {
+    "CLAUDE_PROJECT_DIR": "{tmp}/proj"
+  },
+  "git": [
+    {
+      "branch": "melhoria/x"
+    }
+  ],
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "ln \"$(git rev-parse --git-dir)\"/HEA? h"
+    },
+    "agent_type": "forge:tech-lead",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9",
+    "cwd": "{tmp}"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "link com caminho protegido"
+  }
+}

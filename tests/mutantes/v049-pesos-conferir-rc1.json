@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "peso que nao e numero fica fora da conta do tempo",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if type(peso) not in (int, float) or abs(peso - medido) < piso:",
+      "para": "if abs(peso - medido) < piso:",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_com_peso_que_nao_e_numero_nao_quebra_e_sem_amostra_avisa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "diferenca abaixo do piso e ruido",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "or abs(peso - medido) < piso:",
+      "para": "or abs(peso - medido) < 0:",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_tolera_ate_o_fator_e_a_diferenca_abaixo_do_piso"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "peso fora do fator do medido",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if max(peso, medido) > fator * min(peso, medido):",
+      "para": "if True:",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_tolera_ate_o_fator_e_a_diferenca_abaixo_do_piso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "so confere o tempo com pesos em objeto",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "            if isinstance(atuais, dict):\n",
+      "para": "            if True:\n",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_com_pesos_que_nao_sao_objeto_sai_1"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "sem amostra avisa",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if not (medidos := juntar(amostras)):",
+      "para": "if (medidos := juntar(amostras)) and False:",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_com_peso_que_nao_e_numero_nao_quebra_e_sem_amostra_avisa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "peso fora do tempo medido entra nos motivos",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "pesos_fora_do_medido(atuais, medidos)]",
+      "para": "[]]",
+      "testes": [
+        "tests.test_pesos_do_ci.DepoisDoF6.test_conferir_sai_1_com_peso_fora_do_tempo_medido_e_nomeia_o_modulo"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "pedido": "v049-copia-limpar-seco",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-LIMPAR-SECO: o motivo do avaliar recusa com 2, também no --seco (A1)",
+      "arquivo": "bin/forge-copia",
+      "de": "    motivo, copia = avaliar(destino, base)\n    if motivo:",
+      "para": "    motivo, copia = avaliar(destino, base)\n    if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_a1_seco_com_trabalho_diz_o_motivo_de_ficar_e_nada_muda",
+        "tests.test_forge_copia.Limpar.test_seco_com_pr_aberto_diz_o_motivo_do_limpar"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-LIMPAR-SECO: o --seco nunca chega ao apagar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if seco:\n        _, real, _, branch, solto = copia",
+      "para": "    if False:\n        _, real, _, branch, solto = copia",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_seco_diz_que_sairia_sem_apagar_e_o_limpar_concorda",
+        "tests.test_forge_copia.Limpar.test_seco_na_worktree_sairia_e_ela_segue_ligada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-LIMPAR-SECO: a cópia de item diz a branch com repr (A10)",
+      "arquivo": "bin/forge-copia",
+      "de": "de = \"em --detach (clone do fechamento)\" if solto else",
+      "para": "de = \"em --detach (clone do fechamento)\" if not solto else",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_seco_diz_que_sairia_sem_apagar_e_o_limpar_concorda",
+        "tests.test_forge_copia.Limpar.test_a10_seco_com_nome_hostil_nao_roda_shell_e_mostra_com_repr"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-LIMPAR-SECO: --seco fora do limpar é recusado",
+      "arquivo": "bin/forge-copia",
+      "de": "if a.seco and a.modo not in (\"limpar\", \"varrer\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia.Limpar.test_seco_fora_do_limpar_e_recusado"
+      ]
+    }
+  ]
+}

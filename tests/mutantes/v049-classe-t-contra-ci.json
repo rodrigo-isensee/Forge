@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-classe-t-contra-ci",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CLASSE-T-CONTRA-CI (v049 E1.363): fora do Forge (projeto), a classe decide e os três da catraca não entram",
+      "arquivo": "bin/forge-check",
+      "de": "    if catraca is None or not e_o_forge(Path(raiz)):",
+      "para": "    if catraca is None or False:",
+      "testes": [
+        "tests.test_classe_tres_pareceres.ProjetoSegueAClasse.test_projeto_t_pede_so_o_review"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CLASSE-T-CONTRA-CI (v049 E1.363): na base de promoção (BASES_DE_PROMOCAO da catraca), a classe decide",
+      "arquivo": "bin/forge-check",
+      "de": "    if BASE_SEM_PREFIXO.sub(\"\", base or \"\") in catraca.BASES_DE_PROMOCAO:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_promocao_segue_a_classe"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CLASSE-T-CONTRA-CI (v049 E1.363): o classe mostra o gatilho da catraca quando os três entram sem gatilho do diff",
+      "arquivo": "bin/forge-check",
+      "de": "    gatilhos_de_seguranca = gatilhos_de_seguranca or gatilho_dos_tres\n    portoes,",
+      "para": "    gatilhos_de_seguranca = gatilhos_de_seguranca\n    portoes,",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_t_na_develop_pede_os_tres_sem_mudar_a_classe"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CLASSE-T-CONTRA-CI (v049 E1.363): o exigidos_do_pr devolve o gatilho da catraca quando os três entram sem gatilho do diff",
+      "arquivo": "bin/forge-check",
+      "de": "    gatilhos_de_seguranca = gatilhos_de_seguranca or gatilho_dos_tres\n    return pareceres_exigidos",
+      "para": "    gatilhos_de_seguranca = gatilhos_de_seguranca\n    return pareceres_exigidos",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_n_no_exigidos_do_pr_pede_os_tres"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CLASSE-T-CONTRA-CI (v049 E1.363): a lista de pareceres é a união da classe com os três da catraca",
+      "arquivo": "bin/forge-check",
+      "de": "if t in {*tipos, *tres}]",
+      "para": "if t in tipos]",
+      "testes": [
+        "tests.test_classe_tres_pareceres.TresNoForge.test_base_por_sha_fora_da_promocao_pede_os_tres"
+      ]
+    }
+  ]
+}

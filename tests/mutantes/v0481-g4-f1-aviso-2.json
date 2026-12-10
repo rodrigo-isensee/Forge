@@ -46,8 +46,8 @@
       "id": "M13",
       "guarda": "A1 do #885: o prazo vencido no registro não troca a recusa",
       "arquivo": "hooks/conformidade.py",
-      "de": "        except PrazoVencido:\n            pass\n        bloquear(rid, texto)",
-      "para": "        except ZeroDivisionError:\n            pass\n        bloquear(rid, texto)",
+      "de": "        except PrazoVencido:\n            pass\n        bloquear(rid, texto, citacao(self.trecho or palavras_da_entrada(self.h.entrada)))",
+      "para": "        except ZeroDivisionError:\n            pass\n        bloquear(rid, texto, citacao(self.trecho or palavras_da_entrada(self.h.entrada)))",
       "testes": [
         "tests.test_hooks.ModoPorGrupo.test_prazo_vencido_no_registro_nao_troca_a_recusa"
       ]

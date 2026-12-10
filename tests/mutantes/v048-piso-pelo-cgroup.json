@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "o livre do container desconta o uso (memory.current)",
       "arquivo": "bin/forge_apoio_testes.py",
-      "de": "livre = max(0.0, teto - (int(ler(\"memory.current\").split()[0]) - int(cache)) / 1024 ** 3)",
+      "de": "livre = max(0.0, teto - usado / 1024 ** 3)",
       "para": "livre = teto",
       "testes": [
         "tests.test_piso_cgroup.PisoPeloCgroup.test_livre_do_container_vale_quando_menor_que_a_do_no"
@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "o cache inativo de arquivo nao conta como uso",
       "arquivo": "bin/forge_apoio_testes.py",
-      "de": "- int(cache))",
-      "para": "- 0)",
+      "de": "- int(stat.get(\"inactive_file\", \"0\"))",
+      "para": "- 0",
       "testes": [
         "tests.test_piso_cgroup.PisoPeloCgroup.test_cache_de_arquivo_inativo_nao_conta_como_uso"
       ]

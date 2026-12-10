@@ -480,7 +480,7 @@ class TravaDaChecagem(Repo):
             exigir(self, "chown")
             os.chown(xdg, 65534, 65534)
         else:
-            xdg = Path("/")  # do root e sem escrita alheia: só o dono a recusa
+            xdg = Path("/usr")  # do root e sem escrita alheia: só o dono a recusa ("/" não serve: sem a barra final a pasta vira "" e cai antes do dono)
         self.assertEqual(self.fim(self.lanca(dict(self.amb, XDG_RUNTIME_DIR=str(xdg))))[0:3:2], (0, True))
         pasta = self.fora / ".local" / "state" / "forge"
         self.assertEqual(((xdg / self.trava.name).exists(), (pasta / self.trava.name).exists()), (False, True))

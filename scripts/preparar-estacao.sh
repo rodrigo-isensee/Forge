@@ -532,18 +532,23 @@ garantir_isolamento() {
 }
 
 # Roda um comando simples (eco de uma marca) dentro do bubblewrap com os caminhos da lista escondidos, como o isolamento faz. Verde só
-# se a marca voltou sozinha (rc 0, saída exata), de dentro nada do escondido aparece e cada caminho é ponto de montagem (/proc/self/mountinfo); sem bwrap, ou o bwrap recusando, vermelho.
+# se a marca voltou sozinha (rc 0, saída exata), de dentro nada do escondido aparece e cada caminho tem lá dentro mais pontos de montagem
+# (/proc/self/mountinfo) do que numa abertura do bwrap sem nada escondido: volume já montado fora não passa por montagem do isolamento.
+# Sem bwrap, ou o bwrap recusando, vermelho. FORGE_MONTAGENS só o bwrap falso dos testes define, lá dentro: vinda de fora, vermelho.
 # Caminho ausente de verdade (nem atalho) o isolamento não monta: fica de fora. Sem lista, nada a provar.
 provar_isolamento() {
-  local conserto="$1" tipo p marca saida rc=0 n=0
-  local -a montar=() conferir=()
+  local conserto="$1" tipo p marca saida antes rc=0 n=0 i
+  local -a montar=() conferir=() tipos=() caminhos=() contagens=()
+  if [ -n "${FORGE_MONTAGENS+x}" ]; then
+    echo "erro: FORGE_MONTAGENS veio do ambiente; só o bwrap falso dos testes a define, e fora de teste ela daria verde falso à prova do isolamento. Conserto: unset FORGE_MONTAGENS e rode de novo" >&2; return 1
+  fi
   arquivos_isolamento
   while IFS=$'\t' read -r tipo p; do
     [ -n "$p" ] || continue
     [ -e "$p" ] || [ -L "$p" ] || continue
     n=$((n + 1))
     if [ "$tipo" = d ]; then montar+=(--tmpfs "$p"); else montar+=(--ro-bind /dev/null "$p"); fi
-    conferir+=("$tipo" "$p")
+    tipos+=("$tipo"); caminhos+=("$p")
   done < <(caminhos_isolamento "${isolamento_arquivos[@]}")
   if [ "$n" = 0 ]; then echo "isolamento: nada a provar (nenhum caminho da lista de leitura negada existe aqui)"; return 0; fi
   if ! tem bwrap; then
@@ -551,18 +556,28 @@ provar_isolamento() {
   fi
   marca="forge-isolamento-$$-$RANDOM$RANDOM"
   # shellcheck disable=SC2016  # o script de dentro do isolamento é texto para o sh de lá, não expansão daqui
-  saida="$(bwrap --ro-bind / / --dev /dev "${montar[@]}" -- sh -c '
+  local conta='conta() { PONTO="$(readlink -m -- "$1" | sed "s/ /\\\\040/g")" awk "\$5 == ENVIRON[\"PONTO\"] { n++ } END { print n+0 }" "${FORGE_MONTAGENS:-/proc/self/mountinfo}"; }'
+  # shellcheck disable=SC2016
+  antes="$(bwrap --ro-bind / / --dev /dev -- sh -c "$conta"'; for p; do conta "$p"; done' sh "${caminhos[@]}" 2>&1)" || rc=$?
+  saida="$antes"
+  if [ "$rc" = 0 ]; then
+    mapfile -t contagens <<< "$antes"
+    for i in "${!caminhos[@]}"; do conferir+=("${tipos[i]}" "${caminhos[i]}" "${contagens[i]:-x}"); done
+    # shellcheck disable=SC2016
+    saida="$(bwrap --ro-bind / / --dev /dev "${montar[@]}" -- sh -c "$conta"'
     echo "$1"; shift
     while [ $# -gt 0 ]; do
       if [ "$1" = d ]; then [ -z "$(ls -A -- "$2" 2>/dev/null)" ] || { echo "nao-escondido: $2"; exit 3; }
       else [ ! -s "$2" ] || { echo "nao-escondido: $2"; exit 3; }; fi
-      PONTO="$(readlink -m -- "$2" | sed "s/ /\\\\040/g")" awk "\$5 == ENVIRON[\"PONTO\"] { ok = 1 } END { exit !ok }" "${FORGE_MONTAGENS:-/proc/self/mountinfo}" || { echo "nao-escondido: $2"; exit 3; }
-      shift 2
+      [ "$(conta "$2")" -gt "$3" ] 2>/dev/null || { if [ "$3" -gt 0 ] 2>/dev/null; then echo "ja-montado: $2"; else echo "nao-escondido: $2"; fi; exit 3; }
+      shift 3
     done' sh "$marca" "${conferir[@]}" 2>&1)" || rc=$?
+  fi
   if [ "$rc" = 0 ] && [ "$saida" = "$marca" ]; then
     echo "isolamento: ok (um comando rodou dentro do isolamento com $n caminho(s) escondido(s))"; return 0
   fi
   case "$saida" in
+    *ja-montado:*) echo "erro: ${saida##*ja-montado: } já era ponto de montagem fora do isolamento e o isolamento do Bash não montou nada por cima dele; a prova não vale. Conserto: $conserto" >&2 ;;
     *nao-escondido:*) echo "erro: o isolamento do Bash não escondeu um caminho da lista de leitura negada (${saida##*nao-escondido: }); a prova não vale. Conserto: $conserto" >&2 ;;
     *) echo "erro: o isolamento do Bash não abre (bwrap rc=$rc): $(printf '%s' "$saida" | head -n 1). Conserto: $conserto" >&2 ;;
   esac

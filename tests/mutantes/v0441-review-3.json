@@ -56,8 +56,8 @@
       "id": "M22",
       "guarda": "O4: a marca sem acento",
       "arquivo": "bin/forge_dono.py",
-      "de": "if not unicodedata.combining(c)",
-      "para": "if unicodedata.combining(c)",
+      "de": "sem_acento = \"\".join(c for c in unicodedata.normalize(\"NFKD\", texto) if not unicodedata.combining(c))",
+      "para": "sem_acento = \"\".join(c for c in unicodedata.normalize(\"NFKD\", texto) if unicodedata.combining(c))",
       "testes": [
         "tests.test_forge_dono.Resposta.test_palavra_solta_so_escolhe_a_marcada_reversivel"
       ]

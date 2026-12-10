@@ -1,0 +1,17 @@
+{
+  "pedido": "v049-afetados-sem-aviso",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "diff vazio diz que nenhum arquivo mudou (HEAD na base), não que nenhum teste lê",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not caminhos:\n        return f\"nenhum arquivo mudou desde",
+      "para": "    if caminhos:\n        return f\"nenhum arquivo mudou desde",
+      "testes": [
+        "tests.test_testes_tocados.ExecucaoAfetados.test_afetados_com_head_na_base_diz_que_nao_rodou_e_por_que",
+        "tests.test_testes_tocados.ExecucaoAfetados.test_afetados_sem_teste_mapeado_diz_que_nao_rodou_e_por_que"
+      ]
+    }
+  ]
+}

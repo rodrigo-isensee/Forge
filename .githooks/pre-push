@@ -650,6 +650,12 @@ semaforo_pesado() {
   { (umask 077; mkdir -p -- "$maq") && [ -w "$maq" ]; } 2>/dev/null || return 0
   printf -v evento '{"tool_name":"Bash","hook_event_name":"PreToolUse","tool_use_id":"pre-push-%s","tool_input":{"command":".githooks/pre-push --suite"},"cwd":"%s"}' \
     "$$" "${cwd//\"/\\\"}"
+  # SEMAFORO-ESPERA-NAO-INTEIRA-ORFAO: só dígitos, de 1 a 999999, antes de lançar o semáforo. A conta abaixo quebraria com
+  # 1.5 ou espaço (o hook sai e o semáforo fica órfão), rodaria o $( ) de `a[...]` e estouraria com 20 dígitos.
+  if [[ ! "$teto" =~ ^[1-9][0-9]{0,5}$ ]]; then
+    echo "pre-push: FORGE_SEMAFORO_ESPERA_S não é inteiro de 1 a 999999; uso o padrão de 300 s." >&2
+    teto=300
+  fi
   python3 -s -E hooks/pesado.py 9>&- >&2 <<<"$evento" &
   sem_pid=$!
   teto=$((SECONDS + teto))
@@ -673,6 +679,12 @@ if [ "$curta" = 1 ]; then modo=curta; elif [ "$completa" = 1 ]; then modo=comple
 echo "pre-push: fim $(date +%H:%M:%S) rc ${rc} ${modo} ${duracao}s" >&2
 if [ "$nada" = 1 ]; then linha_de_duracao nada "$rc"; else linha_de_duracao "$modo" "$rc"; fi
 [ "$curta" = 1 ] || gravar_duracao "$duracao" "$modo"
+# PREPUSH-RC3-COMO-FALHA (v049 E1.440): no plano dirigido, a saída 3 do forge-testes é espera (testes verdes, a catraca só
+# pede o rótulo do dono, R-CONFORMIDADE): sai 3, sem causa nem "falharam", e não anota prova (`.dirigida` só com rc 0).
+if [ "$rc" -eq 3 ] && [ "$completa" = 0 ] && [ "$nada" = 0 ]; then
+  echo "pre-push: espera: testes afetados verdes; a catraca só pede o rótulo do dono no PR (R-CONFORMIDADE); não é verde e o envio não segue." >&2
+  exit 3
+fi
 # O7 (0.44.1): a causa tipada da falha; a de cada teste (tipo, esperado, obtido, local) vem nas linhas `suite-paralela: causa`.
 if [ "$rc" -ne 0 ]; then
   if [ "$rc" -gt 128 ]; then causa="sinal $((rc - 128))"; elif [ "$rc" -eq 124 ]; then causa=timeout

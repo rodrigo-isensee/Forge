@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-mutante-cobertura-yaml",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "comentario com tabulacao na coluna 0 nao deixa o YAML nao coberto",
+      "arquivo": "bin/forge-mutante",
+      "de": "and linha.strip() and not linha.lstrip().startswith(\"#\"):\n            return None",
+      "para": "and linha.strip() and True:\n            return None",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_comentario_com_tabulacao_nao_esconde_a_guarda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "chave em fluxo dentro de comentario nao abre bloco",
+      "arquivo": "bin/forge-mutante",
+      "de": "fluxo = not m and not linha.lstrip().startswith(\"#\") and",
+      "para": "fluxo = not m and True and",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_entre_aspas_em_fluxo_com_tag_ou_complexa_e_guarda"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "mapa em fluxo com a chave if/run abre bloco de guarda",
+      "arquivo": "bin/forge-mutante",
+      "de": "else (recuo, n) if fluxo else (None, None)",
+      "para": "else (recuo, n) if not fluxo else (None, None)",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_chave_entre_aspas_em_fluxo_com_tag_ou_complexa_e_guarda"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "so a guarda do YAML sem mutante procura isenta",
+      "arquivo": "bin/forge-mutante",
+      "de": "motivo = guarda and not cobertas and isenta(",
+      "para": "motivo = True and not cobertas and isenta(",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_guarda_sem_mutante_aceita_isenta_como_a_condicao_python"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "guarda isenta sai isenta e nao sem mutante",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if motivo:\n            saida.append(f\"isenta · {nome}",
+      "para": "        if not motivo:\n            saida.append(f\"isenta · {nome}",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_guarda_sem_mutante_aceita_isenta_como_a_condicao_python"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "sequencia em fluxo abre a chave depois de [",
+      "arquivo": "bin/forge-mutante",
+      "de": "CHAVE_EM_FLUXO = re.compile(r\"\"\"[{,\\[]",
+      "para": "CHAVE_EM_FLUXO = re.compile(r\"\"\"[{,]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
+        "tests.test_forge_mutante.Cobertura.test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "tag ou ancora antes da chave no fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&][^\\s,\\[\\]{}]*[ ]+)*(?:(",
+      "para": "[{,\\[][ ]*(\\?[ ]+)?(?:(",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda",
+        "tests.test_forge_mutante.Cobertura.test_yaml_sondas_da_seguranca_d3db935_saem_sem_mutante"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "chave complexa no fluxo",
+      "arquivo": "bin/forge-mutante",
+      "de": "[{,\\[][ ]*(\\?[ ]+)?(?:[!&]",
+      "para": "[{,\\[][ ]*()(?:[!&]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_yaml_posicao_da_chave_cruzada_com_decoracao_e_guarda"
+      ]
+    }
+  ]
+}

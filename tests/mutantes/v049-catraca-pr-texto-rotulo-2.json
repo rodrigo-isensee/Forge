@@ -1,0 +1,11 @@
+{
+  "pedido": "v049-catraca-pr-texto-rotulo",
+  "executor": "unittest",
+  "mutantes": [
+    {"id": "RD-M9", "guarda": "a linha do modelo, com `real (catraca)`, fica com a espera do passo de regras, sem vermelho (E1.589, review b57da96 A1)", "arquivo": "tests/catraca.py", "de": "sem\\s+afrouxamento(?![*_\\s]+real\\s*\\(catraca\\))", "para": "sem\\s+afrouxamento", "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_linha_do_modelo_sem_rotulo_fica_com_a_espera", "tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_modo_pr_texto_reprova_o_ataque_e_passa_com_o_rotulo"]},
+    {"id": "RD-M10", "guarda": "acento decomposto e dois-pontos largos não escapam (NFKC; E1.589, segurança b57da96 A1)", "arquivo": "tests/catraca.py", "de": "unicodedata.normalize(\"NFKC\", re.sub(r\"<!--", "para": "unicodedata.normalize(\"NFC\", re.sub(r\"<!--", "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_grafia_que_a_tela_mostra_igual_conta"]},
+    {"id": "RD-M11", "guarda": "caractere invisível no início não escapa (E1.589, segurança b57da96 A1)", "arquivo": "tests/catraca.py", "de": "texto = re.sub(r\"[\\u200b-\\u200d\\u2060\\ufeff]\", \"\", ", "para": "texto = (lambda t: t)(", "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_grafia_que_a_tela_mostra_igual_conta"]},
+    {"id": "RD-M12", "guarda": "marcação no início da linha (lista, citação, negrito) não escapa (E1.589, segurança b57da96 A1)", "arquivo": "tests/catraca.py", "de": "r\"^[\\s>*_+-]*R[óo]tulo[*_]*\\s*:[*_\\s]*sem", "para": "r\"^\\s*R[óo]tulo\\s*:\\s*sem", "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_grafia_que_a_tela_mostra_igual_conta"]},
+    {"id": "RD-M13", "guarda": "caixa da linha não escapa (E1.589)", "arquivo": "tests/catraca.py", "de": "if not re.search(linha, texto, re.M | re.I):", "para": "if not re.search(linha, texto, re.M):", "testes": ["tests.test_catraca.RotuloDeclaradoNoTextoDoPr.test_variacao_de_caixa_e_acento_conta"]}
+  ]
+}

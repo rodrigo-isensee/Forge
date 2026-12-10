@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-recibo-sem-contagem",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a saída do contador com sem contagem no lugar do N dita a linha esperada",
+      "arquivo": "hooks/recibo.py",
+      "de": "DO_CONTADOR = re.compile(rf\"^(\\d+\\.\\d+\\.\\d+): ({N}) de",
+      "para": "DO_CONTADOR = re.compile(rf\"^(\\d+\\.\\d+\\.\\d+): (\\d+) de",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_projeto_novo_sem_contagem_com_cartoes_impoe_o_para_fazer",
+        "tests.test_hook_recibo.HookRecibo.test_projeto_novo_numero_inventado_no_lugar_de_sem_contagem_volta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a linha com sem contagem no lugar do N tem a forma da linha do contador (recibo e quadro sem cartões)",
+      "arquivo": "hooks/recibo.py",
+      "de": "LINHA = re.compile(rf\"\\d+\\.\\d+\\.\\d+: {N} de",
+      "para": "LINHA = re.compile(rf\"\\d+\\.\\d+\\.\\d+: \\d+ de",
+      "testes": [
+        "tests.test_hook_recibo.HookRecibo.test_projeto_novo_sem_contagem_com_a_linha_cala"
+      ]
+    }
+  ]
+}

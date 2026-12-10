@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "so arquivo de codigo conta (teste, documentacao e binario fora do codigo ficam fora)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "        if not e_codigo(nome):\n            continue",
+      "de": "        if not conta(nome, menos, e_codigo):\n            continue",
       "para": "        if False:\n            continue",
       "testes": [
         "tests.test_forge_tamanho.Funcoes.test_so_codigo_conta_e_binario_fica_fora",

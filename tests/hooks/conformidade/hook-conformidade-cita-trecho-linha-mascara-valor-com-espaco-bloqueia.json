@@ -1,0 +1,35 @@
+{
+  "descricao": "HOOK-CONFORMIDADE-CITA-TRECHO: a recusa da linha inteira cita o começo da linha com NOME=\"valor com espaço\" mascarado por inteiro (a palavra entre aspas é uma só).",
+  "arquivos": {
+    "src/app.js": "v1\n"
+  },
+  "git": [
+    {
+      "branch": "feature/x"
+    },
+    {
+      "arquivos": {
+        "src/app.js": "v2\n"
+      },
+      "commit": "feat: muda o app"
+    }
+  ],
+  "entrada": {
+    "tool_name": "Bash",
+    "tool_input": {
+      "command": "X=\"segredo com espaco\" git status && git push origin ${B}"
+    },
+    "agent_type": "forge:node-backend",
+    "hook_event_name": "PreToolUse",
+    "tool_use_id": "toolu_9"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "`${` com ação crítica: o hook não modela. Corrigir:",
+    "stderr_fim": " (em `X=*** git status && git push origin ${B}`)",
+    "stderr_sem": [
+      "segredo",
+      "espaco"
+    ]
+  }
+}

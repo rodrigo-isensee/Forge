@@ -47,8 +47,8 @@
       "id": "M5",
       "guarda": "E147.1 voltas: total vazio só com pedido não medido",
       "arquivo": "bin/forge_voltas.py",
-      "de": "(\"nao-medido\", \"nao-medido\") if nao_medidos and not soma[0] else",
-      "para": "(\"nao-medido\", \"nao-medido\") if not soma[0] else",
+      "de": "voltas = \"nao-medido\" if nao_medidos and not soma[0] else",
+      "para": "voltas = \"nao-medido\" if not soma[0] else",
       "testes": [
         "tests.test_voltas.Voltas.test_sem_historico_avisa_e_nao_quebra"
       ]

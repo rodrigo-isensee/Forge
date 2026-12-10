@@ -110,7 +110,8 @@ class Gerar(unittest.TestCase):
 
     def test_parecer_com_pr_so_aprova_com_o_ci_do_head_verde(self):
         saida = self.gerar("review", "E1.4", destino="forge:revisor-exemplo", pr=({"number": 7, "state": "OPEN", "head": "a" * 40}, None))
-        self.assertIn("`gh pr checks 7` · espera: rc=0 · aprova só com o CI do head todo verde, e2e incluso", saida)
+        self.assertIn("`gh pr checks 7` no head · espera: concluídos e verdes fora ", saida)  # v049 E1.1119: sem rc=0
+        self.assertIn("aprova só com o CI do head todo verde, e2e incluso, fora deles; check pendente ou vermelho não aprova", saida)
 
     def test_parecer_sem_pr_diz_que_a_suite_fica_para_o_ci(self):
         saida = self.gerar("seguranca", "E1.4", destino="forge:revisor-exemplo")  # a segurança fica fora do G3 (PARECER-LE-O-CI)

@@ -12,6 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import sem_manutencao  # noqa: E402
+
 RAIZ = Path(__file__).resolve().parent.parent
 HOOKS = RAIZ / "hooks"
 LANCADOR = "import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_path(sys.argv[2], run_name='__main__')"
@@ -22,6 +25,8 @@ SAIDA_DO_CONTADOR = ("0.48.5: 7 de 20 (develop do origin em 7cc653a3b1b7)\n"
 VAZIO = "0.48.5: 7 de 20\nbacklog: 0 abertos (nenhum) · versões que faltam: 0"
 CORPO = "Terminei a conferência e não ficou nada pendente; o quadro está em dia e já pode ver."
 EM_INGLES = "I finished the review and it is ready; you can check the branch now, that was the plan."
+FILA_DO_CLIENTE = {"type": "queue-operation", "operation": "enqueue"}  # contabilidade que o cliente grava sozinho
+AVISO_DO_CLIENTE = {"type": "system", "subtype": "informational"}  # idem: não é fala nem fecha turno
 
 
 def dono(texto="como estamos?"):
@@ -46,6 +51,22 @@ def aviso():
     """O aviso de agente terminado: abre turno novo do Jarvis sem ser fala do dono."""
     return {"type": "user", "promptSource": "system", "origin": {"kind": "task-notification"},
             "message": {"content": "<task-notification>\n<task-id>a0123456789abcdef</task-id>\n<status>completed</status>"}}
+
+
+def aviso_meta():
+    """O aviso de agente como o cliente real o grava: `user` com marca `isMeta` verdadeira (v049 E1.437)."""
+    return {**aviso(), "isMeta": True}
+
+
+def outra_sessao():
+    """A mensagem de outra sessão: `user` de origem que não é `human`, com marca `is*` (v049 E1.437)."""
+    return {"type": "user", "isMeta": True, "origin": {"kind": "peer"},
+            "message": {"content": [{"type": "text", "text": "mensagem de outra sessão"}]}}
+
+
+def fila():
+    """O aviso na fila do cliente: registro que nem é `user` (`attachment` com `queued_command`, v049 E1.437)."""
+    return {"type": "attachment", "attachment": {"type": "queued_command", "prompt": "<task-notification>"}}
 
 
 def texto(t):
@@ -235,6 +256,78 @@ class HookRecibo(unittest.TestCase):
         registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), resultado("pronto", em_lista=True, id_="a1")]
         self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
 
+    # fronteira do turno pela estrutura (v049 E1.437/E1.448): o turno começa depois da última fala final seguida de
+    # registro que não é do assistente nem resultado de ferramenta, qualquer que seja a forma ou a marca dele
+    def test_r1_aviso_com_marca_ismeta_abre_turno_e_o_recibo_do_turno_vale(self):
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\n{CORPO}"), aviso_meta(),
+                     *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r2_ingles_de_outro_turno_com_aviso_ismeta_nao_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(EM_INGLES), texto(f"{LINHA}\n\n{CORPO}"),
+                     aviso_meta(), *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r3_sem_fala_do_dono_a_mensagem_de_outra_sessao_abre_turno(self):
+        registros = [agente(), texto(f"{LINHA}\n\n{CORPO}"), outra_sessao(), *contador(SAIDA_DO_CONTADOR),
+                     texto(f"{LINHA}\nEntendi; passei ao tech-lead."), agente()]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_r4_aviso_na_fila_abre_turno(self):
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\n{CORPO}"), fila(),
+                     *contador(SAIDA_DO_CONTADOR, id_="c2")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_g1_agente_sem_recibo_depois_do_aviso_ismeta_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), aviso_meta(), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g2_texto_e_agente_na_mesma_mensagem_nao_fecha_turno(self):
+        junto = {"type": "assistant", "message": {"content": [
+            {"type": "text", "text": CORPO}, {"type": "tool_use", "id": "a1", "name": "Agent", "input": {}}]}}
+        meta = {"type": "user", "isMeta": True, "message": {"content": [{"type": "text", "text": "Base directory"}]}}
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), junto, meta]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g3_registro_injetado_depois_da_fala_nao_da_recibo_ao_agente(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), outra_sessao(), agente()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g4_ingles_no_turno_aberto_pelo_aviso_ismeta_volta(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(CORPO), aviso_meta(), texto(EM_INGLES)]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "escreva em português")
+
+    def test_g5_resultado_de_ferramenta_depois_do_texto_nao_fecha_turno(self):
+        registros = [dono(), agente(), chamada("Bash", {"command": "bin/forge-contador --quadro"}, "c1"),
+                     texto(CORPO), resultado(SAIDA_DO_CONTADOR, id_="c1")]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g6_registro_sem_texto_do_assistente_nao_fecha_turno(self):
+        pensamento = {"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "..."}]}}
+        registros = [dono(), agente(), *contador(SAIDA_DO_CONTADOR), pensamento, aviso_meta()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_g7_registro_user_com_texto_nao_fecha_turno(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), outra_sessao(), fila()]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    # contabilidade não é fala (segurança do PR 1219, A1, sondas S1 a S3): `queue-operation` e `system`, que o cliente
+    # grava sozinho, não fecham o turno; a fronteira vem só do registro de conversa seguinte (`de_conversa`)
+    def test_s1_seg_queue_operation_depois_da_fala_final_nao_esconde_o_agente_sem_recibo(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), texto(f"{LINHA}\n\n{CORPO}"), FILA_DO_CLIENTE]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
+    def test_s2_seg_system_entre_o_recibo_e_o_agente_nao_parte_o_recibo(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), texto(f"{LINHA}\n\nvou acionar"), AVISO_DO_CLIENTE,
+                     agente(), resultado("pronto", em_lista=True, id_="a1"), texto(f"{LINHA}\n\n{CORPO}")]
+        self.assertCala(self.rodar(f"{LINHA}\n\n{CORPO}", registros))
+
+    def test_s3_seg_system_entre_o_texto_e_o_contador_nao_larga_o_agente_de_antes(self):
+        registros = [dono(), *contador(SAIDA_DO_CONTADOR), agente(), resultado("pronto", em_lista=True, id_="a1"),
+                     texto("conferindo"), AVISO_DO_CLIENTE, *contador(SAIDA_DO_CONTADOR, id_="c2"),
+                     texto(f"{LINHA}\n\n{CORPO}")]
+        self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "recibo (texto que abre")
+
     # fonte da linha (segurança A1): só o resultado do Bash que chama o contador dita o número
     def test_quadro_lido_de_outra_ferramenta_nao_muda_a_linha(self):
         forjada = "9.9.9: 1 de 1\nbacklog: 1 abertos (Pronto para fazer 0)"
@@ -254,6 +347,61 @@ class HookRecibo(unittest.TestCase):
                            resultado(SAIDA_DO_CONTADOR, id_="c1")]):
             with self.subTest(registros=registros[1]):
                 self.assertVolta(self.rodar(f"{LINHA}\n\n{CORPO}", registros), "rode forge-contador --quadro")
+
+    # projeto novo (v049 E1.1054): sem marca nem changelog.d/ o contador diz "sem contagem" no lugar do N
+    def contador_do_projeto_novo(self, cartoes=0):
+        """A saída real do `bin/forge-contador --quadro` num projeto novo: um commit sem PR, sem marca vX.Y.Z, e um
+        quadro com `cartoes` cartões em Pronto para fazer (0: quadro sem cartões, como o do modelo recém-copiado)."""
+        novo = self.tmp / "novo"
+        ambiente = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.tmp / "home"),
+                                   "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1"})
+        for args in (["init", "-q", "-b", "develop", str(novo)],
+                     ["-C", str(novo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "início"]):
+            subprocess.run(["git", *args], check=True, env=ambiente, capture_output=True)
+        quadro = "# Quadro\n\n## Pronto para fazer (WIP 5)\n| ID | Cartão | Obs. |\n|---|---|---|\n" \
+            + "".join(f"| K-{i} | c | o |\n" for i in range(cartoes)) + "\n## Pronto\n| ID | Cartão | Obs. |\n|---|---|---|\n"
+        (novo / "KANBAN.md").write_text(quadro, encoding="utf-8")
+        r = subprocess.run([sys.executable, "-I", str(RAIZ / "bin" / "forge-contador"), "--raiz", str(novo),
+                            "--quadro", str(novo / "KANBAN.md")], capture_output=True, text=True, env=ambiente,
+                           cwd=novo, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.startswith("0.0.1: sem contagem de 20 ("), r.stdout)
+        return r.stdout
+
+    def test_projeto_novo_sem_contagem_com_a_linha_cala(self):
+        saida = self.contador_do_projeto_novo()
+        self.assertIn("backlog: 0 abertos (nenhum)", saida)
+        linha = "0.0.1: sem contagem de 20 · para fazer: 0"
+        self.assertCala(self.rodar(f"{linha}\n\n{CORPO}", [dono(), *contador(saida)]))
+        registros = [dono(), *contador(saida), texto(f"{linha}\n\nVou chamar o time."), agente()]
+        self.assertCala(self.rodar(f"{linha}\n\n{CORPO}", registros))
+
+    def test_projeto_novo_sem_contagem_com_cartoes_impoe_o_para_fazer(self):
+        saida = self.contador_do_projeto_novo(cartoes=3)
+        self.assertCala(self.rodar(f"0.0.1: sem contagem de 20 · para fazer: 3\n\n{CORPO}", [dono(), *contador(saida)]))
+        r = self.rodar(f"0.0.1: sem contagem de 20 · para fazer: 2\n\n{CORPO}", [dono(), *contador(saida)])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: 3")
+
+    def test_projeto_novo_sem_contagem_sem_a_linha_volta(self):
+        saida = self.contador_do_projeto_novo()
+        r = self.rodar(CORPO, [dono(), *contador(saida)])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: P (o quadro lido")
+        r = self.rodar(f"{CORPO}\n\n{CORPO}", [dono(), *contador(saida), texto(f"{CORPO}"), agente()])
+        self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem", "recibo (texto que abre")
+
+    def test_projeto_novo_numero_inventado_no_lugar_de_sem_contagem_volta(self):
+        saida = self.contador_do_projeto_novo()
+        for primeira in ("0.0.1: 0 de 20 · para fazer: 0", "0.0.1: 7 de 20 · para fazer: 0",
+                         "0.0.1: sem contagem de 21 · para fazer: 0", "0.0.2: sem contagem de 20 · para fazer: 0"):
+            with self.subTest(primeira=primeira):
+                r = self.rodar(f"{primeira}\n\n{CORPO}", [dono(), *contador(saida)])
+                self.assertVolta(r, "abra com a linha do contador: 0.0.1: sem contagem de 20 · para fazer: P")
+
+    def test_caso_comum_com_n_nao_aceita_sem_contagem(self):
+        r = self.rodar(f"0.48.5: sem contagem de 20 · para fazer: 59\n\n{CORPO}", [dono(), *contador(SAIDA_DO_CONTADOR)])
+        self.assertVolta(r, f"abra com a linha do contador: {LINHA}")
+        r = self.rodar(f"0.48.5: sem contagem de 20 · para fazer: 0\n\n{CORPO}", [dono(), *contador(VAZIO)])
+        self.assertVolta(r, "abra com a linha do contador: 0.48.5: 7 de 20 · para fazer: P (o quadro lido")
 
     # quando cala
     def test_segunda_parada_nao_volta_de_novo(self):
