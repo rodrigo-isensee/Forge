@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CHG-1",
+      "guarda": "entradas contam as linhas da secao, nao os fragmentos",
+      "arquivo": "bin/forge-changelog",
+      "de": "entradas = sum(l.startswith(\"- \") for l in antigas) + sum(len(v) for v in agrupado.values())",
+      "para": "entradas = len(arquivos)",
+      "testes": [
+        "tests.test_changelog_contagens.ReleaseContagens.test_dois_fragmentos_com_tres_entradas_contam_as_duas_coisas"
+      ]
+    },
+    {
+      "id": "CHG-2",
+      "guarda": "linhas antigas de [Nao publicado] entram na contagem",
+      "arquivo": "bin/forge-changelog",
+      "de": "entradas = sum(l.startswith(\"- \") for l in antigas) + ",
+      "para": "entradas = 0 + ",
+      "testes": [
+        "tests.test_changelog_contagens.ReleaseContagens.test_linha_antiga_de_nao_publicado_conta_como_entrada"
+      ]
+    }
+  ]
+}

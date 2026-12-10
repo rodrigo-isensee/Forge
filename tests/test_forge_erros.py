@@ -108,6 +108,22 @@ class LeituraDosErros(Base):
                     "- 2026-12-05 20:02: E1.632 entregue; ESCAPES da janela somados")
         self.assertEqual(fe.erros_dos_pedidos(self.raiz), ([], []))
 
+    def test_erro_jarvis_com_dois_pontos_no_meio_do_texto_livre_conta(self):
+        """v049 E1.1096, ataques 1 e 2: `ERRO-JARVIS: <texto>` depois de vírgula, de hora sem `:` ou de data conta, como v046.md:649."""
+        linhas = ("- 2026-11-12 14:44: E7.13 entregue (vaga ociosa às 14:42, ERRO-JARVIS: fiquei esperando a trava",
+                  "- 2026-11-13 13:08: 13:08 ERRO-JARVIS: só 3 agentes ativos com a fila livre",
+                  "- 2026-11-12 08:44: 2026-11-12 ERRO-JARVIS: o brief dispensou a revalidação")
+        self.pedido("p1", *linhas)
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("p1", l) for l in linhas])
+
+    def test_narracao_que_cita_erro_jarvis_sem_texto_depois_dos_dois_pontos_nao_conta(self):
+        """v049 E1.1096, ataques 3 e 4: `0 ERRO-JARVIS)` (retro 0.49.4), `a marca ERRO-JARVIS:,`, entre aspas ou colada não contam."""
+        self.pedido("p1", "- 2026-12-08 09:26: E2.5 entregue: retro gravada (3 erros por leitura; 0 ERRO-JARVIS); 1 ideia",
+                    "- 2026-12-05 10:57: E1.486 entregue: só uma linha usa a marca ERRO-JARVIS:, as outras não",
+                    "- 2026-12-05 10:58: o dono citou 'ERRO-JARVIS: x' e \"ERRO-JARVIS: y\" na pergunta",
+                    "- 2026-12-05 10:59: E1.487 entregue, PRE-ERRO-JARVIS: e XERRO-JARVIS: sem efeito")
+        self.assertEqual(fe.erros_dos_pedidos(self.raiz), ([], []))
+
     def test_anotacao_dupla_conta_uma_vez(self):
         """Review ae127a8, A2: a mesma linha duas vezes no mesmo minuto dá a mesma chave e conta um erro só."""
         linha = linha_de_erro("2026-11-01 10:00")
