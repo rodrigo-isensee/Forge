@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SCF-M1",
+      "guarda": "a chave de FIXAS só passa com o valor exato (gc.auto=0, maintenance.auto=false, remote.origin.tagopt=--no-tags)",
+      "arquivo": "hooks/salvar.py",
+      "de": "or FIXAS.get(chave) == valor for chave",
+      "para": "or chave in FIXAS for chave",
+      "testes": [
+        "tests.test_salvar_clone_forge_copia.ConfigDoClone.test_outro_valor_nas_chaves_novas_segue_recusado"
+      ]
+    }
+  ]
+}

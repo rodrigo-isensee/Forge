@@ -825,6 +825,43 @@ class Execucao(unittest.TestCase):
             else:
                 self.fail(f"o processo de teste {pid} segue vivo")
 
+    def test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log(self):  # E1.1282, I-260
+        self.com_testes_de_pid("test_a")
+        # o M2 fica na fila (em série) e o sinal o cancela: cancelado não conta como pronto
+        spec = self.spec(mutante("M1", testes=["tests.test_lib.T.test_a"]),
+                         mutante("M2", para="x > 99", testes=["tests.test_lib.T.test_a"]))
+        log = self.tmp / "forge-mutantes-develop.log"
+        # E1.1306: a vez é de quem roda este teste (a mutação, a suíte, o CI); sem isto, o forge-mutante de dentro pede a
+        # vez ao semáforo da máquina ou mede a carga e, com a máquina cheia, sai 2 antes de o teste subir (controle vermelho)
+        ambiente = {**AMBIENTE, "TMPDIR": str(self.tmp), "FORGE_ENTRADA": "push"}
+        for sinal in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sinal.name):
+                for pid in self.fora.glob("pid-*"):
+                    pid.unlink()
+                p = subprocess.Popen([sys.executable, "-I", str(FERRAMENTA), spec, "--log"], cwd=self.dir,
+                                     env=ambiente, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+                try:
+                    limite = time.monotonic() + 60
+                    while not list(self.fora.glob("pid-*")):
+                        self.assertIsNone(p.poll(), "o forge-mutante saiu antes do teste subir")
+                        self.assertLess(time.monotonic(), limite, "o processo de teste não subiu")
+                        time.sleep(0.1)
+                    p.send_signal(sinal)
+                    saida, _ = p.communicate(timeout=20)
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                        p.communicate()
+                self.assertEqual(p.returncode, 128 + sinal)
+                motivo = (f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {128 + sinal}) com 0 de 2 "
+                          "mutantes prontos; nada foi provado.")
+                self.assertIn(motivo, saida)
+                linhas = log.read_text(encoding="utf-8").splitlines()
+                self.assertTrue(linhas[-2].startswith(motivo), linhas)
+                self.assertEqual(linhas[-1], f"rc={128 + sinal}")
+                self.assertEqual([x.name for x in self.tmp.iterdir()], [log.name], "sobrou cópia em $TMPDIR")
+
     def test_teste_pulado_sai_2_sem_veredito_e_o_sobrevivente_segue_1(self):  # DEFEITO-MUTANTE-PULADO-SOBREVIVE
         self.gravar("tests/test_lib.py", TESTE + "\n    def test_pula(self):\n        self.skipTest('sandbox')\n")
         self.salvar()
@@ -1096,16 +1133,17 @@ class Cobertura(unittest.TestCase):
     def test_condicao_movida_coberta_noutro_arquivo_sai_movida_e_0_e_a_so_apagada_sai_1(self):
         self.salvar({"lib.py": "x = 1\n" + self.MOVIDA + "if z < 3:\n    pass\n"}, base=True)
         novo = self.MOVIDA.replace("x > 100 and y", "(x  >  100) and y")  # espaços e parênteses: o mesmo texto
-        self.salvar({"lib.py": "x = 1\n", "mod.py": novo, **self.spec("(x  >  100) and y", "(x  >  101) and y",
-                                                                       arquivo="mod.py")})
+        um_por_operando = [mutante("M1", "(x  >  100) and y", "(x  >  101) and y", arquivo="mod.py"),
+                           mutante("M2", "100) and y:", "100) and not y:", arquivo="mod.py")]  # v049 E1.1418
+        self.salvar({"lib.py": "x = 1\n", "mod.py": novo,
+                     "tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": um_por_operando})})
+        coberta = "coberta · mod.py:2 · tests/mutantes/x.json:M1, tests/mutantes/x.json:M2 · declarado, não provado"
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, [
-            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2",
-            "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]), r.stderr)
+            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2", coberta]), r.stderr)
         self.salvar({"lib.py": "x = 1\nif z < 3:\n    pass\n"})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, [
-            "movida · lib.py:3(base) · mod.py:2", "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]))
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, ["movida · lib.py:3(base) · mod.py:2", coberta]))
 
     def test_movida_exige_coberta_e_uma_coberta_por_apagada(self):
         dupla = self.MOVIDA + self.MOVIDA.replace("def f", "def g")
@@ -1498,7 +1536,8 @@ class Cobertura(unittest.TestCase):
 
     def test_isenta_velha_sai_a_parte_depois_da_cobertura_inteira_e_1(self):  # v0478 E17.1: era rc 2 sem listar nada
         casos = {"coberta por mutante": ({"lib.py": self.COND2, "tests/mutantes/i.json": json.dumps({"pedido": "x", "mutantes": [
-                     mutante(de="if x > 100 and y:", para="if x > 100 or y:")], "isentas": [self.ISENTA]})}),
+                     mutante(de="if x > 100 and", para="if x > 101 and"),  # v049 E1.1418: um mutante por operando
+                     mutante("M2", "100 and y:", "100 and not y:")], "isentas": [self.ISENTA]})}),
                  "trecho fora do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x = 1\nif x > 100"}])},
                  "outro arquivo": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "arquivo": "outro.py"}])},
                  "trecho além do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x > 100 and y:\n    x = 2"}])},

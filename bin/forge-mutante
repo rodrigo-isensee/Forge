@@ -79,10 +79,13 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            base nova que desloca a linha não solta a isenta. `linha_base`, de specs antigas, é aceita e ignorada. Para
            a condição `sem mutante`, cada mutante cujo `de` toca o nó sai `por quê · arq:L · <spec>:<id> · <motivo>`
            (o `de` repetido, curto ou a troca fora do nó). O mutante declarado equivalente não prova a condição: coberta
-           só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. Saída: 0 = toda condição mudada tem mutante com
+           só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. A condição nova de raiz and/or, sem par na base, pede
+           por operando um mutante com teste cuja troca (os pares juntos, o texto fora da condição igual) tire do `ast` só
+           ele: senão sai `sem mutante · arq:L · operando <texto>` e o `por quê`. Saída: 0 = toda condição mudada tem mutante com
            teste ou isenta, 1 = alguma sem mutante, só com equivalente, apagada ou isenta velha, 2 = entrada inválida (base que não
            é commit, diff vazio, spec inválida, arquivo que não faz parse, mais de 300 arquivos, 1 MiB por arquivo, 4 MiB
-           de diff, 5000 condições num arquivo ou spec com mais de 64 KiB). A primeira linha é `base= mb= rev=`, para bater com o Base-sha do brief.
+           de diff, 5000 condições num arquivo, somados os operandos de and/or, ou spec com mais de 64 KiB). A primeira linha
+           é `base= mb= rev=`, para bater com o Base-sha do brief.
   --conferir sem --rev lê a árvore de trabalho (I-074): as specs e os arquivos vigiados como estão no disco, antes do
            commit (a spec nova não versionada entra; a apagada sai; link simbólico no caminho não se segue e conta como
            ausente). Árvore suja avisa no stderr que leu a árvore, não o commit; árvore limpa é o HEAD (o CI). Com
@@ -119,6 +122,9 @@ do E1.358: sem a vez do semáforo e a máquina acima do teto do hook `pesado`, a
 aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore de trabalho se confere a cada mutante
 pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero;
 o parecer ainda não commitado (`.md` não rastreado direto em docs/reviews, docs/qa ou docs/security, sem link) não conta.
+O SIGTERM e o SIGHUP (o segundo plano que o fim do turno encerra) param a rodada, apagam as cópias e saem 128 + o
+sinal com a linha `forge-mutante: sem veredito · a rodada parou pelo sinal ...` na saída, nunca muda; com --log, o log
+fecha com `rc=<n>` (E1.1282).
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
 Specs de pedidos diferentes numa chamada rodam uma rodada por pedido, na ordem da linha de comando, e dão o pior rc
 delas; com --log, todas vão ao mesmo log (`head=` na 1.ª linha, uma linha `forge-mutante: pedido=` por rodada e o `rc=`
@@ -152,7 +158,7 @@ import threading
 import time
 import unicodedata
 import unittest
-from collections import Counter
+from collections import Counter, namedtuple
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -290,6 +296,13 @@ def executar(ids, registro):
 ABORTAR = threading.Event()  # um processo falhou ou veio o sinal: nenhum teste novo começa (L33)
 ATIVOS, TRAVA_DOS_ATIVOS = set(), threading.Lock()
 PROCESSOS_MAXIMO = 4  # o mesmo teto do pool da suíte (R-TETO)
+
+
+SINAIS_DE_PARADA = (signal.SIGTERM, signal.SIGHUP)  # o SIGHUP: o segundo plano que o fim do turno encerra
+
+
+def sair_pelo_sinal(numero, quadro):
+    sys.exit(128 + numero)
 
 
 def encerrar_todos():
@@ -619,20 +632,49 @@ def eh_python(arquivo, dados):
     return arquivo.endswith(".py") or dados.startswith(b"#!") and b"python" in dados.split(b"\n", 1)[0]
 
 
-def condicoes(texto):
-    """As condições mais externas do código Python: [(unparse, linha inicial, linha final, byte inicial, byte final)]."""
+def inicios_das_linhas(texto):
     inicios = [0]
     for linha in texto.encode("utf-8").splitlines(keepends=True):
         inicios.append(inicios[-1] + len(linha))
-    achadas = {}
-    for no in ast.walk(ast.parse(texto)):
-        achadas.update({id(c): c for c in TESTES_DO_NO.get(type(no), lambda n: [])(no)})
-    for c in list(achadas.values()):
-        for dentro in list(ast.walk(c))[1:]:
-            achadas.pop(id(dentro), None)
-    lista = [(ast.unparse(c), c.lineno, c.end_lineno, inicios[c.lineno - 1] + c.col_offset,
-              inicios[c.end_lineno - 1] + c.end_col_offset) for c in achadas.values()]
-    return sorted(lista, key=lambda c: c[3])
+    return inicios
+
+
+def intervalo(no, inicios):
+    """(byte inicial, byte final) do nó, sem os parênteses de fora."""
+    return inicios[no.lineno - 1] + no.col_offset, inicios[no.end_lineno - 1] + no.end_col_offset
+
+
+def nos_de_condicao(arvore):
+    """Os nós das condições mais externas da árvore, na ordem do texto. Não desce na condição achada (a de dentro não
+    conta): o texto mutado de uma condição de 5000 operandos sai sem percorrê-la (A3)."""
+    achadas, pilha = [], [arvore]
+    while pilha:
+        no = pilha.pop()
+        testes = TESTES_DO_NO.get(type(no), lambda n: [])(no)
+        achadas += testes
+        pilha += [] if no in testes else [f for f in ast.iter_child_nodes(no) if f not in testes]
+    return sorted(achadas, key=lambda c: (c.lineno, c.col_offset))
+
+
+def condicoes(texto, arvore=None, nos=None):
+    """As condições mais externas do código Python: [(unparse, linha inicial, linha final, byte inicial, byte final)].
+    `arvore`: o `ast.parse(texto)` já feito, para não analisar o texto duas vezes; `nos`: os `nos_de_condicao` dela."""
+    inicios = inicios_das_linhas(texto)
+    return [(ast.unparse(c), c.lineno, c.end_lineno, *intervalo(c, inicios))
+            for c in (nos_de_condicao(arvore or ast.parse(texto)) if nos is None else nos)]
+
+
+def folhas(no):
+    """Os operandos de `no`: as folhas da árvore de `and`/`or`, na ordem do texto (`not x`, comparação e chamada são
+    folha); fora de `and`/`or`, o próprio nó. Iterativa: a árvore funda não estoura a pilha."""
+    pilha, achadas = [no], []
+    while pilha:
+        n = pilha.pop()
+        if isinstance(n, ast.BoolOp):
+            pilha += reversed(n.values)
+        else:
+            achadas.append(n)
+    return achadas
 
 
 def por_que_nao_cobre(m, arquivo, depois, ini, fim):
@@ -672,15 +714,75 @@ def por_que_a_troca_nao_cobre(texto_de, texto_para, depois, ini, fim):
     return None
 
 
-def casa(m, arquivo, depois, ini, fim):
+def casa(m, arquivo, depois, ini, fim, cache=None):
     """O mutante `m` cobre a condição dos bytes [ini, fim] (alguma troca sem motivo em `por_que_nao_cobre`)? Em Python, a
-    troca que cobre e não muda o `ast` é mutante de fachada: ValueError."""
+    troca que cobre e não muda o `ast` é mutante de fachada: ValueError. `cache`: o de `mutado`, por chamada."""
+    cache = {} if cache is None else cache
     cobrem = [(de, para) for de, para in trocas(m) if m["arquivo"] == arquivo
               and por_que_a_troca_nao_cobre(de, para, depois, ini, fim) is None]
     for de, para in cobrem:
-        if ast.dump(ast.parse(depois.replace(de, para))) == ast.dump(ast.parse(depois)):
+        if mutado(depois, ((de, para),), cache).dump == mutado(depois, (), cache).dump:
             raise ValueError(f"{m['id']}: a troca não muda o ast de {arquivo} (mutante equivalente)")
     return bool(cobrem)
+
+
+Mutado = namedtuple("Mutado", "dados dump inicios janelas_h janelas_m nos")
+
+
+def mutado(depois, pares, cache):
+    """`depois` com os `pares` (de, para) aplicados juntos, analisado uma vez por chamada (`cache`, chave = os pares: A3),
+    e as janelas: os bytes de cada `de` no head e de cada `para` no mutado. None com um `de` ausente (-1) ou sobreposto
+    a outro (o repetido vale pela 1.ª vez: a rodada recusa o mutante)."""
+    if pares not in cache:
+        dados, novo, fim, janelas = depois.encode("utf-8"), b"", 0, []
+        cache[pares] = None
+        for p, de, para in sorted((dados.find(d.encode("utf-8")), d.encode("utf-8"), x.encode("utf-8")) for d, x in pares):
+            if p < fim:
+                return None
+            novo += dados[fim:p]
+            janelas.append(((p, p + len(de)), (len(novo), len(novo) + len(para))))
+            novo, fim = novo + para, p + len(de)
+        novo += dados[fim:]
+        arvore = ast.parse(texto := novo.decode("utf-8"))
+        cache[pares] = Mutado(novo, ast.dump(arvore), inicios_das_linhas(texto), [j[0] for j in janelas],
+                              [j[1] for j in janelas], nos_de_condicao(arvore))
+    return cache[pares]
+
+
+def na_janela(a, b, janelas):
+    return any(a <= fim and b >= ini for ini, fim in janelas)  # borda inclusiva
+
+
+def sai(h, m, cabeca, mut):
+    """(a folha de `h` que o mutado `m` tira, None) ou (None, motivo), nível a nível da árvore de `and`/`or`. Só o filho
+    fora das janelas do head e no mesmo lugar deslocado no mutado sai da comparação (A6); dos outros, pelo `dump`, sai
+    exatamente um, sem outra cópia livre (A7), no lugar de no máximo um, sem trocar o operador."""
+    while isinstance(h, ast.BoolOp):
+        if isinstance(m, ast.BoolOp) and type(m.op) is not type(h.op):
+            return None, "muda o operador"
+        filhos_m = m.values if isinstance(m, ast.BoolOp) else [m]
+        por_posicao, par = {intervalo(f, mut.inicios): f for f in filhos_m}, {}
+        for f in h.values:
+            a, b = intervalo(f, cabeca.inicios)
+            d = sum(m1 - m0 - (h1 - h0) for (h0, h1), (m0, m1) in zip(mut.janelas_h, mut.janelas_m) if h1 < a)
+            par[id(f)] = None if na_janela(a, b, mut.janelas_h) else por_posicao.get((a + d, b + d))
+        pareados = {id(p) for p in par.values()}  # o id(None) do filho sem par não casa com filho nenhum
+        de_h = [(ast.dump(f), f) for f in h.values if par[id(f)] is None]
+        de_m = [(ast.dump(f), f) for f in filhos_m if id(f) not in pareados]
+        conta_h, conta_m = Counter(t for t, _ in de_h), Counter(t for t, _ in de_m)
+        saiu, entrou = conta_h - conta_m, conta_m - conta_h
+        if saiu.total() != 1:
+            return None, "tira 2+ operandos" if saiu else "a troca não tira operando"
+        texto = next(iter(saiu))
+        if conta_h[texto] > 1:
+            return None, "o operando tem outra cópia na janela da troca"
+        if entrou.total() > 1:
+            return None, "põe 2+ no lugar do operando"
+        h = next(f for t, f in de_h if t == texto)
+        if not entrou:
+            return (None, "tira 2+ operandos") if isinstance(h, ast.BoolOp) else (h, None)
+        m = next(f for t, f in de_m if t in entrou)
+    return h, None
 
 
 def toca(condicao, linhas):
@@ -735,15 +837,41 @@ def parecidas(velha, nova):
 
 def descontar_editadas(velhas, novas, falta):
     """Desconta de `falta` cada velha do hunk editada numa nova do mesmo hunk: o par de mais nomes e números em comum
-    primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha)."""
-    pares = sorted((-parecidas(v[0], n[0]), i, j) for i, v in enumerate(velhas) for j, n in enumerate(novas))
-    soltas_v, soltas_n = set(range(len(velhas))), set(range(len(novas)))
-    for _nota, i, j in pares:
+    primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha).
+    Devolve os pares, {índice da nova: índice da velha}."""
+    candidatos = sorted((-parecidas(v[0], n[0]), i, j) for i, v in enumerate(velhas) for j, n in enumerate(novas))
+    soltas_v, soltas_n, pares = set(range(len(velhas))), set(range(len(novas))), {}
+    for _nota, i, j in candidatos:
         v, n = velhas[i], novas[j]
         if i in soltas_v and j in soltas_n and falta[v[0]] and parecidas(v[0], n[0]):
             falta[v[0]] -= 1
             soltas_v.remove(i)
             soltas_n.remove(j)
+            pares[j] = i
+    return pares
+
+
+def operandos_sem_credito(k, grupos, arquivo, depois, ini, fim, cache):
+    """(folhas da condição `k` do head, bytes [ini, fim], sem crédito de mutante com teste, {id da folha: equivalentes
+    que a creditam}, [(mutante, motivo)] dos que a tocam e não creditam). Os pares do mutante vão juntos (A1) e o texto
+    fora da condição fica igual (A1b); cada mutante credita no máximo uma folha, pelo nó e não pelo texto."""
+    cabeca, com_teste, equivalentes, porques = mutado(depois, (), cache), set(), {}, []
+    for (espec, ident), (m, pares) in grupos.items():
+        motivos = [por_que_a_troca_nao_cobre(*p, depois, ini, fim) for p in pares]
+        if m["arquivo"] != arquivo or None not in motivos:
+            continue
+        mut, h = mutado(depois, tuple(pares), cache), cabeca.dados
+        if mut and not (mut.dados.startswith(h[:ini]) and mut.dados.endswith(h[fim:]) and len(mut.dados) - len(h) + fim >= ini):
+            mut = None  # algum par muda o texto fora desta condição (A1b)
+        folha, motivo = (None, "muda outra condição") if mut is None or len(mut.nos) != len(cabeca.nos) else \
+            sai(cabeca.nos[k], mut.nos[k], cabeca, mut)
+        if folha is None:
+            porques.append((f"{espec}:{ident}", motivo))
+        elif "equivalente" in m:
+            equivalentes.setdefault(id(folha), []).append(f"{espec}:{ident}")
+        else:
+            com_teste.add(id(folha))
+    return [f for f in folhas(cabeca.nos[k]) if id(f) not in com_teste], equivalentes, porques
 
 
 def analisar(arquivo, hunks, antes, depois, mutantes, isentas, usadas):
@@ -756,20 +884,30 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     coberta, isenta ou sem mutante, e a apagada (texto que aparece menos vezes que no merge-base) isenta ou não. A
     editada (a velha sai num hunk em que entra uma nova com nome ou número em comum, `descontar_editadas`) é coberta
     pelo mutante da nova; a nova sem relação com a velha deixa a velha apagada. Os textos: {posição na saída: (texto
-    com espaços normalizados, vezes)} da coberta (1) e da apagada (as vezes que faltam), para `movidas`."""
-    novas, velhas = condicoes(depois), condicoes(antes)
-    if max(len(novas), len(velhas)) > MAXIMO_DE_CONDICOES:
-        raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições")
+    com espaços normalizados, vezes)} da coberta (1) e da apagada (as vezes que faltam), para `movidas`. A nova sem par,
+    de raiz `and`/`or`, pede ainda uma troca por operando (`operandos_sem_credito`), com o mutante de pares juntos."""
+    cache, nos_velhos = {}, nos_de_condicao(ast.parse(antes))
+    cabeca = mutado(depois, (), cache)
+    novas, velhas = condicoes(depois, nos=cabeca.nos), condicoes(antes, nos=nos_velhos)
+    if max(sum(len(folhas(c)) for c in nos) for nos in (cabeca.nos, nos_velhos)) > MAXIMO_DE_CONDICOES:
+        raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições (somados os operandos de and/or)")
     de_novas, de_velhas = Counter(c[0] for c in novas), Counter(c[0] for c in velhas)
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
-    falta, saida = de_velhas - de_novas, []
+    falta, saida, editadas = de_velhas - de_novas, [], set()
     for velho, novo in hunks:
-        descontar_editadas([c for c in velhas if toca(c, velho)], [c for c in mudadas if toca(c, novo)], falta)
-    textos = {}
+        do_hunk = [c for c in mudadas if toca(c, novo)]
+        editadas |= {do_hunk[j][3] for j in descontar_editadas([c for c in velhas if toca(c, velho)], do_hunk, falta)}
+    grupos = {}  # (spec, id): (mutante, pares juntos): o --cobertura parte o mutante em um por par, a catraca não
+    for espec, m in mutantes:
+        grupos.setdefault((espec, m["id"]), (m, []))[1].extend(trocas(m))
+    textos, rotulo, indice = {}, sem_controle(arquivo), {c[3]: k for k, c in enumerate(novas)}
     for texto, ini, _fim, de, ate in mudadas:
         casados = [(f"{espec}:{m['id']}{par_com(depois, arquivo, m.get('par', ()))}", "equivalente" in m)
-                   for espec, m in mutantes if casa(m, arquivo, depois, de, ate)]
+                   for espec, m in mutantes if casa(m, arquivo, depois, de, ate, cache)]
         cobrem = [nome for nome, equivalente in casados if not equivalente]
+        faltas, equivalentes, porques = operandos_sem_credito(indice[de], grupos, arquivo, depois, de, ate, cache) \
+            if cobrem and de not in editadas and isinstance(cabeca.nos[indice[de]], ast.BoolOp) else ([], {}, [])
+        cobrem = [] if faltas else cobrem  # operando sem crédito: não está coberta, salvo a isenta que a cruza
         irmas = [(c[3], c[4]) for c in mudadas if c[0] == texto]  # as cópias da mesma condição nova
         motivo = None if cobrem else isenta(isentas, usadas, arquivo, depois, de, ate, False, nova=irmas)
         if cobrem:
@@ -777,6 +915,12 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
             saida.append(f"coberta · {arquivo}:{ini} · {', '.join(cobrem)} · declarado, não provado")
         elif motivo:
             saida.append(f"isenta · {arquivo}:{ini} · {motivo}")
+        elif faltas:
+            for f in faltas:
+                operando, eq = sem_controle(" ".join(ast.unparse(f).split())[:60]), equivalentes.get(id(f))
+                saida.append(f"só equivalente · {rotulo}:{ini} · operando {operando} · {', '.join(eq)} · não provado"
+                             if eq else f"sem mutante · {rotulo}:{ini} · operando {operando}")
+            saida += [f"por quê · {rotulo}:{ini} · {quem} · {porque}" for quem, porque in porques]
         elif casados:  # o equivalente declarado não é prova: a condição segue sem mutante com teste
             saida.append(f"só equivalente · {arquivo}:{ini} · {', '.join(n for n, _ in casados)} · não provado")
         else:
@@ -1265,9 +1409,15 @@ def com_log(caminho, branch, sha, preambulo, rodada):
         f.seek(0)
         f.truncate()
         f.write(f"head={sha}\nbranch={branch}\n{preambulo}")
-        with contextlib.redirect_stdout(Eco(sys.stdout, f)):
-            codigo = rodada()
-        f.write(f"rc={codigo}\n")
+        codigo = 2
+        try:
+            with contextlib.redirect_stdout(Eco(sys.stdout, f)):
+                codigo = rodada()
+        except SystemExit as saida:  # E1.1282: o sinal também fecha o log com o rc, que o entrega lê
+            codigo = saida.code
+            raise
+        finally:
+            f.write(f"rc={codigo}\n")
     print(f"forge-mutante: log de prova em {caminho}", file=sys.stderr)
     return codigo
 
@@ -1395,7 +1545,7 @@ def principal(specs, sha, prazo, processos=1):
     antes = estado_da_arvore()
     hashes = " ".join(f"spec={hashlib.sha256(spec_bytes).hexdigest()}" for spec_bytes, _ in specs)
     print(f"forge-mutante: pedido={specs[0][1]['pedido']} rev={sha[:12]} {hashes}")
-    anterior = signal.signal(signal.SIGTERM, lambda numero, quadro: sys.exit(143))  # o `finally` apaga as cópias
+    anteriores = {s: signal.signal(s, sair_pelo_sinal) for s in SINAIS_DE_PARADA}  # o `finally` apaga as cópias
     trabalho = Path(tempfile.mkdtemp(prefix="forge-mutante-"))
     mutantes = [m for _, dados in specs for m in dados["mutantes"]]
     controles, resultados = Controles(), []
@@ -1411,10 +1561,15 @@ def principal(specs, sha, prazo, processos=1):
                     if mudou:
                         raise ArvoreMudou(futuros[f], prontos, mudou)
                 resultados = [f.result() for f in futuros]
-            except BaseException:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)
+            except BaseException as erro:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)
                 encerrar_todos()
                 for f in futuros:
                     f.cancel()
+                if isinstance(erro, SystemExit):  # E1.1282: o sinal sai com motivo, nunca mudo (I-260)
+                    prontos = sum(f.done() and not f.cancelled() for f in futuros)
+                    print(f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {erro.code}) com {prontos} de "
+                          f"{len(mutantes)} mutantes prontos; nada foi provado. Em segundo plano, a rodada morre com o "
+                          "turno: rode em primeiro plano ou com o log e a espera da skill esperar-estado.")
                 raise
     except ArvoreMudou as erro:
         ident, prontos, mudou = erro.args
@@ -1428,7 +1583,8 @@ def principal(specs, sha, prazo, processos=1):
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
     finally:
-        signal.signal(signal.SIGTERM, anterior)
+        for s, anterior in anteriores.items():
+            signal.signal(s, anterior)
         shutil.rmtree(trabalho, ignore_errors=True)
     linhas = [linha for linha, _, _ in resultados]
     codigo = max((c for _, c, _ in resultados), default=0)
