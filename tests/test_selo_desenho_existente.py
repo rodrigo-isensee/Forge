@@ -79,7 +79,10 @@ class Unidade(unittest.TestCase):
 
     def premissas(self, etapa="desenho do cartão CARD-X.", entregar=NOVO, ler="- nada", fora="- nada", objetivo="Fazer X (E1)."):
         texto = BRIEF.format(objetivo=objetivo, ler=ler, entregar=entregar, fora=fora)
-        saida = fc.premissa_do_desenho_existente(self.raiz, texto, fc.secoes_por(texto, fc.CABECALHO_BRIEF), PEDIDO.format(etapa=etapa))
+        try:  # pasta ausente ou cartão sem desenho nunca derruba o selo: exceção aqui é falha do comportamento, não do teste
+            saida = fc.premissa_do_desenho_existente(self.raiz, texto, fc.secoes_por(texto, fc.CABECALHO_BRIEF), PEDIDO.format(etapa=etapa))
+        except Exception as erro:  # noqa: BLE001 - qualquer exceção é o selo caído
+            self.fail(f"a premissa derrubou o selo: {erro!r}")
         return [(linha, reprova) for linha, reprova in saida if "premissa:" in linha]
 
     def test_t1_desenho_novo_de_cartao_com_desenho_reprova(self):
@@ -91,6 +94,14 @@ class Unidade(unittest.TestCase):
 
     def test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova(self):
         self.assertEqual(self.premissas(entregar="- o desenho em `docs/arquitetura/x-antigo.md` (E1.1)"), [])
+
+    def test_t3_o_proprio_desenho_nao_e_lido(self):
+        outro = self.gravar("docs/arquitetura/y.md", "nada\n")
+        with mock.patch.object(fc, "_ler_regular", wraps=fc._ler_regular) as ler:
+            self.premissas(entregar="- o desenho em `docs/arquitetura/x-antigo.md` (E1.1)")
+        lidos = {Path(c.args[0]) for c in ler.call_args_list}
+        self.assertIn(outro, lidos)
+        self.assertNotIn(self.raiz / "docs/arquitetura/x-antigo.md", lidos)
 
     def test_t4_brief_que_nao_escreve_desenho_nao_e_tocado(self):
         self.assertEqual(self.premissas(entregar="- a função f em `bin/app` (E1.1)"), [])

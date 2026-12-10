@@ -30,7 +30,8 @@
       "de": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if rel not in proprios]",
       "para": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if True]",
       "testes": [
-        "tests.test_selo_desenho_existente.Unidade.test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova"
+        "tests.test_selo_desenho_existente.Unidade.test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova",
+        "tests.test_selo_desenho_existente.Unidade.test_t3_o_proprio_desenho_nao_e_lido"
       ]
     },
     {
