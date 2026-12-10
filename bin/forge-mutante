@@ -120,8 +120,10 @@ aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore 
 pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero;
 o parecer ainda não commitado (`.md` não rastreado direto em docs/reviews, docs/qa ou docs/security, sem link) não conta.
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
-Specs de pedidos diferentes numa chamada saem 2, com o texto das chamadas, uma por pedido; a `<pedido>-<n>.json`
-com `"pedido": "<pedido>-<n>"` é a spec dividida do `<pedido>` e passa junto com `<pedido>.json`.
+Specs de pedidos diferentes numa chamada rodam uma rodada por pedido, na ordem da linha de comando, e dão o pior rc
+delas; com --log, todas vão ao mesmo log (`head=` na 1.ª linha, uma linha `forge-mutante: pedido=` por rodada e o `rc=`
+combinado). O id só não se repete dentro do pedido. A `<pedido>-<n>.json` com `"pedido": "<pedido>-<n>"` é a spec
+dividida do `<pedido>` e roda junto com `<pedido>.json`.
 Nunca escreve na árvore de trabalho nem muta arquivo de teste. Só até 16 mutantes por spec. Sem shell. Uma spec
 inválida barra todas antes de rodar qualquer mutante.
 
@@ -141,7 +143,6 @@ import itertools
 import json
 import os
 import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -504,9 +505,9 @@ def pedido_da_spec(pedido, nome):
 
 
 def validar_specs(lista, nomes=None):
-    """Problemas do conjunto de specs de um pedido (vazia = válido): cada uma com o seu teto, o mesmo pedido em
-    todas e id de mutante único no conjunto (a cópia de cada mutante tem o nome do id). `nomes`: como cada spec veio
-    na linha de comando, para a mensagem de pedidos diferentes dizer as chamadas, uma por pedido."""
+    """Problemas do conjunto de specs (vazia = válido): cada uma com o seu teto e id de mutante único em cada pedido
+    (a cópia de cada mutante tem o nome do id; cada pedido roda na sua rodada, E1.1206). `nomes`: como cada spec veio
+    na linha de comando, para reconhecer a spec dividida `<pedido>-<n>.json`."""
     if not lista:
         return ["nenhuma spec"]
     problemas = []
@@ -516,12 +517,8 @@ def validar_specs(lista, nomes=None):
         return problemas
     por_pedido = {}
     for nome, dados in zip(nomes or [f"spec{i}.json" for i in range(1, len(lista) + 1)], lista):
-        por_pedido.setdefault(pedido_da_spec(dados["pedido"], nome), []).append(shlex.quote(nome))
-    if len(por_pedido) > 1:
-        chamadas = " ; ".join(f"forge-mutante {' '.join(n)} (pedido {p})" for p, n in por_pedido.items())
-        return [f"as specs são de pedidos diferentes; uma chamada por pedido, com as mesmas opções: {chamadas}"]
-    ids = [m["id"] for dados in lista for m in dados["mutantes"]]
-    repetidos = sorted({i for i in ids if ids.count(i) > 1})
+        por_pedido.setdefault(pedido_da_spec(dados["pedido"], nome), []).extend(m["id"] for m in dados["mutantes"])
+    repetidos = sorted({i for ids in por_pedido.values() for i in ids if ids.count(i) > 1})
     return [f"id de mutante repetido entre as specs: {', '.join(repetidos)}"] if repetidos else []
 
 
@@ -1444,6 +1441,15 @@ def principal(specs, sha, prazo, processos=1):
     return codigo
 
 
+def rodadas(specs, nomes, sha, prazo, processos):
+    """E1.1206: uma rodada (`principal`) por pedido, na ordem das specs; o pedido sem mutante escolhido (--ids, --base) não
+    roda. O rc é o pior (2 > 1 > 0); com --log, todas vão ao mesmo log."""
+    grupos = {}
+    for nome, spec in zip(nomes, specs):
+        grupos.setdefault(pedido_da_spec(spec[1]["pedido"], nome), []).append(spec)
+    return max(principal(g, sha, prazo, processos) for g in grupos.values() if any(d["mutantes"] for _, d in g))
+
+
 def specs_fora_do_commit(caminhos, specs, sha):
     """As specs dentro do repositório (caminho relativo à raiz) cujos bytes diferem dos do commit `sha` ou que ele não
     tem; a spec de fora do repositório não se confere."""
@@ -1754,8 +1760,8 @@ def main(argv=None):
         print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
         return 2
     if log:
-        return com_log(*log, sha, preambulo.getvalue(), lambda: principal(specs, sha, args.prazo, args.processos))
-    return principal(specs, sha, args.prazo, args.processos)
+        return com_log(*log, sha, preambulo.getvalue(), lambda: rodadas(specs, args.spec, sha, args.prazo, args.processos))
+    return rodadas(specs, args.spec, sha, args.prazo, args.processos)
 
 
 if __name__ == "__main__":
