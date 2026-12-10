@@ -13,7 +13,9 @@ data: 2026-12-10
 Diff `ecbe080f..44e031b5` (a base é o head atual da `develop`): docstring de `esperar_a_vez` (`bin/forge-mutante:1749-1750`, só texto), três guardas em `tests/test_mutante_vez_na_pasta.py`, spec `tests/mutantes/v049-mutante-vez-na-pasta.json` (VP-M1 a VP-M4), mapa em `bin/forge-testes:230` e `:253`, expectativas do mapa em `tests/test_testes_tocados.py:643` e `:729-739` (volta E1.1471), fragmento `changelog.d/v049-mutante-vez-na-pasta.md`. Código: 3 linhas, dentro do teto H1.
 
 ## CI
-- ci: 44e031b5f21db53f901ffdafbd811cca7e652b9b verde (run CI 48635172362, `headSha` igual ao Revisar-sha: suíte 1/10 a 10/10, instalação, bateria e teto de pulados verdes; Catraca 48635172386 e Obsoletas verdes). O head do PR, 19b7e325, só soma `docs/security/`.
+- ci: 44e031b5f21db53f901ffdafbd811cca7e652b9b verde
+
+Run CI 48635172362, `headSha` igual ao Revisar-sha: suíte 1/10 a 10/10, instalação, bateria e teto de pulados verdes; Catraca 48635172386 e Obsoletas verdes. O head do PR antes deste parecer, 19b7e325, só soma `docs/security/`.
 
 ## Ponto obrigatório: o código já lia hook e medida do plugin
 - `git diff -U0 origin/develop 44e031b5 -- bin/forge-mutante`: só as duas linhas da docstring. Na `develop` (ecbe080f), `esperar_a_vez` monta o hook por `Path(raiz)`, roda com `cwd=raiz` e chama `teto_sem_vez(raiz, ...)` nos dois ramos; `teto_sem_vez` põe `Path(raiz) / "hooks"` no `sys.path`; o chamador passa `Path(__file__).resolve().parent.parent` (`bin/forge-mutante:1915`), a raiz do plugin.
