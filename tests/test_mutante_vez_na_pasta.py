@@ -3,19 +3,16 @@ em outra, pede a vez ao semáforo com o cwd no repositório da rodada (o do proj
 `teto_sem_vez` continuam lidos da raiz do plugin. Obrigações: a vez aparece no registro do projeto e não no do plugin (pasta
 do evento), o hook do projeto nunca roda (A1), a rodada de uma subpasta manda o toplevel (A2) e o teto sem a vez vem do plugin.
 
-Dois grupos (adendo 70, §3):
-- guardas do PR-2a, verdes na develop (sem `expectedFailure`): `test_forge_mutante_nao_roda_o_hook_do_projeto`,
-  `test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto` e `test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto`; guardam que o hook e a medida sem a vez vêm sempre da raiz do plugin;
-- os 3 do PR-2b, `expectedFailure` até o código (`cwd=pasta` em `esperar_a_vez`):
-  `test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto`, `test_forge_mutante_de_subpasta_manda_o_toplevel` e
-  `test_a_vez_real_aparece_no_registro_do_projeto_e_nao_no_do_plugin`; o decorador sai no PR-2b. O ponta a ponta copia
-  `hooks/` e `bin/` do plugin: mudar `hooks/pesado.py` o afeta.
+Aqui ficam só as guardas do PR-2a, verdes na develop: `test_forge_mutante_nao_roda_o_hook_do_projeto`,
+`test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto` e `test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto`; guardam que
+o hook e a medida sem a vez vêm sempre da raiz do plugin. Os 3 testes da vez na pasta do projeto (de fora, de subpasta e o
+ponta a ponta no registro) entram no PR-2b, com o código (`cwd=pasta` em `esperar_a_vez`), sem `expectedFailure` (E1.1463: a
+catraca não deixa subir a contagem de testes pulados ou com falha esperada).
 
 Layout da fixture: `base/plugin/{bin,hooks}` e `base/projeto/` (git, lib, tests, spec); a ferramenta roda por
 `python -I base/plugin/bin/forge-mutante` com cwd no projeto. Repositório git temporário, pasta pessoal temporária, sem rede.
 O ambiente vem de lista positiva (PATH, LANG, LC_ALL, TMPDIR) sobre `sem_git_herdado`: nenhum GIT_*, FORGE_* nem
-CLAUDE_PROJECT_DIR do chamador entra (AR-3, AR-4). Os 3 testes do PR-2b falham na develop sem o PR-2 porque a ferramenta
-pede a vez com `cwd=raiz` (a pasta do plugin); o PR-2 (`cwd=pasta`) os põe verdes: o `expectedFailure` sai com o código.
+CLAUDE_PROJECT_DIR do chamador entra (AR-3, AR-4).
 """
 import json
 import os
@@ -49,8 +46,6 @@ TESTE = ("import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n    def 
          "        self.assertEqual(lib.limite(11), 2)\n")
 SPEC = {"pedido": "v1", "executor": "unittest", "mutantes": [
     {"id": "M1", "guarda": "limite", "arquivo": "lib.py", "de": "x > 10", "para": "x >= 100", "testes": ["tests.test_lib.T.test_borda"]}]}
-MOTIVO = ("E1.1295: o PR-2 ainda não está no código; a ferramenta pede a vez com cwd=raiz do plugin (bin/forge-mutante, "
-          "esperar_a_vez), não no repositório da rodada")
 
 
 class VezNaPastaDoProjeto(unittest.TestCase):
@@ -84,31 +79,6 @@ class VezNaPastaDoProjeto(unittest.TestCase):
     def roda(self, cwd=None, **env):
         return subprocess.run([sys.executable, "-I", str(self.plugin / "bin" / "forge-mutante"), self.spec],
                               cwd=cwd or self.projeto, env={**self.env, **env}, capture_output=True, text=True, timeout=120)
-
-    def evento(self, pasta):
-        arquivo = pasta / "semaforo.json"
-        return json.loads(arquivo.read_text()) if arquivo.exists() else None
-
-    @unittest.expectedFailure  # PR-2b (E1.1295): vermelho até o código (cwd=pasta); ver MOTIVO
-    def test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto(self):
-        """PR-2b. Quebra se a vez for pedida com o cwd no plugin: o evento nasce em `plugin/`, não em `projeto/`."""
-        r = self.roda()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        evento = self.evento(self.projeto)
-        self.assertIsNotNone(evento, "a vez do projeto nasce na pasta do projeto: " + MOTIVO)
-        self.assertEqual(Path(evento["cwd"]).resolve(), self.projeto)
-        self.assertEqual(evento["argv"], ["--rodada"])
-        self.assertIsNone(self.evento(self.plugin), "a vez não nasce na pasta do plugin")
-
-    @unittest.expectedFailure  # PR-2b (E1.1295): vermelho até o código (cwd=pasta); ver MOTIVO
-    def test_forge_mutante_de_subpasta_manda_o_toplevel(self):
-        """PR-2b. A2: com o cwd em `projeto/sub`, o evento leva o toplevel do repositório (o chdir da ferramenta vem antes)."""
-        r = self.roda(cwd=self.projeto / "sub")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        evento = self.evento(self.projeto)
-        self.assertIsNotNone(evento, "o toplevel do projeto é a pasta do evento: " + MOTIVO)
-        self.assertEqual(Path(evento["cwd"]).resolve(), self.projeto)
-        self.assertIsNone(self.evento(self.projeto / "sub"))
 
     def test_forge_mutante_nao_roda_o_hook_do_projeto(self):
         """Guarda do PR-2a. A1 (controle, verde hoje): o `hooks/pesado.py` do projeto nunca roda; o hook é sempre o do plugin."""
@@ -149,25 +119,6 @@ class VezNaPastaDoProjeto(unittest.TestCase):
         self.assertIn("passou do prazo ou falhou", r.stderr)
         self.assertIn("acima do teto", r.stderr)
 
-    @unittest.expectedFailure  # PR-2b (E1.1295): vermelho até o código (cwd=pasta); ver MOTIVO
-    def test_a_vez_real_aparece_no_registro_do_projeto_e_nao_no_do_plugin(self):
-        """PR-2b. Ponta a ponta com o hook real: plugin com `hooks/`, `bin/` inteiro (o hook carrega `bin/forge-check`) e
-        `plugin.json`, projeto com `.forge/versao`. A vez fica em `projeto/.forge/run/pesado.json`; o `plugin/.forge/run`
-        fica sem ela e o hook não grava `erros.log`. Vermelho na develop sem o PR-2: o hook roda com cwd no plugin, sem
-        `.git`, acha raiz None e sai 0 sem marcar a vez."""
-        shutil.rmtree(self.plugin / "hooks")
-        shutil.copytree(RAIZ / "hooks", self.plugin / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copytree(RAIZ / "bin", self.plugin / "bin", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-        (self.plugin / ".claude-plugin").mkdir()
-        (self.plugin / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}')
-        (self.projeto / ".forge").mkdir()
-        (self.projeto / ".forge" / "versao").write_text("0.49.5\n")
-        (self.projeto / ".forge" / "config.json").write_text(json.dumps({"pesados": ["npm test"]}))
-        r = self.roda()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertTrue((self.projeto / ".forge" / "run" / "pesado.json").exists(), "a vez no registro do projeto: " + MOTIVO)
-        self.assertFalse((self.plugin / ".forge" / "run" / "pesado.json").exists(), "a vez no registro do plugin")
-        self.assertFalse((self.projeto / ".forge" / "run" / "erros.log").exists(), "o hook caiu em erro interno")
 
 
 if __name__ == "__main__":
