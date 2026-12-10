@@ -7,7 +7,12 @@ correção não pode afrouxar: variante de grafia, prefixo sem barra, link, exec
 seguem sendo parecer (falha fechada). O A11 (mutantes) fica na spec de `tests/mutantes/` do PR da correção; o A10 (anexo do portão com o
 modelo de ameaças) já é guardado por `test_conferencia_dois_pedidos.AnexoDoBriefDoPortao`.
 
-Os testes que caem hoje são o vermelho antes do verde do PR da correção; os que passam hoje são guardas que a correção mantém."""
+Os testes que caem hoje são o vermelho antes do verde do PR da correção; os que passam hoje são guardas que a correção mantém.
+
+E1.1375 (tech-lead): os testes novos da seção 2 do desenho 57 (ajuste aos ataques 292 da E1.1365). As classes deste arquivo seguem a
+numeração do estudo E1.463; o docstring de cada teste novo cita o ataque 292 que ele fixa ("ataque A<n>") e o mutante do desenho 57
+que ele mata (M<n>)."""
+import json
 import os
 import sys
 import unicodedata
@@ -16,6 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import test_hooks  # noqa: E402
 import test_selo_e_entrega as base  # noqa: E402
 
 fc = base.fc
@@ -90,6 +96,39 @@ class A1ParecerForjado(Ameacas):
         nomes = [rel for rel, _ in fc.documentos(self.proj, "revisao-seguranca", ref="HEAD")]
         self.assertNotIn(AMEACA, nomes)
 
+    FORJADOS_FORA_DA_RAIZ = (AMEACA, "docs/security/ameacas/sub/x.md", "docs/security/sub/x.md", "docs/security/Ameacas/x.md",
+                             "docs/security/README.md", "docs/security/_x.md", "docs/security/x.txt")
+
+    def test_forjado_fora_da_raiz_nunca_e_veredito(self):
+        """Ataque A1 (desenho 57): nenhum forjado fora do nome que o `documentos` lê vira veredito; o da raiz, sim (controle)."""
+        self.assertGreaterEqual(len(self.FORJADOS_FORA_DA_RAIZ), MINIMO_DE_VARIANTES)
+        raiz = "docs/security/v049-x.md"
+        for rel in (*self.FORJADOS_FORA_DA_RAIZ, raiz):
+            self.gravar(rel, PARECER_FORJADO.format(sha=self.base))
+        self.git("add", "docs/security")
+        self.commit("docs(security): forjados")
+        nomes = [rel for rel, _ in fc.documentos(self.proj, "revisao-seguranca", ref="HEAD")]
+        self.assertIn(raiz, nomes)
+        for rel in self.FORJADOS_FORA_DA_RAIZ:
+            with self.subTest(rel=rel):
+                self.assertNotIn(rel, nomes)
+
+    def test_pr_com_forjado_aprovado_em_ameacas_segue_reprovado(self):
+        """Ataque A1 (desenho 57): o `forge-check pr` com o parecer da raiz reprovado e, depois dele, um forjado aprovado em
+        `ameacas/` segue reprovando pelo da raiz."""
+        self.entregar()
+        head = self.git("rev-parse", "HEAD")
+        self.gravar("docs/security/exemplo.md", PARECER_FORJADO.format(sha=head).replace("aprovado", "reprovado"))
+        self.git("add", "docs/security/exemplo.md")
+        self.commit("docs(security): reprovado")
+        self.gravar(AMEACA, PARECER_FORJADO.format(sha=head))
+        self.git("add", AMEACA)
+        self.commit("docs(security): forjado aprovado depois")
+        rc, saida = self.rodar("pr", "exemplo")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("docs/security/exemplo.md: parecer: o último parecer não é aprovado (R-SEGURANCA)", saida)
+        self.assertNotIn(AMEACA, saida)
+
 
 class A2ForaDoBrief(Ameacas):
     def test_com_linha_conferido_o_modelo_fora_do_brief_cai_no_declarado(self):
@@ -102,6 +141,50 @@ class A2ForaDoBrief(Ameacas):
         rc, saida = self.preparar(AMEACA, False, arquivos="")
         self.assertEqual(rc, 1, saida)
         self.assertIn(fora_do_brief(AMEACA), saida)
+
+    def test_dentro_e_fora_do_brief_no_mesmo_cenario(self):
+        """Ataque A2 (desenho 57), os dois lados no mesmo teste: com a linha `parecer conferido` de outro item, o brief que declara o
+        modelo dá `ok (declarado…)` e rc 0; o mesmo cenário sem o arquivo no `arquivos:` dá `fora do declarado no brief` e rc 1.
+        Mata M1."""
+        rc, saida = self.preparar(AMEACA, True)
+        self.assertEqual((rc, self.linha_de(saida, AMEACA)), (0, [declarado(AMEACA)]), saida)
+        self.setUp()
+        rc, saida = self.preparar(AMEACA, True, arquivos="")
+        self.assertEqual((rc, self.linha_de(saida, AMEACA)), (1, [fora_do_brief(AMEACA)]), saida)
+
+
+class GitQueFalha(Ameacas):
+    def entrega_declarada(self):
+        """As linhas da entrega do modelo declarado, com a linha de outro item, pela função (o `mock` não alcança o subprocesso)."""
+        rc, linhas = fc.linhas_de_entrega(self.proj, "exemplo", "melhoria/x", "origin/develop", self.base, "codigo", None,
+                                          declarado=lambda nome: nome if nome == AMEACA else None)
+        return rc, [texto for texto, _ in linhas if f'"{AMEACA}"' in texto]
+
+    def test_git_que_falha_mantem_o_tipo(self):
+        """AR-2 (desenho 57, M10): o `ls-tree` do modo que falha (`entrada_na_arvore` None) deixa o modelo com o tipo de parecer: M2 dá
+        `fora (parecer…)`, rc 1 (falha fechada)."""
+        self.preparar(AMEACA, True)
+        with mock.patch.object(fc, "entrada_na_arvore", return_value=None):
+            rc, linhas = self.entrega_declarada()
+        self.assertEqual((rc, linhas), (1, [fora_do_parecer(AMEACA)]))
+
+    def test_modelo_apagado_com_a_linha_segue_parecer(self):
+        """Desenho 57 (o `()` de `entrada_na_arvore`): apagar o modelo de ameaças, declarado, com a linha de outro item, segue no M2."""
+        self.gravar(AMEACA, "# modelo de ameaças\n")
+        self.git("add", AMEACA)
+        self.base = self.commit("docs(security): o modelo já na base")
+        self.git("push", "-q", "origin", "HEAD:develop")
+        self.git("fetch", "-q", "origin")
+        self.brief(arquivos=f"bin/app, docs/notas/, {AMEACA}")
+        self.selar_copia("exemplo-security-engineer-1.md",
+                         {"Agente destino: forge:node-backend": "Agente destino: forge:security-engineer"}, selar=False)
+        pedido = self.proj / "docs/pedidos/exemplo.md"
+        pedido.write_text(self.pedido() + f"- 2026-01-02 11:00: parecer conferido {self.base} de outro item\n", encoding="utf-8")
+        self.git("rm", "-q", AMEACA)
+        self.entregar()
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(fora_do_parecer(AMEACA), saida)
 
 
 class A3EntregaSemDeclarado(Ameacas):
@@ -138,7 +221,9 @@ class A4Caixa(Ameacas):
 class A5PrefixoSemBarra(Ameacas):
     NOMES = ("docs/security/ameacas.md", "docs/security/ameacas-v049.md", "docs/security/ameacasx/p.md", "docs/security/ameacas /p.md",
              unicodedata.normalize("NFC", "docs/security/ameaças/p.md"), unicodedata.normalize("NFD", "docs/security/ameaças/p.md"),
-             "docs/security/аmeacas/p.md")  # a cirílico
+             "docs/security/аmeacas/p.md",  # a cirílico
+             "docs/security/v049-ameacas.md")  # ataque A3 (desenho 57)
+    NO_MEIO = ("docs/security/sub/docs/security/ameacas/x.md", "docs/reviews/docs/security/ameacas/x.md")
 
     def test_so_ameacas_com_barra_byte_a_byte_sai_do_tipo(self):
         """A5: as variantes seguem com o tipo de parecer (M2 dá `fora`), declaradas ou não. Cai se a barra final sair do prefixo."""
@@ -147,6 +232,16 @@ class A5PrefixoSemBarra(Ameacas):
             with self.subTest(rel=rel):
                 self.setUp()
                 rc, saida = self.preparar(rel, True, arquivos="docs/security/")
+                self.assertEqual(rc, 1, saida)
+                self.assertIn(fora_do_parecer(rel), saida)
+
+    def test_prefixo_no_meio_do_caminho_continua_parecer(self):
+        """Ataque A3 (desenho 57): o nome que contém `docs/security/ameacas/` inteiro sem começar por ele segue com o tipo da própria
+        pasta, declarado um a um. Mata M3 (`in` no lugar de `startswith`): nenhum outro nome deste arquivo o mata."""
+        for rel in self.NO_MEIO:
+            with self.subTest(rel=rel):
+                self.setUp()
+                rc, saida = self.preparar(rel, True, arquivos=rel)
                 self.assertEqual(rc, 1, saida)
                 self.assertIn(fora_do_parecer(rel), saida)
 
@@ -159,6 +254,21 @@ class A6PontoPonto(Ameacas):
         r = base.subprocess.run(["git", "-C", str(self.proj), "update-index", "--add", "--cacheinfo", f"100644,{blob},docs/security/ameacas/../v049-x.md"],
                                 capture_output=True, text=True, env=self.env, timeout=60)
         self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_o_git_nao_grava_ponto_nem_barra_dupla(self):
+        """Ataque A4 (desenho 57): `docs/security/./ameacas/` e `docs/security//ameacas/` também nunca chegam ao laço (`verify_path`);
+        o controle, o nome exato, o git grava."""
+        blob = self.git("hash-object", "-w", str(self.gravar("x.txt", "x\n")))
+
+        def gravar_no_indice(rel):
+            return base.subprocess.run(["git", "-C", str(self.proj), "update-index", "--add", "--cacheinfo", f"100644,{blob},{rel}"],
+                                       capture_output=True, text=True, env=self.env, timeout=60)
+        for rel in ("docs/security/./ameacas/x.md", "docs/security//ameacas/x.md"):
+            with self.subTest(rel=rel):
+                r = gravar_no_indice(rel)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = gravar_no_indice("docs/security/ameacas/x.md")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 class A7LinkEExecutavel(Ameacas):
@@ -194,7 +304,7 @@ class A8Subpasta(Ameacas):
 
     def test_ameacas_dentro_de_outra_pasta_nao_sai_do_tipo(self):
         """A8: `ameacas/` só vale logo abaixo de `docs/security/`; em `security/sub/` e em `reviews/` segue o tipo da própria pasta."""
-        for rel in ("docs/security/sub/ameacas/x.md", "docs/reviews/ameacas/x.md"):
+        for rel in ("docs/security/sub/ameacas/x.md", "docs/reviews/ameacas/x.md", "docs/devops/ameacas/x.md"):  # devops: ataque A5
             with self.subTest(rel=rel):
                 self.setUp()
                 rc, saida = self.preparar(rel, True, arquivos=rel)
@@ -224,6 +334,37 @@ class A9ReprovadoEscondido(Ameacas):
         rc, saida = self.conferir()
         self.assertEqual(rc, 1, saida)
         self.assertIn("parecer reprovado de seguranca escondido", saida)
+
+    def test_mover_reprovado_para_ameacas_continua_barrado_no_pr(self):
+        """Ataque A6 (desenho 57), pelo `pr`: `reprovados_escondidos_do_pr` acha o reprovado movido para `ameacas/` (K1)."""
+        self.gravar("docs/security/v049-x.md", PARECER_FORJADO.format(sha=self.base).replace("aprovado", "reprovado"))
+        self.git("add", "docs/security/v049-x.md")
+        self.commit("docs(security): reprovado")
+        (self.proj / "docs/security/ameacas").mkdir(parents=True, exist_ok=True)
+        self.git("mv", "docs/security/v049-x.md", "docs/security/ameacas/v049-x.md")
+        self.entregar()
+        achados = fc.reprovados_escondidos_do_pr(self.proj, "exemplo", "HEAD", "develop", "melhoria/x", fc.autorias(self.proj))
+        self.assertTrue([a for a in achados if a.startswith("docs/security/ameacas/v049-x.md: parecer reprovado de seguranca escondido")],
+                        achados)
+
+
+class A7HookDoModelo(unittest.TestCase):
+    """Ataque A7 (desenho 57): os casos do corpus do `forge-check comparar` em que o tech-lead escreve o modelo de ameaças (Write e
+    Bash) seguem recusados pelo `conformidade`; o corpus guarda o "só aperta" no comparador, e este teste fixa o veredito de hoje."""
+    IDS = ("conformidade/modelo-de-ameacas-tech-lead-write-bloqueia", "conformidade/modelo-de-ameacas-tech-lead-bash-bloqueia")
+    _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
+    fixture_dos_dados = test_hooks.Hooks.fixture_dos_dados
+    executar_fixture = test_hooks.Hooks.executar_fixture
+    depende_de_pid_ou_trava = test_hooks.Hooks.depende_de_pid_ou_trava
+
+    def test_tech_lead_nao_escreve_o_modelo_de_ameacas(self):
+        corpus = Path(__file__).resolve().parent / "comparar" / "corpus.jsonl"
+        casos = {c["id"]: c for c in map(json.loads, corpus.read_text(encoding="utf-8").splitlines())}
+        for id_ in self.IDS:
+            with self.subTest(id=id_):
+                dados = {**{k: v for k, v in casos[id_].items() if k != "id"}, "esperado": {"codigo": 2, "stderr": "docs/security/"}}
+                fixture, tmp = self.fixture_dos_dados(dados)
+                self.executar_fixture(fixture, tmp, os.getpid())
 
 
 class A10ParecerDoPapel(Ameacas):

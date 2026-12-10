@@ -264,7 +264,8 @@ class PatchDoDono(ProjetoSelado):
         self.fora(motivo="o commit não altera o arquivo")
 
     def test_c4_c13_pedido_na_entrega_e_caminhos_que_nunca_isentam(self):
-        nunca = ("docs/reviews/x.md", "docs/security/aceites/x.md", "tests/test_oraculo_x.py")
+        nunca = ("docs/reviews/x.md", "docs/security/aceites/x.md", "docs/security/ameacas/x.md",  # v049 A8: o modelo de ameaças também
+                 "tests/test_oraculo_x.py")
         x3 = self.do_dono(dict.fromkeys(nunca, "r\n"))
         for nome in nunca:
             with self.subTest(nome):
