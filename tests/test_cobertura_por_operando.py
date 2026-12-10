@@ -181,6 +181,20 @@ class CondicaoNova(Repositorio):
         rc, linhas, _ = self.cobertura(condicao("aaa > 100"), mutante("M1", "if aaa > 100:", "if aaa > 1000:"))
         self.assertEqual((rc, linhas), (0, [f"coberta · lib.py:2 · {SPEC}:M1 · declarado, não provado"]))
 
+    def test_mutante_de_outro_arquivo_nao_credita_e_sem_cobrir_sai_a_condicao_inteira(self):  # E1.1418; cai na base
+        # O `de` do M2 está no lib.py, mas o mutante é do outro.py: não credita `bbb_flag`.
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag or bbb_flag"), mutante("M1", "if aaa_flag or", "if aaa_flog or"),
+                                       mutante("M2", "or bbb_flag:", "or bbb_flog:", arquivo="outro.py"))
+        self.assertEqual((rc, self.operandos_citados(linhas)), (1, [self.sem("bbb_flag")]), linhas)
+        git(self.dir, "reset", "-q", "--hard", self.base)  # sem mutante que cubra: a linha da condição inteira, como hoje
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag or bbb_flag"), mutante("M1", "x = 2", "x = 3", arquivo="outro.py"))
+        self.assertEqual((rc, linhas), (1, ["sem mutante · lib.py:2 · aaa_flag or bbb_flag"]))
+
+    def test_condicao_sem_and_or_segue_pelo_piso_mesmo_sem_credito(self):  # R3 com a contagem mudada; guarda
+        rc, linhas, _ = self.cobertura("x = 1\ny = aaa_limite > 100\n",
+                                       mutante("M1", "y = aaa_limite > 100", "y = aaa_limite + 100"))
+        self.assertEqual((rc, linhas), (0, [f"coberta · lib.py:2 · {SPEC}:M1 · declarado, não provado"]))
+
     def test_isenta_da_condicao_libera_todos_os_operandos(self):  # R4; guarda
         isenta = {"arquivo": "lib.py", "trecho": "aaa > 100 or", "motivo": "ramo sem teste possível neste ambiente"}
         rc, linhas, _ = self.cobertura(condicao("aaa > 100 or bbb_flag"), mutante("M1", "x = 2", "x = 3", arquivo="outro.py"),
@@ -197,6 +211,7 @@ class TrocaLarga(Repositorio):
         self.assertEqual(rc, 1, linhas)
         self.assertIn(self.sem("aaa_flag"), linhas)
         self.assertIn(self.sem("bbb_flag"), linhas)
+        self.assertIn(f"por quê · lib.py:2 · {SPEC}:M1 · a troca não tira operando", linhas)  # E1.1418
 
     def test_operador_e_operando_trocados_juntos_nao_cobrem(self):  # S-A2d (G4); cai na base
         rc, linhas, _ = self.cobertura(condicao("aaa > 100 or bbb_flag"), mutante("M1", "aaa > 100 or", "aaa > 1000 and"))
