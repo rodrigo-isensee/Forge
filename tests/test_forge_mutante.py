@@ -831,12 +831,15 @@ class Execucao(unittest.TestCase):
         spec = self.spec(mutante("M1", testes=["tests.test_lib.T.test_a"]),
                          mutante("M2", para="x > 99", testes=["tests.test_lib.T.test_a"]))
         log = self.tmp / "forge-mutantes-develop.log"
+        # E1.1306: a vez é de quem roda este teste (a mutação, a suíte, o CI); sem isto, o forge-mutante de dentro pede a
+        # vez ao semáforo da máquina ou mede a carga e, com a máquina cheia, sai 2 antes de o teste subir (controle vermelho)
+        ambiente = {**AMBIENTE, "TMPDIR": str(self.tmp), "FORGE_ENTRADA": "push"}
         for sinal in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(sinal.name):
                 for pid in self.fora.glob("pid-*"):
                     pid.unlink()
                 p = subprocess.Popen([sys.executable, "-I", str(FERRAMENTA), spec, "--log"], cwd=self.dir,
-                                     env={**AMBIENTE, "TMPDIR": str(self.tmp)}, stdout=subprocess.PIPE,
+                                     env=ambiente, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, text=True)
                 try:
                     limite = time.monotonic() + 60
