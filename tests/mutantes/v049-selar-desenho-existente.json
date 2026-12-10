@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o desenho existente reprova o selo (a linha não é só aviso)",
+      "arquivo": "bin/forge-check",
+      "de": "                          \"(cite-o no Ler) ou diga no Entregar por que outro\", True))",
+      "para": "                          \"(cite-o no Ler) ou diga no Entregar por que outro\", False))",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova",
+        "tests.test_selo_desenho_existente.FimAFim.test_desenho_novo_reprova"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só vale quando o Entregar escreve em docs/arquitetura/ (item 1 do P1a)",
+      "arquivo": "bin/forge-check",
+      "de": "    return c if c.startswith(tuple(f\"{p}/\" for p in PASTAS_DE_DESENHO)) else None",
+      "para": "    return c if True else None",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t4_brief_que_nao_escreve_desenho_nao_e_tocado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o próprio desenho que o Entregar regrava não conta (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if rel not in proprios]",
+      "para": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if True]",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "a dispensa por citação vale só no Ler e no Entregar (A2)",
+      "arquivo": "bin/forge-check",
+      "de": "    citado = \"\\n\".join(secoes.get(\"Ler\", []) + secoes.get(\"Entregar\", []))",
+      "para": "    citado = texto",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t8_citacao_so_no_fora_do_escopo_nao_dispensa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o ID casa como palavra inteira, não por substring (A3)",
+      "arquivo": "bin/forge-check",
+      "de": "                   if re.search(rf\"(?<![\\w-]){re.escape(id_)}(?![\\w-])\", conteudo)",
+      "para": "                   if id_ in conteudo",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t5_familia_do_id_nao_casa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "os desenhos de RAIZES_DE_BRIEF (~/.forge-contrib) também contam",
+      "arquivo": "bin/forge-check",
+      "de": "    for base in dict.fromkeys((Path(raiz).resolve(), raiz_principal(raiz).resolve(), *RAIZES_DE_BRIEF)):",
+      "para": "    for base in dict.fromkeys((Path(raiz).resolve(), raiz_principal(raiz).resolve())):",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t7_desenho_so_na_raiz_de_brief_reprova"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "leitura só de arquivo regular, sem seguir link (A1)",
+      "arquivo": "bin/forge-check",
+      "de": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if rel not in proprios]",
+      "para": "    lidos = [(base, rel, (Path(base) / rel).read_text(errors=\"replace\")) for base, rel in arquivos if rel not in proprios]",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t6_link_no_lugar_do_desenho_nao_e_lido"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os IDs vêm da etapa no pedido, nunca do brief (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    ids = [i for i in dict.fromkeys(re.findall(rf\"(?<![\\w-]){ID_DE_CARTAO}(?![\\w-])\", etapa)) if i.casefold() in conhecidos]",
+      "para": "    ids = [i for i in dict.fromkeys(re.findall(rf\"(?<![\\w-]){ID_DE_CARTAO}(?![\\w-])\", texto)) if i.casefold() in conhecidos]",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_id_so_no_brief_nao_conta"
+      ]
+    }
+  ]
+}

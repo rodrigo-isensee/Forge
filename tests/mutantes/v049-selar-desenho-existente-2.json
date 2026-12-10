@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "só os IDs do quadro contam (igualdade exata sem caixa)",
+      "arquivo": "bin/forge-check",
+      "de": "    ids = [i for i in dict.fromkeys(re.findall(rf\"(?<![\\w-]){ID_DE_CARTAO}(?![\\w-])\", etapa)) if i.casefold() in conhecidos]",
+      "para": "    ids = [i for i in dict.fromkeys(re.findall(rf\"(?<![\\w-]){ID_DE_CARTAO}(?![\\w-])\", etapa)) if i.casefold() not in conhecidos]",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_id_fora_do_quadro_nao_conta"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "acima de 10 cartões no Cobre, avisa",
+      "arquivo": "bin/forge-check",
+      "de": "    avisos = [(f\"aviso: premissa: mais de {teto} cartões no Cobre; conferidos os {teto} primeiros\", False)] if len(ids) > teto else []",
+      "para": "    avisos = [(f\"aviso: premissa: mais de {teto} cartões no Cobre; conferidos os {teto} primeiros\", False)] if len(ids) > teto + 1 else []",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_mais_de_10_cartoes_avisa_e_confere_os_10_primeiros"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "pasta de desenho além do teto é marcada",
+      "arquivo": "bin/forge-check",
+      "de": "            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS",
+      "para": "            excedeu = excedeu",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_pasta_alem_do_teto_avisa_e_nao_le_o_excedente"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o excedente da pasta vira aviso",
+      "arquivo": "bin/forge-check",
+      "de": "    if excedeu:\n        saida.append((f\"aviso: premissa: desenhos além",
+      "para": "    if False:\n        saida.append((f\"aviso: premissa: desenhos além",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_pasta_alem_do_teto_avisa_e_nao_le_o_excedente"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "brief que não escreve desenho sai antes de qualquer leitura",
+      "arquivo": "bin/forge-check",
+      "de": "    if not proprios:\n        return []\n    ids, saida = cartoes_do_cobre",
+      "para": "    if False:\n        return []\n    ids, saida = cartoes_do_cobre",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t4_brief_que_nao_escreve_desenho_nao_e_tocado"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "pasta de desenho ausente é pulada, não derruba o selo",
+      "arquivo": "bin/forge-check",
+      "de": "            except OSError:  # pasta ausente ou ilegível: nada a conferir nela\n                continue",
+      "para": "            except OSError:  # pasta ausente ou ilegível: nada a conferir nela\n                raise",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o desenho citado pelo nome no Ler ou no Entregar está dispensado",
+      "arquivo": "bin/forge-check",
+      "de": "                   and not re.search(rf\"(?<![\\w.-]){re.escape(Path(rel).name)}(?![\\w-])\", citado)]",
+      "para": "                   ]",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t2_desenho_citado_no_ler_ou_no_entregar_dispensa",
+        "tests.test_selo_desenho_existente.FimAFim.test_desenho_citado_no_entregar_sela"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "só o cartão com desenho achado reprova",
+      "arquivo": "bin/forge-check",
+      "de": "        if achados:\n            saida.append((f\"premissa: o cartão",
+      "para": "        if True:\n            saida.append((f\"premissa: o cartão",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t2_desenho_citado_no_ler_ou_no_entregar_dispensa"
+      ]
+    }
+  ]
+}

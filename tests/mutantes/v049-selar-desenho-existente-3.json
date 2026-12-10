@@ -1,0 +1,37 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "só os `*.md` da pasta de desenho são lidos",
+      "arquivo": "bin/forge-check",
+      "de": "                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(\".md\"))",
+      "para": "                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(\".mdx\"))",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "só o caminho do Entregar dentro de docs/arquitetura/ entra nos próprios",
+      "arquivo": "bin/forge-check",
+      "de": "    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c))}",
+      "para": "    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c) or c)}",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t4_brief_que_nao_escreve_desenho_nao_e_tocado"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "o desenho da raiz sai relativo; o de RAIZES_DE_BRIEF, com o caminho inteiro",
+      "arquivo": "bin/forge-check",
+      "de": "        achados = [str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos",
+      "para": "        achados = [str(Path(base) / rel) if base not in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova",
+        "tests.test_selo_desenho_existente.Unidade.test_t7_desenho_so_na_raiz_de_brief_reprova"
+      ]
+    }
+  ]
+}

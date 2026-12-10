@@ -10450,6 +10450,70 @@ def premissa_da_pergunta_aberta(texto, pedido_txt):
     return saida
 
 
+TETO_DE_CARTOES_DO_COBRE = 10
+TETO_DE_DESENHOS = 400  # arquivos `*.md` lidos por pasta de desenho
+
+
+def cartoes_do_cobre(raiz, texto, pedido_txt):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.1274): (IDs, avisos) dos cartões citados no texto da etapa do `Cobre:` no pedido, nunca
+    no brief (que o Jarvis escreve); só os do quadro, por igualdade exata sem caixa (`tem_cartao` casa família); até o teto."""
+    cobre = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto))
+    etapa = ler_pedido_brief(pedido_txt)["etapas"].get(cobre, ("", ""))[1]
+    conhecidos = cartoes_conhecidos(raiz)
+    ids = [i for i in dict.fromkeys(re.findall(rf"(?<![\w-]){ID_DE_CARTAO}(?![\w-])", etapa)) if i.casefold() in conhecidos]
+    teto = TETO_DE_CARTOES_DO_COBRE
+    avisos = [(f"aviso: premissa: mais de {teto} cartões no Cobre; conferidos os {teto} primeiros", False)] if len(ids) > teto else []
+    return ids[:teto], avisos
+
+
+def desenho_do_entregar(caminho):
+    """O `docs/arquitetura/…` (ou `architecture`) que o Entregar escreve, relativo ou absoluto sob `RAIZES_DE_BRIEF`; senão None."""
+    c = os.path.expanduser(caminho)
+    for base in RAIZES_DE_BRIEF:
+        c = c.removeprefix(f"{base}/")
+    c = c.removeprefix("./")
+    return c if c.startswith(tuple(f"{p}/" for p in PASTAS_DE_DESENHO)) else None
+
+
+def desenhos_existentes(raiz):
+    """(base, rel) dos `*.md` das pastas de desenho da raiz, da cópia principal e de `RAIZES_DE_BRIEF`, sem repetir raiz, e se alguma
+    pasta passou de `TETO_DE_DESENHOS` (o excedente não é lido)."""
+    arquivos, excedeu = [], False
+    for base in dict.fromkeys((Path(raiz).resolve(), raiz_principal(raiz).resolve(), *RAIZES_DE_BRIEF)):
+        for rel in PASTAS_DE_DESENHO:
+            try:
+                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(".md"))
+            except OSError:  # pasta ausente ou ilegível: nada a conferir nela
+                continue
+            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS
+            arquivos += [(base, f"{rel}/{n}") for n in nomes[:TETO_DE_DESENHOS]]
+    return arquivos, excedeu
+
+
+def premissa_do_desenho_existente(raiz, texto, secoes, pedido_txt):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.1274, P1a do desenho E1.1265): reprova o brief cujo Entregar escreve em
+    `PASTAS_DE_DESENHO` quando outro desenho já cita, como palavra inteira, um cartão da etapa do `Cobre:` (`cartoes_do_cobre`):
+    o time evolui o desenho que existe em vez de duplicá-lo. O próprio caminho que o Entregar escreve não conta, e o desenho citado
+    pelo nome no `## Ler` ou no `## Entregar` está dispensado. Leitura só de arquivo regular, sem seguir link, com teto (`_ler_regular`)."""
+    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c))}
+    if not proprios:
+        return []
+    ids, saida = cartoes_do_cobre(raiz, texto, pedido_txt)
+    arquivos, excedeu = desenhos_existentes(raiz)
+    if excedeu:
+        saida.append((f"aviso: premissa: desenhos além do teto de {TETO_DE_DESENHOS} por pasta não conferidos", False))
+    citado = "\n".join(secoes.get("Ler", []) + secoes.get("Entregar", []))
+    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or "") for base, rel in arquivos if rel not in proprios]
+    for id_ in ids:
+        achados = [str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos
+                   if re.search(rf"(?<![\w-]){re.escape(id_)}(?![\w-])", conteudo)
+                   and not re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado)]
+        if achados:
+            saida.append((f"premissa: o cartão {sem_controle(id_)} já tem desenho em {caminho_impresso(achados[0])}; evolua-o "
+                          "(cite-o no Ler) ou diga no Entregar por que outro", True))
+    return saida
+
+
 def pqs_sem_definicao(secoes):
     """P2 (4): todo `PQ-n` citado fora do `Pronto quando` abre um item do `Pronto quando`."""
     definidos = {m.group(1) for l in secoes.get("Pronto quando", []) for m in [PQ.match(ITEM.sub("", l, count=1))] if m}
@@ -10525,6 +10589,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += linha_do_comando_pr(texto)
     linhas += premissas_do_brief(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
     linhas += premissa_da_pergunta_aberta(texto, pedido_txt)
+    linhas += premissa_do_desenho_existente(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_txt)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
