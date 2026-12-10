@@ -827,7 +827,9 @@ class Execucao(unittest.TestCase):
 
     def test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log(self):  # E1.1282, I-260
         self.com_testes_de_pid("test_a")
-        spec = self.spec(mutante("M1", testes=["tests.test_lib.T.test_a"]))
+        # o M2 fica na fila (em série) e o sinal o cancela: cancelado não conta como pronto
+        spec = self.spec(mutante("M1", testes=["tests.test_lib.T.test_a"]),
+                         mutante("M2", para="x > 99", testes=["tests.test_lib.T.test_a"]))
         log = self.tmp / "forge-mutantes-develop.log"
         for sinal in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(sinal.name):
@@ -849,7 +851,7 @@ class Execucao(unittest.TestCase):
                         p.kill()
                         p.communicate()
                 self.assertEqual(p.returncode, 128 + sinal)
-                motivo = (f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {128 + sinal}) com 0 de 1 "
+                motivo = (f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {128 + sinal}) com 0 de 2 "
                           "mutantes prontos; nada foi provado.")
                 self.assertIn(motivo, saida)
                 linhas = log.read_text(encoding="utf-8").splitlines()

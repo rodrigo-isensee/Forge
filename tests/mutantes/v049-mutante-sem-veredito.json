@@ -25,6 +25,14 @@
       "de": "            codigo = saida.code\n",
       "para": "            pass\n",
       "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o mutante cancelado na fila pelo sinal não conta como pronto",
+      "arquivo": "bin/forge-mutante",
+      "de": "f.done() and not f.cancelled()",
+      "para": "f.done()",
+      "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
     }
   ]
 }
