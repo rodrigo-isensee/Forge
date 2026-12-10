@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-cobertura-por-operando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OP41",
+      "guarda": "o operando só com equivalente sai `só equivalente`",
+      "arquivo": "bin/forge-mutante",
+      "de": "if eq else f\"sem mutante",
+      "para": "if False else f\"sem mutante",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_so_com_equivalente_sai_so_equivalente"
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
       "id": "M31",
       "guarda": "A1 do #877: config local da cópia com chave fora da lista de permitidas: o hook não age (nada do agente roda fora do sandbox)",
       "arquivo": "hooks/salvar.py",
-      "de": "if rc or not all(PERMITIDAS.fullmatch(chave) for chave, _, _ in pares):",
+      "de": "if rc or not all(PERMITIDAS.fullmatch(chave) or FIXAS.get(chave) == valor for chave, _, valor in pares):",
       "para": "if rc:",
       "testes": [
         "tests.test_hooks.SalvarAoParar.test_config_local_fora_da_lista_nao_age"

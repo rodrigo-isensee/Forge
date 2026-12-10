@@ -7,8 +7,8 @@ a cópia citada (em `~/.forge-contrib/wt/` no Forge, `<projeto>/.forge/wt/` no p
 mudança fora de commit dentro do escopo vira um commit WIP só dela (`--only`), só na cópia local, nunca em branch de integração:
 sem envio nem rede (ADR 0003 item 2); o envio, com o pre-push, fica com o fechamento. Não age com conflito ou operação do git em
 andamento, nem com cópia ou brief ambíguo. O git roda fora do sandbox: sem os hooks do git da cópia (o agente escreve o código deles) nem `core.fsmonitor`,
-sem as GIT_* herdadas e sem pedir senha; a config local da cópia (que o agente grava) só com as chaves de PERMITIDAS e a
-origin da cópia principal. Arquivo não rastreado fica de fora. Todos os comandos dividem um prazo só, abaixo dos 60 s do hook. A guarda da branch é a
+sem as GIT_* herdadas e sem pedir senha; a config local da cópia (que o agente grava) só com as chaves de PERMITIDAS, os
+pares de FIXAS e a origin da cópia principal. Arquivo não rastreado fica de fora. Todos os comandos dividem um prazo só, abaixo dos 60 s do hook. A guarda da branch é a
 deste arquivo. Resultado em `.forge/run/salvar.log`; nunca bloqueia nem escreve no stdout; erro interno: silêncio e uma
 linha no erros.log (o `executar`). Só biblioteca padrão."""
 import json
@@ -30,6 +30,9 @@ COPIA_CITADA = re.compile(r"(?:~|/)[^\s`'\"(),;]*/wt/[A-Za-z0-9._-]+")
 EM_ANDAMENTO = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 PERMITIDAS = re.compile(r"core\.(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)"
                         r"|extensions\.objectformat|remote\.origin\.(?:url|fetch)|branch\..+\.(?:remote|merge)|user\.(?:name|email)")
+# Chave e valor exatos (sem prefixo): o que o `forge-copia clone` (SEM_GC) e o `git clone --no-tags` gravam. Não é a
+# CONFIG_PERMITIDA do forge-copia: chave vizinha (gc.recentObjectsHook, extensions.worktreeConfig) roda código ou esconde config.
+FIXAS = {"gc.auto": "0", "maintenance.auto": "false", "remote.origin.tagopt": "--no-tags"}
 
 
 def ambiente():
@@ -52,11 +55,11 @@ def git_da_copia(copia, *args):
 
 
 def config_permitida(copia, principal):
-    """A config local da cópia (lida sem includes; ler não executa nada) só com chaves de PERMITIDAS e a origin igual à da
-    cópia principal. Outra chave (filtro, sshCommand, gpg.program, receivepack, include...) rodaria código do agente aqui."""
+    """A config local da cópia (lida sem includes; ler não executa nada) só com chaves de PERMITIDAS, pares de FIXAS e a
+    origin igual à da cópia principal. Outra chave (filtro, sshCommand, gpg.program, receivepack, include...) rodaria código do agente aqui."""
     rc, saida = git_da_copia(copia, "config", "--local", "--no-includes", "--list", "-z")
     pares = [item.decode("utf-8", "replace").partition("\n") for item in saida.split(b"\0") if item]
-    if rc or not all(PERMITIDAS.fullmatch(chave) for chave, _, _ in pares):
+    if rc or not all(PERMITIDAS.fullmatch(chave) or FIXAS.get(chave) == valor for chave, _, valor in pares):
         return False
     rc, url = git_da_copia(principal, "config", "--local", "--no-includes", "--get", "remote.origin.url")
     return rc == 0 and [v for chave, _, v in pares if chave == "remote.origin.url"] == [url.decode("utf-8", "replace")[:-1]]
