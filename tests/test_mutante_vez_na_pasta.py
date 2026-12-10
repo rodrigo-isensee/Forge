@@ -4,8 +4,8 @@ em outra, pede a vez ao semáforo com o cwd no repositório da rodada (o do proj
 do evento), o hook do projeto nunca roda (A1), a rodada de uma subpasta manda o toplevel (A2) e o teto sem a vez vem do plugin.
 
 Dois grupos (adendo 70, §3):
-- guardas do PR-2a, verdes na develop (sem `expectedFailure`): `test_forge_mutante_nao_roda_o_hook_do_projeto` e
-  `test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto`; guardam que o hook e a medida sem a vez vêm sempre da raiz do plugin;
+- guardas do PR-2a, verdes na develop (sem `expectedFailure`): `test_forge_mutante_nao_roda_o_hook_do_projeto`,
+  `test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto` e `test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto`; guardam que o hook e a medida sem a vez vêm sempre da raiz do plugin;
 - os 3 do PR-2b, `expectedFailure` até o código (`cwd=pasta` em `esperar_a_vez`):
   `test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto`, `test_forge_mutante_de_subpasta_manda_o_toplevel` e
   `test_a_vez_real_aparece_no_registro_do_projeto_e_nao_no_do_plugin`; o decorador sai no PR-2b. O ponta a ponta copia
@@ -134,6 +134,20 @@ class VezNaPastaDoProjeto(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("acima do teto", r.stderr)
         self.assertIn("Nada foi executado", r.stderr)
+
+    def test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto(self):
+        """Guarda do PR-2a (A3, verde hoje). O ramo do prazo ou da falha (FORGE_SEMAFORO_ESPERA_S ilegível vira ValueError)
+        também mede com os módulos do plugin: quebra se esse `teto_sem_vez` ler a pasta da rodada."""
+        (self.plugin / "hooks" / "agentes.py").write_text(AGENTES)
+        (self.projeto / "hooks").mkdir()
+        (self.projeto / "hooks" / "agentes.py").write_text(AGENTES_PROJETO)
+        (self.projeto / "hooks" / "pesado.py").write_text(PESADO_PROJETO)
+        r = self.roda(FORGE_SEMAFORO_ESPERA_S="x")
+        self.assertFalse((self.projeto / "marca-agentes").exists() or (self.projeto / "marca-pesado").exists(),
+                         "um módulo do projeto foi importado")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("passou do prazo ou falhou", r.stderr)
+        self.assertIn("acima do teto", r.stderr)
 
     @unittest.expectedFailure  # PR-2b (E1.1295): vermelho até o código (cwd=pasta); ver MOTIVO
     def test_a_vez_real_aparece_no_registro_do_projeto_e_nao_no_do_plugin(self):
