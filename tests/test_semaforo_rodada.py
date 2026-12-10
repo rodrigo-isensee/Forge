@@ -204,5 +204,51 @@ class SemaforoDaRodada(unittest.TestCase):
         self.assertGreaterEqual(passo("rodada", "outro"), 3, "o controle: de outra sessão, a vez se espera")
 
 
+class SemaforoNoProjeto(unittest.TestCase):
+    """E1.1286 (SEMAFORO-FORA-DO-CLONE-DO-FORGE, PR-1): o hook real com cwd num projeto do Forge (`.forge/versao`, sem
+    `plugin.json`), cujos `pesados` não listam o comando sintético da rodada. Classe do defeito: o filtro por `pesados`
+    descarta a rodada declarada e ela sai 0 sem pegar a vez. Variantes: com `--rodada` pega; o PreToolUse comum não."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        base = Path(self._tmp.name)
+        self.projeto, self.maq = base / "projeto", base / "maq"
+        (self.projeto / ".forge").mkdir(parents=True)
+        (self.projeto / ".forge" / "versao").write_text("0.0.0\n")
+        (self.projeto / ".forge" / "config.json").write_text(json.dumps({"pesados": ["npm test"]}))
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.projeto, env=AMBIENTE, capture_output=True, check=True)
+        self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(self.maq), XDG_RUNTIME_DIR=str(base),
+                        CLAUDE_PROJECT_DIR=str(self.projeto))
+        self.env.pop("FORGE_ENTRADA", None)
+
+    def hook(self, *args, entrada=""):
+        r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), *args], cwd=self.projeto, input=entrada,
+                           capture_output=True, text=True, timeout=60, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def vez_no_projeto(self):
+        return ler_ou_nada(self.projeto / ".forge" / "run" / "pesado.json")
+
+    def test_rodada_num_projeto_pega_a_vez(self):
+        self.hook("--rodada")
+        self.assertIsInstance(self.vez_no_projeto(), dict, "a rodada declarada pega a vez no projeto")
+        vezes = ler_ou_nada(self.maq / "pesado.json") or {}
+        chave = str((self.projeto / ".forge" / "run").resolve())
+        self.assertIn(chave, {str(Path(c).resolve()) for c in vezes}, "a vez do projeto aparece na máquina")
+
+    def test_pretooluse_comum_no_projeto_nao_pega_a_vez(self):
+        """A5: sem `--rodada`, o PreToolUse segue filtrado pelos `pesados` do projeto; `ls` não pega a vez."""
+        evento = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "t1", "cwd": str(self.projeto),
+                             "tool_input": {"command": "ls"}})
+        self.hook(entrada=evento)
+        self.assertIsNone(self.vez_no_projeto(), "comando leve no projeto não pega a vez")
+        self.assertFalse((self.maq / "pesado.json").exists(), "nem marca a máquina")
+
+
+def ler_ou_nada(arquivo):
+    return json.loads(arquivo.read_text()) if arquivo.exists() else None
+
+
 if __name__ == "__main__":
     unittest.main()
