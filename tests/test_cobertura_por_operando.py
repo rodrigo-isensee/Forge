@@ -245,6 +245,24 @@ class TrocaLarga(Repositorio):
         self.assertEqual(rc, 1, linhas)
         self.assertIn(self.sem("aa_flag"), linhas)
 
+    # E1.1418 (P1b): os ramos da `sai` e da `operandos_sem_credito` que nenhum teste acima mata.
+    def test_apagar_grupo_inteiro_nao_cobre_e_so_quem_toca_diz_por_que(self):  # cai na base
+        # Apagar `(bbb_flag and ccc_flag)` tira 2 folhas de uma vez; o M3, de fora da condição, não entra no `por quê`.
+        lib = "x = 1\nif aaa_flag or (bbb_flag and ccc_flag):\n    x = 2\ny = 3\n"
+        rc, linhas, _ = self.cobertura(lib, mutante("M1", "aaa_flag or (bbb_flag and ccc_flag)", "aaa_flag"),
+                                       mutante("M2", "if aaa_flag or", "if aaa_flog or"),
+                                       mutante("M3", "x = 2\ny = 3", "x = 2\ny = 4"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("bbb_flag"), self.sem("ccc_flag")])
+        self.assertEqual([x for x in linhas if x.startswith("por quê")],
+                         [f"por quê · lib.py:2 · {SPEC}:M1 · tira 2+ operandos"])
+
+    def test_troca_que_desfaz_a_condicao_nao_cobre(self):  # `or` -> `+`: some a condição; cai na base
+        rc, linhas, _ = self.cobertura("x = 1\ny = aaa_flag or bbb_flag\n",
+                                       mutante("M1", "y = aaa_flag or bbb_flag", "y = aaa_flag + bbb_flag"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("aaa_flag"), self.sem("bbb_flag")])
+
 
 class ParEscudo(Repositorio):
     """A1: o mutante de várias trocas cujos pares caem em 2+ operandos não cobre nenhum, igual no --cobertura (que
@@ -298,6 +316,12 @@ class ParEscudo(Repositorio):
         self.assertEqual(rc, 1, linhas)
         self.assertEqual(self.operandos_citados(linhas), [self.sem("bbb_flag"), self.sem("ddd_flag", linha=4)])
         self.assertEqual(self.pela_catraca(lib, *mutantes), faltas)
+
+    def test_par_ausente_do_arquivo_nao_cobre(self):  # E1.1418: o `de` que não está no arquivo; cai na base
+        mutantes = (mutante("M1", ["if aaa_flag or", "zzz_ausente"], ["if aaa_flog or", "zzz_outro"]),
+                    mutante("M2", "or bbb_flag:", "or bbb_flog:"))
+        rc, linhas, _ = self.cobertura(self.LIB, *mutantes)
+        self.assertEqual((rc, self.operandos_citados(linhas)), (1, [self.sem("aaa_flag")]), linhas)
 
 
 class CustoECache(unittest.TestCase):
@@ -372,30 +396,25 @@ class Preparo(unittest.TestCase):
         self.assertEqual(f.condicoes("x = 1\n", ast.parse("if aaa_flag:\n    pass\n")), [("aaa_flag", 1, 1, 3, 11)])
         self.assertEqual(f.condicoes("x = 1\n"), [])
 
+    def test_descontar_editadas_devolve_os_pares_usados(self):  # A1 da review do PR 1385; guarda
+        # O par de mais nomes em comum vence a ordem do hunk; cada velha num par só; a nova sem velha fica de fora.
+        f = carregar()
+        velhas = [("aaa_flag or bbb_flag",), ("ccc_limite > 1",)]
+        novas = [("ccc_limite > 2",), ("aaa_flag",), ("aaa_flag or bbb_flag or x",)]
+        falta = f.Counter({"aaa_flag or bbb_flag": 1, "ccc_limite > 1": 1})
+        self.assertEqual(f.descontar_editadas(velhas, novas, falta), {0: 1, 2: 0})
+        self.assertEqual(+falta, f.Counter())
+
 
 class CondicaoEditada(Repositorio):
-    """P2 (fica vermelho até o P2): a condição editada pede mutante só nos operandos novos frente à velha pareada."""
-
-    def test_operando_novo_na_condicao_editada_pede_mutante(self):  # T7, 1.º caso (G10); cai na base e no P1
-        self.salvar({"lib.py": condicao("aaa > 100")})
-        self.base = git(self.dir, "rev-parse", "HEAD").strip()
-        rc, linhas, _ = self.cobertura(condicao("aaa > 100 or novo_flag"), mutante("M1", "if aaa > 100 or", "if aaa > 1000 or"))
-        self.assertEqual(rc, 1, linhas)
-        self.assertIn(self.sem("novo_flag"), linhas)
+    """A condição editada (com par na base) segue pelo piso no P1. Os casos dos operandos novos frente à velha pareada
+    (T7, 1.º caso, e T8; commit eec1a254) entram com o P2, que os deixa verdes."""
 
     def test_operando_velho_da_condicao_editada_nao_pede_mutante(self):  # T7, 2.º caso (G9); guarda
         self.salvar({"lib.py": condicao("aaa > 100")})
         self.base = git(self.dir, "rev-parse", "HEAD").strip()
         rc, linhas, _ = self.cobertura(condicao("aaa > 100 or novo_flag"), mutante("M1", "or novo_flag:", "or novo_flog:"))
         self.assertEqual((rc, self.operandos_citados(linhas)), (0, []), linhas)
-
-    def test_operando_duplicado_novo_pede_ocorrencia_coberta_a_mais(self):  # T8; cai na base e no P1
-        self.salvar({"lib.py": condicao("aaa_flag or bbb_flag")})
-        self.base = git(self.dir, "rev-parse", "HEAD").strip()
-        rc, linhas, _ = self.cobertura(condicao("aaa_flag or bbb_flag or bbb_2 or aaa_flag"),
-                                       mutante("M1", "or bbb_2 or", "or bbb_3 or"))
-        self.assertEqual(rc, 1, linhas)
-        self.assertIn(self.sem("aaa_flag"), linhas)
 
     def test_editada_so_no_operador_segue_pelo_piso(self):  # R5 (G11); guarda
         self.salvar({"lib.py": condicao("aaa_flag or bbb_flag")})
