@@ -16,7 +16,8 @@ data: 2026-12-10
 
 Escopo: diff `96a99532..acaf095a`. O vigia de `hooks/_comum.py`, ao vencer o prazo de 3 s com a CPU dos git filhos (`os.times`) em pelo menos metade da parede, rearma uma vez até o teto de 7,5 s. Afrouxa o prazo de uma trava (título com a marca `afrouxa-regra`, `R-REVIEW`). Passada única (`R-QA`), classe N; gatilho de segurança tratado no parecer de segurança do mesmo head (`R-SEGURANCA`).
 
-- ci: acaf095ae55ccc504894678fc81ad69fab04b40c verde (run 48463405070, `status=completed conclusion=success`, `headSha=acaf095a`, lido com `gh run view`). O run de cd71712d (só pareceres) está em curso e não muda o código.
+- ci: acaf095ae55ccc504894678fc81ad69fab04b40c verde
+- CI do head: run 48463405070 ( `status=completed conclusion=success`, `headSha=acaf095a`, lido com `gh run view`). O run de cd71712d (só pareceres) está em curso e não muda o código.
 
 ## Critério → teste → resultado
 O pedido não traz `CA-n`; as obrigações são as do brief (E1.1263).
