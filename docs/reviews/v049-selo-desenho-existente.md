@@ -3,28 +3,29 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selo-desenho-existente
-commit: e9e604612bc8d7ded65545d7682cc6e09c34b301
+commit: 04a261e569d95c25b073358d0d68720b9229697e
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-10
+escopo: incremental
 ---
-# Review: v049 (selo do desenho existente, E1.1324)
+# Review: v049 (selo do desenho existente, revalidação E1.1361)
 
-Escopo: PR 1382, `6fd94d03...e9e60461`, 4 commits; código em `bin/forge-check` (+65, dentro do teto H1 de 150), `bin/forge-testes` (+1 no mapa), teste novo, 19 mutantes declarados em 3 specs e fragmento de changelog.
+Escopo: PR 1382, só o delta `e9e60461..04a261e5` (voltas E1.1332 e E1.1350), lido por `forge-check parecer delta docs/reviews/v049-selo-desenho-existente.md`: no domínio `bin/forge-check`, `tests/test_selo_desenho_existente.py` e as 3 specs `tests/mutantes/v049-selar-desenho-existente*.json`. A 1.ª rodada (E1.1324, head e9e60461) segue valendo para o resto.
 
-- ci: e9e604612bc8d7ded65545d7682cc6e09c34b301 verde
-- run 48543457687 (headSha conferido): suíte 10/10, instalação, catraca (conferência) e verificações longas verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo
-- mutação: não rerrodada (brief: a oficial está no log citado pelo autor; PR declara `forge-mutante --cobertura` sem pendência)
+- ci: 04a261e569d95c25b073358d0d68720b9229697e verde
+- run 48556623322 (headSha conferido): suíte 10/10, instalação, verificações longas, passos, teto de pulados e catraca (conferência) verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo
+- mutação: não rerrodada; a oficial do head (`/root/.forge-contrib/mutante-1382.log`, rev 04a261e569d9) dá rc=0, 19 de 19 mortos, incluso o novo da pasta-link
 
 ## Achados
-- A1 (recomendado) bin/forge-check:10474 · `desenho_do_entregar` só tira os prefixos de `RAIZES_DE_BRIEF`: o Entregar com o caminho absoluto da cópia (`~/.forge-contrib/wt/<c>/docs/arquitetura/x.md` ou `<raiz>/docs/...`) dá None e a premissa não roda (sondado). Normalizar também contra a raiz e a cópia principal.
-- A2 (recomendado) bin/forge-check:10506 · `lidos` lê até 400 arquivos por pasta e raiz antes de saber se há cartão; com `ids` vazio (etapa sem ID do quadro) a leitura é inútil. Sair cedo com `if not ids: return saida` depois de `cartoes_do_cobre`.
+- A1 (recomendado) bin/forge-check:10474 · `desenho_do_entregar` só tira os prefixos de `RAIZES_DE_BRIEF`: o Entregar com o caminho absoluto da cópia dá None e a premissa não roda. Normalizar também contra a raiz e a cópia principal (mantido da 1.ª rodada).
+- A2 (recomendado) bin/forge-check:10508 · com `ids` vazio (etapa sem ID do quadro) o laço ainda lê os desenhos; sair cedo com `if not ids: return saida` depois de `cartoes_do_cobre` (mantido; a leitura agora é um por vez).
 
 ## Sondas
 
 ## Parecer
-Aprovado. Faz o que o P1a do desenho E1.1265 pede (E1.1274): IDs só da etapa do `Cobre:` no pedido e só os do quadro, casamento por palavra inteira, o próprio desenho fora, dispensa pelo nome só no `## Ler` e no `## Entregar`, leitura por `_ler_regular` (sem link, só regular, com teto) e tetos com aviso. Só aperta o selo; nada afrouxa (`R-CONFORMIDADE`). Reaproveita `caminhos_do_entregar`, `cartoes_conhecidos`, `_ler_regular` e o parse de `Cobre:` já usado no módulo, sem mecanismo duplicado; o PR traz "Por que o existente não basta", medida e critério de reversão (`R-DECISAO`).
+Aprovado. Delta lido:
+- E1.1332 (A1 da segurança): `desenhos_existentes` pula a pasta de desenho cuja `realpath` sai da base (`bin/forge-check:10484`), com mutante declarado em `tests/mutantes/v049-selar-desenho-existente-3.json` e teste do ramo de falha (`test_t6_pasta_de_desenho_que_e_link_para_fora_nao_e_lida`: pasta-link para fora com cartão citado não reprova). A leitura passa a ser um desenho por vez, sem a lista com o texto, e a dispensa por citação vem antes da leitura (o desenho citado nem é lido). O comportamento é o mesmo de antes; os mutantes das guardas movidas foram reancorados nas linhas novas e morrem no log oficial.
+- E1.1350: sai o filtro `rel not in proprios`. É inalcançável: o próprio desenho vem de um caminho do `## Entregar`, que está em `citado`, então a dispensa pelo nome já o pula antes; o mutante dele era equivalente e sai junto. `proprios` segue como porta de entrada da função, e a docstring continua certa.
 
-Guardas: cada linha de guarda do diff tem mutante declarado (`tests/mutantes/v049-selar-desenho-existente.json`, `-2.json`, `-3.json`, no máximo 8 por arquivo) e teste de comportamento do ramo de falha; o fim a fim chama o `brief selar` com ambiente limpo e `python -I`, e cobre FIFO e link para `/dev/zero` na pasta. Os testes T3 (espião de `_ler_regular`) e a conversão de exceção em falha fecham os mutantes que sobreviviam por caminho paralelo. Commits limpos, Conventional Commits em português, um propósito cada.
-
-A1 e A2 são recomendados (sem requisito violado: a docstring delimita o caminho aceito; o custo de A2 é de leitura local no selo) e viram cartão depois do merge.
+Só aperta o selo; nada afrouxa (`R-CONFORMIDADE`). Commits limpos, Conventional Commits em português, um propósito cada. A1 e A2 seguem recomendados e viram cartão depois do merge.
