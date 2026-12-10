@@ -5,6 +5,7 @@ Sem rede: o `gh` e o pre-push não rodam; a decisão é lida no brief montado.""
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -385,6 +386,104 @@ class SemPrECorpoLiteral(unittest.TestCase):
         with mock.patch.dict(os.environ, {"HOME": str(self.tmp / "casa com espaço")}):  # o caminho também passa pela forma (G-5)
             self.assertIsNone(fc.corpo_do_pr("melhoria/x"))
         self.assertEqual(fc.corpo_do_pr("melhoria/x"), self.CORPO)
+
+
+class PrDaBranchFechadoOuDeFork(unittest.TestCase):
+    """U0 do desenho 69 (BRIEF-SEM-PR-PROVA-PENDENTE, v049 E1.1449): PR `CLOSED` ou de fork (`isCrossRepository`) não é o PR da branch
+    (`pr_da_branch` dá `{}`; `prova_do_ci` dá `pendente:` para o fork); `MERGED` continua sendo o PR (o `brief gerar` o recusa) e o
+    `OPEN` do mesmo repositório também. O `gh` é simulado: responde só os campos pedidos em `--json`, como o de verdade."""
+    HEAD = "a" * 40
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-u0-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.chamadas = []
+        self.real = subprocess.run
+
+    def gh(self, **campos):
+        """Simula `gh pr view`; `gh pr checks` sai 1 (não lido) e fica registrado em `self.chamadas`."""
+        dados = {"number": 7, "state": "OPEN", "headRefOid": self.HEAD, "isCrossRepository": False, "baseRefName": "develop",
+                 "title": "fix(x): y", "body": "", **campos}
+
+        def falso(argv, *a, **k):
+            if argv[0] != "gh":
+                return self.real(argv, *a, **k)
+            self.chamadas.append(argv)
+            if argv[1:3] == ["pr", "view"]:
+                pedidos = argv[argv.index("--json") + 1].split(",")
+                return subprocess.CompletedProcess(argv, 0, json.dumps({c: dados[c] for c in pedidos if c in dados}), "")
+            return subprocess.CompletedProcess(argv, 1, "", "sem checks")
+        return mock.patch.object(fc.subprocess, "run", side_effect=falso)
+
+    def pr(self, corpo=False, **campos):
+        with self.gh(**campos):
+            return fc.pr_da_branch(self.tmp, "melhoria/x", corpo=corpo)
+
+    def checks_lidos(self):
+        return [c for c in self.chamadas if c[1:3] == ["pr", "checks"]]
+
+    # o defeito: caem na base
+    def test_pr_closed_nao_e_o_pr_da_branch(self):
+        self.assertEqual(self.pr(state="CLOSED"), ({}, None))
+        self.assertEqual(self.pr(corpo=True, state="CLOSED"), ({}, None))
+
+    def test_pr_de_fork_nao_e_o_pr_da_branch(self):
+        self.assertEqual(self.pr(isCrossRepository=True), ({}, None))
+        self.assertEqual(self.pr(corpo=True, state="OPEN", isCrossRepository=True), ({}, None))
+
+    def test_pr_de_fork_mesclado_tambem_e_vazio(self):  # o fork vale em qualquer estado
+        self.assertEqual(self.pr(state="MERGED", isCrossRepository=True), ({}, None))
+
+    def test_prova_do_ci_de_pr_de_fork_fica_pendente_sem_ler_os_checks(self):
+        with self.gh(isCrossRepository=True):
+            linhas = fc.prova_do_ci(self.tmp, "melhoria/x", self.HEAD)
+        self.assertEqual([r for _, r in linhas], [True])
+        self.assertTrue(linhas[0][0].startswith("pendente:"), linhas)
+        self.assertEqual(self.checks_lidos(), [], "o CI de um PR de fork foi lido como se fosse o da branch")
+
+    def test_closed_e_fork_viram_estado_sem_pr_no_brief_gerar(self):  # ponta a ponta: a linha `estado:` e nenhuma recusa
+        for campos in ({"state": "CLOSED"}, {"isCrossRepository": True}):
+            with self.subTest(campos=campos), self.gh(**campos):
+                linhas, recusas = fc.estado_da_branch(self.tmp, "exemplo", "melhoria/x", "develop", "codigo")
+                self.assertEqual(recusas, [])
+                self.assertIn("estado: nenhum PR para melhoria/x", linhas)
+
+    # os guardas: passam na base e depois
+    def test_pr_open_do_mesmo_repositorio_e_o_pr(self):
+        pr, motivo = self.pr(state="OPEN", isCrossRepository=False)
+        self.assertIsNone(motivo)
+        self.assertEqual((pr["number"], pr["state"], pr["head"]), (7, "OPEN", self.HEAD))
+        self.assertEqual(self.pr(corpo=True)[0]["number"], 7)
+
+    def test_pr_merged_continua_sendo_o_pr(self):
+        pr, motivo = self.pr(state="MERGED")
+        self.assertIsNone(motivo)
+        self.assertEqual((pr["number"], pr["state"]), (7, "MERGED"))
+
+    def test_estado_exato_sem_upper(self):  # M1 do 69: só `CLOSED` em maiúsculas é fechado; outro texto não vira `{}`
+        for estado in ("closed", "Closed", "DRAFT"):
+            with self.subTest(estado=estado):
+                self.assertEqual(self.pr(state=estado)[0]["state"], estado)
+
+    def test_prova_do_ci_do_mesmo_repositorio_le_os_checks(self):
+        with self.gh():
+            fc.prova_do_ci(self.tmp, "melhoria/x", self.HEAD)
+        self.assertTrue(self.checks_lidos())
+
+    def test_merged_e_recusado_no_brief_gerar_de_codigo(self):
+        with self.gh(state="MERGED"):
+            linhas, recusas = fc.estado_da_branch(self.tmp, "exemplo", "melhoria/x", "develop", "codigo")
+        self.assertTrue(any("PR #7" in l and "MERGED" in l for l in linhas), linhas)
+        self.assertEqual(len(recusas), 1)
+        self.assertIn("já foi mesclado", recusas[0])
+        with self.gh(state="MERGED"):
+            self.assertEqual(fc.estado_da_branch(self.tmp, "exemplo", "melhoria/x", "develop", "merge-integracao")[1], [])
+
+    def test_open_do_mesmo_repositorio_nao_e_recusado_no_brief_gerar(self):
+        with self.gh():
+            linhas, recusas = fc.estado_da_branch(self.tmp, "exemplo", "melhoria/x", "develop", "codigo")
+        self.assertEqual(recusas, [])
+        self.assertTrue(any("PR #7" in l for l in linhas), linhas)
 
 
 class Texto(unittest.TestCase):
