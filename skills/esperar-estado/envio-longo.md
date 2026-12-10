@@ -30,12 +30,15 @@ forge-vigiar-ci 123
 
 Ele relê o PR a cada 30 s, sem teto, e sai quando não resta check pendente e os exigidos já estão no rollup (rollup
 vazio é pendente). Exigidos: os do ruleset e da proteção da branch de destino do PR, lidos uma vez, mais os de
-`--exige <check>`, que soma. Um exigido só conta em success. O nome de espera (`bateria (espera parecer)`, `catraca
-(espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho: <checks>` (1, os reprovados, STALE
-inclusive, e o exigido pulado ou neutro), `fim=espera: <nomes>` (3, só falta o exigido que tem o nome de espera
-no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou `fim=CLOSED` (1) se o
-PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino ou o estado é desconhecido. O aviso é
-a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem custo; nunca dentro de hook (ADR 0003).
+`--exige <check>`, que soma. Um exigido só conta em success. PR em conflito (`mergeable` CONFLICTING) sai antes do
+rollup, e o verde só vale com o PR MERGEABLE (UNKNOWN relê, até 10 leituras com o CI verde). O nome de espera
+(`bateria (espera parecer)`, `catraca (espera rótulo)`) nunca cobre o exigido. Saída: `fim=verde` (0), `fim=vermelho:
+<checks>` (1, os reprovados, STALE inclusive, e o exigido pulado ou neutro), `fim=conflito` (1, o GitHub não roda o CI
+nem mescla o PR em conflito: traga a base e envie de novo), `fim=espera: <nomes>` (3, só falta o exigido que tem o
+nome de espera no rollup, concluído ou pendente: o parecer ou o rótulo; nunca é verde), `fim=MERGED` (0) ou
+`fim=CLOSED` (1) se o PR sai de `OPEN`, e `fim=erro` (2) se o `gh` não lê o PR, as regras do destino, o estado é
+desconhecido ou o `mergeable` não chega no teto. O aviso é a saída da tarefa. Só leitura (`gh pr view`, `gh api`), sem
+custo; nunca dentro de hook (ADR 0003).
 
 ## O laço do PR sem teto, à mão
 Só onde o `forge-vigiar-ci` não existe (plugin anterior a ele), com o `run_in_background`; a mesma saída do laço com
