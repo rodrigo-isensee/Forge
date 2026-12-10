@@ -1133,16 +1133,17 @@ class Cobertura(unittest.TestCase):
     def test_condicao_movida_coberta_noutro_arquivo_sai_movida_e_0_e_a_so_apagada_sai_1(self):
         self.salvar({"lib.py": "x = 1\n" + self.MOVIDA + "if z < 3:\n    pass\n"}, base=True)
         novo = self.MOVIDA.replace("x > 100 and y", "(x  >  100) and y")  # espaços e parênteses: o mesmo texto
-        self.salvar({"lib.py": "x = 1\n", "mod.py": novo, **self.spec("(x  >  100) and y", "(x  >  101) and y",
-                                                                       arquivo="mod.py")})
+        um_por_operando = [mutante("M1", "(x  >  100) and y", "(x  >  101) and y", arquivo="mod.py"),
+                           mutante("M2", "100) and y:", "100) and not y:", arquivo="mod.py")]  # v049 E1.1418
+        self.salvar({"lib.py": "x = 1\n", "mod.py": novo,
+                     "tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": um_por_operando})})
+        coberta = "coberta · mod.py:2 · tests/mutantes/x.json:M1, tests/mutantes/x.json:M2 · declarado, não provado"
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, [
-            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2",
-            "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]), r.stderr)
+            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2", coberta]), r.stderr)
         self.salvar({"lib.py": "x = 1\nif z < 3:\n    pass\n"})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, [
-            "movida · lib.py:3(base) · mod.py:2", "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]))
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, ["movida · lib.py:3(base) · mod.py:2", coberta]))
 
     def test_movida_exige_coberta_e_uma_coberta_por_apagada(self):
         dupla = self.MOVIDA + self.MOVIDA.replace("def f", "def g")
@@ -1535,7 +1536,8 @@ class Cobertura(unittest.TestCase):
 
     def test_isenta_velha_sai_a_parte_depois_da_cobertura_inteira_e_1(self):  # v0478 E17.1: era rc 2 sem listar nada
         casos = {"coberta por mutante": ({"lib.py": self.COND2, "tests/mutantes/i.json": json.dumps({"pedido": "x", "mutantes": [
-                     mutante(de="if x > 100 and y:", para="if x > 100 or y:")], "isentas": [self.ISENTA]})}),
+                     mutante(de="if x > 100 and", para="if x > 101 and"),  # v049 E1.1418: um mutante por operando
+                     mutante("M2", "100 and y:", "100 and not y:")], "isentas": [self.ISENTA]})}),
                  "trecho fora do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x = 1\nif x > 100"}])},
                  "outro arquivo": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "arquivo": "outro.py"}])},
                  "trecho além do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x > 100 and y:\n    x = 2"}])},
