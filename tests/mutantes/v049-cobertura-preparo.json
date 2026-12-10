@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "a folhas percorre a pilha: sem o laço, nenhum operando conta para o teto",
       "arquivo": "bin/forge-mutante",
-      "de": "while pilha:",
-      "para": "while False:",
+      "de": "while pilha:\n        n = pilha.pop()",
+      "para": "while False:\n        n = pilha.pop()",
       "testes": [
         "tests.test_cobertura_por_operando.CondicaoNova.test_soma_de_operandos_acima_do_teto_sai_2"
       ]
@@ -36,8 +36,8 @@
       "id": "M4",
       "guarda": "o teto soma os operandos de and/or: contar só as condições deixa passar 5001 operandos",
       "arquivo": "bin/forge-mutante",
-      "de": "sum(len(folhas(c)) for c in nos_de_condicao(a))",
-      "para": "len(nos_de_condicao(a))",
+      "de": "sum(len(folhas(c)) for c in nos)",
+      "para": "len(nos)",
       "testes": [
         "tests.test_cobertura_por_operando.CondicaoNova.test_soma_de_operandos_acima_do_teto_sai_2"
       ]
