@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-cobertura-por-operando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OP25",
+      "guarda": "operando sem crédito tira a condição de coberta",
+      "arquivo": "bin/forge-mutante",
+      "de": "cobrem = [] if faltas else cobrem",
+      "para": "cobrem = cobrem",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP26",
+      "guarda": "a falta por operando entra na saída",
+      "arquivo": "bin/forge-mutante",
+      "de": "        elif faltas:\n",
+      "para": "        elif False:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP27",
+      "guarda": "o operando só com equivalente sai `só equivalente`",
+      "arquivo": "bin/forge-mutante",
+      "de": "if eq else f\"sem mutante",
+      "para": "if False else f\"sem mutante",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_so_com_equivalente_sai_so_equivalente"
+      ]
+    }
+  ]
+}

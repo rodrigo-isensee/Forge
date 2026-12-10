@@ -1,0 +1,2 @@
+### Alterado
+- forge-mutante: no `--cobertura` e na catraca, a condição Python nova de raiz and/or pede um mutante com teste por operando, cuja troca, com os pares do mutante juntos e o texto fora da condição igual, tire do `ast` só esse operando; a folha sem crédito sai `sem mutante · arq:L · operando <texto>` com o `por quê` (MUTANTE-COBERTURA-POR-OPERANDO, P1b; a condição editada segue pelo piso até o P2)
