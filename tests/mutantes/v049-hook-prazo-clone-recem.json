@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261): o rearme por trabalho só abaixo do teto: no teto (carga, gh pr merge) não rearma, e rearma uma vez só",
       "arquivo": "hooks/_comum.py",
-      "de": "        if hook.prazo_s < teto and cpu_dos_filhos()",
-      "para": "        if True and cpu_dos_filhos()",
+      "de": "        if hook.prazo_s < teto and sum(",
+      "para": "        if True and sum(",
       "testes": [
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_o_teto_nao_some",
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_prazo_maior_nao_vira_brecha_o_estouro_recusa_no_teto"
@@ -17,8 +17,8 @@
       "id": "M2",
       "guarda": "HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261): só a CPU dos git filhos alonga: a do próprio hook (texto longo, a busca do re) recusa no prazo comum",
       "arquivo": "hooks/_comum.py",
-      "de": "    return sum(os.times()[2:4])",
-      "para": "    return sum(os.times()[:4])",
+      "de": "and sum(os.times()[2:4]) - cpu_na_partida",
+      "para": "and sum(os.times()[:4]) - cpu_na_partida",
       "testes": [
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_cpu_do_proprio_hook_nao_alonga"
       ]
@@ -49,8 +49,8 @@
       "id": "M5",
       "guarda": "HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261): o vencimento sem rearme recusa (fail-closed)",
       "arquivo": "hooks/_comum.py",
-      "de": "        raise PrazoVencido()\n    return vencer",
-      "para": "        return\n    return vencer",
+      "de": "            return\n        raise PrazoVencido()\n",
+      "para": "            return\n        return\n",
       "testes": [
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_prazo_maior_nao_vira_brecha_o_estouro_recusa_no_teto",
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_dado_forjavel_nao_alonga"
@@ -70,8 +70,8 @@
       "id": "M7",
       "guarda": "HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261): a CPU conta da partida do executar: a de antes (o driver do lote) não alonga",
       "arquivo": "hooks/_comum.py",
-      "de": "if hook.prazo_s < teto and cpu_dos_filhos() - cpu_na_partida >=",
-      "para": "if hook.prazo_s < teto and cpu_dos_filhos() >=",
+      "de": "and sum(os.times()[2:4]) - cpu_na_partida >=",
+      "para": "and sum(os.times()[2:4]) >=",
       "testes": [
         "tests.test_pr_hook_prazo.PrazoDoGitFrio.test_ataque_a_cpu_de_antes_do_executar_nao_alonga"
       ]
