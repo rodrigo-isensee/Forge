@@ -10477,10 +10477,12 @@ def desenho_do_entregar(caminho):
 
 def desenhos_existentes(raiz):
     """(base, rel) dos `*.md` das pastas de desenho da raiz, da cópia principal e de `RAIZES_DE_BRIEF`, sem repetir raiz, e se alguma
-    pasta passou de `TETO_DE_DESENHOS` (o excedente não é lido)."""
+    pasta passou de `TETO_DE_DESENHOS` (o excedente não é lido). A pasta que é link para fora da base é pulada."""
     arquivos, excedeu = [], False
     for base in dict.fromkeys((Path(raiz).resolve(), raiz_principal(raiz).resolve(), *RAIZES_DE_BRIEF)):
         for rel in PASTAS_DE_DESENHO:
+            if not Path(os.path.realpath(Path(base) / rel)).is_relative_to(os.path.realpath(base)):  # link de pasta para fora
+                continue
             try:
                 nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(".md"))
             except OSError:  # pasta ausente ou ilegível: nada a conferir nela
@@ -10503,13 +10505,17 @@ def premissa_do_desenho_existente(raiz, texto, secoes, pedido_txt):
     if excedeu:
         saida.append((f"aviso: premissa: desenhos além do teto de {TETO_DE_DESENHOS} por pasta não conferidos", False))
     citado = "\n".join(secoes.get("Ler", []) + secoes.get("Entregar", []))
-    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or "") for base, rel in arquivos if rel not in proprios]
+    primeiro = {}  # cartão → o primeiro desenho que o cita; cada desenho é lido e testado um por vez, sem guardar o texto
+    for base, rel in arquivos:
+        if rel in proprios or re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado):
+            continue
+        conteudo = _ler_regular(Path(base) / rel)[0] or ""
+        for id_ in ids:
+            if re.search(rf"(?<![\w-]){re.escape(id_)}(?![\w-])", conteudo):
+                primeiro.setdefault(id_, str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel)
     for id_ in ids:
-        achados = [str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos
-                   if re.search(rf"(?<![\w-]){re.escape(id_)}(?![\w-])", conteudo)
-                   and not re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado)]
-        if achados:
-            saida.append((f"premissa: o cartão {sem_controle(id_)} já tem desenho em {caminho_impresso(achados[0])}; evolua-o "
+        if id_ in primeiro:
+            saida.append((f"premissa: o cartão {sem_controle(id_)} já tem desenho em {caminho_impresso(primeiro[id_])}; evolua-o "
                           "(cite-o no Ler) ou diga no Entregar por que outro", True))
     return saida
 

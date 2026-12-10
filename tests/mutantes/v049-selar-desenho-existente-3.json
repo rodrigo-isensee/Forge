@@ -26,11 +26,21 @@
       "id": "SDE-M19",
       "guarda": "o desenho da raiz sai relativo; o de RAIZES_DE_BRIEF, com o caminho inteiro",
       "arquivo": "bin/forge-check",
-      "de": "        achados = [str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos",
-      "para": "        achados = [str(Path(base) / rel) if base not in RAIZES_DE_BRIEF else rel for base, rel, conteudo in lidos",
+      "de": "primeiro.setdefault(id_, str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel)",
+      "para": "primeiro.setdefault(id_, str(Path(base) / rel) if base not in RAIZES_DE_BRIEF else rel)",
       "testes": [
         "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova",
         "tests.test_selo_desenho_existente.Unidade.test_t7_desenho_so_na_raiz_de_brief_reprova"
+      ]
+    },
+    {
+      "id": "SDE-M20",
+      "guarda": "a pasta de desenho que é link para fora da base não é lida (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "            if not Path(os.path.realpath(Path(base) / rel)).is_relative_to(os.path.realpath(base)):  # link de pasta para fora\n                continue",
+      "para": "            if False:  # link de pasta para fora\n                continue",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t6_pasta_de_desenho_que_e_link_para_fora_nao_e_lida"
       ]
     }
   ]

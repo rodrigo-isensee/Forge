@@ -27,8 +27,8 @@
       "id": "SDE-M3",
       "guarda": "o próprio desenho que o Entregar regrava não conta (A4)",
       "arquivo": "bin/forge-check",
-      "de": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if rel not in proprios]",
-      "para": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if True]",
+      "de": "        if rel in proprios or re.search(",
+      "para": "        if False or re.search(",
       "testes": [
         "tests.test_selo_desenho_existente.Unidade.test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova",
         "tests.test_selo_desenho_existente.Unidade.test_t3_o_proprio_desenho_nao_e_lido"
@@ -48,8 +48,8 @@
       "id": "SDE-M5",
       "guarda": "o ID casa como palavra inteira, não por substring (A3)",
       "arquivo": "bin/forge-check",
-      "de": "                   if re.search(rf\"(?<![\\w-]){re.escape(id_)}(?![\\w-])\", conteudo)",
-      "para": "                   if id_ in conteudo",
+      "de": "            if re.search(rf\"(?<![\\w-]){re.escape(id_)}(?![\\w-])\", conteudo):",
+      "para": "            if id_ in conteudo:",
       "testes": [
         "tests.test_selo_desenho_existente.Unidade.test_t5_familia_do_id_nao_casa"
       ]
@@ -68,8 +68,8 @@
       "id": "SDE-M7",
       "guarda": "leitura só de arquivo regular, sem seguir link (A1)",
       "arquivo": "bin/forge-check",
-      "de": "    lidos = [(base, rel, _ler_regular(Path(base) / rel)[0] or \"\") for base, rel in arquivos if rel not in proprios]",
-      "para": "    lidos = [(base, rel, (Path(base) / rel).read_text(errors=\"replace\")) for base, rel in arquivos if rel not in proprios]",
+      "de": "        conteudo = _ler_regular(Path(base) / rel)[0] or \"\"",
+      "para": "        conteudo = (Path(base) / rel).read_text(errors=\"replace\")",
       "testes": [
         "tests.test_selo_desenho_existente.Unidade.test_t6_link_no_lugar_do_desenho_nao_e_lido"
       ]

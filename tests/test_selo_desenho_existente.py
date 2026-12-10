@@ -116,6 +116,12 @@ class Unidade(unittest.TestCase):
         (self.raiz / "docs/arquitetura/x-antigo.md").symlink_to(fora)
         self.assertEqual(self.premissas(), [])
 
+    def test_t6_pasta_de_desenho_que_e_link_para_fora_nao_e_lida(self):
+        self.gravar("fora/x-antigo.md", "O cartão CARD-X.\n", base=self.tmp)
+        shutil.rmtree(self.raiz / "docs/arquitetura")
+        (self.raiz / "docs/arquitetura").symlink_to(self.tmp / "fora", target_is_directory=True)
+        self.assertEqual(self.premissas(), [])
+
     def test_t7_desenho_so_na_raiz_de_brief_reprova(self):
         (self.raiz / "docs/arquitetura/x-antigo.md").unlink()
         self.gravar("docs/arquitetura/y.md", "CARD-X\n", base=self.contrib)
