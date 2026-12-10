@@ -58,8 +58,8 @@
       "id": "M6",
       "guarda": "B1 (v049 E1.1508): sem a pasta de estado, nada é gravado",
       "arquivo": "bin/forge_estado.py",
-      "de": "    if caminho is None or not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
-      "para": "    if caminho is None:\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "de": "if not (caminho and caminho.parent.is_dir()):",
+      "para": "if not caminho:",
       "testes": [
         "tests.test_forge_estado_briefs.GravarBriefsProntos.test_6_sem_a_pasta_de_estado_nao_grava_nada"
       ]
@@ -78,8 +78,8 @@
       "id": "M8",
       "guarda": "B1 (v049 E1.1508): sem caminho de estado (None), nada é gravado",
       "arquivo": "bin/forge_estado.py",
-      "de": "    if caminho is None or not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
-      "para": "    if not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "de": "if not (caminho and caminho.parent.is_dir()):",
+      "para": "if not caminho.parent.is_dir():",
       "testes": [
         "tests.test_forge_estado_briefs.GravarBriefsProntos.test_6_sem_a_pasta_de_estado_nao_grava_nada"
       ]

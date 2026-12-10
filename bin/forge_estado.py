@@ -156,7 +156,7 @@ def lista_de_briefs(raiz):
 
 def gravar_briefs_prontos(caminho, briefs, agora_s):
     """Grava a lista de briefs prontos como a de PRs: atômica, modo 0600, até TETO_DOS_BRIEFS; sem a pasta de estado, nada."""
-    if caminho is None or not caminho.parent.is_dir():
+    if not (caminho and caminho.parent.is_dir()):
         return
     gravar_privado(caminho, {"versao": 1, "gravado_em": int(agora_s), "briefs": list(briefs)[:TETO_DOS_BRIEFS]})
 
