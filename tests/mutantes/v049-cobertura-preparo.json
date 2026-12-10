@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-cobertura-preparo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a condicoes usa a árvore recebida: sem ela, analisa o texto de novo",
+      "arquivo": "bin/forge-mutante",
+      "de": "nos_de_condicao(arvore or ast.parse(texto))",
+      "para": "nos_de_condicao(ast.parse(texto))",
+      "testes": [
+        "tests.test_cobertura_por_operando.Preparo.test_condicoes_usa_a_arvore_recebida"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a folhas percorre a pilha: sem o laço, nenhum operando conta para o teto",
+      "arquivo": "bin/forge-mutante",
+      "de": "while pilha:",
+      "para": "while False:",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_soma_de_operandos_acima_do_teto_sai_2"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a folhas desce no and/or: sem a descida, a condição conta um operando só",
+      "arquivo": "bin/forge-mutante",
+      "de": "if isinstance(n, ast.BoolOp):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_soma_de_operandos_acima_do_teto_sai_2"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o teto soma os operandos de and/or: contar só as condições deixa passar 5001 operandos",
+      "arquivo": "bin/forge-mutante",
+      "de": "sum(len(folhas(c)) for c in nos_de_condicao(a))",
+      "para": "len(nos_de_condicao(a))",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_soma_de_operandos_acima_do_teto_sai_2"
+      ]
+    }
+  ]
+}

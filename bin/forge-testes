@@ -227,7 +227,7 @@ MAPA = [
     (r"bin/(forge-salvar|forge-desfazer)", ("test_salvar_desfazer", "test_forge")),
     (r"bin/forge-sugerir", ("test_sugerir", "test_forge")),
     (r"bin/forge-testes", ("test_testes_tocados", "test_forge", "test_semaforo_rodada", "test_forge_testes_corte_barato")),
-    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1348: a cobertura por operando
+    (r"bin/forge-mutante", ("test_forge_mutante", "test_forge", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto", "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando")),  # v0478 E94.5: o test_pre_push_patch roda a cópia; v049 E1.358: o teto sem a vez; E1.688: o log por branch; E1.848: a sonda S1 roda o forge-mutante real; E1.1382: a cobertura por operando
     (r"bin/forge-status", ("test_forge_status", "test_maquina", "test_forge")),  # MP2: o --maquina
     (r"bin/forge-contador", ("test_forge_contador", "test_forge_status_estado", "test_forge", "test_hook_recibo")),  # S1a (v0481 E20.1): o status roda o contador; v049 E1.1054: o recibo lê a saída real num projeto novo
     (r"bin/forge-copia", ("test_forge_copia", "test_forge_copia_nome", "test_forge_copia_gc", "test_forge_copia_varrer", "test_forge_copia_branch_padrao", "test_forge_copia_worktree_msg", "test_forge", "test_jarvis_forge_limpeza")),  # v049 E1.1000: o _worktree_msg roda o script (I-247); v0478 E111.13: o test_forge_copia_nome roda o script (CLONE-NOME-UNICO); v049 E1.591: o _gc (COPIA-GC-AUTO)
@@ -352,6 +352,9 @@ SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
 HOOK = re.compile(r"hooks/([a-z_][a-z0-9_-]*)\.py")
+# v049 E1.1276 (FORGE-TESTES-MAPA-DE-LEITORES-E-NOVOS): o arquivo de agents/ ou skills/ leva a quem o lê pelos literais
+# do caminho (`RAIZ / "agents" / "x.md"`), sem lista à mão; o teste novo que lê um deles entra no plano sem o MAPA.
+LIDO_POR_PARTES = re.compile(r"(agents|skills)/.+")
 # o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
 SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
@@ -404,7 +407,8 @@ def planejar(caminhos, raiz=Path(".")):
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
-        modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))))
+        modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))),
+                       leem_o_caminho(caminho, raiz))
     ausentes = sorted(m for m in modulos if not arquivo_do_modulo(m, raiz).is_file())
     if ausentes:
         return "completo", [f"módulo sem arquivo: {', '.join(ausentes)}"]
@@ -568,6 +572,42 @@ def leitores(nome, raiz=Path(".")):
     return {m for m, texto in textos_dos_testes(raiz).items() if palavra.search(texto)}
 
 
+def leem_o_caminho(caminho, raiz=Path(".")):
+    """Os módulos de teste que leem um arquivo de agents/ ou skills/ (LIDO_POR_PARTES): cada parte do caminho é um
+    pedaço de caminho do código (pedacos_dos_literais); o texto que o ast não lê entra (na dúvida, o módulo entra).
+    Vazio fora das duas pastas."""
+    if not LIDO_POR_PARTES.fullmatch(caminho):
+        return set()
+    partes, nome = set(caminho.split("/")), caminho.rsplit("/", 1)[-1]
+    achados = set()
+    for modulo, texto in textos_dos_testes(raiz).items():
+        if nome not in texto:  # todo leitor cita o nome do arquivo; descarta o texto antes do ast (custo)
+            continue
+        pedacos = pedacos_dos_literais(texto)
+        if pedacos is None or partes <= pedacos:
+            achados.add(modulo)
+    return achados
+
+
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
+def pedacos_dos_literais(texto):
+    """Os trechos entre barras das strings que montam caminho, ou None se o ast não lê o texto. Monta caminho a string
+    com barra e a que é operando de `/` ou argumento de `joinpath` (as formas da MapaCobreOQueOsTestesLeem); a
+    string sem barra solta, como "agents/" + "x.md", não lê o arquivo."""
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    em_caminho = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):
+            em_caminho |= {id(no.left), id(no.right)}
+        elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr == "joinpath":
+            em_caminho |= {id(arg) for arg in no.args}
+    return frozenset(pedaco for no in ast.walk(arvore) if isinstance(no, ast.Constant) and isinstance(no.value, str)
+                     and ("/" in no.value or id(no) in em_caminho) for pedaco in no.value.split("/"))
+
+
 def modulos_da_spec(arquivo):
     """Os módulos citados no campo `testes` de cada mutante da spec, ou None (falha fechada)."""
     try:
@@ -636,6 +676,7 @@ def planejar_afetados(caminhos, raiz=Path(".")):
         achados.update(regra or ())
         achados |= teste_do_indice(caminho, raiz)
         achados |= quem_importa(caminho, raiz, (*(regra or ()), *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
+        achados |= leem_o_caminho(caminho, raiz)  # v049 E1.1276: o leitor de agents/ ou skills/ sem lista à mão
         for padrao, agulhas in EXERCITAM:
             if re.fullmatch(padrao, caminho):
                 achados |= citam(textos, agulhas)

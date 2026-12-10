@@ -1,5 +1,7 @@
 """MUTANTE-COBERTURA-POR-OPERANDO (v049 E1.1348): testes antes do código do `bin/forge-mutante --cobertura`.
 
+P1a (v049 E1.1382, PR 1385): o teto soma os operandos de `and`/`or` e a `condicoes` usa a árvore que recebe (`Preparo`).
+
 Desenho E1.1333 (P1: a condição sem par na base pede uma troca por operando de `and`/`or`; P2: a editada, só pelos
 operandos novos) e ataques E1.1339 (A1 par-escudo e divergência --cobertura x catraca, A2 troca que cruza 2 operandos,
 A3 teto, custo e cache pelo texto). Cada teste diz se cai na base (prova do aperto) ou se é guarda (verde na base e
@@ -360,6 +362,15 @@ class CustoECache(unittest.TestCase):
         fachada = mutante("M2", "aaa_flag or bbb_flag", "(aaa_flag or bbb_flag)")
         with self.assertRaisesRegex(ValueError, "M2: a troca não muda o ast"):
             self.analisar(condicao("aaa_flag or bbb_flag"), muda, fachada)
+
+
+class Preparo(unittest.TestCase):
+    """As peças do P1a que o veredito de hoje não exercita sozinho."""
+
+    def test_condicoes_usa_a_arvore_recebida(self):
+        f = carregar()
+        self.assertEqual(f.condicoes("x = 1\n", ast.parse("if aaa_flag:\n    pass\n")), [("aaa_flag", 1, 1, 3, 11)])
+        self.assertEqual(f.condicoes("x = 1\n"), [])
 
 
 class CondicaoEditada(Repositorio):
