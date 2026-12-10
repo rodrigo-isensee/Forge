@@ -12,7 +12,8 @@ data: 2026-12-10
 
 Escopo: PR 1382, `6fd94d03...e9e60461`, 4 commits; código em `bin/forge-check` (+65, dentro do teto H1 de 150), `bin/forge-testes` (+1 no mapa), teste novo, 19 mutantes declarados em 3 specs e fragmento de changelog.
 
-- ci: e9e604612bc8d7ded65545d7682cc6e09c34b301 verde (run 48543457687, headSha conferido; suíte 10/10, instalação, catraca (conferência) e verificações longas verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo)
+- ci: e9e604612bc8d7ded65545d7682cc6e09c34b301 verde
+- run 48543457687 (headSha conferido): suíte 10/10, instalação, catraca (conferência) e verificações longas verdes; só `bateria (espera parecer)` e `catraca (espera rótulo)` pendentes, que esperam o parecer e o rótulo
 - mutação: não rerrodada (brief: a oficial está no log citado pelo autor; PR declara `forge-mutante --cobertura` sem pendência)
 
 ## Achados
