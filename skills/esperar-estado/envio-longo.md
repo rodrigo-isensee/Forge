@@ -3,6 +3,9 @@
 Parte da skill `esperar-estado`, num arquivo próprio porque o texto inteiro não cabe no teto de caracteres da
 `SKILL.md` (diretriz 25 do dono: regra existente não se apaga nem se resume; o que não cabe muda de arquivo, com ponteiro).
 
+## O código 8 do `gh pr checks` (regra 3)
+A fonte do código 8 como checks pendentes é o `gh pr checks --help`, "Additional exit codes".
+
 ## Caminho literal nas três vezes
 O laço do log cita o mesmo caminho literal nas três vezes, sem variável: com `$log`, o caminho que cita `.forge/` ou
 outra marca de ação crítica é recusado pela `conformidade`.
