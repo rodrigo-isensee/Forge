@@ -151,6 +151,13 @@ class Unidade(unittest.TestCase):
         (self.raiz / "docs/arquitetura/x-antigo.md").rename(self.raiz / "docs/arquitetura/zz.md")
         self.assertEqual(self.premissas(), [("aviso: premissa: desenhos além do teto de 400 por pasta não conferidos", False)])
 
+    def test_pasta_alem_do_teto_avisa_mesmo_com_pasta_lida_depois(self):
+        for n in range(400):
+            self.gravar(f"docs/arquitetura/a{n:03}.md", "nada\n")
+        (self.raiz / "docs/arquitetura/x-antigo.md").rename(self.raiz / "docs/arquitetura/zz.md")
+        self.gravar("docs/architecture/b.md", "nada\n")  # pasta lida depois da que excedeu não apaga o aviso
+        self.assertEqual(self.premissas(), [("aviso: premissa: desenhos além do teto de 400 por pasta não conferidos", False)])
+
 
 class FimAFim(Repositorio):
     """O `brief selar` liga a premissa em `avaliar_brief`: reprova e sela; FIFO na pasta de desenho não trava o selo."""
