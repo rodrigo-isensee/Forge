@@ -119,20 +119,21 @@ class FolgaAnonKernel(unittest.TestCase):
                 self.assertAlmostEqual(self.livre(), 12 - 11.8, places=2)
 
     def test_sonda_s5_medir_nao_passa_do_memavailable(self):
-        """S5 da revisao-seguranca b57b302: hook `agentes.medir()` com FORGE_CGROUP forjado (anon -20 GiB) e /proc real · espera: não passa do MemAvailable"""
-        def disponivel():
-            linha = next(l for l in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if l.startswith("MemAvailable:"))
-            return int(linha.split()[1]) / 1024 ** 2
+        """S5 da revisao-seguranca b57b302: hook `agentes.medir()` com FORGE_CGROUP forjado (anon -20 GiB, a folga do cgroup
+        vira 64 GiB) · espera: não passa do MemAvailable. E1.1419: o /proc é forjado (FORGE_PROC, hooks/agentes.py:180 e :187),
+        com MemAvailable de 3 GiB; o real oscilava entre as duas leituras e o teste caía no CI."""
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
         import agentes
         self.montar({**ZERO, "anon": "-" + gb(20), "kernel": "0"}, maximo=gb(64), atual="0")
         (self.cg / "cpu.stat").write_text("nr_periods 1\nnr_throttled 0\n", encoding="utf-8")
-        antes = disponivel()
-        with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(self.cg)}):
-            os.environ.pop("FORGE_PROC", None)
+        proc = self.cg / "proc"
+        proc.mkdir()
+        (proc / "meminfo").write_text(f"MemTotal: {64 * 1024 ** 2} kB\nMemAvailable: {3 * 1024 ** 2} kB\n", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(self.cg), "FORGE_PROC": str(proc)}):
+            self.assertEqual(self.apoio.limites_do_cgroup()[0], 64.0)  # sem o MemAvailable, a folga forjada passaria
             memoria = agentes.medir()[1]
-        self.assertLessEqual(memoria, max(antes, disponivel()))
+        self.assertEqual(memoria, 3.0)
 
     def test_sem_memory_stat_vale_a_conta_antiga_sem_desconto(self):
         self.montar(None)
