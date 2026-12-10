@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-selo-desenho-existente
-commit: 04a261e569d95c25b073358d0d68720b9229697e
+commit: a5468b11080230ec61a71ee5b46107d2a5d27129
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -14,7 +14,7 @@ data: 2026-12-10
 ---
 # QA: v049 selo reconhece desenho existente (E1.1325, revalidação E1.1362)
 
-- ci: 04a261e569d95c25b073358d0d68720b9229697e verde
+- ci: a5468b11080230ec61a71ee5b46107d2a5d27129 verde
 
 Revalidação incremental e9e60461..04a261e5 (voltas da segurança e do review), só o que `forge-check parecer delta` lista no domínio do QA. Sem suíte nem mutação rodadas aqui: o CI do head está verde (suíte 1 a 10, teto de pulados, instalação, passos, verificações longas, pareceres), fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam este parecer e o rótulo. A mutação oficial do head (mutante-1382.log, rc=0, 19 de 19 morreram, SDE-M20 incluso) é a citada no brief.
 
@@ -46,3 +46,20 @@ contagem: não prova (passa na base)=1; prova (asserção)=16
 ```
 
 O único que passa na base é `FimAFim.test_desenho_citado_no_entregar_sela`, teste negativo (o selo continua selando), esperado. Os 16 restantes provam a regra.
+
+## Delta c143b24f..a5468b11 (E1.1482)
+O c143b24f só trouxe a develop; o delta próprio é `tests/mutantes/v049-selar-desenho-existente-3.json` e `tests/test_selo_desenho_existente.py` (sem código de produção novo). Sem suíte nem mutação rodadas aqui; o CI do head está verde fora `bateria (espera parecer)` (espera este parecer).
+- SDE-M21: `excedeu or ...` vira `False or ...` (um operando); morre por asserção de `test_pasta_alem_do_teto_avisa_mesmo_com_pasta_lida_depois`.
+- SDE-M22: o segundo operando vira `False` (um operando); morre por `test_pasta_alem_do_teto_avisa_e_nao_le_o_excedente`.
+- SDE-M23: `_ler_regular(...)[0]` vira `None` (um operando); morre por `test_t1_desenho_novo_de_cartao_com_desenho_reprova`.
+- SDE-M24: `or ""` vira `or None` (um operando); morre por `test_t6_link_no_lugar_do_desenho_nao_e_lido`.
+- Mutação oficial (`/root/.forge-contrib/mutante-1382.log`, rc=0, 23 morreram): SDE-M21 a M24 constam `morreu`, sem marca de erro (morte por asserção).
+- Teste novo: com a pasta além do teto e outra pasta lida depois, o aviso permanece; é o que o M21 quebra.
+
+Vermelho antes do verde (`forge-testes --vermelho origin/develop --modulos test_selo_desenho_existente`):
+
+```
+vermelho: base=ecbe080f9b2c head=a5468b110802 módulos=test_selo_desenho_existente (restrito por --modulos)
+tests.test_selo_desenho_existente.Unidade.test_pasta_alem_do_teto_avisa_mesmo_com_pasta_lida_depois · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=1; prova (asserção)=17
+```
