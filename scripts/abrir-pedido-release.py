@@ -60,8 +60,7 @@ pelo forge-fechar antes da promoção; janela: {janela}
 para a develop; depois do merge, promover develop → homolog (forge-fechar) e abrir o PR homolog → main com a tabela \
 das regras afrouxadas, sem mesclar a main; o 1c do forge-fechar (scripts/promover-homolog.py --conferir-ref) só \
 promove com: \
-a retro dos erros da {v} em docs/retrospectivas/erros-{v}.md (repositório de controle), com todo erro da janela \
-classificado; \
+a retro dos erros da {v} (a da E2.5, no repositório de controle), com todo erro da janela classificado; \
 os fragmentos juntados no CHANGELOG.md pelo bin/forge-changelog release (`## [{v}]` presente, `## [Não publicado]` \
 vazio e nenhum fragmento em changelog.d/); \
 a versão {v} no .claude-plugin/plugin.json do commit promovido, maior que a da homolog

@@ -6,7 +6,7 @@
       "id": "M1",
       "guarda": "a E3.1 do MODELO lista a retro dos erros da versão, que o 1c do forge-fechar confere",
       "arquivo": "scripts/abrir-pedido-release.py",
-      "de": "a retro dos erros da {v} em docs/retrospectivas/erros-{v}.md (repositório de controle), com todo erro da janela \\\nclassificado; \\\n",
+      "de": "a retro dos erros da {v} (a da E2.5, no repositório de controle), com todo erro da janela classificado; \\\n",
       "para": "",
       "testes": [
         "tests.test_abrir_pedido_release.AbrirPedidoRelease.test_e3_1_lista_os_pre_requisitos_que_o_1c_do_forge_fechar_confere"

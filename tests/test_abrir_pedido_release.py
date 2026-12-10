@@ -65,7 +65,7 @@ class AbrirPedidoRelease(unittest.TestCase):
         e3_1 = [l for l in texto.splitlines() if l.startswith("- E3.1 (tech-lead): ")]
         self.assertEqual(len(e3_1), 1, texto)
         exigidos = {
-            "retro": ("a retro dos erros da 0.49.5 em docs/retrospectivas/erros-0.49.5.md",),
+            "retro": ("a retro dos erros da 0.49.5 (a da E2.5, no repositório de controle), com todo erro da janela classificado",),
             "fragmentos": ("bin/forge-changelog release", "`## [0.49.5]`", "`## [Não publicado]` vazio",
                            "nenhum fragmento em changelog.d/"),
             "versao": ("a versão 0.49.5 no .claude-plugin/plugin.json do commit promovido, maior que a da homolog",),
