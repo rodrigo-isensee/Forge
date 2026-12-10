@@ -120,6 +120,13 @@ class ConsumidorSoLeCrase(dois.ParecerMandadoPeloPortao):
         self.parecer(pedido="v0481")
         self.assert_fora()
 
+    def test_t13c_crase_no_fim_da_linha_e_valor_na_seguinte_nao_ancora_o_anexo(self):
+        """A1 (ataques 315): a guarda lê linha por linha; o consumidor lê o Entregar juntado com `\\n`. O `pedido:` entre crase partido
+        em duas linhas não pode ser lido só pelo consumidor, ou o valor que a guarda não viu viraria anexo."""
+        self.portao(manda=f"`pedido:\nv0481`, branch: melhoria/x, commit: {self.revisado}")
+        self.parecer(pedido="v0481")
+        self.assert_fora()
+
 
 for _nome in [n for n in dir(dois.ParecerMandadoPeloPortao) if n.startswith("test_")]:  # os herdados rodam no módulo de origem
     setattr(ConsumidorSoLeCrase, _nome, None)
