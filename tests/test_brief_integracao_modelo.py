@@ -41,8 +41,10 @@ class Integracao(Repo):
         self.entrega({"src/app.py": "v2\n"}, "review", "qa")
         self.head = self.git("rev-parse", "melhoria/x")
 
-    def gh_do_pr(self, corpo="Cartão: ABC-1", estado="OPEN", numero=7):
-        dados = {"number": numero, "state": estado, "headRefOid": self.head, "body": corpo, "title": "t"}
+    def gh_do_pr(self, corpo="Cartão: ABC-1", estado="OPEN", numero=7, head=None, cruzado=False):
+        """`isCrossRepository` entra no JSON (ataque 1 do E1.1309): sem ele o PR não é provado de dentro do repositório."""
+        dados = {"number": numero, "state": estado, "headRefOid": head or self.head, "body": corpo, "title": "t",
+                 "isCrossRepository": cruzado}
         json_em_shell = json.dumps(dados).replace("'", "'\\''")
         return f"case \"$1 $2\" in 'pr view') printf '%s' '{json_em_shell}'; exit 0;; esac\nexit 1\n"
 
@@ -121,6 +123,87 @@ class ModeloDaIntegracao(Integracao):
                 linha = next((linha for linha in saida.splitlines() if "historico.md" in linha), "")
                 self.assertIn("PREENCHER", linha, saida)
                 self.assertIn("aviso:", erro)
+
+
+PR_ERRADO = (("branch reusada, PR velho já MERGED", dict(estado="MERGED", numero=5)),
+             ("PR de fork", dict(cruzado=True)),
+             ("PR fechado", dict(estado="CLOSED")),
+             ("head do PR diferente do da branch", dict()))
+
+
+class AtaquesAoModelo(Integracao):
+    """E1.1312: ataques 1 e 2 do E1.1309 (security-engineer), com a sonda de cada um, no `bin/forge-check` real e com o `gh` falso."""
+
+    def com_origin(self):
+        """`origin` local (bare, sem rede) com a branch no head da entrega: o `refs/remotes/origin/melhoria/x` existe."""
+        bare = self.tmp.parent / (self.tmp.name + "-origin.git")
+        self.addCleanup(lambda: __import__("shutil").rmtree(bare, ignore_errors=True))
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+        self.git("remote", "add", "origin", str(bare))
+        self.git("push", "-q", "origin", "melhoria/x", "develop")
+        self.git("fetch", "-q", "origin")
+
+    @falha_ate_o_codigo("o gerar ainda não confere isCrossRepository, state OPEN nem headRefOid == origin/<branch> antes de amarrar o PR")
+    def test_t7_pr_errado_leva_ao_preencher_nunca_a_pq_sobre_o_merge_antigo(self):
+        """T7 (ataque 1): PR de branch reusada (MERGED), de fork, fechado ou com head diferente do origin/<branch>: PREENCHER e `aviso:`."""
+        velho = self.git("rev-parse", "melhoria/x~1")
+        for nome, campos in PR_ERRADO:
+            with self.subTest(caso=nome):
+                self.com_origin()
+                if "estado" not in campos and "cruzado" not in campos:
+                    campos = dict(campos, head=velho)
+                elif campos.get("estado") == "MERGED":
+                    campos = dict(campos, head=velho)
+                rc, saida, erro = self.gerar(script=self.gh_do_pr(corpo="Cartão: VELHO-1", **campos))
+                self.git("remote", "remove", "origin")
+                self.assertEqual(rc, 0, saida)
+                self.assertNotIn("VELHO-1", saida)
+                self.assertNotIn(velho, saida)
+                pronto = self.secao(saida, "Pronto quando")
+                self.assertNotIn(f"gh pr view {campos.get('numero', 7)} --json", pronto)
+                pr = [linha for linha in pronto.splitlines() if "gh pr view" in linha]
+                self.assertEqual(len(pr), 1, pronto)
+                self.assertIn("PREENCHER", pr[0])
+                self.assertIn("aviso:", erro)
+
+    @falha_ate_o_codigo("o corpo do PR ainda não é lido por linha, com [ \\t]* e token só: quebra de linha, NBSP e espaço interno atravessam")
+    def test_t8_cartao_com_quebra_nbsp_ou_espaco_no_meio_nao_entra_no_pq(self):
+        """T8 (ataque 2): `Cartão:\\nZZQ-9`, `Cartão:\\u00a0ZZQ-9` e `Cartão: ZZQ-9 Y` (um token só, por linha): sem PQ do cartão, com PREENCHER."""
+        for corpo in ("Cartão:\nZZQ-9\n", "Cartão:\u00a0ZZQ-9\n", "Cartão: ZZQ-9 Y\n", "Cartão:\u2003ZZQ-9\n"):
+            with self.subTest(corpo=corpo):
+                rc, saida, erro = self.gerar(script=self.gh_do_pr(corpo=corpo))
+                self.assertEqual(rc, 0, saida)
+                self.assertNotIn("ZZQ-9", saida)
+                linha = next((linha for linha in saida.splitlines() if "historico.md" in linha), "")
+                self.assertIn("PREENCHER", linha, saida)
+                self.assertIn("aviso:", erro)
+
+    @falha_ate_o_codigo("o gerar ainda não monta o PQ do cartão: o fim de linha do corpo deve fechar o token, uma linha só no brief")
+    def test_t9_cartao_com_fim_de_linha_vira_um_pq_de_uma_linha(self):
+        """T9 (ataque 2, `$` do Python): `Cartão: ZZQ-9\\n` (e CRLF do editor web) vira um PQ só, com o token sem `\\n`/`\\r`, sem linha nova."""
+        for fim in ("\n", "\r\n"):
+            with self.subTest(fim=repr(fim)):
+                rc, saida, _ = self.gerar(script=self.gh_do_pr(corpo=f"Resumo{fim}{fim}Cartão: ZZQ-9{fim}"))
+                self.assertEqual(rc, 0, saida)
+                linhas = [linha for linha in saida.splitlines() if "ZZQ-9" in linha]
+                self.assertEqual(len(linhas), 1, saida)
+                self.assertIn("| ZZQ-9 |", linhas[0])
+                self.assertNotIn("PREENCHER", linhas[0])
+                self.assertNotIn("\r", saida)
+
+    @falha_ate_o_codigo("o PQ do cartão ainda não escapa o ponto: `A.1` casaria `AB1` no grep do integrador")
+    def test_t10_ponto_do_cartao_nao_vira_curinga_no_grep(self):
+        """T10 (ataque 2): `Cartão: A.1` sai com o ponto escapado (`A\\.1`) ou com `grep -F`; nunca o `| A.1 |` cru de regex."""
+        rc, saida, _ = self.gerar(script=self.gh_do_pr(corpo="Cartão: A.1\n"))
+        self.assertEqual(rc, 0, saida)
+        linhas = [linha for linha in saida.splitlines() if "historico.md" in linha]
+        self.assertEqual(len(linhas), 1, saida)
+        self.assertNotIn("PREENCHER", linhas[0])
+        escapado = "A\\.1" in linhas[0]
+        fixo = " -F" in linhas[0] or "-cF" in linhas[0] or "-Fc" in linhas[0]
+        self.assertTrue(escapado or (fixo and "| A.1 |" in linhas[0]), linhas[0])
+        if not fixo:
+            self.assertNotIn("| A.1 |", linhas[0])
 
 
 class ControlesQueJaPassam(Integracao):
