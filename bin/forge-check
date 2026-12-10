@@ -10507,7 +10507,7 @@ def premissa_do_desenho_existente(raiz, texto, secoes, pedido_txt):
     citado = "\n".join(secoes.get("Ler", []) + secoes.get("Entregar", []))
     primeiro = {}  # cartão → o primeiro desenho que o cita; cada desenho é lido e testado um por vez, sem guardar o texto
     for base, rel in arquivos:
-        if rel in proprios or re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado):
+        if re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado):
             continue
         conteudo = _ler_regular(Path(base) / rel)[0] or ""
         for id_ in ids:

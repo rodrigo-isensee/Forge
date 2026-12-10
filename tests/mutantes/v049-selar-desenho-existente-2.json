@@ -66,8 +66,8 @@
       "id": "SDE-M15",
       "guarda": "o desenho citado pelo nome no Ler ou no Entregar está dispensado",
       "arquivo": "bin/forge-check",
-      "de": " or re.search(rf\"(?<![\\w.-]){re.escape(Path(rel).name)}(?![\\w-])\", citado):\n            continue",
-      "para": ":\n            continue",
+      "de": "        if re.search(rf\"(?<![\\w.-]){re.escape(Path(rel).name)}(?![\\w-])\", citado):\n            continue",
+      "para": "        if False:\n            continue",
       "testes": [
         "tests.test_selo_desenho_existente.Unidade.test_t2_desenho_citado_no_ler_ou_no_entregar_dispensa",
         "tests.test_selo_desenho_existente.FimAFim.test_desenho_citado_no_entregar_sela"

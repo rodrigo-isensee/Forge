@@ -24,17 +24,6 @@
       ]
     },
     {
-      "id": "SDE-M3",
-      "guarda": "o próprio desenho que o Entregar regrava não conta (A4)",
-      "arquivo": "bin/forge-check",
-      "de": "        if rel in proprios or re.search(",
-      "para": "        if False or re.search(",
-      "testes": [
-        "tests.test_selo_desenho_existente.Unidade.test_t3_o_entregar_que_regrava_o_proprio_desenho_nao_reprova",
-        "tests.test_selo_desenho_existente.Unidade.test_t3_o_proprio_desenho_nao_e_lido"
-      ]
-    },
-    {
       "id": "SDE-M4",
       "guarda": "a dispensa por citação vale só no Ler e no Entregar (A2)",
       "arquivo": "bin/forge-check",
