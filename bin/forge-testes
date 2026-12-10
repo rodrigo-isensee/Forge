@@ -352,6 +352,9 @@ SPEC_DE_MUTANTES = re.compile(r"tests/mutantes/[a-z0-9][a-z0-9_.-]*\.json")  # -
 TESTE_DA_SPEC = re.compile(r"tests\.((?:[a-z0-9_]+\.)*?test_[a-z0-9_]+)(?:\.[A-Za-z0-9_]+)*")
 # E1.253 (v047, TESTE-RITMO-SEM-MAPA): quem importa um hook sai do texto dos testes (`quem_importa`), sem lista à mão.
 HOOK = re.compile(r"hooks/([a-z_][a-z0-9_-]*)\.py")
+# v049 E1.1276 (FORGE-TESTES-MAPA-DE-LEITORES-E-NOVOS): o arquivo de agents/ ou skills/ leva a quem o lê pelos literais
+# do caminho (`RAIZ / "agents" / "x.md"`), sem lista à mão; o teste novo que lê um deles entra no plano sem o MAPA.
+LIDO_POR_PARTES = re.compile(r"(agents|skills)/.+")
 # o que fica em volta da string sozinha na instrução, a docstring (so_codigo)
 SEPARAM_INSTRUCAO = (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER, tokenize.COMMENT)
 # `from x import`, `import x`, `import a, x as b`, em qualquer ponto do texto (também no código que o teste manda ao subprocesso).
@@ -404,7 +407,8 @@ def planejar(caminhos, raiz=Path(".")):
         if casou is None:
             return "completo", [f"{caminho} sem mapa"]
         # o oráculo entra em todo plano dirigido; quem o importa (o test_sempre_atual) vem junto (v047 E2.532)
-        modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))))
+        modulos.update(casou, teste_do_indice(caminho, raiz), quem_importa(caminho, raiz, (*casou, *oraculos(raiz))),
+                       leem_o_caminho(caminho, raiz))
     ausentes = sorted(m for m in modulos if not arquivo_do_modulo(m, raiz).is_file())
     if ausentes:
         return "completo", [f"módulo sem arquivo: {', '.join(ausentes)}"]
@@ -568,6 +572,34 @@ def leitores(nome, raiz=Path(".")):
     return {m for m, texto in textos_dos_testes(raiz).items() if palavra.search(texto)}
 
 
+def leem_o_caminho(caminho, raiz=Path(".")):
+    """Os módulos de teste que leem um arquivo de agents/ ou skills/ (LIDO_POR_PARTES): cada parte do caminho é um
+    literal do código ou um trecho entre barras de um literal; o texto que o ast não lê entra (na dúvida, o módulo
+    entra). Vazio fora das duas pastas."""
+    if not LIDO_POR_PARTES.fullmatch(caminho):
+        return set()
+    partes, nome = set(caminho.split("/")), caminho.rsplit("/", 1)[-1]
+    achados = set()
+    for modulo, texto in textos_dos_testes(raiz).items():
+        if nome not in texto:  # todo leitor cita o nome do arquivo; descarta o texto antes do ast (custo)
+            continue
+        pedacos = pedacos_dos_literais(texto)
+        if pedacos is None or partes <= pedacos:
+            achados.add(modulo)
+    return achados
+
+
+@functools.lru_cache(maxsize=None)  # o plano lê cada texto uma vez por caminho do diff
+def pedacos_dos_literais(texto):
+    """Os trechos entre barras de toda string do código, ou None se o ast não lê o texto."""
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    return frozenset(pedaco for no in ast.walk(arvore) if isinstance(no, ast.Constant) and isinstance(no.value, str)
+                     for pedaco in no.value.split("/"))
+
+
 def modulos_da_spec(arquivo):
     """Os módulos citados no campo `testes` de cada mutante da spec, ou None (falha fechada)."""
     try:
@@ -636,6 +668,7 @@ def planejar_afetados(caminhos, raiz=Path(".")):
         achados.update(regra or ())
         achados |= teste_do_indice(caminho, raiz)
         achados |= quem_importa(caminho, raiz, (*(regra or ()), *oraculos(raiz)))  # v047 E2.532: quem importa o oráculo
+        achados |= leem_o_caminho(caminho, raiz)  # v049 E1.1276: o leitor de agents/ ou skills/ sem lista à mão
         for padrao, agulhas in EXERCITAM:
             if re.fullmatch(padrao, caminho):
                 achados |= citam(textos, agulhas)
