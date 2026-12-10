@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-erros-jarvis-texto-livre",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "ERRO-<AUTOR>: no meio do texto livre conta (E1.1096)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "r\"|(?<!",
+      "para": "r\"|(?!)(?<!",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_erro_jarvis_com_dois_pontos_no_meio_do_texto_livre_conta"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a marca com -, letra ou aspa colada antes não conta no texto livre (E1.1096)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(?<![-\\w'\\\"])",
+      "para": "",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_narracao_que_cita_erro_jarvis_sem_texto_depois_dos_dois_pontos_nao_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "no texto livre só ERRO-<AUTOR>: seguido de espaço conta; 0 ERRO-JARVIS) e ERRO-JARVIS:, não (E1.1096)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "ERRO-[A-Z]+: \")",
+      "para": "ERRO-[A-Z]+\")",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_narracao_que_cita_erro_jarvis_sem_texto_depois_dos_dois_pontos_nao_conta"
+      ]
+    }
+  ]
+}

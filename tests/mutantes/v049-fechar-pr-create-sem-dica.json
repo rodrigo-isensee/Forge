@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-fechar-pr-create-sem-dica",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "GH-DICA-EVENT-LISTEN (E1.1124): com rc 0, o stderr do gh pr create (a dica) não vai à tela nem ao log",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$rc_gh\" != 0 ]; then printf '%s\\n' \"$erro_gh\" >&2; fi",
+      "para": "if true; then printf '%s\\n' \"$erro_gh\" >&2; fi",
+      "testes": [
+        "tests.test_fechar_pr_create_sem_dica.PRCreateSemDica.test_dica_em_rc_0_nao_vai_a_tela_nem_ao_log"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "GH-DICA-EVENT-LISTEN (E1.1124): com rc diferente de 0, o stderr do gh pr create sai inteiro antes do die",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$rc_gh\" != 0 ]; then printf '%s\\n' \"$erro_gh\" >&2; fi",
+      "para": "if false; then printf '%s\\n' \"$erro_gh\" >&2; fi",
+      "testes": [
+        "tests.test_fechar_pr_create_sem_dica.PRCreateSemDica.test_erro_do_gh_sai_inteiro_e_para"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "GH-DICA-EVENT-LISTEN (E1.1124): o código do gh pr create é lido; a falha para no die do passo",
+      "arquivo": "bin/forge-fechar",
+      "de": "3>&1 || rc_gh=$?",
+      "para": "3>&1 || true",
+      "testes": [
+        "tests.test_fechar_pr_create_sem_dica.PRCreateSemDica.test_erro_do_gh_sai_inteiro_e_para"
+      ]
+    }
+  ]
+}

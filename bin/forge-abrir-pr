@@ -253,8 +253,10 @@ def main(argv=None):
         print("\n".join(faltas))
         return 1
     r = subprocess.run(["gh", "pr", "create", "--draft", "--base", a.base.removeprefix("origin/"), "--head", ramo,
-                        "--title", a.titulo, "--body-file", "-"], cwd=raiz, input=corpo, text=True)
-    if r.returncode:
+                        "--title", a.titulo, "--body-file", "-"], cwd=raiz, input=corpo, text=True, capture_output=True)
+    print(r.stdout, end="")  # a URL do PR, que o Jarvis lê
+    if r.returncode:  # o stderr só sai no erro: no sucesso é a dica do `gh event listen` (GH-DICA-EVENT-LISTEN)
+        print(r.stderr, end="", file=sys.stderr)
         print(f"forge-abrir-pr: o gh pr create saiu com {r.returncode}", file=sys.stderr)
         return 1
     print(f"forge-abrir-pr: {a.pedido}: PR em rascunho aberto para {ramo}")
