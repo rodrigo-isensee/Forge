@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-briefs-prontos-lista",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "B1 (v049 E1.1508): selo com nome fora da forma segura (NOME_SEGURO_DE_BRIEF) fica fora",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if (m := SELO.match(linha)) and nome_seguro.fullmatch(m.group(2)):",
+      "para": "if (m := SELO.match(linha)):",
+      "testes": [
+        "tests.test_forge_estado_briefs.BriefsProntos.test_4_nome_fora_da_forma_segura_fica_fora",
+        "tests.test_forge_estado_briefs.BriefsProntos.test_4_ar14_selo_lido_igual_ao_brief_selado_do_forge_check"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "B1 (v049 E1.1508): a linha de entrega conferida é lida",
+      "arquivo": "bin/forge_estado.py",
+      "de": "elif (m := CONFERIDA.match(linha)):",
+      "para": "elif (m := SELO.match(linha)):",
+      "testes": [
+        "tests.test_forge_estado_briefs.BriefsProntos.test_2_entrega_conferida_da_etapa_depois_do_selo_tira_o_item",
+        "tests.test_forge_estado_briefs.BriefsProntos.test_ar14_conferida_lida_igual_a_do_forge_check"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "B1 (v049 E1.1508): só a conferida da etapa do brief tira o item",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if entregue(c, sha, m.group(1))]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_estado_briefs.BriefsProntos.test_2_entrega_conferida_da_etapa_depois_do_selo_tira_o_item"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "B1 (v049 E1.1508): o brief disparado sai",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if (caminho, sha) not in fora]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_forge_estado_briefs.BriefsProntos.test_3_brief_disparado_sai"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "B1 (v049 E1.1508): sem estado, sem caminho da lista",
+      "arquivo": "bin/forge_estado.py",
+      "de": "return None if lista_de_prs is None else",
+      "para": "return None if False else",
+      "testes": [
+        "tests.test_forge_estado_briefs.GravarBriefsProntos.test_nome_ao_lado_do_agentes_json"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "B1 (v049 E1.1508): sem a pasta de estado, nada é gravado",
+      "arquivo": "bin/forge_estado.py",
+      "de": "    if caminho is None or not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "para": "    if caminho is None:\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "testes": [
+        "tests.test_forge_estado_briefs.GravarBriefsProntos.test_6_sem_a_pasta_de_estado_nao_grava_nada"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "B1 (v049 E1.1508): no máximo 64 itens",
+      "arquivo": "bin/forge_estado.py",
+      "de": "list(briefs)[:TETO_DOS_BRIEFS]",
+      "para": "list(briefs)[:TETO_DOS_BRIEFS + 1]",
+      "testes": [
+        "tests.test_forge_estado_briefs.GravarBriefsProntos.test_6_grava_atomica_0600_com_versao_gravado_em_e_teto_de_64"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "B1 (v049 E1.1508): sem caminho de estado (None), nada é gravado",
+      "arquivo": "bin/forge_estado.py",
+      "de": "    if caminho is None or not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "para": "    if not caminho.parent.is_dir():\n        return\n    gravar_privado(caminho, {\"versao\": 1, \"gravado_em\": int(agora_s), \"briefs\"",
+      "testes": [
+        "tests.test_forge_estado_briefs.GravarBriefsProntos.test_6_sem_a_pasta_de_estado_nao_grava_nada"
+      ]
+    }
+  ]
+}
