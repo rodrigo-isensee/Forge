@@ -1746,7 +1746,8 @@ def esperar_a_vez(raiz):
     antes da rodada pesada; a vez fica com este processo. Sem a vez (rc diferente de 0, como o 3 do sandbox; passou de
     FORGE_SEMAFORO_ESPERA_S, 300 s; ou erro ao chamar), mede a máquina (`teto_sem_vez`, E1.358). Hook ausente ou symlink,
     a rodada segue. Sob o envio (FORGE_ENTRADA=push) o pre-push já tem a vez e a rodada não pede de novo.
-    Devolve a causa da recusa (a rodada não começa) ou None (segue)."""
+    O hook e a medida sem a vez vêm sempre de `raiz` (o plugin), nunca da pasta da rodada (E1.1457; guardas em
+    tests/test_mutante_vez_na_pasta.py). Devolve a causa da recusa (a rodada não começa) ou None (segue)."""
     hook = Path(raiz) / "hooks" / "pesado.py"
     if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
         return None
