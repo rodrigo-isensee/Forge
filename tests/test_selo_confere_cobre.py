@@ -178,6 +178,48 @@ class GuardasNaBase(Base):
         self.brief_da()
         self.assert_selado(self.volta_de())
 
+class Unidade(unittest.TestCase):
+    """`conferir_cobre` sozinho: cada guarda com o ramo de falha que o `corte` não cobre no fim a fim (E1.1495)."""
+
+    def conferir(self, cabecalho, entregar="E1.1", destino="forge:node-backend"):
+        texto = f"Agente destino: {destino}\n{cabecalho}\n\n## Entregar\n- a função f em bin/app ({entregar})\n"
+        pedido = harness.fc.ler_pedido_brief(PEDIDO)
+        return harness.fc.conferir_cobre(texto, harness.fc.secoes_por(texto, harness.fc.CABECALHO_BRIEF), pedido, destino)
+
+    def reprovas(self, saida):
+        return [linha for linha, reprova in saida if reprova]
+
+    def test_legitimo_nao_reprova(self):
+        self.assertEqual(self.reprovas(self.conferir("Tipo: codigo\nEtapa: codigo   Cobre: E1.1")), [])
+
+    def test_c_cobre_do_papel_fora_do_entregar_reprova(self):
+        """(c) isolado: E1.3 é do node-backend, mas o Entregar cita só a E1.1."""
+        self.assertEqual(self.reprovas(self.conferir("Tipo: codigo\nEtapa: codigo   Cobre: E1.3")),
+                         ['Cobre: "E1.3" não é a etapa citada no Entregar (R-BRIEF)'])
+
+    def test_d_cobre_de_outro_papel_citado_reprova(self):
+        """(d) isolado: E1.2 é do tech-lead, citada no Entregar, para o node-backend."""
+        saida = self.reprovas(self.conferir("Tipo: codigo\nEtapa: codigo   Cobre: E1.2", entregar="E1.2"))
+        self.assertEqual(len(saida), 1, saida)
+        self.assertIn('Cobre: "E1.2" é etapa de outro papel', saida[0])
+
+    def test_d_sem_destino_nao_confere_o_papel(self):
+        self.assertEqual(self.reprovas(self.conferir("Tipo: codigo\nEtapa: codigo   Cobre: E1.2", entregar="E1.2", destino="")), [])
+
+    def test_a_forma_de_item_reprova(self):
+        self.assertEqual(len(self.reprovas(self.conferir("Tipo: codigo\nEtapa: codigo   Cobre: E1"))), 1)
+
+    def test_review_sem_cobre_nao_reprova(self):
+        self.assertEqual(self.reprovas(self.conferir("Tipo: review\nEtapa: codigo", destino="forge:tech-lead")), [])
+
+    def test_volta_sem_cobre_reprova(self):
+        self.assertEqual(len(self.reprovas(self.conferir("Tipo: volta\nEtapa: codigo"))), 1)
+
+    def test_pedido_sem_etapas_nao_confere(self):
+        texto = "Tipo: codigo\nEtapa: codigo\n\n## Entregar\n- f\n"
+        pedido = harness.fc.ler_pedido_brief("## Escopo\n- E1. X\n")
+        self.assertEqual(harness.fc.conferir_cobre(texto, {}, pedido, "forge:node-backend"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

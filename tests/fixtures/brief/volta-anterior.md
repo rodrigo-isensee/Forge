@@ -1,5 +1,6 @@
 Agente destino: forge:dev-exemplo
 Branch: melhoria/x   Base: develop
+Etapa: codigo   Cobre: E1.1
 
 ## Objetivo
 Entregar o recurso A (exemplo sintético).

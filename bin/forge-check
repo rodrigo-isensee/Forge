@@ -10135,6 +10135,31 @@ def conferir_escrita(secoes, destino, raiz, ramo, sondas=frozenset()):
     return saida
 
 
+def conferir_cobre(texto, secoes, pedido, destino):
+    """A1 dos ataques 298 (E1.1495): o `Cobre:` escolhe as decisões aplicáveis (`conferir_referencia`) e por isso é conferido (a) pela
+    forma e (b) contra as etapas do pedido (uma conferência só: as etapas do pedido têm a forma `E<n>.<m>`, e o item `E1` nunca é uma
+    delas), (c) contra as etapas citadas no `## Entregar` e (d) contra o papel do destino. Brief de código ou de volta (a volta copia o
+    `cobre_anterior`) sem `Cobre:` reprova; o de review e os outros, não. Pedido sem etapas: nada a conferir."""
+    cobre = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto))
+    papeis = papeis_das_etapas(pedido)
+    if not papeis:
+        return []
+    if cobre is None:
+        if tipo_do_brief(texto) in ("codigo", "volta"):
+            return [("Cobre: ausente no brief de código ou de volta (escolhe as decisões aplicáveis; R-BRIEF)", True)]
+        return []
+    lido = nome_seguro(cobre[:40])
+    if cobre not in papeis:
+        return [(f"Cobre: {lido} não é etapa do pedido, na forma E<n>.<m> (o item nunca é a etapa; R-BRIEF)", True)]
+    saida = []
+    if cobre not in ids_em_citacao(" ".join(secoes.get("Entregar", []))):
+        saida.append((f"Cobre: {lido} não é a etapa citada no Entregar (R-BRIEF)", True))
+    papel_destino = nome_do_papel(destino)
+    if papel_destino and nome_do_papel(papeis[cobre]) != papel_destino:
+        saida.append((f"Cobre: {lido} é etapa de outro papel, não do destino {nome_seguro(papel_destino[:40])} (R-BRIEF)", True))
+    return saida
+
+
 def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_id="", conteudo=b"", caminho=None, anterior=None, cobradas=None,
                    raiz=None, sondas=frozenset()):
     """Linhas de saída do `forge-check brief`: lista de (linha, reprova). Mesmo texto, mesma saída."""
@@ -10160,6 +10185,7 @@ def conferir_brief(texto, pedido_txt, destino=None, nome_do_arquivo="", pedido_i
     if not any(r for _, r in forma + pqs):
         saida.append(("forma: ok", False))
     saida += conferir_corte(secoes, pedido, destino, grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)))
+    saida += conferir_cobre(texto, secoes, pedido, destino)
     saida += conferir_pedido_contraditorio(secoes, pedido)
     sondas = set(sondas) | linhas_citadas(pedido["etapas"])  # E14.726: a etapa e a K-252 citadas, como cópia fiel
     if destino:  # VV-3: o Entregar contra a fronteira de escrita do destino, no ramo do `Branch:` (sem ele, ramo vazio; nunca o do disco)
