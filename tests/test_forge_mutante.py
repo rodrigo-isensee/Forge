@@ -1,4 +1,5 @@
 """`bin/forge-mutante` (OK-14 e M-1): mutantes declarados do pedido; evidência do QA, não portão."""
+import concurrent.futures
 import hashlib
 import importlib.machinery
 import importlib.util
@@ -286,6 +287,63 @@ class Encerramento(unittest.TestCase):
         with mock.patch.object(self.f.subprocess, "Popen") as popen:
             self.assertIsNone(self.f.rodar(Path("."), ["tests.m.T.t"], "registro.jsonl", 5))
         popen.assert_not_called()
+
+
+class ProntosAntesDoSinal(unittest.TestCase):
+    """SP-1 (desenho 71, B1; ataques P1 e P2): a linha do sinal conta só os mutantes que tiveram veredito ANTES do sinal;
+    o mutante que o próprio `encerrar_todos` matou volta de `provar` e fica `done`, mas não é pronto. Dublês, sem relógio:
+    o `as_completed` falso decide quando o sinal chega e o `encerrar_todos` espera os futuros terminarem (a condição do
+    defeito vale sempre, nunca por sorte de agendamento)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = carregar()
+
+    def sinal_depois_de(self, entregues):
+        """Roda `principal` com 2 mutantes em 2 vias; o M1 volta na hora, o M2 só depois do `ABORTAR`. O `as_completed`
+        entrega `entregues` futuros (o M1, se 1) e levanta SystemExit(143). Devolve (SystemExit, saída)."""
+        capturados = []
+
+        def provar(m, *resto):
+            if m["id"] == "M2":
+                self.assertTrue(self.f.ABORTAR.wait(10), "o M2 nunca recebeu o ABORTAR")
+            return f"{m['id']} · sem veredito · lib.py:2", 2, True
+
+        def as_completed(futuros):
+            capturados.extend(futuros)
+            for f in [f for f in futuros if futuros[f] == "M1"][:entregues]:
+                concurrent.futures.wait([f], timeout=10)
+                yield f
+            raise SystemExit(143)
+
+        encerrar = self.f.encerrar_todos
+
+        def encerrar_e_esperar():
+            encerrar()  # solta o M2; o defeito só aparece com ele já `done` na hora da conta
+            concurrent.futures.wait(capturados, timeout=10)
+
+        self.addCleanup(self.f.ABORTAR.clear)
+        specs = [(b"{}", {"pedido": "x", "mutantes": [mutante("M1"), mutante("M2")]})]
+        with mock.patch.object(self.f, "git", lambda *a, cwd=None: ""), mock.patch.object(self.f, "provar", provar), \
+                mock.patch.object(self.f, "encerrar_todos", encerrar_e_esperar), \
+                mock.patch.object(self.f.concurrent.futures, "as_completed", as_completed), \
+                mock.patch.object(self.f, "anotar"), \
+                mock.patch("sys.stdout", new_callable=io.StringIO) as saida, \
+                mock.patch("sys.stderr", new_callable=io.StringIO):
+            with self.assertRaises(SystemExit) as erro:
+                self.f.principal(specs, "a" * 40, 5, processos=2)
+        self.assertTrue(all(f.done() for f in capturados), "o dublê não deixou os dois futuros done")
+        return erro.exception, saida.getvalue()
+
+    def test_sinal_antes_do_primeiro_pronto_diz_0_de_2_e_sai_143(self):  # P1: sem `prontos = 0`, UnboundLocalError e saída 1
+        erro, saida = self.sinal_depois_de(0)
+        self.assertEqual(erro.code, 143)
+        self.assertIn("a rodada parou pelo sinal (saída 143) com 0 de 2 mutantes prontos; nada foi provado.", saida)
+
+    def test_o_mutante_morto_pelo_encerramento_nao_conta_como_pronto(self):  # P2/B1: 1 de 2, nunca "2 de 2"
+        erro, saida = self.sinal_depois_de(1)
+        self.assertEqual(erro.code, 143)
+        self.assertIn("a rodada parou pelo sinal (saída 143) com 1 de 2 mutantes prontos; nada foi provado.", saida)
 
 
 class ArvoreQueMuda(unittest.TestCase):
