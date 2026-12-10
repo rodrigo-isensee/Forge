@@ -119,6 +119,9 @@ do E1.358: sem a vez do semáforo e a máquina acima do teto do hook `pesado`, a
 aqui é "provado", o inverso do costume das ferramentas de mutação. A árvore de trabalho se confere a cada mutante
 pronto: na primeira mudança (`git status --porcelain`), a rodada para, lista o que mudou e sai 2, e recomeça do zero;
 o parecer ainda não commitado (`.md` não rastreado direto em docs/reviews, docs/qa ou docs/security, sem link) não conta.
+O SIGTERM e o SIGHUP (o segundo plano que o fim do turno encerra) param a rodada, apagam as cópias e saem 128 + o
+sinal com a linha `forge-mutante: sem veredito · a rodada parou pelo sinal ...` na saída, nunca muda; com --log, o log
+fecha com `rc=<n>` (E1.1282).
 Com a árvore suja, a spec do repositório que difere da do commit (ou que ele não tem) recusa antes de rodar (saída 2).
 Specs de pedidos diferentes numa chamada rodam uma rodada por pedido, na ordem da linha de comando, e dão o pior rc
 delas; com --log, todas vão ao mesmo log (`head=` na 1.ª linha, uma linha `forge-mutante: pedido=` por rodada e o `rc=`
@@ -290,6 +293,13 @@ def executar(ids, registro):
 ABORTAR = threading.Event()  # um processo falhou ou veio o sinal: nenhum teste novo começa (L33)
 ATIVOS, TRAVA_DOS_ATIVOS = set(), threading.Lock()
 PROCESSOS_MAXIMO = 4  # o mesmo teto do pool da suíte (R-TETO)
+
+
+SINAIS_DE_PARADA = (signal.SIGTERM, signal.SIGHUP)  # o SIGHUP: o segundo plano que o fim do turno encerra
+
+
+def sair_pelo_sinal(numero, quadro):
+    sys.exit(128 + numero)
 
 
 def encerrar_todos():
@@ -1265,9 +1275,15 @@ def com_log(caminho, branch, sha, preambulo, rodada):
         f.seek(0)
         f.truncate()
         f.write(f"head={sha}\nbranch={branch}\n{preambulo}")
-        with contextlib.redirect_stdout(Eco(sys.stdout, f)):
-            codigo = rodada()
-        f.write(f"rc={codigo}\n")
+        codigo = 2
+        try:
+            with contextlib.redirect_stdout(Eco(sys.stdout, f)):
+                codigo = rodada()
+        except SystemExit as saida:  # E1.1282: o sinal também fecha o log com o rc, que o entrega lê
+            codigo = saida.code
+            raise
+        finally:
+            f.write(f"rc={codigo}\n")
     print(f"forge-mutante: log de prova em {caminho}", file=sys.stderr)
     return codigo
 
@@ -1395,7 +1411,7 @@ def principal(specs, sha, prazo, processos=1):
     antes = estado_da_arvore()
     hashes = " ".join(f"spec={hashlib.sha256(spec_bytes).hexdigest()}" for spec_bytes, _ in specs)
     print(f"forge-mutante: pedido={specs[0][1]['pedido']} rev={sha[:12]} {hashes}")
-    anterior = signal.signal(signal.SIGTERM, lambda numero, quadro: sys.exit(143))  # o `finally` apaga as cópias
+    anteriores = {s: signal.signal(s, sair_pelo_sinal) for s in SINAIS_DE_PARADA}  # o `finally` apaga as cópias
     trabalho = Path(tempfile.mkdtemp(prefix="forge-mutante-"))
     mutantes = [m for _, dados in specs for m in dados["mutantes"]]
     controles, resultados = Controles(), []
@@ -1411,10 +1427,15 @@ def principal(specs, sha, prazo, processos=1):
                     if mudou:
                         raise ArvoreMudou(futuros[f], prontos, mudou)
                 resultados = [f.result() for f in futuros]
-            except BaseException:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)
+            except BaseException as erro:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)
                 encerrar_todos()
                 for f in futuros:
                     f.cancel()
+                if isinstance(erro, SystemExit):  # E1.1282: o sinal sai com motivo, nunca mudo (I-260)
+                    prontos = sum(f.done() and not f.cancelled() for f in futuros)
+                    print(f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {erro.code}) com {prontos} de "
+                          f"{len(mutantes)} mutantes prontos; nada foi provado. Em segundo plano, a rodada morre com o "
+                          "turno: rode em primeiro plano ou com o log e a espera da skill esperar-estado.")
                 raise
     except ArvoreMudou as erro:
         ident, prontos, mudou = erro.args
@@ -1428,7 +1449,8 @@ def principal(specs, sha, prazo, processos=1):
         print(f"forge-mutante: {erro}", file=sys.stderr)
         return 2
     finally:
-        signal.signal(signal.SIGTERM, anterior)
+        for s, anterior in anteriores.items():
+            signal.signal(s, anterior)
         shutil.rmtree(trabalho, ignore_errors=True)
     linhas = [linha for linha, _, _ in resultados]
     codigo = max((c for _, c, _ in resultados), default=0)
