@@ -419,12 +419,12 @@ class TabelaDePareceres(Repo):
         self.assertIn("aviso: etapa: docs/reviews: review: sem parecer para o pedido `exemplo` (R-REVIEW)", conferido)
         self.assertEqual(rc, 0, conferido)
 
-    def test_brief_da_etapa_imprime_o_comando_com_o_slug(self):  # C2, qa A1: a fiação no `forge-check brief`
+    def test_brief_da_etapa_imprime_o_comando_com_o_id_do_pedido(self):  # C2, qa A1: a fiação no `forge-check brief`
         self.entrega({"docs/x.md": "# x\n"}, "review")
         rc, saida = self.gerar("pr")
         preenchido = preencher(saida, pq_proprio=True, base_sha=self.git("rev-parse", "develop"))
         rc, conferido = self.conferir(preenchido)
-        self.assertIn("etapa: comando forge-check pr x --ref origin/melhoria/x --base develop\n", conferido)
+        self.assertIn("etapa: comando forge-check pr exemplo --ref origin/melhoria/x --base develop\n", conferido)
 
     def test_qa_gera_com_aviso_do_review(self):
         self.entrega({"src/app.py": "v2\n"})
@@ -762,24 +762,36 @@ class ReviewProprio(Repo):
         self.assertNotIn("branch nova", self.conferir(sem)[1])
 
 
-def cabecalho_c2(etapa, branch="melhoria/meu-slug", base="develop"):
-    return f"Agente destino: forge:revisor\nPedido: x\nBranch: {branch}   Base: {base}   Base-sha: {'a' * 40}\nEtapa: {etapa}\n\n## Objetivo\nX.\n"
+def cabecalho_c2(etapa, branch="melhoria/meu-slug", base="develop", pedido="x"):
+    return f"Agente destino: forge:revisor\nPedido: {pedido}\nBranch: {branch}   Base: {base}   Base-sha: {'a' * 40}\nEtapa: {etapa}\n\n## Objetivo\nX.\n"
 
 
 # --- CONF-C2C3 (CONFERENTE-VELOCIDADE, E3.1): o comando decide o que o conferente lia por julgamento -----------
 class ComandoDoPr(unittest.TestCase):
-    def test_etapa_pr_imprime_o_comando_com_o_slug_sem_o_prefixo(self):
+    def test_etapa_pr_imprime_o_comando_com_o_id_do_pedido(self):  # M1: o slug da branch (`meu-slug`) não é o argumento
         for etapa in ("pr", "merge-integracao", "pedido-de-merge-ao-dono"):
             self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2(etapa)),
-                             [("etapa: comando forge-check pr meu-slug --ref origin/melhoria/meu-slug --base develop", False)])
+                             [("etapa: comando forge-check pr x --ref origin/melhoria/meu-slug --base develop", False)])
+
+    def test_pedido_de_revisao_perde_o_sufixo_rev(self):  # M2: `Pedido: x-REV` (G6) imprime `pr x`
+        self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", pedido="x-REV")),
+                         [("etapa: comando forge-check pr x --ref origin/melhoria/meu-slug --base develop", False)])
+
+    def test_pedido_com_hifen_no_inicio_nao_vira_comando(self):  # N1 (ataques 321): `pr -h` sai rc 0 do argparse, sem veredito
+        for pedido in ("-h", "--previo", "-x"):
+            self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", pedido=pedido)), [], pedido)
+
+    def test_pedido_com_caractere_de_shell_nao_imprime(self):  # M4: o id também é validado
+        self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", pedido="a;b")), [])
 
     def test_outras_etapas_e_branch_estranha_nao_imprimem(self):
         self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("codigo")), [])
         self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", branch="melhoria/a;b")), [])
         self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", base="dev;x")), [])  # a base também é validada
 
-    def test_fora_da_convencao_melhoria_nao_imprime(self):  # review A2: o slug não existe; o argumento é o `pedido:` do parecer
-        self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", branch="feature/cad-cliente")), [])
+    def test_fora_da_convencao_melhoria_imprime_com_o_id(self):  # M3: com o id conhecido, a branch não precisa ser `melhoria/`
+        self.assertEqual(fc.linha_do_comando_pr(cabecalho_c2("pr", branch="feature/cad-cliente")),
+                         [("etapa: comando forge-check pr x --ref origin/feature/cad-cliente --base develop", False)])
 
 
 class RecusaDoIdDoPedido(unittest.TestCase):
