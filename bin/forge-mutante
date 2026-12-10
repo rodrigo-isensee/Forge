@@ -82,7 +82,8 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            só por ele sai `só equivalente · arq:L · <spec>:<id> · …`. Saída: 0 = toda condição mudada tem mutante com
            teste ou isenta, 1 = alguma sem mutante, só com equivalente, apagada ou isenta velha, 2 = entrada inválida (base que não
            é commit, diff vazio, spec inválida, arquivo que não faz parse, mais de 300 arquivos, 1 MiB por arquivo, 4 MiB
-           de diff, 5000 condições num arquivo ou spec com mais de 64 KiB). A primeira linha é `base= mb= rev=`, para bater com o Base-sha do brief.
+           de diff, 5000 condições num arquivo, somados os operandos de and/or, ou spec com mais de 64 KiB). A primeira linha
+           é `base= mb= rev=`, para bater com o Base-sha do brief.
   --conferir sem --rev lê a árvore de trabalho (I-074): as specs e os arquivos vigiados como estão no disco, antes do
            commit (a spec nova não versionada entra; a apagada sai; link simbólico no caminho não se segue e conta como
            ausente). Árvore suja avisa no stderr que leu a árvore, não o commit; árvore limpa é o HEAD (o CI). Com
@@ -629,20 +630,48 @@ def eh_python(arquivo, dados):
     return arquivo.endswith(".py") or dados.startswith(b"#!") and b"python" in dados.split(b"\n", 1)[0]
 
 
-def condicoes(texto):
-    """As condições mais externas do código Python: [(unparse, linha inicial, linha final, byte inicial, byte final)]."""
+def inicios_das_linhas(texto):
     inicios = [0]
     for linha in texto.encode("utf-8").splitlines(keepends=True):
         inicios.append(inicios[-1] + len(linha))
+    return inicios
+
+
+def intervalo(no, inicios):
+    """(byte inicial, byte final) do nó, sem os parênteses de fora."""
+    return inicios[no.lineno - 1] + no.col_offset, inicios[no.end_lineno - 1] + no.end_col_offset
+
+
+def nos_de_condicao(arvore):
+    """Os nós das condições mais externas da árvore, na ordem do texto."""
     achadas = {}
-    for no in ast.walk(ast.parse(texto)):
+    for no in ast.walk(arvore):
         achadas.update({id(c): c for c in TESTES_DO_NO.get(type(no), lambda n: [])(no)})
     for c in list(achadas.values()):
         for dentro in list(ast.walk(c))[1:]:
             achadas.pop(id(dentro), None)
-    lista = [(ast.unparse(c), c.lineno, c.end_lineno, inicios[c.lineno - 1] + c.col_offset,
-              inicios[c.end_lineno - 1] + c.end_col_offset) for c in achadas.values()]
-    return sorted(lista, key=lambda c: c[3])
+    return sorted(achadas.values(), key=lambda c: (c.lineno, c.col_offset))
+
+
+def condicoes(texto, arvore=None):
+    """As condições mais externas do código Python: [(unparse, linha inicial, linha final, byte inicial, byte final)].
+    `arvore`: o `ast.parse(texto)` já feito, para não analisar o texto duas vezes."""
+    inicios = inicios_das_linhas(texto)
+    return [(ast.unparse(c), c.lineno, c.end_lineno, *intervalo(c, inicios))
+            for c in nos_de_condicao(arvore or ast.parse(texto))]
+
+
+def folhas(no):
+    """Os operandos de `no`: as folhas da árvore de `and`/`or`, na ordem do texto (`not x`, comparação e chamada são
+    folha); fora de `and`/`or`, o próprio nó. Iterativa: a árvore funda não estoura a pilha."""
+    pilha, achadas = [no], []
+    while pilha:
+        n = pilha.pop()
+        if isinstance(n, ast.BoolOp):
+            pilha += reversed(n.values)
+        else:
+            achadas.append(n)
+    return achadas
 
 
 def por_que_nao_cobre(m, arquivo, depois, ini, fim):
@@ -745,15 +774,18 @@ def parecidas(velha, nova):
 
 def descontar_editadas(velhas, novas, falta):
     """Desconta de `falta` cada velha do hunk editada numa nova do mesmo hunk: o par de mais nomes e números em comum
-    primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha)."""
-    pares = sorted((-parecidas(v[0], n[0]), i, j) for i, v in enumerate(velhas) for j, n in enumerate(novas))
-    soltas_v, soltas_n = set(range(len(velhas))), set(range(len(novas)))
-    for _nota, i, j in pares:
+    primeiro (a ordem no hunk só desempata), cada velha e cada nova num par só, nunca abaixo de zero (cópias da velha).
+    Devolve os pares, {índice da nova: índice da velha}."""
+    candidatos = sorted((-parecidas(v[0], n[0]), i, j) for i, v in enumerate(velhas) for j, n in enumerate(novas))
+    soltas_v, soltas_n, pares = set(range(len(velhas))), set(range(len(novas))), {}
+    for _nota, i, j in candidatos:
         v, n = velhas[i], novas[j]
         if i in soltas_v and j in soltas_n and falta[v[0]] and parecidas(v[0], n[0]):
             falta[v[0]] -= 1
             soltas_v.remove(i)
             soltas_n.remove(j)
+            pares[j] = i
+    return pares
 
 
 def analisar(arquivo, hunks, antes, depois, mutantes, isentas, usadas):
@@ -767,9 +799,10 @@ def analisar_com_textos(arquivo, hunks, antes, depois, mutantes, isentas, usadas
     editada (a velha sai num hunk em que entra uma nova com nome ou número em comum, `descontar_editadas`) é coberta
     pelo mutante da nova; a nova sem relação com a velha deixa a velha apagada. Os textos: {posição na saída: (texto
     com espaços normalizados, vezes)} da coberta (1) e da apagada (as vezes que faltam), para `movidas`."""
-    novas, velhas = condicoes(depois), condicoes(antes)
-    if max(len(novas), len(velhas)) > MAXIMO_DE_CONDICOES:
-        raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições")
+    arvores = ast.parse(depois), ast.parse(antes)
+    novas, velhas = condicoes(depois, arvores[0]), condicoes(antes, arvores[1])
+    if max(sum(len(folhas(c)) for c in nos_de_condicao(a)) for a in arvores) > MAXIMO_DE_CONDICOES:
+        raise ValueError(f"{arquivo}: mais de {MAXIMO_DE_CONDICOES} condições (somados os operandos de and/or)")
     de_novas, de_velhas = Counter(c[0] for c in novas), Counter(c[0] for c in velhas)
     mudadas = [c for c in novas if de_novas[c[0]] > de_velhas[c[0]] and any(toca(c, h[1]) for h in hunks)]
     falta, saida = de_velhas - de_novas, []
