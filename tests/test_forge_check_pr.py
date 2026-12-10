@@ -719,7 +719,14 @@ class PrevioAceitaOCiDoRevisado(ProvaDaSuiteBase):
     def test_linha_de_outro_sha_nao_conta_como_leitura(self):
         violacoes, erro = self.previo("- ci: {d} verde\n")
         self.assertEqual(len([v for v in violacoes if "PARECER-LE-O-CI" in v]), 1, violacoes)
-        self.assertIn("aviso: docs/reviews/p1.md: suíte:", erro)
+        # PREVIO-FALHA-POR-PARECER-OU-SUITE-FORA: a violação já manda ler o CI do PR; o aviso que sugere a suíte do módulo
+        # apontava uma saída que não cala a violação e contraria a ENVIO-LEVE (a suíte inteira roda só no CI do PR).
+        self.assertNotIn("docs/reviews/p1.md: suíte:", erro)
+
+    def test_sem_a_linha_cobrada_o_previo_nao_pede_a_suite(self):
+        violacoes, erro = self.previo("")  # `commit:` com a regra: a linha `- ci:` é cobrada e falta
+        self.assertEqual(len([v for v in violacoes if "PARECER-LE-O-CI" in v]), 1, violacoes)
+        self.assertNotIn("docs/reviews/p1.md: suíte:", erro)
 
 
 if __name__ == "__main__":
