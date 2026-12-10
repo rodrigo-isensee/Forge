@@ -4,6 +4,10 @@ Desenho E1.1333 (P1: a condição sem par na base pede uma troca por operando de
 operandos novos) e ataques E1.1339 (A1 par-escudo e divergência --cobertura x catraca, A2 troca que cruza 2 operandos,
 A3 teto, custo e cache pelo texto). Cada teste diz se cai na base (prova do aperto) ou se é guarda (verde na base e
 depois: fixa a fronteira que o código novo não pode quebrar).
+
+E1.1372: o desenho ajustado E1.1360 (crédito pelo ast nível a nível, por nó da condição) pede R6, S-A2d, S-A2e, S-A2f,
+S-A1c, S-A3d e S-A3e; os ataques E1.1366 pedem A1b (pares em duas condições), A6 (o operador que absorve o vizinho) e
+A7 (duas trocas na 2.ª cópia de `x or x`).
 """
 import ast
 import json
@@ -162,6 +166,12 @@ class CondicaoNova(Repositorio):
                 rc, linhas, _ = self.cobertura(condicao(texto), mutante("M1", de1, para1), mutante("M2", de2, para2))
                 self.assertEqual((rc, self.operandos_citados(linhas)), (0, []), linhas)
 
+    def test_not_e_folha_inteira(self):  # R6 (G2: o `not` do lado do head); guarda
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag or not bbb_flag"),
+                                       mutante("M1", "or not bbb_flag:", "or bbb_flag:"),
+                                       mutante("M2", "if aaa_flag or", "if aaa_flog or"))
+        self.assertEqual((rc, self.operandos_citados(linhas)), (0, []), linhas)
+
     def test_condicao_sem_boolop_segue_como_hoje(self):  # R3; guarda
         rc, linhas, _ = self.cobertura(condicao("aaa > 100"), mutante("M1", "x = 2", "x = 3", arquivo="outro.py"))
         self.assertEqual((rc, linhas), (1, ["sem mutante · lib.py:2 · aaa > 100"]))
@@ -185,6 +195,48 @@ class TrocaLarga(Repositorio):
         self.assertEqual(rc, 1, linhas)
         self.assertIn(self.sem("aaa_flag"), linhas)
         self.assertIn(self.sem("bbb_flag"), linhas)
+
+    def test_operador_e_operando_trocados_juntos_nao_cobrem(self):  # S-A2d (G4); cai na base
+        rc, linhas, _ = self.cobertura(condicao("aaa > 100 or bbb_flag"), mutante("M1", "aaa > 100 or", "aaa > 1000 and"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertIn(self.sem("aaa > 100"), linhas)
+        self.assertIn(self.sem("bbb_flag"), linhas)
+
+    def test_operando_trocado_por_dois_nao_cobre(self):  # S-A2e (G13); cai na base
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag or bbb_flag"),
+                                       mutante("M1", "aaa_flag or", "xxx_flag or yyy_flag or"),
+                                       mutante("M2", "or bbb_flag:", "or bbb_flog:"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("aaa_flag")])
+
+    def test_duas_trocas_na_mesma_copia_nao_cobrem_a_outra(self):  # S-A2f (G14: crédito ao nó, não ao texto); cai na base
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag and (bbb_flag or aaa_flag)"),
+                                       mutante("M1", "if aaa_flag and", "if aaa_flog and"),
+                                       mutante("M2", "if aaa_flag and", "if not aaa_flag and"),
+                                       mutante("M3", "(bbb_flag or", "(bbb_flog or"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("aaa_flag")])
+
+    def test_troca_do_operador_que_absorve_o_vizinho_nao_cobre(self):  # A6 (janela pareada por posição); cai na base
+        # `or bbb_flag or` -> `or bbb_flag and` faz `Or[aaa, And[bbb, ccc]]`: tira 2 folhas, mas `ccc_flag` começa um byte
+        # depois do `de` e a janela por toque o deixa de fora. A variante à esquerda já tira 2 pela janela do desenho.
+        casos = {"absorve à direita": ("or bbb_flag or", "or bbb_flag and"),
+                 "absorve à esquerda": ("bbb_flag or ccc_flag:", "bbb_flag + ccc_flag:")}
+        for nome, (de, para) in casos.items():
+            with self.subTest(nome):
+                git(self.dir, "reset", "-q", "--hard", self.base)
+                rc, linhas, _ = self.cobertura(condicao("aaa_flag or bbb_flag or ccc_flag"), mutante("M1", de, para))
+                self.assertEqual(rc, 1, linhas)
+                self.assertEqual(self.operandos_citados(linhas),
+                                 [self.sem("aaa_flag"), self.sem("bbb_flag"), self.sem("ccc_flag")])
+
+    def test_duas_trocas_na_segunda_copia_nao_cobrem_a_primeira(self):  # A7 (2+ candidatos de mesmo dump); cai na base
+        # O `de` do M2 começa no byte em que o do M1 termina; com a borda inclusiva, as duas trocas tocam só a 2.ª cópia.
+        rc, linhas, _ = self.cobertura(condicao("aaa_flag or aaa_flag"),
+                                       mutante("M1", "or aaa_flag:", "or not aaa_flag:"),
+                                       mutante("M2", " or aaa_flag:", " or aaa_flog:"))
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("aaa_flag")])
 
     def test_troca_que_casa_duas_copias_credita_uma_so(self):  # S-A2b: `aa_flag or aa_flag` -> `aa_flag`; cai na base
         rc, linhas, _ = self.cobertura(condicao("aa_flag or aa_flag"), mutante("M1", "aa_flag or aa_flag", "aa_flag"))
@@ -225,6 +277,26 @@ class ParEscudo(Repositorio):
         self.assertEqual((rc, self.operandos_citados(linhas)), (0, []), linhas)
         self.assertEqual(self.pela_catraca(lib, varias, mutante("M2", "or bbb_flag:", "or bbb_flog:")), [])
 
+    def test_pares_no_mesmo_operando_creditam_um_no_nas_duas_fontes(self):  # S-A1c (G10: crédito em conjunto); cai na base
+        lib = condicao("aaa_limite > 100 or bbb_flag or aaa_limite > 100")
+        varias = mutante("M1", ["if aaa_limite", "> 100 or bbb"], ["if aaa_limitf", "> 101 or bbb"])
+        outro = mutante("M2", "or bbb_flag or", "or bbb_flog or")
+        rc, linhas, _ = self.cobertura(lib, varias, outro)
+        faltas = [x for x in linhas if x.startswith(("sem mutante", "só equivalente", "apagada"))]
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("aaa_limite > 100")])
+        self.assertEqual(self.pela_catraca(lib, varias, outro), faltas)
+
+    def test_pares_em_duas_condicoes_nao_cobrem_operando(self):  # A1b (todos os pares dentro de C); cai na base
+        lib = "x = 1\nif aaa_flag or bbb_flag:\n    x = 2\nif ccc_flag or ddd_flag:\n    x = 2\n"
+        mutantes = (mutante("M1", ["or bbb_flag:", "or ddd_flag:"], ["or False:", "or False:"]),
+                    mutante("M2", "if aaa_flag or", "if aaa_flog or"), mutante("M3", "if ccc_flag or", "if ccc_flog or"))
+        rc, linhas, _ = self.cobertura(lib, *mutantes)
+        faltas = [x for x in linhas if x.startswith(("sem mutante", "só equivalente", "apagada"))]
+        self.assertEqual(rc, 1, linhas)
+        self.assertEqual(self.operandos_citados(linhas), [self.sem("bbb_flag"), self.sem("ddd_flag", linha=4)])
+        self.assertEqual(self.pela_catraca(lib, *mutantes), faltas)
+
 
 class CustoECache(unittest.TestCase):
     """A3: o `ast.parse` do texto mutado uma vez por troca, e o veredito "muda o ast" preso ao texto, não ao nome."""
@@ -264,6 +336,30 @@ class CustoECache(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "não muda o ast"):
             self.analisar(fachada, troca)
         self.analisar(muda, troca)  # o veredito de fachada não fica preso ao nome lib.py
+
+
+    def test_janela_limita_a_comparacao_de_filhos(self):  # S-A3d (G12); guarda
+        folhas, total = 4998, 64
+        texto = condicao(" or ".join(f"limite_{n:04} > {n}" for n in range(folhas)))
+        mutantes = [mutante(f"M{n}", f"limite_{n:04} > {n}", f"limite_{n:04} >= {n}") for n in range(total)]
+        real, chamadas = ast.dump, []
+
+        def contar(no, *args, **kwargs):
+            chamadas.append(1)
+            return real(no, *args, **kwargs)
+
+        inicio = time.monotonic()
+        with mock.patch.object(self.f.ast, "dump", contar):
+            self.analisar(texto, *mutantes)
+        self.assertLess(time.monotonic() - inicio, 20)
+        self.assertLessEqual(len(chamadas), 4 * (total + folhas))
+
+    def test_chave_do_cache_tem_o_para(self):  # S-A3e; guarda
+        # O mesmo `de` em dois mutantes da mesma chamada: o 1.º muda o ast, o 2.º só põe parênteses (fachada).
+        muda = mutante("M1", "aaa_flag or bbb_flag", "aaa_flog or bbb_flag")
+        fachada = mutante("M2", "aaa_flag or bbb_flag", "(aaa_flag or bbb_flag)")
+        with self.assertRaisesRegex(ValueError, "M2: a troca não muda o ast"):
+            self.analisar(condicao("aaa_flag or bbb_flag"), muda, fachada)
 
 
 class CondicaoEditada(Repositorio):
