@@ -731,12 +731,13 @@ Mutado = namedtuple("Mutado", "dados dump inicios janelas_h janelas_m nos")
 
 def mutado(depois, pares, cache):
     """`depois` com os `pares` (de, para) aplicados juntos, analisado uma vez por chamada (`cache`, chave = os pares: A3),
-    e as janelas: os bytes de cada `de` no head e de cada `para` no mutado. None com um `de` repetido ou sobreposto."""
+    e as janelas: os bytes de cada `de` no head e de cada `para` no mutado. None com um `de` ausente (-1) ou sobreposto
+    a outro (o repetido vale pela 1.ª vez: a rodada recusa o mutante)."""
     if pares not in cache:
         dados, novo, fim, janelas = depois.encode("utf-8"), b"", 0, []
         cache[pares] = None
         for p, de, para in sorted((dados.find(d.encode("utf-8")), d.encode("utf-8"), x.encode("utf-8")) for d, x in pares):
-            if dados.count(de) != 1 or p < fim:
+            if p < fim:
                 return None
             novo += dados[fim:p]
             janelas.append(((p, p + len(de)), (len(novo), len(novo) + len(para))))

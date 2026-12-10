@@ -4,82 +4,82 @@
   "mutantes": [
     {
       "id": "OP9",
-      "guarda": "a troca que muda o operador não credita",
+      "guarda": "o filho dentro da janela a toca",
       "arquivo": "bin/forge-mutante",
-      "de": "if isinstance(m, ast.BoolOp) and type(m.op) is not type(h.op):",
-      "para": "if False:",
+      "de": "and b >= ini for",
+      "para": "and b > fim for",
       "testes": [
-        "tests.test_cobertura_por_operando.TrocaLarga.test_operador_e_operando_trocados_juntos_nao_cobrem"
+        "tests.test_cobertura_por_operando.CondicaoNova.test_bool_aninhado_conta_cada_folha"
       ]
     },
     {
       "id": "OP10",
-      "guarda": "o mutado fora de and/or é um filho só",
+      "guarda": "o crédito desce até a folha, não fica no nó and/or",
       "arquivo": "bin/forge-mutante",
-      "de": "filhos_m = m.values if isinstance(m, ast.BoolOp) else [m]",
-      "para": "filhos_m = m.values",
+      "de": "    while isinstance(h, ast.BoolOp):\n",
+      "para": "    while False:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP11",
+      "guarda": "o mutado fora de and/or não tem operador",
+      "arquivo": "bin/forge-mutante",
+      "de": "if isinstance(m, ast.BoolOp) and type",
+      "para": "if True and type",
       "testes": [
         "tests.test_cobertura_por_operando.CondicaoNova.test_apagar_operando_com_o_or_cobre_so_ele"
       ]
     },
     {
-      "id": "OP11",
+      "id": "OP12",
+      "guarda": "a troca que muda o operador não credita",
+      "arquivo": "bin/forge-mutante",
+      "de": "and type(m.op) is not type(h.op):",
+      "para": "and False:",
+      "testes": [
+        "tests.test_cobertura_por_operando.TrocaLarga.test_operador_e_operando_trocados_juntos_nao_cobrem"
+      ]
+    },
+    {
+      "id": "OP13",
+      "guarda": "o mutado fora de and/or é um filho só",
+      "arquivo": "bin/forge-mutante",
+      "de": "m.values if isinstance(m, ast.BoolOp) else [m]",
+      "para": "m.values if True else [m]",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_apagar_operando_com_o_or_cobre_so_ele"
+      ]
+    },
+    {
+      "id": "OP14",
+      "guarda": "o deslocamento soma só as janelas antes do filho (A3)",
+      "arquivo": "bin/forge-mutante",
+      "de": "zip(mut.janelas_h, mut.janelas_m) if h1 < a)",
+      "para": "zip(mut.janelas_h, mut.janelas_m) if h1 > a)",
+      "testes": [
+        "tests.test_cobertura_por_operando.CustoECache.test_janela_limita_a_comparacao_de_filhos"
+      ]
+    },
+    {
+      "id": "OP15",
+      "guarda": "o filho que toca a janela não se pareia por posição",
+      "arquivo": "bin/forge-mutante",
+      "de": "None if na_janela(a, b, mut.janelas_h) else",
+      "para": "None if not na_janela(a, b, mut.janelas_h) else",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_bool_aninhado_conta_cada_folha"
+      ]
+    },
+    {
+      "id": "OP16",
       "guarda": "sai da comparação só o filho pareado por posição no mutado (A6)",
       "arquivo": "bin/forge-mutante",
       "de": "por_posicao.get((a + d, b + d))",
       "para": "por_posicao.get((a + d, b + d), True)",
       "testes": [
         "tests.test_cobertura_por_operando.TrocaLarga.test_troca_do_operador_que_absorve_o_vizinho_nao_cobre"
-      ]
-    },
-    {
-      "id": "OP12",
-      "guarda": "o filho sem par entra na comparação",
-      "arquivo": "bin/forge-mutante",
-      "de": "for f in h.values if par[id(f)] is None]",
-      "para": "for f in h.values if False]",
-      "testes": [
-        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
-      ]
-    },
-    {
-      "id": "OP13",
-      "guarda": "o filho pareado do mutado sai da comparação",
-      "arquivo": "bin/forge-mutante",
-      "de": "for f in filhos_m if id(f) not in pareados]",
-      "para": "for f in filhos_m]",
-      "testes": [
-        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
-      ]
-    },
-    {
-      "id": "OP14",
-      "guarda": "credita só a troca que tira exatamente um operando",
-      "arquivo": "bin/forge-mutante",
-      "de": "if saiu.total() != 1:",
-      "para": "if saiu.total() < 1:",
-      "testes": [
-        "tests.test_cobertura_por_operando.CondicaoNova.test_troca_da_condicao_inteira_nao_cobre_operando"
-      ]
-    },
-    {
-      "id": "OP15",
-      "guarda": "o operando com outra cópia livre não credita (A7)",
-      "arquivo": "bin/forge-mutante",
-      "de": "if conta_h[texto] > 1:",
-      "para": "if False:",
-      "testes": [
-        "tests.test_cobertura_por_operando.TrocaLarga.test_duas_trocas_na_segunda_copia_nao_cobrem_a_primeira"
-      ]
-    },
-    {
-      "id": "OP16",
-      "guarda": "dois ou mais no lugar do operando não creditam",
-      "arquivo": "bin/forge-mutante",
-      "de": "if entrou.total() > 1:",
-      "para": "if False:",
-      "testes": [
-        "tests.test_cobertura_por_operando.TrocaLarga.test_operando_trocado_por_dois_nao_cobre"
       ]
     }
   ]
