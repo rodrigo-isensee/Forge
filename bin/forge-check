@@ -10486,7 +10486,7 @@ def desenhos_existentes(raiz):
             except OSError:  # pasta ausente ou ilegível: nada a conferir nela
                 continue
             excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS
-            arquivos += [(base, f"{rel}/{n}") for n in nomes[:TETO_DE_DESENHOS]]
+            arquivos += [(base, "/".join((rel, n))) for n in nomes[:TETO_DE_DESENHOS]]  # caminho interno, não impresso
     return arquivos, excedeu
 
 
