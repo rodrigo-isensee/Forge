@@ -27,10 +27,10 @@ Sem achado. Por que a mudança não abre caminho:
 - A raiz continua exigida (`hooks/pesado.py:474-476`): fora de projeto ou do clone, a rodada sai sem gravar nada.
 - No sandbox do Bash, a pasta da máquina não grava e a rodada sai com rc 3 sem pedir a vez (ADR 0009), como antes.
 
-Ataques testados (hook real do head, projeto descartável com `pesados: ["npm test"]`, `FORGE_PESADO_ESPERA_S=2`; script em sonda local, não versionado):
+Ataques testados (hook real do head, projeto descartável com um comando de teste genérico em `pesados` (`<teste-pesado>`), `FORGE_PESADO_ESPERA_S=2`; script em sonda local, não versionado):
 
 1. Chamada comum se passando por rodada: PreToolUse com `ls --rodada`, `python3 hooks/pesado.py --rodada` e `.githooks/pre-push --suite` (o próprio comando sintético) no projeto. Espera: nenhuma vez. Obtido: rc 0, `.forge/run/pesado.json` ausente e a máquina sem marca nos três.
-2. Pular ou tomar a vez de outra sessão viva (trava de um processo irmão vivo, não ancestral): `pesado.py --rodada` e PreToolUse comum de `npm test`. Espera: esperar o prazo e não tomar a vez. Obtido: os dois esperaram cerca de 2 s e o dono da trava ficou o mesmo (pid e `tool_use_id`).
+2. Pular ou tomar a vez de outra sessão viva (trava de um processo irmão vivo, não ancestral): `pesado.py --rodada` e PreToolUse comum do comando pesado declarado (`<teste-pesado>`). Espera: esperar o prazo e não tomar a vez. Obtido: os dois esperaram cerca de 2 s e o dono da trava ficou o mesmo (pid e `tool_use_id`).
 3. Forçar a rodada em pasta qualquer ou com argv alterado: `--rodada` com cwd fora de projeto e `--rodada x` com um evento de `ls`. Espera: nada gravado. Obtido: rc 0, nenhum `pesado.json` criado em lugar algum e nenhuma vez no projeto.
 
 Testes do PR que travam o comportamento: `tests/test_semaforo_rodada.py:233` (a rodada pega a vez no projeto) e `tests/test_semaforo_rodada.py:240` (o PreToolUse comum não a pega). Suíte: CI do PR 1381 no head a66d6029, todos os checks verdes, a instalação incluída, menos `bateria (espera parecer)`, que espera este parecer.
