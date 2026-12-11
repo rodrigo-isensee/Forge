@@ -44,6 +44,7 @@ class Ancestral(base.GhFalso):
 
     def setUp(self):
         super().setUp()
+        self.env = sem_manutencao(self.env)  # o da base já vem dele; a leitura estática do test_ambiente_git lê o módulo
         self.base = self.sha
         self.git("switch", "-q", "-c", BRANCH)
         self.x = self.commita({"src/codigo.py": "x = 1\n"})
