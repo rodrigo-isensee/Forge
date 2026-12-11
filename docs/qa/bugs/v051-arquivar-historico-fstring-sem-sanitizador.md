@@ -1,4 +1,4 @@
-# Bug: `cmd_arquivar_historico` interpola `arq.stem`, `arq.name` e `destino.name` crus em f-string e derruba a guarda `SaidaSanitizada`
+# FECHADO no head eafbbf2c: `cmd_arquivar_historico` interpola `arq.stem`, `arq.name` e `destino.name` crus em f-string e derruba a guarda `SaidaSanitizada`
 
 - Severidade: alta (o head 837237bd deixa a `bateria` vermelha: `suíte (python 3.12, parte 3/10)`; o merge exige tudo verde)
 - Responsável sugerido: autor da entrega (`bin/forge-check`, linhas 9552, 9566 e 9571)
@@ -15,3 +15,6 @@ FAILED, `interpolação crua de caminho`, em 3 f-strings de `cmd_arquivar_histor
 
 ## Evidência
 Saída local e log do job 150098030746. O id do pedido é limitado por `ID_DE_PEDIDO`, então o risco real é baixo; o defeito é a guarda do repositório vermelha. Correção: envolver os três valores em `caminho_impresso(...)`, como `arquivar_etapas_fechadas` já faz.
+
+## Fechamento
+Resolvido no head eafbbf2c (caminho_impresso nas três f-strings): test_forge.SaidaSanitizada e test_arquivar_historico passam (24 testes, OK local).

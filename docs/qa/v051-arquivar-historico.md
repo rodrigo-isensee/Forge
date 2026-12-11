@@ -3,55 +3,52 @@ tipo: qa
 contrato: 1
 pedido: v051
 branch: melhoria/v051-arquivar-historico
-commit: 837237bd302135ff4dce64718a4816feabc102f1
+commit: eafbbf2c0ed44a0612d29bba0639ab398f8788ac
 parecer: reprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-11
 ---
-# QA: v051 (E2.8, PR 1405, E2.2 arquivar-historico)
+# QA: v051 (E2.8, PR 1405, E2.2 arquivar-historico), revalidação no head eafbbf2c
 
-Passada única, classe C, no head 837237bd. Reprovado por um defeito provado: guarda do repositório vermelha no CI e local (A1). O comportamento do comando passou em tudo o que o brief pede.
+Reprovado por um defeito provado no CI: `suíte (python 3.12, parte 5/10)` vermelha (A2). O A1 anterior (SaidaSanitizada) está resolvido e o comando passa ponta a ponta numa cópia do v049; o que quebra é um teste do próprio PR sobre a develop que já tem o PR 1404.
 
 ## Achados
-- A1 (bloqueante) bin/forge-check:9552 · `SaidaSanitizada.test_todo_valor_de_caminho_numa_fstring_passa_pelo_sanitizador` falha (CI parte 3/10 e local): `arq.stem`, `arq.name`, `destino.name` crus nas f-strings de 9552, 9566 e 9571; usar `caminho_impresso`. Bug em docs/qa/bugs/.
+- A2 (bloqueante) tests/test_arquivar_historico.py:102 · `test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido` falha sobre a develop e6738ce2 (CI parte 5/10): com o `forge_erros` do 1404 a raiz já lê `arquivo/`, e somar `erros_dos_pedidos(outra)` conta o erro velho duas vezes (3 chaves, esperado 2). Usar só a raiz. Bug em docs/qa/bugs/.
 
 ## CI
-CI do head 837237bd302135ff4dce64718a4816feabc102f1 vermelho em `suíte (python 3.12, parte 3/10)` (run 48817690912); partes 1, 4, 5, 6, 9 e 10 verdes, 2, 7 e 8 pendentes na leitura; `bateria (pareceres)`, `bateria (passos)`, `bateria (python 3.14)`, instalação e verificações longas verdes. Sem a linha `ci: ... verde`: o head não está verde.
+Head eafbbf2c0ed44a0612d29bba0639ab398f8788ac: `suíte (python 3.12, parte 5/10)` e `bateria` vermelhas (run 48820990165, anotação do job 150109802525: `test_arquivar_historico ... test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido tests/test_arquivar_historico.py:102`); `bateria (passos)`, `bateria (pareceres)`, `bateria (python 3.14)`, instalação e verificações longas verdes; `catraca` espera o rótulo. Sem a linha `ci: ... verde`: o head não está verde. Reproduzi a falha numa cópia do head com `bin/forge_erros.py` de origin/develop por cima: `Ran 16 tests ... FAILED (failures=1)`, mesma chave duplicada; sem o forge_erros da develop, os 24 testes (`test_arquivar_historico` e `SaidaSanitizada`) passam, e por isso o local não viu.
 
-## Ponta a ponta numa cópia do v049 real
-Cópia em pasta temporária (nunca o /root/.forge-contrib/docs/pedidos/v049.md, cujo sha256 conferi igual depois), com pasta pessoal e `--raiz` próprios, `bin/` do head com o `bin/forge_erros.py` do PR 1404 por cima, para o `forge_erros` ler os dois. O v049 real tem 4731 linhas e 1194966 bytes, acima do TETO.
-- Antes: `forge_erros.erros_dos_pedidos` na cópia: 0 erros, motivo `pedido v049.md: ilegível (link, pasta ou acima de 1000000 bytes)`.
-- `forge-check arquivar-historico v049 --ate '2026-12-08 23:59'`: rc=0, `arquivado: 1387 linhas em docs/pedidos/arquivo/v049-historico-1.md (514395 bytes); pedido com 680907 bytes`.
-- Linhas somadas iguais: pedido sem a linha `Arquivo:` (3345) + corpo do arquivo (1387) = 4732 = as do original; multiconjunto de linhas igual; as duas partes na ordem do original; tudo fora do `## Histórico` idêntico.
-- Protegidas (`LINHA_PROTEGIDA` do hook): 2427 antes, 2427 no pedido, 0 no arquivo.
-- Tamanhos: pedido 680907 e arquivo 514395, os dois abaixo de 1000000. TETO em bin/forge_erros.py:20 segue 1_000_000; o PR 1405 não toca esse arquivo.
-- Depois: `forge_erros` lê os dois: 25 erros, 0 motivos, as 25 chaves com o prefixo `v049@` (chave do pedido de origem).
-- Borda: `--ate '2026-12-11 23:59'` numa 2ª cópia gerou 725172 bytes (abaixo do teto) e 470130 no pedido; repetir o `--ate '2026-12-08 23:59'` depois dele dá rc=1 `nenhuma linha ... nada movido`.
-- Ordem da gravação, por leitura do código: o destino é aberto sem seguir link (`abrir_o_arquivo`), escrito, `fsync`, e só então o pedido é reescrito (`seek`/`write`/`truncate`), sob `flock`; acima do teto recusa antes de qualquer escrita.
+## O que mudou (delta 837237bd..eafbbf2c) e A1 anterior
+- A1 resolvido: `caminho_impresso` em `arq.stem`, `arq.name`, `destino.name`; `test_forge.SaidaSanitizada` e `test_arquivar_historico` OK. Bug `fstring-sem-sanitizador` fechado.
+- Regra nova lida no diff: sai só a linha marcada até `--ate` que não é protegida (qualquer linha do trecho que o `LINHA_PROTEGIDA` casa, incluso o caso data vazia + `DECISÃO DO DONO`) e não cita etapa ainda em `## Etapas` (mesma tokenização `[\w.]+` do `etapas_do_proximo`, então `E1.1.` com ponto final não é lida lá nem aqui: consistente). Gravar ou `fsync` falho: rc 2, pedido intacto (`test_falha_ao_gravar...`). O pedido é regravado no mesmo inode, sob `flock`, depois do `fsync` do arquivo.
+
+## Ponta a ponta numa cópia do v049 real (pasta temporária; o original ficou intacto, sha256 b175caee... igual antes e depois)
+Cópia com `bin/` do head e `bin/forge_erros.py` da develop e6738ce2 (já com o 1404). O v049 tem 4736 linhas e 1196552 bytes, acima do TETO.
+- Antes: `erros_dos_pedidos`: 0 erros, `pedido v049.md: ilegível (link, pasta ou acima de 1000000 bytes)`.
+- `forge-check arquivar-historico v049 --ate '2026-12-09 23:59'`: `arquivado: 1414 linhas em docs/pedidos/arquivo/v049-historico-1.md (506976 bytes); pedido com 689912 bytes`.
+- Linhas somadas iguais: o multiconjunto de linhas do original menos pedido menos arquivo é vazio (0 perdidas); as 7 linhas novas são só a referência `Arquivo:`, o cabeçalho do arquivo e brancos. Linhas marcadas: 4369 antes = 2955 no pedido + 1414 no arquivo.
+- Protegidas (`LINHA_PROTEGIDA`): 2427 antes, 2427 no pedido, 0 no arquivo (multiconjunto igual). O estado das etapas (`etapas_do_proximo`, 186 linhas) é idêntico antes e depois.
+- Tamanhos: pedido 689912 e arquivo 506976, os dois abaixo de 1000000; TETO em bin/forge_erros.py:20 segue 1_000_000 e o PR não o toca.
+- Depois: `forge_erros` da develop lê os dois: 25 erros, 0 motivos, chaves com o prefixo `v049@`.
+- Borda: `E1.1` citada numa linha antiga fica no pedido; `E1.1.` com ponto final sai (igual ao `proximo`).
+- Ordem da gravação: o destino é aberto sem seguir link, escrito e sincronizado antes do `seek`/`truncate` do pedido.
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho da7ae52b786e8a5d4cee80c0c7123aacee4e4a73 --modulos test_arquivar_historico`:
-```
-vermelho: base=da7ae52b786e head=837237bd3021 módulos=test_arquivar_historico (restrito por --modulos)
-revertidos à base: bin/forge-check, bin/forge-testes, changelog.d/v051-arquivar-historico.md
-contagem: prova (API ausente)=13; prova (asserção)=1
-```
-Local, só os afetados: `python3 -m unittest test_arquivar_historico` em tests/: 14 testes, OK.
+`bin/forge-testes --vermelho 837237bd302135ff4dce64718a4816feabc102f1 --modulos test_arquivar_historico`: `base=837237bd3021 head=eafbbf2c0ed4`; contagem: prova (asserção)=4; prova (exceção)=1 (os testes de regra novos do delta caem na base). Contra a da7ae52b (parecer anterior): 13 provas por API ausente e 1 por asserção.
 
-## Mutantes (tests/mutantes/v051-2.json e v051-3.json, M4 a M19)
-`bin/forge-mutante` recusou por carga (`o semáforo da máquina saiu 3 ... load1/nproc 1.00 no teto 0.75`; "Nada foi executado"). Apliquei à mão, um por cópia, o `de` → `para` exato (cada `de` aparece uma vez) e rodei `test_arquivar_historico` (controle verde: 14 OK): os 16 (M4 a M19) morreram. Lista contra o diff: as guardas novas (`--ate`, link, hook, protegida, comparação da marca, vazio, teto, abrir destino, n livre, sem Histórico, fim da seção, ordem) têm mutante; sem guarda sem mutante.
+## Mutantes (v051-2, v051-3, v051-4: M4 a M23)
+`bin/forge-mutante` recusou por carga (`o semáforo da máquina saiu 3 ... load1/nproc 1.00 no teto 0.75`; nada executado); `--cobertura --base da7ae52b` sem linha de guarda sem mutante. Apliquei à mão, um por vez, o `de` → `para` exato (cada `de` aparece uma vez) em cópia descartável e rodei os `testes` de cada um: os 20 (M4 a M23) morreram, incluso M20 a M23 do delta (etapa listada, trecho do hook, `OSError`, `fsync`).
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Linhas somadas iguais, nada some nem muda | test_nenhuma_linha_some_nem_muda; ponta a ponta no v049 | multiconjunto e ordem | passou |
-| Linha protegida não sai do pedido | test_protegidas_pelo_hook_seguem_no_pedido; ponta a ponta (2427) | selo, entrega, parecer, DECISÃO DO DONO | passou |
-| Arquivo gravado antes de o pedido perder linhas | leitura do código (`fsync` antes do `truncate`); test_pasta_do_arquivo_que_e_link_recusa | falha ao abrir o destino não muda o pedido | passou |
+| Linhas somadas iguais | test_nenhuma_linha_some_nem_muda; ponta a ponta no v049 | multiconjunto e ordem | passou |
+| Linha protegida e linha de etapa listada ficam | test_protegidas_pelo_hook_seguem_no_pedido; test_estado_das_etapas_listadas_nao_muda; ponta a ponta (2427) | data vazia + DECISÃO; `entregue`/`em curso` | passou |
+| Arquivo gravado antes de o pedido perder linhas | test_falha_ao_gravar_o_arquivo_deixa_o_pedido_igual; test_pasta_do_arquivo_que_e_link_recusa | falha de fsync e destino link | passou |
 | TETO de 1000000 não sobe; acima dele nada se move | test_arquivo_acima_do_teto_da_leitura_recusa_e_nada_muda; bin/forge_erros.py:20 | arquivo acima do teto | passou |
-| `forge_erros` lê os dois | test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido; ponta a ponta com o forge_erros do PR 1404 | chave do pedido de origem | passou |
-| `--ate`, pedido por caminho ou link, sem Histórico, sem linha, 2ª vez | testes de recusa e test_segunda_vez_abre_o_arquivo_seguinte | forma da hora, link, vazio, n livre | passou |
-| Guarda de saída sanitizada do repositório | test_forge.SaidaSanitizada (afetado pelo diff de bin/forge-check) | valor de caminho em f-string | falhou (A1) |
+| `forge_erros` lê os dois | ponta a ponta com o forge_erros da develop; test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido | chave do pedido de origem | falhou sobre a develop (A2); o comportamento real passou |
+| Guarda de saída sanitizada | test_forge.SaidaSanitizada | caminho em f-string | passou |
