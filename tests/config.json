@@ -645,7 +645,7 @@
       "de 4 a 6 partes sem arquivo em comum",
       "base comum entra primeiro e desligada",
       "uma parte por agente",
-      "as partes entram pelo `forge-fechar` com `--lote`"
+      "as partes entram pelo fechamento em lote, o forge-fechar com `--lote`"
     ],
     "skills/falar-com-o-dono/nao-trava.md": [
       "\\*\\*Decisão pendente do dono não para o time:\\*\\*",

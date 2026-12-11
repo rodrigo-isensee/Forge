@@ -21,7 +21,7 @@ Meta do dono: entrega grande em até 2 h, alvo 1 h, do primeiro movimento à úl
 - O tech-lead corta a entrega que passa do teto de 150 linhas (`skills/engineering-practices/tamanho-por-item.md`) em cartões de 4 a 6 partes sem arquivo em comum, antes do primeiro brief; cada brief traz a linha `arquivos:`, e `forge-check sobreposicao` confere o corte.
 - A base comum entra primeiro e desligada: o que as partes compartilham (interface, configuração, invariante) sai numa parte própria, sem chamador ou atrás de flag, e chega à `develop` antes das outras.
 - Depois dela, uma parte por agente, em paralelo, cada uma na sua branch, com portões próprios e a suíte verde sozinha (SIEG-G6).
-- Prontas, as partes entram pelo `forge-fechar` com `--lote`, até 3 por lote; parte que precisa de arquivo de outra não é parte: volta ao corte.
+- Prontas, as partes entram pelo fechamento em lote, o forge-fechar com `--lote`, até 3 por lote; parte que precisa de arquivo de outra não é parte: volta ao corte.
 
 ## Fila e conserto da integração (`R-FLUXO`; BP2, decisões do dono de 20/11)
 - **Fila em série:** antes de cada merge, confira sobre qual topo da integração o CI do PR rodou. Se a base andou depois, o fechamento a traz pelo merge de sempre (sem forçar nem pular hook; no Forge, o passo 2b do `bin/forge-fechar <pedido> --ref <branch>`) e espera o CI de novo, mesmo sem arquivo em comum (D3). Check e parecer seguem: no Forge, a bateria completa roda no CI do PR, obrigatória para o merge, e o `tech-lead` mescla com tudo verde.
