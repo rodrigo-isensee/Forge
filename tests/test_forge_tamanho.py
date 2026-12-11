@@ -637,10 +637,14 @@ class PartesEmComum(unittest.TestCase):
         self.assertEqual(erros, ["partes: P1 <-> P4: bin/p1.py", "partes: P4 <-> P5: bin/x.py"])
 
     def test_glob_ou_pasta_recusa_sem_comparar(self):
-        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/"):
+        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./"):
             with self.subTest(item=item):
                 erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=f"bin/z.py {item}"))
                 self.assertEqual(erros, [f"partes: P5: {item} é glob ou pasta: liste os arquivos (falha fechada)"])
+
+    def test_raiz_em_duas_partes_recusa_como_pasta(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="./", P6="./"))
+        self.assertEqual(erros, [f"partes: {p}: ./ é glob ou pasta: liste os arquivos (falha fechada)" for p in ("P5", "P6")])
 
     def test_parte_sem_arquivo_recusa(self):
         for linha in ("", " ; , "):
