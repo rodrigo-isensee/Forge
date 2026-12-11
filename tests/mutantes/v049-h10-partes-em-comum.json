@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o item vazio entre separadores sai da linha (a parte só de separadores fica sem arquivos)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if item]",
-      "para": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if True]",
+      "de": "    return [item for item in itens if item]",
+      "para": "    return [item for item in itens if True]",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_parte_sem_arquivo_recusa"
       ]
@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "glob (* ? [) recusa, não só a pasta/",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "item.endswith(\"/\") or any(c in item for c in MARCAS_DE_GLOB)",
-      "para": "item.endswith(\"/\")",
+      "de": "nfc.endswith(\"/\") or any(c in nfc for c in MARCAS_DE_GLOB)",
+      "para": "nfc.endswith(\"/\")",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar"
       ]
@@ -54,33 +54,33 @@
     },
     {
       "id": "M6",
-      "guarda": "a pasta/ recusa, não só o glob",
+      "guarda": "a pasta/ (e a raiz ./) recusa, não só o glob",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "item.endswith(\"/\") or any(c in item for c in MARCAS_DE_GLOB)",
-      "para": "any(c in item for c in MARCAS_DE_GLOB)",
-      "testes": [
-        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar"
-      ]
-    },
-    {
-      "id": "M7",
-      "guarda": "o item que o ./ esvazia (a raiz) volta como ./, a pasta que recusa (operando \"./\")",
-      "arquivo": "bin/forge_tamanho.py",
-      "de": "removeprefix(\"./\") or \"./\" for",
-      "para": "removeprefix(\"./\") or \"\" for",
+      "de": "nfc.endswith(\"/\") or any(c in nfc for c in MARCAS_DE_GLOB)",
+      "para": "any(c in nfc for c in MARCAS_DE_GLOB)",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
         "tests.test_forge_tamanho.PartesEmComum.test_raiz_em_duas_partes_recusa_como_pasta"
       ]
     },
     {
-      "id": "M8",
-      "guarda": "o ./ do começo sai do item antes de comparar (operando item.removeprefix)",
+      "id": "M7",
+      "guarda": "o caminho absoluto recusa (operando startswith)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "[item.removeprefix(\"./\") or \"./\"",
-      "para": "[item or \"./\"",
+      "de": "nfc.startswith(\"/\") or \"..\" in nfc.split(\"/\")",
+      "para": "\"..\" in nfc.split(\"/\")",
       "testes": [
-        "tests.test_forge_tamanho.PartesEmComum.test_arquivo_em_comum_entre_duas_partes_recusa"
+        "tests.test_forge_tamanho.PartesEmComum.test_absoluto_ou_com_ponto_ponto_recusa_sem_comparar"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o item com .. recusa (operando ..)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "nfc.startswith(\"/\") or \"..\" in nfc.split(\"/\")",
+      "para": "nfc.startswith(\"/\")",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_absoluto_ou_com_ponto_ponto_recusa_sem_comparar"
       ]
     }
   ]
