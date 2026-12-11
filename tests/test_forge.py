@@ -6740,7 +6740,7 @@ class MensagemDestinoDoBrief(Cenario):
         self.assertNotIn(b"<<<BRIEF", saida)
 
     def test_so_o_cabecalho_conta_e_exatamente_uma_linha(self):
-        casos = {"fora do cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n\n", "").replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
+        casos = {"fora do cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1).replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
                  "duas no cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\nAgente destino: forge:qa\n", 1),
                  "nenhuma": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1),
                  "forma inválida": self.completo.replace("Agente destino: forge:dev-exemplo", "Agente destino: dev-exemplo", 1)}
