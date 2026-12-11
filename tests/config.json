@@ -642,7 +642,12 @@
       "A versão fecha com 20 itens integrados na `develop`",
       "o Jarvis avisa o dono numa linha quando ele fica verde",
       "nunca o encerre nesse caso",
-      "não está no meio de commit, envio ou junção"
+      "não está no meio de commit, envio ou junção",
+      "## Entrega grande em partes \\(H10, decisão do dono\\)",
+      "de 4 a 6 partes sem arquivo em comum",
+      "base comum entra primeiro e desligada",
+      "uma parte por agente",
+      "as partes entram pelo fechamento em lote, o forge-fechar com `--lote`"
     ],
     "skills/falar-com-o-dono/nao-trava.md": [
       "\\*\\*Decisão pendente do dono não para o time:\\*\\*",
