@@ -13,6 +13,17 @@
       ]
     },
     {
+      "id": "PA7",
+      "guarda": "pr_aberto: sem `aceito` (a leitura), o head diferente recusa sem chamar nada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if aceito is None or not aceito(",
+      "para": "        if False or not aceito(",
+      "testes": [
+        "tests.test_forge_pareceres.Publicar.test_commit_que_nao_e_head_do_pr",
+        "tests.test_publicar_ancestral.Leitura.test_leitura_segue_exigindo_head_igual"
+      ]
+    },
+    {
       "id": "PA2",
       "guarda": "a leitura (`ler`, `vigentes`, `agregar`) não recebe o `aceito` e segue exigindo o head igual",
       "arquivo": "bin/forge_pareceres.py",
