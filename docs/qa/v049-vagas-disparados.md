@@ -3,26 +3,32 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vagas-disparados
-commit: 4d4aacc27500925a10f072bf95f709bab58eaa93
-parecer: reprovado
-escopo: completo
+commit: 068cad8f7c57669f11cf392fb822cc8c73e1e779
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-11
 ---
 # QA: v049 vagas-disparados (PR 1407, H1 das vagas cheias, E1.1568)
 
-Base: o desenho `docs/arquitetura/v049-vagas-cheias-cortes.md` seção 3 (T1 a T13, ataques 1 a 10). Sem critério `CA-n` de UX: a obrigação é o critério de parada do desenho (o brief em voo ou já fechado sair como pronto, ou a leitura em dúvida virar lista parcial). Diff conferido contra a lista: 5 arquivos, só `bin/forge_disparados.py` (57 linhas) é código; não toca `forge-check`, hooks, catraca nem workflows.
+Base: o desenho `docs/arquitetura/v049-vagas-cheias-cortes.md` seção 3 (T1 a T13, ataques 1 a 10). Sem critério `CA-n` de UX: a obrigação é o critério de parada do desenho (o brief em voo ou já fechado sair como pronto, ou a leitura em dúvida virar lista parcial). Só `bin/forge_disparados.py` é código; não toca `forge-check`, hooks, catraca nem workflows.
+
+## Volta 2 (delta 4d4aacc2..068cad8f)
+Delta: `bin/forge_disparados.py` (guarda `e_clone_do_forge` na linha 49, antes do `arquivo_de_estado`), `tests/test_forge_disparados.py` (classe `Projeto`: S1 e T12 de projeto), `tests/mutantes/v049-vagas-disparados-2.json` (M9); o resto é docs. Não toca hooks nem workflows. O A1 da volta 1 está resolvido: raiz de projeto dá `None` sem rodar git; o bug `v049-vagas-disparados-projeto-git-falho` foi fechado.
 
 ## CI
-- ci: 4d4aacc27500925a10f072bf95f709bab58eaa93 verde
+- ci: 068cad8f7c57669f11cf392fb822cc8c73e1e779 verde
 
-CI do head (`gh pr checks 1407`, runs 48830477019 e 48830575315, ambos com headSha 4d4aacc2): suíte partes 1 a 10 verdes, instalação, verificações longas, teto de pulados e `catraca (conferência)` verdes; fora do exigido pelo parecer, só `bateria (espera parecer)` pendente (espera este parecer).
+`gh pr checks 1407` no head 068cad8f (headRefOid conferido): suíte partes 1 a 10, instalação, verificações longas, pareceres, passos, teto de pulados e `catraca (conferência)` verdes; fora do exigido pelo parecer, só `bateria (espera parecer)` pendente.
 
-## Achados
-- A1 (bloqueante) bin/forge_disparados.py:47 · Em projeto (raiz sem plugin.json) com git falho, arquivo_de_estado cai na raiz da worktree e ler_disparados devolve [] no lugar de None (ataque 9, critério de parada); T11 e T12 só cobrem o clone do Forge. Reproduzido; confirma o A1 da segurança.
+## Provas da volta
+- `python3 -B -m unittest tests.test_forge_disparados`: `Ran 19 tests ... OK`.
+- `bin/forge-testes --vermelho 4d4aacc2 --modulos tests.test_forge_disparados`: `Projeto.test_s1_worktree_de_projeto_com_git_falho_da_none · H=ok · B=falha · prova (asserção)` e `Projeto.test_t12_projeto_sem_subprocesso_nem_socket_da_none · H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=17; prova (asserção)=2` (os 17 já eram verdes na base, esperado).
+- `bin/forge-mutante --cobertura --base 4d4aacc2`: `base=4d4aacc27500925a10f072bf95f709bab58eaa93 ... rev=068cad8f7c57669f11cf392fb822cc8c73e1e779` e `coberta · bin/forge_disparados.py:49 · tests/mutantes/v049-vagas-disparados-2.json:M9 · declarado, não provado`.
+- `bin/forge-mutante` da spec -2 não rodou: semáforo da máquina acima do teto (load1/nproc 1.00, teto 0.75). Prova à mão do M9 (cópia do HEAD, `if False: return None` no lugar da guarda): `FAILED (failures=2)`, caem `test_s1_...` e `test_t12_projeto_...`; sem a mutação, 19 OK. M1 a M8 seguem como na volta 1 (código deles intocado).
 
 ## Critério → teste → resultado
 | Obrigação | Teste | Fronteira protegida | Resultado |
@@ -38,20 +44,13 @@ CI do head (`gh pr checks 1407`, runs 48830477019 e 48830575315, ambos com headS
 | Estado ausente (T9) | `test_t9_...` | arquivo ausente | passou |
 | Teto (ataque 6, T10) | `test_t10_...` | 256 passa, 300 dá None | passou |
 | Sem diretório comum (ataque 8, T11) | 2 testes `test_t11_*` | `arquivo_de_estado` None; `.git` forjado | passou |
-| Sem rede e git (ataque 9, T12) | `test_t12_...` | `subprocess.run`, `Popen`, `socket` trocados | passou |
+| Sem rede e git (ataque 9, T12) | `test_t12_...` e `Projeto.test_t12_...` | `subprocess.run`, `Popen`, `socket` trocados; raiz de projeto | passou |
+| Projeto com git falho dá None (ataque 9, A1 da volta 1) | `Projeto.test_s1_...` | `git` devolvendo 128 em worktree de projeto | passou (vermelho na base) |
 | União sem repetição e ordenada (T13) | `test_t13_...` | par duplicado | passou |
 | Ambiente isolado (ataque 10, AR-4) | `Base.setUp` | `HOME` e raiz temporários | passou |
 
-17 testes, `python3 -m unittest tests.test_forge_disparados`: `Ran 17 tests ... OK`.
-
-## Vermelho antes do verde
-`bin/forge-testes --vermelho e6738ce26226c28416309cd2b438a43a034084d1 --modulos tests.test_forge_disparados` saiu 1 ("nenhum teste prova a mudança", 17 em "passa na base"): a ferramenta reverteu `bin/forge_disparados.py` mas, sendo arquivo novo, ele permaneceu na cópia da base (B=ok); é limite da ferramenta com arquivo novo, não falta de teste. Prova manual: cópia do HEAD sem `bin/forge_disparados.py` em `/tmp/claude-0/verm`, `python3 -m unittest tests.test_forge_disparados` deu `Ran 1 test ... FAILED (errors=1)` (módulo ausente: o vermelho do primeiro commit `b1bfa79e`, como o desenho previa).
-
-## Mutantes
-`bin/forge-mutante tests/mutantes/v049-vagas-disparados.json` não rodou: `o semáforo da máquina saiu 3 e a máquina está acima do teto: load1/nproc 1.00 no teto 0.75 ou acima. Nada foi executado` (três tentativas). Prova equivalente à mão: cada mutante da spec aplicado numa cópia do HEAD, só os testes declarados, `python3 -B`: M1 a M8 morreram; controle sem mutação rc 0. Uma primeira rodada mostrou M7 sobrevivente por `.pyc` velho da cópia; refeita com `-B`, o M7 morre com `TypeError: lstat ... NoneType` (`ler_estado(None)`). `--cobertura --base e6738ce2` lista as 5 guardas do diff como cobertas (`:29` M8, `:33` M1, `:39` M2 e M6, `:48` M7, `:55` M4); nenhuma sem mutante. A spec tem os 5 mutantes do desenho mais M6, M7 e M8. A rodada oficial do `forge-mutante` fica pendente de carga baixa (não bloqueia: prova à mão com o mesmo conteúdo da spec).
-
 ## Janela de carga
-Sem E2E nem rodada longa (testes de 0,08 s); a máquina estava no teto de carga (load1/nproc 1.00), o que só impediu o `forge-mutante`.
+Sem E2E nem rodada longa (testes de 0,1 s); a máquina estava no teto de carga, o que só impediu o `forge-mutante`.
 
 ## Cenários e resultado real
-Um achado (A1, bug em docs/qa/bugs/v049-vagas-disparados-projeto-git-falho.md): com raiz de projeto e `.git` apontando para gitdir inexistente, `ler_disparados(raiz, [(C, A, [])], set())` devolve `[]`, não `None`; falta o teste que o pegaria (T11 e T12 usam o clone do Forge). No resto, o `None` nunca vira lista parcial: nos 6 formatos ilegíveis o resultado é `None`, o teto dá `None` e não os 256 primeiros, e `arquivo_de_estado` None dá `None` pelo guarda explícito (sem ele, `ler_estado(None)` estoura `TypeError`, provado em M7).
+Volta 1: o A1 (projeto com git falho dava `[]`) foi o único achado; resolvido na volta 2 com a guarda e dois testes de projeto (S1 e T12). No resto, o `None` nunca vira lista parcial: 6 formatos ilegíveis dão `None`, o teto dá `None`, e raiz de projeto dá `None` sem git.
