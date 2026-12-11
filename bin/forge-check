@@ -9571,7 +9571,7 @@ def cmd_arquivar_historico(raiz, pedido, ate):
                 a.flush()
                 os.fsync(a.fileno())
         except OSError as e:
-            return [f"arquivar-historico: falha ao gravar docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({nome_seguro(e.strerror or 'erro')}); "
+            return [f"arquivar-historico: falha ao gravar docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({nome_seguro(str(e))}); "
                     "pedido intacto, apague o arquivo parcial"], 2
         fora = set(saem)
         resto = [l for i, l in enumerate(linhas) if i not in fora]
