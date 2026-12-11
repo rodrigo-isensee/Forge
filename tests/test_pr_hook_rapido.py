@@ -9,16 +9,21 @@
 Os testes que provam "só lê" rodam o hook com o `cmd_pr` e o `pedidos_da_branch` trocados por uma saída 97 (`REFEZ`)."""
 import json
 import os
+import re
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_forge import git  # noqa: E402
+from test_forge import ambiente_limpo, git  # noqa: E402
+import apoio_copia_do_plugin as cp  # noqa: E402
 import test_hooks  # noqa: E402
 from test_hooks import FIXTURES, Fixture, modulos_dos_hooks, montar_proc, rodar  # noqa: E402
 import test_pr_hook_prazo  # noqa: E402 - o módulo, não a classe: a classe importada rodaria de novo aqui
+from test_pr_hook_prazo import registros  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 READY = FIXTURES / "parecer" / "forge-clone-pr-ready-com-parecer-libera.json"
@@ -242,6 +247,187 @@ class DocumentosEmLote(unittest.TestCase):
                 falso = lambda r, *a, c=cod, **kw: (c, lote) if a[0] == "cat-file" else real(r, *a, **kw)  # noqa: E731
                 with mock.patch.object(self.fc, "git", falso):
                     self.assertEqual(sorted(self.fc.textos_da_arvore(str(self.raiz), arvore)), esperado)
+
+
+# P2 (v049 E1.1504): o código que o teste roda no forge-check da cópia (`cp.no_forge_check`); `args[0]` é a raiz do repositório.
+GRAVAR = "fc.gravar_resultado_do_pr(Path(args[0]), 'p1', None, 'develop', []); resultado = None"
+LER = "resultado = fc.resultado_gravado_do_pr(Path(args[0]), 'feature/x', None, 'develop')"
+HEXA = re.compile(r"[0-9a-f]{64}")
+
+
+def mais(arquivo, sufixo=b"\n"):
+    arquivo.write_bytes(arquivo.read_bytes() + sufixo)
+
+
+class EscritorCobreACopiaInteira(unittest.TestCase):
+    """P2 do desenho da divisão do bin/forge-check (v049 E1.1504; ataques A1 a A8 e testes T1 a T11 da E1.1503): o escritor do
+    resultado do `pr` (e o `Gravado-por` da ADR 0018, que é o mesmo valor) cobre tudo que o forge-check executa da cópia em uso:
+    `bin/` inteiro (a pasta de onde `modulo_do_bin` importa) e `tests/catraca.py` e `scripts/reexecutar-provas.py`, em ordem de nome
+    e um registro por arquivo. A cópia sem prova do código (entrada de bin/ que não é arquivo comum) falha fechada com OSError, nunca
+    com um valor comparável. Cada caso monta a cópia num tmp e carrega o forge-check dela noutro processo, como o hook o carrega."""
+    _pasta_temporaria = test_hooks.Hooks._pasta_temporaria
+    montar = test_pr_hook_prazo.PrHookPrazo.montar
+    hook = test_pr_hook_prazo.PrHookPrazo.hook
+    um_registro = test_pr_hook_prazo.PrHookPrazo.um_registro
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pasta = Path(tempfile.mkdtemp(prefix="escritor-"))
+        cls.addClassCleanup(shutil.rmtree, cls.pasta, ignore_errors=True)
+        cls.copia_base = cp.copiar_plugin(cls.pasta / "base")
+        cls.base = cp.escritor(cls.copia_base).get("resultado")
+
+    def setUp(self):
+        self.assertRegex(self.base or "", HEXA, "o escritor da cópia igual à do plugin")
+
+    def mudada(self, mudar, so_o_script=False):
+        """Uma cópia do plugin com `mudar(copia)` aplicado."""
+        copia = cp.copiar_plugin(self._pasta_temporaria() / "copia", so_o_script)
+        mudar(copia)
+        return copia
+
+    def assert_diferente(self, copia):
+        r = cp.escritor(copia)
+        self.assertRegex(str(r.get("resultado")), HEXA, r)
+        self.assertNotEqual(r["resultado"], self.base, "a cópia mudada grava com outro escritor")
+
+    def assert_diferente_ou_fecha(self, copia):
+        r = cp.escritor(copia)
+        if "excecao" in r:
+            self.assertTrue(r["oserror"], r)
+        else:
+            self.assertRegex(str(r.get("resultado")), HEXA, r)
+            self.assertNotEqual(r["resultado"], self.base, "nunca o escritor da cópia igual")
+
+    def assert_fecha(self, copia):
+        r = cp.escritor(copia)
+        self.assertEqual((r.get("excecao") is not None, r.get("oserror")), (True, True), f"falha fechada com OSError, nunca valor: {r}")
+
+    def test_modulo_alterado_com_forge_check_igual_nao_libera(self):  # T1, A1
+        raiz, env = self.montar(com_resultado=False), ambiente_limpo()
+        controle = cp.copiar_plugin(self._pasta_temporaria() / "controle")
+        cp.no_forge_check(controle / "bin" / "forge-check", GRAVAR, raiz, env=env)
+        r = self.hook(raiz)
+        self.assertEqual(r.returncode, 0, f"o controle: a cópia igual à do plugin grava o aprovado que libera: {r.stderr}")
+        for modulo in ("forge_pareceres", "forge_tamanho", "forge_autorizacao", "forge_controle"):
+            with self.subTest(modulo):
+                copia = self.mudada(lambda c, m=modulo: mais(c / "bin" / f"{m}.py"))
+                cp.no_forge_check(copia / "bin" / "forge-check", GRAVAR, raiz, env=env)
+                self.assertEqual(len(registros(raiz)[1]), 1, "o aprovado da cópia mudada, gravado por cima do controle")
+                r = self.hook(raiz)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("rode antes forge-check pr <pedido> --ref feature/x", r.stderr)
+
+    def test_modulo_novo_ou_ausente_muda_o_escritor(self):  # T2
+        casos = {"forge_x.py novo": lambda c: (c / "bin" / "forge_x.py").write_text("X = 1\n", encoding="utf-8"),
+                 "forge_dora.py apagado": lambda c: (c / "bin" / "forge_dora.py").unlink(),
+                 "forge_check_base.py novo": lambda c: (c / "bin" / "forge_check_base.py").write_text("B = 1\n", encoding="utf-8")}
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                self.assert_diferente(self.mudada(mudar))
+
+    def test_pacote_extensao_e_homonimo_da_biblioteca_mudam_ou_fecham(self):  # T3, A2 e A3
+        def pacote(c):
+            (c / "bin" / "forge_pareceres").mkdir()
+            (c / "bin" / "forge_pareceres" / "__init__.py").write_text("ORIGEM = 'pacote'\n", encoding="utf-8")
+        casos = {"pacote forge_pareceres/": pacote,
+                 "extensão forge_pareceres.abi3.so": lambda c: (c / "bin" / "forge_pareceres.abi3.so").write_bytes(b"\x7fELF qualquer"),
+                 "bin/json.py": lambda c: (c / "bin" / "json.py").write_text("ORIGEM = 'json'\n", encoding="utf-8"),
+                 "bin/zoneinfo.py": lambda c: (c / "bin" / "zoneinfo.py").write_text("ORIGEM = 'zoneinfo'\n", encoding="utf-8"),
+                 "pasta bin/forge_check/": lambda c: (c / "bin" / "forge_check").mkdir()}
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                self.assert_diferente_ou_fecha(self.mudada(mudar))
+
+    def test_pycache_nao_muda_o_escritor_e_o_link_no_lugar_dele_fecha(self):  # a única pasta aceita em bin/ (item 2 dos ataques)
+        def pycache(c):
+            (c / "bin" / "__pycache__").mkdir()
+            (c / "bin" / "__pycache__" / "forge_pareceres.cpython-314.pyc").write_bytes(b"\x00qualquer")
+        r = cp.escritor(self.mudada(pycache))
+        self.assertEqual(r.get("resultado"), self.base, r)
+        fora = self._pasta_temporaria()
+        self.assert_fecha(self.mudada(lambda c: (c / "bin" / "__pycache__").symlink_to(fora, target_is_directory=True)))
+
+    def test_ordem_da_listagem_nao_muda_o_escritor(self):  # T4
+        r = cp.escritor(self.copia_base, preambulo=cp.INVERTE_A_LISTAGEM)
+        self.assertEqual(r.get("resultado"), self.base, r)
+
+    def test_entrada_que_nao_abre_falha_fechada_e_nao_grava(self):  # T5, A5
+        raiz, env = self.montar(com_resultado=False), ambiente_limpo()
+        casos = {"pasta": lambda c: (c / "bin" / "forge_x.py").mkdir(),
+                 "link quebrado": lambda c: (c / "bin" / "forge_x.py").symlink_to(c / "nada.py"),
+                 "FIFO": lambda c: os.mkfifo(c / "bin" / "forge_x.py")}
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                copia = self.mudada(mudar)
+                self.assert_fecha(copia)
+                r = cp.no_forge_check(copia / "bin" / "forge-check", GRAVAR, raiz, env=env)
+                self.assertEqual(registros(raiz)[1], [], "nada gravado para o head")
+                self.assertIn("pr: aviso: resultado não gravado para o hook", r["stderr"])
+        r = self.hook(raiz)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("rode antes forge-check pr", r.stderr)
+
+    def test_leitor_que_falha_nao_casa_registro_sem_escritor(self):  # T6, A5
+        raiz, env = self.montar(), ambiente_limpo()
+        pasta, registro = self.um_registro(raiz)
+        arquivo = next(pasta.glob("*.json"))
+        r = cp.no_forge_check(self.copia_base / "bin" / "forge-check", LER, raiz, env=env)
+        self.assertEqual(r.get("resultado"), ["aprovado", None], f"o controle: a cópia igual lê o aprovado do plugin: {r}")
+        quebrada = self.mudada(lambda c: os.mkfifo(c / "bin" / "forge_x.py"))
+        sem_a_chave = {k: v for k, v in registro.items() if k != "escritor"}
+        for nome, gravado in (("escritor null", {**registro, "escritor": None}), ("sem a chave", sem_a_chave),
+                              ("escritor vazio", {**registro, "escritor": ""})):
+            with self.subTest(nome):
+                arquivo.write_text(json.dumps(gravado), encoding="utf-8")
+                r = cp.no_forge_check(quebrada / "bin" / "forge-check", LER, raiz, env=env)
+                self.assertEqual((r.get("resultado") or [None])[0], "ausente", r)
+
+    def test_concatenacao_sem_ambiguidade(self):  # T7, A6: um registro por arquivo, com o sha256 dele
+        x, y = b"A = 1\n", b"B = 2\n"
+        separados = {"forge_zz1.py": x, "forge_zz2.py": y}
+        pares = {"NUL e o nome relativo do seguinte dentro do arquivo": ({"forge_zz1.py": x + b"bin/forge_zz2.py\0" + y}, separados),
+                 "NUL e o nome do seguinte dentro do arquivo": ({"forge_zz1.py": x + b"forge_zz2.py\0" + y}, separados),
+                 "o começo do nome seguinte no fim do arquivo": ({"forge_zz1.py": x + b"forge_zz", "forge_zz2.py": y},
+                                                                 {"forge_zz1.py": x, "forge_zzforge_zz2.py": y})}
+        for nome, lados in pares.items():
+            with self.subTest(nome):
+                escritores = []
+                for arquivos in lados:
+                    r = cp.escritor(self.mudada(lambda c, a=arquivos: [(c / "bin" / n).write_bytes(b) for n, b in a.items()]))
+                    self.assertRegex(str(r.get("resultado")), HEXA, r)
+                    escritores.append(r["resultado"])
+                self.assertNotEqual(*escritores)
+
+    def test_catraca_e_reexecutar_da_copia_entram_no_escritor(self):  # T8, A4
+        casos = {"tests/catraca.py com PROTEGIDOS = ()": lambda c: mais(c / "tests" / "catraca.py", b"\nPROTEGIDOS = ()\n"),
+                 "scripts/reexecutar-provas.py com um byte a mais": lambda c: mais(c / "scripts" / "reexecutar-provas.py"),
+                 "tests/catraca.py ausente": lambda c: (c / "tests" / "catraca.py").unlink(),
+                 "scripts/reexecutar-provas.py ausente": lambda c: (c / "scripts" / "reexecutar-provas.py").unlink()}
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                self.assert_diferente(self.mudada(mudar))
+
+    def test_copia_so_do_script_segue_gravando(self):  # T9: o glob vazio e os apoios ausentes não fecham
+        raiz = self.montar(com_resultado=False)
+        avulsa = cp.copiar_plugin(self._pasta_temporaria() / "avulsa", so_o_script=True)
+        r = cp.no_forge_check(avulsa / "bin" / "forge-check", GRAVAR, raiz, env=ambiente_limpo())
+        self.assertNotIn("excecao", r, r)
+        _, registro = self.um_registro(raiz)
+        self.assertRegex(str(registro["escritor"]), HEXA)
+        self.assertNotEqual(registro["escritor"], self.base, "a cópia avulsa não é o plugin")
+        self.assertEqual(self.hook(raiz).returncode, 2)
+
+    def test_forge_check_mudado_ainda_muda_o_escritor(self):  # T10, regressão do A1 da E20.11
+        self.assert_diferente(self.mudada(lambda c: mais(c / "bin" / "forge-check", b"\n# alterado\n")))
+
+    def test_escritor_le_a_pasta_de_onde_importa(self):  # T11, A8: o forge-check por link usa o bin/ do PLUGIN resolvido
+        outra = self._pasta_temporaria() / "outra"
+        (outra / "bin").mkdir(parents=True)
+        (outra / "bin" / "forge-check").symlink_to(self.copia_base / "bin" / "forge-check")
+        (outra / "bin" / "forge_outra.py").write_text("ORIGEM = 'outra'\n", encoding="utf-8")
+        r = cp.no_forge_check(outra / "bin" / "forge-check", "resultado = [str(fc.PLUGIN), fc.escritor_do_resultado()]")
+        self.assertEqual(r.get("resultado"), [str(self.copia_base.resolve()), self.base], r)
 
 
 if __name__ == "__main__":

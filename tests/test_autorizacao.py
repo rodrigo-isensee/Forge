@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+import apoio_copia_do_plugin as cp  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
 fa = None  # carregado em setUpModule: na base, sem o módulo, cada teste cai por conta própria (R-QA)
@@ -556,6 +557,52 @@ class RotuloPeloTime(unittest.TestCase):
                 with contextlib.redirect_stdout(saida):
                     rc = fa.executar(a, self.raiz, {"gravador": GRAVADOR, "seguro": str})
                 self.assertEqual((rc, saida.getvalue()), esperado)
+
+
+class GravadorCobreACopiaInteira(unittest.TestCase):
+    """P2 (v049 E1.1504; A-T1 e A-T2 dos ataques da E1.1503): o `Gravado-por` aceito é o escritor do forge-check carregado, que
+    cobre tudo que ele executa da cópia em uso (`apoio_copia_do_plugin`). A concessão gravada por uma cópia com um módulo mudado é
+    `adulterada` no `ler` do plugin; a cópia sem prova do código (entrada de bin/ que não é arquivo comum) não lê nenhuma ativa."""
+    ATO = AtosFixos.ATO
+    setUp = Ler.setUp
+
+    def forge_check(self, forge_check, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
+        env["GIT_CEILING_DIRECTORIES"] = str(self.raiz.parent)
+        return subprocess.run([sys.executable, "-I", "-B", str(forge_check), "--raiz", str(self.raiz), "autorizacao", "ler", *args],
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    def copia(self, nome):
+        pasta = Path(tempfile.mkdtemp(prefix=f"gravador-{nome}-"))
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        return cp.copiar_plugin(pasta / "plugin")
+
+    def test_concessao_gravada_com_modulo_alterado_le_adulterada(self):  # A-T1
+        do_plugin = cp.escritor_do_plugin().get("resultado")
+        copia = self.copia("modulo")
+        modulo = copia / "bin" / "forge_autorizacao.py"
+        modulo.write_bytes(modulo.read_bytes() + b"\n")
+        da_copia = cp.escritor(copia).get("resultado")
+        self.assertNotEqual(da_copia, do_plugin, "o forge_autorizacao.py mudado muda o Gravado-por")
+        (self.pasta / "A-1").write_text(concessao(**FIXA, Ato=self.ATO, **{"Gravado-por": da_copia}), encoding="utf-8")
+        r = self.forge_check(BIN / "forge-check")
+        self.assertIn("A-1 · adulterada (Gravado-por não é o forge-check carregado)", r.stdout, r.stderr)
+        r = self.forge_check(BIN / "forge-check", "--ato", self.ATO)
+        self.assertEqual((r.returncode, r.stdout), (1, f"autorizacao: nenhuma {self.ATO} ativa\n"), r.stderr)
+        (self.pasta / "A-1").write_text(concessao(**FIXA, Ato=self.ATO, **{"Gravado-por": do_plugin}), encoding="utf-8")
+        r = self.forge_check(BIN / "forge-check", "--ato", self.ATO)
+        self.assertEqual(r.returncode, 0, f"o controle: a gravada com o escritor do plugin fica ativa: {r.stdout}{r.stderr}")
+
+    def test_gravador_que_falha_nao_le_ativa(self):  # A-T2 (o ler; o gravar fica em test_autorizacao_gravar), A5
+        copia = self.copia("fifo")
+        os.mkfifo(copia / "bin" / "forge_x.py")
+        (self.pasta / "A-1").write_text(concessao(**FIXA, Ato=self.ATO, **{"Gravado-por": ""}), encoding="utf-8")
+        for args in ((), ("--ato", self.ATO)):
+            with self.subTest(args=args):
+                r = self.forge_check(copia / "bin" / "forge-check", *args)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertNotIn("· ativa", r.stdout)
+                self.assertNotIn("sha256", r.stdout)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
+import apoio_copia_do_plugin as cp  # noqa: E402
 
 BIN = Path(__file__).resolve().parent.parent / "bin"
 GRAVADOR = hashlib.sha256((BIN / "forge-check").read_bytes()).hexdigest()
@@ -93,14 +94,14 @@ class Base(unittest.TestCase):
             rc = fa.cmd_gravar(self.raiz, a, ctx, agora)
         return rc, saida.getvalue()
 
-    def forge_check(self, *args, uuid=U1, casa=None):
+    def forge_check(self, *args, uuid=U1, casa=None, ferramenta=BIN / "forge-check"):
         """`forge-check autorizacao gravar` noutro processo, com o ambiente desta sessão (sem GIT_, FORGE_ e PYTHON herdados);
-        `casa` troca só a pasta do usuário no banco de senhas (`pwd`), nunca o HOME (A4)."""
+        `casa` troca só a pasta do usuário no banco de senhas (`pwd`), nunca o HOME (A4); `ferramenta`, o forge-check de outra cópia."""
         env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
         env["GIT_CEILING_DIRECTORIES"] = str(self.raiz.parent)
-        cmd = [sys.executable, "-I", str(BIN / "forge-check")]
+        cmd = [sys.executable, "-I", str(ferramenta)]
         if casa is not None:
-            cmd = [sys.executable, "-I", "-c", CASA_TROCADA, str(casa), str(BIN / "forge-check")]
+            cmd = [sys.executable, "-I", "-c", CASA_TROCADA, str(casa), str(ferramenta)]
         return subprocess.run([*cmd, "--raiz", str(self.raiz), "autorizacao", "gravar", "--mensagem", uuid,
                                "--transcricao", str(self.transcricao), "--ato", "merge-main", "--alvos", "versao:0.47.3", *args],
                               capture_output=True, text=True, env=env, timeout=60)
@@ -556,6 +557,53 @@ class AtosFixos(Base):
         self.assertEqual(self.lidas("2036-11-18 00:01")[-1][3:], ("ativa", ""))
         _, campos, _, _, _ = self.lida(1, "autorizo o rotulo pelo time ate a homologacao, fixo", "rotulo-pelo-time")
         self.assertIn("mais de um ato", campos["Motivo-da-pendencia"])  # o termo `rotulo` é do ato com prazo
+
+
+class GravadorCobreACopiaInteira(Base):
+    """P2 (v049 E1.1504; A-T2 e A-T3 dos ataques da E1.1503): o `Gravado-por` é o escritor do forge-check carregado, que cobre
+    tudo que ele executa da cópia em uso. A cópia sem prova do código não grava; a concessão gravada antes do P2 (o sha256 só do
+    script) fica `adulterada` no `ler` de depois, e a mesma mensagem não grava de novo (o `M-<uuid>` aberto com `x`)."""
+
+    def falar_agora(self):
+        agora = datetime.datetime.now(UTC)
+        self.falar(registro("pode mesclar a main 0.47.3", timestamp=agora.isoformat(timespec="milliseconds").replace("+00:00", "Z")))
+        return agora
+
+    def ler_pelo_plugin(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "FORGE_", "PYTHON"))}
+        env["GIT_CEILING_DIRECTORIES"] = str(self.raiz.parent)
+        return subprocess.run([sys.executable, "-I", str(BIN / "forge-check"), "--raiz", str(self.raiz), "autorizacao", "ler"],
+                              capture_output=True, text=True, env=env, timeout=60)
+
+    def test_gravador_que_falha_nao_grava(self):  # A-T2 (o gravar; o ler fica em test_autorizacao), A5
+        pasta = Path(tempfile.mkdtemp(prefix="gravador-"))
+        self.addCleanup(shutil.rmtree, pasta, ignore_errors=True)
+        copia = cp.copiar_plugin(pasta / "plugin")
+        os.mkfifo(copia / "bin" / "forge_x.py")
+        self.falar_agora()
+        r = self.forge_check("--pedido", "v0478", casa=self.raiz, ferramenta=copia / "bin" / "forge-check")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        gravados = sorted(p.name for p in (self.raiz / fa.PASTA).iterdir()) if (self.raiz / fa.PASTA).exists() else []
+        self.assertEqual(gravados, [], "nem A-<n> nem M-<uuid>")
+        (copia / "bin" / "forge_x.py").unlink()  # o controle: a mesma cópia, sem a FIFO, grava a mesma mensagem
+        r = self.forge_check("--pedido", "v0478", casa=self.raiz, ferramenta=copia / "bin" / "forge-check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("autorizacao: A-1 gravada · ativa", r.stdout)
+
+    def test_troca_do_gravador_nao_deixa_regravar_a_mesma_mensagem(self):  # A-T3
+        agora = self.falar_agora()
+        antes_do_p2 = hashlib.sha256((BIN / "forge-check").read_bytes()).hexdigest()  # o Gravado-por de antes: só o script
+        a = argparse.Namespace(mensagem=U1, transcricao=str(self.transcricao), ato="merge-main", alvos="versao:0.47.3", ramo="",
+                               pedido="v0478")
+        saida = io.StringIO()
+        with contextlib.redirect_stdout(saida):
+            rc = fa.cmd_gravar(self.raiz, a, {"gravador": antes_do_p2, "seguro": str, "pedido_existe": lambda p: True}, agora)
+        self.assertEqual(rc, 0, saida.getvalue())
+        r = self.forge_check("--pedido", "v0478", casa=self.raiz)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("a mensagem já gerou concessão", r.stdout)
+        r = self.ler_pelo_plugin()
+        self.assertIn("A-1 · adulterada (Gravado-por não é o forge-check carregado)", r.stdout, r.stderr)
 
 
 if __name__ == "__main__":

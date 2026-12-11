@@ -26,6 +26,7 @@ from ambiente_git import remoto_sem_manutencao, sem_manutencao  # noqa: E402
 from apoio_jarvis import texto_do_jarvis  # noqa: E402
 from gh_falso import com_gh_falso  # noqa: E402  (o gerar --branch consulta o PR; teste sem rede, P5)
 import apoio_versao_defasada as ap  # noqa: E402
+import apoio_copia_do_plugin as cp  # noqa: E402  (P2, v049 E1.1504: a cópia do plugin noutro processo)
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
 from test_voltas import Raiz  # noqa: E402  (raiz sintética do CONF-CORRECAO; sem teste próprio)
 from apoio_conferida import gravar_conferida  # noqa: E402  (E7: a conferida do head nos testes que não tratam dela)
@@ -4533,6 +4534,78 @@ class CopiaDoCacheSemGit(ap.ForgeFalso):
                     (copia / ".claude-plugin/plugin.json").symlink_to(alvo)
                 r = self.check(copia, "pr", "p")
                 self.assertIn(f"{self.NAO_CONFERIDA} (a cópia em uso do forge-check não é um clone git)", r.stderr)
+
+
+# P2 (v049 E1.1504): a cópia sem git confere o conjunto inteiro (CopiaSemGitPorConjunto)
+COMPARAR_DA_COPIA = "resultado = fc.comparar_copia_sem_git(Path(args[0]), args[1])[0]"
+CODIGO_DA_COPIA = ap.FORGE_CHECK.read_bytes()
+CODIGO_NA_TAG = CODIGO_DA_COPIA + b"\n# v0.21.0\n"
+
+
+class CopiaSemGitPorConjunto(ap.Base):
+    """P2 do desenho da divisão do bin/forge-check (v049 E1.1504; A7 e T12 dos ataques da E1.1503): a cópia sem git (o cache do
+    plugin) só confere (`ok`) com o conjunto inteiro que o forge-check executa da cópia em uso (`bin/` e os apoios
+    `tests/catraca.py` e `scripts/reexecutar-provas.py`) igual ao de um mesmo ref: a base, ou a tag `v<versão>` que contém a base.
+    Antes, só o blob do `bin/forge-check` era comparado, e o módulo mudado, a mais, a menos ou de outro ref passava.
+
+    O repositório tem dois commits na develop: B (a base) e T (a tag v0.21.0, filho de B, com o forge-check e o `bin/forge_m.py`
+    mudados). Cada cópia carrega o forge-check dela noutro processo e roda `comparar_copia_sem_git(repo, B)`."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = self.tmp / "repo"
+        self.g("init", "-q", "-b", "develop", str(self.repo), cwd=self.tmp)
+        self.base = self.commitar({"bin/forge-check": CODIGO_DA_COPIA, "bin/forge_m.py": b"A = 1\n", "tests/catraca.py": b"C = 1\n",
+                                   "scripts/reexecutar-provas.py": b"R = 1\n", ".claude-plugin/plugin.json": self.manifesto("0.21.0")})
+        self.na_tag = self.commitar({"bin/forge-check": CODIGO_NA_TAG, "bin/forge_m.py": b"A = 2\n"})
+        self.g("tag", "v0.21.0", self.na_tag, cwd=self.repo)
+
+    @staticmethod
+    def manifesto(versao):
+        return json.dumps({"name": "forge", "version": versao}).encode()
+
+    def commitar(self, arquivos):
+        for nome, conteudo in arquivos.items():
+            (self.repo / nome).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / nome).write_bytes(conteudo)
+        self.g("add", "-A", cwd=self.repo)
+        self.g("commit", "-q", "-m", "versão", cwd=self.repo)
+        return self.g("rev-parse", "HEAD", cwd=self.repo)
+
+    def copia(self, nome, troca=None, versao="0.21.0"):
+        """A cópia sem git com os arquivos da base, trocados por `troca` ({caminho: bytes}; None apaga)."""
+        arquivos = {"bin/forge-check": CODIGO_DA_COPIA, "bin/forge_m.py": b"A = 1\n", "tests/catraca.py": b"C = 1\n",
+                    "scripts/reexecutar-provas.py": b"R = 1\n", ".claude-plugin/plugin.json": self.manifesto(versao), **(troca or {})}
+        pasta = self.tmp / nome
+        for relativo, conteudo in arquivos.items():
+            if conteudo is not None:
+                (pasta / relativo).parent.mkdir(parents=True, exist_ok=True)
+                (pasta / relativo).write_bytes(conteudo)
+        return pasta
+
+    def comparar(self, copia):
+        r = cp.no_forge_check(copia / "bin" / "forge-check", COMPARAR_DA_COPIA, self.repo, self.base, env=self.env)
+        return r.get("resultado", r)
+
+    def test_copia_sem_git_compara_o_conjunto_num_mesmo_ref(self):  # T12
+        casos = {"(i) todos iguais à base": (self.copia("i"), "ok"),
+                 "(i) todos iguais à tag que contém a base": (self.copia("i-tag", {"bin/forge-check": CODIGO_NA_TAG,
+                                                                                   "bin/forge_m.py": b"A = 2\n"}), "ok"),
+                 "(iii) módulo só na cópia": (self.copia("iii", {"bin/forge_n.py": b"N = 1\n"}), "erro"),
+                 "(iv) módulo da base ausente na cópia": (self.copia("iv", {"bin/forge_m.py": None}), "erro"),
+                 "(v) forge-check da base e módulo só da tag": (self.copia("v", {"bin/forge_m.py": b"A = 2\n"}), "erro"),
+                 "(vi) versão menor": (self.copia("vi", {"bin/forge_m.py": b"A = 0\n"}, "0.20.0"), "atrasada")}
+        for nome, (copia, esperado) in casos.items():
+            with self.subTest(nome):
+                self.assertEqual(self.comparar(copia), esperado)
+        with self.subTest("(ii) módulo diferente"):
+            self.assertNotEqual(self.comparar(self.copia("ii", {"bin/forge_m.py": b"A = 9\n"})), "ok")
+
+    def test_entrada_de_bin_que_nao_e_arquivo_comum_e_erro(self):  # A5 na cópia sem git, mesmo com a versão menor
+        copia = self.copia("fifo", versao="0.20.0")
+        os.mkfifo(copia / "bin" / "forge_x.py")
+        self.assertEqual(self.comparar(copia), "erro")
+
 
 class FerramentaDefasadaNoProjeto(ap.Base):
     def setUp(self):

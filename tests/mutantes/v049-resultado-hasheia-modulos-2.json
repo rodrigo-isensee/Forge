@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-resultado-hasheia-modulos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o escritor lê a pasta de onde modulo_do_bin importa, o PLUGIN resolvido (A8)",
+      "arquivo": "bin/forge-check",
+      "de": "    pasta = PLUGIN / \"bin\"  # a pasta de onde modulo_do_bin importa (A8 da segurança)",
+      "para": "    pasta = Path(__file__).parent  # a pasta de onde modulo_do_bin importa (A8 da segurança)",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_escritor_le_a_pasta_de_onde_importa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "a cópia sem git só confere com o conjunto inteiro igual ao do ref, sem faltar arquivo (A7)",
+      "arquivo": "bin/forge-check",
+      "de": "    if blobs_do_ref(raiz, base) == local:",
+      "para": "    if local.items() <= (blobs_do_ref(raiz, base) or {}).items():",
+      "testes": [
+        "tests.test_versao_copia_conjunto.CopiaSemGitPorConjunto.test_copia_sem_git_compara_o_conjunto_num_mesmo_ref"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o conjunto vem de um mesmo ref, nunca arquivo a arquivo da base ou da tag (A7)",
+      "arquivo": "bin/forge-check",
+      "de": "    if blobs_do_ref(raiz, base) == local:",
+      "para": "    if all(v in ((blobs_do_ref(raiz, base) or {}).get(k), (blobs_do_ref(raiz, tag) or {}).get(k)) for k, v in local.items()):",
+      "testes": [
+        "tests.test_versao_copia_conjunto.CopiaSemGitPorConjunto.test_copia_sem_git_compara_o_conjunto_num_mesmo_ref"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o Gravado-por aceito é o escritor da cópia inteira, não o sha256 só do script (ADR 0018 F5)",
+      "arquivo": "bin/forge-check",
+      "de": "            gravador = escritor_do_resultado()",
+      "para": "            gravador = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()",
+      "testes": [
+        "tests.test_autorizacao.GravadorCobreACopiaInteira.test_concessao_gravada_com_modulo_alterado_le_adulterada"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o __pycache__ de verdade (pasta, não link) é a única entrada de bin/ que não entra",
+      "arquivo": "bin/forge-check",
+      "de": "        if nome == \"__pycache__\" and caminho.is_dir() and not caminho.is_symlink():",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_pycache_nao_muda_o_escritor_e_o_link_no_lugar_dele_fecha"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "a cópia sem git sem prova do código é erro, nunca atrasada nem ok (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    if local is None:\n        return \"erro\", f\"versão {texto} do cache sem prova do código (bin/ fora da forma)\"",
+      "para": "    if local is None:\n        local = {}",
+      "testes": [
+        "tests.test_versao_copia_conjunto.CopiaSemGitPorConjunto.test_entrada_de_bin_que_nao_e_arquivo_comum_e_erro"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "o pr da cópia sem prova do código não grava resultado (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    except OSError as e:  # A5 da segurança (E1.1503): a cópia sem prova do código não grava\n        print(f\"pr: aviso: resultado não gravado para o hook ({sem_controle(e.strerror or str(e))})\", file=sys.stderr)\n        return\n",
+      "para": "    except OSError as e:  # A5 da segurança (E1.1503): a cópia sem prova do código não grava\n        print(f\"pr: aviso: resultado não gravado para o hook ({sem_controle(e.strerror or str(e))})\", file=sys.stderr)\n        escritor = None\n",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_entrada_que_nao_abre_falha_fechada_e_nao_grava"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "a autorização da cópia sem prova do código nem grava nem lê, nunca com Gravado-por vazio (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "            return 2\n        ctx = {\"gravador\": gravador,",
+      "para": "            gravador = \"\"\n        ctx = {\"gravador\": gravador,",
+      "testes": [
+        "tests.test_autorizacao.GravadorCobreACopiaInteira.test_gravador_que_falha_nao_le_ativa",
+        "tests.test_autorizacao_gravar.GravadorCobreACopiaInteira.test_gravador_que_falha_nao_grava"
+      ]
+    }
+  ]
+}

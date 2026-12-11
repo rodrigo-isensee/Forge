@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-resultado-hasheia-modulos",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o escritor lê toda entrada de bin/, não só o forge-check (A1)",
+      "arquivo": "bin/forge-check",
+      "de": "    for nome in sorted(os.listdir(pasta)):",
+      "para": "    for nome in [\"forge-check\"]:",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_modulo_alterado_com_forge_check_igual_nao_libera",
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_modulo_novo_ou_ausente_muda_o_escritor"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a listagem de bin/ entra em ordem de nome (T4)",
+      "arquivo": "bin/forge-check",
+      "de": "    for nome in sorted(os.listdir(pasta)):",
+      "para": "    for nome in os.listdir(pasta):",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_ordem_da_listagem_nao_muda_o_escritor"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "um registro por arquivo, com o sha256 dos bytes, sem concatenação ambígua (A6)",
+      "arquivo": "bin/forge-check",
+      "de": "        soma.update(f\"{nome}\\0{hashlib.sha256(caminho.read_bytes()).hexdigest() if caminho else 'ausente'}\\n\".encode())",
+      "para": "        soma.update(f\"{nome}\\0\".encode() + (caminho.read_bytes() if caminho else b\"ausente\"))",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_concatenacao_sem_ambiguidade"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o leitor sem prova do código dá ausente, nunca compara com None (A5)",
+      "arquivo": "bin/forge-check",
+      "de": "    except OSError:  # A5 da segurança (E1.1503): sem prova do código, nada gravado vale\n        return ausente",
+      "para": "    except OSError:  # A5 da segurança (E1.1503): sem prova do código, nada gravado vale\n        escritor = None",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_leitor_que_falha_nao_casa_registro_sem_escritor"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "entrada de bin/ que não é arquivo comum fecha, nunca é pulada (A2, A5)",
+      "arquivo": "bin/forge-check",
+      "de": "            raise OSError(errno.EINVAL, f\"bin/{nome}: não é arquivo comum\")",
+      "para": "            continue",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_pacote_extensao_e_homonimo_da_biblioteca_mudam_ou_fecham",
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_entrada_que_nao_abre_falha_fechada_e_nao_grava"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "bin/ inteiro, não o glob forge_*.py (A2, A3)",
+      "arquivo": "bin/forge-check",
+      "de": "    for nome in sorted(os.listdir(pasta)):",
+      "para": "    for nome in sorted(fnmatch.filter(os.listdir(pasta), \"forge_*.py\") + [\"forge-check\"]):",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_pacote_extensao_e_homonimo_da_biblioteca_mudam_ou_fecham"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "tests/catraca.py e scripts/reexecutar-provas.py da cópia entram no escritor (A4)",
+      "arquivo": "bin/forge-check",
+      "de": "    for nome in APOIOS_DA_COPIA:",
+      "para": "    for nome in ():",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_catraca_e_reexecutar_da_copia_entram_no_escritor"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o apoio ausente entra com a marca ausente, sem exceção (T8, T9)",
+      "arquivo": "bin/forge-check",
+      "de": "        lista.append((nome, caminho if os.path.lexists(caminho) else None))",
+      "para": "        lista.append((nome, caminho))",
+      "testes": [
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_catraca_e_reexecutar_da_copia_entram_no_escritor",
+        "tests.test_pr_hook_rapido.EscritorCobreACopiaInteira.test_copia_so_do_script_segue_gravando"
+      ]
+    }
+  ]
+}
