@@ -316,8 +316,12 @@ if _pasta:
 # que os hooks carregam): 7172835 -> 7173388 (+553; +23222 e +0,325% sobre 7150166), medido no CI (run 48334088510,
 # parte 3/10, PR 1364 no head d0b8b952, tmp a 3 níveis: 7173848 - 460), subprocessos iguais. Na alçada de custo dos hooks
 # até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "PQ-ENTREGA-COM-FORGE-CHECK-VIGENTE".
+# HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261, o `executar` mede a partida do vigia: `relogio()`, `os.times()` e `sum`, 3
+# passos em cada uma das 553 execuções armadas): 7173388 -> 7175047 (+1659; +24881 e +0,348% sobre 7150166), pela conta
+# sobre o CI (run 48459873461, parte 3/10: 7 passos por execução deram +3871), subprocessos iguais. Na alçada de custo
+# dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PRAZO-3S-CLONE-RECEM".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7173388}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7175047}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

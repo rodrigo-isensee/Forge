@@ -6,8 +6,8 @@
       "id": "M17",
       "guarda": "E23.36 (d): parecer sem frontmatter não é anexo do portão (nem quebra a conferência)",
       "arquivo": "bin/forge-check",
-      "de": "    fm = ler_frontmatter(git(raiz, \"show\", f\"{head}:{nome}\")[1])[0] or {}",
-      "para": "    fm = ler_frontmatter(git(raiz, \"show\", f\"{head}:{nome}\")[1])[0]",
+      "de": "    fm = ler_frontmatter(git(raiz, \"show\", f\"{head}:{nome}\")[1])[0] or {}  # o git que falha",
+      "para": "    fm = ler_frontmatter(git(raiz, \"show\", f\"{head}:{nome}\")[1])[0]  # o git que falha",
       "testes": [
         "tests.test_selo_e_entrega.ParecerDoPortao.test_parecer_sem_frontmatter_segue_fora"
       ]
@@ -37,8 +37,8 @@
       "id": "M20",
       "guarda": "volta 1 (segurança A1): veredito trocado no mesmo commit: não é anexo",
       "arquivo": "bin/forge-check",
-      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, fm[\"commit\"], fm[\"parecer\"], branch, tipo)",
-      "para": "    return True",
+      "de": "        return False\n    return not veredito_trocado(raiz, base_sha, head, nome, fm[\"commit\"], fm[\"parecer\"], branch, tipo)",
+      "para": "        return False\n    return True",
       "testes": [
         "tests.test_selo_e_entrega.ParecerDoPortao.test_veredito_trocado_no_mesmo_commit_segue_fora"
       ]

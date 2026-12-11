@@ -84,6 +84,7 @@ PROTEGIDOS = ("base", "dono-*")  # COPIA-VARRER-SECO (A8): os nomes que a varred
 CONFIG_PERMITIDA = re.compile(  # COPIA-VARRER-SECO (A7): lista positiva da config local da cópia; outra chave faz ela ficar sem rodar nada
     r"core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)|remote\.origin\.(url|fetch)"
     r"|branch\..+\.(remote|merge)|gc\.auto|maintenance\.auto|extensions\.worktreeconfig")
+GANCHOS_DO_FORGE = ".githooks"  # COPIA-HOOK (v049 E1.1408): o único core.hookspath que a cópia tem e segue apagável (ADR 0008 §4.5)
 BLINDADO = ("--no-lazy-fetch", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
             "-c", "protocol.ext.allow=never")  # COPIA-VARRER-SECO (A7): todo git na cópia, sem hook, fsmonitor, lazy fetch nem ext::
 BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")  # nem o gpg.program da cópia no `stash list` (J5)
@@ -516,17 +517,21 @@ def uso_recente(g, real):
 
 def config_da_copia(g):
     """COPIA-VARRER-SECO (A7, condição 3): (motivo para a cópia ficar, None) se a config local tem chave fora da lista permitida
-    (sem seguir include) ou é ilegível; senão (None, o origin dela normalizado)."""
+    (sem seguir include; o core.hookspath só com um valor, o exato GANCHOS_DO_FORGE) ou é ilegível; senão (None, o origin dela normalizado)."""
     rc, saida = ler([*g, "config", "--no-includes", "--show-scope", "--list", "-z"])
     if rc:
         return "a config da cópia é ilegível (git config falhou)", None
-    partes, dela = saida.split("\0"), None
+    partes, dela, ganchos = saida.split("\0"), None, []
     for escopo, entrada in zip(partes[0::2], partes[1::2]):
         chave, _, valor = entrada.partition("\n")
-        if escopo in ("local", "worktree") and not CONFIG_PERMITIDA.fullmatch(chave):
+        if escopo in ("local", "worktree") and chave == "core.hookspath":
+            ganchos.append(valor)  # nada roda: todo git do varrer leva core.hooksPath=/dev/null (BLINDADO)
+        elif escopo in ("local", "worktree") and not CONFIG_PERMITIDA.fullmatch(chave):
             return f"config local fora da lista permitida: {chave!r}", None
         if escopo == "local" and chave == "remote.origin.url":
             dela = url_normal(valor)
+    if ganchos and ganchos != [GANCHOS_DO_FORGE]:  # um valor só, o exato: outro, prefixo ou dois valores fazem a cópia ficar
+        return f"config local fora da lista permitida: 'core.hookspath' = {ganchos!r}", None
     return None, dela
 
 

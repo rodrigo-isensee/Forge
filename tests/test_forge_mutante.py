@@ -244,12 +244,13 @@ class ValidacaoDaSpec(unittest.TestCase):
         dezessete = {"pedido": "x", "mutantes": [mutante(f"B{i}") for i in range(1, 18)]}
         self.assertTrue(self.f.validar_specs([oito, dezessete]), "o teto de 16 continua por spec")
 
-    def test_varias_specs_com_pedido_diferente_ou_id_repetido_sao_invalidas(self):  # MUTANTE-TETO
+    def test_id_repetido_so_e_invalido_no_mesmo_pedido(self):  # MUTANTE-TETO; v049 E1.1206: pedidos diferentes passam
         a = {"pedido": "x", "mutantes": [mutante("M1")]}
-        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M2")]}]),
-                         ["as specs são de pedidos diferentes; uma chamada por pedido, com as mesmas opções: "
-                          "forge-mutante spec1.json (pedido x) ; forge-mutante spec2.json (pedido y)"])
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]))
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M2")]}]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y", "mutantes": [mutante("M1")]}]), [],
+                         "cada pedido roda na sua rodada: o mesmo id em pedidos diferentes não colide")
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "x", "mutantes": [mutante("M1")]}]),
+                         ["id de mutante repetido entre as specs: M1"])
         self.assertTrue(self.f.validar_specs([]))
 
     def test_spec_dividida_do_pedido_com_sufixo_no_nome_e_no_pedido_e_do_mesmo_pedido(self):  # E14.77
@@ -258,14 +259,18 @@ class ValidacaoDaSpec(unittest.TestCase):
         c = {"pedido": "x-3", "mutantes": [mutante("M3")]}
         self.assertEqual(self.f.validar_specs([a, b, c], ["tests/mutantes/x.json", "tests/mutantes/x-2.json",
                                                          "x-3.json"]), [])
+        # o mesmo id só colide no mesmo pedido (E1.1206): a dividida certa repete, a de pedido diferente roda à parte
+        repetido = ["id de mutante repetido entre as specs: M1"]
+        b1 = {"pedido": "x-2", "mutantes": [mutante("M1")]}
+        self.assertEqual(self.f.validar_specs([a, b1], ["x.json", "tests/mutantes/x-2.json"]), repetido)
         # o sufixo do pedido sem o do nome, ou o contrário, ou sufixo diferente do nome: pedidos diferentes
         for nome in ("x.json", "x-3.json", "y-2.json", "x-2.txt"):
             with self.subTest(nome=nome):
-                self.assertTrue(self.f.validar_specs([a, b], ["x.json", nome]))
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M2")]}],
-                                             ["x.json", "x-2.json"]))
-        self.assertTrue(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M2")]}],
-                                             ["x.json", "x-a.json"]), "o sufixo é número")
+                self.assertEqual(self.f.validar_specs([a, b1], ["x.json", nome]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "y-2", "mutantes": [mutante("M1")]}],
+                                              ["x.json", "x-2.json"]), [])
+        self.assertEqual(self.f.validar_specs([a, {"pedido": "x-a", "mutantes": [mutante("M1")]}],
+                                              ["x.json", "x-a.json"]), [], "o sufixo é número")
 
 
 class Encerramento(unittest.TestCase):
@@ -665,15 +670,45 @@ class Execucao(unittest.TestCase):
         self.assertIn("nada foi executado", r.stderr)
         self.assertNotIn("morreu", r.stdout)
 
-    def test_specs_de_pedidos_diferentes_saem_2_com_uma_chamada_por_pedido(self):  # v047 E1.283
+    def test_specs_de_pedidos_diferentes_rodam_uma_rodada_por_pedido_num_log_so(self):  # v049 E1.1206
         a = self.spec(mutante("M1"), nome="x-1.json")
-        b = self.spec(mutante("M2"), nome="y 1.json", pedido="y")
+        b = self.spec(mutante("M1", para="x > 9"), nome="y 1.json", pedido="y")
         c = self.spec(mutante("M3"), nome="x-2.json")
-        r = self.rodar(a, b, c)
-        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn(f"uma chamada por pedido, com as mesmas opções: forge-mutante {a} {c} (pedido x) ; "
-                      f"forge-mutante '{b}' (pedido y)", r.stderr)
-        self.assertNotIn("morreu", r.stdout)
+        r = self.rodar(a, b, c, "--log")
+        self.assertEqual(r.returncode, 1, "o rc é o pior das rodadas: " + r.stdout + r.stderr)
+        self.assertEqual([linha.split(" rev=")[0] for linha in r.stdout.splitlines()
+                          if linha.startswith("forge-mutante: pedido=")],
+                         ["forge-mutante: pedido=x", "forge-mutante: pedido=y"], "uma rodada por pedido, na ordem")
+        self.assertIn("M1 · morreu · lib.py:2", r.stdout)
+        self.assertIn("M3 · morreu · lib.py:2", r.stdout)
+        self.assertIn("M1 · sobreviveu · lib.py:2", r.stdout)
+        linhas = (self.tmp / "forge-mutantes-develop.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(linhas[0], "head=" + git(self.dir, "rev-parse", "HEAD").strip())
+        self.assertEqual(linhas[-1], "rc=1")
+        self.assertEqual(sum(linha.startswith("forge-mutante: pedido=") for linha in linhas), 2, "um log só, com as duas")
+        for caminho in (a, b, c):
+            self.assertIn("spec=" + hashlib.sha256(Path(caminho).read_bytes()).hexdigest(), "\n".join(linhas))
+
+    def test_sobrevivente_no_primeiro_pedido_da_rc_1_mesmo_com_o_ultimo_limpo(self):  # v049 E1.1211
+        y = self.spec(mutante("M1", para="x > 9"), nome="y.json", pedido="y")
+        x = self.spec(mutante("M1"), nome="x.json")
+        r = self.rodar(y, x, "--log")
+        self.assertEqual(r.returncode, 1, "o rc combina todas as rodadas, não só a última: " + r.stdout + r.stderr)
+        self.assertEqual([linha.split(" rev=")[0] for linha in r.stdout.splitlines()
+                          if linha.startswith("forge-mutante: pedido=")],
+                         ["forge-mutante: pedido=y", "forge-mutante: pedido=x"], "o pedido com sobrevivente vem antes")
+        self.assertIn("M1 · sobreviveu · lib.py:2", r.stdout)
+        self.assertIn("M1 · morreu · lib.py:2", r.stdout)
+        linhas = (self.tmp / "forge-mutantes-develop.log").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(linhas[-1], "rc=1")
+
+    def test_pedido_sem_mutante_escolhido_nao_roda_rodada_vazia(self):  # v049 E1.1206
+        a = self.spec(mutante("M1"), nome="x.json")
+        b = self.spec(mutante("M2"), nome="y.json", pedido="y")
+        r = self.rodar(a, b, "--ids", "M1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("pedido=y", r.stdout)
+        self.assertNotIn("nenhum teste rodou", r.stderr)
 
     def test_arvore_suja_com_spec_diferente_da_do_commit_recusa_antes_de_rodar(self):  # v047 E1.283
         self.gravar("tests/mutantes/x.json", json.dumps({"pedido": "x", "mutantes": [mutante()]}))
@@ -789,6 +824,43 @@ class Execucao(unittest.TestCase):
                 time.sleep(0.1)
             else:
                 self.fail(f"o processo de teste {pid} segue vivo")
+
+    def test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log(self):  # E1.1282, I-260
+        self.com_testes_de_pid("test_a")
+        # o M2 fica na fila (em série) e o sinal o cancela: cancelado não conta como pronto
+        spec = self.spec(mutante("M1", testes=["tests.test_lib.T.test_a"]),
+                         mutante("M2", para="x > 99", testes=["tests.test_lib.T.test_a"]))
+        log = self.tmp / "forge-mutantes-develop.log"
+        # E1.1306: a vez é de quem roda este teste (a mutação, a suíte, o CI); sem isto, o forge-mutante de dentro pede a
+        # vez ao semáforo da máquina ou mede a carga e, com a máquina cheia, sai 2 antes de o teste subir (controle vermelho)
+        ambiente = {**AMBIENTE, "TMPDIR": str(self.tmp), "FORGE_ENTRADA": "push"}
+        for sinal in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sinal.name):
+                for pid in self.fora.glob("pid-*"):
+                    pid.unlink()
+                p = subprocess.Popen([sys.executable, "-I", str(FERRAMENTA), spec, "--log"], cwd=self.dir,
+                                     env=ambiente, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+                try:
+                    limite = time.monotonic() + 60
+                    while not list(self.fora.glob("pid-*")):
+                        self.assertIsNone(p.poll(), "o forge-mutante saiu antes do teste subir")
+                        self.assertLess(time.monotonic(), limite, "o processo de teste não subiu")
+                        time.sleep(0.1)
+                    p.send_signal(sinal)
+                    saida, _ = p.communicate(timeout=20)
+                finally:
+                    if p.poll() is None:
+                        p.kill()
+                        p.communicate()
+                self.assertEqual(p.returncode, 128 + sinal)
+                motivo = (f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {128 + sinal}) com 0 de 2 "
+                          "mutantes prontos; nada foi provado.")
+                self.assertIn(motivo, saida)
+                linhas = log.read_text(encoding="utf-8").splitlines()
+                self.assertTrue(linhas[-2].startswith(motivo), linhas)
+                self.assertEqual(linhas[-1], f"rc={128 + sinal}")
+                self.assertEqual([x.name for x in self.tmp.iterdir()], [log.name], "sobrou cópia em $TMPDIR")
 
     def test_teste_pulado_sai_2_sem_veredito_e_o_sobrevivente_segue_1(self):  # DEFEITO-MUTANTE-PULADO-SOBREVIVE
         self.gravar("tests/test_lib.py", TESTE + "\n    def test_pula(self):\n        self.skipTest('sandbox')\n")
@@ -1061,16 +1133,17 @@ class Cobertura(unittest.TestCase):
     def test_condicao_movida_coberta_noutro_arquivo_sai_movida_e_0_e_a_so_apagada_sai_1(self):
         self.salvar({"lib.py": "x = 1\n" + self.MOVIDA + "if z < 3:\n    pass\n"}, base=True)
         novo = self.MOVIDA.replace("x > 100 and y", "(x  >  100) and y")  # espaços e parênteses: o mesmo texto
-        self.salvar({"lib.py": "x = 1\n", "mod.py": novo, **self.spec("(x  >  100) and y", "(x  >  101) and y",
-                                                                       arquivo="mod.py")})
+        um_por_operando = [mutante("M1", "(x  >  100) and y", "(x  >  101) and y", arquivo="mod.py"),
+                           mutante("M2", "100) and y:", "100) and not y:", arquivo="mod.py")]  # v049 E1.1418
+        self.salvar({"lib.py": "x = 1\n", "mod.py": novo,
+                     "tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": um_por_operando})})
+        coberta = "coberta · mod.py:2 · tests/mutantes/x.json:M1, tests/mutantes/x.json:M2 · declarado, não provado"
         r = self.cobertura()
         self.assertEqual((r.returncode, r.stdout.splitlines()[1:]), (1, [
-            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2",
-            "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]), r.stderr)
+            "apagada · lib.py:6(base) · z < 3", "movida · lib.py:3(base) · mod.py:2", coberta]), r.stderr)
         self.salvar({"lib.py": "x = 1\nif z < 3:\n    pass\n"})
         r = self.cobertura()
-        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, [
-            "movida · lib.py:3(base) · mod.py:2", "coberta · mod.py:2 · tests/mutantes/x.json:M1 · declarado, não provado"]))
+        self.assertEqual((r.returncode, r.stdout.splitlines()[1:3]), (0, ["movida · lib.py:3(base) · mod.py:2", coberta]))
 
     def test_movida_exige_coberta_e_uma_coberta_por_apagada(self):
         dupla = self.MOVIDA + self.MOVIDA.replace("def f", "def g")
@@ -1463,7 +1536,8 @@ class Cobertura(unittest.TestCase):
 
     def test_isenta_velha_sai_a_parte_depois_da_cobertura_inteira_e_1(self):  # v0478 E17.1: era rc 2 sem listar nada
         casos = {"coberta por mutante": ({"lib.py": self.COND2, "tests/mutantes/i.json": json.dumps({"pedido": "x", "mutantes": [
-                     mutante(de="if x > 100 and y:", para="if x > 100 or y:")], "isentas": [self.ISENTA]})}),
+                     mutante(de="if x > 100 and", para="if x > 101 and"),  # v049 E1.1418: um mutante por operando
+                     mutante("M2", "100 and y:", "100 and not y:")], "isentas": [self.ISENTA]})}),
                  "trecho fora do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x = 1\nif x > 100"}])},
                  "outro arquivo": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "arquivo": "outro.py"}])},
                  "trecho além do nó": {"lib.py": self.COND2, **self.isentas([{**self.ISENTA, "trecho": "x > 100 and y:\n    x = 2"}])},

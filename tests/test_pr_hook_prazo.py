@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -648,6 +649,130 @@ class RegistroDoPrazoVencido(unittest.TestCase):
         with mock.patch.object(_comum.os, "getloadavg", mock.Mock(side_effect=OSError("sem /proc/loadavg"))), \
                 afinidade, maquina, mock.patch.object(_comum.os, "times", lambda: os.times_result((0.5, 0.0, 0.0, 0.0, 5.0))):
             self.assertEqual(_comum.medida_da_maquina(), "carga=? nucleos=4 cpu=0.50")
+
+
+class RelogioDoSinal(RelogioFalso):
+    """O relógio falso (BP1) cujo vencimento chama o tratador do SIGALRM que o vigia instalou, como o alarme real: o
+    tratador lança `PrazoVencido` ou rearma, e o sono segue até o fim (o `git` que o sinal interrompe e o Python retoma)."""
+
+    def dormir(self, segundos):
+        fim = self.agora + segundos
+        while self.prazo is not None and fim >= self.prazo:
+            self.agora, self.prazo = self.prazo, None
+            signal.getsignal(signal.SIGALRM)(signal.SIGALRM, None)
+        self.agora = fim
+
+
+class PrazoDoGitFrio(unittest.TestCase):
+    """HOOK-PRAZO-3S-CLONE-RECEM (v049 E1.1261). A medida do E1.449 na cópia recém-criada (`carga=11.39 nucleos=12 cpu=2.58`,
+    1 min e 23 s depois da cópia) e as das outras cópias (cpu de 1,1 a 3,5 s em 3 s) mostram o hook trabalhando no
+    vencimento, não parado. O vencimento do prazo comum com a CPU dos `git` filhos (`os.times`, contada pelo kernel) em pelo
+    menos metade da parede rearma uma vez até o teto (`PRAZO_DO_MERGE_S`); o `git` parado (FIFO, sono, rede) e a CPU do
+    próprio hook recusam no prazo comum, como antes. O relógio é o falso que chama o tratador do sinal (`RelogioDoSinal`),
+    e `os.times` devolve a CPU dos filhos (ou a do próprio processo) como fração da parede."""
+    setUp = test_hooks.SondaS1ComRelogioFalso.setUp
+    CREATE = PrazoSobCargaNoVigia.CREATE
+    FRIO = 2.58 / 3.0  # a fração de CPU medida na cópia recém-criada (E1.449)
+
+    def decidir(self, passos, fracao, comando=None, carga=0.0, idade=0.0, proprio=False):
+        """`fracao` da parede em CPU dos filhos (`proprio`: do próprio processo, a busca do `re`)."""
+        _comum, _, _ = modulos_dos_hooks()
+        relogio = RelogioDoSinal(_comum.PrazoVencido)
+
+        def vezes():
+            cpu = relogio.agora * fracao
+            return os.times_result((cpu, 0.0, 0.0, 0.0, relogio.agora) if proprio else (0.0, 0.0, cpu, 0.0, relogio.agora))
+        tempos = mock.patch.object(_comum.os, "times", vezes)
+        with tempos:
+            return test_hooks.SondaS1ComRelogioFalso.decidir(self, comando or self.CREATE, passos, relogio=relogio,
+                                                             idade=idade, carga=carga)
+
+    def test_git_frio_que_trabalha_decide_sem_recusa_por_prazo(self):
+        """O git frio de 3,5 a 7,4 s, com a CPU medida na cópia nova, decide sem recusa por prazo (recusas = 0); antes,
+        todos recusavam em 3 s. O vigia arma 3 s, rearma uma vez até 7,5 s contados da partida, e a saída o desarma."""
+        _comum, _, _ = modulos_dos_hooks()
+        teto, base = _comum.PRAZO_DO_MERGE_S, _comum.PRAZO_DA_DECISAO_S
+        recusas = []
+        for git_frio in (3.5, 4.0, 5.0, 6.0, teto - 0.1):
+            saiu, erro, relogio = self.decidir((git_frio,), self.FRIO)
+            if saiu:
+                recusas.append((git_frio, erro))
+            else:
+                self.assertEqual(relogio.armados, [base, teto - base, 0])
+        self.assertEqual(recusas, [])
+
+    def test_limiar_metade_da_parede(self):
+        """Metade exata da parede em CPU rearma; abaixo dela, recusa no prazo comum."""
+        _comum, _, _ = modulos_dos_hooks()
+        saiu, erro, _ = self.decidir((4.0,), 0.5)
+        self.assertEqual((saiu, erro), (0, ""))
+        saiu, erro, _ = self.decidir((4.0,), 0.49)
+        self.assertEqual(saiu, 2, erro)
+        self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {_comum.PRAZO_DA_DECISAO_S:g} s ")
+
+    def test_ataque_prazo_maior_nao_vira_brecha_o_estouro_recusa_no_teto(self):
+        """Ataque 1: o git que trabalha e não acaba (cópia enorme, lento de propósito) ganha só o teto e recusa nele
+        (fail-closed), com o teto no texto; o segundo vencimento não rearma."""
+        _comum, _, _ = modulos_dos_hooks()
+        teto, base = _comum.PRAZO_DO_MERGE_S, _comum.PRAZO_DA_DECISAO_S
+        for fracao in (self.FRIO, 1.0):
+            with self.subTest(fracao=fracao):
+                saiu, erro, relogio = self.decidir((60.0,), fracao)
+                self.assertEqual(saiu, 2, erro)
+                self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {teto:g} s a chamada com ação crítica")
+                self.assertEqual(relogio.armados, [base, teto - base, 0, *[_comum.PRAZO_DA_SESSAO_S, 0] * 2])
+
+    def test_ataque_dado_forjavel_nao_alonga(self):
+        """Ataque 2: a cópia com cara de recém-clonada (marca na pasta, mtime do `.git` agora, variáveis de ambiente) e o
+        processo parado (CPU 0: FIFO, sono) recusam no prazo comum; só a CPU contada pelo kernel alonga."""
+        _comum, _, _ = modulos_dos_hooks()
+        (self.raiz / ".forge" / "clone-recem").write_text("1\n", encoding="utf-8")
+        agora = time.time()
+        os.utime(self.raiz / ".git", (agora, agora))
+        forjado = {"FORGE_CLONE_RECEM": "1", "FORGE_CPU": "999", "FORGE_PRAZO": "60"}
+        with mock.patch.dict(os.environ, forjado):
+            saiu, erro, relogio = self.decidir((4.0,), 0.0)
+        self.assertEqual(saiu, 2, erro)
+        self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {_comum.PRAZO_DA_DECISAO_S:g} s ")
+        self.assertEqual(relogio.armados, [_comum.PRAZO_DA_DECISAO_S, 0, *[_comum.PRAZO_DA_SESSAO_S, 0] * 2])
+
+    def test_ataque_cpu_do_proprio_hook_nao_alonga(self):
+        """O texto que faz o próprio hook trabalhar (a busca do `re` num texto longo) recusa no prazo comum, mesmo com toda
+        a parede em CPU: só a CPU dos `git` filhos alonga, e o abuso não ganha 7,5 s de CPU."""
+        _comum, _, _ = modulos_dos_hooks()
+        saiu, erro, relogio = self.decidir((60.0,), 1.0, proprio=True)
+        self.assertEqual(saiu, 2, erro)
+        self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {_comum.PRAZO_DA_DECISAO_S:g} s ")
+        self.assertEqual(relogio.armados, [_comum.PRAZO_DA_DECISAO_S, 0, *[_comum.PRAZO_DA_SESSAO_S, 0] * 2])
+
+    def test_ataque_a_cpu_de_antes_do_executar_nao_alonga(self):
+        """A CPU conta da partida do `executar`: a real que o hook gasta em processo, com o git falso parado 4 s no relógio
+        falso, e a de um processo que já gastou 1000 s antes dele (o driver do lote) ficam abaixo da metade e recusam em 3 s."""
+        _comum, _, _ = modulos_dos_hooks()
+        for antes in (None, 1000.0):
+            relogio = RelogioDoSinal(_comum.PrazoVencido)
+            tempos = (mock.patch.object(_comum.os, "times", lambda a=antes: os.times_result((0.0, 0.0, a, 0.0, 0.0)))
+                      if antes else contextlib.nullcontext())
+            with self.subTest(antes=antes), tempos:
+                saiu, erro, _ = test_hooks.SondaS1ComRelogioFalso.decidir(self, self.CREATE, (4.0,), relogio=relogio)
+                self.assertEqual(saiu, 2, erro)
+                self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {_comum.PRAZO_DA_DECISAO_S:g} s ")
+
+    def test_ataque_o_teto_nao_some(self):
+        """Ataque 3: o rearme vai ao teto e nunca acima dele. Com a carga já no teto ou no `gh pr merge`, não rearma; com a
+        carga em 6 s, vai a 7,5 s (não a 6 s mais algo); com a idade do processo, o teto conta da partida dele."""
+        _comum, _, _ = modulos_dos_hooks()
+        teto, base, sessao = _comum.PRAZO_DO_MERGE_S, _comum.PRAZO_DA_DECISAO_S, [_comum.PRAZO_DA_SESSAO_S, 0] * 2
+        casos = (({"carga": 1e9}, [base, teto, 0, *sessao]),
+                 ({"comando": "gh pr merge feature/x --squash"}, [base, teto, 0, *sessao]),
+                 ({"carga": 2.0}, [base, 2 * base, teto - 2 * base, 0, *sessao]),
+                 ({"idade": 2.0}, [base - 2.0, teto - base, 0, *sessao]))
+        for opcoes, armados in casos:
+            with self.subTest(**opcoes):
+                saiu, erro, relogio = self.decidir((60.0,), 1.0, **opcoes)
+                self.assertEqual(saiu, 2, erro)
+                self.assertRegex(erro, f"^R-REVIEW: o hook não decidiu em {teto:g} s ")
+                self.assertEqual([round(x, 6) for x in relogio.armados], armados)
 
 
 if __name__ == "__main__":

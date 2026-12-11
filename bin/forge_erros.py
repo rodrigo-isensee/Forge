@@ -30,6 +30,8 @@ LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
 FORA_DO_NOME = re.compile(r"[^\w.-]")  # o nome do pedido na chave e no motivo: o que a LINHA_DA_RETRO lê de volta, sem controle
+# o arquivado só conta se mantiver o cabeçalho `## Histórico` (as linhas de erro são lidas só sob ele)
+DO_ARQUIVO = re.compile(r"-historico-\d+$")  # docs/pedidos/arquivo/<id>-historico-<n>.md (v051 E2.2): a chave segue a do <id>
 FORA_DO_CAMINHO = re.compile(r"[^\w./-]")  # o caminho do diff no motivo: sem controle nem espaço
 DESTINO_DO_CARTAO, FECHADAS, TETO_DAS_ARMADILHAS = "Pronto para fazer", ("pronto", "fechado sem entrega"), 5  # regra 3: 5 na sessão
 CARTAO_DE_ERRO = re.compile(r"ERRO-([A-Z]+)-(\d+)")
@@ -62,9 +64,13 @@ def _data(texto):
 def erros_dos_pedidos(raiz):
     """([dict(chave `<pedido>@<data hora>#<sha8>`, quando, classe da linha ou None)], [motivo]) das linhas de erro do `## Histórico`."""
     erros, motivos = [], []
-    for arq in sorted(a for a in Path(raiz, "docs", "pedidos").glob("*.md") if not a.name.startswith("_")):
+    pasta = Path(raiz, "docs", "pedidos")
+    for arq in sorted(a for a in [*pasta.glob("*.md"), *pasta.glob("arquivo/*.md")] if not a.name.startswith("_")):
+        pedido, onde = arq.stem, FORA_DO_NOME.sub("?", arq.name)
+        if arq.parent != pasta:  # o histórico arquivado (v051 E2.1): mesmo teto por arquivo, chave do pedido de origem
+            pedido, onde = DO_ARQUIVO.sub("", pedido), f"arquivo/{onde}"
         if (texto := ler(arq)) is None:
-            motivos.append(f"pedido {FORA_DO_NOME.sub("?", arq.name)}: ilegível (link, pasta ou acima de {TETO} bytes)")
+            motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes)")
             continue
         secao = None
         for linha in texto.splitlines():
@@ -74,7 +80,7 @@ def erros_dos_pedidos(raiz):
                 continue
             m = LINHA_DE_ERRO.fullmatch(linha.rstrip())
             valida = m and m.group(1).lower() in AUTORES_DE_FALHA and m.group(2) in CLASSES and m.group(2) != "outra"
-            chave = f"{FORA_DO_NOME.sub("?", arq.stem)}@{d.group(1)}#{hashlib.sha256(linha.rstrip().encode()).hexdigest()[:8]}"
+            chave = f"{FORA_DO_NOME.sub("?", pedido)}@{d.group(1)}#{hashlib.sha256(linha.rstrip().encode()).hexdigest()[:8]}"
             erros.append({"chave": chave, "quando": quando, "classe": m.group(2) if valida else None})
     return list({e["chave"]: e for e in erros}.values()), motivos  # a anotação dupla (mesma linha no mesmo minuto) conta uma vez
 

@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-cobertura-por-operando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OP33",
+      "guarda": "o mutante que não credita entra no por quê",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if folha is None:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.TrocaLarga.test_apagar_grupo_inteiro_nao_cobre_e_so_quem_toca_diz_por_que"
+      ]
+    },
+    {
+      "id": "OP34",
+      "guarda": "o equivalente credita à parte, não como prova",
+      "arquivo": "bin/forge-mutante",
+      "de": "elif \"equivalente\" in m:\n            equivalentes.setdefault",
+      "para": "elif False:\n            equivalentes.setdefault",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_so_com_equivalente_sai_so_equivalente"
+      ]
+    },
+    {
+      "id": "OP35",
+      "guarda": "só a folha sem crédito falta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if id(f) not in com_teste]",
+      "para": "if id(f) in com_teste]",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP36",
+      "guarda": "sem mutante que cubra, a condição sai inteira, como hoje",
+      "arquivo": "bin/forge-mutante",
+      "de": "if cobrem and de not in editadas",
+      "para": "if True and de not in editadas",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_mutante_de_outro_arquivo_nao_credita_e_sem_cobrir_sai_a_condicao_inteira"
+      ]
+    },
+    {
+      "id": "OP37",
+      "guarda": "a condição editada segue pelo piso no P1",
+      "arquivo": "bin/forge-mutante",
+      "de": "if cobrem and de not in editadas and isinstance(",
+      "para": "if cobrem and isinstance(",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoEditada.test_operando_velho_da_condicao_editada_nao_pede_mutante"
+      ]
+    },
+    {
+      "id": "OP38",
+      "guarda": "a condição sem and/or segue pelo piso",
+      "arquivo": "bin/forge-mutante",
+      "de": "and isinstance(cabeca.nos[indice[de]], ast.BoolOp)",
+      "para": "and True",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_condicao_sem_and_or_segue_pelo_piso_mesmo_sem_credito"
+      ]
+    },
+    {
+      "id": "OP39",
+      "guarda": "operando sem crédito tira a condição de coberta",
+      "arquivo": "bin/forge-mutante",
+      "de": "[] if faltas else cobrem",
+      "para": "[] if not faltas else cobrem",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1",
+        "tests.test_cobertura_por_operando.CondicaoNova.test_apagar_operando_com_o_or_cobre_so_ele"
+      ]
+    },
+    {
+      "id": "OP40",
+      "guarda": "a falta por operando entra na saída",
+      "arquivo": "bin/forge-mutante",
+      "de": "        elif faltas:\n",
+      "para": "        elif False:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    }
+  ]
+}

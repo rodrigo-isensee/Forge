@@ -58,8 +58,8 @@
       "id": "M7",
       "guarda": "a chegada à develop é o primeiro movimento para uma das colunas, não o primeiro fora delas",
       "arquivo": "bin/forge-check",
-      "de": "_sem_acento(p) in COLUNAS_NA_DEVELOP",
-      "para": "_sem_acento(p) not in COLUNAS_NA_DEVELOP",
+      "de": "_sem_acento(p) in COLUNAS_NA_DEVELOP), None)\n    if not movimentos",
+      "para": "_sem_acento(p) not in COLUNAS_NA_DEVELOP), None)\n    if not movimentos",
       "testes": [
         "tests.test_voltas.Voltas.test_dois_relogios_do_pedido_que_chegou_a_develop",
         "tests.test_voltas.Voltas.test_cartao_que_nunca_esteve_em_pronto_para_fazer_tem_so_o_relogio_aberto"

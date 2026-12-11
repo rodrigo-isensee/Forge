@@ -38,6 +38,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
      forge-check proximo <pedido> [--item E<n>] [--etapa E<n>.<m>]
+     forge-check arquivar-historico <pedido> --ate 'AAAA-MM-DD HH:MM'
      forge-check esperas [--pedido ID [--kanban ARQUIVO]]
      forge-check afrouxamentos (--prs N,N... | --rotulados ARQUIVO.json) [--ref REF]
      forge-check escape registrar --pedido ID --parecer-final P --achado-por COMO --gravidade G --controle-que-faltou C --nota TEXTO
@@ -2306,7 +2307,8 @@ def cmd_pr(raiz, pedido, ref=None, base=None, branch=None, previo=False, suite=N
                 saida.append(f"{caminho_impresso(nome)}: blob diferente do último parecer conferido {p[:7]} ({rid})")
         achados = []
         for rel, texto in documentos(raiz, tipo, ref):
-            campos, viol = validar_documento(rel, texto)
+            # CI-ITEM-ACEITA-NENHUM-NO-PARECER (v049 E1.1205): na branch de trabalho, o bloco de achados no estrito, como o `docs --base`
+            campos, viol = validar_documento(rel, texto, estrito=de_trabalho)
             if campos is not None and campos.get("pedido") == pedido:
                 achados.append((campos.get("data", ""), rel, campos, viol, texto))
         if not achados:
@@ -9501,6 +9503,87 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     return len(ids), arquivo
 
 
+HORA_DO_ATE = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}"  # `arquivar-historico --ate`: a forma da marca do `## Histórico`, comparável como texto
+
+
+def linha_protegida_do_hook():
+    """HISTORICO-SEM-REMOVER-SELO: o `LINHA_PROTEGIDA` do hook `conformidade` (uma fonte só), ou None se o hook não carrega."""
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        import conformidade
+        return conformidade.LINHA_PROTEGIDA
+    except Exception:  # noqa: BLE001 - sem o hook não se sabe o que fica no pedido, e nada se move (falha fechada)
+        return None
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+
+
+def cmd_arquivar_historico(raiz, pedido, ate):
+    """v051 E2.2: move do `## Histórico` do pedido para docs/pedidos/arquivo/<id>-historico-<n>.md (n: o primeiro livre a partir de 1)
+    as linhas com marca `- AAAA-MM-DD[ HH:MM]` até `ate`, inteiras e na ordem, sob `## Histórico` (o que o `forge_erros` lê com a chave
+    do pedido de origem, E2.1). Ficam no pedido a linha de `LINHA_PROTEGIDA` do hook (selo, entrega e parecer conferidos, `DECISÃO DO
+    DONO`, toda linha do trecho que ele casa no texto), a que cita etapa ainda em `## Etapas` (o `proximo` lê nela o estado, A2 do
+    review), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
+    recebe as linhas e o fsync antes de o pedido perdê-las (falha ao gravar: pedido intacto); acima do `TETO` do `forge_erros` (que o
+    leria ilegível) nada se move. O pedido é regravado no mesmo inode, não por temporário trocado: o `gravar_no_historico` trava o
+    inode e gravaria no antigo. (linhas, rc)."""
+    if not re.fullmatch(HORA_DO_ATE, ate):
+        return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
+    arq = pedido_para_anotar(raiz, pedido)
+    if arq is None or arq.is_symlink():  # o `pedido_para_anotar` só devolve arquivo regular
+        return [f"arquivar-historico: pedido {nome_seguro(sem_controle(pedido))} ausente, fora de docs/pedidos/ ou link (use o id); "
+                "nada movido"], 2
+    if (protegida := linha_protegida_do_hook()) is None:
+        return ["arquivar-historico: hook conformidade ilegível (LINHA_PROTEGIDA); nada movido"], 2
+    teto = modulo_do_bin("forge_erros").TETO
+    with open(arq, "r+", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        texto = f.read()
+        linhas = texto.split("\n")
+        inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Histórico\s*", l)), None)
+        if inicio is None:
+            return [f"arquivar-historico: {caminho_impresso(arq.name)} sem ## Histórico; nada movido"], 1
+        cobertas = {texto.count("\n", 0, m.start()) + k for m in protegida.finditer(texto) for k in range(m.group(0).count("\n") + 1)}
+        listadas = set(ler_pedido_brief(texto)["etapas"])
+        fim = next((i for i in range(inicio + 1, len(linhas)) if re.match(r"#{1,2}\s", linhas[i])), len(linhas))
+        saem = [i for i in range(inicio + 1, fim) if (m := MARCA_DO_HISTORICO.match(linhas[i]))
+                and f"{m.group(1)} {m.group(2) or '00:00'}" <= ate and i not in cobertas
+                and not listadas & set(re.findall(r"[\w.]+", linhas[i]))]
+        if not saem:
+            return [f"arquivar-historico: nenhuma linha até {ate} fora das protegidas e das etapas listadas; nada movido"], 1
+        pasta = arq.parent / PASTA_DO_ARQUIVO
+        n = 1
+        while os.path.lexists(pasta / f"{arq.stem}-historico-{n}.md"):
+            n += 1
+        destino = pasta / f"{arq.stem}-historico-{n}.md"
+        nome, id_ = caminho_impresso(destino.name), caminho_impresso(arq.stem)
+        corpo = (f"# Histórico arquivado do pedido {id_}\n\nLinhas do `## Histórico` de docs/pedidos/{caminho_impresso(arq.name)} até {ate}, "
+                 "inteiras e na ordem (`forge-check arquivar-historico`, v051 E2.2); as protegidas pelo hook ficam no pedido.\n\n"
+                 "## Histórico\n" + "".join(linhas[i] + "\n" for i in saem))
+        if len(corpo.encode()) > teto:
+            return [f"arquivar-historico: o arquivo teria {len(corpo.encode())} bytes, acima do teto de {teto} da leitura; "
+                    "use um --ate mais cedo; nada movido"], 2
+        if (fd := abrir_o_arquivo(destino)) is None:
+            return [f"arquivar-historico: docs/pedidos/{PASTA_DO_ARQUIVO}/ não é pasta real ou o arquivo é link; nada movido"], 2
+        try:
+            with os.fdopen(fd, "a", encoding="utf-8") as a:
+                a.write(corpo)
+                a.flush()
+                os.fsync(a.fileno())
+        except OSError as e:
+            return [f"arquivar-historico: falha ao gravar docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({nome_seguro(str(e))}); "
+                    "pedido intacto, apague o arquivo parcial"], 2
+        fora = set(saem)
+        resto = [l for i, l in enumerate(linhas) if i not in fora]
+        resto.insert(inicio + 1, f"Arquivo: docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(saem)} linhas do Histórico até {ate}).")
+        f.seek(0)
+        f.write("\n".join(resto))
+        f.truncate()
+        tamanho = os.fstat(f.fileno()).st_size
+    return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(corpo.encode())} bytes); "
+            f"pedido com {tamanho} bytes"], 0
+
+
 def branch_do_proximo(raiz, pedido):
     """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None)."""
     branches = set()
@@ -10449,6 +10532,76 @@ def premissa_da_pergunta_aberta(texto, pedido_txt):
     return saida
 
 
+TETO_DE_CARTOES_DO_COBRE = 10
+TETO_DE_DESENHOS = 400  # arquivos `*.md` lidos por pasta de desenho
+
+
+def cartoes_do_cobre(raiz, texto, pedido_txt):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.1274): (IDs, avisos) dos cartões citados no texto da etapa do `Cobre:` no pedido, nunca
+    no brief (que o Jarvis escreve); só os do quadro, por igualdade exata sem caixa (`tem_cartao` casa família); até o teto."""
+    cobre = grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto))
+    etapa = ler_pedido_brief(pedido_txt)["etapas"].get(cobre, ("", ""))[1]
+    conhecidos = cartoes_conhecidos(raiz)
+    ids = [i for i in dict.fromkeys(re.findall(rf"(?<![\w-]){ID_DE_CARTAO}(?![\w-])", etapa)) if i.casefold() in conhecidos]
+    teto = TETO_DE_CARTOES_DO_COBRE
+    avisos = [(f"aviso: premissa: mais de {teto} cartões no Cobre; conferidos os {teto} primeiros", False)] if len(ids) > teto else []
+    return ids[:teto], avisos
+
+
+def desenho_do_entregar(caminho):
+    """O `docs/arquitetura/…` (ou `architecture`) que o Entregar escreve, relativo ou absoluto sob `RAIZES_DE_BRIEF`; senão None."""
+    c = os.path.expanduser(caminho)
+    for base in RAIZES_DE_BRIEF:
+        c = c.removeprefix(f"{base}/")
+    c = c.removeprefix("./")
+    return c if c.startswith(tuple(f"{p}/" for p in PASTAS_DE_DESENHO)) else None
+
+
+def desenhos_existentes(raiz):
+    """(base, rel) dos `*.md` das pastas de desenho da raiz, da cópia principal e de `RAIZES_DE_BRIEF`, sem repetir raiz, e se alguma
+    pasta passou de `TETO_DE_DESENHOS` (o excedente não é lido). A pasta que é link para fora da base é pulada."""
+    arquivos, excedeu = [], False
+    for base in dict.fromkeys((Path(raiz).resolve(), raiz_principal(raiz).resolve(), *RAIZES_DE_BRIEF)):
+        for rel in PASTAS_DE_DESENHO:
+            if not Path(os.path.realpath(Path(base) / rel)).is_relative_to(os.path.realpath(base)):  # link de pasta para fora
+                continue
+            try:
+                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(".md"))
+            except OSError:  # pasta ausente ou ilegível: nada a conferir nela
+                continue
+            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS
+            arquivos += [(base, "/".join((rel, n))) for n in nomes[:TETO_DE_DESENHOS]]  # caminho interno, não impresso
+    return arquivos, excedeu
+
+
+def premissa_do_desenho_existente(raiz, texto, secoes, pedido_txt):
+    """BRIEF-SELAR-CONFERE-PREMISSAS (v049 E1.1274, P1a do desenho E1.1265): reprova o brief cujo Entregar escreve em
+    `PASTAS_DE_DESENHO` quando outro desenho já cita, como palavra inteira, um cartão da etapa do `Cobre:` (`cartoes_do_cobre`):
+    o time evolui o desenho que existe em vez de duplicá-lo. O próprio caminho que o Entregar escreve não conta, e o desenho citado
+    pelo nome no `## Ler` ou no `## Entregar` está dispensado. Leitura só de arquivo regular, sem seguir link, com teto (`_ler_regular`)."""
+    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c))}
+    if not proprios:
+        return []
+    ids, saida = cartoes_do_cobre(raiz, texto, pedido_txt)
+    arquivos, excedeu = desenhos_existentes(raiz)
+    if excedeu:
+        saida.append((f"aviso: premissa: desenhos além do teto de {TETO_DE_DESENHOS} por pasta não conferidos", False))
+    citado = "\n".join(secoes.get("Ler", []) + secoes.get("Entregar", []))
+    primeiro = {}  # cartão → o primeiro desenho que o cita; cada desenho é lido e testado um por vez, sem guardar o texto
+    for base, rel in arquivos:
+        if re.search(rf"(?<![\w.-]){re.escape(Path(rel).name)}(?![\w-])", citado):
+            continue
+        conteudo = _ler_regular(Path(base) / rel)[0] or ""
+        for id_ in ids:
+            if re.search(rf"(?<![\w-]){re.escape(id_)}(?![\w-])", conteudo):
+                primeiro.setdefault(id_, str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel)
+    for id_ in ids:
+        if id_ in primeiro:
+            saida.append((f"premissa: o cartão {sem_controle(id_)} já tem desenho em {caminho_impresso(primeiro[id_])}; evolua-o "
+                          "(cite-o no Ler) ou diga no Entregar por que outro", True))
+    return saida
+
+
 def pqs_sem_definicao(secoes):
     """P2 (4): todo `PQ-n` citado fora do `Pronto quando` abre um item do `Pronto quando`."""
     definidos = {m.group(1) for l in secoes.get("Pronto quando", []) for m in [PQ.match(ITEM.sub("", l, count=1))] if m}
@@ -10524,6 +10677,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
     linhas += linha_do_comando_pr(texto)
     linhas += premissas_do_brief(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_id)
     linhas += premissa_da_pergunta_aberta(texto, pedido_txt)
+    linhas += premissa_do_desenho_existente(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), pedido_txt)
     copias = {chave_da_decisao(COPIADA_DE.sub("", linha)) for _, linhas_da_fonte in cobradas["fontes"] for _, linha in linhas_da_fonte}
     linhas += conferir_citacoes(raiz, texto, secoes_por(texto, CABECALHO_BRIEF), ler_pedido_brief(pedido_txt), copias, pedido_id, sondas)
     linhas += [(a, not a.startswith("aviso:")) for a in avisos_do_historico(pedido_txt) + aviso_de_recibo(pedido_txt)]
@@ -12851,6 +13005,10 @@ def main():
     na.add_argument("--cartao", help="obrigatório com --tipo ordem: ID do cartão do KANBAN.md (aberto) ou etapa E<n> do pedido (AE4)")
     na.add_argument("--tipo-pergunta", help="obrigatório com --tipo pergunta: contradicao, duas-leituras, vale-o-achado, nenhuma-serve, "
                     "afrouxa-regra, main ou custo; e cada questão com mais de uma opção `1a)`, `1b)` (D5)")
+    ah = sub.add_parser("arquivar-historico", parents=[comum], help="move as linhas do `## Histórico` até --ate, fora das protegidas "
+                        "pelo hook, para docs/pedidos/arquivo/<id>-historico-<n>.md e deixa no pedido a referência (v051 E2.2)")
+    ah.add_argument("pedido", help="id de docs/pedidos/<id>.md (caminho é recusado)")
+    ah.add_argument("--ate", required=True, metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive")
     cf = sub.add_parser("conferencia", help="registro das conferências do conferente (S-18)")
     csub = cf.add_subparsers(dest="acao", required=True)
     rg = csub.add_parser("registrar", parents=[comum], help="acrescenta uma conferência em docs/kanban/conferencias.md, em formato fixo, com a hora real")
@@ -13084,6 +13242,10 @@ def executar(a, raiz):
         return cmd_retro_pendentes(raiz, Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else raiz, a.agora, a.main, a.desde)
     if a.cmd == "retro":
         return cmd_retro(raiz, a.pedido, a.dias)
+    if a.cmd == "arquivar-historico":
+        linhas, rc = cmd_arquivar_historico(raiz, a.pedido, a.ate)
+        print("\n".join(linhas))
+        return rc
     if a.cmd == "anotar":
         linhas, rc = cmd_anotar(raiz, a.pedido, a.tipo, a.literal, a.contexto, a.propagar, a.confere, a.cartao, a.tipo_pergunta)
         print("\n".join(linhas))
