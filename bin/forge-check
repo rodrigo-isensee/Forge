@@ -3948,22 +3948,43 @@ def commit_so_de_parecer(raiz, sha, nome, pasta):
     return bool(nomes) and all(n.startswith(f"{pasta}/") and not n.startswith(ACEITES_DO_USUARIO) for n in nomes)
 
 
-def so_pareceres_depois(raiz, x, head):
-    """E1.568 (ENTREGA-REVALIDACAO-HEAD-DE-PARECER): `x` é ancestral do `head`, há commit em `x..head` e todo commit dele é só de
-    parecer: sem merge, muda só arquivos da raiz de uma pasta de parecer (`na_raiz`: nem subpasta, nem aceite). A leitura para no
-    primeiro commit que não é de parecer (o mais novo primeiro). O git que falha não vale."""
+def fora_de_parecer(raiz, x, head):
+    """E1.568 (ENTREGA-REVALIDACAO-HEAD-DE-PARECER): None quando `x` é ancestral do `head`, há commit em `x..head` e todo commit dele é
+    só de parecer: sem merge, muda só arquivos da raiz de uma pasta de parecer (`na_raiz`: nem subpasta, nem aceite). Senão, o motivo,
+    com o commit do intervalo que não é só de parecer (E1.1593). A leitura para no primeiro commit que não é de parecer (o mais novo
+    primeiro). O git que falha não vale."""
     if not e_ancestral(raiz, x, head):
-        return False
+        return f"o commit {x[:7]} não é ancestral do head {head[:7]}"
     cod, saida = git(raiz, "rev-list", "--parents", f"{x}..{head}")
     linhas = saida.splitlines()
     if cod or not linhas:
-        return False
+        return f"nenhum commit lido em {x[:7]}..{head[:7]}"
     for sha, *pais in map(str.split, linhas):
         cod, bruto = git(raiz, "diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--no-renames", sha, bruto=True)
         nomes = nomes_z(bruto)
         if cod or len(pais) != 1 or not nomes or not all(any(na_raiz(n, p) for p in PASTAS_DE_PARECER) for n in nomes):
-            return False
-    return True
+            return (f"o commit {sha[:7]} de {x[:7]}..{head[:7]} não é só de parecer (merge, ou arquivo fora da raiz de uma pasta de "
+                    "parecer)")
+    return None
+
+
+def so_pareceres_depois(raiz, x, head):
+    """E1.568: `fora_de_parecer` sem motivo."""
+    return fora_de_parecer(raiz, x, head) is None
+
+
+def aceito_no_publicar(raiz, pareceres, x, branch):
+    """E1.1593 (PR-3a do B1, portões em paralelo): o `aceito` do `publicar`. O head do PR diferente de `x` passa só com todo commit
+    de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: um `git fetch origin <branch>` sem a config da cópia
+    (`git_lido`, como a `lista_fechada`, M10.1); se segue ausente, o `fora_de_parecer` não o lê e recusa (falha fechada, nada gravado).
+    A recusa diz o motivo."""
+    def aceito(head):
+        if not pareceres.tem_commit(raiz, head):
+            pareceres.git_lido(raiz, "fetch", "-q", "origin", branch)
+        if motivo := fora_de_parecer(raiz, x, head):
+            raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): {motivo}")
+        return True
+    return aceito
 
 
 def revisar_vale_como_desde(raiz, revisar, head, valido):
@@ -4698,7 +4719,8 @@ def recusa_do_publicar(raiz, arquivo):
 
 def cmd_parecer_publicar(raiz, arquivo):
     """`forge-check parecer publicar <arquivo>` (G2.1, ADR 0019): confere o parecer local e o publica como comentário do PR aberto
-    da `branch:` cujo head é o `commit:`, com o status do contexto do papel e o agregado `pareceres`. rc 0 publicado, 1 recusado."""
+    da `branch:` cujo head é o `commit:`, ou descende dele só com commits de parecer (E1.1593), com o status do contexto do papel
+    e o agregado `pareceres` no `commit:`. rc 0 publicado, 1 recusado."""
     campos, texto, sha, violacoes = recusa_do_publicar(raiz, arquivo)
     if violacoes:
         print("\n".join(["parecer publicar: recusado; nada gravado", *violacoes]))
@@ -4708,7 +4730,7 @@ def cmd_parecer_publicar(raiz, arquivo):
     try:
         exigidos = exigidos_do_pr(raiz, campos["pedido"], sha, base_do_delta(raiz, "develop", sha)[0])[0]
         url, (estado, motivo) = pareceres.publicar(raiz, campos["tipo"], campos["parecer"], texto, sha, campos["branch"],
-                                                  *contagem, exigidos)
+                                                  *contagem, exigidos, aceito_no_publicar(raiz, pareceres, sha, campos["branch"]))
     except (pareceres.Recusa, KeyError, TypeError, AttributeError, ValueError) as e:
         print(f"parecer publicar: recusado: {e}")
         return 1
