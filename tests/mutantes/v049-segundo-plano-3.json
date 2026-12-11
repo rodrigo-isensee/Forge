@@ -41,6 +41,43 @@
       "testes": [
         "tests.test_hook_segundo_plano.Recusa.test_movido_aos_180s_vivo"
       ]
+    },
+    {
+      "id": "SP21",
+      "guarda": "a forma da sessão fica direto numa pasta de ~/.claude/projects (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if real.parent.parent == base and real.name",
+      "para": "if real.name",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_sessao_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP22",
+      "guarda": "a forma do agente exige a pasta subagents (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": " and real.parent.name == \"subagents\" and",
+      "para": " and",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP23",
+      "guarda": "a forma do agente exige a sessão do evento (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": " and real.parent.parent.name == sessao",
+      "para": "",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/segundo_plano.py",
+      "trecho": "__name__ == \"__main__\"",
+      "motivo": "entrada do script: todo teste roda o hook por subprocesso e passaria por ela; sem ela nenhum caso decide nada"
     }
   ]
 }
