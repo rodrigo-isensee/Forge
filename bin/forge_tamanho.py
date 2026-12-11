@@ -193,3 +193,37 @@ def aviso_de_caracteres(quantos, teto):
         return None
     return (f"o brief tem {quantos} caracteres, perto do teto de {teto} (o selar recusa acima dele) mesmo sem as etapas fechadas: "
             "abra o pedido de continuação com as etapas abertas, que encurta o Fora do escopo (PEDIDO-TETO-BRIEF)")
+
+
+PARTES_MINIMO, PARTES_MAXIMO = 4, 6  # H10: a entrega grande em 4 a 6 partes sem arquivo em comum (ritmo-e-corte.md)
+SEPARADOR_DE_ARQUIVOS = re.compile(r"[,;\s]+")
+MARCAS_DE_GLOB = "*?["
+
+
+def itens_da_linha(linha):
+    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases, `./` do começo e pontuação do fim."""
+    itens = (re.sub(r"[`'\".;]+$", "", t.strip("`'\"")) for t in SEPARADOR_DE_ARQUIVOS.split(linha))
+    return [item.removeprefix("./") for item in itens if item]
+
+
+def partes_com_arquivo_em_comum(partes):
+    """(erros, avisos) do corte de uma entrega grande (H10, v049 E1.1545): `partes` {nome: linha `arquivos:`}. Erro: o arquivo em
+    comum entre duas partes, a parte sem arquivos e o glob ou `pasta/`, que não se compara sem a árvore (falha fechada: liste os
+    arquivos). Aviso: o número de partes fora de `PARTES_MINIMO` a `PARTES_MAXIMO`. Os nomes saem `sem_controle`."""
+    erros, arquivos = [], {}
+    for nome, linha in sorted(partes.items()):
+        itens = itens_da_linha(linha)
+        if not itens:
+            erros.append(f"partes: {sem_controle(nome)}: sem arquivos: liste os arquivos (falha fechada)")
+        vagos = [item for item in itens if item.endswith("/") or any(c in item for c in MARCAS_DE_GLOB)]
+        erros += [f"partes: {sem_controle(nome)}: {sem_controle(item)} é glob ou pasta: liste os arquivos (falha fechada)"
+                  for item in vagos]
+        arquivos[nome] = set(itens) - set(vagos)
+    nomes = sorted(arquivos)
+    for i, a in enumerate(nomes):
+        for b in nomes[i + 1:]:
+            if comum := sorted(arquivos[a] & arquivos[b]):
+                erros.append(f"partes: {sem_controle(a)} <-> {sem_controle(b)}: {', '.join(map(sem_controle, comum))}")
+    avisos = [] if PARTES_MINIMO <= len(partes) <= PARTES_MAXIMO else [
+        f"partes: aviso: {len(partes)} partes, fora de {PARTES_MINIMO} a {PARTES_MAXIMO} (H10): reveja o corte"]
+    return erros, avisos
