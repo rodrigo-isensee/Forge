@@ -13,7 +13,7 @@ data: 2026-12-11
 Diff `34899e71..6f6badf7`: `partes_com_arquivo_em_comum` e `itens_da_linha` em `bin/forge_tamanho.py:198-230`, a classe `PartesEmComum` em `tests/test_forge_tamanho.py`, a spec de mutantes e o fragmento do changelog. O head do PR (f5dd1660) só acrescenta o parecer de review. Sem workflow, dependência, segredo nem rede.
 
 ## Gatilhos
-Gatilhos: nenhum (fora da lista da R-SEGURANCA; parecer pedido pelo brief: função que analisa a linha `arquivos:` do brief, ainda sem chamador).
+Gatilhos: controles do Forge (`bin/forge_tamanho.py` é protegido da catraca, classe C pelo `forge-check pr`); a função analisa a linha `arquivos:` do brief e ainda não tem chamador.
 
 ## Verificações
 - Só texto: a função não abre, não executa nem resolve caminho (sem `open`, `os`, `subprocess`); o nome da parte e o item saem por `sem_controle` (`:218`, `:220`, `:227`); teste `test_nome_com_controle_sai_trocado`.
