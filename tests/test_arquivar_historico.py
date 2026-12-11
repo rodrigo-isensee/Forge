@@ -94,10 +94,7 @@ class ArquivarHistorico(unittest.TestCase):
     def test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido(self):
         antes, _ = fe.erros_dos_pedidos(self.raiz)
         self.arquivar()
-        outra = self.raiz / "lido-como-pedido"  # o arquivo lido com a chave do pedido de origem, como o E2.1 o lê
-        (outra / "docs" / "pedidos").mkdir(parents=True)
-        shutil.copy(self.pasta / "exemplo-historico-1.md", outra / "docs" / "pedidos" / "exemplo.md")
-        depois = fe.erros_dos_pedidos(self.raiz)[0] + fe.erros_dos_pedidos(outra)[0]
+        depois = fe.erros_dos_pedidos(self.raiz)[0]  # o E2.1 já lê docs/pedidos/arquivo com a chave do pedido de origem
         self.assertEqual(len(antes), 2)
         self.assertEqual(sorted(e["chave"] for e in antes), sorted(e["chave"] for e in depois))
 
