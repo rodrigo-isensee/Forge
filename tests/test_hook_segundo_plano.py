@@ -143,6 +143,13 @@ class Passa(Base):
         r = self.rodar(self.transcript([fala("oi", "user"), fala("pronto"), fala("ok")]))
         self.assertEqual((r.returncode, r.stderr, self.log()), (0, "", ""))
 
+    def test_fora_de_projeto_calado(self):
+        """Passo 1 do desenho 78: fora de projeto do Forge (nem clone do Forge), o hook sai 0 calado, mesmo com shell vivo."""
+        alheio = self.tmp / "alheio"
+        alheio.mkdir()
+        r = self.rodar(self.transcript([lancado()]), cwd=str(alheio))
+        self.assertEqual((r.returncode, r.stderr, self.log()), (0, "", ""))
+
     def test_so_o_campo_do_claude_code_conta(self):
         """O `backgroundTaskId` fora da linha `user` de sidechain com `toolUseResult` objeto de id str não é lançado."""
         copia = lancado()
@@ -256,6 +263,10 @@ class Duvida(Base):
     def test_sem_agent_id(self):
         """O evento sem `agent_id` (chamada que não é de subagente) é dúvida `sem-agente`: libera, com a linha no log."""
         self.duvida(self.rodar(self.transcript([lancado()]), agent_id=None), "sem-agente")
+
+    def test_leitura(self):
+        """Forma da sessão sem o `agent-<id>.jsonl` do agente: o arquivo não abre, dúvida `leitura`, libera."""
+        self.duvida(self.rodar(self.sessao), "leitura")
 
     def test_acima_do_teto(self):
         """A5: arquivo de 16 MiB + 1 byte (esparso: não custa disco): dúvida `tamanho`, sem ler. No teto exato, lê."""

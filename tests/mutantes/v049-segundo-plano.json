@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP1",
+      "guarda": "o agent_id fora de a[0-9a-f]{16} é dúvida caminho (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "ID_DE_AGENTE.fullmatch(aid) and isinstance(sessao",
+      "para": "isinstance(sessao",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_agent_id_fora_da_forma"
+      ]
+    },
+    {
+      "id": "SP2",
+      "guarda": "a forma da sessão exige o nome <session_id>.jsonl (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if real.parent.parent == base and real.name == f\"{sessao}.jsonl\":",
+      "para": "if real.parent.parent == base:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_sessao_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP3",
+      "guarda": "a forma do agente exige o próprio agent-<id>.jsonl, nunca o de outro (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "elif (real.name == nome and real.parent.name",
+      "para": "elif (real.parent.name",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_agente_de_outro_id"
+      ]
+    },
+    {
+      "id": "SP4",
+      "guarda": "a forma do agente fica a dois níveis da base, nem um a mais (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "          and real.parent.parent.parent.parent == base):",
+      "para": "          ):",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP5",
+      "guarda": "link no caminho do alvo é dúvida caminho (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if os.path.realpath(alvo) != str(alvo):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_link"
+      ]
+    },
+    {
+      "id": "SP6",
+      "guarda": "FIFO ou outro arquivo não regular é dúvida, não leitura vazia (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if not stat.S_ISREG(info.st_mode):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_so_arquivo_regular"
+      ]
+    },
+    {
+      "id": "SP7",
+      "guarda": "acima do teto é dúvida tamanho; no teto exato, lê (A5)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if info.st_size > TETO_DO_TRANSCRIPT:",
+      "para": "if info.st_size >= TETO_DO_TRANSCRIPT:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_acima_do_teto"
+      ]
+    },
+    {
+      "id": "SP8",
+      "guarda": "o arquivo que não abre é dúvida leitura (D2)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    except OSError:\n        raise Duvida(\"leitura\")",
+      "para": "    except KeyError:\n        raise Duvida(\"leitura\")",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_leitura"
+      ]
+    }
+  ]
+}
