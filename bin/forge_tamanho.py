@@ -201,9 +201,10 @@ MARCAS_DE_GLOB = "*?["
 
 
 def itens_da_linha(linha):
-    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases, `./` do começo e pontuação do fim."""
+    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases, `./` do começo e pontuação do fim; o item que o `./`
+    esvazia é a raiz e volta como `./`, uma pasta (falha fechada)."""
     itens = (re.sub(r"[`'\".;]+$", "", t.strip("`'\"")) for t in SEPARADOR_DE_ARQUIVOS.split(linha))
-    return [item.removeprefix("./") for item in itens if item]
+    return [item.removeprefix("./") or "./" for item in itens if item]
 
 
 def partes_com_arquivo_em_comum(partes):

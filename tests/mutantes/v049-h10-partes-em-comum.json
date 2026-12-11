@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "o item vazio entre separadores sai da linha (a parte só de separadores fica sem arquivos)",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    return [item.removeprefix(\"./\") for item in itens if item]",
-      "para": "    return [item.removeprefix(\"./\") for item in itens if True]",
+      "de": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if item]",
+      "para": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if True]",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_parte_sem_arquivo_recusa"
       ]
@@ -60,6 +60,17 @@
       "para": "any(c in item for c in MARCAS_DE_GLOB)",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o item que o ./ esvazia (a raiz) volta como pasta e recusa",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if item]",
+      "para": "    return [item.removeprefix(\"./\") for item in itens if item]",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
+        "tests.test_forge_tamanho.PartesEmComum.test_raiz_em_duas_partes_recusa_como_pasta"
       ]
     }
   ]
