@@ -16,12 +16,13 @@ data: 2026-12-11
 
 Base: o desenho `docs/arquitetura/v049-vagas-cheias-cortes.md` seção 3 (T1 a T13, ataques 1 a 10). Sem critério `CA-n` de UX: a obrigação é o critério de parada do desenho (o brief em voo ou já fechado sair como pronto, ou a leitura em dúvida virar lista parcial). Diff conferido contra a lista: 5 arquivos, só `bin/forge_disparados.py` (57 linhas) é código; não toca `forge-check`, hooks, catraca nem workflows.
 
-## Achados
-- A1 (bloqueante) bin/forge_disparados.py:47 · Em projeto (raiz sem plugin.json) com git falho, arquivo_de_estado cai na raiz da worktree e ler_disparados devolve [] no lugar de None (ataque 9, critério de parada); T11 e T12 só cobrem o clone do Forge. Reproduzido; confirma o A1 da segurança.
-
+## CI
 - ci: 4d4aacc27500925a10f072bf95f709bab58eaa93 verde
 
 CI do head (`gh pr checks 1407`, runs 48830477019 e 48830575315, ambos com headSha 4d4aacc2): suíte partes 1 a 10 verdes, instalação, verificações longas, teto de pulados e `catraca (conferência)` verdes; fora do exigido pelo parecer, só `bateria (espera parecer)` pendente (espera este parecer).
+
+## Achados
+- A1 (bloqueante) bin/forge_disparados.py:47 · Em projeto (raiz sem plugin.json) com git falho, arquivo_de_estado cai na raiz da worktree e ler_disparados devolve [] no lugar de None (ataque 9, critério de parada); T11 e T12 só cobrem o clone do Forge. Reproduzido; confirma o A1 da segurança.
 
 ## Critério → teste → resultado
 | Obrigação | Teste | Fronteira protegida | Resultado |
