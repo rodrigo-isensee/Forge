@@ -5730,5 +5730,60 @@ class EsperaDoRotuloSoComAApiRespondendo(Base):
                 self.assertIn("não respondeu", saida)
 
 
+class ListaFechadaDosPareceresEProtegida(unittest.TestCase):
+    """E1.1543 (R10 do G2-PARECER-COMO-STATUS, item 5 da 0.49.7; R-CONFORMIDADE): a lista fechada da transição decide quais PRs
+    ainda valem pelo arquivo; mexer nela afrouxa a leitura do parecer, então cada mudança pede o rótulo do dono."""
+
+    LISTA = ".github/pareceres-lista-fechada.json"
+
+    def violacoes_da_lista(self, repo):
+        return [v for v in repo.violacoes() if f"mudança em {self.LISTA}" in v]
+
+    def com_lista_na_base(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.git("checkout", "-q", "develop")
+        repo.escreve(self.LISTA, "[1, 2]\n")
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "-m", "base com a lista")
+        repo.git("tag", "-f", "base")
+        repo.git("checkout", "-q", "pr")
+        repo.git("reset", "-q", "--hard", "develop")
+        return repo
+
+    def test_criar_a_lista_da_uma_violacao(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA, "[1]\n")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_mudar_a_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.escreve(self.LISTA, "[1, 2, 3]\n")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_git_mv_da_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.git("mv", self.LISTA, ".github/outra.json")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_git_rm_da_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.git("rm", "-q", self.LISTA)
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_constante_do_leitor_esta_presa_a_protegidos(self):
+        """Se o leitor (`bin/forge_pareceres.py`) trocar o caminho, a lista nova fica fora de PROTEGIDOS: a constante é lida do código."""
+        arvore = ast.parse((AQUI.parent / "bin" / "forge_pareceres.py").read_text(encoding="utf-8"))
+        valores = [n.value.value for n in arvore.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+                   and any(isinstance(a, ast.Name) and a.id == "LISTA_FECHADA" for a in n.targets)]
+        self.assertEqual(valores, [self.LISTA])
+        self.assertTrue(any(valores[0].startswith(p) for p in catraca.PROTEGIDOS), valores)
+
+
 if __name__ == "__main__":
     unittest.main()
