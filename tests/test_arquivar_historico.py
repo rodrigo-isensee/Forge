@@ -20,10 +20,16 @@ SELO = "- 2026-01-01 09:05: brief selado docs/briefs/exemplo-dev-1.md " + "a" * 
 ERRO_VELHO = "- 2026-01-01 09:10: ERRO-JARVIS: forma: brief sem a marca. Prevenção: conferir antes."
 ENTREGA = "- 2026-01-01 09:20: entrega conferida " + "b" * 40
 DECISAO = '- 2026-01-01 09:30: DECISÃO DO DONO: "A".'
-FECHADAS = ["- 2026-01-01 09:00: pedido aberto.", ERRO_VELHO, "- 2026-01-02: E1.1 entregue."]
+FECHADAS = ["- 2026-01-01 09:00: pedido aberto.", ERRO_VELHO, "- 2026-01-02: E0.9 entregue."]  # a E0.9 já saiu do ## Etapas
 ABERTA = "- 2026-01-03 10:00: ERRO-JARVIS: hora: hora inventada. Prevenção: date na mesma chamada."
-HISTORICO = [FECHADAS[0], SELO, FECHADAS[1], ENTREGA, DECISAO, "  continuação sem marca", FECHADAS[2], ABERTA]
-PEDIDO = ("---\nid: exemplo\n---\n# Pedido EXEMPLO\n\n## Etapas\n- E1.1 (dev-exemplo): o recurso X.\n\n## Histórico\n"
+# A2 do review: as linhas que dão estado a uma etapa ainda listada (`entregue`, `em curso`) ficam, que o `proximo` as lê no pedido.
+DA_ETAPA = ["- 2026-01-01 09:50: E1.1 entregue (dev-exemplo): feito.", "- 2026-01-01 09:55: E1.2 iniciada (dev-exemplo)."]
+# A1 da segurança: o `LINHA_PROTEGIDA` casa a data vazia junto com a `DECISÃO DO DONO` da linha seguinte; as duas ficam.
+DATA_VAZIA = ["- 2026-01-01 09:40:", "DECISÃO DO DONO: sem marca própria."]
+HISTORICO = [FECHADAS[0], SELO, FECHADAS[1], ENTREGA, DECISAO, "  continuação sem marca", *DATA_VAZIA, *DA_ETAPA, FECHADAS[2], ABERTA]
+FICAM = [SELO, ENTREGA, DECISAO, "  continuação sem marca", *DATA_VAZIA, *DA_ETAPA, ABERTA]
+PEDIDO = ("---\nid: exemplo\n---\n# Pedido EXEMPLO\n\n## Etapas\n- E1.1 (dev-exemplo): o recurso X.\n"
+          "- E1.2 (dev-exemplo): o recurso Y.\n\n## Histórico\n"
           + "\n".join(HISTORICO) + "\n\n## Depois\n- 2026-01-01 08:00: fora do Histórico.\n")
 ATE = "2026-01-02 23:59"
 
@@ -52,7 +58,7 @@ class ArquivarHistorico(unittest.TestCase):
         self.assertEqual(self.historico_do_arquivo(), FECHADAS)
         texto = self.pedido.read_text(encoding="utf-8")
         referencia = "Arquivo: docs/pedidos/arquivo/exemplo-historico-1.md (3 linhas do Histórico até 2026-01-02 23:59)."
-        self.assertIn("## Histórico\n" + referencia + "\n" + "\n".join([SELO, ENTREGA, DECISAO, "  continuação sem marca", ABERTA]), texto)
+        self.assertIn("## Histórico\n" + referencia + "\n" + "\n".join(FICAM), texto)
         self.assertIn("- 2026-01-01 08:00: fora do Histórico.", texto)  # só a seção do Histórico muda
         self.assertIn("arquivo/exemplo-historico-1.md", linhas[0])
 
@@ -66,6 +72,24 @@ class ArquivarHistorico(unittest.TestCase):
         self.arquivar("2026-12-31 23:59")
         self.assertEqual(fc.linha_protegida_do_hook().findall(PEDIDO), fc.linha_protegida_do_hook().findall(self.pedido.read_text("utf-8")))
         self.assertEqual(self.historico_do_arquivo(), [*FECHADAS, ABERTA])
+
+    def test_estado_das_etapas_listadas_nao_muda(self):  # A2 do review (S1): `entregue` e `em curso` seguem lidos no pedido
+        def estados():
+            texto = self.pedido.read_text(encoding="utf-8")
+            historico = fc.secoes_por(texto, fc.CABECALHO_PEDIDO).get("Histórico", [])
+            return [(e, estado) for e, _, _, estado in fc.etapas_do_proximo(texto, historico)]
+        antes = estados()
+        self.assertEqual(antes, [("E1.1", "entregue"), ("E1.2", "em curso")])
+        self.assertEqual(self.arquivar("2026-12-31 23:59")[1], 0)
+        self.assertEqual(estados(), antes)
+        self.assertNotIn("E1.1 entregue", self.arquivo())
+
+    def test_falha_ao_gravar_o_arquivo_deixa_o_pedido_igual(self):  # A2 da segurança: o arquivo é gravado e sincronizado antes
+        with mock.patch.object(fc.os, "fsync", side_effect=OSError("disco")) as fsync:
+            linhas, rc = self.arquivar()
+        fsync.assert_called()
+        self.assertEqual(rc, 2, linhas)
+        self.assertEqual(self.pedido.read_bytes(), PEDIDO.encode())
 
     def test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido(self):
         antes, _ = fe.erros_dos_pedidos(self.raiz)

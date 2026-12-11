@@ -9522,8 +9522,11 @@ def cmd_arquivar_historico(raiz, pedido, ate):
     """v051 E2.2: move do `## Histórico` do pedido para docs/pedidos/arquivo/<id>-historico-<n>.md (n: o primeiro livre a partir de 1)
     as linhas com marca `- AAAA-MM-DD[ HH:MM]` até `ate`, inteiras e na ordem, sob `## Histórico` (o que o `forge_erros` lê com a chave
     do pedido de origem, E2.1). Ficam no pedido a linha de `LINHA_PROTEGIDA` do hook (selo, entrega e parecer conferidos, `DECISÃO DO
-    DONO`), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
-    recebe as linhas antes de o pedido perdê-las; acima do `TETO` do `forge_erros` (que o leria ilegível) nada se move. (linhas, rc)."""
+    DONO`, toda linha do trecho que ele casa no texto), a que cita etapa ainda em `## Etapas` (o `proximo` lê nela o estado, A2 do
+    review), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
+    recebe as linhas e o fsync antes de o pedido perdê-las (falha ao gravar: pedido intacto); acima do `TETO` do `forge_erros` (que o
+    leria ilegível) nada se move. O pedido é regravado no mesmo inode, não por temporário trocado: o `gravar_no_historico` trava o
+    inode e gravaria no antigo. (linhas, rc)."""
     if not re.fullmatch(HORA_DO_ATE, ate):
         return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
     arq = pedido_para_anotar(raiz, pedido)
@@ -9535,21 +9538,26 @@ def cmd_arquivar_historico(raiz, pedido, ate):
     teto = modulo_do_bin("forge_erros").TETO
     with open(arq, "r+", encoding="utf-8") as f:
         fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-        linhas = f.read().split("\n")
+        texto = f.read()
+        linhas = texto.split("\n")
         inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Histórico\s*", l)), None)
         if inicio is None:
             return [f"arquivar-historico: {caminho_impresso(arq.name)} sem ## Histórico; nada movido"], 1
+        cobertas = {texto.count("\n", 0, m.start()) + k for m in protegida.finditer(texto) for k in range(m.group(0).count("\n") + 1)}
+        listadas = set(ler_pedido_brief(texto)["etapas"])
         fim = next((i for i in range(inicio + 1, len(linhas)) if re.match(r"#{1,2}\s", linhas[i])), len(linhas))
         saem = [i for i in range(inicio + 1, fim) if (m := MARCA_DO_HISTORICO.match(linhas[i]))
-                and f"{m.group(1)} {m.group(2) or '00:00'}" <= ate and not protegida.match(linhas[i])]
+                and f"{m.group(1)} {m.group(2) or '00:00'}" <= ate and i not in cobertas
+                and not listadas & set(re.findall(r"[\w.]+", linhas[i]))]
         if not saem:
-            return [f"arquivar-historico: nenhuma linha até {ate} fora das protegidas; nada movido"], 1
+            return [f"arquivar-historico: nenhuma linha até {ate} fora das protegidas e das etapas listadas; nada movido"], 1
         pasta = arq.parent / PASTA_DO_ARQUIVO
         n = 1
         while os.path.lexists(pasta / f"{arq.stem}-historico-{n}.md"):
             n += 1
         destino = pasta / f"{arq.stem}-historico-{n}.md"
-        corpo = (f"# Histórico arquivado do pedido {arq.stem}\n\nLinhas do `## Histórico` de docs/pedidos/{arq.name} até {ate}, "
+        nome, id_ = caminho_impresso(destino.name), caminho_impresso(arq.stem)
+        corpo = (f"# Histórico arquivado do pedido {id_}\n\nLinhas do `## Histórico` de docs/pedidos/{caminho_impresso(arq.name)} até {ate}, "
                  "inteiras e na ordem (`forge-check arquivar-historico`, v051 E2.2); as protegidas pelo hook ficam no pedido.\n\n"
                  "## Histórico\n" + "".join(linhas[i] + "\n" for i in saem))
         if len(corpo.encode()) > teto:
@@ -9557,18 +9565,22 @@ def cmd_arquivar_historico(raiz, pedido, ate):
                     "use um --ate mais cedo; nada movido"], 2
         if (fd := abrir_o_arquivo(destino)) is None:
             return [f"arquivar-historico: docs/pedidos/{PASTA_DO_ARQUIVO}/ não é pasta real ou o arquivo é link; nada movido"], 2
-        with os.fdopen(fd, "a", encoding="utf-8") as a:
-            a.write(corpo)
-            a.flush()
-            os.fsync(a.fileno())
+        try:
+            with os.fdopen(fd, "a", encoding="utf-8") as a:
+                a.write(corpo)
+                a.flush()
+                os.fsync(a.fileno())
+        except OSError as e:
+            return [f"arquivar-historico: falha ao gravar docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({nome_seguro(e.strerror or 'erro')}); "
+                    "pedido intacto, apague o arquivo parcial"], 2
         fora = set(saem)
         resto = [l for i, l in enumerate(linhas) if i not in fora]
-        resto.insert(inicio + 1, f"Arquivo: docs/pedidos/{PASTA_DO_ARQUIVO}/{destino.name} ({len(saem)} linhas do Histórico até {ate}).")
+        resto.insert(inicio + 1, f"Arquivo: docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(saem)} linhas do Histórico até {ate}).")
         f.seek(0)
         f.write("\n".join(resto))
         f.truncate()
         tamanho = os.fstat(f.fileno()).st_size
-    return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{destino.name} ({len(corpo.encode())} bytes); "
+    return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{nome} ({len(corpo.encode())} bytes); "
             f"pedido com {tamanho} bytes"], 0
 
 
