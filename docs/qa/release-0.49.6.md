@@ -14,9 +14,9 @@ data: 2026-12-10
 ---
 # QA: release-0.49.6 (leva origin/main..b0f4d678)
 
-- ci: 197317d1802e725bc3c20e3dc21ee8e32d803c65 verde via b0f4d6788bb029ca854ded07a7502ba127269d91
+- ci: b0f4d6788bb029ca854ded07a7502ba127269d91 verde
 
-O Revisar-sha 197317d1 (a marca) é ancestral do head b0f4d678; o diff entre os dois é só `docs/qa/`, `docs/reviews/` e `docs/security/` (os pareceres da marca, G3.7). No run de b0f4d678 (PR 1395, `gh pr checks`) estão em pass: bateria, bateria (passos, pareceres, verificações longas, python 3.14), instalação, suíte partes 1 a 10, teto de pulados, catraca e catraca (conferência). Sem suíte nem mutação aqui (R-QA, classe C): a visão é a da leva inteira contra a main.
+O `commit:` é o head da leva, b0f4d678; a marca 197317d1 é ancestral dele e o diff entre os dois é só `docs/qa/`, `docs/reviews/` e `docs/security/` (os pareceres da marca). No run de b0f4d678 (PR 1395, `gh pr checks`) estão em pass: bateria, bateria (passos, pareceres, verificações longas, python 3.14), instalação, suíte partes 1 a 10, teto de pulados, catraca e catraca (conferência). Sem suíte nem mutação aqui (R-QA, classe C): a visão é a da leva inteira contra a main.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
