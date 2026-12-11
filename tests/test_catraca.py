@@ -5730,5 +5730,142 @@ class EsperaDoRotuloSoComAApiRespondendo(Base):
                 self.assertIn("não respondeu", saida)
 
 
+class ListaFechadaDosPareceresEProtegida(unittest.TestCase):
+    """E1.1543 (R10 do G2-PARECER-COMO-STATUS, item 5 da 0.49.7; R-CONFORMIDADE): a lista fechada da transição decide quais PRs
+    ainda valem pelo arquivo; mexer nela afrouxa a leitura do parecer, então cada mudança pede o rótulo do dono."""
+
+    LISTA = ".github/pareceres-lista-fechada.json"
+
+    def violacoes_da_lista(self, repo):
+        return [v for v in repo.violacoes() if f"mudança em {self.LISTA}" in v]
+
+    def com_lista_na_base(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.git("checkout", "-q", "develop")
+        repo.escreve(self.LISTA, "[1, 2]\n")
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "-m", "base com a lista")
+        repo.git("tag", "-f", "base")
+        repo.git("checkout", "-q", "pr")
+        repo.git("reset", "-q", "--hard", "develop")
+        return repo
+
+    def test_criar_a_lista_da_uma_violacao(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA, "[1]\n")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_mudar_a_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.escreve(self.LISTA, "[1, 2, 3]\n")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_git_mv_da_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.git("mv", self.LISTA, ".github/outra.json")
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_git_rm_da_lista_da_uma_violacao(self):
+        repo = self.com_lista_na_base()
+        repo.git("rm", "-q", self.LISTA)
+        repo.commit()
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_constante_do_leitor_esta_presa_a_protegidos(self):
+        """Se o leitor (`bin/forge_pareceres.py`) trocar o caminho, a lista nova fica fora de PROTEGIDOS: a constante é lida do código."""
+        arvore = ast.parse((AQUI.parent / "bin" / "forge_pareceres.py").read_text(encoding="utf-8"))
+        valores = [n.value.value for n in arvore.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+                   and any(isinstance(a, ast.Name) and a.id == "LISTA_FECHADA" for a in n.targets)]
+        self.assertEqual(valores, [self.LISTA])
+        self.assertTrue(any(valores[0].startswith(p) for p in catraca.PROTEGIDOS), valores)
+
+
+class ListaFechadaAtaquesDaSeguranca(unittest.TestCase):
+    """E1.1548 (R10, ataques T5 a T11 da E1.1542): a forma do caminho, o conteúdo, os leitores (D3), o corte sem rótulo e a dispensa."""
+
+    LISTA = ListaFechadaDosPareceresEProtegida.LISTA
+    violacoes_da_lista = ListaFechadaDosPareceresEProtegida.violacoes_da_lista
+    com_lista_na_base = ListaFechadaDosPareceresEProtegida.com_lista_na_base
+
+    def test_t5_pasta_no_caminho_da_violacao_por_prefixo(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA + "/x", "[]\n")
+        repo.commit()
+        self.assertIn(catraca.msg_protegido(self.LISTA + "/x"), repo.violacoes())
+
+    def test_t6_link_simbolico_no_caminho_da_violacao(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        (repo.dir / ".github").mkdir(exist_ok=True)
+        os.symlink("../tests/config.json", repo.dir / self.LISTA)
+        repo.commit()
+        self.assertGreaterEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_t7_so_espaco_na_lista_nao_e_acrescimo_inerte(self):
+        repo = self.com_lista_na_base()
+        repo.escreve(self.LISTA, "[1,  2]\n")
+        repo.commit()
+        self.assertFalse(catraca.acrescimo_inerte(repo.dir, "base", "HEAD", self.LISTA))
+        self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
+
+    def test_t8_os_leitores_usam_o_caminho_protegido_e_o_fechar_o_le_do_leitor_unico(self):
+        def constante(rel):
+            arvore = ast.parse((AQUI.parent / rel).read_text(encoding="utf-8"))
+            return [n.value.value for n in arvore.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+                    and any(isinstance(a, ast.Name) and a.id == "LISTA_FECHADA" for a in n.targets)]
+        self.assertEqual((constante("bin/forge_pareceres.py"), constante("hooks/conformidade.py")), ([self.LISTA],) * 2)
+        self.assertTrue(self.LISTA.startswith(catraca.PROTEGIDOS))
+        # D3: o forge-fechar não copia o caminho; o 3b o lê do leitor único (o comportamento: test_fechar_agregado)
+        fechar = (AQUI.parent / "bin" / "forge-fechar").read_text(encoding="utf-8")
+        self.assertNotIn(self.LISTA, fechar)
+        self.assertEqual(re.findall(r"cat-file -e \"\$base_2b:([^\"]+)\"", fechar), ["$lista_fechada"])
+        self.assertIn('"${eu%/*}/forge_pareceres.py")" || die', fechar)
+
+    def test_t9_o_corte_em_protegidos_e_acrescimo_inerte(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        atual = (AQUI / "catraca.py").read_text(encoding="utf-8")
+        linha = next(l for l in atual.splitlines(keepends=True) if f'"{self.LISTA}",' in l)
+        repo.escreve("tests/catraca.py", atual.replace(linha, ""))
+        repo.git("add", "-A")
+        repo.git("commit", "-q", "--amend", "-m", "base")
+        repo.git("tag", "-f", "base")
+        repo.escreve("tests/catraca.py", atual)
+        repo.commit()
+        self.assertTrue(catraca.acrescimo_inerte(repo.dir, "base", "HEAD", "tests/catraca.py"))
+
+    def test_t10_a_dispensa_do_dia_a_dia_nao_tira_a_lista(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA, "[]\n")
+        repo.commit()
+        sha = repo.git("rev-parse", "HEAD").strip()
+        viol = [catraca.msg_protegido(catraca.DIA_A_DIA[0]), catraca.msg_protegido(self.LISTA)]
+        with mock.patch.object(catraca, "dia_a_dia_sem_afrouxar", return_value=True), \
+                mock.patch.object(catraca, "parecer_publicado_nao_afrouxa", return_value=True), \
+                mock.patch.object(catraca, "forge_pareceres", return_value=None), contextlib.redirect_stdout(io.StringIO()):
+            resto = catraca.sem_os_dispensados(repo.dir, "base", "HEAD", "pr", sha, viol)
+        self.assertEqual(resto, [catraca.msg_protegido(self.LISTA)])
+
+    def test_t11_main_sem_rotulo_so_com_a_lista_falha(self):
+        repo = Repo()
+        self.addCleanup(repo.fecha)
+        repo.escreve(self.LISTA, "[]\n")
+        repo.commit()
+        repo.escreve("eventos.json", "[]")
+        argv = ["--modo", "regras", "--raiz", str(repo.dir), "--base", "base", "--head", "HEAD", "--eventos", str(repo.dir / "eventos.json")]
+        limpo = {k: v for k, v in os.environ.items() if not k.startswith(("GITHUB_", "PR_", "HEAD_SHA"))}  # AR-4: nada do CI
+        with mock.patch.dict(os.environ, limpo, clear=True), contextlib.redirect_stdout(io.StringIO()) as saida, \
+                contextlib.redirect_stderr(io.StringIO()):
+            rc = catraca.main(argv)
+        self.assertNotEqual(rc, 0, saida.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

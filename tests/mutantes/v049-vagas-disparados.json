@@ -1,0 +1,70 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "reselo casa pelo caminho, nao pelo par (ataque 3)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "for c, h, _cobre in selados if c == brief[\"caminho\"])",
+      "para": "for c, h, _cobre in selados if (c, h) == (brief[\"caminho\"], brief[\"sha256\"]))",
+      "testes": ["tests.test_forge_disparados.EmVoo.test_t2_reselo_com_hash_novo_enquanto_o_antigo_roda_tambem_sai"]
+    },
+    {
+      "id": "M2",
+      "guarda": "Cobre: todo contido nas fechadas, nao so intersecao (ataque 5)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "if cobre and set(cobre).issubset(etapas_fechadas)]",
+      "para": "if cobre and set(cobre) & set(etapas_fechadas)]",
+      "testes": ["tests.test_forge_disparados.Fechados.test_t7_cobre_com_uma_etapa_aberta_nao_fecha"]
+    },
+    {
+      "id": "M3",
+      "guarda": "estado ilegivel da None, nunca lista vazia (ataque 1)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "    except agentes.EstadoIlegivel:\n        return None",
+      "para": "    except agentes.EstadoIlegivel:\n        return []",
+      "testes": ["tests.test_forge_disparados.Duvida.test_t8_estado_ilegivel_da_none"]
+    },
+    {
+      "id": "M4",
+      "guarda": "teto: acima de 256 da None, 256 passa (ataque 6)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "if len(unicos) > TETO_DOS_DISPARADOS:",
+      "para": "if len(unicos) >= TETO_DOS_DISPARADOS:",
+      "testes": ["tests.test_forge_disparados.Duvida.test_t10_acima_do_teto_da_none_e_no_teto_passa"]
+    },
+    {
+      "id": "M5",
+      "guarda": "interrompidos fica fora do em voo (ataque 7)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "for registro in estado.get(\"agentes\", []):",
+      "para": "for registro in estado.get(\"agentes\", []) + estado.get(\"interrompidos\", []):",
+      "testes": ["tests.test_forge_disparados.EmVoo.test_t4_interrompido_fica_fora"]
+    },
+    {
+      "id": "M6",
+      "guarda": "Cobre: vazio nao fecha (ataque 5)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "if cobre and set(cobre).issubset(etapas_fechadas)]",
+      "para": "if set(cobre).issubset(etapas_fechadas)]",
+      "testes": ["tests.test_forge_disparados.Fechados.test_t7_sem_cobre_nao_fecha"]
+    },
+    {
+      "id": "M7",
+      "guarda": "sem diretorio comum da None (ataque 8)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "if arquivo is None:",
+      "para": "if False:",
+      "testes": ["tests.test_forge_disparados.Duvida.test_t11_sem_diretorio_comum_da_none", "tests.test_forge_disparados.Duvida.test_t11_git_forjado_sem_diretorio_comum_da_none"]
+    },
+    {
+      "id": "M8",
+      "guarda": "item de agentes que nao e objeto e ignorado (ataque 4)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "if not isinstance(registro, dict):",
+      "para": "if False:",
+      "testes": ["tests.test_forge_disparados.EmVoo.test_t6_lixo_no_registro_e_ignorado_e_o_valido_segue"]
+    }
+  ]
+}
