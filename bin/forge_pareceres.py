@@ -146,8 +146,9 @@ def pr_aberto(raiz, branch, sha, nenhum=False, aceito=None):
         return None
     if len(prs) != 1:
         raise Recusa(f"{len(prs)} PR aberto(s) da branch {branch}; publicar pede um só")
-    if prs[0].get("headRefOid") != sha and not (aceito is not None and aceito(prs[0].get("headRefOid"))):
-        raise Recusa(f"o commit {sha[:7]} não é o head do PR #{prs[0].get('number')} ({str(prs[0].get('headRefOid'))[:7]})")
+    if prs[0].get("headRefOid") != sha:
+        if aceito is None or not aceito(prs[0].get("headRefOid")):
+            raise Recusa(f"o commit {sha[:7]} não é o head do PR #{prs[0].get('number')} ({str(prs[0].get('headRefOid'))[:7]})")
     if prs[0].get("isCrossRepository") is not False:
         raise Recusa(f"o PR #{prs[0].get('number')} vem de outro repositório; publicar pede a branch no repositório do PR (M18.1)")
     m, repo = URL_DO_PR.fullmatch(str(prs[0].get("url"))), repositorio_do_remoto(raiz)

@@ -6,8 +6,8 @@
       "id": "PA1",
       "guarda": "pr_aberto: o head diferente só passa com `aceito(head)` verdadeiro (o retorno de `aceito` ignorado)",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "and not (aceito is not None and aceito(prs[0].get(\"headRefOid\"))):",
-      "para": "and not (aceito is not None):",
+      "de": "        if aceito is None or not aceito(prs[0].get(\"headRefOid\")):",
+      "para": "        if aceito is None:",
       "testes": [
         "tests.test_publicar_ancestral.Leitura.test_pr_aberto_aceito_decide_o_head_diferente"
       ]

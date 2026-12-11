@@ -38,7 +38,7 @@
       "id": "M5",
       "guarda": "pr_aberto: o commit é o head do PR",
       "arquivo": "bin/forge_pareceres.py",
-      "de": "    if prs[0].get(\"headRefOid\") != sha and not (aceito is not None and aceito(prs[0].get(\"headRefOid\"))):",
+      "de": "    if prs[0].get(\"headRefOid\") != sha:",
       "para": "    if False:",
       "testes": ["tests.test_forge_pareceres.Publicar.test_commit_que_nao_e_head_do_pr"]
     },
