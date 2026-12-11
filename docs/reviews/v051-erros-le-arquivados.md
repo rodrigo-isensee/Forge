@@ -3,26 +3,19 @@ tipo: review
 contrato: 1
 pedido: v051
 branch: melhoria/v051-erros-le-arquivados
-commit: a4f832e1b4420b1d5fbf75e95d608e70b62d4fea
-parecer: reprovado
+commit: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-11
 ---
 # Review: v051 (E2.3, PR 1404, E2.1)
 
-## Achados
-- A1 (bloqueante) tests/mutantes/v048-forge-erros-8.json:29 · o diff troca arq.stem por pedido na linha da chave (bin/forge_erros.py:82) e o `de` do M52 ficou fora da fonte; CI vermelho na parte 6/10 (ConferirTodas). Alinhe o `de` para `chave = f"{FORA_DO_NOME.sub("?", pedido)}@` e o `para` no mesmo commit.
-- A2 (recomendado) bin/forge_erros.py:33 · o contrato com o E2.2 exige o cabeçalho `## Histórico` dentro do arquivado (sem ele, o arquivo é lido e não conta erro nenhum, sem motivo); diga isso no comentário e o E2.2 traga teste de ida e volta com erros_dos_pedidos.
-
-## Sondas
-- S1 · grep -cF 'chave = f"{FORA_DO_NOME.sub("?", arq.stem)}@' bin/forge_erros.py no a4f832e1 · espera: 1 (âncora do M52) · obtido: 0 (na base 34899e71: 1)
-
 ## Parecer
-Reprovado por A1. A lógica do E2.1 está certa e enxuta: `erros_dos_pedidos` lê `docs/pedidos/*.md` e `docs/pedidos/arquivo/*.md` pelo mesmo `ler(arq)`, com o teto padrão; o `TETO` (bin/forge_erros.py:20, 1_000_000) não mudou (nenhuma linha `TETO =` no diff contra o Base-sha). A chave do arquivado `<id>-historico-<n>` vira a do `<id>` pelo `DO_ARQUIVO`, e o motivo do ilegível ganha o prefixo `arquivo/`. Os três testes novos cobrem a contagem com a chave de origem, o acima do teto e o exatamente no teto.
+Aprovado na revalidação (2.ª rodada). A 1.ª rodada (a4f832e1, parecer 8f6a02b3) reprovou pelo A1; esta lê só o delta 8f6a02b3..a9fd9420 (`forge-check parecer delta`: `revalida: sim`), dois arquivos, 3 linhas a mais e 2 a menos.
 
-- mutantes: `bin/forge-mutante tests/mutantes/v051.json --processos 1` no a4f832e1 (spec 9ee3a8d9): M1 morreu (:67), M2 morreu (:69), M3 morreu (:71). A primeira tentativa foi recusada pela carga (load1/nproc 1.00, teto 0.75); a rodada seguiu quando a carga baixou.
-- ci: a4f832e1b4420b1d5fbf75e95d608e70b62d4fea vermelho: `suíte (python 3.12, parte 6/10)` falhou (run 48768903624, job 149927843879), `test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes`: `['tests/mutantes/v048-forge-erros-8.json: M52'] != []`; a parte 9/10 ainda estava pendente na leitura.
-- tamanho: 11 linhas de código em bin/forge_erros.py (8 a mais, 3 a menos), dentro do H1.
-- contrato com o E2.2: o nome `docs/pedidos/arquivo/<id>-historico-<n>.md` está no comentário do `DO_ARQUIVO` e na docstring de `PedidosArquivados`; a exigência do cabeçalho `## Histórico` dentro do arquivo só aparece nos testes (A2).
-
-Na volta: corrigir o A1 no spec v048-forge-erros-8.json e reenviar; a revalidação lê só o delta.
+- delta lido: 77887712 alinha o M52 de tests/mutantes/v048-forge-erros-8.json à fonte (`de`: `chave = f"{FORA_DO_NOME.sub("?", pedido)}@`, `para`: `chave = f"{pedido}@`); a âncora existe uma vez em bin/forge_erros.py:83. a9fd9420 põe em bin/forge_erros.py:33 o comentário de que o arquivado só conta com o cabeçalho `## Histórico` (A2 da 1.ª rodada, atendido).
+- A1 resolvido: o M52 aplicado à mão numa cópia do a9fd9420 (o `forge-mutante` foi recusado pela carga, load1/nproc 1.00 no teto 0.75) faz falhar `test_nome_do_pedido_com_controle_sai_saneado_na_chave` (FAILED, failures=1); sem a troca, `tests.test_forge_erros` passa (59 testes, OK). No CI, a parte 6/10 (ConferirTodas) ficou verde.
+- TETO intacto: bin/forge_erros.py:20 segue `TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000`; nenhuma linha de `TETO` mudou contra o Base-sha 34899e71 (decisão do dono: o arquivamento entra sem subir o limite de leitura).
+- mutantes M1 a M3 (tests/mutantes/v051.json): mortos na 1.ª rodada, no a4f832e1; o delta não toca as linhas deles.
+- tamanho: 11 linhas de código no item mais 1 de comentário no delta, dentro do H1.
+- ci: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65 verde (run 48773384408, concluído com sucesso; suíte 1/10 a 10/10, instalação, verificações longas e teto de pulados verdes; falta só `bateria (espera parecer)`, que espera este parecer).
