@@ -18,4 +18,5 @@ Aprovado na revalidação (2.ª rodada). A 1.ª rodada (a4f832e1, parecer 8f6a02
 - TETO intacto: bin/forge_erros.py:20 segue `TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000`; nenhuma linha de `TETO` mudou contra o Base-sha 34899e71 (decisão do dono: o arquivamento entra sem subir o limite de leitura).
 - mutantes M1 a M3 (tests/mutantes/v051.json): mortos na 1.ª rodada, no a4f832e1; o delta não toca as linhas deles.
 - tamanho: 11 linhas de código no item mais 1 de comentário no delta, dentro do H1.
-- ci: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65 verde (run 48773384408, concluído com sucesso; suíte 1/10 a 10/10, instalação, verificações longas e teto de pulados verdes; falta só `bateria (espera parecer)`, que espera este parecer).
+- ci: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65 verde
+- run do CI: 48773384408, concluído com sucesso; suíte 1/10 a 10/10, instalação, verificações longas e teto de pulados verdes; faltava só `bateria (espera parecer)`, que espera este parecer.
