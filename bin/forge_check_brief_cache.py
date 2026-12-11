@@ -39,11 +39,11 @@ def briefs_das_raizes(raizes):
     da forma."""
     achados = []
     for raiz in raizes:
-        docs = Path(raiz) / "docs"
-        if docs.is_symlink() or (docs / "briefs").is_symlink():
+        briefs = os.path.join(os.path.realpath(raiz), "docs", "briefs")
+        if os.path.realpath(briefs) != briefs:  # `docs` ou `docs/briefs` que é link
             continue
         try:
-            with os.scandir(docs / "briefs") as entradas:
+            with os.scandir(briefs) as entradas:
                 achados.extend(sorted(Path(e.path) for e in entradas
                                       if NOME_DE_BRIEF.fullmatch(e.name) and e.is_file(follow_symlinks=False)))
         except OSError:  # raiz sem docs/briefs: nada a ler nela

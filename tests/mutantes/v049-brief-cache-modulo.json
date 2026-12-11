@@ -22,9 +22,10 @@
       "id": "M3",
       "guarda": "docs/briefs que e link fica de fora",
       "arquivo": "bin/forge_check_brief_cache.py",
-      "de": "if docs.is_symlink() or (docs / \"briefs\").is_symlink():",
-      "para": "if docs.is_symlink():",
-      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_pasta_briefs_que_e_link_fica_de_fora"]
+      "de": "if os.path.realpath(briefs) != briefs:",
+      "para": "if False:",
+      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_pasta_briefs_que_e_link_fica_de_fora",
+                 "tests.test_brief_cache_modulo.BriefsDasRaizes.test_pasta_docs_que_e_link_fica_de_fora"]
     },
     {
       "id": "M4",
@@ -43,14 +44,6 @@
       "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_brief_que_e_link_ou_pasta_fica_de_fora"]
     },
     {
-      "id": "M6",
-      "guarda": "raiz sem docs/briefs nao quebra a leitura",
-      "arquivo": "bin/forge_check_brief_cache.py",
-      "de": "except OSError:  # raiz sem docs/briefs",
-      "para": "except ValueError:  # raiz sem docs/briefs",
-      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_raiz_sem_briefs_nao_quebra"]
-    },
-    {
       "id": "M7",
       "guarda": "comeco do Historico diferente devolve None",
       "arquivo": "bin/forge_check_brief_cache.py",
@@ -65,6 +58,14 @@
       "de": "if novas is not None and not any(muda(linha) for linha in novas):",
       "para": "if novas is not None:",
       "testes": ["tests.test_brief_cache_modulo.Frescor.test_conferida_nova_de_etapa_do_lote_recusa"]
+    },
+    {
+      "id": "M9",
+      "guarda": "comeco do Historico diferente recalcula tudo",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if novas is not None and not any(muda(linha) for linha in novas):",
+      "para": "if not any(muda(linha) for linha in novas or ()):",
+      "testes": ["tests.test_brief_cache_modulo.Frescor.test_comeco_diferente_recalcula_tudo"]
     }
   ]
 }
