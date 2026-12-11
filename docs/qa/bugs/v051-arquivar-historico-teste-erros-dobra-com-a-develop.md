@@ -1,4 +1,4 @@
-# Bug: `test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido` falha sobre a develop com o PR 1404
+# FECHADO no head ade50ef8: `test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido` falha sobre a develop com o PR 1404
 
 - Severidade: alta (o head eafbbf2c deixa `bateria` vermelha: `suíte (python 3.12, parte 5/10)`; o merge exige tudo verde)
 - Responsável sugerido: autor da entrega (`tests/test_arquivar_historico.py:94-102`)
