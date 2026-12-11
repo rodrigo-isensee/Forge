@@ -1,0 +1,70 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o contexto calcula uma vez por chave",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if chave not in self._memo:",
+      "para": "if True:",
+      "testes": ["tests.test_brief_cache_modulo.Contexto.test_calcula_uma_vez_por_chave"]
+    },
+    {
+      "id": "M2",
+      "guarda": "a chave do pedido leva o caminho real",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "return os.path.realpath(caminho), hashlib",
+      "para": "return os.fspath(caminho), hashlib",
+      "testes": ["tests.test_brief_cache_modulo.ChaveDoPedido.test_link_para_o_mesmo_pedido_da_a_mesma_chave"]
+    },
+    {
+      "id": "M3",
+      "guarda": "docs/briefs que e link fica de fora",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if docs.is_symlink() or (docs / \"briefs\").is_symlink():",
+      "para": "if docs.is_symlink():",
+      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_pasta_briefs_que_e_link_fica_de_fora"]
+    },
+    {
+      "id": "M4",
+      "guarda": "nome fora da forma fica de fora",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if NOME_DE_BRIEF.fullmatch(e.name) and e.is_file(",
+      "para": "if e.is_file(",
+      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_nome_fora_da_forma_fica_de_fora"]
+    },
+    {
+      "id": "M5",
+      "guarda": "brief que e link fica de fora",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "e.is_file(follow_symlinks=False)",
+      "para": "e.is_file(follow_symlinks=True)",
+      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_brief_que_e_link_ou_pasta_fica_de_fora"]
+    },
+    {
+      "id": "M6",
+      "guarda": "raiz sem docs/briefs nao quebra a leitura",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "except OSError:  # raiz sem docs/briefs",
+      "para": "except ValueError:  # raiz sem docs/briefs",
+      "testes": ["tests.test_brief_cache_modulo.BriefsDasRaizes.test_raiz_sem_briefs_nao_quebra"]
+    },
+    {
+      "id": "M7",
+      "guarda": "comeco do Historico diferente devolve None",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if depois[:len(antes)] != antes:",
+      "para": "if False:",
+      "testes": ["tests.test_brief_cache_modulo.Frescor.test_comeco_diferente_da_none"]
+    },
+    {
+      "id": "M8",
+      "guarda": "linha nova que confere recalcula e recusa o lote",
+      "arquivo": "bin/forge_check_brief_cache.py",
+      "de": "if novas is not None and not any(muda(linha) for linha in novas):",
+      "para": "if novas is not None:",
+      "testes": ["tests.test_brief_cache_modulo.Frescor.test_conferida_nova_de_etapa_do_lote_recusa"]
+    }
+  ]
+}
