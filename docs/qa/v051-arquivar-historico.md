@@ -17,7 +17,7 @@ data: 2026-12-11
 Reprovado por um defeito provado no CI: `suíte (python 3.12, parte 5/10)` vermelha (A2). O A1 anterior (SaidaSanitizada) está resolvido e o comando passa ponta a ponta numa cópia do v049; o que quebra é um teste do próprio PR sobre a develop que já tem o PR 1404.
 
 ## Achados
-- A2 (bloqueante) tests/test_arquivar_historico.py:102 · `test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido` falha sobre a develop e6738ce2 (CI parte 5/10): com o `forge_erros` do 1404 a raiz já lê `arquivo/`, e somar `erros_dos_pedidos(outra)` conta o erro velho duas vezes (3 chaves, esperado 2). Usar só a raiz. Bug em docs/qa/bugs/.
+- A2 (bloqueante) tests/test_arquivar_historico.py:94 · teste de erros dobra a chave sobre a develop com o 1404 (CI parte 5/10 vermelha); usar só a raiz. critério mudou: a develop ganhou o PR 1404 depois do parecer anterior e só sobre ela o teste quebra. Bug em docs/qa/bugs/.
 
 ## CI
 Head eafbbf2c0ed44a0612d29bba0639ab398f8788ac: `suíte (python 3.12, parte 5/10)` e `bateria` vermelhas (run 48820990165, anotação do job 150109802525: `test_arquivar_historico ... test_erros_lidos_sao_os_mesmos_com_a_chave_do_pedido tests/test_arquivar_historico.py:102`); `bateria (passos)`, `bateria (pareceres)`, `bateria (python 3.14)`, instalação e verificações longas verdes; `catraca` espera o rótulo. Sem a linha `ci: ... verde`: o head não está verde. Reproduzi a falha numa cópia do head com `bin/forge_erros.py` de origin/develop por cima: `Ran 16 tests ... FAILED (failures=1)`, mesma chave duplicada; sem o forge_erros da develop, os 24 testes (`test_arquivar_historico` e `SaidaSanitizada`) passam, e por isso o local não viu.
