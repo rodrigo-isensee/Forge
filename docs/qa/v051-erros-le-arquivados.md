@@ -16,7 +16,8 @@ data: 2026-12-11
 
 Passada única, classe C, no head de código a9fd9420 (o 886413f6 acima dele só traz o parecer do review).
 
-- ci: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65 verde (run 48773384408, success; no head de parecer 886413f6, run 48814767523, `gh pr checks 1404`: tudo verde, suíte 1/10 a 10/10, instalação, verificações longas, teto de pulados; pendente só `bateria (espera parecer)`, que espera este parecer)
+- ci: a9fd9420f6b3e06c5acc7cfdff77e20fd8586f65 verde
+- CI lido: run 48773384408 (success) no a9fd9420; no head de parecer 886413f6, run 48814767523, `gh pr checks 1404` verde (suíte 1/10 a 10/10, instalação, verificações longas, teto de pulados), pendente só `bateria (espera parecer)`.
 - Local, só os afetados: `python3 -m unittest tests.test_forge_erros` → 59 testes, OK.
 - TETO: `TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000` em bin/forge_erros.py:20; nenhuma linha com `TETO =` mudou no diff contra 34899e71; o arquivo tem 19586 bytes.
 
