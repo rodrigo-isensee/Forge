@@ -1,2 +1,0 @@
-### Adicionado
-- `forge-check arquivar-historico <pedido> --ate 'AAAA-MM-DD HH:MM'` move as linhas do `## Histórico` até a hora dada, inteiras e na ordem, para docs/pedidos/arquivo/<id>-historico-<n>.md (lido pela conferência da retro com a chave do pedido de origem); as linhas protegidas pelo hook (selo, entrega e parecer conferidos, DECISÃO DO DONO) e as que citam etapa ainda em `## Etapas` (o `proximo` lê nelas o estado) ficam no pedido, que ganha a referência ao arquivo; acima do teto de 1000000 bytes da leitura nada se move (v051 E2.2).
