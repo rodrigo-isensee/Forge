@@ -3,20 +3,27 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-h10-partes-em-comum
-commit: 6f6badf74e5a9f010d3ed86796d102f582515cba
+commit: eee76c80c52c5421fb3c2e385d308ffa3f503769
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-11
 ---
 # Review: v049 (E1.1545, PR 1401, partes_com_arquivo_em_comum do H10)
 
-Etapa E1.1550, revalidação. Delta lido (`forge-check parecer delta`, 8e5c3604..6f6badf7): só `tests/mutantes/v049-h10-partes-em-comum.json` (M7 com o trecho reduzido ao operando `"./"` trocado por `""`; M8 novo, `item.removeprefix("./")` trocado por `item`). Sem mudança de código.
+Etapa E1.1550, revalidação da volta 1 (brief 848, A1 do QA e da segurança). Delta lido (`forge-check parecer delta`, 6f6badf7..eee76c80, `revalida: sim`): `bin/forge_tamanho.py` (`chave_do_item` nova: NFC, `normpath`, absoluto e `..` recusam; `itens_da_linha` sem o `removeprefix("./")`), `tests/test_forge_tamanho.py` (absoluto, `..`, `//`, `./` no meio, NFD), `tests/mutantes/v049-h10-partes-em-comum.json` (M1, M3, M6 a M8 refeitos) e `-2.json` novo (M9 a M12). Fora do delta, nada relido.
 
 ## Verificações
-- A2 resolvido: `bin/forge-mutante --cobertura --base 34899e71` no 6f6badf7 dá `coberta` em todas as guardas do diff, e bin/forge_tamanho.py:207 tem M1, M7 e M8 (um por operando).
-- mutantes M1 a M8: `bin/forge-mutante tests/mutantes/v049-h10-partes-em-comum.json --processos 1` recusou por carga (`semáforo da máquina saiu 3`, load1/nproc 1.00 no teto 0.75; nada executado). Matei à mão, numa cópia descartável do 6f6badf7: cada troca `de` por `para` aplicada sozinha, só os `testes` declarados, ambiente limpo (`python3 -E -s -m unittest`): os 8 morrem por falha de asserção (`FAILED (failures=n)`), e `tests.test_forge_tamanho.PartesEmComum` sem mutante passa (`OK`).
-- ci: 6f6badf74e5a9f010d3ed86796d102f582515cba verde (`gh pr checks 1401`, run 48813946043 `completed success`: suíte 1/10 a 10/10, instalação, verificações longas, passos, árvore já provada e `catraca (conferência)` verdes).
+- tamanho: código do delta cerca de 20 linhas, um comportamento (a chave de comparação do item), dentro do H1.
+- cobertura: `bin/forge-mutante --cobertura --base 6f6badf7` no eee76c80 dá `coberta` nas quatro guardas do diff (bin/forge_tamanho.py:215 M7 e M8, :217 M3 e M6, :233 M11, :234 M12); M9 e M10 cobrem as duas normalizações.
+- mutantes M1 a M12: `bin/forge-mutante ... --processos 1` recusou por carga (`semáforo da máquina saiu 3`, load1/nproc 1.00 no teto 0.75; nada executado). Matei à mão numa cópia descartável do eee76c80: cada `de` trocado por `para` (trecho único no arquivo), só os `testes` declarados, ambiente limpo (`python3 -E -s -m unittest`, `PATH` só): os 12 morrem, 11 por asserção e o M12 por `TypeError` (o `None` no conjunto quebra o `sorted`; morto, mas não por asserção). `PartesEmComum` sem mutante: `Ran 11 tests ... OK`.
+- sondas de leitura na `chave_do_item`: `a/b/../c` e `//bin/p1.py` recusam; `bin/p1.py.` compara igual a `bin/p1.py`; `.` e `bin/.` passam como `.` e `bin` (ver A1).
+- ci: eee76c80c52c5421fb3c2e385d308ffa3f503769 verde (`gh pr checks 1401`, run 48871450973 `completed success`, headSha eee76c80: suíte 1/10 a 10/10, instalação, verificações longas, passos, árvore já provada e `catraca (conferência)` verdes). O run do 753e278a (pareceres do QA e da segurança, diff só em docs/qa/ e docs/security/) segue em curso.
 - suíte inteira não rerrodada (G3).
 
+## Achados
+- A1 (recomendado) bin/forge_tamanho.py:217 · `.` e `bin/.` escapam da recusa de pasta: o `endswith("/")` roda antes do `normpath`, que os vira `.` e `bin`; `./` recusa e `.` não. Mesma classe da pasta sem barra que o PR-3 recusa com a árvore (A2 da segurança); cartão: testar `/` também depois do normpath.
+
+## Sondas
+
 ## Parecer
-Aprovado. O A1 (o `./` que esvazia o item volta como pasta e recusa) já estava certo no 8e5c3604; o A2 fecha com um mutante por operando da expressão nova, os dois mortos pelos testes que o parecer anterior apontou. Merge na develop só depois da promoção da 0.49.6.
+Aprovado. O A1 do QA e da segurança fecha: o item sai em NFC e `normpath` antes de comparar, absoluto e `..` recusam sem comparar, e cada operando das guardas novas tem mutante morto pelo teste do ramo de falha. O A1 deste parecer é recomendado: `.` e `bin/.` são pasta escrita de outro jeito, da mesma classe que já fica com o chamador que tem a árvore; vira cartão depois do merge. Merge na develop pela fila (`R-FLUXO`).
