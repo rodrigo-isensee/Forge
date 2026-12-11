@@ -1,7 +1,9 @@
 """H1 das vagas cheias (v049 E1.1562): os briefs já disparados, que o `forge-check` (H1b) tira dos briefs prontos.
 Duas fontes, sem gravar nada novo: o registro do hook `agentes` (brief em voo) e o `Cobre:` do selo contra as etapas
 fechadas (brief cujo agente terminou). Só leitura, sem rede, sem git, sem subprocesso. Na dúvida, None, nunca lista
-parcial: a lista parcial faria o brief em voo parecer pronto e levaria a disparo dobrado. Sem chamador até o H1b."""
+parcial: a lista parcial faria o brief em voo parecer pronto e levaria a disparo dobrado. Sem chamador até o H1b.
+Só o clone do Forge: em projeto, o `arquivo_de_estado` do hook acha a cópia principal pelo git, e com o git falho
+leria a worktree e daria lista vazia; ali a função dá None até o H1b decidir os projetos."""
 import sys
 from pathlib import Path
 
@@ -41,9 +43,11 @@ def fechados(selados, etapas_fechadas):
 
 def ler_disparados(raiz, selados, etapas_fechadas):
     """`[{"caminho", "sha256"}]` dos briefs disparados, sem repetição e em ordem (caminho, sha256), ou None se o estado é
-    ilegível, se a raiz não tem diretório comum ou se a união passa de TETO_DOS_DISPARADOS. `selados`: `[(caminho, sha256,
-    cobre)]`; `etapas_fechadas`: conjunto dos ids de etapa entregue ou feita."""
+    ilegível, se a raiz não é clone do Forge, se ela não tem diretório comum ou se a união passa de TETO_DOS_DISPARADOS.
+    `selados`: `[(caminho, sha256, cobre)]`; `etapas_fechadas`: conjunto dos ids de etapa entregue ou feita."""
     agentes = modulo_agentes()
+    if not agentes.e_clone_do_forge(Path(raiz)):
+        return None
     arquivo = agentes.arquivo_de_estado(raiz)
     if arquivo is None:
         return None
