@@ -64,7 +64,7 @@
       "guarda": "comeco do Historico diferente recalcula tudo",
       "arquivo": "bin/forge_check_brief_cache.py",
       "de": "if novas is not None and not any(muda(linha) for linha in novas):",
-      "para": "if not any(muda(linha) for linha in novas or ()):",
+      "para": "if not any(muda(linha) for linha in novas):",
       "testes": ["tests.test_brief_cache_modulo.Frescor.test_comeco_diferente_recalcula_tudo"]
     }
   ]
