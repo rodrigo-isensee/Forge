@@ -4,10 +4,10 @@ contrato: 1
 pedido: v049
 branch: melhoria/v049-vagas-disparados
 commit: 4d4aacc27500925a10f072bf95f709bab58eaa93
-parecer: aprovado
+parecer: reprovado
 escopo: completo
 bugs_criticos: 0
-bugs_altos: 0
+bugs_altos: 1
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-11
@@ -15,6 +15,9 @@ data: 2026-12-11
 # QA: v049 vagas-disparados (PR 1407, H1 das vagas cheias, E1.1568)
 
 Base: o desenho `docs/arquitetura/v049-vagas-cheias-cortes.md` seção 3 (T1 a T13, ataques 1 a 10). Sem critério `CA-n` de UX: a obrigação é o critério de parada do desenho (o brief em voo ou já fechado sair como pronto, ou a leitura em dúvida virar lista parcial). Diff conferido contra a lista: 5 arquivos, só `bin/forge_disparados.py` (57 linhas) é código; não toca `forge-check`, hooks, catraca nem workflows.
+
+## Achados
+- A1 (bloqueante) bin/forge_disparados.py:47 · Em projeto (raiz sem plugin.json) com git falho, arquivo_de_estado cai na raiz da worktree e ler_disparados devolve [] no lugar de None (ataque 9, critério de parada); T11 e T12 só cobrem o clone do Forge. Reproduzido; confirma o A1 da segurança.
 
 - ci: 4d4aacc27500925a10f072bf95f709bab58eaa93 verde
 
@@ -50,4 +53,4 @@ CI do head (`gh pr checks 1407`, runs 48830477019 e 48830575315, ambos com headS
 Sem E2E nem rodada longa (testes de 0,08 s); a máquina estava no teto de carga (load1/nproc 1.00), o que só impediu o `forge-mutante`.
 
 ## Cenários e resultado real
-Sem achado. O `None` nunca vira lista parcial: nos 6 formatos ilegíveis o resultado é `None`, o teto dá `None` e não os 256 primeiros, e `arquivo_de_estado` None dá `None` pelo guarda explícito (sem ele, `ler_estado(None)` estoura `TypeError`, provado em M7).
+Um achado (A1, bug em docs/qa/bugs/v049-vagas-disparados-projeto-git-falho.md): com raiz de projeto e `.git` apontando para gitdir inexistente, `ler_disparados(raiz, [(C, A, [])], set())` devolve `[]`, não `None`; falta o teste que o pegaria (T11 e T12 usam o clone do Forge). No resto, o `None` nunca vira lista parcial: nos 6 formatos ilegíveis o resultado é `None`, o teto dá `None` e não os 256 primeiros, e `arquivo_de_estado` None dá `None` pelo guarda explícito (sem ele, `ler_estado(None)` estoura `TypeError`, provado em M7).
