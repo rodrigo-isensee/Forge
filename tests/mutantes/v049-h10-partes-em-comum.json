@@ -64,13 +64,23 @@
     },
     {
       "id": "M7",
-      "guarda": "o item que o ./ esvazia (a raiz) volta como pasta e recusa",
+      "guarda": "o item que o ./ esvazia (a raiz) volta como ./, a pasta que recusa (operando \"./\")",
       "arquivo": "bin/forge_tamanho.py",
-      "de": "    return [item.removeprefix(\"./\") or \"./\" for item in itens if item]",
-      "para": "    return [item.removeprefix(\"./\") for item in itens if item]",
+      "de": "removeprefix(\"./\") or \"./\" for",
+      "para": "removeprefix(\"./\") or \"\" for",
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
         "tests.test_forge_tamanho.PartesEmComum.test_raiz_em_duas_partes_recusa_como_pasta"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "o ./ do começo sai do item antes de comparar (operando item.removeprefix)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "[item.removeprefix(\"./\") or \"./\"",
+      "para": "[item or \"./\"",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_arquivo_em_comum_entre_duas_partes_recusa"
       ]
     }
   ]
