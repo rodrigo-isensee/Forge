@@ -3,22 +3,25 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-briefs-prontos-lista
-commit: 7bb3f7e8f8b162d8e9528ee01b28f5d089bd3a03
+commit: 07ad30f2484abd91fc3a877e69cc5e59302eb7e6
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
-data: 2026-12-10
+data: 2026-12-11
 ---
 # QA: v049 (E1.1521, PR 1398, peça B1 das vagas cheias: lista de briefs prontos)
 
 Diff `34899e71..7bb3f7e8` lido: `bin/forge_estado.py` (`briefs_prontos`, `gravar_briefs_prontos`, `lista_de_briefs`, +42), `tests/test_forge_estado_briefs.py` (13 testes, commit `a881f873` antes do código `ada9ba84`), specs `tests/mutantes/v049-briefs-prontos-lista.json` e `-2.json` (9 mutantes), uma linha no MAPA de `bin/forge-testes`, fragmento de changelog. Nada ligado no `bin/forge-check`. Sem suíte nem mutação rodadas por mim, por ordem do brief.
 
-- ci: 7bb3f7e8f8b162d8e9528ee01b28f5d089bd3a03 verde
+- ci: 07ad30f2484abd91fc3a877e69cc5e59302eb7e6 verde
 
-`gh pr checks 1398`: todos concluídos e verdes (suíte em 10 partes, instalação, catraca, teto de pulados, árvore provada), fora `bateria (espera parecer)`, pendente até este parecer.
+`gh pr checks 1398` no head 07ad30f2 (run 48862335645, headSha conferido): todos concluídos e verdes (suíte em 10 partes, instalação, catraca, teto de pulados, árvore provada), fora `bateria (espera parecer)`, pendente até este parecer.
+
+## Revalidação (head 07ad30f2, merge da develop, E1.1587)
+`forge-check parecer delta` lista só `bin/forge-testes`, e o diff mostrado é o que a develop trouxe (outros módulos no MAPA). A linha do PR, `"test_forge_estado_briefs"` no MAPA, segue lá (1 ocorrência). `git diff 7bb3f7e8 HEAD` em `bin/forge_estado.py`, `tests/test_forge_estado_briefs.py` e nas duas specs de mutantes: vazio, então os 9 mutantes e os 13 testes da rodada anterior valem sem rerrodar. Parecer anterior (7bb3f7e8) mantido; sem achado novo.
 
 ## Achados
 - A1 (recomendado) bin/forge_estado.py:147 · a ordem do selo (`selados.sort`) e o "último selo vale" (:142) não têm mutante; só `test_5_*` os guarda. Somar dois mutantes (sort removido; selo novo que não substitui o antigo) numa spec futura.
