@@ -120,8 +120,8 @@
       "id": "M14",
       "guarda": "sem parecer aprovado no head reprova",
       "arquivo": "bin/forge-check",
-      "de": "if violacoes:",
-      "para": "if not violacoes:",
+      "de": "if violacoes:  # E1: sem os pareceres aprovados no head",
+      "para": "if not violacoes:  # E1: sem os pareceres aprovados no head",
       "testes": ["tests.test_conf_escopo.MergeIntegracao.test_sem_parecer_ou_com_parecer_reprovado_continua_reprovando",
                  "tests.test_conf_escopo.MergeIntegracao.test_branch_com_parecer_aprovado_no_head_nao_marca_arquivo_fora"]
     },

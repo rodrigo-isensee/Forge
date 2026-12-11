@@ -2,14 +2,3 @@
 # A catraca de tests/test_forge_mutante.py (ConferirTodas) só deixa a lista encolher: a spec nova fora do lugar reprova,
 # e a que voltou a conferir sai daqui no mesmo commit. Uma linha por mutante, na forma da saída do
 # `bin/forge-mutante --conferir --todas`: `tests/mutantes/<spec>.json: <id>`.
-#
-# O trecho aparece mais de uma vez no arquivo (outro commit repetiu a linha): o `de` precisa de mais contexto.
-tests/mutantes/hooks-corpus-rapido.json: M2
-tests/mutantes/lote-fc-seguranca-1.json: M5
-tests/mutantes/lote-l08-e19.json: M49
-tests/mutantes/lote-unico-032-l32-2.json: M15
-tests/mutantes/lote-unico-032-l49.json: M7
-tests/mutantes/pn4-decisao-aprovacao.json: M2
-tests/mutantes/t1-conf-escopo.json: M14
-tests/mutantes/v0457-escopo-ponto-3.json: M17
-tests/mutantes/v0457-escopo-ponto-3.json: M20
