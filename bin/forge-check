@@ -38,6 +38,7 @@ Uso: forge-check [--raiz DIR] [--raiz-pedidos DIR] docs [ARQUIVO...] | kanban [-
      forge-check decisoes [--pedido ID] [--sem-cartao [--desde AAAA-MM-DD]] | --abertas
      forge-check ordens [--pedido ID] [--desde AAAA-MM-DD]
      forge-check proximo <pedido> [--item E<n>] [--etapa E<n>.<m>]
+     forge-check arquivar-historico <pedido> --ate 'AAAA-MM-DD HH:MM'
      forge-check esperas [--pedido ID [--kanban ARQUIVO]]
      forge-check afrouxamentos (--prs N,N... | --rotulados ARQUIVO.json) [--ref REF]
      forge-check escape registrar --pedido ID --parecer-final P --achado-por COMO --gravidade G --controle-que-faltou C --nota TEXTO
@@ -9502,6 +9503,75 @@ def arquivar_etapas_fechadas(raiz, caminho, protegidas=frozenset()):
     return len(ids), arquivo
 
 
+HORA_DO_ATE = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}"  # `arquivar-historico --ate`: a forma da marca do `## Histórico`, comparável como texto
+
+
+def linha_protegida_do_hook():
+    """HISTORICO-SEM-REMOVER-SELO: o `LINHA_PROTEGIDA` do hook `conformidade` (uma fonte só), ou None se o hook não carrega."""
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        import conformidade
+        return conformidade.LINHA_PROTEGIDA
+    except Exception:  # noqa: BLE001 - sem o hook não se sabe o que fica no pedido, e nada se move (falha fechada)
+        return None
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+
+
+def cmd_arquivar_historico(raiz, pedido, ate):
+    """v051 E2.2: move do `## Histórico` do pedido para docs/pedidos/arquivo/<id>-historico-<n>.md (n: o primeiro livre a partir de 1)
+    as linhas com marca `- AAAA-MM-DD[ HH:MM]` até `ate`, inteiras e na ordem, sob `## Histórico` (o que o `forge_erros` lê com a chave
+    do pedido de origem, E2.1). Ficam no pedido a linha de `LINHA_PROTEGIDA` do hook (selo, entrega e parecer conferidos, `DECISÃO DO
+    DONO`), a sem marca e a posterior; logo abaixo do título da seção entra a referência ao arquivo. Sob a trava do pedido, o arquivo
+    recebe as linhas antes de o pedido perdê-las; acima do `TETO` do `forge_erros` (que o leria ilegível) nada se move. (linhas, rc)."""
+    if not re.fullmatch(HORA_DO_ATE, ate):
+        return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
+    arq = pedido_para_anotar(raiz, pedido)
+    if arq is None or arq.is_symlink() or not arq.is_file():
+        return [f"arquivar-historico: pedido {nome_seguro(sem_controle(pedido))} ausente, fora de docs/pedidos/ ou link (use o id); "
+                "nada movido"], 2
+    if (protegida := linha_protegida_do_hook()) is None:
+        return ["arquivar-historico: hook conformidade ilegível (LINHA_PROTEGIDA); nada movido"], 2
+    teto = modulo_do_bin("forge_erros").TETO
+    with open(arq, "r+", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        linhas = f.read().split("\n")
+        inicio = next((i for i, l in enumerate(linhas) if re.fullmatch(r"##\s+Histórico\s*", l)), None)
+        if inicio is None:
+            return [f"arquivar-historico: {caminho_impresso(arq.name)} sem ## Histórico; nada movido"], 1
+        fim = next((i for i in range(inicio + 1, len(linhas)) if re.match(r"#{1,2}\s", linhas[i])), len(linhas))
+        saem = [i for i in range(inicio + 1, fim) if (m := MARCA_DO_HISTORICO.match(linhas[i]))
+                and f"{m.group(1)} {m.group(2) or '00:00'}" <= ate and not protegida.match(linhas[i])]
+        if not saem:
+            return [f"arquivar-historico: nenhuma linha até {ate} fora das protegidas; nada movido"], 1
+        pasta = arq.parent / PASTA_DO_ARQUIVO
+        n = 1
+        while os.path.lexists(pasta / f"{arq.stem}-historico-{n}.md"):
+            n += 1
+        destino = pasta / f"{arq.stem}-historico-{n}.md"
+        corpo = (f"# Histórico arquivado do pedido {arq.stem}\n\nLinhas do `## Histórico` de docs/pedidos/{arq.name} até {ate}, "
+                 "inteiras e na ordem (`forge-check arquivar-historico`, v051 E2.2); as protegidas pelo hook ficam no pedido.\n\n"
+                 "## Histórico\n" + "".join(linhas[i] + "\n" for i in saem))
+        if len(corpo.encode()) > teto:
+            return [f"arquivar-historico: o arquivo teria {len(corpo.encode())} bytes, acima do teto de {teto} da leitura; "
+                    "use um --ate mais cedo; nada movido"], 2
+        if (fd := abrir_o_arquivo(destino)) is None:
+            return [f"arquivar-historico: docs/pedidos/{PASTA_DO_ARQUIVO}/ não é pasta real ou o arquivo é link; nada movido"], 2
+        with os.fdopen(fd, "a", encoding="utf-8") as a:
+            a.write(corpo)
+            a.flush()
+            os.fsync(a.fileno())
+        fora = set(saem)
+        resto = [l for i, l in enumerate(linhas) if i not in fora]
+        resto.insert(inicio + 1, f"Arquivo: docs/pedidos/{PASTA_DO_ARQUIVO}/{destino.name} ({len(saem)} linhas do Histórico até {ate}).")
+        f.seek(0)
+        f.write("\n".join(resto))
+        f.truncate()
+        tamanho = os.fstat(f.fileno()).st_size
+    return [f"arquivado: {len(saem)} linhas em docs/pedidos/{PASTA_DO_ARQUIVO}/{destino.name} ({len(corpo.encode())} bytes); "
+            f"pedido com {tamanho} bytes"], 0
+
+
 def branch_do_proximo(raiz, pedido):
     """(branch, head sha7 ou None) pela linha `Branch:` dos briefs do pedido, se for uma só; senão (None, None)."""
     branches = set()
@@ -12923,6 +12993,10 @@ def main():
     na.add_argument("--cartao", help="obrigatório com --tipo ordem: ID do cartão do KANBAN.md (aberto) ou etapa E<n> do pedido (AE4)")
     na.add_argument("--tipo-pergunta", help="obrigatório com --tipo pergunta: contradicao, duas-leituras, vale-o-achado, nenhuma-serve, "
                     "afrouxa-regra, main ou custo; e cada questão com mais de uma opção `1a)`, `1b)` (D5)")
+    ah = sub.add_parser("arquivar-historico", parents=[comum], help="move as linhas do `## Histórico` até --ate, fora das protegidas "
+                        "pelo hook, para docs/pedidos/arquivo/<id>-historico-<n>.md e deixa no pedido a referência (v051 E2.2)")
+    ah.add_argument("pedido", help="id de docs/pedidos/<id>.md (caminho é recusado)")
+    ah.add_argument("--ate", required=True, metavar="'AAAA-MM-DD HH:MM'", help="a última marca do Histórico que sai, inclusive")
     cf = sub.add_parser("conferencia", help="registro das conferências do conferente (S-18)")
     csub = cf.add_subparsers(dest="acao", required=True)
     rg = csub.add_parser("registrar", parents=[comum], help="acrescenta uma conferência em docs/kanban/conferencias.md, em formato fixo, com a hora real")
@@ -13156,6 +13230,10 @@ def executar(a, raiz):
         return cmd_retro_pendentes(raiz, Path(a.raiz_pedidos).resolve() if a.raiz_pedidos else raiz, a.agora, a.main, a.desde)
     if a.cmd == "retro":
         return cmd_retro(raiz, a.pedido, a.dias)
+    if a.cmd == "arquivar-historico":
+        linhas, rc = cmd_arquivar_historico(raiz, a.pedido, a.ate)
+        print("\n".join(linhas))
+        return rc
     if a.cmd == "anotar":
         linhas, rc = cmd_anotar(raiz, a.pedido, a.tipo, a.literal, a.contexto, a.propagar, a.confere, a.cartao, a.tipo_pergunta)
         print("\n".join(linhas))

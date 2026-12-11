@@ -1,0 +1,26 @@
+{
+  "pedido": "v051",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M12",
+      "guarda": "E2.2 o arquivo seguinte nunca sobrescreve nem acrescenta ao anterior",
+      "arquivo": "bin/forge-check",
+      "de": "        while os.path.lexists(pasta / f\"{arq.stem}-historico-{n}.md\"):",
+      "para": "        while False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_segunda_vez_abre_o_arquivo_seguinte"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E2.2 pedido sem ## Histórico nada muda",
+      "arquivo": "bin/forge-check",
+      "de": "        if inicio is None:\n            return [f\"arquivar-historico:",
+      "para": "        if False:\n            return [f\"arquivar-historico:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_sem_historico_nada_muda"
+      ]
+    }
+  ]
+}

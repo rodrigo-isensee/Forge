@@ -1,0 +1,87 @@
+{
+  "pedido": "v051",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M4",
+      "guarda": "E2.2 --ate fora da forma recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if not re.fullmatch(HORA_DO_ATE, ate):",
+      "para": "    if not re.match(HORA_DO_ATE, ate):",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_ate_fora_da_forma_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E2.2 pedido que é link recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if arq is None or arq.is_symlink() or not arq.is_file():\n        return [f\"arquivar-historico:",
+      "para": "    if arq is None or not arq.is_file():\n        return [f\"arquivar-historico:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_pedido_que_e_link_recusa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E2.2 hook ilegível recusa (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if (protegida := linha_protegida_do_hook()) is None:",
+      "para": "    if (protegida := linha_protegida_do_hook()) is False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_hook_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E2.2 a linha protegida pelo hook fica no pedido",
+      "arquivo": "bin/forge-check",
+      "de": " and not protegida.match(linhas[i])]",
+      "para": "]",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_protegidas_pelo_hook_seguem_no_pedido",
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E2.2 a marca igual ao --ate sai (inclusive)",
+      "arquivo": "bin/forge-check",
+      "de": "f\"{m.group(1)} {m.group(2) or '00:00'}\" <= ate",
+      "para": "f\"{m.group(1)} {m.group(2) or '00:00'}\" < ate",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_segunda_vez_abre_o_arquivo_seguinte"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E2.2 sem linha fechada nada muda",
+      "arquivo": "bin/forge-check",
+      "de": "        if not saem:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_sem_linha_fechada_nada_muda"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E2.2 acima do teto da leitura do forge_erros recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        if len(corpo.encode()) > teto:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_arquivo_acima_do_teto_da_leitura_recusa_e_nada_muda"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E2.2 pasta do arquivo que é link recusa",
+      "arquivo": "bin/forge-check",
+      "de": "        if (fd := abrir_o_arquivo(destino)) is None:",
+      "para": "        if (fd := abrir_o_arquivo(destino)) is False:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_pasta_do_arquivo_que_e_link_recusa"
+      ]
+    }
+  ]
+}
