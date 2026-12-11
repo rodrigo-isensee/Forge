@@ -5786,7 +5786,7 @@ class ListaFechadaDosPareceresEProtegida(unittest.TestCase):
 
 
 class ListaFechadaAtaquesDaSeguranca(unittest.TestCase):
-    """E1.1548 (R10, ataques T5 a T11 da E1.1542): a forma do caminho, o conteúdo, os três leitores, o corte sem rótulo e a dispensa."""
+    """E1.1548 (R10, ataques T5 a T11 da E1.1542): a forma do caminho, o conteúdo, os leitores (D3), o corte sem rótulo e a dispensa."""
 
     LISTA = ListaFechadaDosPareceresEProtegida.LISTA
     violacoes_da_lista = ListaFechadaDosPareceresEProtegida.violacoes_da_lista
@@ -5814,14 +5814,18 @@ class ListaFechadaAtaquesDaSeguranca(unittest.TestCase):
         self.assertFalse(catraca.acrescimo_inerte(repo.dir, "base", "HEAD", self.LISTA))
         self.assertEqual(len(self.violacoes_da_lista(repo)), 1, repo.violacoes())
 
-    def test_t8_os_tres_leitores_usam_o_caminho_protegido(self):
+    def test_t8_os_leitores_usam_o_caminho_protegido_e_o_fechar_o_le_do_leitor_unico(self):
         def constante(rel):
             arvore = ast.parse((AQUI.parent / rel).read_text(encoding="utf-8"))
             return [n.value.value for n in arvore.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
                     and any(isinstance(a, ast.Name) and a.id == "LISTA_FECHADA" for a in n.targets)]
-        fechar = re.findall(r"cat-file -e \"\$base_2b:([^\"]+)\"", (AQUI.parent / "bin" / "forge-fechar").read_text(encoding="utf-8"))
-        self.assertEqual((constante("bin/forge_pareceres.py"), constante("hooks/conformidade.py"), fechar), ([self.LISTA],) * 3)
+        self.assertEqual((constante("bin/forge_pareceres.py"), constante("hooks/conformidade.py")), ([self.LISTA],) * 2)
         self.assertTrue(self.LISTA.startswith(catraca.PROTEGIDOS))
+        # D3: o forge-fechar não copia o caminho; o 3b o lê do leitor único (o comportamento: test_fechar_agregado)
+        fechar = (AQUI.parent / "bin" / "forge-fechar").read_text(encoding="utf-8")
+        self.assertNotIn(self.LISTA, fechar)
+        self.assertEqual(re.findall(r"cat-file -e \"\$base_2b:([^\"]+)\"", fechar), ["$lista_fechada"])
+        self.assertIn('"${eu%/*}/forge_pareceres.py")" || die', fechar)
 
     def test_t9_o_corte_em_protegidos_e_acrescimo_inerte(self):
         repo = Repo()
