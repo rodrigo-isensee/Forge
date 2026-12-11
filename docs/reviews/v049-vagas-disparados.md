@@ -3,8 +3,8 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-vagas-disparados
-commit: 4d4aacc27500925a10f072bf95f709bab58eaa93
-parecer: reprovado
+commit: 068cad8f7c57669f11cf392fb822cc8c73e1e779
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-11
 ---
@@ -30,11 +30,18 @@ critério mudou: na primeira leitura classifiquei o A1 como recomendado (só a d
 
 Sugestão (a mesma do parecer da segurança), uma das duas: (a) `ler_disparados` devolve None quando a raiz não é clone do Forge (`e_clone_do_forge`), até o H1b decidir sobre os projetos; ou (b) acha a cópia principal só pelo disco (`diretorio_comum`) e devolve None quando não há diretório comum. Nas duas, é preciso um T12 com raiz de projeto (worktree, com `subprocess.run` e `socket.socket` recusando) que espere None ou a lista da cópia principal, nunca `[]`, e um mutante declarado na guarda nova.
 
-## Achados
-- A1 (bloqueante) bin/forge_disparados.py:47 · critério mudou: S1 provou o gatilho. Em projeto, arquivo_de_estado roda git (Hook.copia_principal); com git falho lê o agentes.json da worktree, ausente, e o em-voo vira [] e não None, ferindo o critério de parada e o ataque 9 do desenho; T12 só cobre o clone do Forge.
+Na rodada 1, o A1 foi bloqueante (`bin/forge_disparados.py:47`) e a sonda S1 deu `[]` no 4d4aacc2. Os dois estão fechados na rodada 2.
 
-## Sondas
-- S1 · worktree de projeto (.forge/versao) com 1 brief no agentes.json da principal; ler_disparados(wt, [], set()) com mock.patch.object(_comum, "git", return_value=(128, "")) · espera: None · obtido: []
+## Rodada 2 (E1.1567, head 068cad8f), delta lido (4d4aacc2..068cad8f)
+Li só o delta que o `forge-check parecer delta` aponta: `bin/forge_disparados.py`, `tests/test_forge_disparados.py`, `tests/mutantes/v049-vagas-disparados-2.json` e o fragmento do changelog. O resto ficou como lido na rodada 1.
+
+- ci: 068cad8f7c57669f11cf392fb822cc8c73e1e779 verde
+  - `gh pr checks 1407` (headRefOid 068cad8f): a suíte 1 a 10, as verificações longas, os passos, python 3.14, a instalação, o teto de pulados, a árvore provada, `bateria (suíte verde, falta parecer)` e `catraca (conferência)` estão em `pass`. Só `bateria (espera parecer)` segue pendente.
+- Os testes vieram antes do código: o 9b35ab45 traz a classe `Projeto` (S1 e T12 de projeto), e o 068cad8f traz a guarda.
+- A1 fechado: `bin/forge_disparados.py:49` devolve None quando a raiz não é clone do Forge (`e_clone_do_forge`, a opção (a) sugerida). A guarda vem antes do `arquivo_de_estado`, que rodaria git. `e_clone_do_forge` (`hooks/_comum.py:82`) só lê o disco (`.forge/versao` e o manifesto). As docstrings do módulo e da função e o fragmento do changelog dizem o novo caso de None.
+- A S1 virou teste: com `_comum.git` devolvendo 128, a worktree de projeto dá None. O T12 de projeto recusa `subprocess.run`, `Popen` e `socket.socket` e dá None na worktree e na principal.
+- Testes afetados: `python3 -m unittest test_forge_disparados` (em `tests/`) dá `Ran 19 tests`, `OK`. Os 17 da rodada 1 seguem verdes, então a guarda não fecha o caminho do clone do Forge.
+- Mutante M9: a guarda nova é uma linha e tem um mutante (`if not agentes.e_clone_do_forge(...)` vira `if False`). O `forge-mutante` recusou pela carga (load1/nproc 1.00, teto 0.75), então apliquei o M9 à mão numa cópia do head (`git archive`). Os dois testes declarados, `Projeto.test_s1_...` e `Projeto.test_t12_...`, falharam (`FAILED (failures=2)`), e o M9 morreu.
 
 ## Parecer
-Reprovado no head 4d4aacc2. No clone do Forge, o código, os testes e os 8 mutantes declarados fazem o que a seção 3 do desenho pede, e o CI do head está verde fora dos checks que esperam o parecer. Mas numa raiz de projeto com git falho a função devolve uma lista parcial em vez de None (A1, sonda S1, que a segurança também reproduziu). A correção volta ao autor (E1.1562): a guarda, o T12 de projeto e o mutante dela.
+Aprovado no head 068cad8f. O A1 da rodada 1 está fechado pela guarda de `:49`, com teste do ramo de falha (S1 e T12 de projeto) e o mutante M9, que morreu. O CI do head está verde fora dos checks que esperam o parecer.
