@@ -36,8 +36,8 @@
       "id": "M7",
       "guarda": "E2.2 a linha protegida pelo hook fica no pedido",
       "arquivo": "bin/forge-check",
-      "de": " and not protegida.match(linhas[i])]",
-      "para": "]",
+      "de": " and i not in cobertas\n",
+      "para": "\n",
       "testes": [
         "tests.test_arquivar_historico.ArquivarHistorico.test_protegidas_pelo_hook_seguem_no_pedido",
         "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
