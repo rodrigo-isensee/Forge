@@ -1,0 +1,116 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OM17",
+      "guarda": "item 3: importar o forge-check deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            if alvo == FORGE_CHECK:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_que_importa_o_forge_check_cai_de_qualquer_jeito"
+      ]
+    },
+    {
+      "id": "OM18",
+      "guarda": "item 3: módulo fora da ordem passa a ser conferido pela ordem",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            elif modulo not in camadas:\n",
+      "para": "            elif False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_que_ja_existia_na_base_fora_de_camadas_passa_mas_nao_importa_o_forge_check"
+      ]
+    },
+    {
+      "id": "OM19",
+      "guarda": "item 3: camada acima ou a mesma deixa de cair (fronteira: a mesma)",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "camadas.index(alvo) >= camadas.index(modulo)",
+      "para": "camadas.index(alvo) > camadas.index(modulo)",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_importar_a_si_mesmo_cai"
+      ]
+    },
+    {
+      "id": "OM20",
+      "guarda": "item 3: camada abaixo passa a cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "camadas.index(alvo) >= camadas.index(modulo)",
+      "para": "camadas.index(alvo) < camadas.index(modulo)",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_importar_camada_abaixo_passa"
+      ]
+    },
+    {
+      "id": "OM21",
+      "guarda": "item 3: módulo fora de CAMADAS importado sem existir na base deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            elif alvo not in antes:\n",
+      "para": "            elif False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_fora_de_camadas_ou_importado_sem_estar_cai"
+      ]
+    },
+    {
+      "id": "OM22",
+      "guarda": "item 3: módulo da base fora de CAMADAS importado passa a cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            elif alvo not in antes:\n",
+      "para": "            elif True:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_que_ja_existia_na_base_fora_de_camadas_passa_mas_nao_importa_o_forge_check"
+      ]
+    },
+    {
+      "id": "OM23",
+      "guarda": "item 4: nome privado passa a contar como superfície",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "for n in _definidos(arvores[\"base\", FORGE_CHECK]) if not n.startswith(\"_\")}",
+      "para": "for n in _definidos(arvores[\"base\", FORGE_CHECK])}",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item4_nome_privado_que_some_nao_e_superficie"
+      ]
+    },
+    {
+      "id": "OM24",
+      "guarda": "item 4: a superfície é comparada com a base, não com o HEAD",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "sorted(publicos - _definidos(arvores[\"head\", FORGE_CHECK]))",
+      "para": "sorted(publicos - _definidos(arvores[\"base\", FORGE_CHECK]))",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item4_nome_publico_que_deixa_de_ser_atributo_cai"
+      ]
+    },
+    {
+      "id": "OM25",
+      "guarda": "item 4: a leitura do próprio forge-check passa a cair como patch",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "        if modulo == FORGE_CHECK:\n            continue\n        for nome, linha in _livres(",
+      "para": "        for nome, linha in _livres(",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item4_leitura_do_proprio_forge_check_de_nome_trocado_passa"
+      ]
+    },
+    {
+      "id": "OM26",
+      "guarda": "item 4: o patch lido por outro módulo deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            if nome in patches:\n",
+      "para": "            if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item4_o_furo_da_catraca_troca_exigidos_antes_de_cmd_pr"
+      ]
+    },
+    {
+      "id": "OM27",
+      "guarda": "item 4: qualquer nome livre passa a cair como patch",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "            if nome in patches:\n",
+      "para": "            if True:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_movimento_certo_passa_e_nada_movido_passa"
+      ]
+    }
+  ]
+}

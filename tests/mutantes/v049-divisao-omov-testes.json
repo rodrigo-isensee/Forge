@@ -1,0 +1,166 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OM1",
+      "guarda": "item 1: motivo em branco deixa de ser recusado",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "not isinstance(motivo, str) or not motivo.strip()",
+      "para": "not isinstance(motivo, str)",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_declarado_sem_motivo_ou_que_nao_existe_cai"
+      ]
+    },
+    {
+      "id": "OM2",
+      "guarda": "item 1: motivo que não é texto deixa de ser recusado",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "not isinstance(motivo, str) or not motivo.strip()",
+      "para": "not motivo.strip()",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_declarado_sem_motivo_ou_que_nao_existe_cai"
+      ]
+    },
+    {
+      "id": "OM3",
+      "guarda": "item 1: nome declarado que não existe na base deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "        if nome not in na_base:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_declarado_sem_motivo_ou_que_nao_existe_cai"
+      ]
+    },
+    {
+      "id": "OM4",
+      "guarda": "item 1: função que sumiu deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "        if not achados:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_funcao_que_sumiu_cai"
+      ]
+    },
+    {
+      "id": "OM5",
+      "guarda": "item 1: duplicata passa a valer só com 2 a mais",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "elif len(achados) > len(trechos):",
+      "para": "elif len(achados) > len(trechos) + 1:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_funcao_duplicada_nos_dois_arquivos_cai"
+      ]
+    },
+    {
+      "id": "OM6",
+      "guarda": "item 1: dois lugares com o mesmo nome passam a cair mesmo sem duplicata (fronteira)",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "elif len(achados) > len(trechos):",
+      "para": "elif len(achados) >= len(trechos):",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_movimento_certo_passa_e_nada_movido_passa"
+      ]
+    },
+    {
+      "id": "OM7",
+      "guarda": "item 1: texto diferente deixa de ser comparado",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "elif sorted(t for _, t in achados) != sorted(trechos) and nome not in alterados:",
+      "para": "elif nome not in alterados:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_movimento_certo_passa_e_nada_movido_passa"
+      ]
+    },
+    {
+      "id": "OM8",
+      "guarda": "item 1: nome declarado em alterados deixa de dispensar o texto",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "sorted(trechos) and nome not in alterados:",
+      "para": "sorted(trechos):",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_nome_alterado_declarado_com_motivo_passa"
+      ]
+    },
+    {
+      "id": "OM9",
+      "guarda": "item 1: a base sem forge-check deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "    if FORGE_CHECK not in antes:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_sem_forge_check_na_base_ou_no_head_cai_sem_excecao"
+      ]
+    },
+    {
+      "id": "OM10",
+      "guarda": "item 1: o HEAD sem forge-check deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "    if FORGE_CHECK not in depois:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_sem_forge_check_na_base_ou_no_head_cai_sem_excecao"
+      ]
+    },
+    {
+      "id": "OM11",
+      "guarda": "item 1: arquivo que não compila deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "    if falhas:\n        return falhas\n",
+      "para": "    if False:\n        return falhas\n",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item1_arquivo_que_nao_compila_cai_sem_excecao"
+      ]
+    },
+    {
+      "id": "OM12",
+      "guarda": "item 2: import * deixa de ser visto",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "any(x.name == \"*\" for x in n.names)",
+      "para": "False",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item2_nome_lido_so_depois_de_definido_no_topo_passa_e_import_estrela_cai"
+      ]
+    },
+    {
+      "id": "OM13",
+      "guarda": "item 2: nome não definido deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "if nome not in definidos and nome not in BUILTINS:",
+      "para": "if nome not in BUILTINS:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item2_nome_local_argumento_builtin_importado_global_e_closure_passam"
+      ]
+    },
+    {
+      "id": "OM14",
+      "guarda": "item 2: builtin passa a cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "if nome not in definidos and nome not in BUILTINS:",
+      "para": "if nome not in definidos:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item2_nome_local_argumento_builtin_importado_global_e_closure_passam"
+      ]
+    },
+    {
+      "id": "OM15",
+      "guarda": "item 3: módulo novo fora de CAMADAS deixa de cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "if modulo not in camadas and modulo not in antes:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_fora_de_camadas_ou_importado_sem_estar_cai"
+      ]
+    },
+    {
+      "id": "OM16",
+      "guarda": "item 3: módulo da base fora de CAMADAS passa a cair",
+      "arquivo": "tests/apoio_divisao_forge_check.py",
+      "de": "if modulo not in camadas and modulo not in antes:",
+      "para": "if modulo not in camadas:",
+      "testes": [
+        "tests.test_divisao_forge_check.Contrato.test_item3_modulo_que_ja_existia_na_base_fora_de_camadas_passa_mas_nao_importa_o_forge_check"
+      ]
+    }
+  ]
+}
