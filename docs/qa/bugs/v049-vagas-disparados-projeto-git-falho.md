@@ -1,5 +1,6 @@
 # Bug: ler_disparados devolve [] em projeto com git falho
 
+- Status: fechado no head 068cad8f (guarda e_clone_do_forge, testes S1 e T12 de projeto)
 - Severidade: alta (a lista parcial faz o brief em voo parecer pronto e leva a disparo dobrado no H1b).
 - Responsável sugerido: o autor da entrega (bin/forge_disparados.py).
 - Ambiente: head 4d4aacc2, raiz de projeto (sem `.claude-plugin/plugin.json`), `.git` como arquivo com `gitdir:` inexistente.
