@@ -28,19 +28,18 @@
       "id": "SCC-M3",
       "guarda": "a volta sem Cobre: também reprova (cobre_anterior)",
       "arquivo": "bin/forge-check",
-      "de": "        if tipo_do_brief(texto) in (\"codigo\", \"volta\"):",
-      "para": "        if tipo_do_brief(texto) in (\"codigo\",):",
+      "de": "        if tipo_do_brief(texto) in (\"codigo\", \"volta\") or do_destino:",
+      "para": "        if tipo_do_brief(texto) in (\"codigo\",) or do_destino:",
       "testes": [
-        "tests.test_selo_confere_cobre.Unidade.test_volta_sem_cobre_reprova",
-        "tests.test_selo_confere_cobre.CaemNaBase.test_volta_sem_cobre_reprova_mesmo_com_a_decisao"
+        "tests.test_selo_confere_cobre.Unidade.test_volta_sem_cobre_de_etapa_de_outro_papel_reprova"
       ]
     },
     {
       "id": "SCC-M4",
       "guarda": "a ausência do Cobre: reprova (não é só aviso)",
       "arquivo": "bin/forge-check",
-      "de": "            return [(\"Cobre: ausente no brief de código ou de volta (escolhe as decisões aplicáveis; R-BRIEF)\", True)]",
-      "para": "            return [(\"Cobre: ausente no brief de código ou de volta (escolhe as decisões aplicáveis; R-BRIEF)\", False)]",
+      "de": "            return [(\"Cobre: ausente no brief de código, de volta ou com etapa do destino no Entregar (R-BRIEF)\", True)]",
+      "para": "            return [(\"Cobre: ausente no brief de código, de volta ou com etapa do destino no Entregar (R-BRIEF)\", False)]",
       "testes": [
         "tests.test_selo_confere_cobre.CaemNaBase.test_brief_de_codigo_sem_cobre_reprova_mesmo_com_a_decisao"
       ]
@@ -61,8 +60,8 @@
       "id": "SCC-M6",
       "guarda": "Cobre: diferente da etapa citada no Entregar reprova (c)",
       "arquivo": "bin/forge-check",
-      "de": "    if cobre not in ids_em_citacao(\" \".join(secoes.get(\"Entregar\", []))):",
-      "para": "    if False and cobre not in ids_em_citacao(\" \".join(secoes.get(\"Entregar\", []))):",
+      "de": "    if cobre not in citadas:",
+      "para": "    if False and cobre not in citadas:",
       "testes": [
         "tests.test_selo_confere_cobre.Unidade.test_c_cobre_do_papel_fora_do_entregar_reprova"
       ]

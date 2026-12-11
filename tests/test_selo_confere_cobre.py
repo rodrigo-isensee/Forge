@@ -134,6 +134,21 @@ class CaemNaBase(Base):
         self.brief_da()
         self.assert_reprovado(self.volta_de(trocas=[SEM_COBRE]), "Cobre")
 
+    def reprova_sem_cobre_com_o_tipo(self, tipo):
+        """E1.1518 (segurança): sem `Cobre:`, o Entregar que cita a E1.1 do papel do destino reprova qualquer que seja o `Tipo:`."""
+        self.assert_reprovado(self.brief_da(trocas=[(DECISAO_DA_E1_1, ""), ("Tipo: codigo\n", tipo), SEM_COBRE]), "Cobre")
+
+    def test_sem_cobre_e_sem_tipo_reprova(self):
+        self.reprova_sem_cobre_com_o_tipo("")
+
+    def test_sem_cobre_com_tipo_qa_reprova(self):
+        self.reprova_sem_cobre_com_o_tipo("Tipo: qa\n")
+
+    def test_sem_cobre_com_tipo_review_reprova(self):
+        self.reprova_sem_cobre_com_o_tipo("Tipo: review\n")
+
+    def test_sem_cobre_com_tipo_maiusculo_reprova(self):
+        self.reprova_sem_cobre_com_o_tipo("Tipo: Codigo\n")
 
 
 class GuardasNaBase(Base):
@@ -178,6 +193,7 @@ class GuardasNaBase(Base):
         self.brief_da()
         self.assert_selado(self.volta_de())
 
+
 class Unidade(unittest.TestCase):
     """`conferir_cobre` sozinho: cada guarda com o ramo de falha que o `corte` não cobre no fim a fim (E1.1495)."""
 
@@ -214,6 +230,23 @@ class Unidade(unittest.TestCase):
 
     def test_volta_sem_cobre_reprova(self):
         self.assertEqual(len(self.reprovas(self.conferir("Tipo: volta\nEtapa: codigo"))), 1)
+
+    def test_sem_cobre_com_etapa_do_destino_no_entregar_reprova_em_qualquer_tipo(self):
+        for tipo in ("", "Tipo: qa\n", "Tipo: review\n", "Tipo: Codigo\n"):
+            with self.subTest(tipo=tipo):
+                self.assertEqual(len(self.reprovas(self.conferir(f"{tipo}Etapa: codigo"))), 1)
+
+    def test_sem_cobre_com_etapa_de_outro_papel_no_entregar_nao_reprova(self):
+        """A E1.2 é do tech-lead; o brief de QA para o node-backend que só a cita não exige o Cobre."""
+        self.assertEqual(self.reprovas(self.conferir("Tipo: qa\nEtapa: codigo", entregar="E1.2")), [])
+
+    def test_volta_sem_cobre_de_etapa_de_outro_papel_reprova(self):
+        """A volta exige o Cobre pelo tipo, mesmo sem etapa do destino no Entregar."""
+        self.assertEqual(len(self.reprovas(self.conferir("Tipo: volta\nEtapa: codigo", entregar="E1.2"))), 1)
+
+    def test_sem_cobre_com_etapa_fora_do_pedido_no_entregar_nao_reprova_aqui(self):
+        """A E1.99 não é etapa do pedido (a `citação` a reprova em outra linha); aqui ela não decide o Cobre nem quebra a conferência."""
+        self.assertEqual(self.reprovas(self.conferir("Tipo: qa\nEtapa: codigo", entregar="E1.99")), [])
 
     def test_pedido_sem_etapas_nao_confere(self):
         texto = "Tipo: codigo\nEtapa: codigo\n\n## Entregar\n- f\n"
