@@ -21,6 +21,66 @@
       "testes": [
         "tests.test_arquivar_historico.ArquivarHistorico.test_sem_historico_nada_muda"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E2.2 pedido ausente ou por caminho recusa",
+      "arquivo": "bin/forge-check",
+      "de": "    if arq is None or arq.is_symlink():  # o `pedido_para_anotar`",
+      "para": "    if False or arq.is_symlink():  # o `pedido_para_anotar`",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_pedido_por_caminho_ou_ausente_recusa"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E2.2 o título `## Histórico` abre a seção",
+      "arquivo": "bin/forge-check",
+      "de": "re.fullmatch(r\"##\\s+Histórico\\s*\", l)), None)\n        if inicio is None:\n            return [f\"arquivar-historico:",
+      "para": "re.fullmatch(r\"##\\s+Histórico\\s*x\", l)), None)\n        if inicio is None:\n            return [f\"arquivar-historico:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E2.2 a seção seguinte fecha o Histórico (nada fora dele sai)",
+      "arquivo": "bin/forge-check",
+      "de": "if re.match(r\"#{1,2}\\s\", linhas[i])), len(linhas))\n        saem",
+      "para": "if re.match(r\"#{1,2}\\sx\", linhas[i])), len(linhas))\n        saem",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E2.2 só a linha com marca de data sai",
+      "arquivo": "bin/forge-check",
+      "de": "if (m := MARCA_DO_HISTORICO.match(linhas[i]))\n",
+      "para": "if ((m := MARCA_DO_HISTORICO.match(linhas[i])) or True)\n",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E2.2 o pedido perde só as linhas movidas",
+      "arquivo": "bin/forge-check",
+      "de": "resto = [l for i, l in enumerate(linhas) if i not in fora]\n        resto.insert(inicio + 1, f\"Arquivo:",
+      "para": "resto = [l for i, l in enumerate(linhas) if i in fora]\n        resto.insert(inicio + 1, f\"Arquivo:",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_nenhuma_linha_some_nem_muda"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E2.2 o subcomando chega à função",
+      "arquivo": "bin/forge-check",
+      "de": "    if a.cmd == \"arquivar-historico\":",
+      "para": "    if a.cmd == \"arquivar-historico-x\":",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_pela_linha_de_comando"
+      ]
     }
   ]
 }

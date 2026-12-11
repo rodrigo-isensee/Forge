@@ -16,8 +16,8 @@
       "id": "M5",
       "guarda": "E2.2 pedido que é link recusa",
       "arquivo": "bin/forge-check",
-      "de": "    if arq is None or arq.is_symlink() or not arq.is_file():\n        return [f\"arquivar-historico:",
-      "para": "    if arq is None or not arq.is_file():\n        return [f\"arquivar-historico:",
+      "de": "    if arq is None or arq.is_symlink():  # o `pedido_para_anotar`",
+      "para": "    if arq is None:  # o `pedido_para_anotar`",
       "testes": [
         "tests.test_arquivar_historico.ArquivarHistorico.test_pedido_que_e_link_recusa"
       ]

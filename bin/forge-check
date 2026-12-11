@@ -9527,7 +9527,7 @@ def cmd_arquivar_historico(raiz, pedido, ate):
     if not re.fullmatch(HORA_DO_ATE, ate):
         return ["arquivar-historico: --ate na forma 'AAAA-MM-DD HH:MM'; nada movido"], 2
     arq = pedido_para_anotar(raiz, pedido)
-    if arq is None or arq.is_symlink() or not arq.is_file():
+    if arq is None or arq.is_symlink():  # o `pedido_para_anotar` só devolve arquivo regular
         return [f"arquivar-historico: pedido {nome_seguro(sem_controle(pedido))} ausente, fora de docs/pedidos/ ou link (use o id); "
                 "nada movido"], 2
     if (protegida := linha_protegida_do_hook()) is None:
