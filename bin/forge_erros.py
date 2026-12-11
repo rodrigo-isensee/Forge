@@ -30,6 +30,7 @@ LINHA_DE_ERRO = re.compile(r"- \d{4}-\d{2}-\d{2} \d{2}:\d{2}: ERRO-([A-Z]+): ([a
 JANELA = re.compile(r"Janela: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) a (\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
 LINHA_DA_RETRO = re.compile(r"\|\s*([\w.-]+@\d{4}-\d{2}-\d{2} \d{2}:\d{2}#[0-9a-f]{8})\s*\|\s*([a-z]+)\s*\|")
 FORA_DO_NOME = re.compile(r"[^\w.-]")  # o nome do pedido na chave e no motivo: o que a LINHA_DA_RETRO lê de volta, sem controle
+# o arquivado só conta se mantiver o cabeçalho `## Histórico` (as linhas de erro são lidas só sob ele)
 DO_ARQUIVO = re.compile(r"-historico-\d+$")  # docs/pedidos/arquivo/<id>-historico-<n>.md (v051 E2.2): a chave segue a do <id>
 FORA_DO_CAMINHO = re.compile(r"[^\w./-]")  # o caminho do diff no motivo: sem controle nem espaço
 DESTINO_DO_CARTAO, FECHADAS, TETO_DAS_ARMADILHAS = "Pronto para fazer", ("pronto", "fechado sem entrega"), 5  # regra 3: 5 na sessão
