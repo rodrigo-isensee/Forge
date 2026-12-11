@@ -24,8 +24,8 @@ FECHADAS = ["- 2026-01-01 09:00: pedido aberto.", ERRO_VELHO, "- 2026-01-02: E0.
 ABERTA = "- 2026-01-03 10:00: ERRO-JARVIS: hora: hora inventada. Prevenção: date na mesma chamada."
 # A2 do review: as linhas que dão estado a uma etapa ainda listada (`entregue`, `em curso`) ficam, que o `proximo` as lê no pedido.
 DA_ETAPA = ["- 2026-01-01 09:50: E1.1 entregue (dev-exemplo): feito.", "- 2026-01-01 09:55: E1.2 iniciada (dev-exemplo)."]
-# A1 da segurança: o `LINHA_PROTEGIDA` casa a data vazia junto com a `DECISÃO DO DONO` da linha seguinte; as duas ficam.
-DATA_VAZIA = ["- 2026-01-01 09:40:", "DECISÃO DO DONO: sem marca própria."]
+# A1 da segurança: o `LINHA_PROTEGIDA` casa, desde a linha em branco, a data vazia junto com a `DECISÃO DO DONO` seguinte; ficam.
+DATA_VAZIA = ["", "- 2026-01-01 09:40:", "DECISÃO DO DONO: sem marca própria."]
 HISTORICO = [FECHADAS[0], SELO, FECHADAS[1], ENTREGA, DECISAO, "  continuação sem marca", *DATA_VAZIA, *DA_ETAPA, FECHADAS[2], ABERTA]
 FICAM = [SELO, ENTREGA, DECISAO, "  continuação sem marca", *DATA_VAZIA, *DA_ETAPA, ABERTA]
 PEDIDO = ("---\nid: exemplo\n---\n# Pedido EXEMPLO\n\n## Etapas\n- E1.1 (dev-exemplo): o recurso X.\n"
