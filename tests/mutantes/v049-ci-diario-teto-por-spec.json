@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-ci-diario-teto-por-spec",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.1597: a saida 124 do timeout e a spec lenta, nomeada, sem reprovar o job",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "if [ \"$rc\" -eq 124 ]; then",
+      "para": "if [ \"$rc\" -eq 125 ]; then",
+      "testes": [
+        "tests.test_suite_partes.FiacaoDoCI.test_e1597_diario_spec_lenta_e_nomeada_e_a_rodada_segue"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.1597: outra saida diferente de 0 segue reprovando o job (mutante vivo ou invalido)",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "elif [ \"$rc\" -ne 0 ]; then",
+      "para": "elif false; then",
+      "testes": [
+        "tests.test_suite_partes.FiacaoDoCI.test_e1597_diario_spec_lenta_e_nomeada_e_a_rodada_segue"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.1597: a saida real do forge-mutante sob o timeout chega ao if (sem ela, o -e para a rodada ou a saida se perde)",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "--processos 2 || rc=$?",
+      "para": "--processos 2 || rc=1",
+      "testes": [
+        "tests.test_suite_partes.FiacaoDoCI.test_e1597_diario_spec_lenta_e_nomeada_e_a_rodada_segue"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.1597 condicao 3 do dono: a spec lenta aparece no resumo da execucao, nunca silenciada",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "passou de $teto_min min\" | tee -a \"$GITHUB_STEP_SUMMARY\"",
+      "para": "passou de $teto_min min\"",
+      "testes": [
+        "tests.test_suite_partes.FiacaoDoCI.test_e1597_diario_spec_lenta_e_nomeada_e_a_rodada_segue"
+      ]
+    }
+  ]
+}

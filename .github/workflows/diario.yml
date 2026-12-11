@@ -121,11 +121,21 @@ jobs:
                   print(spec.as_posix() + (" --ids " + ",".join(ids) if fora else ""))
           PY
           echo "specs da fatia: $(wc -l < "$RUNNER_TEMP/fatia.txt")" >> "$GITHUB_STEP_SUMMARY"
+          # Teto por spec (E1.1597, decisão do dono de 2026-12-11; revisar em 2027-01-10): 20 minutos, número fixo. A spec que
+          # o estoura (saída 124 do `timeout`) sai nomeada no log e no resumo, não reprova o job e fica para a fatia por peso;
+          # o job segue reprovando só com mutante vivo ou inválido. Afrouxa o R-QA: spec lenta deixa de reprovar o diário.
+          teto_min=20  # fixo
           ruim=0
           while IFS= read -r linha; do
             [ -n "$linha" ] || continue
+            rc=0
             # shellcheck disable=SC2086
-            python3 bin/forge-mutante $linha --processos 2 || { echo "mutante vivo ou inválido em: $linha"; ruim=1; }
+            timeout "${teto_min}m" python3 bin/forge-mutante $linha --processos 2 || rc=$?
+            if [ "$rc" -eq 124 ]; then
+              echo "spec lenta: $linha passou de $teto_min min" | tee -a "$GITHUB_STEP_SUMMARY"
+            elif [ "$rc" -ne 0 ]; then
+              echo "mutante vivo ou inválido em: $linha"; ruim=1
+            fi
           done < "$RUNNER_TEMP/fatia.txt"
           exit "$ruim"
 

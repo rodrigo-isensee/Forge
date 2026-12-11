@@ -891,6 +891,49 @@ class FiacaoDoCI(unittest.TestCase):
                 if falha:
                     self.assertIn("mutante vivo ou inválido em: tests/mutantes/s", r.stdout)
 
+    def test_e1597_diario_spec_lenta_e_nomeada_e_a_rodada_segue(self):
+        """E1.1597 (decisão do dono de 2026-12-11): roda o passo dos mutantes com o `timeout` real e um `forge-mutante` falso
+        cuja 1.ª chamada dorme mais que o teto. A spec lenta sai 124, ganha a linha `spec lenta` no log e no resumo, a 2.ª spec
+        roda e o job só reprova com mutante vivo; sem estouro, nenhuma linha `spec lenta`. O teto fixo (20 min) vira 0,02 min
+        aqui, trocando só o número."""
+        passo = self.passo_do_diario("Mutantes da fatia")
+        self.assertIn("\nteto_min=20  # fixo", passo)
+        passo = passo.replace("\nteto_min=20  # fixo", "\nteto_min=0.02  # fixo", 1)
+        falso = ("import os, pathlib, sys, time\n"
+                 "log = pathlib.Path(os.environ['LOG'])\n"
+                 "n = len(log.read_text().splitlines()) if log.exists() else 0\n"
+                 "with log.open('a') as f: f.write(sys.argv[1] + '\\n')\n"
+                 "if n == 0 and os.environ.get('LENTA'): time.sleep(30)\n"
+                 "sys.exit(1 if n == 1 and os.environ.get('FALHA') else 0)\n")
+        for lenta, falha, rc in (("sim", "", 0), ("sim", "sim", 1), ("", "", 0)):
+            with self.subTest(lenta=lenta, falha=falha), tempfile.TemporaryDirectory() as tmp:
+                tmp = Path(tmp)
+                (tmp / "bin").mkdir()
+                (tmp / "bin" / "forge-mutante").write_text(falso, encoding="utf-8")
+                (tmp / "tests" / "mutantes").mkdir(parents=True)
+                for n in range(60):  # 60 specs: duas por dia (i % 30), a 1.ª lenta e a 2.ª depois dela
+                    (tmp / "tests" / "mutantes" / f"s{n:02d}.json").write_text(json.dumps(
+                        {"pedido": "x", "mutantes": [{"id": "M1"}]}), encoding="utf-8")
+                (tmp / "py").mkdir()
+                (tmp / "py" / "python3").symlink_to(sys.executable)
+                amb = {"LOG": str(tmp / "chamadas"), "LENTA": lenta, "FALHA": falha}
+                r = self.rodar_passo(passo, tmp, amb, str(tmp / "py"))
+                saida = r.stdout + r.stderr
+                self.assertEqual(r.returncode, rc, saida)
+                chamadas = (tmp / "chamadas").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(chamadas), 2, saida)  # a rodada segue depois da spec lenta
+                resumo = (tmp / "resumo.md").read_text(encoding="utf-8")
+                lenta_linha = f"spec lenta: {chamadas[0]} passou de 0.02 min"
+                if lenta:
+                    self.assertIn(lenta_linha, r.stdout)
+                    self.assertIn(lenta_linha, resumo)
+                    self.assertNotIn(f"mutante vivo ou inválido em: {chamadas[0]}", saida)
+                else:
+                    self.assertNotIn("spec lenta", saida + resumo)
+                if falha:
+                    self.assertIn(f"mutante vivo ou inválido em: {chamadas[1]}", r.stdout)
+                    self.assertNotIn(f"spec lenta: {chamadas[1]}", saida + resumo)
+
     def test_f6_diario_cada_job_le_a_develop_e_a_suite_tem_cinco_partes(self):
         """A1 do QA: `ref: develop` em cada checkout (sem ele o diário testaria a branch padrão), matriz de 5 partes casando com o
         `--parte "$PARTE/5"` e o rótulo `/5`, e cada job com `timeout-minutes`."""
