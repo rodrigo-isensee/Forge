@@ -33,7 +33,7 @@ CABECALHO = "| data-hora | pedido | brief | modo | rodada | resultado | mérito 
 
 
 def brief(*decisoes):
-    return ("Agente destino: forge:dev-exemplo\n\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n- Fazer o recurso X (E1.1).\n\n"
+    return ("Agente destino: forge:dev-exemplo\nCobre: E1.1\n\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n- Fazer o recurso X (E1.1).\n\n"
             "## Fora do escopo\n- nada.\n\n## Decisões e restrições\n" + "".join(f"- {d}\n" for d in decisoes)
             + "\n## Pronto quando\n- PQ-1 (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local.\n\n## Relatório\nAté 8 linhas.\n")
 

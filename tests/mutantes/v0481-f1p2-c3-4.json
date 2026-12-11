@@ -16,8 +16,8 @@
       "id": "C3-M24",
       "guarda": "3b só com a lista fechada na develop do servidor",
       "arquivo": "bin/forge-fechar",
-      "de": "  if [ \"$alvo\" = develop ] && git cat-file -e \"$base_2b:.github/pareceres-lista-fechada.json\" 2>/dev/null; then",
-      "para": "  if [ \"$alvo\" = develop ]; then",
+      "de": "  if [ \"$alvo\" = develop ] && git cat-file -e \"$base_2b:$lista_fechada\" 2>/dev/null; then",
+      "para": "  if [ \"$alvo\" = develop ] && :; then",
       "testes": [
         "tests.test_fechar_agregado.FecharAgregado.test_sem_a_lista_o_passo_nem_roda"
       ]

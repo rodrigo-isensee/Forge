@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "R10-M1",
+      "guarda": "D3: o caminho da lista só é lido no fechamento para a develop (sem o ramo, o vazio vira a árvore e o 3b roda sem a lista)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  if [ \"$alvo\" = develop ]; then\n    lista_fechada=",
+      "para": "  if false; then\n    lista_fechada=",
+      "testes": [
+        "tests.test_fechar_agregado.FecharAgregado.test_sem_a_lista_o_passo_nem_roda"
+      ]
+    },
+    {
+      "id": "R10-M2",
+      "guarda": "D3: sem LISTA_FECHADA no leitor único o 3b para antes do merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"${eu%/*}/forge_pareceres.py\")\" || die \"parou no passo 3b: não li LISTA_FECHADA",
+      "para": "\"${eu%/*}/forge_pareceres.py\")\" || : \"parou no passo 3b: não li LISTA_FECHADA",
+      "testes": [
+        "tests.test_fechar_agregado.FecharAgregado.test_d3_sem_lista_fechada_no_leitor_unico_para_antes_do_merge"
+      ]
+    }
+  ]
+}

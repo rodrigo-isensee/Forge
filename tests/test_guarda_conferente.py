@@ -192,6 +192,9 @@ class ConferenteDoBrief(Cenario):
     def setUp(self):
         super().setUp()
         self.gravar(".claude-plugin/plugin.json", '{"name": "forge"}\n')  # a raiz do pedido é um clone do Forge (C-8)
+        cabeca = "Agente destino: forge:dev-exemplo\n"
+        self.assertIn(cabeca, self.completo)
+        self.completo = self.completo.replace(cabeca, cabeca + "Cobre: E1.1\n", 1)  # E1.1495: o brief que entrega etapa cobre a etapa
         self.gravar(ARQ, "Tipo: codigo\n" + self.completo)
 
     def conferente(self, *extra, rc=0, arquivo=ARQ):

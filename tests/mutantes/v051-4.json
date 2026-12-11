@@ -1,0 +1,48 @@
+{
+  "pedido": "v051",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M20",
+      "guarda": "E2.2 a linha que cita etapa ainda em ## Etapas fica no pedido (A2 do review)",
+      "arquivo": "bin/forge-check",
+      "de": "                and not listadas & set(re.findall(r\"[\\w.]+\", linhas[i]))]",
+      "para": "                ]",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_estado_das_etapas_listadas_nao_muda",
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "E2.2 toda linha do trecho que o LINHA_PROTEGIDA casa fica no pedido (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "for k in range(m.group(0).count(\"\\n\") + 1)}",
+      "para": "for k in range(1)}",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_protegidas_pelo_hook_seguem_no_pedido",
+        "tests.test_arquivar_historico.ArquivarHistorico.test_move_as_fechadas_e_deixa_protegidas_posteriores_e_referencia"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "E2.2 falha ao gravar o arquivo recusa e deixa o pedido intacto",
+      "arquivo": "bin/forge-check",
+      "de": "        except OSError as e:\n            return [f\"arquivar-historico: falha ao gravar",
+      "para": "        except ZeroDivisionError as e:\n            return [f\"arquivar-historico: falha ao gravar",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_falha_ao_gravar_o_arquivo_deixa_o_pedido_igual"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "E2.2 o arquivo é sincronizado antes de o pedido perder as linhas (MF da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "                os.fsync(a.fileno())\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_arquivar_historico.ArquivarHistorico.test_falha_ao_gravar_o_arquivo_deixa_o_pedido_igual"
+      ]
+    }
+  ]
+}
