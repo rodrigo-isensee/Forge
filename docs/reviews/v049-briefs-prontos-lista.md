@@ -3,16 +3,21 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-briefs-prontos-lista
-commit: 7bb3f7e8f8b162d8e9528ee01b28f5d089bd3a03
+commit: 07ad30f2484abd91fc3a877e69cc5e59302eb7e6
 parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-10
+data: 2026-12-11
 ---
 # Review: v049 E1.1520, PR 1398 (B1 de vagas cheias: lista de briefs prontos)
 
-- ci: 7bb3f7e8f8b162d8e9528ee01b28f5d089bd3a03 verde
+- ci: 07ad30f2484abd91fc3a877e69cc5e59302eb7e6 verde
 
-`gh pr checks 1398` no head 7bb3f7e8 (run 48676181023, `headSha` conferido): suíte 1/10 a 10/10, instalação, bateria (passos, python 3.14, verificações longas), catraca (conferência) e teto de pulados em `pass`; só `bateria (espera parecer)` pendente, que espera este parecer.
+`gh pr checks 1398` no head 07ad30f2 (runs 48862335645 e 48862335492, `headSha` conferido, conclusão `success`): suíte 1/10 a 10/10, instalação, bateria (passos, pareceres, python 3.14, verificações longas, suíte verde), catraca e catraca (conferência), teto de pulados e árvore já provada em `pass`; só `bateria (espera parecer)` pendente, que espera este parecer.
+
+## Revalidação no head 07ad30f2 (E1.1587)
+Delta lido: `forge-check parecer delta docs/reviews/v049-briefs-prontos-lista.md` (intervalo `7bb3f7e8..07ad30f2`, sem o que veio da base) traz só `bin/forge-testes`. O merge da `develop` (81d90b04) não tocou o item: `git diff origin/develop 07ad30f2 -- bin/forge-testes` mostra só a linha `"test_forge_estado_briefs"` do item no `FORGE_CHECK`; os nomes novos no diff do delta (`test_arquivar_historico`, `test_selo_confere_cobre`, `test_mutante_vez_na_pasta`) vêm da `develop`. `bin/forge_estado.py`, `tests/test_forge_estado_briefs.py`, os dois JSON de mutantes do item e o fragmento de changelog estão iguais a 7bb3f7e8, então a mutação não se refaz. `bin/forge-testes --listar bin/forge-check` ainda traz `test_forge_estado_briefs`; teste do item na cópia: `Ran 13 tests ... OK`. A1 e A2 seguem como estão.
+
+Rodada anterior, no head 7bb3f7e8 (run 48676181023, `headSha` conferido): suíte 1/10 a 10/10, instalação, bateria (passos, python 3.14, verificações longas), catraca (conferência) e teto de pulados em `pass`; só `bateria (espera parecer)` pendente, que espera este parecer.
 
 ## O que foi lido
 Diff `34899e71..7bb3f7e8` (6 arquivos): `bin/forge_estado.py` (+42: `briefs_prontos`, `lista_de_briefs`, `gravar_briefs_prontos`, `SELO`, `CONFERIDA`, teto 64), `tests/test_forge_estado_briefs.py` (13 testes), `tests/mutantes/v049-briefs-prontos-lista.json` e `-2.json` (9 mutantes), uma linha no `FORGE_CHECK` de `bin/forge-testes` e `changelog.d/v049-briefs-prontos-lista.md`. Regras "leitura" do `docs/engineering/praticas.md` que o diff alcança: nomes e duplicação, regras com ID e ADRs. Nada ligado no `bin/forge-check` (busca por `briefs_prontos|gravar_briefs_prontos|lista_de_briefs` em `bin/` e `hooks/`: só a definição), como o brief pede.
