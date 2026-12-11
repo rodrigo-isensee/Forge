@@ -1741,18 +1741,20 @@ def limitar(m, modulos):
     return {**m, "testes": dentro}
 
 
-def esperar_a_vez(raiz):
+def esperar_a_vez(raiz, pasta):
     """O7-SEMAFORO-PESADO (E14.1425): pede a vez ao semáforo de carga e memória (hooks/pesado.py --rodada: espera e nunca falha)
     antes da rodada pesada; a vez fica com este processo. Sem a vez (rc diferente de 0, como o 3 do sandbox; passou de
     FORGE_SEMAFORO_ESPERA_S, 300 s; ou erro ao chamar), mede a máquina (`teto_sem_vez`, E1.358). Hook ausente ou symlink,
     a rodada segue. Sob o envio (FORGE_ENTRADA=push) o pre-push já tem a vez e a rodada não pede de novo.
     O hook e a medida sem a vez vêm sempre de `raiz` (o plugin), nunca da pasta da rodada (E1.1457; guardas em
-    tests/test_mutante_vez_na_pasta.py). Devolve a causa da recusa (a rodada não começa) ou None (segue)."""
+    tests/test_mutante_vez_na_pasta.py). O hook roda com o cwd em `pasta`, o repositório da rodada (o toplevel do `chdir` do
+    `main`): a vez fica no registro do projeto, não no do plugin (E1.1490). Devolve a causa da recusa (a rodada não começa)
+    ou None (segue)."""
     hook = Path(raiz) / "hooks" / "pesado.py"
     if os.environ.get("FORGE_ENTRADA") == "push" or hook.is_symlink() or not hook.is_file():
         return None
     try:
-        r = subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=raiz, stdin=subprocess.DEVNULL,
+        r = subprocess.run([sys.executable, "-s", "-E", str(hook), "--rodada"], cwd=pasta, stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, timeout=float(os.environ.get("FORGE_SEMAFORO_ESPERA_S", 300)))
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return teto_sem_vez(raiz, "o semáforo da máquina passou do prazo ou falhou")
@@ -1912,7 +1914,7 @@ def main(argv=None):
     if isinstance(log, str):  # E1.688: a recusa do log de prova, antes de pedir a vez
         print(f"forge-mutante: {log}. Nada foi executado.", file=sys.stderr)
         return 2
-    recusa = esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
+    recusa = esperar_a_vez(Path(__file__).resolve().parent.parent, Path.cwd())  # O7-SEMAFORO-PESADO (E14.1425)
     if recusa:  # E1.358: sem a vez e acima do teto, a rodada não começa
         print(f"forge-mutante: {recusa}. Nada foi executado; tente de novo quando a carga baixar.", file=sys.stderr)
         return 2
