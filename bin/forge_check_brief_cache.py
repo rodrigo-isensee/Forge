@@ -1,5 +1,6 @@
-"""Cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561, PR-A do passo 2 do
-BRIEF-GERAR-LENTO). Sem chamador: o `bin/forge-check` o liga num PR seguinte (PR-B).
+"""o cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561).
+
+PR-A do passo 2 do BRIEF-GERAR-LENTO. Sem chamador: o `bin/forge-check` o liga num PR seguinte (PR-B).
 
 - O `Contexto` nasce numa chamada do gerador e morre com ela, nunca em variável de módulo nem em `lru_cache`: os hooks importam o
   `forge-check` como módulo, e um memo de módulo serviria o pedido velho ao uso seguinte (T5).
