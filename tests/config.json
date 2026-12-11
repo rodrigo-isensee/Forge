@@ -783,6 +783,7 @@
       "\\*\\*Arquivos em vigor\\*\\*"
     ],
     "skills/esperar-estado/SKILL.md": ["nunca por `kill -0` no pid gravado"],
+    "skills/qa-testing/comandos.md": ["o laço casa consigo e nunca sai", "Toda espera em primeiro plano tem teto de 170 s"],
     "skills/briefs-e-conferencia/conferencia-da-entrega.md": [
       "## Descrição do PR e renovação do rótulo \\(JARVIS-DESCRICAO-E-ROTULO\\)",
       "O código continua só com o time\\.",
@@ -838,6 +839,7 @@
     "skills/briefs-e-conferencia/SKILL.md": {"regra": "R-BRIEF", "porque": "sem o texto, o Jarvis delega sem brief gravado e aceita a entrega sem a conferência do conferente"},
     "skills/trabalho-em-paralelo/SKILL.md": {"regra": "R-TETO", "porque": "sem o texto, o Jarvis dispara tarefas pesadas em paralelo sem a série por arquivo e sem o quadro com hora real"},
     "skills/esperar-estado/SKILL.md": {"regra": "R-TETO", "porque": "sem o texto, o agente espera a trava pesada por kill -0 num pid de outro namespace e solta a espera antes da hora"},
+    "skills/qa-testing/comandos.md": {"regra": "R-TETO", "porque": "sem o texto, o agente espera com pgrep -f que casa com o próprio comando e nunca sai, ou passa dos 170 s e fica preso no segundo plano (E1.488, E1.512)"},
     "skills/falar-com-o-dono/SKILL.md": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis pergunta ao dono fora do formato e trata ordem ampla como confirmação"},
     "skills/fluxo-do-pedido/SKILL.md": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis aciona o time sem recibo, registra o pedido sem as marcas e perde o trecho movido do núcleo (diretriz 25)"},
     "skills/falar-com-o-dono/pergunta-pendente.md": {"regra": "R-DECISAO", "porque": "sem o texto, a pergunta pendente segura o tópico, ou a suposição provisória passa a cobrir risco, gasto, afrouxa-regra, main e ato destrutivo (Q2, diretriz 25)"},
