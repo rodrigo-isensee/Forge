@@ -16,6 +16,7 @@ from unittest import mock
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "hooks"))
 sys.path.insert(0, str(RAIZ / "bin"))
+import _comum  # noqa: E402
 import agentes  # noqa: E402
 import forge_disparados as D  # noqa: E402
 
@@ -145,6 +146,35 @@ class SemRedeNemGit(Base):
         with mock.patch.object(subprocess, "run", recusa), mock.patch.object(subprocess, "Popen", recusa), \
                 mock.patch.object(socket, "socket", recusa):
             self.assertEqual(self.ler(), [par(C1, A)])
+
+
+class Projeto(Base):
+    """A1 da volta 1 (PR 1407): numa raiz de projeto o `arquivo_de_estado` do hook roda git (`Hook.copia_principal`); com o
+    git falho ele cairia na worktree, sem `agentes.json`, e o em-voo viraria `[]`. O H1 é sem git: em projeto, None."""
+    def setUp(self):
+        super().setUp()
+        self.principal = self.tmp / "projeto"
+        (self.principal / ".git").mkdir(parents=True)
+        (self.principal / ".forge" / "run").mkdir(parents=True)
+        (self.principal / ".forge" / "versao").write_text("0.49.0\n", encoding="utf-8")
+        (self.principal / ".forge" / "run" / "agentes.json").write_text(
+            json.dumps({"agentes": [registro(par(C1, A))]}), encoding="utf-8")
+        self.wt = self.tmp / "wt"
+        (self.wt / ".forge").mkdir(parents=True)
+        (self.wt / ".forge" / "versao").write_text("0.49.0\n", encoding="utf-8")
+        (self.wt / ".git").write_text(f"gitdir: {self.principal}/.git/worktrees/wt\n", encoding="utf-8")
+
+    def test_s1_worktree_de_projeto_com_git_falho_da_none(self):
+        with mock.patch.object(_comum, "git", return_value=(128, "")):
+            self.assertIsNone(D.ler_disparados(self.wt, [], set()))
+
+    def test_t12_projeto_sem_subprocesso_nem_socket_da_none(self):
+        def recusa(*_a, **_k):
+            raise AssertionError("rede ou subprocesso no H1")
+        with mock.patch.object(subprocess, "run", recusa), mock.patch.object(subprocess, "Popen", recusa), \
+                mock.patch.object(socket, "socket", recusa):
+            self.assertIsNone(D.ler_disparados(self.wt, [], set()))
+            self.assertIsNone(D.ler_disparados(self.principal, [], set()))
 
 
 class Uniao(Base):
