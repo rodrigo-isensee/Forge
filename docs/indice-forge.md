@@ -91,6 +91,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `quadro.py` | quadro válido após edição (ADR 0003, R-WIP). |
 | `recibo.py` | recibo (RECIBO-CONTADOR-PELO-HOOK, v048 E14.854) - a fala do Jarvis ao dono que fere as ordens volta uma vez. |
 | `salvar.py` | salvar (D6-SESSAO-NAO-PERDE, parte a; v0481 E11.2) - ao parar, o trabalho em andamento do agente vira commit na cópia. |
+| `segundo_plano.py` | segundo_plano (AGENTE-PRESO-ESPERANDO-SHELL, R-TETO; v049 E1.1535, P1a dos desenhos 78 e 79). |
 | `vigia.py` | vigia (ADR 0009, seção 8) - detecta o que escapou dos bloqueios e avisa o USUÁRIO, não o modelo. |
 
 ## `scripts/`
