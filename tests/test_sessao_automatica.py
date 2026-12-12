@@ -163,6 +163,78 @@ class AtalhoAbreNaVisaoDeFoco(unittest.TestCase):
         self.assertNotIn("--settings", self.abrir(PATH=f"{falso}:{self.env['PATH']}"))
 
 
+
+# LACO-SUPERVISOR (BP3 S1, v049 E1.1605): dentro do tmux, saída anormal do claude (128 ou mais, fora 129 e 130) reabre com
+# --continue, até 3 reaberturas em 30 min, com uma linha por queda em quedas.log.
+class AtalhoReabreNaQueda(unittest.TestCase):
+    setUp, chamadas = tf.JarvisForgeVigente.setUp, tf.JarvisForgeVigente.chamadas
+
+    def abrir(self, codigos, *opcoes):
+        """Roda scripts/jarvis como dentro do tmux com um claude falso que sai, a cada abertura, com o próximo de `codigos`
+        (o último se repete) e escreve na saída; devolve o resultado e as aberturas do claude."""
+        falso = self.home / "laco-bin"
+        falso.mkdir()
+        fila = self.home / "codigos"
+        fila.write_text("\n".join(map(str, codigos)) + "\n", encoding="utf-8")
+        (falso / "claude").write_text(
+            '#!/usr/bin/env bash\necho "claude $*" >> "$REGISTRO"\n[ "$1" = plugin ] && exit 0\n'
+            'echo SAIDA-DO-CLAUDE\nc=$(head -n 1 "$FILA"); [ "$(wc -l < "$FILA")" -gt 1 ] && sed -i 1d "$FILA"\nexit "$c"\n')
+        (falso / "claude").chmod(0o755)
+        self.estado = self.home / "estado"
+        projeto = self.home / "meu projeto"
+        projeto.mkdir()
+        env = {**self.env, "PATH": f"{falso}:{self.env['PATH']}", "FILA": str(fila), "TMUX": "/tmp/tmux-falso,1,0",
+               "XDG_STATE_HOME": str(self.estado), "FORGE_JARVIS_ESPERA_TESTE": "0"}
+        r = subprocess.run(["bash", str(RAIZ / "scripts/jarvis"), *opcoes], cwd=projeto, env=env, capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL, timeout=60)
+        return r, [c for c in self.chamadas() if c.startswith("claude --")]
+
+    def quedas(self):
+        arquivo = self.estado / "forge/quedas.log"
+        return arquivo.read_text(encoding="utf-8").splitlines() if arquivo.exists() else []
+
+    def test_saida_normal_ou_ctrl_c_fecha_sem_reabrir(self):
+        for codigo in (0, 130, 129, 1):
+            with self.subTest(codigo=codigo):
+                self.setUp()
+                r, abertos = self.abrir([codigo])
+                self.assertEqual(r.returncode, codigo, r.stderr)
+                self.assertEqual(len(abertos), 1)
+                self.assertEqual(self.quedas(), [])
+
+    def test_morte_por_sinal_reabre_com_continue_e_registra_a_queda(self):
+        r, abertos = self.abrir([137, 0])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(abertos), 2)
+        self.assertEqual(abertos[0], abertos[1])
+        self.assertIn("--continue", abertos[1])
+        self.assertIn(f"{MODO} ", abertos[1] + " ")
+        linhas = self.quedas()
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertRegex(linhas[0], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ projeto=meu_projeto codigo=137 tentativa=1$")
+
+    def test_queda_repetida_para_no_teto_e_avisa(self):
+        r, abertos = self.abrir([137])
+        self.assertEqual(r.returncode, 137, r.stderr)
+        self.assertEqual(len(abertos), 4)  # a abertura e 3 reaberturas
+        self.assertIn(f"o Jarvis caiu 3 vezes em 30 min; veja {self.estado / 'forge/quedas.log'}", r.stderr)
+        linhas = self.quedas()
+        self.assertEqual([l.split()[-1] for l in linhas], ["tentativa=1", "tentativa=2", "tentativa=3", "tentativa=teto"])
+        self.assertNotIn("SAIDA-DO-CLAUDE", "\n".join(linhas))
+
+    def test_sem_tmux_nao_supervisiona(self):
+        r, abertos = self.abrir([137], "--sem-tmux")
+        self.assertEqual(r.returncode, 137, r.stderr)
+        self.assertEqual(len(abertos), 1)
+        self.assertEqual(self.quedas(), [])
+
+    def test_registro_que_falha_nao_derruba_o_laco(self):
+        (self.home / "estado").write_text("arquivo no lugar da pasta", encoding="utf-8")
+        r, abertos = self.abrir([139, 0])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(abertos), 2)
+
+
 class ModeloELinguagem(unittest.TestCase):
     def test_modelo_de_projeto_liga_a_visao_sem_trocar_o_renderizador(self):
         modelo = json.loads((RAIZ / "templates/projeto/.claude/settings.json").read_text(encoding="utf-8"))
