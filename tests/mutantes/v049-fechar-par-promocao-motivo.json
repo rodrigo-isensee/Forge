@@ -31,6 +31,36 @@
       "testes": [
         "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_versao_fora_de_x_y_z_diz_que_o_par_nao_esta_na_tabela"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o blob diferente da catraca (sys.exit com texto, um SystemExit) cai no rc 2 com o motivo, não no 1 que culpa a versão (A1 do QA)",
+      "arquivo": "bin/forge-fechar",
+      "de": "except BaseException as e:\n    print(f\"{type(e).__name__}",
+      "para": "except Exception as e:\n    print(f\"{type(e).__name__}",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_catraca_de_blob_diferente_da_develop_diz_recusado_e_nao_culpa_a_versao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o motivo_par que passa de 300 caracteres fica só com os últimos 300 (A1 da segurança)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"${#motivo_par}\" -le 300 ] || motivo_par=",
+      "para": "  true || motivo_par=",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_stderr_da_catraca_vira_uma_linha_com_os_ultimos_300"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "todo caractere de controle do stderr da catraca vira espaço no motivo_par, sem linha forjada (A1 da segurança, sonda S8)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  motivo_par=\"${motivo_par//[[:cntrl:]]/ }\"",
+      "para": "  motivo_par=\"${motivo_par}\"",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_stderr_da_catraca_vira_uma_linha_com_os_ultimos_300"
+      ]
     }
   ]
 }

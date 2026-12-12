@@ -153,6 +153,38 @@ class FecharPromoverP1Motivo(base.AmbienteFechar, unittest.TestCase):
                 self.assertNotIn("não é X.Y.Z", r.stderr)
                 self.assertNotIn("não está na tabela", r.stderr)
 
+    def test_catraca_de_blob_diferente_da_develop_diz_recusado_e_nao_culpa_a_versao(self):
+        # conferência ligada: a develop do servidor tem este forge-fechar e uma catraca de outro blob que o tests/catraca.py da árvore;
+        # o carregar recusa com sys.exit(texto), um SystemExit que só o except BaseException leva ao rc 2 (A1 do QA)
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+        for rel, dados in (("bin/forge-fechar", base.SCRIPT.read_bytes()), ("tests/catraca.py", b"PROMOCOES = ()\n")):
+            (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.proj / rel).write_bytes(dados)
+            self.git("add", rel)
+        self.git("commit", "-q", "-m", "chore: auxiliares")
+        r = self.promover(self.marca("0.9.0"))
+        self.assert_parou_no_p1(r)
+        self.assertIn("não consegui ler a tabela de promoções", r.stderr)
+        self.assertIn("recusado", r.stderr)
+        self.assertIn("difere do da origin/develop conferida", r.stderr)
+        self.assertNotIn("não está na tabela", r.stderr)
+        self.assertNotIn("não é X.Y.Z", r.stderr)
+
+    def test_stderr_da_catraca_vira_uma_linha_com_os_ultimos_300(self):
+        # A1 da segurança (sonda S8): o que a catraca escreve no stderr fora da exceção não forja linha nem passa do teto
+        alvo = self.arvore / "tests" / "catraca.py"
+        alvo.unlink()
+        alvo.write_text('import sys\nsys.stderr.write("x" * 500 + "\\n[P2] FALSA\\r\\x1b[2K\\n")\nraise RuntimeError("fim")\n',
+                        encoding="utf-8")
+        r = self.promover(self.marca("0.9.0"))
+        self.assert_parou_no_p1(r)
+        linha = next(l for l in r.stderr.splitlines() if "não consegui ler a tabela de promoções" in l)
+        self.assertIn("RuntimeError: fim", linha)
+        self.assertNotIn("x" * 301, linha)
+        self.assertFalse([l for l in r.stderr.splitlines() if l.startswith("[P2]")], r.stderr)
+        self.assertNotIn("\r", r.stderr)
+        self.assertNotIn("\x1b", r.stderr)
+
     def test_versao_fora_de_x_y_z_diz_que_o_par_nao_esta_na_tabela(self):
         r = self.promover(self.marca("0.9.0-rc1"))
         self.assert_parou_no_p1(r)

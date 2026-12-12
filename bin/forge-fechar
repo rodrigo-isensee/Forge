@@ -1814,6 +1814,9 @@ except BaseException as e:
     print(f"{type(e).__name__}: {e}"[:300].replace("\n", " "), file=sys.stderr)
     sys.exit(2)
 sys.exit(0 if ok else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>&1 >/dev/null)" || rc=$?
+  # todo o stderr da catraca (não só a exceção) vira uma linha e guarda os últimos 300 caracteres, onde fica a exceção (A1 da segurança)
+  motivo_par="${motivo_par//[[:cntrl:]]/ }"
+  [ "${#motivo_par}" -le 300 ] || motivo_par="...${motivo_par: -300}"
   return "$rc"
 }
 
