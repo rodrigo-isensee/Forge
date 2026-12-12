@@ -108,6 +108,24 @@ class Leitura(unittest.TestCase):
                 jobs[1][0] = {**jobs[1][0], **muda}
                 self.assertNotIn(("3.12", "test_a"), self.coleta([execucao()], jobs, notas))  # a perna 1 caiu: conjunto parcial
 
+    def test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano(self):  # E1.1648: 0 conjuntos onde há 1
+        conhecidas = {"test_a", "evals.test_x", "evals.test_y.Classe", "test_b.Classe.test_z"}
+        jobs = {1: [job(11, "3.12", 1), job(12, "3.12", 2)]}
+        notas = {11: [nota("1/2", "3.12", {"test_a": 10.0})], 12: [nota("2/2", "3.12", {"test_x": 4.0})]}
+        amostras, resumo = self.p.coletar(REPO, FalsaApi([execucao()], jobs, notas), conhecidas)
+        self.assertIn("1 conjunto(s) completo(s)", resumo)
+        self.assertEqual(self.p.juntar(amostras), {"test_a": 10.0, "evals.test_x": 4.0})
+        perna = ("3.12", 2, 2)
+        for nome, t in {"classe pelo último nome": {"Classe": 1.0}, "teste pelo último nome": {"test_z": 1.0},
+                        "nome de pacote sem dono": {"test_w": 1.0}}.items():
+            with self.subTest(nome):
+                self.assertIsNone(self.p.ler_anotacao(nota("2/2", "3.12", t), perna, conhecidas))
+        dois = conhecidas | {"outro.test_x"}  # o último nome com dois donos não casa (falha fechada)
+        self.assertIsNone(self.p.ler_anotacao(nota("2/2", "3.12", {"test_x": 1.0}), perna, dois))
+        self.assertEqual(self.p.ler_anotacao(nota("2/2", "3.12", {"test_x": 1.0}), perna, dois | {"test_x"}),
+                         {"test_x": 1.0})  # o nome exato do plano vale antes do último nome
+        self.assertIsNone(self.p.ler_anotacao(nota("2/2", "3.12", {"a:b": 1.0}), perna, {"a:b"}))  # alfabeto antes do plano
+
     def test_conjunto_parcial_de_pernas_nao_entra(self):
         jobs, notas = api_completa()
         del jobs[1][1]  # falta a parte 2/2 do 3.12
