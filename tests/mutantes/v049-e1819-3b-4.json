@@ -1,0 +1,88 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M26",
+      "guarda": "o publicar do clone da área lê a cópia principal (L2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if clone_da_area(real):\n        run =",
+      "para": "    if False:\n        run =",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M27",
+      "guarda": "o clone do Forge lê a pasta de controle do projeto (L2)",
+      "arquivo": "bin/forge-check",
+      "de": "(area_do_forge().parent if real.parent == area_do_forge() else real.parents[2])",
+      "para": "(area_do_forge().parent if False else real.parents[2])",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M28",
+      "guarda": "autorias sem registro devolve None ao publicar (T2)",
+      "arquivo": "bin/forge-check",
+      "de": "    return autorias(real, run / \"autoria.jsonl\") or []",
+      "para": "    return autorias(real, run / \"autoria.jsonl\") or None",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_casa_trocada_no_ambiente_recusa"
+      ]
+    },
+    {
+      "id": "3B-M29",
+      "guarda": "autorias ignora o arquivo dado (C5)",
+      "arquivo": "bin/forge-check",
+      "de": "    arquivo = arquivo or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
+      "para": "    arquivo = None or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_ignora_autoria_do_proprio_clone",
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M30",
+      "guarda": "autorias sem arquivo não lê a cópia principal (forge-check pr)",
+      "arquivo": "bin/forge-check",
+      "de": "    arquivo = arquivo or raiz_principal(raiz) / \".forge\" / \"run\" / \"autoria.jsonl\"",
+      "para": "    arquivo = arquivo or None",
+      "testes": [
+        "tests.test_forge.ForgeCheck.test_pr_com_autoria_do_papel_certo_vale"
+      ]
+    },
+    {
+      "id": "3B-M31",
+      "guarda": "o mv fora de registro_abaixo (C6, mv)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                    if prog == \"mv\" and a is args[-1]:",
+      "para": "                    if a is args[-1]:",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+      ]
+    },
+    {
+      "id": "3B-M32",
+      "guarda": "o mv: só o destino, não a origem (C6, mv)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                    if prog == \"mv\" and a is args[-1]:",
+      "para": "                    if prog == \"mv\":",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+      ]
+    },
+    {
+      "id": "3B-M33",
+      "guarda": "a raiz do parecer aceita qualquer clone (C1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return (Path(os.path.realpath(topo)), True) if clone_liberado(hook, topo, comum) else (None, False)",
+      "para": "    return (Path(os.path.realpath(topo)), True) if True else (None, False)",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_clone_de_outro_origin_nao_grava",
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_aninhado_ou_worktree_alheia_nao_grava"
+      ]
+    }
+  ]
+}

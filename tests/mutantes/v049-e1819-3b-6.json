@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M42",
+      "guarda": "o clone do Forge fora da pasta de controle do Forge (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    base = contrib() if real.is_relative_to(contrib()) else",
+      "para": "    base = contrib() if False else",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M43",
+      "guarda": "o espelho sem .forge/wt cai na posição 0 (N8)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "Path(*real.parts[:wt[0]]) if wt else real",
+      "para": "Path(*real.parts[:wt[0]]) if True else real",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M44",
+      "guarda": "pos invertido (P4)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        pos = hook.campo(\"hook_event_name\") == \"PostToolUse\"",
+      "para": "        pos = hook.campo(\"hook_event_name\") != \"PostToolUse\"",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_pretooluse_da_sessao_do_forge_nao_muda"
+      ]
+    },
+    {
+      "id": "3B-M45",
+      "guarda": "na_sessao_do_forge também no PostToolUse (P3)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        na_sessao_do_forge = bool(raiz and e_clone_do_forge(raiz) and not pos)",
+      "para": "        na_sessao_do_forge = bool(raiz and e_clone_do_forge(raiz))",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_sessao_do_forge_raiz_e_worktree_sem_registro"
+      ]
+    },
+    {
+      "id": "3B-M46",
+      "guarda": "so_clone não abre o caminho do decidir (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if not ((com_lista and na_sessao_do_forge) or so_clone):",
+      "para": "        if not (com_lista and na_sessao_do_forge):",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M47",
+      "guarda": "o publicar sem os registros lidos (L2)",
+      "arquivo": "bin/forge-check",
+      "de": "    return autorias(real, run / \"autoria.jsonl\") or []",
+      "para": "    return None or []",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    }
+  ]
+}

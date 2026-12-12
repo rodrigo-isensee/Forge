@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M9",
+      "guarda": "o continue de so_clone removido (P3)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if guarda.so_clone and not clone:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_sessao_do_forge_raiz_e_worktree_sem_registro"
+      ]
+    },
+    {
+      "id": "3B-M10",
+      "guarda": "pos removido de so_clone (T5, A3)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "so_clone = bool(pos and e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"))",
+      "para": "so_clone = bool(e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"))",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_pretooluse_subagente_na_propria_copia_segue_liberado"
+      ]
+    },
+    {
+      "id": "3B-M11",
+      "guarda": "o último filtrado por raiz antes do [-1:] (N6)",
+      "arquivo": "bin/forge-check",
+      "de": "if r.get(\"caminho\") == rel_arq][-1:]  # o último entre todas as raízes (N6)",
+      "para": "if r.get(\"caminho\") == rel_arq and r.get(\"raiz\") == real][-1:]  # o último entre todas as raízes (N6)",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeVariasRaizes.test_publicar_texto_superado_em_outro_clone_recusa"
+      ]
+    },
+    {
+      "id": "3B-M12",
+      "guarda": "comum == real/.git removido (N4, worktree alheia)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if real.parent != area or comum != real / \".git\":",
+      "para": "    if real.parent != area:",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_aninhado_ou_worktree_alheia_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M13",
+      "guarda": "a seção casada por casefold (N5)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            dentro = linha == '[remote \"origin\"]'",
+      "para": "            dentro = linha.casefold() == '[remote \"origin\"]'",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_origin_ambiguo_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M14",
+      "guarda": "a cópia do Forge fora da área lê autorias(raiz) (T1, A1)",
+      "arquivo": "bin/forge-check",
+      "de": "    elif e_o_forge(raiz_principal(real)):\n        return []",
+      "para": "    elif False:\n        return []",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M15",
+      "guarda": "a casa do pwd trocada pela do ambiente (T2, T3, A2)",
+      "arquivo": "bin/forge-check",
+      "de": "Path(pwd.getpwuid(os.getuid()).pw_dir) / \".forge-contrib\"",
+      "para": "Path.home() / \".forge-contrib\"",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_casa_trocada_no_ambiente_recusa",
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_com_a_casa_trocada_no_ambiente"
+      ]
+    },
+    {
+      "id": "3B-M16",
+      "guarda": "a checagem de rastreado pelo git removida (T4, A1)",
+      "arquivo": "bin/forge-check",
+      "de": "    if git(run, \"ls-files\", \"--error-unmatch\", \"--\", \"autoria.jsonl\")[0] == 0:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_registro_rastreado_pelo_git_recusa"
+      ]
+    }
+  ]
+}

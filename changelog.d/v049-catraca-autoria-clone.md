@@ -1,0 +1,2 @@
+### Corrigido
+- O parecer gravado num clone da área liberada (~/.forge-contrib/wt/<c> ou <projeto>/.forge/wt/<c>) com o origin da sessão passa a ter autoria: o hook conformidade a registra na pasta de controle da máquina com a raiz do clone, e o forge-check parecer publicar de um clone só aceita esse registro, da mesma raiz e como o último do caminho; o publicar ignora o registro rastreado pelo git e o de outra cópia do Forge, e a âncora vem da casa do usuário (pwd), não do HOME (v049 E1.1612, ADR 0019 D-4)

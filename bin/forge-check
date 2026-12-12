@@ -186,6 +186,7 @@ import functools
 import hashlib
 import json
 import os
+import pwd
 import re
 import shlex
 import stat
@@ -1515,10 +1516,9 @@ def aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch=None):
             "(o Jarvis anota a fala do dono com forge-check anotar --tipo decisao) (R-QA)"]
 
 
-def autorias(raiz):
-    """Registros de `.forge/run/autoria.jsonl` da cópia principal do projeto; None se o arquivo não existe."""
-    principal = raiz_principal(raiz)
-    arquivo = principal / ".forge" / "run" / "autoria.jsonl"
+def autorias(raiz, arquivo=None):
+    """Registros de `.forge/run/autoria.jsonl` da cópia principal do projeto (ou de `arquivo`); None se o arquivo não existe."""
+    arquivo = arquivo or raiz_principal(raiz) / ".forge" / "run" / "autoria.jsonl"
     if not arquivo.is_file():
         return None
     registros = []
@@ -1530,6 +1530,36 @@ def autorias(raiz):
         if isinstance(registro, dict):
             registros.append(registro)
     return registros
+
+
+def area_do_forge():
+    """PR-3b (A2, N12): `<casa>/.forge-contrib/wt` real, com a casa do usuário do processo (`pwd`), nunca a do ambiente de quem chama."""
+    return Path(os.path.realpath(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".forge-contrib")) / "wt"
+
+
+def clone_da_area(real):
+    """PR-3b (N8): o caminho real é filho direto da área do Forge ou do `.forge/wt` de um projeto (com `.forge/versao`): a área do
+    hook `conformidade` (`clone_liberado`)."""
+    pai = Path(real).parent
+    return pai == area_do_forge() or pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file()
+
+
+def autorias_do_publicar(raiz):
+    """PR-3b: os registros que o `publicar` aceita. Clone da área: só os da pasta de controle (Forge: a da casa do `pwd`; projeto:
+    `<projeto>/.forge/run`), nunca o `.forge/run` do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora
+    disso, os da cópia principal. O registro rastreado pelo git (que o põe no disco sem escrita que o hook veja) ou por link: nenhum."""
+    real = Path(os.path.realpath(raiz))
+    if clone_da_area(real):
+        run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / ".forge" / "run"
+    elif e_o_forge(raiz_principal(real)):
+        return []
+    else:
+        run = raiz_principal(real) / ".forge" / "run"
+    if any(p.is_symlink() for p in (run.parent, run, run / "autoria.jsonl")):
+        return []
+    if git(run, "ls-files", "--error-unmatch", "--", "autoria.jsonl")[0] == 0:
+        return []
+    return autorias(real, run / "autoria.jsonl") or []
 
 
 def parecer_commitado(raiz, rel):
@@ -4691,8 +4721,10 @@ def recusa_do_publicar(raiz, arquivo):
     if campos.get("parecer") == "riscos-aceitos" and not aceite_do_usuario(raiz, campos["pedido"], campos.get("commit"), sha):
         saida.append(f"{nome}: parecer: `riscos-aceitos` sem o aceite do dono no head com o mesmo `commit:` (M14.1, R-SEGURANCA)")
     hash_atual, papel = hashlib.sha256(texto.strip().encode()).hexdigest(), PAPEL_DO_PARECER[campos["tipo"]]
-    ultimo = [r for r in autorias(raiz) or [] if r.get("caminho") == rel_arq][-1:]  # o texto superado não volta a valer
-    if not ultimo or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel:
+    real = os.path.realpath(raiz)
+    ultimo = [r for r in autorias_do_publicar(raiz) if r.get("caminho") == rel_arq][-1:]  # o último entre todas as raízes (N6)
+    if (not ultimo or ultimo[0].get("raiz") != (real if clone_da_area(real) else None)  # C4 e N7: a `raiz` entra no casamento
+            or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel):
         saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`")
     return campos, texto, sha, saida
 

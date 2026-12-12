@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M18",
+      "guarda": "o registro do clone vai ao run() da sessão (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if clone:\n                gravar_no_controle(",
+      "para": "            if False:\n                gravar_no_controle(",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M19",
+      "guarda": "o registro da pasta de controle por link é lido pelo publicar (C7)",
+      "arquivo": "bin/forge-check",
+      "de": "    if any(p.is_symlink() for p in (run.parent, run, run / \"autoria.jsonl\")):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_pasta_de_controle_por_link_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M20",
+      "guarda": "registro_sob: o destino abaixo da pasta de controle sai (C6, cp -r)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if contrib().is_dir() and Path(os.path.realpath(pasta)) in (controle, *controle.parents):",
+      "para": "        if contrib().is_dir():",
+      "testes": [
+        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_ancestral_como_destino",
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+      ]
+    },
+    {
+      "id": "3B-M21",
+      "guarda": "a pasta de controle .forge por link aceita no hook (C7)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return None if (base / \".forge\").is_symlink() or not run.is_dir() else run",
+      "para": "    return None if not run.is_dir() else run",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_pasta_de_controle_por_link_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M22",
+      "guarda": "a pasta de controle ausente aceita no hook (N8)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return None if (base / \".forge\").is_symlink() or not run.is_dir() else run",
+      "para": "    return None if (base / \".forge\").is_symlink() else run",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M23",
+      "guarda": "a área do projeto sem .forge/versao no publicar (N8, T3)",
+      "arquivo": "bin/forge-check",
+      "de": "    return pai == area_do_forge() or pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file()",
+      "para": "    return pai == area_do_forge() or pai.parts[-2:] == (\".forge\", \"wt\")",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M24",
+      "guarda": "a área do Forge fora de clone_da_area (L2)",
+      "arquivo": "bin/forge-check",
+      "de": "    return pai == area_do_forge() or pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file()",
+      "para": "    return False or pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file()",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M25",
+      "guarda": "a área do projeto sem o nome .forge/wt no publicar (N8)",
+      "arquivo": "bin/forge-check",
+      "de": "    return pai == area_do_forge() or pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file()",
+      "para": "    return pai == area_do_forge() or (pai.parent / \"versao\").is_file()",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    }
+  ]
+}
