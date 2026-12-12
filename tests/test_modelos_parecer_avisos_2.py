@@ -50,9 +50,14 @@ class ReceitaDeEnvioSemFormaDeChave(unittest.TestCase):
 
     def test_padroes_lidos_pegam_a_forma_de_cada_classe(self):
         padroes = self.padroes_do_passo_segredo()
-        amostras = ["-" * 5 + "BEGIN RSA PRIVATE KEY", "sen" + "ha = abcdef", "/ho" + "me/fulano/"]
+        # Montadas por concatenação: o próprio teste não traz forma que o passo Segredo reprova.
+        amostras = ["s" + "k-" + "a" * 20, "gh" + "p_" + "A" * 20, "github" + "_pat_" + "A" * 20,
+                    "AK" + "IA" + "B" * 16, "-" * 5 + "BEGIN RSA PRIVATE KEY", "sen" + "ha = abcdef",
+                    "/ho" + "me/fulano/"]
         for amostra in amostras:
             self.assertTrue(any(p.search(amostra) for p in padroes), amostra)
+        for padrao in padroes:
+            self.assertTrue(any(padrao.search(a) for a in amostras), padrao.pattern)
 
 
 if __name__ == "__main__":
