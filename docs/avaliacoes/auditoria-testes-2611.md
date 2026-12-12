@@ -1,6 +1,5 @@
----
-contrato: 0
----
+versao: 0.47.16
+
 # Auditoria dos testes (E33.1, pedido v0481, F6 do estudo de atrito 26/11)
 
 Autor: qa-engineer. Branch `auditoria-testes`, base `develop` (origin/develop `0ee707eee` na leitura). Só leitura e medida: nenhum teste mudou
