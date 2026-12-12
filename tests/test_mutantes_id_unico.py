@@ -3,15 +3,14 @@
 O `forge-mutante` faz a cópia de cada mutante com o nome do id e roda cada pedido na sua rodada: dois arquivos do mesmo
 pedido com o mesmo id colidem. O pedido é o da ferramenta (`pedido_da_spec`: a spec dividida `<pedido>-<n>.json` que
 declara `<pedido>-<n>` é do `<pedido>`). Os ids que já repetiam antes deste teste ficam em `LEGADO`, que só encolhe.
+A varredura da pasta real fica no test_forge_mutante (`SpecsDoForge`), o módulo que o plano do forge-testes já roda
+para toda spec tocada; aqui, a regra e os casos dela sobre pastas temporárias (v049 E1.1673).
 """
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
-
-RAIZ = Path(__file__).resolve().parent.parent
-PASTA = RAIZ / "tests" / "mutantes"
 
 # a regra da spec dividida do forge-mutante (SUFIXO_DE_SPEC e pedido_da_spec), copiada: ler a ferramenta pediria uma
 # linha no mapa do bin/forge-testes, ocupado por outro PR (v049 E1.1669)
@@ -53,11 +52,11 @@ LEGADO = {pedido: set(ids.split()) for pedido, ids in {
 }.items()}
 
 
-def repetidos(pasta):
-    """{pedido: {id: [arquivos]}} só dos ids em mais de um arquivo do pedido. Spec ilegível ou sem `pedido`:
-    ValueError com o nome do arquivo (falha fechada)."""
+def repetidos(arquivos):
+    """{pedido: {id: [arquivos]}} só dos ids em mais de um dos `arquivos` (as specs) do pedido. Spec ilegível ou sem
+    `pedido`: ValueError com o nome do arquivo (falha fechada)."""
     vistos = {}
-    for arq in sorted(pasta.glob("*.json")):
+    for arq in sorted(arquivos):
         try:
             dados = json.loads(arq.read_text(encoding="utf-8"))
             if not isinstance(dados.get("pedido"), str) or not dados["pedido"]:
@@ -87,16 +86,12 @@ def mutante(i, de="segredo_da_spec"):
 
 
 class IdUnicoNoPedido(unittest.TestCase):
-    def test_specs_do_forge_nao_repetem_id_no_pedido_fora_do_legado(self):
-        self.assertGreater(len(list(PASTA.glob("*.json"))), 1000, "a pasta das specs sumiu ou mudou de lugar")
-        self.assertEqual(problemas(repetidos(PASTA), LEGADO), [])
-
     def specs(self, **arquivos):
         pasta = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for nome, dados in arquivos.items():
             texto = dados if isinstance(dados, str) else json.dumps(dados)
             (pasta / f"{nome.replace('_', '-')}.json").write_text(texto, encoding="utf-8")
-        return pasta
+        return list(pasta.glob("*.json"))
 
     def test_mesmo_id_em_dois_arquivos_do_pedido_fora_do_legado_reprova_e_cita_sem_o_conteudo(self):
         a, b = ({"pedido": "novo", "mutantes": [mutante("M1")]} for _ in range(2))
@@ -115,9 +110,9 @@ class IdUnicoNoPedido(unittest.TestCase):
 
     def test_legado_cobre_so_o_id_congelado_e_so_encolhe(self):
         a = {"pedido": "velho", "mutantes": [mutante("M1")]}
-        pasta = self.specs(velho_a=a, velho_b=a)
-        self.assertEqual(problemas(repetidos(pasta), {"velho": {"M1"}}), [])
-        self.assertEqual(problemas(repetidos(pasta), {"velho": {"M1", "M2"}}),
+        arquivos = self.specs(velho_a=a, velho_b=a)
+        self.assertEqual(problemas(repetidos(arquivos), {"velho": {"M1"}}), [])
+        self.assertEqual(problemas(repetidos(arquivos), {"velho": {"M1", "M2"}}),
                          ["velho: M2 deixou de repetir; tire de LEGADO (a lista só encolhe)"])
         self.assertEqual(problemas(repetidos(self.specs(velho_a=a)), {"velho": {"M1"}}),
                          ["velho: M1 deixou de repetir; tire de LEGADO (a lista só encolhe)"])

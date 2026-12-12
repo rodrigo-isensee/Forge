@@ -19,6 +19,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import sem_manutencao  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401  (guarda do .git/config comum)
+from test_mutantes_id_unico import LEGADO, problemas, repetidos  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTA = RAIZ / "bin" / "forge-mutante"
@@ -2869,6 +2870,16 @@ class ConferirTrechoDoDono(unittest.TestCase):
                                    capture_output=True, text=True, timeout=120)
                 self.assertEqual((r.returncode, r.stdout), (2, ""))
                 self.assertIn("--trecho vem com --conferir", r.stderr)
+
+
+class SpecsDoForge(unittest.TestCase):
+    """As specs reais de tests/mutantes/ (v049 E1.1669): aqui, e não no test_mutantes_id_unico, porque o plano do
+    forge-testes de toda spec tocada já roda este módulo (a varredura de pasta leva o módulo ao plano, E1.1673)."""
+
+    def test_specs_do_forge_nao_repetem_id_no_pedido_fora_do_legado(self):
+        specs = sorted((RAIZ / "tests" / "mutantes").glob("*.json"))
+        self.assertGreater(len(specs), 1000, "a pasta das specs sumiu ou mudou de lugar")
+        self.assertEqual(problemas(repetidos(specs), LEGADO), [])
 
 
 if __name__ == "__main__":
