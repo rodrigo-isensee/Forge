@@ -60,7 +60,7 @@
       "de": "                    if prog == \"mv\" and a is args[-1]:",
       "para": "                    if a is args[-1]:",
       "testes": [
-        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_mv_para_a_pasta_de_controle_barrado_so_no_destino"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "                    if prog == \"mv\" and a is args[-1]:",
       "para": "                    if prog == \"mv\":",
       "testes": [
-        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_mv_para_a_pasta_de_controle_barrado_so_no_destino"
       ]
     },
     {

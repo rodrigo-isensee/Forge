@@ -30,7 +30,7 @@
       "de": "    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))",
       "para": "    return True and meu == origin_do_disco(diretorio_comum(sessao))",
       "testes": [
-        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_clone_de_outro_origin_nao_grava"
+        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_sessao_e_clone_sem_origin_nao_grava"
       ]
     },
     {

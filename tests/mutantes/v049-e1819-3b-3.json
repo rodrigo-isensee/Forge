@@ -19,7 +19,7 @@
       "de": "    if any(p.is_symlink() for p in (run.parent, run, run / \"autoria.jsonl\")):",
       "para": "    if False:",
       "testes": [
-        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_pasta_de_controle_por_link_nao_grava"
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_publicar_pasta_de_controle_por_link_com_registro_forjado_recusa"
       ]
     },
     {
@@ -29,8 +29,7 @@
       "de": "        if contrib().is_dir() and Path(os.path.realpath(pasta)) in (controle, *controle.parents):",
       "para": "        if contrib().is_dir():",
       "testes": [
-        "tests.test_conformidade_pareceres.PeloTerminalNoForge.test_autoria_jsonl_ancestral_como_destino",
-        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_da_pasta_de_controle_a_mao_barrada"
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_copia_legitima_com_a_area_montada_segue_livre"
       ]
     },
     {
