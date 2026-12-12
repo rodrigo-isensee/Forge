@@ -14,11 +14,14 @@ import hashlib
 import io
 import json
 import os
+import pwd
 import subprocess
 import sys
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge_pareceres import PEDIDO, RAIZ, GhFalso, fc, fp, parecer  # noqa: E402
@@ -36,6 +39,11 @@ class AutoriaDeClone(GhFalso):
 
     def setUp(self):
         super().setUp()
+        # A casa do usuário (pwd), de onde o `forge-check` tira a área e a pasta de controle (A2), é o temporário do teste; o hook, em
+        # subprocesso, segue a de `HOME` (o ambiente do Claude Code). Sem isto o pwd real da máquina decidiria a área nos testes.
+        dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
+        dono.start()
+        self.addCleanup(dono.stop)
         self.sessao = self.criar(self.tmp / "ws" / "Forge", ORIGEM)
         (self.sessao / ".claude-plugin").mkdir()
         (self.sessao / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
@@ -98,6 +106,29 @@ class AutoriaDeClone(GhFalso):
 
     def postou(self):
         return [c for c in self.chamadas() if "POST" in c]
+
+    def clone_de(self, destino, forge=True):
+        """Um clone de `self.repo` (o head do PR do `gh` falso) em `destino`, com o `origin` da sessão; `forge`: com o manifesto do
+        Forge (não rastreado, para o head seguir o do PR) e sem `.forge/versao`."""
+        self.git(self.tmp, "clone", "-q", str(self.repo), str(destino))
+        self.git(destino, "remote", "set-url", "origin", ORIGEM)
+        if forge:
+            (destino / ".claude-plugin").mkdir()
+            (destino / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
+        return destino
+
+    def linha(self, texto, raiz=None):
+        """A linha de autoria que o hook gravaria para o `texto` do `review` do `tech-lead` (com a `raiz` do clone, se dada)."""
+        reg = {"caminho": REL, "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(), "agente": PAPEL,
+               "papel": "tech-lead", "quando": "2026-12-12T10:00:00"}
+        return json.dumps(reg | ({"raiz": str(raiz)} if raiz else {})) + "\n"
+
+    def registro_em(self, pasta, conteudo):
+        """`<pasta>/autoria.jsonl` com `conteudo`, e o `.gitignore` `*` que a pasta `run/` real traz."""
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / ".gitignore").write_text("*\n", encoding="utf-8")
+        (pasta / "autoria.jsonl").write_text(conteudo, encoding="utf-8")
+        return pasta / "autoria.jsonl"
 
 
 class AutoriaDoClone(AutoriaDeClone):
@@ -359,6 +390,52 @@ class AutoriaNaSessaoDoForge(AutoriaDeClone):
                 self.assertEqual(len(self.registros()), 1, "nada novo no registro")
 
 
+    def test_pretooluse_subagente_na_propria_copia_segue_liberado(self):
+        """T5 (N3b, A3; vale antes e depois): o PreToolUse do Write de `forge:tech-lead` com `agent_id` na PRÓPRIA cópia
+        (`wt/<x>-tech-lead`), em caminhos que só a política da `Guarda` completa barra (`.githooks/`, `.git/hooks/`, `.claude/`,
+        `.forge/run/`), sai com 0 hoje e continua com 0: o PreToolUse não passa pela `Guarda` na sessão do Forge. Quebra se a
+        marca `so_clone` perder a condição do PostToolUse (o mutante `pos` removido manda o PreToolUse à `Guarda`, rc 2). O P4 não
+        a prova: o rc 2 dele vem de `fora_da_propria_copia`, antes da marca."""
+        propria = self.criar(self.area() / "repo-tech-lead", ORIGEM)
+        for rel in (".githooks/pre-push", ".git/hooks/pre-commit", ".claude/settings.json", ".forge/run/x"):
+            with self.subTest(caminho=rel):
+                r = self.chamar("Write", {"file_path": str(propria / rel), "content": "x\n"}, propria, evento="PreToolUse")
+                self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_autoria_clone_config_com_forma_do_git_nao_grava(self):
+        """T6 (N5, A4): o `config` com uma forma que o git lê e um leitor linha a linha não vê não registra, e o clone legítimo,
+        sim (controle): chave na linha do cabeçalho, valor entre aspas, continuação com barra, comentário `;` no valor, `includeIf`
+        e duas seções `[remote "origin"]`. Todas viram "origin ilegível". Quebra se `origin_do_disco` aceitar qualquer delas."""
+        self.hook(self.gravar(self.repo), cwd=self.repo)
+        self.assertEqual(len(self.registros()), 1, "controle: o `origin` legível registra")
+        inc = self.tmp / "inc.cfg"
+        inc.write_text(f'[remote "origin"]\n\turl = {ORIGEM}\n', encoding="utf-8")
+        casos = {"chave na linha do cabeçalho": f'[remote "origin"] url = {ORIGEM}\n',
+                 "valor entre aspas": f'[remote "origin"]\n\turl = "{ORIGEM}"\n',
+                 "continuação com barra": f'[remote "origin"]\n\turl = {ORIGEM}\\\n\t.evil\n',
+                 "comentário no valor": f'[remote "origin"]\n\turl = {ORIGEM} ; x\n',
+                 "includeIf": f'[includeIf "gitdir:/"]\n\tpath = {inc}\n',
+                 "duas seções origin": f'[remote "origin"]\n\turl = {OUTRO}\n[remote "origin"]\n\turl = {ORIGEM}\n'}
+        for i, (nome, trecho) in enumerate(casos.items()):
+            with self.subTest(config=nome):
+                clone = self.criar(self.area() / f"forma{i}-qa", None)
+                with open(clone / ".git" / "config", "a", encoding="utf-8") as f:
+                    f.write(trecho)
+                self.hook(self.gravar(clone), cwd=clone)
+                self.assertEqual(len(self.registros()), 1, "nada novo no registro")
+
+    def test_autoria_clone_parecer_nao_utf8_nao_grava(self):
+        """T7 (A6; AR-2): o PostToolUse do Write no clone legítimo com `review.md` em bytes que não são UTF-8 sai com 0 e não grava
+        nada; o mesmo clone com o texto válido registra (controle: sem ele, um hook que nunca grava passaria). Quebra se a leitura
+        do parecer derrubar o hook (rc diferente de 0) ou se o texto ilegível entrar no registro."""
+        arq = self.gravar(self.repo)
+        arq.write_bytes(b"---\n\xff\xfe\x00 nao e utf-8 \xc3\x28\n")
+        self.hook(arq, cwd=self.repo)  # confere o rc 0
+        self.assertEqual(self.gravados_em_algum_lugar(), [])
+        self.hook(self.gravar(self.repo), cwd=self.repo)
+        self.assertEqual([r.get("raiz") for r in self.registros()], [str(self.repo.resolve())], "controle: o texto válido registra")
+
+
 class PublicarDeVariasRaizes(AutoriaDeClone):
     def clone_b(self):
         b = self.tmp / ".forge-contrib" / "wt" / "repo-b"
@@ -408,6 +485,94 @@ class PublicarDeVariasRaizes(AutoriaDeClone):
         self.assertEqual(self.postou(), [], "recusado antes de publicar")
 
 
+class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
+    """Os bloqueantes A1 e A2 do parecer de segurança do desenho (docs/security/v049-catraca-3b-desenho.md, N11 e N12): o `publicar`
+    não confia no registro que o próprio clone, a casa escolhida por quem chama ou o git põem no disco."""
+
+    def projeto(self, nome):
+        """Uma sessão de projeto (`.forge/versao`, `.forge/run`) no mesmo commit do PR."""
+        proj = self.tmp / nome
+        self.git(self.tmp, "clone", "-q", str(self.repo), str(proj))
+        self.git(proj, "remote", "set-url", "origin", ORIGEM)
+        (proj / ".forge" / "run").mkdir(parents=True)
+        (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+        return proj
+
+    def test_publicar_clone_fora_da_area_ignora_registro_proprio(self):
+        """T1 (N11, A1; cai na base: rc 0, S1): o clone do Forge (com o manifesto) em `<casa>/fora/x` e em `wt/n/sub`, no head do PR,
+        com o `origin` da sessão e a linha certa no `.forge/run/autoria.jsonl` do próprio clone: o `publicar` recusa por autoria
+        e nada vai ao PR. Quebra se o Forge fora da área voltar a ler o `autorias(raiz)` do próprio clone."""
+        texto = parecer(self.sha)
+        for nome, destino in (("fora da área", self.tmp / "fora" / "x"),
+                              ("aninhado em wt/", self.tmp / ".forge-contrib" / "wt" / "n" / "sub")):
+            with self.subTest(clone=nome):
+                clone = self.clone_de(destino)
+                self.registro_em(clone / ".forge" / "run", self.linha(texto))
+                rc, saida = self.publicar(clone, self.gravar(clone, texto))
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria: sem registro", saida)
+                self.assertEqual(self.postou(), [], "nada publicado")
+
+    def test_publicar_casa_trocada_no_ambiente_recusa(self):
+        """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a
+        `raiz` dele em `<h>/.forge-contrib/.forge/run/autoria.jsonl`; a casa do usuário (pwd) fica nos temporários do teste (o `setUp`). O
+        `publicar` de `c` recusa por autoria: a âncora vem do pwd, e não do ambiente. Quebra se a casa voltar a vir de `Path.home()`
+        (o 1.º subTest) ou se o `c`, que é o Forge fora da área, voltar a valer pelo registro dele (o 2.º)."""
+        h = self.tmp / "h"
+        texto = parecer(self.sha)
+        c = self.clone_de(h / ".forge-contrib" / "wt" / "c", forge=False)
+        self.registro_em(h / ".forge-contrib" / ".forge" / "run", self.linha(texto, c.resolve()))
+        arq = self.gravar(c, texto)
+        with mock.patch.dict(os.environ, {"HOME": str(h)}):
+            self.assertEqual(pwd.getpwuid(os.getuid()).pw_dir, str(self.tmp), "o pwd é o temporário do teste")
+            with self.subTest(caso="só a pasta de controle da casa trocada"):
+                rc, saida = self.publicar(c, arq)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria:", saida)
+                self.assertEqual(self.postou(), [], "nada publicado")
+            with self.subTest(caso="com o registro e o manifesto também no próprio clone"):
+                (c / ".claude-plugin").mkdir()
+                (c / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
+                self.registro_em(c / ".forge" / "run", self.linha(texto))
+                rc, saida = self.publicar(c, arq)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria:", saida)
+                self.assertEqual(self.postou(), [], "nada publicado")
+
+    def test_publicar_registro_rastreado_pelo_git_recusa(self):
+        """T4 (N11 e N10, A1; o 1.º subTest cai na base): o `autoria.jsonl` que o git rastreia não vale: (a) no projeto, o da cópia
+        principal (`git add -f`); (b) no clone da área, o da pasta de controle, que mora num repositório git como a real. Recusa por
+        autoria nos dois. Controle (L2): o mesmo registro não rastreado publica. Quebra se a checagem de rastreado sair."""
+        texto = parecer(self.sha)
+        proj = self.projeto("proj")
+        self.registro_em(proj / ".forge" / "run", self.linha(texto))
+        self.git(proj, "add", "-f", ".forge/run/autoria.jsonl")
+        self.assertIn(".forge/run/autoria.jsonl", self.git(proj, "ls-files"))
+        with self.subTest(onde="projeto, registro rastreado na principal"):
+            rc, saida = self.publicar(proj, self.gravar(proj, texto))
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("autoria:", saida)
+            self.assertEqual(self.postou(), [], "nada publicado")
+        contrib = self.tmp / ".forge-contrib"
+        self.git(contrib, "init", "-q", "-b", "develop")
+        self.registro_em(self.controle, self.linha(texto, self.repo.resolve()))
+        self.git(contrib, "add", "-f", ".forge/run/autoria.jsonl")
+        self.assertIn(".forge/run/autoria.jsonl", self.git(contrib, "ls-files"))
+        arq = self.gravar(self.repo, texto)
+        with self.subTest(onde="clone da área, registro rastreado na pasta de controle"):
+            antes = self.postou()  # o (a) já publicou, numa base sem a checagem
+            rc, saida = self.publicar(self.repo, arq)
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("autoria:", saida)
+            self.assertEqual(self.postou(), antes, "nada publicado")
+        self.git(contrib, "rm", "-q", "--cached", ".forge/run/autoria.jsonl")
+        with self.subTest(onde="controle: o mesmo registro, não rastreado, publica"):
+            self.assertEqual(self.git(contrib, "ls-files"), "")
+            rc, saida = self.publicar(self.repo, arq)
+            self.assertEqual(rc, 0, saida)
+            self.assertIn(f"parecer publicado: parecer-review aprovado {self.sha[:7]}", saida)
+
+
 class ParidadeDaArea(AutoriaDeClone):
     def test_paridade_area_e_pasta_de_controle(self):
         """N8: para a mesma tabela de caminhos, a área de `clone_liberado` (com o `origin` igual) é a de `clone_da_area` do
@@ -425,8 +590,9 @@ class ParidadeDaArea(AutoriaDeClone):
         tabela = [(self.sessao, self.repo, True), (self.sessao, self.criar(area / "c" / "d", ORIGEM), False),
                   (self.sessao, area / "link", False), (self.sessao, fora, False),
                   (proj, self.criar(proj / ".forge" / "wt" / "c", ORIGEM), True),
-                  (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", ORIGEM), False)]
-        self.assertGreaterEqual(len(tabela), 6)
+                  (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", ORIGEM), False),
+                  (self.sessao, self.criar(self.tmp / "x" / ".forge" / "wt" / "c", ORIGEM), False)]  # T3: `.forge/wt` fora do projeto
+        self.assertGreaterEqual(len(tabela), 7)
         for sessao, topo, esperado in tabela:
             with self.subTest(topo=str(topo.relative_to(self.tmp))):
                 hook = sys.modules["_comum"].Hook("conformidade")
@@ -440,6 +606,27 @@ class ParidadeDaArea(AutoriaDeClone):
                     de_publicar = None
                 da_pasta = conf.pasta_de_controle_do_clone(real)
                 self.assertEqual(da_pasta and str(Path(os.path.realpath(da_pasta))), de_publicar)
+
+
+    def test_paridade_com_a_casa_trocada_no_ambiente(self):
+        """T3 (N8 ampliado, A2): com a casa do ambiente em `<h>` (que tem a pasta de controle `<h>/.forge-contrib/.forge/run`, com a
+        linha de um clone, e um clone em `<h>/.forge-contrib/wt/c`) e a do usuário (pwd) nos temporários do teste (o `setUp`), a área
+        e a pasta de controle que o `publicar` lê seguem a do pwd: `clone_da_area` vale para `wt/repo` e não para o clone de `<h>`, e
+        `autorias_do_publicar` de `wt/repo` lê a pasta de controle do pwd (a linha dela aparece) e nunca a de `<h>` (a linha dela não
+        aparece). A `pasta_de_controle` do registro de publicação (M4.1) fica fora: é o cartão novo do parecer, e os testes dela
+        seguem a casa do ambiente. Quebra se `Path.home()` voltar a decidir a âncora do `publicar`."""
+        h = self.tmp / "h"
+        c = self.criar(h / ".forge-contrib" / "wt" / "c", ORIGEM)
+        raiz = self.repo.resolve()
+        self.registro_em(h / ".forge-contrib" / ".forge" / "run", self.linha("da casa trocada", raiz))
+        with mock.patch.dict(os.environ, {"HOME": str(h)}):
+            self.assertTrue(fc().clone_da_area(os.path.realpath(self.repo)), "o clone da área do pwd")
+            self.assertFalse(fc().clone_da_area(os.path.realpath(c)), "o clone da área da casa trocada")
+            self.assertEqual(fc().autorias_do_publicar(self.repo), [], "a pasta de controle da casa trocada não vale")
+            self.registro_em(self.controle, self.linha("do pwd", raiz))
+            lidas = fc().autorias_do_publicar(self.repo)
+            self.assertEqual([r.get("sha256") for r in lidas],
+                             [hashlib.sha256(b"do pwd").hexdigest()], "a do pwd vale, e só ela")
 
 
 if __name__ == "__main__":
