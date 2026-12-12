@@ -3,30 +3,26 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-auditoria-testes-doc
-commit: a5e46a5cdf7ab4070fcb556e7622253474c6db49
+commit: 69edc0fa00bac7d20eac0938fe4cd00cad6f6809
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-12
 ---
-# Review de segurança: v049-auditoria-testes-doc (PR 1415, E1.1620)
+# Review de segurança: v049-auditoria-testes-doc (PR 1415, E1.1620, rodada 2)
 
-- ci: a5e46a5cdf7ab4070fcb556e7622253474c6db49 verde
+- ci: 69edc0fa00bac7d20eac0938fe4cd00cad6f6809 verde
 
-Escopo: diff `develop` (711643cd) até a5e46a5c, dois arquivos novos: `docs/qa/auditoria-testes-2611.md` (123 linhas) e `changelog.d/v049-auditoria-testes-doc.md`. Os commits depois de a5e46a5c (37353ea7, d18a7598) só trazem os pareceres de QA e de review.
+Rodada 1 (aprovado em a5e46a5c, A1 recomendado) fica no git, commit 00cbaabd. Delta lido: `forge-check parecer delta` de a5e46a5c até o head dá "nenhum arquivo do domínio mudou"; a volta E1.1640 (69edc0fa) só toca `docs/qa/auditoria-testes-2611.md` (frontmatter, linhas dos 2.770 runs e dos pesos com fonte e filtro, célula T-9), relida inteira no diff. Os commits depois dela (616340ed, 011f7fcd) são só os pareceres de review e QA.
 
-## Gatilhos
-Gatilhos: nenhum no diff (só documento); o conteúdo propõe mexer em teste de controle de segurança dos hooks (T-9), avaliado abaixo.
+Gatilhos: nenhum no diff (só documento); a T-9 do conteúdo toca controle de segurança dos hooks.
 
-## Achados
-- A1 (recomendado) docs/qa/auditoria-testes-2611.md:83 · T-9 diz "nenhum" defeito perdido no CI, mas os 3 módulos guardam pisos por família (`minimo`) das fixtures de controle dos hooks `conformidade` e `parecer`; o piso geral de test_hooks (460 de 3.752) não pega o sumiço delas. Corrigir a célula e marcar T-9 como controle de segurança.
+## Estado dos achados anteriores
+- A1 (recomendado): corrigido. `docs/qa/auditoria-testes-2611.md:97` marca T-9 como controle de segurança, diz que perde defeito no CI, cita os pisos por família (`pasta-*` 50, `texto-*` 30, `atualiza-*` 5, `heredoc-interpretador-*` 36, `heredoc-dado-*` 10, conferidos em `tests/test_hooks_parecer_pasta.py:26-66`; opaco em `tests/test_hook_destino_opaco.py:25`; repo em `tests/test_hooks_parecer_repo.py:33`), exige mover o piso para teste que siga no CI antes de tirar e põe "só com decisão do dono" (`R-DECISAO`).
 
-## Sondas
-
-## Detalhe dos achados
-Ataques do brief:
-1. Segredo, token, caminho de home, host interno ou dado de projeto no relatório ou no fragmento: não explorável. Busca por padrões (caminhos de home e de área de trabalho, prefixos de token, chave privada, URL, IP, e-mail, `localhost`) nos dois arquivos em a5e46a5c: só a palavra "segredo" como nome de job (`auditoria-testes-2611.md:20`). O repositório citado em `:120` é o da própria fábrica, já presente na `develop` (ADR 0013). Neutralidade verde no CI do head.
-2. Remoção de teste de controle de segurança ou de regra protegida: nada é tirado neste PR (diff só com os dois documentos) e cada remoção da seção 4 vai ao dono pelo `R-DECISAO`. T-5 e T-6: os trechos seguem em `invariantes` de `tests/config.json` (conferido), então a regra continua protegida. T-9 é o único que toca controle de segurança: `tests/test_hook_destino_opaco.py:25-43` exige ao menos 60, 15, 11 e 193 fixtures `opaco-*` de `conformidade`, e `tests/test_hooks_parecer_pasta.py:26-65` e `test_hooks_parecer_repo.py:33` fazem o mesmo para `parecer`; `tests/test_hooks.py:755` só exige 460 do total de 3.752, e as 310 `opaco-*` e as 296 `pasta/texto/heredoc-*` podem sumir sem ele falhar. Caminho: o dono aprova T-9 pela célula "nenhum", e depois um PR que apaga ou renomeia fixtures de desvio já corrigido passa verde no CI. Não explorável neste PR (nada aplicado); severidade baixa, esforço P, dono `qa-engineer`: a célula cita a perda dos pisos por família, ou T-9 propõe levar os pisos para `test_hooks` antes de tirar os módulos do CI; quando aplicado, T-9 pede parecer de segurança (`R-SEGURANCA`).
-3. Arquivo fora dos dois do diff (hook, workflow, script): não explorável; `git diff --name-status 711643cd a5e46a5c` lista só os dois arquivos novos.
+## Ataques do brief no delta
+1. Segredo, token, caminho de home, host interno ou dado de projeto: não explorável; busca por padrões no diff a5e46a5c..69edc0fa sem ocorrência; o texto novo traz só datas, contagens, um filtro de consulta de runs e nomes de testes.
+2. Remoção de teste de controle de segurança ou de regra protegida: não explorável; nada é tirado (`git diff --name-status 711643cd 69edc0fa` só com documentos), e a T-9 agora pede decisão do dono e o piso movido antes.
+3. Arquivo fora do escopo (hook, workflow, script): não explorável; o delta só toca o relatório e os pareceres em `docs/`.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: busca por padrões e leitura; o detector de segredos e o SAST não estão no PATH (lacuna do ambiente, mitigada pelo tamanho do diff: dois arquivos de texto lidos inteiros).
+Nenhum risco aceito. Ferramentas: `forge-check parecer delta`, busca por padrões e leitura; detector de segredos e SAST fora do PATH (lacuna do ambiente, mitigada pelo diff só de texto lido inteiro).
