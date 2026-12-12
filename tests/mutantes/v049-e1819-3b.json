@@ -89,7 +89,7 @@
   "isentas": [
     {
       "arquivo": "hooks/conformidade.py",
-      "trecho": "contrib().is_dir()",
+      "trecho": "base.is_dir() and Path(os.path.realpath(pasta))",
       "motivo": "C6: sem ~/.forge-contrib não há pasta de controle a proteger nem registro que o publicar leia; a condição só evita recusar o cp para a casa em máquina sem a área. Equivalente nos testes, que montam a área"
     },
     {

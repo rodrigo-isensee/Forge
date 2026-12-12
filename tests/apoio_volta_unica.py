@@ -320,8 +320,13 @@ if _pasta:
 # passos em cada uma das 553 execuções armadas): 7173388 -> 7175047 (+1659; +24881 e +0,348% sobre 7150166), pela conta
 # sobre o CI (run 48459873461, parte 3/10: 7 passos por execução deram +3871), subprocessos iguais. Na alçada de custo
 # dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-PRAZO-3S-CLONE-RECEM".
+# CATRACA-AUTORIA-CLONE (v049 E1.1645, PR 1417: o `registro_sob` confere a pasta de controle do clone, C6, com uma leitura
+# só de `contrib()` e o `is_dir`): 7175047 -> 7175053 (+6; +24887 e +0,348% sobre 7150166), medido com Python 3.12.16 a 2
+# níveis (develop 7174855, head 7174861; o CI do 62e8d029 deu +11 com `contrib()` lido duas vezes), subprocessos iguais.
+# Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
+# "CATRACA-AUTORIA-CLONE".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7175047}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7175053}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 

@@ -2163,8 +2163,9 @@ class Guarda:
         sob a pasta resolvida, em qualquer altura (`.forge/`, a raiz, `..`); a pasta `run/` ou `forge/` que não é a do
         registro, e a cópia ou a limpeza antes do primeiro registro, seguem livres (o `git clean -fdx` pergunta)."""
         registro = Path(os.path.realpath(self.h.run())) / "autoria.jsonl"
-        controle = contrib() / ".forge" / "run"  # C6 (PR-3b): a pasta de controle que o publicar do clone lê, mesmo sem o `run`
-        if contrib().is_dir() and Path(os.path.realpath(pasta)) in (controle, *controle.parents):
+        base = contrib()  # uma leitura só (E1.1645, CORPUS-CUSTO-CONTADOR)
+        controle = base / ".forge" / "run"  # C6 (PR-3b): a pasta de controle que o publicar do clone lê, mesmo sem o `run`
+        if base.is_dir() and Path(os.path.realpath(pasta)) in (controle, *controle.parents):
             return autoria_a_mao(controle / "autoria.jsonl")
         return autoria_a_mao(registro) if registro.is_file() and Path(os.path.realpath(pasta)) in registro.parents else None
 
@@ -4629,7 +4630,8 @@ def pasta_de_controle_do_clone(real):
     (o `run` por link, o `O_NOFOLLOW` de `gravar_no_controle` recusa)."""
     real = Path(os.path.realpath(real))
     wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
-    base = contrib() if real.is_relative_to(contrib()) else Path(*real.parts[:wt[0]]) if wt else real
+    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
+    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
     run = base / ".forge" / "run"
     return None if (base / ".forge").is_symlink() or not run.is_dir() else run
 

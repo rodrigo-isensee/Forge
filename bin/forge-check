@@ -1539,9 +1539,29 @@ def area_do_forge():
 
 def clone_da_area(real):
     """PR-3b (N8): o caminho real é filho direto da área do Forge ou do `.forge/wt` de um projeto (com `.forge/versao`): a área do
-    hook `conformidade` (`clone_liberado`)."""
+    hook `conformidade` (`clone_liberado`). O clone do Forge vale só na área do Forge (E1.1645): o `.forge/wt` de uma pasta
+    qualquer com `versao` ao lado não o põe na área de um projeto."""
     pai = Path(real).parent
-    return pai == area_do_forge() or pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file()
+    if pai == area_do_forge():
+        return True
+    return pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file() and not manifesto_do_forge(real)
+
+
+def manifesto_do_forge(real):
+    """E1.1645 (N8): o clone tem o manifesto do Forge no disco ou no HEAD (o apagado só da árvore não o tira do Forge); ilegível:
+    não tem."""
+    textos = [git(real, "show", f"HEAD:{PLUGIN_JSON}")[1]]
+    try:
+        textos.append((Path(real) / PLUGIN_JSON).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    for texto in textos:
+        try:
+            if json.loads(texto).get("name") == "forge":
+                return True
+        except (ValueError, AttributeError):
+            continue
+    return False
 
 
 def autorias_do_publicar(raiz):

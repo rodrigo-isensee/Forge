@@ -218,7 +218,8 @@ class PublicarDeClone(AutoriaDeClone):
         self.assertEqual([r.get("raiz") for r in self.registros()], [str(forjado.resolve())], "o registro é verdadeiro")
         rc, saida = self.publicar(forjado, arq)
         self.assertEqual(rc, 1, saida)
-        self.assertIn(f"o commit {sha[:7]} não é o head do PR #7", saida)
+        self.assertIn(f"o commit {sha[:7]} não é o head do PR (", saida)  # a recusa do `pr_aberto` com ancestral (PR 1412)
+        self.assertIn(f"o commit {sha[:7]} não é ancestral do head", saida)
         self.assertNotIn("autoria:", saida)
         self.assertEqual(self.postou(), [], "nada publicado")
 
@@ -592,6 +593,23 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("autoria: sem registro", saida)
                 self.assertEqual(self.postou(), [], "nada publicado")
+        with self.subTest(clone="Forge no .forge/wt de uma pasta com versao ao lado (N8, E1.1645)"):
+            x = self.tmp / "x"
+            clone = self.clone_de(x / ".forge" / "wt" / "c-tech-lead")
+            (x / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+            self.registro_em(x / ".forge" / "run", self.linha(texto, clone.resolve()))
+            arq = self.gravar(clone, texto)
+            for manifesto in ("no disco", "só no HEAD"):
+                if manifesto == "só no HEAD":  # o manifesto apagado da árvore segue no HEAD: o clone segue o Forge
+                    self.git(clone, "add", ".claude-plugin/plugin.json")
+                    self.git(clone, "commit", "-q", "-m", "manifesto")
+                    (clone / ".claude-plugin" / "plugin.json").unlink()
+                    self.assertFalse(fc().clone_da_area(os.path.realpath(clone)), manifesto)
+                    continue
+                rc, saida = self.publicar(clone, arq)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria: sem registro", saida)
+                self.assertEqual(self.postou(), [], "nada publicado")
 
     def test_publicar_casa_trocada_no_ambiente_recusa(self):
         """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a
@@ -675,6 +693,10 @@ class ParidadeDaArea(AutoriaDeClone):
         fora_do_ponto = self.criar(self.tmp / "y" / "wt" / "c", ORIGEM)  # M25: `wt/` sem o `.forge/`, com `versao` ao lado
         (self.tmp / "y" / "versao").write_text("0.5.0\n", encoding="utf-8")
         tabela.append((self.sessao, fora_do_ponto, False))
+        n8 = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "c")  # N8 (E1.1645): o Forge no `.forge/wt` de uma pasta com `versao` ao lado
+        (self.tmp / "z" / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+        (self.tmp / "z" / ".forge" / "run").mkdir()
+        tabela.append((self.sessao, n8, False))
         self.assertGreaterEqual(len(tabela), 8)
         for sessao, topo, esperado in tabela:
             with self.subTest(topo=str(topo.relative_to(self.tmp))):
