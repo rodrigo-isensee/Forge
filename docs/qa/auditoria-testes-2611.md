@@ -1,16 +1,5 @@
 ---
-tipo: qa
-contrato: 1
-pedido: v049
-branch: melhoria/v049-auditoria-testes-doc
-commit: a5e46a5cdf7ab4070fcb556e7622253474c6db49
-parecer: aprovado
-escopo: completo
-bugs_criticos: 0
-bugs_altos: 0
-bugs_medios: 0
-bugs_baixos: 0
-data: 2026-12-12
+contrato: 0
 ---
 # Auditoria dos testes (E33.1, pedido v0481, F6 do estudo de atrito 26/11)
 
