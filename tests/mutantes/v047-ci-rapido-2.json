@@ -66,8 +66,8 @@
       "id": "M19",
       "guarda": "unidade tem de existir no plano",
       "arquivo": "scripts/pesos-do-ci.py",
-      "de": "and nome in conhecidas and",
-      "para": "and",
+      "de": "unidade = nome_no_plano(nome, conhecidas) if",
+      "para": "unidade = nome if",
       "testes": [
         "tests.test_pesos_do_ci.Leitura.test_anotacao_fora_do_formato_e_descartada_inteira"
       ]
