@@ -1544,24 +1544,25 @@ def clone_da_area(real):
     pai = Path(real).parent
     if pai == area_do_forge():
         return True
-    return pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file() and not manifesto_do_forge(real)
+    return pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file() and not origin_do_forge(real)
 
 
-def manifesto_do_forge(real):
-    """E1.1645 (N8): o clone tem o manifesto do Forge no disco ou no HEAD (o apagado só da árvore não o tira do Forge); ilegível:
-    não tem."""
-    textos = [git(real, "show", f"HEAD:{PLUGIN_JSON}")[1]]
+def origin_do_forge(real):
+    """A1 e A2 da segurança no a9f479af (N8, N11): o clone é o Forge se o repositório do `origin` dele, lido como o `publicar` o lê
+    para achar o PR (`git_lido`), é o de um clone da área do Forge do `pwd`, lido pelo leitor estrito do hook (`origin_do_disco`).
+    O `.forge/versao`, o manifesto e o HEAD, que o clone controla, não decidem; trocar o `origin` troca o PR que o `gh` acha."""
+    pareceres = modulo_do_bin("forge_pareceres")
+    sys.path.insert(0, str(PLUGIN / "hooks"))
     try:
-        textos.append((Path(real) / PLUGIN_JSON).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        pass
-    for texto in textos:
-        try:
-            if json.loads(texto).get("name") == "forge":
-                return True
-        except (ValueError, AttributeError):
-            continue
-    return False
+        from conformidade import origin_do_disco
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+
+    def repositorio(url):
+        m = pareceres.REMOTO.fullmatch((url or "").strip().lower())
+        return m and m.groups()
+    meu = repositorio(pareceres.git_lido(real, "remote", "get-url", "origin")[1])
+    return any(repositorio(origin_do_disco(config.parent)) == meu for config in area_do_forge().glob("*/.git/config"))
 
 
 def autorias_do_publicar(raiz):
@@ -1571,7 +1572,7 @@ def autorias_do_publicar(raiz):
     real = Path(os.path.realpath(raiz))
     if clone_da_area(real):
         run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / ".forge" / "run"
-    elif e_o_forge(raiz_principal(real)):
+    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):
         return []
     else:
         run = raiz_principal(real) / ".forge" / "run"

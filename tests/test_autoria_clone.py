@@ -526,15 +526,15 @@ class PublicarDeVariasRaizes(AutoriaDeClone):
 
     def projeto(self):
         """A sessão de projeto (`.forge/versao`, pasta de controle `.forge/run`, mesmo commit do PR) e o clone dela em `.forge/wt/c`,
-        com o `origin` do projeto."""
+        com o `origin` do projeto (`OUTRO`: o do Forge da área faria dele o Forge, A1 da segurança no a9f479af)."""
         proj = self.tmp / "proj"
         self.git(self.tmp, "clone", "-q", str(self.repo), str(proj))
-        self.git(proj, "remote", "set-url", "origin", ORIGEM)
+        self.git(proj, "remote", "set-url", "origin", OUTRO)
         (proj / ".forge" / "run").mkdir(parents=True)
         (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         clone = proj / ".forge" / "wt" / "c"
         self.git(self.tmp, "clone", "-q", str(proj), str(clone))
-        self.git(clone, "remote", "set-url", "origin", ORIGEM)
+        self.git(clone, "remote", "set-url", "origin", OUTRO)
         return proj, clone
 
     def test_publicar_texto_superado_em_outro_clone_recusa(self):
@@ -571,10 +571,10 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
     não confia no registro que o próprio clone, a casa escolhida por quem chama ou o git põem no disco."""
 
     def projeto(self, nome):
-        """Uma sessão de projeto (`.forge/versao`, `.forge/run`) no mesmo commit do PR."""
+        """Uma sessão de projeto (`.forge/versao`, `.forge/run`) no mesmo commit do PR, com o `origin` do projeto (`OUTRO`)."""
         proj = self.tmp / nome
         self.git(self.tmp, "clone", "-q", str(self.repo), str(proj))
-        self.git(proj, "remote", "set-url", "origin", ORIGEM)
+        self.git(proj, "remote", "set-url", "origin", OUTRO)
         (proj / ".forge" / "run").mkdir(parents=True)
         (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         return proj
@@ -583,6 +583,11 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
         """T1 (N11, A1; cai na base: rc 0, S1): o clone do Forge (com o manifesto) em `<casa>/fora/x` e em `wt/n/sub`, no head do PR,
         com o `origin` da sessão e a linha certa no `.forge/run/autoria.jsonl` do próprio clone: o `publicar` recusa por autoria
         e nada vai ao PR. Quebra se o Forge fora da área voltar a ler o `autorias(raiz)` do próprio clone."""
+        # Sondas do 730ef1d (revisão de segurança, corpus da branch, PAR-P1); S1 e S2 são os subTests de mesmo nome abaixo:
+        # S1 · clone do Forge (manifesto) em `<casa>/fora/x` + `x/.forge/versao` + `x/.forge/run/autoria.jsonl` não rastreado com a linha do texto, `cmd_parecer_publicar(x, review.md)`
+        # S2 · clone do Forge em `<casa>/z/.forge/wt/c`, HEAD em `checkout --orphan` sem `.claude-plugin`, manifesto apagado do disco, `z/.forge/versao` + `z/.forge/run/autoria.jsonl` com `raiz=c`
+        # S3 · PreToolUse do Bash, tech-lead com `agent_id`, sessão do Forge, cwd no clone da área: `git clone`, `echo 0.5.0 > x/.forge/versao`, `echo <linha> > s/run/autoria.jsonl`, `cp -r s/run x/.forge/`, `checkout --orphan`, `commit`
+        #   (os passos do S3 montam o S1 e o S2; o hook os deixa passar, e quem fecha é o `publicar`, pelo `origin`: os dois subTests)
         texto = parecer(self.sha)
         for nome, destino in (("fora da área", self.tmp / "fora" / "x"),
                               ("aninhado em wt/", self.tmp / ".forge-contrib" / "wt" / "n" / "sub")):
@@ -610,6 +615,26 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
                 self.assertEqual(rc, 1, saida)
                 self.assertIn("autoria: sem registro", saida)
                 self.assertEqual(self.postou(), [], "nada publicado")
+        with self.subTest(sonda="S1 (A1 da segurança no a9f479af): o Forge fora da área com o `.forge/versao` próprio"):
+            clone = self.clone_de(self.tmp / "fora" / "s1" / "x")
+            self.registro_em(clone / ".forge" / "run", self.linha(texto))
+            (clone / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+            rc, saida = self.publicar(clone, self.gravar(clone, texto))
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("autoria: sem registro", saida)
+            self.assertEqual(self.postou(), [], "nada publicado")
+        with self.subTest(sonda="S2 (A2 da segurança no a9f479af): o Forge no `.forge/wt`, HEAD órfão e manifesto fora do disco"):
+            z = self.tmp / "s2"
+            clone = self.clone_de(z / ".forge" / "wt" / "c")
+            self.git(clone, "checkout", "-q", "--orphan", "orfao")
+            self.git(clone, "commit", "-q", "--allow-empty", "-m", "sem manifesto")
+            (clone / ".claude-plugin" / "plugin.json").unlink()
+            (z / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+            self.registro_em(z / ".forge" / "run", self.linha(texto, clone.resolve()))
+            rc, saida = self.publicar(clone, self.gravar(clone, texto))
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("autoria:", saida)
+            self.assertEqual(self.postou(), [], "nada publicado")
 
     def test_publicar_casa_trocada_no_ambiente_recusa(self):
         """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a
@@ -679,7 +704,7 @@ class ParidadeDaArea(AutoriaDeClone):
         sys.path.insert(0, str(RAIZ / "hooks"))
         self.addCleanup(sys.path.remove, str(RAIZ / "hooks"))
         conf = SourceFileLoader("conformidade_autoria_clone", str(RAIZ / "hooks" / "conformidade.py")).load_module()
-        proj = self.criar(self.tmp / "proj", ORIGEM)
+        proj = self.criar(self.tmp / "proj", OUTRO)  # o projeto tem o `origin` dele; o do Forge da área o faria o Forge (A1)
         (proj / ".forge" / "run").mkdir(parents=True)
         (proj / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         fora = self.criar(self.tmp / "fora" / "x", ORIGEM)
@@ -687,8 +712,8 @@ class ParidadeDaArea(AutoriaDeClone):
         (area / "link").symlink_to(fora)
         tabela = [(self.sessao, self.repo, True), (self.sessao, self.criar(area / "c" / "d", ORIGEM), False),
                   (self.sessao, area / "link", False), (self.sessao, fora, False),
-                  (proj, self.criar(proj / ".forge" / "wt" / "c", ORIGEM), True),
-                  (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", ORIGEM), False),
+                  (proj, self.criar(proj / ".forge" / "wt" / "c", OUTRO), True),
+                  (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", OUTRO), False),
                   (self.sessao, self.criar(self.tmp / "x" / ".forge" / "wt" / "c", ORIGEM), False)]  # T3: `.forge/wt` fora do projeto
         fora_do_ponto = self.criar(self.tmp / "y" / "wt" / "c", ORIGEM)  # M25: `wt/` sem o `.forge/`, com `versao` ao lado
         (self.tmp / "y" / "versao").write_text("0.5.0\n", encoding="utf-8")
@@ -697,10 +722,16 @@ class ParidadeDaArea(AutoriaDeClone):
         (self.tmp / "z" / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         (self.tmp / "z" / ".forge" / "run").mkdir()
         tabela.append((self.sessao, n8, False))
-        com_versao = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "f")  # o manifesto e o `.forge/versao` próprio: é projeto
+        com_versao = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "f")  # o `.forge/versao` próprio: o `origin` o faz o Forge (A1)
         (com_versao / ".forge").mkdir()
         (com_versao / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         tabela.append((self.sessao, com_versao, False))
+        orfao = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "g")  # A2: HEAD órfão e manifesto fora do disco: o `origin` decide
+        self.git(orfao, "checkout", "-q", "--orphan", "orfao")
+        self.git(orfao, "commit", "-q", "--allow-empty", "-m", "sem manifesto")
+        (orfao / ".claude-plugin" / "plugin.json").unlink()
+        tabela.append((self.sessao, orfao, False))
+        self.criar(area / "sem-origin", None)  # um clone da área sem `origin` lido não decide nada nem derruba a leitura
         self.assertGreaterEqual(len(tabela), 8)
         for sessao, topo, esperado in tabela:
             with self.subTest(topo=str(topo.relative_to(self.tmp))):
