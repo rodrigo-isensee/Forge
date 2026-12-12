@@ -21,6 +21,26 @@
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]
+    },
+    {
+      "id": "3B-M52",
+      "guarda": "o manifesto do Forge fora da conta da pasta de controle do clone (operando 1, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    forge = tem_manifesto_do_forge(real) and not (real / \".forge\" / \"versao\").exists()",
+      "para": "    forge = True and not (real / \".forge\" / \"versao\").exists()",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M53",
+      "guarda": "o .forge/versao do próprio clone fora da conta da pasta de controle (operando 2, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    forge = tem_manifesto_do_forge(real) and not (real / \".forge\" / \"versao\").exists()",
+      "para": "    forge = tem_manifesto_do_forge(real) and True",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
     }
   ]
 }

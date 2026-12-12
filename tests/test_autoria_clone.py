@@ -697,6 +697,10 @@ class ParidadeDaArea(AutoriaDeClone):
         (self.tmp / "z" / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
         (self.tmp / "z" / ".forge" / "run").mkdir()
         tabela.append((self.sessao, n8, False))
+        com_versao = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "f")  # o manifesto e o `.forge/versao` próprio: é projeto
+        (com_versao / ".forge").mkdir()
+        (com_versao / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+        tabela.append((self.sessao, com_versao, False))
         self.assertGreaterEqual(len(tabela), 8)
         for sessao, topo, esperado in tabela:
             with self.subTest(topo=str(topo.relative_to(self.tmp))):
