@@ -133,11 +133,12 @@ def repositorio_do_remoto(raiz):
     return tuple(x.lower() for x in m.groups())
 
 
-def pr_aberto(raiz, branch, sha, nenhum=False):
+def pr_aberto(raiz, branch, sha, nenhum=False, aceito=None):
     """O PR aberto da `branch` (nome exato) cujo head é `sha`, no repositório do `origin` da cópia e com a branch nele (M18.1:
     `GH_REPO` ou outro remoto não desviam o publicar); outro head, outro repositório, nenhum ou mais de um: Recusa. Com
-    `nenhum`, a branch sem PR aberto devolve None (o `pr` antes do PR: nenhum parecer publicado). O PR devolvido traz em
-    `repositorio` a tupla conferida, a que os POST usam (M18.1 A2, G2 R3)."""
+    `nenhum`, a branch sem PR aberto devolve None (o `pr` antes do PR: nenhum parecer publicado). Com `aceito` (só o `publicar`,
+    PR-3a do B1), o head diferente de `sha` passa se `aceito(head)` for verdadeiro; a leitura não o passa e exige o head igual.
+    O PR devolvido traz em `repositorio` a tupla conferida, a que os POST usam (M18.1 A2, G2 R3)."""
     prs = gh(raiz, ["pr", "list", "--head", branch, "--state", "open", "--json",
                     "number,headRefName,headRefOid,url,isCrossRepository"])
     prs = [p for p in prs if isinstance(p, dict) and p.get("headRefName") == branch] if isinstance(prs, list) else []
@@ -146,7 +147,8 @@ def pr_aberto(raiz, branch, sha, nenhum=False):
     if len(prs) != 1:
         raise Recusa(f"{len(prs)} PR aberto(s) da branch {branch}; publicar pede um só")
     if prs[0].get("headRefOid") != sha:
-        raise Recusa(f"o commit {sha[:7]} não é o head do PR #{prs[0].get('number')} ({str(prs[0].get('headRefOid'))[:7]})")
+        if aceito is None or not aceito(prs[0].get("headRefOid")):
+            raise Recusa(f"o commit {sha[:7]} não é o head do PR #{prs[0].get('number')} ({str(prs[0].get('headRefOid'))[:7]})")
     if prs[0].get("isCrossRepository") is not False:
         raise Recusa(f"o PR #{prs[0].get('number')} vem de outro repositório; publicar pede a branch no repositório do PR (M18.1)")
     m, repo = URL_DO_PR.fullmatch(str(prs[0].get("url"))), repositorio_do_remoto(raiz)
@@ -378,14 +380,14 @@ def lista_fechada(raiz):
     return frozenset(numeros)
 
 
-def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos):
+def publicar(raiz, tipo, veredito, texto, sha, branch, bloqueantes, recomendados, exigidos, aceito=None):
     """Comentário no PR, releitura do corpo, o agregado em `pending`, o status do contexto do papel e o agregado recalculado:
     falha em qualquer passo nunca deixa um `success` velho no agregado. Recusa depois do PR diz o que já ficou gravado.
-    Devolve (url do comentário, agregado)."""
+    `aceito` vai ao `pr_aberto`; o status e o agregado ficam em `sha`, o código revisado. Devolve (url do comentário, agregado)."""
     if tipo not in CONTEXTOS or veredito not in ESTADOS or not re.fullmatch(r"[0-9a-f]{40}", sha or ""):
         raise Recusa(f"tipo `{tipo}`, veredito `{veredito}` ou commit fora da lista")
     desc = descricao(veredito, texto, bloqueantes, recomendados)  # antes de gravar qualquer coisa
-    pr, gravado, controle = pr_aberto(raiz, branch, sha), "nada", pasta_de_controle(raiz)
+    pr, gravado, controle = pr_aberto(raiz, branch, sha, aceito=aceito), "nada", pasta_de_controle(raiz)
     repo = pr["repositorio"]  # a tupla conferida do `origin`, nunca o `{owner}/{repo}` do `gh` (M18.1 A2)
     if login(gh(raiz, ["api", "user"])) not in contas_aceitas(raiz):
         raise Recusa("a conta da sessão (`gh api user`) não é a dona do `origin`; nada gravado (M1.4)")
