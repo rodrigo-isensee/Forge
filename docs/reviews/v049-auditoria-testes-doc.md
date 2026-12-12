@@ -3,34 +3,27 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-auditoria-testes-doc
-commit: a5e46a5cdf7ab4070fcb556e7622253474c6db49
-parecer: reprovado
+commit: 69edc0fa00bac7d20eac0938fe4cd00cad6f6809
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-12
 ---
-# Review: v049 (E1.1618, PR 1415, entregas E1.1606, E1.1617 e E1.1631)
+# Review: v049 (E1.1618, PR 1415, rodada 2, volta E1.1640)
 
-Instância diferente do autor. Diff lido: `711643cd..a5e46a5c` (3 commits: d1eba2b7, 765dbf38, a5e46a5c). Primeira rodada: não havia parecer de review do pedido nesta branch (`forge-check parecer delta` sem arquivo).
+Instância diferente do autor. Revalidação: o parecer anterior (d18a7598, `commit: a5e46a5c`) reprovou por A1. Delta lido: `forge-check parecer delta docs/reviews/v049-auditoria-testes-doc.md` dá `intervalo: a5e46a5c..69edc0fa`, `delta: nenhum arquivo do domínio mudou`, `revalida: sim (este parecer barrou)`. No intervalo, fora os pareceres de QA (37353ea7) e de segurança (00cbaabd), só o commit 69edc0fa muda `docs/qa/auditoria-testes-2611.md` (+17 −3), e só esse diff foi lido.
 
-- ci: a5e46a5cdf7ab4070fcb556e7622253474c6db49 verde
+- ci: 69edc0fa00bac7d20eac0938fe4cd00cad6f6809 verde
 
-Linha acima lida em `gh pr checks 1415` com o head em a5e46a5c: as 10 partes da suíte, a instalação, os passos, as verificações longas, o teto de pulados e a catraca (conferência) verdes; só `bateria (espera parecer)` pendente, que espera este parecer.
+Linha acima lida em `gh pr checks 1415` com o head em 69edc0fa: as 10 partes da suíte, a instalação, os passos, as verificações longas, o teto de pulados, a catraca e a catraca (conferência) verdes; só `bateria` e `bateria (pareceres)` vermelhas, que esperam este parecer.
 
-## O que foi conferido
-- **Escopo:** `gh pr diff 1415 --name-only` dá só `changelog.d/v049-auditoria-testes-doc.md` e `docs/qa/auditoria-testes-2611.md` (125 linhas, só documento; fora do teto H1). Nenhum teste, hook, script ou regra mudou: nada que recusa passa a passar (`R-DECISAO`).
-- **Seção 4 só recomenda:** T-1 a T-10 e F-1, F-2 são propostas ao dono, uma por uma; a página diz "Nenhuma foi aplicada" e o diff confirma.
-- **E1.1631:** a5e46a5c troca, em T-2, a cópia da frase de `R-DECISAO` pela citação do ID; o documento cita `R-DECISAO` pelo ID nas linhas 4 e 76. AntiDuplicacao e Neutralidade verdes no CI do head.
-- **Fragmento:** tipo `Adicionado`, um dos três de `bin/forge-changelog` (`TIPOS`), texto diz o que entra e que nada foi tirado.
-- **Números contra o comando citado** (recalculados, sem rodar teste):
-  - CI (seção 9, `gh api .../workflows/ci.yml/runs?created=<dia>..<dia>`): run verde com mediana 10,2 min (relatório 10,2), p90 19,4 a 19,6 conforme o corte de 27/11 (relatório 19,5), máximo 42,8 (relatório 42,8).
-  - `tests/pesos-d4.json` em 0ee707eee, só os módulos com arquivo: 261 módulos, 4.021,5 s, os 25 maiores 52,2% (relatório 261, 4.022 s, 52%); T-9 soma 61,7 s e T-10 27,2 s, iguais.
-  - `tests/mutantes/*.json` em 0ee707eee: 1.164 specs e 8.269 mutantes, iguais.
-- Regras "decidida por: leitura" do `praticas.md`: nenhuma alcança `docs/qa/` nem `changelog.d/`.
+## O que foi conferido no delta
+- **A1 (frontmatter), resolvido:** o documento abre com o frontmatter `tipo: qa` da ADR 0004, com os mesmos campos dos outros relatórios de `docs/qa/` (por exemplo `achado-teto-doc.md` e `backlog-ate-sexta.md`); `forge-check docs --base develop` dá `docs: ok`, rc=0.
+- **A2 (filtro dos 261 módulos), resolvido:** a linha 36 diz o filtro (309 entradas, 261 com arquivo `tests/test_*.py`, 48 chaves de classe que somam 1.327 s), e assim bate com a conta da rodada 1.
+- **A3 (corte da janela), respondido:** a linha 32 diz que a hora do corte não foi anotada e que o número vale como ordem de grandeza. O número refeito tem um erro (A4).
+- **T-9 corrigida:** agora vai ao dono como controle de segurança, com o risco escrito e a condição para tirar do CI. Os pisos citados batem com `minimo(...)` em `tests/test_hooks_parecer_pasta.py` em 0ee707eee (50, 30, 5, 36, 10), e com o piso geral de 460 em `tests/test_hooks.py:755`. A seção 4 continua só recomendando, e nenhum teste muda no diff.
 
 ## Achados
-- A1 (bloqueante) docs/qa/auditoria-testes-2611.md:1 · sem frontmatter (ADR 0004): `forge-check docs --base develop` dá rc=1 "frontmatter: sem frontmatter no topo"; os outros docs/qa/ trazem `tipo: qa`. Pôr o frontmatter do tipo certo ou mover a uma pasta sem contrato, com forge-check docs rc=0.
-- A2 (recomendado) docs/qa/auditoria-testes-2611.md:22 · "261 módulos" do pesos-d4.json: o arquivo em 0ee707eee tem 309 entradas; 4.022 s e 52% só batem filtrando as 48 de módulo sem arquivo, e o texto não diz o filtro. Escrever o filtro junto do número.
-- A3 (recomendado) docs/qa/auditoria-testes-2611.md:18 · 2.770 runs depende da hora da leitura em 27/11: o comando da seção 9 dá 2.715 até 26/11 e 2.960 com o dia 27 inteiro. Anotar a hora do corte da janela.
+- A4 (recomendado) docs/qa/auditoria-testes-2611.md:32 · "2.500 runs" refeito em 12/12 é o teto do `total_count` da API: o próprio texto dá 1.119+711+1.130=2.960, e a mesma janela partida em 4 dá 2.960 (243+345+865+1.507). Trocar por 2.960 e tirar "causa não apurada".
 
 ## Parecer
-Reprovado por A1. O conteúdo está certo: o PR entrega o relatório e o fragmento pedidos, sem tocar teste nem regra; a seção 4 só recomenda; `R-DECISAO` vai pelo ID; os números conferidos batem com os comandos citados. Mas o documento novo entra em `docs/qa/` sem o frontmatter da ADR 0004, e o `forge-check docs --base develop` (PQ-3 deste portão, e também o `bin/forge-check` da própria branch) sai com rc=1; o CI verde não roda essa checagem. Defeito provado pela ferramenta, corrigível só no documento. A2 e A3 são de reprodutibilidade, não mudam conclusão: viram cartão nas ideias depois do merge.
+Aprovado. A1, o único bloqueante, está resolvido, com `forge-check docs` rc=0, e A2 também. O delta só muda o relatório, e nenhum teste, hook, script ou regra entra nele (`R-DECISAO`). A4 é um número de nota de rodapé que não muda nenhuma conclusão, porque o relatório já dá a contagem como ordem de grandeza. Ele vai às ideias depois do merge, junto do A3.
