@@ -64,10 +64,20 @@
     },
     {
       "id": "3B-M57",
-      "guarda": "o origin fora da forma https e ssh derruba a leitura (o clone da área sem origin)",
+      "guarda": "o origin fora da forma https e ssh derruba a leitura (operando 1: o clone da área sem origin)",
       "arquivo": "bin/forge-check",
       "de": "        return m and m.groups()",
-      "para": "        return m.groups()",
+      "para": "        return True and m.groups()",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M58",
+      "guarda": "qualquer origin na forma https e ssh é o mesmo repositório (operando 2)",
+      "arquivo": "bin/forge-check",
+      "de": "        return m and m.groups()",
+      "para": "        return m and True",
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]

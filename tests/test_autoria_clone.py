@@ -635,6 +635,14 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
             self.assertEqual(rc, 1, saida)
             self.assertIn("autoria:", saida)
             self.assertEqual(self.postou(), [], "nada publicado")
+        with self.subTest(clone="o Forge (manifesto) de um origin que nenhum clone da área tem: o manifesto segue valendo"):
+            clone = self.clone_de(self.tmp / "fora" / "outro" / "x")
+            self.git(clone, "remote", "set-url", "origin", OUTRO)
+            self.registro_em(clone / ".forge" / "run", self.linha(texto))
+            rc, saida = self.publicar(clone, self.gravar(clone, texto))
+            self.assertEqual(rc, 1, saida)
+            self.assertIn("autoria: sem registro", saida)
+            self.assertEqual(self.postou(), [], "nada publicado")
 
     def test_publicar_casa_trocada_no_ambiente_recusa(self):
         """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a
@@ -714,8 +722,8 @@ class ParidadeDaArea(AutoriaDeClone):
                   (self.sessao, area / "link", False), (self.sessao, fora, False),
                   (proj, self.criar(proj / ".forge" / "wt" / "c", OUTRO), True),
                   (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", OUTRO), False),
-                  (self.sessao, self.criar(self.tmp / "x" / ".forge" / "wt" / "c", ORIGEM), False)]  # T3: `.forge/wt` fora do projeto
-        fora_do_ponto = self.criar(self.tmp / "y" / "wt" / "c", ORIGEM)  # M25: `wt/` sem o `.forge/`, com `versao` ao lado
+                  (self.sessao, self.criar(self.tmp / "x" / ".forge" / "wt" / "c", OUTRO), False)]  # T3: `.forge/wt` fora do projeto
+        fora_do_ponto = self.criar(self.tmp / "y" / "wt" / "c", OUTRO)  # M25: `wt/` sem o `.forge/`, com `versao` ao lado
         (self.tmp / "y" / "versao").write_text("0.5.0\n", encoding="utf-8")
         tabela.append((self.sessao, fora_do_ponto, False))
         n8 = self.clone_de(self.tmp / "z" / ".forge" / "wt" / "c")  # N8 (E1.1645): o Forge no `.forge/wt` de uma pasta com `versao` ao lado

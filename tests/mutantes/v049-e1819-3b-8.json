@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M60",
+      "guarda": "o Forge de origin fora da área deixa de valer pelo manifesto (operando 2 do ramo do Forge)",
+      "arquivo": "bin/forge-check",
+      "de": "    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):",
+      "para": "    elif origin_do_forge(real) or False:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    }
+  ]
+}

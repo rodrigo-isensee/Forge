@@ -1559,7 +1559,7 @@ def origin_do_forge(real):
         sys.path.remove(str(PLUGIN / "hooks"))
 
     def repositorio(url):
-        m = pareceres.REMOTO.fullmatch((url or "").strip().lower())
+        m = pareceres.REMOTO.fullmatch(str(url).strip().lower())  # o None do leitor estrito vira "None", que não casa
         return m and m.groups()
     meu = repositorio(pareceres.git_lido(real, "remote", "get-url", "origin")[1])
     return any(repositorio(origin_do_disco(config.parent)) == meu for config in area_do_forge().glob("*/.git/config"))
