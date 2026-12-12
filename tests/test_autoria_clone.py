@@ -652,6 +652,7 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
         h = self.tmp / "h"
         texto = parecer(self.sha)
         c = self.clone_de(h / ".forge-contrib" / "wt" / "c", forge=False)
+        self.git(c, "remote", "set-url", "origin", OUTRO)  # o `origin` do Forge da área o faria o Forge antes da âncora (3B-M28)
         self.registro_em(h / ".forge-contrib" / ".forge" / "run", self.linha(texto, c.resolve()))
         arq = self.gravar(c, texto)
         with mock.patch.dict(os.environ, {"HOME": str(h)}):
