@@ -1565,12 +1565,14 @@ def principal(specs, sha, prazo, processos=1):
                 encerrar_todos()
                 for f in futuros:
                     f.cancel()
+                if isinstance(erro, KeyboardInterrupt):  # E1.1604: o SIGINT sai como o sinal, com motivo e sem traceback
+                    erro = SystemExit(128 + signal.SIGINT)
                 if isinstance(erro, SystemExit):  # E1.1282: o sinal sai com motivo, nunca mudo (I-260)
                     prontos = sum(f.done() and not f.cancelled() for f in futuros)
                     print(f"forge-mutante: sem veredito · a rodada parou pelo sinal (saída {erro.code}) com {prontos} de "
                           f"{len(mutantes)} mutantes prontos; nada foi provado. Em segundo plano, a rodada morre com o "
                           "turno: rode em primeiro plano ou com o log e a espera da skill esperar-estado.")
-                raise
+                raise erro  # o SIGINT já convertido; os outros, o mesmo erro
     except ArvoreMudou as erro:
         ident, prontos, mudou = erro.args
         print(f"forge-mutante: a árvore de trabalho mudou durante a rodada; parei depois do mutante {ident} "
