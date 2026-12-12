@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-publicar-ancestral",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PA1",
+      "guarda": "pr_aberto: o head diferente só passa com `aceito(head)` verdadeiro (o retorno de `aceito` ignorado)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if aceito is None or not aceito(prs[0].get(\"headRefOid\")):",
+      "para": "        if aceito is None:",
+      "testes": [
+        "tests.test_publicar_ancestral.Leitura.test_pr_aberto_aceito_decide_o_head_diferente"
+      ]
+    },
+    {
+      "id": "PA7",
+      "guarda": "pr_aberto: sem `aceito` (a leitura), o head diferente recusa sem chamar nada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "        if aceito is None or not aceito(",
+      "para": "        if False or not aceito(",
+      "testes": [
+        "tests.test_forge_pareceres.Publicar.test_commit_que_nao_e_head_do_pr",
+        "tests.test_publicar_ancestral.Leitura.test_leitura_segue_exigindo_head_igual"
+      ]
+    },
+    {
+      "id": "PA2",
+      "guarda": "a leitura (`ler`, `vigentes`, `agregar`) não recebe o `aceito` e segue exigindo o head igual",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "def pr_aberto(raiz, branch, sha, nenhum=False, aceito=None):",
+      "para": "def pr_aberto(raiz, branch, sha, nenhum=False, aceito=lambda h: True):",
+      "testes": [
+        "tests.test_publicar_ancestral.Leitura.test_leitura_segue_exigindo_head_igual"
+      ]
+    },
+    {
+      "id": "PA3",
+      "guarda": "o publicar recusa o head com commit que não é só de parecer depois do `commit:`",
+      "arquivo": "bin/forge-check",
+      "de": "        if motivo := fora_de_parecer(raiz, x, head):",
+      "para": "        if motivo := None:",
+      "testes": [
+        "tests.test_publicar_ancestral.Publicar.test_publicar_codigo_depois_do_commit_recusa"
+      ]
+    },
+    {
+      "id": "PA4",
+      "guarda": "o head ausente na cópia é buscado com `git fetch origin <branch>` antes de ler o intervalo",
+      "arquivo": "bin/forge-check",
+      "de": "        if not pareceres.tem_commit(raiz, head):\n            pareceres.git_lido(raiz, \"fetch\"",
+      "para": "        if False:\n            pareceres.git_lido(raiz, \"fetch\"",
+      "testes": [
+        "tests.test_publicar_ancestral.Publicar.test_publicar_head_ausente_busca_o_head_e_passa"
+      ]
+    },
+    {
+      "id": "PA5",
+      "guarda": "so_pareceres_depois só vale sem motivo de `fora_de_parecer`",
+      "arquivo": "bin/forge-check",
+      "de": "    return fora_de_parecer(raiz, x, head) is None",
+      "para": "    return True",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.SoPareceresDepois.test_x_fora_da_historia_do_head_nao_vale"
+      ]
+    },
+    {
+      "id": "PA6",
+      "guarda": "o publicar repassa o `aceito` ao `pr_aberto` (sem ele, o portão em paralelo segue recusado)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "pr_aberto(raiz, branch, sha, aceito=aceito)",
+      "para": "pr_aberto(raiz, branch, sha)",
+      "testes": [
+        "tests.test_publicar_ancestral.Publicar.test_publicar_depois_de_dois_pareceres_paralelos_passa"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-h10-partes-em-comum",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o normpath tira // e ./ antes de comparar",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    return posixpath.normpath(nfc)",
+      "para": "    return nfc",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_mesmo_arquivo_escrito_de_outro_jeito_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o item sai em NFC antes de comparar (NFD x NFC)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    nfc = unicodedata.normalize(\"NFC\", item)",
+      "para": "    nfc = item",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_nfd_e_nfc_sao_o_mesmo_arquivo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o item que não se compara vira erro",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "for item, chave in chaves.items() if chave is None]",
+      "para": "for item, chave in chaves.items() if False]",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "o item que não se compara fica fora da comparação",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "for chave in chaves.values() if chave is not None}",
+      "para": "for chave in chaves.values() if True}",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_raiz_em_duas_partes_recusa_como_pasta"
+      ]
+    }
+  ]
+}
