@@ -1,0 +1,28 @@
+{
+  "pedido": "v049-mutante-vez-na-pasta-da-rodada",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M3",
+      "guarda": "o hook do semáforo roda com o cwd no repositório da rodada, não na raiz do plugin",
+      "arquivo": "bin/forge-mutante",
+      "de": "cwd=pasta",
+      "para": "cwd=raiz",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto",
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_subpasta_manda_o_toplevel"
+      ]
+    },
+    {
+      "id": "SP-M5",
+      "guarda": "a pasta da vez é o toplevel do chdir do main, não a raiz do plugin",
+      "arquivo": "bin/forge-mutante",
+      "de": ", Path.cwd())",
+      "para": ", Path(__file__).resolve().parent.parent)",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_fora_pede_a_vez_na_pasta_do_projeto",
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_de_subpasta_manda_o_toplevel"
+      ]
+    }
+  ]
+}

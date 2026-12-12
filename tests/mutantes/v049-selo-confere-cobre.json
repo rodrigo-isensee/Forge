@@ -1,0 +1,91 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SCC-M1",
+      "guarda": "pedido sem etapas não confere; com etapas, confere",
+      "arquivo": "bin/forge-check",
+      "de": "    if not papeis:",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_c_cobre_do_papel_fora_do_entregar_reprova",
+        "tests.test_selo_confere_cobre.CaemNaBase.test_s1_cobre_de_outra_etapa_esconde_a_decisao"
+      ]
+    },
+    {
+      "id": "SCC-M2",
+      "guarda": "sem Cobre: entra no ramo da ausência",
+      "arquivo": "bin/forge-check",
+      "de": "    if cobre is None:",
+      "para": "    if cobre is None and False:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_volta_sem_cobre_reprova",
+        "tests.test_selo_confere_cobre.CaemNaBase.test_brief_de_codigo_sem_cobre_reprova_mesmo_com_a_decisao"
+      ]
+    },
+    {
+      "id": "SCC-M3",
+      "guarda": "a volta sem Cobre: também reprova (cobre_anterior)",
+      "arquivo": "bin/forge-check",
+      "de": "        if tipo_do_brief(texto) in (\"codigo\", \"volta\") or do_destino:",
+      "para": "        if tipo_do_brief(texto) in (\"codigo\",) or do_destino:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_volta_sem_cobre_de_etapa_de_outro_papel_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M4",
+      "guarda": "a ausência do Cobre: reprova (não é só aviso)",
+      "arquivo": "bin/forge-check",
+      "de": "            return [(\"Cobre: ausente no brief de código, de volta ou com etapa do destino no Entregar (R-BRIEF)\", True)]",
+      "para": "            return [(\"Cobre: ausente no brief de código, de volta ou com etapa do destino no Entregar (R-BRIEF)\", False)]",
+      "testes": [
+        "tests.test_selo_confere_cobre.CaemNaBase.test_brief_de_codigo_sem_cobre_reprova_mesmo_com_a_decisao"
+      ]
+    },
+    {
+      "id": "SCC-M5",
+      "guarda": "Cobre: fora da forma ou das etapas do pedido reprova (a, b; S1 d)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cobre not in papeis:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_selo_confere_cobre.CaemNaBase.test_s1_cobre_inexistente_esconde_a_decisao",
+        "tests.test_selo_confere_cobre.CaemNaBase.test_cobre_com_forma_de_item_e_nao_de_etapa_reprova",
+        "tests.test_selo_confere_cobre.Unidade.test_a_forma_de_item_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M6",
+      "guarda": "Cobre: diferente da etapa citada no Entregar reprova (c)",
+      "arquivo": "bin/forge-check",
+      "de": "    if cobre not in citadas:",
+      "para": "    if False and cobre not in citadas:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_c_cobre_do_papel_fora_do_entregar_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M7",
+      "guarda": "Cobre: de etapa de outro papel reprova (d)",
+      "arquivo": "bin/forge-check",
+      "de": "    if papel_destino and nome_do_papel(papeis[cobre]) != papel_destino:",
+      "para": "    if False and nome_do_papel(papeis[cobre]) != papel_destino:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_d_cobre_de_outro_papel_citado_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M8",
+      "guarda": "(d) compara o papel da etapa com o do destino",
+      "arquivo": "bin/forge-check",
+      "de": "    if papel_destino and nome_do_papel(papeis[cobre]) != papel_destino:",
+      "para": "    if papel_destino:",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_legitimo_nao_reprova",
+        "tests.test_selo_confere_cobre.GuardasNaBase.test_controle_legitimo_sela"
+      ]
+    }
+  ]
+}

@@ -28,6 +28,7 @@
       "arquivo": "bin/forge-check",
       "de": "etapas_do_proximo(texto, [], etapas_conferidas(",
       "para": "etapas_do_proximo(texto, historico, etapas_conferidas(",
+      "equivalente": "com historico, etapas_do_proximo so muda o estado da etapa que etapa_entregue_na_linha da como entregue, e etapas_fechadas ja a junta em pela_linha; em curso e nao verificavel ficam fora de FECHADAS e com_branch_mesclada trata os dois igual: o conjunto devolvido e o mesmo",
       "testes": [
         "tests.test_brief_tamanho.ArquivaSozinho.test_linha_que_cita_outra_etapa_so_fecha_a_atribuida"
       ]

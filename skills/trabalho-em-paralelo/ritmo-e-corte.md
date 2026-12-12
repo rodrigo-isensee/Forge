@@ -16,6 +16,13 @@ Detalhe da skill `trabalho-em-paralelo` (diretriz 25: o Jarvis traz o resumo e m
 - **Suíte verde sozinha (SIEG-G6):** no corte da versão e na integração (`R-FLUXO`), cada item deixa a suíte verde sozinho; o que depende de outro (uma interface e quem a usa) vai junto com ele, na mesma branch ou no mesmo lote.
 - Lote por arquivo: itens decididos no mesmo arquivo vão numa branch, um commit por item com seus testes, portões uma vez e um PR que cita os itens; item com defeito sai por revert; item à espera do dono não entra; nenhum portão cai.
 
+## Entrega grande em partes (H10, decisão do dono)
+Meta do dono: entrega grande em até 2 h, alvo 1 h, do primeiro movimento à última parte na `develop`.
+- O tech-lead corta a entrega que passa do teto de 150 linhas (`skills/engineering-practices/tamanho-por-item.md`) em cartões de 4 a 6 partes sem arquivo em comum, antes do primeiro brief; cada brief traz a linha `arquivos:`, e `forge-check sobreposicao` confere o corte.
+- A base comum entra primeiro e desligada: o que as partes compartilham (interface, configuração, invariante) sai numa parte própria, sem chamador ou atrás de flag, e chega à `develop` antes das outras.
+- Depois dela, uma parte por agente, em paralelo, cada uma na sua branch, com portões próprios e a suíte verde sozinha (SIEG-G6).
+- Prontas, as partes entram pelo fechamento em lote, o forge-fechar com `--lote`, até 3 por lote; parte que precisa de arquivo de outra não é parte: volta ao corte.
+
 ## Fila e conserto da integração (`R-FLUXO`; BP2, decisões do dono de 20/11)
 - **Fila em série:** antes de cada merge, confira sobre qual topo da integração o CI do PR rodou. Se a base andou depois, o fechamento a traz pelo merge de sempre (sem forçar nem pular hook; no Forge, o passo 2b do `bin/forge-fechar <pedido> --ref <branch>`) e espera o CI de novo, mesmo sem arquivo em comum (D3). Check e parecer seguem: no Forge, a bateria completa roda no CI do PR, obrigatória para o merge, e o `tech-lead` mescla com tudo verde.
 - **Develop só no fim (F3 do estudo de atrito, v0481 E30.1):** a branch não traz a `develop` durante as voltas; ela entra uma vez, no fechamento. O merge limpo (sem conflito nem resolução à mão: a árvore do `git merge-tree`) não reabre revisão nem pede parecer novo: o parecer aprovado no head revisado vale no head com a base (`forge-check pr --base`); byte à mão em código do domínio no merge o desatualiza, e o merge que descarta a base (o -s ours, o conflito resolvido com o lado da branch) também. Com conflito, o autor traz a base e o portão revalida só o que o `forge-check pr` aponta. Medida: commits de merge da `develop` por PR (meta: no máximo 1).

@@ -105,7 +105,7 @@ class EscritaDoDestino(Base):
         papel = destino.split(":", 1)[1]
         pedido = self.gravar("docs/pedidos/escrita.md", f"---\nid: escrita\n---\n# Pedido\n\n## Escopo\n- E1. X · `confirmado`\n\n"
                              f"## Etapas\n- E1.1 ({papel}): fazer X.\n")
-        texto = (f"Agente destino: {destino}\n" + (f"Branch: {branch}\n" if branch else "") + "\n## Objetivo\nX.\n\n## Ler\n- o pedido.\n\n## Entregar\n"
+        texto = (f"Agente destino: {destino}\nCobre: E1.1\n" + (f"Branch: {branch}\n" if branch else "") + "\n## Objetivo\nX.\n\n## Ler\n- o pedido.\n\n## Entregar\n"
                  f'- "E1.1 ({papel}): fazer X." (E1.1): com o `forge-check`, grave `{caminho}`.\n\n## Fora do escopo\n- nada.\n\n'
                  "## Decisões e restrições\n- nenhuma.\n\n## Pronto quando\n- PQ-1 (cmd): `true` · espera: rc=0\n\n## Relatório\nX.\n")
         if plugin is None:
