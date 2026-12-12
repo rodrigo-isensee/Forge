@@ -618,5 +618,73 @@ class CorpoDoPr(unittest.TestCase):
         self.assertEqual(self.pr({**base, "body": "oi"})["body"], "oi")
 
 
+class PartesEmComum(unittest.TestCase):
+    """H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.1545): o arquivo em comum entre as linhas `arquivos:` das partes de uma entrega grande;
+    glob, pasta/, absoluto ou `..` é recusado (liste os arquivos, falha fechada), o caminho sai em NFC e normpath e o número
+    de partes fora de 4 a 6 só avisa."""
+
+    VAGO = "é glob, pasta, absoluto ou tem ..: liste os arquivos (falha fechada)"
+
+    def partes(self, n, **extra):
+        return {**{f"P{k}": f"bin/p{k}.py; tests/test_p{k}.py" for k in range(1, n + 1)}, **extra}
+
+    def test_partes_sem_arquivo_em_comum_passam(self):
+        self.assertEqual(tam().partes_com_arquivo_em_comum(self.partes(4)), ([], []))
+
+    def test_arquivo_em_comum_entre_duas_partes_recusa(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="bin/p2.py, docs/x.md", P6="./bin/p2.py"))
+        self.assertEqual(erros, ["partes: P2 <-> P5: bin/p2.py", "partes: P2 <-> P6: bin/p2.py", "partes: P5 <-> P6: bin/p2.py"])
+
+    def test_separadores_e_aspas_da_linha_valem(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(3, P4="`bin/p1.py`, \"bin/x.py\";", P5="bin/x.py"))
+        self.assertEqual(erros, ["partes: P1 <-> P4: bin/p1.py", "partes: P4 <-> P5: bin/x.py"])
+
+    def test_glob_ou_pasta_recusa_sem_comparar(self):
+        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./"):
+            with self.subTest(item=item):
+                erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=f"bin/z.py {item}"))
+                self.assertEqual(erros, [f"partes: P5: {item} {self.VAGO}"])
+
+    def test_absoluto_ou_com_ponto_ponto_recusa_sem_comparar(self):
+        for item in ("/abs/bin/p1.py", "../x.py", "bin/../bin/p1.py", "//bin/p1.py"):
+            with self.subTest(item=item):
+                erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=f"bin/z.py {item}"))
+                self.assertEqual(erros, [f"partes: P5: {item} {self.VAGO}"])
+
+    def test_mesmo_arquivo_escrito_de_outro_jeito_recusa(self):
+        for item in ("bin//p1.py", "././bin/p1.py", "bin/./p1.py", "./bin/p1.py"):
+            with self.subTest(item=item):
+                erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=item))
+                self.assertEqual(erros, ["partes: P1 <-> P5: bin/p1.py"])
+
+    def test_nfd_e_nfc_sao_o_mesmo_arquivo(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="docs/cafe\u0301.md", P6="docs/caf\u00e9.md"))
+        self.assertEqual(erros, ["partes: P5 <-> P6: docs/caf\u00e9.md"])
+
+    def test_raiz_em_duas_partes_recusa_como_pasta(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="./", P6="./"))
+        self.assertEqual(erros, [f"partes: {p}: ./ {self.VAGO}" for p in ("P5", "P6")])
+
+    def test_parte_sem_arquivo_recusa(self):
+        for linha in ("", " ; , "):
+            with self.subTest(linha=linha):
+                erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=linha))
+                self.assertEqual(erros, ["partes: P5: sem arquivos: liste os arquivos (falha fechada)"])
+
+    def test_fora_de_4_a_6_partes_so_avisa(self):
+        for n in (1, 3, 7):
+            with self.subTest(n=n):
+                erros, avisos = tam().partes_com_arquivo_em_comum(self.partes(n))
+                self.assertEqual(erros, [])
+                self.assertEqual(avisos, [f"partes: aviso: {n} partes, fora de 4 a 6 (H10): reveja o corte"])
+        for n in (4, 6):
+            with self.subTest(n=n):
+                self.assertEqual(tam().partes_com_arquivo_em_comum(self.partes(n)), ([], []))
+
+    def test_nome_com_controle_sai_trocado(self):
+        erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="bin/p1\x1b.py bin/p1.py", P6="bin/p1\x1b.py"))
+        self.assertIn("partes: P5 <-> P6: bin/p1?.py", erros)
+
+
 if __name__ == "__main__":
     unittest.main()
