@@ -116,7 +116,7 @@ espera="${FORGE_JARVIS_ESPERA_TESTE:-10}"  # só os testes mudam; valor que não
 [[ "$espera" =~ ^[0-9]+$ ]] || espera=10
 registrar_queda() {  # registro que falha (disco, permissão) não derruba o laço
   { mkdir -p "$(dirname "$quedas")" && printf '%s projeto=%s codigo=%s tentativa=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      "${projeto//[[:space:]]/_}" "$1" "$2" >> "$quedas"; } 2>/dev/null || true
+      "${projeto//[[:space:][:cntrl:]]/_}" "$1" "$2" >> "$quedas"; } 2>/dev/null || true
 }
 reaberturas=()
 while :; do
