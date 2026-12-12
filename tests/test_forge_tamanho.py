@@ -686,5 +686,45 @@ class PartesEmComum(unittest.TestCase):
         self.assertIn("partes: P5 <-> P6: bin/p1?.py", erros)
 
 
+class PartesPontoSemRecusa(unittest.TestCase):
+    """PARTES-PONTO-SEM-RECUSA (v049 E1.1684, A1 do review do PR 1401): o item que é pasta depois do `normpath` (o `.` no fim do
+    caminho) não se compara sem a árvore e é recusado (falha fechada); o atacante que o passa esconde, numa parte, a pasta inteira
+    que contém o arquivo de outra parte, e o corte sai sem arquivo em comum. O arquivo de verdade escrito de outro jeito segue aceito."""
+
+    ARQUIVO = "bin/forge_tamanho.py"
+
+    def recusa(self, item):
+        self.assertIsNone(tam().chave_do_item(item))
+        # Na linha `arquivos:`, o `itens_da_linha` já tira o ponto do fim: a parte segue recusada (pasta/ ou sem arquivos).
+        erros, _ = tam().partes_com_arquivo_em_comum({"P1": self.ARQUIVO, "P2": item, "P3": "docs/x.md", "P4": "docs/y.md"})
+        self.assertEqual([e for e in erros if not e.startswith("partes: P2: ")], [])
+        self.assertTrue(erros)
+
+    def test_A1_ponto_esconde_a_raiz_inteira_em_comum(self):
+        self.recusa(".")
+
+    def test_A2_pasta_com_ponto_esconde_a_pasta_inteira_em_comum(self):
+        self.recusa("bin/.")
+
+    def test_A3_ponto_barra_ponto_esconde_a_raiz_inteira_em_comum(self):
+        self.recusa("./.")
+
+    def test_A4_pasta_com_ponto_barra_ponto_esconde_a_pasta_inteira_em_comum(self):
+        self.recusa("bin/./.")
+
+    def test_A5_arquivo_seguido_de_barra_ponto_esconde_o_arquivo_em_comum(self):
+        self.recusa(self.ARQUIVO + "/.")
+
+    def test_arquivo_de_verdade_escrito_de_outro_jeito_segue_aceito_com_a_mesma_chave(self):
+        chaves = {"./" + self.ARQUIVO: self.ARQUIVO, "bin//forge_tamanho.py": self.ARQUIVO, "bin/./forge_tamanho.py": self.ARQUIVO,
+                  "bin/x.": "bin/x.", "bin/.oculto": "bin/.oculto"}  # o ponto que não é o último componente inteiro passa
+        for item, chave in chaves.items():
+            with self.subTest(item=item):
+                self.assertEqual(tam().chave_do_item(item), chave)
+        erros, _ = tam().partes_com_arquivo_em_comum({"P1": self.ARQUIVO, "P2": "./" + self.ARQUIVO, "P3": "bin//forge_tamanho.py",
+                                                      "P4": "docs/y.md"})
+        self.assertEqual(erros, [f"partes: {a} <-> {b}: {self.ARQUIVO}" for a, b in (("P1", "P2"), ("P1", "P3"), ("P2", "P3"))])
+
+
 if __name__ == "__main__":
     unittest.main()
