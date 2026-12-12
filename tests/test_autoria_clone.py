@@ -26,6 +26,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_forge_pareceres import PEDIDO, RAIZ, GhFalso, fc, fp, parecer  # noqa: E402
 from test_hooks import rodar  # noqa: E402
+from ambiente_git import sem_manutencao  # noqa: E402
 
 ORIGEM = "https://github.com/dono/repo.git"  # o `origin` do `GhFalso` e o da sessão: o do PR do `gh` falso
 OUTRO = "https://github.com/outro/repositorio.git"
@@ -39,6 +40,7 @@ class AutoriaDeClone(GhFalso):
 
     def setUp(self):
         super().setUp()
+        self.env = sem_manutencao(self.env)  # o `git` deste módulo roda por `self.env` (test_ambiente_git.LeituraEstatica)
         # A casa do usuário (pwd), de onde o `forge-check` tira a área e a pasta de controle (A2), é o temporário do teste; o hook, em
         # subprocesso, segue a de `HOME` (o ambiente do Claude Code). Sem isto o pwd real da máquina decidiria a área nos testes.
         dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
@@ -168,6 +170,19 @@ class AutoriaDoClone(AutoriaDeClone):
         with self.subTest(sessao="projeto, clone do Forge"):
             self.hook(self.gravar(self.repo), cwd=self.repo, sessao=projeto)
             self.assertEqual(self.gravados_em_algum_lugar(), [])
+
+    def test_autoria_sessao_e_clone_sem_origin_nao_grava(self):
+        """M3 (E1.1637): a sessão do Forge sem `origin` e o clone da área também sem: `None == None` não vale como o mesmo repositório,
+        e nada é registrado. Controle: o clone com o `origin` da sessão normal (L2) registra. Quebra se o `bool(meu)` sair de
+        `clone_liberado` (dois `origin` ausentes passariam a casar)."""
+        sessao = self.criar(self.tmp / "ws2" / "Forge", None)
+        (sessao / ".claude-plugin").mkdir()
+        (sessao / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
+        sem = self.criar(self.tmp / ".forge-contrib" / "wt" / "sem-origin-qa", None)
+        self.hook(self.gravar(sem), cwd=sem, sessao=sessao)
+        self.assertEqual(self.gravados_em_algum_lugar(), [])
+        self.hook(self.gravar(self.repo), cwd=self.repo)
+        self.assertEqual(len(self.registros()), 1, "controle: com a sessão que tem `origin`, o clone legítimo registra")
 
     def test_autoria_clone_sem_pasta_de_controle_nao_grava(self):
         """AR-2 do B2: o clone legítimo, mas sem a pasta de controle da máquina: o hook não a cria nem grava em outro lugar."""
@@ -308,12 +323,77 @@ class AutoriaNaSessaoDoForge(AutoriaDeClone):
                 self.assertIn("autoria:", saida)
                 self.assertEqual(self.postou(), [], "recusado antes de publicar")
 
+    def test_publicar_pasta_de_controle_por_link_com_registro_forjado_recusa(self):
+        """M19 (E1.1637; o C7 pelo outro lado): `run`, `.forge` ou `autoria.jsonl` da pasta de controle por link para um registro
+        FORJADO (a linha certa para o texto, com a `raiz` do clone, no alvo do link): o `publicar` recusa por autoria. Controle: o
+        mesmo registro, em arquivo regular, publica (sem ele, um `publicar` que sempre recusa passaria). Quebra se o `is_symlink`
+        da leitura (`autorias_do_publicar`) sair: o link seria seguido e o registro do alvo valeria."""
+        texto = parecer(self.sha)
+        arq = self.gravar(self.repo, texto)
+        forjada = self.linha(texto, self.repo.resolve())
+        forge = self.tmp / ".forge-contrib" / ".forge"
+        subprocess.run(["rm", "-rf", str(forge)], check=True)
+        self.registro_em(self.controle, forjada)
+        rc, saida = self.publicar(self.repo, arq)
+        self.assertEqual(rc, 0, f"controle: {saida}")
+        for nome in ("run por link", "forge por link", "autoria.jsonl por link"):
+            with self.subTest(link=nome):
+                antes = self.postou()
+                subprocess.run(["rm", "-rf", str(forge)], check=True)
+                if nome == "run por link":
+                    self.registro_em(self.tmp / "alvo-a" / "run", forjada)
+                    forge.mkdir()
+                    (forge / "run").symlink_to(self.tmp / "alvo-a" / "run")
+                elif nome == "forge por link":
+                    self.registro_em(self.tmp / "alvo-b" / "run", forjada)
+                    forge.symlink_to(self.tmp / "alvo-b")
+                else:
+                    (forge / "run").mkdir(parents=True)
+                    (self.tmp / "alvo.jsonl").write_text(forjada, encoding="utf-8")
+                    (forge / "run" / "autoria.jsonl").symlink_to(self.tmp / "alvo.jsonl")
+                rc, saida = self.publicar(self.repo, arq)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria:", saida)
+                self.assertEqual(self.postou(), antes, "nada publicado")
+
+    def test_copia_legitima_com_a_area_montada_segue_livre(self):
+        """M20 (E1.1637): com a pasta `.forge-contrib` montada, `cp`, `cp -r` e `mv` do subagente para destino que não é a pasta de
+        controle nem um ancestral dela (outro lugar do temporário, a própria cópia) saem com 0 no PreToolUse. Controle: o `cp -r` para
+        o pai da pasta de controle segue recusado (C6). Quebra se `registro_sob` recusar todo destino quando a área existe."""
+        propria = self.criar(self.area() / "repo-tech-lead", ORIGEM)
+        (self.tmp / "dest").mkdir()
+        for comando in (f"cp f {self.tmp}/dest/", f"cp -r {self.tmp}/dest {propria}/", f"mv f {self.tmp}/dest/",
+                        f"cp f {self.area()}/"):
+            with self.subTest(comando=comando):
+                r = self.chamar("Bash", {"command": comando}, propria, evento="PreToolUse")
+                self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.chamar("Bash", {"command": f"cp -r {self.tmp}/dest {self.controle.parent}/"}, propria, evento="PreToolUse")
+        self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_mv_para_a_pasta_de_controle_barrado_so_no_destino(self):
+        """M31 e M32 (E1.1637): o `mv` cujo ÚLTIMO argumento é a pasta de controle ou um ancestral dela é recusado (M9.2; o destino
+        recebe a pasta como o `cp -r`); a origem do `mv`, e o último argumento de `touch` ou `rm`, que não recebem pasta, não passam a
+        ser tratados assim e seguem como hoje (rc 0 na pasta de um ancestral que o hook já deixava livre). Quebra se a condição
+        `prog == "mv"` sair (M31: `touch <ancestral>` recusa) ou se valer para qualquer argumento (M32: a origem recusa)."""
+        ancestral = self.tmp / ".forge-contrib"  # um ancestral da pasta de controle que nenhuma outra regra do hook recusa
+        for destino in (self.controle, self.controle.parent, ancestral):
+            with self.subTest(mv_destino=str(destino.relative_to(self.tmp))):
+                r = self.chamar("Bash", {"command": f"mv {self.tmp}/d {destino}"}, self.repo, evento="PreToolUse")
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertRegex(r.stderr, "M9.2|R-CONFORMIDADE")
+        livres = (f"touch {ancestral}", f"mv {ancestral} {self.tmp}/novo", f"mv {self.controle.parent} {self.tmp}/novo")
+        for comando in livres:
+            with self.subTest(livre=comando.replace(str(self.tmp), "T")):
+                r = self.chamar("Bash", {"command": comando}, self.repo, evento="PreToolUse")
+                self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_publicar_clone_papel_errado_recusa(self):
-        """C8: o registro é verdadeiro (o `qa-engineer` gravou o texto, com a `raiz` do clone), e o publicar do `review` pelo papel
+        """C8: o registro é verdadeiro (o `qa-engineer` gravou o texto, como `qa`, com a `raiz` do clone), e o publicar do `review` pelo papel
         `tech-lead` recusa: o papel gravado entra no casamento. Quebra se o papel sair do casamento ou o hook gravar o papel errado."""
         arq = self.gravar(self.repo)
         self.hook(arq, cwd=self.repo, papel="forge:qa-engineer")
-        self.assertEqual([(r.get("papel"), r.get("raiz")) for r in self.registros()], [("qa-engineer", str(self.repo.resolve()))])
+        # a política grava o papel pelo nome curto (`qa`, test_conformidade_pareceres.test_caminho_por_papel_em_forge_pareceres)
+        self.assertEqual([(r.get("papel"), r.get("raiz")) for r in self.registros()], [("qa", str(self.repo.resolve()))])
         rc, saida = self.publicar(self.repo, arq)
         self.assertEqual(rc, 1, saida)
         self.assertIn("autoria: sem registro de que o papel `tech-lead`", saida)
@@ -592,7 +672,10 @@ class ParidadeDaArea(AutoriaDeClone):
                   (proj, self.criar(proj / ".forge" / "wt" / "c", ORIGEM), True),
                   (proj, self.criar(proj / ".forge" / "wt" / "c" / "d", ORIGEM), False),
                   (self.sessao, self.criar(self.tmp / "x" / ".forge" / "wt" / "c", ORIGEM), False)]  # T3: `.forge/wt` fora do projeto
-        self.assertGreaterEqual(len(tabela), 7)
+        fora_do_ponto = self.criar(self.tmp / "y" / "wt" / "c", ORIGEM)  # M25: `wt/` sem o `.forge/`, com `versao` ao lado
+        (self.tmp / "y" / "versao").write_text("0.5.0\n", encoding="utf-8")
+        tabela.append((self.sessao, fora_do_ponto, False))
+        self.assertGreaterEqual(len(tabela), 8)
         for sessao, topo, esperado in tabela:
             with self.subTest(topo=str(topo.relative_to(self.tmp))):
                 hook = sys.modules["_comum"].Hook("conformidade")
