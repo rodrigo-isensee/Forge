@@ -1,3 +1,17 @@
+---
+tipo: qa
+contrato: 1
+pedido: v049
+branch: melhoria/v049-auditoria-testes-doc
+commit: a5e46a5cdf7ab4070fcb556e7622253474c6db49
+parecer: aprovado
+escopo: completo
+bugs_criticos: 0
+bugs_altos: 0
+bugs_medios: 0
+bugs_baixos: 0
+data: 2026-12-12
+---
 # Auditoria dos testes (E33.1, pedido v0481, F6 do estudo de atrito 26/11)
 
 Autor: qa-engineer. Branch `auditoria-testes`, base `develop` (origin/develop `0ee707eee` na leitura). Só leitura e medida: nenhum teste mudou
@@ -15,11 +29,11 @@ Ordem do dono: sem bateria nem cobertura no computador. Fontes usadas: `gh` (run
 | Defeito que cada remoção deixaria de pegar, "conferido pelos mutantes" | `tests/mutantes/*.json` | feita por declaração (qual mutante cita o teste); **os mutantes não foram rodados** (rodar mutante é rodar teste no computador) |
 
 ## 2. Medidas do CI (28/10 a 27/11, `ci.yml`)
-- 2.770 runs: 1.070 verdes (38,6%), 628 vermelhos (22,7%), 1.066 cancelados (38,5%), 6 sem conclusão. 2.191 de PR e 578 de push.
+- 2.770 runs (leitura de 27/11, por consultas dia a dia; a hora do corte do último dia não foi anotada na época. Refeita em 12/12, a mesma janela `created=2026-10-28..2026-11-27` dá 2.500 runs, 1.119 verdes, 711 vermelhos e 1.130 cancelados, diferença de causa não apurada; a contagem não é reproduzível ao número, vale como ordem de grandeza): 1.070 verdes (38,6%), 628 vermelhos (22,7%), 1.066 cancelados (38,5%), 6 sem conclusão. 2.191 de PR e 578 de push.
 - Run verde: mediana 10,2 min, p90 19,5 min, máximo 42,8 min (relógio, do início à última atualização).
 - Dos 624 runs vermelhos lidos, 341 falharam em teste da suíte; 283 não (aguardando parecer, fragmento de changelog, segredo, shellcheck, versão). 
   A suíte inteira roda duas vezes por run (3.12 e 3.14, 5 partes cada): um run de PR de amostra (45740912274) somou cerca de 63 min de runner só nas partes.
-- Peso da suíte (`pesos-d4.json`, 261 módulos): 4.022 s de CPU somados; 25 módulos pesam 52%; **os 32 módulos de texto e tamanho somam 29 s (0,7%)**.
+- Peso da suíte (`tests/pesos-d4.json` em 0ee707eee, de 26/11: 309 entradas e 5.349 s; **filtro: só as 261 entradas que são módulo com arquivo `tests/test_*.py`, fora as 48 chaves de classe como `test_forge.ForgeCheck`**, que somam 1.327 s): 4.022 s de CPU somados; 25 módulos pesam 52%; **os 32 módulos de texto e tamanho somam 29 s (0,7%)**.
   Tirar teste de texto quase não muda o tempo do CI; o tempo está em hooks, catraca, forge-check, fechar e mutante.
 - Nos 10 dias com nome: 222 runs com teste nomeado, **125 testes distintos falharam** (de 7.139 métodos de teste): 98,2% não falharam. 44 módulos falharam, 214 não
   (3.854 testes, cerca de 2.415 s do peso).
@@ -80,7 +94,7 @@ Nenhuma foi aplicada.
 | T-6 | `test_jarvis_nucleo.EtapaSoAposConferirDevelop.test_a_skill_manda_conferir_a_develop_antes_de_abrir_a_etapa` | **juntar**: manter o ponteiro para `conferir-develop.md`, tirar as duas frases | a regra "conferir a develop antes de abrir a etapa" perder a frase; **já protegida** por `invariantes` | nenhum | 0 falha; 2 literais, ambos em invariante |
 | T-7 | `test_testes_tocados.NaoEPortao.test_docstring_nao_manda_review_e_qa_rodarem_a_suite_inteira` | **tirar** | a docstring de `bin/forge-testes` voltar a mandar review e QA rodarem a suíte inteira; o teste exige a frase "a suíte inteira fica no pre-push e no CI", **que o F6 vai tornar falsa** | nenhum | 0 falha; vai quebrar com o F6 de qualquer jeito |
 | T-8 | `test_pre_push_patch` (módulo, 13 testes) | **tirar, se o dono descartar o patch** `docs/devops/pp1-pre-push.patch` | os dois consertos que o `prepush-unico.patch` já traz (fd da trava e intervalo zero) e a cobertura da catraca no envio leve, que a decisão 7 de 24/11 fechou "sem mudança"; os testes provam um patch ainda não aplicado | nenhum | 0 falha; 9,5 s |
-| T-9 | `test_hooks_parecer_pasta`, `test_hooks_parecer_repo`, `test_hook_destino_opaco` (3 módulos, 14 testes) **fora da suíte do CI, mantidos para o mutante** | **juntar** (sai do CI; fica o arquivo) | nenhum no CI: as quatro fatias de `test_hooks` já rodam as mesmas fixtures; se uma fatia deixar de rodar `*/*.json`, as três voltariam a pesar. Custa uma entrada em `testes_fora_do_ci` (`tests/config.json`) e o teto de pulados | 171, 42, 151 (os mutantes seguem matando com eles) | 61,7 s de 4.022 s (1,5%); 0 falha |
+| T-9 | `test_hooks_parecer_pasta`, `test_hooks_parecer_repo`, `test_hook_destino_opaco` (3 módulos, 14 testes) **fora da suíte do CI, mantidos para o mutante**. **Controle de segurança: fixtures de conformidade e de parecer dos hooks** | **juntar** (sai do CI; fica o arquivo), só com decisão do dono | **perde defeito no CI**: os 3 módulos exigem o mínimo de fixtures por família (`minimo`: `pasta-*` 50, `texto-*` 30, `atualiza-*` 5, `heredoc-interpretador-*` 36, `heredoc-dado-*` 10, as `conformidade/<prefixo>-*` do opaco e os padrões do `repo`). As quatro fatias de `test_hooks` rodam `*/*.json` inteiro, mas só com o piso geral (460 de 3.752): uma família inteira (as opaco, as pasta, texto e heredoc) poderia sumir sem teste falhar. Tirar do CI exige antes mover o piso por família para um teste que siga no CI | 171, 42, 151 (os mutantes seguem matando com eles) | 61,7 s de 4.022 s (1,5%); 0 falha. Risco: perder o piso por família das fixtures de controle de segurança dos hooks |
 | T-10 | `test_pre_push_ja_no_remoto` (módulo, 3 testes) | **tirar depois do F6**, se o pre-push deixar de rodar suíte | "pular a suíte quando o destino já tem a ref" voltar a rodar a suíte; sem suíte no pre-push, a regra some | nenhum | 0 falha; 27,2 s (o módulo mais caro sem mutante) |
 
 Não são remoção, mas afrouxam e por isso vão ao dono (F-n):
