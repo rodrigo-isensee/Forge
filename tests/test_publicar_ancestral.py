@@ -225,10 +225,21 @@ class Publicar(Ancestral):
         self.head(h)
         rc, saida = self.publica()
         self.assertEqual(rc, 0, saida)
-        self.assertEqual(len(self.buscou()), 1)
-        self.assertIn("origin", self.buscou()[0])
-        self.assertIn(BRANCH, self.buscou()[0])
+        self.assertEqual(self.buscou(), [["fetch", "-q", "--end-of-options", "origin", BRANCH]], "a branch nunca vira opção do fetch")
         self.assertTrue(all(next(x for x in c if "/statuses/" in x).endswith(f"/statuses/{self.x}") for c in self.gravou_status()))
+
+    def test_branch_fora_da_forma_recusa_sem_buscar(self):
+        """A1 da segurança do PR 1412: o `branch:` é texto do parecer e vai ao argv do `fetch`; com hífen inicial (viraria opção,
+        `--upload-pack=`), `refs/` ou fora do `check-ref-format`, recusa antes de buscar. A branch de trabalho de projeto busca."""
+        h = "ab" * 20
+        for ruim in ("--upload-pack=touch pwn;git-upload-pack", "-q", "refs/heads/x", "a..b", ""):
+            with self.subTest(ruim), self.assertRaisesRegex(fp().Recusa, "não é nome de branch de trabalho"):
+                fc().aceito_no_publicar(str(self.repo), fp(), self.x, ruim)(h)
+        self.assertEqual(self.buscou(), [], "nada buscado com a branch fora da forma")
+        with self.assertRaisesRegex(fp().Recusa, "não é o head do PR"):
+            fc().aceito_no_publicar(str(self.repo), fp(), self.x, "feature/x")(h)
+        self.assertEqual(self.buscou(), [["fetch", "-q", "--end-of-options", "origin", "feature/x"]])
+
 
 
 class Leitura(Ancestral):

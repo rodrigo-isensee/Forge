@@ -3978,10 +3978,13 @@ def aceito_no_publicar(raiz, pareceres, x, branch):
     """E1.1593 (PR-3a do B1, portões em paralelo): o `aceito` do `publicar`. O head do PR diferente de `x` passa só com todo commit
     de `x..head` só de parecer (`fora_de_parecer`). Head ausente na cópia: um `git fetch origin <branch>` sem a config da cópia
     (`git_lido`, como a `lista_fechada`, M10.1); se segue ausente, o `fora_de_parecer` não o lê e recusa (falha fechada, nada gravado).
-    A recusa diz o motivo."""
+    A recusa diz o motivo. O `branch:` é texto do parecer e vai ao argv do `fetch`: só o nome de branch de trabalho, e depois do
+    `--end-of-options` (A1 da segurança do PR 1412: `--upload-pack=` executava com `origin` local)."""
     def aceito(head):
+        if not branch_de_trabalho_valida(raiz, str(branch or "")):
+            raise pareceres.Recusa(f"branch: {nome_seguro(str(branch))} não é nome de branch de trabalho; nada buscado")
         if not pareceres.tem_commit(raiz, head):
-            pareceres.git_lido(raiz, "fetch", "-q", "origin", branch)
+            pareceres.git_lido(raiz, "fetch", "-q", "--end-of-options", "origin", branch)
         if motivo := fora_de_parecer(raiz, x, head):
             raise pareceres.Recusa(f"o commit {x[:7]} não é o head do PR ({head[:7]}): {motivo}")
         return True

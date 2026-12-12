@@ -72,6 +72,16 @@
       "testes": [
         "tests.test_publicar_ancestral.Publicar.test_publicar_depois_de_dois_pareceres_paralelos_passa"
       ]
+    },
+    {
+      "id": "PA8",
+      "guarda": "o `branch:` do parecer só vai ao `fetch` com a forma de branch de trabalho (A1 da segurança do PR 1412)",
+      "arquivo": "bin/forge-check",
+      "de": "        if not branch_de_trabalho_valida(raiz, str(branch or \"\")):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_publicar_ancestral.Publicar.test_branch_fora_da_forma_recusa_sem_buscar"
+      ]
     }
   ]
 }
