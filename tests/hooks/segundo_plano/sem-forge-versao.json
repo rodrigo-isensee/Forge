@@ -1,0 +1,21 @@
+{
+  "descricao": "Projeto sem .forge/versao: o hook não age.",
+  "forge": false,
+  "env": {
+    "HOME": "{tmp}/home"
+  },
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "SubagentHandback",
+    "tool_input": {
+      "message": "pronto"
+    },
+    "session_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "transcript_path": "{tmp}/home/.claude/projects/-proj/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jsonl",
+    "agent_id": "a0123456789abcdef"
+  },
+  "esperado": {
+    "codigo": 0,
+    "sem_run": true
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP9",
+      "guarda": "a leitura que passa do prazo é dúvida prazo (A5)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if time.monotonic() > prazo:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_prazo"
+      ]
+    },
+    {
+      "id": "SP10",
+      "guarda": "a linha aninhada demais é pulada, não interno (A16)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "except (ValueError, RecursionError):",
+      "para": "except ValueError:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Recusa.test_linha_aninhada_pulada"
+      ]
+    },
+    {
+      "id": "SP11",
+      "guarda": "só a linha user conta como lançado (AR-15)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "entrada.get(\"type\") == \"user\" and ",
+      "para": "",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SP12",
+      "guarda": "só a linha de sidechain conta como lançado (A1)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "entrada.get(\"isSidechain\") is True",
+      "para": "entrada.get(\"isSidechain\") is not None",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SP13",
+      "guarda": "toolUseResult que não é objeto não conta (AR-15)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if isinstance(resultado, dict) else None",
+      "para": "if resultado else None",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SP14",
+      "guarda": "backgroundTaskId que não é texto não conta (AR-15)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if not isinstance(tid, str):",
+      "para": "if tid is None:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_so_o_campo_do_claude_code_conta"
+      ]
+    },
+    {
+      "id": "SP15",
+      "guarda": "id fora de b[0-9a-z]{8} é dúvida forma (AR-14)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if not ID_DE_SHELL.fullmatch(tid):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_forma"
+      ]
+    },
+    {
+      "id": "SP16",
+      "guarda": "evento sem agent_id é dúvida sem-agente (D2)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if aid is None:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_sem_agent_id"
+      ]
+    }
+  ]
+}

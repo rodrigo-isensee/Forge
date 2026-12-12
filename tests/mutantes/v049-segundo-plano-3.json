@@ -1,0 +1,83 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP17",
+      "guarda": "fora de projeto do Forge o hook sai calado (passo 1)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "clone_do_forge=True) is None:",
+      "para": "clone_do_forge=True) is False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Passa.test_fora_de_projeto_calado"
+      ]
+    },
+    {
+      "id": "SP18",
+      "guarda": "a dúvida grava o motivo próprio e libera (D2)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "except Duvida as duvida:",
+      "para": "except KeyError as duvida:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_agente_de_outro_id"
+      ]
+    },
+    {
+      "id": "SP19",
+      "guarda": "o imprevisto vira dúvida interno <Tipo> e libera (D2)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "except Exception as erro:",
+      "para": "except KeyError as erro:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Duvida.test_interno"
+      ]
+    },
+    {
+      "id": "SP20",
+      "guarda": "o shell lançado recusa a entrega (R-TETO)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "    if vivos:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_hook_segundo_plano.Recusa.test_movido_aos_180s_vivo"
+      ]
+    },
+    {
+      "id": "SP21",
+      "guarda": "a forma da sessão fica direto numa pasta de ~/.claude/projects (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": "if real.parent.parent == base and real.name",
+      "para": "if real.name",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_sessao_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP22",
+      "guarda": "a forma do agente exige a pasta subagents (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": " and real.parent.name == \"subagents\" and",
+      "para": " and",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
+      ]
+    },
+    {
+      "id": "SP23",
+      "guarda": "a forma do agente exige a sessão do evento (A6)",
+      "arquivo": "hooks/segundo_plano.py",
+      "de": " and real.parent.parent.name == sessao",
+      "para": "",
+      "testes": [
+        "tests.test_hook_segundo_plano.Caminho.test_forma_agente_fora_do_lugar"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/segundo_plano.py",
+      "trecho": "__name__ == \"__main__\"",
+      "motivo": "entrada do script: todo teste roda o hook por subprocesso e passaria por ela; sem ela nenhum caso decide nada"
+    }
+  ]
+}
