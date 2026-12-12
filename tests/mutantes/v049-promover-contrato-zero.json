@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "P1",
+      "guarda": "contrato 0 com o campo parecer segue cobrando o aprovado (A1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "== \"0\" and \"parecer\" not in campos:",
+      "para": "== \"0\":",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_parecer_nao_aprovado_segue_parando"
+      ]
+    },
+    {
+      "id": "P2",
+      "guarda": "so o 0 exato do frontmatter vale como contrato 0 (A3)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "campos.get(\"contrato\") == \"0\" and",
+      "para": "campos.get(\"contrato\", \"\").startswith(\"0\") and",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_fora_do_frontmatter_ou_inexato_segue_parando"
+      ]
+    },
+    {
+      "id": "P3",
+      "guarda": "contrato 0 sem parecer sai da conta (o achado)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "elif campos is not None and campos.get(\"contrato\") == \"0\"",
+      "para": "elif False and campos.get(\"contrato\") == \"0\"",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_sem_parecer_e_documento_livre"
+      ]
+    }
+  ]
+}
