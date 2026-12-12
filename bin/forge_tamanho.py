@@ -5,6 +5,7 @@ mais quebra a suíte, com o motivo no corpo do PR, na linha `teto: excedido, <n>
 de cerca de 50 etapas e o brief perto do teto de caracteres só avisam. Só biblioteca padrão; não usa nada do forge-check (quem chama
 passa a classificação de código, `e_codigo`).
 """
+import posixpath
 import re
 import unicodedata
 
@@ -193,3 +194,49 @@ def aviso_de_caracteres(quantos, teto):
         return None
     return (f"o brief tem {quantos} caracteres, perto do teto de {teto} (o selar recusa acima dele) mesmo sem as etapas fechadas: "
             "abra o pedido de continuação com as etapas abertas, que encurta o Fora do escopo (PEDIDO-TETO-BRIEF)")
+
+
+PARTES_MINIMO, PARTES_MAXIMO = 4, 6  # H10: a entrega grande em 4 a 6 partes sem arquivo em comum (ritmo-e-corte.md)
+SEPARADOR_DE_ARQUIVOS = re.compile(r"[,;\s]+")
+MARCAS_DE_GLOB = "*?["
+
+
+def itens_da_linha(linha):
+    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases e pontuação do fim."""
+    itens = (re.sub(r"[`'\".;]+$", "", t.strip("`'\"")) for t in SEPARADOR_DE_ARQUIVOS.split(linha))
+    return [item for item in itens if item]
+
+
+def chave_do_item(item):
+    """O `item` em NFC e `normpath` (`./`, `//` e `a/./b` saem) para comparar, ou None no que não se compara sem a árvore
+    (falha fechada): absoluto, com `..`, `pasta/` (a raiz `./` também) e glob. A pasta sem barra, o link e a caixa só se provam
+    com a árvore: quem a tem (o chamador do PR-3) recusa o item que é pasta ou link (A2 da segurança)."""
+    nfc = unicodedata.normalize("NFC", item)
+    if nfc.startswith("/") or ".." in nfc.split("/"):
+        return None
+    if nfc.endswith("/") or any(c in nfc for c in MARCAS_DE_GLOB):
+        return None
+    return posixpath.normpath(nfc)
+
+
+def partes_com_arquivo_em_comum(partes):
+    """(erros, avisos) do corte de uma entrega grande (H10, v049 E1.1545): `partes` {nome: linha `arquivos:`}. Erro: o arquivo em
+    comum entre duas partes (pela `chave_do_item`), a parte sem arquivos e o item que não se compara sem a árvore (falha
+    fechada: liste os arquivos). Aviso: o número de partes fora de `PARTES_MINIMO` a `PARTES_MAXIMO`. Os nomes saem `sem_controle`."""
+    erros, arquivos = [], {}
+    for nome, linha in sorted(partes.items()):
+        itens = itens_da_linha(linha)
+        if not itens:
+            erros.append(f"partes: {sem_controle(nome)}: sem arquivos: liste os arquivos (falha fechada)")
+        chaves = {item: chave_do_item(item) for item in itens}
+        erros += [f"partes: {sem_controle(nome)}: {sem_controle(item)} é glob, pasta, absoluto ou tem ..: liste os arquivos "
+                  "(falha fechada)" for item, chave in chaves.items() if chave is None]
+        arquivos[nome] = {chave for chave in chaves.values() if chave is not None}
+    nomes = sorted(arquivos)
+    for i, a in enumerate(nomes):
+        for b in nomes[i + 1:]:
+            if comum := sorted(arquivos[a] & arquivos[b]):
+                erros.append(f"partes: {sem_controle(a)} <-> {sem_controle(b)}: {', '.join(map(sem_controle, comum))}")
+    avisos = [] if PARTES_MINIMO <= len(partes) <= PARTES_MAXIMO else [
+        f"partes: aviso: {len(partes)} partes, fora de {PARTES_MINIMO} a {PARTES_MAXIMO} (H10): reveja o corte"]
+    return erros, avisos
