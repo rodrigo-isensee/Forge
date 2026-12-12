@@ -7,7 +7,7 @@
       "guarda": "o clone do Forge fora da pasta de controle do Forge (L2)",
       "arquivo": "hooks/conformidade.py",
       "de": "    base = contrib() if real.is_relative_to(contrib()) or forge else",
-      "para": "    base = contrib() if False else",
+      "para": "    base = contrib() if False or forge else",
       "testes": [
         "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
       ]

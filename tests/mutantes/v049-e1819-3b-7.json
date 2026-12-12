@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]
+    },
+    {
+      "id": "3B-M54",
+      "guarda": "o clone do Forge fora da área sai da pasta de controle do Forge (operando 2 da base, N8, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    base = contrib() if real.is_relative_to(contrib()) or forge else",
+      "para": "    base = contrib() if real.is_relative_to(contrib()) or False else",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
     }
   ]
 }
