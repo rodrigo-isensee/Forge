@@ -3,16 +3,6 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "3B-M50",
-      "guarda": "o manifesto só no HEAD não conta (N8, E1.1645)",
-      "arquivo": "bin/forge-check",
-      "de": "    textos = [git(real, \"show\", f\"HEAD:{PLUGIN_JSON}\")[1]]",
-      "para": "    textos = []",
-      "testes": [
-        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
-      ]
-    },
-    {
       "id": "3B-M51",
       "guarda": "a pasta de controle do clone do Forge fora da área sai do .forge/run da pasta qualquer (N8, paridade)",
       "arquivo": "hooks/conformidade.py",
@@ -48,6 +38,36 @@
       "arquivo": "hooks/conformidade.py",
       "de": "    base = contrib() if real.is_relative_to(contrib()) or forge else",
       "para": "    base = contrib() if real.is_relative_to(contrib()) or False else",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M55",
+      "guarda": "a decisão pelo manifesto e pelo .forge/versao em vez do origin (A1 da segurança no a9f479af, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):",
+      "para": "    elif e_o_forge(raiz_principal(real)):",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M56",
+      "guarda": "o clone da área com qualquer origin lido decide (A1 e A2: só o do clone vale)",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(repositorio(origin_do_disco(config.parent)) == meu for config",
+      "para": "    return any(repositorio(origin_do_disco(config.parent)) for config",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M57",
+      "guarda": "o origin fora da forma https e ssh derruba a leitura (o clone da área sem origin)",
+      "arquivo": "bin/forge-check",
+      "de": "        return m and m.groups()",
+      "para": "        return m.groups()",
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]

@@ -56,7 +56,7 @@
       "id": "3B-M14",
       "guarda": "a cópia do Forge fora da área lê autorias(raiz) (T1, A1)",
       "arquivo": "bin/forge-check",
-      "de": "    elif e_o_forge(raiz_principal(real)):\n        return []",
+      "de": "    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):\n        return []",
       "para": "    elif False:\n        return []",
       "testes": [
         "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"

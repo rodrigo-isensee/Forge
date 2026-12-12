@@ -56,8 +56,8 @@
       "id": "3B-M23",
       "guarda": "a área do projeto sem .forge/versao no publicar (N8, T3)",
       "arquivo": "bin/forge-check",
-      "de": "    return pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file() and not manifesto_do_forge(real)",
-      "para": "    return pai.parts[-2:] == (\".forge\", \"wt\") and not manifesto_do_forge(real)",
+      "de": "    return pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file() and not origin_do_forge(real)",
+      "para": "    return pai.parts[-2:] == (\".forge\", \"wt\") and not origin_do_forge(real)",
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]
@@ -76,8 +76,8 @@
       "id": "3B-M25",
       "guarda": "a área do projeto sem o nome .forge/wt no publicar (N8)",
       "arquivo": "bin/forge-check",
-      "de": "    return pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file() and not manifesto_do_forge(real)",
-      "para": "    return (pai.parent / \"versao\").is_file() and not manifesto_do_forge(real)",
+      "de": "    return pai.parts[-2:] == (\".forge\", \"wt\") and (pai.parent / \"versao\").is_file() and not origin_do_forge(real)",
+      "para": "    return (pai.parent / \"versao\").is_file() and not origin_do_forge(real)",
       "testes": [
         "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
       ]
