@@ -1,0 +1,109 @@
+"""BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v049 E1.1821), parte de texto: nenhuma linha de comando das skills de espera e envio
+(skills/esperar-estado/*.md) manda variável de shell que o hook `conformidade` recusa.
+
+Linha de comando: o bloco ```bash inteiro, a crase que ocupa a linha toda (a forma que a skill manda copiar) e a crase
+com `$` e espaço (comando com variável no meio da frase). A crase sem espaço (`${TMPDIR:-/tmp}`) é trecho, não comando.
+Os marcadores (`<envio>`, `<log>`, `<branch>`…) viram valores literais, como o agente faz, e cada linha roda pelo próprio
+hook (`test_hooks.Fixture` e `test_hooks.rodar`), no clone do Forge e em projeto, com o papel `tech-lead`: a lista de
+recusas é a do hook, sem cópia aqui. O diretório é lido inteiro (`glob`), sem lista fixa de arquivos."""
+import concurrent.futures
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
+from test_hooks import Fixture, rodar  # noqa: E402
+
+PASTA = Path(__file__).resolve().parent.parent / "skills" / "esperar-estado"
+LOG = "/tmp/forge-tmp/envio.log"
+AMBIENTES = {
+    "forge": {"arquivos": {".claude-plugin/plugin.json": "{\"name\": \"forge\"}\n"}, "forge": False,
+              "git": [{"branch": "melhoria/x"}]},
+    "projeto": {"git": [{"branch": "feature/x"}]},
+}
+BLOCO = re.compile(r"```bash\n(.*?)```", re.S)
+CRASE = re.compile(r"`([^`\n]+)`")
+# A recusada, no meio da frase: só a regra da crase com `$` e espaço a acha (a linha toda acha a forma boa).
+FORMA_RECUSADA = 'Lance `<envio> > $TMPDIR/envio.log 2>&1; echo "rc=$?" >> $TMPDIR/envio.log` em segundo plano.'
+
+
+def comandos(pasta):
+    """(arquivo, comando) de cada linha de comando dos `.md` da pasta."""
+    achados = []
+    for arquivo in sorted(pasta.glob("*.md")):
+        texto = arquivo.read_text(encoding="utf-8")
+        achados += [(arquivo.name, bloco.strip()) for bloco in BLOCO.findall(texto)]
+        for linha in BLOCO.sub("", texto).splitlines():
+            for trecho in CRASE.findall(linha):
+                if linha.strip() == f"`{trecho}`" or ("$" in trecho and " " in trecho.strip()):
+                    achados.append((arquivo.name, trecho.strip()))
+    return achados
+
+
+def literal(comando, branch):
+    trocas = {"<envio>": f"git push origin {branch}", "<log>": LOG, "<branch>": branch, "<n>": "123",
+              "<pedido>": "v049", "<s>": "600"}
+    for marcador, valor in trocas.items():
+        comando = comando.replace(marcador, valor)
+    return comando
+
+
+def decidir(nome, ambiente, comando):
+    """(código, stderr) do hook `conformidade` para o comando no ambiente, numa pasta temporária própria."""
+    tmp = Path(tempfile.mkdtemp(prefix="forge-pq-var-")).resolve()
+    try:
+        entrada = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_use_id": "toolu_9",
+                   "agent_type": "forge:tech-lead", "tool_input": {"command": comando}}
+        dados = dict(ambiente, env={"HOME": "{tmp}/home"}, entrada=entrada, esperado={"codigo": 0})
+        raiz, montada = Fixture(Path("conformidade") / f"pq-var-{nome}.json", dados).montar(tmp, os.getpid())
+        r = rodar("conformidade", montada, raiz, None, {"HOME": str(tmp / "home")})
+        return r.returncode, r.stderr.strip()
+    finally:
+        shutil.rmtree(tmp, True)
+
+
+def recusas(pasta):
+    """(arquivo, ambiente, comando, stderr) de cada linha de comando que o hook recusa, em algum ambiente."""
+    casos = [(arquivo, nome, ambiente, literal(comando, ambiente["git"][0]["branch"]))
+             for arquivo, comando in comandos(pasta) for nome, ambiente in AMBIENTES.items()]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        resultados = list(pool.map(lambda c: decidir(c[1], c[2], c[3]), casos))
+    return [(arquivo, nome, comando, erro) for (arquivo, nome, _, comando), (codigo, erro) in zip(casos, resultados)
+            if codigo != 0]
+
+
+class PqSemVariavelSkills(unittest.TestCase):
+    def copia_com(self, texto):
+        """A pasta da skill copiada, com um arquivo novo que traz `texto`."""
+        tmp = Path(tempfile.mkdtemp(prefix="forge-pq-var-skill-")).resolve()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        copia = tmp / "esperar-estado"
+        shutil.copytree(PASTA, copia)
+        (copia / "novo.md").write_text(f"# Novo\n\n{texto}\n", encoding="utf-8")
+        return copia
+
+    def test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook(self):
+        achados = comandos(PASTA)
+        self.assertGreaterEqual(len(achados), 6, achados)  # os 4 blocos e as 2 linhas de lançamento, no mínimo
+        self.assertEqual(recusas(PASTA), [])
+
+    def test_b_arquivo_novo_com_tmpdir_ao_lado_do_envio_reprova(self):
+        achadas = recusas(self.copia_com(FORMA_RECUSADA))
+        self.assertTrue(achadas)
+        self.assertEqual({a[0] for a in achadas}, {"novo.md"}, achadas)
+        self.assertIn("$TMPDIR", achadas[0][3])
+
+    def test_c_forma_literal_com_rc_entre_aspas_segue_liberada(self):
+        """A forma boa é a que a SKILL.md oferece (lida dela, não copiada aqui): log de caminho literal e o rc entre aspas."""
+        boas = re.findall(r"(?m)^`(<envio> > <log> .*)`$", (PASTA / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual(boas, ['<envio> > <log> 2>&1; echo "rc=$?" >> <log>'])
+        copia = self.copia_com(f"`{boas[0]}`")
+        self.assertEqual(recusas(copia), [])
+
+if __name__ == "__main__":
+    unittest.main()
