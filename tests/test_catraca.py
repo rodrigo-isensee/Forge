@@ -63,6 +63,31 @@ def ambiente_de_git():
     return env
 
 
+ENV_DA_PUBLICACAO = {"HEAD_REPO": "dona/forge", "BASE_REPO": "dona/forge", "PR_NUMBER": "41"}
+
+
+def publicacoes_do_head(repo, destino):
+    """PR-4 (v049 E1.1753): grava em `destino` o JSON do passo "Publicações do PR" com cada parecer que aprova no HEAD publicado
+    pela dona de ENV_DA_PUBLICACAO no commit do `commit:` dele; os casos do arquivo seguem com o veredito que provavam."""
+    fp, pub = catraca.forge_pareceres(), {"commits": [], "statuses": {}, "comentarios": []}
+    nomes = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", "--name-only", "HEAD", "docs/"], capture_output=True, text=True, check=True,
+                           env=ambiente_de_git()).stdout
+    for n, rel in enumerate(filter(None, nomes.split("\0")), 1):
+        texto = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{rel}"], capture_output=True, text=True, check=True,
+                               env=ambiente_de_git()).stdout
+        campos = dict(l.split(": ", 1) for l in texto.split("---\n")[1].splitlines() if ": " in l) if texto.startswith("---\n") else {}
+        if campos.get("tipo") not in fp.CONTEXTOS or campos.get("parecer") not in ("aprovado", "riscos-aceitos"):
+            continue
+        url = f"https://github.com/dona/forge/pull/41#issuecomment-{n}"
+        pub["commits"].append(campos["commit"])
+        pub["statuses"].setdefault(campos["commit"], []).append(
+            {"id": n, "created_at": "2026-01-01T00:00:00Z", "context": fp.CONTEXTOS[campos["tipo"]], "state": "success",
+             "description": fp.descricao(campos["parecer"], texto, 0, 0), "target_url": url, "creator": {"login": "dona"}})
+        pub["comentarios"].append({"id": n, "html_url": url, "body": texto, "user": {"login": "dona"}})
+    Path(destino).write_text(json.dumps(pub), encoding="utf-8")
+    return ["--publicacoes", str(destino)]
+
+
 SHA_TRECHO = hashlib.sha256(b"trecho1").hexdigest()
 
 
@@ -3327,7 +3352,9 @@ class ParecerReprovadoBarraSempre(Base):
         env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "HEAD_REPO", "BASE_REPO")}
         argv = ["python3", str(AQUI / "catraca.py"), "--modo", "pareceres", "--raiz", str(self.repo.dir), "--base", "base",
                 "--ramo", "pr", "--base-ref", "develop"]
-        ok = subprocess.run(argv, capture_output=True, text=True, env={**env, "HEAD_REPO": "dono/Forge", "BASE_REPO": "dono/Forge"})
+        self.addCleanup((self.repo.dir.parent / (self.repo.dir.name + "-publicacoes.json")).unlink, missing_ok=True)
+        ok = subprocess.run(argv + publicacoes_do_head(self.repo.dir, self.repo.dir.parent / (self.repo.dir.name + "-publicacoes.json")),
+                            capture_output=True, text=True, env={**env, **ENV_DA_PUBLICACAO})
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
         fork = subprocess.run(argv, capture_output=True, text=True, env={**env, "HEAD_REPO": "fulano/Forge", "BASE_REPO": "dono/Forge"})
         self.assertEqual(fork.returncode, 1, fork.stdout + fork.stderr)
@@ -5197,9 +5224,12 @@ class EsperaNaoEVermelho(Base):
 
     PASTAS, parecer = ParecerReprovadoBarraSempre.PASTAS, ParecerReprovadoBarraSempre.parecer
 
-    def cli(self, *args, titulo="", eventos=None):
+    def cli(self, *args, titulo="", eventos=None, publicadas=False):
         self.repo.commit()
         argv = ["python3", "-I", str(AQUI / "catraca.py"), "--raiz", str(self.repo.dir), "--base", "base", *args]
+        if publicadas:  # PR-4: o modo pareceres com o JSON do passo do ci.yml, cada parecer que aprova publicado pela dona
+            argv += publicacoes_do_head(self.repo.dir, self.repo.dir.parent / (self.repo.dir.name + "-publicacoes.json"))
+            self.addCleanup((self.repo.dir.parent / (self.repo.dir.name + "-publicacoes.json")).unlink, missing_ok=True)
         if eventos is not None:
             arq = self.repo.dir.parent / (self.repo.dir.name + "-eventos.json")
             arq.write_text(json.dumps(eventos), encoding="utf-8")
@@ -5210,12 +5240,14 @@ class EsperaNaoEVermelho(Base):
             argv += ["--eventos", str(arq), "--ultimo-push", "2026-01-02T09:00:00Z", "--mesclados", str(mesclados)]
         fora = ("GITHUB_TOKEN", "GITHUB_STEP_SUMMARY", "GITHUB_ACTIONS", "PR_TITULO", "PR_NUMBER", "HEAD_REPO", "BASE_REPO")
         env = {**{k: v for k, v in os.environ.items() if k not in fora}, **ambiente_de_git(), "PR_TITULO": titulo}
+        env |= ENV_DA_PUBLICACAO if publicadas else {}
         return subprocess.run(argv, capture_output=True, text=True, env=env, timeout=120)
 
     def pareceres(self, base_ref="main"):
         """E14.727: a base padrão é a main (base de promoção), onde valem a porta dos SENSIVEIS e o QA fora do `cmd_pr` que estes
-        casos (e os mutantes deles) guardam; fora da promoção, que exige os três em todo PR, há os casos `_na_develop` abaixo."""
-        return self.cli("--modo", "pareceres", "--ramo", "pr", "--base-ref", base_ref)
+        casos (e os mutantes deles) guardam; fora da promoção, que exige os três em todo PR, há os casos `_na_develop` abaixo.
+        PR-4: com os aprovados publicados pela dona, para o caso provar o arquivo (a publicação tem os seus em test_catraca_autoria)."""
+        return self.cli("--modo", "pareceres", "--ramo", "pr", "--base-ref", base_ref, publicadas=True)
 
     # E14.727 (decisão do dono, #1046): na develop, sem arquivo sensível, o ausente segue espera e o reprovado segue defeito (E1)
     def test_sem_parecer_e_sem_arquivo_sensivel_sai_3_na_develop(self):
