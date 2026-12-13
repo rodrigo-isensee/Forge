@@ -3,18 +3,18 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-repo-no-parecer-delta
-commit: d196dde9606373b82245b9add243c3b76b449a0a
-parecer: reprovado
+commit: 7918f2e2cee363bafff94099234494e2337fa8c8
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-13
 ---
 # Review de segurança: v049 (resolver_repo, PR 1437), revalidação
 
-Etapa E1.1889, brief v049-security-engineer-413, head revisado d196dde9, base 4c23d947. Volta por delta: lido `forge-check parecer delta` (4b6c68d5..d196dde9; no domínio só `bin/forge_repo_codigo.py`, commits 288cfebc, 92fc0105, d196dde9; fora do domínio o fragmento de changelog, os mutantes e `tests/test_forge_repo_codigo.py`). Rodada anterior no git (f883c8a0).
+Etapa E1.1894, brief v049-security-engineer-414, head revisado 7918f2e2, base 4c23d947. Volta por delta: lido `forge-check parecer delta` (d196dde9..7918f2e2, igual ao e133f0f1..7918f2e2 do brief, porque e133f0f1 só traz pareceres); no domínio só `bin/forge_repo_codigo.py` (commit 7918f2e2); fora do domínio os mutantes `tests/mutantes/v049-repo-codigo-3.json`, `-4.json` e `tests/test_forge_repo_codigo.py`. Rodada anterior no git (76dbe563).
 
-- ci: d196dde9606373b82245b9add243c3b76b449a0a verde
+- ci: 7918f2e2cee363bafff94099234494e2337fa8c8 verde
 
-Contagem por severidade: crítica 0, alta 0, média 0, baixa 1, informativa 2. Veredito: reprovado (1 bloqueante).
+Contagem por severidade: crítica 0, alta 0, média 0, baixa 0, informativa 2. Veredito: aprovado (nenhum bloqueante).
 
 ## Gatilhos
 Gatilhos: controle que analisa entrada (linha declarativa do pedido que decide o repositório medido), execução de subprocesso com caminho vindo de entrada.
@@ -22,26 +22,22 @@ Gatilhos: controle que analisa entrada (linha declarativa do pedido que decide o
 ## Ataques do brief
 Sondas com o módulo do head num repositório git descartável da área temporária da sessão.
 
-1. **Refazer S1 (bloco cercado):** crase e til fechados, crase e til sem fechamento, cerca com info (`bash`), cerca com 3 espaços de recuo: todos `não medido`, rc 0. S1 refeita passa. **Falha** com a cerca aberta num item de lista (`- ` seguido da cerca, linha de repo com 2 espaços de recuo, cerca de fechamento com 2 espaços): a linha vale, rc 0 (S3, achado A2).
-2. **Refazer S2 (recuo):** 4 espaços, tabulação, 2 espaços e tabulação, item de lista com 4 espaços: todos `não medido`, rc 0. S2 refeita passa.
-3. **Cerca de fechamento inválida:** menor (4 crases abertas, 3 depois), outro sinal (crase aberta, til depois, e o inverso), com texto depois (`` ``` x ``), com 4 espaços ou tabulação antes: nenhuma fecha o bloco, todas `não medido`. Ataque sem sucesso.
+1. **Refazer S3 (cerca aberta em item de lista):** `- `, `* `, `+ `, `1. `, `1) `, `123456789. ` e `-<tab>` antes da cerca, com crase e til, com info (`bash`), com 3 espaços antes do marcador, sem fechamento, e com a linha de repo como item dentro do bloco: todos `não medido`, rc 0. Item aninhado (`- - `, `- 1. `) com a linha recuada: `não medido`. S3 refeita passa.
+2. **Cerca de fechamento com marcador dentro do bloco:** bloco aberto por crase ou til no começo da linha ou num item, com `- `, `* `, `+ `, `1. ` ou `1) ` seguido da cerca dentro dele, e a linha de repo logo depois: nenhuma fecha o bloco, todos `não medido`, rc 0 (`CERCA`, `bin/forge_repo_codigo.py:23`, segue sem marcador no fechamento, `:39` e `:46`). Ataque sem sucesso.
+3. **Legítimo depois de cerca de item fechada:** `- ` e `1. ` com a cerca fechada (inclusive por cerca maior) seguidos da linha de repo, simples ou como item: devolvem a raiz, rc 0, sem medida falsa.
 
-Corpus de legítimos: linha simples, item de lista, 3 espaços, depois de cerca fechada (inclusive por cerca maior com espaço no fim), item aninhado com 2 espaços: todos devolvem a raiz, rc 0.
+Corpus de legítimos refeito: linha simples, item de lista, 3 espaços, depois de cerca fechada, item aninhado com 2 espaços: todos devolvem a raiz, rc 0.
 
 ## Achados
-- A2 (bloqueante) bin/forge_repo_codigo.py:22 · cerca aberta em item de lista ("- ```") não é reconhecida: a linha de repo dentro do bloco vale com rc 0 (S3); o ataque 1 do brief exige que linha em bloco cercado não valha
 
 ## Sondas
-- S3 · pedido com as linhas "- ```", "  Repositório de código: <repo git descartável>", "  ```"; forge_repo_codigo.py <pedido> · espera: não medido, rc 0 · obtido: a raiz do repositório citado, rc 0
 
 ## Detalhe dos achados
-**A1 da rodada anterior: corrigido** em 288cfebc (`bin/forge_repo_codigo.py:21-22` e `:31-43`): S1 e S2 refeitas dão `não medido`, rc 0 (ataques 1 e 2 acima).
-
-**A2 (baixa, bloqueante).** Evidência: `bin/forge_repo_codigo.py:22` (a cerca só é reconhecida no começo da linha, com até 3 espaços) e `:21` (a linha de repo aceita até 3 espaços, então o conteúdo do item com 2 espaços passa). Caminho de ataque: o mesmo de A1, por outra forma do contexto markdown que a rodada anterior pôs na matriz (item de lista): um exemplo colado dentro de um item do histórico do pedido, num pedido sem linha real, vira a declaração e, na parte 2, desvia a medida do delta para outro repositório com rc 0. Baixa por ser formato menos comum e sem chamador ainda; bloqueia porque é defeito provado do requisito do ataque 1. Correção mínima: reconhecer a cerca também depois de marcador de item (`-`, `*`, `+` ou número com `.` ou `)`), e a de fechamento com qualquer recuo de espaços (errar para o lado de esconder dá `não medido`, falha fechada); um teste com a entrada de S3 e outro com item numerado (`1. ` e a cerca). Esforço P. Dono: tech-lead (autor da E1.1869).
+**A2 da rodada anterior: corrigido** em 7918f2e2 (`bin/forge_repo_codigo.py:24`, `ABRE`, usado em `:41-43`): a entrada literal de S3 dá `não medido`, rc 0; o teste `test_cerca_aberta_em_item_de_lista_esconde_a_linha` traz a mesma entrada e o mutante RC21 a guarda; RC22 guarda o fechamento sem marcador.
 
 **Informativas (sem caminho realista, não bloqueiam):**
-- I4: `fora_de_cerca` (`bin/forge_repo_codigo.py:35`) quebra linhas por `splitlines`, que também quebra em separadores que o markdown não trata como fim de linha (U+2028, U+0085, tabulação vertical, avanço de página): `` x<U+2028>```<U+2028>Repositório de código: ... `` dentro da cerca fecha o bloco e a linha vale (sondado, as 4 formas). Não explorável: quem escreve esse caractere no pedido pode escrever a linha real; quebrar por `split("\n")` (tirando `\r`) fecha a forma, se o autor quiser.
-- I5: item aninhado com 4 espaços (`- a` e `    - Repositório de código: ...`) deixou de valer (`não medido`); falha fechada, só registro para o docstring.
+- I4 (anterior, sem mudança): quebra por `splitlines` em separador que o markdown não trata como fim de linha; refeito dentro de cerca de item (`- ` e a cerca, `x<U+2028>```<U+2028>Repositório de código: ...`): a linha vale. Não explorável: quem escreve esse caractere no pedido escreve a linha real.
+- I6 (nova): `ABRE` (`bin/forge_repo_codigo.py:24`) abre bloco também em item com código em linha de três crases (`- ```x``` é código`) e em cerca de item sem fechamento seguida de linha sem recuo, casos em que o markdown não abre (ou já fechou) o bloco: a declaração real depois dela dá `não medido`. Falha fechada (nunca mede outro repositório), só registro.
 
 ## Riscos aceitos e ferramentas
 Nenhum risco aceito. Ferramentas: leitura do delta e sondas locais com repositório descartável. A prova da suíte é o CI do head (DECISÃO DO DONO 13/12 15:56), sem suíte local.
