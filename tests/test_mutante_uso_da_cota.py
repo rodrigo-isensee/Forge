@@ -2,7 +2,9 @@
 o uso da cota de CPU do cgroup v2 numa janela fixa: Δusage_usec de cpu.stat sobre (Δt × min(cota/período, afinidade)).
 Sem medida possível devolve None, nunca 0 (falha fechada): cota max, malformada ou não positiva (S2), contador que volta
 ou ausente (S3), relógio parado ou voltando (S4). O denominador é o menor entre a cota e os núcleos de afinidade (X10).
-Fixtures em pasta temporária; relógio, espera e afinidade injetados; nada lê /sys/fs/cgroup."""
+Fixtures em pasta temporária; relógio, espera e afinidade injetados; nada lê /sys/fs/cgroup. Exceção da medida e
+resultado que não é número viram falha por asserção (`chamar`, `quase`): o mutante morre por asserção, não por erro
+(E1.1846)."""
 import importlib.util
 import os
 import tempfile
@@ -30,6 +32,18 @@ class UsoDaCota(unittest.TestCase):
         self.esperas = []
         self.extra = ""
 
+    def chamar(self, funcao, *args, **kwargs):
+        """A chamada sob teste; exceção nela é falha por asserção, nunca erro do teste (E1.1846)."""
+        try:
+            return funcao(*args, **kwargs)
+        except Exception as erro:  # noqa: BLE001 - qualquer exceção da medida é o defeito que o teste prova
+            self.fail(f"{funcao.__name__} levantou {type(erro).__name__}: {erro}")
+
+    def quase(self, uso, esperado):
+        """Uso numérico perto do esperado; None ou outro tipo falha por asserção antes da conta (E1.1846)."""
+        self.assertIsInstance(uso, float)
+        self.assertAlmostEqual(uso, esperado)
+
     def stat(self, usage):
         texto = "nr_periods 10\n" + ("" if usage is None else f"usage_usec {usage}\n") + "nr_throttled 3\n" + self.extra
         (self.cg / "cpu.stat").write_text(texto, encoding="utf-8")
@@ -44,16 +58,17 @@ class UsoDaCota(unittest.TestCase):
             self.esperas.append(segundos)
             self.stat(depois)
         relogio = iter(instantes).__next__
-        return self.apoio.uso_da_cota_de_cpu(self.cg, dormir=dormir, relogio=relogio, afinidade=afinidade, **extra)
+        return self.chamar(self.apoio.uso_da_cota_de_cpu, self.cg, dormir=dormir, relogio=relogio, afinidade=afinidade,
+                           **extra)
 
     # caso normal e cota fracionária (M1)
     def test_meia_cota_de_duas_cpus_da_meio(self):
-        self.assertAlmostEqual(self.medir("200000 100000\n", 1000, 1000 + 3 * SEGUNDO_US), 0.5)
+        self.quase(self.medir("200000 100000\n", 1000, 1000 + 3 * SEGUNDO_US), 0.5)
 
     def test_cota_fracionaria_nao_arredonda(self):
         # 1.5 CPU, uso de 0.9 × 1.5 CPU em 3 s: com round(1.5) = 2 sairia 0.675
         uso = self.medir("150000 100000\n", 0, int(0.9 * 1.5 * 3 * SEGUNDO_US))
-        self.assertAlmostEqual(uso, 0.9)
+        self.quase(uso, 0.9)
 
     def test_janela_padrao_e_de_tres_segundos_e_espera_de_verdade(self):
         self.medir("100000 100000\n", 0, SEGUNDO_US)
@@ -62,7 +77,7 @@ class UsoDaCota(unittest.TestCase):
 
     def test_linha_com_outro_formato_no_cpu_stat_nao_tira_a_medida(self):
         self.extra = "campo_novo 1 2\n"
-        self.assertAlmostEqual(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
+        self.quase(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
 
     # raiz: a explícita, senão FORGE_CGROUP, senão /sys/fs/cgroup
     def test_sem_raiz_le_o_forge_cgroup(self):
@@ -70,12 +85,13 @@ class UsoDaCota(unittest.TestCase):
         self.stat(0)
         relogio = iter((100.0, 103.0)).__next__
         with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(self.cg)}):
-            uso = self.apoio.uso_da_cota_de_cpu(dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio, afinidade=12)
-        self.assertAlmostEqual(uso, 0.5)
+            uso = self.chamar(self.apoio.uso_da_cota_de_cpu, dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio,
+                              afinidade=12)
+        self.quase(uso, 0.5)
 
     def test_raiz_explicita_vale_sobre_o_forge_cgroup(self):
         with tempfile.TemporaryDirectory() as vazia, mock.patch.dict(os.environ, {"FORGE_CGROUP": vazia}):
-            self.assertAlmostEqual(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
+            self.quase(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
 
     def test_sem_raiz_nem_forge_cgroup_le_o_cgroup_do_sistema(self):
         (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
@@ -88,23 +104,24 @@ class UsoDaCota(unittest.TestCase):
         relogio = iter((100.0, 103.0)).__next__
         with mock.patch.dict(os.environ), mock.patch.object(self.apoio, "Path", caminho):
             os.environ.pop("FORGE_CGROUP", None)
-            uso = self.apoio.uso_da_cota_de_cpu(dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio, afinidade=12)
+            uso = self.chamar(self.apoio.uso_da_cota_de_cpu, dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio,
+                              afinidade=12)
         self.assertEqual(vistos, ["/sys/fs/cgroup"])
-        self.assertAlmostEqual(uso, 0.5)
+        self.quase(uso, 0.5)
 
     # X10: denominador min(cota, afinidade)
     def test_cpuset_de_dois_nucleos_com_cota_de_quatro_cheio_da_um(self):
         uso = self.medir("400000 100000\n", 0, 2 * 3 * SEGUNDO_US, afinidade=2)
-        self.assertAlmostEqual(uso, 1.0)
+        self.quase(uso, 1.0)
 
     def test_sem_afinidade_injetada_le_a_do_processo(self):
         with mock.patch.object(self.apoio.os, "sched_getaffinity", return_value={0, 1}, create=True):
             uso = self.medir("400000 100000\n", 0, 2 * 3 * SEGUNDO_US, afinidade=None)
-        self.assertAlmostEqual(uso, 1.0)
+        self.quase(uso, 1.0)
 
     def test_afinidade_maior_que_a_cota_nao_muda_a_conta(self):
         uso = self.medir("400000 100000\n", 0, 2 * 3 * SEGUNDO_US, afinidade=12)
-        self.assertAlmostEqual(uso, 0.5)
+        self.quase(uso, 0.5)
 
     # S2: sem cota numérica positiva, None (nunca 0.0)
     def test_cota_max_malformada_ou_nao_positiva_da_none(self):
@@ -119,13 +136,24 @@ class UsoDaCota(unittest.TestCase):
     def test_sem_cpu_stat_da_none(self):
         (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
         relogio = iter((100.0, 103.0)).__next__
-        self.assertIsNone(self.apoio.uso_da_cota_de_cpu(self.cg, dormir=lambda s: None, relogio=relogio, afinidade=12))
+        uso = self.chamar(self.apoio.uso_da_cota_de_cpu, self.cg, dormir=lambda s: None, relogio=relogio, afinidade=12)
+        self.assertIsNone(uso)
 
     def test_cpu_stat_ilegivel_da_none(self):
         (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
         (self.cg / "cpu.stat").mkdir()
         relogio = iter((100.0, 103.0)).__next__
-        self.assertIsNone(self.apoio.uso_da_cota_de_cpu(self.cg, dormir=lambda s: None, relogio=relogio, afinidade=12))
+        uso = self.chamar(self.apoio.uso_da_cota_de_cpu, self.cg, dormir=lambda s: None, relogio=relogio, afinidade=12)
+        self.assertIsNone(uso)
+
+    # limites_do_cgroup: sem cota numérica positiva, os núcleos ficam None (o chamador cai no nó)
+    def test_limites_sem_cota_da_nucleos_none(self):
+        for texto in ("max 100000\n", "", "200000\n", "0 100000\n", None):
+            with self.subTest(cpu_max=texto):
+                (self.cg / "cpu.max").unlink(missing_ok=True)
+                if texto is not None:
+                    (self.cg / "cpu.max").write_text(texto, encoding="utf-8")
+                self.assertIsNone(self.chamar(self.apoio.limites_do_cgroup, self.cg)[2])
 
     # S3: contador que volta, ausente ou negativo
     def test_contador_que_volta_da_none(self):

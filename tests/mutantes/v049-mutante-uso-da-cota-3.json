@@ -51,7 +51,8 @@
       "para": "None if False else max(1, round(cota))",
       "testes": [
         "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_cota_max_vazio_e_um_campo_dao_none",
-        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_sem_arquivo_da_none"
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_sem_arquivo_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_limites_sem_cota_da_nucleos_none"
       ]
     },
     {
