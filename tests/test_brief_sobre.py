@@ -7,14 +7,12 @@ parecer prévio E1.1289. O campo `Sobre: <branch do PR aberto>` do cabeçalho do
   não troca em silêncio esse Base-sha pelo da develop (o defeito central).
 
 Ambiente (C3): repositório git temporário com remoto local, sem rede, HOME temporário, `gh` falso no PATH e ambiente sem `GH_*`/`GITHUB_*`
-(AR-4). Os testes vermelhos na develop e8136320 levam `@vermelho(motivo)` (= `unittest.expectedFailure` com o motivo registrado): quando o
-tech-lead implementa S-1 e S-2 o teste passa, a suíte acusa "unexpected success" e o `@vermelho` sai no mesmo commit. Os de controle
-(sem `@vermelho`) passam hoje e guardam o que não pode mudar: o brief sem `Sobre:` e o `Sobre:` válido aceito.
+(AR-4).
 
 S-1 implementado (E1.1801): as 4 marcas do S-1 saíram e entraram os casos da C8 (lista positiva `ETAPAS_COM_SOBRE`,
-uma ocorrência só, na linha da `Branch:`). Fora destes testes (S-3 a S-5): `gerar --sobre`, a linha da cópia com `--base`, a volta e o relaxamento do `entrega`."""
+uma ocorrência só, na linha da `Branch:`). Do S-2 fica só o controle CT-8: CT-9 a CT-12 voltam da branch do QA no PR do S-2, sem
+a marca de falha esperada (a catraca a conta como teste pulado). Fora destes testes (S-3 a S-5): `gerar --sobre`, a linha da cópia com `--base`, a volta e o relaxamento do `entrega`."""
 import os
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -35,14 +33,6 @@ BRIEF = ("Agente destino: forge:dev-exemplo\nPedido: exemplo\nTipo: codigo\n"
          '- "E1.2 (revisor-exemplo): merge na develop." · outra etapa\n\n## Decisões e restrições\n- DECISÃO DO DONO (2026-01-01): "A".\n\n'
          "## Pronto quando\n- PQ-1 (push): `git ls-remote origin refs/heads/melhoria/b` igual ao head local.\n" + LINHA_DA_ENTREGA.replace("PQ-1", "PQ-2") +
          "\n## Relatório\nAté 8 linhas.\n")
-
-
-def vermelho(motivo):
-    """Vermelho na develop e8136320 pelo `motivo`: `expectedFailure` que guarda o motivo no próprio teste."""
-    def marca(teste):
-        teste.motivo_do_vermelho = motivo
-        return unittest.expectedFailure(teste)
-    return marca
 
 
 def ambiente_limpo():
@@ -188,42 +178,6 @@ class S2BaseShaDoSobre(Empilhado):
         texto = self.base_sha_depois_do_selo(arq)
         self.assertIn(f"Base: develop   Base-sha: {self.base}", texto)
         self.assertNotIn(self.cp, texto.split("## Objetivo")[0])
-
-    @vermelho("S-2 não existe: `corrigir_derivados` recalcula pelo `origin/develop` e desfaz o Base-sha empilhado (o defeito central)")
-    def test_selo_mantem_o_base_sha_ancestral_do_sobre(self):  # CT-9: Base-sha = cp (ponta de P, merge-base com B), nunca o da develop
-        arq = self.gravar(self.cp)
-        texto = self.base_sha_depois_do_selo(arq)
-        self.assertIn(f"Sobre: melhoria/p   Base-sha: {self.cp}", texto)
-        self.assertNotIn(self.base, texto)
-        _, saida = self.selar("--sem-selar")
-        self.assertNotIn("corrigido: Base-sha", saida)
-
-    @vermelho("S-2 não existe: o Base-sha da develop digitado fica, sem ser recalculado a partir de `origin/<Sobre>`")
-    def test_selo_calcula_o_base_sha_do_sobre_e_o_do_pq(self):  # CT-10: o digitado da develop vira o merge-base de P com B, e o --base-sha do PQ junto
-        arq = self.gravar(self.base)
-        texto = self.base_sha_depois_do_selo(arq)
-        self.assertIn(f"Sobre: melhoria/p   Base-sha: {self.cp}", texto)
-        self.assertIn(f"--base-sha {self.cp} ", texto)
-        self.assertNotIn(self.base, texto)
-
-    @vermelho("S-2 não existe: o merge-base de `origin/<Sobre>` com a branch não é calculado (P andou depois de B nascer)")
-    def test_base_sha_e_o_merge_base_nao_a_ponta_atual_do_sobre(self):  # CT-11: fronteira = P andou; a trava `ordem merge-base/tip`
-        estado.git("switch", "-q", "melhoria/p", cwd=self.repo)
-        self.commitar(self.repo, {"src/p2.py": "p2\n"}, "p andou")
-        estado.git("push", "-q", "origin", "melhoria/p", cwd=self.repo)
-        estado.git("fetch", "-q", "origin", cwd=self.repo)
-        arq = self.gravar(self.base)
-        texto = self.base_sha_depois_do_selo(arq)
-        self.assertIn(f"Sobre: melhoria/p   Base-sha: {self.cp}", texto)
-
-    @vermelho("S-2 não existe: com a branch ainda por nascer o Base-sha é o `origin/develop`, não a ponta de `origin/<Sobre>`")
-    def test_branch_por_nascer_parte_da_ponta_do_sobre(self):  # CT-12: fronteira = a branch ainda não existe (origin/<Sobre> de agora)
-        arq = self.repo / ARQUIVO
-        arq.parent.mkdir(parents=True, exist_ok=True)
-        arq.write_text(BRIEF.format(sobre="   Sobre: melhoria/p", sha=self.base, etapa="codigo").replace("melhoria/b", "melhoria/nova"),
-                       encoding="utf-8")
-        texto = self.base_sha_depois_do_selo(arq)
-        self.assertIn(f"Sobre: melhoria/p   Base-sha: {self.cp}", texto)
 
 
 if __name__ == "__main__":
