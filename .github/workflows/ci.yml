@@ -726,6 +726,7 @@ jobs:
           BASE_REPO: ${{ github.repository }}
           BASE_REF: ${{ github.base_ref }}
           PR_AUTOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           BASE=$(git rev-parse HEAD^1)
           script=tests/catraca.py

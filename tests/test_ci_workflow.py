@@ -582,5 +582,14 @@ class AptDoUutilsSoUbuntu(unittest.TestCase):
                     self.assertIn(conferencia, run)
 
 
+class PareceresEnvTest(unittest.TestCase):
+    """E1.1755: toda variável de ambiente que o modo pareceres da catraca lê está no env do passo `pareceres` do ci.yml."""
+
+    def test_env_do_passo_pareceres_tem_as_variaveis_do_modo(self):
+        passo = CI.split("        id: pareceres\n", 1)[1].split("        run: |\n", 1)[0]
+        env = set(re.findall(r"^          ([A-Z_]+): ", passo.split("        env:\n", 1)[1], re.M))
+        self.assertTrue({"HEAD_REPO", "BASE_REPO", "PR_NUMBER", "HEAD_REF"} <= env, sorted(env))
+
+
 if __name__ == "__main__":
     unittest.main()
