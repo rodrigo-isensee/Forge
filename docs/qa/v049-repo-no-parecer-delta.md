@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-repo-no-parecer-delta
-commit: 4b6c68d5ab4fda05f2271be5ca4849190e086d16
+commit: d196dde9606373b82245b9add243c3b76b449a0a
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -45,3 +45,28 @@ O A1 do review (repositório bare sem teste) é recomendado dele e não bloqueia
 
 ## Parecer
 Aprovado no head 4b6c68d5: 0 bloqueantes, CI do head verde, vermelho provado e 13 mutantes mortos.
+
+## Revalidação no delta f883c8a0..d196dde9 (E1.1891, brief v049-qa-engineer-435)
+Antes de começar: `gh pr view 1437 --json headRefOid` deu d196dde9606373b82245b9add243c3b76b449a0a (o head do brief); sem código novo depois dele. O delta traz `bin/forge_repo_codigo.py` (função `fora_de_cerca`, `LINHA` com recuo de até 3 espaços, `CERCA`), os testes novos, o mutante RC1 reancorado e a spec `v049-repo-codigo-3.json` (RC14 a RC20). O delta fecha o A1 da segurança (sondas S1 e S2: linha em bloco de código declarava o repositório).
+
+- ci: d196dde9606373b82245b9add243c3b76b449a0a verde
+
+`gh pr checks 1437` no head d196dde9: 10 partes da suíte (python 3.12), teto de pulados, `bateria (python 3.14)`, verificações longas, passos, pareceres, instalação, árvore já provada, catraca e conferência, todos `pass`; `bateria (suíte verde, falta parecer)` também `pass`. A prova completa é o CI (decisão do dono de 13/12 15:56); sem suíte local.
+
+Contagem: 0 críticos, 0 altos, 0 médios, 0 baixos.
+
+| Critério do delta | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Linha em bloco cercado não declara | `NaoMedido.test_linha_em_bloco_cercado_nao_conta` | cerca de crases | passou |
+| Linha com 4 espaços não declara; 3 espaços vale | `test_linha_com_4_espacos_de_recuo_nao_conta`, `DepoisDaCerca.test_linha_com_3_espacos_de_recuo_vale` | recuo 3 e 4 | passou |
+| Cerca de til sem fechamento vai ao fim do texto | `test_cerca_de_til_sem_fechamento_vai_ate_o_fim` | sem fechamento | passou |
+| Cerca menor ou com texto depois não fecha | `test_cerca_menor_nao_fecha_a_cerca`, `test_cerca_com_texto_depois_nao_fecha_a_cerca` | tamanho; sufixo | passou |
+| Linha depois da cerca fechada vale | `DepoisDaCerca.test_linha_depois_da_cerca_fechada_vale` | sem sobrebloqueio | passou |
+| Bare recusa com rc 3 (recomendado A1 do review) | `Recusas.test_repositorio_bare_da_rc_3` | repositório bare | passou |
+
+Vermelho antes do verde, `bin/forge-testes --vermelho f883c8a0 --modulos test_forge_repo_codigo` (saída 0): `base=f883c8a07ffe head=d196dde96063 módulos=test_forge_repo_codigo (restrito por --modulos)`, reverteu `bin/forge_repo_codigo.py` e o fragmento de changelog; `prova (asserção)=5` (cerca_com_texto_depois, cerca_de_til, cerca_menor, 4_espacos, bloco_cercado), `não prova (passa na base)=23`. Os dois testes de `DepoisDaCerca` e o do bare passam na base por desenho: guardam o contrário (não bloquear em excesso) e o bare já recusava.
+
+Mutação: `bin/forge-mutante` recusou por carga (`load1/nproc 1.00` acima do teto 0.75, semáforo indisponível no sandbox; nada executado), então rodei à mão (`PYTHONDONTWRITEBYTECODE=1`), cada mutante numa cópia de d196dde9 com o teste declarado, âncora `de` única: RC14 a RC20 `morreu` (7 de 7); RC1 a RC8 (spec principal, RC1 reancorado) `morreu`. Nenhum sobrevivente. A tentativa com `--base f883c8a0` imprimiu `base=f883c8a07ffe919e4f1c9fe09c76a0bbf574260b` mas também não executou (mesma recusa por carga). Cada linha de guarda mudada tem mutante: recuo (RC14), cerca (RC15, RC16, RC20), fechamento igual ou maior (RC18), sem texto depois (RC19), saída da cerca (RC17).
+
+## Parecer da revalidação
+Aprovado no head d196dde9: 0 bloqueantes, CI do head verde, 5 testes vermelhos na base e verdes no head, RC14 a RC20 mortos.
