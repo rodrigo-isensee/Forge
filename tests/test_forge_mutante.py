@@ -26,6 +26,21 @@ FERRAMENTA = RAIZ / "bin" / "forge-mutante"
 AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
                            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
                            "GIT_COMMITTER_EMAIL": "t@t"})
+
+
+def ambiente_isolado(base, **extra):
+    """S7, X12 (E1.1792): ambiente do forge-mutante por lista positiva, sem `FORGE_*`, `PYTHON*` nem `CLAUDE_*` de quem
+    roda o teste; `FORGE_MAQUINA` privado em `<base>/maquina` dá a vez sem o registro da máquina (no sandbox ele não
+    grava). O `**extra` do chamador entra por cima."""
+    base = Path(base)
+    (base / "casa").mkdir(exist_ok=True)
+    return sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8",
+                           "HOME": str(base / "casa"), "TMPDIR": str(base), "FORGE_MAQUINA": str(base / "maquina"),
+                           "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+                           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                           "GIT_COMMITTER_EMAIL": "t@t", **extra})
+
+
 LIB = "def limite(x):\n    if x > 10:\n        return 2\n    return 0\n"
 TESTE = ("import unittest\nimport lib\n\n\nclass T(unittest.TestCase):\n"
          "    def test_borda(self):\n        self.assertEqual(lib.limite(11), 2)\n\n"
@@ -410,7 +425,21 @@ class Execucao(unittest.TestCase):
 
     def rodar(self, spec, *args, **env):
         return subprocess.run([sys.executable, str(FERRAMENTA), spec, *args], cwd=self.dir,
-                              env={**AMBIENTE, "TMPDIR": str(self.tmp), **env}, capture_output=True, text=True)
+                              env=ambiente_isolado(self._t.name, TMPDIR=str(self.tmp), **env), capture_output=True,
+                              text=True)
+
+    def test_ambiente_do_filho_nao_herda_o_de_quem_roda_o_teste(self):  # S7, S8, X12 (E1.1792)
+        de_fora = {"FORGE_ENTRADA": "push", "FORGE_NPROC": "1", "FORGE_PROC": "/nada", "FORGE_SEMAFORO_ESPERA_S": "0",
+                   "PYTHONPATH": "/nada", "CLAUDE_PROJECT_DIR": str(self.dir)}
+        with mock.patch.dict(os.environ, de_fora):
+            env = ambiente_isolado(self._t.name, TMPDIR=str(self.tmp))
+            r = self.rodar(self.spec(mutante()))
+        herdadas = sorted(k for k in env if k.startswith(("FORGE_", "PYTHON", "CLAUDE_")) and k != "FORGE_MAQUINA")
+        self.assertEqual(herdadas, [])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((Path(self._t.name) / "maquina").is_dir(), "a vez não passou pela máquina privada")
+        self.assertNotIn("semáforo indisponível", r.stderr)
+        self.assertNotIn("sem a vez", r.stderr)
 
     def test_mutante_que_o_teste_derruba_morre_e_sai_0(self):
         spec = self.spec(mutante())
@@ -798,7 +827,7 @@ class Execucao(unittest.TestCase):
         self.com_testes_de_pid("test_a", "test_b", "test_c")
         spec = self.spec(*[mutante(f"M{i}", testes=[f"tests.test_lib.T.test_{c}"]) for i, c in zip((1, 2, 3), "abc")])
         p = subprocess.Popen([sys.executable, str(FERRAMENTA), spec, "--processos", "3"], cwd=self.dir,
-                             env={**AMBIENTE, "TMPDIR": str(self.tmp)}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                             env=ambiente_isolado(self._t.name, TMPDIR=str(self.tmp)), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             limite = time.monotonic() + 60
             while len(list(self.fora.glob("pid-*"))) < 3:
@@ -834,7 +863,7 @@ class Execucao(unittest.TestCase):
         log = self.tmp / "forge-mutantes-develop.log"
         # E1.1306: a vez é de quem roda este teste (a mutação, a suíte, o CI); sem isto, o forge-mutante de dentro pede a
         # vez ao semáforo da máquina ou mede a carga e, com a máquina cheia, sai 2 antes de o teste subir (controle vermelho)
-        ambiente = {**AMBIENTE, "TMPDIR": str(self.tmp), "FORGE_ENTRADA": "push"}
+        ambiente = ambiente_isolado(self._t.name, TMPDIR=str(self.tmp), FORGE_ENTRADA="push")
         # E1.1604: o SIGINT (Ctrl-C ou kill -INT no segundo plano) saía com traceback e o log fechava com rc=2; o filho
         # nasce com o SIGINT padrão, porque quem roda este teste em segundo plano pode tê-lo ignorado (o filho herdaria)
         for sinal in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -1019,7 +1048,9 @@ class Cobertura(unittest.TestCase):
             self.base = self.cabeca()
 
     def rodar(self, *args):
-        return subprocess.run([sys.executable, str(FERRAMENTA), *args], cwd=self.dir, env=AMBIENTE,
+        fora = tempfile.TemporaryDirectory()  # a máquina privada e o HOME fora do repositório (git status limpo)
+        self.addCleanup(fora.cleanup)
+        return subprocess.run([sys.executable, str(FERRAMENTA), *args], cwd=self.dir, env=ambiente_isolado(fora.name),
                               capture_output=True, text=True)
 
     def cobertura(self, *args):
