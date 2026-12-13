@@ -164,5 +164,57 @@ class ReleituraAspas(unittest.TestCase):
                 self.assertFalse(self.roda_a_sentinela(modelo), f"o bash rodou a carga de {modelo!r}")
 
 
+def carregar_hook():
+    """O módulo do hook, importado da pasta dele (os `import` irmãos), sem rodar o `main`."""
+    import importlib.util
+    sys.path.insert(0, str(HOOK.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("conformidade_releitura_aspas", HOOK)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+    finally:
+        sys.path.remove(str(HOOK.parent))
+    return modulo
+
+
+class TrocaDasAspasDeFora(unittest.TestCase):
+    """E1.1853: cada ramo de `aspas_de_fora_literais` pela saída exata; cada caso mata os mutantes RA10 a RA24
+    (tests/mutantes/v049-hook-releitura-aspas-2.json)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.troca = staticmethod(carregar_hook().aspas_de_fora_literais)
+
+    def confere(self, palavra, esperado):
+        self.assertEqual(self.troca(palavra), esperado, f"palavra {palavra!r}")
+
+    def test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere(self):
+        self.confere("x'", "x_")
+
+    def test_aspa_simples_dentro_do_cifrao_fica_como_escrita(self):
+        self.confere("$('a')", "$('a')")
+
+    def test_cifrao_entre_aspas_simples_de_dentro_nao_abre_outro(self):
+        self.confere("$(echo '$(x')'", "$(echo '$(x')_")
+
+    def test_aspa_simples_de_dentro_fecha_e_o_parentese_fecha_o_cifrao(self):
+        self.confere("$('a')'", "$('a')_")
+
+    def test_parentese_entre_aspas_duplas_de_dentro_nao_fecha(self):
+        self.confere('$(")\'")\'', '$(")\'")_')
+
+    def test_barra_entre_aspas_duplas_de_dentro_escapa_a_aspa(self):
+        self.confere('$("\\")\'")\'', '$("\\")\'")_')
+
+    def test_so_a_mesma_aspa_fecha_a_aspa_simples_de_dentro(self):
+        self.confere("$('a)')'", "$('a)')_")
+
+    def test_aspa_simples_entre_aspas_duplas_de_dentro_e_literal(self):
+        self.confere('$("\'")\'', '$("\'")_')
+
+    def test_parentese_de_dentro_conta_a_profundidade(self):
+        self.confere("$(a)'", "$(a)_")
+
+
 if __name__ == "__main__":
     unittest.main()

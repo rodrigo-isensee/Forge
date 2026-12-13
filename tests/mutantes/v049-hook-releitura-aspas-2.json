@@ -11,6 +11,156 @@
       "testes": [
         "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
       ]
+    },
+    {
+      "id": "RA10",
+      "guarda": "o laço para antes do último caractere",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    while i < n:\n        c, passo = palavra[i], 1",
+      "para": "    while i < n - 1:\n        c, passo = palavra[i], 1",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
+    },
+    {
+      "id": "RA11",
+      "guarda": "o nível aberto deixa de ser lido da pilha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "pilha[-1] if pilha else None",
+      "para": "pilha[-1] if False else None",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_simples_dentro_do_cifrao_fica_como_escrita"
+      ]
+    },
+    {
+      "id": "RA12",
+      "guarda": "todo caractere abre um `$(…)`",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if palavra.startswith(\"$(\", i) and (nivel is None or nivel[0] != \"'\"):",
+      "para": "if True and (nivel is None or nivel[0] != \"'\"):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
+    },
+    {
+      "id": "RA13",
+      "guarda": "o `$(` de fora deixa de ser reconhecido sem nível aberto",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if palavra.startswith(\"$(\", i) and (nivel is None or nivel[0] != \"'\"):",
+      "para": "if palavra.startswith(\"$(\", i) and (False or nivel[0] != \"'\"):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_simples_de_dentro_fecha_e_o_parentese_fecha_o_cifrao"
+      ]
+    },
+    {
+      "id": "RA14",
+      "guarda": "o `$(` entre aspas simples de dentro abre outro nível",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if palavra.startswith(\"$(\", i) and (nivel is None or nivel[0] != \"'\"):",
+      "para": "if palavra.startswith(\"$(\", i) and (nivel is None or True):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_cifrao_entre_aspas_simples_de_dentro_nao_abre_outro"
+      ]
+    },
+    {
+      "id": "RA15",
+      "guarda": "o texto de fora deixa de passar pela troca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif nivel is None:\n            c = \"_\"",
+      "para": "        elif False:\n            c = \"_\"",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
+    },
+    {
+      "id": "RA16",
+      "guarda": "a troca de fora pega a aspa dupla no lugar da simples",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"_\" if c == \"'\" else c",
+      "para": "\"_\" if c == '\"' else c",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
+    },
+    {
+      "id": "RA17",
+      "guarda": "a aspa simples de dentro nunca fecha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif nivel[0] == \"'\" or (nivel[0] == '\"' and c == '\"'):",
+      "para": "elif False or (nivel[0] == '\"' and c == '\"'):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_simples_de_dentro_fecha_e_o_parentese_fecha_o_cifrao"
+      ]
+    },
+    {
+      "id": "RA18",
+      "guarda": "a aspa dupla de dentro deixa de abrir",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif nivel[0] == \"'\" or (nivel[0] == '\"' and c == '\"'):",
+      "para": "elif nivel[0] == \"'\" or (True and c == '\"'):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_parentese_entre_aspas_duplas_de_dentro_nao_fecha"
+      ]
+    },
+    {
+      "id": "RA19",
+      "guarda": "entre aspas duplas de dentro a barra deixa de escapar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif nivel[0] == \"'\" or (nivel[0] == '\"' and c == '\"'):",
+      "para": "elif nivel[0] == \"'\" or (nivel[0] == '\"' and True):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_barra_entre_aspas_duplas_de_dentro_escapa_a_aspa"
+      ]
+    },
+    {
+      "id": "RA20",
+      "guarda": "qualquer caractere fecha a aspa de dentro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "nivel[0] = None if c == nivel[0] else nivel[0]",
+      "para": "nivel[0] = None if c != nivel[0] else nivel[0]",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_so_a_mesma_aspa_fecha_a_aspa_simples_de_dentro"
+      ]
+    },
+    {
+      "id": "RA21",
+      "guarda": "a aspa simples abre entre aspas duplas de dentro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif nivel[0] is None and c in \"'\\\"\":",
+      "para": "elif True and c in \"'\\\"\":",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_simples_entre_aspas_duplas_de_dentro_e_literal"
+      ]
+    },
+    {
+      "id": "RA22",
+      "guarda": "o parêntese conta entre aspas duplas de dentro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "elif nivel[0] is None and c in \"()\":",
+      "para": "elif True and c in \"()\":",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_parentese_entre_aspas_duplas_de_dentro_nao_fecha"
+      ]
+    },
+    {
+      "id": "RA23",
+      "guarda": "o parêntese de dentro conta ao contrário",
+      "arquivo": "hooks/conformidade.py",
+      "de": "nivel[1] += 1 if c == \"(\" else -1",
+      "para": "nivel[1] += 1 if c != \"(\" else -1",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_parentese_de_dentro_conta_a_profundidade"
+      ]
+    },
+    {
+      "id": "RA24",
+      "guarda": "a saída copia o original no lugar da troca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "saida.append(c if passo == 1 else palavra[i:i + passo])",
+      "para": "saida.append(c if passo != 1 else palavra[i:i + passo])",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
     }
   ]
 }
