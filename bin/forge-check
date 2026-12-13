@@ -10825,6 +10825,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
                             raiz=raiz, sondas=sondas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
+    linhas += reprova_do_sobre(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))
     linhas += estado_do_commit(raiz, texto)
     linhas += avisos_da_etapa(raiz, texto, pedido_id)
@@ -11324,6 +11325,42 @@ def aviso_de_base_sha(raiz, texto):
     if remota and not e_ancestral(raiz, sha, remota):
         return [(f"base: Base-sha {sha[:7]} não está em origin/{caminho_impresso(base)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
     return []
+
+
+SOBRE_DO_CABECALHO = r"\bSobre:[ \t]*(\S*)"  # fora de CABECALHO_DE_BRIEF_CAMPOS: a `uniao_de_briefs` compararia um campo que o esperado não tem
+ETAPAS_COM_SOBRE = ("codigo",)  # lista positiva (C8): `Sobre:` em qualquer outra etapa, inclusive uma futura, reprova
+
+
+def reprova_do_sobre(raiz, texto):
+    """`sobre:` (reprova) com o `Sobre:` do cabeçalho inválido (GERADOR-BRIEF-SOBRE-BRANCH, S-1): duas ocorrências ou fora da linha da
+    `Branch:`, forma fora de `BRANCH_DO_ITEM`, igual à Branch, etapa fora de `ETAPAS_COM_SOBRE`, sem `origin/<Sobre>` ou já ancestral de
+    `origin/<base>`. Só reprova; offline, só com git de leitura."""
+    cabecalho = cabecalho_do_brief(texto)
+    valores = re.findall(SOBRE_DO_CABECALHO, cabecalho)
+    if not valores:
+        return []
+    sobre = valores[0]
+    impresso = caminho_impresso(sobre)
+    linha_da_branch = next((linha for linha in cabecalho.splitlines() if re.search(r"\bBranch:", linha)), "")
+    branch, base = (grupo(CABECALHO_DE_BRIEF_CAMPOS[campo], cabecalho) for campo in ("Branch", "Base"))
+    etapa = grupo(ETAPA_DO_CABECALHO, cabecalho)
+    if len(valores) > 1 or not re.search(SOBRE_DO_CABECALHO, linha_da_branch):
+        motivo = "aparece mais de uma vez ou fora da linha da Branch:"
+    elif not (re.fullmatch(BRANCH_DO_ITEM, sobre) and git(raiz, "check-ref-format", "--branch", sobre)[0] == 0):
+        motivo = f"{impresso} fora da forma melhoria/<slug>"
+    elif sobre == branch:
+        motivo = f"{impresso} é a própria Branch:"
+    elif etapa not in ETAPAS_COM_SOBRE:
+        motivo = f"só vale na etapa {', '.join(ETAPAS_COM_SOBRE)}, não em {caminho_impresso(str(etapa))}"
+    elif not (ponta := sha_do_commit(raiz, f"refs/remotes/origin/{sobre}")):
+        motivo = f"{impresso} sem refs/remotes/origin/{impresso} (busque ou envie a branch de baixo)"
+    elif not (remota := sha_do_commit(raiz, f"refs/remotes/origin/{base}")):
+        motivo = f"{impresso} sem origin/<Base:> para conferir se já entrou na base"
+    elif e_ancestral(raiz, ponta, remota):
+        motivo = f"{impresso} já está em origin/{caminho_impresso(base)}; tire o Sobre: do brief"
+    else:
+        return []
+    return [(f"sobre: Sobre: {motivo} (GERADOR-BRIEF-SOBRE-BRANCH, S-1)", True)]
 
 
 TETO_DO_GH_S = 10  # o `gerar` nunca espera mais que isto pela rede (P5)

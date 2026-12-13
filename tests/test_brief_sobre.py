@@ -11,7 +11,8 @@ Ambiente (C3): repositório git temporário com remoto local, sem rede, HOME tem
 tech-lead implementa S-1 e S-2 o teste passa, a suíte acusa "unexpected success" e o `@vermelho` sai no mesmo commit. Os de controle
 (sem `@vermelho`) passam hoje e guardam o que não pode mudar: o brief sem `Sobre:` e o `Sobre:` válido aceito.
 
-Fora destes testes (S-3 a S-5): `gerar --sobre`, a linha da cópia com `--base`, a volta e o relaxamento do `entrega`."""
+S-1 implementado (E1.1801): as 4 marcas do S-1 saíram e entraram os casos da C8 (lista positiva `ETAPAS_COM_SOBRE`,
+uma ocorrência só, na linha da `Branch:`). Fora destes testes (S-3 a S-5): `gerar --sobre`, a linha da cópia com `--base`, a volta e o relaxamento do `entrega`."""
 import os
 import subprocess
 import sys
@@ -100,7 +101,6 @@ class S1ConferenciaDoSobre(Empilhado):
         self.assertEqual(self.linhas_do_sobre(saida), [], saida)
         self.assertNotIn("base:", saida)
 
-    @vermelho("S-1 não existe: `aviso_de_base_sha` ignora o `Sobre:` e a forma inválida (A4: shell, `-x`, base, a própria branch) passa")
     def test_forma_invalida_reprova(self):  # CT-3: fronteira = lista positiva BRANCH_DO_ITEM (AR-3: não só lista negativa)
         for sobre in ("-x", "develop", "melhoria/b", "feature/p", "melhoria/p;touch-x", "melhoria/P"):
             with self.subTest(sobre=sobre):
@@ -109,13 +109,11 @@ class S1ConferenciaDoSobre(Empilhado):
                 self.assertEqual(rc, 1, saida)
                 self.assertTrue(self.linhas_do_sobre(saida), f"nenhuma reprova cita o Sobre {sobre!r}:\n{saida}")
 
-    @vermelho("S-1 não existe: o `Sobre:` sem `origin/<Sobre>` (nunca enviada, ou apagada) passa")
     def test_sobre_inexistente_em_origin_reprova(self):  # CT-4: A1/A5, fronteira = a ref remota existir
         self.gravar(self.cp, sobre="melhoria/fantasma")
         _, saida = self.selar()
         self.assertTrue(self.linhas_do_sobre(saida), saida)
 
-    @vermelho("S-1 não existe: o `Sobre:` já ancestral de `origin/develop` (PR de baixo já na base) passa (A3, T12)")
     def test_sobre_ja_na_develop_reprova(self):  # CT-5: A3 offline, fronteira = P na base
         self.ramo("melhoria/q", "develop", None, "")  # enviada na ponta da develop: ancestral de origin/develop
         estado.git("fetch", "-q", "origin", cwd=self.repo)
@@ -123,7 +121,6 @@ class S1ConferenciaDoSobre(Empilhado):
         _, saida = self.selar()
         self.assertTrue(self.linhas_do_sobre(saida), saida)
 
-    @vermelho("C1 não existe: nas etapas de branch inteira o brief com `Sobre:` (que aqui vale o Base-sha fora da develop) passa")
     def test_c1_etapa_de_branch_inteira_com_sobre_reprova(self):  # CT-6: C1, fronteira = pr/merge-integracao/pedido-de-merge-ao-dono
         for etapa in ("pr", "merge-integracao", "pedido-de-merge-ao-dono"):
             with self.subTest(etapa=etapa):
@@ -137,6 +134,46 @@ class S1ConferenciaDoSobre(Empilhado):
                 self.gravar(self.base, sobre=None, etapa=etapa)
                 _, saida = self.selar()
                 self.assertEqual(self.linhas_do_sobre(saida), [], saida)
+
+    def test_forma_reprova_pelo_ramo_da_forma(self):  # C3: a forma reprova mesmo com a ref em origin (fora de BRANCH_DO_ITEM ou do check-ref-format)
+        self.ramo("feature/p", "melhoria/p", None, "")
+        estado.git("fetch", "-q", "origin", cwd=self.repo)
+        for sobre in ("feature/p", "melhoria/a..b"):
+            with self.subTest(sobre=sobre):
+                self.gravar(self.cp, sobre=sobre)
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertTrue([linha for linha in self.linhas_do_sobre(saida) if "fora da forma" in linha], saida)
+
+    def test_c8_sobre_fora_da_etapa_codigo_reprova(self):  # C8 (A7): lista positiva ETAPAS_COM_SOBRE; um caso por ramo de etapa
+        for etapa in ("review", "seguranca", "qa", "ato-github", "etapa-futura"):
+            with self.subTest(etapa=etapa):
+                self.gravar(self.cp, etapa=etapa)
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertTrue([linha for linha in self.linhas_do_sobre(saida) if "etapa" in linha], f"etapa {etapa}:\n{saida}")
+
+    def test_c8_duas_ocorrencias_reprovam(self):  # C8 (A8): uma ocorrência só, na linha da Branch:
+        casos = {"duas na linha": "melhoria/p   Sobre: melhoria/p", "segunda linha": "melhoria/p\nSobre: melhoria/p"}
+        for caso, sobre in casos.items():
+            with self.subTest(caso=caso):
+                self.gravar(self.cp, sobre=sobre)
+                rc, saida = self.selar()
+                self.assertEqual(rc, 1, saida)
+                self.assertTrue([linha for linha in self.linhas_do_sobre(saida) if "mais de uma vez" in linha], saida)
+
+    def test_c8_sobre_fora_da_linha_da_branch_reprova(self):  # C8 (A8): o campo só vale na linha da Branch:
+        arq = self.gravar(self.cp, sobre=None)
+        arq.write_text(arq.read_text(encoding="utf-8").replace("Pedido: exemplo\n", "Pedido: exemplo   Sobre: melhoria/p\n"), encoding="utf-8")
+        rc, saida = self.selar()
+        self.assertEqual(rc, 1, saida)
+        self.assertTrue([linha for linha in self.linhas_do_sobre(saida) if "fora da linha da Branch" in linha], saida)
+
+    def test_sobre_sem_origin_da_base_reprova(self):  # ramo `origin/<Base:>` ausente: sem como provar que P está fora da base
+        arq = self.gravar(self.cp)
+        arq.write_text(arq.read_text(encoding="utf-8").replace("Base: develop", "Base: homolog"), encoding="utf-8")
+        _, saida = self.selar()
+        self.assertTrue([linha for linha in self.linhas_do_sobre(saida) if "origin/<Base:>" in linha], saida)
 
 
 class S2BaseShaDoSobre(Empilhado):
