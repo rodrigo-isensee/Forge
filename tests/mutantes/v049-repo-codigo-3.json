@@ -61,6 +61,16 @@
       "testes": [
         "tests.test_forge_repo_codigo.NaoMedido.test_cerca_com_texto_depois_nao_fecha_a_cerca"
       ]
+    },
+    {
+      "id": "RC20",
+      "guarda": "linha comum dentro da cerca não é lida como cerca",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        elif marca and marca.group(1)",
+      "para": "        elif marca.group(1)",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_linha_em_bloco_cercado_nao_conta"
+      ]
     }
   ]
 }
