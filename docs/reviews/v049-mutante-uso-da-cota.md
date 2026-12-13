@@ -3,31 +3,27 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutante-uso-da-cota
-commit: 23684984a9247b38fba238fccde1e341171e4273
+commit: dab9469d7cfba6fbf954acfa42b2451dcbb74ca1
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-13
 ---
 # Review: v049 (uso da cota de CPU do cgroup, PR 1436)
 
-Etapa E1.1880, brief v049-tech-lead-1009, head 23684984, base e71f1022. Revalidação só no delta 7e965404..23684984 (a correção E1.1864 do parecer de segurança reprovado); a 1.ª rodada (E1.1861, head 3552beee) aprovou o resto.
+Etapa E1.1928, brief v049-tech-lead-1029, head dab9469d, base 7720723. Revalidação só no delta 23684984..dab9469d; a rodada E1.1880 (head 23684984) aprovou o código.
 
-- ci: 23684984a9247b38fba238fccde1e341171e4273 verde
-- delta lido: `forge-check parecer delta docs/reviews/v049-mutante-uso-da-cota.md` (revalida: sim, `bin/forge_apoio_testes.py` mudou); 3 arquivos, +88 −5: `bin/forge_apoio_testes.py`, `tests/test_mutante_uso_da_cota.py`, `tests/mutantes/v049-mutante-uso-da-cota-4.json`
-- depois do head: só 1968a726, parecer de segurança (`docs/security/`), sem código
+- ci: dab9469d7cfba6fbf954acfa42b2451dcbb74ca1 verde
+- delta lido: `forge-check parecer delta docs/reviews/v049-mutante-uso-da-cota.md` (revalida: não, o domínio não mudou)
+- antes de começar: `gh pr view 1436 --json headRefOid` deu dab9469d, sem commit depois
 
-Contagem por severidade: 0 bloqueantes, 1 recomendado.
-
-## Achados
-- A1 (recomendado) bin/forge_apoio_testes.py:44 · razão subnormal positiva (cpu.max "1 1" seguido de 310 zeros, só por FORGE_CGROUP forjado) passa o `razao != 0` e a medida sai `inf`, não None; sem exceção e no sentido conservador (lê como cota cheia). Sugestão: exigir `math.isfinite` no resultado.
+Contagem por severidade: 0 bloqueantes, 0 recomendados nesta rodada.
 
 ## Parecer
-Aprovado. O delta faz o que a E1.1864 pede, nem mais nem menos: valores fora da faixa do float dão `None`, nunca exceção.
+Aprovado. O delta é só a integração da base e pareceres, sem código novo da branch.
 
-- **`_cota_em_cpus`:** a divisão `cota / periodo` de inteiros sobe `OverflowError` com a cota enorme; o `except ArithmeticError` a pega (S2). Período enorme arredonda a `0.0` e cai em `None` pelo `razao != 0` (S1), o que evita a divisão por zero depois. Vale para `limites_do_cgroup` e `uso_da_cota_de_cpu`, que usam a mesma função.
-- **`uso_da_cota_de_cpu`:** `usage_usec` enorme sobe `OverflowError` na conversão do inteiro para float; o `except OverflowError` estreito devolve `None` (S3). O tipo da exceção é o certo nas duas guardas, sem `except` largo.
-- **Testes:** 3 casos novos, um por sonda, e S1 e S2 conferem as duas funções. Rodei o arquivo no head: `Ran 25 tests`, `OK`.
-- **Guardas:** 5 linhas de guarda mudadas, 5 mutantes em `tests/mutantes/v049-mutante-uso-da-cota-4.json` (UDC-M23 a M27), cada um com o teste do ramo de falha; o M23 (`ZeroDivisionError` no lugar de `ArithmeticError`) prova que o tipo da exceção importa. A catraca e a `catraca (conferência)` estão verdes no head.
-- **A1:** sonda própria: com o cpu.max do achado e `usage_usec` de 0 a 10000000000, `uso_da_cota_de_cpu` devolveu `inf`. Não bloqueia: só um `FORGE_CGROUP` forjado chega lá, não há exceção, e o `inf` leva o chamador do A2 a esperar, não a passar do teto. Vira cartão depois do merge.
-
-Tamanho: 13 linhas de código a mais, dentro do teto H1, um comportamento só. Commit limpo em Conventional Commits em português.
+- **Merges da develop:** ded5f0ca (8d4d6399 + a38a4377) e 0f137cd5 (ded5f0ca + 77207233). Nos dois, `git merge-tree --write-tree` dá a mesma árvore do commit (3e1e0cd4 e 8e1571d8) e `git show --remerge-diff` sai vazio: nenhuma resolução à mão.
+- **Código do delta igual ao da develop:** fora `docs/reviews`, `docs/qa`, `docs/security` e `.forge`, `git diff 23684984 dab9469d` é igual, linha a linha fora o `index`, a `git diff e71f1022 7720723` (14 arquivos, entre eles `hooks/conformidade.py` e `tests/`). Os pareceres de outras branches também batem com os da develop.
+- **`bin/forge-testes`:** recebe só o que a develop mudou em e71f1022..7720723 (o `test_pq_sem_variavel_skills` no conjunto e no mapa da `esperar-estado`); diff idêntico fora a linha `index`.
+- **Patch da branch preservado:** `git diff e71f1022 23684984` e `git diff 7720723 dab9469d`, sem os pareceres, são iguais fora as linhas `index` e `@@` (posição).
+- **Commits próprios no delta:** 1968a726, 72e3a81c e 8d4d6399 só tocam os pareceres de segurança, review e QA; o 8d4d6399 versionou por engano `.forge/pareceres/v049/qa-engineer-1881.md`, e o dab9469d o tira (só esse arquivo, −23). Em dab9469d não há nada em `.forge/`.
+- **A1 da rodada E1.1880** (recomendado, `inf` com razão subnormal) segue como cartão depois do merge, sem mudança no delta.
