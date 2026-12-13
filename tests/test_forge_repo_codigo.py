@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
-from ambiente_git import sem_git_herdado  # noqa: E402
+from ambiente_git import remoto_sem_manutencao, sem_git_herdado  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 MODULO = RAIZ / "bin" / "forge_repo_codigo.py"
@@ -144,6 +144,7 @@ class Recusas(Base):
         bare = self.tmp / "bare.git"
         subprocess.run(["git", "init", "-q", "--bare", str(bare)], env=sem_git_herdado(), check=True,
                        capture_output=True, timeout=30)
+        remoto_sem_manutencao(bare)
         erro = self.recusa(None, repo=str(bare))
         self.assertEqual(erro.rc, 3)
         self.assertIn("não é repositório git", str(erro))
