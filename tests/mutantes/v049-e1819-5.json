@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M29",
       "guarda": "o parecer que aprova entra na lista da conferência (sem ele, nada é conferido)",
       "arquivo": "tests/catraca.py",
       "de": "                if aprovam is not None:\n",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M30",
       "guarda": "sem --publicacoes é falha fechada tratada (rc 1 sem exceção solta)",
       "arquivo": "tests/catraca.py",
       "de": "        if not caminho:\n            raise ValueError(\"sem --publicacoes\")",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "M31",
       "guarda": "o número do PR é só dígitos (o int aceita sinal e espaço)",
       "arquivo": "tests/catraca.py",
       "de": "        if not re.fullmatch(r\"[0-9]+\", pr or \"\"):\n",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "M32",
       "guarda": "a leitura que falhou vira a linha de publicações ilegíveis, com o tipo da falha",
       "arquivo": "tests/catraca.py",
       "de": "            if isinstance(publicacoes, Exception):\n",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "M33",
       "guarda": "falta é espera, não defeito",
       "arquivo": "tests/catraca.py",
       "de": "        if veredito == \"falta\":\n",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "M34",
       "guarda": "diverge e leitura falha são defeito (rc 1)",
       "arquivo": "tests/catraca.py",
       "de": "        elif veredito != \"vale\":\n",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "M35",
       "guarda": "o CLI sempre confere a publicação (só a chamada de biblioteca sem conferência a pula)",
       "arquivo": "tests/catraca.py",
       "de": "    if conferencia is None:\n        return viol, so_espera\n",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "M36",
       "guarda": "o defeito da publicação prevalece sobre a espera do arquivo e da falta (A2 da base trazida): operando `not defeitos`",
       "arquivo": "tests/catraca.py",
       "de": "(so_espera or not viol) and not defeitos",

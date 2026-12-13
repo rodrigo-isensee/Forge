@@ -70,9 +70,11 @@ def publicacoes_do_head(repo, destino):
     """PR-4 (v049 E1.1753): grava em `destino` o JSON do passo "Publicações do PR" com cada parecer que aprova no HEAD publicado
     pela dona de ENV_DA_PUBLICACAO no commit do `commit:` dele; os casos do arquivo seguem com o veredito que provavam."""
     fp, pub = catraca.forge_pareceres(), {"commits": [], "statuses": {}, "comentarios": []}
-    nomes = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", "--name-only", "HEAD", "docs/"], capture_output=True, text=True, check=True).stdout
+    nomes = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", "--name-only", "HEAD", "docs/"], capture_output=True, text=True, check=True,
+                           env=ambiente_de_git()).stdout
     for n, rel in enumerate(filter(None, nomes.split("\0")), 1):
-        texto = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{rel}"], capture_output=True, text=True, check=True).stdout
+        texto = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{rel}"], capture_output=True, text=True, check=True,
+                               env=ambiente_de_git()).stdout
         campos = dict(l.split(": ", 1) for l in texto.split("---\n")[1].splitlines() if ": " in l) if texto.startswith("---\n") else {}
         if campos.get("tipo") not in fp.CONTEXTOS or campos.get("parecer") not in ("aprovado", "riscos-aceitos"):
             continue

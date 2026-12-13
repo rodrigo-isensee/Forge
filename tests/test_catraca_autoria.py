@@ -13,6 +13,9 @@ import unittest
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("catraca_autoria", AQUI / "catraca.py")
 catraca = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(catraca)
@@ -225,7 +228,7 @@ class Ponta(unittest.TestCase):
         self.dir.mkdir()
         self.relogio = 0
         self.git("init", "-q", "-b", "develop")
-        self.escreve("README.md", "base\n")
+        self.escreve("base.txt", "base\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "base")
         self.git("tag", "base")
@@ -242,7 +245,7 @@ class Ponta(unittest.TestCase):
 
     def git(self, *args, autor=None):
         self.relogio += 1
-        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env = sem_manutencao({k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
         data = f"2025-06-01T00:00:{self.relogio:02d}Z"
         env |= {"GIT_AUTHOR_DATE": data, "GIT_COMMITTER_DATE": data, "GIT_AUTHOR_NAME": "Teste", "GIT_AUTHOR_EMAIL": "t@example.com",
                 "GIT_COMMITTER_NAME": "Teste", "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}

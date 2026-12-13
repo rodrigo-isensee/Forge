@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "M37",
       "guarda": "a espera do arquivo (desatualizado, reprovado velho) segue espera com as publicações valendo: operando `so_espera`",
       "arquivo": "tests/catraca.py",
       "de": "(so_espera or not viol) and not defeitos",
@@ -14,7 +14,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M38",
       "guarda": "sem linha do arquivo, só a falta de publicação é espera: operando `not viol`",
       "arquivo": "tests/catraca.py",
       "de": "(so_espera or not viol) and not defeitos",
