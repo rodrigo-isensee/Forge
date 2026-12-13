@@ -56,7 +56,7 @@
       "id": "RC6",
       "guarda": "git que falha é rc 3",
       "arquivo": "bin/forge_repo_codigo.py",
-      "de": "    if feito.returncode != 0 or not raiz:",
+      "de": "    if feito.returncode != 0:",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_repo_codigo.Recusas.test_linha_que_nao_e_repositorio_git_da_rc_3",
@@ -77,8 +77,8 @@
       "id": "RC8",
       "guarda": "o --repo vence a linha do pedido",
       "arquivo": "bin/forge_repo_codigo.py",
-      "de": "    if repo:\n",
-      "para": "    if False:\n",
+      "de": "    if repo:\n        return raiz_git(",
+      "para": "    if False:\n        return raiz_git(",
       "testes": [
         "tests.test_forge_repo_codigo.RepoDeclarado.test_repo_vence_a_linha_do_pedido"
       ]

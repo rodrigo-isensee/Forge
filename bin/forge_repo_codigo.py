@@ -54,11 +54,10 @@ def raiz_git(caminho):
                                text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as erro:
         raise RecusaRepo(f"{caminho} não é repositório git (git não respondeu: {erro.__class__.__name__})", 3) from erro
-    raiz = feito.stdout.strip()
-    if feito.returncode != 0 or not raiz:
-        motivo = (feito.stderr.strip().splitlines() or ["sem saída"])[-1]
-        raise RecusaRepo(f"{caminho} não é repositório git ({motivo})", 3)
-    return raiz
+    if feito.returncode != 0:
+        motivo = "; ".join(feito.stderr.strip().splitlines()[-1:])
+        raise RecusaRepo(f"{caminho} não é repositório git (git rc {feito.returncode}: {motivo})", 3)
+    return feito.stdout.strip()
 
 
 def resolver_repo(pedido, repo=None):

@@ -41,6 +41,16 @@
       "testes": [
         "tests.test_forge_repo_codigo.Linha.test_repo_que_nao_e_git_sai_3_com_mensagem"
       ]
+    },
+    {
+      "id": "RC13",
+      "guarda": "o módulo rodado como script executa o CLI",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Linha.test_sem_dado_imprime_nao_medido_rc_0"
+      ]
     }
   ]
 }
