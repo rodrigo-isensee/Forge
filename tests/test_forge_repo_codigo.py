@@ -98,6 +98,34 @@ class NaoMedido(Base):
         pedido = self.pedido(f"- 2026-12-13: decisão: a linha 'Repositório de código: {self.repo_a}' no pedido")
         self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
 
+    def test_linha_em_bloco_cercado_nao_conta(self):  # sonda S1 da segurança (f883c8a, A1)
+        pedido = self.pedido("```", f"Repositório de código: {self.repo_a}", "```")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+    def test_linha_com_4_espacos_de_recuo_nao_conta(self):  # sonda S2 da segurança (f883c8a, A1)
+        self.assertEqual(self.resolver(self.pedido(f"    Repositório de código: {self.repo_a}")), R.NAO_MEDIDO)
+
+    def test_cerca_de_til_sem_fechamento_vai_ate_o_fim(self):
+        pedido = self.pedido("~~~ markdown", f"Repositório de código: {self.repo_a}")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+    def test_cerca_menor_nao_fecha_a_cerca(self):
+        pedido = self.pedido("````", "```", f"Repositório de código: {self.repo_a}", "````")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+    def test_cerca_com_texto_depois_nao_fecha_a_cerca(self):
+        pedido = self.pedido("```", "``` texto", f"Repositório de código: {self.repo_a}", "```")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+
+class DepoisDaCerca(Base):
+    def test_linha_depois_da_cerca_fechada_vale(self):
+        pedido = self.pedido("```", "exemplo", "```", f"Repositório de código: {self.repo_a}")
+        self.assertEqual(self.resolver(pedido), self.repo_a)
+
+    def test_linha_com_3_espacos_de_recuo_vale(self):
+        self.assertEqual(self.resolver(self.pedido(f"   Repositório de código: {self.repo_a}")), self.repo_a)
+
 
 class Recusas(Base):
     def test_linha_que_nao_e_repositorio_git_da_rc_3(self):
@@ -111,6 +139,14 @@ class Recusas(Base):
 
     def test_caminho_inexistente_da_rc_3(self):
         self.assertEqual(self.recusa(None, repo=str(self.tmp / "nao-existe")).rc, 3)
+
+    def test_repositorio_bare_da_rc_3(self):  # recomendado A1 do review (5bf15f54)
+        bare = self.tmp / "bare.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], env=sem_git_herdado(), check=True,
+                       capture_output=True, timeout=30)
+        erro = self.recusa(None, repo=str(bare))
+        self.assertEqual(erro.rc, 3)
+        self.assertIn("não é repositório git", str(erro))
 
     def test_git_dir_herdado_nao_faz_a_pasta_comum_passar(self):
         with mock.patch.dict(os.environ, {"GIT_DIR": str(Path(self.repo_a) / ".git")}):

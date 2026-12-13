@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-repo-codigo-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RC14",
+      "guarda": "a linha com 4 espaços de recuo é bloco de código, não declaração",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "LINHA = re.compile(r\"^ {0,3}(?:",
+      "para": "LINHA = re.compile(r\"^\\s*(?:",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_linha_com_4_espacos_de_recuo_nao_conta"
+      ]
+    },
+    {
+      "id": "RC15",
+      "guarda": "dentro da cerca a linha não sai",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        if cerca is None:",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_linha_em_bloco_cercado_nao_conta"
+      ]
+    },
+    {
+      "id": "RC16",
+      "guarda": "a cerca de abertura abre o bloco",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "            if marca:\n                cerca",
+      "para": "            if False:\n                cerca",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_linha_em_bloco_cercado_nao_conta"
+      ]
+    },
+    {
+      "id": "RC17",
+      "guarda": "a cerca de fechamento fecha o bloco",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        elif marca and marca.group(1).startswith(cerca) and not marca.group(2).strip():",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.DepoisDaCerca.test_linha_depois_da_cerca_fechada_vale"
+      ]
+    },
+    {
+      "id": "RC18",
+      "guarda": "cerca menor não fecha",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        elif marca and marca.group(1).startswith(cerca) and",
+      "para": "        elif marca and",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_cerca_menor_nao_fecha_a_cerca"
+      ]
+    },
+    {
+      "id": "RC19",
+      "guarda": "cerca com texto depois não fecha",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "startswith(cerca) and not marca.group(2).strip():",
+      "para": "startswith(cerca):",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_cerca_com_texto_depois_nao_fecha_a_cerca"
+      ]
+    }
+  ]
+}

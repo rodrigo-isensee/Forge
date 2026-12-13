@@ -6,7 +6,7 @@
       "id": "RC1",
       "guarda": "a linha só conta no começo (citação no meio do texto não é declaração)",
       "arquivo": "bin/forge_repo_codigo.py",
-      "de": "LINHA = re.compile(r\"^\\s*(?:[-*]\\s+)?Rep",
+      "de": "LINHA = re.compile(r\"^ {0,3}(?:[-*]\\s+)?Rep",
       "para": "LINHA = re.compile(r\".*?(?:[-*]\\s+)?Rep",
       "testes": [
         "tests.test_forge_repo_codigo.NaoMedido.test_linha_citada_no_meio_do_texto_nao_conta"

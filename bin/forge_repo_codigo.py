@@ -2,7 +2,8 @@
 
 Decisão do dono de 13/12 (F-2, opção 1): quando o código não está no repositório do Forge, o pedido declara numa linha
 própria `Repositório de código: <caminho>` (caminho absoluto ou com `~`; a linha pode ser item de lista). O `--repo` vence a
-linha. Sem `--repo` e sem linha, `não medido`: nunca o repositório do Forge nem o diretório atual por suposição.
+linha. A linha dentro de bloco de código (cercado por ``` ou ~~~, ou com 4 espaços de recuo) é exemplo, não declaração
+(E1.1869). Sem `--repo` e sem linha, `não medido`: nunca o repositório do Forge nem o diretório atual por suposição.
 Recusa (`RecusaRepo`, com `rc`): 3 se o caminho não é repositório git (inexistente, pasta comum, bare); 2 se o pedido não
 se lê, a linha traz caminho relativo ou duas linhas divergem. Devolve a raiz do repositório (`git rev-parse
 --show-toplevel`), sem as `GIT_*` herdadas (um hook exporta `GIT_DIR`, que venceria o `-C`). Só biblioteca padrão.
@@ -17,13 +18,29 @@ import subprocess
 import sys
 
 NAO_MEDIDO = "não medido"
-LINHA = re.compile(r"^\s*(?:[-*]\s+)?Repositório de código:\s*(.*?)\s*$")
+LINHA = re.compile(r"^ {0,3}(?:[-*]\s+)?Repositório de código:\s*(.*?)\s*$")
+CERCA = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
 class RecusaRepo(Exception):
     def __init__(self, mensagem, rc):
         super().__init__(mensagem)
         self.rc = rc
+
+
+def fora_de_cerca(texto):
+    """As linhas fora de bloco de código cercado; a cerca fecha com o mesmo sinal, tamanho igual ou maior e nada depois;
+    cerca sem fechamento vai até o fim do texto."""
+    cerca = None
+    for linha in texto.splitlines():
+        marca = CERCA.match(linha)
+        if cerca is None:
+            if marca:
+                cerca = marca.group(1)
+            else:
+                yield linha
+        elif marca and marca.group(1).startswith(cerca) and not marca.group(2).strip():
+            cerca = None
 
 
 def declarados(pedido):
@@ -34,7 +51,7 @@ def declarados(pedido):
     except (OSError, UnicodeDecodeError) as erro:
         raise RecusaRepo(f"pedido ilegível: {pedido} ({erro.__class__.__name__})", 2) from erro
     caminhos = []
-    for linha in texto.splitlines():
+    for linha in fora_de_cerca(texto):
         achado = LINHA.match(linha)
         if not achado:
             continue
