@@ -92,6 +92,16 @@ class AutoriaNaCopiaDoPapel(CopiaDoPapel):
         self.hook(self.gravar(destino), cwd=destino)
         self.assertEqual(self.gravados_em_algum_lugar(), [])
 
+    def test_worktree_do_clone_sob_a_casa_fora_da_area_nao_grava(self):
+        """E1.1820: a worktree do clone legítimo posta em `~/.forge-contrib/<n>` (fora de `wt/`, mas onde a pasta de controle
+        existe) não registra. Fora da casa, a falta da pasta de controle esconde a guarda; aqui, só o `real.parent != area` de
+        `clone_liberado` a recusa (o 3B-M1 grava em `self.controle`)."""
+        destino = self.area().parent / "fora-tech-lead"
+        self.git(self.repo, "worktree", "add", "-q", "-b", "b-casa", str(destino))
+        self.assertTrue(self.controle.is_dir(), "a pasta de controle pronta: sem ela o teste não distingue a guarda")
+        self.hook(self.gravar(destino), cwd=destino)
+        self.assertEqual(self.gravados_em_algum_lugar(), [])
+
     def test_copia_com_git_forjado_nao_grava_nem_erra(self):
         """A cópia em `wt/` com o `.git` arquivo que não aponta para worktree válida (sem diretório comum) não registra e o hook
         não tropeça (nenhuma linha de erro no `erros.log`). Quebra se o `comum is None` sair de `clone_liberado`."""
