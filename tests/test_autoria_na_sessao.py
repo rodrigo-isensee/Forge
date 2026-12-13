@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ambiente_git import remoto_sem_manutencao  # noqa: E402
 from test_autoria_clone import ORIGEM, OUTRO, REL, AutoriaDeClone  # noqa: E402
 
 
@@ -79,6 +80,7 @@ class AutoriaNaCopiaDoPapel(CopiaDoPapel):
         (self.area() / "x").mkdir()
         nu = self.area() / "x" / "nu.git"
         self.git(self.tmp, "clone", "-q", "--bare", str(self.repo), str(nu))
+        remoto_sem_manutencao(nu)
         self.git(nu, "remote", "set-url", "origin", ORIGEM)
         copia = self.worktree_do_clone(nu, "item9-tech-lead")
         self.hook(self.gravar(copia), cwd=copia)
