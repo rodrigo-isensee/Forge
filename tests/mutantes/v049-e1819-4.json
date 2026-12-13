@@ -51,6 +51,7 @@
       "de": " or s[\"state\"] != \"success\" or fp.ESTADOS[d[1]] != \"success\" or not u",
       "para": " or not u",
       "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a7_status_failure_com_o_mesmo_texto_reprova",
         "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_head_reprova",
         "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_mesmo_commit_reprova"
       ]

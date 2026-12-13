@@ -424,6 +424,12 @@ class Abusos(Ponta):
         pub["comentarios"].append(comentario(reprovado, 41))
         self.defeito(pub=pub)
 
+    def test_a7_status_failure_com_o_mesmo_texto_reprova(self):
+        """O estado `failure` do status da dona reprova sozinho: texto, comentário e descrição iguais ao arquivo que aprova."""
+        pub = self.legitimo()
+        pub["statuses"][self.c1][0]["state"] = "failure"
+        self.defeito(pub=pub)
+
 
 class LeituraFalha(Ponta):
     """A8 e AR-2: cada falha de leitura é um caso (rc 1, sem espera e sem exceção solta); nenhuma vira espera nem verde."""
