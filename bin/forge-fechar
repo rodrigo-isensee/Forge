@@ -2385,7 +2385,7 @@ head_atual() {
 # remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
 avancar_so_de_parecer() {
   local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
-  # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (README.md e _*): com barra o nome cairia numa
+  # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (o README e os _*): com barra o nome cairia numa
   # subpasta (a dos riscos aceitos), e _modelo ou README levariam o modelo de parecer sem review (A3 da segurança); senão, o do pedido.
   { [[ "$nome_ref" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome_ref" != README ]; } || nome_ref="$pedido"
   local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"

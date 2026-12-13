@@ -7,7 +7,7 @@ durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fech
 para na hora, o passo 1 nunca passa o modo prévio do `pr` (PREVIO-vaza) e a opção não combina com --promover, --corte, --laco, --lote,
 --limpar nem com base fora da origin/develop.
 
-O `forge-check` falso acha o parecer como o real, pelo `pedido:` do frontmatter de um .md do topo da pasta fora README.md e _*, na árvore
+O `forge-check` falso acha o parecer como o real, pelo `pedido:` do frontmatter de um .md do topo da pasta fora o README e os _*, na árvore
 do `--ref` (o nome real é o da branch sem o prefixo, `x.md`), com `branch:` igual à do `--ref` quando ele é uma branch daqui, lê
 `parecer:` e `commit:` e imprime as violações com o texto do real: reprovado sai como `parecer: o último parecer não é aprovado`;
 ausente (ou `commit:` diferente de $CODIGO) como `sem parecer para o pedido` ou, havendo só o de outra branch, `sem parecer da branch`.
@@ -33,7 +33,7 @@ rc=0
 b="${ref#refs/heads/}"; git rev-parse -q --verify "refs/heads/$b" >/dev/null || b=""
 for par in reviews:review qa:qa security:revisao-seguranca; do
   pasta="${par%%:*}" tipo="${par#*:}" t="" do_pedido=""
-  # como o real (`documentos`, o `pedido:` e o `branch:` do frontmatter): o parecer é o .md do topo da pasta, fora README.md e _*,
+  # como o real (`documentos`, o `pedido:` e o `branch:` do frontmatter): o parecer é o .md do topo da pasta, fora o README e os _*,
   # com `pedido: p1` e, com branch, `branch: <ela>`, seja qual for o nome
   for nome in $(git ls-tree --name-only "$ref:docs/$pasta" 2>/dev/null); do
     case "$nome" in README.md|_*) continue ;; esac
@@ -167,7 +167,7 @@ class EsperarPareceres(unittest.TestCase):
         self.assert_parou_sem_merge(r, "fora de parecer do pedido (A 100644 docs/security/aceites/p1.md)")
 
     def test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo(self):
-        # A3 da segurança (S7 e S8): melhoria/_modelo e melhoria/README dariam docs/<pasta>/_modelo.md e README.md, que não são parecer
+        # A3 da segurança (S7 e S8): melhoria/_modelo e melhoria/README dariam o _modelo e o README da pasta, que não são parecer
         casos = (("_modelo", "security"), ("_modelo", "devops"), ("README", "reviews"), ("README", "qa"))
         for nome, pasta in casos:
             with self.subTest(nome=nome, pasta=pasta):
