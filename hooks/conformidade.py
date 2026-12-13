@@ -4578,10 +4578,13 @@ def raiz_do_parecer(hook, p):
 
 def clone_liberado(hook, topo, comum):
     """PR-3b (N4; `clone` de `raiz_do_parecer`): o caminho real de `topo` é filho direto da área da sessão (Forge: `contrib()/wt`;
-    projeto: `<cópia principal>/.forge/wt`), o `.git` é pasta própria (não worktree) e o `origin` lido do disco é o da sessão."""
+    projeto: `<cópia principal>/.forge/wt`), o `.git` é pasta própria (não worktree) e o `origin` lido do disco é o da sessão.
+    E1.1816: a worktree de um clone liberado (o comum é o `.git` pasta de um filho direto da área: `forge-copia worktree`) também."""
     real, sessao = Path(os.path.realpath(topo)), Path(os.path.realpath(hook.raiz))
     area = contrib() / "wt" if e_clone_do_forge(sessao) else Path(os.path.realpath(hook.copia_principal())) / ".forge" / "wt"
-    if real.parent != area or comum != real / ".git":
+    if real.parent != area or comum is None:
+        return False
+    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:
         return False
     meu = origin_do_disco(comum)
     return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))

@@ -36,8 +36,8 @@
       "id": "3B-M12",
       "guarda": "comum == real/.git removido (N4, worktree alheia)",
       "arquivo": "hooks/conformidade.py",
-      "de": "    if real.parent != area or comum != real / \".git\":",
-      "para": "    if real.parent != area:",
+      "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
+      "para": "    if False:",
       "testes": [
         "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_aninhado_ou_worktree_alheia_nao_grava"
       ]
