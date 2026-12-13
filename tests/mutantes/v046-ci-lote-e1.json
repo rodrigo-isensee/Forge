@@ -132,6 +132,16 @@
       "testes": [
         "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
       ]
+    },
+    {
+      "id": "M14",
+      "guarda": "so o par que termina em (*) e familia de matriz",
+      "arquivo": "bin/forge-check",
+      "de": "nome.endswith(\" (*)\")",
+      "para": "nome.endswith(\" (*) \")",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
+      ]
     }
   ]
 }
