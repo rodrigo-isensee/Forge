@@ -198,12 +198,12 @@ jobs:
           PARTES: ${{ needs.rapida-partes-doze.result }}
           PULADOS: ${{ needs.rapida-pulados-doze.result }}
         run: |
-          echo "árvore do PR: $ARVORE (provada: $PROVADA); partes: $PARTES; pulados: $PULADOS"
+          echo "árvore do PR: $ARVORE (provada: $PROVADA); partes: $PARTES; pulados: $PULADOS; mutação: $MUTACAO_LISTA/$MUTACAO"
           [ "$ARVORE" = success ] || exit 1
           if [ "$PROVADA" = true ]; then  # F6: o PR provou a árvore; a suíte do push não rodou (as duas ficam puladas)
             [ "$PARTES" = skipped ] && [ "$PULADOS" = skipped ]
           else
-            [ "$PARTES" = success ] && [ "$PULADOS" = success ]
+            [ "$PARTES" = success ] && [ "$PULADOS" = success ] && [ "$MUTACAO_LISTA" = success ] && [ "$MUTACAO" = success ]
           fi
 
   cobertura:
@@ -801,14 +801,71 @@ jobs:
           echo "shellcheck: ${lista[*]}"
           shellcheck -- "${lista[@]}"
 
+  mutacao-lista:
+    name: mutação (specs do diff)
+    # VEL-MUTACAO-NO-CI (v049 E1.1907): as specs de tests/mutantes/ que o PR para a develop adiciona ou muda. Sem spec (ou fora de PR
+    # para a develop) a matriz tem um item vazio, que o job `mutacao` passa sem rodar nada: nunca fica skipped, o agregador exige success.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/develop'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matriz: ${{ steps.lista.outputs.matriz }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: lista
+        name: Specs do diff
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          specs=""
+          if [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ]; then
+            specs=$(git diff --name-only --no-renames --diff-filter=AM HEAD^1 HEAD -- ':(glob)tests/mutantes/*.json' | grep -E '^tests/mutantes/[A-Za-z0-9._-]+\.json$' || true)
+          fi
+          matriz='{"spec":[""]}'
+          [ -z "$specs" ] || matriz=$(printf '%s\n' "$specs" | python3 -c 'import json,sys; print(json.dumps({"spec": sys.stdin.read().split()}))')
+          echo "matriz=$matriz" >> "$GITHUB_OUTPUT"
+
+  mutacao:
+    name: mutação (${{ matrix.spec || 'sem spec no diff' }})
+    needs: [mutacao-lista]
+    if: github.event_name != 'push' || github.ref != 'refs/heads/develop'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.mutacao-lista.outputs.matriz) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: matrix.spec != ''
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.spec != ''
+        with:
+          python-version: "3.12"
+      - name: forge-mutante da spec (mutante sobrevivente reprova)
+        if: matrix.spec != ''
+        env:
+          SPEC: ${{ matrix.spec }}
+        run: python3 bin/forge-mutante "$SPEC" --base "$(git rev-parse HEAD^1)"
+
   agregador:
-    name: bateria${{ (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success') && needs.pareceres.outputs.espera || '' }}
+    name: bateria${{ (needs.bateria.result == 'success' && needs.pareceres.result == 'success' && needs.verificacoes.result == 'success' && needs.partes-doze.result == 'success' && needs.pulados-doze.result == 'success' && needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success') && needs.pareceres.outputs.espera || '' }}
     # E47.1: o sufixo " (suíte verde, falta parecer)" deixa o check exigido `bateria` pendente (amarelo), ainda barrando a junção.
     # E47.6: só com todos os needs em success; com teste vermelho e parecer faltando, o vermelho fica no nome exato.
     # Agregador do check exigido: só passa com os passos, as 10 partes da suíte no 3.12 e o teto de pulados em success.
     # always(): falha,
     # cancelamento ou pulo de um job necessário reprova este (um job pulado contaria como verde para a regra de proteção).
-    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze]
+    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze, mutacao-lista, mutacao]
     if: always() && (github.event_name != 'push' || github.ref != 'refs/heads/develop')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -820,8 +877,10 @@ jobs:
           VERIFICACOES: ${{ needs.verificacoes.result }}
           PARTES: ${{ needs.partes-doze.result }}
           PULADOS: ${{ needs.pulados-doze.result }}
+          MUTACAO_LISTA: ${{ needs.mutacao-lista.result }}
+          MUTACAO: ${{ needs.mutacao.result }}
           EVENTO: ${{ github.event_name }}
         run: |
-          echo "passos: $PASSOS; pareceres: $PARECERES; verificações: $VERIFICACOES; partes: $PARTES; pulados: $PULADOS"
+          echo "passos: $PASSOS; pareceres: $PARECERES; verificações: $VERIFICACOES; partes: $PARTES; pulados: $PULADOS; mutação: $MUTACAO_LISTA/$MUTACAO"
           # pareceres: success em PR; skipped nos eventos de push (o job só existe em PR), que não são do agregador de merge
-          { [ "$PARECERES" = success ] || { [ "$PARECERES" = skipped ] && [ "$EVENTO" != pull_request ]; }; } && [ "$PASSOS" = success ] && [ "$VERIFICACOES" = success ] && [ "$PARTES" = success ] && [ "$PULADOS" = success ]
+          { [ "$PARECERES" = success ] || { [ "$PARECERES" = skipped ] && [ "$EVENTO" != pull_request ]; }; } && [ "$PASSOS" = success ] && [ "$VERIFICACOES" = success ] && [ "$PARTES" = success ] && [ "$PULADOS" = success ] && [ "$MUTACAO_LISTA" = success ] && [ "$MUTACAO" = success ]
