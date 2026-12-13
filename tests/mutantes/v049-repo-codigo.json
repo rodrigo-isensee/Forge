@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-repo-codigo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RC1",
+      "guarda": "a linha só conta no começo (citação no meio do texto não é declaração)",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "LINHA = re.compile(r\"^\\s*(?:[-*]\\s+)?Rep",
+      "para": "LINHA = re.compile(r\".*?(?:[-*]\\s+)?Rep",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_linha_citada_no_meio_do_texto_nao_conta"
+      ]
+    },
+    {
+      "id": "RC2",
+      "guarda": "linha que não casa é pulada",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        if not achado:\n            continue",
+      "para": "        if False:\n            continue",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_sem_repo_e_sem_linha_e_nao_medido"
+      ]
+    },
+    {
+      "id": "RC3",
+      "guarda": "caminho relativo na linha recusa com rc 2",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        if not os.path.isabs(caminho):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_linha_com_caminho_relativo_recusa"
+      ]
+    },
+    {
+      "id": "RC4",
+      "guarda": "pedido ilegível recusa com rc 2 (sem exceção solta)",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "    except (OSError, UnicodeDecodeError) as erro:\n        raise RecusaRepo(f\"pedido",
+      "para": "    except (UnicodeDecodeError,) as erro:\n        raise RecusaRepo(f\"pedido",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_pedido_ilegivel_recusa"
+      ]
+    },
+    {
+      "id": "RC5",
+      "guarda": "git ausente ou lento é rc 3 (sem exceção solta)",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "    except (OSError, subprocess.TimeoutExpired) as erro:",
+      "para": "    except (subprocess.TimeoutExpired,) as erro:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_sem_git_no_path_da_rc_3_sem_excecao_solta"
+      ]
+    },
+    {
+      "id": "RC6",
+      "guarda": "git que falha é rc 3",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "    if feito.returncode != 0 or not raiz:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_linha_que_nao_e_repositorio_git_da_rc_3",
+        "tests.test_forge_repo_codigo.Recusas.test_repo_que_nao_e_repositorio_git_da_rc_3"
+      ]
+    },
+    {
+      "id": "RC7",
+      "guarda": "as GIT_* herdadas saem do ambiente do git",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "if not k.startswith(\"GIT_\")}",
+      "para": "if True}",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_git_dir_herdado_nao_faz_a_pasta_comum_passar"
+      ]
+    },
+    {
+      "id": "RC8",
+      "guarda": "o --repo vence a linha do pedido",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "    if repo:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_forge_repo_codigo.RepoDeclarado.test_repo_vence_a_linha_do_pedido"
+      ]
+    }
+  ]
+}
