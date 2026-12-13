@@ -86,9 +86,13 @@ jobs:
         run: bash tests/e2e-instalacao.sh
 
   mutantes:
-    name: diário mutantes (fatia do dia)
+    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -99,12 +103,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: Mutantes da fatia (uma spec por chamada; os pendentes conhecidos ficam de fora)
+        env:
+          PARTE: ${{ matrix.parte }}
         run: |
           # Uma spec por chamada: o forge-mutante recusa (rc 2) id repetido entre as specs de uma chamada, e as specs de pedidos
           # antigos e de pedidos divididos repetem M1, M2... Os mutantes de tests/fixtures/mutantes-pendentes.txt (a catraca que
           # só encolhe, ConferirTodas) têm o `de` fora da fonte e saem da fatia por --ids: a issue avisa só quebra nova.
+          # A fatia do dia se divide em 3 partes pela posição na fatia (% 3): cada parte cabe nos 60 min do job.
           python3 -I - <<'PY' > "$RUNNER_TEMP/fatia.txt"
-          import datetime, json, pathlib
+          import datetime, json, os, pathlib
           pendentes = {}
           arquivo = pathlib.Path("tests/fixtures/mutantes-pendentes.txt")
           for linha in (arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []):
@@ -112,9 +119,9 @@ jobs:
                   spec, _, id_ = linha.strip().rpartition(": ")
                   pendentes.setdefault(spec, set()).add(id_)
           dia = datetime.date.today().timetuple().tm_yday
-          for i, spec in enumerate(sorted(pathlib.Path("tests/mutantes").glob("*.json"))):
-              if i % 30 != dia % 30:
-                  continue
+          parte = int(os.environ["PARTE"]) - 1
+          fatia = [s for i, s in enumerate(sorted(pathlib.Path("tests/mutantes").glob("*.json"))) if i % 30 == dia % 30]
+          for spec in fatia[parte::3]:
               fora = pendentes.get(spec.as_posix(), set())
               ids = [m["id"] for m in json.loads(spec.read_text(encoding="utf-8"))["mutantes"] if m["id"] not in fora]
               if ids:

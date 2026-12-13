@@ -1,0 +1,77 @@
+{
+  "pedido": "v049-diario-mutantes-matriz",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a matriz tem as 3 partes",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "        parte: [1, 2, 3]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
+      "para": "        parte: [1, 2]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o timeout do job fica em 60 minutos",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
+      "para": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a parte chega ao passo pela variável PARTE",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "          PARTE: ${{ matrix.parte }}\n        run: |\n          # Uma spec",
+      "para": "          PARTE: 1\n        run: |\n          # Uma spec",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout",
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "cada parte pega só a sua terça da fatia",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "fatia[parte::3]",
+      "para": "fatia[0::1]",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o ciclo de 30 dias da fatia",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "if i % 30 == dia % 30]",
+      "para": "if i % 60 == dia % 60]",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "mutante vivo marca o job como falho",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "ruim=1; }",
+      "para": "ruim=0; }",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o job sai com o estado acumulado",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "exit \"$ruim\"",
+      "para": "exit 0",
+      "testes": [
+        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+      ]
+    }
+  ]
+}
