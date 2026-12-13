@@ -110,8 +110,11 @@ class ComGhFalso(unittest.TestCase):
             (self.resp / f"{i}.json").write_text(json.dumps(p), encoding="utf-8")
 
     def vigiar(self, alvo="123", *extra, timeout=60):
-        return subprocess.run([sys.executable, "-I", str(FERRAMENTA), alvo, "--intervalo", "0", *extra], env=self.env,
-                              cwd=self.cwd, capture_output=True, text=True, timeout=timeout)
+        try:
+            return subprocess.run([sys.executable, "-I", str(FERRAMENTA), alvo, "--intervalo", "0", *extra], env=self.env,
+                                  cwd=self.cwd, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:  # o vigia que segue esperando onde devia sair é falha do teste, não erro dele
+            self.fail(f"o vigia não saiu em {timeout}s: seguiu esperando onde devia dar o veredito")
 
     def chamadas(self):
         return (self.resp / "log").read_text(encoding="utf-8").splitlines()

@@ -39,7 +39,8 @@
       "de": "    if getattr(a, \"log_prepush\", None):",
       "para": "    if not (getattr(a, \"log_prepush\", None)):",
       "testes": [
-        "tests.test_governanca"
+        "tests.test_governanca.DuracaoDoPrePush",
+        "tests.test_governanca.LeadEColunas"
       ]
     },
     {
