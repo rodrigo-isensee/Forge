@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-cobertura-por-operando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OP1",
+      "guarda": "a busca das condições percorre a pilha",
+      "arquivo": "bin/forge-mutante",
+      "de": "while pilha:\n        no = pilha.pop()",
+      "para": "while False:\n        no = pilha.pop()",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_cada_tipo_de_condicao_conta_pelo_no_mais_externo"
+      ]
+    },
+    {
+      "id": "OP2",
+      "guarda": "a busca não desce na condição achada",
+      "arquivo": "bin/forge-mutante",
+      "de": "[] if no in testes else",
+      "para": "[] if no not in testes else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_cada_tipo_de_condicao_conta_pelo_no_mais_externo"
+      ]
+    },
+    {
+      "id": "OP3",
+      "guarda": "a busca desce nos filhos que não são condição",
+      "arquivo": "bin/forge-mutante",
+      "de": "child_nodes(no) if f not in testes]",
+      "para": "child_nodes(no) if f in testes]",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_cada_tipo_de_condicao_conta_pelo_no_mais_externo"
+      ]
+    },
+    {
+      "id": "OP4",
+      "guarda": "condicoes sem os nós prontos acha os nós pela árvore",
+      "arquivo": "bin/forge-mutante",
+      "de": "if nos is None else nos)]",
+      "para": "if False else nos)]",
+      "testes": [
+        "tests.test_cobertura_por_operando.Preparo.test_condicoes_usa_a_arvore_recebida"
+      ]
+    },
+    {
+      "id": "OP5",
+      "guarda": "casa sem cache cria o seu",
+      "arquivo": "bin/forge-mutante",
+      "de": "{} if cache is None else",
+      "para": "{} if cache is not None else",
+      "testes": [
+        "tests.test_forge_mutante.Cobertura.test_troca_que_nao_muda_o_ast_e_mutante_de_fachada"
+      ]
+    },
+    {
+      "id": "OP6",
+      "guarda": "o texto mutado é analisado uma vez por chamada (A3)",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if pares not in cache:\n",
+      "para": "    if True:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.CustoECache.test_parse_do_mutado_uma_vez_por_troca_em_condicao_de_muitos_operandos"
+      ]
+    },
+    {
+      "id": "OP7",
+      "guarda": "o par ausente ou sobreposto não monta o mutado",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if p < fim:\n",
+      "para": "            if p > fim:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.ParEscudo.test_par_ausente_do_arquivo_nao_cobre",
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP8",
+      "guarda": "o filho depois da janela não a toca (A3)",
+      "arquivo": "bin/forge-mutante",
+      "de": "any(a <= fim and b",
+      "para": "any(True and b",
+      "testes": [
+        "tests.test_cobertura_por_operando.CustoECache.test_janela_limita_a_comparacao_de_filhos"
+      ]
+    }
+  ]
+}

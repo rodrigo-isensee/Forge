@@ -1,0 +1,20 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "T1",
+      "guarda": "E1.1684: o item com ponto no fim (`.`, `bin/.`, `arquivo/.`) sai do normpath como pasta ou arquivo e passa sem recusa",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if posixpath.basename(nfc) == \".\":",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_tamanho.PartesPontoSemRecusa.test_A1_ponto_esconde_a_raiz_inteira_em_comum",
+        "tests.test_forge_tamanho.PartesPontoSemRecusa.test_A2_pasta_com_ponto_esconde_a_pasta_inteira_em_comum",
+        "tests.test_forge_tamanho.PartesPontoSemRecusa.test_A3_ponto_barra_ponto_esconde_a_raiz_inteira_em_comum",
+        "tests.test_forge_tamanho.PartesPontoSemRecusa.test_A4_pasta_com_ponto_barra_ponto_esconde_a_pasta_inteira_em_comum",
+        "tests.test_forge_tamanho.PartesPontoSemRecusa.test_A5_arquivo_seguido_de_barra_ponto_esconde_o_arquivo_em_comum"
+      ]
+    }
+  ]
+}

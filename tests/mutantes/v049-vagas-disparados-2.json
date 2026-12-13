@@ -1,0 +1,14 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "raiz de projeto da None: o arquivo_de_estado roda git e, com o git falho, leria a worktree (A1 da volta 1, ataque 9)",
+      "arquivo": "bin/forge_disparados.py",
+      "de": "    if not agentes.e_clone_do_forge(Path(raiz)):\n        return None",
+      "para": "    if False:\n        return None",
+      "testes": ["tests.test_forge_disparados.Projeto.test_s1_worktree_de_projeto_com_git_falho_da_none", "tests.test_forge_disparados.Projeto.test_t12_projeto_sem_subprocesso_nem_socket_da_none"]
+    }
+  ]
+}

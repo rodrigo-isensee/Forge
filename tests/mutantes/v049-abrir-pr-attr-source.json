@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AS1",
+      "guarda": "o merge-tree sem a árvore vazia como fonte dos atributos deixa o merge=union da branch esconder o conflito",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "fc.git(raiz, f\"--attr-source={vazia}\", \"merge-tree\",",
+      "para": "fc.git(raiz, \"merge-tree\",",
+      "testes": [
+        "tests.test_forge_abrir_pr.ConflitoComABase.test_merge_union_da_branch_nao_esconde_o_conflito"
+      ]
+    }
+  ]
+}

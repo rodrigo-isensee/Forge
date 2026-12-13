@@ -260,6 +260,7 @@ class Recorrencia(Base):
 # ---- passos 4 e 5: as linhas no brief ----
 BRIEF = """Agente destino: forge:tech-lead
 Pedido: xpto
+Cobre: E1.1
 {tipo}
 ## Objetivo
 Fazer a coisa (E1).

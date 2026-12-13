@@ -1,0 +1,37 @@
+{
+  "pedido": "v051",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E2.1 lê também docs/pedidos/arquivo/*.md",
+      "arquivo": "bin/forge_erros.py",
+      "de": "[*pasta.glob(\"*.md\"), *pasta.glob(\"arquivo/*.md\")]",
+      "para": "[*pasta.glob(\"*.md\")]",
+      "testes": [
+        "tests.test_forge_erros.PedidosArquivados.test_erro_do_historico_arquivado_conta_com_a_chave_do_pedido"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E2.1 o arquivado ganha a chave do pedido de origem",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if arq.parent != pasta:",
+      "para": "        if arq.parent == pasta:",
+      "testes": [
+        "tests.test_forge_erros.PedidosArquivados.test_erro_do_historico_arquivado_conta_com_a_chave_do_pedido",
+        "tests.test_forge_erros.PedidosArquivados.test_arquivado_acima_do_teto_vira_motivo"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E2.1 o arquivado acima do teto vira motivo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (texto := ler(arq)) is None:\n            motivos.append(f\"pedido {onde}",
+      "para": "        if (texto := ler(arq, 2 * TETO)) is None:\n            motivos.append(f\"pedido {onde}",
+      "testes": [
+        "tests.test_forge_erros.PedidosArquivados.test_arquivado_acima_do_teto_vira_motivo"
+      ]
+    }
+  ]
+}

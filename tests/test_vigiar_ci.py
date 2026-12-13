@@ -26,7 +26,7 @@ printf '%s\\n' "$*" >> "$GH_DIR/log"
 case "$*" in
   "api repos/{owner}/{repo}/rules/branches/develop?per_page=100") f=regras ;;
   "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks") f=protecao ;;
-  "pr view "*" --json state,statusCheckRollup,baseRefName")
+  "pr view "*" --json state,statusCheckRollup,baseRefName"*)
     n=$(( $(cat "$GH_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$GH_DIR/n"
     [ -f "$GH_DIR/$n.json" ] || n=$(ls "$GH_DIR" | grep -c '^[0-9]*\\.json$')
     cat "$GH_DIR/$n.json"
@@ -37,7 +37,7 @@ esac
 cat "$GH_DIR/$f.json"
 exit "$(cat "$GH_DIR/$f.rc" 2>/dev/null || echo 0)"
 """
-LEITURA_DO_PR = "pr view 123 --json state,statusCheckRollup,baseRefName"
+LEITURA_DO_PR = "pr view 123 --json state,statusCheckRollup,baseRefName,mergeable"
 REGRAS = "api repos/{owner}/{repo}/rules/branches/develop?per_page=100"
 PROTECAO = "api repos/{owner}/{repo}/branches/develop/protection/required_status_checks"
 NAO_PROTEGIDA = {"message": "Branch not protected", "status": "404"}
@@ -54,9 +54,9 @@ def run(nome, status="COMPLETED", conclusao="SUCCESS"):
     return {"__typename": "CheckRun", "name": nome, "status": status, "conclusion": conclusao}
 
 
-def pr(*checks, estado="OPEN", exigidos=True):
-    """O PR com os checks; por padrão, com os agregadores exigidos (bateria e catraca) já verdes."""
-    return {"state": estado, "baseRefName": "develop",
+def pr(*checks, estado="OPEN", exigidos=True, mergeable="MERGEABLE"):
+    """O PR com os checks; por padrão, mesclável e com os agregadores exigidos (bateria e catraca) já verdes."""
+    return {"state": estado, "baseRefName": "develop", "mergeable": mergeable,
             "statusCheckRollup": list(checks) + ([run("bateria"), run("catraca")] if exigidos else [])}
 
 
@@ -426,6 +426,50 @@ class VigiarCi(ComGhFalso):
         r = self.vigiar("x;rm")
         self.assertEqual(r.returncode, 2)
         self.assertFalse((self.resp / "log").exists())
+
+
+class Conflito(ComGhFalso):
+    """ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI, corte 2 (v049 E1.1378): o GitHub não roda o CI nem mescla o PR em conflito;
+    o vigia lê o `mergeable` e só dá verde com MERGEABLE."""
+
+    def test_v1_conflito_com_rollup_vazio_sai_na_primeira_leitura(self):
+        self.respostas(pr(exigidos=False, mergeable="CONFLICTING"), pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (1, "fim=conflito\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 1)
+
+    def test_v2_conflito_com_verde_antigo_nao_e_verde(self):
+        self.respostas(pr(run("testes"), mergeable="CONFLICTING"))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (1, "fim=conflito\n"), r.stderr)
+
+    def test_v3_unknown_com_rollup_vazio_espera_e_depois_verde(self):
+        self.respostas(pr(exigidos=False, mergeable="UNKNOWN"), pr(run("testes")))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=verde\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 2)
+
+    def test_v4_merged_com_conflito_sobrando_e_merged(self):
+        self.respostas(pr(estado="MERGED", mergeable="CONFLICTING"))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (0, "fim=MERGED\n"), r.stderr)
+
+    def test_v5_unknown_com_verde_antigo_rele_e_ve_o_conflito(self):
+        self.respostas(pr(run("testes"), mergeable="UNKNOWN"), pr(run("testes"), mergeable="CONFLICTING"))
+        r = self.vigiar()
+        self.assertEqual((r.returncode, r.stdout), (1, "fim=conflito\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 2)
+
+    def test_v5_mergeable_que_nao_chega_sai_erro_no_teto(self):
+        for mergeable in ("UNKNOWN", None):  # None: o campo ausente da resposta também não dá verde
+            with self.subTest(mergeable=mergeable):
+                (self.resp / "n").unlink(missing_ok=True)
+                (self.resp / "log").unlink(missing_ok=True)
+                self.respostas(pr(run("testes"), mergeable=mergeable))
+                r = self.vigiar()
+                self.assertEqual((r.returncode, r.stdout),
+                                 (2, f"fim=erro: mergeable {mergeable} depois de 10 leituras com o CI verde\n"), r.stderr)
+                self.assertEqual(len(self.leituras_do_pr()), 10)
 
 
 class Batimento(ComGhFalso):

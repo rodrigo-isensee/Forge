@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SDE-M17",
+      "guarda": "só os `*.md` da pasta de desenho são lidos",
+      "arquivo": "bin/forge-check",
+      "de": "                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(\".md\"))",
+      "para": "                nomes = sorted(n for n in os.listdir(Path(base) / rel) if n.endswith(\".mdx\"))",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova"
+      ]
+    },
+    {
+      "id": "SDE-M18",
+      "guarda": "só o caminho do Entregar dentro de docs/arquitetura/ entra nos próprios",
+      "arquivo": "bin/forge-check",
+      "de": "    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c))}",
+      "para": "    proprios = {d for c in caminhos_do_entregar(secoes) if (d := desenho_do_entregar(c) or c)}",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t4_brief_que_nao_escreve_desenho_nao_e_tocado"
+      ]
+    },
+    {
+      "id": "SDE-M19",
+      "guarda": "o desenho da raiz sai relativo; o de RAIZES_DE_BRIEF, com o caminho inteiro",
+      "arquivo": "bin/forge-check",
+      "de": "primeiro.setdefault(id_, str(Path(base) / rel) if base in RAIZES_DE_BRIEF else rel)",
+      "para": "primeiro.setdefault(id_, str(Path(base) / rel) if base not in RAIZES_DE_BRIEF else rel)",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova",
+        "tests.test_selo_desenho_existente.Unidade.test_t7_desenho_so_na_raiz_de_brief_reprova"
+      ]
+    },
+    {
+      "id": "SDE-M20",
+      "guarda": "a pasta de desenho que é link para fora da base não é lida (A1 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "            if not Path(os.path.realpath(Path(base) / rel)).is_relative_to(os.path.realpath(base)):  # link de pasta para fora\n                continue",
+      "para": "            if False:  # link de pasta para fora\n                continue",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t6_pasta_de_desenho_que_e_link_para_fora_nao_e_lida"
+      ]
+    },
+    {
+      "id": "SDE-M21",
+      "guarda": "a pasta que excedeu segue marcada depois das pastas lidas em seguida (operando excedeu)",
+      "arquivo": "bin/forge-check",
+      "de": "            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS",
+      "para": "            excedeu = False or len(nomes) > TETO_DE_DESENHOS",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_pasta_alem_do_teto_avisa_mesmo_com_pasta_lida_depois"
+      ]
+    },
+    {
+      "id": "SDE-M22",
+      "guarda": "a pasta além do teto é marcada (operando len(nomes) > TETO_DE_DESENHOS)",
+      "arquivo": "bin/forge-check",
+      "de": "            excedeu = excedeu or len(nomes) > TETO_DE_DESENHOS",
+      "para": "            excedeu = excedeu or False",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_pasta_alem_do_teto_avisa_e_nao_le_o_excedente"
+      ]
+    },
+    {
+      "id": "SDE-M23",
+      "guarda": "o texto lido do desenho é o que se confere (operando _ler_regular(...)[0])",
+      "arquivo": "bin/forge-check",
+      "de": "        conteudo = _ler_regular(Path(base) / rel)[0] or \"\"",
+      "para": "        conteudo = None or \"\"",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t1_desenho_novo_de_cartao_com_desenho_reprova"
+      ]
+    },
+    {
+      "id": "SDE-M24",
+      "guarda": "o desenho não lido (link, não regular) vira texto vazio e não derruba o selo (operando '')",
+      "arquivo": "bin/forge-check",
+      "de": "        conteudo = _ler_regular(Path(base) / rel)[0] or \"\"",
+      "para": "        conteudo = _ler_regular(Path(base) / rel)[0] or None",
+      "testes": [
+        "tests.test_selo_desenho_existente.Unidade.test_t6_link_no_lugar_do_desenho_nao_e_lido"
+      ]
+    }
+  ]
+}

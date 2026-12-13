@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,6 +13,18 @@ import agentes  # noqa: E402
 import pesado  # noqa: E402
 
 GB = 1024 ** 3
+
+
+class TempoSoDoAgentes:
+    """E1.1341: o `time` visto só por hooks/agentes.py; o sleep é o simulado e o resto delega ao time real.
+
+    Trocar `agentes.time.sleep` trocaria o `time.sleep` do processo inteiro e contaria o sleep de outros testes."""
+
+    def __init__(self, sleep):
+        self.sleep = sleep
+
+    def __getattr__(self, nome):
+        return getattr(time, nome)
 
 
 class MedidaDoCgroup(unittest.TestCase):
@@ -29,8 +42,9 @@ class MedidaDoCgroup(unittest.TestCase):
         self.addCleanup(env.stop)
         agentes._THROTTLED.clear()
         self.entre_instantes = lambda: None  # E1.1219: o que acontece no cgroup durante a espera entre os dois instantes
-        espera = mock.patch.object(agentes.time, "sleep", side_effect=lambda _s: self.entre_instantes())
-        self.sleep = espera.start()
+        self.sleep = mock.Mock(side_effect=lambda _s: self.entre_instantes())
+        espera = mock.patch.object(agentes, "time", TempoSoDoAgentes(self.sleep))
+        espera.start()
         self.addCleanup(espera.stop)
 
     def cgroup(self, usado_gb=1, limite_gb=8, throttled=0, periodos=1000):
@@ -130,6 +144,15 @@ class MedidaDoCgroup(unittest.TestCase):
         self.assertEqual(agentes.medir()[0], 0.0, "a razão acumulada não prende em estrangulado")
         self.assertEqual(len(self.sleep.call_args_list), 1, "sem base: um segundo instante no próprio processo")
         self.assertTrue(0.5 <= self.sleep.call_args.args[0] <= 2, "cerca de 1 s entre os instantes")
+
+    def test_sleep_de_outro_lugar_no_processo_nao_conta(self):
+        """E1.1341: um time.sleep real fora de hooks/agentes.py, antes e durante a medida, não entra na contagem."""
+        time.sleep(0)
+        self.sleep.assert_not_called()
+        self.cgroup(usado_gb=2, limite_gb=12, throttled=620, periodos=1000)
+        self.entre_instantes = lambda: (time.sleep(0), self.cpu_stat(throttled=620, periodos=1010))
+        agentes.medir()
+        self.assertEqual(len(self.sleep.call_args_list), 1, "só o sleep de agentes.medir conta")
 
     def test_sem_base_cpu_stat_ilegivel_no_segundo_instante_nao_mede(self):
         self.cgroup(usado_gb=1, limite_gb=12, throttled=5)

@@ -87,8 +87,8 @@
       "id": "M9",
       "guarda": "o erro ou o sinal encerram todos antes de sair (C-33a)",
       "arquivo": "bin/forge-mutante",
-      "de": "            except BaseException:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)\n                encerrar_todos()\n",
-      "para": "            except BaseException:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)\n",
+      "de": "            except BaseException as erro:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)\n                encerrar_todos()\n",
+      "para": "            except BaseException as erro:  # um erro, SIGTERM ou Ctrl-C: nada fica rodando (C-33a)\n",
       "testes": [
         "tests.test_forge_mutante.Execucao.test_sigterm_no_meio_mata_todos_os_processos_e_apaga_as_copias"
       ]

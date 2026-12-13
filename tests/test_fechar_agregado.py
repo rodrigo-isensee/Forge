@@ -1,6 +1,8 @@
 """C3 da F1 parte 2 (pedido v0481, E45.88): o passo 3b do `forge-fechar` roda o `forge-check parecer agregar` só com a lista
 fechada na develop do servidor (base_2b) e as linhas `Parecer:` dele fecham o `--body` do merge (M15.1); agregado fora de `success`
 ou corpo ilegível param antes do merge. Reaproveita o ambiente de `test_fechar.Fechar` com `gh` e `forge-check` falsos próprios."""
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -89,6 +91,19 @@ class FecharAgregado(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/x")
         self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
         self.assertIn("parou no passo 3b: o agregado pareceres não ficou success", r.stderr)
+        self.assertEqual(self.merge(), "")
+
+    def test_d3_sem_lista_fechada_no_leitor_unico_para_antes_do_merge(self):
+        """G2 R10 (D3): o caminho da lista vem do forge_pareceres.py ao lado; sem a constante, o 3b para e nada é mesclado."""
+        self.com_a_lista()
+        fab = self.tmp / "fab" / "bin"
+        shutil.copytree(tf.SCRIPT.parent, fab)
+        modulo = fab / "forge_pareceres.py"
+        modulo.write_text(modulo.read_text(encoding="utf-8").replace("\nLISTA_FECHADA = ", "\nOUTRA = "), encoding="utf-8")
+        r = subprocess.run(["bash", str(fab / "forge-fechar"), "p1", "--ref", "melhoria/x"], cwd=self.proj, env=self.env,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 3b: não li LISTA_FECHADA", r.stderr)
         self.assertEqual(self.merge(), "")
 
     def test_corpo_ilegivel_para_antes_do_merge(self):

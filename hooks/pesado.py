@@ -10,6 +10,8 @@ No clone do Forge (cópia principal e worktrees), que não tem `.forge/config.js
 abaixo: duas suítes completas ao mesmo tempo esgotam a memória (R-TETO); os scripts de PELOS_ARGUMENTOS são
 pesados salvo nas formas leves exatas (MAQ-A1b).
 Estado em .forge/run/pesado.json.
+Com `--rodada` (a rodada pesada de agente ou de portão), a vez se pede pela pasta do `cwd`, num projeto ou no clone, sem o
+filtro dos `pesados` (E1.1286).
 MP4 (diretriz 35): a fila é uma só para a máquina (`_maquina`: `pesado.fila/` e, em `pesado.json`, a vez de cada projeto
 pela pasta do estado dele), com tarefas pesadas ao mesmo tempo só enquanto `livre` (carga e memória) admite, com intervalo de INTERVALO_S entre admissões. A senha
 leva a chave do projeto: a de projeto cuja vez já está tomada não anda agora e não segura quem vem atrás com vaga livre.
@@ -469,7 +471,9 @@ def principal(hook):
     if not isinstance(comando, str) or evento not in EVENTOS:
         return
     raiz = hook.projeto(hook.cwd(), clone_do_forge=True)
-    if not raiz or not pesado(comando, pesados_da_raiz(hook, raiz)):
+    # E1.1286: a rodada é pesada por declaração de quem chama (`--rodada`), também num projeto, cujos `pesados` não listam
+    # o comando sintético; o PreToolUse/Post de verdade segue filtrado pelos `pesados`
+    if not raiz or not (RODADA or pesado(comando, pesados_da_raiz(hook, raiz))):
         return
     uso = hook.campo("tool_use_id")
     with hook.trava(), _maquina.trava():
@@ -548,7 +552,8 @@ def esperar_a_vez(hook, arquivo, comando, uso):
 
 def evento_da_rodada(cwd):
     """O7-SEMAFORO-PESADO (E14.1425): o PreToolUse que a rodada pesada de agente ou de portão (a suíte dirigida,
-    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
+    forge-mutante) pede com `--rodada`; a vez fica com o processo que chamou. Vale num projeto e no clone do Forge, pela pasta
+    do `cwd`: o comando sintético não passa pelo filtro dos `pesados` (E1.1286). None (não pede) com a pasta da máquina não gravável (sandbox do Bash, ADR 0009)."""
     maq = Path(os.environ.get("FORGE_MAQUINA") or Path.home() / ".forge" / "maquina")
     try:
         maq.mkdir(mode=0o700, parents=True, exist_ok=True)

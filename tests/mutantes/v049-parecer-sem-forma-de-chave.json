@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-parecer-sem-forma-de-chave",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "passo Segredo: o padrão da chave de serviço lido pelo teste pega a amostra da classe",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "  'sk-[A-Za-z0-9_-]{20,}'",
+      "para": "  'sk-X[A-Za-z0-9_-]{20,}'",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ReceitaDeEnvioSemFormaDeChave.test_padroes_lidos_pegam_a_forma_de_cada_classe"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "passo Segredo: o padrão do token da forja lido pelo teste pega a amostra da classe",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "  'gh[pousr]_[A-Za-z0-9]{20,}'",
+      "para": "  'ghX[pousr]_[A-Za-z0-9]{20,}'",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ReceitaDeEnvioSemFormaDeChave.test_padroes_lidos_pegam_a_forma_de_cada_classe"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "passo Segredo: o padrão do token fino da forja lido pelo teste pega a amostra da classe",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "  'github_pat_[A-Za-z0-9_]{20,}'",
+      "para": "  'github_patX_[A-Za-z0-9_]{20,}'",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ReceitaDeEnvioSemFormaDeChave.test_padroes_lidos_pegam_a_forma_de_cada_classe"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "passo Segredo: o padrão da chave de acesso de nuvem lido pelo teste pega a amostra da classe",
+      "arquivo": "scripts/verificar-contribuicao.sh",
+      "de": "  'AKIA[0-9A-Z]{16}'",
+      "para": "  'AKIAX[0-9A-Z]{16}'",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ReceitaDeEnvioSemFormaDeChave.test_padroes_lidos_pegam_a_forma_de_cada_classe"
+      ]
+    }
+  ]
+}
