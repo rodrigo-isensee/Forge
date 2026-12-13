@@ -1,0 +1,16 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RA9",
+      "guarda": "a palavra com `'` deixa de passar pela troca das aspas de fora",
+      "arquivo": "hooks/conformidade.py",
+      "de": "literal = aspas_de_fora_literais(p) if \"'\" in p else p",
+      "para": "literal = aspas_de_fora_literais(p) if False else p",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    }
+  ]
+}

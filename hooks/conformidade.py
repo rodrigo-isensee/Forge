@@ -2929,7 +2929,8 @@ class Guarda:
                     self.releituras -= 1
             elif "$(" in p.replace(OPACO["$"], ""):
                 self.bash(p, pasta, nivel + 1, so_substituicoes=True)
-                literal = aspas_de_fora_literais(p)  # N1 (E1.1791): a aspa simples que sobrou do shlex não esconde
+                literal = aspas_de_fora_literais(p) if "'" in p else p  # N1 (E1.1791): a aspa simples que sobrou do
+                # shlex não esconde; sem `'` na palavra, nada muda e o corpus não paga a volta (CORPUS-CUSTO-CONTADOR)
                 if literal != p:
                     self.bash(literal, pasta, nivel + 1, so_substituicoes=True)
         if not palavras:
