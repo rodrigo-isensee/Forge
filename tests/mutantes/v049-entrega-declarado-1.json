@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ED1",
+      "guarda": "o gatilho por ETAPAS_DE_CODIGO liga a checagem nas etapas de portão, que seguem confira",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa == \"codigo\" and not briefs else ([], None)",
+      "para": "if etapa in ETAPAS_DE_CODIGO and not briefs else ([], None)",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_etapa_de_portao_segue_confira"
+      ]
+    },
+    {
+      "id": "ED1b",
+      "guarda": "a checagem nova liga também com --brief, que o PR-1 deixa como hoje",
+      "arquivo": "bin/forge-check",
+      "de": "if etapa == \"codigo\" and not briefs else ([], None)",
+      "para": "if etapa == \"codigo\" else ([], None)",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_forma_com_brief_fica_como_hoje"
+      ]
+    },
+    {
+      "id": "ED2",
+      "guarda": "o pedido ilegível sem a recusa quebra a forma antiga com traceback em vez do rc 2",
+      "arquivo": "bin/forge-check",
+      "de": "        texto = ler_pedido_do_selo(caminho)\n    except (OSError, ValueError):\n        return [], None\n    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")",
+      "para": "        texto = ler_pedido_do_selo(caminho)\n    except (UnicodeDecodeError,):\n        return [], None\n    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_pedido_ilegivel_sai_rc_2"
+      ]
+    },
+    {
+      "id": "ED3",
+      "guarda": "sem brief selado achado, a forma antiga quebra em vez de seguir confira",
+      "arquivo": "bin/forge-check",
+      "de": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None:\n        return [], None\n    cabecalho = cabecalho_do_brief(achado[1])",
+      "para": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None and False:\n        return [], None\n    cabecalho = cabecalho_do_brief(achado[1])",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_sem_brief_selado_fica_como_hoje"
+      ]
+    },
+    {
+      "id": "ED4",
+      "guarda": "o brief achado com outro Base-sha (branch recriada) declara o escopo de uma entrega velha (X5)",
+      "arquivo": "bin/forge-check",
+      "de": "grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Base-sha\"], cabecalho)) != (base, base_sha):",
+      "para": "base_sha) != (base, base_sha):",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_brief_com_outro_base_sha_nao_declara"
+      ]
+    },
+    {
+      "id": "ED5",
+      "guarda": "a forma antiga sem o declarado deixa o arquivo fora em confira com rc 0 (X1)",
+      "arquivo": "bin/forge-check",
+      "de": "rc, saida = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs, declarado=declarado, provas=provas)",
+      "para": "rc, saida = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs, declarado=None, provas=provas)",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x1_arquivo_fora_do_declarado_reprova_sem_brief"
+      ]
+    },
+    {
+      "id": "ED6",
+      "guarda": "a volta não herda o declarado dos briefs selados anteriores de codigo da branch",
+      "arquivo": "bin/forge-check",
+      "de": "    if etapa == \"codigo\":\n        anteriores, do_autor = escopo_das_voltas(",
+      "para": "    if False:\n        anteriores, do_autor = escopo_das_voltas(",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_volta_herda_arquivo_que_so_o_brief_anterior_declara"
+      ]
+    },
+    {
+      "id": "ED7",
+      "guarda": "o brief editado depois do selo vale como selado e declara",
+      "arquivo": "bin/forge-check",
+      "de": "if dados is None or hashlib.sha256(dados).hexdigest() != sha:",
+      "para": "if dados is None:",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_brief_editado_depois_do_selo_nao_declara"
+      ]
+    }
+  ]
+}

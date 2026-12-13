@@ -1,6 +1,7 @@
 """ENTREGA-SEM-DECLARADO, PR-1 (v049 E1.1290, X1): a forma antiga do `forge-check entrega` (sem `--brief`) acha sozinha o brief selado da
 branch e da etapa e confere o escopo contra o `## Entregar` dele, como a forma nova. Hoje ela imprime `escopo: confira` com rc 0 para o
-arquivo fora do declarado. Os testes do caso estão vermelhos até o PR-1 (`expectedFailure`); o PR-1 tira a marca."""
+arquivo fora do declarado. O PR-1 (E1.1742) tirou as marcas `expectedFailure` e trouxe o X5 (Base e Base-sha do brief achado iguais aos
+passados) e o gatilho só na etapa `codigo`."""
 import sys
 import unittest
 from pathlib import Path
@@ -24,42 +25,39 @@ class DeclaradoSelado(Repositorio):
         self.gravar_pedido()
         self.brief("tests/test_x.py")
 
-    def brief(self, arquivos, etapa="codigo", selo=True):
+    def brief(self, arquivos, etapa="codigo", selo=True, base_sha=None):
         self.n += 1
         pasta = self.pedido.parent.parent / "briefs"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"p1-dev-{self.n}.md"
         arq.write_text(f"Agente destino: forge:dev\nPedido: docs/pedidos/p1.md\nEtapa: {etapa}\n"
-                       f"Branch: melhoria/x   Base: develop   Base-sha: {self.base}\n\n## Objetivo\nx\n\n## Entregar\n- arquivos: {arquivos}\n",
+                       f"Branch: melhoria/x   Base: develop   Base-sha: {base_sha or self.base}\n\n## Objetivo\nx\n\n## Entregar\n- arquivos: {arquivos}\n",
                        encoding="utf-8")
         if selo:
             selar(self.pedido, arq)
         return arq
 
-    def entregar_codigo(self, *arquivos):
+    def entregar_codigo(self, *arquivos, etapa="codigo", pedido=None, extra=()):
         for nome in arquivos:
             self.commitar({nome: "x = 1\n"}, f"muda {nome}")
         head = self.head()
         for nome, texto in (("m.log", f"head={head}\nM1 · morreu\nrc=0\n"), ("p.log", f"head={head}\nRan 1 test\nOK\nrc=0\n")):
             (self.tmp / nome).write_text(texto, encoding="utf-8")
-        return self.check("entrega", self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
-                          "--etapa", "codigo", "--mutantes", self.tmp / "m.log", "--pronto", self.tmp / "p.log")
+        return self.check("entrega", pedido or self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
+                          "--etapa", etapa, "--mutantes", self.tmp / "m.log", "--pronto", self.tmp / "p.log", *extra)
 
-    @unittest.expectedFailure  # vermelho: na develop e8136320, rc 0 com `escopo: confira "hooks/guarda.py"` (guarda fora do Entregar)
     def test_x1_arquivo_fora_do_declarado_reprova_sem_brief(self):
         rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
         self.assertEqual(rc, 1, saida)
         self.assertIn(FORA, saida)
         self.assertIn("brief: ", saida)  # a linha do brief achado pela branch e a etapa
 
-    @unittest.expectedFailure  # vermelho: o controle sai `confira` (rc 0), nunca `ok (declarado no brief)`, na develop e8136320
     def test_x1_controle_so_o_declarado_passa_ok(self):
         rc, saida = self.entregar_codigo("tests/test_x.py")
         self.assertEqual(rc, 0, saida)
         self.assertIn(OK_TESTE, saida)
         self.assertNotIn("escopo: confira", saida)
 
-    @unittest.expectedFailure  # vermelho: a forma antiga não une os briefs selados de codigo da branch (escopo das voltas)
     def test_x1_volta_herda_o_declarado_dos_briefs_selados_da_branch(self):
         self.brief("hooks/")  # o brief mais recente, selado, da mesma branch e etapa
         rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
@@ -67,20 +65,64 @@ class DeclaradoSelado(Repositorio):
         self.assertIn(OK_GUARDA, saida)
         self.assertNotIn(FORA, saida)
 
-    @unittest.expectedFailure  # vermelho: o brief de outra etapa não declara; o de codigo do setUp reprova a guarda (hoje rc 0)
+    def test_volta_herda_arquivo_que_so_o_brief_anterior_declara(self):
+        """A volta: `lib/a.py`, declarado só no brief anterior da branch (não é teste, que o head já realinha), segue `ok`."""
+        self.brief("lib/a.py")
+        self.brief("hooks/")
+        rc, saida = self.entregar_codigo("lib/a.py", "hooks/guarda.py")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("escopo: ok (declarado no brief: lib/a.py)", saida)
+        self.assertIn("(selado, anterior da mesma branch: escopo unido)", saida)
+
     def test_brief_de_outra_etapa_nao_declara(self):
         self.brief("hooks/", etapa="qa")
         rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
         self.assertEqual(rc, 1, saida)
         self.assertIn(FORA, saida)
 
-    @unittest.expectedFailure  # vermelho: o brief editado depois do selo não declara; o selado do setUp reprova a guarda (hoje rc 0)
     def test_brief_editado_depois_do_selo_nao_declara(self):
         arq = self.brief("hooks/")
         arq.write_text(arq.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
         self.assertEqual(rc, 1, saida)
         self.assertIn(FORA, saida)
+
+
+    def test_x5_brief_com_outro_base_sha_nao_declara(self):
+        """X5: o brief selado mais recente da branch com Base-sha diferente do passado (branch recriada) não declara; o escopo fica confira."""
+        self.brief("hooks/", base_sha="0" * 40)
+        rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("Base ou Base-sha diferente dos passados: não declara (X5)", saida)
+        self.assertIn('escopo: confira "hooks/guarda.py"', saida)
+        self.assertNotIn("declarado no brief", saida)
+
+    def test_etapa_de_portao_segue_confira(self):
+        """O gatilho é só a etapa `codigo` (decisão técnica do E1.1742): na `review`, o brief selado de codigo não declara."""
+        rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py", etapa="review")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn('escopo: confira "hooks/guarda.py"', saida)
+        self.assertNotIn("declarado no brief", saida)
+
+    def test_forma_com_brief_fica_como_hoje(self):
+        """Com `--brief`, o PR-1 não muda nada: o escopo segue `confira` (a união de briefs é do PR-2)."""
+        rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py", extra=("--brief", self.brief("hooks/")))
+        self.assertIn('escopo: confira "hooks/guarda.py"', saida)
+        self.assertNotIn("declarado no brief", saida)
+
+    def test_sem_brief_selado_fica_como_hoje(self):
+        """Sem brief selado da branch (o Histórico sem o selo), a forma antiga segue `confira` com rc 0."""
+        self.gravar_pedido()
+        rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn('escopo: confira "hooks/guarda.py"', saida)
+        self.assertNotIn("brief: ", saida)
+
+    def test_pedido_ilegivel_sai_rc_2(self):
+        """O pedido que não existe não quebra a busca do brief: o `linhas_de_entrega` o reprova com rc 2, sem traceback."""
+        rc, saida = self.entregar_codigo("tests/test_x.py", pedido=self.pedido.parent / "nao-existe.md")
+        self.assertEqual(rc, 2, saida)
+        self.assertIn("não consegui ler o pedido", saida)
 
 
 if __name__ == "__main__":
