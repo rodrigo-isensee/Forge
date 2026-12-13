@@ -17,8 +17,8 @@
       "id": "M2",
       "guarda": "a dona vem do repositório da BASE, nunca do HEAD_REPO (A5; fork)",
       "arquivo": "tests/catraca.py",
-      "de": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"BASE_REPO\", \"\")), \"pareceres\"",
-      "para": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"HEAD_REPO\", \"\")), \"pareceres\"",
+      "de": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"BASE_REPO\", \"\"),\n",
+      "para": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"HEAD_REPO\", \"\"),\n",
       "testes": [
         "tests.test_catraca_autoria.ControlesDePontaAPonta.test_a5_fork_com_a_conta_do_fork_reprova"
       ]

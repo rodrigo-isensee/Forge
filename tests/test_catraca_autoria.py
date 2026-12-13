@@ -192,9 +192,9 @@ class Legitimos(unittest.TestCase):
 # ---------------------------------------------------------------------------------------------------------------------------
 # v049 E1.1747 (PR-4 do mesmo desenho): os ataques A1 a A8 de ponta a ponta no modo `pareceres`, escritos antes do código. Cada
 # caso monta um repositório git temporário (a base, um commit de código e um commit só de pareceres) e roda o CLI da catraca com
-# as publicações num JSON, na forma que o passo "Publicações do PR" do ci.yml grava (PR-2). O que o PR-4 liga (a opção
-# `--publicacoes`, o número do PR e a dona vindos do ambiente) ainda não existe: o ataque que hoje fica verde carrega
-# `@vermelho(motivo)` (unittest.expectedFailure) e perde a marca no PR-4; os controles ficam verdes antes e depois.
+# as publicações num JSON, na forma que o passo "Publicações do PR" do ci.yml grava (PR-2). Escritos vermelhos, com
+# expectedFailure (E1.1747); o PR-4 (E1.1753) liga a opção `--publicacoes`, o número do PR e a dona vindos do ambiente e tira
+# as marcas; os controles ficam verdes antes e depois.
 # ---------------------------------------------------------------------------------------------------------------------------
 CATRACA = AQUI / "catraca.py"
 TIPOS = ("review", "qa", "revisao-seguranca")
@@ -203,14 +203,6 @@ CONTEXTOS = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca"
 IDS = {"review": 7, "qa": 8, "revisao-seguranca": 9}
 ESPERA, DEFEITO, VERDE = catraca.ESPERA, 1, 0
 MANTIDAS = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT")  # lista positiva: nada do CI nem token entra (AR-4)
-
-
-def vermelho(motivo):
-    """Ataque escrito antes do código: falha hoje (o furo está aberto) e passa com o PR-4; sai a marca no PR-4."""
-    def marca(f):
-        f.__doc__ = f"VERMELHO até o PR-4: {motivo}. " + (f.__doc__ or "")
-        return unittest.expectedFailure(f)
-    return marca
 
 
 def declara_publicacoes():
@@ -294,12 +286,12 @@ class Ponta(unittest.TestCase):
                 "comentarios": [self.cm(t) for t in tipos]}
 
     # execução ----------------------------------------------------------------------------------------------------------------
-    def roda(self, pub=None, bruto=None, head_repo=f"{DONA}/forge", base_repo=f"{DONA}/forge", arquivo=None):
+    def roda(self, pub=None, bruto=None, head_repo=f"{DONA}/forge", base_repo=f"{DONA}/forge", arquivo=None, numero=str(PR)):
         """O CLI no modo `pareceres`, como o job do CI: base `develop`, env mínimo (sem token), PR 41, as publicações por arquivo."""
         argv = [sys.executable, "-I", str(CATRACA), "--modo", "pareceres", "--raiz", str(self.dir), "--base", "base", "--head", "HEAD",
                 "--ramo", "pr", "--base-ref", "develop"]
         env = {k: os.environ[k] for k in MANTIDAS if k in os.environ}
-        env |= {"HEAD_REPO": head_repo, "BASE_REPO": base_repo, "PR_NUMBER": str(PR), "HEAD_REF": "pr", "BASE_REF": "develop"}
+        env |= {"HEAD_REPO": head_repo, "BASE_REPO": base_repo, "PR_NUMBER": numero, "HEAD_REF": "pr", "BASE_REF": "develop"}
         if self.com_opcao:
             alvo = arquivo or Path(self.tmp.name) / "publicacoes.json"
             if arquivo is None and (pub is not None or bruto is not None):
@@ -356,15 +348,12 @@ class ControlesDePontaAPonta(Ponta):
 class Abusos(Ponta):
     """A1 a A7: o JSON é legível e a forma está certa; o que muda é quem publicou, o quê e onde."""
 
-    @vermelho("o aprovado só em arquivo passa hoje (CI sem registro de autoria)")
     def test_a1_aprovado_sem_nenhuma_publicacao_espera(self):
         self.espera(pub={"commits": [self.c1, self.head], "statuses": {}, "comentarios": []})
 
-    @vermelho("o aprovado de um só tipo publicado deixa os outros dois passarem hoje")
     def test_a1_so_um_tipo_publicado_espera(self):
         self.espera(pub=self.legitimo(sem=("qa", "revisao-seguranca")))
 
-    @vermelho("o status de outro texto passa hoje")
     def test_a1_status_de_outro_texto_reprova(self):
         pub = self.legitimo()
         outro = self.parecer("review", resto="outro")
@@ -373,34 +362,31 @@ class Abusos(Ponta):
         pub["comentarios"][0] = comentario(outro, IDS["review"])
         self.defeito(pub=pub)
 
-    @vermelho("o defeito de um tipo precisa dominar a espera dos outros (fronteira espera x defeito)")
     def test_a1_defeito_domina_a_espera(self):
         pub = self.legitimo(sem=("qa", "revisao-seguranca"))
         pub["comentarios"][0] = comentario(self.textos["review"] + "editado depois\n", IDS["review"])
         self.defeito(pub=pub)
 
-    @vermelho("o status e o comentário de outro PR passam hoje")
     def test_a2_status_e_comentario_de_outro_pr_reprova(self):
         pub = self.legitimo()
         pub["statuses"][self.c1][0] = self.st("review", pr=40)
         pub["comentarios"][0] = self.cm("review", pr=40)
         self.defeito(pub=pub)
 
-    @vermelho("o `commit:` fora dos commits do PR (a base trazida) passa hoje")
     def test_a2_commit_da_base_trazida_reprova(self):
         self.regrava("review", commit=self.base)
         pub = self.legitimo()
         pub["statuses"] = {self.base: [self.st(t) for t in TIPOS]}
         self.defeito(pub=pub)
 
-    @vermelho("o status do contexto de QA publicado para o arquivo de review passa hoje")
     def test_a3_status_de_outro_contexto_espera(self):
+        """O status posto no contexto de QA é anterior ao do QA: no mesmo instante, o id maior o faria o mais novo do contexto e o QA
+        divergiria (defeito), escondendo a espera do review que o caso prova."""
         pub = self.legitimo()
-        pub["statuses"][self.c1][0] = self.st("review", contexto="parecer-qa", ident=20)
+        pub["statuses"][self.c1][0] = self.st("review", contexto="parecer-qa", ident=20, quando="2026-12-08T09:00:00Z")
         pub["comentarios"][0] = self.cm("review", ident=20)
         self.espera(pub=pub)
 
-    @vermelho("o parecer commitado por quem finge ser o revisor passa hoje (a catraca nunca lê autor)")
     def test_a4_autor_do_commit_nao_prova_autoria(self):
         self.parecer("review")
         self.git("add", "-A")
@@ -408,7 +394,6 @@ class Abusos(Ponta):
         self.head = self.git("rev-parse", "HEAD").strip()
         self.espera(pub={"commits": [self.c1, self.head], "statuses": {}, "comentarios": []})
 
-    @vermelho("o status do bot ou de outra conta, na forma certa, passa hoje")
     def test_a5_status_so_de_outras_contas_espera(self):
         for conta in ("github-actions[bot]", "outra"):
             with self.subTest(conta=conta):
@@ -416,13 +401,11 @@ class Abusos(Ponta):
                        "comentarios": [self.cm(t, conta=conta) for t in TIPOS]}
                 self.espera(pub=pub)
 
-    @vermelho("o comentário editado depois do status passa hoje")
     def test_a6_comentario_editado_reprova(self):
         pub = self.legitimo()
         pub["comentarios"][1] = self.cm("qa", texto=self.textos["qa"] + "\nediçao posterior\n")
         self.defeito(pub=pub)
 
-    @vermelho("o replay do aprovado antigo com um reprovado mais novo passa hoje")
     def test_a7_reprovado_mais_novo_no_head_reprova(self):
         pub = self.legitimo()
         reprovado = self.parecer("review", parecer="reprovado", commit=self.head)
@@ -432,7 +415,6 @@ class Abusos(Ponta):
         pub["comentarios"].append(comentario(reprovado, 41))
         self.defeito(pub=pub)
 
-    @vermelho("o `failure` do mesmo commit, mais novo que o aprovado, passa hoje")
     def test_a7_reprovado_mais_novo_no_mesmo_commit_reprova(self):
         pub = self.legitimo()
         reprovado = self.parecer("review", parecer="reprovado")
@@ -451,41 +433,56 @@ class LeituraFalha(Ponta):
         mexe(pub)
         return pub
 
-    @vermelho("o JSON ausente não derruba hoje")
     def test_a8_arquivo_ausente(self):
         self.defeito(arquivo=Path(self.tmp.name) / "nao-existe.json")
 
-    @vermelho("o JSON vazio não derruba hoje")
     def test_a8_arquivo_vazio(self):
         self.defeito(bruto="")
 
-    @vermelho("o JSON truncado não derruba hoje")
     def test_a8_json_truncado(self):
         self.defeito(bruto=json.dumps(self.legitimo())[:-30])
 
-    @vermelho("o JSON aninhado demais não derruba hoje")
     def test_a8_json_aninhado_demais(self):
         self.defeito(bruto="[" * 5000 + "]" * 5000)
 
-    @vermelho("a raiz que não é objeto não derruba hoje")
     def test_a8_raiz_fora_da_forma(self):
         self.defeito(pub=[self.legitimo()])
 
-    @vermelho("o campo `commits` que não é lista não derruba hoje")
     def test_a8_commits_fora_da_forma(self):
         self.defeito(pub=self.com_a_forma(lambda p: p.update(commits=self.c1)))
 
-    @vermelho("o campo `statuses` que não é mapa não derruba hoje")
     def test_a8_statuses_fora_da_forma(self):
         self.defeito(pub=self.com_a_forma(lambda p: p.update(statuses=[])))
 
-    @vermelho("o `id` do status que não é inteiro não derruba hoje")
     def test_a8_id_do_status_fora_da_forma(self):
         self.defeito(pub=self.com_a_forma(lambda p: p["statuses"][self.c1][0].update(id="7")))
 
-    @vermelho("o campo `comentarios` ausente não derruba hoje")
     def test_a8_comentarios_ausentes(self):
         self.defeito(pub=self.com_a_forma(lambda p: p.pop("comentarios")))
+
+    def test_sem_a_opcao_com_parecer_que_aprova_reprova(self):
+        """Decisão do PR-4 (E1.1753, falha fechada do desenho): sem `--publicacoes`, o parecer que aprova fica sem a autoria
+        conferida, rc 1, nunca espera nem verde. No CI não acontece: o script da base declara a opção e o passo das publicações
+        derruba o job antes de faltar o arquivo."""
+        self.com_opcao = False
+        self.defeito()
+
+    def test_numero_do_pr_fora_da_forma_reprova(self):
+        """Sem o PR_NUMBER (o passo perdeu o env) ou fora da forma, nenhum comentário confere: falha fechada, não espera."""
+        for numero in ("", "41a"):
+            with self.subTest(numero=numero):
+                self.defeito(pub=self.legitimo(), numero=numero)
+
+    def test_sem_parecer_que_aprova_nao_le_as_publicacoes(self):
+        """Só o parecer que aprova passa pela conferência: os três reprovados seguem o veredito do arquivo (rc 1 do reprovado),
+        sem a linha da publicação, mesmo com o JSON ilegível."""
+        for tipo in TIPOS:
+            self.parecer(tipo, parecer="reprovado", commit=self.c1)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "docs: reprovados")
+        r = self.roda(bruto="")
+        self.assertEqual(r.returncode, DEFEITO, r.stdout + r.stderr)
+        self.assertNotIn("publicação", r.stdout)
 
 
 if __name__ == "__main__":
