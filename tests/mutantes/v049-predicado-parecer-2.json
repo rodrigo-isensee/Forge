@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-predicado-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M7",
+      "guarda": "E1.1807 A3: subpasta recusada sem caixa (Ameacas, AMEACAS)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "partes[2].casefold().startswith(SUBPASTAS_RECUSADAS)",
+      "para": "partes[2].startswith(SUBPASTAS_RECUSADAS)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a3_caixa_diferente_de_ameacas_ou_aceites_nao_passa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.1807: docs/security/ameacas/ recusada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "SUBPASTAS_RECUSADAS = (\"ameacas\", \"aceites\")",
+      "para": "SUBPASTAS_RECUSADAS = (\"aceites\",)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_ameacas_e_aceites_de_security_nao_sao_parecer"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "E1.1807: docs/security/aceites/ recusada",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "SUBPASTAS_RECUSADAS = (\"ameacas\", \"aceites\")",
+      "para": "SUBPASTAS_RECUSADAS = (\"ameacas\",)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_ameacas_e_aceites_de_security_nao_sao_parecer"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.1807: a recusa vale só para subpasta, não para arquivo da raiz de docs/security/",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "len(partes) > 3 and partes[2]",
+      "para": "len(partes) >= 3 and partes[2]",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_subpasta_comum_e_pasta_com_underline_seguem_parecer"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.1807 A1: o próprio arquivo como ligação simbólica não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "for i in range(1, len(partes) + 1))",
+      "para": "for i in range(1, len(partes)))",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ligacao_simbolica_na_cadeia_nao_passa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.1807 A1: com a raiz, ligação simbólica no caminho não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    return raiz is None or not any(",
+      "para": "    return True or not any(",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ligacao_simbolica_na_cadeia_nao_passa"
+      ]
+    }
+  ]
+}
