@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_predicado_parecer.Predicado.test_a1_ligacao_simbolica_na_cadeia_nao_passa"
       ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.1807: a recusa por subpasta vale só em docs/security/",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if partes[1] == \"security\" and",
+      "para": "    if partes[1] != \"security\" and",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_ameacas_e_aceites_de_security_nao_sao_parecer"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.1807 A1: o forge-changelog passa a raiz ao predicado (ligação simbólica exige fragmento)",
+      "arquivo": "bin/forge-changelog",
+      "de": "all(e_parecer(m, Path.cwd()) for m in mudou)",
+      "para": "all(e_parecer(m) for m in mudou)",
+      "testes": [
+        "tests.test_predicado_parecer.ConferirComLigacao.test_ligacao_simbolica_em_docs_reviews_exige_fragmento"
+      ]
     }
   ]
 }

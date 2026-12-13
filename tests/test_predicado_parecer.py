@@ -16,13 +16,22 @@ def carregar(nome, arquivo):
     carregador = importlib.machinery.SourceFileLoader(nome, str(arquivo))
     spec = importlib.util.spec_from_loader(nome, carregador)
     modulo = importlib.util.module_from_spec(spec)
-    carregador.exec_module(modulo)
+    antes, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # sem .pyc do script sem extensão em bin/__pycache__
+    try:
+        carregador.exec_module(modulo)
+    finally:
+        sys.dont_write_bytecode = antes
     return modulo
 
 
 sys.path.insert(0, str(BIN))
 try:
     pareceres = carregar("forge_pareceres", BIN / "forge_pareceres.py")
+finally:
+    sys.path.pop(0)
+sys.path.insert(0, str(RAIZ / "tests"))
+try:
+    import test_changelog as changelog_testes  # noqa: E402 - o mesmo repositório falso do teste do forge-changelog
 finally:
     sys.path.pop(0)
 
@@ -95,6 +104,30 @@ class ChangelogUsaOPredicado(unittest.TestCase):
         changelog = carregar("forge_changelog_sob_teste", BIN / "forge-changelog")
         self.assertEqual(changelog.e_parecer.__module__, "forge_pareceres")
         self.assertFalse(changelog.e_parecer("docs/security/Ameacas/x.md"))
+
+
+class ConferirComLigacao(changelog_testes.Base):
+    """A1 no `forge-changelog conferir` (subprocesso com `-I`, ambiente do CI limpo): a ligação simbólica em docs/reviews/
+    para um arquivo de fora exige fragmento; o parecer comum segue isento."""
+
+    def conferir(self):
+        return changelog_testes.forge_changelog(self.dir, "conferir", "--base", "develop")
+
+    def test_ligacao_simbolica_em_docs_reviews_exige_fragmento(self):
+        (self.dir / "docs" / "reviews").mkdir(parents=True)
+        os.symlink("../../agents/a.md", self.dir / "docs" / "reviews" / "link.md")
+        self.commitar()
+        r = self.conferir()
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fragmento novo", r.stdout + r.stderr)
+
+    def test_parecer_comum_segue_isento(self):
+        (self.dir / "docs" / "reviews").mkdir(parents=True)
+        (self.dir / "docs" / "reviews" / "x.md").write_text("x\n", encoding="utf-8")
+        self.commitar()
+        r = self.conferir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("só de parecer", r.stdout)
 
 
 if __name__ == "__main__":

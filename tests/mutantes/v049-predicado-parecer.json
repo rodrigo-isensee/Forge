@@ -62,5 +62,12 @@
         "tests.test_predicado_parecer.Predicado.test_modelo_com_underline_nao_e_parecer"
       ]
     }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-changelog",
+      "trecho": "caminho.startswith(PASTAS_DE_PARECER) and not Path(caminho)",
+      "motivo": "a cópia do predicado saiu do forge-changelog; as condições moram em bin/forge_pareceres.py (M1 a M13)"
+    }
   ]
 }
