@@ -40,51 +40,63 @@ class Base(unittest.TestCase):
         caminho.write_text("# Pedido x\n\n## Escopo\n" + "".join(l + "\n" for l in linhas), encoding="utf-8")
         return str(caminho)
 
+    def resolver(self, pedido, repo=None):
+        """`resolver_repo` que devolve valor; recusa ou exceção solta é falha do teste (asserção), não erro."""
+        try:
+            return R.resolver_repo(pedido, repo=repo)
+        except Exception as erro:  # a exceção vira asserção, com o tipo na mensagem
+            self.fail(f"resolver_repo levantou {type(erro).__name__}: {erro}")
+
     def recusa(self, pedido, repo=None):
-        with self.assertRaises(R.RecusaRepo) as ctx:
+        """A `RecusaRepo` levantada; exceção solta de outro tipo ou nenhuma recusa é falha do teste (asserção)."""
+        try:
             R.resolver_repo(pedido, repo=repo)
-        return ctx.exception
+        except R.RecusaRepo as erro:
+            return erro
+        except Exception as erro:  # exceção solta no lugar da recusa vira asserção, não erro
+            self.fail(f"exceção solta {type(erro).__name__} no lugar de RecusaRepo: {erro}")
+        self.fail("resolver_repo não recusou")
 
 
 class RepoDeclarado(Base):
     def test_repo_vence_a_linha_do_pedido(self):
         pedido = self.pedido(f"Repositório de código: {self.repo_a}")
-        self.assertEqual(R.resolver_repo(pedido, repo=self.repo_b), self.repo_b)
+        self.assertEqual(self.resolver(pedido, repo=self.repo_b), self.repo_b)
 
     def test_linha_com_caminho_absoluto_e_lida(self):
-        self.assertEqual(R.resolver_repo(self.pedido(f"Repositório de código: {self.repo_a}")), self.repo_a)
+        self.assertEqual(self.resolver(self.pedido(f"Repositório de código: {self.repo_a}")), self.repo_a)
 
     def test_linha_em_item_de_lista_e_lida(self):
-        self.assertEqual(R.resolver_repo(self.pedido(f"- Repositório de código: {self.repo_a}")), self.repo_a)
+        self.assertEqual(self.resolver(self.pedido(f"- Repositório de código: {self.repo_a}")), self.repo_a)
 
     def test_linha_com_til_usa_o_home(self):
         with mock.patch.dict(os.environ, {"HOME": str(self.tmp)}):
-            self.assertEqual(R.resolver_repo(self.pedido("Repositório de código: ~/codigo-a")), self.repo_a)
+            self.assertEqual(self.resolver(self.pedido("Repositório de código: ~/codigo-a")), self.repo_a)
 
     def test_subpasta_do_repositorio_devolve_a_raiz(self):
         sub = Path(self.repo_a) / "src"
         sub.mkdir()
-        self.assertEqual(R.resolver_repo(None, repo=str(sub)), self.repo_a)
+        self.assertEqual(self.resolver(None, repo=str(sub)), self.repo_a)
 
     def test_duas_linhas_iguais_valem(self):
         pedido = self.pedido(f"Repositório de código: {self.repo_a}", f"- Repositório de código: {self.repo_a}/")
-        self.assertEqual(R.resolver_repo(pedido), self.repo_a)
+        self.assertEqual(self.resolver(pedido), self.repo_a)
 
 
 class NaoMedido(Base):
     def test_sem_repo_e_sem_linha_e_nao_medido(self):
-        self.assertEqual(R.resolver_repo(self.pedido("nada declarado")), R.NAO_MEDIDO)
+        self.assertEqual(self.resolver(self.pedido("nada declarado")), R.NAO_MEDIDO)
         self.assertEqual(R.NAO_MEDIDO, "não medido")
 
     def test_sem_pedido_e_sem_repo_e_nao_medido_mesmo_dentro_do_forge(self):
         anterior = os.getcwd()
         self.addCleanup(os.chdir, anterior)
         os.chdir(RAIZ)
-        self.assertEqual(R.resolver_repo(None), R.NAO_MEDIDO)
+        self.assertEqual(self.resolver(None), R.NAO_MEDIDO)
 
     def test_linha_citada_no_meio_do_texto_nao_conta(self):
         pedido = self.pedido(f"- 2026-12-13: decisão: a linha 'Repositório de código: {self.repo_a}' no pedido")
-        self.assertEqual(R.resolver_repo(pedido), R.NAO_MEDIDO)
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
 
 
 class Recusas(Base):
