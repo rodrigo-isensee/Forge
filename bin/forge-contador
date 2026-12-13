@@ -2,8 +2,8 @@
 """Forge: linha do contador da versão e visão do backlog para o aviso de marco. Lê a rede e pode buscar a develop do origin; erro sai com 2.
 REF: sem --ref, a develop do origin agora (ls-remote; fetch só se o commit faltar), nunca uma origin/develop local
 velha, e a linha diz de onde leu; sem remoto origin, a develop local. N: fragmentos changelog.d/*.md da REF sem o
-README; sem changelog.d/, PRs mesclados (merge ou squash #n) desde a última marca vX.Y.Z, ou "sem contagem" se não
-der para saber. Com --ref, o stderr diz a ref e o sha contados e avisa se a ref local está atrás da do origin
+README; sem changelog.d/, PRs mesclados (merge ou squash #n) e junções do GitLab ("Merge branch 'x' into 'develop'")
+na primeira linha desde a última marca vX.Y.Z, ou "sem contagem" se não der para saber. Com --ref, o stderr diz a ref e o sha contados e avisa se a ref local está atrás da do origin
 que o repositório já conhece (sem rede; o stdout não muda). Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
 --por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
@@ -16,6 +16,7 @@ TETO_PADRAO = 20
 FECHADAS = {"Pronto", "Fechado sem entrega"}
 VERSAO = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 PR = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+JUNCAO_GITLAB = re.compile(r"^Merge branch '.+' into 'develop'$")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto
 CONTROLE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL e C1: o assunto do commit não manda sequência ao terminal
 
 
@@ -99,7 +100,7 @@ def entregues(raiz, ref):
         return sum(1 for n in nomes if n.endswith(".md") and Path(n).name.lower() != "readme.md")
     marca = ultima_marca(raiz, ref)
     assuntos = git(raiz, "log", "--first-parent", "--format=%s", f"{marca}..{ref}" if marca else ref).splitlines()
-    prs = sum(1 for a in assuntos if PR.search(a))
+    prs = sum(1 for a in assuntos if PR.search(a) or JUNCAO_GITLAB.match(a))
     return "sem contagem" if assuntos and not prs else prs
 
 

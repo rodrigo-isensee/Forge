@@ -1,0 +1,37 @@
+{
+  "pedido": "v049-contador-juncoes-gitlab",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: sem changelog.d/, a junção do GitLab conta como item, além do PR do GitHub",
+      "arquivo": "bin/forge-contador",
+      "de": "    prs = sum(1 for a in assuntos if PR.search(a) or JUNCAO_GITLAB.match(a))",
+      "para": "    prs = sum(1 for a in assuntos if PR.search(a))",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_so_juncoes_do_gitlab_dao_numero_e_nao_sem_contagem",
+        "tests.test_contador_gitlab.JuncoesGitlab.test_conta_os_dois_formatos_so_depois_da_marca"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: junção para outra branch que não a develop não conta",
+      "arquivo": "bin/forge-contador",
+      "de": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "para": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into '.+'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_nao_conta_commit_comum_nem_juncao_para_outra_branch"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: o assunto inteiro é a junção (texto depois de 'develop' ou outra branch com o prefixo não conta)",
+      "arquivo": "bin/forge-contador",
+      "de": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "para": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_nao_conta_commit_comum_nem_juncao_para_outra_branch"
+      ]
+    }
+  ]
+}
