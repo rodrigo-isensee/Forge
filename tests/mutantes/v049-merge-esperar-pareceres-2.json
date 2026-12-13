@@ -6,8 +6,8 @@
       "id": "E9",
       "guarda": "branch numa worktree: avança a árvore por --ff-only, não só a ref",
       "arquivo": "bin/forge-fechar",
-      "de": "elif [ -n \"$arvore_lock\" ] && test -d \"$arvore_lock\"; then\n    [ -z \"$(git -C \"$arvore_lock\" status --porcelain)\" ] || die \"$pare; a worktree",
-      "para": "elif false; then\n    [ -z \"$(git -C \"$arvore_lock\" status --porcelain)\" ] || die \"$pare; a worktree",
+      "de": "elif [ -z \"$arvore_lock\" ] || ! test -d \"$arvore_lock\"; then\n    git update-ref -m \"forge-fechar: parecer novo\"",
+      "para": "elif true; then\n    git update-ref -m \"forge-fechar: parecer novo\"",
       "testes": [
         "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_branch_local_com_worktree_avanca_por_ff"
       ]
@@ -26,8 +26,8 @@
       "id": "E11",
       "guarda": "branch apagada ou ilegível no origin durante a espera para",
       "arquivo": "bin/forge-fechar",
-      "de": "&& [ -n \"$srv\" ] || die \"parou na espera dos pareceres: não li",
-      "para": "|| true \"parou na espera dos pareceres: não li",
+      "de": "[ -n \"$srv\" ] || die \"parou na espera dos pareceres: não li",
+      "para": "[ -n \"$srv\" ] || true \"parou na espera dos pareceres: não li",
       "testes": [
         "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_branch_apagada_no_origin_na_espera_para"
       ]
@@ -44,12 +44,12 @@
     },
     {
       "id": "E13",
-      "guarda": "violação do prévio (reprovado) para na hora, sem esperar",
+      "guarda": "só a saída de parecer ausente espera; outra violação para na hora",
       "arquivo": "bin/forge-fechar",
-      "de": "|| die \"parou no passo 1: forge-check pr --previo acusou",
-      "para": "|| true \"parou no passo 1: forge-check pr --previo acusou",
+      "de": "if [ \"$esperar_pareceres\" != 1 ] || ! so_parecer_ausente \"$violacoes_p1\"; then",
+      "para": "if [ \"$esperar_pareceres\" != 1 ]; then",
       "testes": [
-        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_previo_reprovado_para_na_hora_sem_esperar"
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_reprovado_para_na_hora_sem_esperar"
       ]
     },
     {

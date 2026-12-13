@@ -3,11 +3,13 @@ junta sozinho na develop quando os 3 estão completos no head conferido e o CI v
 
 Um teste por ataque do desenho (seção 3): A1 o head só avança por commits de um pai que mudam só o parecer do pedido (i a vi); A2 o
 parecer de outro commit segue ausente até o prazo; A3 o rótulo do dono não é esperado nem aplicado (código 6); A4 a base trocada no GitHub
-durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fechar` o recusa). Mais: violação do prévio para na hora e
-a opção não combina com --promover, --corte, --laco, --lote, --limpar nem com base fora da origin/develop.
+durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fechar` o recusa). Mais: violação que não é parecer ausente
+para na hora, o passo 1 nunca passa o modo prévio do `pr` (PREVIO-vaza) e a opção não combina com --promover, --corte, --laco, --lote,
+--limpar nem com base fora da origin/develop.
 
-O `forge-check` falso lê os pareceres na árvore do `--ref` (`parecer:` e `commit:`): no `--previo`, reprovado é violação e ausente passa;
-completo, os 3 aprovados com `commit:` igual a $CODIGO. A cada chamada completa k roda $ESTADO/acao_<k> (o autor que empurra na espera).
+O `forge-check` falso lê os pareceres na árvore do `--ref` (`parecer:` e `commit:`) e imprime as violações com o texto do real: reprovado
+sai como `parecer: o último parecer não é aprovado`; ausente (ou `commit:` diferente de $CODIGO) como `sem parecer para o pedido`.
+A cada chamada k roda antes $ESTADO/acao_<k> (o autor que empurra na espera).
 """
 import subprocess
 import sys
@@ -20,19 +22,21 @@ import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe se
 CHECK_PARECERES = r'''#!/usr/bin/env bash
 echo "forge-check $*" >> "$REGISTRO"
 [ "$1" = pr ] || exit 0
-ref="" previo=0
-while [ $# -gt 0 ]; do case "$1" in --ref) ref="$2"; shift 2 ;; --previo) previo=1; shift ;; *) shift ;; esac; done
-if [ "$previo" = 0 ]; then
-  k=$(( $(cat "$ESTADO/completos" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$ESTADO/completos"
-  [ ! -f "$ESTADO/acao_$k" ] || bash "$ESTADO/acao_$k" >> "$ESTADO/acoes.log" 2>&1
-fi
-falta=0
-for pasta in reviews qa security; do
-  t="$(git show "$ref:docs/$pasta/p1.md" 2>/dev/null)" || { falta=1; continue; }
-  case "$t" in *"parecer: reprovado"*) exit 1 ;; esac
-  case "$t" in *"commit: $CODIGO"*) ;; *) falta=1 ;; esac
+ref=""
+while [ $# -gt 0 ]; do case "$1" in --ref) ref="$2"; shift 2 ;; *) shift ;; esac; done
+k=$(( $(cat "$ESTADO/completos" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$ESTADO/completos"
+[ ! -f "$ESTADO/acao_$k" ] || bash "$ESTADO/acao_$k" >> "$ESTADO/acoes.log" 2>&1
+rc=0
+for par in reviews:review qa:qa security:revisao-seguranca; do
+  pasta="${par%%:*}" tipo="${par#*:}"
+  t="$(git show "$ref:docs/$pasta/p1.md" 2>/dev/null)" || t=""
+  case "$t" in
+    *"parecer: reprovado"*) echo "docs/$pasta/p1.md: parecer: o último parecer não é aprovado"; rc=1 ;;
+    *"commit: $CODIGO"*) ;;
+    *) echo "docs/$pasta: $tipo: sem parecer para o pedido \`p1\` (R-REVIEW)"; rc=1 ;;
+  esac
 done
-[ "$previo" = 1 ] || [ "$falta" = 0 ]
+exit "$rc"
 '''
 ESPERA = ("--esperar-pareceres", "--espera", "20")
 
@@ -171,11 +175,49 @@ class EsperarPareceres(unittest.TestCase):
         self.assertIn("avançou só com parecer do pedido", r.stdout)  # os commits do parecer entraram; o commit: deles é que não vale
         self.assertIn("incompletos; espero 1s.", r.stdout)
 
-    def test_previo_reprovado_para_na_hora_sem_esperar(self):
+    def test_reprovado_para_na_hora_sem_esperar(self):
         self.acao(1, self.parecer("reviews", veredito="reprovado"))
         r = self.rodar()
-        self.assert_parou_sem_merge(r, "forge-check pr --previo acusou violação")
-        self.assertEqual(len([c for c in self.chamadas() if c.startswith("forge-check pr") and "--previo" not in c]), 1)
+        self.assert_parou_sem_merge(r, "forge-check pr acusou violação")
+        self.assertEqual(len([c for c in self.chamadas() if c.startswith("forge-check pr")]), 2)  # o 1.º só viu ausente; o 2.º, o reprovado
+        self.assertNotIn("incompletos; espero", r.stdout.split("avançou só com parecer do pedido")[-1])
+
+    def check_que_imprime(self, *linhas):
+        """O `forge-check` falso que sai com 1 e imprime só estas linhas, sem ler parecer."""
+        corpo = "".join(f"echo '{linha}'\n" for linha in linhas)
+        (self.tmp / "check").write_text('#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\n[ "$1" = pr ] || exit 0\n'
+                                        f"{corpo}exit 1\n", encoding="utf-8")
+
+    def test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora(self):
+        ausente = "docs/reviews: review: sem parecer para o pedido `p1` (R-REVIEW)"
+        casos = {"ausente de outro pedido": ("docs/reviews: review: sem parecer para o pedido `p2` (R-REVIEW)",),
+                 "ausente com desatualizado": (ausente, "docs/qa/p1.md: commit: desatualizado"),
+                 "ausente com reprovado do pedido": (ausente, "docs/qa: qa: parecer reprovado para o pedido `p1` (R-QA)"),
+                 "rc 1 sem linha": ()}
+        for nome, linhas in casos.items():
+            with self.subTest(nome):
+                self.setUp()
+                self.check_que_imprime(*linhas)
+                r = self.rodar()
+                self.assert_parou_sem_merge(r, "forge-check pr acusou violação")
+                self.assertNotIn("incompletos; espero", r.stdout)
+                for linha in linhas:
+                    self.assertIn(linha, r.stdout)  # a saída do forge-check segue impressa
+
+    def test_sem_a_opcao_ausente_para_na_hora(self):  # o fechamento de sempre não espera
+        self.check_que_imprime("docs/reviews: review: sem parecer para o pedido `p1` (R-REVIEW)")
+        r = self.fechar("p1", "--ref", "melhoria/x", "--espera", "20", CODIGO=self.codigo, FORGE_FECHAR_INTERVALO="1")
+        self.assert_parou_sem_merge(r, "forge-check pr acusou violação")
+        self.assertNotIn("incompletos; espero", r.stdout)
+        self.assertEqual(len([c for c in self.chamadas() if c.startswith("forge-check pr")]), 1)
+
+    def test_passo_1_nunca_passa_o_modo_previo(self):  # PREVIO-vaza (PP-5/C-1): o merge confere o pr inteiro
+        self.acao(2, *(self.parecer(p) for p in ("reviews", "qa", "security")))
+        r = self.fechar("p1", "--ref", "melhoria/x", "--esperar-pareceres", "--espera", "20", CODIGO=self.codigo, FORGE_FECHAR_INTERVALO="1")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        pr = [c for c in self.chamadas() if c.startswith("forge-check pr")]
+        self.assertGreaterEqual(len(pr), 3, pr)
+        self.assertFalse([c for c in pr if "previo" in c], pr)
 
     # A3: o rótulo do dono não é esperado pela espera dos pareceres nem aplicado; a catraca parada nele sai com 6, sem merge
     def test_a3_rotulo_ausente_sai_6_sem_merge(self):

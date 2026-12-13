@@ -76,8 +76,8 @@
       "id": "E8",
       "guarda": "modo só remota: troca o ref_check, sem mexer em branch local",
       "arquivo": "bin/forge-fechar",
-      "de": "if [ \"$so_remota\" = 1 ]; then\n    ref_check=\"$novo\"",
-      "para": "if false; then\n    ref_check=\"$novo\"",
+      "de": "if [ \"$so_remota\" = 1 ]; then\n    ref_check=\"$alvo\"",
+      "para": "if false; then\n    ref_check=\"$alvo\"",
       "testes": [
         "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_branch_so_no_origin_avanca"
       ]

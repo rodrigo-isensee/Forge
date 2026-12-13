@@ -41,10 +41,10 @@
 # com a leitura (commit sem merge) ou o caminho: clone em ~/.forge-contrib/wt, o --limpar de outra cópia (que o apaga só limpo e mesclado, e
 # depois a remota); fora dela, trocar de branch e repetir o --limpar.
 # -h, --help: imprime este cabeçalho e sai com 0, sem log.
-# --esperar-pareceres (VEL-MERGE-AUTOMATICO, v049 E1.1888): no passo 1, parecer ausente espera (a cada FORGE_FECHAR_INTERVALO, até --espera)
-# e violação do `forge-check pr --previo` para; o head do servidor só avança por commits de um pai que mudam só docs/{reviews,qa,security,
-# devops}/<pedido>.md (A ou M, 100644), qualquer outra mudança para; completos, segue o merge de sempre. Só na develop; não combina com
-# --promover, --corte, --laco, --lote nem --limpar.
+# --esperar-pareceres (VEL-MERGE-AUTOMATICO, v049 E1.1888): no passo 1, se o `forge-check pr` só acusa parecer ausente do pedido, espera
+# (a cada FORGE_FECHAR_INTERVALO, até --espera); qualquer outra violação para na hora. O head do servidor só avança por commits de um pai
+# que mudam só docs/{reviews,qa,security,devops}/<pedido>.md (A ou M, 100644), qualquer outra mudança para; completos, segue o merge de
+# sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -247,9 +247,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
-  die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
-fi
 if [ "$lote" = 1 ]; then
   # Só os itens, --base, --espera, --espera-ci e --dry-run: o resto é de cada item, que o lote não repassa.
   if [ -n "$ref$promover_sha$titulo$origem$muda$medir$copia_principal" ] || [ "$limpar$sem_limpar$esperar$item_de_lote" != 0000 ] || [ "${#cartoes[@]}" != 0 ]; then
@@ -282,6 +279,9 @@ if [ "$corte" = 1 ]; then
     die "--corte recebe só --base, --espera, --espera-ci ou --dry-run (a versão vem do contador)"
   fi
   pedido=corte ref=corte  # só para as checagens de nome abaixo
+fi
+if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
+  die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
 fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
@@ -639,10 +639,12 @@ dormir() {
 }
 # em_fundo <comando...>: o filho longo que roda com a trava por PR (FECHAR-TRAVA-ORFA-NO-FATAL: o forge-check do passo 1 e o recomeço do 2b)
 # roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
-# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho.
+# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho. Com `saida_em_fundo`
+# (um arquivo) na chamada, só o stdout do filho vai para ele: a redireção na chamada da função valeria também para o trap, e o `fim` fecharia
+# o arquivo em vez do log e esperaria o log para sempre.
 em_fundo() {
   local rc=0
-  "$@" &
+  if [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
   dorme_pid=$!
   wait "$dorme_pid" || rc=$?
   dorme_pid=""
@@ -2379,13 +2381,13 @@ head_atual() {
 
 # avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
 # só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md (A ou M,
-# 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só remota, worktree limpa (--ff-only) ou update-ref com o valor antigo.
+# 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
 avancar_so_de_parecer() {
-  local novo="$1" lista c pais arquivos meta caminho modo st
-  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $novo)"
-  git cat-file -e "$novo^{commit}" 2>/dev/null || buscar_de origin "$novo"
-  git merge-base --is-ancestor "$sha_conferido" "$novo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
-  lista="$(git rev-list --parents "$sha_conferido..$novo")" || die "$pare e não li os commits novos; nada foi mesclado"
+  local alvo="$1" lista c pais arquivos meta caminho modo st
+  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
+  git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
+  git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
+  lista="$(git rev-list --parents "$sha_conferido..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
   while read -r c pais; do
     [ "${pais// /}" = "$pais" ] || die "$pare com o commit de merge $c; nada foi mesclado; rode de novo"
     arquivos="$(git diff-tree --no-commit-id --no-renames -r "$c")" || die "$pare e não li o commit $c; nada foi mesclado"
@@ -2398,15 +2400,28 @@ avancar_so_de_parecer() {
     done <<<"$arquivos"
   done <<<"$lista"
   if [ "$so_remota" = 1 ]; then
-    ref_check="$novo"
-  elif [ -n "$arvore_lock" ] && test -d "$arvore_lock"; then
-    [ -z "$(git -C "$arvore_lock" status --porcelain)" ] || die "$pare; a worktree de $ref ($arvore_lock) tem mudança não commitada; nada foi mesclado"
-    git -C "$arvore_lock" merge --ff-only --quiet "$novo" || die "$pare; não avancei a worktree de $ref; nada foi mesclado"
+    ref_check="$alvo"
+  elif [ -z "$arvore_lock" ] || ! test -d "$arvore_lock"; then
+    git update-ref -m "forge-fechar: parecer novo" "refs/heads/$ref" "$alvo" "$sha_conferido" || die "$pare; não avancei a branch local $ref; nada foi mesclado"
   else
-    git update-ref -m "forge-fechar: parecer novo" "refs/heads/$ref" "$novo" "$sha_conferido" || die "$pare; não avancei a branch local $ref; nada foi mesclado"
+    [ -z "$(git -C "$arvore_lock" status --porcelain)" ] || die "$pare; a worktree de $ref ($arvore_lock) tem mudança não commitada; nada foi mesclado"
+    git -C "$arvore_lock" merge --ff-only --quiet "$alvo" || die "$pare; não avancei a worktree de $ref; nada foi mesclado"
   fi
-  echo "registro: $ref avançou só com parecer do pedido ($sha_conferido -> $novo); confiro de novo."
-  sha_conferido="$novo"
+  echo "registro: $ref avançou só com parecer do pedido ($sha_conferido -> $alvo); confiro de novo."
+  sha_conferido="$alvo"
+}
+
+# so_parecer_ausente <saída do forge-check pr>: 0 se cada linha não vazia é a de parecer ausente do pedido (`<pasta>: <tipo>: sem parecer
+# para o pedido` ou `sem parecer da branch ... para o pedido`, com o pedido exato) e há ao menos uma; qualquer outra violação dá 1.
+so_parecer_ausente() {
+  # shellcheck disable=SC2016  # as crases são o texto da linha do forge-check, não uma expansão
+  local linha n=0 re='^docs/[a-z]+: [a-z-]+: sem parecer (para o pedido|da branch .+ para o pedido) `([^`]+)`'
+  while IFS= read -r linha; do
+    [ -n "$linha" ] || continue
+    if ! [[ "$linha" =~ $re ]] || [ "${BASH_REMATCH[2]}" != "$pedido" ]; then return 1; fi
+    n=$((n + 1))
+  done <<<"$1"
+  [ "$n" -gt 0 ]
 }
 
 # Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
@@ -2464,21 +2479,29 @@ if ! git rev-parse -q --verify refs/remotes/origin/homolog >/dev/null 2>&1; then
   git fetch -q origin homolog >/dev/null 2>&1 || echo "aviso: sem origin/homolog neste clone e a busca falhou; sigo para o forge-check pr." >&2
 fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
-if [ "$esperar_pareceres" = 1 ]; then
-  inicio_p=$SECONDS
-  while :; do
-    srv="$(remoto_exato "$ref")" && [ -n "$srv" ] || die "parou na espera dos pareceres: não li a branch $ref no origin; nada foi mesclado"
+# Passo 1: com --esperar-pareceres (VEL-MERGE-AUTOMATICO), o head do servidor só avança por parecer do pedido e a saída que só acusa
+# parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
+inicio_p=$SECONDS
+while :; do
+  if [ "$esperar_pareceres" = 1 ]; then
+    srv="$(remoto_exato "$ref")" || srv=""
+    [ -n "$srv" ] || die "parou na espera dos pareceres: não li a branch $ref no origin; nada foi mesclado"
     [ "$srv" = "$sha_conferido" ] || avancar_so_de_parecer "$srv"
-    em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" --previo \
-      || die "parou no passo 1: forge-check pr --previo acusou violação (reprovado, autoria ou forma); nada foi aberto nem mesclado"
-    if em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base"; then break; fi
-    [ $((SECONDS - inicio_p)) -lt "$espera" ] || die "parou no passo 1: os pareceres de $sha_conferido não ficaram completos em ${espera}s; nada foi mesclado; rode de novo"
-    echo "pareceres de ${sha_conferido:0:12} incompletos; espero ${intervalo}s."
-    dormir "$intervalo"
-  done
-else
-  em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
-fi
+  fi
+  saida_p1="$(mktemp)" || die "parou no passo 1: não criei o arquivo da saída do forge-check pr; nada foi aberto nem mesclado"
+  rc_p1=0
+  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || rc_p1=$?
+  violacoes_p1="$(cat "$saida_p1")"
+  rm -f "$saida_p1"
+  [ -z "$violacoes_p1" ] || printf '%s\n' "$violacoes_p1"
+  [ "$rc_p1" != 0 ] || break
+  if [ "$esperar_pareceres" != 1 ] || ! so_parecer_ausente "$violacoes_p1"; then
+    die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
+  fi
+  [ $((SECONDS - inicio_p)) -lt "$espera" ] || die "parou no passo 1: os pareceres de $sha_conferido não ficaram completos em ${espera}s; nada foi mesclado; rode de novo"
+  echo "pareceres de ${sha_conferido:0:12} incompletos; espero ${intervalo}s."
+  dormir "$intervalo"
+done
 local_sha="$(head_atual || true)"
 [ "$local_sha" = "$sha_conferido" ] || die "parou no passo 1: o head de $ref mudou durante a conferência dos pareceres (conferido $sha_conferido, agora ${local_sha:-ausente}); os pareceres valem para o sha conferido; confira e rode de novo"
 passo "1c" "promovível: $promover --conferir-ref $sha_conferido (ou o merge dele com $base, se ela não está no head)"

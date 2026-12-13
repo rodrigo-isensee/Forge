@@ -6,10 +6,10 @@
       "id": "M1",
       "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL (v049 E1.780): o filho do em_fundo roda em segundo plano, e o sinal ao pid corta a espera",
       "arquivo": "bin/forge-fechar",
-      "de": "  \"$@\" &\n  dorme_pid=$!",
-      "para": "  \"$@\"\n  dorme_pid=$!",
+      "de": "else \"$@\" & fi\n  dorme_pid=$!",
+      "para": "else \"$@\"; fi\n  dorme_pid=$!",
       "testes": [
-        "tests.test_fechar_trava_pr.TravaPorPr.test_term_e_int_ao_pid_com_o_passo_1_em_curso_soltam_a_trava"
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_ao_pid_com_o_recomeco_do_2b_em_curso_solta_a_trava"
       ]
     },
     {
