@@ -275,6 +275,7 @@ class PedidoForaDoClone(Repositorio):
         brief = self.fora / "docs" / "briefs" / "b1.md"
         brief.write_text(f"Agente destino: forge:tech-lead\nPedido: p1\nBranch: melhoria/x   Base: develop   Base-sha: {self.base}\n",
                          encoding="utf-8")
+        selar(self.pedido, brief)  # X3 (v049 E1.1775): a união só conta brief selado
         rc, saida = self.entrega_por_id("--raiz-pedidos", self.fora, "--brief", "docs/briefs/b1.md")
         self.assertEqual(rc, 0, saida)
         self.assertIn("brief: docs/briefs/b1.md sha256 ", saida)

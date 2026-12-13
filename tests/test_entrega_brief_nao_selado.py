@@ -1,6 +1,6 @@
 """ENTREGA-SEM-DECLARADO, PR-2 (v049 E1.1293, X3): o `--brief` do `forge-check entrega` cujo selo (`brief selado <caminho> <sha256>`) não
 está no `## Histórico` do pedido reprova (`escopo: brief não selado`) e não conta na união; o brief de outra entrega segue reprovando
-(`união de briefs de entregas diferentes`). Os testes do caso estão vermelhos até o PR-2 (`expectedFailure`); o PR-2 tira a marca.
+(`união de briefs de entregas diferentes`). O PR-2 (E1.1775) os deixou verdes.
 Fixture copiada de tests/test_entrega_declarado_selado.py (branch melhoria/v049-entrega-declarado-selado), sem importá-la."""
 import sys
 import unittest
@@ -48,14 +48,12 @@ class BriefNaoSelado(Repositorio):
         return self.check("entrega", self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
                           "--etapa", "codigo", "--mutantes", self.tmp / "m.log", "--pronto", self.tmp / "p.log", *args)
 
-    @unittest.expectedFailure  # vermelho: na develop e8136320, rc 0: o brief sem selo no Histórico é aceito (`brief: ... sha256`), sem `não selado`
     def test_x3_brief_forjado_sem_selo_reprova(self):
         forjado = self.brief("tests/test_x.py hooks/", selo=False)
         rc, saida = self.entregar(forjado)
         self.assertEqual(rc, 1, saida)
         self.assertIn(NAO_SELADO + forjado.name, saida)
 
-    @unittest.expectedFailure  # vermelho: o forjado junto do legítimo selado: hoje rc 0 e a união de 2 briefs é anunciada
     def test_x3_forjado_ao_lado_do_selado_reprova_e_nao_entra_na_uniao(self):
         forjado = self.brief("tests/test_x.py hooks/", selo=False)
         rc, saida = self.entregar(self.legitimo, forjado)
@@ -63,13 +61,28 @@ class BriefNaoSelado(Repositorio):
         self.assertIn(NAO_SELADO + forjado.name, saida)
         self.assertNotIn("união de 2 briefs", saida)
 
-    @unittest.expectedFailure  # vermelho: o brief editado depois do selo (sha do Histórico diferente) é aceito hoje (rc 0)
     def test_x3_brief_selado_e_depois_editado_reprova(self):
         editado = self.brief("tests/test_x.py")
         editado.write_text(editado.read_text(encoding="utf-8").replace("tests/test_x.py", "tests/test_x.py hooks/"), encoding="utf-8")
         rc, saida = self.entregar(editado)
         self.assertEqual(rc, 1, saida)
         self.assertIn(NAO_SELADO + editado.name, saida)
+
+    def test_x3_sonda_do_brief_nao_selado_fica_de_fora(self):
+        """`sondas_no_corpus` pula o brief sem selo: a sonda dele não vira linha (nem ok nem fora do corpus); só o `não selado` reprova."""
+        sonda = "- (sonda review abcdef1 S1) grave no corpus da branch: entrada-que-nao-esta-no-corpus · espera: rc 1"
+        forjado = self.brief(f"tests/test_x.py\n{sonda}", selo=False)
+        rc, saida = self.entregar(forjado)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(NAO_SELADO + forjado.name, saida)
+        self.assertNotIn("sonda S1", saida)
+
+    def test_sonda_do_brief_selado_segue_conferida(self):
+        """Controle do anterior: com selo, a mesma sonda fora do corpus reprova pela linha dela."""
+        sonda = "- (sonda review abcdef1 S1) grave no corpus da branch: entrada-que-nao-esta-no-corpus · espera: rc 1"
+        rc, saida = self.entregar(self.brief(f"tests/test_x.py\n{sonda}"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("escopo: sonda S1 de review abcdef1 fora do corpus da branch (PAR-P1)", saida)
 
     def test_nao_regressao_brief_de_outra_entrega_reprova(self):
         """A develop já reprova: o brief SELADO de outra Branch não une (o selo não o salva)."""

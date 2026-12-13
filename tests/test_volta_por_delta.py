@@ -1591,6 +1591,7 @@ class SondaNoCorpus(BriefDeVolta):
     def entrega_com_brief(self, brief=None):
         arq = self.repo / "docs" / "briefs" / "pedido-sintetico-dev-exemplo-2.md"
         arq.write_text(brief or self.volta(), encoding="utf-8")
+        selar(self.pedido, arq)  # X3 (v049 E1.1775): a sonda só é conferida em brief selado
         return self.check("entrega", self.pedido, "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
                           "--etapa", "codigo", "--brief", "docs/briefs/" + arq.name)
 
