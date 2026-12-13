@@ -1,0 +1,108 @@
+{
+  "pedido": "v049-e1819-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o filtro pela conta dona vem antes de escolher o mais novo e descarta o bot (A5, M1.2)",
+      "arquivo": "tests/catraca.py",
+      "de": " and fp.login(s[\"creator\"]) == conta), key=lambda x: x[0])",
+      "para": "), key=lambda x: x[0])",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a5_status_so_de_outras_contas_espera",
+        "tests.test_catraca_autoria.ControlesDePontaAPonta.test_legitimo_com_status_mais_novo_de_outra_conta_passa"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "a dona vem do repositório da BASE, nunca do HEAD_REPO (A5; fork)",
+      "arquivo": "tests/catraca.py",
+      "de": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"BASE_REPO\", \"\")), \"pareceres\"",
+      "para": "os.environ.get(\"HEAD_REPO\", \"\"), os.environ.get(\"HEAD_REPO\", \"\")), \"pareceres\"",
+      "testes": [
+        "tests.test_catraca_autoria.ControlesDePontaAPonta.test_a5_fork_com_a_conta_do_fork_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o `target_url` do status aponta comentário deste PR, comparado ao número do PR (A2)",
+      "arquivo": "tests/catraca.py",
+      "de": " or int(u[4]) != pr:",
+      "para": ":",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a2_status_e_comentario_de_outro_pr_reprova"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "vale o status mais novo do contexto, não qualquer um (A7, C0-1)",
+      "arquivo": "tests/catraca.py",
+      "de": "_, origem, s = dela[-1]",
+      "para": "_, origem, s = dela[0]",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_head_reprova",
+        "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_mesmo_commit_reprova"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o `failure` do status mais novo reprova: estado e veredito da descrição (A7)",
+      "arquivo": "tests/catraca.py",
+      "de": " or s[\"state\"] != \"success\" or fp.ESTADOS[d[1]] != \"success\" or not u",
+      "para": " or not u",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_head_reprova",
+        "tests.test_catraca_autoria.Abusos.test_a7_reprovado_mais_novo_no_mesmo_commit_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem status da dona no contexto é `falta` (espera), nunca `vale` (A1, A3, A4, A5)",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not dela:\n            return \"falta\"",
+      "para": "        if not dela:\n            return \"vale\"",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a1_aprovado_sem_nenhuma_publicacao_espera",
+        "tests.test_catraca_autoria.Abusos.test_a1_so_um_tipo_publicado_espera",
+        "tests.test_catraca_autoria.Abusos.test_a3_status_de_outro_contexto_espera",
+        "tests.test_catraca_autoria.Abusos.test_a4_autor_do_commit_nao_prova_autoria",
+        "tests.test_catraca_autoria.Abusos.test_a5_status_so_de_outras_contas_espera"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "publicação fora da forma levanta (falha fechada, rc 1), nunca vira espera (A8, AR-2)",
+      "arquivo": "tests/catraca.py",
+      "de": "raise ValueError(f\"publicações fora da forma ({type(e).__name__})\") from None",
+      "para": "return \"falta\"",
+      "testes": [
+        "tests.test_catraca_autoria.LeituraFalha.test_a8_commits_fora_da_forma",
+        "tests.test_catraca_autoria.LeituraFalha.test_a8_statuses_fora_da_forma",
+        "tests.test_catraca_autoria.LeituraFalha.test_a8_id_do_status_fora_da_forma",
+        "tests.test_catraca_autoria.LeituraFalha.test_a8_comentarios_ausentes"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "texto diferente do comentário ou do arquivo é defeito, não espera (A1, A6; fronteira espera x defeito)",
+      "arquivo": "tests/catraca.py",
+      "de": "        if not sha256(str(c[\"body\"])) == d[2] == sha256(texto):\n            return \"diverge\"",
+      "para": "        if not sha256(str(c[\"body\"])) == d[2] == sha256(texto):\n            return \"falta\"",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a6_comentario_editado_reprova",
+        "tests.test_catraca_autoria.Abusos.test_a1_status_de_outro_texto_reprova",
+        "tests.test_catraca_autoria.Abusos.test_a1_defeito_domina_a_espera"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "o `commit:` fora dos commits do PR é defeito, não espera (A2, base trazida)",
+      "arquivo": "tests/catraca.py",
+      "de": "        if campos.get(\"commit\") not in commits:\n            return \"diverge\"",
+      "para": "        if campos.get(\"commit\") not in commits:\n            return \"falta\"",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a2_commit_da_base_trazida_reprova"
+      ]
+    }
+  ]
+}
