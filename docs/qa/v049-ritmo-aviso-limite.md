@@ -3,35 +3,33 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ritmo-aviso-limite
-commit: b65d73de95be5d3ea6f9021f83b175c73ac969ff
+commit: b39ab03f43c9bc8deec02ee41087f38a4bc455ec
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-12
 ---
-# QA: v049 (E1.1698, PR 1424, E1.1696 SUG-AVISO-LIMITE-DA-CONTA, parte 1)
+# QA: v049 (E1.1707, PR 1424, revalidação da volta 1, delta b65d73de..b39ab03f)
 
-- ci: b65d73de95be5d3ea6f9021f83b175c73ac969ff verde
+- ci: b39ab03f43c9bc8deec02ee41087f38a4bc455ec verde
 
-O run 49050222805 (headSha b65d73de, success) teve todos os jobs verdes (suíte 10/10, passos, python 3.14, verificações longas, instalação, teto de pulados, catraca (conferência), árvore já provada); só `bateria (espera parecer)` espera este parecer. Depois de b65d73de só há o commit de parecer 54a41661 (review), docs apenas; o run dele também terminou success.
+`gh pr checks 1424` no head: suíte 10/10, passos, pareceres, python 3.14, verificações longas, instalação, teto de pulados, catraca (conferência) e árvore já provada, todos pass; só `bateria (espera parecer)` pendente, à espera deste parecer. Depois de b39ab03f não há commit (head do PR = b39ab03f).
 
-## Critério → teste → resultado
+## Critério → teste → resultado (só o delta)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Uso a 79% sem aviso; duplicata de streaming conta uma vez; mensagem fora de 5 h fica fora | `AvisoLimiteConta.test_79_por_cento_sem_aviso` | logo abaixo do limiar (79/80) | passou; vermelho na base |
-| Uso a 80% com uma linha de aviso | `test_80_por_cento_com_aviso_de_uma_linha` | limiar inclusive | passou; vermelho na base |
-| `limite_conta` ausente: não medido | `test_limite_ausente_nao_medido` | vazio | passou; vermelho na base |
-| `limite_conta` inválido (texto, 0, negativo, bool, fração, null): não medido, rc 0 | `test_limite_invalido_nao_medido_e_rc_0` | 0, negativo, tipo | passou; vermelho na base |
-| Uso sem leitura (sem pasta, fora da janela, arquivo velho, symlink): não medido, nunca 0% | `test_uso_sem_leitura_nao_medido` | janela de 5 h, symlink | passou; vermelho na base |
-| Modo que grava o ritmo não muda | `test_modo_que_grava_o_ritmo_fica_igual` | regressão | passou; guarda de regressão, passa na base por desenho |
+| A1 (revisao-seguranca): id ou requestId que não é texto não derruba a leitura | `AvisoLimiteConta.test_id_ou_request_id_fora_de_texto_nao_derruba` | id lista, requestId objeto | passou; vermelho na base |
+| A2: JSON com aninhamento de 200000 níveis é linha pulada | `test_aninhamento_fundo_nao_derruba` | profundidade máxima | passou; vermelho na base |
+| A3: pasta de sessões em symlink devolve não medido | `test_uso_sem_leitura_nao_medido` (caso "pasta link") | symlink | passou; vermelho na base |
+| Critérios da 1.ª rodada (79/80%, limite ausente/inválido, modo do ritmo) | os mesmos de antes | n/a | `AvisoLimiteConta` 8 testes OK no head; sem mudança de comportamento |
 
 ## Cenários e resultado real
-- Testes do módulo na cópia do head: `python3 -m unittest -q tests.test_ritmo` · 36 testes, OK.
-- Vermelho antes do verde: `bin/forge-testes --vermelho 71c98e2893f7293f69baea209d63d5980125f71e --modulos test_ritmo` · rc=0, `vermelho: base=71c98e2893f7 head=54a4166157d9 módulos=test_ritmo`; `contagem: não prova (passa na base)=31; prova (asserção)=5` (os 5 são os de `AvisoLimiteConta` que cobrem 79/80%, limite ausente, inválido e uso sem leitura; os 31 restantes já existiam ou são a guarda de regressão).
-- Mutação: `bin/forge-mutante` recusou pela carga (`saiu 3 ... load1/nproc 1.00 no teto 0.75 ou acima. Nada foi executado`, rc=2). Rodei à mão os 15 mutantes das duas specs (`v049-ritmo-aviso-limite.json` M1 a M8 e `-2.json` M9 a M15), um por vez, cada um numa cópia sem `.git`, só com os testes declarados: M1 a M15 `morreu rc=1`, nenhum sobreviveu; controle sem mutante: `AvisoLimiteConta` OK. Cada `de` aparece uma vez em `bin/forge-ritmo`.
-- Cobertura declarada: `bin/forge-mutante --cobertura --base 71c98e28...` lista as linhas 141, 151, 159, 162, 163, 164, 167, 173, 175, 178 e 181 de `bin/forge-ritmo`, todas com mutante declarado. As 2 specs fora da lista do brief do autor são aceitas.
-- Janela de carga: sem `cpu.pressure` no cgroup; `cpu.stat` ao fim da rodada: `usage_usec 67796408729`, `nr_throttled 126901`, `throttled_usec 7380380563` (contadores acumulados do cgroup; no início da rodada li só `usage_usec 67733008556`). A carga alta barrou o `forge-mutante`; o veredito dos testes é por asserção e não depende de tempo.
-- Acessibilidade e E2E de navegador: não se aplicam (CLI, sem interface).
+- Testes do módulo na cópia do head: `python3 -m unittest tests.test_ritmo.AvisoLimiteConta` · 8 testes, OK.
+- Vermelho: `bin/forge-testes --vermelho 2c600bd3 --modulos test_ritmo` · `vermelho: base=2c600bd32cee head=b39ab03f43c9 módulos=test_ritmo`; os 3 testes novos `H=ok · B=falha · prova (asserção)`; `contagem: não prova (passa na base)=35; prova (asserção)=3`.
+- Mutação: `bin/forge-mutante tests/mutantes/v049-ritmo-aviso-limite-3.json` recusou pela carga (`o semáforo da máquina saiu 3 ... load1/nproc 1.00 no teto 0.75 ou acima. Nada foi executado`). À mão, um por vez, cada `de` aparece uma vez, só os testes declarados, arquivo restaurado depois (árvore limpa): M16 morreu rc=1, M17 morreu rc=1, M18 morreu rc=1, M19 morreu rc=1; M9 (`de` reescrito para `isinstance(ident, str)` na spec -2) morreu rc=1; controle sem mutante OK.
+- Cobertura: `bin/forge-mutante --cobertura --base b65d73de...` lista as linhas 149 (M16) e 166 (M9, M18) como cobertas; a linha 163 da base (`o["message"].get("id")`) foi apagada, a guarda se reexpressa em `ident` na 166. Sem linha de guarda mudada sem mutante. As specs fora da lista do brief do autor são aceitas.
+- Janela de carga: sem `cpu.pressure`; `cpu.stat` ao fim: `usage_usec 74380340725` (contador acumulado do cgroup); a carga alta barrou o `forge-mutante`, e o veredito dos testes é por asserção, sem depender de tempo.
+- Acessibilidade e E2E de navegador: não se aplicam (CLI).
