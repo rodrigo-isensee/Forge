@@ -3,33 +3,33 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ritmo-aviso-limite
-commit: b65d73de95be5d3ea6f9021f83b175c73ac969ff
+commit: b39ab03f43c9bc8deec02ee41087f38a4bc455ec
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-12
 ---
-# Review: v049 (E1.1697, PR 1424, E1.1696)
+# Review: v049 (E1.1706, PR 1424, revalidação da volta 1)
 
-- ci: b65d73de95be5d3ea6f9021f83b175c73ac969ff verde
+- ci: b39ab03f43c9bc8deec02ee41087f38a4bc455ec verde
 
-O run 49050222805 (headSha b65d73de, conclusion success) teve verdes a suíte 10/10, a bateria (passos, python 3.14, verificações longas, suíte verde), a instalação, o teto de pulados, a catraca (conferência) e a árvore já provada. Ficou pendente só `bateria (espera parecer)`, que espera este parecer. O head do PR é b65d73de, sem commit depois dele.
+O run 49054080380 (headSha b39ab03f, completed success) passou verde em tudo: suíte 10/10, bateria (passos, python 3.14, verificações longas, suíte verde), instalação, teto de pulados, catraca (conferência) e árvore já provada. Só `bateria (espera parecer)` segue pendente, à espera deste parecer. Pelo `gh pr view 1424 --json headRefOid`, o head é b39ab03f, sem commit depois dele.
+
+## Delta lido
+`forge-check parecer delta`, intervalo b65d73de..b39ab03f, domínio de código e testes: `bin/forge-ritmo`, `tests/test_ritmo.py`, `tests/mutantes/v049-ritmo-aviso-limite-2.json` (só o `de` do M9) e `tests/mutantes/v049-ritmo-aviso-limite-3.json` (novo, M16 a M19). Fora do domínio, nada foi relido.
 
 ## Escopo conferido
-- Item SUG-AVISO-LIMITE-DA-CONTA, parte 1: `bin/forge-ritmo`, 56 linhas de código (H1) e um comportamento. `forge ritmo` sem valor imprime `limite da conta: N% de L` e avisa a partir de 80%. O modo que grava o ritmo não mudou, e `test_modo_que_grava_o_ritmo_fica_igual` afirma a saída exata e o config gravado.
-- `limite_conta` não tem valor padrão (`bin/forge-ritmo:172-176`). Quando ele falta ou é inválido, a saída é `não medido` com o motivo. Texto, 0, negativo, booleano, fração e `null` são recusados por `inteiro_positivo` (o `bool` é excluído antes do `int`).
-- Sem uso lido, a saída é `não medido`, nunca 0: `uso_da_janela` devolve `None` quando nenhuma mensagem é lida (`:167`), e `:178` trata esse caso. `test_uso_sem_leitura_nao_medido` cobre a pasta ausente, a mensagem fora da janela, o arquivo velho e o link, e afirma que a saída não traz `0%`.
-- A janela de 5 h é fixa e a leitura cobre só as sessões do projeto, pela decisão técnica do Jarvis de 2026-12-12 22:17. A diferença para o uso real da conta está na descrição do PR, em "O que não foi verificado" e no critério de reversão, como a decisão pede.
-- Leitura só do disco local, sem rede (R-CUSTO). O arquivo com mtime anterior à janela não é aberto, e o link não é seguido. O timestamp sem fuso cai no `TypeError` dentro do `try` e a linha é pulada, sem traceback.
-- A duplicata de streaming (mesmo `message.id` e `requestId`) conta uma vez, e a mensagem sem id ganha uma chave única por posição. A conta de 80% usa só inteiros (`uso * 100 >= 80 * limite`), e a porcentagem mostrada é truncada, coerente com o limiar: 79,x% não avisa.
-- As duas specs de mutantes fora da lista do brief do autor são aceitas, como o brief manda (lacuna conhecida da conferência). O fragmento está em `changelog.d/v049-ritmo-aviso-limite.md`.
-- Regras de leitura do `praticas.md` que alcançam o diff: nomes, funções pequenas e sem duplicação; o código segue as regras com ID (R-CUSTO, R-NEUTRO: nada de projeto). Quanto à segurança, só há leitura de arquivos do próprio usuário, sem comando montado; o parecer é do `security-engineer`.
+- A1 da segurança: a leitura de `message.id` passou para dentro do `try` (`bin/forge-ritmo:163`). A chave de duplicata só usa o id quando ele é texto, e o `requestId` entra convertido em `str`, então a chave é sempre hasheável (`:166`). Um id em lista ou objeto vira chave por posição e é contado, sem queda. Teste: `test_id_ou_request_id_fora_de_texto_nao_derruba`, com dois subcasos (id em lista, requestId em objeto).
+- A2: o `RecursionError` entrou no `except` da linha (`:164`). O JSON com aninhamento fundo é pulado. Teste: `test_aninhamento_fundo_nao_derruba`, com 200000 níveis, em subprocesso com `-I` e ambiente limpo.
+- A3: quando a pasta de sessões do projeto é link, a função devolve `None` antes do `rglob` (`:149`), e a saída fica `não medido`, nunca 0. Teste: o subcaso `pasta link` de `test_uso_sem_leitura_nao_medido`. O `rmtree` por subcaso isola cada caso do link deixado pelo anterior.
+- Mutantes declarados: um por linha de guarda mudada (149, 164, 166 nos dois operandos). As duas specs fora da lista do brief do autor são aceitas, como o brief manda.
 
 ## Provas locais (só o que o diff toca)
-- `python3 -m unittest tests.test_ritmo`: 36 testes, OK.
-- `bin/forge-mutante` recusou pela carga da máquina (load1/nproc 1.00 no teto 0.75). Por isso, apliquei à mão os 15 mutantes das duas specs, um por vez, cada um com os testes declarados: 15 de 15 mortos, cada trecho `de` com uma ocorrência só, árvore limpa no fim.
-- `bin/forge-mutante --cobertura --base 71c98e28`: 11 linhas de guarda (`bin/forge-ritmo:141, 151, 159, 162, 163, 164, 167, 173, 175, 178, 181`), todas `coberta`.
+- `python3 -m unittest tests.test_ritmo`: 38 testes, OK.
+- `bin/forge-mutante` foi recusado pela carga da máquina (load1/nproc 1.00, teto 0.75). Apliquei à mão o M9 (que ganhou um `de` novo) e os M16 a M19, um por vez, cada um com os testes declarados. Resultado: 5 de 5 mortos, cada `de` com uma ocorrência só, árvore limpa no fim.
+- `bin/forge-mutante --cobertura --base b65d73de`: `bin/forge-ritmo:149` coberta (M16) e `:166` coberta (M9, M18).
 
-## Sondas
+## Achados
+- A1 (recomendado) bin/forge-ritmo:166 · Mudança de semântica no refactor: antes, um id vazio ("") era tratado como ausente e recebia chave por posição. Agora entra na chave, e duas linhas com id "" e o mesmo requestId (ou nenhum) contam uma vez só. Não é dado real do Claude Code. Sugestão: `isinstance(ident, str) and ident`, com um teste.
 
 ## Parecer
-Aprovado no head b65d73de. O item faz o que o cartão pede: o limite é declarado pelo dono e não tem padrão, `não medido` vale para todo caso sem dado e nunca aparece 0, o aviso começa em 80% inclusive, e a janela e a fonte seguem a decisão técnica gravada. Cada operando das guardas tem mutante morto e teste do ramo de falha.
+Aprovado no head b39ab03f. Os três achados da segurança (A1 a A3) estão corrigidos, cada um com teste do ramo de falha e mutante morto. O resto do item não mudou desde o review aprovado no head b65d73de.
