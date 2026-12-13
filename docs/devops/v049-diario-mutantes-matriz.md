@@ -3,21 +3,23 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-diario-mutantes-matriz
-commit: 9bf5dc2c58d9e9420e1ffdab71e37de626fedf5b
+commit: 932c73c3cbd5c6fcd28becd58130f4a19303d023
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-13
 ---
 # Review de devops: v049 (diário: mutantes em matriz de 3 partes, PR 1433)
 
-- ci: 9bf5dc2c58d9e9420e1ffdab71e37de626fedf5b verde
-
-## Achados
-- A1 (recomendado) tests/test_suite_partes.py:830 · o comentário diz que sem PARTE o passo "segue a fatia completa (padrão 1)"; com padrão 1 ele roda só a parte 1 (pos % 3 == 0), não a fatia inteira. Ajustar o texto.
-- A2 (recomendado) .github/workflows/diario.yml:107 · PARTE do ambiente cai em "1" se ausente: rodar o passo sem a variável cobre só 1/3 da fatia em silêncio. Hoje a matriz sempre a define; considerar falhar se vazia.
+- ci: 932c73c3cbd5c6fcd28becd58130f4a19303d023 verde
 
 ## Detalhes
-Aprovado. Escopo: `.github/workflows/diario.yml`, job `mutantes`.
+Revalidação no head 932c73c3, só o delta desde 9e1fe547 (volta E1.1787), por instância que não é a autora. Aprovado.
+- Delta no domínio: `.github/workflows/diario.yml:122-126`. O A2 anterior (PARTE caía em "1") foi resolvido: PARTE ausente ou fora de 1..3 sai 1 por `sys.exit`, o `bash -e` do passo aborta e o job fica vermelho em vez de verde com fatia vazia. O A1 (comentário em tests/test_suite_partes.py) também não aparece mais. `PARTE` segue só por `env:`, sem interpolação em `run:`; `fail-fast: false` e o exit 1 com mutante vivo seguem intactos, sem `continue-on-error`.
+- Mutação e pronto: rodados fora do sandbox pelo Controlador no 932c73c3 (12 de 12 mutantes mortos, M8 a M12 inclusos; pronto em python 3.14 rc 0). O `forge-mutante` no sandbox recusa por carga fixa 1.00 (conserto em curso); não conto essa recusa como reprovação e uso o log do Controlador. O python 3.12 só o CI prova, e ele passou nas 10 partes.
+- CI do head: `gh pr checks 1433` concluído e verde, fora `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo; os `skipping` são jobs de push na `develop`.
+- Ferramentas: `actionlint` e `zizmor` ausentes nesta estação; a validação do YAML foi por leitura e pelos testes que extraem e executam o passo. Instalação é de `scripts/preparar-estacao.sh`.
+
+Escopo anterior (9bf5dc2c): `.github/workflows/diario.yml`, job `mutantes`.
 - Matriz `parte: [1, 2, 3]` com `fail-fast: false`: uma parte vermelha não cancela as outras, e o exit 1 com mutante vivo (`ruim=1`, `exit "$ruim"`) segue intacto, sem `continue-on-error` (`R-VERIFY`). `timeout-minutes: 60` por job, agora para 1/3 da fatia.
 - Ciclo de 30 dias mantido (`i % 30 != dia % 30`); a divisão `pos % 3` é sobre a posição dentro da fatia do dia, então as três partes são disjuntas e juntas cobrem a fatia (o teste novo executa o Python extraído do passo com PARTE 1, 2 e 3).
 - `matrix.parte` entra pelo `env:` (`PARTE`), nunca interpolada em `run:`; valor controlado pelo próprio workflow, sem entrada externa. Ações seguem fixadas por SHA, checkout com `persist-credentials: false`, sem `permissions` novas (o job usa o padrão do arquivo), sem segredo novo.
