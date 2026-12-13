@@ -9,7 +9,7 @@
       "de": "        parte: [1, 2, 3]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
       "para": "        parte: [1, 2]\n    steps:\n      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0\n        with:\n          ref: develop\n          fetch-depth: 0\n          persist-credentials: false\n      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0\n        with:\n          python-version: \"3.12\"\n      - name: Mutantes",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 60",
       "para": "    name: diário mutantes (fatia do dia, parte ${{ matrix.parte }}/3)\n    runs-on: ubuntu-26.04\n    timeout-minutes: 360",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout"
       ]
     },
     {
@@ -29,8 +29,8 @@
       "de": "          PARTE: ${{ matrix.parte }}\n        run: |\n          # Uma spec",
       "para": "          PARTE: 1\n        run: |\n          # Uma spec",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout",
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_matriz_de_tres_partes_dentro_do_timeout",
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "de": "if pos % 3 != parte:",
       "para": "if False:",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "pos += 1",
       "para": "pos += 0",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "ruim=1; }",
       "para": "ruim=0; }",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
     },
     {
@@ -70,7 +70,7 @@
       "de": "exit \"$ruim\"",
       "para": "exit 0",
       "testes": [
-        "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
     }
   ]
