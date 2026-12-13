@@ -435,6 +435,7 @@ class LeituraFalha(Ponta):
 
     def test_a8_arquivo_ausente(self):
         self.defeito(arquivo=Path(self.tmp.name) / "nao-existe.json")
+        self.assertIn("publicações ilegíveis (FileNotFoundError)", self.roda(arquivo=Path(self.tmp.name) / "nao-existe.json").stdout)
 
     def test_a8_arquivo_vazio(self):
         self.defeito(bruto="")
@@ -469,7 +470,7 @@ class LeituraFalha(Ponta):
 
     def test_numero_do_pr_fora_da_forma_reprova(self):
         """Sem o PR_NUMBER (o passo perdeu o env) ou fora da forma, nenhum comentário confere: falha fechada, não espera."""
-        for numero in ("", "41a"):
+        for numero in ("", "41a", "+41", " 41"):  # o `int` aceita sinal e espaço: a forma é só dígitos
             with self.subTest(numero=numero):
                 self.defeito(pub=self.legitimo(), numero=numero)
 
