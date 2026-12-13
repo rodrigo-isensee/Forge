@@ -670,6 +670,36 @@ def corpos_de_substituicao(texto):
     return corpos
 
 
+def aspas_de_fora_literais(palavra):
+    """N1 (v049 E1.1791): a palavra que o `shlex` já tirou das aspas, com cada `'` de fora dos `$(…)` trocado por `_`.
+    Lá a aspa simples é literal (`"'$(x)'"` vira `'$(x)'`, e o bash roda o `x`); relida como shell, punha o `$(x)` entre
+    aspas. Dentro do `$(…)` o texto fica como escrito, e o fim dele se acha como o bash o acha: `)` entre aspas, depois
+    de `\\` ou de um `(` de dentro não fecha. A palavra já vem sem os corpos de heredoc (`tirar_heredocs`, na linha).
+    Linear no tamanho da palavra."""
+    saida, pilha, i, n = [], [], 0, len(palavra)  # pilha: [aspas, parênteses abertos] de cada `$(…)` aberto
+    while i < n:
+        c, passo = palavra[i], 1
+        nivel = pilha[-1] if pilha else None
+        if palavra.startswith("$(", i) and (nivel is None or nivel[0] != "'"):
+            pilha.append([None, 0])
+            passo = 2
+        elif nivel is None:
+            c = "_" if c == "'" else c
+        elif nivel[0] == "'" or (nivel[0] == '"' and c == '"'):
+            nivel[0] = None if c == nivel[0] else nivel[0]
+        elif c == "\\":
+            passo = 2
+        elif nivel[0] is None and c in "'\"":
+            nivel[0] = c
+        elif nivel[0] is None and c in "()":
+            nivel[1] += 1 if c == "(" else -1
+            if nivel[1] < 0:
+                pilha.pop()
+        saida.append(c if passo == 1 else palavra[i:i + passo])
+        i += passo
+    return "".join(saida)
+
+
 def valor_atribuido(texto, inicio):
     """O valor da atribuição que começa em `inicio`, até o espaço ou separador fora de aspas e de parênteses."""
     fundo, aspa, j = 0, None, inicio
@@ -2899,6 +2929,9 @@ class Guarda:
                     self.releituras -= 1
             elif "$(" in p.replace(OPACO["$"], ""):
                 self.bash(p, pasta, nivel + 1, so_substituicoes=True)
+                literal = aspas_de_fora_literais(p)  # N1 (E1.1791): a aspa simples que sobrou do shlex não esconde
+                if literal != p:
+                    self.bash(literal, pasta, nivel + 1, so_substituicoes=True)
         if not palavras:
             return pasta
         prog = Path(palavras[0].lstrip("`")).name

@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RA1",
+      "guarda": "o `$(` entre aspas simples de dentro do `$(…)` passa a abrir outro",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if palavra.startswith(\"$(\", i) and (nivel is None or nivel[0] != \"'\"):",
+      "para": "if palavra.startswith(\"$(\", i):",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA2",
+      "guarda": "a aspa simples de fora dos `$(…)` deixa de virar literal",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            c = \"_\" if c == \"'\" else c",
+      "para": "            c = c",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA3",
+      "guarda": "a aspa simples de dentro do `$(…)` deixa de fechar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif nivel[0] == \"'\" or (nivel[0] == '\"' and c == '\"'):",
+      "para": "        elif nivel[0] == '\"' and c == '\"':",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA4",
+      "guarda": "a barra de dentro do `$(…)` deixa de proteger o seguinte",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif c == \"\\\\\":\n            passo = 2\n        elif nivel[0] is None and c in",
+      "para": "        elif False:\n            passo = 2\n        elif nivel[0] is None and c in",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA5",
+      "guarda": "a aspa simples de dentro do `$(…)` deixa de abrir",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif nivel[0] is None and c in \"'\\\"\":",
+      "para": "        elif nivel[0] is None and c in \"\\\"\":",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA6",
+      "guarda": "o `)` de dentro do `$(…)` deixa de contar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif nivel[0] is None and c in \"()\":",
+      "para": "        elif nivel[0] is None and c in \"(\":",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA7",
+      "guarda": "o `)` que fecha o `$(…)` deixa de tirá-lo da pilha",
+      "arquivo": "hooks/conformidade.py",
+      "de": "            if nivel[1] < 0:",
+      "para": "            if nivel[1] < -1:",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA8",
+      "guarda": "a palavra com a aspa literal deixa de ser relida",
+      "arquivo": "hooks/conformidade.py",
+      "de": "                if literal != p:",
+      "para": "                if False:",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    }
+  ]
+}
