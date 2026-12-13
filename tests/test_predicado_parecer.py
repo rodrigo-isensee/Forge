@@ -3,6 +3,7 @@ bin/forge_pareceres.py, e o bin/forge-changelog usando o mesmo objeto, sem cópi
 import importlib.machinery
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,14 +27,21 @@ def carregar(nome, arquivo):
 
 sys.path.insert(0, str(BIN))
 try:
-    pareceres = carregar("forge_pareceres", BIN / "forge_pareceres.py")
+    import forge_pareceres as pareceres  # noqa: E402
 finally:
     sys.path.pop(0)
 sys.path.insert(0, str(RAIZ / "tests"))
 try:
-    import test_changelog as changelog_testes  # noqa: E402 - o mesmo repositório falso do teste do forge-changelog
+    from ambiente_git import sem_manutencao  # noqa: E402
 finally:
     sys.path.pop(0)
+
+
+def git(cwd, *args):
+    ambiente = sem_manutencao({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(cwd), "LANG": "C.UTF-8",
+                               "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
+                               "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+    subprocess.run(["git", *args], cwd=cwd, env=ambiente, capture_output=True, text=True, check=True)
 
 
 class Predicado(unittest.TestCase):
@@ -60,14 +68,14 @@ class Predicado(unittest.TestCase):
                 self.assertFalse(pareceres.e_parecer(caminho))
 
     def test_fora_das_pastas_nao_e_parecer(self):
-        for caminho in ("docs/x.md", "docs/ux/x.md", "docs/reviewsx/a.md", "bin/forge-check", "docs/Reviews/x.md", ""):
+        for caminho in ("docs/x.md", "docs/ux/x.md", "docs/reviewsx/a.md", "bin/forge-x", "docs/Reviews/x.md", ""):
             with self.subTest(caminho=caminho):
                 self.assertFalse(pareceres.e_parecer(caminho))
 
     def test_a1_ponto_ponto_e_segmento_vazio_nao_passam(self):
         """A1: `..` (ou `.`, `//`, `/` no início, `\\`) que leva a outra pasta não ganha a isenção pelo prefixo."""
         for caminho in ("docs/reviews/../security/ameacas/x.md", "docs/security/ameacas/../../reviews/x.md",
-                        "docs/reviews/../../bin/forge-check", "docs/qa/./x.md", "docs/qa//x.md", "/docs/qa/x.md",
+                        "docs/reviews/../../bin/forge-x", "docs/qa/./x.md", "docs/qa//x.md", "/docs/qa/x.md",
                         "docs/qa/..", "docs/qa/..\\..\\bin\\x"):
             with self.subTest(caminho=caminho):
                 self.assertFalse(pareceres.e_parecer(caminho))
@@ -106,12 +114,32 @@ class ChangelogUsaOPredicado(unittest.TestCase):
         self.assertFalse(changelog.e_parecer("docs/security/Ameacas/x.md"))
 
 
-class ConferirComLigacao(changelog_testes.Base):
-    """A1 no `forge-changelog conferir` (subprocesso com `-I`, ambiente do CI limpo): a ligação simbólica em docs/reviews/
+class ConferirComLigacao(unittest.TestCase):
+    """A1 no `forge-changelog conferir` (subprocesso com `-I` e ambiente limpo): a ligação simbólica em docs/reviews/
     para um arquivo de fora exige fragmento; o parecer comum segue isento."""
 
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.dir = Path(self._t.name)
+        git(self.dir, "init", "-q", "-b", "develop")
+        (self.dir / "CHANGELOG.md").write_text("# Changelog\n\n## [Não publicado]\n", encoding="utf-8")
+        (self.dir / "agents").mkdir()
+        (self.dir / "agents" / "a.md").write_text("a\n", encoding="utf-8")
+        (self.dir / ".claude-plugin").mkdir()
+        (self.dir / ".claude-plugin" / "plugin.json").write_text('{"version": "0.1.0"}\n', encoding="utf-8")
+        self.commitar()
+        git(self.dir, "switch", "-q", "-c", "melhoria/minha-mudanca")
+
+    def commitar(self):
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-qm", "c")
+
     def conferir(self):
-        return changelog_testes.forge_changelog(self.dir, "conferir", "--base", "develop")
+        ambiente = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.dir), "LANG": "C.UTF-8",
+                    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        return subprocess.run([sys.executable, "-I", str(BIN / "forge-changelog"), "conferir", "--base", "develop"],
+                              cwd=self.dir, env=ambiente, capture_output=True, text=True, timeout=60)
 
     def test_ligacao_simbolica_em_docs_reviews_exige_fragmento(self):
         (self.dir / "docs" / "reviews").mkdir(parents=True)
