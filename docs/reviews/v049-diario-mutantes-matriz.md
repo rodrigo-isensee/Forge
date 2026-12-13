@@ -3,27 +3,25 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-diario-mutantes-matriz
-commit: 9bf5dc2c58d9e9420e1ffdab71e37de626fedf5b
+commit: 932c73c3cbd5c6fcd28becd58130f4a19303d023
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-13
 ---
-# Review: v049 (E1.1783, PR 1433, C2 da sonda do CI diário)
+# Review: v049 (E1.1793, PR 1433, revalidação depois da volta E1.1787)
 
-Classe C (`forge-check pr`: `.github/workflows/diario.yml` protegido pela catraca). Head do PR conferido por `gh pr view 1433 --json headRefOid`: 9bf5dc2c, sem commit depois dele.
+Classe C (`.github/workflows/diario.yml` protegido pela catraca). Head do PR conferido por `gh pr view 1433 --json headRefOid`: 932c73c3, sem commit depois dele.
 
-- ci: 9bf5dc2c58d9e9420e1ffdab71e37de626fedf5b verde
+- ci: 932c73c3cbd5c6fcd28becd58130f4a19303d023 verde
 
-## Achados
-- A1 (recomendado) tests/test_diario_mutantes_matriz.py:45 · o teste diz que as partes cobrem a fatia, mas só confere que são disjuntas; trocar `pos % 3` por `pos % 4` some 14 das 58 specs do dia e o teste segue verde. Sugestão: comparar a união das 3 partes com a fatia calculada sem a divisão.
-
-## Sondas
+## Delta lido
+`forge-check parecer delta docs/reviews/v049-diario-mutantes-matriz.md`, intervalo 9bf5dc2c..932c73c3 (commits 3c67093e, 3717f5f4 e 932c73c3 depois do parecer a988dc5b): `.github/workflows/diario.yml`, `tests/mutantes/v049-diario-mutantes-matriz.json`, `tests/test_diario_mutantes_matriz.py` e `tests/test_suite_partes.py`. Nada fora do delta foi relido.
 
 ## Parecer
-Aprovado. O diff faz o que o C2 pede: o job `mutantes` vira matriz `parte: [1, 2, 3]` com `fail-fast: false`, cada parte pega as specs da fatia do dia com posição `% 3` igual à sua, e ficam o `timeout-minutes: 60`, o `exit "$ruim"` e o ciclo `i % 30`. O `cartao` agrega por `needs.mutantes.result`, que numa matriz falha se uma parte falhar: a issue continua abrindo. Código: 13 linhas no `diario.yml`, dentro do teto H1, um comportamento só.
+Aprovado. O código do delta tem 6 linhas no `diario.yml`: agora `PARTE` precisa ser exatamente `"1"`, `"2"` ou `"3"`. Se vier ausente ou fora disso, `sys.exit(<texto>)` sai com 1 e não grava nada em stdout, e o `bash -e` do passo aborta antes de rodar qualquer mutante. Antes, nesses casos a fatia saía vazia e o job ficava verde. O comportamento é um só e cabe no teto H1.
 
-Guardas novas do diff: `if pos % 3 != parte` (M4) e `pos += 1` (M5), as duas com teste de comportamento que executa o Python do passo de verdade, com ambiente limpo e `python -I`. As linhas `ruim=1` e `exit "$ruim"` (M6, M7) já existiam e não mudaram; o teste delas lê o texto, o que basta para uma guarda que não mudou. O conserto de `tests/test_suite_partes.py` (tirar a `PARTE` herdada da suíte do ambiente do subprocesso) está certo: sem ele, a parte da suíte no CI (1 a 10) seria lida como a parte da matriz.
+Testes. `test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1` roda o Python do passo de verdade, com ambiente limpo e `-I`, para 8 valores ruins (ausente, vazio, 0, 4, -1, 1.0, " 1", um) e para os 3 bons. `test_f6_diario_mutante_vivo_reprova_o_job_e_so_ele` confere que o passo inteiro sai com 1 quando falta a `PARTE`. O conserto do ambiente no `FiacaoDoCI` (agora `PARTE=1` fixa, e não a variável retirada) acompanha a nova recusa, e o comentário ficou coerente com ela. O teste da união (A1 do parecer anterior) roda numa árvore descartável de 95 specs, com uma delas toda pendente. Para cada dia do ciclo de 30, ele compara a união das 3 partes com a fatia calculada sem a divisão, confere que as partes são disjuntas e, no dia 6, que nenhuma parte fica vazia. Isso resolve o A1. O `fail-fast: false` agora é afirmado no `strategy:` do job.
 
-A1 é lacuna do teste, não defeito do código: o código atual cobre a fatia inteira (20 + 19 + 19 = 58 specs no dia de hoje, contadas executando o passo). Vira cartão depois do merge.
+Mutantes. Os novos M8 a M12 cobrem uma linha de guarda cada um: fail-fast, a recusa, o conjunto de 3, a saída 1 e o `% 3`. O `bin/forge-mutante` no sandbox recusa por carga fixa 1.00 (conserto em curso). Essa recusa não conta como reprovação. Vale o log do Controlador, rodado fora do sandbox em 932c73c3 (`/tmp/claude-0/forge-mutantes-v049-melhoria-v049-diario-mutantes-matriz-devops-engineer.log`): 12 de 12 mortos, rc=0. Pronto do autor pelo Controlador (`/tmp/claude-0/forge-pronto-v049-melhoria-v049-diario-mutantes-matriz-devops-engineer.log`): 2800 testes, rc=0 no 3.14. O 3.12 vale pelo CI.
 
-Provas lidas: CI do head 9bf5dc2c verde em todos os checks concluídos (suíte 3.12 nas 10 partes, instalação 3.14, bateria e catraca de conferência), fora os que esperam parecer ou rótulo. Rodei os testes que o diff toca: `tests.test_diario_mutantes_matriz` e `tests.test_suite_partes.FiacaoDoCI` com `PARTE=2` no ambiente, 23 testes OK. Mutantes declarados: o `bin/forge-mutante` recusou por carga em todas as tentativas (rc 2, "load1/nproc 1.00 no teto 0.75", cerca de 20 min de espera); apliquei à mão as duas guardas novas, M4 (`if False:`) e M5 (`pos += 0`), e o teste delas falhou nas duas (mutante morto). M1 a M3, M6 e M7 são casamento de texto, e o autor declara os 7 mortos. A prova de pronto do autor (`forge-testes-1433.out`, rodada pelo Controlador) tem o formato da saída do `forge-testes` (3.14 rc=0; 3.12 ausente localmente); o 3.12 vale pelo CI.
+Provas lidas: `gh pr checks 1433` com o head 932c73c3 verde em todos os checks concluídos (suíte 3.12 nas 10 partes, instalação e bateria 3.14, catraca de conferência), fora `bateria` e `catraca`, que esperam o parecer e o rótulo. Rodei os testes que o diff toca, `tests.test_diario_mutantes_matriz` e `tests.test_suite_partes.FiacaoDoCI` com `PARTE=2` no ambiente: 24 testes OK.
