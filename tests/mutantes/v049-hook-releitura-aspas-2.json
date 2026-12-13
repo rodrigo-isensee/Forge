@@ -6,8 +6,8 @@
       "id": "RA9",
       "guarda": "a palavra com `'` deixa de passar pela troca das aspas de fora",
       "arquivo": "hooks/conformidade.py",
-      "de": "literal = aspas_de_fora_literais(p) if \"'\" in p else p",
-      "para": "literal = aspas_de_fora_literais(p) if False else p",
+      "de": "literal = aspas_de_fora_literais(p) if \"'\" in p or '\"' in p else p",
+      "para": "literal = aspas_de_fora_literais(p) if False or '\"' in p else p",
       "testes": [
         "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
       ]
@@ -74,12 +74,12 @@
     },
     {
       "id": "RA16",
-      "guarda": "a troca de fora pega a aspa dupla no lugar da simples",
+      "guarda": "a troca de fora deixa de pegar a aspa dupla",
       "arquivo": "hooks/conformidade.py",
-      "de": "\"_\" if c == \"'\" else c",
-      "para": "\"_\" if c == '\"' else c",
+      "de": "\"_\" if c in \"'\\\"\" else c",
+      "para": "\"_\" if c in \"'\" else c",
       "testes": [
-        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_dupla_de_fora_vira_sublinhado"
       ]
     },
     {

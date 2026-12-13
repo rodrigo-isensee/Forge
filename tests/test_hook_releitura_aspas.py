@@ -48,6 +48,12 @@ ESCONDIDOS = (
     'echo "$(cat <<<\'(\')\'$({P})\'"',
     'echo "$(cat <<\'EOF\'\na( b\nEOF\n)\'$({P})\'"',
     'echo "$(cat <<-\'EOF\'\na(\n\tEOF\n)\'$({P})\'"',
+    # E1.1853 (A1 e sondas S1 a S4 da segurança): a aspa dupla escapada (`\\"`) sobra literal na palavra, como a simples.
+    'echo "\\"$({P})\\""',
+    'echo "\\"\'$({P})\'\\""',
+    'git commit --allow-empty -m "fix: \\"\'$({P})\'\\" ok"',
+    'x="\\"\'$(git commit --no-verify -m x)\'\\""',
+    'x="\\"\'$({P})\'\\""',
 )
 
 # Os 32 ataques do modelo de ameaças que o hook já recusa (A1 a A35, menos A2, A25 e A26): seguem recusados.
@@ -94,6 +100,7 @@ LEGITIMOS = (
     'git commit -m "$(cat <<\'EOF\'\nfix: it\'s a) {P}\nEOF\n)"',
     'git commit -m "$(cat <<\'EOF\'\nfix: a) it\'s {P}\nEOF\n)"',
     'echo "$(printf \'%s\' \'{P}\')"',
+    'echo "\\"{P}\\" e $(true) ok"',
 )
 
 
@@ -178,8 +185,8 @@ def carregar_hook():
 
 
 class TrocaDasAspasDeFora(unittest.TestCase):
-    """E1.1853: cada ramo de `aspas_de_fora_literais` pela saída exata; cada caso mata os mutantes RA10 a RA24
-    (tests/mutantes/v049-hook-releitura-aspas-2.json)."""
+    """E1.1853: cada ramo de `aspas_de_fora_literais` pela saída exata; cada caso mata os mutantes RA10 a RA26
+    (tests/mutantes/v049-hook-releitura-aspas-2.json e -3.json)."""
 
     @classmethod
     def setUpClass(cls):
@@ -190,6 +197,9 @@ class TrocaDasAspasDeFora(unittest.TestCase):
 
     def test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere(self):
         self.confere("x'", "x_")
+
+    def test_aspa_dupla_de_fora_vira_sublinhado(self):
+        self.confere('"$(a)"', "_$(a)_")
 
     def test_aspa_simples_dentro_do_cifrao_fica_como_escrita(self):
         self.confere("$('a')", "$('a')")

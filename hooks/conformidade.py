@@ -671,11 +671,11 @@ def corpos_de_substituicao(texto):
 
 
 def aspas_de_fora_literais(palavra):
-    """N1 (v049 E1.1791): a palavra que o `shlex` já tirou das aspas, com cada `'` de fora dos `$(…)` trocado por `_`.
-    Lá a aspa simples é literal (`"'$(x)'"` vira `'$(x)'`, e o bash roda o `x`); relida como shell, punha o `$(x)` entre
-    aspas. Dentro do `$(…)` o texto fica como escrito, e o fim dele se acha como o bash o acha: `)` entre aspas, depois
-    de `\\` ou de um `(` de dentro não fecha. A palavra já vem sem os corpos de heredoc (`tirar_heredocs`, na linha).
-    Linear no tamanho da palavra."""
+    """N1 (v049 E1.1791, E1.1853): a palavra que o `shlex` já tirou das aspas, com cada `'` e `"` de fora dos `$(…)`
+    trocado por `_`. Lá toda aspa que sobrou é literal (`"'$(x)'"` vira `'$(x)'`, `"\\"$(x)\\""` vira `"$(x)"`, e o
+    bash roda o `x`); relida como shell, punha o `$(x)` entre aspas. Dentro do `$(…)` o texto fica como escrito, e o
+    fim dele se acha como o bash o acha: `)` entre aspas, depois de `\\` ou de um `(` de dentro não fecha. A palavra
+    já vem sem os corpos de heredoc (`tirar_heredocs`, na linha). Linear no tamanho da palavra."""
     saida, pilha, i, n = [], [], 0, len(palavra)  # pilha: [aspas, parênteses abertos] de cada `$(…)` aberto
     while i < n:
         c, passo = palavra[i], 1
@@ -684,7 +684,7 @@ def aspas_de_fora_literais(palavra):
             pilha.append([None, 0])
             passo = 2
         elif nivel is None:
-            c = "_" if c == "'" else c
+            c = "_" if c in "'\"" else c
         elif nivel[0] == "'" or (nivel[0] == '"' and c == '"'):
             nivel[0] = None if c == nivel[0] else nivel[0]
         elif c == "\\":
@@ -2929,8 +2929,9 @@ class Guarda:
                     self.releituras -= 1
             elif "$(" in p.replace(OPACO["$"], ""):
                 self.bash(p, pasta, nivel + 1, so_substituicoes=True)
-                literal = aspas_de_fora_literais(p) if "'" in p else p  # N1 (E1.1791): a aspa simples que sobrou do
-                # shlex não esconde; sem `'` na palavra, nada muda e o corpus não paga a volta (CORPUS-CUSTO-CONTADOR)
+                literal = aspas_de_fora_literais(p) if "'" in p or '"' in p else p  # N1 (E1.1791, E1.1853): a
+                # aspa que sobrou do shlex não esconde; sem aspa na palavra, nada muda e o corpus não paga a volta
+                # (CORPUS-CUSTO-CONTADOR)
                 if literal != p:
                     self.bash(literal, pasta, nivel + 1, so_substituicoes=True)
         if not palavras:

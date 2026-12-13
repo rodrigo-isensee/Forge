@@ -14,9 +14,9 @@
     },
     {
       "id": "RA2",
-      "guarda": "a aspa simples de fora dos `$(…)` deixa de virar literal",
+      "guarda": "a aspa de fora dos `$(…)` deixa de virar literal",
       "arquivo": "hooks/conformidade.py",
-      "de": "            c = \"_\" if c == \"'\" else c",
+      "de": "            c = \"_\" if c in \"'\\\"\" else c",
       "para": "            c = c",
       "testes": [
         "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
