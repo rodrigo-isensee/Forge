@@ -25,8 +25,26 @@ SEM_CONFIG_DA_COPIA = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor="
 FILTROS_DA_COPIA = r"^(filter[.].*[.](clean|smudge|process|required)|diff[.].*[.]textconv)$"  # E1.801, como o GIT_FILTRO do forge-check
 
 
+PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
+SUBPASTAS_RECUSADAS = ("ameacas", "aceites")  # de docs/security/, pelo começo do nome e sem caixa (A2, A3 do E1.1807)
+
+
 class Recusa(Exception):
     pass
+
+
+def e_parecer(caminho, raiz=None):
+    """Predicado único (E1.1807): `caminho` do git, relativo à raiz, é arquivo de docs/{reviews,qa,security,devops}/, fora
+    modelos `_*` e docs/security/{ameacas,aceites}*/ (como o gate do ci.yml). Falha fechada: `..`, `.`, segmento vazio, `\\` e,
+    com `raiz`, ligação simbólica no caminho não são parecer (A1)."""
+    partes = caminho.split("/")
+    if "\\" in caminho or any(p in ("", ".", "..") for p in partes):
+        return False
+    if not caminho.startswith(PASTAS_DE_PARECER) or partes[-1].startswith("_"):
+        return False
+    if partes[1] == "security" and len(partes) > 3 and partes[2].casefold().startswith(SUBPASTAS_RECUSADAS):
+        return False
+    return raiz is None or not any(Path(raiz, *partes[:i]).is_symlink() for i in range(1, len(partes) + 1))
 
 
 def normalizar(texto):

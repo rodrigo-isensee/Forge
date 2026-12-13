@@ -325,8 +325,12 @@ if _pasta:
 # níveis (develop 7174855, head 7174861; o CI do 62e8d029 deu +11 com `contrib()` lido duas vezes), subprocessos iguais.
 # Na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md,
 # "CATRACA-AUTORIA-CLONE".
+# HOOK-RELEITURA-ASPA-DUPLA (v049 E1.1853, PR 1441 volta do A1 da segurança: a palavra com `"` também passa pela troca
+# das aspas de fora no hook `conformidade`): 7175053 -> 7176267 (+1214; +26101 e +0,365% sobre 7150166), medido no CI
+# (run 49159242212, parte 3/10, head 4fc60e0a, tmp a 3 níveis: 7176727 - 460), subprocessos iguais. Na alçada de custo
+# dos hooks até +0,5% (ordens em vigor do dono); prova em tests/provas/v0479-corpus-custo.md, "HOOK-RELEITURA-ASPA-DUPLA".
 MEDIDA_DO_CORPUS = {"python": "3.12", "profundidade_do_tmp": 2, "variaveis_do_ambiente": 256,
-                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7175053}
+                    "execucoes": 557, "subprocessos": 6816, "interpretador": 7176267}
 PASSOS_POR_NIVEL_DO_TMP = 460
 RUIDO_DO_CORPUS = {"subprocessos": 0, "interpretador": 0}
 
