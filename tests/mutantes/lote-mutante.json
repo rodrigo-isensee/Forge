@@ -3,23 +3,13 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
-      "guarda": "specs de pedidos diferentes sao recusadas",
-      "arquivo": "bin/forge-mutante",
-      "de": "    if len(por_pedido) > 1:",
-      "para": "    if False:",
-      "testes": [
-        "tests.test_forge_mutante.ValidacaoDaSpec.test_varias_specs_com_pedido_diferente_ou_id_repetido_sao_invalidas"
-      ]
-    },
-    {
       "id": "M2",
       "guarda": "id de mutante repetido entre specs e recusado",
       "arquivo": "bin/forge-mutante",
-      "de": "    repetidos = sorted({i for i in ids if ids.count(i) > 1})",
+      "de": "    repetidos = sorted({i for ids in por_pedido.values() for i in ids if ids.count(i) > 1})",
       "para": "    repetidos = []",
       "testes": [
-        "tests.test_forge_mutante.ValidacaoDaSpec.test_varias_specs_com_pedido_diferente_ou_id_repetido_sao_invalidas"
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_id_repetido_so_e_invalido_no_mesmo_pedido"
       ]
     },
     {
@@ -50,7 +40,7 @@
       "de": "        return [\"nenhuma spec\"]",
       "para": "        return []",
       "testes": [
-        "tests.test_forge_mutante.ValidacaoDaSpec.test_varias_specs_com_pedido_diferente_ou_id_repetido_sao_invalidas"
+        "tests.test_forge_mutante.ValidacaoDaSpec.test_id_repetido_so_e_invalido_no_mesmo_pedido"
       ]
     },
     {

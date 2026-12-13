@@ -16,8 +16,8 @@
       "id": "M2",
       "guarda": "so resultado aprovado vale como aprovacao",
       "arquivo": "bin/forge-check",
-      "de": "and _aprovou(c[5])",
-      "para": "and True",
+      "de": "and c[3].casefold() == \"brief\" and _aprovou(c[5])",
+      "para": "and c[3].casefold() == \"brief\" and True",
       "testes": [
         "tests.test_decisao_aprovacao.DecisaoPosteriorAprovacao.test_reprovacao_outro_brief_outro_modo_hora_torta_ou_retrodatada_nao_valem_como_aprovacao"
       ]

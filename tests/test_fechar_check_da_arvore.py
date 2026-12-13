@@ -4,23 +4,41 @@ O ao lado que é link (alvo no log) ou que difere do bin/forge-check da origin/d
 `forge-check usado:` do log diz qual foi. O modo de teste (FORGE_FECHAR_TESTE=1, FORGE_CHECK) não muda.
 
 O ambiente vem de `test_fechar.AmbienteFechar` (repositório temporário, `gh` falso), herdado sem os testes de `Fechar`.
+A pasta temporária é sorteada de novo enquanto o caminho formar um token que o `mascarar` do forge-fechar troca por `***`
+(TESTE-FECHAR-MASCARA-GHU-INSTAVEL, v049 E1.1220): os testes comparam o caminho com a linha mascarada do log.
 """
+import functools
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
 
 FALSO = '#!/usr/bin/env bash\necho "{marca} $*" >> "$REGISTRO"\nexit 1\n'
+MASCARADO = re.compile(r"gh[pousr]_|github_pat_")  # o que o `mascarar` de bin/forge-fechar troca por *** até o fim do nome
+
+
+def pasta_sem_mascara(sortear, **kw):
+    """Pasta de `sortear(**kw)` cujo caminho não forma token mascarado; a sorteada com token é apagada e sorteada de novo."""
+    for _ in range(20):
+        pasta = sortear(**kw)
+        if not MASCARADO.search(pasta):
+            return pasta
+        shutil.rmtree(pasta, ignore_errors=True)
+    raise RuntimeError(f"20 pastas sorteadas com token mascarado (a última: {pasta}); troque o TMPDIR")
 
 
 class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
     def setUp(self):
-        super().setUp()
+        with mock.patch.object(base.tempfile, "mkdtemp", functools.partial(pasta_sem_mascara, tempfile.mkdtemp)):
+            super().setUp()
         self.fab = self.tmp / "fab" / "bin"
         self.fab.mkdir(parents=True)
         shutil.copy(base.SCRIPT, self.fab / "forge-fechar")
@@ -167,6 +185,24 @@ class CheckDaArvore(base.AmbienteFechar, unittest.TestCase):
         _, log = self.rodar(teste=True)
         self.assertEqual(set(self.marcas()), {"forge-check"}, self.chamadas())  # o CHECK_FALSO do test_fechar anota `forge-check pr ...`
         self.assertIn(f"forge-check usado: {self.tmp / 'check'}\n", log)
+
+
+class SorteioComToken(unittest.TestCase):
+    def test_s2_com_ghu_na_primeira_pasta_sorteada_continua_verde(self):
+        """Prova da instabilidade: a 1.ª pasta sorteada traz ghu_; sem o novo sorteio, o log mascarado não tem o caminho."""
+        real, sorteadas = tempfile.mkdtemp, []
+
+        def forcado(**kw):
+            pasta = real(**dict(kw, prefix=kw.get("prefix", "") + ("" if sorteadas else "ghu_")))
+            sorteadas.append(pasta)
+            return pasta
+
+        caso, resultado = CheckDaArvore("test_s2_chamado_por_link_usa_o_forge_check_da_arvore_do_script"), unittest.TestResult()
+        with mock.patch.object(tempfile, "mkdtemp", forcado):
+            caso.run(resultado)
+        self.assertIn("ghu_", sorteadas[0])
+        self.assertFalse(os.path.exists(sorteadas[0]), sorteadas)
+        self.assertTrue(resultado.wasSuccessful(), resultado.failures + resultado.errors)
 
 
 if __name__ == "__main__":

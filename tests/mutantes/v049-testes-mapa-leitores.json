@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-testes-mapa-leitores",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só agents/ e skills/ levam aos leitores por partes",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not LIDO_POR_PARTES.fullmatch(caminho):\n        return set()\n    partes, nome",
+      "para": "    if False:\n        return set()\n    partes, nome",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o texto sem o nome do arquivo fica de fora antes do ast",
+      "arquivo": "bin/forge-testes",
+      "de": "        if nome not in texto:  # todo leitor",
+      "para": "        if False:  # todo leitor",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o texto que o ast não lê entra (na dúvida, o módulo entra)",
+      "arquivo": "bin/forge-testes",
+      "de": "        if pedacos is None or partes <= pedacos:",
+      "para": "        if pedacos is not None and partes <= pedacos:",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o ast que não lê o texto devolve None, não o vazio",
+      "arquivo": "bin/forge-testes",
+      "de": "        return None\n    em_caminho = set()",
+      "para": "        return frozenset()\n    em_caminho = set()",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o plano dirigido soma os leitores do caminho",
+      "arquivo": "bin/forge-testes",
+      "de": ",\n                       leem_o_caminho(caminho, raiz))",
+      "para": ")",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o plano afetado soma os leitores do caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "        achados |= leem_o_caminho(caminho, raiz)  # v049 E1.1276",
+      "para": "        pass  # v049 E1.1276",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "só a string entra nos pedaços (o número não tem barra nem split)",
+      "arquivo": "bin/forge-testes",
+      "de": "if isinstance(no, ast.Constant) and isinstance(no.value, str)\n",
+      "para": "if isinstance(no, ast.Constant)\n",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a string sem barra fora de `/` e de joinpath não é pedaço de caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "and (\"/\" in no.value or id(no) in em_caminho) for pedaco",
+      "para": "for pedaco",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    }
+  ]
+}

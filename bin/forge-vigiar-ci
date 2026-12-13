@@ -2,7 +2,8 @@
 """Forge: espera os checks do head de um PR terminarem e avisa o resultado (O6-VIGIA-CI-POR-PR, PR-2).
 
 Uso: forge-vigiar-ci <número do PR ou branch> [--intervalo S] [--exige CHECK ...]
-A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName` (leitura só, nenhum run de CI: custo zero, R-CUSTO).
+A cada volta, um `gh pr view --json state,statusCheckRollup,baseRefName,mergeable` (leitura só, nenhum run de CI: custo
+zero, R-CUSTO).
 Exigidos (VERDE-CONTA-OBRIGATORIO-AUSENTE, v049 V1): os contextos de checks do ruleset e da proteção clássica da branch de
 destino do PR (`baseRefName`), lidos uma vez, no início, mais os de `--exige`, que soma. Ruleset que não é lista JSON, regra
 fora da forma, sem rede ou proteção ilegível: `fim=erro: regras de <base> não lidas` e 2; a proteção que o token não lê (403
@@ -10,11 +11,12 @@ ou 404 que não é `Branch not protected`) só avisa em stderr. Espera sem teto 
 pendente ou falta um exigido. O exigido só conta presente e em SUCCESS: pulado ou neutro sai vermelho (`bateria (SKIPPED)`).
 O nome de espera do agregador sem o parecer ou o rótulo (`bateria (suíte verde, falta parecer)`, lido do `espera=` do ci.yml
 e do catraca.yml) nunca cobre o exigido: com ele no rollup e o exigido ausente, `fim=espera: <nomes>` e 3; o status pendente
-`bateria (espera parecer)` do espera.yml não segura o vigia. Saída: `fim=verde` e 0
-com todos concluídos sem vermelho; `fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com
-controle sai escapado); `fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado
-desconhecido, `fim=erro` e 2. Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003,
-hook sem rede).
+`bateria (espera parecer)` do espera.yml não segura o vigia. PR em conflito (`mergeable` CONFLICTING: o GitHub não roda o
+CI nem mescla) sai `fim=conflito` e 1 antes do rollup, nem o verde antigo vale (v049 E1.1378). Saída: `fim=verde` e 0
+com todos concluídos sem vermelho e o PR MERGEABLE (UNKNOWN ou sem o campo relê; 10 leituras assim, `fim=erro` e 2);
+`fim=vermelho: <checks>` e 1 com os reprovados (STALE conta como reprovado; nome com controle sai escapado);
+`fim=MERGED` (0) ou `fim=CLOSED` (1) se o PR sai de `OPEN`; erro do gh, de leitura ou estado desconhecido, `fim=erro` e 2.
+Roda como comando, em segundo plano (`run_in_background`), nunca dentro de hook (ADR 0003, hook sem rede).
 Batimento (PR-3): a cada leitura, `vigia-ci.json` (`versao`, `gravado_em`, `alvo`; modo 0600) ao lado do `agentes.json`
 da cópia em uso, para o hook `vigia` saber sem rede se o último envio tem vigia; fora de repositório, sem a pasta de
 estado ou com erro de escrita, nada é gravado e a saída não muda.
@@ -50,12 +52,14 @@ ESPERA, SINAIS = nomes_de_espera()
 ALVO = re.compile(r"[0-9]+|[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 DESTINO = re.compile(r"[A-Za-z0-9._/-]{1,200}")
 BATIMENTO = "vigia-ci.json"
+VERDE = ("fim=verde", 0)
+TETO_MERGEABLE = 10  # leituras com o CI verde e o mergeable ainda não calculado pelo GitHub
 
 
 def ler_pr(alvo):
     """O PR lido pelo gh, ou None se o gh falha ou devolve o que não é objeto."""
     try:
-        r = subprocess.run(["gh", "pr", "view", alvo, "--json", "state,statusCheckRollup,baseRefName"],
+        r = subprocess.run(["gh", "pr", "view", alvo, "--json", "state,statusCheckRollup,baseRefName,mergeable"],
                            capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -160,6 +164,8 @@ def veredito(pr, exigidos):
         return f"fim=erro: estado desconhecido do PR: {escapar(estado)}", 2
     if estado != "OPEN":
         return f"fim={estado}", 0 if estado == "MERGED" else 1
+    if pr.get("mergeable") == "CONFLICTING":  # o GitHub não roda o CI nem mescla: nem o verde de um head antigo vale
+        return "fim=conflito", 1
     checks = [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)]
     nome = lambda c: c.get("name") or c.get("context") or "?"  # noqa: E731 - check run tem name; status, context
     conclusao = lambda c: c.get("conclusion") or c.get("state")  # noqa: E731
@@ -180,7 +186,7 @@ def veredito(pr, exigidos):
         return "fim=vermelho: " + ", ".join(sorted(vermelhos)), 1
     if espera:
         return "fim=espera: " + ", ".join(escapar(n) for n in espera), 3
-    return "fim=verde", 0
+    return VERDE
 
 
 def main(argv=None):
@@ -194,6 +200,7 @@ def main(argv=None):
         ap.error(f"PR ou branch inválido: {a.alvo!r}")
     batimento = caminho_do_batimento()
     exigidos = None
+    incertos = 0
     while True:
         pr = ler_pr(a.alvo)
         if pr is None:
@@ -208,6 +215,10 @@ def main(argv=None):
                 return 2
             exigidos |= set(a.exige)
         fim = veredito(pr, exigidos)
+        if fim == VERDE and pr.get("mergeable") != "MERGEABLE":  # verde só no PR mesclável; o resto relê até o teto
+            incertos += 1
+            fim = None if incertos < TETO_MERGEABLE else (
+                f"fim=erro: mergeable {escapar(pr.get('mergeable'))} depois de {TETO_MERGEABLE} leituras com o CI verde", 2)
         if fim is not None:
             print(fim[0], flush=True)
             return fim[1]

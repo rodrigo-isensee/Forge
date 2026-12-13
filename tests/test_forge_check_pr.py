@@ -298,7 +298,7 @@ class ParesIguaisAoFechar(unittest.TestCase):
 # (`- suíte: <sha40> rc=0 módulos=<...>`, cobrindo os módulos de teste do diff). O gh falso casa o comando inteiro, como o de cima.
 FORGE = {".claude-plugin/plugin.json": json.dumps({"name": "forge"}) + "\n", "tests/test_velho.py": "x = 0\n"}
 REVIEW = ("---\ntipo: review\ncontrato: 1\npedido: p1\nbranch: melhoria/x\ncommit: {c}\nparecer: aprovado\n"
-          "revisor: forge:tech-lead\ndata: 2026-10-12\n---\n# Review\n\n## Achados\n{prova}")
+          "revisor: forge:tech-lead\ndata: 2026-10-12\n---\n# Review\n\n## Achados\n\n## Parecer\n{prova}")  # a prova fora do bloco de achados, como no modelo (E1.1205)
 PR_VIEW_CI = ("pr", "view", "melhoria/x", "--json", "number,headRefOid,baseRefName")
 
 

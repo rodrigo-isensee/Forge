@@ -56,8 +56,8 @@
       "id": "M19",
       "guarda": "E7.40: o vigia da decisão arma o prazo menos a idade do processo",
       "arquivo": "hooks/_comum.py",
-      "de": "vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar)",
-      "para": "vigia_de_prazo(hook.prazo_s, armar)",
+      "de": "vigia_de_prazo(hook.prazo_s and max(hook.prazo_s - (relogio() - inicio), 0.001), armar, vencer)",
+      "para": "vigia_de_prazo(hook.prazo_s, armar, vencer)",
       "testes": [
         "tests.test_hooks.SondaS1ComRelogioFalso.test_prazo_conta_da_partida_do_processo"
       ]

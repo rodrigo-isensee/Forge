@@ -38,11 +38,13 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `forge-voltar-versao` | volta para a versão do Forge de antes da última atualização (primeiro uso, F5). Rode no terminal, dentro do projeto. |
 | `forge_apoio_testes.py` | o que `bin/forge-testes` e `bin/forge-mutante` têm em comum: a linha de contexto do log (MAQ-A7), com as outras |
 | `forge_autorizacao.py` | as autorizações do dono gravadas (ADR 0018, G1.1: formato, integridade e estado; G1.2: gravar). Só biblioteca padrão. |
+| `forge_check_brief_cache.py` | o cache do `brief gerar` só dentro do processo (N1) e a conferência de frescor antes de gravar (v049 E1.1561). |
 | `forge_comparar.py` | `forge-check comparar <base> <head>` (AE7.1, v0478 E58.30): o "só aperta" medido nos hooks da base e do head. |
 | `forge_controle.py` | salva a pasta de controle (quadro, pedidos, briefs, retros, pareceres) num commit local (AE3.1, v0478 E108.1). |
 | `forge_corrigidos.py` | `forge-check corrigidos` e `forge-check afrouxamentos` (M14b; FILA-31 F6, 0.45.7 E5.3): os PRs `fix` que corrigem PR já |
 | `forge_decisor.py` | decisão óbvia por regra fixa (orkastery 3, 0.44.2). Só biblioteca padrão. |
 | `forge_disco.py` | o uso do disco e o limiar único da cópia de trabalho (MP6, v0474 E3.251). |
+| `forge_disparados.py` | H1 das vagas cheias (v049 E1.1562): os briefs já disparados, que o `forge-check` (H1b) tira dos briefs prontos. |
 | `forge_dono.py` | a conversa com o dono e entre sessões, gravada no disco (0.44.1). Só biblioteca padrão. |
 | `forge_dora.py` | DORA e vazão (0.45.7, TM-16): `forge-check dora`, só leitura, sem rede, só biblioteca padrão. |
 | `forge_erros.py` | erros pela ferramenta (docs/arquitetura/erros-pela-ferramenta.md), sem rede: P1 (E14.856), regras 1 e 4; P2 (E14.1057), 2 e 3. |
@@ -91,6 +93,7 @@ Os arquivos versionados de `bin/`, `hooks/` e `scripts/` e o que cada um faz (a 
 | `quadro.py` | quadro válido após edição (ADR 0003, R-WIP). |
 | `recibo.py` | recibo (RECIBO-CONTADOR-PELO-HOOK, v048 E14.854) - a fala do Jarvis ao dono que fere as ordens volta uma vez. |
 | `salvar.py` | salvar (D6-SESSAO-NAO-PERDE, parte a; v0481 E11.2) - ao parar, o trabalho em andamento do agente vira commit na cópia. |
+| `segundo_plano.py` | segundo_plano (AGENTE-PRESO-ESPERANDO-SHELL, R-TETO; v049 E1.1535, P1a dos desenhos 78 e 79). |
 | `vigia.py` | vigia (ADR 0009, seção 8) - detecta o que escapou dos bloqueios e avisa o USUÁRIO, não o modelo. |
 
 ## `scripts/`

@@ -116,8 +116,8 @@
       "id": "M49",
       "guarda": "a etapa ato-github sai antes do git",
       "arquivo": "bin/forge-check",
-      "de": "    if etapa == ATO_GITHUB:",
-      "para": "    if False:",
+      "de": "    if etapa == ATO_GITHUB:  # E19: sem branch",
+      "para": "    if False:  # E19: sem branch",
       "testes": [
         "tests.test_forge.EntregaAtoGithub.test_ato_github_do_brief_lista_as_provas_do_github"
       ]

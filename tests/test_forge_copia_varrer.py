@@ -128,6 +128,25 @@ class Varrer(BaseVarrer):
             self.assertFica(linhas, chave.replace(".", "_"), f"fora da lista permitida: {chave.lower()!r}")
         self.assertFica(linhas, "ext", "outro repositório")
 
+    def test_hookspath_githooks_exato_sairia(self):
+        """COPIA-HOOK (v049 E1.1408, PR 1a): o clone com core.hooksPath=.githooks (o que o PR 1b grava) segue apagável."""
+        self.git(self.novo("ligado"), "config", "core.hooksPath", ".githooks")
+        linhas = self.varrer()
+        self.assertEqual(linhas["ligado"], "sairia 'ligado': o item de 'melhoria/x' acabou; limpa e com tudo na origem")
+
+    def test_hookspath_fora_do_valor_exato_fica(self):
+        """Ataques 302 A7: outro valor, prefixo, maiúscula, espaço, barra e dois valores (1a-M2, 1a-M3, 1a-M4) fazem a cópia ficar."""
+        valores = {"outro": ["/tmp/outro"], "subir": [".githooks/../x"], "prefixo": [".githooks-x"], "ponto": ["./.githooks"],
+                   "barra": [".githooks/"], "maiuscula": [".GITHOOKS"], "espaco": [" .githooks"],
+                   "dois": [".githooks", "/tmp/outro"], "dois_iguais": [".githooks", ".githooks"]}
+        for nome, vs in valores.items():
+            d = self.novo(nome)
+            for v in vs:
+                self.git(d, "config", "--add", "core.hooksPath", v)
+        linhas = self.varrer()
+        for nome in valores:
+            self.assertFica(linhas, nome, "fora da lista permitida: 'core.hookspath'")
+
     def test_a8_nomes_protegidos_e_worktree_travada_ficam(self):
         for nome in ("base", "dono-1", "dono-x"):
             self.novo(nome)

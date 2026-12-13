@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-cobertura-por-operando",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "OP17",
+      "guarda": "o filho sem par entra na comparação",
+      "arquivo": "bin/forge-mutante",
+      "de": "for f in h.values if par[id(f)] is None]",
+      "para": "for f in h.values if False]",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP18",
+      "guarda": "o filho pareado do mutado sai da comparação",
+      "arquivo": "bin/forge-mutante",
+      "de": "if id(f) not in pareados]",
+      "para": "if id(f) in pareados]",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_apagar_operando_com_o_or_cobre_so_ele"
+      ]
+    },
+    {
+      "id": "OP19",
+      "guarda": "credita só a troca que tira exatamente um operando",
+      "arquivo": "bin/forge-mutante",
+      "de": "if saiu.total() != 1:",
+      "para": "if saiu.total() < 1:",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_troca_da_condicao_inteira_nao_cobre_operando"
+      ]
+    },
+    {
+      "id": "OP20",
+      "guarda": "o por quê distingue a troca que não tira operando",
+      "arquivo": "bin/forge-mutante",
+      "de": "\"tira 2+ operandos\" if saiu else",
+      "para": "\"tira 2+ operandos\" if not saiu else",
+      "testes": [
+        "tests.test_cobertura_por_operando.TrocaLarga.test_disjunto_inserido_entre_operandos_nao_cobre_nenhum"
+      ]
+    },
+    {
+      "id": "OP21",
+      "guarda": "o operando com outra cópia livre não credita (A7)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if conta_h[texto] > 1:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_cobertura_por_operando.TrocaLarga.test_duas_trocas_na_segunda_copia_nao_cobrem_a_primeira"
+      ]
+    },
+    {
+      "id": "OP22",
+      "guarda": "dois ou mais no lugar do operando não creditam",
+      "arquivo": "bin/forge-mutante",
+      "de": "if entrou.total() > 1:",
+      "para": "if False:",
+      "testes": [
+        "tests.test_cobertura_por_operando.TrocaLarga.test_operando_trocado_por_dois_nao_cobre"
+      ]
+    },
+    {
+      "id": "OP23",
+      "guarda": "o operando que sai é o do dump que saiu",
+      "arquivo": "bin/forge-mutante",
+      "de": "for t, f in de_h if t == texto)",
+      "para": "for t, f in de_h if t != texto)",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_operando_novo_sem_mutante_numa_condicao_com_mutante_sai_1"
+      ]
+    },
+    {
+      "id": "OP24",
+      "guarda": "o operando apagado credita sem descer",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if not entrou:\n",
+      "para": "        if False:\n",
+      "testes": [
+        "tests.test_cobertura_por_operando.CondicaoNova.test_apagar_operando_com_o_or_cobre_so_ele"
+      ]
+    }
+  ]
+}

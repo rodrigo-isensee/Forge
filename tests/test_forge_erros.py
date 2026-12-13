@@ -160,6 +160,38 @@ class LeituraDosErros(Base):
         self.assertEqual(fe.ler(grande, teto=11), "x" * 11)
 
 
+class PedidosArquivados(Base):
+    """v051 E2.1: o `## Histórico` arquivado em docs/pedidos/arquivo/<id>-historico-<n>.md (E2.2) segue na conferência da retro,
+    com a chave do pedido de origem e o mesmo teto por arquivo."""
+
+    def arquivado(self, nome, texto):
+        pasta = self.raiz / "docs" / "pedidos" / "arquivo"
+        pasta.mkdir(exist_ok=True)
+        (pasta / f"{nome}.md").write_text(texto, encoding="utf-8")
+
+    def test_erro_do_historico_arquivado_conta_com_a_chave_do_pedido(self):
+        linha, ativa = linha_de_erro("2026-11-10 10:00"), linha_de_erro("2026-11-11 10:00", classe="ambiente")
+        self.arquivado("v049-historico-1", f"# v049: histórico arquivado\n\n## Histórico\n{linha}\n")
+        self.pedido("v049", ativa)
+        erros, motivos = fe.erros_dos_pedidos(self.raiz)
+        self.assertEqual(motivos, [])
+        self.assertEqual(sorted(e["chave"] for e in erros), sorted([chave("v049", linha), chave("v049", ativa)]))
+        self.retro("1.0.0", "2026-11-01 00:00 a 2026-11-30 23:59", [(chave("v049", ativa), "ambiente")])
+        self.assertEqual(fe.falta_na_retro(self.raiz, "1.0.0"), [f"erro {chave('v049', linha)}: fora da retro (1.0.0)"])
+
+    def test_arquivado_acima_do_teto_vira_motivo(self):
+        self.arquivado("v049-historico-1", "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n" + "x" * fe.TETO)
+        erros, motivos = fe.erros_dos_pedidos(self.raiz)
+        self.assertEqual(erros, [])
+        self.assertEqual(len(motivos), 1)
+        self.assertIn("pedido arquivo/v049-historico-1.md: ilegível", motivos[0])
+
+    def test_arquivado_no_teto_ainda_e_lido(self):
+        corpo = "## Histórico\n" + (linha := linha_de_erro("2026-11-10 10:00")) + "\n"
+        self.arquivado("v049-historico-2", corpo + "x" * (fe.TETO - len(corpo.encode())))
+        self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("v049", linha)])
+
+
 class RetroDaPromocao(Base):
     def setUp(self):
         super().setUp()

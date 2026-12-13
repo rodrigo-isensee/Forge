@@ -46,8 +46,8 @@
       "id": "M61",
       "guarda": "teto de condicoes pelo maior lado",
       "arquivo": "bin/forge-mutante",
-      "de": "max(len(novas), len(velhas))",
-      "para": "min(len(novas), len(velhas))",
+      "de": "max(sum(len(folhas(c))",
+      "para": "min(sum(len(folhas(c))",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_tetos_do_diff_e_das_condicoes_dizem_qual_e_sao_2"
       ]

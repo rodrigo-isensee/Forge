@@ -26,8 +26,8 @@
       "id": "M52",
       "guarda": "E14.856 nome do pedido saneado na chave (segurança A2)",
       "arquivo": "bin/forge_erros.py",
-      "de": "chave = f\"{FORA_DO_NOME.sub(\"?\", arq.stem)}@",
-      "para": "chave = f\"{arq.stem}@",
+      "de": "chave = f\"{FORA_DO_NOME.sub(\"?\", pedido)}@",
+      "para": "chave = f\"{pedido}@",
       "testes": [
         "tests.test_forge_erros.LeituraDosErros.test_nome_do_pedido_com_controle_sai_saneado_na_chave"
       ]

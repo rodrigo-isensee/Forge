@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-briefs-prontos-lista",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "B1 (v049 E1.1508): o selo vale só na forma do forge-check, do começo da linha (AR-14)",
+      "arquivo": "bin/forge_estado.py",
+      "de": "if (m := SELO.match(linha)) and nome_seguro",
+      "para": "if (m := SELO.match(linha.strip())) and nome_seguro",
+      "testes": [
+        "tests.test_forge_estado_briefs.BriefsProntos.test_4_ar14_selo_lido_igual_ao_brief_selado_do_forge_check"
+      ]
+    }
+  ]
+}

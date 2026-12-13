@@ -77,7 +77,7 @@ class Base(unittest.TestCase):
     def conferir(self, entregar="- Recurso (E1), etapa (E1.1).", ler="- docs/a.md", pronto="- PQ-1 (cmd): `true` · espera: rc=0",
                  decisoes=None, pedido="exemplo"):
         decisoes = decisoes if decisoes is not None else f"- {self.decisao}"
-        texto = (f"Agente destino: forge:dev-exemplo\nPedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {self.base}\n\n"
+        texto = (f"Agente destino: forge:dev-exemplo\nPedido: exemplo\nBranch: melhoria/x   Base: develop   Base-sha: {self.base}\nCobre: E1.1\n\n"
                  f"## Objetivo\nExemplo.\n\n## Ler\n{ler}\n\n## Entregar\n{entregar}\n\n## Fora do escopo\n- nada.\n\n"
                  f"## Decisões e restrições\n- DECISÃO DO DONO (2026-01-01): \"A\".\n{decisoes}\n\n"
                  f"## Pronto quando\n{pronto}\n\n## Relatório\nAté 8 linhas.\n")

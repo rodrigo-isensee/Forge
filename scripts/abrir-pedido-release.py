@@ -6,6 +6,8 @@ O `Depende de:` vem de --depende-de ou do maior release-*.md da pasta (só arqui
 arquivo: não commita nem envia. X, Y e Z: dígitos ASCII, sem zero à esquerda, até 6 cada.
 A linha E2.5 traz a janela da retro dos erros: do fim da retro anterior (docs/retrospectivas/erros-<anterior>.md na
 pasta acima de docs/pedidos, lida por bin/forge_erros.py) até a marca; retro ilegível ou ausente não impede o pedido.
+A linha E3.1 lista os pré-requisitos que o 1c do bin/forge-fechar confere na release (scripts/promover-homolog.py
+--conferir-ref): a retro dos erros, os fragmentos juntados no CHANGELOG.md e a versão nova no plugin.json.
 Saída: 0 gravado; 1 o pedido já existe (fica como está); 2 versão fora da forma X.Y.Z, pasta inexistente ou link
 simbólico, `Depende de:` fora da forma ou sem origem, origem ilegível ou erro ao gravar. Só biblioteca padrão.
 """
@@ -56,7 +58,12 @@ docs/security/release-{v}.md
 pelo forge-fechar antes da promoção; janela: {janela}
 - E3.1 (tech-lead): [branch melhoria/release-{v}] com os quatro pareceres e o CI verdes, abrir o PR dos pareceres \
 para a develop; depois do merge, promover develop → homolog (forge-fechar) e abrir o PR homolog → main com a tabela \
-das regras afrouxadas, sem mesclar a main
+das regras afrouxadas, sem mesclar a main; o 1c do forge-fechar (scripts/promover-homolog.py --conferir-ref) só \
+promove com: \
+a retro dos erros da {v} (a da E2.5, no repositório de controle), com todo erro da janela classificado; \
+os fragmentos juntados no CHANGELOG.md pelo bin/forge-changelog release (`## [{v}]` presente, `## [Não publicado]` \
+vazio e nenhum fragmento em changelog.d/); \
+a versão {v} no .claude-plugin/plugin.json do commit promovido, maior que a da homolog
 
 ## Decisões
 

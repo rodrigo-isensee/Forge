@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "numstat estrito devolve None na falha",
       "arquivo": "bin/forge-check",
-      "de": "    if cod and estrito:",
-      "para": "    if False:",
+      "de": "SEM_IGNORAR_SUBMODULO, rev, \"--\",\n                     bruto=True)\n    if cod and estrito:",
+      "para": "SEM_IGNORAR_SUBMODULO, rev, \"--\",\n                     bruto=True)\n    if False:",
       "testes": [
         "tests.test_entrega_git_falha.FalhaDoGit.test_passos_do_caminho_simples_em_toda_etapa"
       ]

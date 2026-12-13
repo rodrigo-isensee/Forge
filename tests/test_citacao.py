@@ -35,7 +35,7 @@ DECISÃO DO DONO (2026-01-01): "A".
 
 
 def brief(entregar="- Recurso (E1), texto (E2) e medida (E3), na etapa (E1.1).", extra=""):
-    return ("Agente destino: forge:dev-exemplo\n\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n" + entregar + "\n" + extra
+    return ("Agente destino: forge:dev-exemplo\nCobre: E1.1\n\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n" + entregar + "\n" + extra
             + "\n## Fora do escopo\n- nada.\n\n## Decisões e restrições\n- DECISÃO DO DONO (2026-01-01): \"A\".\n\n## Pronto quando\n"
               "- PQ-1 (push): `git ls-remote origin refs/heads/melhoria/x` igual ao head local.\n\n## Relatório\nAté 8 linhas.\n")
 
