@@ -1,0 +1,59 @@
+{
+  "pedido": "v049-merge-esperar-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E14",
+      "guarda": "o completo verde sai da espera e segue o merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "if em_fundo env FORGE_FECHAR_PASSO_1=1 \"$check\" pr \"$pedido\" --ref \"$ref_check\" --base \"$base\"; then break; fi",
+      "para": "if false; then break; fi",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E17",
+      "guarda": "leitura do commit que falha para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare e não li o commit $c",
+      "para": "|| true \"$pare e não li o commit $c",
+      "equivalente": "inalcançável: o diff-tree recebe só sha listado pelo rev-list da mesma cópia; se falhasse, a saída vazia vira a linha vazia que o case recusa com die",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E18",
+      "guarda": "avanço da worktree recusado pelo git para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare; não avancei a worktree",
+      "para": "|| true \"$pare; não avancei a worktree",
+      "equivalente": "só uma corrida dispara: worktree limpa e novo descendente do conferido garantem o fast-forward; se falhasse, o head local relido depois do passo 1 difere do conferido e para",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E19",
+      "guarda": "compare-and-swap da branch local recusado para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare; não avancei a branch local",
+      "para": "|| true \"$pare; não avancei a branch local",
+      "equivalente": "só uma corrida dispara (a branch local mudou entre a leitura e o update-ref); se falhasse, o head local relido depois do passo 1 difere do conferido e para",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E20",
+      "guarda": "controle: a opção sem combinação proibida roda e junta",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar_pareceres\" = 1 ] && { [ \"$lote$laco$corte$limpar\" != 0000 ] || [ -n \"$promover_sha\" ]; }; then",
+      "para": "if [ \"$esperar_pareceres\" = 1 ]; then",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    }
+  ]
+}

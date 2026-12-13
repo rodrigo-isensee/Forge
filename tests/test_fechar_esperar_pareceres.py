@@ -1,0 +1,222 @@
+"""VEL-MERGE-AUTOMATICO (v049 E1.1888, P1 do desenho E1.1887): `forge-fechar --esperar-pareceres` espera os pareceres no passo 1 e
+junta sozinho na develop quando os 3 estão completos no head conferido e o CI verde (resposta 1a do dono).
+
+Um teste por ataque do desenho (seção 3): A1 o head só avança por commits de um pai que mudam só o parecer do pedido (i a vi); A2 o
+parecer de outro commit segue ausente até o prazo; A3 o rótulo do dono não é esperado nem aplicado (código 6); A4 a base trocada no GitHub
+durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fechar` o recusa). Mais: violação do prévio para na hora e
+a opção não combina com --promover, --corte, --laco, --lote, --limpar nem com base fora da origin/develop.
+
+O `forge-check` falso lê os pareceres na árvore do `--ref` (`parecer:` e `commit:`): no `--previo`, reprovado é violação e ausente passa;
+completo, os 3 aprovados com `commit:` igual a $CODIGO. A cada chamada completa k roda $ESTADO/acao_<k> (o autor que empurra na espera).
+"""
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+import test_fechar as base  # noqa: E402  (o módulo, não a classe: a classe seria coletada de novo aqui)
+
+CHECK_PARECERES = r'''#!/usr/bin/env bash
+echo "forge-check $*" >> "$REGISTRO"
+[ "$1" = pr ] || exit 0
+ref="" previo=0
+while [ $# -gt 0 ]; do case "$1" in --ref) ref="$2"; shift 2 ;; --previo) previo=1; shift ;; *) shift ;; esac; done
+if [ "$previo" = 0 ]; then
+  k=$(( $(cat "$ESTADO/completos" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$ESTADO/completos"
+  [ ! -f "$ESTADO/acao_$k" ] || bash "$ESTADO/acao_$k" >> "$ESTADO/acoes.log" 2>&1
+fi
+falta=0
+for pasta in reviews qa security; do
+  t="$(git show "$ref:docs/$pasta/p1.md" 2>/dev/null)" || { falta=1; continue; }
+  case "$t" in *"parecer: reprovado"*) exit 1 ;; esac
+  case "$t" in *"commit: $CODIGO"*) ;; *) falta=1 ;; esac
+done
+[ "$previo" = 1 ] || [ "$falta" = 0 ]
+'''
+ESPERA = ("--esperar-pareceres", "--espera", "20")
+
+
+class EsperarPareceres(unittest.TestCase):
+    setUp_base, tearDown, git, fechar = base.Fechar.setUp, base.Fechar.tearDown, base.Fechar.git, base.Fechar.fechar
+    chamadas, merges = base.Fechar.chamadas, base.Fechar.merges
+
+    def setUp(self):
+        self.setUp_base()
+        (self.tmp / "check").write_text(CHECK_PARECERES, encoding="utf-8")
+        self.codigo = self.git("rev-parse", "melhoria/x")
+        self.autor = self.tmp / "autor"
+        self.git("clone", "-q", "-b", "melhoria/x", str(self.remoto), str(self.autor), cwd=self.tmp)
+
+    def parecer(self, pasta, veredito="aprovado", pedido="p1", commit=None):
+        return f"mkdir -p docs/{pasta} && printf 'parecer: {veredito}\\ncommit: {commit or self.codigo}\\n' > docs/{pasta}/{pedido}.md\n"
+
+    def acao(self, k, *passos, enviar="git push -q origin HEAD:melhoria/x"):
+        """Na k-ésima chamada completa do forge-check, o autor faz os passos na cópia dele, commita e envia."""
+        (self.estado / f"acao_{k}").write_text(f"set -e\ncd '{self.autor}'\n{''.join(passos)}git add -A\n"
+                                               f"git commit -qm passo-{k}\n{enviar}\n", encoding="utf-8")
+
+    def rodar(self, *extra):
+        return self.fechar("p1", "--ref", "melhoria/x", *ESPERA, *extra, CODIGO=self.codigo)
+
+    def assert_parou_sem_merge(self, r, frase):
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn(frase, r.stderr)
+        self.assertEqual(self.merges(), [])
+        self.assertFalse([c for c in self.chamadas() if c.startswith(("gh pr create", "gh pr ready"))])
+
+    def head_do_autor(self):
+        return self.git("rev-parse", "HEAD", cwd=self.autor)
+
+    # A1 (i) e A5: cada parecer chega num commit só dele; o conferido avança e o merge sai preso ao head final, sem --admin nem --auto
+    def test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo(self):
+        self.acao(1, self.parecer("reviews"))
+        self.acao(2, self.parecer("qa"))
+        self.acao(3, self.parecer("security"))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout + (self.estado / "acoes.log").read_text())
+        final = self.head_do_autor()
+        self.assertNotEqual(final, self.codigo)
+        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {final}"])
+        self.assertEqual(r.stdout.count("avançou só com parecer do pedido"), 3, r.stdout)
+        self.assertFalse([c for c in self.chamadas() if "--admin" in c or "--auto" in c or "recusado" in c])
+
+    def test_a1_ii_commit_de_codigo_na_espera_para(self):
+        casos = {"sozinho": "mkdir -p bin && echo x > bin/x\n",
+                 "junto do parecer": "mkdir -p bin && echo x > bin/x\n" + self.parecer("qa")}
+        for nome, passos in casos.items():
+            with self.subTest(nome):
+                self.setUp()
+                self.acao(1, passos)
+                r = self.rodar()
+                self.assert_parou_sem_merge(r, "fora de parecer do pedido")
+                self.assertIn("bin/x", r.stderr)
+
+    def test_a1_iii_merge_da_develop_na_espera_para(self):
+        (self.estado / "acao_1").write_text(
+            f"set -e\ncd '{self.proj}'\ngit switch -q develop\necho 9 > c\ngit add c\ngit commit -qm dev\ngit push -q origin develop\n"
+            f"cd '{self.autor}'\ngit fetch -q origin develop\ngit merge -q --no-edit FETCH_HEAD\ngit push -q origin HEAD:melhoria/x\n",
+            encoding="utf-8")
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "com o commit de merge")
+
+    def test_a1_iv_head_nao_descendente_para(self):
+        self.acao(1, "git reset -q --hard HEAD~1\n" + self.parecer("reviews"), enviar="git push -q --force origin HEAD:melhoria/x")
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "não descende do conferido")
+
+    def test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para(self):
+        casos = {"outro pedido": self.parecer("reviews", pedido="p2"),
+                 "aceites": "mkdir -p docs/security/aceites && echo a > docs/security/aceites/p1.md\n",
+                 "executável": self.parecer("reviews") + "chmod +x docs/reviews/p1.md\n"}
+        for nome, passos in casos.items():
+            with self.subTest(nome):
+                self.setUp()
+                self.acao(1, passos)
+                r = self.rodar()
+                self.assert_parou_sem_merge(r, "fora de parecer do pedido")
+
+    def test_a1_v_parecer_apagado_para(self):
+        self.acao(1, self.parecer("reviews"))
+        self.acao(2, "git rm -q docs/reviews/p1.md\n")
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "fora de parecer do pedido (D 000000 docs/reviews/p1.md)")
+
+    def test_a1_vi_head_do_pr_trocado_depois_da_espera_para(self):
+        self.acao(1, self.parecer("reviews"), self.parecer("qa"), self.parecer("security"))
+        (self.estado / "acao_2").write_text(f"git -C '{self.autor}' rev-parse HEAD > '{self.estado}/aberto_head'\n"
+                                            f"echo {self.codigo} > '{self.estado}/head'\n", encoding="utf-8")
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+        self.assertIn("parou no passo 6", r.stderr)
+        self.assertEqual(self.merges(), [])
+
+    def test_a1_branch_local_com_worktree_avanca_por_ff(self):
+        wt = self.tmp / "wt-x"
+        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
+        self.acao(1, self.parecer("reviews"), self.parecer("qa"), self.parecer("security"))
+        r = self.rodar("--sem-limpar")
+        self.assertEqual(r.returncode, 3, r.stderr + r.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=wt), self.head_do_autor())
+        self.assertEqual(self.git("status", "--porcelain", cwd=wt), "", "a worktree avança com a árvore, não só a ref")
+        self.assertEqual(len(self.merges()), 1)
+
+    def test_branch_apagada_no_origin_na_espera_para(self):
+        (self.estado / "acao_1").write_text(f"git -C '{self.autor}' push -q origin --delete melhoria/x\n", encoding="utf-8")
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "não li a branch melhoria/x no origin")
+
+    def test_a1_worktree_suja_para(self):
+        wt = self.tmp / "wt-x"
+        self.git("worktree", "add", "-q", str(wt), "melhoria/x")
+        (wt / "sujo").write_text("x\n")
+        self.acao(1, self.parecer("reviews"))
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "tem mudança não commitada")
+
+    def test_a1_branch_so_no_origin_avanca(self):
+        self.git("branch", "-D", "melhoria/x")
+        self.acao(1, self.parecer("reviews"), self.parecer("qa"), self.parecer("security"))
+        r = self.rodar()
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {self.head_do_autor()}"])
+
+    # A2: o parecer aprovado de outro commit (o pai do código) segue ausente: espera até o prazo e para, sem merge
+    def test_a2_parecer_de_outro_commit_espera_ate_o_prazo_e_para(self):
+        pai = self.git("rev-parse", "melhoria/x~1")
+        self.acao(1, *(self.parecer(p, commit=pai) for p in ("reviews", "qa", "security")))
+        r = self.fechar("p1", "--ref", "melhoria/x", "--esperar-pareceres", "--espera", "4", CODIGO=self.codigo,
+                        FORGE_FECHAR_INTERVALO="1")
+        self.assert_parou_sem_merge(r, "não ficaram completos em 4s")
+        self.assertIn("avançou só com parecer do pedido", r.stdout)  # os commits do parecer entraram; o commit: deles é que não vale
+        self.assertIn("incompletos; espero 1s.", r.stdout)
+
+    def test_previo_reprovado_para_na_hora_sem_esperar(self):
+        self.acao(1, self.parecer("reviews", veredito="reprovado"))
+        r = self.rodar()
+        self.assert_parou_sem_merge(r, "forge-check pr --previo acusou violação")
+        self.assertEqual(len([c for c in self.chamadas() if c.startswith("forge-check pr") and "--previo" not in c]), 1)
+
+    # A3: o rótulo do dono não é esperado pela espera dos pareceres nem aplicado; a catraca parada nele sai com 6, sem merge
+    def test_a3_rotulo_ausente_sai_6_sem_merge(self):
+        self.acao(1, *(self.parecer(p) for p in ("reviews", "qa", "security")))
+        (self.estado / "checks").write_text("bateria\tpass\t1m\turl\nbateria (python 3.14)\tpass\t1m\turl\n"
+                                            "catraca (conferência verde, falta rótulo)\tpass\t5s\turl\n")
+        r = self.rodar("--esperar-rotulo")
+        self.assertEqual(r.returncode, 6, r.stderr + r.stdout)
+        self.assertEqual(self.merges(), [])
+        self.assertFalse([c for c in self.chamadas() if "add-label" in c or "--label" in c])
+
+    # A4: a base do PR trocada no GitHub durante a espera (homolog ou main) para no passo 3, sem merge
+    def test_a4_base_trocada_na_espera_para(self):
+        for nova in ("homolog", "main"):
+            with self.subTest(nova):
+                self.setUp()
+                (self.estado / "aberto").write_text("7 develop\n")
+                self.acao(1, *(self.parecer(p) for p in ("reviews", "qa", "security")))
+                with open(self.estado / "acao_1", "a", encoding="utf-8") as f:
+                    f.write(f"echo '7 {nova}' > '{self.estado}/aberto'\n")
+                r = self.rodar()
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn(f"tem base {nova}", r.stderr)
+                self.assertEqual(self.merges(), [])
+
+    def test_nao_combina_com_promover_corte_laco_lote_limpar_nem_outra_base(self):
+        sha = "0" * 40
+        casos = ((("release-0.9.0", "--promover", sha), "não combina com --promover"),
+                 (("--corte",), "não combina"), (("--laco",), "não combina"),
+                 (("--lote", "p1:melhoria/x", "p2:melhoria/y"), "não combina"),
+                 (("p1", "--ref", "melhoria/x", "--limpar"), "não combina"),
+                 (("p1", "--ref", "melhoria/x", "--base", "origin/homolog"), "base fora do fluxo"),
+                 (("p1", "--ref", "melhoria/x", "--base", "origin/main"), "base main recusada"))
+        for args, frase in casos:
+            with self.subTest(args=args):
+                self.registro.write_text("")
+                r = self.fechar(*args, "--esperar-pareceres")
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertIn(frase, r.stderr)
+                self.assertEqual(self.chamadas(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
