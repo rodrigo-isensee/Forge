@@ -104,7 +104,7 @@
       ]
     },
     {
-      "id": "M11",
+      "id": "P1",
       "guarda": "o par com sufixo (*) vira a familia da perna de matriz (A1 do #1447)",
       "arquivo": "bin/forge-check",
       "de": "base = nome[:-4] if nome.endswith(\" (*)\") else None",
@@ -114,7 +114,7 @@
       ]
     },
     {
-      "id": "M12",
+      "id": "P2",
       "guarda": "a perna da familia leva o espaco e o parentese depois do nome (o job vizinho nao vale)",
       "arquivo": "bin/forge-check",
       "de": "str(c.get(\"name\")).startswith(base + \" (\")",
@@ -124,7 +124,7 @@
       ]
     },
     {
-      "id": "M13",
+      "id": "P3",
       "guarda": "o nome da familia tira so o sufixo (*) do par",
       "arquivo": "bin/forge-check",
       "de": "nome[:-4] if nome.endswith",
@@ -134,7 +134,7 @@
       ]
     },
     {
-      "id": "M14",
+      "id": "P4",
       "guarda": "so o par que termina em (*) e familia de matriz",
       "arquivo": "bin/forge-check",
       "de": "nome.endswith(\" (*)\")",
