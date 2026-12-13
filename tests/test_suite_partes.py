@@ -827,7 +827,11 @@ class FiacaoDoCI(unittest.TestCase):
                 (raiz / "tests" / "mutantes" / f"s{n:02d}.json").write_text(json.dumps(
                     {"pedido": "x", "mutantes": [{"id": "M1"}, {"id": "M2"}]}), encoding="utf-8")
             (raiz / "tests" / "fixtures" / "mutantes-pendentes.txt").write_text(pendentes, encoding="utf-8")
-            r = subprocess.run([sys.executable, "-I", "-c", programa], cwd=raiz, capture_output=True, text=True, timeout=60, check=False)
+            # PARTE=1 fixa no ambiente: o CI roda esta suíte com PARTE=n (a parte da suíte), e o passo do diário leria esse valor como a
+            # sua parte da matriz (E1.1780); o passo exige PARTE de 1 a 3 (sem ela recusa, saída 1), então o teste dá a parte 1 e vê a
+            # fatia inteira só porque a spec do dia é uma (a posição 0 cai na parte 1)
+            ambiente = {**os.environ, "PARTE": "1"}
+            r = subprocess.run([sys.executable, "-I", "-c", programa], cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=60, check=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.splitlines()
 
@@ -886,10 +890,19 @@ class FiacaoDoCI(unittest.TestCase):
                         {"pedido": "x", "mutantes": [{"id": "M1"}]}), encoding="utf-8")
                 (tmp / "py").mkdir()
                 (tmp / "py" / "python3").symlink_to(sys.executable)
-                r = self.rodar_passo(self.passo_do_diario("Mutantes da fatia"), tmp, {"FALHA": falha}, str(tmp / "py"))
+                r = self.rodar_passo(self.passo_do_diario("Mutantes da fatia"), tmp, {"FALHA": falha, "PARTE": "1"}, str(tmp / "py"))
                 self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
                 if falha:
                     self.assertIn("mutante vivo ou inválido em: tests/mutantes/s", r.stdout)
+        # PARTE ausente (E1.1787, A2 do devops): o passo inteiro aborta com 1 antes de rodar qualquer mutante, em vez de cair na parte 1
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "tests" / "mutantes").mkdir(parents=True)
+            (tmp / "py").mkdir()
+            (tmp / "py" / "python3").symlink_to(sys.executable)
+            r = self.rodar_passo(self.passo_do_diario("Mutantes da fatia"), tmp, {}, str(tmp / "py"))
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn("PARTE deve ser 1, 2 ou 3", r.stderr)
 
     def test_f6_diario_cada_job_le_a_develop_e_a_suite_tem_cinco_partes(self):
         """A1 do QA: `ref: develop` em cada checkout (sem ele o diário testaria a branch padrão), matriz de 5 partes casando com o
