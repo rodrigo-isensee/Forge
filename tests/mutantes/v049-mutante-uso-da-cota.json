@@ -1,0 +1,89 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "UDC-M1",
+      "guarda": "a cota fracionária entra sem arredondar (1.5 CPU vale 1.5)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "cpus = min(cota, afinidade",
+      "para": "cpus = min(round(cota), afinidade",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_fracionaria_nao_arredonda"
+      ]
+    },
+    {
+      "id": "UDC-M2",
+      "guarda": "S2: sem cota numérica positiva, None e nunca 0.0",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # S2: sem cota numérica positiva",
+      "para": "return 0.0  # S2: sem cota numérica positiva",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_cpu_max_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M3",
+      "guarda": "S2: cota não positiva dá None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if cota <= 0 or periodo <= 0:  # E1.838",
+      "para": "if False or periodo <= 0:  # E1.838",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M4",
+      "guarda": "S3: leitura de cpu.stat sem medida dá None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if None in (u0, u1) or",
+      "para": "if False or",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_ausente_na_primeira_leitura_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_cpu_stat_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M5",
+      "guarda": "S3: contador que volta dá None, nunca uso negativo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "or u1 < u0 or",
+      "para": "or False or",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_contador_que_volta_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M6",
+      "guarda": "S4: relógio parado ou voltando dá None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "or t1 <= t0:",
+      "para": "or False:",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_relogio_parado_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_relogio_voltando_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M7",
+      "guarda": "a janela espera de verdade os 3 s da constante",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    dormir(janela_s)\n",
+      "para": "    pass\n",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_janela_padrao_e_de_tres_segundos_e_espera_de_verdade"
+      ]
+    },
+    {
+      "id": "UDC-M8",
+      "guarda": "X10: o denominador é o menor entre a cota e a afinidade",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "cpus = min(cota, afinidade or len(os.sched_getaffinity(0)))",
+      "para": "cpus = cota",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cpuset_de_dois_nucleos_com_cota_de_quatro_cheio_da_um"
+      ]
+    }
+  ]
+}
