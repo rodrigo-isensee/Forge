@@ -127,7 +127,7 @@
       "para": "    if not (not raiz):",
       "testes": [
         "tests.test_brief_forma_aceita",
-        "tests.test_hooks"
+        "tests.test_hooks.EscritaPublica"
       ]
     },
     {
@@ -138,7 +138,7 @@
       "para": "        return (\"R-CONFORMIDADE\", \"raiz vazia: a raiz do pedido é obrigatória\", \"leve ao usuário (R-DECISAO)\")\n    try:\n        pol = json.loads((PLUGIN / \"hooks\" / \"conformidade.json\").read_text(encoding=\"utf-8\"))\n    except (OSError, ValueError):\n        pol = None\n    if not (not politica_valida(pol)):",
       "testes": [
         "tests.test_brief_forma_aceita",
-        "tests.test_hooks"
+        "tests.test_hooks.EscritaPublica"
       ]
     },
     {
@@ -149,7 +149,7 @@
       "para": "        if not (any(unicodedata.category(c) in INVISIVEIS for c in caminho)):",
       "testes": [
         "tests.test_brief_forma_aceita",
-        "tests.test_hooks"
+        "tests.test_hooks.EscritaPublica"
       ]
     },
     {
@@ -160,7 +160,7 @@
       "para": "        if not (len(caminho.encode(\"utf-8\", \"surrogatepass\")) > TETO_DO_CAMINHO):",
       "testes": [
         "tests.test_brief_forma_aceita",
-        "tests.test_hooks"
+        "tests.test_hooks.EscritaPublica"
       ]
     }
   ]
