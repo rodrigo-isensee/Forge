@@ -3,24 +3,24 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-hook-releitura-aspas
-commit: 6ec29155d46563d146f3f19d1648a3cb85ec3de3
+commit: f6aca3d686ec127ec521e83d147d257411d97e81
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-13
 ---
 # Review: v049 (releitura das aspas de fora no hook conformidade, PR 1441)
 
-Etapa E1.1870, brief v049-tech-lead-1006, head 6ec29155. É a primeira rodada deste revisor. O diff contra a develop (merge-base a38a4377) tem 6 arquivos, com 510 linhas a mais e 1 a menos. Contagem por severidade: 0 bloqueantes, 0 recomendados.
+Etapa E1.1904, brief v049-tech-lead-1018, head f6aca3d6. Esta é uma revalidação e cobre só o delta desde 6ec29155. Contagem por severidade: 0 bloqueantes, 0 recomendados.
 
-- ci: 6ec29155d46563d146f3f19d1648a3cb85ec3de3 verde
+- ci: f6aca3d686ec127ec521e83d147d257411d97e81 verde
 
 ## Parecer
-Aprovado. `aspas_de_fora_literais` (hooks/conformidade.py:673) troca por `_` cada aspa simples que fica fora dos `$(…)` da palavra que o shlex já tirou das aspas. Ali essa aspa é literal para o bash. O fim de cada `$(…)` é achado como o bash o acha: aspas de dentro, barra e parênteses contados. A função é linear e cada volta avança. A releitura nova (hooks/conformidade.py:2932) só soma: a releitura antiga continua no lugar, e a nova só roda quando a palavra tem `'` e a forma trocada difere. Com isso, a mudança não libera nada que antes era recusado, e o corpus sem aspa simples não paga a volta extra.
+Aprovado. O primeiro passo foi conferir o head: `gh pr view 1441 --json headRefOid` deu f6aca3d6, que é o Revisar-sha. Depois do 6ec29155 entraram só dois commits do autor, a correção 4fc60e0a e a medida 6a26378d, e o merge da develop f6aca3d6.
 
-- Antes de começar: `gh pr view 1441 --json headRefOid` deu 6ec29155, o Revisar-sha.
-- CI: o run 49155918978 está `success` no 6ec29155, com as 10 partes da suíte, a bateria, a instalação, o teto de pulados e a catraca/conferência. Só falta `catraca (espera rótulo)`, que depende do rótulo do dono.
-- Teste novo: `python3 -m unittest tests.test_hook_releitura_aspas` rodou os 13 testes, OK. Os casos usam o bash como oráculo, com uma sentinela: cada forma recusada roda a carga no bash e cada forma legítima não roda. Os 32 ataques que já eram recusados continuam recusados. Os testes por ramo da função conferem a saída exata.
-- Guardas: `bin/forge-mutante --cobertura --base a38a4377` deu rc=0, com as 15 linhas de guarda do diff cobertas pelas specs `tests/mutantes/v049-hook-releitura-aspas.json` (8 mutantes) e `tests/mutantes/v049-hook-releitura-aspas-2.json` (16 mutantes). O log do autor mostra os 8 mutantes da primeira spec mortos no 9925f13f. A segunda spec eu não rodei: o `forge-mutante` saiu sem executar nada, com o semáforo da máquina indisponível no sandbox. A prova do item vale pelo CI, conforme a decisão do dono de 13/12 15:56.
-- Sondas de borda que fiz, sem achado: um padrão de `case` dentro de `$(…)` faz a função fechar o `$(…)` cedo. O efeito só pode ser uma recusa a mais, nunca uma liberação. E o comando inteiro já era recusado antes pela regra de aspas sem par. Comentário `#` e crase dentro do `$(…)` ficam fora da contagem, e isso já está declarado no PR em "O que não foi verificado".
-- Tamanho (H1): são cerca de 35 linhas de código (34 no hook e 1 no `bin/forge-testes`), dentro do teto e com um comportamento só.
-- Regras de leitura do `praticas.md` que alcançam o diff: nada a apontar. A docstring diz o contrato e o custo, o fragmento está em `changelog.d/` e o PR traz o critério de reversão: recusa falsa relatada leva a reverter o commit do hook.
+- Delta lido: a saída de `forge-check parecer delta docs/reviews/v049-hook-releitura-aspas.md` (6ec29155..f6aca3d6, sem o que veio da base) traz 9 arquivos no domínio. São eles: `bin/forge-testes`, o fragmento em `changelog.d/`, `hooks/conformidade.py`, `tests/apoio_volta_unica.py`, as três specs de mutante, `tests/provas/v0479-corpus-custo.md` e `tests/test_hook_releitura_aspas.py`.
+- Hook (hooks/conformidade.py:687 e :2932): a troca por `_` passa a pegar também a `"` de fora dos `$(…)`, e a releitura passa a rodar quando a palavra tem `"`. A mudança só soma: a releitura antiga fica no lugar e a nova só roda se a forma trocada difere. Ela não libera nada que antes era recusado. O A1 da segurança e as sondas S1 a S4 entraram em `ESCONDIDOS`. Um caso legítimo com `\"` e `$(true)` entrou em `LEGITIMOS`. A docstring ficou em dia.
+- Teto do corpus: as contas batem. O CI mediu 7176727 (run 49159242212, parte 3/10, tmp a 3 níveis). Menos os 460 passos do nível a mais, isso dá 7176267, que é 7175053 + 1214. Os 1214 passos são +0,017% sobre o teto anterior. Sobre a base 7150166, o total fica em +26101, ou +0,365%, dentro da alçada de +0,5% das ordens do dono. Os subprocessos não mudaram (6816). O valor em `tests/apoio_volta_unica.py` (`interpretador: 7176267`) é igual ao da prova em `tests/provas/v0479-corpus-custo.md`, seção "HOOK-RELEITURA-ASPA-DUPLA". A parte 3/10 está verde no head.
+- Conflito em `RODAM_OS_HOOKS` (bin/forge-testes:212): conferi com `git show --cc f6aca3d6`. A resolução junta as duas listas, com o `test_pq_sem_variavel_skills` da develop e o `test_hook_releitura_aspas` da branch, sem duplicar nem perder nenhum item. Contra a develop 77207233, o arquivo difere só por `test_hook_releitura_aspas`, como antes do merge.
+- Teste: `python3 -m unittest tests.test_hook_releitura_aspas` rodou 14 testes, OK.
+- Mutantes da volta: rodei `bin/forge-mutante tests/mutantes/v049-hook-releitura-aspas-3.json` no f6aca3d6, com rc=0 e RA25 e RA26 mortos. Os três mutantes reescritos nas outras specs, RA2, RA9 e RA16, eu rodei à mão, porque o `forge-mutante` recusou a spec -2 por carga da máquina. Usei `PYTHONDONTWRITEBYTECODE=1` e os testes declarados de cada um, e os três morreram. Rodei também um controle sem a mutação, que deu OK.
+- Tamanho (H1): no delta, cerca de 3 linhas de código no hook e 2 no `bin/forge-testes`. Somadas à 1.ª rodada, o item segue bem abaixo do teto, com um comportamento só.
