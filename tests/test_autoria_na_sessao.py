@@ -73,6 +73,17 @@ class AutoriaNaCopiaDoPapel(CopiaDoPapel):
         self.assertEqual(self.gravados_em_algum_lugar(), [])
 
 
+    def test_worktree_de_repositorio_nu_sob_a_area_nao_grava(self):
+        """O comum que fica sob um filho da área sem ser o `.git` pasta dele (o repositório nu `wt/x/nu.git`, com o `origin` da
+        sessão) não libera a worktree posta em `wt/`. Quebra se o `diretorio_comum(comum.parent) != comum` sair."""
+        (self.area() / "x").mkdir()
+        nu = self.area() / "x" / "nu.git"
+        self.git(self.tmp, "clone", "-q", "--bare", str(self.repo), str(nu))
+        self.git(nu, "remote", "set-url", "origin", ORIGEM)
+        copia = self.worktree_do_clone(nu, "item9-tech-lead")
+        self.hook(self.gravar(copia), cwd=copia)
+        self.assertEqual(self.gravados_em_algum_lugar(), [])
+
     def test_worktree_do_clone_posta_fora_da_area_nao_grava(self):
         """A worktree do clone legítimo posta fora da área (`<casa>/fora-tech-lead`) não registra. Quebra se o
         `real.parent != area` sair de `clone_liberado` (o clone de origem na área não basta)."""

@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "AS1",
+      "id": "AUS1",
       "guarda": "hooks/conformidade.py:4551: a cópia sem diretório comum (.git forjado) chega ao comum.parent e o hook tropeça",
       "arquivo": "hooks/conformidade.py",
       "de": "    if real.parent != area or comum is None:\n        return False",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "AS2",
+      "id": "AUS2",
       "guarda": "hooks/conformidade.py:4553: a worktree de clone aninhado ou fora da área passa a registrar",
       "arquivo": "hooks/conformidade.py",
       "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
@@ -24,18 +24,17 @@
       ]
     },
     {
-      "id": "AS3",
+      "id": "AUS3",
       "guarda": "hooks/conformidade.py:4553: o comum que não é o .git pasta do clone de origem passa a liberar a worktree",
       "arquivo": "hooks/conformidade.py",
       "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
       "para": "    if comum.parent.parent != area or False:",
       "testes": [
-        "tests.test_autoria_na_sessao",
-        "tests.test_autoria_clone"
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_de_repositorio_nu_sob_a_area_nao_grava"
       ]
     },
     {
-      "id": "AS4",
+      "id": "AUS4",
       "guarda": "hooks/conformidade.py:4553: a worktree do clone da área deixa de registrar (o defeito do cartão volta)",
       "arquivo": "hooks/conformidade.py",
       "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
