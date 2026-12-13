@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-semaforo-rodada-no-projeto",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SP-M1",
+      "guarda": "a rodada declarada pelo --rodada pega a vez num projeto, sem o filtro dos pesados",
+      "arquivo": "hooks/pesado.py",
+      "de": "not (RODADA or pesado(",
+      "para": "not (pesado(",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoNoProjeto.test_rodada_num_projeto_pega_a_vez"
+      ]
+    },
+    {
+      "id": "SP-M2",
+      "guarda": "o PreToolUse comum do projeto continua filtrado pelos pesados",
+      "arquivo": "hooks/pesado.py",
+      "de": "(RODADA or pesado(",
+      "para": "(True or pesado(",
+      "testes": [
+        "tests.test_semaforo_rodada.SemaforoNoProjeto.test_pretooluse_comum_no_projeto_nao_pega_a_vez"
+      ]
+    }
+  ]
+}

@@ -244,7 +244,8 @@
       "recibo e perguntas, sempre completos",
       "ou ao pedido das decisões",
       "\\ntools: [^\\n]*\\bTaskStop\\b",
-      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`"
+      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`",
+      "\\*\\*Você só orquestra \\(JARVIS-SO-ORQUESTRA\\):\\*\\* conversa com o dono, grava, sela e aciona os briefs que o `agile-coach` prepara[^\\n]*não redige brief de etapa nova quando há instrução selada pronta\\.\\nO técnico [^\\n]*o acompanhamento do CI e da junção são do `tech-lead`"
     ],
     "skills/fluxo-do-pedido/SKILL.md": [
       "Última linha: `Melhoria vista:`",
@@ -565,7 +566,8 @@
       "tag ausente é",
       "vira PR no repositório \\*\\*Forge\\*\\*",
       "`R-WIP`",
-      "Triagem termina com o `KANBAN.md` atualizado; backlog ou plano dito ao dono sai da contagem do quadro, conferida com a última triagem; plano ou pedido substituído vai para `arquivo/`"
+      "Triagem termina com o `KANBAN.md` atualizado; backlog ou plano dito ao dono sai da contagem do quadro, conferida com a última triagem; plano ou pedido substituído vai para `arquivo/`",
+      "\\*\\*Briefs prontos \\(JARVIS-SO-ORQUESTRA\\)\\*\\* — prepara e confere os briefs e mantém 6 instruções seladas de reserva \\(cartão disponível e vaga livre com menos de 6 prontas é falha sua\\)[^\\n]*hash e texto de acionamento de 3 a 6 linhas\\. O Jarvis grava, sela e aciona"
     ],
     "agents/ux-designer.md": [
       "\\*\\*A validação do usuário é o ponto de compromisso\\*\\*",
@@ -640,7 +642,12 @@
       "A versão fecha com 20 itens integrados na `develop`",
       "o Jarvis avisa o dono numa linha quando ele fica verde",
       "nunca o encerre nesse caso",
-      "não está no meio de commit, envio ou junção"
+      "não está no meio de commit, envio ou junção",
+      "## Entrega grande em partes \\(H10, decisão do dono\\)",
+      "de 4 a 6 partes sem arquivo em comum",
+      "base comum entra primeiro e desligada",
+      "uma parte por agente",
+      "as partes entram pelo fechamento em lote, o forge-fechar com `--lote`"
     ],
     "skills/falar-com-o-dono/nao-trava.md": [
       "\\*\\*Decisão pendente do dono não para o time:\\*\\*",
@@ -783,6 +790,7 @@
       "\\*\\*Arquivos em vigor\\*\\*"
     ],
     "skills/esperar-estado/SKILL.md": ["nunca por `kill -0` no pid gravado"],
+    "skills/qa-testing/comandos.md": ["o laço casa consigo e nunca sai", "Toda espera em primeiro plano tem teto de 170 s"],
     "skills/briefs-e-conferencia/conferencia-da-entrega.md": [
       "## Descrição do PR e renovação do rótulo \\(JARVIS-DESCRICAO-E-ROTULO\\)",
       "O código continua só com o time\\.",
@@ -838,6 +846,7 @@
     "skills/briefs-e-conferencia/SKILL.md": {"regra": "R-BRIEF", "porque": "sem o texto, o Jarvis delega sem brief gravado e aceita a entrega sem a conferência do conferente"},
     "skills/trabalho-em-paralelo/SKILL.md": {"regra": "R-TETO", "porque": "sem o texto, o Jarvis dispara tarefas pesadas em paralelo sem a série por arquivo e sem o quadro com hora real"},
     "skills/esperar-estado/SKILL.md": {"regra": "R-TETO", "porque": "sem o texto, o agente espera a trava pesada por kill -0 num pid de outro namespace e solta a espera antes da hora"},
+    "skills/qa-testing/comandos.md": {"regra": "R-TETO", "porque": "sem o texto, o agente espera com pgrep -f que casa com o próprio comando e nunca sai, ou passa dos 170 s e fica preso no segundo plano (E1.488, E1.512)"},
     "skills/falar-com-o-dono/SKILL.md": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis pergunta ao dono fora do formato e trata ordem ampla como confirmação"},
     "skills/fluxo-do-pedido/SKILL.md": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis aciona o time sem recibo, registra o pedido sem as marcas e perde o trecho movido do núcleo (diretriz 25)"},
     "skills/falar-com-o-dono/pergunta-pendente.md": {"regra": "R-DECISAO", "porque": "sem o texto, a pergunta pendente segura o tópico, ou a suposição provisória passa a cobrir risco, gasto, afrouxa-regra, main e ato destrutivo (Q2, diretriz 25)"},
@@ -894,7 +903,8 @@
       "\\*\\*Teto do time:\\*\\*": {"regra": "R-TETO", "porque": "sem o texto, o projeto novo não recebe o teto de 20 agentes e 12 branches abertas do H6"}
     },
     "agents/agile-coach.md": {
-      "Triagem termina com o `KANBAN.md` atualizado; backlog ou plano dito ao dono sai da contagem do quadro, conferida com a última triagem; plano ou pedido substituído vai para `arquivo/`": {"regra": "R-DECISAO", "porque": "sem o texto, o agile-coach leva ao dono backlog ou plano velho e o quadro fica fora da triagem (diretriz 20)"}
+      "Triagem termina com o `KANBAN.md` atualizado; backlog ou plano dito ao dono sai da contagem do quadro, conferida com a última triagem; plano ou pedido substituído vai para `arquivo/`": {"regra": "R-DECISAO", "porque": "sem o texto, o agile-coach leva ao dono backlog ou plano velho e o quadro fica fora da triagem (diretriz 20)"},
+      "\\*\\*Briefs prontos \\(JARVIS-SO-ORQUESTRA\\)\\*\\* — prepara e confere os briefs e mantém 6 instruções seladas de reserva \\(cartão disponível e vaga livre com menos de 6 prontas é falha sua\\)[^\\n]*hash e texto de acionamento de 3 a 6 linhas\\. O Jarvis grava, sela e aciona": {"regra": "R-BRIEF", "porque": "sem o texto, o agile-coach não mantém as 6 instruções seladas de reserva e a vaga livre fica sem brief pronto (JARVIS-SO-ORQUESTRA, decisão do dono de 10/12 18:35)"}
     },
     "hooks/_comum.py": {
       "clone_do_forge and tem_manifesto_do_forge\\(self\\.raiz\\)": {"regra": "R-REVIEW", "porque": "sem o texto, um clone do Forge com .forge/versao desliga o parecer pelo hooks_desligados e o merge sem parecer passa (FILA-27 A1)"}
@@ -949,7 +959,8 @@
       "skills/falar-com-o-dono/varios-projetos\\.md": {"regra": "R-DECISAO", "porque": "sem o apontamento, o Jarvis perde o detalhe de confirmar o projeto, do prefixo no Telegram e da exceção da sessão do Forge (diretriz 35)"},
       "diga sempre ao usuário para qual agente passou": {"regra": "R-DECISAO", "porque": "sem o texto, o Jarvis passa o trabalho a um agente sem dizer ao usuário a quem passou, e o dono perde quem responde por cada etapa (decisão do dono de 16/11 09:52)"},
       "\\ntools: [^\\n]*\\bTaskStop\\b": {"regra": "R-TETO", "porque": "sem a ferramenta, o Jarvis não encerra tarefa ou agente em segundo plano parado e a vaga do time fica presa (ordem do dono de 04/12, E1.249)"},
-      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`": {"regra": "R-TETO", "porque": "sem o texto, o Jarvis usa o TaskStop sem ler antes a guarda do ritmo-e-corte e encerra agente no meio de commit, envio ou junção (E1.276)"}
+      "ritmo-e-corte\\.md` antes de abrir item novo, encerrar tarefa ou juntar na `develop`": {"regra": "R-TETO", "porque": "sem o texto, o Jarvis usa o TaskStop sem ler antes a guarda do ritmo-e-corte e encerra agente no meio de commit, envio ou junção (E1.276)"},
+      "\\*\\*Você só orquestra \\(JARVIS-SO-ORQUESTRA\\):\\*\\* conversa com o dono, grava, sela e aciona os briefs que o `agile-coach` prepara[^\\n]*não redige brief de etapa nova quando há instrução selada pronta\\.\\nO técnico [^\\n]*o acompanhamento do CI e da junção são do `tech-lead`": {"regra": "R-BRIEF", "porque": "sem o texto, o Jarvis volta a redigir os briefs e a acompanhar o CI em vez de só orquestrar, e as vagas esperam por ele (JARVIS-SO-ORQUESTRA, decisão do dono de 10/12 18:35)"}
     },
     "skills/modo-iniciante/SKILL.md": {
       "Fale só no marco": {"regra": "R-DECISAO", "porque": "sem o texto, o modo iniciante manda resumir cada etapa ao dono, contra a fala só no marco do Jarvis (diretriz 24)"},

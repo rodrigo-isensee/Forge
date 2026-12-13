@@ -686,6 +686,34 @@ class ConflitoComABase(Repo):
         args = registro.read_text(encoding="utf-8").splitlines()
         self.assertEqual(args[-3:], ["--end-of-options", "develop", "HEAD"])
 
+    def test_merge_union_da_branch_nao_esconde_o_conflito(self):
+        """E1.1377 (A1 e S7 dos ataques 295): o `.gitattributes` da branch com `merge=union` não torna limpo o conflito; os atributos
+        da mescla vêm da árvore vazia (`--attr-source`)."""
+        (self.dir / ".gitattributes").write_text("c.txt merge=union\n", encoding="utf-8")
+        self.git("add", ".gitattributes")
+        self.em_conflito()
+        self.salvar("if x > 9:")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("conflito com develop: c.txt", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_merge_union_sem_conflito_abre_o_rascunho(self):
+        """Controle do E1.1377: o `--attr-source` da árvore vazia não inventa conflito na branch com `merge=union`."""
+        (self.dir / ".gitattributes").write_text("c.txt merge=union\n", encoding="utf-8")
+        self.git("add", ".gitattributes")
+        self.git("commit", "-qm", "atributos")
+        self.salvar("if x > 9:")
+        self.git("switch", "-q", "develop")
+        (self.dir / "outro.txt").write_text("só na base\n", encoding="utf-8")
+        self.git("add", "outro.txt")
+        self.git("commit", "-qm", "base andou")
+        self.git("switch", "-q", "melhoria/x")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("conflito", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
     def test_base_que_comeca_por_traco_nao_vira_opcao(self):
         self.salvar("if x > 9:")
         r = self.abrir("--base=-x")

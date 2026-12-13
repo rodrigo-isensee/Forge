@@ -1,5 +1,5 @@
 {
-  "pedido": "v048",
+  "pedido": "v048-mutante-trocas-lista",
   "executor": "unittest",
   "mutantes": [
     {
@@ -71,8 +71,8 @@
       "id": "M8",
       "guarda": "E14.1506 casa: troca que cobre e não muda o ast é fachada",
       "arquivo": "bin/forge-mutante",
-      "de": "if ast.dump(ast.parse(depois.replace(de, para))) == ast.dump",
-      "para": "if ast.dump(ast.parse(depois.replace(de, para))) != ast.dump",
+      "de": "if mutado(depois, ((de, para),), cache).dump == mutado",
+      "para": "if mutado(depois, ((de, para),), cache).dump != mutado",
       "testes": [
         "tests.test_forge_mutante.Cobertura.test_varias_trocas_em_lista_cobrem_quando_alguma_troca_cobre_o_no",
         "tests.test_forge_mutante.Cobertura.test_troca_que_nao_muda_o_ast_e_mutante_de_fachada"

@@ -1802,11 +1802,22 @@ fechar_laco() {
   exit "$rc_laco"
 }
 
-# par_de_promocao <head> <base>: rc 0 só se o par está em PROMOCOES de tests/catraca.py, a tabela única do CI, da catraca e do arvore-testada.
+# par_de_promocao <head> <base>: rc 0 só se o par está em PROMOCOES de tests/catraca.py, a tabela única do CI, da catraca e do arvore-testada;
+# rc 1, par fora dela; outro rc, a catraca não carregou (blob diferente, arquivo ausente, erro dela), com o motivo em motivo_par
+# (PROMOCAO-PAR-MOTIVO, v049 E1.1647: antes as duas causas davam a mesma mensagem, que culpava a versão).
 par_de_promocao() {
-  python3 -I -c "$CARREGAR_CONFERIDO"'
-c = carregar(sys.argv[1], sys.argv[2], "catraca")
-sys.exit(0 if c.linha_de_promocao(sys.argv[3], sys.argv[4]) else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>/dev/null
+  local rc=0
+  motivo_par="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+try:
+    ok = carregar(sys.argv[1], sys.argv[2], "catraca").linha_de_promocao(sys.argv[3], sys.argv[4])
+except BaseException as e:
+    print(f"{type(e).__name__}: {e}"[:300].replace("\n", " "), file=sys.stderr)
+    sys.exit(2)
+sys.exit(0 if ok else 1)' "$catraca" "$blob_catraca" "$1" "$2" 2>&1 >/dev/null)" || rc=$?
+  # todo o stderr da catraca (não só a exceção) vira uma linha e guarda os últimos 300 caracteres, onde fica a exceção (A1 da segurança)
+  motivo_par="${motivo_par//[[:cntrl:]]/ }"
+  [ "${#motivo_par}" -le 300 ] || motivo_par="...${motivo_par: -300}"
+  return "$rc"
 }
 
 # promover_marca (RELEASE-EM-1H, diretriz 27): a homolog recebe exatamente o commit da marca, nunca o topo da develop, pelo ramo
@@ -1823,7 +1834,11 @@ promover_marca() {
   git merge-base --is-ancestor "$sha" "$dev" 2>/dev/null || die "parou no passo P1: o commit $sha não está na develop do servidor; a promoção leva um commit da develop (R-FLUXO)"
   versao="$(git show "$sha:.claude-plugin/plugin.json" 2>/dev/null | sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z.-]\{1,40\}\)".*/\1/p' | head -n 1)" || versao=""
   [ -n "$versao" ] || die "parou no passo P1: não li a versão X.Y.Z do .claude-plugin/plugin.json no commit $sha (nada foi promovido)"
-  par_de_promocao "promocao/$versao" homolog || die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
+  par_de_promocao "promocao/$versao" homolog || {
+    r=$?
+    [ "$r" = 1 ] || die "parou no passo P1: não consegui ler a tabela de promoções de $catraca (rc $r: ${motivo_par:-sem motivo}); a versão $versao não foi julgada (nada foi promovido)"
+    die "parou no passo P1: promocao/$versao -> homolog não está na tabela de promoções (PROMOCOES em tests/catraca.py, a do CI); a versão $versao não é X.Y.Z (nada foi promovido)"
+  }
   echo "marca $sha, versão $versao; a develop tem $(git rev-list --count "$sha..$dev") commit(s) depois dela, que ficam para a versão seguinte."
   passo P2 "a marca é promovível: $promover --conferir-ref $sha"
   mapfile -t falta < <(commits_dos_pareceres "$sha" | sort -u | faltam)
@@ -2468,8 +2483,17 @@ if [ "$ja_mesclado" = 0 ]; then
   # C3 (F1 parte 2, M13.1, M15.1): com a lista fechada na develop do servidor (base_2b, lida no 2b pelo ls-remote), o agregado
   # `pareceres` sai só do status vigente de cada exigido deste forge-check, e as linhas `Parecer:` dele fecham a mensagem do merge.
   # Sem a lista o passo nem roda: um forge-check sem o `parecer agregar` (o do plugin antes da versão) não para o fechamento dormente.
-  corpo_do_merge=()
-  if [ "$alvo" = develop ] && git cat-file -e "$base_2b:.github/pareceres-lista-fechada.json" 2>/dev/null; then
+  # D3 (G2 R10): o caminho da lista sai do leitor único (LISTA_FECHADA do forge_pareceres.py ao lado, lido pela árvore sintática, sem
+  # rodar o módulo), nunca copiado aqui; módulo ausente ou sem a constante para, sem merge.
+  corpo_do_merge=() lista_fechada=""
+  if [ "$alvo" = develop ]; then
+    lista_fechada="$(python3 -I -c 'import ast, sys
+arvore = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
+           and [getattr(a, "id", "") for a in n.targets] == ["LISTA_FECHADA"] and isinstance(n.value.value, str) and n.value.value))' \
+      "${eu%/*}/forge_pareceres.py")" || die "parou no passo 3b: não li LISTA_FECHADA de ${eu%/*}/forge_pareceres.py; nada foi mesclado"
+  fi
+  if [ "$alvo" = develop ] && git cat-file -e "$base_2b:$lista_fechada" 2>/dev/null; then
     passo "3b" "agregado: $check parecer agregar $pedido --ref $ref_check --base $base --branch $ref"
     linhas_parecer="$("$check" parecer agregar "$pedido" --ref "$ref_check" --base "$base" --branch "$ref")" \
       || die "parou no passo 3b: o agregado pareceres não ficou success (forge-check parecer agregar); nada foi mesclado"

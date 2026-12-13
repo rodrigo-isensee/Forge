@@ -1,0 +1,38 @@
+{
+  "pedido": "v049-mutante-sem-veredito",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a rodada parada pelo sinal imprime o motivo sem veredito, nunca sai muda (E1.1282)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if isinstance(erro, SystemExit):",
+      "para": "if isinstance(erro, KeyboardInterrupt):",
+      "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o SIGHUP do segundo plano também para a rodada com motivo e apaga as cópias",
+      "arquivo": "bin/forge-mutante",
+      "de": "SINAIS_DE_PARADA = (signal.SIGTERM, signal.SIGHUP)",
+      "para": "SINAIS_DE_PARADA = (signal.SIGTERM,)",
+      "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
+    },
+    {
+      "id": "M3",
+      "guarda": "o log de prova fecha com o rc do sinal, não com o 2 padrão",
+      "arquivo": "bin/forge-mutante",
+      "de": "            codigo = saida.code\n",
+      "para": "            pass\n",
+      "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o mutante cancelado na fila pelo sinal não conta como pronto",
+      "arquivo": "bin/forge-mutante",
+      "de": "f.done() and not f.cancelled()",
+      "para": "f.done()",
+      "testes": ["tests.test_forge_mutante.Execucao.test_sinal_no_segundo_plano_sai_sem_veredito_com_motivo_e_fecha_o_log"]
+    }
+  ]
+}

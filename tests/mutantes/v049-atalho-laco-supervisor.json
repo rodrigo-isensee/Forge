@@ -1,0 +1,54 @@
+{
+  "pedido": "v049-atalho-laco-supervisor",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "L1",
+      "guarda": "fora do tmux (TMUX vazio, tmux ausente) segue o exec claude, sem laço (linha 113)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ -z \"${TMUX:-}\" ] || [ \"$sem_tmux\" = 1 ]; then exec claude",
+      "para": "if false || [ \"$sem_tmux\" = 1 ]; then exec claude",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_fora_do_tmux_e_sem_tmux_instalado_nao_supervisiona"]
+    },
+    {
+      "id": "L2",
+      "guarda": "espera que não é inteiro volta aos 10 s (linha 116)",
+      "arquivo": "scripts/jarvis",
+      "de": "[[ \"$espera\" =~ ^[0-9]+$ ]] || espera=10",
+      "para": "true",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_espera_que_nao_e_inteiro_volta_aos_10_s"]
+    },
+    {
+      "id": "L3",
+      "guarda": "caractere de controle do nome da pasta vira _ no quedas.log (linha 119)",
+      "arquivo": "scripts/jarvis",
+      "de": "\"${projeto//[[:space:][:cntrl:]]/_}\"",
+      "para": "\"${projeto//[[:space:]]/_}\"",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_nome_com_caractere_de_controle_nao_chega_cru_ao_registro"]
+    },
+    {
+      "id": "L4",
+      "guarda": "128 é o menor código que reabre (linha 124)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ \"$rc\" -lt 128 ] ||",
+      "para": "if [ \"$rc\" -lt 129 ] ||",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_morte_por_sinal_reabre_com_continue_e_registra_a_queda"]
+    },
+    {
+      "id": "L5",
+      "guarda": "a janela das reaberturas é de 30 min (linha 127)",
+      "arquivo": "scripts/jarvis",
+      "de": "-lt 1800 ]",
+      "para": "-lt 60 ]",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_janela_de_30_min_vencida_libera_novas_reaberturas"]
+    },
+    {
+      "id": "L6",
+      "guarda": "o teto é de 3 reaberturas na janela (linha 130)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ \"${#reaberturas[@]}\" -ge 3 ]; then",
+      "para": "if [ \"${#reaberturas[@]}\" -ge 4 ]; then",
+      "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_queda_repetida_para_no_teto_e_avisa"]
+    }
+  ]
+}

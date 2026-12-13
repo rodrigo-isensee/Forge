@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M51",
+      "guarda": "a pasta de controle do clone do Forge fora da área sai do .forge/run da pasta qualquer (N8, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    forge = tem_manifesto_do_forge(real) and not (real / \".forge\" / \"versao\").exists()",
+      "para": "    forge = False",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M52",
+      "guarda": "o manifesto do Forge fora da conta da pasta de controle do clone (operando 1, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    forge = tem_manifesto_do_forge(real) and not (real / \".forge\" / \"versao\").exists()",
+      "para": "    forge = True and not (real / \".forge\" / \"versao\").exists()",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M53",
+      "guarda": "o .forge/versao do próprio clone fora da conta da pasta de controle (operando 2, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    forge = tem_manifesto_do_forge(real) and not (real / \".forge\" / \"versao\").exists()",
+      "para": "    forge = tem_manifesto_do_forge(real) and True",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M54",
+      "guarda": "o clone do Forge fora da área sai da pasta de controle do Forge (operando 2 da base, N8, paridade)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    base = contrib() if real.is_relative_to(contrib()) or forge else",
+      "para": "    base = contrib() if real.is_relative_to(contrib()) or False else",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M55",
+      "guarda": "a decisão pelo manifesto e pelo .forge/versao em vez do origin (A1 da segurança no a9f479af, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):",
+      "para": "    elif e_o_forge(raiz_principal(real)):",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M56",
+      "guarda": "o clone da área com qualquer origin lido decide (A1 e A2: só o do clone vale)",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(repositorio(origin_do_disco(config.parent)) == meu for config",
+      "para": "    return any(repositorio(origin_do_disco(config.parent)) for config",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M57",
+      "guarda": "o origin fora da forma https e ssh derruba a leitura (operando 1: o clone da área sem origin)",
+      "arquivo": "bin/forge-check",
+      "de": "        return m and m.groups()",
+      "para": "        return True and m.groups()",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    },
+    {
+      "id": "3B-M58",
+      "guarda": "qualquer origin na forma https e ssh é o mesmo repositório (operando 2)",
+      "arquivo": "bin/forge-check",
+      "de": "        return m and m.groups()",
+      "para": "        return m and True",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    }
+  ]
+}

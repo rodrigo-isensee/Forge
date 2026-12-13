@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-mutante-vez-na-pasta",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "VP-M1",
+      "guarda": "o hook do semáforo é sempre o do plugin, nunca o da pasta da rodada",
+      "arquivo": "bin/forge-mutante",
+      "de": "hook = Path(raiz) / \"hooks\"",
+      "para": "hook = Path(os.getcwd()) / \"hooks\"",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_forge_mutante_nao_roda_o_hook_do_projeto"
+      ]
+    },
+    {
+      "id": "VP-M2",
+      "guarda": "sem a vez (rc do semáforo diferente de 0), a medida vem do plugin",
+      "arquivo": "bin/forge-mutante",
+      "de": "teto_sem_vez(raiz, f\"o semáforo da máquina saiu",
+      "para": "teto_sem_vez(os.getcwd(), f\"o semáforo da máquina saiu",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto"
+      ]
+    },
+    {
+      "id": "VP-M3",
+      "guarda": "semáforo com prazo vencido ou falha mede com os módulos do plugin",
+      "arquivo": "bin/forge-mutante",
+      "de": "teto_sem_vez(raiz, \"o semáforo da máquina passou",
+      "para": "teto_sem_vez(os.getcwd(), \"o semáforo da máquina passou",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto"
+      ]
+    },
+    {
+      "id": "VP-M4",
+      "guarda": "a medida sem a vez importa agentes e pesado só da pasta hooks do plugin",
+      "arquivo": "bin/forge-mutante",
+      "de": "sys.path.insert(0, str(Path(raiz) / \"hooks\"))",
+      "para": "sys.path.insert(0, str(Path(os.getcwd()) / \"hooks\"))",
+      "testes": [
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_teto_sem_vez_vem_do_plugin_e_nao_do_projeto",
+        "tests.test_mutante_vez_na_pasta.VezNaPastaDoProjeto.test_teto_do_prazo_ou_falha_vem_do_plugin_e_nao_do_projeto"
+      ]
+    }
+  ]
+}

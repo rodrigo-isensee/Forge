@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-copia-varrer-hookspath",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "1a-M1: a chave core.hookspath entra na lista (só com o valor exato)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if escopo in (\"local\", \"worktree\") and chave == \"core.hookspath\":",
+      "para": "        if escopo in (\"local\", \"worktree\") and chave == \"core.hookspath-x\":",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_hookspath_githooks_exato_sairia"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "1a-M2: outro valor de core.hookspath faz a cópia ficar",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ganchos and ganchos != [GANCHOS_DO_FORGE]:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_hookspath_fora_do_valor_exato_fica"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "1a-M3: o valor é comparado inteiro, não por prefixo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ganchos and ganchos != [GANCHOS_DO_FORGE]:",
+      "para": "    if ganchos and not all(v.startswith(GANCHOS_DO_FORGE) for v in ganchos):",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_hookspath_fora_do_valor_exato_fica"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "1a-M4 (ataques 302 A7): cada valor conta, não basta algum ser .githooks",
+      "arquivo": "bin/forge-copia",
+      "de": "    if ganchos and ganchos != [GANCHOS_DO_FORGE]:",
+      "para": "    if ganchos and GANCHOS_DO_FORGE not in ganchos:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_hookspath_fora_do_valor_exato_fica"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-VARRER-SECO A7: as outras chaves seguem na lista positiva (o if virou elif)",
+      "arquivo": "bin/forge-copia",
+      "de": "        elif escopo in (\"local\", \"worktree\") and not CONFIG_PERMITIDA.fullmatch(chave):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_copia_varrer.Varrer.test_a7_config_fora_da_lista_fica_antes_de_qualquer_git"
+      ]
+    }
+  ]
+}

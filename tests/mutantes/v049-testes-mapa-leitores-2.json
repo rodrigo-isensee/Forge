@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-testes-mapa-leitores",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "o operando de `/` é pedaço de caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "if isinstance(no, ast.BinOp) and isinstance(no.op, ast.Div):\n            em_caminho",
+      "para": "if False:\n            em_caminho",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado",
+        "tests.test_testes_tocados.LeitoresSemLista.test_quem_nao_le_o_caminho_e_o_caminho_fora_das_duas_pastas_nao_mudam"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o argumento de joinpath é pedaço de caminho",
+      "arquivo": "bin/forge-testes",
+      "de": "elif isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) and no.func.attr == \"joinpath\":\n            em_caminho",
+      "para": "elif False:\n            em_caminho",
+      "testes": [
+        "tests.test_testes_tocados.LeitoresSemLista.test_teste_novo_que_le_agents_ou_skills_entra_no_plano_dirigido_e_no_afetado"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-ritmo-aviso-limite",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.1696: limite booleano não vale como número",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0",
+      "para": "    return isinstance(valor, int) and valor > 0",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_limite_invalido_nao_medido_e_rc_0"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.1696: limite em texto ou fração não vale",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0",
+      "para": "    return not isinstance(valor, bool) and valor > 0",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_limite_invalido_nao_medido_e_rc_0"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.1696: limite zero ou negativo não vale",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0",
+      "para": "    return isinstance(valor, int) and not isinstance(valor, bool)",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_limite_invalido_nao_medido_e_rc_0"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.1696: link na pasta de sessões não é seguido",
+      "arquivo": "bin/forge-ritmo",
+      "de": "            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():",
+      "para": "            if arquivo.stat().st_mtime < inicio.timestamp():",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.1696: arquivo mais velho que a janela nem é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():",
+      "para": "            if arquivo.is_symlink():",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.1696: mensagem de antes da janela de 5 h fica fora",
+      "arquivo": "bin/forge-ritmo",
+      "de": "                        dentro = inicio <= hora <= agora",
+      "para": "                        dentro = hora <= agora",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso",
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.1696: só soma a mensagem dentro da janela",
+      "arquivo": "bin/forge-ritmo",
+      "de": "                    if dentro and isinstance(uso, dict):",
+      "para": "                    if isinstance(uso, dict):",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso",
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.1696: usage fora de objeto é pulado",
+      "arquivo": "bin/forge-ritmo",
+      "de": "                    if dentro and isinstance(uso, dict):",
+      "para": "                    if dentro:",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso"
+      ]
+    }
+  ]
+}

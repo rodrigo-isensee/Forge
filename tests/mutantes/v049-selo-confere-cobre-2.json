@@ -1,0 +1,37 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "SCC-M9",
+      "guarda": "sem Cobre: a etapa do destino no Entregar exige o Cobre, qualquer que seja o Tipo (E1.1518)",
+      "arquivo": "bin/forge-check",
+      "de": "        if tipo_do_brief(texto) in (\"codigo\", \"volta\") or do_destino:",
+      "para": "        if tipo_do_brief(texto) in (\"codigo\", \"volta\"):",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_sem_cobre_com_etapa_do_destino_no_entregar_reprova_em_qualquer_tipo",
+        "tests.test_selo_confere_cobre.CaemNaBase.test_sem_cobre_com_tipo_qa_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M10",
+      "guarda": "só a etapa do papel do destino exige o Cobre; a de outro papel, não",
+      "arquivo": "bin/forge-check",
+      "de": "        do_destino = any(nome_do_papel(papeis[e]) == papel_destino for e in citadas if e in papeis)",
+      "para": "        do_destino = any(nome_do_papel(papeis[e]) != papel_destino for e in citadas if e in papeis)",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_sem_cobre_com_etapa_de_outro_papel_no_entregar_nao_reprova"
+      ]
+    },
+    {
+      "id": "SCC-M11",
+      "guarda": "a etapa citada fora do pedido não decide o Cobre nem quebra a conferência",
+      "arquivo": "bin/forge-check",
+      "de": "        do_destino = any(nome_do_papel(papeis[e]) == papel_destino for e in citadas if e in papeis)",
+      "para": "        do_destino = any(nome_do_papel(papeis[e]) == papel_destino for e in citadas if e not in papeis)",
+      "testes": [
+        "tests.test_selo_confere_cobre.Unidade.test_sem_cobre_com_etapa_fora_do_pedido_no_entregar_nao_reprova_aqui"
+      ]
+    }
+  ]
+}

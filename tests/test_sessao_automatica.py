@@ -2,7 +2,9 @@
 DIR-31: visão de foco por padrão e linguagem fácil no Jarvis;
 GH-VERSAO-MINIMA: o preparar-estacao.sh exige gh >= 2.47 e instala pelo repositório oficial."""
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -161,6 +163,134 @@ class AtalhoAbreNaVisaoDeFoco(unittest.TestCase):
         (falso / "python3").write_text("#!/bin/sh\nexit 3\n")
         (falso / "python3").chmod(0o755)
         self.assertNotIn("--settings", self.abrir(PATH=f"{falso}:{self.env['PATH']}"))
+
+
+
+# LACO-SUPERVISOR (BP3 S1, v049 E1.1605): dentro do tmux, saída anormal do claude (128 ou mais, fora 129 e 130) reabre com
+# --continue, até 3 reaberturas em 30 min, com uma linha por queda em quedas.log.
+class AtalhoReabreNaQueda(unittest.TestCase):
+    setUp, chamadas = tf.JarvisForgeVigente.setUp, tf.JarvisForgeVigente.chamadas
+
+    def abrir(self, codigos, *opcoes, tmux=True, nome="meu projeto", passo=None, **extra):
+        """Roda scripts/jarvis como dentro do tmux com um claude falso que sai, a cada abertura, com o próximo de `codigos`
+        (o último se repete) e escreve na saída; devolve o resultado e as aberturas do claude. `tmux=False`: fora do tmux
+        e sem tmux no PATH. `passo`: `date +%s` falso que avança `passo` segundos por chamada. O `sleep` é falso e anota
+        a espera pedida em self.esperas."""
+        falso = self.home / "laco-bin"
+        falso.mkdir()
+        fila = self.home / "codigos"
+        fila.write_text("\n".join(map(str, codigos)) + "\n", encoding="utf-8")
+        falsos = {"claude": ('echo "claude $*" >> "$REGISTRO"\n[ "$1" = plugin ] && exit 0\necho SAIDA-DO-CLAUDE\n'
+                             'c=$(head -n 1 "$FILA"); [ "$(wc -l < "$FILA")" -gt 1 ] && sed -i 1d "$FILA"\nexit "$c"'),
+                  "sleep": f'echo "$1" >> "{self.home / "esperas"}"'}
+        self.esperas = self.home / "esperas"
+        if passo is not None:
+            relogio = self.home / "relogio"
+            relogio.write_text("1000000\n", encoding="utf-8")
+            falsos["date"] = (f'if [ "$*" = +%s ]; then n=$(cat "{relogio}"); echo $((n + {passo})) > "{relogio}";'
+                              f' echo "$n"; else exec {shutil.which("date")} "$@"; fi')
+        for nome_falso, corpo in falsos.items():
+            (falso / nome_falso).write_text(f"#!/usr/bin/env bash\n{corpo}\n", encoding="utf-8")
+            (falso / nome_falso).chmod(0o755)
+        self.estado = self.home / "estado"
+        projeto = self.home / nome
+        projeto.mkdir()
+        caminho = self.env["PATH"]
+        if not tmux:  # o PATH do fixture traz um tmux falso e o da máquina pode trazer o real: uma pasta só, sem nenhum
+            sem = self.home / "sem-tmux-bin"
+            sem.mkdir()
+            for pasta in map(Path, caminho.split(":")):
+                for exe in sorted(pasta.iterdir()) if pasta.is_dir() else []:
+                    if exe.name != "tmux" and not (sem / exe.name).exists() and os.access(exe, os.X_OK):
+                        (sem / exe.name).symlink_to(exe)
+            caminho = str(sem)
+        env = {**self.env, "PATH": f"{falso}:{caminho}", "FILA": str(fila), "XDG_STATE_HOME": str(self.estado),
+               "FORGE_JARVIS_ESPERA_TESTE": "0", **extra}
+        if tmux:
+            env["TMUX"] = "/tmp/tmux-falso,1,0"
+        r = subprocess.run(["bash", str(RAIZ / "scripts/jarvis"), *opcoes], cwd=projeto, env=env, capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL, timeout=60)
+        return r, [c for c in self.chamadas() if c.startswith("claude --")]
+
+    def quedas(self):
+        arquivo = self.estado / "forge/quedas.log"
+        return arquivo.read_text(encoding="utf-8").splitlines() if arquivo.exists() else []
+
+    def test_saida_normal_ou_ctrl_c_fecha_sem_reabrir(self):
+        for codigo in (0, 130, 129, 1):
+            with self.subTest(codigo=codigo):
+                self.setUp()
+                r, abertos = self.abrir([codigo])
+                self.assertEqual(r.returncode, codigo, r.stderr)
+                self.assertEqual(len(abertos), 1)
+                self.assertEqual(self.quedas(), [])
+
+    def test_morte_por_sinal_reabre_com_continue_e_registra_a_queda(self):
+        for codigo in (128, 137):  # 128 é a borda: o menor código que reabre
+            with self.subTest(codigo=codigo):
+                self.setUp()
+                r, abertos = self.abrir([codigo, 0])
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(len(abertos), 2)
+                self.assertEqual(abertos[0], abertos[1])
+                self.assertIn("--continue", abertos[1])
+                self.assertIn(f"{MODO} ", abertos[1] + " ")
+                linhas = self.quedas()
+                self.assertEqual(len(linhas), 1, linhas)
+                self.assertRegex(linhas[0],
+                                 rf"^\d{{4}}-\d\d-\d\dT\d\d:\d\d:\d\dZ projeto=meu_projeto codigo={codigo} tentativa=1$")
+
+    def test_queda_repetida_para_no_teto_e_avisa(self):
+        r, abertos = self.abrir([137])
+        self.assertEqual(r.returncode, 137, r.stderr)
+        self.assertEqual(len(abertos), 4)  # a abertura e 3 reaberturas
+        self.assertIn(f"o Jarvis caiu 3 vezes em 30 min; veja {self.estado / 'forge/quedas.log'}", r.stderr)
+        linhas = self.quedas()
+        self.assertEqual([l.split()[-1] for l in linhas], ["tentativa=1", "tentativa=2", "tentativa=3", "tentativa=teto"])
+        self.assertNotIn("SAIDA-DO-CLAUDE", "\n".join(linhas))
+
+    def test_sem_tmux_nao_supervisiona(self):
+        r, abertos = self.abrir([137], "--sem-tmux")
+        self.assertEqual(r.returncode, 137, r.stderr)
+        self.assertEqual(len(abertos), 1)
+        self.assertEqual(self.quedas(), [])
+
+    def test_fora_do_tmux_e_sem_tmux_instalado_nao_supervisiona(self):
+        r, abertos = self.abrir([137, 0], tmux=False)
+        self.assertEqual(r.returncode, 137, r.stderr)
+        self.assertEqual(len(abertos), 1)
+        self.assertEqual(self.quedas(), [])
+
+    def test_janela_de_30_min_vencida_libera_novas_reaberturas(self):
+        for passo, aberturas, rc in ((500, 4, 137), (2000, 7, 0)):  # 4.ª queda a 1500 s da 1.ª: teto; a 6000 s: reabre
+            with self.subTest(passo=passo):
+                self.setUp()
+                r, abertos = self.abrir([137] * 6 + [0], passo=passo)
+                self.assertEqual(r.returncode, rc, r.stderr)
+                self.assertEqual(len(abertos), aberturas)
+
+    def test_espera_que_nao_e_inteiro_volta_aos_10_s(self):
+        for valor in ("", "abc", "-1", "1e9", "5 ; true"):
+            with self.subTest(valor=valor):
+                self.setUp()
+                r, abertos = self.abrir([137, 0], FORGE_JARVIS_ESPERA_TESTE=valor)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(len(abertos), 2)
+                self.assertIn("reabrindo com --continue em 10 s", r.stderr)
+                self.assertEqual(self.esperas.read_text(encoding="utf-8"), "10\n")
+
+    def test_nome_com_caractere_de_controle_nao_chega_cru_ao_registro(self):
+        r, _ = self.abrir([137, 0], nome="esc\x1b[2Jx\ttab")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        linhas = self.quedas()
+        self.assertEqual(len(linhas), 1, linhas)
+        self.assertIn(" projeto=esc_[2Jx_tab codigo=137 ", linhas[0])
+
+    def test_registro_que_falha_nao_derruba_o_laco(self):
+        (self.home / "estado").write_text("arquivo no lugar da pasta", encoding="utf-8")
+        r, abertos = self.abrir([139, 0])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(abertos), 2)
 
 
 class ModeloELinguagem(unittest.TestCase):

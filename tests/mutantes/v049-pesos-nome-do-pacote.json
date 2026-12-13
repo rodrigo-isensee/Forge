@@ -1,0 +1,67 @@
+{
+  "pedido": "v049-pesos-nome-do-pacote",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PN-M1",
+      "guarda": "o nome exato do plano vale antes do último nome",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "    if nome in conhecidas:\n        return nome",
+      "para": "    if nome not in conhecidas:\n        return nome",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    },
+    {
+      "id": "PN-M2",
+      "guarda": "só o módulo de pacote casa pelo último nome, nunca a classe nem o teste de um módulo",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "and not any(x.startswith(\"test\") for x in c.split(\".\")[:-1])]",
+      "para": "]",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    },
+    {
+      "id": "PN-M3",
+      "guarda": "o último nome com dois donos não casa (falha fechada)",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "return donos[0] if len(donos) == 1 else None",
+      "para": "return donos[0] if donos else None",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    },
+    {
+      "id": "PN-M4",
+      "guarda": "unidade sem dono no plano descarta a anotação inteira",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if not (unidade and type(seg)",
+      "para": "if not (type(seg)",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_anotacao_fora_do_formato_e_descartada_inteira",
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    },
+    {
+      "id": "PN-M5",
+      "guarda": "nome fora do alfabeto nem chega ao casamento",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if UNIDADE.fullmatch(nome) else None",
+      "para": "if True else None",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    },
+    {
+      "id": "PN-M6",
+      "guarda": "o último nome do candidato é igual ao nome anotado",
+      "arquivo": "scripts/pesos-do-ci.py",
+      "de": "if c.rsplit(\".\", 1)[-1] == nome and",
+      "para": "if True and",
+      "testes": [
+        "tests.test_pesos_do_ci.Leitura.test_modulo_de_pacote_anotado_pelo_ultimo_nome_casa_com_o_do_plano"
+      ]
+    }
+  ]
+}

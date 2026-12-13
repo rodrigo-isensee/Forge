@@ -18,12 +18,12 @@ from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ambiente_git import sem_manutencao  # noqa: E402
+from ambiente_git import sem_git_herdado  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
-AMBIENTE = sem_manutencao({**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
-                           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-                           "GIT_COMMITTER_EMAIL": "t@t"})
+AMBIENTE = sem_git_herdado({k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR") if k in os.environ},
+                           GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="t",
+                           GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 # o caminho montado: o mapa de testes não lê este arquivo como dono do script (o alvo é só um arquivo qualquer do plano dirigido)
 ALVO = "bin/forge-" + "sugerir"
 SEMAFORO = "import json, os, pathlib, sys\npathlib.Path('semaforo.json').write_text(json.dumps(dict(argv=sys.argv[1:], cwd=os.getcwd())))\n{}\n"
@@ -202,6 +202,52 @@ class SemaforoDaRodada(unittest.TestCase):
         passo("pre", "filho")  # W pega a vez com o pid 4242
         self.assertLess(passo("rodada", "filho"), 3, "esperou a própria vez")
         self.assertGreaterEqual(passo("rodada", "outro"), 3, "o controle: de outra sessão, a vez se espera")
+
+
+class SemaforoNoProjeto(unittest.TestCase):
+    """E1.1286 (SEMAFORO-FORA-DO-CLONE-DO-FORGE, PR-1): o hook real com cwd num projeto do Forge (`.forge/versao`, sem
+    `plugin.json`), cujos `pesados` não listam o comando sintético da rodada. Classe do defeito: o filtro por `pesados`
+    descarta a rodada declarada e ela sai 0 sem pegar a vez. Variantes: com `--rodada` pega; o PreToolUse comum não."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        base = Path(self._tmp.name)
+        self.projeto, self.maq = base / "projeto", base / "maq"
+        (self.projeto / ".forge").mkdir(parents=True)
+        (self.projeto / ".forge" / "versao").write_text("0.0.0\n")
+        (self.projeto / ".forge" / "config.json").write_text(json.dumps({"pesados": ["npm test"]}))
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=self.projeto, env=AMBIENTE, capture_output=True, check=True)
+        self.env = dict(AMBIENTE, HOME=str(base / "home"), FORGE_MAQUINA=str(self.maq), XDG_RUNTIME_DIR=str(base),
+                        CLAUDE_PROJECT_DIR=str(self.projeto))
+        self.env.pop("FORGE_ENTRADA", None)
+
+    def hook(self, *args, entrada=""):
+        r = subprocess.run([sys.executable, "-s", "-E", str(RAIZ / "hooks" / "pesado.py"), *args], cwd=self.projeto, input=entrada,
+                           capture_output=True, text=True, timeout=60, env=self.env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def vez_no_projeto(self):
+        return ler_ou_nada(self.projeto / ".forge" / "run" / "pesado.json")
+
+    def test_rodada_num_projeto_pega_a_vez(self):
+        self.hook("--rodada")
+        self.assertIsInstance(self.vez_no_projeto(), dict, "a rodada declarada pega a vez no projeto")
+        vezes = ler_ou_nada(self.maq / "pesado.json") or {}
+        chave = str((self.projeto / ".forge" / "run").resolve())
+        self.assertIn(chave, {str(Path(c).resolve()) for c in vezes}, "a vez do projeto aparece na máquina")
+
+    def test_pretooluse_comum_no_projeto_nao_pega_a_vez(self):
+        """A5: sem `--rodada`, o PreToolUse segue filtrado pelos `pesados` do projeto; `ls` não pega a vez."""
+        evento = json.dumps({"tool_name": "Bash", "hook_event_name": "PreToolUse", "tool_use_id": "t1", "cwd": str(self.projeto),
+                             "tool_input": {"command": "ls"}})
+        self.hook(entrada=evento)
+        self.assertIsNone(self.vez_no_projeto(), "comando leve no projeto não pega a vez")
+        self.assertFalse((self.maq / "pesado.json").exists(), "nem marca a máquina")
+
+
+def ler_ou_nada(arquivo):
+    return json.loads(arquivo.read_text()) if arquivo.exists() else None
 
 
 if __name__ == "__main__":

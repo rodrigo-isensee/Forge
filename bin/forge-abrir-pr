@@ -106,8 +106,11 @@ def sem_controle(nome):
 def conferir_conflito(fc, raiz, base):
     """Falta `conflito com <base>: <até 5 arquivos>` se o HEAD conflita com a base (`git merge-tree --write-tree`: rc 1 e a árvore
     no 1.º campo): o GitHub não dispara o CI de PR em conflito. O git que falha (rc 129 sem --write-tree, ou rc 1 sem árvore) é
-    falta sem afirmar conflito (ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI)."""
-    cod, saida = fc.git(raiz, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", base, "HEAD",
+    falta sem afirmar conflito (ABRIR-PR-E-ENVIO-COM-CONFLITO-SEM-CI). Os atributos da mescla vêm da árvore vazia (`--attr-source`,
+    como o `juncao_limpa` do forge-check): o `merge=union` da branch não esconde o conflito (E1.1377); sem a árvore vazia, o
+    `--attr-source=` vazio faz o git falhar e vira falta."""
+    vazia = fc.git(raiz, "hash-object", "-t", "tree", "/dev/null")[1]
+    cod, saida = fc.git(raiz, f"--attr-source={vazia}", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "--end-of-options", base, "HEAD",
                         bruto=True)
     campos = saida.split(b"\0")
     if cod == 0:

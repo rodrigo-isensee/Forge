@@ -1,0 +1,46 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ED8",
+      "guarda": "o brief achado com outra Base e o mesmo Base-sha declara o escopo (X5, metade Base:, review A2)",
+      "arquivo": "bin/forge-check",
+      "de": "if base_do_brief(achado[1]) != (base, base_sha):",
+      "para": "if base_do_brief(achado[1])[1] != base_sha:",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_brief_com_outra_base_e_o_mesmo_base_sha_nao_declara"
+      ]
+    },
+    {
+      "id": "ED9",
+      "guarda": "o anterior de outra encarnação da branch (outro Base-sha) une o escopo na forma antiga (X5, review A1, sonda S1)",
+      "arquivo": "bin/forge-check",
+      "de": "and (mesma_base is None or base_do_brief(t) == mesma_base)]",
+      "para": "and (mesma_base is None or True)]",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_anterior_com_outro_base_sha_nao_entra_na_uniao"
+      ]
+    },
+    {
+      "id": "ED10",
+      "guarda": "a forma antiga não passa a Base e o Base-sha ao filtro dos anteriores (X5, review A1)",
+      "arquivo": "bin/forge-check",
+      "de": "                                                 mesma_base=(base, base_sha))",
+      "para": "                                                 mesma_base=None)",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_anterior_com_outro_base_sha_nao_entra_na_uniao"
+      ]
+    },
+    {
+      "id": "ED11",
+      "guarda": "o filtro dos anteriores compara só o Base-sha: o anterior com outra Base une o escopo (X5, review A2)",
+      "arquivo": "bin/forge-check",
+      "de": "and (mesma_base is None or base_do_brief(t) == mesma_base)]",
+      "para": "and (mesma_base is None or base_do_brief(t)[1] == mesma_base[1])]",
+      "testes": [
+        "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_anterior_com_outra_base_nao_entra_na_uniao"
+      ]
+    }
+  ]
+}

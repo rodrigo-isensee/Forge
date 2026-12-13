@@ -636,3 +636,13 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
 - medida nova: 7173388 + 1659 = 7175047 (+0,023%; +24881 e +0,348% sobre 7150166); subprocessos iguais (6816); o CI do
   head novo confere a conta (sem passo acima do teto)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## CATRACA-AUTORIA-CLONE (v049 E1.1645, PR 1417)
+- o `Guarda.registro_sob` de `hooks/conformidade.py` confere também a pasta de controle que o `publicar` do clone lê
+  (`contrib()/.forge/run`, C6 do PR-3b): uma chamada de `contrib()` (o início dela e as 3 chamadas de dentro) e o `is_dir`
+- CI (head 62e8d029, parte 3/10, Python 3.12, tmp a 3 níveis): mede `interpretador` 7175518, 11 passos acima do teto de
+  7175507 (7175047 + 460), com `contrib()` lido duas vezes; a volta 1 lê uma vez só: 6 passos
+- medido de novo com o comando do teste, Python 3.12.16, tmp a 2 níveis: develop c47babc8 7174855, head com a base
+  trazida 7174861 (+6); só o `bin/forge-check` do PR sobre a develop não muda o número (7174855); subprocessos iguais (6816)
+- medida nova: 7175047 + 6 = 7175053 (+0,0001%; +24887 e +0,348% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
