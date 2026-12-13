@@ -37,18 +37,18 @@
       "id": "M4",
       "guarda": "cada parte pega só a sua terça da fatia",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "fatia[parte::3]",
-      "para": "fatia[0::1]",
+      "de": "if pos % 3 != parte:",
+      "para": "if False:",
       "testes": [
         "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]
     },
     {
       "id": "M5",
-      "guarda": "o ciclo de 30 dias da fatia",
+      "guarda": "a posição na fatia avança a cada spec do dia",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "if i % 30 == dia % 30]",
-      "para": "if i % 60 == dia % 60]",
+      "de": "pos += 1",
+      "para": "pos += 0",
       "testes": [
         "tests.test_ci_workflow.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
       ]

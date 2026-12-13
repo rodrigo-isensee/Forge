@@ -119,9 +119,14 @@ jobs:
                   spec, _, id_ = linha.strip().rpartition(": ")
                   pendentes.setdefault(spec, set()).add(id_)
           dia = datetime.date.today().timetuple().tm_yday
-          parte = int(os.environ["PARTE"]) - 1
-          fatia = [s for i, s in enumerate(sorted(pathlib.Path("tests/mutantes").glob("*.json"))) if i % 30 == dia % 30]
-          for spec in fatia[parte::3]:
+          parte = int(os.environ.get("PARTE", "1")) - 1
+          pos = -1
+          for i, spec in enumerate(sorted(pathlib.Path("tests/mutantes").glob("*.json"))):
+              if i % 30 != dia % 30:
+                  continue
+              pos += 1
+              if pos % 3 != parte:
+                  continue
               fora = pendentes.get(spec.as_posix(), set())
               ids = [m["id"] for m in json.loads(spec.read_text(encoding="utf-8"))["mutantes"] if m["id"] not in fora]
               if ids:

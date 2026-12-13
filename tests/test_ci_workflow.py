@@ -622,7 +622,7 @@ class DiarioMutantesEmTresPartes(unittest.TestCase):
         esperado = {s.relative_to(RAIZ).as_posix() for i, s in enumerate(specs) if i % 30 == dia % 30}
         self.assertLessEqual(set(todas), esperado)
         self.assertGreaterEqual(len(partes[0]), 1)
-        self.assertIn("i % 30 == dia % 30", self.job())
+        self.assertIn("if i % 30 != dia % 30:", self.job())
 
 
 if __name__ == "__main__":
