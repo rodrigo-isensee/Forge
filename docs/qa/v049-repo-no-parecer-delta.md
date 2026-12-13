@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-repo-no-parecer-delta
-commit: d196dde9606373b82245b9add243c3b76b449a0a
+commit: 7918f2e2cee363bafff94099234494e2337fa8c8
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -70,3 +70,26 @@ Mutação: `bin/forge-mutante` recusou por carga (`load1/nproc 1.00` acima do te
 
 ## Parecer da revalidação
 Aprovado no head d196dde9: 0 bloqueantes, CI do head verde, 5 testes vermelhos na base e verdes no head, RC14 a RC20 mortos.
+
+## Revalidação no delta e133f0f1..7918f2e2 (E1.1896, brief v049-qa-engineer-436)
+Antes de começar: `gh pr view 1437 --json headRefOid` deu 7918f2e2cee363bafff94099234494e2337fa8c8 (o head do brief); sem código novo depois dele. O delta é um commit (E1.1893): `ABRE` em `bin/forge_repo_codigo.py` faz a cerca abrir também depois de marcador de item de lista (`-`, `*`, `+`, `1.`, `1)`), fechando o A2 da segurança (sonda S3); mais 4 testes, RC16 reancorado, RC21 na spec 3 e RC22 na spec 4.
+
+- ci: 7918f2e2cee363bafff94099234494e2337fa8c8 verde
+
+`gh pr checks 1437` no head 7918f2e2: 10 partes da suíte (python 3.12), teto de pulados, `bateria (python 3.14)`, verificações longas, passos, pareceres, `bateria (suíte verde, falta parecer)`, instalação, árvore já provada, catraca e conferência, todos `pass`; só `bateria (espera parecer)` segue pendente, por esperar este parecer. A prova completa é o CI (decisão do dono de 13/12 15:56); sem suíte local.
+
+Contagem: 0 críticos, 0 altos, 0 médios, 0 baixos.
+
+| Critério do delta | Teste | Fronteira protegida | Resultado |
+|---|---|---|---|
+| Cerca aberta em item de lista esconde a linha (S3) | `NaoMedido.test_cerca_aberta_em_item_de_lista_esconde_a_linha` | marcador `-` | passou |
+| Idem em item numerado, com til | `NaoMedido.test_cerca_aberta_em_item_numerado_esconde_a_linha` | marcador `1.`, cerca `~~~` | passou |
+| Cerca em item de lista não fecha o bloco aberto | `NaoMedido.test_cerca_em_item_de_lista_nao_fecha_a_cerca` | fechamento só por cerca pura | passou |
+| Cerca de item fechada: a linha seguinte vale | `DepoisDaCerca.test_linha_depois_da_cerca_de_item_fechada_vale` | sem sobrebloqueio | passou |
+
+Vermelho antes do verde, `bin/forge-testes --vermelho e133f0f1 --modulos test_forge_repo_codigo` (saída 0): `base=e133f0f19f09 head=7918f2e2cee3 módulos=test_forge_repo_codigo (restrito por --modulos)`; `prova (asserção)=3` (cerca_aberta_em_item_de_lista, cerca_aberta_em_item_numerado, linha_depois_da_cerca_de_item_fechada), `não prova (passa na base)=29`. `test_cerca_em_item_de_lista_nao_fecha_a_cerca` passa na base por desenho (guarda o contrário: não fechar à toa) e é provado pelo mutante RC22. No head, `python3 -m unittest tests.test_forge_repo_codigo`: `Ran 32 tests ... OK`.
+
+Mutação: `bin/forge-mutante ... --base e133f0f1` imprimiu `base=e133f0f19f094a5bdbefc8eddf0c3a65540ee2bf` mas recusou por carga (`load1/nproc 1.00` no teto 0.75; nada executado), então rodei à mão (`PYTHONDONTWRITEBYTECODE=1`), cada mutante numa troca única sobre 7918f2e2 com o teste declarado: RC21 (tirar o prefixo de lista de `ABRE`) `morreu` (`FAILED (failures=1)`); RC22 (`CERCA.match` trocado por `ABRE.match` no fechamento) `morreu` (`FAILED (failures=1)`). Árvore restaurada e limpa depois. RC16 reancorado (`if abre:`) conferido no diff. Cada linha de guarda mudada no delta tem mutante: abertura (RC16, RC21), fechamento (RC22).
+
+## Parecer da revalidação (E1.1896)
+Aprovado no head 7918f2e2: 0 bloqueantes, CI do head verde, 3 testes vermelhos na base e verdes no head, RC21 e RC22 mortos.
