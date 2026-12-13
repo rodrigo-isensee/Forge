@@ -6,7 +6,7 @@
       "id": "M9",
       "guarda": "E1.1696: a duplicata de streaming (mesmo id e requestId) vale uma vez",
       "arquivo": "bin/forge-ritmo",
-      "de": "if o[\"message\"].get(\"id\") else (arquivo, len(mensagens))",
+      "de": "if isinstance(ident, str) and ident else (arquivo, len(mensagens))",
       "para": "if False else (arquivo, len(mensagens))",
       "testes": [
         "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso"
