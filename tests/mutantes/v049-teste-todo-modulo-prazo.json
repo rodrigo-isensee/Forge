@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "TM1",
+      "guarda": "o módulo que não carrega deixa de reprovar (o import vira expressão sem efeito)",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    importlib.import_module(pacote + '.' + n)\\n\"",
+      "para": "\"    pacote + '.' + n\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_nao_carrega_reprova"
+      ]
+    },
+    {
+      "id": "TM2",
+      "guarda": "nenhum módulo novo é descartado: um carrega pelo anterior",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"        if not da_biblioteca(sys.modules[m]):\\n\"",
+      "para": "\"        if False:\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"
+      ]
+    },
+    {
+      "id": "TM3",
+      "guarda": "todo módulo novo passa por biblioteca padrão e fica carregado",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    return origem in ('built-in', 'frozen') or os.path.realpath(origem).startswith(biblioteca)\\n\"",
+      "para": "\"    return True\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"
+      ]
+    },
+    {
+      "id": "TM4",
+      "guarda": "biblioteca padrão pelo nome: o módulo do projeto com nome da biblioteca fica carregado",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    return origem in ('built-in', 'frozen') or os.path.realpath(origem).startswith(biblioteca)\\n\"",
+      "para": "\"    return modulo.__name__.split('.')[0] in sys.stdlib_module_names\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"
+      ]
+    },
+    {
+      "id": "TM5",
+      "guarda": "o caminho deixa de ser restaurado: um carrega pelo caminho do anterior",
+      "arquivo": "tests/apoio_carga_dirigida.py",
+      "de": "\"    sys.path[:] = caminho\\n\"",
+      "para": "\"    pass\\n\"",
+      "testes": [
+        "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"
+      ]
+    }
+  ]
+}
