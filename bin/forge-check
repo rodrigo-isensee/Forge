@@ -12403,6 +12403,7 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
 # Literal e não gerador: a forge-check é importada por hook, e cada volta de laço no import entra no custo do corpus (CORPUS-CUSTO-CONTADOR).
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
+                     "CI/mutação (lista das specs)", "CI/mutação (specs do diff)",
                      "CI/suíte (python 3.12, parte 1/10)", "CI/suíte (python 3.12, parte 2/10)",
                      "CI/suíte (python 3.12, parte 3/10)", "CI/suíte (python 3.12, parte 4/10)",
                      "CI/suíte (python 3.12, parte 5/10)", "CI/suíte (python 3.12, parte 6/10)",

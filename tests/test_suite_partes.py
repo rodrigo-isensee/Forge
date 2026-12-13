@@ -628,7 +628,7 @@ class FiacaoDoCI(unittest.TestCase):
 
     def test_agregadores_tem_o_nome_exigido_e_exigem_todas_as_partes(self):
         # E47.1: o agregador leva o sufixo da espera do parecer (vazio sem espera), que deixa o check exigido `bateria` pendente
-        casos = {"agregador": ("bateria", {"bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze"}),
+        casos = {"agregador": ("bateria", {"bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze", "mutacao-lista", "mutacao"}),
                  "bateria-python-tres-quatorze": ("bateria (python 3.14)", {"instalacao-quatorze"})}
         for job, (nome, necessarios) in casos.items():
             with self.subTest(job):
@@ -781,7 +781,9 @@ class FiacaoDoCI(unittest.TestCase):
         verificacoes = self.job("verificacoes")
         self.assertNotIn("e2e-instalacao", verificacoes)  # roda uma vez, no instalacao-quatorze
         self.assertIn("bash tests/e2e-instalacao.sh", self.job("instalacao-quatorze"))
-        self.assertNotIn("forge-mutante", self.texto)  # os mutantes rodam no diario.yml, não no PR
+        # os mutantes rodam no diario.yml, não no PR; a exceção declarada é o job `mutacao` (VEL-MUTACAO-NO-CI, v049 E1.1907): só as
+        # specs do diff do PR, e nenhum outro job do ci.yml roda o forge-mutante
+        self.assertEqual([n for n, b in self.jobs.items() if "forge-mutante" in b], ["mutacao"])
 
     def test_f6_todo_workflow_tem_name_de_passo_entre_aspas_quando_tem_dois_pontos(self):
         """A1 do review e do devops (7cb7879): `name:` com `: ` num escalar simples invalida o YAML e o GitHub não cria o CI."""

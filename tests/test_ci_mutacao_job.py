@@ -1,10 +1,13 @@
 """VEL-MUTACAO-NO-CI (v049 E1.1907): o job de mutação das specs do diff e o agregador que o exige. O passo que lista as specs roda de verdade."""
-import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
+from ambiente_git import sem_manutencao  # noqa: E402
 
 CI = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 
@@ -19,7 +22,8 @@ def lista(evento, base_ref, arquivos):
     script = re.search(r"- id: lista\n.*?run: \|\n(.*?)(?=\n\n)", job("mutacao-lista"), re.S).group(1)
     script = "\n".join(l[10:] for l in script.splitlines())
     with tempfile.TemporaryDirectory() as d:
-        g = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.email=a@b", "-c", "user.name=a", *a], check=True, capture_output=True)
+        env = sem_manutencao()
+        g = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.email=a@b", "-c", "user.name=a", *a], check=True, capture_output=True, env=env)
         g("init", "-q")
         (Path(d) / "x").write_text("x")
         g("add", "x")
@@ -30,7 +34,7 @@ def lista(evento, base_ref, arquivos):
             g("add", a)
         g("commit", "-qm", "pr", "--allow-empty")
         saida = Path(d) / "out"
-        env = dict(os.environ, EVENTO=evento, BASE_REF=base_ref, GITHUB_OUTPUT=str(saida))
+        env = dict(env, EVENTO=evento, BASE_REF=base_ref, GITHUB_OUTPUT=str(saida))
         subprocess.run(["bash", "-ec", script], cwd=d, env=env, check=True, capture_output=True)
         return saida.read_text().strip()
 
@@ -38,7 +42,7 @@ def lista(evento, base_ref, arquivos):
 class MutacaoNoCi(unittest.TestCase):
     def test_sem_spec_matriz_vazia_que_passa(self):  # ataque 1
         self.assertEqual(lista("pull_request", "develop", ["a.txt"]), 'matriz={"spec":[""]}')
-        self.assertIn("matrix.spec != ''", job("mutacao"))
+        self.assertIn('if [ -z "$SPEC" ]; then', job("mutacao"))  # a perna vazia passa por dentro do passo; nunca é pulada
 
     def test_uma_parte_por_spec_e_so_nome_valido(self):
         out = lista("pull_request", "develop", ["tests/mutantes/v1.json", "tests/mutantes/v2-2.json", "tests/mutantes/b/x.json"])
@@ -47,7 +51,7 @@ class MutacaoNoCi(unittest.TestCase):
 
     def test_sobrevivente_reprova_o_job_e_o_agregador(self):  # ataque 2
         j = job("mutacao")
-        self.assertRegex(j, r'run: python3 bin/forge-mutante "\$SPEC" --base')
+        self.assertRegex(j, r'(?m)^          python3 bin/forge-mutante "\$SPEC" --base')
         self.assertNotIn("continue-on-error", j)
         self.assertNotRegex(j, r"\|\| *true")
         self.assertIn('[ "$MUTACAO" = success ]', job("agregador"))
@@ -75,6 +79,13 @@ class MutacaoNoCi(unittest.TestCase):
         for v in ("PASSOS", "VERIFICACOES", "PARTES", "PULADOS", "MUTACAO_LISTA"):
             self.assertIn('[ "$%s" = success ]' % v, a)
         self.assertEqual(a.count('= skipped'), 1)  # só o do parecer, que já existia
+
+    def test_rapida_do_push_na_develop_nao_le_a_mutacao(self):  # os jobs de mutação são pulados nesse evento e não estão no env do rapida
+        r = job("rapida")
+        self.assertNotIn("MUTACAO", r)
+        self.assertNotIn("mutacao", r)
+        self.assertNotIn("matrix.spec", r)
+        self.assertEqual(re.findall(r"if: (.*)", job("mutacao"))[0], "github.event_name != 'push' || github.ref != 'refs/heads/develop'")
 
 
 if __name__ == "__main__":
