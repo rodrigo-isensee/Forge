@@ -1,0 +1,28 @@
+# Sobreviventes do CI diário: a decisão por mutante (v049 E1.1782, C1 da sonda do 1371)
+
+Base: `develop` em `90c0828` (Base-sha do brief). Cada sobrevivente da sonda (`docs/qa/sonda-ci-diario-1371.md`, a fonte é o log do `diario.yml`) foi medido só na spec dele, `bin/forge-mutante tests/mutantes/<spec>.json --ids <id>` sobre o commit da base: rc 1 e `sobreviveu` confirmam a sonda. Depois, o teste novo foi commitado e a mesma spec rodou de novo: rc 0 e `morreu`. A linha de cada mutante mudou desde o log do diário (o código andou); a coluna "linha" é a de hoje.
+
+## Decisão por mutante
+
+| mutante | spec | linha (hoje) | medido na base | decisão | o que mata ou por que não |
+|---|---|---|---|---|---|
+| I119 | `v0433-integracao-8` | `bin/forge_governanca.py:405` | sobreviveu | teste novo | `tests.test_governanca.EsperaPorPortaoETokens.test_recusas_do_diretorio_comum_do_git_entram_e_sem_git_nao_ha_nenhum`: `arquivos_de_recusas` não tinha teste; num repositório, o `recusas.log` do diretório do git tem de voltar, e fora de um repositório, nenhum |
+| M35 | `v0479-meta85-forge-check-7` | `bin/forge-check:1834` | sobreviveu | teste novo | `tests.test_meta85_revalida.RevalidaSoQuemBarrou.test_base_sem_flag_do_pr_acha_a_branch_pelo_sha_da_ref`: o teste declarado passava a branch já resolvida por `branch_do_pr`, e o `branch_do_sha` de `base_sem_flag_do_pr` nunca rodava; o novo chama a fonte única com a ref em sha40 e sem branch. Spec: o teste novo entra em `testes` |
+| M19 | `v049-verde-conta-vigia-3` | `bin/forge-vigiar-ci:180` | sobreviveu | teste novo | `tests.test_vigiar_ci.VigiarCi.test_variante_de_espera_pendente_nao_segura_a_espera`: o teste declarado só tinha o status `PENDING` de `SINAIS`, que a outra cláusula já isenta; a variante de espera em `IN_PROGRESS` (o job rodando) é que exige `nome(c) not in espera` |
+| I100 | `v0433-integracao-7` | `bin/forge-placar:322` | sobreviveu | teste novo | `tests.evals.test_placar.PorPapel.test_papel_so_de_entrega_cumprida_entra_e_o_do_brief_aprovado_nao`: papel com só entrega cumprida entra na taxa (base 1); papel de brief aprovado, sem entrega nem erro, não entra |
+| CB-M10 | `v047-conferida-por-branch-2` | `bin/forge-check:3184` | sobreviveu | teste novo | `tests.test_conferida_por_branch.ConferidaDeOutroItem.test_base_sha_como_desde_com_a_conferida_de_a_na_base_vale`: o teste declarado não passava `--desde`; com `--desde` igual ao Base-sha, sem o `base_ref` a conferida de A (já na develop) contava como da branch e o Desde era recusado. Spec: o teste novo entra em `testes` |
+| A1-6 | `v0454-hooks-a1` | `hooks/parecer.py:1487` | sobreviveu | teste novo | fixture `tests/hooks/parecer/v049-alias-eval-erro-interno-bloqueia.json` e `tests.test_hooks.Hooks.test_alias_do_gh_no_parecer_falha_fechado_no_erro_interno`: o teste declarado exercita o prazo, e no prazo toda linha que chega à trava recusa (VIGIA-PRAZO-TRAVA), com ou sem marcador; o marcador do alias só decide na falha fechada (erro interno forçado em `conferir_linha`, rc 2; sem o alias no marcador, rc 0) |
+| M17 | `v046-pr-hook-prazo-3` | `hooks/parecer.py:913` | sobreviveu | teste novo | `tests.test_pr_hook_prazo.PrHookPrazo.test_merge_nao_le_o_reprovado_gravado`: o teste declarado gravava o aprovado, que o projeto ignora de qualquer jeito; com o reprovado gravado, o `git merge` tem de refazer a conferência (97), e lido, o reprovado recusaria com rc 2 |
+| M8 | `v0457-testes-mapa` | `bin/forge-testes:621` | sobreviveu | **equivalente** (campo `equivalente` na spec) | `modulos_da_spec` devolveria `()` em vez de `None` para a spec sem teste, e o único chamador (`bin/forge-testes:457`, `... if da_spec else None`) trata `()` como falso e cai em `sem mapa`: o resultado do plano é o mesmo; a guarda `not achados` é defensiva e nenhum teste de comportamento a separa |
+| CS2 | `v0457-caminhos-sessao` | `hooks/_comum.py:2568` | morreu (rc 0) | nenhuma ação | o diário o viu sobreviver em 12-01; hoje `tests.test_hooks.CaminhosExtra` troca `os.getuid` por mock e mata o mutante. Fica na spec |
+| I173 a I176 | `v0433-integracao-11` | `hooks/conformidade.py` (4508 a 4520 hoje) | sem veredito (prazo) | spec corrigida | não eram sobreviventes: o `testes` citava `tests.test_hooks` inteiro, e o controle verde sozinho passa dos 600 s do `--prazo` (duas tentativas minhas, uma com `--prazo 1700`, morreram em 500 s a 0 de 4 prontos, com a máquina em folga). A classe `tests.test_hooks.EscritaPublica` (com `tests.test_brief_forma_aceita`) mata os quatro (rodada com `--prazo 1700`: `morreu` nos quatro, rc 0); o `de` segue casando |
+
+## O que fica de fora e por quê
+
+- Nada saiu de uma spec: nenhuma linha mudou a ponto de o `de` deixar de casar (a medição rodou todos os ids acima). O mutante equivalente (M8) fica na spec, declarado, e a regra de cobertura segue igual.
+- Não toquei `.github/` nem a cobertura. A causa do cancelamento por prazo (a fatia do dia) é o C2 da sonda, do `devops-engineer`.
+- A sonda pede ver se `--conferir --todas` e a catraca `ConferirTodas` pegam "casa o `de`, mas o teste não mata". Pela definição do `--conferir` (só confere que o `de` casa no lugar) não pegam, e matar o mutante exige rodar o teste, que só o diário faz hoje; não abri a catraca para confirmar. Fica como melhoria vista.
+
+## Provas
+
+Os logs oficiais da rodada (`forge-testes --versoes 3.14 --base origin/develop` e `forge-mutante --log` sobre as dez specs desta tabela) estão no corpo do PR e em `/tmp/claude-0/forge-pronto-v049-melhoria-v049-diario-sobreviventes-qa-engineer.log` e `/tmp/claude-0/forge-mutantes-v049-melhoria-v049-diario-sobreviventes-qa-engineer.log`, copiados sem edição.
