@@ -11,6 +11,7 @@ data: 2026-12-13
 # Review: v049 (E1.1803, PR 1438, cartão TIMEOUT-FIXO-TODO-MODULO-CARREGA)
 
 - ci: 40f42137378a9eab082ab3575849f84f5de0c8da verde
+- suíte: 40f42137378a9eab082ab3575849f84f5de0c8da rc=0 módulos=test_ambiente_git
 
 ## Achados
 - A1 (recomendado) tests/apoio_carga_dirigida.py:20 · `da_biblioteca` chama de biblioteca padrão tudo sob sysconfig stdlib, e /usr/lib/python3.14/dist-packages (e o site-packages de um CPython sem venv) fica sob ela: terceiros também ficam carregados. Sem efeito hoje (tests/ só usa a padrão); ajuste o comentário ou exclua site.getsitepackages().
