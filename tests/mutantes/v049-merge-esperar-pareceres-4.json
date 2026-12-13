@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-merge-esperar-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E24",
+      "guarda": "rc 1 sem nenhuma linha não espera",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"$n\" -gt 0 ]\n}",
+      "para": "  true\n}",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora"
+      ]
+    },
+    {
+      "id": "E25",
+      "guarda": "linha vazia não conta como violação",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"$linha\" ] || continue",
+      "para": "[ -n \"$linha\" ] || true",
+      "equivalente": "linha vazia nunca casa a expressão (o BASH_REMATCH esvazia e o pedido difere), então segue o return 1; e a saída lida por $(cat) não termina em linha vazia",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora"
+      ]
+    },
+    {
+      "id": "E26",
+      "guarda": "a saída do forge-check segue impressa",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -z \"$violacoes_p1\" ] || printf",
+      "para": "[ -z \"$violacoes_p1\" ] || true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora"
+      ]
+    },
+    {
+      "id": "E27",
+      "guarda": "a espera e o avanço do head só correm com --esperar-pareceres",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar_pareceres\" = 1 ]; then\n    srv=",
+      "para": "if false; then\n    srv=",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E28",
+      "guarda": "mktemp que falha para no passo 1",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"parou no passo 1: não criei o arquivo",
+      "para": "|| true \"parou no passo 1: não criei o arquivo",
+      "equivalente": "inalcançável no teste sem quebrar o resto do fechamento (o mktemp usa o TMPDIR que o log e o gh também usam); e, se falhasse, a saída para \"\" dá rc 1 sem linha, que para no die da violação",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E29",
+      "guarda": "remoto_exato que falha vira srv vazio, que para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| srv=\"\"",
+      "para": "|| true",
+      "equivalente": "a substituição que falha já deixa srv vazio (o remoto_exato não imprime o sha quando falha), e o [ -n ] seguinte para igual",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_branch_apagada_no_origin_na_espera_para"
+      ]
+    },
+    {
+      "id": "E30",
+      "guarda": "com saida_em_fundo, o stdout do filho vai ao arquivo lido pelo passo 1 (o ausente é reconhecido)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ -n \"${saida_em_fundo:-}\" ]; then \"$@\" >\"$saida_em_fundo\" &",
+      "para": "if false; then \"$@\" >\"$saida_em_fundo\" &",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a2_parecer_de_outro_commit_espera_ate_o_prazo_e_para"
+      ]
+    },
+    {
+      "id": "E31",
+      "guarda": "FECHAR-TRAVA-ORFA-NO-FATAL: com saida_em_fundo, o filho do passo 1 também roda em segundo plano e o sinal ao pid corta a espera",
+      "arquivo": "bin/forge-fechar",
+      "de": "then \"$@\" >\"$saida_em_fundo\" & else",
+      "para": "then \"$@\" >\"$saida_em_fundo\"; else",
+      "testes": [
+        "tests.test_fechar_trava_pr.TravaPorPr.test_term_e_int_ao_pid_com_o_passo_1_em_curso_soltam_a_trava"
+      ]
+    }
+  ]
+}

@@ -100,6 +100,8 @@ case "$1 $2" in
   "pr merge")
     # FECHAR-SEM-AUTO-MERGE: o merge automático é proibido pelo dono; o falso recusa e marca, para todo teste do forge-fechar o pegar
     [[ " $* " == *" --auto "* ]] && { echo "merge automático recusado" >> "$REGISTRO"; exit 65; }
+    # A5 do desenho E1.1887 (VEL-MERGE-AUTOMATICO): o --admin pula a proteção da develop; o falso recusa e marca, como o --auto
+    [[ " $* " == *" --admin "* ]] && { echo "merge admin recusado" >> "$REGISTRO"; exit 65; }
     [ -f "$ESTADO/merge_502" ] && exit 1
     [ -f "$ESTADO/merge_502_mas_mescla" ] && { echo MERGED > "$ESTADO/estado"; exit 1; }
     # como o GitHub: recusa se o head do PR (arquivo "head", quando existe) não é o do --match-head-commit
