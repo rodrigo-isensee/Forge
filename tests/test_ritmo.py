@@ -195,6 +195,12 @@ class AvisoLimiteConta(unittest.TestCase):
         estranha = json.dumps({"timestamp": agora.isoformat(), "message": {"id": "x", "usage": [1]}})  # usage fora de objeto: pulada
         (pasta / "a.jsonl").write_text("\n".join(linhas + ["não é json", estranha]) + "\n", encoding="utf-8")
 
+    def linhas_cruas(self, *linhas):
+        """Acrescenta à sessão um arquivo só com as linhas dadas, além da mensagem de 300 tokens com id em texto."""
+        self.sessao([(1, 300, 1)])
+        pasta = next((self.raiz / ".claude/projects").rglob("a.jsonl")).parent
+        (pasta / "b.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+
     def ler(self, limite):
         self.config.write_text(json.dumps({"limite_conta": limite}), encoding="utf-8")
         r = self.forge()
@@ -232,8 +238,9 @@ class AvisoLimiteConta(unittest.TestCase):
                 self.assertNotIn("%", saida)
 
     def test_uso_sem_leitura_nao_medido(self):
-        for preparo in ("sem pasta", "só fora da janela", "arquivo velho", "link"):
+        for preparo in ("sem pasta", "só fora da janela", "arquivo velho", "link", "pasta link"):
             with self.subTest(preparo=preparo):
+                shutil.rmtree(self.raiz / ".claude", True)  # cada caso parte de uma sessão nova, sem o link do caso anterior
                 self.sessao([(1, 800, 6 if preparo == "só fora da janela" else 1)])
                 arquivo = next((self.raiz / ".claude/projects").rglob("a.jsonl"))
                 if preparo == "sem pasta":
@@ -245,9 +252,29 @@ class AvisoLimiteConta(unittest.TestCase):
                     fora = pasta_temporaria(self) / "fora.jsonl"
                     arquivo.rename(fora)
                     arquivo.symlink_to(fora)
+                elif preparo == "pasta link":  # a pasta de sessões do projeto que é link não é seguida (A3)
+                    projeto = arquivo.parent.parent.parent
+                    fora = pasta_temporaria(self) / "sessoes"
+                    projeto.rename(fora)
+                    projeto.symlink_to(fora, target_is_directory=True)
                 saida = self.ler(1000)
                 self.assertIn("limite da conta: não medido (", saida)
                 self.assertNotIn("0%", saida)
+
+    def test_id_ou_request_id_fora_de_texto_nao_derruba(self):
+        # S1 (revisao-seguranca 2c600bd, A1): sessão com a linha `{"timestamp":"<agora>","message":{"id":[1],"usage":{"input_tokens":5}}}` e `limite_conta` 1000, `main([])`
+        agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        casos = {"id lista": {"timestamp": agora, "message": {"id": [1], "usage": {"input_tokens": 5}}},
+                 "requestId objeto": {"timestamp": agora, "requestId": {"a": 1}, "message": {"id": "m9", "usage": {"input_tokens": 5}}}}
+        for nome, linha in casos.items():
+            with self.subTest(caso=nome):
+                self.linhas_cruas(json.dumps(linha))
+                self.assertIn("limite da conta: 30% de 1000", self.ler(1000))  # 300 + 5: a linha estranha conta, sem queda
+
+    def test_aninhamento_fundo_nao_derruba(self):
+        # S2 (revisao-seguranca 2c600bd, A2): sessão com a linha `"[" * 200000 + "]" * 200000` e `limite_conta` 1000, `main([])`
+        self.linhas_cruas("[" * 200000 + "]" * 200000)
+        self.assertIn("limite da conta: 30% de 1000", self.ler(1000))
 
     def test_modo_que_grava_o_ritmo_fica_igual(self):
         self.sessao([(1, 900, 1)])

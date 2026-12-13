@@ -146,6 +146,8 @@ def uso_da_janela(raiz, agora):
     Só disco local, sem rede (R-CUSTO); arquivo mais velho que a janela nem é aberto; a duplicata de streaming vale uma vez."""
     pasta = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(raiz))
     inicio, mensagens = agora - JANELA_DA_CONTA, {}
+    if pasta.is_symlink():  # a pasta de sessões que é link não é seguida, como o arquivo
+        return None
     for arquivo in sorted(pasta.rglob("*.jsonl")):  # pasta ausente: nenhum arquivo
         try:
             if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():
@@ -157,10 +159,11 @@ def uso_da_janela(raiz, agora):
                         hora = datetime.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00"))
                         uso = o["message"]["usage"]
                         dentro = inicio <= hora <= agora
-                    except (ValueError, TypeError, KeyError, AttributeError):
+                        ident = o["message"].get("id")
+                    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                         continue
-                    if dentro and isinstance(uso, dict):
-                        chave = (o["message"].get("id"), o.get("requestId")) if o["message"].get("id") else (arquivo, len(mensagens))
+                    if dentro and isinstance(uso, dict):  # só id em texto marca a duplicata; o resto vira texto, sempre hasheável
+                        chave = (ident, str(o.get("requestId"))) if isinstance(ident, str) and ident else (arquivo, len(mensagens))
                         mensagens[chave] = sum(uso[c] for c in CAMPOS_DE_USO if inteiro_positivo(uso.get(c)))
         except OSError:
             continue
