@@ -29,14 +29,19 @@ def _pares(texto):
 
 
 def _cota_em_cpus(texto):
-    """A cota de cpu.max ("<cota> <período>") em CPUs, fracionária; None sem limite ("max"), malformada ou não positiva."""
+    """A cota de cpu.max ("<cota> <período>") em CPUs, fracionária; None sem limite ("max"), malformada, não positiva ou
+    fora da faixa do float."""
     try:
         cota, periodo = (int(c) for c in texto.split()[:2])
     except ValueError:
         return None  # cpu.max sem limite ("max"), vazio ou malformado
     if cota <= 0 or periodo <= 0:  # E1.838: período 0 dividia por zero; -1 é "sem limite" no v1; o chamador cai no nó
         return None  # cota ou período não positivo
-    return cota / periodo
+    try:
+        razao = cota / periodo
+    except ArithmeticError:
+        return None  # E1.1864 (S2): cota fora da faixa do kernel não cabe em float
+    return razao if razao != 0 else None  # E1.1864 (S1): período enorme arredonda a 0.0; o sinal já foi barrado acima
 
 
 def limites_do_cgroup(raiz=None):
@@ -79,8 +84,8 @@ def _usage_usec(raiz):
 def uso_da_cota_de_cpu(raiz=None, janela_s=JANELA_DA_COTA_S, dormir=time.sleep, relogio=time.monotonic, afinidade=None):
     """v049 E1.1797: fração da cota de CPU do cgroup v2 usada numa janela (FORGE_CGROUP aponta outra raiz): Δusage_usec sobre
     Δt × min(cota/período, núcleos de afinidade) (X10), com a cota fracionária. Sem medida possível, None e nunca 0 (falha
-    fechada): cpu.max "max", malformado ou não positivo (S2), usage_usec ausente, negativo ou que volta (S3), Δt ≤ 0 (S4).
-    Ainda sem uso: ligá-la ao teto_sem_vez é o PR A2."""
+    fechada): cpu.max "max", malformado ou não positivo (S2), usage_usec ausente, negativo ou que volta (S3), Δt ≤ 0 (S4),
+    conta fora da faixa do float (E1.1864). Ainda sem uso: ligá-la ao teto_sem_vez é o PR A2."""
     raiz = _raiz_do_cgroup(raiz)
     cota = _cota_em_cpus(_ler(raiz, "cpu.max"))
     if cota is None:
@@ -91,7 +96,10 @@ def uso_da_cota_de_cpu(raiz=None, janela_s=JANELA_DA_COTA_S, dormir=time.sleep, 
     u1, t1 = _usage_usec(raiz), relogio()
     if None in (u0, u1) or u1 < u0 or t1 <= t0:
         return None  # S3 e S4: contador sem medida ou que volta, relógio parado ou voltando
-    return (u1 - u0) / ((t1 - t0) * 1_000_000 * cpus)
+    try:
+        return (u1 - u0) / ((t1 - t0) * 1_000_000 * cpus)
+    except OverflowError:
+        return None  # E1.1864 (S3): contador fora da faixa do kernel não cabe em float
 
 
 def outras(proc=Path("/proc"), eu=None):

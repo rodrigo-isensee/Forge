@@ -178,6 +178,25 @@ class UsoDaCota(unittest.TestCase):
     def test_relogio_voltando_da_none(self):
         self.assertIsNone(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US, instantes=(100.0, 99.0)))
 
+    # E1.1864: valores fora da faixa do kernel (só um FORGE_CGROUP forjado chega lá) dão None, nunca exceção
+    def test_periodo_enorme_da_none(self):
+        """S1 · cpu.max "1 1" seguido de 400 zeros, cpu.stat 0 e 3000000, afinidade 4 · espera: None"""
+        cpu_max = "1 1" + "0" * 400 + "\n"
+        self.assertIsNone(self.medir(cpu_max, 0, 3000000, afinidade=4))
+        (self.cg / "cpu.max").write_text(cpu_max, encoding="utf-8")
+        self.assertIsNone(self.chamar(self.apoio.limites_do_cgroup, self.cg)[2])
+
+    def test_cota_enorme_da_none_nas_duas_funcoes(self):
+        """S2 · cpu.max "1" seguido de 400 zeros e " 1", mesmo cpu.stat · espera: None nas duas funções"""
+        cpu_max = "1" + "0" * 400 + " 1\n"
+        self.assertIsNone(self.medir(cpu_max, 0, 3000000, afinidade=4))
+        (self.cg / "cpu.max").write_text(cpu_max, encoding="utf-8")
+        self.assertIsNone(self.chamar(self.apoio.limites_do_cgroup, self.cg)[2])
+
+    def test_usage_enorme_da_none(self):
+        """S3 · cpu.max "200000 100000", cpu.stat usage_usec 0 e depois "1" seguido de 400 zeros · espera: None"""
+        self.assertIsNone(self.medir("200000 100000\n", 0, "1" + "0" * 400))
+
 
 if __name__ == "__main__":
     unittest.main()
