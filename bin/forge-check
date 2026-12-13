@@ -1549,8 +1549,10 @@ def clone_da_area(real):
 
 def origin_do_forge(real):
     """A1 e A2 da segurança no a9f479af (N8, N11): o clone é o Forge se o repositório do `origin` dele, lido como o `publicar` o lê
-    para achar o PR (`git_lido`), é o de um clone da área do Forge do `pwd`, lido pelo leitor estrito do hook (`origin_do_disco`).
-    O `.forge/versao`, o manifesto e o HEAD, que o clone controla, não decidem; trocar o `origin` troca o PR que o `gh` acha."""
+    para achar o PR (`git_lido`), é a âncora fixa do Forge: o `repository` do manifesto do plugin que roda (`PLUGIN`, fora do
+    controle do clone; A1 do review e A3 da segurança no bed8a7b0). Âncora ou `origin` do clone ilegível, ou fora de `REMOTO`, também
+    é o Forge (falha fechada: o `publicar` não lê registro). O clone da área do `pwd` com o mesmo `origin`, lido pelo leitor estrito
+    do hook (`origin_do_disco`), é só um "ou" a mais. O `.forge/versao`, o manifesto e o HEAD do clone não decidem."""
     pareceres = modulo_do_bin("forge_pareceres")
     sys.path.insert(0, str(PLUGIN / "hooks"))
     try:
@@ -1561,7 +1563,13 @@ def origin_do_forge(real):
     def repositorio(url):
         m = pareceres.REMOTO.fullmatch(str(url).strip().lower())  # o None do leitor estrito vira "None", que não casa
         return m and m.groups()
+    try:
+        ancora = repositorio(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("repository"))
+    except (OSError, ValueError, AttributeError):
+        ancora = None
     meu = repositorio(pareceres.git_lido(real, "remote", "get-url", "origin")[1])
+    if not ancora or not meu or meu == ancora:
+        return True
     return any(repositorio(origin_do_disco(config.parent)) == meu for config in area_do_forge().glob("*/.git/config"))
 
 

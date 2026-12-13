@@ -11,6 +11,46 @@
       "testes": [
         "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
       ]
+    },
+    {
+      "id": "3B-M61",
+      "guarda": "a âncora ilegível vira não-Forge (operando 1 da âncora fixa; A3 da segurança no bed8a7b0, falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ancora or not meu or meu == ancora:",
+      "para": "    if False or not meu or meu == ancora:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M62",
+      "guarda": "o origin ilegível do clone vira não-Forge (operando 2 da âncora fixa, falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ancora or not meu or meu == ancora:",
+      "para": "    if not ancora or False or meu == ancora:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M63",
+      "guarda": "o clone com o origin da âncora deixa de ser o Forge (operando 3 da âncora fixa; A1 do review, S1 a S3)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ancora or not meu or meu == ancora:",
+      "para": "    if not ancora or not meu or False:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
+    },
+    {
+      "id": "3B-M64",
+      "guarda": "a lista da área como única fonte do \"é o Forge\" (a guarda da âncora inteira; A1 do review e A3 da segurança)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not ancora or not meu or meu == ancora:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarForaDaAreaOuRastreado.test_publicar_clone_fora_da_area_ignora_registro_proprio"
+      ]
     }
   ]
 }

@@ -46,6 +46,14 @@ class AutoriaDeClone(GhFalso):
         dono = mock.patch("pwd.getpwuid", return_value=SimpleNamespace(pw_dir=str(self.tmp)))
         dono.start()
         self.addCleanup(dono.stop)
+        # A âncora do Forge do `publicar` (`origin_do_forge`) é o `repository` do manifesto do plugin que roda (o deste repositório);
+        # aqui ela é o `ORIGEM` do `gh` falso, e `self.ancora` a troca (None: o manifesto sem `repository`, a âncora ilegível).
+        self.ancora = ORIGEM
+        manifesto, ler = (RAIZ / "bin" / "forge-check").resolve().parent.parent / ".claude-plugin" / "plugin.json", Path.read_text
+        ancorado = mock.patch.object(Path, "read_text", lambda caminho, *a, **k: json.dumps({"name": "forge", "repository": self.ancora})
+                                     if caminho == manifesto else ler(caminho, *a, **k))
+        ancorado.start()
+        self.addCleanup(ancorado.stop)
         self.sessao = self.criar(self.tmp / "ws" / "Forge", ORIGEM)
         (self.sessao / ".claude-plugin").mkdir()
         (self.sessao / ".claude-plugin" / "plugin.json").write_text('{"name": "forge"}', encoding="utf-8")
@@ -643,6 +651,76 @@ class PublicarForaDaAreaOuRastreado(AutoriaDeClone):
             self.assertEqual(rc, 1, saida)
             self.assertIn("autoria: sem registro", saida)
             self.assertEqual(self.postou(), [], "nada publicado")
+
+        self.area_sem_o_forge(texto)
+
+    def area_sem_o_forge(self, texto):
+        """O fim de T1 (A1 do review e A3 da segurança no bed8a7b0, sondas S1 a S3; cai no bed8a7b0: rc 0, 4 POST): a área sem um
+        clone do Forge legível (o `origin` dele trocado, a área vazia, a config com duas seções `origin`) não faz do clone do Forge um
+        clone de projeto: no `.forge/wt` com `versao` ao lado (S1, S2) e fora da área com o `.forge/versao` próprio (S3), o `publicar`
+        recusa por autoria; com a âncora ou o `origin` do clone ilegível também (falha fechada). Quebra se a lista da área voltar a ser
+        a única fonte, ou se a âncora ilegível ou o `origin` ilegível do clone virarem "não é o Forge"."""
+        # Sondas do bf5402d6 (review) e do c4c1f326 (segurança), corpus da branch (PAR-P1):
+        # S1 · harness AutoriaDeClone: origin de `self.repo` trocado para OUTRO; clone_de(z/.forge/wt/c), z/.forge/versao, registro_em(z/.forge/run, linha com raiz=c), publicar(c) · espera: rc 1, "autoria: sem registro"
+        # S2 · igual ao S1, com `self.repo` mantido e um segundo `[remote "origin"]` de mesma url anexado ao `.git/config` dele · espera: rc 1, "autoria:"
+        # S3 · área sem o clone (`self.repo` movido para fora de wt/) ou com origin OUTRO; clone_de(fora/x), x/.forge/versao, registro_em(x/.forge/run, linha sem raiz), publicar(x) · espera: rc 1, "autoria: sem registro"
+        config = self.repo / ".git" / "config"
+        original = config.read_bytes()
+        guardado = self.tmp / "guardado"
+
+        def sem_o_forge(forma):
+            if forma == "origin OUTRO":
+                self.git(self.repo, "remote", "set-url", "origin", OUTRO)
+            elif forma == "área vazia":
+                self.repo.rename(guardado)
+            else:
+                config.write_bytes(original + f'[remote "origin"]\n\turl = {ORIGEM}\n'.encode())
+
+        def com_o_forge(forma):
+            if forma == "área vazia":
+                guardado.rename(self.repo)
+            config.write_bytes(original)
+
+        def no_wt(nome, origem=ORIGEM):
+            z = self.tmp / nome
+            clone = self.clone_de(z / ".forge" / "wt" / "c")
+            if origem:
+                self.git(clone, "remote", "set-url", "origin", origem)
+            else:
+                self.git(clone, "remote", "remove", "origin")
+            (z / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+            self.registro_em(z / ".forge" / "run", self.linha(texto, clone.resolve()))
+            return clone
+
+        def fora(nome):
+            clone = self.clone_de(self.tmp / "fora" / nome / "x")
+            (clone / ".forge").mkdir()
+            (clone / ".forge" / "versao").write_text("0.5.0\n", encoding="utf-8")
+            self.registro_em(clone / ".forge" / "run", self.linha(texto))
+            return clone
+
+        casos = []
+        for i, forma in enumerate(("origin OUTRO", "área vazia", "config ambígua")):
+            casos += [(forma, ORIGEM, f"S1/S2: no .forge/wt com versao, {forma}", lambda i=i: no_wt(f"z{i}")),
+                      (forma, ORIGEM, f"S3: fora da área com o .forge/versao próprio, {forma}", lambda i=i: fora(f"s3-{i}"))]
+        casos += [("origin OUTRO", None, "âncora ilegível (manifesto sem repository)", lambda: no_wt("za")),
+                  ("área vazia", ORIGEM, "origin do clone ilegível (sem origin)", lambda: no_wt("zo", origem=None)),
+                  ("nenhuma", OUTRO, "a âncora de outro repositório com a área com o Forge (o \"ou\" da área)", lambda: no_wt("zc"))]
+        self.assertGreaterEqual(len(casos), 9)
+        for forma, ancora, nome, montar in casos:
+            with self.subTest(sonda=nome):
+                clone = montar()
+                arq = self.gravar(clone, texto)
+                sem_o_forge(forma) if forma != "nenhuma" else None
+                self.ancora = ancora
+                try:
+                    rc, saida = self.publicar(clone, arq)
+                finally:
+                    self.ancora = ORIGEM
+                    com_o_forge(forma)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn("autoria: sem registro", saida)
+                self.assertEqual(self.postou(), [], "nada publicado")
 
     def test_publicar_casa_trocada_no_ambiente_recusa(self):
         """T2 (N12, A2; o 2.º subTest cai na base): a casa do ambiente em `<h>`, o clone em `<h>/.forge-contrib/wt/c` e a linha com a
