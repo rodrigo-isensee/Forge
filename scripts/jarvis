@@ -106,4 +106,35 @@ doutor="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/forge-doutor"
 if [ -n "$doutor" ] && ! "$doutor" --rapido && [ -t 0 ]; then
   read -r -p "Enter para abrir o Jarvis assim mesmo (ou Ctrl+C para consertar antes com: forge doutor) " _
 fi
-exec claude "${args[@]}"
+# LACO-SUPERVISOR (BP3 S1, D1 do dono): dentro do tmux (e sem --sem-tmux), o atalho segue vivo sob o claude. Saída por sinal
+# (128 ou mais, fora 129, terminal fechado, e 130, Ctrl+C) reabre com os mesmos argumentos (já com --continue) depois de
+# 10 s, até 3 reaberturas em 30 min; passou disso, para e deixa a janela com o aviso. Qualquer outra saída: fim, como hoje.
+# Cada queda vira uma linha em quedas.log (data, projeto, código, tentativa); nada da saída do claude.
+if [ -z "${TMUX:-}" ] || [ "$sem_tmux" = 1 ]; then exec claude "${args[@]}"; fi
+quedas="${XDG_STATE_HOME:-$HOME/.local/state}/forge/quedas.log"
+espera="${FORGE_JARVIS_ESPERA_TESTE:-10}"  # só os testes mudam; valor que não é número inteiro volta aos 10 s
+[[ "$espera" =~ ^[0-9]+$ ]] || espera=10
+registrar_queda() {  # registro que falha (disco, permissão) não derruba o laço
+  { mkdir -p "$(dirname "$quedas")" && printf '%s projeto=%s codigo=%s tentativa=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      "${projeto//[[:space:][:cntrl:]]/_}" "$1" "$2" >> "$quedas"; } 2>/dev/null || true
+}
+reaberturas=()
+while :; do
+  rc=0; claude "${args[@]}" || rc=$?
+  if [ "$rc" -lt 128 ] || [ "$rc" = 129 ] || [ "$rc" = 130 ]; then exit "$rc"; fi
+  agora="$(date +%s)"; recentes=()
+  for t in ${reaberturas[@]+"${reaberturas[@]}"}; do
+    if [ $((agora - t)) -lt 1800 ]; then recentes+=("$t"); fi
+  done
+  reaberturas=(${recentes[@]+"${recentes[@]}"})
+  if [ "${#reaberturas[@]}" -ge 3 ]; then
+    registrar_queda "$rc" teto
+    echo "jarvis: o Jarvis caiu 3 vezes em 30 min; veja $quedas" >&2
+    if [ -t 0 ]; then read -r -p "Enter para fechar a janela " _ || true; fi
+    exit "$rc"
+  fi
+  reaberturas+=("$agora")
+  registrar_queda "$rc" "${#reaberturas[@]}"
+  echo "jarvis: o claude saiu com o código $rc; reabrindo com --continue em $espera s (Ctrl+C cancela)." >&2
+  sleep "$espera"
+done

@@ -2,6 +2,7 @@
 outra etapa do pedido vai ao "Fora do escopo" sem a marca; a marca só no corte real. Parser com sufixo de letra e etapas de qualquer
 `E<n>`. Biblioteca padrão, sem rede; fixtures neutras."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -63,8 +64,16 @@ def ambiente_do_git():
     return sem_manutencao(env)
 
 
-def brief(destino, entregar, fora):
-    return (f"Agente destino: forge:{destino}\n\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n"
+def cobre_de(destino, entregar):
+    """E1.1495: a primeira etapa do `destino` citada no Entregar, o `Cobre:` que o `brief gerar` escreveria (vazio se não há)."""
+    citadas = re.findall(r"\((E\d+\.\d+[a-z]?)\)", " ".join(entregar))
+    return next((e for e in citadas if ETAPAS.get(e, "").startswith(f'"{e} ({destino}')), "")
+
+
+def brief(destino, entregar, fora, cobre=None):
+    """`cobre=None`: o da etapa do destino no Entregar (`cobre_de`); `cobre=""`: sem a linha `Cobre:`."""
+    cobre = cobre_de(destino, entregar) if cobre is None else cobre
+    return (f"Agente destino: forge:{destino}\n" + (f"Cobre: {cobre}\n" if cobre else "") + "\n## Objetivo\nExemplo.\n\n## Ler\n- o pedido.\n\n## Entregar\n"
             + "".join(f"- {linha}\n" for linha in entregar)
             + "\n## Fora do escopo\n" + "".join(f"- {linha}\n" for linha in fora)
             + '\n## Decisões e restrições\n- DECISÃO DO DONO (2026-01-01): "A".\n\n## Pronto quando\n'
@@ -170,7 +179,7 @@ class LoteDoBriefG1(Base):
     """PR-VERDE-LOTE-CHECK (G1): o que o conferente reprovava por leitura, o `forge-check brief` reprova antes, com linha própria."""
 
     def test_a_etapa_do_cobre_no_fora_do_escopo_sem_marca_reprova(self):
-        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"))
+        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"), cobre="")
         rc, saida = self.conferir(texto.replace("\n\n## Objetivo", "\nCobre: E1.5\n\n## Objetivo", 1))
         self.assertIn('corte: sem marca "E1.5" (etapa do próprio papel cortada: o cabeçalho a delega em Cobre) (R-BRIEF)', saida)
         self.assertEqual(rc, 1, saida)
@@ -179,7 +188,7 @@ class LoteDoBriefG1(Base):
         self.assertEqual(rc, 0, saida)
 
     def test_a_etapa_do_cobre_de_outro_papel_cortada_nao_reprova(self):  # QA A2: o corte legítimo da etapa de outro papel
-        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"))
+        texto = brief("revisor-exemplo", ["Review (E1.2)."], fora_sem("E1.2"), cobre="")
         rc, saida = self.conferir(texto.replace("\n\n## Objetivo", "\nCobre: E1.4\n\n## Objetivo", 1))
         self.assertNotIn("etapa do próprio papel cortada", saida)
 

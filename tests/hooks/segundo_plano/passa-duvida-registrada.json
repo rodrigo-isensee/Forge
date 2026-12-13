@@ -1,0 +1,19 @@
+{
+  "descricao": "D2: evento sem agent_id (a entrega não é de subagente): o hook não sabe decidir, libera e grava a dúvida `sem-agente` no erros.log.",
+  "env": {
+    "HOME": "{tmp}/home"
+  },
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "SubagentHandback",
+    "tool_input": {
+      "message": "pronto"
+    },
+    "session_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "transcript_path": "{tmp}/home/.claude/projects/-proj/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jsonl"
+  },
+  "esperado": {
+    "codigo": 0,
+    "erros_log": "segundo_plano: duvida sem-agente"
+  }
+}
