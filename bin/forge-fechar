@@ -43,8 +43,8 @@
 # -h, --help: imprime este cabeçalho e sai com 0, sem log.
 # --esperar-pareceres (VEL-MERGE-AUTOMATICO, v049 E1.1888): no passo 1, se o `forge-check pr` só acusa parecer ausente do pedido, espera
 # (a cada FORGE_FECHAR_INTERVALO, até --espera); qualquer outra violação para na hora. O head do servidor só avança por commits de um pai
-# que mudam só docs/{reviews,qa,security,devops}/<pedido>.md (A ou M, 100644), qualquer outra mudança para; completos, segue o merge de
-# sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
+# que mudam só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome real (A ou M, 100644), qualquer outra
+# mudança para; completos, segue o merge de sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -2380,10 +2380,12 @@ head_atual() {
 }
 
 # avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
-# só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md (A ou M,
-# 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
+# só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou
+# /<branch sem o prefixo>.md, o nome real do parecer (A ou M, 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só
+# remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
 avancar_so_de_parecer() {
-  local alvo="$1" lista c pais arquivos meta caminho modo st
+  local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
+  [[ "$nome_ref" != */* ]] || nome_ref="$pedido"  # o nome com barra cairia numa subpasta (docs/security/aceites/): só o do pedido
   local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
   git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
   git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
@@ -2395,6 +2397,7 @@ avancar_so_de_parecer() {
       read -r _ modo _ _ st <<<"$meta"
       case "$st:$modo:$caminho" in
         [AM]:100644:"docs/reviews/$pedido.md"|[AM]:100644:"docs/qa/$pedido.md"|[AM]:100644:"docs/security/$pedido.md"|[AM]:100644:"docs/devops/$pedido.md") ;;
+        [AM]:100644:"docs/reviews/$nome_ref.md"|[AM]:100644:"docs/qa/$nome_ref.md"|[AM]:100644:"docs/security/$nome_ref.md"|[AM]:100644:"docs/devops/$nome_ref.md") ;;
         *) die "$pare com o commit $c fora de parecer do pedido ($st $modo $caminho); nada foi mesclado; rode de novo" ;;
       esac
     done <<<"$arquivos"

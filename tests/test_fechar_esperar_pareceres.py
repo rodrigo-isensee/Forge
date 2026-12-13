@@ -7,7 +7,8 @@ durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fech
 para na hora, o passo 1 nunca passa o modo prévio do `pr` (PREVIO-vaza) e a opção não combina com --promover, --corte, --laco, --lote,
 --limpar nem com base fora da origin/develop.
 
-O `forge-check` falso lê os pareceres na árvore do `--ref` (`parecer:` e `commit:`) e imprime as violações com o texto do real: reprovado
+O `forge-check` falso acha o parecer como o real, pelo `pedido:` do frontmatter de um .md do topo da pasta, na árvore do `--ref` (o nome
+real é o da branch sem o prefixo, `x.md`), lê `parecer:` e `commit:` e imprime as violações com o texto do real: reprovado
 sai como `parecer: o último parecer não é aprovado`; ausente (ou `commit:` diferente de $CODIGO) como `sem parecer para o pedido`.
 A cada chamada k roda antes $ESTADO/acao_<k> (o autor que empurra na espera).
 """
@@ -28,8 +29,12 @@ k=$(( $(cat "$ESTADO/completos" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$EST
 [ ! -f "$ESTADO/acao_$k" ] || bash "$ESTADO/acao_$k" >> "$ESTADO/acoes.log" 2>&1
 rc=0
 for par in reviews:review qa:qa security:revisao-seguranca; do
-  pasta="${par%%:*}" tipo="${par#*:}"
-  t="$(git show "$ref:docs/$pasta/p1.md" 2>/dev/null)" || t=""
+  pasta="${par%%:*}" tipo="${par#*:}" t=""
+  # como o real (`documentos` e o `pedido:` do frontmatter): o parecer é o .md do topo da pasta com `pedido: p1`, seja qual for o nome
+  for nome in $(git ls-tree --name-only "$ref:docs/$pasta" 2>/dev/null); do
+    texto="$(git cat-file -p "$ref:docs/$pasta/$nome" 2>/dev/null)" || continue
+    case "$nome:$texto" in *.md:*$'\n'"pedido: p1"$'\n'*) t="$texto" ;; esac
+  done
   case "$t" in
     *"parecer: reprovado"*) echo "docs/$pasta/p1.md: parecer: o último parecer não é aprovado"; rc=1 ;;
     *"commit: $CODIGO"*) ;;
@@ -52,8 +57,10 @@ class EsperarPareceres(unittest.TestCase):
         self.autor = self.tmp / "autor"
         self.git("clone", "-q", "-b", "melhoria/x", str(self.remoto), str(self.autor), cwd=self.tmp)
 
-    def parecer(self, pasta, veredito="aprovado", pedido="p1", commit=None):
-        return f"mkdir -p docs/{pasta} && printf 'parecer: {veredito}\\ncommit: {commit or self.codigo}\\n' > docs/{pasta}/{pedido}.md\n"
+    def parecer(self, pasta, veredito="aprovado", pedido="p1", commit=None, nome="x"):
+        """O parecer como o real: docs/<pasta>/<branch sem o prefixo>.md (`nome`), com o pedido no frontmatter."""
+        return (f"mkdir -p docs/{pasta} && printf -- '---\\npedido: {pedido}\\nparecer: {veredito}\\ncommit: {commit or self.codigo}\\n"
+                f"---\\n' > docs/{pasta}/{nome}.md\n")
 
     def acao(self, k, *passos, enviar="git push -q origin HEAD:melhoria/x"):
         """Na k-ésima chamada completa do forge-check, o autor faz os passos na cópia dele, commita e envia."""
@@ -73,21 +80,28 @@ class EsperarPareceres(unittest.TestCase):
         return self.git("rev-parse", "HEAD", cwd=self.autor)
 
     # A1 (i) e A5: cada parecer chega num commit só dele; o conferido avança e o merge sai preso ao head final, sem --admin nem --auto
+    # (o nome real é o da branch sem o prefixo, x.md, com o pedido no frontmatter; o <pedido>.md segue aceito)
     def test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo(self):
-        self.acao(1, self.parecer("reviews"))
-        self.acao(2, self.parecer("qa"))
-        self.acao(3, self.parecer("security"))
-        r = self.rodar()
-        self.assertEqual(r.returncode, 0, r.stderr + r.stdout + (self.estado / "acoes.log").read_text())
-        final = self.head_do_autor()
-        self.assertNotEqual(final, self.codigo)
-        self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {final}"])
-        self.assertEqual(r.stdout.count("avançou só com parecer do pedido"), 3, r.stdout)
-        self.assertFalse([c for c in self.chamadas() if "--admin" in c or "--auto" in c or "recusado" in c])
+        for nome in ("x", "p1"):
+            with self.subTest(nome=nome):
+                self.setUp()
+                self.acao(1, self.parecer("reviews", nome=nome))
+                self.acao(2, self.parecer("qa", nome=nome))
+                self.acao(3, self.parecer("security", nome=nome))
+                r = self.rodar()
+                self.assertEqual(r.returncode, 0, r.stderr + r.stdout + (self.estado / "acoes.log").read_text())
+                final = self.head_do_autor()
+                self.assertNotEqual(final, self.codigo)
+                self.assertEqual(self.merges(), [f"gh pr merge melhoria/x --merge --match-head-commit {final}"])
+                self.assertEqual(r.stdout.count("avançou só com parecer do pedido"), 3, r.stdout)
+                self.assertFalse([c for c in self.chamadas() if "--admin" in c or "--auto" in c or "recusado" in c])
 
     def test_a1_ii_commit_de_codigo_na_espera_para(self):
         casos = {"sozinho": "mkdir -p bin && echo x > bin/x\n",
-                 "junto do parecer": "mkdir -p bin && echo x > bin/x\n" + self.parecer("qa")}
+                 "junto do parecer": "mkdir -p bin && echo x > bin/x\n" + self.parecer("qa"),
+                 # S2 da segurança: o diff líquido é só parecer, mas o 1.º commit traz código; a regra é por commit
+                 "desfeito depois": "mkdir -p bin && echo x > bin/x\ngit add -A\ngit commit -qm codigo\ngit rm -q bin/x\n"
+                                    + self.parecer("qa")}
         for nome, passos in casos.items():
             with self.subTest(nome):
                 self.setUp()
@@ -110,9 +124,14 @@ class EsperarPareceres(unittest.TestCase):
         self.assert_parou_sem_merge(r, "não descende do conferido")
 
     def test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para(self):
-        casos = {"outro pedido": self.parecer("reviews", pedido="p2"),
+        casos = {"outro pedido": self.parecer("reviews", pedido="p2", nome="p2"),
+                 "outro nome": self.parecer("reviews", nome="y"),
                  "aceites": "mkdir -p docs/security/aceites && echo a > docs/security/aceites/p1.md\n",
-                 "executável": self.parecer("reviews") + "chmod +x docs/reviews/p1.md\n"}
+                 "executável do pedido": self.parecer("reviews", nome="p1") + "chmod +x docs/reviews/p1.md\n",
+                 "executável da branch": self.parecer("reviews") + "chmod +x docs/reviews/x.md\n",
+                 "modo 120000": "mkdir -p docs/reviews && ln -s ../../b docs/reviews/x.md\n",  # S3 da segurança
+                 # S4 da segurança: o renome entre pastas é D + A com o --no-renames; o D para
+                 "renome": self.parecer("qa") + "git add -A\ngit commit -qm qa\nmkdir -p docs/reviews\ngit mv docs/qa/x.md docs/reviews/x.md\n"}
         for nome, passos in casos.items():
             with self.subTest(nome):
                 self.setUp()
@@ -121,10 +140,22 @@ class EsperarPareceres(unittest.TestCase):
                 self.assert_parou_sem_merge(r, "fora de parecer do pedido")
 
     def test_a1_v_parecer_apagado_para(self):
-        self.acao(1, self.parecer("reviews"))
-        self.acao(2, "git rm -q docs/reviews/p1.md\n")
-        r = self.rodar()
-        self.assert_parou_sem_merge(r, "fora de parecer do pedido (D 000000 docs/reviews/p1.md)")
+        for nome in ("x", "p1"):
+            with self.subTest(nome=nome):
+                self.setUp()
+                self.acao(1, self.parecer("reviews", nome=nome))
+                self.acao(2, f"git rm -q docs/reviews/{nome}.md\n")
+                r = self.rodar()
+                self.assert_parou_sem_merge(r, f"fora de parecer do pedido (D 000000 docs/reviews/{nome}.md)")
+
+    def test_a1_v_branch_com_barra_no_nome_nao_abre_subpasta(self):
+        # melhoria/aceites/p1 daria docs/security/aceites/p1.md (os riscos aceitos): com barra, vale só o <pedido>.md
+        self.git("push", "-q", "origin", "melhoria/x:melhoria/aceites/p1")
+        self.acao(1, "mkdir -p docs/security/aceites && printf -- '---\\npedido: p1\\n---\\n' > docs/security/aceites/p1.md\n",
+                  enviar="git push -q origin HEAD:melhoria/aceites/p1")
+        r = self.fechar("p1", "--ref", "melhoria/aceites/p1", "--esperar-pareceres", "--espera", "4", CODIGO=self.codigo,
+                        FORGE_FECHAR_INTERVALO="1")
+        self.assert_parou_sem_merge(r, "fora de parecer do pedido (A 100644 docs/security/aceites/p1.md)")
 
     def test_a1_vi_head_do_pr_trocado_depois_da_espera_para(self):
         self.acao(1, self.parecer("reviews"), self.parecer("qa"), self.parecer("security"))
