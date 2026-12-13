@@ -3,12 +3,12 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-merge-esperar-pareceres
-commit: f6de9eed56f5be3ee2c1714f79f75fd85b3c1757
+commit: 047a762391abd5f951dc6ee4b234731558ff8814
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-13
 ---
-# Review: v049 (E1.1897, E1.1918), PR 1446, forge-fechar --esperar-pareceres
+# Review: v049 (E1.1897, E1.1918, E1.1930), PR 1446, forge-fechar --esperar-pareceres
 
 ## Rodada 1 (E1.1897, head 0deee7c3)
 Escopo: diff `77207233..0deee7c3`, 2 commits (`7599f2fd`, `0deee7c3`), 9 arquivos: `bin/forge-fechar` (+81/-3, 64 linhas de código fora comentários, dentro do teto H1), `tests/test_fechar_esperar_pareceres.py` (novo, 20 testes), `tests/test_fechar.py` (o `gh` falso recusa `--admin`), 4 specs de mutantes (31 mutantes) mais a M1 de `v049-fechar-trava-orfa.json`, e o fragmento do changelog. Depois de `0deee7c3` a branch tem só `71269cc2`, commit só do parecer de segurança. Desenho de referência: `staging/architect-1887/desenho.md` revisto (E1.1892).
@@ -38,5 +38,18 @@ Li só o delta que o `forge-check parecer delta` aponta (`revalida: sim`): o có
 - A3 fechado: o corpo do PR 1446 traz as 5 specs, os equivalentes, o desvio do §2.1 (sem `--previo`, por PREVIO-vaza) e os testes do E1.1916.
 - O item do Entregar da volta (E1.1916) bate com o commit `f6de9eed`.
 
+## Rodada 3 (E1.1930, head 047a7623), delta lido (21eede3b..047a7623)
+Li só o delta que o `forge-check parecer delta` aponta (`revalida: sim`, `bin/forge-fechar` mudou): `8d92aadc` (`bin/forge-fechar` +3/-1, 1 linha de código; o teste; 2 mutantes novos em `tests/mutantes/v049-merge-esperar-pareceres-5.json`) e `047a7623` (`tests/test_reval_delta.py`, 1 linha em `CITACOES_CONHECIDAS`). Depois de `047a7623` o remoto tem só `39195e05` e `fd13376a`, que mudam só `docs/security/` e `docs/qa/` (pareceres). O resto ficou como lido nas rodadas 1 e 2.
+
+- ci: 047a762391abd5f951dc6ee4b234731558ff8814 verde
+  - Run 49173224582 (CI, head 047a7623) `completed success`; catraca 49173224563 `success`. No head fd13376a (só pareceres), run 49174842358 `success`, fora `bateria (espera parecer)`, que espera este parecer.
+- Contagem por severidade: 0 bloqueantes, 1 recomendado.
+- Ferramentas (citadas): `forge-mutante --conferir --base 21eede3b` rc 0 (trechos no lugar); `--cobertura --base 21eede3b`: `bin/forge-fechar:2390` coberta por 3 mutantes da spec `-5`; `shellcheck bin/forge-fechar` limpo. O `forge-mutante` com SPEC recusou por carga (load1/nproc 1.00, teto 0.75); apliquei à mão, com `PYTHONDONTWRITEBYTECODE=1`, os 2 mutantes novos da guarda de `:2390` (o `_` aceito no 1.º caractere; `true` no lugar do `!= README`), cada um com o teste declarado: os dois mortos (`FAILED (failures=2)`). Testes do item: `python3 -m unittest tests.test_fechar_esperar_pareceres` dá `Ran 21 tests`, `OK`.
+- Leitura: `bin/forge-fechar:2390` aceita o nome da branch só na forma `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` e diferente de `README`; fora disso vale o do pedido. Fecha o A3 da segurança: `_modelo` e `README` (os que o `documentos` do `forge-check` pula, `bin/forge-check:414`) e o nome com barra caem no pedido. O teste novo cobre os 4 casos (`_modelo` em security e devops, `README` em reviews e qa) pelo ramo de falha, com subprocesso e um `setUp` por subteste (o `addCleanup` da base apaga cada pasta). O `forge-check` falso pula `README.md` e `_*` e confere `branch:` como o real (`branch_da_ref`), sem ficar mais frouxo que ele (checklist 12).
+- O item do Entregar da volta (E1.1927) bate com os commits `8d92aadc` e `047a7623`.
+
+## Achados
+- A1 (recomendado) tests/test_reval_delta.py:128 · o comentário da linha nova ficou colado ao da anterior (`... como o real  # v048 E14.1029, volta 3 ...`), e a entrada `tests/test_conferencia_dois_pedidos.py` (:127) perdeu o seu; devolva o comentário v048 à linha 127.
+
 ## Parecer
-Aprovado no head f6de9eed. O A1 da rodada 1 está fechado pela linha de `:2400` e pela guarda de `:2388`, com teste do ramo de falha e os mutantes E32 a E36, todos mortos; A2 e A3 fechados. CI do head verde fora dos checks que esperam o parecer.
+Aprovado no head f6de9eed (rodada 2) e no head 047a7623 (rodada 3). O A1 da rodada 1 está fechado pela linha de `:2400` e pela guarda de `:2388`, com teste do ramo de falha e os mutantes E32 a E36, todos mortos; A2 e A3 fechados. Na rodada 3, o delta fecha o A3 da segurança na guarda de `:2390`, com teste do ramo de falha e os 2 mutantes novos dela mortos; o A1 da rodada 3 é recomendado e vira cartão depois do merge. CI do head verde fora do check que espera o parecer.
