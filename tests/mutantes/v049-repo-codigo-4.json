@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-repo-codigo-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RC22",
+      "guarda": "a cerca em item de lista não fecha o bloco aberto",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        marca = CERCA.match(linha)",
+      "para": "        marca = ABRE.match(linha)",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_cerca_em_item_de_lista_nao_fecha_a_cerca"
+      ]
+    }
+  ]
+}

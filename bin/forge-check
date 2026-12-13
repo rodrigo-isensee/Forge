@@ -3385,10 +3385,11 @@ def mesmo_pedido(valor, pedido_id, arquivo):
         return False
 
 
-def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho=None):
+def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, selos, caminho=None):
     """Linhas `(texto, reprova)` da união dos Entregar de entregas paralelas conferidas juntas (E9a, M9.1): cada `--brief` precisa ser um
     brief de `docs/briefs/` da MESMA Branch, Base, Base-sha e pedido da entrega conferida (ou do `<pedido>-REV`, G6); um só diferente reprova a união. Imprime o
-    sha256 de cada um (o conferente o compara com o `Brief-sha256:` da mensagem: só entra brief aprovado)."""
+    sha256 de cada um (o conferente o compara com o `Brief-sha256:` da mensagem: só entra brief aprovado). X3 (v049 E1.1775): o par
+    (docs/briefs/<nome>, sha256) fora de `selos` (os do `## Histórico` do pedido) reprova e não entra na união."""
     linhas, esperado = [], {"Pedido": pedido_id, "Branch": branch, "Base": base, "Base-sha": base_sha}
     for brief in briefs:
         arquivo, rel = caminho_de_brief(raiz, brief)
@@ -3399,6 +3400,9 @@ def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho=Non
             cabecalho = cabecalho_do_brief(bruto.decode("utf-8"))
         except (OSError, ValueError):
             linhas.append((f"escopo: brief {nome_seguro(sem_controle(brief))} ilegível ou fora de docs/briefs/", True))
+            continue
+        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:
+            linhas.append((f"escopo: brief não selado {caminho_impresso(rel)}", True))
             continue
         achados = {campo: grupo(expressao, cabecalho) for campo, expressao in CABECALHO_DE_BRIEF_CAMPOS.items()}
         rev = pedido_da_revalidacao(pedido_id)  # G6: os portões do -REV escrevem na mesma branch (pasta do pedido resolvido, C-5)
@@ -4406,7 +4410,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
         linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:
-        linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho) + sondas_no_corpus(raiz, head, briefs) + linhas
+        selos = set(selos_do_pedido(texto))
+        linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, selos, caminho) + sondas_no_corpus(raiz, head, briefs, selos) + linhas
     saida += [(f"intervalo: {de}..{head}", False)] + linhas
     if not any(r for _, r in linhas) and branch.startswith(PREFIXO_DE_PARECER):  # M5, T-4: só com rc 0 e o sha do `rev-parse` (o head)
         saida.append((f"linha-final: parecer-conferido {head}", False))
@@ -5238,16 +5243,20 @@ def sondas_do_parecer(texto):
     return sondas, erros, tem
 
 
-def sondas_no_corpus(raiz, head, briefs):
+def sondas_no_corpus(raiz, head, briefs, selos):
     """Linhas (texto, reprova) de cada `(sonda ...)` do `## Entregar` dos briefs da entrega (PAR-P1, C-2 a C-4, C-6): a entrada,
-    literal ou escapada em JSON (as fixtures de hook), precisa estar em `tests/` do head; o git que falha reprova, nunca vira "não achou"."""
+    literal ou escapada em JSON (as fixtures de hook), precisa estar em `tests/` do head; o git que falha reprova, nunca vira "não achou".
+    O brief fora de `selos` fica de fora (X3: a união de briefs já o reprova)."""
     linhas = []
     for brief in briefs:
-        arquivo, _ = caminho_de_brief(raiz, brief)
+        arquivo, rel = caminho_de_brief(raiz, brief)
         try:
-            texto = arquivo.read_text(encoding="utf-8")
+            bruto = arquivo.read_bytes()
+            texto = bruto.decode("utf-8")
         except (AttributeError, OSError, UnicodeDecodeError):
             continue  # a união de briefs já reprova o brief ilegível
+        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:
+            continue
         for linha in blocos_literais(texto).get("Entregar", []):
             m = SONDA_NO_ENTREGAR.match(linha)
             if not m and re.match(r"^- \(sonda\b", linha):  # C-6: a marca fora do formato reprova, nunca some
