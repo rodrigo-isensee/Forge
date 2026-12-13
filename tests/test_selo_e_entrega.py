@@ -1082,9 +1082,9 @@ class JanelaDaEntrega(Conferencia):
         return self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
                           "--etapa", "codigo", "--desde", desde)
 
-    def volta(self):
-        self.gravar("volta.txt", "v\n")
-        self.git("add", "volta.txt")
+    def volta(self):  # E1.1742: a forma antiga confere pelo brief selado; a volta fica no declarado (`docs/notas/`)
+        self.gravar("docs/notas/volta.txt", "v\n")
+        self.git("add", "docs/notas/volta.txt")
         return self.commit("fix: volta")
 
     def test_desde_no_commit_revisado_pelo_portao_vale(self):
