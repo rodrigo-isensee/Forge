@@ -7259,6 +7259,15 @@ class EntregasParalelas(RepoDeSeguranca):
         super().setUp()
         self.parecer_v2 = "---\ntipo: revisao-seguranca\ncontrato: 1\npedido: p1\n---\n# Parecer\nlinha nova\n"
 
+    def entrega(self, etapa, *extra, cwd=None):
+        """X3 (v049 E1.1775): a união só conta brief selado; estes casos tratam da união, então cada `--brief` que existe é selado antes."""
+        for anterior, valor in zip(extra, extra[1:]):
+            if anterior == "--brief" and (arq := self.repo / valor).is_file():
+                linha = f"- 2026-10-19 16:10: brief selado {valor} {hashlib.sha256(arq.read_bytes()).hexdigest()}\n"
+                texto = self.pedido.read_text(encoding="utf-8")
+                self.pedido.write_text(texto + ("" if "\n## Histórico\n" in texto else "\n## Histórico\n") + linha, encoding="utf-8")
+        return super().entrega(etapa, *extra, cwd=cwd)
+
     def revalidar_removendo(self, texto):
         (self.repo / "docs" / "security" / "p1.md").write_text(texto, encoding="utf-8")
         git("add", "-A", cwd=self.repo)
