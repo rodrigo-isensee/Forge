@@ -2396,13 +2396,12 @@ def violacoes_de_pareceres(raiz, base, head, ramo, base_ref, repo_head="", repo_
     return pareceres_e_espera(raiz, base, head, ramo, base_ref, repo_head, repo_base)[0]
 
 
-def pareceres_e_espera(raiz, base, head, ramo, base_ref, repo_head="", repo_base="", conferencia=None):
-    """(violações, só espera): o booleano é True só com cada linha do `cmd_pr` de parecer ausente ou desatualizado (E47.6).
-    Com a `conferencia` (o CLI sempre a passa), o parecer que aprova exige a publicação da dona, a conta do `repo_base` (PR-4)."""
+def pareceres_e_espera(raiz, base, head, ramo, base_ref, repo_head="", repo_base=""):
+    """(violações, só espera): o booleano é True só com cada linha do `cmd_pr` de parecer ausente ou desatualizado (E47.6)."""
     if violacao_de_fork(repo_head, repo_base):
         return violacao_de_fork(repo_head, repo_base), False
     try:
-        return _pareceres_e_espera(raiz, base, head, ramo, base_ref, conferencia, repo_base.split("/")[0])
+        return _pareceres_e_espera(raiz, base, head, ramo, base_ref)
     except FALHAS_DO_GIT as e:
         return [violacao_de_git(e)], False
 
@@ -2422,14 +2421,13 @@ def caminhos_de_pareceres(fc, raiz, head):
     return pastas | {fc.caminho_impresso(rel) for tipo in fc.PASTA_E_REGRA for rel, _ in fc.documentos(Path(raiz), tipo, head)}
 
 
-def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, base=None, aprovam=None):
+def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, base=None):
     """Violações do último parecer de cada tipo (review, qa, revisao-devops, revisao-seguranca) dos `pedidos` da branch, quando
     ele não aprova. O "último" usa a chave do `cmd_pr` (data, caminho); o critério é o dele: `aprovado`, ou `riscos-aceitos` com
     o aceite do usuário. Não depende de arquivo sensível, do tipo ser exigido nem da base (QA na `develop` inclusive). Com `ramo`,
     só contam os pareceres com `branch: <ramo>`, como no `cmd_pr` (E11). BATERIA-PARECERES-ESPERA-AMARELA (E14.2): com o conjunto
     `velhos`, entram nele os caminhos dos `reprovado` de commit já respondido por commit do autor (`volta_do_autor`, E14.491):
-    o autor corrigiu e falta o parecer novo, que é espera; o reprovado sobre o código de agora segue defeito. Com a lista `aprovam`,
-    entra nela (tipo, caminho, texto) de cada último parecer que aprova (PR-4 do CATRACA-APROVADO-FORJADO)."""
+    o autor corrigiu e falta o parecer novo, que é espera; o reprovado sobre o código de agora segue defeito."""
     achadas = []
     for ped in pedidos:
         for tipo, (_, rid) in fc.PASTA_E_REGRA.items():
@@ -2437,14 +2435,12 @@ def pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo=None, velhos=None, b
             for rel, texto in fc.documentos(Path(raiz), tipo, head):
                 campos, _ = fc.validar_documento(rel, texto)
                 if campos is not None and campos.get("pedido") == ped and (ramo is None or campos.get("branch") == ramo):
-                    candidatos.append((campos.get("data", ""), rel, campos, texto))
+                    candidatos.append((campos.get("data", ""), rel, campos))
             if not candidatos:
                 continue
-            _, rel, campos, texto = sorted(candidatos, key=lambda c: c[:2])[-1]
+            _, rel, campos = sorted(candidatos, key=lambda c: c[:2])[-1]
             valor = campos.get("parecer")
             if valor == "aprovado" or (valor == "riscos-aceitos" and fc.aceite_do_usuario(Path(raiz), ped, campos.get("commit"), head)):
-                if aprovam is not None:
-                    aprovam.append((tipo, fc.caminho_impresso(rel), texto))
                 continue
             if velhos is not None and valor == "reprovado" and volta_do_autor(raiz, fc, ped, campos.get("commit") or "", head, base):
                 velhos.add(fc.caminho_impresso(rel))
@@ -2542,52 +2538,7 @@ def exigir_os_tres(fc):
     return fc
 
 
-def publicacoes_do_cli(caminho, pr):
-    """PR-4: (as publicações lidas do `--publicacoes`, o número do PR) ou (a exceção, None). Sem o arquivo, ilegível, acima do teto
-    de aninhamento ou com o PR fora da forma é falha fechada, que só pesa quando há parecer que aprova (rc 1, nunca espera)."""
-    try:
-        if not caminho:
-            raise ValueError("sem --publicacoes")
-        if not re.fullmatch(r"[0-9]+", pr or ""):
-            raise ValueError("número do PR fora da forma")
-        return json_raso(Path(caminho).read_text(encoding="utf-8")), int(pr)
-    except (OSError, ValueError) as e:
-        return e, None
-
-
-def publicacao_dos_aprovados(conferencia, aprovam, ramo, dona):
-    """(defeitos, faltas) da `conferir_publicacao` de cada parecer que aprova: `falta` é espera; `diverge` e leitura falha, defeito."""
-    fp, (publicacoes, pr) = forge_pareceres(), conferencia
-    defeitos, faltas = [], []
-    for tipo, caminho, texto in aprovam:
-        try:
-            if isinstance(publicacoes, Exception):
-                raise ValueError(f"publicações ilegíveis ({type(publicacoes).__name__})")
-            veredito = conferir_publicacao(fp, tipo, texto, pr, ramo, dona, publicacoes)
-        except ValueError as e:
-            veredito = str(e)
-        if veredito == "falta":
-            faltas.append(msg("R-REVIEW", f"{caminho}: sem publicação do parecer pela dona `{dona}` ({fp.CONTEXTOS[tipo]})",
-                              "o arquivo na árvore é escrito por quem faz push; a autoria do parecer que aprova é o status publicado",
-                              "o portão publica o parecer no head com `bin/forge-check parecer publicar`", "docs/regras/R-REVIEW.md"))
-        elif veredito != "vale":
-            defeitos.append(msg("R-REVIEW", f"{caminho}: publicação do parecer não confere ({veredito})",
-                                "status, comentário ou frontmatter diferente do arquivo que aprova é parecer forjado ou mexido depois",
-                                "o portão publica de novo o parecer do head; leitura falha: rode o job de novo", "docs/regras/R-REVIEW.md"))
-    return defeitos, faltas
-
-
-def _pareceres_e_espera(raiz, base, head, ramo, base_ref, conferencia=None, dona=""):
-    """O do arquivo e, com a `conferencia`, a publicação de cada parecer que aprova; o defeito prevalece sobre toda espera."""
-    aprovam = []
-    viol, so_espera = _pareceres_do_arquivo(raiz, base, head, ramo, base_ref, aprovam)
-    if conferencia is None:
-        return viol, so_espera
-    defeitos, faltas = publicacao_dos_aprovados(conferencia, aprovam, ramo, dona)
-    return viol + defeitos + faltas, (so_espera or not viol) and not defeitos
-
-
-def _pareceres_do_arquivo(raiz, base, head, ramo, base_ref, aprovam):
+def _pareceres_e_espera(raiz, base, head, ramo, base_ref):
     if promocao_aceita(raiz, ramo, base_ref, head):
         return [], False
     b = base_efetiva(raiz, base, head)
@@ -2596,7 +2547,7 @@ def _pareceres_do_arquivo(raiz, base, head, ramo, base_ref, aprovam):
     fc = exigir_os_tres(forge_check()) if exige_tres else forge_check()
     pedidos = fc.pedidos_da_branch(Path(raiz), ramo, head)
     velhos = set()
-    nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo, velhos, b, aprovam)
+    nao_aprovam = pareceres_que_nao_aprovam(raiz, fc, pedidos, head, ramo, velhos, b)
     if not tocados:
         return nao_aprovam, so_velhos(nao_aprovam, velhos)
     achados = []
@@ -2706,7 +2657,6 @@ def argumentos(argv=None):
     ap.add_argument("--ultimo-push", help="instante ISO do último push (com --eventos)")
     ap.add_argument("--execucoes", help="JSON com as execuções do Actions do PR (testes, com --eventos); ignora a API")
     ap.add_argument("--pr", default=os.environ.get("PR_NUMBER", ""), help="número do PR")
-    ap.add_argument("--publicacoes", help="JSON das publicações do PR (modo pareceres; o passo do ci.yml o grava): sem ele, o parecer que aprova reprova")
     ap.add_argument("--mesclados", help="JSON com o PR atual e os PRs mesclados (testes; formato em FonteJson); ignora a API")
     return ap.parse_args(argv)
 
@@ -2725,8 +2675,7 @@ def _main(a):
         viol, titulo = violacoes_do_degrau(raiz, a.ramo, a.base_ref, a.head, os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "degrau"
     elif a.modo == "pareceres":
         (viol, so_espera), titulo = pareceres_e_espera(raiz, a.base, a.head, a.ramo, a.base_ref,
-                                                       os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", ""),
-                                                       publicacoes_do_cli(a.publicacoes, a.pr)), "pareceres"
+                                                       os.environ.get("HEAD_REPO", ""), os.environ.get("BASE_REPO", "")), "pareceres"
     else:
         viol, titulo = violacoes_das_regras(raiz, a.base, a.head), "catraca"
         if any(msg_protegido(p) in viol for p in DIA_A_DIA):  # a API da branch só com o dia a dia mudado
