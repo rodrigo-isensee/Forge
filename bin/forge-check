@@ -4214,7 +4214,7 @@ def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base
     Usada pela conferência (`--pedido`) e pela forma antiga (E1.1742)."""
     _, brief, sha_brief = achado
     anteriores, do_autor = [], escopo_declarado(brief, branch, raiz, head, base_sha)
-    if etapa == "codigo":
+    if etapa == "codigo":  # E23.17 (b)
         anteriores, do_autor = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha)
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)

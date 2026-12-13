@@ -66,8 +66,8 @@
       "id": "ED6",
       "guarda": "a volta não herda o declarado dos briefs selados anteriores de codigo da branch",
       "arquivo": "bin/forge-check",
-      "de": "    if etapa == \"codigo\":\n        anteriores, do_autor = escopo_das_voltas(",
-      "para": "    if False:\n        anteriores, do_autor = escopo_das_voltas(",
+      "de": "    if etapa == \"codigo\":  # E23.17 (b)\n        anteriores, do_autor = escopo_das_voltas(",
+      "para": "    if False:  # E23.17 (b)\n        anteriores, do_autor = escopo_das_voltas(",
       "testes": [
         "tests.test_entrega_declarado_selado.DeclaradoSelado.test_volta_herda_arquivo_que_so_o_brief_anterior_declara"
       ]
