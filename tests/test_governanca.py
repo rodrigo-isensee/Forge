@@ -428,6 +428,15 @@ class EsperaPorPortaoETokens(unittest.TestCase):
         self.assertEqual(G.esperas_por_portao([log], janela),
                          {"duplicado": {"recusas": 1, "espera_min": 0.0}, "memoria": {"recusas": 3, "espera_min": 8.0}})
 
+    def test_recusas_do_diretorio_comum_do_git_entram_e_sem_git_nao_ha_nenhum(self):  # v049 E1.1782 (I119): o clone do Forge grava no diretório do git
+        proj = self.tmp / "proj"
+        proj.mkdir()
+        subprocess.run(["git", "init", "-q", str(proj)], check=True, env=sem_manutencao())
+        log = self.gravar("/".join(("proj", ".git", "forge", "run", "recusas.log")),
+                          "2026-11-02T10:00:00 agentes R-TETO mem_gb=1.00 nproc=4 ativos=3 motivo=memoria\n")
+        self.assertEqual(G.arquivos_de_recusas(proj), [log])
+        self.assertEqual(G.arquivos_de_recusas(self.tmp / "fora"), [])  # fora de um repositório, sem pasta do git: nenhum
+
     def test_saida_em_texto_tem_o_portao_e_o_tracinho_sem_fonte(self):
         (self.tmp / "docs" / "pedidos").mkdir(parents=True)
         dados, _ = G.calcular(self.tmp, self.tmp, recusas=[self.gravar(

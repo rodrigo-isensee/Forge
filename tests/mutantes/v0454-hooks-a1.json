@@ -59,7 +59,8 @@
       "de": "executar(\"parecer\", principal, CriticoOuAlias,",
       "para": "executar(\"parecer\", principal, CRITICO,",
       "testes": [
-        "tests.test_hooks.Hooks.test_alias_do_gh_no_parecer_vale_para_o_prazo"
+        "tests.test_hooks.Hooks.test_alias_do_gh_no_parecer_vale_para_o_prazo",
+        "tests.test_hooks.Hooks.test_alias_do_gh_no_parecer_falha_fechado_no_erro_interno"
       ]
     },
     {

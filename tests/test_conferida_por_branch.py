@@ -60,6 +60,15 @@ class ConferidaDeOutroItem(se.Repositorio):
         self.assertEqual(rc, 1, saida)
         self.assertIn("escopo: --desde sem conferência anterior", saida)
 
+    def test_base_sha_como_desde_com_a_conferida_de_a_na_base_vale(self):  # v049 E1.1782 (CB-M10): o `--desde` é o Base-sha
+        """Com o `--desde` igual ao Base-sha, a conferida de A (já na develop) não é conferida da branch: o veredito aceita o
+        Base-sha, pela base que o `entrega` resolveu (sem ela, a conferida de A contaria como da branch e recusaria)."""
+        self.entrega_de_b_com_a_develop()
+        _, saida = self.rodar("entrega", "exemplo", "--branch", "melhoria/x", "--base", "develop", "--base-sha", self.base,
+                               "--etapa", "codigo", "--desde", self.base)
+        self.assertIn("base: Base-sha do brief (sem conferida na branch)", saida)  # o rc segue 1 pelas provas pendentes, não pelo Desde
+        self.assertNotIn("escopo: --desde sem conferência anterior", saida)
+
     def test_desde_proposto_aos_briefs_e_o_base_sha(self):
         """O `desde_da_branch` (mensagem de entrega, `brief gerar --volta`, `brief selar`) propõe o Base-sha, não a conferida de A."""
         _, head = self.entrega_de_b_com_a_develop()

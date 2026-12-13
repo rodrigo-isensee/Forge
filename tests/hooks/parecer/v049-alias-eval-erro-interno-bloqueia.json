@@ -1,0 +1,40 @@
+{
+  "descricao": "V049-DIARIO-A1-6: o alias do gh que vale pr merge, com o erro interno forçado na conferência, falha fechado: o marcador do parecer inclui o alias (ADR 0009, seção 7).",
+  "forcar": {
+    "onde": "conferir_linha",
+    "como": "erro"
+  },
+  "arquivos": {
+    "src/app.js": "v1\n",
+    "../home/.config/gh/config.yml": "git_protocol: https\naliases:\n    junta: pr merge\nbrowser:\n"
+  },
+  "git": [
+    {
+      "branch": "feature/x"
+    },
+    {
+      "arquivos": {
+        "src/app.js": "v2\n"
+      },
+      "commit": "feat: muda o app"
+    }
+  ],
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_9",
+    "tool_input": {
+      "command": "eval gh junta feature/x"
+    }
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "erro interno do hook parecer",
+    "erros_log": "erro forcado"
+  },
+  "env": {
+    "HOME": "{tmp}/home",
+    "GH_CONFIG_DIR": "",
+    "XDG_CONFIG_HOME": ""
+  }
+}

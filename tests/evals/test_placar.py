@@ -276,6 +276,18 @@ class PorPapel(Placar):
         self.assertIn("papel qa-engineer: atual 50.00% (1/2) · anterior - (0/0) · evals 1 travados, 1 backlog, 1 sem ferramenta", saida)
         self.assertTrue(saida.splitlines()[-1].startswith("resumo: "))
 
+    def test_papel_so_de_entrega_cumprida_entra_e_o_do_brief_aprovado_nao(self):  # v049 E1.1782 (I100)
+        """O papel do brief que só tem entrega cumprida entra na taxa (base 1, erros 0); o papel de um brief aprovado, sem entrega
+        nem erro, não entra: só o `jarvis` e o que tem entrega ou erro têm taxa."""
+        self.gravar("docs/kanban/conferencias.md", CAB_CONF
+                    + self.linha("2026-11-10", "p-qa-engineer-1", "entrega", "cumpriu", "destino")
+                    + self.linha("2026-11-10", "p-tech-lead-1", "brief", "aprovado", "jarvis"))
+        rc, dados = self.json("--ate", "2026-11-14", "--evals", str(self.raiz / "nada"))
+        self.assertEqual(rc, 0)
+        atual = dados["papeis"]["atual"]
+        self.assertEqual(atual["qa-engineer"], {"erros": 0, "base": 1, "taxa": 0.0})
+        self.assertNotIn("tech-lead", atual)
+
     def test_evals_do_forge_tem_casos_por_papel(self):
         rc, dados = self.json("--ate", "2026-11-14")
         evals = dados["papeis"]["evals"]

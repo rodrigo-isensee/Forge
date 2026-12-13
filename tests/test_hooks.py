@@ -3238,6 +3238,12 @@ class Hooks(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn("R-REVIEW: o hook não decidiu", r.stderr)
 
+    def test_alias_do_gh_no_parecer_falha_fechado_no_erro_interno(self):  # v049 E1.1782 (A1-6): o marcador do `executar` é o do alias
+        """O alias do gh que vale `pr merge`, com o erro interno forçado na conferência, é ação crítica para o `executar`: a
+        falha fecha (rc 2). Com o marcador sem o alias, a linha não marca e o erro interno a libera (rc 0)."""
+        f = next(f for f in self.fixtures if f.caminho.stem == "v049-alias-eval-erro-interno-bloqueia")
+        self.assertEqual(self.executar_em_lote([("parecer/alias-erro-interno", f)]), 1)
+
     def test_critico_ou_alias_marca_na_duvida(self):  # A1 da segurança da 0.45.4
         """O marcador do parecer (`CriticoOuAlias.search`): None sem marcador nem alias; o erro ao ler o alias marca."""
         parecer = modulos_dos_hooks()[2]

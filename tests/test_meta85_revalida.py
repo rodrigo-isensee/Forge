@@ -104,6 +104,16 @@ class RevalidaSoQuemBarrou(Repositorio):
         self.assertEqual(rc, 0, saida)
         self.assertIn("revalida: não (não barrou e o domínio não mudou; o parecer segue valendo)", saida.splitlines(), saida)
 
+    def test_base_sem_flag_do_pr_acha_a_branch_pelo_sha_da_ref(self):  # v049 E1.1782 (M35): a fonte única, sem a branch já resolvida
+        self.parecer("review", "aprovado")
+        git("switch", "-q", "develop", cwd=self.repo)
+        self.commitar({"src/outro.py": "y = 1\n"}, "a develop muda o código")
+        git("switch", "-q", "melhoria/x", cwd=self.repo)
+        base = fc.base_sem_flag_do_pr(self.repo, self.head())  # ref em sha40 e sem `branch`: a branch sai do `branch_do_sha`
+        self.assertIsNotNone(base)
+        self.assertEqual(base, fc.base_do_delta(self.repo, "develop", self.head())[0])
+        self.assertIsNone(fc.base_sem_flag_do_pr(self.repo, "develop"))  # a ref que é uma base do fluxo não simula nada
+
     def test_veredito_com_commit_ilegivel_nao_consulta_o_git(self):  # o `commit:` fora da forma já é violação do `validar_documento`
         campos = {"tipo": "review", "pedido": "p1", "parecer": "aprovado", "commit": "zzz"}
         veredito = getattr(fc, "veredito_do_parecer", None)  # na base, falha (não dá erro)

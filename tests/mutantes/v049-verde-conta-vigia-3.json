@@ -29,7 +29,8 @@
       "de": " and nome(c) not in espera for c in checks):",
       "para": " for c in checks):",
       "testes": [
-        "tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_pendente_nao_segura_a_espera"
+        "tests.test_vigiar_ci.VigiarCi.test_nome_de_espera_pendente_nao_segura_a_espera",
+        "tests.test_vigiar_ci.VigiarCi.test_variante_de_espera_pendente_nao_segura_a_espera"
       ]
     }
   ],

@@ -207,6 +207,17 @@ class PrHookPrazo(unittest.TestCase):
         r, _ = self.hook_so_lendo(raiz)
         self.assertEqual(r.returncode, REFEZ, r.stderr)
 
+    def test_merge_nao_le_o_reprovado_gravado(self):  # v049 E1.1782 (M17): o gravado é do `gh pr create`; o merge refaz a conferência
+        """Com o reprovado gravado para o head, o `git merge` na develop não recusa por ele: confere como antes (97 = refez);
+        lido, o reprovado recusaria com rc 2 sem conferir."""
+        raiz = self.montar()
+        fc = modulos_dos_hooks()[0].forge_check()
+        fc.gravar_resultado_do_pr(raiz, "p1", None, "develop", ["docs/qa/p1.md: parecer: reprovado (R-QA)"])
+        self.entrada = dict(self.entrada, tool_input={"command": "git merge feature/x"})
+        git("switch", "-q", "develop", cwd=raiz)
+        r, _ = self.hook_so_lendo(raiz)
+        self.assertEqual(r.returncode, REFEZ, r.stderr)
+
     def test_prazo_vencido_diz_rode_antes_so_no_pr_create_sem_resultado(self):
         """A1 do review (E20.11): o prazo vencido na conferência de hoje do `gh pr create` sem resultado diz o comando que o grava;
         no merge, que não lê o resultado gravado, segue o contorno de sempre."""

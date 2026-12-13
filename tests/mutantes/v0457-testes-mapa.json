@@ -80,7 +80,8 @@
       "para": "    if None in achados:",
       "testes": [
         "tests.test_testes_tocados.MapaDosNovos.test_spec_ilegivel_sem_teste_ou_com_teste_de_fora_segue_na_completa"
-      ]
+      ],
+      "equivalente": "o chamador (`planejar`, `if da_spec`) trata a tupla vazia como falsa e cai em `sem mapa`, igual ao None da guarda: a spec sem teste já seguia na completa sem ela (a guarda `not achados` é defensiva)"
     }
   ]
 }

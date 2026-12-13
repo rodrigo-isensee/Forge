@@ -206,6 +206,15 @@ class VigiarCi(ComGhFalso):
         self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer)\n"), r.stderr)
         self.assertEqual(len(self.leituras_do_pr()), 2)
 
+    def test_variante_de_espera_pendente_nao_segura_a_espera(self):  # v049 E1.1782 (M19)
+        """O job de espera ainda rodando (o nome da variante, `IN_PROGRESS`) não segura o vigia: o veredito sai `fim=espera`, rc 3,
+        e não segue esperando; o outro check pendente segue segurando."""
+        espera = run("bateria (suíte verde, falta parecer)", "IN_PROGRESS", "")
+        self.respostas(pr(espera, run("catraca"), exigidos=False), pr(espera, run("catraca"), exigidos=False))
+        r = self.vigiar(timeout=15)
+        self.assertEqual((r.returncode, r.stdout), (3, "fim=espera: bateria (suíte verde, falta parecer)\n"), r.stderr)
+        self.assertEqual(len(self.leituras_do_pr()), 1)
+
     def test_nome_de_espera_fixo_no_job_nao_e_verde(self):
         """A2: o job exigido renomeado no `ci.yml` do head para o nome de espera, fixo, nunca dá verde, nem com o ruleset que
         exige a matriz e todo o resto em success."""

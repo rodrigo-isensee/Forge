@@ -9,7 +9,8 @@
       "de": "fc.resultado_gravado_do_pr(raiz, branch, ref, base, pedida) if gravado else (None, None)",
       "para": "fc.resultado_gravado_do_pr(raiz, branch, ref, base, pedida) if True else (None, None)",
       "testes": [
-        "tests.test_pr_hook_prazo.PrHookPrazo.test_merge_segue_a_conferencia_de_sempre"
+        "tests.test_pr_hook_prazo.PrHookPrazo.test_merge_segue_a_conferencia_de_sempre",
+        "tests.test_pr_hook_prazo.PrHookPrazo.test_merge_nao_le_o_reprovado_gravado"
       ]
     },
     {
