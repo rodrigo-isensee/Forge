@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -43,42 +44,47 @@ class DiarioMutantesEmTresPartes(unittest.TestCase):
             py = py.replace("datetime.date.today()", f"datetime.date.fromordinal(datetime.date(2026, 1, 1).toordinal() + {dia - 1})")
         return py
 
-    def roda(self, parte, dia=None):
+    def roda(self, parte, dia=None, cwd=RAIZ):
         env = {"PATH": os.environ["PATH"]}
         if parte is not None:
             env["PARTE"] = parte
-        return subprocess.run([sys.executable, "-I", "-"], input=self.programa(dia), cwd=RAIZ, env=env, capture_output=True,
+        return subprocess.run([sys.executable, "-I", "-"], input=self.programa(dia), cwd=cwd, env=env, capture_output=True,
                               text=True, timeout=60)
 
-    def fatia(self, parte, dia=None):
-        r = self.roda(str(parte), dia)
+    def fatia(self, parte, dia, cwd):
+        r = self.roda(str(parte), dia, cwd)
         self.assertEqual(r.returncode, 0, r.stderr)
         return [linha.split()[0] for linha in r.stdout.splitlines()]
 
-    @staticmethod
-    def esperada(dia):
-        """A fatia do dia sem passar pelo passo: as specs de índice dia % 30 que ainda têm mutante fora dos pendentes."""
-        pendentes = set()
-        arquivo = RAIZ / "tests" / "fixtures" / "mutantes-pendentes.txt"
-        for linha in (arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []):
-            if linha.strip() and not linha.startswith("#"):
-                spec, _, id_ = linha.strip().rpartition(": ")
-                pendentes.add((spec, id_))
-        specs = sorted((RAIZ / "tests" / "mutantes").glob("*.json"))
-        return [s.relative_to(RAIZ).as_posix() for i, s in enumerate(specs) if i % 30 == dia % 30
-                and any((s.relative_to(RAIZ).as_posix(), m["id"]) not in pendentes
-                        for m in json.loads(s.read_text(encoding="utf-8"))["mutantes"])]
+    N_SPECS = 95  # 3 a 4 specs por dia do ciclo: as 3 partes têm o que repartir
+
+    def arvore(self, tmp):
+        """Árvore descartável (o teste não varre o tests/mutantes real): N_SPECS specs e uma delas toda pendente."""
+        (tmp / "tests" / "mutantes").mkdir(parents=True)
+        (tmp / "tests" / "fixtures").mkdir()
+        for n in range(self.N_SPECS):
+            (tmp / "tests" / "mutantes" / f"s{n:03d}.json").write_text(json.dumps(
+                {"pedido": "x", "mutantes": [{"id": "M1"}, {"id": "M2"}]}), encoding="utf-8")
+        (tmp / "tests" / "fixtures" / "mutantes-pendentes.txt").write_text(
+            "# nota\ntests/mutantes/s007.json: M1\ntests/mutantes/s007.json: M2\ntests/mutantes/s008.json: M1\n", encoding="utf-8")
+
+    def esperada(self, dia):
+        """A fatia do dia sem passar pelo passo: as specs de índice dia % 30 com mutante fora dos pendentes (s007 toda pendente)."""
+        return [f"tests/mutantes/s{i:03d}.json" for i in range(self.N_SPECS) if i % 30 == dia % 30 and i != 7]
 
     def test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias(self):
         self.assertIn("if i % 30 != dia % 30:", self.job())
-        vistas = 0
-        for dia in range(1, 31):
-            partes = [self.fatia(n, dia) for n in (1, 2, 3)]
-            todas = sum(partes, [])
-            self.assertEqual(len(todas), len(set(todas)), (dia, partes))
-            self.assertEqual(sorted(todas), sorted(self.esperada(dia)), (dia, partes))  # a união das 3 é a fatia do dia
-            vistas += len(todas)
-        self.assertGreaterEqual(vistas, 30)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            self.arvore(tmp)
+            for dia in range(1, 31):
+                partes = [self.fatia(n, dia, tmp) for n in (1, 2, 3)]
+                todas = sum(partes, [])
+                self.assertEqual(len(todas), len(set(todas)), (dia, partes))
+                self.assertEqual(sorted(todas), self.esperada(dia), (dia, partes))  # a união das 3 é a fatia do dia
+            # dia 6 do ciclo: as specs 6, 36 e 66, uma por parte (nenhuma parte fica vazia)
+            partes = [self.fatia(n, 6, tmp) for n in (1, 2, 3)]
+            self.assertEqual([len(x) for x in partes], [1, 1, 1], partes)
 
     def test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1(self):
         """A sonda do CI 1371: PARTE 4, 0, -1 ou ausente deixava a fatia vazia (ou só a parte 1) e o job verde."""
@@ -90,7 +96,7 @@ class DiarioMutantesEmTresPartes(unittest.TestCase):
                 self.assertIn("PARTE", r.stderr)
         for boa in ("1", "2", "3"):
             with self.subTest(parte=boa):
-                self.assertEqual(self.roda(boa).returncode, 0)
+                self.assertEqual(self.roda(boa).returncode, 0)  # na árvore real, só a PARTE importa aqui
 
 
 if __name__ == "__main__":
