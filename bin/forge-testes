@@ -214,9 +214,11 @@ RODAM_OS_HOOKS = (("test_hooks", "test_catraca", "test_sugerir", "test_forge", "
                   + EVALS_DE_FORMA)
 MAPA = [
     (r"templates/projeto/\.devcontainer/(preparar-ambiente\.sh|devcontainer\.json)", PUBLICADO + ("test_ambiente_recriacao",)),  # v0478 E119.1: o teste roda o preparo e lê o postStart do modelo
-    (r"bin/forge-changelog", ("test_changelog", "test_conferir_release", "test_forge", "test_pre_push_afetados") + EVALS_DE_FORMA),  # PREPUSH-BARATAS
+    (r"bin/forge-changelog", ("test_changelog", "test_conferir_release", "test_forge", "test_pre_push_afetados", "test_predicado_parecer") + EVALS_DE_FORMA),  # PREPUSH-BARATAS
     (r"bin/forge-check", FORGE_CHECK + EVALS_DE_FORMA),
     (r"bin/forge_(governanca|decisor|run|meta|provas|dora)\.py", FORGE_CHECK),  # o forge-check importa o módulo ao montar os subcomandos (0.43.1 H)
+    (r"bin/forge_pareceres\.py", ("test_forge_pareceres", "test_forge", "test_predicado_parecer", "test_conferir_release",
+                                  "test_pre_push_afetados")),  # v049 E1.1807: o forge-changelog carrega o predicado e estes o copiam
     (r"bin/forge_medidas\.py", ("test_forge_medidas", "test_medidas_m14b", "test_forge")),  # E5.6: o módulo da medida e do escape
     (r"bin/forge_erros\.py", ("test_forge_erros", "test_arquivar_historico", "test_abrir_pedido_janela", "test_forge", "test_reval_delta")),  # v048 E14.856: a guarda C-2 do TEXTO varre o módulo
     (r"bin/forge-placar", ("evals.test_placar", "test_forge", "test_json_raso", "test_placar_prometido")),  # 0.43.1, frente I; v0478 E44.1: a cópia do teto; E110.5
