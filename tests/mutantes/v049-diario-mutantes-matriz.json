@@ -72,6 +72,57 @@
       "testes": [
         "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a falha de uma parte não cancela as outras partes",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "      fail-fast: false\n",
+      "para": "      fail-fast: true\n",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "PARTE ausente ou fora do conjunto é recusada",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "if os.environ.get(\"PARTE\") not in (\"1\", \"2\", \"3\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1",
+        "tests.test_suite_partes.FiacaoDoCI.test_f6_diario_mutante_vivo_reprova_o_job_e_so_ele"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "o conjunto aceito não passa de 3",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "not in (\"1\", \"2\", \"3\"):",
+      "para": "not in (\"1\", \"2\", \"3\", \"4\"):",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "a recusa sai com 1 e não com 0",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "sys.exit(\"PARTE deve ser 1, 2 ou 3, veio: \" + repr(os.environ.get(\"PARTE\")))",
+      "para": "print(\"PARTE deve ser 1, 2 ou 3, veio: \" + repr(os.environ.get(\"PARTE\")), file=sys.stderr)",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_parte_ausente_ou_fora_de_1_a_3_e_recusada_com_saida_1"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a divisão em 3 partes pela posição não deixa a parte 3 vazia",
+      "arquivo": ".github/workflows/diario.yml",
+      "de": "if pos % 3 != parte:",
+      "para": "if pos % 2 != parte:",
+      "testes": [
+        "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_partes_disjuntas_cobrem_a_fatia_do_dia_de_30_dias"
+      ]
     }
   ]
 }

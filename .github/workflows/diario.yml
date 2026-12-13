@@ -111,7 +111,7 @@ jobs:
           # só encolhe, ConferirTodas) têm o `de` fora da fonte e saem da fatia por --ids: a issue avisa só quebra nova.
           # A fatia do dia se divide em 3 partes pela posição na fatia (% 3): cada parte cabe nos 60 min do job.
           python3 -I - <<'PY' > "$RUNNER_TEMP/fatia.txt"
-          import datetime, json, os, pathlib
+          import datetime, json, os, pathlib, sys
           pendentes = {}
           arquivo = pathlib.Path("tests/fixtures/mutantes-pendentes.txt")
           for linha in (arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []):
@@ -119,7 +119,11 @@ jobs:
                   spec, _, id_ = linha.strip().rpartition(": ")
                   pendentes.setdefault(spec, set()).add(id_)
           dia = datetime.date.today().timetuple().tm_yday
-          parte = int(os.environ.get("PARTE", "1")) - 1
+          # PARTE é obrigatória e vai de 1 a 3: ausente ou fora disso a fatia sairia vazia (ou só a parte 1) e o job ficaria
+          # verde sem rodar o que devia; recusa com saída 1 (o bash -e do passo aborta).
+          if os.environ.get("PARTE") not in ("1", "2", "3"):
+              sys.exit("PARTE deve ser 1, 2 ou 3, veio: " + repr(os.environ.get("PARTE")))
+          parte = int(os.environ["PARTE"]) - 1
           pos = -1
           for i, spec in enumerate(sorted(pathlib.Path("tests/mutantes").glob("*.json"))):
               if i % 30 != dia % 30:
