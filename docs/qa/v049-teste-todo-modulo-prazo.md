@@ -15,6 +15,7 @@ data: 2026-12-13
 # QA: v049 teste-todo-modulo-prazo (PR 1438, E1.1805)
 
 - ci: 40f42137378a9eab082ab3575849f84f5de0c8da verde
+- suíte: 40f42137378a9eab082ab3575849f84f5de0c8da rc=0 módulos=test_ambiente_git
 
 Escopo: o diff contra a develop tem 4 arquivos (changelog.d, tests/apoio_carga_dirigida.py, tests/test_ambiente_git.py, tests/mutantes/v049-teste-todo-modulo-prazo.json); sem código de produção. `gh pr view 1438` confirma o head 40f42137, sem commit posterior.
 
