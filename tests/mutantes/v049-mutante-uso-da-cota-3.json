@@ -1,0 +1,69 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "UDC-M17",
+      "guarda": "sem raiz nem FORGE_CGROUP, o cgroup do sistema em /sys/fs/cgroup",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "or \"/sys/fs/cgroup\")",
+      "para": "or \"/sys/fs/cgroup-outro\")",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_raiz_nem_forge_cgroup_le_o_cgroup_do_sistema"
+      ]
+    },
+    {
+      "id": "UDC-M18",
+      "guarda": "S2: o if da cota ausente devolve None antes da conta",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    if cota is None:\n        return None  # S2",
+      "para": "    if False:\n        return None  # S2",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_cpu_max_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M19",
+      "guarda": "cpu.max sem limite ou malformado é None no apoio, nunca uma cota",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # cpu.max sem limite",
+      "para": "return 0.0  # cpu.max sem limite",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M20",
+      "guarda": "cota ou período não positivo é None no apoio, nunca uma cota",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # cota ou período não positivo",
+      "para": "return 0.0  # cota ou período não positivo",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M21",
+      "guarda": "limites_do_cgroup: sem cota, os núcleos ficam None (o chamador cai no nó)",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "None if cota is None else max(1, round(cota))",
+      "para": "None if False else max(1, round(cota))",
+      "testes": [
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_cota_max_vazio_e_um_campo_dao_none",
+        "tests.test_apoio_testes_cgroup.CpuMaxMalformado.test_sem_arquivo_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M22",
+      "guarda": "arquivo do cgroup ilegível dá vazio, tratado como sem medida",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "        return \"\"\n",
+      "para": "        return \"usage_usec 0\\n200000 100000\"\n",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_cpu_stat_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cpu_stat_ilegivel_da_none"
+      ]
+    }
+  ]
+}

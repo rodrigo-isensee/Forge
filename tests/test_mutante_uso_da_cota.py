@@ -4,8 +4,10 @@ Sem medida possível devolve None, nunca 0 (falha fechada): cota max, malformada
 ou ausente (S3), relógio parado ou voltando (S4). O denominador é o menor entre a cota e os núcleos de afinidade (X10).
 Fixtures em pasta temporária; relógio, espera e afinidade injetados; nada lê /sys/fs/cgroup."""
 import importlib.util
+import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -26,9 +28,10 @@ class UsoDaCota(unittest.TestCase):
         self.addCleanup(pasta.cleanup)
         self.cg = Path(pasta.name)
         self.esperas = []
+        self.extra = ""
 
     def stat(self, usage):
-        texto = "nr_periods 10\n" + ("" if usage is None else f"usage_usec {usage}\n") + "nr_throttled 3\n"
+        texto = "nr_periods 10\n" + ("" if usage is None else f"usage_usec {usage}\n") + "nr_throttled 3\n" + self.extra
         (self.cg / "cpu.stat").write_text(texto, encoding="utf-8")
 
     def medir(self, cpu_max, antes, depois, instantes=(100.0, 103.0), afinidade=12, **extra):
@@ -57,9 +60,46 @@ class UsoDaCota(unittest.TestCase):
         self.assertEqual(self.esperas, [3])
         self.assertEqual(self.apoio.JANELA_DA_COTA_S, 3)
 
+    def test_linha_com_outro_formato_no_cpu_stat_nao_tira_a_medida(self):
+        self.extra = "campo_novo 1 2\n"
+        self.assertAlmostEqual(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
+
+    # raiz: a explícita, senão FORGE_CGROUP, senão /sys/fs/cgroup
+    def test_sem_raiz_le_o_forge_cgroup(self):
+        (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
+        self.stat(0)
+        relogio = iter((100.0, 103.0)).__next__
+        with mock.patch.dict(os.environ, {"FORGE_CGROUP": str(self.cg)}):
+            uso = self.apoio.uso_da_cota_de_cpu(dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio, afinidade=12)
+        self.assertAlmostEqual(uso, 0.5)
+
+    def test_raiz_explicita_vale_sobre_o_forge_cgroup(self):
+        with tempfile.TemporaryDirectory() as vazia, mock.patch.dict(os.environ, {"FORGE_CGROUP": vazia}):
+            self.assertAlmostEqual(self.medir("200000 100000\n", 0, 3 * SEGUNDO_US), 0.5)
+
+    def test_sem_raiz_nem_forge_cgroup_le_o_cgroup_do_sistema(self):
+        (self.cg / "cpu.max").write_text("200000 100000\n", encoding="utf-8")
+        self.stat(0)
+        vistos, real = [], self.apoio.Path
+
+        def caminho(texto):  # o caminho pedido fica registrado; a leitura vai à fixture, nunca ao cgroup real
+            vistos.append(str(texto))
+            return real(self.cg)
+        relogio = iter((100.0, 103.0)).__next__
+        with mock.patch.dict(os.environ), mock.patch.object(self.apoio, "Path", caminho):
+            os.environ.pop("FORGE_CGROUP", None)
+            uso = self.apoio.uso_da_cota_de_cpu(dormir=lambda s: self.stat(3 * SEGUNDO_US), relogio=relogio, afinidade=12)
+        self.assertEqual(vistos, ["/sys/fs/cgroup"])
+        self.assertAlmostEqual(uso, 0.5)
+
     # X10: denominador min(cota, afinidade)
     def test_cpuset_de_dois_nucleos_com_cota_de_quatro_cheio_da_um(self):
         uso = self.medir("400000 100000\n", 0, 2 * 3 * SEGUNDO_US, afinidade=2)
+        self.assertAlmostEqual(uso, 1.0)
+
+    def test_sem_afinidade_injetada_le_a_do_processo(self):
+        with mock.patch.object(self.apoio.os, "sched_getaffinity", return_value={0, 1}, create=True):
+            uso = self.medir("400000 100000\n", 0, 2 * 3 * SEGUNDO_US, afinidade=None)
         self.assertAlmostEqual(uso, 1.0)
 
     def test_afinidade_maior_que_a_cota_nao_muda_a_conta(self):

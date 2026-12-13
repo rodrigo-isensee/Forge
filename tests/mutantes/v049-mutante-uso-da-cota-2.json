@@ -1,0 +1,87 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "UDC-M9",
+      "guarda": "S3: usage_usec ausente ou malformado dá None, nunca 0",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # S3: cpu.stat sem medida",
+      "para": "return 0  # S3: cpu.stat sem medida",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_ausente_na_primeira_leitura_da_none",
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_nao_inteiro_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M10",
+      "guarda": "S3: usage_usec negativo dá None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return valor if valor >= 0 else None",
+      "para": "return valor if True else None",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_negativo_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M11",
+      "guarda": "S2: período não positivo dá None",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if cota <= 0 or periodo <= 0:  # E1.838",
+      "para": "if cota <= 0 or False:  # E1.838",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_max_malformada_ou_nao_positiva_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M12",
+      "guarda": "linha de cpu.stat com outro formato não tira a medida",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "if len(l.split()) == 2)",
+      "para": "if True)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_linha_com_outro_formato_no_cpu_stat_nao_tira_a_medida"
+      ]
+    },
+    {
+      "id": "UDC-M13",
+      "guarda": "sem raiz, o FORGE_CGROUP vale antes do cgroup real",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "raiz or os.environ.get(\"FORGE_CGROUP\") or",
+      "para": "raiz or None or",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_raiz_le_o_forge_cgroup"
+      ]
+    },
+    {
+      "id": "UDC-M14",
+      "guarda": "a raiz explícita vale sobre o FORGE_CGROUP",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "Path(raiz or os.environ",
+      "para": "Path(os.environ",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_raiz_explicita_vale_sobre_o_forge_cgroup"
+      ]
+    },
+    {
+      "id": "UDC-M15",
+      "guarda": "a afinidade injetada vale; sem ela, a do processo",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "afinidade or len(os.sched_getaffinity(0)))",
+      "para": "None or len(os.sched_getaffinity(0)))",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cpuset_de_dois_nucleos_com_cota_de_quatro_cheio_da_um"
+      ]
+    },
+    {
+      "id": "UDC-M16",
+      "guarda": "sem afinidade injetada, a do processo entra no denominador",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "afinidade or len(os.sched_getaffinity(0)))",
+      "para": "afinidade or 1000)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_sem_afinidade_injetada_le_a_do_processo"
+      ]
+    }
+  ]
+}
