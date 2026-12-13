@@ -3,27 +3,24 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-forjado-publicar
-commit: 4877e92cd298454b301bfc506bffd8f3d94742a9
-parecer: reprovado
+commit: 178edb02058d6b15011ae90f8475ff7f909680a2
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-09
+data: 2026-12-13
 ---
-# Review: v049 (E1.1197, PR 1365, PR-3 do desenho catraca-aprovado-forjado)
+# Review: v049 (E1.1743, PR 1365, revalidação no head 178edb02, volta 2)
 
-- ci: 4877e92cd298454b301bfc506bffd8f3d94742a9 verde
+- ci: 178edb02058d6b15011ae90f8475ff7f909680a2 verde
 
-Diff lido: `a77c177d..4877e92c` (4 agentes, `skills/briefs-e-conferencia/envio-de-parecer.md`, fragmento). 0 linhas de código.
+Delta lido (H3): `forge-check parecer delta`, intervalo `4877e92c..178edb02` sem o que veio da develop 8dfdee79. No domínio: `bin/forge-testes` (1 linha, o `test_publicar_sonda_s1` no `FORGE_CHECK`), `skills/briefs-e-conferencia/envio-de-parecer.md` (passo 2 e passo 6 novo) e `tests/test_publicar_sonda_s1.py`. Depois de 178edb02, `gh pr view 1365 --json headRefOid` dá o próprio 178edb02: nenhum commit novo.
 
 ## Achados
-- A1 (bloqueante) skills/briefs-e-conferencia/envio-de-parecer.md:8 · Portões paralelos no mesmo head: o 1.º commit de parecer avança o head, o `publicar` dos outros recusa (forge_pareceres.py:148, commit ≠ head) e o passo manda não commitar; o 2.º e o 3.º parecer não entram. Pede regra do CA3 (arquiteto) ou publicar que aceite head só com pareceres.
-
-## Sondas
-- S1 · `pr_aberto(raiz, branch, "4877e92c…")` de bin/forge_pareceres.py com o `gh` falso devolvendo o PR 1365 com headRefOid de outro commit (o parecer de outro portão) · espera: aceito, o código revisado é o mesmo · obtido: `Recusa: o commit 4877e92 não é o head do PR #1365 (aaaaaaa)`
+- A1 (recomendado) skills/briefs-e-conferencia/envio-de-parecer.md:8 · A frase "em cópia de `forge-copia clone`, o `publicar` recusa por autoria (M9.1)" ficou velha com o merge da develop: o PR 1417 (E1.1612, `tests/test_autoria_clone.py`) passou a registrar a autoria no clone da área. Tirar a frase.
 
 ## Parecer
-Reprovado por A1. O resto confere:
-- **O comando bate com a develop** (`origin/develop` c625a89e e a base a77c177d): `forge-check parecer publicar` existe (`bin/forge-check:12762`, `cmd_parecer_publicar` em 4698). Ele só aceita `.forge/pareceres/<pedido>/<tipo>.md` com `pedido:` e `tipo:` iguais ao caminho (`PARECER_A_PUBLICAR`, 4667; `recusa_do_publicar`, 4679-4682). Os quatro tipos do passo 2 são as chaves de `PAPEL_DO_PARECER` (1048). A pasta `.forge/` é ignorada pelo git (`.gitignore:20`), então o `git add` explícito do passo 3 não a leva.
-- **Tirar o `git pull --rebase` dos agentes não afrouxa.** O passo segue na receita (`envio-de-parecer.md:14`, passo 4, e no resumo da linha 3), que cada agente cita na mesma frase. Ele também está na linha `envio:` do brief de portão. Não é invariante de `tests/config.json` nem texto de `docs/regras/` (grep sem ocorrência). Nenhum texto cita a receita pelo número do passo, então a renumeração não deixa referência velha (AR-9).
-- O texto segue CA3 (ADR 0019) e a linha do PR-3 do desenho: arquivo gravado pelo Write (autoria), `publicar` do plugin pelo nome, commit só depois e, com recusa, relato.
-- **A1 vem do CA3, não da redação do autor.** Mesmo assim, mesclar o texto agora trava todo item com review, QA e segurança paralelos. O PR-4 ainda não existe, então o CI não pede a publicação, e o único efeito do passo antes dele é a parada. A correção é do `software-architect`: emenda do CA3 ou mudança no `publicar`. Sugestão: o `publicar` aceita o `commit:` ancestral do head quando entre os dois só há commits de parecer. Isso é código, em outro item. Enquanto isso, o passo 2 pode dizer o que fazer com essa recusa.
-- CI do head todo verde, fora de `bateria (espera parecer)`, que espera este parecer (G3).
+Aprovado. O A1 da rodada anterior (portões paralelos) está resolvido:
+- **O código veio da develop (PR-3a, E1.1593).** `aceito_no_publicar` (`bin/forge-check:4036`) aceita um head diferente do `commit:` só quando `fora_de_parecer` (4011) acha todo commit de `x..head` só de parecer, sem merge e só na raiz de uma pasta de parecer. Ele entra no `pr_aberto` (`bin/forge_pareceres.py:136`) pelo `aceito`. O passo 2 diz o mesmo ("ancestral dele com só commits de parecer depois ... sem merge nem aceite").
+- **A S1 virou teste.** `tests/test_publicar_sonda_s1.py` cobre o head com parecer de outro portão (aceito, grava) e o ramo de falha, head com código depois (recusa e nada grava). Rodei aqui: `test_publicar_sonda_s1` com `test_publicar_ancestral`, 13 testes, OK. Não há guarda nova no diff da branch, então não há mutante a declarar.
+- **O A1 do QA (autoria em clone) vem do PR 1417**, mesclado na develop e trazido por este merge. Ele é do domínio do QA. Do meu lado, só a frase velha do passo 2, que fica no A1 acima como recomendado: o agente roda o `publicar` de todo jeito, e a recusa, se vier, é relatada como manda o passo.
+- O passo 6 (sem forma de chave no texto) só descreve o passo Segredo do CI, sem regra nova.
+- CI do head 178edb02 (run 49071235928) todo verde, instalação inclusa, fora de `bateria (espera parecer)`, que espera este parecer (G3).
