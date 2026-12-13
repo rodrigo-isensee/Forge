@@ -646,3 +646,11 @@ A leitura com a variável da própria linha (`nome_atribuido`, `leitura_com_vari
   trazida 7174861 (+6); só o `bin/forge-check` do PR sobre a develop não muda o número (7174855); subprocessos iguais (6816)
 - medida nova: 7175047 + 6 = 7175053 (+0,0001%; +24887 e +0,348% sobre 7150166)
 - na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
+
+## HOOK-RELEITURA-ASPA-DUPLA (v049 E1.1853, PR 1441, volta do A1 da segurança)
+- a releitura do `Guarda.bash` de `hooks/conformidade.py` chama `aspas_de_fora_literais` também na palavra com `"`
+  (antes, só com `'`): a aspa dupla escapada (`\"`) que sobra do `shlex` deixa de esconder o `$(…)` (sondas S1 a S4)
+- CI (run 49159242212, parte 3/10, Python 3.12, tmp a 3 níveis, head 4fc60e0a): mede `interpretador` 7176727, 1214
+  passos acima do teto de 7175513 (7175053 + 460 do nível a mais); subprocessos iguais (6816)
+- medida nova: 7175053 + 1214 = 7176267 (+0,017%; +26101 e +0,365% sobre 7150166)
+- na alçada de custo dos hooks até +0,5% (ordens em vigor do dono); o tech-lead revisor confere no review
