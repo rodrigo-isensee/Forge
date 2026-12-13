@@ -1808,7 +1808,8 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
         wf, nome = par.split("/", 1)
         if nome in fora:
             continue
-        dele = [c for c in lidos if c.get("name") == nome and wf in ("*", c.get("workflow"))]
+        base = nome[:-4] if nome.endswith(" (*)") else None  # família de matriz: a perna leva ` (<valor>)` (JOBS_DO_AGREGADOR)
+        dele = [c for c in lidos if (c.get("name") == nome or (base is not None and str(c.get("name")).startswith(base + " ("))) and wf in ("*", c.get("workflow"))]
         if not dele or any(c.get("bucket") != "pass" for c in dele):
             ruins.append(f"{par} (exigido, {'ausente' if not dele else 'fora de pass'})")
     return lidos, ruins
@@ -12401,9 +12402,11 @@ def prova_do_pronto(pasta, base, so_leitura, rodar=subprocess.run, forge_no_head
 # os `CHECKS_FORA_DA_LINHA_DO_CI` não contam, como no parecer. Sem PR no head, sem check, pendente, vermelho ou sem rede: não cumpre.
 # A1 da segurança do #923 (v0481 E28.6): com o agregador `bateria` fora, os jobs que só ele junta (needs do job `agregador` do
 # .github/workflows/ci.yml; tests/test_forge_pronto.py confere que batem) são exigidos em pass, um a um: ausente ou pulado não prova.
+# A1 do review do #1447 (v049 E1.1925): o job de matriz sem expressão no `name` aparece no GitHub com o valor da matriz anexado
+# (`mutação (specs do diff) (tests/mutantes/x.json)`); o sufixo ` (*)` no par exige todas as pernas dessa família, cada uma em pass.
 # Literal e não gerador: a forge-check é importada por hook, e cada volta de laço no import entra no custo do corpus (CORPUS-CUSTO-CONTADOR).
 JOBS_DO_AGREGADOR = ("CI/bateria (passos)", "CI/bateria (verificações longas)", "CI/teto de pulados (python 3.12)",
-                     "CI/mutação (lista das specs)", "CI/mutação (specs do diff)",
+                     "CI/mutação (lista das specs)", "CI/mutação (specs do diff) (*)",
                      "CI/suíte (python 3.12, parte 1/10)", "CI/suíte (python 3.12, parte 2/10)",
                      "CI/suíte (python 3.12, parte 3/10)", "CI/suíte (python 3.12, parte 4/10)",
                      "CI/suíte (python 3.12, parte 5/10)", "CI/suíte (python 3.12, parte 6/10)",

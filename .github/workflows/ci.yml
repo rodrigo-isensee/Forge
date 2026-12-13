@@ -833,7 +833,7 @@ jobs:
 
   mutacao:
     name: mutação (specs do diff)
-    # nome fixo: o check é exigido pelo nome (JOBS_DO_AGREGADOR); a spec vai no log do passo
+    # o GitHub anexa o valor da matriz ao nome da perna (`mutação (specs do diff) (<spec>)`); o JOBS_DO_AGREGADOR exige a família pelo par `... (*)`
     needs: [mutacao-lista]
     if: github.event_name != 'push' || github.ref != 'refs/heads/develop'
     runs-on: ubuntu-26.04

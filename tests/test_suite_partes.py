@@ -571,17 +571,30 @@ class SomaDasCinco(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stdout.strip().splitlines()[-1]), (1, "FAILED (pulados das partes)"), r.stderr)
 
 
+def partir_o_ci(texto):
+    """(topo, {id: bloco}): o topo é o que vem antes de `jobs:`; o id do job casa com letra, dígito, `_` e `-` (A2 do #1447)."""
+    topo, resto = texto.split("\njobs:\n", 1)
+    jobs = {}
+    for bloco in re.split(r"(?m)^(?=  [A-Za-z0-9_-]+:\n)", resto):
+        achado = re.match(r"  ([A-Za-z0-9_-]+):\n", bloco)
+        if achado:
+            jobs[achado.group(1)] = bloco
+    return topo, jobs
+
+
+def quem_roda_o_mutante(texto):
+    """Os donos de `forge-mutante` no ci.yml: `<topo>` e os ids dos jobs, na ordem do arquivo."""
+    topo, jobs = partir_o_ci(texto)
+    return (["<topo>"] if "forge-mutante" in topo else []) + [n for n, b in jobs.items() if "forge-mutante" in b]
+
+
 class FiacaoDoCI(unittest.TestCase):
     """As partes por versão e os agregadores com o nome exato dos checks exigidos ("bateria", "bateria (python 3.14)")."""
 
     @classmethod
     def setUpClass(cls):
         cls.texto = CI.read_text(encoding="utf-8")
-        cls.jobs = {}
-        for bloco in re.split(r"(?m)^(?=  [a-z-]+:\n)", cls.texto.split("\njobs:\n", 1)[1]):
-            achado = re.match(r"  ([a-z-]+):\n", bloco)
-            if achado:
-                cls.jobs[achado.group(1)] = bloco
+        cls.topo, cls.jobs = partir_o_ci(cls.texto)
 
     def job(self, nome):
         """O bloco do job; job ausente reprova por asserção (e não por KeyError), para o vermelho na base ter veredito."""
@@ -783,7 +796,18 @@ class FiacaoDoCI(unittest.TestCase):
         self.assertIn("bash tests/e2e-instalacao.sh", self.job("instalacao-quatorze"))
         # os mutantes rodam no diario.yml, não no PR; a exceção declarada é o job `mutacao` (VEL-MUTACAO-NO-CI, v049 E1.1907): só as
         # specs do diff do PR, e nenhum outro job do ci.yml roda o forge-mutante
-        self.assertEqual([n for n, b in self.jobs.items() if "forge-mutante" in b], ["mutacao"])
+        self.assertEqual(quem_roda_o_mutante(self.texto), ["mutacao"])
+
+    def test_f6_sondas_s2_e_s3_do_1447_o_mutante_fora_do_job_mutacao_reprova(self):
+        """A2 da segurança do #1447 (v049 E1.1925): a F6 enxerga job com dígito no id (S2) e o topo do ci.yml (S3); o ci.yml real passa."""
+        passo = "      - run: bin/forge-mutante tests/mutantes/*.json\n"
+        self.assertEqual(quem_roda_o_mutante(self.texto), ["mutacao"])
+        s2 = self.texto.replace("\n  agregador:\n", f"\n  mutacao2:\n    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
+        self.assertNotEqual(s2, self.texto)
+        self.assertEqual(quem_roda_o_mutante(s2), ["mutacao", "mutacao2"])
+        s3 = self.texto.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell: \"bin/forge-mutante tests/mutantes/*.json; bash -e {0}\"\n\njobs:\n", 1)
+        self.assertNotEqual(s3, self.texto)
+        self.assertEqual(quem_roda_o_mutante(s3), ["<topo>", "mutacao"])
 
     def test_f6_todo_workflow_tem_name_de_passo_entre_aspas_quando_tem_dois_pontos(self):
         """A1 do review e do devops (7cb7879): `name:` com `: ` num escalar simples invalida o YAML e o GitHub não cria o CI."""
