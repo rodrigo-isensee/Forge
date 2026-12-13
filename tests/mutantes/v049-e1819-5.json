@@ -74,10 +74,10 @@
     },
     {
       "id": "M8",
-      "guarda": "o defeito da publicação prevalece sobre a espera do arquivo e da falta (A2 da base trazida)",
+      "guarda": "o defeito da publicação prevalece sobre a espera do arquivo e da falta (A2 da base trazida): operando `not defeitos`",
       "arquivo": "tests/catraca.py",
       "de": "(so_espera or not viol) and not defeitos",
-      "para": "(so_espera or not viol)",
+      "para": "(so_espera or not viol) and True",
       "testes": [
         "tests.test_catraca_autoria.Abusos.test_a1_defeito_domina_a_espera",
         "tests.test_catraca_autoria.Abusos.test_a2_commit_da_base_trazida_reprova"

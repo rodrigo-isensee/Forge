@@ -1,0 +1,27 @@
+{
+  "pedido": "v049-e1819-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a espera do arquivo (desatualizado, reprovado velho) segue espera com as publicações valendo: operando `so_espera`",
+      "arquivo": "tests/catraca.py",
+      "de": "(so_espera or not viol) and not defeitos",
+      "para": "(False or not viol) and not defeitos",
+      "testes": [
+        "tests.test_catraca.EsperaNaoEVermelho.test_review_desatualizado_e_seguranca_reprovada_de_antes_sai_3",
+        "tests.test_catraca.EsperaNaoEVermelho.test_qa_velho_com_review_aprovado_e_so_espera_sem_acusar_review_ausente"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "sem linha do arquivo, só a falta de publicação é espera: operando `not viol`",
+      "arquivo": "tests/catraca.py",
+      "de": "(so_espera or not viol) and not defeitos",
+      "para": "(so_espera or False) and not defeitos",
+      "testes": [
+        "tests.test_catraca_autoria.Abusos.test_a1_aprovado_sem_nenhuma_publicacao_espera"
+      ]
+    }
+  ]
+}
