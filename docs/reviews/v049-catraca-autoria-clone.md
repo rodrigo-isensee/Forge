@@ -3,70 +3,85 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-autoria-clone
-commit: a9f479af43a8530f4dcb32cd545a7fd699699127
-parecer: aprovado
+commit: bed8a7b02f3215d64c7d1ac7e7d5809bc7333c0a
+parecer: reprovado
 revisor: forge:tech-lead
 data: 2026-12-12
 ---
-# Review: v049 (PR 1417, PR-3b, rodada 2, E1.1674)
+# Review: v049 (PR 1417, PR-3b, rodada 3, E1.1691)
 
-- ci: a9f479af43a8530f4dcb32cd545a7fd699699127 verde
+- ci: bed8a7b02f3215d64c7d1ac7e7d5809bc7333c0a verde
 
 ## Escopo da rodada
-A rodada 1 (E1.1641, head 62e8d029) parou com o CI vermelho e não gravou parecer na branch (histórico do pedido, 17:19).
-Por isso o `forge-check parecer delta` não teve arquivo para ler. Os achados dela eram A1 (o `de` de M17, M40 e M42 vencido),
-A2 (asserção de `tests/test_autoria_clone.py:221` presa à mensagem antiga) e A3 (corpus +11 acima do teto). O restante
-ficou conforme: blocos A a D do adendo, A1 a A6 da segurança e 46 mutantes mortos à mão. Esta rodada lê só o delta
-62e8d029..a9f479af: a base trazida em fdf3a791 (`git merge origin/develop`, sem conflito no código do item), os commits
-286de3e2, a106b91f, 0f3af609 e a9f479af, e o corpo do PR (linha `teto:` da volta 2, E1.1671, que não mudou código).
+Esta rodada é uma revalidação (H3, R-REVIEW). Li só o `forge-check parecer delta` deste arquivo, no intervalo
+a9f479af..bed8a7b0, dentro do domínio "código e testes": `bin/forge-check`, `tests/test_autoria_clone.py` e as specs
+`tests/mutantes/v049-e1819-3b-{2,3,6,7,8}.json`. O delta é a volta 3 (E1.1679): o publicar decide que o clone é o Forge
+pelo `origin`, e não mais pelo manifesto, pelo HEAD ou pelo `.forge/versao`. Ela responde ao A1 (N11) e ao A2 (N8) da
+segurança no a9f479af. O head do PR 1417 é bed8a7b0, conferido com `gh pr view 1417 --json headRefOid`.
 
 ## Delta lido
-- `bin/forge-check:1540-1564`: `clone_da_area` mantém a área do Forge e aceita o `.forge/wt` com `versao` só para
-  quem não é o Forge. `manifesto_do_forge` lê o manifesto no HEAD e no disco, e o ilegível conta como "não é o Forge".
-  Pelos testes, isso fecha o caso S1 da rodada 1 da segurança: o clone do Forge, com o manifesto no disco ou no HEAD,
-  num `.forge/wt` qualquer, não tem autoria no publicar. As sondas novas da segurança estão em `## Parecer`.
-- `hooks/conformidade.py:4633-4634`: `pasta_de_controle_do_clone` segue o `e_o_forge` do `forge_pareceres`
-  (manifesto sem `.forge/versao`). Isso dá a paridade pedida, com caso novo na tabela de
-  `test_paridade_area_e_pasta_de_controle`. Há uma divergência que fica do lado seguro: o hook não lê o HEAD. Num clone com
-  o manifesto só no HEAD, o hook grava na pasta de `<x>`, mas o publicar o tira da área e recusa. Nada que hoje recusa
-  passa a passar (R-DECISAO).
-- `hooks/conformidade.py:2166-2168`: `contrib()` é lido uma vez (A3). O corpus vai de 7175047 a 7175053 (+6), dentro da
-  alçada de +0,5% dos hooks, com a prova em `tests/provas/v0479-corpus-custo.md`.
-- Specs: o `de` de M17, M40 e M42 (v0481) e o de 3B-M20, M23, M24, M25 e M42 seguem o texto novo, o que fecha o A1
-  da rodada 1 (AR-12). Os mutantes 3B-M48 a 3B-M54 são um por operando das guardas novas.
-- `tests/test_autoria_clone.py:221-222`: a recusa segue a mensagem do `pr_aberto` com ancestral (PR 1412) e prova o
-  mesmo motivo, sem `autoria:`. Isso fecha o A2.
+- `bin/forge-check:1550-1565`: `origin_do_forge` lê o repositório do `origin` do clone com `git_lido`, a mesma leitura
+  que o publicar usa para achar o PR. Depois procura o mesmo repositório num `*/.git/config` da área do Forge, com o
+  leitor estrito `origin_do_disco` do hook. Quando o `origin` do clone ou o da área não é legível, o resultado é None.
+  None igual a None dá True, ou seja, o clone conta como Forge e é recusado: esse lado é o seguro.
+- `bin/forge-check:1575`: o ramo do Forge em `autorias_do_publicar` passa a aceitar `origin_do_forge(real)` ou o
+  manifesto da principal. Isso fecha o S1 da segurança: o Forge fora da área com `.forge/versao` próprio sai sem
+  registros.
+- `bin/forge-check:1547`: em `clone_da_area`, o `.forge/wt` com `versao` ao lado vale só se o `origin` do clone não está
+  na área. Isso fecha o S2 (HEAD órfão, sem manifesto), que agora é subTest de T1 e linha da tabela de paridade.
+- Testes: os projetos dos testes passaram para o `origin` próprio (`OUTRO`). Era necessário: com o `origin` do Forge,
+  o projeto viraria Forge. T2 ganhou o `origin` de projeto, e com isso o 3B-M28 volta a morrer.
+- Specs: 3B-M14, M23, M25 e M48 foram realinhados ao texto novo. 3B-M55 a M58 e M60 cobrem um operando cada das guardas
+  novas. M49 e M50 saem junto com `manifesto_do_forge`. A paridade com o hook continua divergindo só para o lado seguro:
+  o hook ainda decide pelo manifesto e grava, e o publicar recusa (R-DECISAO).
+
+## D-4 (o afrouxamento não passa do aprovado)
+A DECISÃO DO DONO de 2026-12-12 21:47 afrouxa a ADR 0019 só para as cópias da área liberada do mesmo repositório. O
+delta faz o "é o Forge" depender de existir, na área do Forge, um clone com o mesmo `origin`. Quando a área não tem esse
+clone, o resultado é "não é o Forge". Pode acontecer numa máquina nova, depois do `forge-copia varrer --apagar`, ou com
+os `.git/config` da área editados (a pasta é gravável no sandbox). Nesse caso, um clone do Forge num `<x>/.forge/wt/c`
+de uma pasta qualquer com `<x>/.forge/versao` volta a ser tratado como clone de projeto. O publicar então aceita o
+registro de `<x>/.forge/run`, que o próprio agente escreve à mão (passo do S3 da segurança que o hook deixa passar).
+A sonda S1 abaixo mostra isso: o bed8a7b0 publica, e o a9f479af recusava o mesmo caso pelo manifesto. A cópia não está
+na área liberada do Forge, e o repositório dela não é o do projeto dono do `.forge/wt`. Isso fica fora da D-4 e regride
+o N8 fechado na volta 1. A sugestão é comparar com uma âncora fixa do Forge, como o `origin` do repositório da sessão
+ou do plugin, e recusar quando ela não for legível, em vez de usar a lista de clones que existem na área. Exigir só que
+o `origin` do clone seja igual ao de `<x>` não basta: quem cria `<x>` também escolhe o `origin` dele.
 
 ## Teto (H1)
-A contagem `git diff --numstat --no-renames c47babc8...a9f479af` dá 162 linhas de código: `hooks/conformidade.py` 94,
-`bin/forge-check` 64 e `bin/forge-testes` 4. No head da rodada 1 eram 140; os +22 são o N8 e a leitura única do A3.
-O motivo da linha `teto:` se sustenta. Reproduzi as duas sondas dele: com o `hooks/conformidade.py` da develop,
-`tests.test_autoria_clone` dá 16 falhas e 10 erros em 30; com o `bin/forge-check` da develop, 12 falhas e 11 erros.
-O argumento decisivo, porém, é o N8. Com o código de fdf3a791, que é o item sem o delta, o mesmo módulo dá 3 falhas,
-na paridade (`z/.forge/wt/c` e `z/.forge/wt/f`) e no publicar fora da área. Tirar os 22 a mais para outro PR mesclaria
-um bloqueante explorável da segurança. Um comportamento só: a escrita do registro com `raiz` e o casamento por `raiz`
-no publicar. A linha do PR omite os 4 de `bin/forge-testes` na soma 94 + 64, o que não muda o veredito.
+A ferramenta mede 163 linhas de código (`git diff --numstat --no-renames c47babc8...bed8a7b0`): `hooks/conformidade.py`
+94, `bin/forge-check` 65 e `bin/forge-testes` 4. Rejulguei o corte sugerido, com o PR 1 em `hooks/conformidade.py` e
+`bin/forge-testes` e o PR 2 em `bin/forge-check`, contra `tests.test_autoria_clone`:
+- PR 1 sozinho (hook do head com o `bin/forge-check` da develop): todos os testes de escrita do hook passam, e caem
+  15 falhas e 12 erros, todos do publicar e da paridade, que iriam no PR 2. Pela suíte, o PR 1 ficaria verde. Só que
+  `test_publicar_principal_do_projeto_ignora_registro_de_clone` cai: entre os dois merges, a `develop` teria o hook
+  gravando registros de clone em `<projeto>/.forge/run` e o publicar da develop lendo esse arquivo sem a `raiz`. A cópia
+  principal aceitaria um texto escrito no clone (N7). O corte só fecha abrindo um afrouxamento na develop.
+- Ordem inversa (forge-check do head com o hook da develop): o publicar quebra no import de `origin_do_disco`, que é
+  novo no hook (20 erros e 16 falhas em 30).
+
+O excesso se sustenta neste head. O motivo escrito na linha `teto:` do PR, porém, é circular: os testes iriam junto com
+cada metade. O motivo que decide é o N7 no estado intermediário e a dependência do import. A correção do A1 soma linhas,
+então o teto volta a ser julgado no delta da volta 4, com a linha `teto:` reescrita por esse motivo.
 
 ## Verificadores
-- Suíte do item: `python3 -m unittest tests.test_autoria_clone`, 30 testes OK no a9f479af. A suíte inteira roda no CI
-  verde do head (as 10 partes, bateria e instalação); a catraca segue à espera do rótulo do dono, como previsto.
-- `bin/forge-mutante --cobertura --base c47babc8`: sem `sem mutante`; as 4 isentas casam (com `--base fdf3a791` a
-  isenta `base.is_dir()` sai "velha" só porque a linha anterior a ela é a do próprio item).
-- `bin/forge-mutante` oficial em `v049-e1819-3b-7.json`: recusado pelo semáforo (load1/nproc 1.00, teto 0.75).
-  Matei à mão, um a um, os mutantes das guardas do delta, cada um com os testes da spec: 3B-M50 a M54, 3B-M42, M48,
-  M49, 3B-M20, M23, M24 e M25, 12 de 12 mortos.
-- `--conferir --base c47babc8` sai com rc 1 só por `id de mutante repetido` (M17 a M20) entre a
-  `v0481-g2-1-publicar-3.json` e specs antigas da develop. Os ids não mudaram neste PR, e o `ConferirTodas` está verde
-  no CI.
+- CI do head: os runs 49035304129 e 49035350840 estão em bed8a7b0 e concluídos com sucesso: as 10 partes da suíte, as
+  baterias, a instalação e `catraca (conferência)`. Só `bateria` espera o parecer e só `catraca` espera o rótulo do dono.
+  Não rerrodei a suíte inteira.
+- Suíte do item no bed8a7b0: `python3 -m unittest tests.test_autoria_clone`, 30 testes OK.
+- Mutantes: no corpo do PR, o autor declara os 10 novos ou realinhados, mortos um a um, e `--cobertura --base c47babc8`
+  com rc 0. Não os refiz. O A1 é um caso que nenhum teste cobre, não um mutante vivo.
+
+## Achados
+- A1 (bloqueante) bin/forge-check:1565 · `origin_do_forge` só reconhece o Forge se um clone da área tiver o mesmo origin; sem esse clone (área vazia, varrida ou config editada), o Forge num `<x>/.forge/wt/c` com `<x>/.forge/versao` e registro à mão publica (S1). Passa da D-4; o a9f479af recusava. Âncora fixa que falhe fechado.
+
+## Sondas
+- S1 · AutoriaDeClone: clone_de(z/.forge/wt/c), z/.forge/versao, registro_em(z/.forge/run, linha com raiz), origin de self.repo trocado para OUTRO, publicar(clone) · espera: rc 1, autoria: sem registro (como no a9f479af) · obtido: rc 0, 4 POST, parecer publicado
 
 ## Parecer
-Aprovado no a9f479af no que cabe ao review. O delta fecha os A1, A2 e A3 da rodada 1, sem afrouxar recusa; as guardas
-novas têm mutante e teste de comportamento do ramo de falha; a linha `teto:` se sustenta neste head.
-
-O fechamento do N8 é da segurança (R-SEGURANCA), e ela reprovou o mesmo head (730ef1d8): A1, N11 reaberto pelo
-`.forge/versao` escrito no clone; A2, N8 aberto pelo HEAD sem o manifesto; sondas S1 a S3. Cito o parecer dela sem
-refazê-lo. O que escrevi acima sobre o N8 vale só para o caso que os testes cobrem, não para as sondas dela. O merge espera
-a volta da segurança. Se a correção somar linhas de código, o teto volta a ser julgado no delta da volta.
-
-O rótulo `afrouxa-regra` e a DECISÃO DO DONO da D-4 seguem pendentes para o merge (arquivos protegidos), fora deste
-parecer.
+Reprovado no bed8a7b0. O delta fecha o S1 e o S2 da segurança nos casos que os testes cobrem, sem afrouxar recusa
+quando a área tem um clone do Forge. A decisão, porém, ficou presa a um estado mutável da máquina, a lista de clones
+da área, e falha aberta quando essa lista não tem o Forge. Isso passa da D-4 (A1, sonda S1). Na volta: a decisão por
+uma âncora fixa do Forge que falhe fechado, a S1 como subTest de T1, um mutante
+por operando novo e a linha `teto:` com o motivo real. O fechamento do N8 e do N11 cabe à segurança (R-SEGURANCA); cito
+o parecer dela sem refazê-lo.
