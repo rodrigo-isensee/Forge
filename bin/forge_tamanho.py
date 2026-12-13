@@ -209,12 +209,15 @@ def itens_da_linha(linha):
 
 def chave_do_item(item):
     """O `item` em NFC e `normpath` (`./`, `//` e `a/./b` saem) para comparar, ou None no que não se compara sem a árvore
-    (falha fechada): absoluto, com `..`, `pasta/` (a raiz `./` também) e glob. A pasta sem barra, o link e a caixa só se provam
-    com a árvore: quem a tem (o chamador do PR-3) recusa o item que é pasta ou link (A2 da segurança)."""
+    (falha fechada): absoluto, com `..`, `pasta/` (a raiz `./` também), `pasta/.` (`.`, `bin/.` e `arquivo/.`: o `normpath` tira
+    o ponto e a pasta passaria por arquivo, E1.1684) e glob. A pasta sem barra, o link e a caixa só se provam com a árvore: quem
+    a tem (o chamador do PR-3) recusa o item que é pasta ou link (A2 da segurança)."""
     nfc = unicodedata.normalize("NFC", item)
     if nfc.startswith("/") or ".." in nfc.split("/"):
         return None
     if nfc.endswith("/") or any(c in nfc for c in MARCAS_DE_GLOB):
+        return None
+    if posixpath.basename(nfc) == ".":  # o ponto no fim; o `normpath` igual a `.` sem ele já saiu acima (`./`, `.//`)
         return None
     return posixpath.normpath(nfc)
 
