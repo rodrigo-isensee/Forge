@@ -3,9 +3,11 @@ Só leitura, sem `git fetch`. Seis linhas `status:`: último merge na develop (`
 (rótulo do dono: título com `afrouxa-regra` sem o rótulo; quebrado: check reprovado); 1.ª linha do `bin/forge-contador`; decisões do
 dono abertas (`forge_dono.cmd_abertas`); `gh release view`; o plugin.json deste forge-check. Leitura que falha vira `não verificável
 (<motivo>)`, nunca erro: rc 0. A única escrita (F4, v0481 E34.6): a lista `prs-abertos.json` que o hook `vigia` lê sem rede,
-com o papel a disparar em cada PR (`papel_do_pr`); o PR de fork, o que espera só o dono e o que espera o CI ficam fora."""
+com o papel a disparar em cada PR (`papel_do_pr`); o PR de fork, o que espera só o dono e o que espera o CI ficam fora. B1 (v049
+E1.1508): a lista `briefs-prontos.json` (`briefs_prontos`, `gravar_briefs_prontos`), ainda sem chamador no forge-check."""
 import datetime as dt
 import os
+import re
 import subprocess
 import sys
 import time
@@ -19,6 +21,11 @@ ROTULO_DO_DONO = "afrouxa-regra"
 CAMPOS_DO_PR = "number,title,mergeable,labels,statusCheckRollup,headRefName,baseRefName,isCrossRepository,files"
 GRUPOS = ("esperando revisão", "esperando rótulo do dono", "em conflito", "quebrados")
 TETO_DO_CONTADOR_S = 20
+NOME_DOS_BRIEFS = "briefs-prontos.json"  # B1 (v049 E1.1508): ao lado do agentes.json, para o vigia ler sem rede (H2)
+TETO_DOS_BRIEFS = 64
+# AR-14: o mesmo selo e a mesma conferida do forge-check (BRIEF_SELADO, ENTREGA_CONFERIDA); o nome vale pela forma segura dele
+SELO = re.compile(r"^-\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2}): brief selado docs/briefs/(\S+\.md) ([0-9a-f]{64})\s*$")
+CONFERIDA = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: entrega conferida ([0-9a-f]{40})\b")
 
 
 class NaoVerificavel(Exception):
@@ -118,6 +125,40 @@ def gravar_prs_abertos(caminho, prs, agora_s):
         return
     itens = [{"number": p["number"], "head": p.get("headRefName"), "papel": papel} for p in prs if (papel := papel_do_pr(p))]
     gravar_privado(caminho, {"versao": 1, "gravado_em": int(agora_s), "prs": itens[:100]})
+
+
+def briefs_prontos(historicos, disparados, nome_seguro):
+    """B1 (v049 E1.1508): [{caminho, sha256}] dos briefs selados dos pedidos abertos, na ordem do selo (o último selo do
+    nome vale), sem os `disparados` ({caminho, sha256}) e sem os de entrega conferida da etapa depois do selo. Cada item de
+    `historicos` é (linhas do `## Histórico`, entregue), e `entregue(caminho, sha256, sha40)` diz se a conferida é da etapa
+    do brief (o forge-check sabe, pela `Branch:` e o git); `nome_seguro` é a NOME_SEGURO_DE_BRIEF do forge-check."""
+    fora = {(d.get("caminho"), d.get("sha256")) for d in _objetos(disparados)}
+    selados = []
+    for linhas, entregue in historicos:
+        abertos = {}
+        for linha in linhas:
+            if (m := SELO.match(linha)) and nome_seguro.fullmatch(m.group(2)):
+                caminho = f"docs/briefs/{m.group(2)}"
+                abertos[caminho] = (m.group(1), m.group(3))
+            elif (m := CONFERIDA.match(linha)):
+                for caminho in [c for c, (_, sha) in abertos.items() if entregue(c, sha, m.group(1))]:
+                    del abertos[caminho]
+        selados += [(quando, caminho, sha) for caminho, (quando, sha) in abertos.items()]
+    selados.sort(key=lambda s: s[0])
+    return [{"caminho": caminho, "sha256": sha} for _, caminho, sha in selados if (caminho, sha) not in fora]
+
+
+def lista_de_briefs(raiz):
+    """O `briefs-prontos.json` ao lado do `agentes.json` da raiz (o lugar da `prs-abertos.json`), ou None sem estado."""
+    lista_de_prs = vigia().lista_de_prs(raiz)
+    return None if lista_de_prs is None else lista_de_prs.with_name(NOME_DOS_BRIEFS)
+
+
+def gravar_briefs_prontos(caminho, briefs, agora_s):
+    """Grava a lista de briefs prontos como a de PRs: atômica, modo 0600, até TETO_DOS_BRIEFS; sem a pasta de estado, nada."""
+    if not (caminho and caminho.parent.is_dir()):
+        return
+    gravar_privado(caminho, {"versao": 1, "gravado_em": int(agora_s), "briefs": list(briefs)[:TETO_DOS_BRIEFS]})
 
 
 def gravar_privado(caminho, dados):

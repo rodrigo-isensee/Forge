@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-par-promocao-motivo",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "a catraca que não carrega sai com rc 2, não com o 1 do par fora da tabela (PROMOCAO-PAR-MOTIVO)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    sys.exit(2)\nsys.exit(0 if ok else 1)",
+      "para": "    sys.exit(1)\nsys.exit(0 if ok else 1)",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_catraca_que_nao_carrega_diz_o_motivo_e_nao_culpa_a_versao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o P1 com rc diferente de 1 para com o motivo da leitura, sem culpar a versão",
+      "arquivo": "bin/forge-fechar",
+      "de": "    [ \"$r\" = 1 ] || die \"parou no passo P1: não consegui ler",
+      "para": "    true || die \"parou no passo P1: não consegui ler",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_catraca_que_nao_carrega_diz_o_motivo_e_nao_culpa_a_versao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o par fora da tabela para no P1 (a recusa não muda)",
+      "arquivo": "bin/forge-fechar",
+      "de": "    die \"parou no passo P1: promocao/$versao -> homolog não está na tabela",
+      "para": "    true \"parou no passo P1: promocao/$versao -> homolog não está na tabela",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_versao_fora_de_x_y_z_diz_que_o_par_nao_esta_na_tabela"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o blob diferente da catraca (sys.exit com texto, um SystemExit) cai no rc 2 com o motivo, não no 1 que culpa a versão (A1 do QA)",
+      "arquivo": "bin/forge-fechar",
+      "de": "except BaseException as e:\n    print(f\"{type(e).__name__}",
+      "para": "except Exception as e:\n    print(f\"{type(e).__name__}",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_catraca_de_blob_diferente_da_develop_diz_recusado_e_nao_culpa_a_versao"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o motivo_par que passa de 300 caracteres fica só com os últimos 300 (A1 da segurança)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  [ \"${#motivo_par}\" -le 300 ] || motivo_par=",
+      "para": "  true || motivo_par=",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_stderr_da_catraca_vira_uma_linha_com_os_ultimos_300"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "todo caractere de controle do stderr da catraca vira espaço no motivo_par, sem linha forjada (A1 da segurança, sonda S8)",
+      "arquivo": "bin/forge-fechar",
+      "de": "  motivo_par=\"${motivo_par//[[:cntrl:]]/ }\"",
+      "para": "  motivo_par=\"${motivo_par}\"",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverP1Motivo.test_stderr_da_catraca_vira_uma_linha_com_os_ultimos_300"
+      ]
+    }
+  ]
+}

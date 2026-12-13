@@ -211,7 +211,7 @@ class UniaoDeEntregas(Cenario):  # UM-BRIEF: a união saiu; o um brief só de ho
                  ("review", f"`git log -1 --format=%H {SHA_A}`"): False, ("codigo", "`git rev-parse HEAD`"): False}
         for (tipo, comando), avisa in casos.items():
             with self.subTest(tipo=tipo, comando=comando):
-                tipado = self.completo.replace("forge:dev-exemplo\n", f"forge:dev-exemplo\nTipo: {tipo}\n", 1)
+                tipado = self.completo.replace("forge:dev-exemplo\n", f"forge:dev-exemplo\nTipo: {tipo}\nCobre: E1.1\n", 1)
                 self.gravar(ARQ, tipado.replace(pq, comando))
                 rc, saida = self.brief()
                 rcs.add(rc)

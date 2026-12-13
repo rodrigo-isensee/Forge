@@ -1,0 +1,28 @@
+{
+  "descricao": "P1a: o transcript do subagente tem um backgroundTaskId lançado: o SubagentHandback é recusado (R-TETO).",
+  "env": {
+    "HOME": "{tmp}/home"
+  },
+  "passos": [
+    {
+      "gravar": {
+        "{tmp}/home/.claude/projects/-proj/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jsonl": "{}\n",
+        "{tmp}/home/.claude/projects/-proj/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/subagents/agent-a0123456789abcdef.jsonl": "{\"type\": \"user\", \"isSidechain\": true, \"toolUseResult\": {\"stdout\": \"\", \"stderr\": \"\", \"interrupted\": false, \"backgroundTaskId\": \"bq1w2e3r4\"}, \"message\": {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01abc\", \"content\": \"Command running in background with ID: bq1w2e3r4\"}]}}\n"
+      }
+    }
+  ],
+  "entrada": {
+    "hook_event_name": "PreToolUse",
+    "tool_name": "SubagentHandback",
+    "tool_input": {
+      "message": "pronto"
+    },
+    "session_id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    "transcript_path": "{tmp}/home/.claude/projects/-proj/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d.jsonl",
+    "agent_id": "a0123456789abcdef"
+  },
+  "esperado": {
+    "codigo": 2,
+    "stderr": "R-TETO: segundo plano vivo (bq1w2e3r4)"
+  }
+}

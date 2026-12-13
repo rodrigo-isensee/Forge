@@ -6454,7 +6454,7 @@ class VoltaComRecomendacao(unittest.TestCase):
         self.pedido.write_text(PEDIDO + f"\n## Histórico\n- 2026-10-19 16:00: entrega conferida {self.c1}\n", encoding="utf-8")
         self.rel_anterior = "docs/briefs/pedido-sintetico-dev-exemplo-1.md"
         (self.repo / "docs" / "briefs").mkdir(parents=True)
-        anterior = self.ANTERIOR.read_text(encoding="utf-8").replace("\n", "\nBranch: melhoria/x   Base: develop\n", 1)  # G1.1: o anterior é do item
+        anterior = self.ANTERIOR.read_text(encoding="utf-8").replace("\n", "\nBranch: melhoria/x   Base: develop\nEtapa: codigo   Cobre: E1.1\n", 1)  # G1.1: o anterior é do item; E1.1495: e cobre a etapa
         (self.repo / self.rel_anterior).write_text(anterior, encoding="utf-8")
         self.parecer(self.ACHADOS)
 
@@ -6740,7 +6740,7 @@ class MensagemDestinoDoBrief(Cenario):
         self.assertNotIn(b"<<<BRIEF", saida)
 
     def test_so_o_cabecalho_conta_e_exatamente_uma_linha(self):
-        casos = {"fora do cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n\n", "").replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
+        casos = {"fora do cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1).replace("Entregar o recurso A (exemplo sintético).", "Entregar.\nAgente destino: forge:dev-exemplo"),
                  "duas no cabeçalho": self.completo.replace("Agente destino: forge:dev-exemplo\n", "Agente destino: forge:dev-exemplo\nAgente destino: forge:qa\n", 1),
                  "nenhuma": self.completo.replace("Agente destino: forge:dev-exemplo\n", "", 1),
                  "forma inválida": self.completo.replace("Agente destino: forge:dev-exemplo", "Agente destino: dev-exemplo", 1)}

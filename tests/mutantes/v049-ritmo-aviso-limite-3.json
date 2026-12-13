@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-ritmo-aviso-limite",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M16",
+      "guarda": "E1.1702 (A3): a pasta de sessões do projeto que é link não é seguida",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if pasta.is_symlink():  # a pasta de sessões",
+      "para": "    if False:  # a pasta de sessões",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M17",
+      "guarda": "E1.1702 (A2): JSON com aninhamento fundo é linha pulada, não queda",
+      "arquivo": "bin/forge-ritmo",
+      "de": "except (ValueError, TypeError, KeyError, AttributeError, RecursionError):",
+      "para": "except (ValueError, TypeError, KeyError, AttributeError):",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_aninhamento_fundo_nao_derruba"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "E1.1702 (A1): só id em texto entra na chave; lista ou objeto não derruba",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if isinstance(ident, str) else",
+      "para": "if True else",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_id_ou_request_id_fora_de_texto_nao_derruba"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "E1.1702 (A1): requestId lista ou objeto vira texto na chave",
+      "arquivo": "bin/forge-ritmo",
+      "de": "chave = (ident, str(o.get(\"requestId\")))",
+      "para": "chave = (ident, o.get(\"requestId\"))",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_id_ou_request_id_fora_de_texto_nao_derruba"
+      ]
+    }
+  ]
+}

@@ -12,7 +12,8 @@ O que entra (A2 do parecer de segurança, o mesmo filtro de `scripts/arvore-test
   - job de perna da develop (`suíte (push na develop, python X.Y, parte K/N)`) em `success`, do mesmo run;
   - anotação `forge-tempos` com JSON `{"v": 1, "parte": "K/N", "python": "X.Y", "bloco": [i, m], "t": {unidade: s}}` cuja
     parte e Python batem com os do nome do job;
-  - unidade que existe no plano da árvore atual, no alfabeto `[A-Za-z0-9_.]`, com segundos finitos em [0, TETO_S].
+  - unidade que existe no plano da árvore atual, no alfabeto `[A-Za-z0-9_.]`, com segundos finitos em [0, TETO_S]; o módulo
+    de pacote (`evals.test_x`) vale também pelo último nome (`test_x`), que é como o filho do suite-partes o anota.
   Anotação fora do formato é descartada inteira. Anotação de PR (ou de fork) nunca entra: o filtro é da execução.
   - Depois do F6 o push na `develop` costuma pular a suíte (o PR mesclado já provou a árvore) e quase não grava tempo; por isso
     entra também a execução `pull_request` do ci.yml do PR **mesclado** na `develop`, no último sha dele (`pulls/N` com
@@ -120,6 +121,16 @@ def perna_valida(job, de_pr=False):
     return (achado.group(2), k, n) if k <= n else None
 
 
+def nome_no_plano(nome, conhecidas):
+    """O nome de `nome` no plano: ele mesmo, ou o módulo de pacote (`evals.test_x`) que o filho do suite-partes anota pelo
+    último nome (`test_x`, `para_o_filho`); só se esse módulo for o único com esse último nome. None se não há dono."""
+    if nome in conhecidas:
+        return nome
+    donos = [c for c in conhecidas
+             if c.rsplit(".", 1)[-1] == nome and not any(x.startswith("test") for x in c.split(".")[:-1])]
+    return donos[0] if len(donos) == 1 else None
+
+
 def ler_anotacao(anotacao, perna, conhecidas):
     """{unidade: segundos} de uma anotação `forge-tempos` da `perna` (python, K, N), ou None se qualquer coisa estiver fora
     do formato: JSON ilegível, versão, parte ou Python diferentes do job, unidade fora do alfabeto ou do plano, segundos
@@ -138,10 +149,10 @@ def ler_anotacao(anotacao, perna, conhecidas):
         return None
     saida = {}
     for nome, seg in tempos.items():
-        if not (isinstance(nome, str) and UNIDADE.fullmatch(nome) and nome in conhecidas and type(seg) in (int, float)
-                and math.isfinite(seg) and 0 <= seg <= TETO_S):
+        unidade = nome_no_plano(nome, conhecidas) if UNIDADE.fullmatch(nome) else None  # chave de JSON é sempre texto
+        if not (unidade and type(seg) in (int, float) and math.isfinite(seg) and 0 <= seg <= TETO_S):
             return None
-        saida[nome] = float(seg)
+        saida[unidade] = float(seg)
     return saida
 
 

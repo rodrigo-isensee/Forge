@@ -1,4 +1,5 @@
 Agente destino: forge:dev-exemplo
+Cobre: E1.1
 
 ## Objetivo
 Entregar o recurso A (exemplo sintético).
