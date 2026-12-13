@@ -77,8 +77,8 @@
       "id": "M8",
       "guarda": "a falha de uma parte não cancela as outras partes",
       "arquivo": ".github/workflows/diario.yml",
-      "de": "      fail-fast: false\n",
-      "para": "      fail-fast: true\n",
+      "de": "      fail-fast: false\n      matrix:\n        parte: [1, 2, 3]\n",
+      "para": "      fail-fast: true\n      matrix:\n        parte: [1, 2, 3]\n",
       "testes": [
         "tests.test_diario_mutantes_matriz.DiarioMutantesEmTresPartes.test_exit_um_com_mutante_vivo"
       ]
