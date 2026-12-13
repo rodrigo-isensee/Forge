@@ -26,7 +26,7 @@
       "id": "RC16",
       "guarda": "a cerca de abertura abre o bloco",
       "arquivo": "bin/forge_repo_codigo.py",
-      "de": "            if marca:\n                cerca",
+      "de": "            if abre:\n                cerca",
       "para": "            if False:\n                cerca",
       "testes": [
         "tests.test_forge_repo_codigo.NaoMedido.test_linha_em_bloco_cercado_nao_conta"
@@ -70,6 +70,16 @@
       "para": "        elif marca.group(1)",
       "testes": [
         "tests.test_forge_repo_codigo.NaoMedido.test_linha_em_bloco_cercado_nao_conta"
+      ]
+    },
+    {
+      "id": "RC21",
+      "guarda": "a cerca aberta depois de marcador de item de lista abre o bloco (A2)",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "ABRE = re.compile(r\"^ {0,3}(?:(?:[-*+]|\\d{1,9}[.)])\\s+)?(",
+      "para": "ABRE = re.compile(r\"^ {0,3}(",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_cerca_aberta_em_item_de_lista_esconde_a_linha"
       ]
     }
   ]

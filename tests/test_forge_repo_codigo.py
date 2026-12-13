@@ -117,10 +117,26 @@ class NaoMedido(Base):
         pedido = self.pedido("```", "``` texto", f"Repositório de código: {self.repo_a}", "```")
         self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
 
+    def test_cerca_aberta_em_item_de_lista_esconde_a_linha(self):  # sonda S3 da segurança (e133f0f, A2)
+        pedido = self.pedido("- ```", f"  Repositório de código: {self.repo_a}", "  ```")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+    def test_cerca_aberta_em_item_numerado_esconde_a_linha(self):  # correção mínima do A2 (e133f0f)
+        pedido = self.pedido("1. ~~~", f"   Repositório de código: {self.repo_a}", "   ~~~")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
+    def test_cerca_em_item_de_lista_nao_fecha_a_cerca(self):
+        pedido = self.pedido("```", "- ```", f"Repositório de código: {self.repo_a}", "```")
+        self.assertEqual(self.resolver(pedido), R.NAO_MEDIDO)
+
 
 class DepoisDaCerca(Base):
     def test_linha_depois_da_cerca_fechada_vale(self):
         pedido = self.pedido("```", "exemplo", "```", f"Repositório de código: {self.repo_a}")
+        self.assertEqual(self.resolver(pedido), self.repo_a)
+
+    def test_linha_depois_da_cerca_de_item_fechada_vale(self):
+        pedido = self.pedido("- ```", "  exemplo", "  ```", f"Repositório de código: {self.repo_a}")
         self.assertEqual(self.resolver(pedido), self.repo_a)
 
     def test_linha_com_3_espacos_de_recuo_vale(self):
