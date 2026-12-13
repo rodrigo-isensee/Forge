@@ -26,8 +26,8 @@
       "id": "M18",
       "guarda": "E1.1702 (A1): só id em texto entra na chave; lista ou objeto não derruba",
       "arquivo": "bin/forge-ritmo",
-      "de": "if isinstance(ident, str) and ident else",
-      "para": "if ident else",
+      "de": "if isinstance(ident, str) else",
+      "para": "if True else",
       "testes": [
         "tests.test_ritmo.AvisoLimiteConta.test_id_ou_request_id_fora_de_texto_nao_derruba"
       ]
