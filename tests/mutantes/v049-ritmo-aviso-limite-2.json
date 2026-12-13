@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-ritmo-aviso-limite-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.1696: limite inválido (texto, zero, negativo, fração) sai não medido",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if not inteiro_positivo(limite):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_limite_invalido_nao_medido_e_rc_0"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.1696: uso sem leitura sai não medido",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if uso is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.1696: o aviso vale a partir de 80%, inclusive",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if uso * 100 >= AVISO_DO_LIMITE * limite:",
+      "para": "    if uso * 100 > AVISO_DO_LIMITE * limite:",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_80_por_cento_com_aviso_de_uma_linha"
+      ]
+    }
+  ]
+}

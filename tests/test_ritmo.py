@@ -220,8 +220,7 @@ class AvisoLimiteConta(unittest.TestCase):
         self.config.write_text("{}", encoding="utf-8")
         r = self.forge()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("limite da conta: não medido (", r.stdout)
-        self.assertIn("limite_conta", r.stdout)
+        self.assertIn("limite da conta: não medido (sem `limite_conta`", r.stdout)
 
     def test_limite_invalido_nao_medido_e_rc_0(self):
         self.sessao([(1, 800, 1)])
@@ -232,10 +231,19 @@ class AvisoLimiteConta(unittest.TestCase):
                 self.assertNotIn("%", saida)
 
     def test_uso_sem_leitura_nao_medido(self):
-        for preparo in ("sem pasta", "só fora da janela"):
+        for preparo in ("sem pasta", "só fora da janela", "arquivo velho", "link"):
             with self.subTest(preparo=preparo):
-                if preparo == "só fora da janela":
-                    self.sessao([(1, 800, 6)])
+                self.sessao([(1, 800, 6 if preparo == "só fora da janela" else 1)])
+                arquivo = next((self.raiz / ".claude/projects").rglob("a.jsonl"))
+                if preparo == "sem pasta":
+                    shutil.rmtree(self.raiz / ".claude")
+                elif preparo == "arquivo velho":  # arquivo mais velho que a janela nem é aberto
+                    velho = (datetime.datetime.now() - datetime.timedelta(hours=6)).timestamp()
+                    os.utime(arquivo, (velho, velho))
+                elif preparo == "link":  # link não é seguido
+                    fora = pasta_temporaria(self) / "fora.jsonl"
+                    arquivo.rename(fora)
+                    arquivo.symlink_to(fora)
                 saida = self.ler(1000)
                 self.assertIn("limite da conta: não medido (", saida)
                 self.assertNotIn("0%", saida)

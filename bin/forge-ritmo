@@ -146,7 +146,7 @@ def uso_da_janela(raiz, agora):
     Só disco local, sem rede (R-CUSTO); arquivo mais velho que a janela nem é aberto; a duplicata de streaming vale uma vez."""
     pasta = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(raiz))
     inicio, mensagens = agora - JANELA_DA_CONTA, {}
-    for arquivo in sorted(pasta.rglob("*.jsonl")) if pasta.is_dir() else []:
+    for arquivo in sorted(pasta.rglob("*.jsonl")):  # pasta ausente: nenhum arquivo
         try:
             if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():
                 continue
