@@ -1,10 +1,50 @@
 {
-  "pedido": "v049-ritmo-aviso-limite-2",
+  "pedido": "v049-ritmo-aviso-limite",
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
-      "guarda": "E1.1696: limite inválido (texto, zero, negativo, fração) sai não medido",
+      "id": "M9",
+      "guarda": "E1.1696: a duplicata de streaming (mesmo id e requestId) vale uma vez",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if o[\"message\"].get(\"id\") else (arquivo, len(mensagens))",
+      "para": "if False else (arquivo, len(mensagens))",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.1696: campo de uso ausente ou não inteiro não entra na soma",
+      "arquivo": "bin/forge-ritmo",
+      "de": "for c in CAMPOS_DE_USO if inteiro_positivo(uso.get(c)))",
+      "para": "for c in CAMPOS_DE_USO if True)",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_79_por_cento_sem_aviso"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.1696: sem mensagem lida o uso é None (não medido), nunca 0",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    return sum(mensagens.values()) if mensagens else None",
+      "para": "    return sum(mensagens.values()) if True else None",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.1696: limite ausente diz que falta o limite_conta",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if limite is None:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_limite_ausente_nao_medido"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.1696: limite inválido sai não medido",
       "arquivo": "bin/forge-ritmo",
       "de": "    if not inteiro_positivo(limite):",
       "para": "    if False:",
@@ -13,7 +53,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "M14",
       "guarda": "E1.1696: uso sem leitura sai não medido",
       "arquivo": "bin/forge-ritmo",
       "de": "    if uso is None:",
@@ -23,7 +63,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "M15",
       "guarda": "E1.1696: o aviso vale a partir de 80%, inclusive",
       "arquivo": "bin/forge-ritmo",
       "de": "    if uso * 100 >= AVISO_DO_LIMITE * limite:",

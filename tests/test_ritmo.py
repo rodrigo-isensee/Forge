@@ -192,7 +192,8 @@ class AvisoLimiteConta(unittest.TestCase):
         linhas = [json.dumps({"type": "assistant", "requestId": f"r{mid}", "timestamp": (agora - datetime.timedelta(hours=horas)).isoformat(),
                               "message": {"id": f"m{mid}", "usage": {"input_tokens": tokens, "output_tokens": 0}}})
                   for mid, tokens, horas in mensagens]
-        (pasta / "a.jsonl").write_text("\n".join(linhas + ["não é json"]) + "\n", encoding="utf-8")
+        estranha = json.dumps({"timestamp": agora.isoformat(), "message": {"id": "x", "usage": [1]}})  # usage fora de objeto: pulada
+        (pasta / "a.jsonl").write_text("\n".join(linhas + ["não é json", estranha]) + "\n", encoding="utf-8")
 
     def ler(self, limite):
         self.config.write_text(json.dumps({"limite_conta": limite}), encoding="utf-8")
