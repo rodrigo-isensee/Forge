@@ -3,36 +3,26 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-catraca-forjado-publicar
-commit: 4877e92cd298454b301bfc506bffd8f3d94742a9
+commit: 178edb02058d6b15011ae90f8475ff7f909680a2
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-09
+data: 2026-12-13
 ---
-# Review de segurança: v049 (E1.1199, PR 1365, PR-3 do desenho catraca-aprovado-forjado)
+# Review de segurança: v049 (E1.1745, PR 1365, revalidação por delta)
 
-- ci: 4877e92cd298454b301bfc506bffd8f3d94742a9 verde
+- ci: 178edb02058d6b15011ae90f8475ff7f909680a2 verde
 
-Diff lido: `a77c177d..4877e92c` (4 agentes, `skills/briefs-e-conferencia/envio-de-parecer.md`, fragmento). 0 linhas de código; o controle continua no `publicar` e nos hooks, que este PR não toca.
-
-## Gatilhos
 Gatilhos: controle do Forge (envio e publicação de parecer de portão, ADR 0019 CA3)
 
-## Achados
+## Delta lido
+`forge-check parecer delta` de `4877e92c..178edb02`, sem o que veio da develop 8dfdee79. No domínio: `bin/forge-testes` e `skills/briefs-e-conferencia/envio-de-parecer.md`. Fora: `tests/test_publicar_sonda_s1.py`. Contra a develop, `bin/forge-testes` só soma `test_publicar_sonda_s1` ao plano de `bin/forge-check` (`bin/forge-testes:180`): o plano fica maior, nenhum teste sai dele. Depois de 178edb02 não há commit no PR (`headRefOid` = 178edb02).
 
-## Sondas
+## Achados anteriores
+A rodada de 4877e92c saiu sem achado. A nota sobre o commit ancestral foi atendida pela develop (PR 1412). `fora_de_parecer` (`bin/forge-check`, chamado por `aceito_no_publicar`) só aceita o intervalo `x..head` quando `x` é ancestral do head, nenhum commit é merge e todo arquivo está na raiz de uma pasta de parecer. Ficam de fora a subpasta e `docs/security/aceites/`.
 
-## Detalhe dos achados
-Sem achado de segurança. As duas perguntas do brief:
-
-- **O texto novo não abre caminho para publicar parecer de outro papel nem de outro head.** O passo 2 só manda usar o comando, e quem decide é o código, que o PR não muda:
-  - outro papel: `recusa_do_publicar` (`bin/forge-check:4670-4695`) exige o caminho `.forge/pareceres/<pedido>/<tipo>.md` com `pedido:` e `tipo:` iguais e o último registro de `autoria.jsonl` daquele caminho com o sha256 do texto e o papel de `PAPEL_DO_PARECER[tipo]` (M9.1);
-  - outro head: `pr_aberto` (`bin/forge_pareceres.py:136-155`) recusa `commit:` diferente do `headRefOid`, PR de outro repositório ou mais de um PR aberto (M18.1);
-  - outra conta: `publicar` (`bin/forge_pareceres.py:381-406`) recusa a sessão que não é a dona (M1.4);
-  - código da branch: o texto pede o comando do plugin pelo nome, e o hook barra o `PATH` trocado e o módulo de uma cópia (`hooks/conformidade.py:3047-3077`, M10.1); status e comentário por `gh api` cru seguem barrados (M4.2).
-  - `.forge/` é ignorada (`.gitignore:20`): o `git add` explícito do passo 3 não leva a cópia publicada para a branch.
-- **Tirar `git pull --rebase` dos quatro agentes não enfraquece controle.** Era receita de recuperação, não guarda: ela segue no passo 4 da skill (`envio-de-parecer.md:14`), citada na mesma frase de cada agente, e no `- envio:` do brief. Não é invariante (`tests/config.json`, grep vazio) nem texto de `docs/regras/`. Os bloqueios de `--force`, merge e `pull` com rebase nas branches de integração são do hook (`hooks/conformidade.py:259`, `:314`, `:3468-3485`, R-VERIFY), não desse texto.
-
-Nota para a correção do A1 do review (corrida de portões paralelos: `forge_pareceres.py:148`): se a saída for o `publicar` aceitar um `commit:` ancestral do head, a condição precisa ser que **todos** os commits entre os dois toquem só arquivos de parecer (`docs/reviews/`, `docs/qa/`, `docs/security/`, `docs/devops/`, fora `docs/security/aceites/`). Sem isso, um commit de código entra sob o aprovado publicado no head anterior. Isso fica para o desenho do item que fizer a correção, que vai precisar de parecer de segurança próprio.
+## Os dois itens dados como resolvidos
+- **A1 do review (portões em paralelo):** resolvido pela develop (PR 1412). `tests/test_publicar_sonda_s1.py` rodado na cópia: 2 testes OK. O head com parecer de outro portão é aceito e grava; o head com código depois de `x` é recusado e nada fica gravado.
+- **A1 do QA (autoria em clone):** resolvido no código pelo PR 1417. `autorias_do_publicar` (`bin/forge-check:1576-1592`) lê, para clone da área, só a pasta de controle, nunca o `.forge/run` do clone. Recusa link e registro rastreado pelo git. Outra cópia do Forge não tem registro. Fica uma frase desatualizada em `skills/briefs-e-conferencia/envio-de-parecer.md:8` ("em cópia de `forge-copia clone`, o `publicar` recusa por autoria"). Ela erra para o lado fechado: o agente relata recusa em vez de publicar. Não há caminho de ataque, então não é achado de segurança. Fica como nota para o `tech-lead` (exatidão do texto).
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Leitura estática do diff, do `publicar` e do hook no head; CI lido pelos check-runs do `commit:`. Não rodei o `publicar`: ele grava comentário e status no PR, o brief não pede isso, e o head já avançou para 9f64e344 (parecer do review), então ele recusaria.
+Nenhum risco aceito. Leitura estática do delta, de `fora_de_parecer`, `aceito_no_publicar` e `autorias_do_publicar` no head. Rodei o teste da sonda S1. CI lido pelos check-runs de 178edb02: todos concluídos e verdes, fora `bateria (espera parecer)`, que espera este parecer.
