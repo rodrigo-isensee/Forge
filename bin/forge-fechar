@@ -2385,7 +2385,9 @@ head_atual() {
 # remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
 avancar_so_de_parecer() {
   local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
-  [[ "$nome_ref" != */* ]] || nome_ref="$pedido"  # o nome com barra cairia numa subpasta (docs/security/aceites/): só o do pedido
+  # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (README.md e _*): com barra o nome cairia numa
+  # subpasta (a dos riscos aceitos), e _modelo ou README levariam o modelo de parecer sem review (A3 da segurança); senão, o do pedido.
+  { [[ "$nome_ref" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome_ref" != README ]; } || nome_ref="$pedido"
   local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
   git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
   git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"

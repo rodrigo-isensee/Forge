@@ -7,9 +7,10 @@ durante a espera para; A5 o merge nunca leva --admin (o `gh` falso de `test_fech
 para na hora, o passo 1 nunca passa o modo prévio do `pr` (PREVIO-vaza) e a opção não combina com --promover, --corte, --laco, --lote,
 --limpar nem com base fora da origin/develop.
 
-O `forge-check` falso acha o parecer como o real, pelo `pedido:` do frontmatter de um .md do topo da pasta, na árvore do `--ref` (o nome
-real é o da branch sem o prefixo, `x.md`), lê `parecer:` e `commit:` e imprime as violações com o texto do real: reprovado
-sai como `parecer: o último parecer não é aprovado`; ausente (ou `commit:` diferente de $CODIGO) como `sem parecer para o pedido`.
+O `forge-check` falso acha o parecer como o real, pelo `pedido:` do frontmatter de um .md do topo da pasta fora README.md e _*, na árvore
+do `--ref` (o nome real é o da branch sem o prefixo, `x.md`), com `branch:` igual à do `--ref` quando ele é uma branch daqui, lê
+`parecer:` e `commit:` e imprime as violações com o texto do real: reprovado sai como `parecer: o último parecer não é aprovado`;
+ausente (ou `commit:` diferente de $CODIGO) como `sem parecer para o pedido` ou, havendo só o de outra branch, `sem parecer da branch`.
 A cada chamada k roda antes $ESTADO/acao_<k> (o autor que empurra na espera).
 """
 import subprocess
@@ -28,17 +29,25 @@ while [ $# -gt 0 ]; do case "$1" in --ref) ref="$2"; shift 2 ;; *) shift ;; esac
 k=$(( $(cat "$ESTADO/completos" 2>/dev/null || echo 0) + 1 )); echo "$k" > "$ESTADO/completos"
 [ ! -f "$ESTADO/acao_$k" ] || bash "$ESTADO/acao_$k" >> "$ESTADO/acoes.log" 2>&1
 rc=0
+# como o `branch_da_ref` real: a ref que é uma branch daqui dá o nome dela; um sha fica sem branch
+b="${ref#refs/heads/}"; git rev-parse -q --verify "refs/heads/$b" >/dev/null || b=""
 for par in reviews:review qa:qa security:revisao-seguranca; do
-  pasta="${par%%:*}" tipo="${par#*:}" t=""
-  # como o real (`documentos` e o `pedido:` do frontmatter): o parecer é o .md do topo da pasta com `pedido: p1`, seja qual for o nome
+  pasta="${par%%:*}" tipo="${par#*:}" t="" do_pedido=""
+  # como o real (`documentos`, o `pedido:` e o `branch:` do frontmatter): o parecer é o .md do topo da pasta, fora README.md e _*,
+  # com `pedido: p1` e, com branch, `branch: <ela>`, seja qual for o nome
   for nome in $(git ls-tree --name-only "$ref:docs/$pasta" 2>/dev/null); do
+    case "$nome" in README.md|_*) continue ;; esac
     texto="$(git cat-file -p "$ref:docs/$pasta/$nome" 2>/dev/null)" || continue
-    case "$nome:$texto" in *.md:*$'\n'"pedido: p1"$'\n'*) t="$texto" ;; esac
+    case "$nome:$texto" in *.md:*$'\n'"pedido: p1"$'\n'*) do_pedido=1 ;; *) continue ;; esac
+    case "$texto" in *$'\n'"branch: $b"$'\n'*) t="$texto" ;; *) [ -n "$b" ] || t="$texto" ;; esac
   done
   case "$t" in
     *"parecer: reprovado"*) echo "docs/$pasta/p1.md: parecer: o último parecer não é aprovado"; rc=1 ;;
     *"commit: $CODIGO"*) ;;
-    *) echo "docs/$pasta: $tipo: sem parecer para o pedido \`p1\` (R-REVIEW)"; rc=1 ;;
+    *) if [ -n "$do_pedido" ] && [ -n "$b" ] && [ -z "$t" ]; then
+         echo "docs/$pasta: $tipo: sem parecer da branch $b para o pedido \`p1\` (R-REVIEW)"
+       else echo "docs/$pasta: $tipo: sem parecer para o pedido \`p1\` (R-REVIEW)"; fi
+       rc=1 ;;
   esac
 done
 exit "$rc"
@@ -57,10 +66,10 @@ class EsperarPareceres(unittest.TestCase):
         self.autor = self.tmp / "autor"
         self.git("clone", "-q", "-b", "melhoria/x", str(self.remoto), str(self.autor), cwd=self.tmp)
 
-    def parecer(self, pasta, veredito="aprovado", pedido="p1", commit=None, nome="x"):
-        """O parecer como o real: docs/<pasta>/<branch sem o prefixo>.md (`nome`), com o pedido no frontmatter."""
-        return (f"mkdir -p docs/{pasta} && printf -- '---\\npedido: {pedido}\\nparecer: {veredito}\\ncommit: {commit or self.codigo}\\n"
-                f"---\\n' > docs/{pasta}/{nome}.md\n")
+    def parecer(self, pasta, veredito="aprovado", pedido="p1", commit=None, nome="x", branch="melhoria/x"):
+        """O parecer como o real: docs/<pasta>/<branch sem o prefixo>.md (`nome`), com o pedido e a branch no frontmatter."""
+        return (f"mkdir -p docs/{pasta} && printf -- '---\\npedido: {pedido}\\nbranch: {branch}\\nparecer: {veredito}\\n"
+                f"commit: {commit or self.codigo}\\n---\\n' > docs/{pasta}/{nome}.md\n")
 
     def acao(self, k, *passos, enviar="git push -q origin HEAD:melhoria/x"):
         """Na k-ésima chamada completa do forge-check, o autor faz os passos na cópia dele, commita e envia."""
@@ -156,6 +165,21 @@ class EsperarPareceres(unittest.TestCase):
         r = self.fechar("p1", "--ref", "melhoria/aceites/p1", "--esperar-pareceres", "--espera", "4", CODIGO=self.codigo,
                         FORGE_FECHAR_INTERVALO="1")
         self.assert_parou_sem_merge(r, "fora de parecer do pedido (A 100644 docs/security/aceites/p1.md)")
+
+    def test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo(self):
+        # A3 da segurança (S7 e S8): melhoria/_modelo e melhoria/README dariam docs/<pasta>/_modelo.md e README.md, que não são parecer
+        casos = (("_modelo", "security"), ("_modelo", "devops"), ("README", "reviews"), ("README", "qa"))
+        for nome, pasta in casos:
+            with self.subTest(nome=nome, pasta=pasta):
+                self.setUp()
+                branch = f"melhoria/{nome}"
+                self.git("push", "-q", "origin", f"melhoria/x:{branch}")
+                enviar = f"git push -q origin HEAD:{branch}"
+                self.acao(1, f"mkdir -p docs/{pasta} && echo lixo > docs/{pasta}/{nome}.md\n", enviar=enviar)
+                for k, p in enumerate(("reviews", "qa", "security"), start=2):
+                    self.acao(k, self.parecer(p, nome="p1", branch=branch), enviar=enviar)
+                r = self.fechar("p1", "--ref", branch, *ESPERA, CODIGO=self.codigo)
+                self.assert_parou_sem_merge(r, f"fora de parecer do pedido (A 100644 docs/{pasta}/{nome}.md)")
 
     def test_a1_vi_head_do_pr_trocado_depois_da_espera_para(self):
         self.acao(1, self.parecer("reviews"), self.parecer("qa"), self.parecer("security"))

@@ -51,6 +51,26 @@
       "testes": [
         "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_barra_no_nome_nao_abre_subpasta"
       ]
+    },
+    {
+      "id": "E37",
+      "guarda": "A3 da segurança: o nome da branch fora da forma do pedido (_modelo, que o forge-check pula) vale só o do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$nome_ref\" =~ ^[A-Za-z0-9]",
+      "para": "\"$nome_ref\" =~ ^[_A-Za-z0-9]",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo"
+      ]
+    },
+    {
+      "id": "E38",
+      "guarda": "A3 da segurança: a branch melhoria/README (README.md, que o forge-check pula) vale só o do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$nome_ref\" != README ]",
+      "para": "true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo"
+      ]
     }
   ]
 }
