@@ -42,7 +42,7 @@ class JuncoesGitlab(unittest.TestCase):
         self.git("switch", "-q", "-c", ramo)
         self.commit(interno)
         self.git("switch", "-q", atual)
-        self.git(*AUTOR, "merge", "-q", "--no-ff", "-m", msg, ramo)
+        self.git(*AUTOR, "merge", "-q", "--no-ff", "--cleanup=verbatim", "-m", msg, ramo)
 
     def contar(self):
         r = subprocess.run([sys.executable, "-I", str(BIN), "--raiz", str(self.raiz)], cwd=self.dir, env=self.env,
@@ -78,6 +78,29 @@ class JuncoesGitlab(unittest.TestCase):
         self.git("switch", "-q", "develop")
         self.git(*AUTOR, "merge", "-q", "--no-ff", "-m", "Merge branch 'longo' into 'develop'", "longo")
         self.assertEqual(self.contar(), "1.2.1: 1 de 20 (develop local, sem origin)\n")
+
+    def test_separador_no_assunto_nao_parte_a_juncao_em_duas(self):
+        """S1 da segurança: U+2028, \r ou \x1c no assunto não fazem uma junção contar 2."""
+        self.commit("chore: base")
+        self.git("tag", "v1.2.0")
+        for i, sep in enumerate(("\u2028", "\r", "\x1c")):
+            self.juntar(f"a{i}", f"Merge branch 'a{i}' into 'develop'{sep}Merge branch 'b{i}' into 'develop'")
+        self.assertEqual(self.contar(), "1.2.1: 3 de 20 (develop local, sem origin)\n")
+
+    def test_lixo_depois_do_separador_nao_vira_juncao(self):
+        """S2 da segurança: o assunto inteiro é a junção; lixo depois de \x1c não some na partição."""
+        self.commit("chore: base")
+        self.git("tag", "v1.2.0")
+        self.juntar("a", "Merge branch 'a' into 'develop'\x1clixo")
+        self.assertEqual(self.contar(), "1.2.1: sem contagem de 20 (develop local, sem origin)\n")
+
+    def test_commit_de_um_pai_com_o_assunto_da_juncao_nao_conta(self):
+        """S3 da segurança: a junção do GitLab tem dois pais; o commit comum forjado com o assunto exato não conta."""
+        self.commit("chore: base")
+        self.git("tag", "v1.2.0")
+        for i in range(3):
+            self.commit(f"Merge branch 'f{i}' into 'develop'")
+        self.assertEqual(self.contar(), "1.2.1: sem contagem de 20 (develop local, sem origin)\n")
 
     def test_so_juncoes_do_gitlab_dao_numero_e_nao_sem_contagem(self):
         self.commit("chore: base")

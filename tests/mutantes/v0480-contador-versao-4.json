@@ -36,8 +36,8 @@
       "id": "M28",
       "guarda": "só assunto de merge ou squash com #n conta como PR",
       "arquivo": "bin/forge-contador",
-      "de": "prs = sum(1 for a in assuntos if PR.search(a) or JUNCAO_GITLAB.match(a))",
-      "para": "prs = sum(1 for a in assuntos if a)",
+      "de": "prs = sum(1 for pais, a in assuntos if PR.search(a) or (len(pais.split()) >= 2 and JUNCAO_GITLAB.match(a)))",
+      "para": "prs = sum(1 for pais, a in assuntos if a)",
       "testes": [
         "tests.test_forge_contador.SemChangelog.test_conta_merges_e_squashes_desde_a_marca",
         "tests.test_forge_contador.SemChangelog.test_sem_pr_reconhecivel_diz_sem_contagem"
