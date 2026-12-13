@@ -4190,8 +4190,8 @@ def cmd_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), p
 
 def declarado_da_forma_antiga(raiz, pedido, branch, base, base_sha):
     """E1.1742 (X1, X5): ([linhas `brief:`], declarado ou None) da forma antiga: o brief selado mais recente da branch na etapa codigo,
-    só com `Base:` e `Base-sha:` iguais aos passados (outro, de uma branch recriada com o mesmo nome, não declara). Sem ele, None: o
-    escopo fica `confira`. O pedido ilegível volta None, e o `linhas_de_entrega` o reprova com rc 2."""
+    só com `Base:` e `Base-sha:` iguais aos passados (outro, de uma branch recriada com o mesmo nome, não declara), unido só aos anteriores
+    com a mesma Base e Base-sha (X5, volta 1). Sem ele, None: o escopo fica `confira`. O pedido ilegível volta None, e o `linhas_de_entrega` o reprova com rc 2."""
     caminho = caminho_do_pedido(raiz, pedido)
     try:
         texto = ler_pedido_do_selo(caminho)
@@ -4200,22 +4200,28 @@ def declarado_da_forma_antiga(raiz, pedido, branch, base, base_sha):
     achado = brief_selado_da_entrega(raiz, caminho, texto, branch, "codigo")
     if achado is None:
         return [], None
-    cabecalho = cabecalho_do_brief(achado[1])
-    if (grupo(CABECALHO_DE_BRIEF_CAMPOS["Base"], cabecalho), grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho)) != (base, base_sha):
+    if base_do_brief(achado[1]) != (base, base_sha):
         return [f"brief: {caminho_impresso(achado[0])} selado com Base ou Base-sha diferente dos passados: não declara (X5)"], None
-    anteriores, declarado = declarado_da_entrega(raiz, caminho, texto, branch, "codigo", achado, sha_do_commit(raiz, branch), base_sha)
+    anteriores, declarado = declarado_da_entrega(raiz, caminho, texto, branch, "codigo", achado, sha_do_commit(raiz, branch), base_sha,
+                                                 mesma_base=(base, base_sha))
     return ([f"brief: {caminho_impresso(achado[0])} sha256 {achado[2]} (selado)"]
             + [f"brief: {caminho_impresso(a)} (selado, anterior da mesma branch: escopo unido)" for a in anteriores]), declarado
 
 
-def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base_sha):
+def base_do_brief(texto):
+    """(Base, Base-sha) do cabeçalho do brief; None no campo que falta."""
+    cabecalho = cabecalho_do_brief(texto)
+    return grupo(CABECALHO_DE_BRIEF_CAMPOS["Base"], cabecalho), grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho)
+
+
+def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base_sha, mesma_base=None):
     """([anteriores], função nome -> rótulo ou None) do escopo declarado no brief selado `achado` (arquivo, texto, sha256): na etapa
     codigo, unido ao dos briefs selados anteriores da branch (E23.17 b); mais o anexo do brief do portão (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO).
-    Usada pela conferência (`--pedido`) e pela forma antiga (E1.1742)."""
+    Usada pela conferência (`--pedido`) e pela forma antiga (E1.1742), que passa `mesma_base` (X5: só os anteriores com essa Base e Base-sha)."""
     _, brief, sha_brief = achado
     anteriores, do_autor = [], escopo_declarado(brief, branch, raiz, head, base_sha)
     if etapa == "codigo":  # E23.17 (b)
-        anteriores, do_autor = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha)
+        anteriores, do_autor = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha, mesma_base)
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
@@ -12173,12 +12179,14 @@ def brief_selado_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa):
     return next(briefs_selados_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa), None)
 
 
-def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None, base=None):
+def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None, base=None, mesma_base=None):
     """E23.17 (b): o escopo declarado da etapa codigo numa branch com volta: o do brief mais recente unido ao de cada brief selado anterior
-    de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. ([arquivos], função)."""
+    de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. Com `mesma_base`
+    ((Base, Base-sha), só a forma antiga), o anterior de outra encarnação da branch não entra (X5). ([arquivos], função)."""
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     anteriores = [(a, t) for a, t, s in briefs_selados_da_entrega(raiz, caminho, texto, branch, "codigo")
-                  if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)]
+                  if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)
+                  and (mesma_base is None or base_do_brief(t) == mesma_base)]
     declarados = [escopo_declarado(t, branch, raiz, head, base) for t in [brief] + [t for _, t in anteriores]]
     return [a for a, _ in anteriores], lambda nome: next((r for d in declarados if (r := d(nome))), None)
 

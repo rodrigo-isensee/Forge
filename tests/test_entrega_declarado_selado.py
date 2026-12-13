@@ -25,13 +25,13 @@ class DeclaradoSelado(Repositorio):
         self.gravar_pedido()
         self.brief("tests/test_x.py")
 
-    def brief(self, arquivos, etapa="codigo", selo=True, base_sha=None):
+    def brief(self, arquivos, etapa="codigo", selo=True, base_sha=None, base="develop"):
         self.n += 1
         pasta = self.pedido.parent.parent / "briefs"
         pasta.mkdir(parents=True, exist_ok=True)
         arq = pasta / f"p1-dev-{self.n}.md"
         arq.write_text(f"Agente destino: forge:dev\nPedido: docs/pedidos/p1.md\nEtapa: {etapa}\n"
-                       f"Branch: melhoria/x   Base: develop   Base-sha: {base_sha or self.base}\n\n## Objetivo\nx\n\n## Entregar\n- arquivos: {arquivos}\n",
+                       f"Branch: melhoria/x   Base: {base}   Base-sha: {base_sha or self.base}\n\n## Objetivo\nx\n\n## Entregar\n- arquivos: {arquivos}\n",
                        encoding="utf-8")
         if selo:
             selar(self.pedido, arq)
@@ -87,6 +87,32 @@ class DeclaradoSelado(Repositorio):
         self.assertEqual(rc, 1, saida)
         self.assertIn(FORA, saida)
 
+    def test_x5_brief_com_outra_base_e_o_mesmo_base_sha_nao_declara(self):
+        """X5 (review A2): a metade `Base:` da guarda; o brief com `Base: homolog` e o mesmo Base-sha não declara."""
+        self.brief("hooks/", base="homolog")
+        rc, saida = self.entregar_codigo("tests/test_x.py", "hooks/guarda.py")
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("Base ou Base-sha diferente dos passados: não declara (X5)", saida)
+        self.assertNotIn("declarado no brief", saida)
+
+    def test_x5_anterior_com_outro_base_sha_nao_entra_na_uniao(self):
+        """X5 (review A1, sonda S1): p1-dev-1 de outra encarnação (Base-sha 000…0, `hooks/`) não une o escopo ao p1-dev-2 da entrega."""
+        self.gravar_pedido()
+        self.n = 0
+        self.brief("hooks/", base_sha="0" * 40)
+        self.brief("tests/test_x.py")
+        rc, saida = self.entregar_codigo("hooks/guarda.py")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA, saida)
+        self.assertNotIn("anterior da mesma branch", saida)
+
+    def test_x5_anterior_com_outra_base_nao_entra_na_uniao(self):
+        """X5 (review A2 na união): o anterior com `Base: homolog` e o mesmo Base-sha também não une o escopo."""
+        self.brief("hooks/", base="homolog")
+        self.brief("tests/test_x.py")
+        rc, saida = self.entregar_codigo("hooks/guarda.py")
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA, saida)
 
     def test_x5_brief_com_outro_base_sha_nao_declara(self):
         """X5: o brief selado mais recente da branch com Base-sha diferente do passado (branch recriada) não declara; o escopo fica confira."""

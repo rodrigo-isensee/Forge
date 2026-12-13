@@ -36,8 +36,8 @@
       "id": "ED3",
       "guarda": "sem brief selado achado, a forma antiga quebra em vez de seguir confira",
       "arquivo": "bin/forge-check",
-      "de": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None:\n        return [], None\n    cabecalho = cabecalho_do_brief(achado[1])",
-      "para": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None and False:\n        return [], None\n    cabecalho = cabecalho_do_brief(achado[1])",
+      "de": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None:\n        return [], None\n    if base_do_brief(achado[1]) != (base, base_sha):",
+      "para": "    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, \"codigo\")\n    if achado is None and False:\n        return [], None\n    if base_do_brief(achado[1]) != (base, base_sha):",
       "testes": [
         "tests.test_entrega_declarado_selado.DeclaradoSelado.test_sem_brief_selado_fica_como_hoje"
       ]
@@ -46,8 +46,8 @@
       "id": "ED4",
       "guarda": "o brief achado com outro Base-sha (branch recriada) declara o escopo de uma entrega velha (X5)",
       "arquivo": "bin/forge-check",
-      "de": "grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Base-sha\"], cabecalho)) != (base, base_sha):",
-      "para": "base_sha) != (base, base_sha):",
+      "de": "if base_do_brief(achado[1]) != (base, base_sha):",
+      "para": "if base_do_brief(achado[1])[0] != base:",
       "testes": [
         "tests.test_entrega_declarado_selado.DeclaradoSelado.test_x5_brief_com_outro_base_sha_nao_declara"
       ]
