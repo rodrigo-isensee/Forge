@@ -827,7 +827,10 @@ class FiacaoDoCI(unittest.TestCase):
                 (raiz / "tests" / "mutantes" / f"s{n:02d}.json").write_text(json.dumps(
                     {"pedido": "x", "mutantes": [{"id": "M1"}, {"id": "M2"}]}), encoding="utf-8")
             (raiz / "tests" / "fixtures" / "mutantes-pendentes.txt").write_text(pendentes, encoding="utf-8")
-            r = subprocess.run([sys.executable, "-I", "-c", programa], cwd=raiz, capture_output=True, text=True, timeout=60, check=False)
+            # sem PARTE do ambiente: o CI roda esta suíte com PARTE=n (a parte da suíte), e o passo do diário leria esse valor como a sua
+            # parte da matriz (E1.1780); sem a variável o passo segue a fatia completa (padrão 1)
+            ambiente = {k: v for k, v in os.environ.items() if k != "PARTE"}
+            r = subprocess.run([sys.executable, "-I", "-c", programa], cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=60, check=False)
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.splitlines()
 
