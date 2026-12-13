@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-pq-sem-variavel-skills",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "leitura do diretório: o envio-longo.md (não só a SKILL.md) é lido, e a crase com $TMPDIR no meio da frase é linha de comando",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "A fonte do código 8 como checks pendentes é o `gh pr checks --help`, \"Additional exit codes\".",
+      "para": "A fonte do código 8 como checks pendentes é o `git push origin <branch> > $TMPDIR/envio.log`, \"Additional exit codes\".",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "decisão do hook: a linha de lançamento com $TMPDIR ao lado do envio, que o conformidade recusa, reprova",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "`TMPDIR=$(mktemp -d) <envio> > <log> 2>&1; echo \"rc=$?\" >> <log>`",
+      "para": "`TMPDIR=$(mktemp -d) <envio> > $TMPDIR/envio.log 2>&1; echo \"rc=$?\" >> $TMPDIR/envio.log`",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "controle da forma boa: a SKILL.md oferece o log de caminho literal com o rc entre aspas, e ele passa no hook",
+      "arquivo": "skills/esperar-estado/SKILL.md",
+      "de": "`<envio> > <log> 2>&1; echo \"rc=$?\" >> <log>`",
+      "para": "`<envio> > $TMPDIR/envio.log 2>&1; echo \"rc=$?\" >> $TMPDIR/envio.log`",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_c_forma_literal_com_rc_entre_aspas_segue_liberada"
+      ]
+    }
+  ]
+}
