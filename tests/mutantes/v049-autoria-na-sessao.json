@@ -1,0 +1,48 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "AS1",
+      "guarda": "hooks/conformidade.py:4551: a cópia sem diretório comum (.git forjado) chega ao comum.parent e o hook tropeça",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if real.parent != area or comum is None:\n        return False",
+      "para": "    if real.parent != area or False:\n        return False",
+      "testes": [
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_copia_com_git_forjado_nao_grava_nem_erra"
+      ]
+    },
+    {
+      "id": "AS2",
+      "guarda": "hooks/conformidade.py:4553: a worktree de clone aninhado ou fora da área passa a registrar",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
+      "para": "    if False or diretorio_comum(comum.parent) != comum:",
+      "testes": [
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_de_clone_aninhado_nao_grava",
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_de_clone_fora_da_area_nao_grava"
+      ]
+    },
+    {
+      "id": "AS3",
+      "guarda": "hooks/conformidade.py:4553: o comum que não é o .git pasta do clone de origem passa a liberar a worktree",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
+      "para": "    if comum.parent.parent != area or False:",
+      "testes": [
+        "tests.test_autoria_na_sessao",
+        "tests.test_autoria_clone"
+      ]
+    },
+    {
+      "id": "AS4",
+      "guarda": "hooks/conformidade.py:4553: a worktree do clone da área deixa de registrar (o defeito do cartão volta)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:",
+      "para": "    if comum != real / \".git\" or diretorio_comum(comum.parent) != comum:",
+      "testes": [
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_de_clone_da_area_registra_e_publica"
+      ]
+    }
+  ]
+}
