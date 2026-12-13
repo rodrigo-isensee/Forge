@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Forge: ritmo do time no projeto (0.45.7, E3). Rode no terminal, dentro do projeto. Só biblioteca padrão.
 Uso: forge ritmo            mostra o ritmo de agora e as opções
+                            e o uso da conta: `limite da conta: <N>% de <L>` contra o `limite_conta` (tokens por janela de 5 h,
+                            valor do dono, sem padrão) do .forge/config.json, lido das sessões locais; aviso a 80%; sem dado, `não medido`
      forge ritmo <valor>    grava `ritmo` no .forge/config.json: econômico, equilibrado ou acelerado (sem acento também vale)
      forge ritmo tetos --desde <ref>   na retrospectiva (MEDIDA-TETOS-RETRO): cada teto que subiu ou sumiu de <ref> até HEAD
                             (limite_linhas em tests/config.json; tetos de docs/regras/orcamento.json), com o commit e o motivo
@@ -10,8 +12,10 @@ Saída: 0 feito, 1 fora de um projeto do Forge ou config.json ilegível (nada gr
 Motivo registrado = `afrouxa-regra` no assunto do commit que subiu o teto ou na mensagem do merge que o trouxe à linha
 principal (com merge commit, ADR 0012, o título do PR fica no corpo do merge). Roda de qualquer pasta do repositório.
 """
+import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -128,6 +132,60 @@ def cmd_tetos(args):
     return 1 if sem_motivo else 0
 
 
+JANELA_DA_CONTA = datetime.timedelta(hours=5)  # a janela de uso da conta do Claude Code
+AVISO_DO_LIMITE = 80  # por cento
+CAMPOS_DE_USO = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+
+
+def inteiro_positivo(valor):
+    return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0
+
+
+def uso_da_janela(raiz, agora):
+    """Tokens das mensagens com `usage` nas sessões deste projeto (~/.claude/projects) na janela; None sem nenhuma lida.
+    Só disco local, sem rede (R-CUSTO); arquivo mais velho que a janela nem é aberto; a duplicata de streaming vale uma vez."""
+    pasta = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(raiz))
+    inicio, mensagens = agora - JANELA_DA_CONTA, {}
+    if pasta.is_symlink():  # a pasta de sessões que é link não é seguida, como o arquivo
+        return None
+    for arquivo in sorted(pasta.rglob("*.jsonl")):  # pasta ausente: nenhum arquivo
+        try:
+            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():
+                continue
+            with open(arquivo, encoding="utf-8", errors="replace") as f:
+                for linha in f:
+                    try:
+                        o = json.loads(linha)
+                        hora = datetime.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00"))
+                        uso = o["message"]["usage"]
+                        dentro = inicio <= hora <= agora
+                        ident = o["message"].get("id")
+                    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                        continue
+                    if dentro and isinstance(uso, dict):  # só id em texto marca a duplicata; o resto vira texto, sempre hasheável
+                        chave = (ident, str(o.get("requestId"))) if isinstance(ident, str) else (arquivo, len(mensagens))
+                        mensagens[chave] = sum(uso[c] for c in CAMPOS_DE_USO if inteiro_positivo(uso.get(c)))
+        except OSError:
+            continue
+    return sum(mensagens.values()) if mensagens else None
+
+
+def linhas_do_limite(dados, raiz, agora):
+    """As linhas do limite da conta: o uso em % do `limite_conta` e o aviso a partir de 80%, ou `não medido` com o motivo."""
+    limite = dados.get("limite_conta")
+    if limite is None:
+        return ["limite da conta: não medido (sem `limite_conta` no .forge/config.json: tokens por janela de 5 h, valor seu)"]
+    if not inteiro_positivo(limite):
+        return ["limite da conta: não medido (`limite_conta` inválido: use um número inteiro de tokens maior que 0)"]
+    uso = uso_da_janela(raiz, agora)
+    if uso is None:
+        return ["limite da conta: não medido (nenhum uso lido nas sessões deste projeto nas últimas 5 h)"]
+    linhas = [f"limite da conta: {uso * 100 // limite}% de {limite}"]
+    if uso * 100 >= AVISO_DO_LIMITE * limite:
+        linhas.append(f"aviso: o uso passou de {AVISO_DO_LIMITE}% do limite da conta; o time pode parar no limite (forge ritmo econômico gasta menos)")
+    return linhas
+
+
 def opcoes():
     for nome, texto in OPCOES.items():
         print(f"  {nome}: {texto}")
@@ -147,6 +205,7 @@ def main(args):
         atual = ritmo_valido(dados.get("ritmo")) or f"{PADRAO} (padrão)"
         print(f"Ritmo de agora: {atual}. Mude com: forge ritmo <valor>")
         opcoes()
+        print("\n".join(linhas_do_limite(dados, arquivo.parent.parent, datetime.datetime.now(datetime.timezone.utc))))
         return 0
     novo = ritmo_valido(args[0])
     if novo is None:
