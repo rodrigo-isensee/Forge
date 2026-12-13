@@ -1,0 +1,28 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "NS1",
+      "guarda": "o --brief sem selo no Histórico (forjado ou editado depois do selo) entra na união em vez de reprovar",
+      "arquivo": "bin/forge-check",
+      "de": "        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:\n            linhas.append((f\"escopo: brief não selado",
+      "para": "        if False and (rel, hashlib.sha256(bruto).hexdigest()) not in selos:\n            linhas.append((f\"escopo: brief não selado",
+      "testes": [
+        "tests.test_entrega_brief_nao_selado.BriefNaoSelado.test_x3_brief_forjado_sem_selo_reprova",
+        "tests.test_entrega_brief_nao_selado.BriefNaoSelado.test_x3_forjado_ao_lado_do_selado_reprova_e_nao_entra_na_uniao",
+        "tests.test_entrega_brief_nao_selado.BriefNaoSelado.test_x3_brief_selado_e_depois_editado_reprova"
+      ]
+    },
+    {
+      "id": "NS2",
+      "guarda": "a sonda do brief sem selo é conferida como se ele valesse",
+      "arquivo": "bin/forge-check",
+      "de": "        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:\n            continue",
+      "para": "        if False and (rel, hashlib.sha256(bruto).hexdigest()) not in selos:\n            continue",
+      "testes": [
+        "tests.test_entrega_brief_nao_selado.BriefNaoSelado.test_x3_sonda_do_brief_nao_selado_fica_de_fora"
+      ]
+    }
+  ]
+}

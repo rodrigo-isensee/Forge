@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-repo-codigo-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RC9",
+      "guarda": "duas linhas divergentes recusam com rc 2",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "    if len(set(caminhos)) > 1:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Recusas.test_duas_linhas_divergentes_recusam"
+      ]
+    },
+    {
+      "id": "RC10",
+      "guarda": "sem pedido não há linha (não lê o diretório atual)",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "declarados(pedido) if pedido else []",
+      "para": "declarados(pedido) if True else []",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_sem_pedido_e_sem_repo_e_nao_medido_mesmo_dentro_do_forge"
+      ]
+    },
+    {
+      "id": "RC11",
+      "guarda": "sem linha é não medido",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "return raiz_git(caminhos[0]) if caminhos else NAO_MEDIDO",
+      "para": "return raiz_git(caminhos[0]) if True else NAO_MEDIDO",
+      "testes": [
+        "tests.test_forge_repo_codigo.NaoMedido.test_sem_repo_e_sem_linha_e_nao_medido"
+      ]
+    },
+    {
+      "id": "RC12",
+      "guarda": "o CLI sai com o rc da recusa",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "        return erro.rc\n",
+      "para": "        return 0\n",
+      "testes": [
+        "tests.test_forge_repo_codigo.Linha.test_repo_que_nao_e_git_sai_3_com_mensagem"
+      ]
+    },
+    {
+      "id": "RC13",
+      "guarda": "o módulo rodado como script executa o CLI",
+      "arquivo": "bin/forge_repo_codigo.py",
+      "de": "if __name__ == \"__main__\":",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_repo_codigo.Linha.test_sem_dado_imprime_nao_medido_rc_0"
+      ]
+    }
+  ]
+}
