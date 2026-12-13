@@ -3,43 +3,45 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-repo-no-parecer-delta
-commit: 4b6c68d5ab4fda05f2271be5ca4849190e086d16
+commit: d196dde9606373b82245b9add243c3b76b449a0a
 parecer: reprovado
 revisor: forge:security-engineer
 data: 2026-12-13
 ---
-# Review de segurança: v049 (resolver_repo, F-2 parte 1, PR 1437)
+# Review de segurança: v049 (resolver_repo, PR 1437), revalidação
 
-Etapa E1.1866, brief v049-security-engineer-405, head revisado 4b6c68d5, base 4c23d947. Primeira rodada. Depois do head, só o commit do parecer de review (5bf15f54, só `docs/reviews/`); o código de `bin/` e `tests/` é idêntico ao do head.
+Etapa E1.1889, brief v049-security-engineer-413, head revisado d196dde9, base 4c23d947. Volta por delta: lido `forge-check parecer delta` (4b6c68d5..d196dde9; no domínio só `bin/forge_repo_codigo.py`, commits 288cfebc, 92fc0105, d196dde9; fora do domínio o fragmento de changelog, os mutantes e `tests/test_forge_repo_codigo.py`). Rodada anterior no git (f883c8a0).
 
-- ci: 4b6c68d5ab4fda05f2271be5ca4849190e086d16 verde
+- ci: d196dde9606373b82245b9add243c3b76b449a0a verde
 
-Contagem por severidade: crítica 0, alta 0, média 1, baixa 0, informativa 3. Veredito: reprovado (1 bloqueante).
+Contagem por severidade: crítica 0, alta 0, média 0, baixa 1, informativa 2. Veredito: reprovado (1 bloqueante).
 
 ## Gatilhos
-Gatilhos: controle que analisa entrada (leitura de linha declarativa do pedido que decide o repositório medido), execução de subprocesso com caminho vindo de entrada.
+Gatilhos: controle que analisa entrada (linha declarativa do pedido que decide o repositório medido), execução de subprocesso com caminho vindo de entrada.
 
 ## Ataques do brief
-Sondas rodadas em repositórios descartáveis na área temporária da sessão, com o módulo do head (`bin/forge_repo_codigo.py`).
+Sondas com o módulo do head num repositório git descartável da área temporária da sessão.
 
-1. **Linha forjada fora do começo do texto:** no meio da linha (`texto Repositório de código: <repo> fim`) não vale (`não medido`, rc 0); em citação (`> ...`) não vale. **Vale** dentro de bloco de código cercado e com 4 espaços de recuo (bloco de código indentado): devolve o repositório, rc 0 (S1, S2). Ataque bem-sucedido: achado A1.
-2. **`--repo` malicioso:** caminho relativo e `..` são resolvidos contra o diretório atual (`bin/forge_repo_codigo.py:66`), por desenho: é entrada do operador, não de terceiro. Valor começando por `-` não vira opção: `--repo=-c...` vira caminho absoluto (`<cwd>/-c...`, o `-C` recebe o caminho inteiro), rc 3; `--repo -x` separado é recusado pelo leitor de argumentos (rc 2). URL com usuário e senha vira caminho local inexistente, rc 3; nunca chega a operação de rede. Ataque sem sucesso (ver informativas I1).
-3. **Repositório bare, ausente, sem permissão, a pasta `.git`:** todos rc 3 com o motivo do git (`must be run in a work tree`, `cannot change to`, `not a git repository`); pedido ausente rc 2. Nenhuma medida falsa. As `GIT_*` herdadas são removidas antes do subprocesso (`bin/forge_repo_codigo.py:51`). Ataque sem sucesso.
+1. **Refazer S1 (bloco cercado):** crase e til fechados, crase e til sem fechamento, cerca com info (`bash`), cerca com 3 espaços de recuo: todos `não medido`, rc 0. S1 refeita passa. **Falha** com a cerca aberta num item de lista (`- ` seguido da cerca, linha de repo com 2 espaços de recuo, cerca de fechamento com 2 espaços): a linha vale, rc 0 (S3, achado A2).
+2. **Refazer S2 (recuo):** 4 espaços, tabulação, 2 espaços e tabulação, item de lista com 4 espaços: todos `não medido`, rc 0. S2 refeita passa.
+3. **Cerca de fechamento inválida:** menor (4 crases abertas, 3 depois), outro sinal (crase aberta, til depois, e o inverso), com texto depois (`` ``` x ``), com 4 espaços ou tabulação antes: nenhuma fecha o bloco, todas `não medido`. Ataque sem sucesso.
+
+Corpus de legítimos: linha simples, item de lista, 3 espaços, depois de cerca fechada (inclusive por cerca maior com espaço no fim), item aninhado com 2 espaços: todos devolvem a raiz, rc 0.
 
 ## Achados
-- A1 (bloqueante) bin/forge_repo_codigo.py:20 · a linha 'Repositório de código:' vale dentro de bloco de código cercado e com 4 espaços de recuo (S1, S2): exemplo citado no pedido redireciona a medida para outro repositório com rc 0; o brief exige que não valha
+- A2 (bloqueante) bin/forge_repo_codigo.py:22 · cerca aberta em item de lista ("- ```") não é reconhecida: a linha de repo dentro do bloco vale com rc 0 (S3); o ataque 1 do brief exige que linha em bloco cercado não valha
 
 ## Sondas
-- S1 · pedido com as linhas "```", "Repositório de código: <repo git descartável>", "```" e nada mais; forge_repo_codigo.py <pedido> · espera: não medido, rc 0 · obtido: a raiz do repositório citado, rc 0
-- S2 · pedido com a única linha "    Repositório de código: <repo git descartável>" (4 espaços de recuo); forge_repo_codigo.py <pedido> · espera: não medido, rc 0 · obtido: a raiz do repositório citado, rc 0
+- S3 · pedido com as linhas "- ```", "  Repositório de código: <repo git descartável>", "  ```"; forge_repo_codigo.py <pedido> · espera: não medido, rc 0 · obtido: a raiz do repositório citado, rc 0
 
 ## Detalhe dos achados
-**A1 (média, bloqueante).** Evidência: `bin/forge_repo_codigo.py:20` (o padrão aceita `^\s*` sem limite) e `:37` (o laço lê todas as linhas, sem saber de cerca de código). Caminho de ataque: o pedido acumula texto citado (histórico, briefs e relatórios colados); um exemplo da declaração dentro de cerca de código, num pedido do próprio Forge que não tem linha real, passa a ser a declaração, e na parte 2 o `forge-check parecer delta` e o `entrega` medem o diff no repositório errado com rc 0, o que pode esconder um delta de código da revalidação. Com uma linha real presente, a divergência dá rc 2 (falha fechada), então o risco é o pedido sem linha real. Hoje não há chamador (parte 1), por isso média e não alta; o requisito do ataque 1 do brief é explícito. Correção mínima: ignorar as linhas entre cercas (linha que começa, com até 3 espaços, por três crases ou três tis, até a cerca de fechamento) e limitar o recuo a até 3 espaços (recuo de 4 ou tabulação é bloco de código), e dois testes com as entradas de S1 e S2 esperando `não medido`. Esforço P. Dono: tech-lead (autor da E1.1727). Dimensão nova da matriz do analisador: contexto markdown da linha (cerca, recuo, citação, item de lista).
+**A1 da rodada anterior: corrigido** em 288cfebc (`bin/forge_repo_codigo.py:21-22` e `:31-43`): S1 e S2 refeitas dão `não medido`, rc 0 (ataques 1 e 2 acima).
 
-**Informativas (sem caminho de ataque realista, não bloqueiam):**
-- I1: a mensagem de recusa ecoa o `--repo` inteiro no stderr (`bin/forge_repo_codigo.py:59`); um operador que cole URL com credencial a vê no próprio terminal e no que for capturado. Não explorável: a entrada é do próprio operador.
-- I2: `--repo ''` é tratado como ausente (`bin/forge_repo_codigo.py:65`) e cai na linha do pedido, que é a declarada; não produz medida falsa. Na parte 2, a chamada deve passar o `--repo` só quando houver valor.
-- I3: uma pasta comum dentro de um repositório resolve para a raiz do repositório que a contém (o docstring diz "pasta comum" dá rc 3); é o caminho declarado, não suposição. Vale registrar no docstring para a parte 2.
+**A2 (baixa, bloqueante).** Evidência: `bin/forge_repo_codigo.py:22` (a cerca só é reconhecida no começo da linha, com até 3 espaços) e `:21` (a linha de repo aceita até 3 espaços, então o conteúdo do item com 2 espaços passa). Caminho de ataque: o mesmo de A1, por outra forma do contexto markdown que a rodada anterior pôs na matriz (item de lista): um exemplo colado dentro de um item do histórico do pedido, num pedido sem linha real, vira a declaração e, na parte 2, desvia a medida do delta para outro repositório com rc 0. Baixa por ser formato menos comum e sem chamador ainda; bloqueia porque é defeito provado do requisito do ataque 1. Correção mínima: reconhecer a cerca também depois de marcador de item (`-`, `*`, `+` ou número com `.` ou `)`), e a de fechamento com qualquer recuo de espaços (errar para o lado de esconder dá `não medido`, falha fechada); um teste com a entrada de S3 e outro com item numerado (`1. ` e a cerca). Esforço P. Dono: tech-lead (autor da E1.1869).
+
+**Informativas (sem caminho realista, não bloqueiam):**
+- I4: `fora_de_cerca` (`bin/forge_repo_codigo.py:35`) quebra linhas por `splitlines`, que também quebra em separadores que o markdown não trata como fim de linha (U+2028, U+0085, tabulação vertical, avanço de página): `` x<U+2028>```<U+2028>Repositório de código: ... `` dentro da cerca fecha o bloco e a linha vale (sondado, as 4 formas). Não explorável: quem escreve esse caractere no pedido pode escrever a linha real; quebrar por `split("\n")` (tirando `\r`) fecha a forma, se o autor quiser.
+- I5: item aninhado com 4 espaços (`- a` e `    - Repositório de código: ...`) deixou de valer (`não medido`); falha fechada, só registro para o docstring.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Ferramentas: sondas locais com repositórios descartáveis e leitura do diff; gitleaks não foi necessário (o diff não traz credencial). A prova da suíte é o CI do head (DECISÃO DO DONO 13/12 15:56), sem suíte local.
+Nenhum risco aceito. Ferramentas: leitura do delta e sondas locais com repositório descartável. A prova da suíte é o CI do head (DECISÃO DO DONO 13/12 15:56), sem suíte local.
