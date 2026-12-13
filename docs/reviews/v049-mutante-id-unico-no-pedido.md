@@ -16,7 +16,8 @@ data: 2026-12-13
 - Teto H1: o diff é só teste e documentação; não conta linha de código.
 
 ## Verificação
-- ci: ea12303c335960338a538b73d445f8c7c2bb46de verde (run 49060437390, headSha conferido; suíte 10/10, instalação, verificações longas, teto de pulados, catraca (conferência) verdes; pendente só `bateria (espera parecer)`).
+- ci: ea12303c335960338a538b73d445f8c7c2bb46de verde
+- nota do ci: run 49060437390, headSha conferido; suíte 10/10, instalação, verificações longas, teto de pulados, catraca (conferência) verdes; pendente só `bateria (espera parecer)`.
 - Testes do diff rodados à mão no head: `python3 -m unittest tests.test_mutantes_id_unico` (4 testes, OK) e `tests.test_forge_mutante.SpecsDoForge` (1 teste, OK).
 - `LEGADO` soma 277 pares pedido/id, igual ao Entregar.
 - A regra copiada (`SUFIXO_DE_SPEC`, `pedido_da_spec`) é idêntica à de `bin/forge-mutante:510-517`, fora o `os.path.basename` (aqui recebe já o `arq.name`).
