@@ -6,7 +6,7 @@
       "id": "DP1",
       "guarda": "o guia do fechamento sem a frase do aviso de controle do --promover --dry-run deixa o leitor sem saber que o rótulo do dono vai ser pedido",
       "arquivo": "docs/fechamento-integrador.md",
-      "de": " No fim, o `--dry-run` avisa quando a leva develop→homolog (desde o merge-base com a `origin/homolog` local) toca caminho de controle que a catraca protege (`tests/catraca.py`): o rótulo `afrouxa-regra` do dono vai ser pedido no PR de promoção, salvo o já posto no PR mesclado que mudou o arquivo, de mesmo blob (`avisar_controle`, I-175 e I-281); o aviso não muda o código de saída.",
+      "de": " No fim, o `--dry-run` avisa quando a leva develop→homolog (desde o merge-base com a `origin/homolog` local) toca caminho de controle que a catraca protege (a lista é a `PROTEGIDOS` inteira da catraca, lida de `tests/catraca.py` conferido, não só esse arquivo): o rótulo `afrouxa-regra` do dono vai ser pedido no PR de promoção, salvo o já posto no PR mesclado que mudou o arquivo, de mesmo blob (`avisar_controle`, I-175 e I-281); se a leitura do diff falha, o aviso é `não consegui conferir se o diff toca caminho de controle da catraca`; nenhum dos dois avisos muda o código de saída.",
       "para": "",
       "testes": [
         "tests.test_docs_metodo_merge.MetodoDeMergeNosGuias.test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run"
