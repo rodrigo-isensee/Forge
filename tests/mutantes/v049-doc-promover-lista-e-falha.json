@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LF1",
+      "guarda": "o guia volta a dizer que a lista do aviso de controle é só tests/catraca.py, não a PROTEGIDOS inteira",
+      "arquivo": "docs/fechamento-integrador.md",
+      "de": "(a lista é a `PROTEGIDOS` inteira da catraca, lida de `tests/catraca.py` conferido, não só esse arquivo)",
+      "para": "(`tests/catraca.py`)",
+      "testes": [
+        "tests.test_docs_metodo_merge.MetodoDeMergeNosGuias.test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run"
+      ]
+    },
+    {
+      "id": "LF2",
+      "guarda": "o guia sem o aviso de quando a leitura do diff falha",
+      "arquivo": "docs/fechamento-integrador.md",
+      "de": " se a leitura do diff falha, o aviso é `não consegui conferir se o diff toca caminho de controle da catraca`;",
+      "para": "",
+      "testes": [
+        "tests.test_docs_metodo_merge.MetodoDeMergeNosGuias.test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run"
+      ]
+    },
+    {
+      "id": "LF3",
+      "guarda": "o bin/forge-fechar muda a frase da leitura que falha e o guia fica dizendo outra",
+      "arquivo": "bin/forge-fechar",
+      "de": "aviso: não consegui conferir se o diff toca caminho de controle da catraca",
+      "para": "aviso: a leitura do diff falhou",
+      "testes": [
+        "tests.test_docs_metodo_merge.MetodoDeMergeNosGuias.test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run"
+      ]
+    }
+  ]
+}
