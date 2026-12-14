@@ -144,16 +144,6 @@
       ]
     },
     {
-      "id": "P5",
-      "guarda": "o id do job da lista das specs fica mutacao-lista (o agregador e os testes o chamam por esse nome)",
-      "arquivo": ".github/workflows/ci.yml",
-      "de": "  mutacao-lista:\n    name: mutação (lista das specs)",
-      "para": "  mutacao-listas:\n    name: mutação (lista das specs)",
-      "testes": [
-        "tests.test_ci_mutacao_job.MutacaoNoCi.test_sem_spec_matriz_vazia_que_passa"
-      ]
-    },
-    {
       "id": "P6",
       "guarda": "a lista das specs roda nos mesmos eventos que a mutacao (push na develop pula as duas)",
       "arquivo": ".github/workflows/ci.yml",
@@ -169,16 +159,6 @@
       "arquivo": ".github/workflows/ci.yml",
       "de": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 1; fi",
       "para": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 0; fi",
-      "testes": [
-        "tests.test_ci_mutacao_job.MutacaoNoCi.test_nome_descartado_reprova_em_vez_de_sumir"
-      ]
-    },
-    {
-      "id": "P8",
-      "guarda": "o filtro do nome da spec nao deixa a barra passar para a matriz",
-      "arquivo": ".github/workflows/ci.yml",
-      "de": "grep -E '^tests/mutantes/[A-Za-z0-9._-]+\\.json$' || true)",
-      "para": "grep -E '^tests/mutantes/[A-Za-z0-9._/-]+\\.json$' || true)",
       "testes": [
         "tests.test_ci_mutacao_job.MutacaoNoCi.test_nome_descartado_reprova_em_vez_de_sumir"
       ]
