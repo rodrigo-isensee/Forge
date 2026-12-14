@@ -736,6 +736,11 @@ TESTE_Y = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(sel
            "    def test_c(self):\n        self.assertEqual(3, 3)\n")
 
 
+def aviso_do_rascunho(motivos):
+    return (f"forge-abrir-pr: aviso: só falta o rótulo `afrouxa-regra` do dono ({motivos}), que só existe com o PR; "
+            "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
+
+
 class TesteApagadoDepoisDoPr(Repo):
     """E1.1974: teste apagado ou renomeado também só espera o rótulo `afrouxa-regra` do dono, que só existe com o PR: abre em
     rascunho com aviso, e a catraca do CI segue esperando o rótulo. Outra violação junto segue barrando (ataques A1 a A6)."""
@@ -756,11 +761,15 @@ class TesteApagadoDepoisDoPr(Repo):
         self.git("commit", "-qam", "teste mudado")
         self.git("push", "-q", "origin", "melhoria/x")
 
+    def avisos(self, r):
+        return [ln for ln in r.stdout.splitlines() if ln.startswith("forge-abrir-pr: aviso:")]
+
     def test_a1_so_o_teste_renomeado_abre_em_rascunho_com_aviso(self):
         self.mudar_teste("def test_a(self):\n        self.assertEqual(1, 1)", "def test_b(self):\n        self.assertEqual(2, 2)")
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_a)", r.stdout)
+        self.assertEqual(self.avisos(r), [aviso_do_rascunho("tests/test_y.py::T.test_a")])  # sem queda, igual ao de antes (E1.2083)
         self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
                                                  "--body-file -"])
 
@@ -769,6 +778,10 @@ class TesteApagadoDepoisDoPr(Repo):
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_c)", r.stdout)
+        quedas = ("testes `test_*` caíram de 2 para 1; asserções em tests/ caíram de 2 para 1; "
+                  "testes `test_*` que o `discover` da suíte vê caíram de 2 para 1")
+        self.assertEqual(self.avisos(r), [aviso_do_rascunho("tests/test_y.py::T.test_c")  # as 3 quedas, na ordem (E1.2083)
+                                          + f"; o rótulo cobre também as quedas de contagem: {quedas}"])
         self.assertEqual(len(self.chamadas_do_gh()), 1)
 
     def test_a3_outra_violacao_junto_do_teste_apagado_barra_sem_gh(self):

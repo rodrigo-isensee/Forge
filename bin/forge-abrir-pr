@@ -93,6 +93,12 @@ def so_falta_o_rotulo(catraca, linhas):
     return motivos if all(motivos) else []
 
 
+def quedas_aceitas(linhas):
+    """As quedas de contagem da saída da catraca ("<contagem> caíram de N para M"), na ordem; lida só depois que o
+    so_falta_o_rotulo as aceitou, para o aviso dizer ao dono tudo o que o rótulo cobre (E1.2083)."""
+    return [f"{m[1]} caíram de {m[2]} para {m[3]}" for x in linhas if (m := QUEDA.fullmatch(x))]
+
+
 def rodar_catraca(catraca, modo, raiz, mb, corpo):
     os.environ["PR_BODY"] = corpo
     saida = io.StringIO()
@@ -101,8 +107,11 @@ def rodar_catraca(catraca, modo, raiz, mb, corpo):
     if rc == 0:
         return []
     if motivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):
-        print(f"forge-abrir-pr: aviso: só falta o rótulo `{catraca.ROTULO}` do dono ({', '.join(motivos)}), que só existe com o PR; "
-              "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
+        aviso = (f"forge-abrir-pr: aviso: só falta o rótulo `{catraca.ROTULO}` do dono ({', '.join(motivos)}), que só existe com o PR; "
+                 "abre em rascunho e a catraca do CI espera o rótulo antes do merge")
+        if quedas := quedas_aceitas(saida.getvalue().splitlines()):
+            aviso += f"; o rótulo cobre também as quedas de contagem: {'; '.join(quedas)}"
+        print(aviso)
         return []
     return [f"catraca {modo}: saiu com {rc}"] + [f"catraca {modo}: {x}" for x in saida.getvalue().splitlines()]
 
