@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_selo_e_entrega import FORGE_CHECK, Repositorio, fc  # noqa: E402
+from test_entrega_ancestral_pareceres import PareceresDepoisDoCodigo  # noqa: E402
 from guarda_git import setUpModule, tearDownModule  # noqa: E402,F401
 
 TESTE_QUE_LE = 'FIXTURES = Path(__file__).parent / "hooks"\nPASTA = FIXTURES / "conformidade"\n'
@@ -347,6 +348,183 @@ class EntregaDiziACausa(Repositorio):
             shutil.copyfile(self.proj / rel, wt / rel)
         rc, saida = self.conferir(wt)
         self.assertEqual(rc, 0, saida)
+
+
+PASTA_DO_TIPO = {"review": "docs/reviews", "qa": "docs/qa", "revisao-seguranca": "docs/security"}
+CONTEXTO_DO_TIPO = {"review": "parecer-review", "qa": "parecer-qa", "revisao-seguranca": "parecer-seguranca"}
+ANEXO = {"review": 'escopo: ok (anexo do portão: parecer de tech-lead da própria branch) "docs/reviews/x.md"',
+         "qa": 'escopo: ok (anexo do portão: parecer de qa da própria branch) "docs/qa/x.md"',
+         "revisao-seguranca": 'escopo: ok (anexo do portão: parecer de seguranca da própria branch) "docs/security/x.md"'}
+FORA_QA = 'escopo: fora do declarado no brief "docs/qa/x.md"'
+
+
+class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
+    """E1.2137 (v049, PRs 1462, 1473 e 1480): a 1.ª rodada com os briefs dos portões selados sobre X1 (o QA reprova); a volta X2
+    revisada pelos portões retomados (H2), sem brief selado novo, com os pareceres `commit: X2` publicados (o registro do `parecer
+    publicar`). Na develop, `parecer não conferido ou superado` (review e segurança) e `fora do declarado no brief` (QA)."""
+
+    def setUp(self):
+        super().setUp()
+        with open(self.proj / ".git/info/exclude", "a", encoding="utf-8") as f:
+            f.write(".forge/\n")
+        self.controle = self.proj / ".forge" / "run"
+        self.controle.mkdir(parents=True)
+        for papel, etapa, pasta in (("tech-lead", "review", "reviews"), ("qa-engineer", "qa", "qa"), ("security-engineer", "seguranca", "security")):
+            self.portao(papel, etapa, f"docs/{pasta}/x.md")
+        self.parecer()
+        self.parecer("qa", "docs/qa", veredito="reprovado")
+        self.primeira = self.parecer("revisao-seguranca", "docs/security")
+        self.x2 = self.codigo_depois()
+
+    def autor(self, papel):
+        self.selar_copia(f"exemplo-{papel}-2.md", {"Agente destino: forge:node-backend": f"Agente destino: forge:{papel}"}, selar=False)
+
+    def historico(self, linha):
+        self.gravar("docs/pedidos/exemplo.md", self.pedido() + f"- 2026-01-01 09:40: {linha}\n")
+
+    def volta(self, tipo, publicar=True, commit=None, pedido="exemplo", veredito="aprovado", tipo_no_texto=None, branch="melhoria/x",
+              texto=None):
+        """O parecer da volta (`commit:` X2 por padrão) commitado só com a pasta e, com `publicar`, no registro do `parecer publicar`."""
+        rel, commit = f"{PASTA_DO_TIPO[tipo]}/x.md", commit or self.x2
+        texto = texto or (f"---\ntipo: {tipo_no_texto or tipo}\ncontrato: 1\npedido: {pedido}\nbranch: {branch}\ncommit: {commit}\n"
+                          f"parecer: {veredito}\n---\n# parecer da volta\n")
+        self.gravar(rel, texto)
+        self.git("add", rel)
+        sha = self.commit(f"docs({tipo}): parecer da volta")
+        if publicar:
+            self.publicar(tipo, texto, commit)
+        return sha
+
+    def publicar(self, tipo, texto, commit, controle=None):
+        linha = {"sha": commit, "contexto": CONTEXTO_DO_TIPO[tipo], "sha256": hashlib.sha256(texto.strip().encode()).hexdigest(),
+                 "comentario": 1}
+        with open((controle or self.controle) / "pareceres-publicados.jsonl", "a", encoding="utf-8") as f:
+            f.write(json.dumps(linha) + "\n")
+
+    def tres_portoes(self):
+        return {t: self.volta(t) for t in ("review", "qa", "revisao-seguranca")}
+
+    def confere_os_tres(self, intervalo_de):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 0, saida)
+        self.assertIn(f"intervalo: {intervalo_de}..", saida)
+        for linha in ANEXO.values():
+            self.assertIn(linha, saida)
+
+    def test_pr_1473_sem_conferida_aceita_os_publicados(self):
+        """O autor é o tech-lead: o review da volta vale com a linha `parecer conferido` dele (E50.6)."""
+        self.autor("tech-lead")
+        shas = self.tres_portoes()
+        self.historico(f"parecer conferido {shas['review']}")
+        self.confere_os_tres(self.base)
+
+    def test_pr_1480_volta_desde_a_conferida(self):
+        self.autor("tech-lead")
+        self.historico(f"entrega conferida {self.primeira}")
+        shas = self.tres_portoes()
+        self.historico(f"parecer conferido {shas['review']}")
+        self.confere_os_tres(self.primeira)
+
+    def test_pr_1462_autor_qa_volta_desde_a_conferida(self):
+        self.autor("qa-engineer")
+        self.historico(f"entrega conferida {self.primeira}")
+        shas = self.tres_portoes()
+        self.historico(f"parecer conferido {shas['qa']}")
+        self.confere_os_tres(self.primeira)
+
+    def test_sem_publicacao_segue_fora(self):
+        self.volta("review", publicar=False)
+        self.volta("qa", publicar=False)
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora (parecer não conferido ou superado) "docs/reviews/x.md"', saida)
+        self.assertIn(FORA_QA, saida)
+
+    def test_texto_mudado_depois_da_publicacao_segue_fora(self):
+        self.volta("qa")
+        self.gravar("docs/qa/x.md", (self.proj / "docs/qa/x.md").read_text(encoding="utf-8") + "linha depois de publicar\n")
+        self.git("add", "docs/qa/x.md")
+        self.commit("docs(qa): depois")
+        self.assert_qa_fora()
+
+    def test_publicado_com_outro_pedido_segue_fora(self):
+        self.volta("qa", pedido="outro")
+        self.assert_qa_fora()
+
+    def test_publicado_com_outro_tipo_segue_fora(self):
+        self.volta("qa", tipo_no_texto="review")
+        self.assert_qa_fora()
+
+    def test_publicado_de_outra_branch_segue_fora(self):
+        self.volta("qa", branch="melhoria/outra")
+        self.assert_qa_fora()
+
+    def test_publicado_sem_veredito_segue_fora(self):
+        self.volta("qa", veredito="pendente")
+        self.assert_qa_fora()
+
+    def test_publicado_sem_frontmatter_segue_fora(self):
+        self.volta("qa", texto="# parecer sem frontmatter\n")
+        self.assert_qa_fora()
+
+    def test_commit_curto_segue_fora(self):
+        self.volta("qa", commit=self.x2[:7])
+        self.assert_qa_fora()
+
+    def test_commit_no_base_sha_segue_fora(self):
+        self.volta("qa", commit=self.base)
+        self.assert_qa_fora()
+
+    def test_fora_da_etapa_de_codigo_nao_ancora(self):
+        """Na etapa pr, o parecer publicado não é anexo do portão (só nas etapas de código, como o selado)."""
+        self.selar_copia("exemplo-node-backend-2.md", {"Etapa: codigo": "Etapa: pr"}, selar=False)
+        self.volta("qa")
+        rc, saida = self.rodar("entrega", "--pedido", "exemplo", "--branch", "melhoria/x", "--etapa", "pr", "--so-leitura")
+        self.assertIn(FORA_QA, saida)
+        self.assertNotIn(ANEXO["qa"], saida)
+
+    def test_sem_autor_lido_so_com_o_parecer_trazido(self):
+        """E50.6: sem autor lido nos briefs de codigo (o conjunto vazio), falha fechada, como o papel autor; com autor de outro papel,
+        o publicado ancora."""
+        self.volta("qa")
+        argumentos = (self.proj, self.base, self.git("rev-parse", "HEAD"), "docs/qa/x.md", "qa", "melhoria/x", ("exemplo", "x"))
+        self.assertTrue(fc.parecer_publicado_na_volta(*argumentos, {"node-backend"}, {}))
+        self.assertFalse(fc.parecer_publicado_na_volta(*argumentos, set(), {}))
+
+    def test_commit_fora_da_branch_segue_fora(self):
+        self.git("switch", "-q", "-c", "lado")
+        self.gravar("bin/app", "x\nlado\n")
+        self.git("add", "bin/app")
+        lado = self.commit("feat: lado")
+        self.git("switch", "-q", "melhoria/x")
+        self.volta("qa", commit=lado)
+        self.assert_qa_fora()
+
+    def test_papel_autor_sem_parecer_trazido_segue_fora(self):
+        self.autor("qa-engineer")
+        self.volta("qa")
+        self.assert_qa_fora()
+
+    def test_registro_por_link_segue_fora(self):
+        """A pasta de controle por link recusa o registro (M4.1): o publicado nela não ancora."""
+        outra = self.tmp / "outra-run"
+        outra.mkdir()
+        self.controle.rmdir()
+        self.controle.symlink_to(outra)
+        self.volta("qa", publicar=False)
+        self.publicar("qa", (self.proj / "docs/qa/x.md").read_text(encoding="utf-8"), self.x2, controle=outra)
+        self.assert_qa_fora()
+
+    def test_veredito_trocado_sobre_o_mesmo_commit_segue_fora(self):
+        self.volta("qa", publicar=False, veredito="reprovado")
+        self.volta("qa")
+        self.assert_qa_fora()
+
+    def assert_qa_fora(self):
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(FORA_QA, saida)
+        self.assertNotIn(ANEXO["qa"], saida)
 
 
 if __name__ == "__main__":

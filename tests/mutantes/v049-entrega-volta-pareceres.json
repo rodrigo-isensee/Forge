@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-entrega-volta-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EV1",
+      "guarda": "o parecer publicado da volta ancora (sem a chamada, tudo da pasta ancoraria)",
+      "arquivo": "bin/forge-check",
+      "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "para": "        ancorado = ancorado or de_portao",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_publicacao_segue_fora"
+      ]
+    },
+    {
+      "id": "EV2",
+      "guarda": "o ancorado pelo brief selado segue valendo",
+      "arquivo": "bin/forge-check",
+      "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "para": "        ancorado = False or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "testes": [
+        "tests.test_entrega_ancestral_pareceres.EntregaDoCodigo.test_so_pareceres_depois_de_x_grava_a_conferida"
+      ]
+    },
+    {
+      "id": "EV3",
+      "guarda": "o tipo do frontmatter é o da pasta",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in pedidos:",
+      "para": "    if fm.get(\"branch\") != branch or fm.get(\"pedido\") not in pedidos:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_com_outro_tipo_segue_fora"
+      ]
+    },
+    {
+      "id": "EV4",
+      "guarda": "a branch do frontmatter é a da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in pedidos:",
+      "para": "    if fm.get(\"tipo\") != tipo or fm.get(\"pedido\") not in pedidos:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_de_outra_branch_segue_fora"
+      ]
+    },
+    {
+      "id": "EV5",
+      "guarda": "o pedido do frontmatter é o da entrega",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch or fm.get(\"pedido\") not in pedidos:",
+      "para": "    if fm.get(\"tipo\") != tipo or fm.get(\"branch\") != branch:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_com_outro_pedido_segue_fora"
+      ]
+    },
+    {
+      "id": "EV6",
+      "guarda": "o parecer tem veredito",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\") or x not in trabalho_da_branch(raiz, head, base_sha):",
+      "para": "    if x not in trabalho_da_branch(raiz, head, base_sha):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_sem_veredito_segue_fora"
+      ]
+    },
+    {
+      "id": "EV7",
+      "guarda": "X é trabalho da branch (sha40, ancestral do head, fora do Base-sha)",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\") or x not in trabalho_da_branch(raiz, head, base_sha):",
+      "para": "    if fm.get(\"parecer\") not in (\"aprovado\", \"reprovado\"):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_commit_fora_da_branch_segue_fora",
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_commit_curto_segue_fora",
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_commit_no_base_sha_segue_fora"
+      ]
+    },
+    {
+      "id": "EV8",
+      "guarda": "o papel autor da volta vale com o parecer trazido (E50.6)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "para": "    if True and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1462_autor_qa_volta_desde_a_conferida"
+      ]
+    }
+  ]
+}

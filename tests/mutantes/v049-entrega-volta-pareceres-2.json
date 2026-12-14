@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-entrega-volta-pareceres-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EV9",
+      "guarda": "sem autor lido, falha fechada (E50.6)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "para": "    if not parecer_trazido(raiz, ultimos, head, nome) and (PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_autor_lido_so_com_o_parecer_trazido"
+      ]
+    },
+    {
+      "id": "EV10",
+      "guarda": "o papel autor da volta sem o parecer trazido não ancora (E50.6)",
+      "arquivo": "bin/forge-check",
+      "de": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):",
+      "para": "    if not parecer_trazido(raiz, ultimos, head, nome) and (not autores):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_papel_autor_sem_parecer_trazido_segue_fora"
+      ]
+    },
+    {
+      "id": "EV11",
+      "guarda": "o registro de publicação tem X, o contexto e o sha256 do texto do head",
+      "arquivo": "bin/forge-check",
+      "de": "        if selo not in {r[:3] for r in pareceres.publicados(raiz)}:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_sem_publicacao_segue_fora",
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_texto_mudado_depois_da_publicacao_segue_fora"
+      ]
+    },
+    {
+      "id": "EV12",
+      "guarda": "o registro recusado não ancora",
+      "arquivo": "bin/forge-check",
+      "de": "    except pareceres.Recusa:\n        return False\n    return not veredito_trocado(raiz, base_sha, head, nome, x,",
+      "para": "    except pareceres.Recusa:\n        return True\n    return not veredito_trocado(raiz, base_sha, head, nome, x,",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_registro_por_link_segue_fora"
+      ]
+    },
+    {
+      "id": "EV13",
+      "guarda": "nenhuma versão da pasta troca o veredito de X",
+      "arquivo": "bin/forge-check",
+      "de": "    return not veredito_trocado(raiz, base_sha, head, nome, x, fm[\"parecer\"], branch, tipo)",
+      "para": "    return True",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_veredito_trocado_sobre_o_mesmo_commit_segue_fora"
+      ]
+    },
+    {
+      "id": "EV14",
+      "guarda": "o parecer sem frontmatter não ancora (nem quebra a leitura)",
+      "arquivo": "bin/forge-check",
+      "de": "    fm = frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "    fm = frontmatter_do_parecer(raiz, head, nome) or None",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_sem_frontmatter_segue_fora"
+      ]
+    },
+    {
+      "id": "EV15",
+      "guarda": "o frontmatter lido é o do parecer do head",
+      "arquivo": "bin/forge-check",
+      "de": "    fm = frontmatter_do_parecer(raiz, head, nome) or {}",
+      "para": "    fm = None or {}",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1473_sem_conferida_aceita_os_publicados"
+      ]
+    },
+    {
+      "id": "EV16",
+      "guarda": "o publicado só ancora nas etapas de código (de_portao)",
+      "arquivo": "bin/forge-check",
+      "de": "        ancorado = ancorado or de_portao and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "para": "        ancorado = ancorado or True and parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, (pedido_id, slug), autores(), ultimos)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_fora_da_etapa_de_codigo_nao_ancora"
+      ]
+    }
+  ]
+}
