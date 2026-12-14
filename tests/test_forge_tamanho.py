@@ -647,8 +647,8 @@ class PartesEmComum(unittest.TestCase):
 
     def test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica(self):
         # E1.2104: o ponto no fim depois de letra é pontuação; o `.` que é o item inteiro ou o último pedaço é a pasta.
-        casos = {"bin/x.py.": ["bin/x.py"], "bin/x.py;": ["bin/x.py"], ".": ["."], "bin/.": ["bin/."], "bin/.;": ["bin/."],
-                 "bin/;": ["bin/"]}
+        casos = {"bin/x.py.": ["bin/x.py"], "`bin/x.py`.": ["bin/x.py"], ".": ["."], "bin/.": ["bin/."], "`bin/.`.": ["bin/."],
+                 "`skills/`.": ["skills/"]}
         for linha, itens in casos.items():
             with self.subTest(linha=linha):
                 self.assertEqual(tam().itens_da_linha(linha), itens)
