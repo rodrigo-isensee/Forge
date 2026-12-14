@@ -159,7 +159,7 @@ def _fases_fechadas(movimentos, ctx):
     _sem_acento, tipo_da_espera = ctx["_sem_acento"], ctx["tipo_da_espera"]
     segundos = {}
     for (hora, _de, para, motivo), seguinte in zip(movimentos, movimentos[1:]):
-        fase = "dono" if tipo_da_espera(para, motivo) == "dono" else FASE_DA_COLUNA.get(_sem_acento(para).strip())
+        fase = FASE_DA_COLUNA.get(_sem_acento(para).strip()) if tipo_da_espera(para, motivo) != "dono" else "dono"
         segundos[fase] = segundos.get(fase, 0.0) + (seguinte[0] - hora).total_seconds()
     return segundos
 
@@ -190,7 +190,7 @@ def horas_da_entrega(por_cartao, mae, ctx):
     inicio = min(movs[c][0][0] for c in (mae.casefold(), *partes.values()) if movs.get(c))
     ultima = max(fins, key=fins.get)
     sem_ativo = next((n for n, a in ativos.items() if a is None), None)
-    medida = {f: round(segundos[f] / 60, 1) if f in segundos else 0.0 for f in ("autor", *FASES_DO_PROCESSO, "dono")}
+    medida = {f: round(segundos.get(f, 0.0) / 60, 1) for f in ("autor", *FASES_DO_PROCESSO, "dono")}
     return medida | {"partes": len(partes), "ultima": f"{mae}-P{ultima}",
                      "parede": ctx["_minutos"](inicio, fins[ultima]) if fins[ultima] > inicio else f"{NAO_MEDIDO}:sem-intervalo",
                      "esforco": f"{NAO_MEDIDO}:sem-tempo-ativo:{mae}-P{sem_ativo}" if sem_ativo else round(sum(ativos.values()), 1)}
