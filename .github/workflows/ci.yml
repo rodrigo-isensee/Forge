@@ -701,7 +701,13 @@ jobs:
           commits=$(ler "repos/$BASE_REPO/pulls/$PR_NUMBER/commits" '[.[].sha]' | jq -sc 'add') || falha "commits do PR ilegíveis ou truncados"
           jq -e 'all(.[]; type == "string" and test("^[0-9a-f]{40}$"))' <<<"$commits" > /dev/null || falha "commit fora da forma"
           # A1 (volta 3): a API devolve no máximo 250 commits (3ª página com 50), então a leitura não vê o corte; 250 ou mais é truncamento, e o head tem de estar na lista.
-          [ "$(jq length <<<"$commits")" -lt 250 ] || falha "PR com 250 commits ou mais (a API corta em 250)"
+          # E1.1965: com 250 ou mais, a lista vem do git (checkout inteiro, fetch-depth 0): os commits do PR são HEAD^1..HEAD^2 do commit de integração. Falha fechada: o
+          # segundo pai tem de ser o head do PR, a lista do git não pode ser menor que a da API (250 mínimo) nem passar de 1000 (uma leitura de statuses por commit).
+          if [ "$(jq length <<<"$commits")" -ge 250 ]; then
+            [ "$(git rev-parse HEAD^2 2> /dev/null)" = "$HEAD_SHA" ] || falha "PR com 250 commits ou mais e o segundo pai do checkout não é o head do PR"
+            commits=$(git rev-list --reverse HEAD^1..HEAD^2 | jq -R . | jq -sc .) || falha "lista de commits do git ilegível"
+            jq -e 'all(.[]; type == "string" and test("^[0-9a-f]{40}$")) and length >= 250 and length <= 1000' <<<"$commits" > /dev/null || falha "lista do git fora da forma, abaixo de 250 ou acima de 1000 commits"
+          fi
           jq -e --arg h "$HEAD_SHA" 'index($h) != null' <<<"$commits" > /dev/null || falha "o head do PR não está na lista de commits"
           printf '%s' "$commits" > "$tmp/commits.json"
           echo '{}' > "$tmp/statuses.json"
