@@ -3,40 +3,47 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ritmo-pausa-limite
-commit: e2c127271745d6705e593d2f698ccb3f8f7010c4
+commit: b860dd3504e8c53ce16a8f957ecbedc79991140e
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-14
 ---
-# Review: v049 (PR 1490, SUG-AVISO-LIMITE-DA-CONTA 2.ª parte, autor E1.2183, review E1.2188)
+# Review: v049 (PR 1490, SUG-AVISO-LIMITE-DA-CONTA 2.ª parte, volta 1, revalidação E1.2205)
 
-Diff `47d59984..e2c12727`, 2 commits (`feat(ritmo)` e `test(ritmo)`), 5 arquivos: `bin/forge-ritmo` (+65 -2, 59 linhas de código,
-dentro do teto H1), `tests/test_ritmo.py` (classe `PausaPorLimite`, 5 testes), as duas specs de mutante e o fragmento
-`changelog.d/v049-ritmo-pausa-limite.md`. Um comportamento só; `bin/forge-check` e `.github` intocados, como a E1.2183 pede.
+Revalidação só do delta: `forge-check parecer delta docs/reviews/v049-ritmo-pausa-limite.md` lido, intervalo
+`e2c12727..b860dd35` (o código muda só em `f6357a02..b860dd35`, os dois commits da volta: `1ed676a7` fix e `b860dd35` test).
+No domínio: `bin/forge-ritmo`, `tests/test_ritmo.py` e as três specs `tests/mutantes/v049-ritmo-aviso-limite.json`,
+`v049-ritmo-pausa-limite.json` e `v049-ritmo-pausa-limite-2.json`. O resto foi aprovado no parecer anterior (head `e2c12727`).
 
-- ci: e2c127271745d6705e593d2f698ccb3f8f7010c4 verde
+- ci: b860dd3504e8c53ce16a8f957ecbedc79991140e verde
 
-`gh pr checks 1490` no head: suíte 10/10, instalação, verificações longas, python 3.14, passos e as duas `mutação (specs do diff)`
-verdes; pendente só `bateria (espera parecer)`. Rodei à mão só os testes do diff: `python3 -m unittest tests.test_ritmo.PausaPorLimite`,
-5 testes OK. Mutação citada do CI, sem refazer.
+`gh pr checks 1490` no head: suíte 10/10, instalação, verificações longas, python 3.14, passos, teto de pulados, árvore provada e as
+três `mutação (specs do diff)` verdes; pendente só `bateria (espera parecer)`.
+
+## Conferência do delta
+- Correção (A1 da segurança): nas duas leituras de sessão (`bin/forge-ritmo:159` e `:209`) o `is_symlink()` mais `stat()` virou um
+  `lstat()` com `stat.S_ISREG`: link, fifo e pasta com nome `*.jsonl` são pulados antes do `open`, e o `st_mtime` vem do mesmo
+  `lstat` (para o arquivo regular, igual ao `stat` de antes). Comportamento do link preservado; o fifo deixa de travar o `open`.
+  A mudança também vale para o `uso_da_janela`, a mesma classe de defeito, e segue o padrão já usado no histórico (`:234`).
+- Tamanho: +5 -2 em `bin/forge-ritmo`, dentro do teto H1, um comportamento só.
+- Testes: `test_sessao_fifo_e_ignorada` em `AvisoLimiteConta` e em `PausaPorLimite`, subprocesso com prazo (30 s): sem a guarda o
+  `open` do fifo estoura o prazo e o teste falha. Rodei os dois com ambiente limpo: 2 testes, OK.
+- Mutantes no head `b860dd35`, `bin/forge-mutante --processos 1 --ids`: as guardas `bin/forge-ritmo:209` e `:210` em
+  `tests/mutantes/v049-ritmo-pausa-limite.json`, a `:159` em `v049-ritmo-pausa-limite-2.json` e a `:160` em
+  `v049-ritmo-aviso-limite.json`, todos mortos; `--cobertura --base f6357a02` sem lacuna (linhas 160 e 210 cobertas).
+  O realinhamento troca só o `de`/`para` para o texto novo das mesmas guardas; a intenção de cada mutante fica igual, e o da guarda
+  do link passa a citar também o teste do fifo.
+- Linha `head=` dos logs escrita à mão: não afeta a prova. O log da mutação traz o `rev=b860dd3504e8` impresso pelo próprio
+  `forge-mutante`; o do pronto roda das 18:20 às 18:25, depois do commit das 18:17, sem commit posterior; e o CI do head cobre a
+  suíte e as três specs de mutante, que é o que este parecer cita.
+
+## Achados
+- A1 (recomendado) tests/mutantes/v049-ritmo-pausa-limite-2.json:66 · os dois mutantes novos da guarda de `bin/forge-ritmo:159` repetem os de `v049-ritmo-aviso-limite.json` na mesma linha (mesma troca, só a âncora muda): rodada a mais no CI sem prova nova. Manter só uma spec por guarda.
+
+## Contagem
+bloqueante: 0 · recomendado: 1
 
 ## Parecer
-Aprovado.
-
-1. Escopo: faz o que a E1.2183 pede, nem mais. O registro só acontece no modo de leitura e só com `não medido`
-   (`bin/forge-ritmo:269`); com uso medido nada muda, e há teste para isso (`test_uso_medido_nao_registra`).
-2. Arquitetura e regras: grava pelo `forge-check movimento` em subprocesso (`-I`, lista de argumentos, sem shell), herdando a trava do
-   quadro, a recusa de link e o histórico só acrescentado; não duplica mecanismo. Só disco local, sem rede (`R-CUSTO`). Nada da
-   transcrição vai ao quadro: o cartão e o motivo levam só a hora formatada; a saída de erro do movimento é limpa de caractere de
-   controle e cortada em 200.
-3. Legibilidade: `pasta_das_sessoes` tirou a duplicação com `uso_da_janela`; funções curtas, nomes claros, comentários de contrato.
-4. Entradas: a leitura da recusa cobre lista, texto, booleano, zero, `NaN`/infinito e número enorme (ValueError, TypeError,
-   OverflowError, OSError); retomada passada ou além de 7 dias descartada; arquivo velho e link (arquivo e pasta) não lidos.
-5. Segurança: sem injeção (argumentos em lista), sem seguir link; o parecer da segurança (E1.2190) é dela, em paralelo.
-7. Testes: 2 vermelhos na base e 3 de regressão dos ramos que não registram; o "uma vez por retomada" é provado rodando duas vezes.
-   Guardas do diff com mutante um por operando nas duas specs (14), mortos no CI.
-9. Commits limpos, Conventional Commits em português, fragmento de changelog presente; critério de reversão no PR.
-
-Observado sem virar achado: o ID do cartão usa o fuso local (o mesmo do `movimento`) e a checagem "já no quadro" fica fora da trava,
-então duas execuções simultâneas poderiam gravar duas linhas de histórico; o `movimento` não duplica a linha do KANBAN.md
-(ele tira a anterior), então o efeito é só uma linha a mais no histórico, sem defeito para o quadro.
+Aprovado. O fifo na pasta de sessões não trava mais o `forge ritmo`, nas duas leituras, com teste do ramo de falha e mutante morto
+em cada guarda mudada, e o CI está verde no head. Observação sem achado: a descrição do PR ainda fala em 14 mutantes e em "link
+não é seguido"; atualizo o texto no fechamento, com o fifo e a contagem nova.
