@@ -571,17 +571,35 @@ class SomaDasCinco(unittest.TestCase):
                 self.assertEqual((r.returncode, r.stdout.strip().splitlines()[-1]), (1, "FAILED (pulados das partes)"), r.stderr)
 
 
+def partir_o_ci(texto):
+    """(topo, {id: bloco}): o topo é o que vem antes de `jobs:`; o id do job casa com letra, dígito, `_` e `-` (A2 do #1447)."""
+    topo, resto = texto.split("\njobs:\n", 1)
+    jobs = {}
+    # A4 do #1447: a dimensão é a linha do id, qualquer forma (aspas, espaço antes do `:`, âncora, comentário, estilo de fluxo);
+    # parte em toda linha de dois espaços que não seja comentário e lê o id com aspas opcionais
+    # A4 (volta 4): bloco sem id lido (chave complexa, aspas com escape) não some: entra como `<sem id N>` e a F6 o vê (falha fechado)
+    for i, bloco in enumerate(re.split(r"(?m)^(?=  [^\s#])", resto)):
+        achado = re.match(r"  [\"']?([A-Za-z0-9_-]+)[\"']?\s*:", bloco)
+        if achado:
+            jobs[achado.group(1)] = bloco
+        elif bloco.strip() and not bloco.lstrip().startswith("#"):
+            jobs[f"<sem id {i}>"] = bloco
+    return topo, jobs
+
+
+def quem_roda_o_mutante(texto):
+    """Os donos de `forge-mutante` no ci.yml: `<topo>` e os ids dos jobs, na ordem do arquivo."""
+    topo, jobs = partir_o_ci(texto)
+    return (["<topo>"] if "forge-mutante" in topo else []) + [n for n, b in jobs.items() if "forge-mutante" in b]
+
+
 class FiacaoDoCI(unittest.TestCase):
     """As partes por versão e os agregadores com o nome exato dos checks exigidos ("bateria", "bateria (python 3.14)")."""
 
     @classmethod
     def setUpClass(cls):
         cls.texto = CI.read_text(encoding="utf-8")
-        cls.jobs = {}
-        for bloco in re.split(r"(?m)^(?=  [a-z-]+:\n)", cls.texto.split("\njobs:\n", 1)[1]):
-            achado = re.match(r"  ([a-z-]+):\n", bloco)
-            if achado:
-                cls.jobs[achado.group(1)] = bloco
+        cls.topo, cls.jobs = partir_o_ci(cls.texto)
 
     def job(self, nome):
         """O bloco do job; job ausente reprova por asserção (e não por KeyError), para o vermelho na base ter veredito."""
@@ -628,7 +646,7 @@ class FiacaoDoCI(unittest.TestCase):
 
     def test_agregadores_tem_o_nome_exigido_e_exigem_todas_as_partes(self):
         # E47.1: o agregador leva o sufixo da espera do parecer (vazio sem espera), que deixa o check exigido `bateria` pendente
-        casos = {"agregador": ("bateria", {"bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze"}),
+        casos = {"agregador": ("bateria", {"bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze", "mutacao-lista", "mutacao"}),
                  "bateria-python-tres-quatorze": ("bateria (python 3.14)", {"instalacao-quatorze"})}
         for job, (nome, necessarios) in casos.items():
             with self.subTest(job):
@@ -781,7 +799,42 @@ class FiacaoDoCI(unittest.TestCase):
         verificacoes = self.job("verificacoes")
         self.assertNotIn("e2e-instalacao", verificacoes)  # roda uma vez, no instalacao-quatorze
         self.assertIn("bash tests/e2e-instalacao.sh", self.job("instalacao-quatorze"))
-        self.assertNotIn("forge-mutante", self.texto)  # os mutantes rodam no diario.yml, não no PR
+        # os mutantes rodam no diario.yml, não no PR; a exceção declarada é o job `mutacao` (VEL-MUTACAO-NO-CI, v049 E1.1907): só as
+        # specs do diff do PR, e nenhum outro job do ci.yml roda o forge-mutante
+        self.assertEqual(quem_roda_o_mutante(self.texto), ["mutacao"])
+
+    def test_f6_sondas_s2_e_s3_do_1447_o_mutante_fora_do_job_mutacao_reprova(self):
+        """A2 da segurança do #1447 (v049 E1.1925): a F6 enxerga job com dígito no id (S2) e o topo do ci.yml (S3); o ci.yml real passa."""
+        passo = "      - run: bin/forge-mutante tests/mutantes/*.json\n"
+        self.assertEqual(quem_roda_o_mutante(self.texto), ["mutacao"])
+        s2 = self.texto.replace("\n  agregador:\n", f"\n  mutacao2:\n    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
+        self.assertNotEqual(s2, self.texto)
+        self.assertEqual(quem_roda_o_mutante(s2), ["mutacao", "mutacao2"])
+        # S4 a S6 da segurança (A4): a forma da linha do id (comentário, aspas, espaço antes da quebra) não esconde o job
+        for forma in ("  mutacao2: # extra\n", '  "mutacao2":\n', "  mutacao2: \n"):
+            with self.subTest(forma):
+                s = self.texto.replace("\n  agregador:\n", f"\n{forma}    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
+        # S7 a S9 da segurança (A4, dimensão fechada): estilo de fluxo, espaço antes do `:` e âncora na linha do id
+        fluxo = "  mutacao2: {runs-on: ubuntu-26.04, steps: [{run: bin/forge-mutante tests/mutantes/x.json}]}\n"
+        corpo = f"    runs-on: ubuntu-26.04\n    steps:\n{passo}"
+        for nome, bloco in (("S7 fluxo", fluxo), ("S8 espaço antes do :", f"  mutacao2 :\n{corpo}"), ("S9 âncora", f"  mutacao2: &m\n{corpo}")):
+            with self.subTest(nome):
+                s = self.texto.replace("\n  agregador:\n", f"\n{bloco}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
+        # S10 e S11 (A4, volta 4): id que o `re.match` não lê (chave complexa, aspas com escape) entra como `<sem id N>`
+        for nome, linha in (("S10 chave complexa", "  ? mutacao2\n  : runs-on: ubuntu-26.04\n    steps:\n" + passo),
+                            ("S11 aspas com escape", '  "mut\\x61cao2":\n' + corpo)):
+            with self.subTest(nome):
+                s = self.texto.replace("\n  agregador:\n", f"\n{linha}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                quem = quem_roda_o_mutante(s)
+                self.assertEqual((len(quem), quem[0], quem[1].startswith("<sem id")), (2, "mutacao", True), quem)
+        s3 = self.texto.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell: \"bin/forge-mutante tests/mutantes/*.json; bash -e {0}\"\n\njobs:\n", 1)
+        self.assertNotEqual(s3, self.texto)
+        self.assertEqual(quem_roda_o_mutante(s3), ["<topo>", "mutacao"])
 
     def test_f6_todo_workflow_tem_name_de_passo_entre_aspas_quando_tem_dois_pontos(self):
         """A1 do review e do devops (7cb7879): `name:` com `: ` num escalar simples invalida o YAML e o GitHub não cria o CI."""

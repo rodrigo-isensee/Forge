@@ -57,8 +57,8 @@
       "id": "M6",
       "guarda": "o agregador exige o job de verificacoes longas",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze]",
-      "para": "    needs: [bateria, pareceres, partes-doze, pulados-doze]",
+      "de": "    needs: [bateria, pareceres, verificacoes, partes-doze, pulados-doze, mutacao-lista, mutacao]",
+      "para": "    needs: [bateria, pareceres, partes-doze, pulados-doze, mutacao-lista, mutacao]",
       "testes": [
         "tests.test_suite_partes.FiacaoDoCI.test_agregadores_tem_o_nome_exigido_e_exigem_todas_as_partes"
       ]
@@ -102,6 +102,83 @@
       "testes": [
         "tests.test_suite_paralela.Logica.test_testes_que_cairam_no_resumo_tem_teto_e_id_limpo"
       ]
+    },
+    {
+      "id": "P1",
+      "guarda": "o par com sufixo (*) vira a familia da perna de matriz (A1 do #1447)",
+      "arquivo": "bin/forge-check",
+      "de": "base = nome[:-4] if nome.endswith(\" (*)\") else None",
+      "para": "base = None",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
+      ]
+    },
+    {
+      "id": "P2",
+      "guarda": "a perna da familia leva o espaco e o parentese depois do nome (o job vizinho nao vale)",
+      "arquivo": "bin/forge-check",
+      "de": "str(c.get(\"name\")).startswith(base + \" (\")",
+      "para": "str(c.get(\"name\")).startswith(base)",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
+      ]
+    },
+    {
+      "id": "P3",
+      "guarda": "o nome da familia tira so o sufixo (*) do par",
+      "arquivo": "bin/forge-check",
+      "de": "nome[:-4] if nome.endswith",
+      "para": "nome[:-3] if nome.endswith",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
+      ]
+    },
+    {
+      "id": "P4",
+      "guarda": "so o par que termina em (*) e familia de matriz",
+      "arquivo": "bin/forge-check",
+      "de": "nome.endswith(\" (*)\")",
+      "para": "nome.endswith(\" (*) \")",
+      "testes": [
+        "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
+      ]
+    },
+    {
+      "id": "P5",
+      "guarda": "a spec com nome fora do padrao ou em subpasta reprova a lista (A3 do #1447)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 1; fi",
+      "para": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 0; fi",
+      "testes": [
+        "tests.test_ci_mutacao_job.MutacaoNoCi.test_nome_descartado_reprova_em_vez_de_sumir"
+      ]
+    },
+    {
+      "id": "P6",
+      "guarda": "a mutacao so espera a lista e roda nos mesmos eventos dela (so o push na develop pula)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "    needs: [mutacao-lista]\n    if: github.event_name != 'push' || github.ref != 'refs/heads/develop'",
+      "para": "    needs: [mutacao-lista]\n    if: github.event_name != 'push'",
+      "testes": [
+        "tests.test_ci_mutacao_job.MutacaoNoCi.test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "if: github.ref != 'refs/heads/develop' || github.event_name != 'push'",
+      "motivo": "o `if` da lista e o do job mutacao dizem o mesmo (operandos em ordem inversa); o do mutacao tem o mutante P6 e o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop fixa os dois"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "nada a provar\"; exit 0; fi",
+      "motivo": "a perna vazia da matriz passa pelo exit 0, fixado por assertIn no teste test_sem_spec_matriz_vazia_que_passa; sem vaga de mutante na spec"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "echo \"passos: $PASSOS;",
+      "motivo": "so o texto informativo do log do agregador; a decisao esta na linha de teste de baixo, coberta por M6"
     }
   ]
 }

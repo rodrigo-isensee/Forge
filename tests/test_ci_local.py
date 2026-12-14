@@ -373,7 +373,7 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
         texto = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         (passo,) = {j["id"]: j for j in ci.ler_jobs(texto)}["agregador"]["passos"]
         env = {"PATH": "/usr/bin:/bin", "PASSOS": "success", "PARECERES": pareceres, "VERIFICACOES": "success",
-               "PARTES": "success", "PULADOS": "success", "EVENTO": evento}
+               "PARTES": "success", "PULADOS": "success", "MUTACAO_LISTA": "success", "MUTACAO": "success", "EVENTO": evento}
         env.update(outros)
         return subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", passo["run"]],
                               env=env, capture_output=True, text=True, timeout=30).returncode
@@ -392,7 +392,7 @@ class LeituraDosWorkflowsTest(unittest.TestCase):
                     self.assertEqual(bool(self.agregador(resultado, evento)), bool(esperado))
 
     def test_agregador_exige_os_demais_jobs_mesmo_com_pareceres_verde(self):
-        for var in ("PASSOS", "VERIFICACOES", "PARTES", "PULADOS"):
+        for var in ("PASSOS", "VERIFICACOES", "PARTES", "PULADOS", "MUTACAO_LISTA", "MUTACAO"):
             with self.subTest(var):
                 self.assertNotEqual(self.agregador("success", "pull_request", **{var: "failure"}), 0)
 
@@ -987,7 +987,7 @@ class MatrizNeedsEAgregadorTest(unittest.TestCase):
         self.assertEqual(jobs["rapida"]["needs"], ["arvore-envio", "rapida-partes-doze", "rapida-pulados-doze"])
         self.assertNotIn("rapida-quatorze", jobs)  # F6
         self.assertNotIn("partes-quatorze", jobs)
-        self.assertEqual(jobs["agregador"]["needs"], ["bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze"])
+        self.assertEqual(jobs["agregador"]["needs"], ["bateria", "pareceres", "verificacoes", "partes-doze", "pulados-doze", "mutacao-lista", "mutacao"])
         self.assertEqual(jobs["verificacoes"]["needs"], ["bateria"])  # A18: Provas, shellcheck e e2e esperam os passos baratos
         self.assertEqual(jobs["bateria-python-tres-quatorze"]["needs"],
                          ["instalacao-quatorze"])
