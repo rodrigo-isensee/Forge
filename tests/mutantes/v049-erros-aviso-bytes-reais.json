@@ -4,12 +4,44 @@
   "mutantes": [
     {
       "id": "M1",
-      "guarda": "E1.2068 (G2): o aviso de tamanho mede o arquivo (st_size), não o texto recodificado",
+      "guarda": "E1.2068 (G2): o aviso mede os bytes lidos, não o texto recodificado (o U+FFFD dá 3 por byte inválido)",
       "arquivo": "bin/forge_erros.py",
-      "de": "        if (tamanho := arq.stat().st_size) > AVISO_DO_TETO:",
+      "de": "        if (tamanho := len(dados)) > AVISO_DO_TETO:",
       "para": "        if (tamanho := len(texto.encode())) > AVISO_DO_TETO:",
       "testes": [
         "tests.test_forge_erros.AvisoDeTamanho.test_bytes_invalidos_avisam_o_tamanho_real_do_arquivo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2068 (A1 do review 6df68a7): o aviso mede os bytes do mesmo descritor, não um 2.º stat pelo caminho depois da leitura",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (tamanho := len(dados)) > AVISO_DO_TETO:",
+      "para": "        if (tamanho := arq.stat().st_size) > AVISO_DO_TETO:",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_pedido_apagado_depois_de_ler_nao_levanta",
+        "tests.test_forge_erros.AvisoDeTamanho.test_pedido_trocado_por_link_depois_de_ler_nao_avisa",
+        "tests.test_forge_erros.AvisoDeTamanho.test_pedido_regravado_maior_depois_de_ler_nao_avisa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.2068: o pedido que o ler_bytes recusa (ausente, link, pasta, acima do teto) vira motivo",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (dados := ler_bytes(arq)) is None:",
+      "para": "        if (dados := ler_bytes(arq)) is None and False:",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_pedido_ausente_na_abertura_vira_motivo_sem_aviso"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.2068: o ler devolve None quando o ler_bytes recusa",
+      "arquivo": "bin/forge_erros.py",
+      "de": "    return None if (dados := ler_bytes(arq, teto)) is None else",
+      "para": "    return None if (dados := ler_bytes(arq, teto)) is None and False else",
+      "testes": [
+        "tests.test_forge_erros.LeituraDosErros.test_ler_recusa_pasta_e_arquivo_acima_do_teto"
       ]
     }
   ]

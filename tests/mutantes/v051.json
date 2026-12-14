@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "E2.1 o arquivado acima do teto vira motivo",
       "arquivo": "bin/forge_erros.py",
-      "de": "        if (texto := ler(arq)) is None:\n            motivos.append(f\"pedido {onde}",
-      "para": "        if (texto := ler(arq, 2 * TETO)) is None:\n            motivos.append(f\"pedido {onde}",
+      "de": "        if (dados := ler_bytes(arq)) is None:\n            motivos.append(f\"pedido {onde}",
+      "para": "        if (dados := ler_bytes(arq, 2 * TETO)) is None:\n            motivos.append(f\"pedido {onde}",
       "testes": [
         "tests.test_forge_erros.PedidosArquivados.test_arquivado_acima_do_teto_vira_motivo"
       ]
