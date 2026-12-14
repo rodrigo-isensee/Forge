@@ -3,7 +3,7 @@ tipo: revisao-devops
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-250-commits
-commit: a4d79f8976d4226bc0e60ccab84d5a544dd1d20f
+commit: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488
 parecer: aprovado
 revisor: forge:devops-engineer
 data: 2026-12-14
@@ -21,6 +21,10 @@ Aprovado. O delta desde o parecer anterior (50744dd6 a a4d79f89) toca `ci.yml` (
 - Teste: `tests.test_ci_workflow` 47 testes OK no worktree (inclui os ataques do git com menos commits que a API, segundo pai errado e `rev-list` falho; ambiente de git isolado).
 - Ferramentas: `shellcheck` presente; `actionlint` ausente na estação (achado do parecer; instala `scripts/preparar-estacao.sh`), então a sintaxe do workflow ficou coberta só pelos testes que leem o YAML. `zizmor` não rodado.
 - Arquivo protegido de `.github/`: avisar o `tech-lead` do rótulo `afrouxa-regra` se a catraca o pedir; o delta endurece, não afrouxa.
+
+## Estado do CI
+- ci: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488 verde via 3f064d8a8d48c7d3a72d93889fa126ded783701d
+- Republicação sem revisar de novo: o `forge-check parecer delta` dá "nenhum arquivo do domínio mudou · revalida: não"; a junção da develop (a86c3525) trouxe só arquivos de parecer.
 
 ## Custo e rollback
 Zero minuto novo de CI. Rollback: reverter o commit do `ci.yml` (volta à falha fechada em 250 ou mais commits); sem migração nem estado.
