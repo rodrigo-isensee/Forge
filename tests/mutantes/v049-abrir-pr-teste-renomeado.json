@@ -1,0 +1,77 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "ATR1",
+      "guarda": "a linha parecida com a do teste apagado, sem ser a da catraca, passa a liberar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if m and catraca._msg_afrouxado(m[1], m[2], [APAGADO]) == v else None",
+      "para": "if m else None",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a5_linha_parecida_ou_queda_sem_teste_apagado_nao_libera"
+      ]
+    },
+    {
+      "id": "ATR2",
+      "guarda": "a queda das somas sem teste apagado que a explique passa a liberar junto do protegido",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "if (m := QUEDA.fullmatch(x)) and apagados and (",
+      "para": "if (m := QUEDA.fullmatch(x)) and (",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a5_linha_parecida_ou_queda_sem_teste_apagado_nao_libera"
+      ]
+    },
+    {
+      "id": "ATR3",
+      "guarda": "a queda de test_* igual ao número de testes apagados passa a barrar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "int(m[2]) - int(m[3]) <= len(apagados)):",
+      "para": "int(m[2]) - int(m[3]) < len(apagados)):",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a6_queda_maior_que_os_testes_apagados_barra"
+      ]
+    },
+    {
+      "id": "ATR4",
+      "guarda": "a queda de test_* maior que os testes apagados passa a liberar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "int(m[2]) - int(m[3]) <= len(apagados)):",
+      "para": "True):",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a6_queda_maior_que_os_testes_apagados_barra"
+      ]
+    },
+    {
+      "id": "ATR5",
+      "guarda": "a queda de asserções acima do número de testes apagados passa a barrar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "m[1].startswith(\"asserções\") or",
+      "para": "False or",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a6_queda_maior_que_os_testes_apagados_barra"
+      ]
+    },
+    {
+      "id": "ATR6",
+      "guarda": "uma violação qualquer junto do protegido ou do teste apagado passa a liberar",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return motivos if all(motivos) else []",
+      "para": "return motivos if any(motivos) else []",
+      "testes": [
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao",
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a5_linha_parecida_ou_queda_sem_teste_apagado_nao_libera"
+      ]
+    },
+    {
+      "id": "ATR7",
+      "guarda": "a linha de aviso da catraca (prefixo catraca:) passa a contar como violação",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "violacoes = [x for x in linhas if not x.startswith(\"catraca:\")]",
+      "para": "violacoes = list(linhas)",
+      "testes": [
+        "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
+      ]
+    }
+  ]
+}
