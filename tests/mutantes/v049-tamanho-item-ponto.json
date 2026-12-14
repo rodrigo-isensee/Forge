@@ -1,0 +1,49 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "IP1",
+      "guarda": "E1.2104: o ponto que é o item inteiro ou o último pedaço (`.`, `bin/.`) fica na linha `arquivos:` (volta ao re.sub antigo: o `.` some e o `bin/.` vira `bin/`)",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if item[len(base):].startswith(\".\") and (not base or base.endswith(\"/\")):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
+        "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
+      ]
+    },
+    {
+      "id": "IP2",
+      "guarda": "E1.2104: o `.` sozinho (a raiz) fica na linha, não só o `pasta/.`",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if item[len(base):].startswith(\".\") and (not base or base.endswith(\"/\")):",
+      "para": "    if item[len(base):].startswith(\".\") and (base.endswith(\"/\")):",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
+        "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
+      ]
+    },
+    {
+      "id": "IP3",
+      "guarda": "E1.2104: só o ponto fica; a outra pontuação depois da barra (`bin/;`) sai e a pasta segue `bin/`",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if item[len(base):].startswith(\".\") and (not base or base.endswith(\"/\")):",
+      "para": "    if item[len(base):] and (not base or base.endswith(\"/\")):",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
+      ]
+    },
+    {
+      "id": "IP4",
+      "guarda": "E1.2104: o `pasta/.` (`bin/.`) fica na linha com esse nome, não só o `.` sozinho",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if item[len(base):].startswith(\".\") and (not base or base.endswith(\"/\")):",
+      "para": "    if item[len(base):].startswith(\".\") and (not base):",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
+        "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
+      ]
+    }
+  ]
+}
