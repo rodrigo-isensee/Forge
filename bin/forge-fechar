@@ -2729,6 +2729,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
     if [ "$pre_rascunho" = true ]; then
       catraca_do_head 0
       catraca_antes="${catraca_lida%% *}"
+      echo "registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)"
       "$gh" pr ready "$ref" || reler_apos_ready
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
     fi
