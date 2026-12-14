@@ -1,0 +1,90 @@
+{
+  "pedido": "v049-testes-sem-mapa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "com a lista sem_mapa, o caminho sem mapa entra nela e não leva à suíte completa",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também\n",
+      "para": "        if casou is None and (True or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa",
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_e_roda_so_o_que_os_outros_acham"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o módulo de teste apagado segue na suíte completa mesmo com a lista sem_mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também\n",
+      "para": "        if casou is None and (sem_mapa is None):  # o teste apagado também\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa",
+        "tests.test_testes_tocados.CaminhoFiltroEAviso.test_caminho_de_modulo_inexistente_ou_misturado_com_outro_arquivo_segue_o_mapa"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o caminho pedido passa a lista sem_mapa ao plano",
+      "arquivo": "bin/forge-testes",
+      "de": "        modo, detalhe = planejar(pedidos, sem_mapa=sem_mapa)\n",
+      "para": "        modo, detalhe = planejar(pedidos)\n",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_e_roda_so_o_que_os_outros_acham",
+        "tests.test_testes_tocados.Execucao.test_so_caminho_sem_mapa_pedido_avisa_e_sai_com_zero_sem_rodar"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o plano dirigido com caminho sem mapa avisa em stderr nomeando o arquivo",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modo == \"dirigido\" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "para": "    if modo == \"dirigido\" and False:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_e_roda_so_o_que_os_outros_acham",
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_sem_a_completa_e_o_alterado_no_git_nao_conta"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o plano completo (o que altera o mapa) não avisa caminho sem mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modo == \"dirigido\" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "para": "    if sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_altera_o_mapa_segue_na_completa_junto_de_caminho_sem_mapa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "zero teste para os caminhos pedidos não diz 'nada alterado'",
+      "arquivo": "bin/forge-testes",
+      "de": "              else \"forge-testes: nada a rodar (nenhum teste para os caminhos pedidos).\" if pedidos\n",
+      "para": "              else \"forge-testes: nada a rodar (nenhum teste para os caminhos pedidos).\" if False\n",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_so_caminho_sem_mapa_pedido_avisa_e_sai_com_zero_sem_rodar"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o caminho com mapa (casou) segue o plano dirigido, sem cair na completa",
+      "arquivo": "bin/forge-testes",
+      "de": "        if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também\n",
+      "para": "        if True and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também\n",
+      "testes": [
+        "tests.test_testes_tocados.Mapa.test_caminhos_conhecidos_rodam_so_os_modulos_do_mapa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "a lista sem_mapa vazia não avisa no plano dirigido",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modo == \"dirigido\" and sem_mapa:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "para": "    if modo == \"dirigido\":  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_com_mapa_nao_avisa"
+      ]
+    }
+  ]
+}

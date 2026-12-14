@@ -191,6 +191,15 @@ class Mapa(unittest.TestCase):
         caminho = "tests/test_modulo_novo_que_nao_existe.py"
         self.assertEqual(self.plano(caminho), ("completo", [f"{caminho} sem mapa"]))
 
+    def test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa(self):  # FORGE-TESTES-SEM-MAPA
+        sem_mapa = []
+        modo, modulos = self.f.planejar(["LICENSE", "bin/forge-mutante"], RAIZ, sem_mapa)
+        self.assertEqual((modo, sem_mapa), ("dirigido", ["LICENSE"]))
+        self.assertIn("test_forge_mutante", modulos)
+        self.assertEqual(self.f.planejar(["LICENSE"], RAIZ), ("completo", ["LICENSE sem mapa"]))  # sem a lista, como antes
+        apagado = "tests/test_modulo_apagado_que_nao_existe.py"  # AFETADOS-LOCAIS: o apagado segue na completa
+        self.assertEqual(self.f.planejar([apagado, "LICENSE"], RAIZ, []), ("completo", [f"{apagado} sem mapa"]))
+
     def test_caminho_sem_mapa_cai_na_completa(self):
         for caminho in ("coisa-nova/x.py", ".githooks/pre-push", "LICENSE",
                         "tests/catraca.py", "tests/fixtures/a.txt", "bin/forge-inexistente"):
@@ -758,10 +767,13 @@ class Execucao(unittest.TestCase):
         self.assertIn("dirigido (test_forge, test_sugerir)", r.stdout)
         self.assertFalse((self.dir / ".forge").exists())
 
-    def test_caminho_sem_mapa_cai_na_completa_e_o_alterado_no_git_nao_conta(self):
+    def test_caminho_sem_mapa_avisa_sem_a_completa_e_o_alterado_no_git_nao_conta(self):  # FORGE-TESTES-SEM-MAPA
         (self.dir / "tests" / "test_sugerir.py").write_text("x = 1\n", encoding="utf-8")  # alterado, mas não citado
         r = self.rodar_com("--listar", "novo.txt")
-        self.assertIn("suíte completa (novo.txt sem mapa)", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("sem teste no mapa: novo.txt", r.stderr)
+        self.assertNotIn("suíte completa", r.stdout)
+        self.assertNotIn("test_sugerir", r.stdout)
 
     def test_caminho_absoluto_com_ponto_ponto_e_de_subpasta_valem(self):
         (self.dir / "sub").mkdir()
@@ -787,7 +799,43 @@ class Execucao(unittest.TestCase):
 
     def test_caminho_comecado_por_hifen_so_depois_de_dois_hifens(self):
         r = self.rodar_com("--listar", "--", "-x.py")
-        self.assertIn("suíte completa (-x.py sem mapa)", r.stdout)
+        self.assertIn("sem teste no mapa: -x.py", r.stderr)
+
+    # FORGE-TESTES-SEM-MAPA (v049 E1.2229, decisão do dono de 10/12 18:45: sem mapa não roda a suíte inteira).
+    def test_caminho_sem_mapa_avisa_e_roda_so_o_que_os_outros_acham(self):
+        r = self.rodar_com("--listar", "novo.txt", "bin/forge-sugerir")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("dirigido (test_forge, test_sugerir)", r.stdout)
+        self.assertIn("sem teste no mapa: novo.txt", r.stderr)
+        self.assertNotIn("suíte completa", r.stdout)
+
+    def test_so_caminho_sem_mapa_pedido_avisa_e_sai_com_zero_sem_rodar(self):
+        r = self.rodar_com("novo.txt")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)  # sem --listar: a completa daria 2 (MAQ-I9)
+        self.assertIn("sem teste no mapa: novo.txt", r.stderr)
+        self.assertIn("nada a rodar", r.stdout)
+        self.assertNotIn("nada alterado", r.stdout)
+        self.assertFalse((self.dir / ".forge").exists())
+
+    def test_diff_sem_caminho_pedido_segue_na_completa(self):  # o plano do scripts/conferir-reversao.py, como antes
+        (self.dir / "novo.txt").write_text("x\n", encoding="utf-8")
+        (self.dir / "bin" / "forge-sugerir").write_text("x = 2\n", encoding="utf-8")
+        r = self.rodar("--listar")
+        self.assertIn("suíte completa (novo.txt sem mapa)", r.stdout)
+        self.assertNotIn("sem teste no mapa", r.stderr)
+
+    def test_caminho_com_mapa_nao_avisa(self):
+        r = self.rodar_com("--listar", "bin/forge-sugerir")
+        self.assertIn("dirigido (test_forge, test_sugerir)", r.stdout)
+        self.assertNotIn("sem teste no mapa", r.stderr)
+
+    def test_altera_o_mapa_segue_na_completa_junto_de_caminho_sem_mapa(self):
+        for protegido in ("tests/config.json", "bin/forge-testes"):
+            for caminhos in ((protegido, "novo.txt"), ("novo.txt", protegido)):
+                with self.subTest(caminhos=caminhos):
+                    r = self.rodar_com("--listar", *caminhos)
+                    self.assertIn(f"suíte completa ({protegido} altera o mapa ou a configuração)", r.stdout)
+                    self.assertNotIn("sem teste no mapa", r.stderr)
 
     def test_nada_alterado_nao_roda(self):
         r = self.rodar()
