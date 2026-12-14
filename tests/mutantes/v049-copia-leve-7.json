@@ -51,6 +51,16 @@
       "testes": [
         "tests.test_forge_copia_base.Clone.test_base_com_alternates_ou_objects_como_link_nao_e_referencia"
       ]
+    },
+    {
+      "id": "CLB48",
+      "guarda": "COPIA-CLONE-BASE (A1 do review no PR 1488): o clone sai sem checkout; só o switch grava a árvore do ponto",
+      "arquivo": "bin/forge-copia",
+      "de": "    if git(\"clone\", *SEM_GC, \"--no-checkout\", *([\"--reference-if-able\", base] if base else []), \"--\", origem, real):",
+      "para": "    if git(\"clone\", *SEM_GC, *([\"--reference-if-able\", base] if base else []), \"--\", origem, real):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_o_clone_nao_grava_a_arvore_da_branch_padrao_antes_do_switch"
+      ]
     }
   ]
 }

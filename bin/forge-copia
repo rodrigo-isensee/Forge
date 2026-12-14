@@ -980,7 +980,7 @@ def main(argv=None):
     base, sem = base_conferida(origem, os.path.abspath(topo or "."), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
-    if git("clone", *SEM_GC, *(["--reference-if-able", base] if base else []), "--", origem, real):
+    if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]

@@ -503,6 +503,19 @@ class Clone(Base):
         with self.subTest("objects/ da base como link"):
             self.assertClonaSemBase("alternates", nome="copia-link")
 
+    def test_o_clone_nao_grava_a_arvore_da_branch_padrao_antes_do_switch(self):
+        """A1 do review (PR 1488, achado do C0b): o clone sai sem checkout, e só o switch grava a árvore do ponto pedido; vale na
+        branch nova, na branch padrão (seguir_a_branch) e no --d2, cada um com a árvore inteira e o status limpo no fim."""
+        def so_o_git(destino):
+            self.assertEqual([p.name for p in destino.iterdir()], [".git"], "a árvore da branch padrão foi gravada no clone")
+        self.apos_clone = so_o_git
+        for nome, extra in (("nova", ("--branch", "melhoria/x")), ("padrao", ("--branch", "develop")), ("d2", ("--d2",))):
+            with self.subTest(nome=nome):
+                rc, err, destino = self.clonar(nome, None, *extra)
+                self.assertEqual(rc, 0, err)
+                self.assertEqual((destino / "f.txt").read_text(), "do remoto\n")
+                self.assertEqual(self.da_copia(destino, "status", "--porcelain").stdout, "")
+
     def test_base_corrompida_o_clone_traz_o_que_falta_do_origin(self):
         self.com_base()
         for pacote in (self.base / "objects" / "pack").glob("*.pack"):
