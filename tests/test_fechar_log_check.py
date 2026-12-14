@@ -3,6 +3,7 @@ FF-2 (E18): a linha `subida:` de cada passo no log.
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -61,7 +62,13 @@ class FecharLogCheck(unittest.TestCase):
         escapada = str(pasta).replace(aspa, aspa + chr(92) + aspa + aspa)
         r = self.fechar("p1", "--ref", "melhoria/x", TMPDIR=str(pasta))
         self.assertEqual(self.dicas(r), [f"para ler: XDG_CACHE_HOME='{escapada}' gh run view 12 --log-failed"])
+        # sem TMPDIR o `mktemp` do passo 1 cairia em /tmp (só leitura no sandbox, e a dica sairia vazia por falha do ambiente);
+        # o `mktemp` falso põe o TMPDIR só no processo dele, e o script segue sem a variável
+        falso = self.tmp / "bin" / "mktemp"
+        falso.write_text(f'#!/usr/bin/env bash\nTMPDIR={self.tmp} exec {shutil.which("mktemp")} "$@"\n')
+        falso.chmod(0o755)
         r = self.fechar_sem("p1", "--ref", "melhoria/x", remover=("TMPDIR",))
+        self.assertEqual(r.returncode, 1, r.stderr)  # a parada é a do check vermelho, não a falha do ambiente
         self.assertEqual(self.dicas(r), ["para ler: gh run view 12 --log-failed"])
 
     def test_checks_verdes_continuam_com_run_e_job_pela_funcao_nova(self):

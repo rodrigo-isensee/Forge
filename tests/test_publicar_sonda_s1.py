@@ -30,5 +30,23 @@ class SondaS1(Ancestral):
         self.recusa(ruim)
 
 
+class ReceitaDaCopiaPorWrite(unittest.TestCase):
+    """E1.2039 (F3 da triagem E1.2036): o item 2 da receita manda a cópia que o `publicar` lê nascer pelo Write, nunca
+    por `cp` (a M9.1 recusa), e em chamada própria; com 2 Write em lote, a autoria da cópia se perde (E1.1971, E1.2012)."""
+    RECEITA = Path(__file__).resolve().parent.parent / "skills" / "briefs-e-conferencia" / "envio-de-parecer.md"
+
+    def item_2(self):
+        linhas = [x for x in self.RECEITA.read_text(encoding="utf-8").splitlines() if x.startswith("2. ")]
+        self.assertEqual(len(linhas), 1, "a receita perdeu o item 2")
+        self.assertIn(".forge/pareceres/<pedido>/<tipo>.md", linhas[0])
+        return linhas[0]
+
+    def test_copia_nasce_pelo_write_nunca_por_cp(self):
+        self.assertIn("nunca por `cp`, que a M9.1 recusa", self.item_2())
+
+    def test_copia_em_chamada_propria(self):
+        self.assertIn("em chamada própria, separada de qualquer outro Write", self.item_2())
+
+
 if __name__ == "__main__":
     unittest.main()
