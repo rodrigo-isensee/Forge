@@ -37,8 +37,8 @@
       "id": "EV12",
       "guarda": "o registro recusado não ancora",
       "arquivo": "bin/forge-check",
-      "de": "    except pareceres.Recusa:\n        return False\n    return not veredito_trocado(raiz, base_sha, head, nome, x,",
-      "para": "    except pareceres.Recusa:\n        return True\n    return not veredito_trocado(raiz, base_sha, head, nome, x,",
+      "de": "    except pareceres.Recusa:\n        return False\n    if superado_na_pasta(",
+      "para": "    except pareceres.Recusa:\n        return True\n    if superado_na_pasta(",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_registro_por_link_segue_fora"
       ]
@@ -67,8 +67,8 @@
       "id": "EV15",
       "guarda": "o frontmatter lido é o do parecer do head",
       "arquivo": "bin/forge-check",
-      "de": "    fm = ler_frontmatter(texto)[0] or {}",
-      "para": "    fm = None or {}",
+      "de": "    fm = ler_frontmatter(texto)[0] or {}\n    x = str(fm.get(\"commit\", \"\"))\n    if fm != (ler_frontmatter(bruto)",
+      "para": "    fm = None or {}\n    x = str(fm.get(\"commit\", \"\"))\n    if fm != (ler_frontmatter(bruto)",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1473_sem_conferida_aceita_os_publicados"
       ]

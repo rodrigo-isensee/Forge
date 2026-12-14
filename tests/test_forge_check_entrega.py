@@ -579,13 +579,14 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.assertTrue(fc.superado_na_pasta(self.proj, "f" * 40, head, self.x2, "melhoria/x", "qa"))
         original = fc.git
 
-        def grep_falha(raiz, *args, **kw):
-            return (2, "") if args[:1] == ("grep",) else original(raiz, *args, **kw)
-        fc.git = grep_falha
-        try:
-            self.assertTrue(fc.superado_na_pasta(self.proj, self.base, head, self.x2, "melhoria/x", "qa"))
-        finally:
-            fc.git = original
+        for falha in ("rev-list", "grep"):
+            def so_um_falha(raiz, *args, falha=falha, **kw):
+                return (2 if falha == "grep" else 128, "") if args[:1] == (falha,) else original(raiz, *args, **kw)
+            fc.git = so_um_falha
+            try:
+                self.assertTrue(fc.superado_na_pasta(self.proj, self.base, head, self.x2, "melhoria/x", "qa"), falha)
+            finally:
+                fc.git = original
 
     def test_s2_cr_no_fechamento_do_frontmatter_segue_fora(self):
         """Volta 1 (segurança A2, S2): o reprovado publicado de X2 com `parecer: aprovado` no corpo; o autor commita o texto com CR no
