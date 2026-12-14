@@ -577,10 +577,13 @@ def partir_o_ci(texto):
     jobs = {}
     # A4 do #1447: a dimensão é a linha do id, qualquer forma (aspas, espaço antes do `:`, âncora, comentário, estilo de fluxo);
     # parte em toda linha de dois espaços que não seja comentário e lê o id com aspas opcionais
-    for bloco in re.split(r"(?m)^(?=  [^\s#])", resto):
+    # A4 (volta 4): bloco sem id lido (chave complexa, aspas com escape) não some: entra como `<sem id N>` e a F6 o vê (falha fechado)
+    for i, bloco in enumerate(re.split(r"(?m)^(?=  [^\s#])", resto)):
         achado = re.match(r"  [\"']?([A-Za-z0-9_-]+)[\"']?\s*:", bloco)
         if achado:
             jobs[achado.group(1)] = bloco
+        elif bloco.strip() and not bloco.lstrip().startswith("#"):
+            jobs[f"<sem id {i}>"] = bloco
     return topo, jobs
 
 
@@ -821,6 +824,14 @@ class FiacaoDoCI(unittest.TestCase):
                 s = self.texto.replace("\n  agregador:\n", f"\n{bloco}\n  agregador:\n", 1)
                 self.assertNotEqual(s, self.texto)
                 self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
+        # S10 e S11 (A4, volta 4): id que o `re.match` não lê (chave complexa, aspas com escape) entra como `<sem id N>`
+        for nome, linha in (("S10 chave complexa", "  ? mutacao2\n  : runs-on: ubuntu-26.04\n    steps:\n" + passo),
+                            ("S11 aspas com escape", '  "mut\\x61cao2":\n' + corpo)):
+            with self.subTest(nome):
+                s = self.texto.replace("\n  agregador:\n", f"\n{linha}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                quem = quem_roda_o_mutante(s)
+                self.assertEqual((len(quem), quem[0], quem[1].startswith("<sem id")), (2, "mutacao", True), quem)
         s3 = self.texto.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell: \"bin/forge-mutante tests/mutantes/*.json; bash -e {0}\"\n\njobs:\n", 1)
         self.assertNotEqual(s3, self.texto)
         self.assertEqual(quem_roda_o_mutante(s3), ["<topo>", "mutacao"])
