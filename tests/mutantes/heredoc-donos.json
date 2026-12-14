@@ -149,7 +149,10 @@
       "de": "            self.h.corpos_pendentes -= 1\n",
       "para": "            self.h.corpos_pendentes -= 1\n            break\n",
       "testes": [
-        "tests.test_hooks.Hooks.test_fixtures"
+        "tests.test_hooks.Hooks.test_fixtures_fatia_1",
+        "tests.test_hooks.Hooks.test_fixtures_fatia_2",
+        "tests.test_hooks.Hooks.test_fixtures_fatia_3",
+        "tests.test_hooks.Hooks.test_fixtures_fatia_4"
       ]
     },
     {
