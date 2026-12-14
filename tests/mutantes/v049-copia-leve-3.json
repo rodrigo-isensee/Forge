@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M17",
+      "id": "CLB17",
       "guarda": "COPIA-BASE-OBJETOS: o item do allowWrite que não é texto fica de fora, sem quebrar a leitura",
       "arquivo": "bin/forge-copia",
       "de": " for p in livres if isinstance(p, str)]",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M18",
+      "id": "CLB18",
       "guarda": "COPIA-BASE-OBJETOS: a base que existe recebe fetch, não um clone novo",
       "arquivo": "bin/forge-copia",
       "de": "    if os.path.lexists(base):\n        da_base",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M19",
+      "id": "CLB19",
       "guarda": "COPIA-BASE-OBJETOS: o clone que falha não é apagado pela gravação da URL que dá certo",
       "arquivo": "bin/forge-copia",
       "de": "        rc = rc or git_fora(\"--git-dir\", novo",

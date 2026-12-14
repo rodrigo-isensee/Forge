@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "CLB1",
       "guarda": "COPIA-BASE-OBJETOS: o base pede um só de --atualizar e --desligar, e eles são só do base",
       "arquivo": "bin/forge-copia",
       "de": "    if a.atualizar + a.desligar != (a.modo == \"base\"):",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "M2",
+      "id": "CLB2",
       "guarda": "COPIA-BASE-OBJETOS: o base não leva destino",
       "arquivo": "bin/forge-copia",
       "de": "    if (a.modo in (\"varrer\", \"base\")) == bool(a.destino):",
@@ -23,7 +23,7 @@
       ]
     },
     {
-      "id": "M3",
+      "id": "CLB3",
       "guarda": "COPIA-BASE-OBJETOS: o modo base vai à base de objetos",
       "arquivo": "bin/forge-copia",
       "de": "    if a.modo == \"base\":\n        return base_de_objetos",
@@ -33,7 +33,7 @@
       ]
     },
     {
-      "id": "M4",
+      "id": "CLB4",
       "guarda": "COPIA-BASE-OBJETOS: dentro do sandbox recusa antes de escrever",
       "arquivo": "bin/forge-copia",
       "de": "    if os.environ.get(\"SANDBOX_RUNTIME\"):",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "id": "M5",
+      "id": "CLB5",
       "guarda": "COPIA-BASE-OBJETOS: origin fora da lista positiva recusa sem rodar git",
       "arquivo": "bin/forge-copia",
       "de": "    if not URL_DA_BASE.fullmatch(url):",
@@ -53,7 +53,7 @@
       ]
     },
     {
-      "id": "M6",
+      "id": "CLB6",
       "guarda": "COPIA-BASE-OBJETOS: a lista positiva casa a URL inteira, não o começo",
       "arquivo": "bin/forge-copia",
       "de": "    if not URL_DA_BASE.fullmatch(url):",
@@ -63,7 +63,7 @@
       ]
     },
     {
-      "id": "M7",
+      "id": "CLB7",
       "guarda": "COPIA-BASE-OBJETOS: pasta de estado no que o sandbox deixa escrever recusa",
       "arquivo": "bin/forge-copia",
       "de": "        if os.path.commonpath([casa, livre]) == livre:",
@@ -73,7 +73,7 @@
       ]
     },
     {
-      "id": "M8",
+      "id": "CLB8",
       "guarda": "COPIA-BASE-OBJETOS: objetos, a base ou o .novo como link recusa",
       "arquivo": "bin/forge-copia",
       "de": "        if os.path.islink(p):",
