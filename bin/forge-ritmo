@@ -17,6 +17,7 @@ import datetime
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -155,7 +156,8 @@ def uso_da_janela(raiz, agora):
         return None
     for arquivo in sorted(pasta.rglob("*.jsonl")):  # pasta ausente: nenhum arquivo
         try:
-            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():
+            st = arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)
+            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():
                 continue
             with open(arquivo, encoding="utf-8", errors="replace") as f:
                 for linha in f:
@@ -204,7 +206,8 @@ def retomada_do_limite(raiz, agora):
         return None
     for sessao in pasta.rglob("*.jsonl"):
         try:
-            if sessao.is_symlink() or sessao.stat().st_mtime < inicio.timestamp():
+            st = sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)
+            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():
                 continue
             with open(sessao, encoding="utf-8", errors="replace") as f:
                 for linha in f:

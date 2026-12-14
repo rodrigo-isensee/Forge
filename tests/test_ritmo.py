@@ -261,6 +261,12 @@ class AvisoLimiteConta(unittest.TestCase):
                 self.assertIn("limite da conta: não medido (", saida)
                 self.assertNotIn("0%", saida)
 
+    def test_sessao_fifo_e_ignorada(self):
+        # revisao-seguranca f6357a0 A1: o `*.jsonl` que não é arquivo regular (fifo) não é aberto; o resto da janela conta
+        self.sessao([(1, 300, 1)])
+        os.mkfifo(next((self.raiz / ".claude/projects").rglob("a.jsonl")).parent / "f.jsonl")
+        self.assertIn("limite da conta: 30% de 1000", self.ler(1000))
+
     def test_id_ou_request_id_fora_de_texto_nao_derruba(self):
         # S1 (revisao-seguranca 2c600bd, A1): sessão com a linha `{"timestamp":"<agora>","message":{"id":[1],"usage":{"input_tokens":5}}}` e `limite_conta` 1000, `main([])`
         agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -380,6 +386,14 @@ class PausaPorLimite(unittest.TestCase):
                     projeto.symlink_to(fora, target_is_directory=True)
                 self.assertNotIn("pausa por limite", self.rodar())
         self.assertEqual(self.cartoes(), [])
+
+    def test_sessao_fifo_e_ignorada(self):
+        # S1 (revisao-seguranca f6357a0, A1): mkfifo <casa>/.claude/projects/<pasta do projeto>/f.jsonl; forge ritmo num projeto
+        # com .forge/config.json `{}` (HOME=<casa>) · espera: rc 0, fifo ignorado (e a recusa do arquivo regular ao lado, lida)
+        self.quadro()
+        self.config.write_text("{}", encoding="utf-8")
+        os.mkfifo(self.recusa(datetime.timedelta(hours=2)).parent / "f.jsonl")
+        self.assertIn("pausa por limite: registrada no quadro (PAUSA-LIMITE-", self.rodar())
 
     def test_uso_medido_nao_registra(self):
         self.quadro()
