@@ -76,7 +76,7 @@ class Varredura(unittest.TestCase):
             mutante("M4", "if x > 1:", "nao-existe.py")]}))
         gravar(self.raiz, "docs/regras/R-COBERTA.md", "x")
         gravar(self.raiz, "docs/regras/R-SOLTA.md", "x")
-        gravar(self.raiz, "tests/test_x.py", "# R-COBERTA e R-SOLTA2\n")
+        gravar(self.raiz, "tests/test_x.py", "# R-COBERTA e R-SOLTA2\nclass C:\n    def test_y(self):\n        pass\n")  # o teste da spec existe (E1.1953)
         gravar(self.raiz, ".claude-plugin/plugin.json", json.dumps({"name": "forge"}))
         gravar(self.wt, "um/grande.bin", "0" * (3 * 1024 * 1024))
         (self.wt / "dois").mkdir()

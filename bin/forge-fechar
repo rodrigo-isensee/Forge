@@ -2143,6 +2143,27 @@ $(itens_com_rotulo "$v_hom")")" \
 # ci_do_item: o passo 8 do item que este script mesclou; o item de lote deixa o CI para o lote, e o head já na base não trouxe merge novo.
 ci_do_item() { if [ "$ja_mesclado" = 0 ] && [ "$item_de_lote" = 0 ]; then ci_no_merge "$pr_merge" "$pr_merge"; fi; }
 
+# avisar_controle <base> <ref> <o quê> [ressalva] (I-175, I-281): avisa os caminhos de controle que a catraca protege no diff de <ref> desde
+# o merge-base com <base> (base_efetiva, como ela mede), só com o git local; a lista vem da PROTEGIDOS da própria catraca (tests/catraca.py,
+# conferida), sem cópia aqui. Serve ao --dry-run da branch e ao --promover --dry-run (a leva develop→homolog); não muda o código de saída.
+avisar_controle() {
+  local controles
+  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+pasta, raiz, base, ref = sys.argv[1:5]
+sys.path.insert(0, pasta)
+c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
+cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
+if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
+    sys.exit(1)
+for a in (x for x in saida.split("\0") if x):
+    if a.startswith(c.PROTEGIDOS):
+        print(a)' "$(dirname "$catraca")" "$PWD" "$1" "$2" "$blob_catraca" 2>/dev/null)"; then
+    echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
+  elif [ -n "$controles" ]; then
+    echo "aviso: $3 toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE)${4:-}: $(printf '%s' "$controles" | tr '\n' ' ')"
+  fi
+}
+
 if [ "$laco" = 1 ]; then fechar_laco; fi
 if [ "$corte" = 1 ]; then corte_da_versao; exit 0; fi
 if [ "$seco" = 0 ] && [ "$lote" = 1 ]; then fechar_lote; fi
@@ -2174,6 +2195,9 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
   passo P4 "git push origin $promover_sha:refs/heads/promocao/<versão> (se já existe no mesmo sha, retoma)"
   passo P5 "$gh pr create --base homolog --head promocao/<versão> (reusa o aberto ou o MERGED)"
   passo P6 "check-runs obrigatórios de $promover_sha verdes (falha para; pendente espera até ${espera}s); $gh pr merge promocao/<versão> --merge --match-head-commit $promover_sha --subject 'chore(promoção): <versão> para a homolog (#<n>)' --body <corpo em português>; espera o MERGED até ${espera}s; apaga o ramo"
+  # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
+  avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
+    ", salvo o já posto pelo dono no PR mesclado que mudou o arquivo, de mesmo blob (S-16)"
   exit 0
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
@@ -2230,21 +2254,7 @@ if [ "$seco" = 1 ]; then
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"
-  # Aviso: os caminhos de controle vêm da lista PROTEGIDOS da própria catraca (tests/catraca.py), sem cópia aqui.
-  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
-pasta, raiz, base, ref = sys.argv[1:5]
-sys.path.insert(0, pasta)
-c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
-cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
-if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
-    sys.exit(1)
-for a in (x for x in saida.split("\0") if x):
-    if a.startswith(c.PROTEGIDOS):
-        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" "$blob_catraca" 2>/dev/null)"; then
-    echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
-  elif [ -n "$controles" ]; then
-    echo "aviso: o diff de $ref toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE): $(printf '%s' "$controles" | tr '\n' ' ')"
-  fi
+  avisar_controle "$base" "refs/heads/$ref" "o diff de $ref"
   exit 0
 fi
 

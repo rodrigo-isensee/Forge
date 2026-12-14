@@ -59,6 +59,11 @@ def git(cwd, *args):
     return subprocess.run(["git", *args], cwd=cwd, env=AMBIENTE, capture_output=True, text=True, check=True).stdout
 
 
+# O teste que `mutante()` e `spec_trecho()` declaram: o `--conferir --todas` confere que ele existe (E1.1953).
+TESTE_DA_LIB = {"tests/test_lib.py": "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_borda(self):\n"
+                                     "        pass\n\n    def t(self):\n        pass\n"}
+
+
 def mutante(ident="M1", de="x > 10", para="x >= 100", testes=("tests.test_lib.T.test_borda",), arquivo="lib.py"):
     return {"id": ident, "guarda": "limite", "arquivo": arquivo, "de": de, "para": para, "testes": list(testes)}
 
@@ -2024,7 +2029,7 @@ class ConferirTodas(unittest.TestCase):
                                         "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
                                         "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
         subprocess.run(["git", "init", "-q", "-b", "develop"], cwd=self.dir, env=self.env, capture_output=True, check=True)
-        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n"})
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n", **TESTE_DA_LIB})
 
     def salvar(self, arquivos):
         for nome, texto in arquivos.items():
@@ -2141,6 +2146,47 @@ class ConferirTodas(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (2, ""))
         self.assertIn("tests/mutantes/x.json: ilegível na árvore (o caminho passa por link simbólico)", r.stderr)
 
+    def test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome(self):  # E1.1953: o controle vermelho do diário
+        base = ("import unittest\nfrom fora import Mistura, Outra as Apelido\n\n\nclass Base(unittest.TestCase):\n    def test_herdado(self):\n"
+                "        pass\n\n\nclass Filha(Base):\n    pass\n\n\nclass DeFora(Mistura, unittest.TestCase):\n    pass\n\n\n"
+                "class Cond(unittest.TestCase):\n    if True:\n        def test_cond(self):\n            pass\n    else:\n"
+                "        test_outro = None\n")
+        self.salvar({"tests/test_b.py": base, "tests/evals/test_c.py": "x = 1\n", "tests/test_quebrado.py": "def (:\n",
+                     "tests/test_dinamico.py": "def load_tests(loader, testes, padrao):\n    return testes\n",
+                     "tests/test_ciclo.py": "class P(Q):\n    pass\n\n\nclass Q(P):\n    pass\n"})
+        bons = ["tests.test_b.Filha.test_herdado", "tests.test_b.DeFora.test_da_mistura", "tests.test_b.Cond.test_cond",
+                "tests.test_b.Cond.test_outro", "tests.test_b", "tests.evals.test_c", "tests.test_dinamico.Qualquer.test_x",
+                "tests.test_b.Mistura.test_z", "tests.test_b.Apelido.test_q"]
+        ruins = {"tests.test_b.Base.test_sumiu": "Base sem test_sumiu", "tests.test_b.Sumiu.test_x": "tests/test_b.py sem Sumiu",
+                 "tests.test_nao_existe.T.test_x": "módulo ausente", "tests.test_quebrado.T.test_x": "tests/test_quebrado.py não faz parse",
+                 "tests.test_b.Base.test_herdado.mais": "Base.test_herdado sem mais",
+                 "tests.test_b.Filha.test_sumiu": "Filha sem test_sumiu", "tests.test_ciclo.P.test_x": "P sem test_x"}
+        equivalente = {**mutante("M20", de="if x > 100000:"), "equivalente": "a justificativa do equivalente com teste"}
+        equivalente["testes"] = ["tests.test_b.Base.test_sumiu"]
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [
+            mutante("M1", de="if x > 100000:", testes=bons), equivalente,
+            *(mutante(f"M{i}", de="if x > 100000:", testes=[t]) for i, t in enumerate(ruins, 2))]})})
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        esperado = [f"tests/mutantes/x.json: M{i} · teste declarado não resolve: {t} ({ruins[t]})"
+                    for i, t in enumerate(ruins, 2)]
+        esperado.append("tests/mutantes/x.json: M20 · teste declarado não resolve: tests.test_b.Base.test_sumiu (Base sem test_sumiu)")
+        self.assertEqual(sorted(r.stdout.splitlines()), sorted(esperado))
+
+    def test_teste_renomeado_so_na_arvore_reprova_a_arvore_e_o_rev_head_le_o_commit(self):  # E1.1953 com I-074
+        self.salvar({"tests/mutantes/x.json": json.dumps({"pedido": "x", "mutantes": [mutante(de="if x > 100000:")]})})
+        self.gravar("tests/test_lib.py", "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_borda_nova(self):\n        pass\n")
+        r = self.todas("--conferir", "--todas")
+        self.assertEqual((r.returncode, r.stdout), (1, "tests/mutantes/x.json: M1 · teste declarado não resolve: "
+                                                       "tests.test_lib.T.test_borda (T sem test_borda)\n"))
+        self.assertEqual(self.todas("--conferir", "--todas", "--rev", "HEAD").returncode, 0)
+        fora = tempfile.TemporaryDirectory()
+        self.addCleanup(fora.cleanup)
+        (Path(fora.name) / "test_lib.py").write_text("class T:\n    def test_borda(self):\n        pass\n", encoding="utf-8")
+        (self.dir / "tests" / "test_lib.py").unlink()
+        (self.dir / "tests" / "test_lib.py").symlink_to(Path(fora.name) / "test_lib.py")  # link não se segue: ausente
+        self.assertIn("tests.test_lib.T.test_borda (módulo ausente)", self.todas("--conferir", "--todas").stdout)
+
     def test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes(self):  # AR-12: a catraca só encolhe
         r = self.todas("--conferir", "--todas", cwd=RAIZ)
         self.assertIn(r.returncode, (0, 1), r.stderr)
@@ -2175,7 +2221,7 @@ class ConferirIdRepetido(unittest.TestCase):
                                    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t",
                                    "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
         subprocess.run(["git", "init", "-q", "-b", "develop"], cwd=self.dir, env=self.env, capture_output=True, check=True)
-        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n"})
+        self.salvar({"lib.py": "x = 1\nif x > 100000:\n    x = 2\n", **TESTE_DA_LIB})
         self.base = self.rodar_git("rev-parse", "HEAD").strip()
 
     def rodar_git(self, *args):
@@ -2727,7 +2773,7 @@ class ConferirTrechoDoDono(unittest.TestCase):
                                    "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
                                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
         self.git("init", "-q", "-b", "develop")
-        self.salvar({"lib.py": LIB_TRECHO, "hooks/travado.py": TRAVADO,
+        self.salvar({"lib.py": LIB_TRECHO, "hooks/travado.py": TRAVADO, **TESTE_DA_LIB,
                      "tests/mutantes/velha.json": spec_trecho("velha", ("M25", "hooks/travado.py", "if y != 77777:")),
                      "tests/mutantes/outra.json": spec_trecho("outra", ("M1", "lib.py", "if x < -5000:"))})
         self.base = self.git("rev-parse", "HEAD").strip()

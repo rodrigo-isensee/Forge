@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-mutante-teste-declarado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "só o --todas confere o teste declarado",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if todas:\n                saida += [f\"{spec}: {x}\" for x in testes_que_nao_resolvem",
+      "para": "            if not todas:\n                saida += [f\"{spec}: {x}\" for x in testes_que_nao_resolvem",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome",
+        "tests.test_forge_mutante.ConferirTodas.test_teste_renomeado_so_na_arvore_reprova_a_arvore_e_o_rev_head_le_o_commit"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o motivo vira linha",
+      "arquivo": "bin/forge-mutante",
+      "de": "(motivo := por_que_o_teste_nao_resolve(t, sha))]",
+      "para": "(motivo := por_que_o_teste_nao_resolve(t, sha) and None)]",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "módulo que não faz parse dá o motivo",
+      "arquivo": "bin/forge-mutante",
+      "de": "        return f\"{arquivo} não faz parse\"",
+      "para": "        return None",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "módulo ausente segue para o prefixo menor",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if modulo is None:\n                continue",
+      "para": "            if False:\n                continue",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "o motivo do parse sai antes da AST",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if isinstance(modulo, str):\n                return modulo",
+      "para": "            if False:\n                return modulo",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "load_tests: só a execução decide",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if not resto or \"load_tests\" in nomes:",
+      "para": "            if not resto:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "id só de módulo resolve",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if not resto or \"load_tests\" in nomes:",
+      "para": "            if \"load_tests\" in nomes:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "classe ausente no módulo",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if resto[0] not in nomes:\n                return f\"{arquivo} sem {resto[0]}\"",
+      "para": "            if False:\n                return f\"{arquivo} sem {resto[0]}\"",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    }
+  ]
+}

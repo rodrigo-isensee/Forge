@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-mutante-teste-declarado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "a base do unittest não tem teste",
+      "arquivo": "bin/forge-mutante",
+      "de": "        elif getattr(base, \"id\", getattr(base, \"attr\", None)) not in BASES_SEM_TESTE:",
+      "para": "        elif getattr(base, \"id\", getattr(base, \"attr\", None)) in BASES_SEM_TESTE:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "função, método e classe definem o nome",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):",
+      "para": "        if isinstance(no, (ast.AsyncFunctionDef, ast.ClassDef)):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "atribuição define o nome",
+      "arquivo": "bin/forge-mutante",
+      "de": "        elif isinstance(no, (ast.Assign, ast.AnnAssign)):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "só o nome simples atribuído conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if isinstance(t, ast.Name)}",
+      "para": "if isinstance(t, ast.Attribute)}",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M21",
+      "guarda": "import define o nome",
+      "arquivo": "bin/forge-mutante",
+      "de": "        elif isinstance(no, (ast.Import, ast.ImportFrom)):",
+      "para": "        elif False:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M22",
+      "guarda": "o apelido do import é o nome",
+      "arquivo": "bin/forge-mutante",
+      "de": "a.asname or a.name",
+      "para": "None or a.name",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M23",
+      "guarda": "sem apelido, o nome do import",
+      "arquivo": "bin/forge-mutante",
+      "de": "a.asname or a.name",
+      "para": "a.asname or None",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M24",
+      "guarda": "definição dentro de if, try, with e for conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))])",
+      "para": "if isinstance(f, (ast.excepthandler, ast.match_case))])",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    }
+  ]
+}
