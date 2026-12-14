@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CLB17",
+      "guarda": "COPIA-BASE-OBJETOS: o item do allowWrite que não é texto fica de fora, sem quebrar a leitura",
+      "arquivo": "bin/forge-copia",
+      "de": " for p in livres if isinstance(p, str)]",
+      "para": " for p in livres if True]",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_allow_write_do_repositorio_vale_e_item_que_nao_e_texto_e_ignorado"
+      ]
+    },
+    {
+      "id": "CLB18",
+      "guarda": "COPIA-BASE-OBJETOS: a base que existe recebe fetch, não um clone novo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.lexists(base):\n        da_base",
+      "para": "    if False:\n        da_base",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
+      ]
+    },
+    {
+      "id": "CLB19",
+      "guarda": "COPIA-BASE-OBJETOS: o clone que falha não é apagado pela gravação da URL que dá certo",
+      "arquivo": "bin/forge-copia",
+      "de": "        rc = rc or git_fora(\"--git-dir\", novo",
+      "para": "        rc = 0 or git_fora(\"--git-dir\", novo",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    }
+  ]
+}

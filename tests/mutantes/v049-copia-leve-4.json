@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CLB20",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): allowWrite dentro da pasta de estado recusa (a outra direção, A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.path.commonpath([casa, livre]) in (livre, casa):",
+      "para": "        if os.path.commonpath([casa, livre]) in (livre,):",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings"
+      ]
+    },
+    {
+      "id": "CLB21",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): a base com forge.conferida não roda o fsck de novo",
+      "arquivo": "bin/forge-copia",
+      "de": "\"forge.conferida\"])[1].strip() == \"true\":\n        return 0",
+      "para": "\"forge.conferida\"])[1].strip() == \"nunca\":\n        return 0",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
+      ]
+    },
+    {
+      "id": "CLB22",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o .novo com alternates não vira base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.lexists(os.path.join(repo, \"objects\", \"info\", \"alternates\")):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Veneno.test_novo_que_depende_do_principal_nao_vira_base"
+      ]
+    },
+    {
+      "id": "CLB23",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o fsck que acusa objeto falso barra a base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc := git_fora(\"--git-dir\", repo, \"fsck\"",
+      "para": "    if rc := 0 and git_fora(\"--git-dir\", repo, \"fsck\"",
+      "testes": [
+        "tests.test_forge_copia_base.Veneno.test_objeto_trocado_no_principal_nao_chega_a_base"
+      ]
+    },
+    {
+      "id": "CLB24",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o .novo passa pela conferência antes do rename",
+      "arquivo": "bin/forge-copia",
+      "de": "        rc = rc or conferir(g, novo)",
+      "para": "        rc = rc or 0",
+      "testes": [
+        "tests.test_forge_copia_base.Veneno.test_objeto_trocado_no_principal_nao_chega_a_base"
+      ]
+    },
+    {
+      "id": "CLB25",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): a base sem a marca passa pela conferência antes do fetch",
+      "arquivo": "bin/forge-copia",
+      "de": "        rc = conferir(g, base) or git_fora(",
+      "para": "        rc = 0 or git_fora(",
+      "testes": [
+        "tests.test_forge_copia_base.Veneno.test_base_sem_a_marca_passa_pelo_fsck_antes_do_fetch"
+      ]
+    },
+    {
+      "id": "CLB26",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): a conferência grava forge.conferida",
+      "arquivo": "bin/forge-copia",
+      "de": "    return git_fora(\"--git-dir\", repo, \"config\", \"--bool\", \"forge.conferida\", \"true\")",
+      "para": "    return 0",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
+      ]
+    },
+    {
+      "id": "CLB27",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o git fora do sandbox roda com o teto (qa A1)",
+      "arquivo": "bin/forge-copia",
+      "de": "*SEM_GC, *args], timeout=TETO_BASE_S).returncode",
+      "para": "*SEM_GC, *args]).returncode",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
+      ]
+    }
+  ]
+}

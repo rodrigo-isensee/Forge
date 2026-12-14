@@ -1,0 +1,2 @@
+### Adicionado
+- forge-copia base --atualizar cria e atualiza, fora do sandbox, a base de objetos nua do repositório em ~/.local/state/forge/objetos (clone --bare do principal com --dissociate e fsck --full antes de valer, marca forge.conferida, fetch com teto, origin só https://github.com/<dono>/<repo>), e --desligar a apaga; recusa no sandbox, com a pasta de estado e o allowWrite se cruzando nas duas direções, base de outro origin e link (v049 E1.2141, corte C1 do COPIA-LEVE-DISCO)

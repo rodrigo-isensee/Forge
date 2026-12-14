@@ -7,6 +7,7 @@ Uso: forge-copia clone    <destino> --branch <nome> --origem <url|caminho> [--ba
      forge-copia worktree <destino> --branch <nome> [--base origin/develop] [--papel <papel>]   (rode dentro do clone de origem)
      forge-copia limpar   <destino> [--base origin/develop] [--seco]
      forge-copia varrer   --seco|--apagar [--base origin/develop]   (rode no repositório principal)
+     forge-copia base     --atualizar|--desligar   (rode no repositório principal, fora do sandbox: o atalho)
 A branch de trabalho sai da base de integração com --no-track (o .git/config é protegido).
 COPIA-BASE (clone): a base vale como dada ou como origin/<base>; a branch que já existe no remoto parte do head remoto dela; sem
 ponto de partida, o clone é apagado e sai 1 (nunca fica a cópia na branch padrão), com as refs de fato tentadas na mensagem.
@@ -58,12 +59,23 @@ janela: depois da consulta ao gh, a lista positiva é relida (o sinal) e todo gi
 nosso em ${XDG_STATE_HOME}/forge/sombra, com ambiente positivo e sem abrir a config nem o info/ da cópia; a rede do PR mesclado
 roda no principal e o worktree remove com o comum do principal no ambiente;
 com include ou worktreeConfig na config do principal, nenhuma worktree sai.
+COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
+<id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
+--dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
+(+refs/heads/*, sem prune); --desligar a apaga (a cópia que a usa perde os objetos). Antes do rename, o .novo passa pelo fsck
+--full, sem alternates, e ganha forge.conferida; a base sem ela passa pelo fsck antes do fetch (E1.2154: o principal, que o agente
+escreve, não põe objeto falso na base). Recusa (sai 2, nada escrito): no sandbox (SANDBOX_RUNTIME) ou com a pasta de estado e o
+que ele deixa o agente escrever se cruzando, nas duas direções (o repositório, a pasta das cópias, o allowWrite dos settings.json
+do Forge, do repositório e do usuário e do settings.local.json do repositório); origin fora de https://github.com/<dono>/<repo>
+(sem rodar git nele); base de outro origin; objetos/, a base, o .novo ou a trava como link; outra atualização na trava. O git roda com ambiente positivo, só https e teto
+de tempo; falha ou teto: aviso e sai 1, sem .novo e com a base de antes.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
 import contextlib
 import fcntl
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -91,6 +103,8 @@ BLINDADO += ("-c", "log.showSignature=false", "-c", "core.untrackedCache=false")
 AMBIENTE = ("PATH=/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ATTR_NOSYSTEM=1",
             "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=none")  # COPIA-VARRER-APAGAR (A7): nada herdado (AR-3)
 LIXO, RECENTE_S = ".lixo", 3600  # COPIA-VARRER-APAGAR: a pasta das cópias em remoção (não conta como cópia) e o uso que segura (A5)
+URL_DA_BASE = re.compile(r"https://github\.com/[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*")  # COPIA-BASE-OBJETOS (AR-3)
+TETO_BASE_S = 600  # COPIA-BASE-OBJETOS: o clone e o fetch da base, fora do sandbox; o atalho põe o teto dele por fora
 MARCA = os.sep + os.path.join(".forge", "wt") + os.sep  # as cópias de um projeto: <projeto>/.forge/wt/<item>, na pasta do sandbox dele
 
 
@@ -760,9 +774,102 @@ def varrer(base, apagar=False):
     return 0
 
 
+def livres_no_sandbox(topo):
+    """COPIA-BASE-OBJETOS: o que o sandbox deixa o agente escrever: o repositório, a pasta das cópias e o allowWrite do
+    settings.json do Forge e do repositório (o caminho relativo vale a partir do repositório), cada um pelo caminho real."""
+    livres, forge = [topo, raiz()], Path(__file__).resolve().parent.parent
+    for arq in (forge / ".claude/settings.json", Path(topo) / ".claude/settings.json", Path(topo) / ".claude/settings.local.json",
+                Path.home() / ".claude/settings.json"):  # E1.2154 (A2): também o local do repositório e o do usuário
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            livres += json.loads(arq.read_text(encoding="utf-8"))["sandbox"]["filesystem"]["allowWrite"]
+    return [os.path.realpath(os.path.join(topo, os.path.expanduser(p))) for p in livres if isinstance(p, str)]
+
+
+def git_fora(*args):
+    """COPIA-BASE-OBJETOS: o git da base, fora do sandbox: ambiente positivo, só https, sem hook, fsmonitor nem ext:: (AR-3). 124 no teto."""
+    try:
+        return subprocess.run(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "GIT_ALLOW_PROTOCOL=https", "git", *BLINDADO,
+                               *SEM_GC, *args], timeout=TETO_BASE_S).returncode
+    except subprocess.TimeoutExpired:
+        return 124
+
+
+def base_de_objetos(desligar):
+    """COPIA-BASE-OBJETOS: base --atualizar (desligar False) ou --desligar, rodado no repositório principal. Devolve 0, 1 ou 2."""
+    if os.environ.get("SANDBOX_RUNTIME"):
+        return recusa("a base de objetos só se escreve fora do sandbox, pelo atalho (jarvis-forge ou jarvis)")
+    g = ["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO]
+    topo, comum = (ler([*g, "rev-parse", "--path-format=absolute", x])[1].strip() for x in ("--show-toplevel", "--git-common-dir"))
+    url = url_normal(ler([*g, "config", "--file", os.path.join(comum, "config"), "--get", "remote.origin.url"])[1])
+    if not URL_DA_BASE.fullmatch(url):
+        return recusa(f"o origin {url!r} está fora da lista positiva https://github.com/<dono>/<repo>; nenhum git rodou nele")
+    casa = os.path.realpath(estado())
+    for livre in livres_no_sandbox(topo):
+        if os.path.commonpath([casa, livre]) in (livre, casa):  # E1.2154 (A2): nas duas direções
+            return recusa(f"a pasta de estado {casa} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
+    objetos = os.path.join(casa, "objetos")
+    base = os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
+    novo = base + ".novo"
+    for p in (objetos, base, novo):
+        if os.path.islink(p):
+            return recusa(f"{p} é um link simbólico; nada foi tocado")
+    try:
+        os.makedirs(objetos, 0o700, exist_ok=True)
+        trava = os.open(base + ".trava", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as erro:
+        return recusa(f"não consegui travar {base}.trava ({erro}): fora do sandbox, uma atualização por vez")
+    try:
+        return atualizar_base(g, url, comum, base, desligar)
+    finally:
+        os.close(trava)
+
+
+def conferir(g, repo):
+    """COPIA-BASE-OBJETOS (E1.2154, A1): o objeto que veio do principal pelo --reference é conferido pelo hash antes de a base
+    valer: sem alternates e fsck --full; passou, grava forge.conferida e não roda de novo (o fetch confere pelo index-pack)."""
+    if ler([*g, "config", "--file", os.path.join(repo, "config"), "--get", "forge.conferida"])[1].strip() == "true":
+        return 0
+    if os.path.lexists(os.path.join(repo, "objects", "info", "alternates")):
+        print(f"forge-copia: aviso: {repo} depende de outro repositório (alternates); base não criada", file=sys.stderr)
+        return 1
+    if rc := git_fora("--git-dir", repo, "fsck", "--full", "--no-dangling"):
+        print(f"forge-copia: aviso: objeto de {repo} não confere com o hash (fsck rc {rc}); recrie a base por --desligar", file=sys.stderr)
+        return rc
+    return git_fora("--git-dir", repo, "config", "--bool", "forge.conferida", "true")
+
+
+def atualizar_base(g, url, comum, base, desligar):
+    """COPIA-BASE-OBJETOS, com a trava: apaga (desligar), faz fetch na base que é deste origin, ou a cria pelo .novo."""
+    novo = base + ".novo"
+    shutil.rmtree(novo, ignore_errors=True)  # a sobra de uma criação interrompida; a base só existe depois do rename
+    if desligar:
+        shutil.rmtree(base, ignore_errors=True)
+        print(f"forge-copia: base de objetos de {url} desligada ({base} apagada)", file=sys.stderr)
+        return 0
+    if os.path.lexists(base):
+        da_base = url_normal(ler([*g, "config", "--file", os.path.join(base, "config"), "--get", "remote.origin.url"])[1])
+        if da_base != url:
+            return recusa(f"a base {base} é do origin {da_base!r}, não de {url}; nada foi tocado")
+        rc = conferir(g, base) or git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
+    else:
+        rc = git_fora("clone", *SEM_GC, "--bare", "-q", "--reference-if-able", comum, "--dissociate", "--", url, novo)
+        rc = rc or git_fora("--git-dir", novo, "config", "remote.origin.url", url)
+        rc = rc or conferir(g, novo)
+        if rc:
+            shutil.rmtree(novo, ignore_errors=True)
+        else:
+            os.rename(novo, base)
+    if rc:
+        print(f"forge-copia: aviso: o git da base {base} falhou (rc {rc}); ela segue como estava", file=sys.stderr)
+        return 1
+    print(f"forge-copia: base de objetos {base} em dia com {url}", file=sys.stderr)
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="forge-copia", description=__doc__.split("\n")[0])
-    p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer"))
+    p.add_argument("modo", choices=("clone", "worktree", "limpar", "varrer", "base"))
     p.add_argument("destino", nargs="?")
     p.add_argument("--branch")
     p.add_argument("--base", default="origin/develop")
@@ -773,6 +880,8 @@ def main(argv=None):
     p.add_argument("--d2", action="store_true", help="clone D2: destacado na base, sem branch")
     p.add_argument("--seco", action="store_true", help="limpar e varrer: só diz se a cópia sairia e por quê, sem apagar nada")
     p.add_argument("--apagar", action="store_true", help="varrer: apaga as cópias que sairiam")
+    p.add_argument("--atualizar", action="store_true", help="base: cria ou atualiza a base de objetos (fora do sandbox)")
+    p.add_argument("--desligar", action="store_true", help="base: apaga a base de objetos (fora do sandbox)")
     a = p.parse_args(argv)
     if a.base.startswith("-"):
         return recusa("base começa com `-`")
@@ -780,8 +889,12 @@ def main(argv=None):
         return recusa("--seco é só do limpar e do varrer")
     if a.apagar and (a.modo != "varrer" or a.seco):
         return recusa("--apagar é só do varrer, sem --seco")
-    if (a.modo == "varrer") == bool(a.destino):
-        return recusa("o varrer não leva destino; os outros modos pedem")
+    if a.atualizar + a.desligar != (a.modo == "base"):
+        return recusa("o base roda com --atualizar ou --desligar, um só, e essas opções são só dele")
+    if (a.modo in ("varrer", "base")) == bool(a.destino):
+        return recusa("o varrer não leva destino (nem o base); os outros modos pedem")
+    if a.modo == "base":
+        return base_de_objetos(a.desligar)
     if a.modo == "varrer":
         return varrer(a.base, a.apagar) if a.seco or a.apagar else recusa("o varrer roda com --seco ou --apagar")
     if a.modo == "limpar":
