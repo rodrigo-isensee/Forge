@@ -33,6 +33,17 @@
       "testes": [
         "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
       ]
+    },
+    {
+      "id": "IP4",
+      "guarda": "E1.2104: o `pasta/.` (`bin/.`) fica na linha com esse nome, não só o `.` sozinho",
+      "arquivo": "bin/forge_tamanho.py",
+      "de": "    if item[len(base):].startswith(\".\") and (not base or base.endswith(\"/\")):",
+      "para": "    if item[len(base):].startswith(\".\") and (not base):",
+      "testes": [
+        "tests.test_forge_tamanho.PartesEmComum.test_glob_ou_pasta_recusa_sem_comparar",
+        "tests.test_forge_tamanho.PartesEmComum.test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica"
+      ]
     }
   ]
 }
