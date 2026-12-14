@@ -61,6 +61,27 @@
       "testes": [
         "tests.test_ritmo.PausaPorLimite.test_uso_medido_nao_registra"
       ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.2183 (A1 seg.): uso da janela: o arquivo que é link ou fifo não é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime",
+      "para": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if st.st_mtime",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido",
+        "tests.test_ritmo.AvisoLimiteConta.test_sessao_fifo_e_ignorada"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.2183 (A1 seg.): uso da janela: o arquivo mais velho que a janela nem é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():",
+      "para": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode):",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
     }
   ]
 }

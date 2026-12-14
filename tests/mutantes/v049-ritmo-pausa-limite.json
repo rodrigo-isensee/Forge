@@ -14,20 +14,21 @@
     },
     {
       "id": "M2",
-      "guarda": "E1.2183: sessões: o arquivo que é link não é seguido",
+      "guarda": "E1.2183 (A1 seg.): sessões: o arquivo que é link ou fifo não é aberto",
       "arquivo": "bin/forge-ritmo",
-      "de": "if sessao.is_symlink() or sessao.stat()",
-      "para": "if sessao.stat()",
+      "de": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime",
+      "para": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if st.st_mtime",
       "testes": [
-        "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida"
+        "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida",
+        "tests.test_ritmo.PausaPorLimite.test_sessao_fifo_e_ignorada"
       ]
     },
     {
       "id": "M3",
       "guarda": "E1.2183: sessões: o arquivo mais velho que a janela nem é aberto",
       "arquivo": "bin/forge-ritmo",
-      "de": "sessao.is_symlink() or sessao.stat().st_mtime < inicio.timestamp():",
-      "para": "sessao.is_symlink():",
+      "de": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():",
+      "para": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode):",
       "testes": [
         "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida"
       ]
