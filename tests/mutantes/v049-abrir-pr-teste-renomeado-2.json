@@ -27,7 +27,7 @@
       "guarda": "o teste apagado deixa de ser motivo aceito",
       "arquivo": "bin/forge-abrir-pr",
       "de": "motivos.append(catraca.arquivo_da_violacao(x) or teste_apagado(catraca, x))",
-      "para": "motivos.append(catraca.arquivo_da_violacao(x))",
+      "para": "motivos.append(catraca.arquivo_da_violacao(x) or None)",
       "testes": [
         "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a7_teste_renomeado_junto_do_protegido_abre_com_os_dois_no_aviso"
       ]
@@ -37,7 +37,7 @@
       "guarda": "a mudança em arquivo protegido deixa de ser motivo aceito",
       "arquivo": "bin/forge-abrir-pr",
       "de": "motivos.append(catraca.arquivo_da_violacao(x) or teste_apagado(catraca, x))",
-      "para": "motivos.append(teste_apagado(catraca, x))",
+      "para": "motivos.append(None or teste_apagado(catraca, x))",
       "testes": [
         "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
       ]
