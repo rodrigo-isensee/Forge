@@ -3,7 +3,7 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-250-commits
-commit: a4d79f8976d4226bc0e60ccab84d5a544dd1d20f
+commit: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488
 parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-14
@@ -14,7 +14,9 @@ afrouxa: não
 Gatilhos: CI e workflow (`.github/workflows/ci.yml`, protegido), controle de autoria dos pareceres (entrada da conferência CA1 e CA2 da ADR 0019).
 
 ## Escopo lido
-Diff `a516d1ea..a4d79f89` inteiro: `.github/workflows/ci.yml:704-722`, `tests/test_ci_workflow.py:324-485`, `tests/mutantes/v049-catraca-publicacoes-ci-a1.json`, o fragmento em `changelog.d/` e `docs/reviews/v049.md` (parecer de outro portão, fora do domínio). Consumidor da lista: `tests/catraca.py:2453` (`conferir_publicacao`). A junção da `origin/develop` em curso não toca nenhum desses arquivos (`git diff --stat a516d1ea..origin/develop` sobre eles: vazio; conflito só em `docs/reviews/v049.md`).
+Diff `a516d1ea..a4d79f89` inteiro: `.github/workflows/ci.yml:704-722`, `tests/test_ci_workflow.py:324-485`, `tests/mutantes/v049-catraca-publicacoes-ci-a1.json`, o fragmento em `changelog.d/` e `docs/reviews/v049.md` (parecer de outro portão, fora do domínio). Consumidor da lista: `tests/catraca.py:2453` (`conferir_publicacao`).
+
+Republicação no `a86c3525` (junção da `origin/develop` pelo tech-lead, só arquivos de parecer do lado da branch): `forge-check parecer delta` de `a4d79f89..c89bdb65`, sem o que veio da base, dá "nenhum arquivo do domínio mudou · revalida: não". O parecer aprovado no `a4d79f89` (commit `f8b51d00`) segue valendo sem nova revisão.
 
 ## Guardas conferidas
 - `ci.yml:707` segundo pai do checkout igual ao `HEAD_SHA` do evento: o checkout do evento é o commit de integração do servidor; o autor do PR controla o conteúdo dos commits, não os pais dele. Diferente ou ausente (sem `^2`, `rev-parse` falho): falha fechada. Teste `test_e1965_ataque_head_diferente_do_segundo_pai_derruba` e `test_e1965_ataque_git_que_falha_derruba`.
@@ -33,4 +35,7 @@ Antes, 250 ou mais derrubava sempre (`ci.yml:704`, regra antiga); agora derruba 
 Seguro pelo lado da integridade: acima dele, falha fechada (`:709`). O custo é de disponibilidade: até cerca de 1000 leituras de statuses por rodada, perto do limite horário do token do job (comentário A6 em `:722`); estourar faz a leitura falhar e o passo cair fechado, sem abrir nada. Não é capacidade nova de quem abre o PR: cada envio já disparava até 249 leituras, e o número de envios é dele. Sem achado.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. CI do head revisado: sem rodada (o PR está em conflito com a `develop`, o servidor não monta o commit de integração), por isso sem a linha de CI; os 21 testes de `tests.test_ci_workflow.PublicacoesDoPr` rodaram localmente no head, verdes. A suíte inteira fica para o CI da junção, que não muda arquivo deste domínio (`R-REVIEW`). Ferramentas de varredura de workflow não usadas; revisão manual.
+Nenhum risco aceito. Os 21 testes de `tests.test_ci_workflow.PublicacoesDoPr` rodaram localmente no `a4d79f89`, verdes; a suíte inteira vale pelo CI abaixo (`R-REVIEW`). Ferramentas de varredura de workflow não usadas; revisão manual.
+
+## Estado do CI
+- ci: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488 verde via 3f064d8a8d48c7d3a72d93889fa126ded783701d
