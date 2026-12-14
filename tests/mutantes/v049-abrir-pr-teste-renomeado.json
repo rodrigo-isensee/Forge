@@ -72,6 +72,16 @@
       "testes": [
         "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
       ]
+    },
+    {
+      "id": "ATR8",
+      "guarda": "a linha que não é de teste apagado deixa de ser recusada antes de ser refeita",
+      "arquivo": "bin/forge-abrir-pr",
+      "de": "return f\"{m[1]}::{m[2]}\" if m and",
+      "para": "return f\"{m[1]}::{m[2]}\" if True and",
+      "testes": [
+        "tests.test_forge_abrir_pr.TesteApagadoDepoisDoPr.test_a5_linha_parecida_ou_queda_sem_teste_apagado_nao_libera"
+      ]
     }
   ]
 }
