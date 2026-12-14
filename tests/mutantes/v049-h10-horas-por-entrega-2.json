@@ -1,0 +1,47 @@
+{
+  "pedido": "v049-h10-horas-por-entrega",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2231, segurança A1): cara de parte é <MAE>-P<dígitos>, não só 1..9",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "r\"-p([0-9]+)\")",
+      "para": "r\"-p([1-9])\")",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_s1_parte_fora_de_1_a_9_derruba_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2231, segurança A1): fora do padrão é a cara de parte que o padrão recusa",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "and not padrao.fullmatch(c)), None)",
+      "para": "and padrao.fullmatch(c)), None)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_s1_parte_fora_de_1_a_9_derruba_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M19",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2231, segurança A1): parte fora do padrão derruba todos os campos (desenho: recusa -> descarte)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if fora is not None:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_s1_parte_fora_de_1_a_9_derruba_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M20",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2231, segurança A2): parte só com a chegada não tem tempo ativo (desenho: None -> 0)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if len(cortada) > 1 else None",
+      "para": "if len(cortada) > 0 else None",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_s2_parte_so_com_a_chegada_derruba_o_esforco",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco"
+      ]
+    }
+  ]
+}

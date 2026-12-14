@@ -168,11 +168,16 @@ def horas_da_entrega(por_cartao, mae, ctx):
     """Minutos da entrega `mae` pelas partes `<mae>-P<n>` (casamento exato) de {cartão: [(hora, de, para, motivo)]}: `parede` do primeiro
     movimento da mãe ou de uma parte até a última parte na develop (`ultima`), `esforco` (soma do `tempo_ativo` de cada parte) e as fases
     somadas. Cada parte vale até a sua primeira chegada a COLUNAS_NA_DEVELOP; fase que ela não visitou soma 0 (opção a). Sem dado, o campo
-    sai `nao-medido:<motivo>`, nunca 0: sem parte, parte aberta ou lacuna na numeração derrubam todos; `sem-intervalo`, só a parede."""
+    sai `nao-medido:<motivo>`, nunca 0: sem parte, parte aberta, lacuna na numeração ou `<mae>-P<dígitos>` fora de 1..9 derrubam todos;
+    `sem-intervalo`, só a parede; parte só com a chegada, só o esforço."""
     _sem_acento, na_develop, tempo_ativo = ctx["_sem_acento"], ctx["COLUNAS_NA_DEVELOP"], ctx["tempo_ativo"]
     movs = {c.casefold(): sorted((m for m in ms if _sem_acento(m[2]).strip() not in NAO_MOVIMENTO), key=lambda m: m[0])
             for c, ms in por_cartao.items()}
     padrao = re.compile(re.escape(mae.casefold()) + r"-p([1-9])")
+    cara_de_parte = re.compile(re.escape(mae.casefold()) + r"-p([0-9]+)")  # P0, P01, P10: cara de parte fora de 1..9 (A1)
+    fora = next((m.group(1) for c in sorted(movs) if (m := cara_de_parte.fullmatch(c)) and not padrao.fullmatch(c)), None)
+    if fora is not None:
+        return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:parte-fora-do-padrao:{mae}-P{fora}")
     partes = {int(m.group(1)): c for c in movs if (m := padrao.fullmatch(c))}
     falta = next((k for k in range(1, max(partes, default=0)) if k not in partes), None)
     if not partes or falta:
@@ -186,7 +191,7 @@ def horas_da_entrega(por_cartao, mae, ctx):
         fins[n] = cortada[-1][0]
         for fase, s in _fases_fechadas(cortada, ctx).items():
             segundos[fase] = segundos.get(fase, 0.0) + s
-        ativos[n] = tempo_ativo(cortada, fins[n], ctx)
+        ativos[n] = tempo_ativo(cortada, fins[n], ctx) if len(cortada) > 1 else None  # só a chegada: sem intervalo (A2)
     inicio = min(movs[c][0][0] for c in (mae.casefold(), *partes.values()) if movs.get(c))
     ultima = max(fins, key=fins.get)
     sem_ativo = next((n for n, a in ativos.items() if a is None), None)

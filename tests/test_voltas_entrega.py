@@ -96,9 +96,10 @@ class HorasDaEntrega(unittest.TestCase):
         r = medir(ENT=mae, ENT_P1=p1)
         self.assertEqual((r["parede"], r["ultima"]), (40, "ENT-P1"))
 
-    def test_8_inicio_igual_ao_fim_so_derruba_a_parede(self):
+    def test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco(self):
         r = medir(ENT_P1=[mov("10:00", "Em andamento", "Pronto")])
-        self.assertEqual((r["parede"], r["autor"], r["esforco"], r["partes"]), (f"{NM}:sem-intervalo", 0, 0, 1))
+        self.assertEqual((r["parede"], r["autor"], r["esforco"], r["partes"]),
+                         (f"{NM}:sem-intervalo", 0, f"{NM}:sem-tempo-ativo:ENT-P1", 1))
 
     def test_9_fase_nao_visitada_numa_parte_soma_zero(self):
         p1 = [mov("10:00", "Pronto para fazer", "Em andamento"), mov("10:20", "Em andamento", "QA"), mov("10:32", "QA", "Pronto")]
@@ -125,6 +126,21 @@ class HorasDaEntrega(unittest.TestCase):
         cartoes = {"ent": MAE, "ent-p1": andou("10:00", "10:40"), "ent-p2": andou("10:05", "10:55")}
         r = fv.horas_da_entrega(cartoes, "ENT", ctx)
         self.assertEqual((r["esforco"], r["parede"], r["autor"]), (f"{NM}:sem-tempo-ativo:ENT-P2", 55, 90))
+
+    def test_s1_parte_fora_de_1_a_9_derruba_todos_os_campos(self):
+        """Sonda S1 da revisão de segurança (965a671 A1): `<MAE>-P10`, `-P0` e `-P01` têm cara de parte; nenhuma some em silêncio."""
+        for fora in ("ent-p10", "ent-p0", "ent-p01"):
+            with self.subTest(fora=fora):
+                r = fv.horas_da_entrega({"ent": MAE, "ent-p1": andou("10:05", "10:40"), fora: andou("10:05", "12:40")}, "ENT", CTX)
+                self.assertEqual(set(r), set(fv.CAMPOS_DA_ENTREGA))
+                self.assertEqual(set(r.values()), {f"{NM}:parte-fora-do-padrao:ENT-P{fora[5:]}"})
+
+    def test_s2_parte_so_com_a_chegada_derruba_o_esforco(self):
+        """Sonda S2 da revisão de segurança (965a671 A2): a parte cujo único movimento é a chegada não tem intervalo; o esforço não
+        soma 0."""
+        r = fv.horas_da_entrega({"ent": MAE, "ent-p1": andou("10:05", "10:40"), "ent-p2": [mov("10:30", "Em andamento", "Pronto")]},
+                                "ENT", CTX)
+        self.assertEqual((r["esforco"], r["partes"], r["parede"]), (f"{NM}:sem-tempo-ativo:ENT-P2", 2, 40))
 
 
 if __name__ == "__main__":

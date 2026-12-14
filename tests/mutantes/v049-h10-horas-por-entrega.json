@@ -143,7 +143,7 @@
       "de": "if fins[ultima] > inicio else",
       "para": "if fins[ultima] >= inicio else",
       "testes": [
-        "tests.test_voltas_entrega.HorasDaEntrega.test_8_inicio_igual_ao_fim_so_derruba_a_parede"
+        "tests.test_voltas_entrega.HorasDaEntrega.test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco"
       ]
     },
     {
