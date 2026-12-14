@@ -26,10 +26,34 @@ AMBIENTES = {
               "git": [{"branch": "melhoria/x"}]},
     "projeto": {"git": [{"branch": "feature/x"}]},
 }
-BLOCO = re.compile(r"```bash\n(.*?)```", re.S)
 CRASE = re.compile(r"`([^`\n]+)`")
 # A recusada, no meio da frase: só a regra da crase com `$` e espaço a acha (a linha toda acha a forma boa).
 FORMA_RECUSADA = 'Lance `<envio> > $TMPDIR/envio.log 2>&1; echo "rc=$?" >> $TMPDIR/envio.log` em segundo plano.'
+
+
+def _cercas(texto):
+    """(inicio, fim, comando|None) de cada cerca, lida da abertura ao fechamento: o fechamento nunca vira abertura."""
+    cercas, aberta = [], None
+    for m in re.finditer(r"(?m)^```(\w*)\n?$", texto):
+        if aberta is None:
+            aberta = m
+        else:
+            lingua = aberta.group(1)
+            corpo = texto[aberta.end():m.start()] if lingua in ("", "bash", "sh", "shell", "console") else None
+            cercas.append((aberta.start(), m.end(), corpo))
+            aberta = None
+    return cercas
+
+
+def blocos(texto):
+    return [corpo for _, _, corpo in _cercas(texto) if corpo is not None]
+
+
+def sem_blocos(texto):
+    for inicio, fim, corpo in reversed(_cercas(texto)):
+        if corpo is not None:
+            texto = texto[:inicio] + texto[fim:]
+    return texto
 
 
 def comandos(pasta):
@@ -37,8 +61,8 @@ def comandos(pasta):
     achados = []
     for arquivo in sorted(pasta.glob("*.md")):
         texto = arquivo.read_text(encoding="utf-8")
-        achados += [(arquivo.name, bloco.strip()) for bloco in BLOCO.findall(texto)]
-        for linha in BLOCO.sub("", texto).splitlines():
+        achados += [(arquivo.name, bloco.strip()) for bloco in blocos(texto)]
+        for linha in sem_blocos(texto).splitlines():
             for trecho in CRASE.findall(linha):
                 if linha.strip() == f"`{trecho}`" or ("$" in trecho and " " in trecho.strip()):
                     achados.append((arquivo.name, trecho.strip()))
@@ -97,6 +121,13 @@ class PqSemVariavelSkills(unittest.TestCase):
         self.assertTrue(achadas)
         self.assertEqual({a[0] for a in achadas}, {"novo.md"}, achadas)
         self.assertIn("$TMPDIR", achadas[0][3])
+
+    def test_d_cerca_sem_linguagem_ou_sh_com_tmpdir_reprova_e_json_nao(self):
+        for marca in ("", "sh", "shell", "console"):
+            with self.subTest(marca=marca):
+                achadas = recusas(self.copia_com(f"```{marca}\n<envio> > $TMPDIR/x\n```"))
+                self.assertEqual({a[0] for a in achadas}, {"novo.md"}, achadas)
+        self.assertEqual(recusas(self.copia_com('```json\n{"a": "$TMPDIR/x"}\n```\n\nTexto.\n\n```\n<envio>\n```')), [])
 
     def test_c_forma_literal_com_rc_entre_aspas_segue_liberada(self):
         """A forma boa é a que a SKILL.md oferece (lida dela, não copiada aqui): log de caminho literal e o rc entre aspas."""

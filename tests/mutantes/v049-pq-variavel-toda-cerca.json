@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-pq-variavel-toda-cerca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "BLOCO volta a so bash",
+      "arquivo": "tests/test_pq_sem_variavel_skills.py",
+      "de": "(\"\", \"bash\", \"sh\", \"shell\", \"console\")",
+      "para": "(\"bash\",)",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_d_cerca_sem_linguagem_ou_sh_com_tmpdir_reprova_e_json_nao"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "cerca sem linguagem deixa de ser lida",
+      "arquivo": "tests/test_pq_sem_variavel_skills.py",
+      "de": "(\"\", \"bash\", \"sh\", \"shell\", \"console\")",
+      "para": "(\"bash\", \"sh\", \"shell\", \"console\")",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_d_cerca_sem_linguagem_ou_sh_com_tmpdir_reprova_e_json_nao"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "cerca sh/shell/console deixa de ser lida",
+      "arquivo": "tests/test_pq_sem_variavel_skills.py",
+      "de": "(\"\", \"bash\", \"sh\", \"shell\", \"console\")",
+      "para": "(\"\", \"bash\")",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_d_cerca_sem_linguagem_ou_sh_com_tmpdir_reprova_e_json_nao"
+      ]
+    }
+  ]
+}
