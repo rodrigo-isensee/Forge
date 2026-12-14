@@ -3,37 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-ritmo-pausa-limite
-commit: e2c127271745d6705e593d2f698ccb3f8f7010c4
-parecer: reprovado
+commit: b860dd3504e8c53ce16a8f957ecbedc79991140e
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-14
 ---
-# Review de segurança: v049 (E1.2190, PR 1490, 1.ª rodada)
+# Review de segurança: v049 (E1.2207, PR 1490, volta 1)
 
-- ci: e2c127271745d6705e593d2f698ccb3f8f7010c4 verde
+- ci: b860dd3504e8c53ce16a8f957ecbedc79991140e verde
 
-`gh pr checks 1490` no head e2c12727: todos os jobs concluídos e verdes (suíte 10/10, instalação, mutação das duas specs do diff), fora `bateria (espera parecer)`, que espera este parecer. `tests/test_ritmo.py` local: 44 testes OK.
+`gh pr checks 1490` no head b860dd35: todos os jobs concluídos e verdes (suíte 10/10, instalação, mutação das três specs do diff, catraca, pareceres). `tests/test_ritmo.py` local: 46 testes OK.
 
-## Gatilhos
-Gatilhos: leitura de arquivos locais fora do repositório (`~/.claude/projects`), entrada não confiável lida por analisador (linhas JSONL das transcrições), escrita no quadro por subprocesso (`forge-check movimento`).
+Gatilhos: leitura de arquivos locais fora do repositório (`~/.claude/projects`), entrada não confiável lida por analisador (linhas JSONL), escrita no quadro por subprocesso.
+
+## Delta lido
+`forge-check parecer delta` (e2c12727..b860dd35): no domínio só `bin/forge-ritmo` (`:159` e `:209`, `lstat` e `S_ISREG` antes do `open`); fora do domínio, `tests/test_ritmo.py` (dois testes `test_sessao_fifo_e_ignorada`) e as três specs de `tests/mutantes/`, lidos para conferir a prova.
+
+## Achados anteriores
+- A1 (fifo `*.jsonl` trava o `forge ritmo`): resolvido. `bin/forge-ritmo:159` e `:209` pulam o que não é arquivo regular pelo `lstat`; provado pela S1 de novo e pelos dois testes novos.
 
 ## Achados
-- A1 (bloqueante) bin/forge-ritmo:207 · Sessão `*.jsonl` que é fifo trava `forge ritmo` sem prazo: só link e mtime são conferidos antes do `open`. Novo alcance: sem `limite_conta` (o padrão), as sessões antes nem eram lidas. Sonda S1. Correção: pular o que não é arquivo regular (`stat.S_ISREG` do `stat`), também em `:158`.
+- A1 (recomendado) bin/forge-ritmo:209 · não explorável: só processo do usuário fora do sandbox, correndo a janela lstat-open (`:212`, `:162`), troca a sessão por fifo ou link; ele já para o comando por sinal. Correção: `os.open` com `O_NONBLOCK|O_NOFOLLOW` e `S_ISREG` do `fstat`.
 
 ## Sondas
-- S1 · mkfifo <casa>/.claude/projects/<pasta do projeto>/f.jsonl; forge ritmo num projeto com .forge/config.json `{}` (HOME=<casa>) · espera: rc 0, fifo ignorado · obtido: sem retorno em 15 s (timeout do subprocesso)
+- S1 · mkfifo <casa>/.claude/projects/<pasta do projeto>/f.jsonl; forge ritmo num projeto com .forge/config.json `{}` e com `{"limite_conta": 1000}` (casa trocada) · espera: rc 0, fifo ignorado · obtido: rc 0 nos dois, `não medido` e `30% de 1000`, sem Traceback
 
-## Detalhe dos achados
-**A1.** Evidência: `bin/forge-ritmo:207-209` (`retomada_do_limite`) confere `is_symlink()` e `st_mtime` e abre o arquivo; fifo com mtime recente passa e o `open` bloqueia esperando um escritor. O `main` (`:267-270`) chama a função sempre que a linha é `não medido`, o que inclui o projeto sem `limite_conta`; antes deste PR, nesse caso, nada em `~/.claude/projects` era aberto. O mesmo padrão já existia em `uso_da_janela` (`:158-160`), alcançado só com `limite_conta` dado. O próprio PR protege o `historico.md` contra fifo (`:231`), mas não as transcrições, que a etapa E1.2190 cita pelo nome. Caminho de ataque: quem escreve na pasta de sessões do projeto (processo do próprio usuário fora do sandbox; o sandbox dos agentes nega escrita em `~/.claude/projects`) deixa um fifo `*.jsonl`; o próximo `forge ritmo` do usuário ou do Jarvis fica preso. Severidade: baixa (negação de serviço local de um comando interativo, sem vazamento nem escrita), bloqueante por ser defeito provado no delta e requisito nomeado na etapa. Correção mínima: em `:207` (e em `:158`, uma linha), trocar a condição por `sessao.is_symlink() or not stat.S_ISREG((st := sessao.stat()).st_mode) or st.st_mtime < inicio.timestamp()`, ou abrir com `os.open(..., O_RDONLY | O_NONBLOCK)` e conferir `S_ISREG` pelo `fstat`; mais um subcaso `fifo` no `test_sessao_velha_ou_link_nao_e_lida`. Esforço: P. Dono: tech-lead (autor do E1.2183).
+## Detalhe
+**Outros tipos não regulares (sondas locais, casa temporária, sem rede):** pasta `d.jsonl`, link para `/dev/zero`, link para fifo fora da pasta, fifo em subpasta: rc 0 e a leitura do arquivo regular ao lado mantida, com e sem `limite_conta`. Socket e dispositivo de caractere: o sandbox nega criar (`bind` e `mknod`, EPERM), lacuna de sonda; o `S_ISREG` do `lstat` os exclui pela construção.
 
-**Conferido sem achado (sondas locais, casa temporária, sem rede):**
-- Texto da transcrição não chega ao quadro: só `status == "rejected"` é comparado e só `resetsAt` (número) vira data; o cartão, o título e o motivo saem de `strftime` (`:229`) e o subprocesso recebe lista, sem shell (`:233-235`, `:239`). Sonda com `| INJ |` e `## Pronto` em outros campos: cartão `PAUSA-LIMITE-<data>` criado, `INJ` ausente do `historico.md` e do `KANBAN.md`.
-- `resetsAt` fora da forma (NaN, ±Infinity, 1e400, texto, booleano, lista, objeto, inteiro de 20 dígitos, negativo, 0, passado, mais de 7 dias) e 100 mil `[`: rc 0, nenhum cartão (`:213-215`, teto em `:219`).
-- Arquivo velho (mtime fora da janela) e arquivo-link: não lidos (`:207`); pasta de sessões link: `:203`; subpasta link para as sessões de outro projeto: o `rglob` não desce nela (sonda: nenhum cartão).
-- `historico.md` fifo ou link: aviso, sem registrar e sem travar (`:231-232`); a leitura (`:237`) antes de chamar o movimento evita cartão repetido.
-- Pasta de sessões de outro projeto com o mesmo nome achatado (`:146`): é a convenção do próprio Claude Code e o limite é da conta inteira; a recusa vista ali vale para este projeto. Sem caminho de ataque.
-
-**Cartão (fora do delta, G1.2):** `docs/kanban` como link de diretório: o `forge-check movimento` confere só se `historico.md` é link (`bin/forge-check`, `cmd_movimento`) e grava o `historico.md` no alvo do link (sonda: arquivo criado no alvo). O `forge ritmo` só herda esse caminho; o conteúdo gravado é a linha fixa do cartão. Proposta: o `movimento` recusar `docs` ou `docs/kanban` que seja link, como já faz com o arquivo. Dono: tech-lead.
+**A1 (nova, corrida lstat-open):** sonda em processo que troca o `a.jsonl` por fifo logo após o `lstat` (o `Path.lstat` envolvido, simulando o adversário na janela): `retomada_do_limite` fica presa (5 s sem retorno). O `open` também segue link, então a troca por link para `/dev/zero` daria leitura sem fim de uma linha só. Sem caminho realista: a janela é de microssegundos, o Claude Code não cria fifo nem link ali, o sandbox dos agentes nega escrita em `~/.claude/projects`, e o único ator capaz (processo do mesmo usuário, fora do sandbox, em laço de troca) já mata ou para o `forge ritmo` por sinal, sem ganhar nada a mais. Registrado como recomendado com `não explorável:` (vira cartão, R-SEGURANCA). Correção mínima, nas duas funções: `fd = os.open(caminho, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)`, `st = os.fstat(fd)`, pular se não `S_ISREG` ou mtime velho, e `open(fd, ...)`. Esforço: P. Dono: tech-lead.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Sondas locais em Python (`python3 -I`, casa trocada por pasta temporária no ambiente do subprocesso, sem rede). Sem varredura de segredos nem SAST: o delta não traz configuração, dependência nem segredo.
+Nenhum risco aceito. Sondas em Python (`python3 -I`), casa temporária, sem rede. Sem varredura de segredos nem SAST: o delta não traz configuração, dependência nem segredo.
