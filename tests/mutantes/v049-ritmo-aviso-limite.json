@@ -34,10 +34,10 @@
     },
     {
       "id": "M4",
-      "guarda": "E1.1696: link na pasta de sessões não é seguido",
+      "guarda": "E1.1696: link na pasta de sessões não é seguido (e o fifo não é aberto, A1 seg. do E1.2183)",
       "arquivo": "bin/forge-ritmo",
-      "de": "            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():",
-      "para": "            if arquivo.stat().st_mtime < inicio.timestamp():",
+      "de": "            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():\n                continue\n            with open(arquivo",
+      "para": "            if st.st_mtime < inicio.timestamp():\n                continue\n            with open(arquivo",
       "testes": [
         "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
       ]
@@ -46,8 +46,8 @@
       "id": "M5",
       "guarda": "E1.1696: arquivo mais velho que a janela nem é aberto",
       "arquivo": "bin/forge-ritmo",
-      "de": "            if arquivo.is_symlink() or arquivo.stat().st_mtime < inicio.timestamp():",
-      "para": "            if arquivo.is_symlink():",
+      "de": "            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():\n                continue\n            with open(arquivo",
+      "para": "            if not stat.S_ISREG(st.st_mode):\n                continue\n            with open(arquivo",
       "testes": [
         "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
       ]

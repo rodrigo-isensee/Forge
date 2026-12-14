@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-ritmo-pausa-limite",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2183: sessões: a pasta que é link não é seguida",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if pasta.is_symlink():\n        return None\n    for sessao",
+      "para": "    if False:\n        return None\n    for sessao",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.2183 (A1 seg.): sessões: o arquivo que é link ou fifo não é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime",
+      "para": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if st.st_mtime",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida",
+        "tests.test_ritmo.PausaPorLimite.test_sessao_fifo_e_ignorada"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.2183: sessões: o arquivo mais velho que a janela nem é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():",
+      "para": "sessao.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode):",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sessao_velha_ou_link_nao_e_lida"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.2183: só a recusa (status rejected) é pausa",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if info[\"status\"] == \"rejected\":",
+      "para": "if True:",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_fora_da_forma_ou_vencida_nao_registra"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.2183: retomada já passada não é pausa em vigor",
+      "arquivo": "bin/forge-ritmo",
+      "de": "agora < v <= agora + TETO_DA_RETOMADA",
+      "para": "v <= agora + TETO_DA_RETOMADA",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_fora_da_forma_ou_vencida_nao_registra"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.2183: retomada além de 7 dias é valor estranho",
+      "arquivo": "bin/forge-ritmo",
+      "de": "agora < v <= agora + TETO_DA_RETOMADA",
+      "para": "agora < v",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_fora_da_forma_ou_vencida_nao_registra"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "E1.2183: sem recusa em vigor, nenhuma linha nem cartão",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if volta is None:\n        return []",
+      "para": "    if False:\n        return []",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_fora_da_forma_ou_vencida_nao_registra"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "E1.2183: histórico que é link não é lido nem gravado",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if hist.is_symlink() or (hist.exists() and not hist.is_file()):",
+      "para": "if False or (hist.exists() and not hist.is_file()):",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sem_quadro_ou_historico_estranho_avisa_sem_registrar"
+      ]
+    }
+  ]
+}

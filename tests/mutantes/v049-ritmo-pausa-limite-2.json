@@ -1,0 +1,87 @@
+{
+  "pedido": "v049-ritmo-pausa-limite",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "E1.2183: histórico ausente não é tido por estranho (o movimento recusa ou cria)",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if hist.is_symlink() or (hist.exists() and not hist.is_file()):",
+      "para": "if hist.is_symlink() or not hist.is_file():",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sem_quadro_ou_historico_estranho_avisa_sem_registrar"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "E1.2183: histórico regular não é tido por estranho",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if hist.is_symlink() or (hist.exists() and not hist.is_file()):",
+      "para": "if hist.is_symlink() or hist.exists():",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_registra_o_cartao_em_bloqueado_uma_vez"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "E1.2183: uma vez por retomada: o cartão já no histórico não se repete",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if hist.exists() and f\"| {cartao} |\" in hist.read_text(encoding=\"utf-8\", errors=\"replace\"):",
+      "para": "if f\"| {cartao} |\" in hist.read_text(encoding=\"utf-8\", errors=\"replace\"):",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sem_quadro_ou_historico_estranho_avisa_sem_registrar"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "E1.2183: só o cartão desta retomada no histórico conta como já registrado",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if hist.exists() and f\"| {cartao} |\" in hist.read_text(encoding=\"utf-8\", errors=\"replace\"):",
+      "para": "if hist.exists():",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_recusa_registra_o_cartao_em_bloqueado_uma_vez"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "E1.2183: a recusa do movimento não se diz registrada",
+      "arquivo": "bin/forge-ritmo",
+      "de": "    if r.returncode != 0:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_sem_quadro_ou_historico_estranho_avisa_sem_registrar"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "E1.2183: com uso medido, nada de cartão",
+      "arquivo": "bin/forge-ritmo",
+      "de": "        if linhas[0].startswith(NAO_MEDIDO):",
+      "para": "        if True:",
+      "testes": [
+        "tests.test_ritmo.PausaPorLimite.test_uso_medido_nao_registra"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "E1.2183 (A1 seg.): uso da janela: o arquivo que é link ou fifo não é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime",
+      "para": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if st.st_mtime",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido",
+        "tests.test_ritmo.AvisoLimiteConta.test_sessao_fifo_e_ignorada"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "E1.2183 (A1 seg.): uso da janela: o arquivo mais velho que a janela nem é aberto",
+      "arquivo": "bin/forge-ritmo",
+      "de": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode) or st.st_mtime < inicio.timestamp():",
+      "para": "arquivo.lstat()  # link, fifo ou pasta não é aberto: só o arquivo regular (o fifo travaria o open)\n            if not stat.S_ISREG(st.st_mode):",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_uso_sem_leitura_nao_medido"
+      ]
+    }
+  ]
+}

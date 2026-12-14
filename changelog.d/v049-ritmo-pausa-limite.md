@@ -1,0 +1,2 @@
+### Adicionado
+- forge ritmo (sem valor), com o uso da conta não medido e a conta recusada por limite numa sessão do projeto (rate_limit_info rejected com resetsAt em vigor), registra a pausa no quadro: cartão PAUSA-LIMITE-<retomada> em Bloqueado pelo forge-check movimento, uma vez por retomada, em vez de falha de agente; sem quadro ou com histórico que não é arquivo regular, avisa sem registrar (v049 E1.2183)
