@@ -825,6 +825,7 @@ class Execucao(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("M1 · morreu · lib.py:2", r.stdout)
         self.assertIn("M2 · sem veredito", r.stdout)
+        self.assertNotIn("prazo", r.stdout)  # o executor que cai sem registro não vira estouro de prazo
         self.assertNotIn("M2 · morreu", r.stdout)
         self.assertIn("M3 · morreu · lib.py:2", r.stdout)
 
@@ -925,7 +926,11 @@ class Execucao(unittest.TestCase):
         self.salvar()
         r = self.rodar(self.spec(mutante(testes=["tests.test_lib.T.test_lento"])), "--prazo", "2")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
-        self.assertIn("sem veredito", r.stdout)
+        self.assertIn("M1 · sem veredito · lib.py · prazo de 2 s estourado", r.stdout)  # no controle
+        lento = mutante(de="return 2", para="return __import__('time').sleep(60)")  # controle verde, mutante lento
+        r = self.rodar(self.spec(lento), "--prazo", "2")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("M1 · sem veredito · lib.py:3 · prazo de 2 s estourado", r.stdout)  # MUTANTE-PRAZO-SEM-MOTIVO
         self.assertEqual(list(self.tmp.iterdir()), [])
 
     def test_ambiente_da_copia_nao_herda_git_nem_forge(self):
