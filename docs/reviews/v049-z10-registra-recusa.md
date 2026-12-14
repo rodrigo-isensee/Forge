@@ -3,16 +3,23 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-z10-registra-recusa
-commit: 692888e43b7cd3af2660569f36a0fad80b856158
+commit: 32d9921283bd7a3e6339c3eee60af9b729655004
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-14
 ---
 # Review: v049 (E1.2120, PR 1480, E1.2117)
 
-- ci: 692888e43b7cd3af2660569f36a0fad80b856158 verde
+- ci: 32d9921283bd7a3e6339c3eee60af9b729655004 verde
 
-Run 49260107030 (head 692888e4): suíte 10/10, bateria (passos, pareceres, python 3.14, verificações longas, suíte verde), instalação, teto de pulados e árvore já provada verdes; catraca e catraca (conferência) do run 49260329432 verdes; pendente só `bateria (espera parecer)`, que espera os pareceres.
+Run 49299218755 (head 32d99212): suíte 10/10, bateria (passos, pareceres, python 3.14, verificações longas, suíte verde), instalação, teto de pulados e árvore já provada verdes; catraca e catraca (conferência) do run 49299218814 verdes; pendente só `bateria (espera parecer)`. A 1.ª rodada (head 692888e4) leu o run 49260107030, verde.
+
+## Revalidação (volta 1, head 32d99212)
+Delta lido: `forge-check parecer delta docs/reviews/v049-z10-registra-recusa.md`, intervalo `692888e4..32d99212`; no domínio só `tests/test_hooks_agentes_autor.py` e `tests/mutantes/v049-z10-registra-recusa.json` (A1 do QA); `hooks/agentes.py` sem mudança.
+- `tests/test_hooks_agentes_autor.py:143`: o teste da falha calada deixa a comparação com a referência e compara o stderr inteiro com o texto exato da recusa; a hora sai de `desde + expira_s` (36000 s), certa para a reserva `Explore` com id (`prazo_do_registro`, `hooks/agentes.py:515`), com o mesmo `localtime` do código, sem depender do fuso.
+- `tests/mutantes/v049-z10-registra-recusa.json`: o mutante novo da guarda `hooks/agentes.py:1523` (a falha de gravar calada) troca o `pass` do `except` de `registrar_recusa` por um `print` no stderr. O `forge-mutante` só com ele recusou pela carga (load1/nproc 1.00 no teto 0.75); troca aplicada à mão numa cópia em `$TMPDIR` (`git archive` do head): o teste novo falha (morto), e o teste de 692888e4 passa com o mutante, o que confirma o furo do A1 do QA e o conserto.
+- `forge-mutante --cobertura --base 692888e4`: só a spec editada, nenhuma guarda sem mutante; `--conferir --base 692888e4`: o trecho de cada spec está no lugar.
+- `python3 -m unittest tests.test_hooks_agentes_autor`: 19 testes, OK.
 
 ## Escopo conferido
 1.ª rodada, diff inteiro de `86caa009..692888e4` (um commit, 4 arquivos).
@@ -33,4 +40,4 @@ Run 49260107030 (head 692888e4): suíte 10/10, bateria (passos, pareceres, pytho
 ## Sondas
 
 ## Parecer
-Aprovado no head 692888e4. A mudança faz só o que a E1.2117 pede: a recusa da branch ocupada passa a contar no `recusas.log` com motivo fechado, sem dado da branch, sem mudar a recusa e sem trocar a recusa por liberação em caso de falha de gravar. Classe C (sensível da catraca): o parecer de segurança e o de QA seguem em paralelo, pelo `forge-check pr`.
+Aprovado no head 32d99212 (1.ª rodada em 692888e4; o delta da volta 1 só toca teste e spec de mutantes). A mudança faz só o que a E1.2117 pede: a recusa da branch ocupada passa a contar no `recusas.log` com motivo fechado, sem dado da branch, sem mudar a recusa e sem trocar a recusa por liberação em caso de falha de gravar. Classe C (sensível da catraca): o parecer de segurança e o de QA seguem em paralelo, pelo `forge-check pr`.
