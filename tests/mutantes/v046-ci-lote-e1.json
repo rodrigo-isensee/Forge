@@ -168,7 +168,7 @@
     {
       "arquivo": ".github/workflows/ci.yml",
       "trecho": "if: github.ref != 'refs/heads/develop' || github.event_name != 'push'",
-      "motivo": "o `if` do job de lista tem o mesmo texto do job mutacao (mutante P6) e o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop os fixa; sem vaga de mutante no teto de 16"
+      "motivo": "o `if` da lista e o do job mutacao dizem o mesmo (operandos em ordem inversa); o do mutacao tem o mutante P6 e o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop fixa os dois"
     },
     {
       "arquivo": ".github/workflows/ci.yml",
