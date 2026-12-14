@@ -5,6 +5,7 @@ import datetime
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -416,6 +417,40 @@ class EsperaPorPortaoETokens(unittest.TestCase):
         arq.parent.mkdir(parents=True, exist_ok=True)
         arq.write_text(texto, encoding="utf-8")
         return arq
+
+    def test_recusas_log_do_git_comum_e_o_da_copia_entram_na_lista(self):
+        """v049 E1.2182 (I119): num repositório git, `arquivos_de_recusas` lista o log do diretório comum do git e o da raiz; fora
+        dele, só o da raiz."""
+        raiz = self.tmp.resolve()
+        subprocess.run(["git", "init", "-q", str(raiz)], check=True, capture_output=True)
+        comum = self.gravar(".git/forge/run/recusas.log", "x\n").resolve()
+        copia = self.gravar(".forge/run/recusas.log", "x\n").resolve()
+        self.assertEqual(G.arquivos_de_recusas(raiz), [comum, copia] if comum != copia else [comum])
+        fora = Path(tempfile.mkdtemp(prefix="forge-sem-git-")).resolve()
+        self.addCleanup(shutil.rmtree, fora, ignore_errors=True)
+        (fora / ".forge" / "run").mkdir(parents=True)
+        (fora / ".forge" / "run" / "recusas.log").write_text("x\n", encoding="utf-8")
+        with mock.patch.object(G, "git", return_value=(128, "")):
+            self.assertEqual(G.arquivos_de_recusas(fora), [fora / ".forge" / "run" / "recusas.log"])
+
+    def test_transcritos_da_raiz_so_existe_com_a_pasta_na_casa_do_usuario(self):
+        """v049 E1.2182 (I135): a pasta de transcritos de `~/.claude/projects/` entra só se existe; a casa é a do teste."""
+        casa = self.tmp / "casa"
+        raiz = self.tmp / "projeto"
+        raiz.mkdir()
+        pasta = casa / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9-]", "-", str(raiz.resolve()))
+        with mock.patch.object(G.Path, "home", return_value=casa):
+            self.assertEqual(G.transcritos_da_raiz(raiz), [])
+            pasta.mkdir(parents=True)
+            self.assertEqual(G.transcritos_da_raiz(raiz), [pasta])
+
+    def test_tokens_do_resumo_somam_os_itens_medidos_e_sem_nenhum_sao_none(self):
+        """v049 E1.2182 (I144): `resumo` soma os tokens dos itens que os têm; sem item medido, None (nunca 0)."""
+        def item(tokens):
+            return {"pronto_ate_develop_h": None, "pronto_ate_main_h": None, "pronto": False, "develop": False, "voltas": 0,
+                    "revalidacoes": 0, "suites": 0, "suites_falhas": 0, "espera_dono_min": 0, "tokens": tokens}
+        self.assertEqual(G.resumo([item(7), item(None), item(5)], [])["tokens"], 12)
+        self.assertIsNone(G.resumo([item(None)], [])["tokens"])
 
     def test_recusas_do_mesmo_portao_proximas_sao_uma_espera(self):
         log = self.gravar("recusas.log", "2026-11-02T10:00:00 agentes R-TETO mem_gb=1.00 nproc=4 ativos=3 motivo=memoria\n"

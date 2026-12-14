@@ -385,6 +385,13 @@ class MapaDosNovos(unittest.TestCase):
                     plano = f"levantou {type(e).__name__}"
                 self.assertEqual(plano, ("completo", [f"{caminho} sem mapa"]))
 
+    def test_spec_sem_nenhum_teste_declarado_nao_tem_modulo_nenhum(self):
+        """v049 E1.2182 (M8): `modulos_da_spec` falha fechada (None, nunca uma tupla vazia) na spec sem mutante ou sem teste."""
+        raiz = self.brinquedo(**{"vazia.json": '{"mutantes": []}', "sem-teste.json": '{"mutantes": [{"testes": []}]}',
+                                 "boa.json": '{"mutantes": [{"testes": ["tests.test_forge.X.y"]}]}'})
+        self.assertEqual([self.f.modulos_da_spec(raiz / n) for n in ("vazia.json", "sem-teste.json")], [None, None])
+        self.assertEqual(self.f.modulos_da_spec(raiz / "boa.json"), ("test_forge",))
+
     def test_o_modulo_comum_do_bin_segue_com_os_testes_do_forge_mutante(self):
         self.assertIn("test_forge_mutante", self.f.planejar(["bin/forge_apoio_testes.py"], RAIZ)[1])
 
