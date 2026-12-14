@@ -3,37 +3,34 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-brief-sobre-s1
-commit: dee9a66b6afa25e7eab267c1759be2202137a10e
+commit: ef7853a4e9df704111a58525ccbeccda2b471372
 parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-13
 ---
-# Review: v049 (E1.1857, PR 1440, GERADOR-BRIEF-SOBRE-BRANCH S-1, E1.1801)
+# Review: v049 (E1.1937, PR 1440, GERADOR-BRIEF-SOBRE-BRANCH S-1, E1.1801)
 
-Primeira rodada. `gh pr view 1440 --json headRefOid` = `90c1dd36`; depois de `dee9a66b` só o parecer de segurança (`docs/security/v049-brief-sobre-s1.md`), sem código novo. Classe C (`bin/forge-check` protegido, `bin/forge-testes`).
+Revalidação (2.ª rodada) no head `ef7853a4`, só o delta desde o parecer anterior (`dee9a66b`, aprovado, E1.1857). `gh pr view 1440 --json headRefOid` = `ef7853a4`. Classe C (`bin/forge-check` protegido, `bin/forge-testes`).
 
-Contagem por severidade: bloqueante 0, recomendado 2.
+Contagem por severidade: bloqueante 0, recomendado 2 (os da 1.ª rodada, sem mudança; nenhum novo no delta).
 
 ## Escopo lido
-`506a8c88..dee9a66b`: `bin/forge-check` (`SOBRE_DO_CABECALHO`, `ETAPAS_COM_SOBRE`, `reprova_do_sobre` e a chamada em `avaliar_brief`), `bin/forge-testes` (o módulo `test_brief_sobre` em `FORGE_CHECK`), `tests/test_brief_sobre.py`, `tests/mutantes/v049-brief-sobre-s1.json` e `-2.json`, `changelog.d/v049-brief-sobre-s1.md`.
+Delta lido: `forge-check parecer delta docs/reviews/v049-brief-sobre-s1.md`, intervalo `dee9a66b..ef7853a4`, no domínio `bin/forge-check` e `bin/forge-testes`. O que o delta mostra veio da develop (merges `53736035` e `ef7853a4`, este da `20f18744`, sem rebase): o X3 (`uniao_de_briefs` e `sondas_no_corpus` com `selos`, v049 E1.1775) e entradas de mapa de outros itens, fora do mérito deste PR.
 
-- Faz o que o S-1 pede: só reprova (`(linha, True)`), nada gera; lista positiva de etapa (C8, A7), uma ocorrência na linha da `Branch:` (C8, A8), forma por `BRANCH_DO_ITEM` antes do `check-ref-format` (curto-circuito: o valor só chega ao git depois do `fullmatch`), refs com o prefixo `refs/remotes/origin/` e `--end-of-options` (`sha_do_commit`); toda falha de leitura (sem `origin/<Sobre>`, sem `origin/<Base:>`) reprova. Saída passa por `caminho_impresso`.
-- Brief sem `Sobre:` não muda (CT-1 e o controle CT-8 do S-2).
-- Tamanho (H1): 37 linhas em `bin/forge-check` e 1 em `bin/forge-testes`, dentro do teto; um comportamento.
-- Guardas: 8 linhas de guarda, 11 mutantes declarados (as duas metades das condições compostas em separado), em duas specs de até 8.
-- Segurança: cito o parecer `docs/security/v049-brief-sobre-s1.md` (aprovado no `dee9a66b`), sem refazer.
+- Resolução à mão: uma linha em `bin/forge-testes` (tupla `FORGE_CHECK`). Mantém a linha da develop inteira (com `test_entrega_brief_nao_selado`) e acrescenta só `test_brief_sobre` depois de `test_publicar_sonda_s1`. Nada da develop se perdeu.
+- Patch do PR igual ao aprovado: `git diff 506a8c88 dee9a66b` contra `git diff 20f18744 ef7853a4` em `bin/`, `changelog.d/` e `tests/` difere só nas linhas de contexto da tupla (a linha da develop agora traz `test_entrega_brief_nao_selado` e `test_pq_sem_variavel_skills`). `git diff --stat 20f18744 ef7853a4`: 9 arquivos, os 6 aprovados mais os 3 pareceres.
+- Interação com o X3: o S-1 fica em `avaliar_brief` (`reprova_do_sobre`), o X3 em `uniao_de_briefs` e `sondas_no_corpus`; funções separadas, sem estado em comum.
+- Seleção: `bin/forge-testes --listar bin/forge-check` inclui `test_brief_sobre`, `test_entrega_brief_nao_selado` e `test_publicar_sonda_s1`.
 
 ## Achados
 - A1 (recomendado) tests/test_brief_sobre.py:162 · test_sobre_sem_origin_da_base_reprova confere só a linha do motivo, não o rc 1 do selar, como os outros casos de reprova; acrescentar o assertEqual(rc, 1)
 - A2 (recomendado) bin/forge-check:11354 · com Etapa: ausente o motivo imprime "não em None"; trocar por "sem Etapa:" deixa a mensagem legível
 
-## Sondas
-
 ## Verificação
-- ci: dee9a66b6afa25e7eab267c1759be2202137a10e verde
-- Run 49120394495 (CI) no `dee9a66b`, `completed success`: suíte 10/10, bateria (passos), bateria (pareceres), verificações longas, python 3.14, instalação, teto de pulados e `bateria (suíte verde, falta parecer)` `success`. Catraca 49120451285 `success`.
-- Teste novo: `python3 -I tests/test_brief_sobre.py`: `Ran 13 tests ... OK`.
-- Mutantes: `bin/forge-mutante tests/mutantes/v049-brief-sobre-s1.json tests/mutantes/v049-brief-sobre-s1-2.json --processos 1`: os 11 mutantes das duas specs `morreu`, rc 0. `--cobertura --base 506a8c88 --rev dee9a66b`: as linhas 11344 a 11359 cobertas.
+- ci: ef7853a4e9df704111a58525ccbeccda2b471372 verde
+- Run 49179752240 (CI) no `ef7853a4`: suíte 10/10, bateria (passos), bateria (pareceres), verificações longas, python 3.14, instalação, teto de pulados e `bateria (suíte verde, falta parecer)` `pass`; catraca 49181781091 `pass`. Só `bateria (espera parecer)` pendente, à espera deste parecer.
+- Testes afetados pela resolução, de `tests/` com ambiente limpo: `python3 -m unittest test_brief_sobre test_entrega_brief_nao_selado`: `Ran 21 tests ... OK`.
+- Mutantes: o código do PR não mudou desde o `dee9a66b` (os 11 mutantes das duas specs morreram na 1.ª rodada); a resolução não toca guarda.
 
 ## Parecer
-Aprovado. O S-1 acrescenta só uma reprovação ao selo e à conferência do brief, com lista positiva de etapa, forma validada antes do git e falha fechada; cada guarda tem teste do ramo de falha e mutante morto. Os dois recomendados viram cartão depois do merge. CI do head revisado verde.
+Aprovado. O merge da develop resolve o único conflito em `bin/forge-testes` somando o módulo do PR à linha da develop, sem perder nenhum outro; o patch do PR contra a develop é o aprovado no `dee9a66b`. Os dois recomendados viram cartão depois do merge. CI do head verde.
