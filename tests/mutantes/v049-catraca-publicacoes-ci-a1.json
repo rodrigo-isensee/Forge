@@ -60,7 +60,7 @@
       "de": "|| falha \"lista de commits do git ilegível\"",
       "para": "|| true",
       "testes": [
-        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_git_que_falha_derruba"
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_rev_list_que_falha_derruba_com_a_mensagem_da_lista"
       ]
     },
     {
@@ -85,12 +85,12 @@
     },
     {
       "id": "PA-M9",
-      "guarda": "E1.1965 ci.yml:709: sem repositório git a lista não existe (falha fechada)",
+      "guarda": "E1.1965 ci.yml:709: lista do git fora da forma ou acima do teto derruba (falha fechada)",
       "arquivo": ".github/workflows/ci.yml",
       "de": "|| falha \"lista do git fora da forma, abaixo de 250 ou acima de 1000 commits\"",
       "para": "|| true",
       "testes": [
-        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_sem_repositorio_git_derruba"
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_lista_do_git_acima_do_teto_derruba"
       ]
     }
   ]

@@ -452,7 +452,7 @@ class PublicacoesDoPr(unittest.TestCase):
 
     def test_e1965_ataque_git_com_menos_commits_que_a_api_derruba(self):
         _, head = self.pr_grande(240, api_truncada=240)
-        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": f"{n:040x}"} for n in range(i, i + 100)] for i in (1, 101, 201)]  # 300 na API
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": f"{n:040x}"} for n in range(i, min(i + 100, 251))] for i in (1, 101, 201)]  # 250 na API (100, 100, 50: o que a API real devolve); o git tem 240
         r = self.rodar(head)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertFalse((self.d / "publicacoes.json").exists())
@@ -469,6 +469,18 @@ class PublicacoesDoPr(unittest.TestCase):
         subprocess.run(["git", "checkout", "-q", "--detach", shas[0]], cwd=self.d, env=self.env_git(), check=True)  # HEAD sem segundo pai
         r = self.rodar(head)
         self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_rev_list_que_falha_derruba_com_a_mensagem_da_lista(self):
+        """O segundo pai confere, mas `git rev-list` falha: o passo cai na guarda da lista (pipefail), não só na forma da lista."""
+        _, head = self.pr_grande(295)
+        real = shutil.which("git", path=os.environ["PATH"])
+        falso = self.d / "bin" / "git"
+        falso.write_text(f'#!/bin/sh\n[ "$1" = rev-list ] && exit 1\nexec {real} "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("lista de commits do git ilegível", r.stdout)
         self.assertFalse((self.d / "publicacoes.json").exists())
 
     def test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits(self):
