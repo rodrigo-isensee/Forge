@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from contextlib import redirect_stderr
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
@@ -44,7 +45,7 @@ class Base(unittest.TestCase):
         remoto_sem_manutencao(self.remoto)
         self.git(self.tmp, "clone", "-q", str(self.remoto), str(self.principal))
         self.git(self.principal, "remote", "set-url", "origin", URL + ".git")
-        self.trabalho, self.chamadas, self.falha = trabalho, [], None
+        self.trabalho, self.chamadas, self.todos, self.falha, self.apos_clone = trabalho, [], [], None, None
         self.base = self.estado / "forge" / "objetos" / f"{ID}.git"
         self.novo = Path(f"{self.base}.novo")
         volta = os.getcwd()
@@ -59,9 +60,12 @@ class Base(unittest.TestCase):
         return self.git(repo, "rev-parse", "HEAD").stdout.strip()
 
     def falso(self, cmd, *a, **kw):
-        """O git remoto falso: só o clone e o fetch na URL do origin vão ao repositório nu local; o resto roda como veio."""
+        """O git remoto falso: só o clone e o fetch na URL do origin vão ao repositório nu local, por file:// (o transporte, como
+        na rede: o --reference vale e o objeto que o principal tem não vem do remoto); o resto roda como veio."""
+        self.todos.append(list(cmd))
         if URL in cmd and ("clone" in cmd or "fetch" in cmd):
             self.chamadas.append(list(cmd))
+            self.assertEqual(kw.get("timeout"), MOD.TETO_BASE_S, "o git fora do sandbox roda com o teto (qa A1)")
             if self.falha in cmd:
                 if "clone" in cmd:  # o clone interrompido deixa um repositório nu pela metade, como o git faz
                     REAL(["git", "init", "-q", "--bare", cmd[-1]], env=self.env, capture_output=True, check=True)
@@ -70,8 +74,12 @@ class Base(unittest.TestCase):
                 if self.teto:
                     raise subprocess.TimeoutExpired(cmd, 1)
                 return subprocess.CompletedProcess(cmd, 128)
-            cmd = [str(self.remoto) if x == URL else "GIT_ALLOW_PROTOCOL=file" if x == "GIT_ALLOW_PROTOCOL=https" else x
+            cmd = [f"file://{self.remoto}" if x == URL else "GIT_ALLOW_PROTOCOL=file" if x == "GIT_ALLOW_PROTOCOL=https" else x
                    for x in cmd]
+            r = REAL(cmd, *a, **kw)
+            if "clone" in cmd and self.apos_clone:
+                self.apos_clone(Path(cmd[-1]))
+            return r
         return REAL(cmd, *a, **kw)
 
     def rodar(self, *args, falha=None, teto=False, **env):
@@ -94,6 +102,7 @@ class Atualizar(Base):
         self.assertEqual(self.na_base("config", "gc.auto").stdout.strip(), "0")
         self.assertEqual(self.na_base("config", "maintenance.auto").stdout.strip(), "false")
         self.assertEqual(self.na_base("config", "remote.origin.url").stdout.strip(), URL)
+        self.assertEqual(self.na_base("config", "forge.conferida").stdout.strip(), "true")
         self.assertFalse(os.path.lexists(self.novo), "a base só fica pelo rename do .novo")
         clone = self.chamadas[0]
         for item in ("GIT_ALLOW_PROTOCOL=https", "GIT_CONFIG_GLOBAL=/dev/null", "core.hooksPath=/dev/null",
@@ -108,6 +117,8 @@ class Atualizar(Base):
         rc, err = self.rodar("base", "--atualizar")
         self.assertEqual(rc, 0, err)
         self.assertIn("fetch", self.chamadas[-1])
+        self.assertNotIn("--prune", self.chamadas[-1], "sem prune: a ref que sai do origin fica na base (qa A5)")
+        self.assertEqual(len([c for c in self.todos if "fsck" in c]), 1, "a base com forge.conferida não roda o fsck de novo")
         self.assertEqual(self.na_base("rev-parse", "refs/heads/develop").stdout.strip(), c2)
 
     def test_fetch_que_falha_ou_estoura_o_teto_avisa_e_a_base_segue(self):
@@ -226,6 +237,108 @@ class Ataques(Base):
                 self.assertEqual(rc, 1, err)
                 self.assertFalse(os.path.lexists(self.base))
                 self.assertFalse(os.path.lexists(self.novo))
+
+
+class Veneno(Base):
+    """E1.2154 (A1 e S1 da segurança no PR 1487): o principal, que o agente escreve, não põe objeto falso na base."""
+
+    def solto(self, objetos, nome, conteudo):
+        caminho = Path(objetos) / nome[:2] / nome[2:]
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.unlink(missing_ok=True)  # o objeto do clone local pode ser hardlink do remoto: troca o arquivo, não o conteúdo
+        caminho.write_bytes(zlib.compress(b"blob %d\0" % len(conteudo) + conteudo))
+
+    def test_objeto_trocado_no_principal_nao_chega_a_base(self):
+        (self.trabalho / "f.txt").write_text("do remoto\n")
+        self.git(self.trabalho, "add", "f.txt")
+        self.commit(self.trabalho, "c2")
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
+        self.git(self.principal, "fetch", "-q", str(self.remoto), "develop:refs/remotes/origin/develop")
+        blob = self.git(self.trabalho, "rev-parse", "HEAD:f.txt").stdout.strip()
+        self.solto(self.principal / ".git" / "objects", blob, b"falso\n")
+        self.assertEqual(self.git(self.principal, "cat-file", "-p", blob).stdout, "falso\n", "a sonda S1 armada")
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 1, err)
+        self.assertIn("não confere com o hash", err)
+        self.assertFalse(os.path.lexists(self.base))
+        self.assertFalse(os.path.lexists(self.novo))
+
+    def test_novo_que_depende_do_principal_nao_vira_base(self):
+        self.apos_clone = lambda novo: (novo / "objects" / "info" / "alternates").write_text(f"{self.principal}/.git/objects\n")
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 1, err)
+        self.assertIn("alternates", err)
+        self.assertFalse(os.path.lexists(self.base))
+        self.assertFalse(os.path.lexists(self.novo))
+
+    def test_base_sem_a_marca_passa_pelo_fsck_antes_do_fetch(self):
+        self.assertEqual(self.rodar("base", "--atualizar")[0], 0)
+        self.na_base("config", "--unset", "forge.conferida")
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len([c for c in self.todos if "fsck" in c]), 2)
+        self.assertEqual(self.na_base("config", "forge.conferida").stdout.strip(), "true")
+        self.na_base("config", "--unset", "forge.conferida")
+        self.solto(self.base / "objects", "ab" * 20, b"nao confere\n")
+        self.chamadas.clear()
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 1, err)
+        self.assertIn("--desligar", err)
+        self.assertEqual(self.chamadas, [], "a base que não confere não recebe fetch")
+        self.assertEqual(self.na_base("config", "forge.conferida").stdout.strip(), "")
+
+
+class Cruzamento(Base):
+    """E1.2154 (A2 da segurança; A2 e A3 do QA): a pasta de estado e o allowWrite se cruzam nas duas direções, em todo settings
+    que dá allowWrite, também por link."""
+
+    def allow(self, arq, livre):
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text('{"sandbox": {"filesystem": {"allowWrite": ["%s"]}}}' % livre, encoding="utf-8")
+
+    def assertRecusa(self, **env):
+        rc, err = self.rodar("base", "--atualizar", **env)
+        self.assertEqual(rc, 2, err)
+        self.assertIn("se cruzam", err)
+        self.assertEqual(self.chamadas, [])
+        self.assertFalse(os.path.lexists(self.base))
+
+    def test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings(self):
+        dentro = self.estado / "forge" / "objetos"
+        for arq in (self.principal / ".claude" / "settings.json", self.principal / ".claude" / "settings.local.json",
+                    self.home / ".claude" / "settings.json"):
+            with self.subTest(arq=arq):
+                self.allow(arq, dentro)
+                self.assertRecusa()
+                arq.unlink()
+
+    def test_allow_write_do_settings_do_forge_vale(self):
+        forge = self.tmp / "forge"
+        self.allow(forge / ".claude" / "settings.json", self.estado)
+        with mock.patch.object(MOD, "__file__", str(forge / "bin" / "forge-copia")):
+            self.assertRecusa()
+
+    def test_link_vale_pelo_caminho_real(self):
+        (self.tmp / "ln").symlink_to(self.principal, target_is_directory=True)
+        with self.subTest("XDG_STATE_HOME por link para o repositório"):
+            self.assertRecusa(XDG_STATE_HOME=str(self.tmp / "ln" / "estado"))
+        self.estado.mkdir()
+        (self.tmp / "ln-estado").symlink_to(self.estado, target_is_directory=True)
+        self.allow(self.principal / ".claude" / "settings.json", self.tmp / "ln-estado")
+        with self.subTest("allowWrite por link para a pasta de estado"):
+            self.assertRecusa()
+
+    def test_trava_como_link_recusa_sem_tocar_o_alvo(self):
+        alvo = self.tmp / "alvo-trava"
+        alvo.write_text("fica")
+        self.base.parent.mkdir(parents=True)
+        Path(f"{self.base}.trava").symlink_to(alvo)
+        for modo in ("--atualizar", "--desligar"):
+            with self.subTest(modo=modo):
+                rc, err = self.rodar("base", modo)
+                self.assertEqual(rc, 2, err)
+                self.assertEqual(self.chamadas, [])
+                self.assertEqual(alvo.read_text(), "fica")
 
 
 class Opcoes(Base):

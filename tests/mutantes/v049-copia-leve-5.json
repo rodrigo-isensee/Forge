@@ -1,0 +1,76 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CLB28",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o allowWrite do settings do Forge vale (qa A3)",
+      "arquivo": "bin/forge-copia",
+      "de": "    for arq in (forge / \".claude/settings.json\", ",
+      "para": "    for arq in (",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_allow_write_do_settings_do_forge_vale"
+      ]
+    },
+    {
+      "id": "CLB29",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o allowWrite do settings.local.json do repositório vale (A2)",
+      "arquivo": "bin/forge-copia",
+      "de": " Path(topo) / \".claude/settings.local.json\",",
+      "para": " Path(topo) / \".claude/settings.json\",",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings"
+      ]
+    },
+    {
+      "id": "CLB30",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o allowWrite do settings.json do usuário vale (A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "                Path.home() / \".claude/settings.json\"):",
+      "para": "                ):",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings"
+      ]
+    },
+    {
+      "id": "CLB31",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): a trava não segue link (qa A4)",
+      "arquivo": "bin/forge-copia",
+      "de": "trava = os.open(base + \".trava\", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)",
+      "para": "trava = os.open(base + \".trava\", os.O_RDWR | os.O_CREAT, 0o600)",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_trava_como_link_recusa_sem_tocar_o_alvo"
+      ]
+    },
+    {
+      "id": "CLB32",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): a pasta de estado vale pelo caminho real (qa A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "    casa = os.path.realpath(estado())",
+      "para": "    casa = os.path.abspath(estado())",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_link_vale_pelo_caminho_real"
+      ]
+    },
+    {
+      "id": "CLB33",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o allowWrite vale pelo caminho real (qa A2)",
+      "arquivo": "bin/forge-copia",
+      "de": "    return [os.path.realpath(os.path.join(topo, os.path.expanduser(p)))",
+      "para": "    return [os.path.abspath(os.path.join(topo, os.path.expanduser(p)))",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_link_vale_pelo_caminho_real"
+      ]
+    },
+    {
+      "id": "CLB34",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o fetch da base não poda (sem prune, qa A5)",
+      "arquivo": "bin/forge-copia",
+      "de": "\"fetch\", \"-q\", url,",
+      "para": "\"fetch\", \"-q\", \"--prune\", url,",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
+      ]
+    }
+  ]
+}

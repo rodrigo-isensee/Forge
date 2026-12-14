@@ -62,10 +62,12 @@ com include ou worktreeConfig na config do principal, nenhuma worktree sai.
 COPIA-BASE-OBJETOS (base, v049 E1.2141): a base de objetos nua do repositório em ${XDG_STATE_HOME:-~/.local/state}/forge/objetos/
 <id>.git (<id>: 16 hex do sha256 da URL normalizada do origin). --atualizar a cria (clone --bare --reference-if-able do principal,
 --dissociate, gc.auto 0, num .novo que só vira a base pelo rename; o .novo de uma criação interrompida sai antes) ou faz fetch nela
-(+refs/heads/*, sem prune); --desligar a apaga (a cópia que a usa perde os objetos). Recusa (sai 2, nada escrito): no sandbox
-(SANDBOX_RUNTIME) ou com a pasta de estado no que ele deixa o agente escrever (o repositório, a pasta das cópias, o allowWrite
-dos settings.json do Forge e do repositório); origin fora de https://github.com/<dono>/<repo> (sem rodar git nele); base de outro
-origin; objetos/, a base ou o .novo como link; outra atualização na trava. O git roda com ambiente positivo, só https e teto
+(+refs/heads/*, sem prune); --desligar a apaga (a cópia que a usa perde os objetos). Antes do rename, o .novo passa pelo fsck
+--full, sem alternates, e ganha forge.conferida; a base sem ela passa pelo fsck antes do fetch (E1.2154: o principal, que o agente
+escreve, não põe objeto falso na base). Recusa (sai 2, nada escrito): no sandbox (SANDBOX_RUNTIME) ou com a pasta de estado e o
+que ele deixa o agente escrever se cruzando, nas duas direções (o repositório, a pasta das cópias, o allowWrite dos settings.json
+do Forge, do repositório e do usuário e do settings.local.json do repositório); origin fora de https://github.com/<dono>/<repo>
+(sem rodar git nele); base de outro origin; objetos/, a base, o .novo ou a trava como link; outra atualização na trava. O git roda com ambiente positivo, só https e teto
 de tempo; falha ou teto: aviso e sai 1, sem .novo e com a base de antes.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
@@ -775,10 +777,11 @@ def varrer(base, apagar=False):
 def livres_no_sandbox(topo):
     """COPIA-BASE-OBJETOS: o que o sandbox deixa o agente escrever: o repositório, a pasta das cópias e o allowWrite do
     settings.json do Forge e do repositório (o caminho relativo vale a partir do repositório), cada um pelo caminho real."""
-    livres = [topo, raiz()]
-    for dono in (Path(__file__).resolve().parent.parent, Path(topo)):
+    livres, forge = [topo, raiz()], Path(__file__).resolve().parent.parent
+    for arq in (forge / ".claude/settings.json", Path(topo) / ".claude/settings.json", Path(topo) / ".claude/settings.local.json",
+                Path.home() / ".claude/settings.json"):  # E1.2154 (A2): também o local do repositório e o do usuário
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-            livres += json.loads((dono / ".claude" / "settings.json").read_text(encoding="utf-8"))["sandbox"]["filesystem"]["allowWrite"]
+            livres += json.loads(arq.read_text(encoding="utf-8"))["sandbox"]["filesystem"]["allowWrite"]
     return [os.path.realpath(os.path.join(topo, os.path.expanduser(p))) for p in livres if isinstance(p, str)]
 
 
@@ -802,8 +805,8 @@ def base_de_objetos(desligar):
         return recusa(f"o origin {url!r} está fora da lista positiva https://github.com/<dono>/<repo>; nenhum git rodou nele")
     casa = os.path.realpath(estado())
     for livre in livres_no_sandbox(topo):
-        if os.path.commonpath([casa, livre]) == livre:
-            return recusa(f"a pasta de estado {casa} fica em {livre}, que o sandbox deixa o agente escrever")
+        if os.path.commonpath([casa, livre]) in (livre, casa):  # E1.2154 (A2): nas duas direções
+            return recusa(f"a pasta de estado {casa} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
     objetos = os.path.join(casa, "objetos")
     base = os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
     novo = base + ".novo"
@@ -822,6 +825,20 @@ def base_de_objetos(desligar):
         os.close(trava)
 
 
+def conferir(g, repo):
+    """COPIA-BASE-OBJETOS (E1.2154, A1): o objeto que veio do principal pelo --reference é conferido pelo hash antes de a base
+    valer: sem alternates e fsck --full; passou, grava forge.conferida e não roda de novo (o fetch confere pelo index-pack)."""
+    if ler([*g, "config", "--file", os.path.join(repo, "config"), "--get", "forge.conferida"])[1].strip() == "true":
+        return 0
+    if os.path.lexists(os.path.join(repo, "objects", "info", "alternates")):
+        print(f"forge-copia: aviso: {repo} depende de outro repositório (alternates); base não criada", file=sys.stderr)
+        return 1
+    if rc := git_fora("--git-dir", repo, "fsck", "--full", "--no-dangling"):
+        print(f"forge-copia: aviso: objeto de {repo} não confere com o hash (fsck rc {rc}); recrie a base por --desligar", file=sys.stderr)
+        return rc
+    return git_fora("--git-dir", repo, "config", "--bool", "forge.conferida", "true")
+
+
 def atualizar_base(g, url, comum, base, desligar):
     """COPIA-BASE-OBJETOS, com a trava: apaga (desligar), faz fetch na base que é deste origin, ou a cria pelo .novo."""
     novo = base + ".novo"
@@ -834,10 +851,11 @@ def atualizar_base(g, url, comum, base, desligar):
         da_base = url_normal(ler([*g, "config", "--file", os.path.join(base, "config"), "--get", "remote.origin.url"])[1])
         if da_base != url:
             return recusa(f"a base {base} é do origin {da_base!r}, não de {url}; nada foi tocado")
-        rc = git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
+        rc = conferir(g, base) or git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
     else:
         rc = git_fora("clone", *SEM_GC, "--bare", "-q", "--reference-if-able", comum, "--dissociate", "--", url, novo)
         rc = rc or git_fora("--git-dir", novo, "config", "remote.origin.url", url)
+        rc = rc or conferir(g, novo)
         if rc:
             shutil.rmtree(novo, ignore_errors=True)
         else:

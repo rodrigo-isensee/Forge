@@ -66,7 +66,7 @@
       "id": "CLB7",
       "guarda": "COPIA-BASE-OBJETOS: pasta de estado no que o sandbox deixa escrever recusa",
       "arquivo": "bin/forge-copia",
-      "de": "        if os.path.commonpath([casa, livre]) == livre:",
+      "de": "        if os.path.commonpath([casa, livre]) in (livre, casa):",
       "para": "        if False:",
       "testes": [
         "tests.test_forge_copia_base.Ataques.test_estado_dentro_do_allow_write_recusa_com_o_motivo"
