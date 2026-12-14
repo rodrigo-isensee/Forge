@@ -35,6 +35,15 @@ class MetodoDeMergeNosGuias(unittest.TestCase):
         flags = next(linha for linha in texto.splitlines() if "**Flags do merge na integração**" in linha)
         self.assertIn("o hook `parecer` recusa `--squash` e `--rebase` (`R-FLUXO`)", flags)
 
+    def test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run(self):
+        # v049 E1.2038: o --promover --dry-run chama o avisar_controle do bin/forge-fechar sobre a leva develop→homolog.
+        item = next(linha for linha in ler("docs/fechamento-integrador.md").splitlines()
+                    if linha.startswith("- **Promoção pela marca"))
+        self.assertIn("avisa", item)
+        self.assertIn("catraca", item)
+        self.assertIn("toca caminho de controle que a catraca protege", item)
+        self.assertIn("avisar_controle", ler("bin/forge-fechar"))
+
 
 if __name__ == "__main__":
     unittest.main()
