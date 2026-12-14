@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_plugin_apagado_durante_a_sessao_sai_com_o_codigo_do_claude"
       ]
+    },
+    {
+      "id": "M16",
+      "guarda": "só num projeto: .forge/wt sem .forge/config.json não limpa (QA A1)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ ! -f .forge/config.json ] || [ -e .claude-plugin ]",
+      "para": "if [ -e .claude-plugin ]",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_so_limpa_num_projeto_com_forge_wt_pasta_de_verdade"
+      ]
     }
   ]
 }

@@ -119,15 +119,17 @@ if [ -n "$doutor" ] && ! "$doutor" --rapido && [ -t 0 ]; then
   read -r -p "Enter para abrir o Jarvis assim mesmo (ou Ctrl+C para consertar antes com: forge doutor) " _
 fi
 # A ferramenta é só a do plugin (a pasta deste script; nunca a do projeto nem a do PATH, nunca de um work tree), num
-# python3 -I, só num projeto (.forge/config.json, sem .claude-plugin: no Forge ela varreria ~/.forge-contrib/wt) com .forge/wt
-# pasta de verdade; ela mesma recusa cópia suja, com commit fora do remoto, de outro repositório ou de agente vigente.
+# python3 -I, só num projeto (.forge/config.json, sem .claude-plugin: no Forge ela varreria ~/.forge-contrib/wt) com .forge e
+# .forge/wt pastas de verdade (link nunca), e só na raiz do git: a forge-copia escolhe a pasta pela raiz do git, e de uma
+# subpasta de outro repositório varreria a ~/.forge-contrib/wt. Ela mesma recusa cópia suja, com commit fora do remoto, de outro repositório ou de agente vigente.
 # A saída vai ao registro e a tela recebe uma linha, mais uma de aviso se falhou; a falha nunca vira o código da sessão.
 limpar_ao_fechar() {
   local raiz estado registro rc=0
   [ "$limpeza" = 1 ] || return 0
   raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   if [ -e "$raiz/.git" ] || [ ! -x "$raiz/bin/forge-copia" ]; then return 0; fi
-  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ] || [ -L .forge/wt ] || [ ! -d .forge/wt ]; then return 0; fi
+  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ] || [ -L .forge ] || [ -L .forge/wt ] || [ ! -d .forge/wt ]; then return 0; fi
+  if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then return 0; fi
   estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
   registro="$estado/limpeza-ao-fechar-${projeto//[^A-Za-z0-9._-]/_}.log"
   echo "jarvis: limpando as cópias sem uso de .forge/wt (forge-copia varrer --apagar, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2

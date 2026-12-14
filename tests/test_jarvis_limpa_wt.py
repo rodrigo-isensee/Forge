@@ -63,7 +63,6 @@ class LimpaAoFechar(unittest.TestCase):
         shutil.copy(RAIZ / "scripts" / "jarvis", self.plugin / "scripts" / "jarvis")
         self.escrever(self.plugin / "bin" / "forge-copia", COPIA_FALSA, bash=False)
         self.home = self.tmp / "home"
-        self.projeto = self.criar_projeto("proj")
         bin_falso = self.tmp / "bin"
         bin_falso.mkdir()
         for nome, corpo in (("claude", CLAUDE_FALSO), ("tmux", TMUX_FALSO), ("forge-doutor", "exit 0"),
@@ -76,12 +75,19 @@ class LimpaAoFechar(unittest.TestCase):
         self.env = sem_git_herdado(env, HOME=str(self.home), PATH=f"{bin_falso}:{env['PATH']}", XDG_STATE_HOME=str(self.estado),
                                    REGISTRO_COPIA=str(self.reg_copia), REGISTRO_CLAUDE=str(self.reg_claude),
                                    FILA=str(self.fila), FORGE_JARVIS_ESPERA_TESTE="0")
+        self.projeto = self.criar_projeto("proj")
 
-    def criar_projeto(self, nome):
+    def criar_projeto(self, nome, git=True):
+        """o projeto é a raiz de um git (a forge-copia escolhe a pasta pela raiz do git), com .forge/config.json e .forge/wt"""
         projeto = self.home / nome
         (projeto / ".forge" / "wt").mkdir(parents=True)
         (projeto / ".forge" / "config.json").write_text("{}\n", encoding="utf-8")
+        if git:
+            self.git_init(projeto)
         return projeto
+
+    def git_init(self, pasta):
+        subprocess.run(["git", "init", "-q", str(pasta)], env=self.env, check=True, capture_output=True, timeout=30)
 
     @staticmethod
     def escrever(caminho, corpo, bash=True):
@@ -152,12 +158,34 @@ class LimpaAoFechar(unittest.TestCase):
         com_link = self.criar_projeto("com-link")
         (com_link / ".forge" / "wt").rmdir()
         (com_link / ".forge" / "wt").symlink_to(self.projeto / ".forge" / "wt")
-        for nome in ("solto", "Forge", "sem-wt", "com-link"):
+        sem_config = self.criar_projeto("sem-config")  # .forge/wt pasta de verdade, sem config.json (QA A1)
+        (sem_config / ".forge" / "config.json").unlink()
+        forge_link = self.home / "forge-link"  # .forge inteiro como link para o de outro projeto (security A2)
+        forge_link.mkdir()
+        self.git_init(forge_link)
+        (forge_link / ".forge").symlink_to(self.projeto / ".forge")
+        casos = ("solto", "Forge", "sem-wt", "com-link", "sem-config", "forge-link")
+        for nome in casos:
             with self.subTest(nome=nome):
                 r = self.rodar(nome, codigos=(3,))
                 self.assertEqual(r.returncode, 3, r.stderr)
                 self.assertNotIn("limpando", r.stderr)
-        self.assertEqual((self.sessoes(), self.chamadas()), (4, []))
+        self.assertEqual((self.sessoes(), self.chamadas()), (len(casos), []))
+        self.assertEqual(self.rodar("proj").returncode, 0)
+        self.assertEqual(self.chamadas(), self.limpeza(), "o projeto de verdade, ao lado dos casos, limpa")
+
+    # sonda S1 da segurança (A1): em mono/proj (mono: git com origin, sem .forge; proj: .forge/config.json e .forge/wt
+    # pasta), a forge-copia varreria a pasta da raiz do git (~/.forge-contrib/wt); o atalho só limpa na raiz do git
+    def test_projeto_numa_subpasta_de_outro_git_nao_limpa(self):
+        mono = self.home / "mono"
+        mono.mkdir()
+        self.git_init(mono)
+        subprocess.run(["git", "-C", str(mono), "remote", "add", "origin", "https://example.invalid/mono.git"], env=self.env,
+                       check=True, capture_output=True, timeout=30)
+        self.criar_projeto("mono/proj", git=False)
+        r = self.rodar("mono/proj", codigos=(3,))
+        self.assertEqual((r.returncode, self.sessoes(), self.chamadas()), (3, 1, []), r.stderr)
+        self.assertNotIn("limpando", r.stderr)
 
     # ataque 6 (A7): a ferramenta é só a do plugin; a do projeto e a do PATH nunca rodam, e o plugin num work tree não limpa
     def test_ferramenta_so_do_plugin_instalado(self):
