@@ -11,6 +11,16 @@
       "testes": [
         "tests.test_forge.ForgeInit.test_valor_com_outro_marcador_entra_como_digitado"
       ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FORGE-INIT: o arquivo do modelo passa pelo preenchimento; a cópia crua deixa o marcador no projeto (C1, E1.2106)",
+      "arquivo": "bin/forge-init",
+      "de": "  preencher \"$arq\" \"$alvo\"",
+      "para": "  cp \"$arq\" \"$alvo\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_valor_com_outro_marcador_entra_como_digitado"
+      ]
     }
   ]
 }
