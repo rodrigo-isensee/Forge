@@ -232,5 +232,16 @@ class FrescorDoGerar(BaseLote):
         self.assertEqual(self.conferidas.call_count, 1)
 
 
+class PedidoIlegivelNoGerar(BaseLote):
+    def test_pedido_inexistente_recusa_limpo_com_rc_2(self):  # A1 do review e do QA: o instantâneo do frescor não quebra o gerar
+        saida = io.StringIO()
+        with redirect_stdout(saida), redirect_stderr(io.StringIO()):
+            rc = fc.cmd_brief_gerar(self.tmp, "naoexiste", ["forge:dev-exemplo"], None, "develop", "codigo", cobre="E1.1", gravar=True)
+        self.assertEqual(rc, 2, saida.getvalue())
+        self.assertIn("brief gerar: não consegui ler", saida.getvalue())
+        self.assertIn("naoexiste.md", saida.getvalue())
+        self.assertEqual(self.briefs_gravados(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

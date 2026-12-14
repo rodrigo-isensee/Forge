@@ -2491,6 +2491,13 @@ class PoliticaDeConformidade(Base):
         self.repo.commit()
         self.assertTrue(any("mudança em hooks/conformidade.py" in v for v in self.repo.violacoes()))
 
+    def test_modulo_do_forge_check_e_protegido(self):
+        """v049 E1.2185 (A2 do review): o K-166 do `brief gerar` decide em `bin/forge_check_brief_cache.py`; mudá-lo pede o rótulo."""
+        rel = "bin/forge_check_brief_cache.py"
+        self.repo.escreve(rel, "x = 1\n")
+        self.repo.commit()
+        self.assertTrue(any(f"mudança em {rel}" in v for v in self.repo.violacoes()), self.repo.violacoes())
+
     def test_hooks_e_validador_que_decidem_o_bloqueio_sao_protegidos(self):
         """Review #57: `parecer.py` (e_clone_do_forge), `_comum.py` (falhar_fechado, executar) e o `forge-check`
         (validade do parecer que o hook `parecer` e o modo `pareceres` consultam) decidem o bloqueio."""
