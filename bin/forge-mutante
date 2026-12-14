@@ -114,7 +114,8 @@ testes rodam: falha por asserção = morreu; tudo passa = sobreviveu. Erro (exce
 declarado sob o mutante, com o controle verde, também mata: sai `morreu · <arq>:<linha> · (erro) ...`. Erro de carga
 do módulo, erro de fixture de classe, teste que não rodou, sintaxe quebrada, estouro de prazo ou sinal não são
 "morreu": são inválido ou sem veredito (saída 2). Teste declarado pulado (o `skipTest`, também num subTest) sem
-morte é `sem veredito · <arq>:<linha> · teste declarado pulado: <ids>` (saída 2), nunca "sobreviveu"; o erro
+morte é `sem veredito · <arq>:<linha> · teste declarado pulado: <ids>` (saída 2), nunca "sobreviveu"; o teste
+que passa do `--prazo`, no controle ou no mutante, sai `sem veredito · <arq>[:<linha>] · prazo de N s estourado`; o erro
 também sem o mutante é controle vermelho (saída 2). No executor `unittest`, a asserção que falha não monta o diff do `difflib` (o `assertEqual` de texto ou sequência grande estourava o prazo):
 só o veredito conta, e ele não depende do diff.
 
@@ -174,6 +175,7 @@ ENTRADA, PESADA, contexto, outras = apoio.ENTRADA, apoio.PESADA, apoio.contexto,
 LOG = Path(".forge/run/testes.log")
 PRAZO_PADRAO = 600
 PRAZO_MAXIMO = 3600
+PRAZO_ESTOURADO = "prazo"  # rodar(..., estouro=PRAZO_ESTOURADO): o teste passou do --prazo (MUTANTE-PRAZO-SEM-MOTIVO)
 MAXIMO_DE_MUTANTES = 16  # o pedido de 2 a 3 itens num lote: 21 dos 23 pedidos com spec cabem em um arquivo
 MAXIMO_DA_SPEC = 65536
 MAXIMO_DO_TRECHO = 4000
@@ -318,8 +320,9 @@ def encerrar_todos():
                 pass
 
 
-def rodar(copia, ids, registro, prazo, cache=None):
-    """Roda os testes na cópia e devolve o registro por teste, ou None (prazo, sinal ou executor sem registro)."""
+def rodar(copia, ids, registro, prazo, cache=None, estouro=None):
+    """Roda os testes na cópia e devolve o registro por teste, `estouro` se passou do prazo, ou None (sinal ou executor
+    sem registro)."""
     with TRAVA_DOS_ATIVOS:
         if ABORTAR.is_set():
             return None
@@ -337,7 +340,7 @@ def rodar(copia, ids, registro, prazo, cache=None):
             pass
         processo.wait()
         if isinstance(erro, subprocess.TimeoutExpired):
-            return None
+            return estouro
         raise
     finally:
         with TRAVA_DOS_ATIVOS:
@@ -345,6 +348,11 @@ def rodar(copia, ids, registro, prazo, cache=None):
     if processo.returncode != 0 or not Path(registro).is_file():
         return None
     return [json.loads(linha) for linha in Path(registro).read_text(encoding="utf-8").splitlines()]
+
+
+def motivo_sem_registro(registro, prazo):
+    """' · prazo de N s estourado' quando o teste passou do --prazo; '' no sinal e no executor sem registro."""
+    return f" · prazo de {prazo} s estourado" if registro == PRAZO_ESTOURADO else ""
 
 
 def cobre(declarado, ident):
@@ -1549,7 +1557,9 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
 
     def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
         registro = rodar(copia, m["testes"], trabalho / f"controle-{m['id']}.jsonl", prazo,
-                         trabalho / f"pyc-controle-{m['id']}")
+                         trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
+        if registro == PRAZO_ESTOURADO:
+            return PRAZO_ESTOURADO
         resultado = None if registro is None else veredito(m["testes"], registro)
         if resultado is None:
             return "sem veredito"
@@ -1559,6 +1569,7 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     if estado != "ok":
         fora = [t for t in m["testes"] if not teste_no_commit(sha, t)] if estado == "vermelho" else []
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
+        aviso += motivo_sem_registro(estado, prazo)
         return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
     linha, motivo = mutar(copia, m)
     if motivo:
@@ -1566,9 +1577,10 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     par = [de for de, _ in trocas(m)[1:]]
     onde = f"{m['arquivo']}:{linha}" + (par_com(ler_no_commit(sha, m["arquivo"]).decode("utf-8"), m["arquivo"], par)
                                         if par else "")
-    registro = rodar(copia, m["testes"], trabalho / f"mutante-{m['id']}.jsonl", prazo, trabalho / f"pyc-{m['id']}")
-    if registro is None:
-        return f"{m['id']} · sem veredito · {onde}", 2, False
+    registro = rodar(copia, m["testes"], trabalho / f"mutante-{m['id']}.jsonl", prazo, trabalho / f"pyc-{m['id']}",
+                     estouro=PRAZO_ESTOURADO)
+    if registro in (None, PRAZO_ESTOURADO):
+        return f"{m['id']} · sem veredito · {onde}{motivo_sem_registro(registro, prazo)}", 2, False
     classe, motivo = veredito(m["testes"], registro, erro_mata=True)  # o controle passou: erro agora é do mutante
     if classe == "sem veredito":  # o teste pulado não confirma o equivalente nem prova a sobrevivência
         return f"{m['id']} · sem veredito · {onde} · {motivo}", 2, True
