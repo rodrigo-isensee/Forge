@@ -32,9 +32,9 @@ Sem código de controle no delta (`bin/`, `hooks/`, `.githooks/` e `.github/` in
 `gh pr checks 1447` no head 24e3d8e0 (run 49369066271, `headSha` conferido, conclusão success): tudo pass ou skipping, `mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)` pass, suíte 1 a 10/10 pass, fora `bateria (espera parecer)` e `catraca (espera rótulo)`, pendentes por esperarem o parecer e o rótulo. O run do próprio eab99886 foi cancelado pelo envio dos pareceres seguintes; o diff de eab99886 a 24e3d8e0 só toca `docs/devops/`, `docs/reviews/` e `docs/security/` (nenhum código).
 
 - ci: eab99886961850cabf050745037d7545b35a0be8 verde via 24e3d8e099e7fd0941875e16b570e7581e70f7c4
-- suíte: eab99886961850cabf050745037d7545b35a0be8 rc=0 módulos=test_suite_partes,test_ci_mutacao_job
+- suíte: eab99886961850cabf050745037d7545b35a0be8 rc=0 módulos=test_suite_partes,test_ci_mutacao_job,test_catraca,test_ci_local,test_forge_pronto,test_selo_e_entrega
 
-`python3 -m unittest tests.test_suite_partes tests.test_ci_mutacao_job` em eab99886: `Ran 73 tests in 27.791s`, `OK`. O `via` acima traz também `docs/devops/` no diff, fora da lista do G3.7; a linha de suíte cobre os módulos tocados no `commit:`.
+`python3 -m unittest tests.test_suite_partes tests.test_ci_mutacao_job` em eab99886: `Ran 73 tests in 27.791s`, `OK`; e, numa cópia limpa em eab99886, `python3 -m unittest tests.test_catraca tests.test_ci_local tests.test_forge_pronto tests.test_selo_e_entrega`: `Ran 889 tests in 680.185s`, `OK`. O `via` acima traz também `docs/devops/` no diff, fora da lista do G3.7; a linha de suíte cobre os módulos tocados no `commit:`.
 
 Carga (cgroup, `cpu.stat`, fim da rodada; `cpu.pressure` não existe): nr_periods 258504, nr_throttled 126849, throttled_usec 13243839019, acumulados do cgroup. Os testes locais do delta são curtos e determinísticos.
 
