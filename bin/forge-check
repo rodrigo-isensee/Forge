@@ -3753,11 +3753,11 @@ def superado_na_pasta(raiz, de, head, x, branch, tipo):
     arquivo sairia como do portão. Superado: uma versão de parecer da pasta do `tipo` (as do `veredito_trocado`: em `de` ou em
     `de..head`, com as subpastas), com `branch:` igual, cita um `commit:` sha40 de que `x` é ancestral próprio (o portão revisou
     depois de `x`). O git que falha conta como superado (falha fechada)."""
-    pasta = f"{PASTA_E_REGRA[tipo][0]}/"
-    cod, shas = git(raiz, "rev-list", "--full-history", f"{de}..{head}", "--", pasta)
+    da_pasta = f"{PASTA_E_REGRA[tipo][0]}/"  # outro nome que o do veredito_trocado: o `de` do M22, M34 e M35 fica único
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{de}..{head}", "--", da_pasta)
     if cod:
         return True
-    cod, citam = git(raiz, "grep", "-l", "-F", "-e", branch, de, *shas.split(), "--", pasta)  # só lê quem cita a branch
+    cod, citam = git(raiz, "grep", "-l", "-F", "-e", branch, de, *shas.split(), "--", da_pasta)  # só lê quem cita a branch
     if cod > 1:
         return True
     depois = set()
