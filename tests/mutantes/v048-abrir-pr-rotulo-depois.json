@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "só libera quando toda violação é mudança em arquivo protegido; outra junto barra",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "    return arquivos if all(arquivos) else []",
-      "para": "    return arquivos if any(arquivos) else []",
+      "de": "    return motivos if all(motivos) else []",
+      "para": "    return motivos if any(motivos) else []",
       "testes": [
         "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_outra_violacao_junto_do_protegido_barra_sem_gh",
         "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_linha_de_aviso_da_catraca_nao_conta_como_violacao"
@@ -27,7 +27,7 @@
       "id": "M3",
       "guarda": "só o rótulo ausente não é falta: o PR abre em rascunho com o aviso",
       "arquivo": "bin/forge-abrir-pr",
-      "de": "    if arquivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):",
+      "de": "    if motivos := so_falta_o_rotulo(catraca, saida.getvalue().splitlines()):",
       "para": "    if False:",
       "testes": [
         "tests.test_forge_abrir_pr.RotuloDepoisDoPr.test_so_o_rotulo_ausente_abre_em_rascunho_com_aviso"

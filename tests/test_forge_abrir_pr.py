@@ -732,5 +732,101 @@ class ConflitoComABase(Repo):
         self.assertEqual(self.chamadas_do_gh(), [])
 
 
+TESTE_Y = ("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n\n"
+           "    def test_c(self):\n        self.assertEqual(3, 3)\n")
+
+
+class TesteApagadoDepoisDoPr(Repo):
+    """E1.1974: teste apagado ou renomeado também só espera o rótulo `afrouxa-regra` do dono, que só existe com o PR: abre em
+    rascunho com aviso, e a catraca do CI segue esperando o rótulo. Outra violação junto segue barrando (ataques A1 a A6)."""
+    def setUp(self):
+        super().setUp()
+        self.git("switch", "-q", "develop")
+        (self.dir / "tests").mkdir()
+        (self.dir / "tests" / "test_y.py").write_text(TESTE_Y, encoding="utf-8")
+        self.git("add", "tests")
+        self.git("commit", "-qm", "teste na base")
+        self.git("switch", "-q", "melhoria/x")
+        self.git("merge", "-q", "develop")
+        self.salvar("if x > 9:")
+
+    def mudar_teste(self, de, para):
+        arq = self.dir / "tests" / "test_y.py"
+        arq.write_text(arq.read_text(encoding="utf-8").replace(de, para), encoding="utf-8")
+        self.git("commit", "-qam", "teste mudado")
+        self.git("push", "-q", "origin", "melhoria/x")
+
+    def test_a1_so_o_teste_renomeado_abre_em_rascunho_com_aviso(self):
+        self.mudar_teste("def test_a(self):\n        self.assertEqual(1, 1)", "def test_b(self):\n        self.assertEqual(2, 2)")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_a)", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
+                                                 "--body-file -"])
+
+    def test_a2_teste_apagado_com_as_quedas_da_contagem_abre_em_rascunho(self):
+        self.mudar_teste("    def test_c(self):\n        self.assertEqual(3, 3)\n", "")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_c)", r.stdout)
+        self.assertEqual(len(self.chamadas_do_gh()), 1)
+
+    def test_a3_outra_violacao_junto_do_teste_apagado_barra_sem_gh(self):
+        (self.dir / "bin").mkdir()
+        chave = "ANTHROPIC_" + "API_KEY"  # custo em bin/: o rótulo não libera
+        (self.dir / "bin" / "x").write_text(f"#!/bin/sh\necho ${chave}\n", encoding="utf-8")
+        self.git("add", "bin")
+        self.mudar_teste("    def test_c(self):\n        self.assertEqual(3, 3)\n", "")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("catraca regras: R-CONFORMIDADE: o teste tests/test_y.py::T.test_c foi apagado ou renomeado", r.stdout)
+        self.assertIn("catraca regras: R-CUSTO", r.stdout)
+        self.assertNotIn("só falta o rótulo", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_a4_teste_afrouxado_sem_apagar_barra_sem_gh(self):
+        self.mudar_teste("        self.assertEqual(3, 3)\n", "        pass\n")
+        r = self.abrir()
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("catraca regras: R-CONFORMIDADE: asserções em tests/ caíram de", r.stdout)
+        self.assertNotIn("só falta o rótulo", r.stdout)
+        self.assertEqual(self.chamadas_do_gh(), [])
+
+    def test_a5_linha_parecida_ou_queda_sem_teste_apagado_nao_libera(self):
+        catraca = carregar("catraca", RAIZ / "tests" / "catraca.py")
+        so_falta_o_rotulo = carregar("forge_abrir_pr", FERRAMENTA).so_falta_o_rotulo
+        apagado = catraca._msg_afrouxado("tests/test_y.py", "T.test_c", ["foi apagado ou renomeado"])
+        queda = ("R-CONFORMIDADE: testes `test_*` caíram de 2 para 1. Por quê: teste que some deixa a regra sem proteção. "
+                 "Corrigir: restaure os testes ou peça o rótulo ao dono (docs/regras/R-CONFORMIDADE.md)")
+        assercoes = queda.replace("testes `test_*` caíram", "asserções em tests/ caíram")
+        self.assertEqual(so_falta_o_rotulo(catraca, [queda, apagado, assercoes]), ["tests/test_y.py::T.test_c"])
+        self.assertEqual(so_falta_o_rotulo(catraca, [queda]), [])
+        self.assertEqual(so_falta_o_rotulo(catraca, [assercoes]), [])
+        protegido = catraca.msg_protegido(".githooks/pre-push")
+        self.assertEqual(so_falta_o_rotulo(catraca, [protegido, queda]), [])  # a queda sem teste apagado que a explique
+        self.assertEqual(so_falta_o_rotulo(catraca, [protegido, assercoes]), [])
+        self.assertEqual(so_falta_o_rotulo(catraca, [apagado.replace("Corrigir: restaure", "Corrigir: apague")]), [])
+        afrouxado = catraca._msg_afrouxado("tests/test_y.py", "T.test_c", ["foi apagado ou renomeado", "perdeu asserção"])
+        self.assertEqual(so_falta_o_rotulo(catraca, [afrouxado]), [])
+
+    def test_a6_queda_maior_que_os_testes_apagados_barra(self):
+        catraca = carregar("catraca", RAIZ / "tests" / "catraca.py")
+        so_falta_o_rotulo = carregar("forge_abrir_pr", FERRAMENTA).so_falta_o_rotulo
+        apagado = catraca._msg_afrouxado("tests/test_y.py", "T.test_c", ["foi apagado ou renomeado"])
+        queda = ("R-CONFORMIDADE: testes `test_*` que o `discover` da suíte vê caíram de 3 para 1. Por quê: x. Corrigir: y "
+                 "(docs/regras/R-CONFORMIDADE.md)")
+        self.assertEqual(so_falta_o_rotulo(catraca, [apagado, queda]), [])
+        self.assertEqual(so_falta_o_rotulo(catraca, [apagado, queda.replace("de 3 para", "de 2 para")]), ["tests/test_y.py::T.test_c"])
+        assercoes = queda.replace("testes `test_*` que o `discover` da suíte vê", "asserções em tests/").replace("de 3 para", "de 9 para")
+        self.assertEqual(so_falta_o_rotulo(catraca, [apagado, assercoes]), ["tests/test_y.py::T.test_c"])  # sem teto por teste
+
+    def test_a7_teste_renomeado_junto_do_protegido_abre_com_os_dois_no_aviso(self):
+        catraca = carregar("catraca", RAIZ / "tests" / "catraca.py")
+        so_falta_o_rotulo = carregar("forge_abrir_pr", FERRAMENTA).so_falta_o_rotulo
+        linhas = [catraca.msg_protegido(".githooks/pre-push"),
+                  catraca._msg_afrouxado("tests/test_y.py", "T.test_a", ["foi apagado ou renomeado"])]
+        self.assertEqual(so_falta_o_rotulo(catraca, linhas), [".githooks/pre-push", "tests/test_y.py::T.test_a"])
+
+
 if __name__ == "__main__":
     unittest.main()
