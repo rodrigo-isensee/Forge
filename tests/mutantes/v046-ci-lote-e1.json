@@ -142,6 +142,53 @@
       "testes": [
         "tests.test_forge_pronto.ProvaDoCi.test_s1_pernas_da_matriz_da_mutacao_do_1447"
       ]
+    },
+    {
+      "id": "P5",
+      "guarda": "a spec com nome fora do padrao ou em subpasta reprova a lista (A3 do #1447)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 1; fi",
+      "para": "(renomeie ou mova):\"; echo \"$descartadas\"; exit 0; fi",
+      "testes": [
+        "tests.test_ci_mutacao_job.MutacaoNoCi.test_nome_descartado_reprova_em_vez_de_sumir"
+      ]
+    },
+    {
+      "id": "P6",
+      "guarda": "o nome do check exige o job mutacao em success",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "&& needs.mutacao.result == 'success') &&",
+      "para": ") &&",
+      "testes": [
+        "tests.test_ci_mutacao_job.MutacaoNoCi.test_agregador_le_o_resultado_dos_dois_jobs"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'\n    runs-on: ubuntu-26.04\n    timeout-minutes: 5",
+      "motivo": "o `if` do job de lista e o do job de mutacao sao o mesmo texto; o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop os fixa, e o mutante cabe no teto de 16 da spec"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "    needs: [mutacao-lista]\n    if: github.event_name",
+      "motivo": "a mesma regra do `if` no job mutacao, fixada pelo mesmo teste que compara os dois jobs; sem vaga de mutante na spec"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "nada a provar\"; exit 0; fi",
+      "motivo": "a perna vazia da matriz passa pelo exit 0, fixado por assertIn no teste test_sem_spec_matriz_vazia_que_passa; sem vaga de mutante na spec"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "MUTACAO_LISTA: ${{ needs.mutacao-lista.result }}",
+      "motivo": "o env do agregador e fixado pelo teste test_agregador_le_o_resultado_dos_dois_jobs; sem vaga de mutante na spec"
+    },
+    {
+      "arquivo": ".github/workflows/ci.yml",
+      "trecho": "echo \"passos: $PASSOS;",
+      "motivo": "so o texto informativo do log do agregador; a decisao esta na linha de teste de baixo, coberta por M6"
     }
   ]
 }
