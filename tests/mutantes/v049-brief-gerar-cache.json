@@ -63,6 +63,26 @@
       "testes": [
         "tests.test_trilha_forge_check.ModeloDePedidoNoGerar.test_etapa_conferida_le_o_historico_do_pedido"
       ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o pedido ilegivel no instantaneo do frescor deixa a recusa limpa ao montar",
+      "arquivo": "bin/forge-check",
+      "de": "    except (OSError, UnicodeDecodeError, PedidoFora):\n        return []\n\n\ndef cmd_brief_gerar",
+      "para": "    except ZeroDivisionError:\n        return []\n\n\ndef cmd_brief_gerar",
+      "testes": [
+        "tests.test_trilha_forge_check.PedidoIlegivelNoGerar.test_pedido_inexistente_recusa_limpo_com_rc_2"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os modulos do forge-check ficam em PROTEGIDOS",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_tamanho.py\", \"bin/forge_check_\",",
+      "para": "\"bin/forge_tamanho.py\",",
+      "testes": [
+        "tests.test_catraca.PoliticaDeConformidade.test_modulo_do_forge_check_e_protegido"
+      ]
     }
   ]
 }
