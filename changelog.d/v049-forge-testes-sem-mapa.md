@@ -1,0 +1,2 @@
+### Alterado
+- `bin/forge-testes <caminho>` sem entrada no mapa roda só os testes que leem o caminho (o plano do `--afetados`), somados ao plano dos outros caminhos, com aviso no stderr, em vez da suíte inteira local; sem leitor, nada roda e o aviso diz isso. Continuam na suíte completa o que altera o mapa, o módulo de teste apagado e o módulo mapeado sem arquivo. Afrouxa a decisão 7 no plano local (ordem do dono de 10/12); o CI do PR segue rodando a suíte inteira (v049 E1.1947, FORGE-TESTES-SEM-MAPA PR-1a).

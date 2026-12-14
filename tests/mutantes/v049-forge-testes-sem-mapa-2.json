@@ -1,0 +1,56 @@
+{
+  "pedido": "v049-forge-testes-sem-mapa-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "a linha do plano sem mapa não casa o PLANO_DIRIGIDO do forge-mutante (A6)",
+      "arquivo": "bin/forge-testes",
+      "de": "'sem mapa' if modo == 'sem-mapa' else 'dirigido'",
+      "para": "'sem mapa' if modo != 'sem-mapa' else 'dirigido'",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_linha_sem_mapa_nao_casa_o_plano_dirigido_do_mutante"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "sem leitor mas com a catraca no diff, a catraca roda (E9.1)",
+      "arquivo": "bin/forge-testes",
+      "de": "if not detalhe and not catraca:  # só o sem mapa",
+      "para": "if not detalhe:  # só o sem mapa",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_comecado_por_hifen_so_depois_de_dois_hifens"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "o módulo de teste que existe e o discover não acha não é apagado: roda os leitores",
+      "arquivo": "bin/forge-testes",
+      "de": "SUBMODULO_DE_TESTE.fullmatch(c) and not (raiz / c).exists()",
+      "para": "SUBMODULO_DE_TESTE.fullmatch(c)",
+      "testes": [
+        "tests.test_testes_tocados.CaminhoFiltroEAviso.test_modulo_de_teste_apagado_segue_na_suite_completa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "os caminhos sem mapa saem do planejar dos outros, senão o pedido misto volta à completa (A2)",
+      "arquivo": "bin/forge-testes",
+      "de": "[c for c in caminhos if c not in sem_mapa]",
+      "para": "[c for c in caminhos if c in sem_mapa]",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_sem_mapa_misturado_com_caminho_mapeado_nao_perde_o_mapa"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o caminho que não é módulo de teste não relê tests/ (A8: o plano sem mapa planeja cada caminho)",
+      "arquivo": "bin/forge-testes",
+      "de": "textos_dos_testes(raiz) if nome else {}",
+      "para": "textos_dos_testes(raiz) if not nome else {}",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_que_nao_e_modulo_de_teste_nao_rele_os_testes"
+      ]
+    }
+  ]
+}

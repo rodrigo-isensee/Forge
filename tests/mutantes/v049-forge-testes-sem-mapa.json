@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-forge-testes-sem-mapa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o plano dirigido do CAMINHO não passa pelo desvio sem mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "if modo != \"completo\":\n        return modo, detalhe, [], []",
+      "para": "if False:\n        return modo, detalhe, [], []",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminhos_dirigem_o_plano_sem_olhar_o_git"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "só o módulo de teste que não existe é apagado (A3); o caminho sem mapa inexistente roda os leitores",
+      "arquivo": "bin/forge-testes",
+      "de": "SUBMODULO_DE_TESTE.fullmatch(c) and not (raiz / c).exists()",
+      "para": "not (raiz / c).exists()",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_roda_os_leitores_e_o_alterado_no_git_nao_conta"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o módulo de teste apagado segue na suíte completa, também ao lado de um caminho sem mapa (A3)",
+      "arquivo": "bin/forge-testes",
+      "de": "    if apagados:\n",
+      "para": "    if False:\n",
+      "testes": [
+        "tests.test_testes_tocados.CaminhoFiltroEAviso.test_modulo_de_teste_apagado_segue_na_suite_completa"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "só o caminho sem regra entra no plano dos leitores; o mapeado segue o mapa (A2)",
+      "arquivo": "bin/forge-testes",
+      "de": "if planejar([c], raiz) == (\"completo\", [f\"{c} sem mapa\"])]",
+      "para": "if True]",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_sem_mapa_misturado_com_caminho_mapeado_nao_perde_o_mapa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a completa dos outros caminhos (altera o mapa, módulo sem arquivo) vence o sem mapa (A3)",
+      "arquivo": "bin/forge-testes",
+      "de": "    if modo == \"completo\":\n        return modo, detalhe, [], []",
+      "para": "    if False:\n        return modo, detalhe, [], []",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_proprio_mapa_e_modulo_sem_arquivo_seguem_na_completa_junto_do_sem_mapa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "o plano sem mapa avisa no stderr quais caminhos não têm mapa",
+      "arquivo": "bin/forge-testes",
+      "de": "if modo == \"sem-mapa\":\n            print(f\"forge-testes: sem mapa para",
+      "para": "if False:\n            print(f\"forge-testes: sem mapa para",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_roda_os_leitores_e_o_alterado_no_git_nao_conta"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "a catraca e o teste de custo entram no plano sem mapa como no dirigido (E9.1)",
+      "arquivo": "bin/forge-testes",
+      "de": "if modo in (\"dirigido\", \"sem-mapa\"):",
+      "para": "if modo == \"dirigido\":",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_sem_mapa_misturado_com_caminho_mapeado_nao_perde_o_mapa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem leitor, nada roda e o aviso diz que nenhum teste rodou; com leitor, roda (A1)",
+      "arquivo": "bin/forge-testes",
+      "de": "if not detalhe and not catraca:  # só o sem mapa",
+      "para": "if not catraca:  # só o sem mapa",
+      "testes": [
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_roda_os_leitores_e_o_alterado_no_git_nao_conta"
+      ]
+    }
+  ]
+}

@@ -66,7 +66,7 @@
       "id": "M15",
       "guarda": "a catraca e o custo entram no plano dirigido",
       "arquivo": "bin/forge-testes",
-      "de": "    if modo == \"dirigido\":  # E9.1",
+      "de": "    if modo in (\"dirigido\", \"sem-mapa\"):  # E9.1",
       "para": "    if False:  # E9.1",
       "testes": [
         "tests.test_afetados_catraca_custo.PeloComando.test_listar_mostra_a_catraca_e_o_custo_para_bin"

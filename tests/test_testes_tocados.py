@@ -640,7 +640,8 @@ class MapaCobreOQueOsTestesLeem(unittest.TestCase):
     def test_forge_mutante_tem_regra_no_mapa_e_nao_cai_na_suite_completa(self):
         self.assertEqual(self.f.planejar(["bin/forge-mutante"], RAIZ), com_oraculos(self.f, ["test_cobertura_por_operando", "test_forge", "test_forge_mutante", "test_forge_mutante_log_branch",
                                                                                      "test_forge_mutante_teto", "test_indice_forge", "test_placar_recusa_folga",
-                                                                                     "test_mutante_vez_na_pasta", "test_pre_push_patch", "test_semaforo_rodada"]))
+                                                                                     "test_mutante_vez_na_pasta", "test_pre_push_patch", "test_semaforo_rodada",
+                                                                                     "test_testes_tocados"]))
 
 
 class Execucao(unittest.TestCase):
@@ -727,7 +728,7 @@ class Execucao(unittest.TestCase):
     def test_arquivo_mapeado_renomeado_inclui_os_modulos_do_caminho_antigo(self):
         for modulo in ("test_forge_mutante", "test_pre_push_patch", "test_semaforo_rodada", "test_forge_mutante_teto",
                        "test_forge_mutante_log_branch", "test_placar_recusa_folga", "test_cobertura_por_operando",
-                       "test_mutante_vez_na_pasta"):  # o mapa os cita
+                       "test_mutante_vez_na_pasta", "test_testes_tocados"):  # o mapa os cita
             (self.dir / "tests" / f"{modulo}.py").write_text("x = 1\n", encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "bin")
@@ -736,7 +737,7 @@ class Execucao(unittest.TestCase):
         r = subprocess.run([sys.executable, str(FERRAMENTA), "--base", "melhoria/x", "--listar"], cwd=self.dir,
                            env=AMBIENTE, capture_output=True, text=True)
         self.assertIn("dirigido (test_cobertura_por_operando, test_forge, test_forge_mutante, test_forge_mutante_log_branch, test_forge_mutante_teto, test_mutante_vez_na_pasta, "
-                      "test_placar_recusa_folga, test_pre_push_patch, test_semaforo_rodada, test_sugerir)", r.stdout)  # test_sugerir vem do caminho antigo
+                      "test_placar_recusa_folga, test_pre_push_patch, test_semaforo_rodada, test_sugerir, test_testes_tocados)", r.stdout)  # test_sugerir vem do caminho antigo
 
     # FORGE-TESTES-CAMINHOS: classe "a ferramenta recusa a forma de chamada que os briefs mandam usar". Variantes:
     # caminho relativo, absoluto, com `..`, a partir de subpasta, vários, fora do repositório, junto de opção
@@ -751,10 +752,54 @@ class Execucao(unittest.TestCase):
         self.assertIn("dirigido (test_forge, test_sugerir)", r.stdout)
         self.assertFalse((self.dir / ".forge").exists())
 
-    def test_caminho_sem_mapa_cai_na_completa_e_o_alterado_no_git_nao_conta(self):
+    # FORGE-TESTES-SEM-MAPA (ordem do dono de 10/12; afrouxa a decisão 7): o CAMINHO sem regra roda quem o lê.
+    def test_caminho_sem_mapa_roda_os_leitores_e_o_alterado_no_git_nao_conta(self):
         (self.dir / "tests" / "test_sugerir.py").write_text("x = 1\n", encoding="utf-8")  # alterado, mas não citado
+        with (self.dir / "tests" / "test_outro.py").open("a", encoding="utf-8") as f:
+            f.write('CITA = "novo.txt"\n')
         r = self.rodar_com("--listar", "novo.txt")
-        self.assertIn("suíte completa (novo.txt sem mapa)", r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "forge-testes: sem mapa (test_outro). O CI do PR roda a suíte inteira.\n")
+        self.assertIn("forge-testes: sem mapa para novo.txt; roda só os testes que os leem (1 módulos).", r.stderr)
+        self.assertFalse((self.dir / ".forge").exists())
+        r = self.rodar_com("novo.txt")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(" modo=sem-mapa modulos=test_outro duracao=", self.log())
+
+    def test_sem_mapa_misturado_com_caminho_mapeado_nao_perde_o_mapa(self):  # ataque A2
+        r = self.rodar_com("--listar", "bin/forge-sugerir", "novo.txt")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "forge-testes: sem mapa (test_forge, test_sugerir). O CI do PR roda a suíte inteira.\n")
+        self.assertIn("sem mapa para novo.txt;", r.stderr)
+        self.assertNotIn("catraca no diff", r.stderr)
+        (self.dir / "tests" / "catraca.py").write_text("PROTEGIDOS = []\n", encoding="utf-8")
+        r = self.rodar_com("--listar", "bin/forge-sugerir", "novo.txt")  # E9.1: a catraca entra no sem mapa como no dirigido
+        self.assertIn("forge-testes: catraca no diff (tests/catraca.py --base origin/develop)", r.stderr)
+
+    def test_proprio_mapa_e_modulo_sem_arquivo_seguem_na_completa_junto_do_sem_mapa(self):  # ataque A3
+        for args, motivo in ((("bin/forge-testes", "novo.txt"), "bin/forge-testes altera o mapa"),
+                             (("novo.txt", "tests/config.json"), "tests/config.json altera o mapa"),
+                             (("novo.txt", "bin/forge-mutante"), "módulo sem arquivo: ")):
+            with self.subTest(args=args):
+                r = self.rodar_com("--listar", *args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertTrue(r.stdout.startswith("forge-testes: suíte completa (" + motivo), r.stdout)
+                self.assertNotIn("sem mapa", r.stdout + r.stderr)
+
+    def test_linha_sem_mapa_nao_casa_o_plano_dirigido_do_mutante(self):  # ataque A6: o mutante roda os testes inteiros
+        carregador = importlib.machinery.SourceFileLoader("forge_mutante", str(RAIZ / "bin" / "forge-mutante"))
+        modulo = importlib.util.module_from_spec(importlib.util.spec_from_loader("forge_mutante", carregador))
+        carregador.exec_module(modulo)
+        r = self.rodar_com("--listar", "bin/forge-sugerir", "novo.txt")
+        self.assertIn("sem mapa (", r.stdout)
+        self.assertIsNone(modulo.PLANO_DIRIGIDO.fullmatch(r.stdout.strip()))
+        self.assertIsNotNone(modulo.PLANO_DIRIGIDO.fullmatch(self.rodar_com("--listar", "bin/forge-sugerir").stdout.strip()))
+
+    def test_caminho_que_nao_e_modulo_de_teste_nao_rele_os_testes(self):  # ataque A8: o plano sem mapa planeja cada caminho
+        f = carregar()
+        with mock.patch.object(f, "textos_dos_testes", side_effect=AssertionError("releu tests/")):
+            self.assertIsNone(f.modulos_do_teste("sem-regra/novo.txt", self.dir))
+        self.assertEqual(f.modulos_do_teste("tests/test_outro.py", self.dir), ("test_outro",))
 
     def test_caminho_absoluto_com_ponto_ponto_e_de_subpasta_valem(self):
         (self.dir / "sub").mkdir()
@@ -778,9 +823,19 @@ class Execucao(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertIn("caminhos não combinam", r.stderr)
 
-    def test_caminho_comecado_por_hifen_so_depois_de_dois_hifens(self):
-        r = self.rodar_com("--listar", "--", "-x.py")
-        self.assertIn("suíte completa (-x.py sem mapa)", r.stdout)
+    def test_caminho_comecado_por_hifen_so_depois_de_dois_hifens(self):  # ataque A1: sem leitor, diz que nada rodou
+        for args in (("--listar", "--", "-x.py"), ("--", "-x.py")):
+            with self.subTest(args=args):
+                r = self.rodar_com(*args)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.stdout, "forge-testes: sem mapa, nenhum teste lê -x.py: nenhum teste rodou."
+                                           " O CI do PR roda a suíte inteira.\n")
+                self.assertIn("forge-testes: -x.py: nenhum teste o lê; fica para o CI", r.stderr)
+                self.assertFalse((self.dir / ".forge").exists())
+        (self.dir / "tests" / "catraca.py").write_text("PROTEGIDOS = []\n", encoding="utf-8")
+        r = self.rodar_com("--listar", "--", "-x.py")  # sem leitor, mas com a catraca: ela roda (E9.1)
+        self.assertIn("forge-testes: catraca no diff", r.stderr)
+        self.assertNotIn("nenhum teste rodou", r.stdout)
 
     def test_nada_alterado_nao_roda(self):
         r = self.rodar()
@@ -1881,9 +1936,25 @@ class CaminhoFiltroEAviso(unittest.TestCase):
         self.assertLessEqual(reaproveitam | {"test_hooks"}, modulos)
         self.assertEqual(f.modulos_sem_mapa(["tests/test_testes_tocados.py"], RAIZ), ["test_testes_tocados"])
 
-    def test_caminho_de_modulo_inexistente_ou_misturado_com_outro_arquivo_segue_o_mapa(self):
-        self.assertIn("suíte completa", self.rodar("tests/test_nao_existe.py").stdout)
-        self.assertIn("suíte completa", self.rodar("tests/test_novo.py", "docs/sem-regra.txt").stdout)
+    def test_modulo_de_teste_apagado_segue_na_suite_completa(self):  # ataque A3, também ao lado de um caminho sem mapa
+        for args in (("tests/test_nao_existe.py",), ("novo.txt", "tests/test_nao_existe.py")):
+            with self.subTest(args=args):
+                r = self.rodar("--listar", *args)
+                self.assertEqual(r.stdout, "forge-testes: suíte completa (tests/test_nao_existe.py sem mapa)\n")
+        (self.dir / "tests" / "sub").mkdir()  # sem __init__.py: o discover não o acha, mas existe e não é apagado
+        (self.dir / "tests" / "sub" / "test_x.py").write_text("x = 1\n", encoding="utf-8")
+        self.escrever("test_outro", 'CITA = "tests/sub/test_x.py"\n')
+        r = self.rodar("--listar", "tests/sub/test_x.py")
+        self.assertEqual(r.stdout, "forge-testes: sem mapa (test_outro). O CI do PR roda a suíte inteira.\n")
+
+    def test_modulo_de_teste_misturado_com_caminho_sem_mapa_da_a_uniao(self):  # FORGE-TESTES-SEM-MAPA
+        self.escrever("test_outro", 'CITA = "novo.txt"\n')  # o leitor do caminho sem mapa
+        r = self.rodar("--listar", "tests/test_novo.py", "novo.txt")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "forge-testes: sem mapa (test_novo, test_outro). O CI do PR roda a suíte inteira.\n")
+        self.assertIn("sem mapa para novo.txt; roda só os testes que os leem (2 módulos).", r.stderr)
+        # docs/ tem regra no mapa: o módulo dela sem arquivo no repositório de brinquedo segue na completa
+        self.assertIn("suíte completa (módulo sem arquivo: ", self.rodar("--listar", "novo.txt", "docs/x.txt").stdout)
 
     def test_teste_que_le_bin_fora_do_mapa_avisa_cedo(self):  # MAPA-TESTES-AVISO-CEDO
         self.escrever("test_novo", 'RAIZ = None\nx = RAIZ / "bin" / "forge-sugerir"\n')
