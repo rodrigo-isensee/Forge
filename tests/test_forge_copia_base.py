@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,9 +64,10 @@ class Base(unittest.TestCase):
         """O git remoto falso: só o clone e o fetch na URL do origin vão ao repositório nu local, por file:// (o transporte, como
         na rede: o --reference vale e o objeto que o principal tem não vem do remoto); o resto roda como veio."""
         self.todos.append(list(cmd))
-        if URL in cmd and ("clone" in cmd or "fetch" in cmd):
+        if {URL, URL + ".git"} & set(cmd) and ("clone" in cmd or "fetch" in cmd):  # o clone da cópia vem com o .git do origin
             self.chamadas.append(list(cmd))
-            self.assertEqual(kw.get("timeout"), MOD.TETO_BASE_S, "o git fora do sandbox roda com o teto (qa A1)")
+            if cmd[0] == "/usr/bin/env":
+                self.assertEqual(kw.get("timeout"), MOD.TETO_BASE_S, "o git fora do sandbox roda com o teto (qa A1)")
             if self.falha in cmd:
                 if "clone" in cmd:  # o clone interrompido deixa um repositório nu pela metade, como o git faz
                     REAL(["git", "init", "-q", "--bare", cmd[-1]], env=self.env, capture_output=True, check=True)
@@ -74,7 +76,7 @@ class Base(unittest.TestCase):
                 if self.teto:
                     raise subprocess.TimeoutExpired(cmd, 1)
                 return subprocess.CompletedProcess(cmd, 128)
-            cmd = [f"file://{self.remoto}" if x == URL else "GIT_ALLOW_PROTOCOL=file" if x == "GIT_ALLOW_PROTOCOL=https" else x
+            cmd = [f"file://{self.remoto}" if x in (URL, URL + ".git") else "GIT_ALLOW_PROTOCOL=file" if x == "GIT_ALLOW_PROTOCOL=https" else x
                    for x in cmd]
             r = REAL(cmd, *a, **kw)
             if "clone" in cmd and self.apos_clone:
@@ -91,6 +93,12 @@ class Base(unittest.TestCase):
 
     def na_base(self, *a):
         return REAL(["git", "--git-dir", str(self.base), *a], env=self.env, capture_output=True, text=True)
+
+    def solto(self, objetos, nome, conteudo):
+        caminho = Path(objetos) / nome[:2] / nome[2:]
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.unlink(missing_ok=True)  # o objeto do clone local pode ser hardlink do remoto: troca o arquivo, não o conteúdo
+        caminho.write_bytes(zlib.compress(b"blob %d\0" % len(conteudo) + conteudo))
 
 
 class Atualizar(Base):
@@ -242,12 +250,6 @@ class Ataques(Base):
 class Veneno(Base):
     """E1.2154 (A1 e S1 da segurança no PR 1487): o principal, que o agente escreve, não põe objeto falso na base."""
 
-    def solto(self, objetos, nome, conteudo):
-        caminho = Path(objetos) / nome[:2] / nome[2:]
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.unlink(missing_ok=True)  # o objeto do clone local pode ser hardlink do remoto: troca o arquivo, não o conteúdo
-        caminho.write_bytes(zlib.compress(b"blob %d\0" % len(conteudo) + conteudo))
-
     def test_objeto_trocado_no_principal_nao_chega_a_base(self):
         (self.trabalho / "f.txt").write_text("do remoto\n")
         self.git(self.trabalho, "add", "f.txt")
@@ -339,6 +341,158 @@ class Cruzamento(Base):
                 self.assertEqual(rc, 2, err)
                 self.assertEqual(self.chamadas, [])
                 self.assertEqual(alvo.read_text(), "fica")
+
+
+class Clone(Base):
+    """C2 do COPIA-LEVE-DISCO (E1.2170, COPIA-CLONE-BASE): o clone da cópia lê os objetos da base conferida por
+    --reference-if-able. Uma linha C2 da tabela "Ataques antes do código" por teste; cada um cai sem a barreira."""
+
+    def setUp(self):
+        super().setUp()
+        (self.trabalho / "f.txt").write_text("do remoto\n")
+        self.git(self.trabalho, "add", "f.txt")
+        self.c2 = self.commit(self.trabalho, "c2")  # só no remoto e na base: o principal ficou no c1
+        self.git(self.trabalho, "push", "-q", str(self.remoto), "develop")
+
+    def com_base(self):
+        rc, err = self.rodar("base", "--atualizar")
+        self.assertEqual(rc, 0, err)
+        self.chamadas.clear()
+
+    def clonar(self, nome="copia", origem=None, *extra):
+        destino = self.home / ".forge-contrib" / nome
+        rc, err = self.rodar("clone", str(destino), *(extra or ("--branch", "melhoria/x")), "--origem", str(origem or self.principal))
+        return rc, err, destino
+
+    def da_copia(self, destino, *a):
+        return REAL(["git", "-C", str(destino), *a], env=self.env, capture_output=True, text=True)
+
+    def referencia(self):
+        clone = [c for c in self.chamadas if "clone" in c][-1]
+        return clone[clone.index("--reference-if-able") + 1] if "--reference-if-able" in clone else None
+
+    def alternates(self, destino):
+        arq = destino / ".git" / "objects" / "info" / "alternates"
+        return arq.read_text().split() if arq.exists() else []
+
+    def assertClonaSemBase(self, motivo, origem=None):
+        rc, err, destino = self.clonar(origem=origem)
+        self.assertEqual(rc, 0, err)
+        self.assertIsNone(self.referencia(), "sem a base conferida, nada de --reference")
+        self.assertEqual(self.alternates(destino), [])
+        self.assertIn("aviso", err)
+        self.assertIn(motivo, err)
+        self.assertEqual((destino / "f.txt").read_text(), "do remoto\n", "o clone de hoje, com o conteúdo do origin")
+
+    def test_com_a_base_conferida_a_copia_le_os_objetos_dela(self):
+        self.com_base()
+        rc, err, destino = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertNotIn("aviso", err)
+        self.assertEqual(self.referencia(), str(self.base))
+        self.assertEqual(self.alternates(destino), [str(self.base / "objects")])
+        self.assertEqual(list((destino / ".git" / "objects" / "pack").glob("*.pack")), [], "nada do histórico repetido na cópia")
+        self.assertEqual(self.da_copia(destino, "rev-parse", "HEAD").stdout.strip(), self.c2)
+
+    def test_a_referencia_e_so_a_base_de_estado_nunca_o_principal_outra_copia_ou_argumento(self):
+        self.com_base()
+        rc, err, outra = self.clonar("outra")
+        self.assertEqual(rc, 0, err)
+        for nome, origem, extra in (("pelo-principal", self.principal, ()), ("pela-url", URL, ()),
+                                    ("com-base", self.principal, ("--branch", "melhoria/y", "--base", "develop"))):
+            with self.subTest(nome=nome):
+                rc, err, destino = self.clonar(nome, origem, *extra)
+                self.assertEqual(rc, 0, err)
+                self.assertEqual(self.referencia(), str(self.base))
+                self.assertEqual(self.alternates(destino), [str(self.base / "objects")])
+                for alheio in (self.principal, outra):
+                    self.assertNotIn(str(alheio), " ".join(self.chamadas[-1]))
+
+    def test_origin_fora_da_lista_positiva_nao_usa_base_mesmo_com_a_marca(self):
+        self.com_base()
+        fora = f"file://{self.remoto}"
+        falsa = self.estado / "forge" / "objetos" / (hashlib.sha256(fora.encode()).hexdigest()[:16] + ".git")
+        shutil.copytree(self.base, falsa)  # uma base com a marca no <id> do origin fora da lista: nunca vale
+        rc, err, destino = self.clonar(origem=fora)
+        self.assertEqual(rc, 0, err)
+        self.assertNotIn("--reference-if-able", next(c for c in reversed(self.todos) if "clone" in c))
+        self.assertEqual(self.alternates(destino), [])
+        self.assertIn("https://github.com/<dono>/<repo>", err)
+
+    def test_sem_base_clona_como_hoje_e_avisa(self):
+        self.assertClonaSemBase("não existe")
+
+    def test_base_ilegivel_clona_como_hoje_e_avisa(self):
+        self.base.parent.mkdir(parents=True)
+        self.base.write_text("arquivo no lugar da base")
+        self.assertClonaSemBase("não se lê")
+
+    def test_base_sem_a_marca_e_com_objeto_falso_nao_e_referencia(self):
+        self.com_base()
+        self.na_base("config", "--unset", "forge.conferida")
+        blob = self.git(self.trabalho, "rev-parse", "HEAD:f.txt").stdout.strip()
+        self.solto(self.base / "objects", blob, b"falso\n")
+        self.assertClonaSemBase("forge.conferida")
+
+    def test_base_que_e_link_nao_e_referencia(self):
+        self.com_base()
+        longe = self.tmp / "longe.git"
+        self.base.rename(longe)
+        self.base.symlink_to(longe, target_is_directory=True)
+        self.assertClonaSemBase("link")
+
+    def test_objetos_que_e_link_nao_e_referencia(self):
+        self.com_base()
+        longe = self.tmp / "objetos-longe"
+        self.base.parent.rename(longe)
+        self.base.parent.symlink_to(longe, target_is_directory=True)
+        self.assertClonaSemBase("link")
+
+    def test_base_corrompida_o_clone_traz_o_que_falta_do_origin(self):
+        self.com_base()
+        for pacote in (self.base / "objects" / "pack").glob("*.pack"):
+            pacote.write_bytes(pacote.read_bytes()[:100])
+        rc, err, destino = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.alternates(destino), [str(self.base / "objects")])
+        self.assertEqual((destino / "f.txt").read_text(), "do remoto\n")
+        self.assertEqual(self.da_copia(destino, "log", "--format=%H").stdout.split(), [self.c2, self.c1])
+
+    def test_commit_novo_na_copia_fica_nela_e_a_base_nao_muda(self):
+        self.com_base()
+        antes = self.na_base("count-objects", "-v").stdout
+        rc, err, destino = self.clonar()
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.alternates(destino), [str(self.base / "objects")])
+        novo = self.commit(destino, "da cópia")
+        self.assertEqual(self.da_copia(destino, "cat-file", "-t", novo).stdout.strip(), "commit")
+        self.assertNotEqual(self.na_base("cat-file", "-e", novo).returncode, 0)
+        self.assertEqual(self.na_base("count-objects", "-v").stdout, antes)
+
+    def test_gc_numa_copia_nao_tira_objeto_da_base_nem_da_outra_copia(self):
+        self.com_base()
+        antes = self.na_base("count-objects", "-v").stdout
+        (rc_a, err_a, a), (rc_b, err_b, b) = self.clonar("a"), self.clonar("b")
+        self.assertEqual((rc_a, rc_b), (0, 0), err_a + err_b)
+        self.assertEqual(self.alternates(b), [str(self.base / "objects")])
+        self.commit(a, "da cópia a")
+        self.git(a, "gc", "-q", "--prune=now")
+        self.assertEqual(self.na_base("count-objects", "-v").stdout, antes)
+        self.assertEqual(self.da_copia(b, "fsck", "--full").returncode, 0)
+
+    def test_limpar_e_a_sombra_do_varrer_contam_o_commit_que_so_a_base_tem(self):
+        self.com_base()
+        rc, err, destino = self.clonar("fechamento", None, "--d2")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.alternates(destino), [str(self.base / "objects")])
+        self.git(destino, "remote", "set-url", "origin", URL + ".git")  # o falso trocou a URL no clone
+        rc, err = self.rodar("limpar", str(destino), "--seco")
+        self.assertEqual(rc, 0, f"o commit que só a base tem conta como na origem: {err}")
+        (destino / ".git" / "objects" / "info" / "alternates").write_text(f"{self.tmp}/nada/objects\n")  # alternates reescrito
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            with MOD.sombra(str(destino), False, str(self.principal / ".git")) as g:
+                rc = REAL([*g, "cat-file", "-e", self.c2], capture_output=True).returncode
+        self.assertEqual(rc, 0, "a sombra lista a base: o alternates da cópia não muda o veredito")
 
 
 class Opcoes(Base):

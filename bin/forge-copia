@@ -69,6 +69,10 @@ que ele deixa o agente escrever se cruzando, nas duas direções (o repositório
 do Forge, do repositório e do usuário e do settings.local.json do repositório); origin fora de https://github.com/<dono>/<repo>
 (sem rodar git nele); base de outro origin; objetos/, a base, o .novo ou a trava como link; outra atualização na trava. O git roda com ambiente positivo, só https e teto
 de tempo; falha ou teto: aviso e sai 1, sem .novo e com a base de antes.
+COPIA-CLONE-BASE (clone, v049 E1.2170): o clone lê os objetos da base de objetos do origin por --reference-if-able, só quando
+ela é a de estado() para o origin (nenhum argumento escolhe o caminho), o origin está na lista positiva, nem ela nem objetos/ é link
+e ela tem forge.conferida; senão clona como antes e avisa o motivo. A base corrompida não barra: o git busca no origin o que falta.
+A sombra do varrer --apagar lista a mesma base antes dos objetos da cópia: o alternates reescrito na cópia não muda o veredito.
 COPIA-GC-AUTO: o clone nasce com gc.auto 0 e maintenance.auto false (config local); a limpeza do git roda à parte: `git -C <cópia> gc`.
 Saída: 0 criou (ou apagou); 1 git ou instalação falhou; 2 recusou."""
 import argparse
@@ -661,8 +665,11 @@ def sombra(real, worktree, comum):
         os.mkdir(os.path.join(s, "info"))
         with open(os.path.join(s, "config"), "w", encoding="utf-8") as f:
             f.write("[core]\n\trepositoryformatversion = 0\n\tbare = false\n")
+        url = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(comum, "config"),
+                   "--get", "remote.origin.url"])[1]
+        base = base_conferida(url)[0]  # COPIA-CLONE-BASE: a base vem antes, pela pasta de estado, nunca pelo alternates da cópia
         with open(os.path.join(s, "objects", "info", "alternates"), "w", encoding="utf-8") as f:
-            f.write("".join(f"{os.path.join(d, 'objects')}\n" for d in dict.fromkeys((dados, comum))))
+            f.write("".join(f"{os.path.join(d, 'objects')}\n" for d in dict.fromkeys([*([base] if base else []), dados, comum])))
         for n in ("refs", "packed-refs", "logs", "worktrees", "shallow", os.path.join("info", "exclude")):
             os.symlink(os.path.join(dados, n), os.path.join(s, n))
         yield ["/usr/bin/env", "-i", *AMBIENTE, f"HOME={s}", f"GIT_DIR={gitdir}", f"GIT_COMMON_DIR={s}", f"GIT_WORK_TREE={real}",
@@ -807,8 +814,7 @@ def base_de_objetos(desligar):
     for livre in livres_no_sandbox(topo):
         if os.path.commonpath([casa, livre]) in (livre, casa):  # E1.2154 (A2): nas duas direções
             return recusa(f"a pasta de estado {casa} e {livre}, que o sandbox deixa o agente escrever, se cruzam")
-    objetos = os.path.join(casa, "objetos")
-    base = os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
+    objetos, base = objetos_da_url(url)
     novo = base + ".novo"
     for p in (objetos, base, novo):
         if os.path.islink(p):
@@ -823,6 +829,28 @@ def base_de_objetos(desligar):
         return atualizar_base(g, url, comum, base, desligar)
     finally:
         os.close(trava)
+
+
+def objetos_da_url(url):
+    """COPIA-BASE-OBJETOS: (a pasta objetos/, a base da URL normalizada nela), pelo caminho real da pasta de estado."""
+    objetos = os.path.join(os.path.realpath(estado()), "objetos")
+    return objetos, os.path.join(objetos, hashlib.sha256(url.encode()).hexdigest()[:16] + ".git")
+
+
+def base_conferida(url):
+    """COPIA-CLONE-BASE: (a base do origin para o --reference-if-able, None) ou (None, por que não). O caminho sai só de estado() e
+    da URL; vale a base da lista positiva, sem link (nem objetos/) e com forge.conferida (o fsck do C1 passou nela)."""
+    url = url_normal(url)
+    if not URL_DA_BASE.fullmatch(url):
+        return None, f"o origin {url!r} não é https://github.com/<dono>/<repo>"
+    objetos, base = objetos_da_url(url)
+    if os.path.islink(objetos) or os.path.islink(base):
+        return None, f"{base} ou a pasta dela é link"
+    marca = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", "config", "--file", os.path.join(base, "config"),
+                 "--get", "forge.conferida"])[1]
+    if marca.strip() != "true":
+        return None, f"a base {base} não existe, não se lê ou não tem forge.conferida"
+    return base, None
 
 
 def conferir(g, repo):
@@ -935,7 +963,10 @@ def main(argv=None):
     if motivo:
         return recusa(motivo)
     real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
-    if git("clone", *SEM_GC, "--", origem, real):
+    base, sem = base_conferida(origem)
+    if sem:
+        print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
+    if git("clone", *SEM_GC, *(["--reference-if-able", base] if base else []), "--", origem, real):
         return 1
     ponto = ponto_de_partida(real, a.branch, a.base, a.revisao)
     alvo = ["--detach"] if a.d2 else ["--no-track", "-c", a.branch]
