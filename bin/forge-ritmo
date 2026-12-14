@@ -3,6 +3,7 @@
 Uso: forge ritmo            mostra o ritmo de agora e as opções
                             e o uso da conta: `limite da conta: <N>% de <L>` contra o `limite_conta` (tokens por janela de 5 h,
                             valor do dono, sem padrão) do .forge/config.json, lido das sessões locais; aviso a 80%; sem dado, `não medido`
+                            e, com a conta recusada por limite, o cartão PAUSA-LIMITE-<retomada> em Bloqueado no quadro
      forge ritmo <valor>    grava `ritmo` no .forge/config.json: econômico, equilibrado ou acelerado (sem acento também vale)
      forge ritmo tetos --desde <ref>   na retrospectiva (MEDIDA-TETOS-RETRO): cada teto que subiu ou sumiu de <ref> até HEAD
                             (limite_linhas em tests/config.json; tetos de docs/regras/orcamento.json), com o commit e o motivo
@@ -141,10 +142,14 @@ def inteiro_positivo(valor):
     return isinstance(valor, int) and not isinstance(valor, bool) and valor > 0
 
 
+def pasta_das_sessoes(raiz):
+    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(raiz))
+
+
 def uso_da_janela(raiz, agora):
     """Tokens das mensagens com `usage` nas sessões deste projeto (~/.claude/projects) na janela; None sem nenhuma lida.
     Só disco local, sem rede (R-CUSTO); arquivo mais velho que a janela nem é aberto; a duplicata de streaming vale uma vez."""
-    pasta = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(raiz))
+    pasta = pasta_das_sessoes(raiz)
     inicio, mensagens = agora - JANELA_DA_CONTA, {}
     if pasta.is_symlink():  # a pasta de sessões que é link não é seguida, como o arquivo
         return None
@@ -186,6 +191,60 @@ def linhas_do_limite(dados, raiz, agora):
     return linhas
 
 
+TETO_DA_RETOMADA = datetime.timedelta(days=7)  # o limite semanal da conta renova em até 7 dias; além disso, valor estranho
+NAO_MEDIDO = "limite da conta: não medido"
+
+
+def retomada_do_limite(raiz, agora):
+    """A hora em que a conta volta, da recusa por limite mais distante (`apiErrorParams.rate_limit_info`, `status` rejected,
+    `resetsAt` em segundos) nas sessões deste projeto, com as regras de leitura do uso_da_janela; None sem recusa em vigor."""
+    pasta = pasta_das_sessoes(raiz)
+    inicio, voltas = agora - JANELA_DA_CONTA, []
+    if pasta.is_symlink():
+        return None
+    for sessao in pasta.rglob("*.jsonl"):
+        try:
+            if sessao.is_symlink() or sessao.stat().st_mtime < inicio.timestamp():
+                continue
+            with open(sessao, encoding="utf-8", errors="replace") as f:
+                for linha in f:
+                    try:
+                        info = json.loads(linha)["apiErrorParams"]["rate_limit_info"]
+                        if info["status"] == "rejected":  # resetsAt fora de número cai no except; 0 ou booleano, no passado
+                            voltas.append(datetime.datetime.fromtimestamp(info["resetsAt"], datetime.timezone.utc))
+                    except (ValueError, TypeError, KeyError, OverflowError, OSError, RecursionError):
+                        continue
+        except OSError:
+            continue
+    return max((v for v in voltas if agora < v <= agora + TETO_DA_RETOMADA), default=None)
+
+
+def pausa_por_limite(raiz, agora):
+    """Sem uso exposto, a recusa em vigor vira o cartão PAUSA-LIMITE-<retomada> em Bloqueado, pelo `forge-check movimento` (a trava
+    e o histórico dele), uma vez por retomada; nada da transcrição vai ao quadro. As linhas do resultado; nenhuma sem recusa."""
+    volta = retomada_do_limite(raiz, agora)
+    if volta is None:
+        return []
+    volta = volta.astimezone()
+    cartao, hora = f"PAUSA-LIMITE-{volta:%Y%m%d-%H%M}", f"{volta:%Y-%m-%d %H:%M}"
+    hist = raiz / "docs" / "kanban" / "historico.md"
+    if hist.is_symlink() or (hist.exists() and not hist.is_file()):  # fifo não trava a leitura; link não é seguido
+        return [f"pausa por limite: não registrada no quadro (docs/kanban/historico.md não é arquivo regular); retoma em {hora}"]
+    comando = [sys.executable, "-I", str(Path(__file__).resolve().with_name("forge-check")), "movimento", cartao, "--raiz", str(raiz),
+               "--de", "—", "--para", "Bloqueado", "--titulo", f"Pausa por limite da conta até {hora}", "--responsavel", "usuário",
+               "--motivo", f"pausa por limite de uso da conta, não é falha de agente; retoma em {hora}"]
+    try:
+        if hist.exists() and f"| {cartao} |" in hist.read_text(encoding="utf-8", errors="replace"):
+            return [f"pausa por limite: {cartao} já no quadro; retoma em {hora}"]
+        r = subprocess.run(comando, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as erro:
+        return [f"pausa por limite: não registrada no quadro ({type(erro).__name__}); retoma em {hora}"]
+    if r.returncode != 0:
+        motivo = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", r.stdout + r.stderr).split())[:200]
+        return [f"pausa por limite: não registrada no quadro ({motivo}); retoma em {hora}"]
+    return [f"pausa por limite: registrada no quadro ({cartao}, Bloqueado); retoma em {hora}"]
+
+
 def opcoes():
     for nome, texto in OPCOES.items():
         print(f"  {nome}: {texto}")
@@ -205,7 +264,11 @@ def main(args):
         atual = ritmo_valido(dados.get("ritmo")) or f"{PADRAO} (padrão)"
         print(f"Ritmo de agora: {atual}. Mude com: forge ritmo <valor>")
         opcoes()
-        print("\n".join(linhas_do_limite(dados, arquivo.parent.parent, datetime.datetime.now(datetime.timezone.utc))))
+        raiz, agora = arquivo.parent.parent, datetime.datetime.now(datetime.timezone.utc)
+        linhas = linhas_do_limite(dados, raiz, agora)
+        if linhas[0].startswith(NAO_MEDIDO):
+            linhas += pausa_por_limite(raiz, agora)
+        print("\n".join(linhas))
         return 0
     novo = ritmo_valido(args[0])
     if novo is None:

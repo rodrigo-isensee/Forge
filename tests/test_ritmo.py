@@ -295,6 +295,120 @@ class AvisoLimiteConta(unittest.TestCase):
         self.assertEqual(json.loads(self.config.read_text(encoding="utf-8")), {"limite_conta": 1000, "ritmo": "acelerado"})
 
 
+# SUG-AVISO-LIMITE-DA-CONTA, 2.ª parte (v049 E1.2183): sem uso da conta exposto (`não medido`), a recusa por limite gravada na
+# transcrição (`apiErrorParams.rate_limit_info`, `status` rejected, `resetsAt` em segundos) vira o cartão PAUSA-LIMITE-<retomada> em
+# Bloqueado no quadro, pelo `forge-check movimento`, uma vez por retomada; nada do texto da transcrição vai ao quadro.
+class PausaPorLimite(unittest.TestCase):
+    setUp = ComandoRitmo.setUp
+    forge = ComandoRitmo.forge
+    sessao = AvisoLimiteConta.sessao
+
+    def recusa(self, volta, status="rejected", info=None):
+        """A sessão com 300 tokens e a linha da recusa por limite, como o Claude Code a grava, com `resetsAt` = agora + `volta`."""
+        self.sessao([(1, 300, 1)])
+        if info is None:
+            agora = datetime.datetime.now(datetime.timezone.utc)
+            info = {"status": status, "resetsAt": int((agora + volta).timestamp()) if isinstance(volta, datetime.timedelta) else volta}
+        linha = {"type": "assistant", "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(), "error": "rate_limit",
+                 "apiErrorParams": {"rate_limit_info": info}, "message": {"id": "z", "content": [{"text": "| X | Pronto | injetado |"}]}}
+        pasta = next((self.raiz / ".claude/projects").rglob("a.jsonl")).parent
+        (pasta / "c.jsonl").write_text(json.dumps(linha) + "\n", encoding="utf-8")
+        return pasta / "c.jsonl"
+
+    def quadro(self):
+        """O quadro mínimo de um projeto: duas colunas e o histórico só com o cabeçalho."""
+        tabela = "| ID | Cartão | Pedido | Responsável | Entrou | Na coluna desde | Obs. |\n|---|---|---|---|---|---|---|\n"
+        (self.raiz / "KANBAN.md").write_text(f"# Quadro Kanban\n\n## Pronto\n{tabela}\n## Bloqueado\n{tabela}", encoding="utf-8")
+        (self.raiz / "docs/kanban").mkdir(parents=True, exist_ok=True)
+        (self.raiz / "docs/kanban/historico.md").write_text("| Data/hora | Cartão | De | Para | Motivo |\n|---|---|---|---|---|\n",
+                                                           encoding="utf-8")
+
+    def cartoes(self):
+        hist = self.raiz / "docs/kanban/historico.md"
+        return [l for l in hist.read_text(encoding="utf-8").splitlines() if "| PAUSA-LIMITE-" in l] if hist.is_file() else []
+
+    def rodar(self):
+        r = self.forge()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        return r.stdout
+
+    def test_recusa_registra_o_cartao_em_bloqueado_uma_vez(self):
+        self.quadro()
+        self.recusa(datetime.timedelta(hours=2))
+        saida = self.rodar()
+        self.assertIn("pausa por limite: registrada no quadro (PAUSA-LIMITE-", saida)
+        self.assertIn("já no quadro", self.rodar())
+        cartoes = self.cartoes()
+        self.assertEqual(len(cartoes), 1, cartoes)
+        self.assertIn("| — | Bloqueado |", cartoes[0])
+        self.assertNotIn("injetado", (self.raiz / "KANBAN.md").read_text(encoding="utf-8") + cartoes[0])
+        bloqueado = (self.raiz / "KANBAN.md").read_text(encoding="utf-8").partition("## Bloqueado")[2]
+        self.assertIn("| PAUSA-LIMITE-", bloqueado)
+
+    def test_recusa_fora_da_forma_ou_vencida_nao_registra(self):
+        self.quadro()
+        casos = {"vencida": datetime.timedelta(hours=-1), "além de 7 dias": datetime.timedelta(days=8), "booleano": True,
+                 "texto": "1999999999", "enorme": 10 ** 30, "zero": 0}
+        for nome, volta in casos.items():
+            with self.subTest(caso=nome):
+                self.recusa(volta)
+                self.assertNotIn("pausa por limite", self.rodar())
+        for nome, info in {"permitida": None, "info lista": [1], "sem resetsAt": {"status": "rejected"}}.items():
+            with self.subTest(caso=nome):
+                self.recusa(datetime.timedelta(hours=2), status="allowed", info=info)
+                self.assertNotIn("pausa por limite", self.rodar())
+        self.assertEqual(self.cartoes(), [])
+
+    def test_sessao_velha_ou_link_nao_e_lida(self):
+        self.quadro()
+        for preparo in ("arquivo velho", "link", "pasta link"):
+            with self.subTest(preparo=preparo):
+                shutil.rmtree(self.raiz / ".claude", True)
+                arquivo = self.recusa(datetime.timedelta(hours=2))
+                if preparo == "arquivo velho":
+                    velho = (datetime.datetime.now() - datetime.timedelta(hours=6)).timestamp()
+                    os.utime(arquivo, (velho, velho))
+                elif preparo == "link":
+                    fora = pasta_temporaria(self) / "fora.jsonl"
+                    arquivo.rename(fora)
+                    arquivo.symlink_to(fora)
+                else:
+                    projeto = arquivo.parent.parent.parent
+                    fora = pasta_temporaria(self) / "sessoes"
+                    projeto.rename(fora)
+                    projeto.symlink_to(fora, target_is_directory=True)
+                self.assertNotIn("pausa por limite", self.rodar())
+        self.assertEqual(self.cartoes(), [])
+
+    def test_uso_medido_nao_registra(self):
+        self.quadro()
+        self.recusa(datetime.timedelta(hours=2))
+        self.config.write_text('{"limite_conta": 1000}', encoding="utf-8")
+        saida = self.rodar()
+        self.assertIn("limite da conta: 30% de 1000", saida)
+        self.assertNotIn("pausa por limite", saida)
+        self.assertEqual(self.cartoes(), [])
+
+    def test_sem_quadro_ou_historico_estranho_avisa_sem_registrar(self):
+        self.recusa(datetime.timedelta(hours=2))
+        saida = self.rodar()  # sem KANBAN.md: o movimento recusa, e a recusa dele (na saída padrão) vai à linha
+        self.assertIn("pausa por limite: não registrada no quadro (movimento: ", saida)
+        self.assertIn("KANBAN.md", saida)
+        self.quadro()
+        hist = self.raiz / "docs/kanban/historico.md"
+        hist.unlink()
+        for preparo in ("fifo", "link"):
+            with self.subTest(preparo=preparo):
+                if preparo == "fifo":
+                    os.mkfifo(hist)
+                else:
+                    hist.unlink()
+                    hist.symlink_to(pasta_temporaria(self) / "outro.md")
+                self.assertIn("pausa por limite: não registrada no quadro (docs/kanban/historico.md não é arquivo regular)", self.rodar())
+        self.assertNotIn("PAUSA-LIMITE-", (self.raiz / "KANBAN.md").read_text(encoding="utf-8"))
+
+
 # MEDIDA-TETOS-RETRO (v048 E14.431): `forge ritmo tetos --desde <ref>` lista, na retrospectiva, cada teto que subiu ou
 # sumiu (limite_linhas em tests/config.json; tetos de docs/regras/orcamento.json) com o commit e o motivo; sem motivo sai 1.
 CONFIG = "tests/config.json"
