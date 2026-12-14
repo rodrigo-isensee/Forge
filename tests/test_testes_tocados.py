@@ -767,7 +767,9 @@ class Execucao(unittest.TestCase):
         self.assertIn("dirigido (test_forge, test_sugerir)", r.stdout)
         self.assertFalse((self.dir / ".forge").exists())
 
-    def test_caminho_sem_mapa_avisa_sem_a_completa_e_o_alterado_no_git_nao_conta(self):  # FORGE-TESTES-SEM-MAPA
+    # Nome da base, guardado pela catraca; desde a E1.2229 (FORGE-TESTES-SEM-MAPA, decisão do dono de 10/12) o caminho
+    # pedido sem mapa avisa e não cai mais na completa.
+    def test_caminho_sem_mapa_cai_na_completa_e_o_alterado_no_git_nao_conta(self):
         (self.dir / "tests" / "test_sugerir.py").write_text("x = 1\n", encoding="utf-8")  # alterado, mas não citado
         r = self.rodar_com("--listar", "novo.txt")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

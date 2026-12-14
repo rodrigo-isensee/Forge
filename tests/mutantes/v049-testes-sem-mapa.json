@@ -43,7 +43,7 @@
       "para": "    if modo == \"dirigido\" and False:  # FORGE-TESTES-SEM-MAPA: avisa e roda só o que os outros caminhos pedidos acham\n",
       "testes": [
         "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_e_roda_so_o_que_os_outros_acham",
-        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_avisa_sem_a_completa_e_o_alterado_no_git_nao_conta"
+        "tests.test_testes_tocados.Execucao.test_caminho_sem_mapa_cai_na_completa_e_o_alterado_no_git_nao_conta"
       ]
     },
     {
