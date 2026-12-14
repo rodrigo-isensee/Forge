@@ -100,6 +100,10 @@ class Base(unittest.TestCase):
         caminho.unlink(missing_ok=True)  # o objeto do clone local pode ser hardlink do remoto: troca o arquivo, não o conteúdo
         caminho.write_bytes(zlib.compress(b"blob %d\0" % len(conteudo) + conteudo))
 
+    def allow(self, arq, livre):
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text('{"sandbox": {"filesystem": {"allowWrite": ["%s"]}}}' % livre, encoding="utf-8")
+
 
 class Atualizar(Base):
     def test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc(self):
@@ -294,10 +298,6 @@ class Cruzamento(Base):
     """E1.2154 (A2 da segurança; A2 e A3 do QA): a pasta de estado e o allowWrite se cruzam nas duas direções, em todo settings
     que dá allowWrite, também por link."""
 
-    def allow(self, arq, livre):
-        arq.parent.mkdir(parents=True, exist_ok=True)
-        arq.write_text('{"sandbox": {"filesystem": {"allowWrite": ["%s"]}}}' % livre, encoding="utf-8")
-
     def assertRecusa(self, **env):
         rc, err = self.rodar("base", "--atualizar", **env)
         self.assertEqual(rc, 2, err)
@@ -375,14 +375,25 @@ class Clone(Base):
         arq = destino / ".git" / "objects" / "info" / "alternates"
         return arq.read_text().split() if arq.exists() else []
 
-    def assertClonaSemBase(self, motivo, origem=None):
-        rc, err, destino = self.clonar(origem=origem)
+    def assertClonaSemBase(self, motivo, origem=None, nome="copia"):
+        rc, err, destino = self.clonar(nome, origem)
         self.assertEqual(rc, 0, err)
         self.assertIsNone(self.referencia(), "sem a base conferida, nada de --reference")
         self.assertEqual(self.alternates(destino), [])
         self.assertIn("aviso", err)
         self.assertIn(motivo, err)
         self.assertEqual((destino / "f.txt").read_text(), "do remoto\n", "o clone de hoje, com o conteúdo do origin")
+
+    def base_solta(self):
+        """A base com os objetos soltos, fora do pacote (o git lê o pacote antes do solto): devolve o blob de f.txt, que a sonda troca."""
+        fora = self.tmp / "pacotes"
+        fora.mkdir()
+        for pacote in (self.base / "objects" / "pack").glob("pack-*"):
+            shutil.move(pacote, fora / pacote.name)
+        for pacote in fora.glob("*.pack"):
+            with open(pacote, "rb") as f:
+                REAL(["git", "--git-dir", str(self.base), "unpack-objects", "-q"], stdin=f, env=self.env, check=True)
+        return self.git(self.trabalho, "rev-parse", "HEAD:f.txt").stdout.strip()
 
     def test_com_a_base_conferida_a_copia_le_os_objetos_dela(self):
         self.com_base()
@@ -447,6 +458,50 @@ class Clone(Base):
         self.base.parent.rename(longe)
         self.base.parent.symlink_to(longe, target_is_directory=True)
         self.assertClonaSemBase("link")
+
+    def test_pasta_de_estado_que_o_sandbox_escreve_nao_vale_no_clone_em_todo_settings(self):
+        """S1 da segurança (PR 1488, A1): o allowWrite que cobre a pasta de estado depois da marca. O --atualizar recusa, e o clone
+        também deixa a base, com o blob de f.txt trocado nela: a cópia sai com o conteúdo do origin."""
+        self.com_base()
+        self.solto(self.base / "objects", self.base_solta(), b"falso\n")
+        forge, dentro = self.tmp / "forge", self.estado / "forge" / "objetos"
+        for n, arq in enumerate((forge / ".claude" / "settings.json", self.principal / ".claude" / "settings.json",
+                                 self.principal / ".claude" / "settings.local.json", self.home / ".claude" / "settings.json")):
+            with self.subTest(arq=arq), mock.patch.object(MOD, "__file__", str(forge / "bin" / "forge-copia")):
+                self.allow(arq, dentro)
+                rc, err = self.rodar("base", "--atualizar")
+                self.assertEqual(rc, 2, err)
+                self.assertIn("se cruzam", err)
+                self.assertClonaSemBase("se cruzam", nome=f"copia-{n}")
+                arq.unlink()
+
+    def test_allow_write_da_origem_local_vale_no_clone_rodado_de_fora_dela(self):
+        """A1 da segurança (PR 1488): o clone rodado de fora de um repositório confere também o settings da --origem local."""
+        self.com_base()
+        self.allow(self.principal / ".claude" / "settings.json", self.estado)
+        os.chdir(self.home)
+        self.assertClonaSemBase("se cruzam")
+
+    def test_base_com_alternates_ou_objects_como_link_nao_e_referencia(self):
+        """S2 da segurança (PR 1488, A2): o blob de f.txt sai da base e vai trocado para mal/objects, que o alternates da base lista;
+        a base que depende de outra pasta de objetos não vale, como no conferir do C1."""
+        self.com_base()
+        blob = self.base_solta()
+        (self.base / "objects" / blob[:2] / blob[2:]).unlink()
+        mal = self.tmp / "mal" / "objects"
+        self.solto(mal, blob, b"falso\n")
+        alternates = self.base / "objects" / "info" / "alternates"
+        alternates.parent.mkdir(exist_ok=True)
+        alternates.write_text(f"{mal}\n")
+        with self.subTest("alternates na base"):
+            self.assertClonaSemBase("alternates")
+        alternates.unlink()
+        self.solto(self.base / "objects", blob, b"do remoto\n")
+        longe = self.tmp / "objects-longe"
+        (self.base / "objects").rename(longe)
+        (self.base / "objects").symlink_to(longe, target_is_directory=True)
+        with self.subTest("objects/ da base como link"):
+            self.assertClonaSemBase("alternates", nome="copia-link")
 
     def test_base_corrompida_o_clone_traz_o_que_falta_do_origin(self):
         self.com_base()
