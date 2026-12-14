@@ -145,6 +145,8 @@ case "$1 $2" in
     [[ "$*" =~ ^run\ list\ --branch\ [a-z]+\ --event\ push\ --commit\ ([0-9a-f]{7,64})\ --json\ databaseId,status,conclusion\ --jq\ (.*)$ ]] || exit 64
     [ "${BASH_REMATCH[2]}" = '.[] | [.databaseId, .status, .conclusion] | @tsv' ] || exit 64
     falha_n falha_runs && { echo "HTTP 502" >&2; exit 1; }
+    # runs_vazias N (FECHAR-P3-SEM-EXECUCAO): as N primeiras leituras saem sem execução (lista vazia); depois, as de sempre
+    falha_n runs_vazias && exit 0
     # runs_pendentes N: as N primeiras leituras saem em andamento; depois runs_<sha>, senão runs, senão uma execução verde
     falha_n runs_pendentes && { printf '1\tin_progress\t\n'; exit 0; }
     cat "$ESTADO/runs_${BASH_REMATCH[1]}" 2>/dev/null || cat "$ESTADO/runs" 2>/dev/null || printf '1\tcompleted\tsuccess\n'

@@ -1,0 +1,66 @@
+{
+  "pedido": "v049-fechar-p3-sem-run",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: a carencia so vale com a marca fora do topo da develop",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ -n \"${4:-}\" ] && [ \"$4\" != \"$2\" ]; then",
+      "para": "[ -n \"${4:-}\" ] && [ \"$4\" = \"$4\" ]; then",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_marca_no_topo_sem_execucao_espera_o_prazo_como_antes"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: execucao que aparece na carencia devolve o prazo inteiro",
+      "arquivo": "bin/forge-fechar",
+      "de": "    elif [ -n \"$linhas\" ]; then",
+      "para": "    elif false; then",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_execucao_que_aparece_na_carencia_devolve_o_prazo_inteiro"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: o laco para no prazo da carencia, nao no --espera-ci",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ $((SECONDS - t0)) -ge \"$prazo\" ]; then",
+      "para": "if [ $((SECONDS - t0)) -ge \"$3\" ]; then",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_marca_atras_do_topo_sem_execucao_segue_em_segundos"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: carencia esgotada vira sem_execucao, nao pendente",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$carencia\" = 1 ]; then ci_st=sem_execucao;",
+      "para": "if [ \"$carencia\" = 9 ]; then ci_st=sem_execucao;",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_marca_atras_do_topo_sem_execucao_segue_em_segundos"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: o P3 segue no sem_execucao como no cancelado",
+      "arquivo": "bin/forge-fechar",
+      "de": "    cancelado | sem_execucao) p3_cancelado=1;",
+      "para": "    cancelado) p3_cancelado=1;",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_marca_atras_do_topo_sem_execucao_segue_em_segundos"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "FECHAR-P3-SEM-EXECUCAO: o P3 passa o topo da develop a esperar_ci",
+      "arquivo": "bin/forge-fechar",
+      "de": "esperar_ci develop \"$sha\" \"$espera_ci\" \"$dev\"",
+      "para": "esperar_ci develop \"$sha\" \"$espera_ci\"",
+      "testes": [
+        "tests.test_fechar_p3_sem_execucao.P3SemExecucao.test_marca_atras_do_topo_sem_execucao_segue_em_segundos"
+      ]
+    }
+  ]
+}
