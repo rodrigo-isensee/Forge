@@ -3,57 +3,41 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutacao-no-ci
-commit: 27c9c9efda95e01317ccd55f0609ae0d8d39dc42
-parecer: reprovado
-escopo: completo
+commit: a8be3edfd58d98d2c70436b8aff456b076b0a958
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-13
 ---
-# QA: v049-mutacao-no-ci (PR 1447, E1.1921)
+# QA: v049-mutacao-no-ci (PR 1447, revalidação E1.1934)
 
-## Achados
-- A1 (bloqueante) bin/forge-check:12406 · "CI/mutação (specs do diff)" nunca casa: o job tem matriz e o check vivo é "mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)"; checks_ruins compara nome exato, logo "exigido, ausente" em todo PR (G3).
+Revalidação do delta desde 27c9c9ef (`forge-check parecer delta`): ci.yml (só comentário), bin/forge-check (família `(*)` em checks_ruins), spec de mutantes v046 (quatro mutantes novos), test_forge_pronto, test_selo_e_entrega, test_suite_partes. O A1 do parecer anterior (nome da perna da matriz) está resolvido.
 
 ## Critério → teste → resultado
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Sem spec no diff, a perna passa sem rodar e nunca fica pulada | test_sem_spec_matriz_vazia_que_passa (o passo roda de verdade) | diff sem spec; matriz de um item vazio | passou |
-| Uma perna por spec, só nome válido, só PR para a develop | test_uma_parte_por_spec_e_so_nome_valido | subpasta, base homolog | passou |
-| Sobrevivente reprova o job e o agregador | test_sobrevivente_reprova_o_job_e_o_agregador | sem continue-on-error nem "|| true" | passou |
-| Cancelado ou pulado não é verde | test_cancelado_ou_pulado_nao_e_verde | always() no agregador, sem "skipped" de mutação | passou |
-| Sem segredo, cache ou artefato | test_sem_segredo_nem_cache | permissões mínimas, spec só por env | passou |
-| Agregador não afrouxa | test_agregador_nao_afrouxa | needs e exigências mantidos | passou |
-| Rápida do push na develop não lê a mutação | test_rapida_do_push_na_develop_nao_le_a_mutacao | evento push | passou |
-| Nome do check exigido bate com o check vivo | nenhum (lacuna) | job com matriz | FALHOU (A1) |
+| Nome do check exigido bate com o check vivo (A1) | test_s1_pernas_da_matriz_da_mutacao_do_1447 | perna em pass, ausente, fail, skipping, job vizinho de nome parecido | passou |
+| JOBS_DO_AGREGADOR iguala os needs do `bateria`, com a família de matriz | test_os_jobs_do_agregador_sao_os_needs_do_job_bateria_do_ci | job com `matrix:` sem `matrix.` no nome | passou |
+| Job do agregador ausente ou pulado reprova (perna) | test_job_do_agregador_ausente_ou_pulado_reprova | bucket None e skipping | passou |
+| F6: forge-mutante só no job `mutacao` (id com dígito, topo do ci.yml) | test_f6_sondas_s2_e_s3_do_1447_o_mutante_fora_do_job_mutacao_reprova | job novo com dígito; `defaults:` no topo | passou |
 
 ## Vermelho antes do verde
-```
-vermelho: base=e1586482a216 head=27c9c9efda95 módulos=test_ci_mutacao_job (restrito por --modulos)
-revertidos à base: .github/workflows/ci.yml, bin/forge-check, changelog.d/v049-mutacao-no-ci.md
-tests.test_ci_mutacao_job.MutacaoNoCi.test_agregador_nao_afrouxa · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_cancelado_ou_pulado_nao_e_verde · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_rapida_do_push_na_develop_nao_le_a_mutacao · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_sem_segredo_nem_cache · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_sem_spec_matriz_vazia_que_passa · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_sobrevivente_reprova_o_job_e_o_agregador · H=ok · B=falha · prova (asserção)
-tests.test_ci_mutacao_job.MutacaoNoCi.test_uma_parte_por_spec_e_so_nome_valido · H=ok · B=falha · prova (asserção)
-contagem: prova (asserção)=7
-```
-Os 7 testes provam os ataques. Mas eles só leem o texto do ci.yml, não o nome que o GitHub dá ao check com matriz.
+`bin/forge-testes --vermelho 27c9c9ef --modulos test_forge_pronto,test_suite_partes`: `contagem: não prova (passa na base)=103; prova (asserção)=2`. Os 2 que provam são os testes novos do delta (sonda S1 e a F6 das sondas S2 e S3); os 103 são testes antigos dos módulos, sem relação com o delta.
 
-## Bug A1 (alto)
-- Passos: gh pr checks 1447 --json name,bucket,workflow no head. O check da mutação vem como "CI / mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)"; o ci.yml não fixa o nome por expressão, e o GitHub acrescenta o valor da matriz.
-- Esperado: JOBS_DO_AGREGADOR casar o check e o forge-check pronto ficar verde com o CI verde.
-- Obtido (checks_ruins com os checks vivos): "CI/mutação (specs do diff) (exigido, ausente)". A perna vazia também ganha sufixo de matriz. Todo PR reprova em G3, e test_os_jobs_do_agregador_sao_os_needs_do_job_bateria_do_ci não pega, pois só expande matrix.parte.
-- Quem corrige: o autor (nome fixo do job sem sufixo de matriz, ou job agregador das pernas, mais teste que compare o nome vivo).
+## Execução
+`python3 -m unittest tests.test_forge_pronto tests.test_suite_partes.FiacaoDoCI tests.test_selo_e_entrega`: `Ran 298 tests in 638.608s`, `OK`.
 
-## Mutação e CI
-O alvo é workflow, sem spec de mutante declarada; a prova é o CI dos testes acima.
-CI do head: bateria (passos, pareceres, verificações, python 3.14), mutação (lista das specs), mutação (spec do diff v046), suíte 1 a 10/10 e teto de pulados passaram; só "bateria (espera parecer)" e "catraca (espera rótulo)" pendentes.
+## Mutação
+A spec `tests/mutantes/v046-ci-lote-e1.json` declara um mutante por linha de guarda mudada em `checks_ruins` (sufixo `(*)`, corte do sufixo, prefixo com espaço e parêntese, fim do nome): quatro linhas, quatro mutantes. A rodada local de `bin/forge-mutante --base 27c9c9ef` recusou, sem veredito: máquina acima do teto de carga (load1/nproc 1.00 contra 0.75), nada executado. O veredito vem do check do CI no head: `mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)` pass (run 49180869988), que roda a spec inteira e reprova com sobrevivente.
 
-- ci: 27c9c9efda95e01317ccd55f0609ae0d8d39dc42 verde
+## CI
+`gh pr checks 1447` no head 42430017 (a8be3edf mais o parecer do review, só docs): tudo pass (bateria pareceres, passos, python 3.14, verificações longas; mutação lista e a perna da spec; suíte 1 a 10/10; teto de pulados; instalação; catraca), fora `bateria (espera parecer)`, pendente por esperar este parecer.
 
-Contagem: críticos 0, altos 1, médios 0, baixos 0. Veredito: reprovado.
+- ci: 42430017dee7c86c5cb28af8bb21b91dc7a57fc8 verde
+
+Carga (cgroup, `cpu.stat`, fim da rodada): nr_periods 1081311, nr_throttled 599827, throttled_usec 30268910003, acumulados do cgroup; a suíte local rodou apertada, o que explica a recusa dos mutantes locais.
+
+Contagem: críticos 0, altos 0, médios 0, baixos 0. Veredito: aprovado.
