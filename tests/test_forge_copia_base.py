@@ -359,9 +359,10 @@ class Clone(Base):
         self.assertEqual(rc, 0, err)
         self.chamadas.clear()
 
-    def clonar(self, nome="copia", origem=None, *extra):
+    def clonar(self, nome="copia", origem=None, *extra, **env):
         destino = self.home / ".forge-contrib" / nome
-        rc, err = self.rodar("clone", str(destino), *(extra or ("--branch", "melhoria/x")), "--origem", str(origem or self.principal))
+        rc, err = self.rodar("clone", str(destino), *(extra or ("--branch", "melhoria/x")), "--origem", str(origem or self.principal),
+                             **env)
         return rc, err, destino
 
     def da_copia(self, destino, *a):
@@ -375,8 +376,8 @@ class Clone(Base):
         arq = destino / ".git" / "objects" / "info" / "alternates"
         return arq.read_text().split() if arq.exists() else []
 
-    def assertClonaSemBase(self, motivo, origem=None, nome="copia"):
-        rc, err, destino = self.clonar(nome, origem)
+    def assertClonaSemBase(self, motivo, origem=None, nome="copia", **env):
+        rc, err, destino = self.clonar(nome, origem, **env)
         self.assertEqual(rc, 0, err)
         self.assertIsNone(self.referencia(), "sem a base conferida, nada de --reference")
         self.assertEqual(self.alternates(destino), [])
@@ -489,6 +490,34 @@ class Clone(Base):
         (self.principal / "sub").mkdir()
         os.chdir(self.principal / "sub")
         self.assertClonaSemBase("se cruzam", origem=URL)
+
+    def escreve_o_estado(self, pode):
+        """O os.access da pasta de estado, de objetos/ e da base como o sandbox o dá (bind somente leitura: falso); o resto, real."""
+        real, casa = os.access, {str(self.estado / "forge"), str(self.base.parent), str(self.base)}
+        return mock.patch.object(MOD.os, "access", lambda p, modo, *a, **kw: pode if str(p) in casa else real(p, modo, *a, **kw))
+
+    def test_dentro_do_sandbox_a_base_que_ele_escreve_nao_vale_de_fora_do_repositorio_nem_de_outra_copia(self):
+        """S3 e S4 da segurança (PR 1488, A3): o allowWrite do settings.local.json do principal cobre a pasta de estado, e o clone
+        com --origem https roda de fora de repositório (S3) ou da cópia do agente (S4), que não veem esse settings. Dentro do
+        sandbox, a base que o próprio processo pode escrever não vale, de qualquer pasta corrente."""
+        self.com_base()
+        rc, err, minha = self.clonar("minha", URL)  # a cópia do agente, clonada antes, sem o settings.local.json
+        self.assertEqual(rc, 0, err)
+        self.allow(self.principal / ".claude" / "settings.local.json", self.estado / "forge" / "objetos")
+        self.solto(self.base / "objects", self.base_solta(), b"falso\n")
+        for sonda, pasta in (("S3", self.home), ("S4", minha)):
+            with self.subTest(sonda), self.escreve_o_estado(True):
+                os.chdir(pasta)
+                self.assertClonaSemBase("se cruzam", origem=URL, nome=f"copia-{sonda}", SANDBOX_RUNTIME="1")
+
+    def test_dentro_do_sandbox_a_base_que_ele_nao_escreve_vale(self):
+        """A3 da segurança (PR 1488): o bind somente leitura do sandbox na pasta de estado deixa a base valer no clone."""
+        self.com_base()
+        with self.escreve_o_estado(False):
+            rc, err, destino = self.clonar(SANDBOX_RUNTIME="1")
+        self.assertEqual(rc, 0, err)
+        self.assertNotIn("aviso", err)
+        self.assertEqual(self.referencia(), str(self.base))
 
     def test_base_com_alternates_ou_objects_como_link_nao_e_referencia(self):
         """S2 da segurança (PR 1488, A2): o blob de f.txt sai da base e vai trocado para mal/objects, que o alternates da base lista;

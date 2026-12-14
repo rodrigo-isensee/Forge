@@ -847,14 +847,17 @@ def objetos_da_url(url):
 
 def base_conferida(url, *topos):
     """COPIA-CLONE-BASE: (a base do origin para o --reference-if-able, None) ou (None, por que não). O caminho sai só de estado() e
-    da URL; vale a base da lista positiva, com a pasta de estado fora do sandbox visto dos `topos` (como no C1), sem link (nem
-    objetos/ nem objects/), sem alternates e com forge.conferida (o fsck do C1 passou nela)."""
+    da URL; vale a base da lista positiva, com a pasta de estado fora do sandbox visto dos `topos` (como no C1) e, dentro dele,
+    que o processo não escreve (A3: de qualquer pasta corrente), sem link (nem objetos/ nem objects/), sem alternates e com
+    forge.conferida (o fsck do C1 passou nela)."""
     url = url_normal(url)
     if not URL_DA_BASE.fullmatch(url):
         return None, f"o origin {url!r} não é https://github.com/<dono>/<repo>"
     if livre := cruza_o_sandbox(*topos):
         return None, f"a pasta de estado e {livre}, que o sandbox deixa o agente escrever, se cruzam"
     objetos, base = objetos_da_url(url)
+    if os.environ.get("SANDBOX_RUNTIME") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):
+        return None, "o processo escreve na pasta de estado de dentro do sandbox: ela e o sandbox se cruzam"  # A3 (PR 1488)
     if os.path.islink(objetos) or os.path.islink(base):
         return None, f"{base} ou a pasta dela é link"
     if os.path.lexists(os.path.join(base, "objects", "info", "alternates")) or os.path.islink(os.path.join(base, "objects")):

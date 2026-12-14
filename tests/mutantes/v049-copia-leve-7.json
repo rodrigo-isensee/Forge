@@ -61,6 +61,26 @@
       "testes": [
         "tests.test_forge_copia_base.Clone.test_o_clone_nao_grava_a_arvore_da_branch_padrao_antes_do_switch"
       ]
+    },
+    {
+      "id": "CLB49",
+      "guarda": "COPIA-CLONE-BASE (A3 da segurança no PR 1488): dentro do sandbox, só a base que o processo escreve deixa de ser referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "para": "    if os.environ.get(\"SANDBOX_RUNTIME\"):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_dentro_do_sandbox_a_base_que_ele_nao_escreve_vale"
+      ]
+    },
+    {
+      "id": "CLB50",
+      "guarda": "COPIA-CLONE-BASE (A3 da segurança no PR 1488): a base que o processo escreve deixa de ser referência só dentro do sandbox",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "para": "    if any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_com_a_base_conferida_a_copia_le_os_objetos_dela"
+      ]
     }
   ]
 }
