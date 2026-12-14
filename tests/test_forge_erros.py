@@ -232,6 +232,64 @@ class AvisoDeTamanho(Base):
             fe.erros_dos_pedidos(self.raiz)
         self.assertEqual(err.getvalue(), f"aviso: pedido v049.md perto do teto ({n} de {fe.TETO} bytes); arquive o Histórico\n")
 
+    def com_leitura(self, envolver):
+        """erros_dos_pedidos com o ler_bytes envolto por `envolver(original)`: (retorno, stderr)."""
+        with mock.patch.object(fe, "ler_bytes", envolver(fe.ler_bytes)), contextlib.redirect_stderr(io.StringIO()) as err:
+            return fe.erros_dos_pedidos(self.raiz), err.getvalue()
+
+    def depois_de_ler(self, acao):
+        """O arquivo mudado por `acao` logo depois da leitura (a janela do A1 do review 6df68a7)."""
+        def envolver(original):
+            def ler_e_mudar(arq, *args):
+                dados = original(arq, *args)
+                acao(arq)
+                return dados
+            return ler_e_mudar
+        return self.com_leitura(envolver)
+
+    def test_pedido_apagado_depois_de_ler_nao_levanta(self):
+        """Sonda S1 do review 6df68a7 (o ler() de então é o ler_bytes de agora):
+        ler() envolto que apaga docs/pedidos/v049.md depois de ler, então erros_dos_pedidos(raiz)
+        conta o que leu, sem FileNotFoundError (como na base baadf75e)."""
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_text("## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n", encoding="utf-8")
+        (erros, motivos), err = self.depois_de_ler(Path.unlink)
+        self.assertEqual((len(erros), motivos, err), (1, [], ""))
+
+    def test_pedido_trocado_por_link_depois_de_ler_nao_avisa(self):
+        """Sonda S2 do review 6df68a7: ler() envolto que troca o pedido de 10 bytes por link para arquivo de 950000 bytes depois de ler;
+        sem aviso (o lido tem 10 bytes)."""
+        grande = self.raiz / "grande.md"
+        grande.write_bytes(b"x" * 950_000)
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"x" * 10)
+
+        def trocar_por_link(arq):
+            arq.unlink()
+            arq.symlink_to(grande)
+        self.assertEqual(self.depois_de_ler(trocar_por_link), (([], []), ""))
+
+    def test_pedido_regravado_maior_depois_de_ler_nao_avisa(self):
+        """Sonda S3 do review 6df68a7: ler() envolto que regrava o pedido de 10 bytes com 1500000 bytes depois de ler; sem aviso (o lido
+        tem 10 bytes)."""
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"x" * 10)
+        self.assertEqual(self.depois_de_ler(lambda arq: arq.write_bytes(b"x" * 1_500_000)), (([], []), ""))
+
+    def test_pedido_vazio_nao_avisa_nem_vira_motivo(self):
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"")
+        self.assertEqual(self.depois_de_ler(lambda arq: None), (([], []), ""))
+
+    def test_pedido_ausente_na_abertura_vira_motivo_sem_aviso(self):
+        """Some entre o glob e a abertura: o ler_bytes devolve None e o pedido vira motivo "ilegível", sem exceção nem aviso."""
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"x" * 10)
+
+        def envolver(original):
+            def apagar_e_ler(arq, *args):
+                arq.unlink()
+                return original(arq, *args)
+            return apagar_e_ler
+        (erros, motivos), err = self.com_leitura(envolver)
+        self.assertEqual((erros, err, len(motivos)), ([], "", 1))
+        self.assertIn("pedido v049.md: ilegível", motivos[0])
+
 
 class RetroDaPromocao(Base):
     def setUp(self):

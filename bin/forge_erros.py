@@ -44,6 +44,11 @@ CONSERTO = re.compile(r"\|\s*(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})[^|]*\|\s*ERRO-([A
 
 def ler(arq, teto=TETO):
     """Texto do arquivo aberto uma vez, sem seguir link nem travar em FIFO, só arquivo regular e até `teto` bytes; senão None."""
+    return None if (dados := ler_bytes(arq, teto)) is None else dados.decode("utf-8", errors="replace")
+
+
+def ler_bytes(arq, teto=TETO):
+    """Os bytes do `ler`, lidos num descritor só: quem mede o tamanho mede o que leu (v049 E1.2068), sem 2.º stat pelo caminho."""
     try:
         descritor = os.open(arq, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
@@ -53,7 +58,7 @@ def ler(arq, teto=TETO):
         return None
     with os.fdopen(descritor, "rb") as fonte:
         dados = fonte.read(teto + 1)
-    return dados.decode("utf-8", errors="replace") if len(dados) <= teto else None
+    return dados if len(dados) <= teto else None
 
 
 def _data(texto):
@@ -71,10 +76,11 @@ def erros_dos_pedidos(raiz):
         pedido, onde = arq.stem, FORA_DO_NOME.sub("?", arq.name)
         if arq.parent != pasta:  # o histórico arquivado (v051 E2.1): mesmo teto por arquivo, chave do pedido de origem
             pedido, onde = DO_ARQUIVO.sub("", pedido), f"arquivo/{onde}"
-        if (texto := ler(arq)) is None:
+        if (dados := ler_bytes(arq)) is None:
             motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes; se for o tamanho, arquive o Histórico)")
             continue
-        if (tamanho := arq.stat().st_size) > AVISO_DO_TETO:
+        texto = dados.decode("utf-8", errors="replace")
+        if (tamanho := len(dados)) > AVISO_DO_TETO:  # os bytes lidos, não o texto recodificado (o U+FFFD dá 3 por byte inválido)
             print(f"aviso: pedido {onde} perto do teto ({tamanho} de {TETO} bytes); arquive o Histórico", file=sys.stderr)
         secao = None
         for linha in texto.splitlines():
