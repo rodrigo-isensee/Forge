@@ -140,6 +140,15 @@ class Ataques(Base):
                 self.assertIn("sandbox deixa o agente escrever", err)
                 self.assertFalse((casa / "forge").exists())
 
+    def test_allow_write_do_repositorio_vale_e_item_que_nao_e_texto_e_ignorado(self):
+        livre = self.tmp / "livre"
+        (self.principal / ".claude").mkdir()
+        (self.principal / ".claude" / "settings.json").write_text(
+            '{"sandbox": {"filesystem": {"allowWrite": [7, "%s"]}}}' % livre, encoding="utf-8")
+        rc, err = self.rodar("base", "--atualizar", XDG_STATE_HOME=str(livre / "estado"))
+        self.assertNadaRodou(rc, err)
+        self.assertIn(str(livre), err)
+
     def test_url_fora_da_lista_positiva_recusa_sem_rodar_git(self):
         marca = self.tmp / "ssh-rodou"
         self.git(self.principal, "config", "core.sshCommand", f"touch {marca}")
