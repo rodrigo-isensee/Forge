@@ -4,10 +4,10 @@
   "mutantes": [
     {
       "id": "L1",
-      "guarda": "fora do tmux (TMUX vazio, tmux ausente) segue o exec claude, sem laço (linha 113)",
+      "guarda": "fora do tmux (TMUX vazio, tmux ausente) abre o claude uma vez, sem laço (linha 146; E1.2142: sem exec, para limpar ao fechar)",
       "arquivo": "scripts/jarvis",
-      "de": "if [ -z \"${TMUX:-}\" ] || [ \"$sem_tmux\" = 1 ]; then exec claude",
-      "para": "if false || [ \"$sem_tmux\" = 1 ]; then exec claude",
+      "de": "if [ -z \"${TMUX:-}\" ] || [ \"$sem_tmux\" = 1 ]; then rc=0; claude",
+      "para": "if false || [ \"$sem_tmux\" = 1 ]; then rc=0; claude",
       "testes": ["tests.test_sessao_automatica.AtalhoReabreNaQueda.test_fora_do_tmux_e_sem_tmux_instalado_nao_supervisiona"]
     },
     {
