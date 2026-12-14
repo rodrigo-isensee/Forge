@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-afetados-varreduras",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "varreduras: o diff sem teste nem spec (só docs/) não traz as classes",
+      "arquivo": "bin/forge-testes",
+      "de": "    if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):\n        return set()",
+      "para": "    if not caminhos:\n        return set()",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNoPlano.test_diff_so_de_docs_nao_traz_as_varreduras"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "varreduras: a classe não entra quando o módulo inteiro já está no plano",
+      "arquivo": "bin/forge-testes",
+      "de": "return {v for v in VARREDURAS if v.split(\".\")[0] not in modulos and arquivo_do_modulo",
+      "para": "return {v for v in VARREDURAS if arquivo_do_modulo",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNoPlano.test_diff_de_spec_ou_de_teste_traz_as_quatro_varreduras"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "varreduras: a classe só entra se o módulo dela existe (o repositório sem ele não a pede)",
+      "arquivo": "bin/forge-testes",
+      "de": "not in modulos and arquivo_do_modulo(v.split(\".\")[0], raiz).is_file()}",
+      "para": "not in modulos}",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "contar_testes: a classe do plano conta só os testes dela",
+      "arquivo": "bin/forge-testes",
+      "de": "so_a_classe = modulo.split(\".\")[-1] if CLASSE_NO_FIM.search(modulo) else None",
+      "para": "so_a_classe = modulo.split(\".\")[-1] if False else None",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "contar_testes: o filtro pela classe pedida",
+      "arquivo": "bin/forge-testes",
+      "de": "and so_a_classe in (None, classe.name) for no",
+      "para": "and True for no",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNoPlano.test_o_corte_do_plano_grande_mantem_as_varreduras"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "comando_dirigido: plano com classe não vai ao suite-partes, que só aceita módulo",
+      "arquivo": "bin/forge-testes",
+      "de": "    so_modulos = not any(map(CLASSE_NO_FIM.search, modulos))",
+      "para": "    so_modulos = True",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "comando_dirigido: o operando novo da condição do suite-partes (classe no plano vai ao unittest)",
+      "arquivo": "bin/forge-testes",
+      "de": "if not filtros and so_modulos and all(",
+      "para": "if not filtros and all(",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "main: as classes do plano formam o segundo grupo, depois dos módulos em paralelo",
+      "arquivo": "bin/forge-testes",
+      "de": "classes = [m for m in detalhe if CLASSE_NO_FIM.search(m)]",
+      "para": "classes = [m for m in detalhe if False]",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    }
+  ]
+}

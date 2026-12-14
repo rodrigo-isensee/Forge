@@ -1,0 +1,33 @@
+{
+  "pedido": "v049-afetados-varreduras",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M11",
+      "guarda": "main: o grupo dos módulos não leva as classes, que o suite-partes recusaria",
+      "arquivo": "bin/forge-testes",
+      "de": "grupos = ([m for m in detalhe if m not in classes], classes)",
+      "para": "grupos = ([m for m in detalhe if m not in []], classes)",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "main: o vermelho de qualquer comando reprova (o primeiro código diferente de zero)",
+      "arquivo": "bin/forge-testes",
+      "de": "codigo = next((c for c in codigos if c), 0)",
+      "para": "codigo = next((c for c in codigos if not c), 0)",
+      "testes": [
+        "tests.test_testes_tocados.VarredurasNaExecucao.test_a_classe_roda_depois_dos_modulos_e_reprova"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-testes",
+      "trecho": "modo == \"completo\" or modulos",
+      "motivo": "condição redundante, não ramo apagado: a lista de comandos é vazia exatamente quando ela era falsa (plano dirigido sem módulo, só a catraca); os mutantes M20 e M23 de v048-afetados-catraca-custo-3.json passam a provar o grupo vazio e a completa com -k"
+    }
+  ]
+}
