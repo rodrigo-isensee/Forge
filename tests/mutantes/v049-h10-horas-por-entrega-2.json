@@ -42,6 +42,16 @@
         "tests.test_voltas_entrega.HorasDaEntrega.test_s2_parte_so_com_a_chegada_derruba_o_esforco",
         "tests.test_voltas_entrega.HorasDaEntrega.test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco"
       ]
+    },
+    {
+      "id": "M21",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2231, segurança A1): a cara de parte casa o ID inteiro (desenho: exato -> prefixo)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if (m := cara_de_parte.fullmatch(c)) and",
+      "para": "if (m := cara_de_parte.match(c)) and",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_4_sem_partes_e_casamento_exato"
+      ]
     }
   ]
 }
