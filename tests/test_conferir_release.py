@@ -49,7 +49,7 @@ class Comportamento(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = Path(self._tmp.name)
-        for rel in ("scripts/conferir-release.py", "bin/forge-changelog"):
+        for rel in ("scripts/conferir-release.py", "bin/forge-changelog", "bin/forge_pareceres.py"):  # E1.1807: o predicado
             (self.dir / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.dir / rel).write_text((RAIZ / rel).read_text(encoding="utf-8"), encoding="utf-8")
         self.git("init", "-q")

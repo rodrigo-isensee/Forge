@@ -271,6 +271,16 @@ class AvisoLimiteConta(unittest.TestCase):
                 self.linhas_cruas(json.dumps(linha))
                 self.assertIn("limite da conta: 30% de 1000", self.ler(1000))  # 300 + 5: a linha estranha conta, sem queda
 
+    def test_id_vazio_nao_e_duplicata(self):
+        # RITMO-ID-VAZIO-NA-CHAVE (v049 E1.2098): duas mensagens com id "" (usos 100 e 200) somam 300; só id em texto não vazio marca a duplicata
+        agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        nome = "".join(c if c.isalnum() else "-" for c in str(self.raiz.resolve()))
+        pasta = self.raiz / ".claude/projects" / nome / "s1"
+        pasta.mkdir(parents=True)
+        linhas = [json.dumps({"timestamp": agora, "message": {"id": "", "usage": {"input_tokens": tokens}}}) for tokens in (100, 200)]
+        (pasta / "a.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+        self.assertIn("limite da conta: 30% de 1000", self.ler(1000))
+
     def test_aninhamento_fundo_nao_derruba(self):
         # S2 (revisao-seguranca 2c600bd, A2): sessão com a linha `"[" * 200000 + "]" * 200000` e `limite_conta` 1000, `main([])`
         self.linhas_cruas("[" * 200000 + "]" * 200000)

@@ -120,7 +120,10 @@ limpo da base (E16.1, ENTREGA-DESDE-REVISAR-SHA). Sem linha `conferida` no
 `## Histórico` ou com a última fora do head (branch nova depois de um squash), o `--desde` igual ao Base-sha, ancestral do head,
 vale como a branch inteira (`base: Base-sha do brief`, P-N1; `brief mensagem --entrega` emite esse `Desde:`). Intervalo vazio:
 `pendente:` na etapa `codigo`, `escopo: sem commit (nada a conferir)` nas outras. Parecer do papel certo e com autoria:
-`escopo: ok (parecer de <papel>)`; o resto: `escopo: confira "<arquivo>" +a -r`, para a leitura contra o Entregar.
+`escopo: ok (parecer de <papel>)`; o resto: `escopo: confira "<arquivo>" +a -r`, para a leitura contra o Entregar. Na etapa
+`codigo` sem `--brief`, com o brief selado mais recente da branch e da etapa com o Base e o Base-sha passados (linha `brief:`), o
+resto vale pelo declarado nele e nos anteriores da branch: `escopo: ok (declarado no brief: <item>)` ou `escopo: fora do declarado
+no brief` (reprova); com Base ou Base-sha diferente, não declara (E1.1742).
 `entrega --etapa` aceita `codigo`, `review`, `seguranca`, `qa`, `pr`, `merge-integracao` e `pedido-de-merge-ao-dono` (`--desde` vale em todas). `docs/security/aceites/` (do usuário) nunca sai `escopo: ok (parecer ...)`. Um parecer com autoria e linhas removidas sai `escopo: confira ... (anexo com remoção do parecer de <papel>: ...)`. Com o blob do último `parecer conferido` do Histórico que o altera, ancestral do head, sai `escopo: ok (parecer trazido <sha7> de <papel>)`, mesmo com remoção. Nas etapas de merge, o que o merge da base trouxe sai do escopo por conteúdo (o arquivo igual ao da `origin/<base>`). Em toda etapa, o arquivo igual ao do merge-base do head com a `<base>` lida por `git ls-remote origin` sai (`escopo: integração da base pelo remoto`), salvo o aceite do usuário, o ausente nos dois lados e o que a branch mudou até a conferida; com merge-base que não é um só ou fora da 1.a linha de pais da base remota, ou sem rede, nada sai (ENTREGA-MERGE-DA-DEVELOP). O merge de um `parecer conferido` que traz o parecer de outro portão (merge de pareceres) vale pelo blob do `parecer conferido` mais novo da história do outro pai que muda o arquivo, o mesmo no outro pai e no merge (ENTREGA-MERGE-DE-PARECER-ANINHADO). `--brief <brief>` (uma vez por entrega paralela) junta os Entregar só de briefs da mesma Branch, Base, Base-sha e pedido (`brief: <arquivo> sha256 <64>`; um diferente reprova com `escopo: união de briefs de entregas diferentes`). O arquivo aplicado pelo dono, declarado no `## Histórico` por `- <data> <hora>: patch do dono aplicado <arquivo> commit <sha40>` e citado (sha40 e caminho) por uma `DECISÃO DO DONO`, sai `escopo: ok (patch do dono <sha7>, DECISÃO DO DONO <pedido>:<linha>)` só com o blob e o modo desse commit no head. Na volta (Desde de conferida ou Revisar-sha), o parecer que o portão commitou ou mesclou na branch em qualquer ponto do intervalo sai `escopo: ok (anexo do portão: parecer de <papel> commitado na volta só com parecer)` com o frontmatter da pasta, da branch e do pedido, o `commit:` igual ao Desde (E50.5) e todo commit que muda o arquivo só da pasta do tipo (fora de `docs/security/aceites/`) ou merge sem resolução à mão (E50.1); o autor que o toca segue fora. O parecer do papel de um autor da volta (`Agente destino` de brief selado de codigo; sem nenhum, falha fechada) só vale com o blob do último `parecer conferido` do Histórico (E50.6). O registro de bug do QA (`docs/qa/bugs/`, sem frontmatter) commitado ou mesclado na volta sai `escopo: ok (anexo do portão: registro de bug de qa commitado na volta só com docs/qa)` com todo commit que o muda só de `docs/qa/` ou merge sem resolução à mão; com o qa-engineer autor da volta, ou sem autor lido, só com o blob do último `parecer conferido` (E62.1). Na forma `--pedido`, o arquivo numa subpasta da pasta de parecer do tipo do portão (fora dos aceites), declarado na linha `arquivos:` de um brief selado de portão da branch (sem a linha, nada) e mudado só por commits sem merge que trazem o parecer da raiz da pasta e só mudam ele e o declarado nessa linha, sai `escopo: ok (declarado no brief: <arquivo> (arquivos: do brief selado do portão de <papel>))` (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO).
 `delta` (VV-2, M12; só leitura, nunca reprova) imprime `delta: <arquivo> +a -r` e `delta: <arquivo>:<ini>-<fim>` (lado novo
 de cada trecho de `git diff -U0`) do que mudou entre o commit (ou o `commit:` do parecer de `--parecer`) e o fim (padrão HEAD),
@@ -186,6 +189,7 @@ import functools
 import hashlib
 import json
 import os
+import pwd
 import re
 import shlex
 import stat
@@ -1515,10 +1519,9 @@ def aceite_do_qa_sem_dono(raiz, pedido, rel, campos, branch=None):
             "(o Jarvis anota a fala do dono com forge-check anotar --tipo decisao) (R-QA)"]
 
 
-def autorias(raiz):
-    """Registros de `.forge/run/autoria.jsonl` da cópia principal do projeto; None se o arquivo não existe."""
-    principal = raiz_principal(raiz)
-    arquivo = principal / ".forge" / "run" / "autoria.jsonl"
+def autorias(raiz, arquivo=None):
+    """Registros de `.forge/run/autoria.jsonl` da cópia principal do projeto (ou de `arquivo`); None se o arquivo não existe."""
+    arquivo = arquivo or raiz_principal(raiz) / ".forge" / "run" / "autoria.jsonl"
     if not arquivo.is_file():
         return None
     registros = []
@@ -1530,6 +1533,65 @@ def autorias(raiz):
         if isinstance(registro, dict):
             registros.append(registro)
     return registros
+
+
+def area_do_forge():
+    """PR-3b (A2, N12): `<casa>/.forge-contrib/wt` real, com a casa do usuário do processo (`pwd`), nunca a do ambiente de quem chama."""
+    return Path(os.path.realpath(Path(pwd.getpwuid(os.getuid()).pw_dir) / ".forge-contrib")) / "wt"
+
+
+def clone_da_area(real):
+    """PR-3b (N8): o caminho real é filho direto da área do Forge ou do `.forge/wt` de um projeto (com `.forge/versao`): a área do
+    hook `conformidade` (`clone_liberado`). O clone do Forge vale só na área do Forge (E1.1645): o `.forge/wt` de uma pasta
+    qualquer com `versao` ao lado não o põe na área de um projeto."""
+    pai = Path(real).parent
+    if pai == area_do_forge():
+        return True
+    return pai.parts[-2:] == (".forge", "wt") and (pai.parent / "versao").is_file() and not origin_do_forge(real)
+
+
+def origin_do_forge(real):
+    """A1 e A2 da segurança no a9f479af (N8, N11): o clone é o Forge se o repositório do `origin` dele, lido como o `publicar` o lê
+    para achar o PR (`git_lido`), é a âncora fixa do Forge: o `repository` do manifesto do plugin que roda (`PLUGIN`, fora do
+    controle do clone; A1 do review e A3 da segurança no bed8a7b0). Âncora ou `origin` do clone ilegível, ou fora de `REMOTO`, também
+    é o Forge (falha fechada: o `publicar` não lê registro). O clone da área do `pwd` com o mesmo `origin`, lido pelo leitor estrito
+    do hook (`origin_do_disco`), é só um "ou" a mais. O `.forge/versao`, o manifesto e o HEAD do clone não decidem."""
+    pareceres = modulo_do_bin("forge_pareceres")
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    try:
+        from conformidade import origin_do_disco
+    finally:
+        sys.path.remove(str(PLUGIN / "hooks"))
+
+    def repositorio(url):
+        m = pareceres.REMOTO.fullmatch(str(url).strip().lower())  # o None do leitor estrito vira "None", que não casa
+        return m and m.groups()
+    try:
+        ancora = repositorio(json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("repository"))
+    except (OSError, ValueError, AttributeError):
+        ancora = None
+    meu = repositorio(pareceres.git_lido(real, "remote", "get-url", "origin")[1])
+    if not ancora or not meu or meu == ancora:
+        return True
+    return any(repositorio(origin_do_disco(config.parent)) == meu for config in area_do_forge().glob("*/.git/config"))
+
+
+def autorias_do_publicar(raiz):
+    """PR-3b: os registros que o `publicar` aceita. Clone da área: só os da pasta de controle (Forge: a da casa do `pwd`; projeto:
+    `<projeto>/.forge/run`), nunca o `.forge/run` do clone (C5); outra cópia do Forge: nenhum (A1, N11: ninguém grava ali); fora
+    disso, os da cópia principal. O registro rastreado pelo git (que o põe no disco sem escrita que o hook veja) ou por link: nenhum."""
+    real = Path(os.path.realpath(raiz))
+    if clone_da_area(real):
+        run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / ".forge" / "run"
+    elif origin_do_forge(real) or e_o_forge(raiz_principal(real)):
+        return []
+    else:
+        run = raiz_principal(real) / ".forge" / "run"
+    if any(p.is_symlink() for p in (run.parent, run, run / "autoria.jsonl")):
+        return []
+    if git(run, "ls-files", "--error-unmatch", "--", "autoria.jsonl")[0] == 0:
+        return []
+    return autorias(real, run / "autoria.jsonl") or []
 
 
 def parecer_commitado(raiz, rel):
@@ -3323,10 +3385,11 @@ def mesmo_pedido(valor, pedido_id, arquivo):
         return False
 
 
-def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho=None):
+def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, selos, caminho=None):
     """Linhas `(texto, reprova)` da união dos Entregar de entregas paralelas conferidas juntas (E9a, M9.1): cada `--brief` precisa ser um
     brief de `docs/briefs/` da MESMA Branch, Base, Base-sha e pedido da entrega conferida (ou do `<pedido>-REV`, G6); um só diferente reprova a união. Imprime o
-    sha256 de cada um (o conferente o compara com o `Brief-sha256:` da mensagem: só entra brief aprovado)."""
+    sha256 de cada um (o conferente o compara com o `Brief-sha256:` da mensagem: só entra brief aprovado). X3 (v049 E1.1775): o par
+    (docs/briefs/<nome>, sha256) fora de `selos` (os do `## Histórico` do pedido) reprova e não entra na união."""
     linhas, esperado = [], {"Pedido": pedido_id, "Branch": branch, "Base": base, "Base-sha": base_sha}
     for brief in briefs:
         arquivo, rel = caminho_de_brief(raiz, brief)
@@ -3337,6 +3400,9 @@ def uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho=Non
             cabecalho = cabecalho_do_brief(bruto.decode("utf-8"))
         except (OSError, ValueError):
             linhas.append((f"escopo: brief {nome_seguro(sem_controle(brief))} ilegível ou fora de docs/briefs/", True))
+            continue
+        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:
+            linhas.append((f"escopo: brief não selado {caminho_impresso(rel)}", True))
             continue
         achados = {campo: grupo(expressao, cabecalho) for campo, expressao in CABECALHO_DE_BRIEF_CAMPOS.items()}
         rev = pedido_da_revalidacao(pedido_id)  # G6: os portões do -REV escrevem na mesma branch (pasta do pedido resolvido, C-5)
@@ -4117,11 +4183,51 @@ BASE_INFORMADA = {"dono": "base: fixada pelo dono (linha do Histórico)",
 
 def cmd_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), provas=(None, None)):
     """Escopo da entrega (VV-2, M9): `intervalo:` e uma linha `escopo:` por arquivo; só leitura. rc 0, 1 com reprovação, 2 entrada ilegível.
-    `provas` (META85-ENTREGA-COM-MUTANTES): os logs `--mutantes` e `--pronto` do autor, cobrados na etapa codigo com código no escopo."""
-    rc, saida = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs, provas=provas)
-    for linha, _ in saida:
+    `provas` (META85-ENTREGA-COM-MUTANTES): os logs `--mutantes` e `--pronto` do autor, cobrados na etapa codigo com código no escopo.
+    E1.1742 (X1): sem `--brief`, na etapa `codigo`, o escopo vale pelo declarado no brief selado da branch (`declarado_da_forma_antiga`)."""
+    previas, declarado = declarado_da_forma_antiga(raiz, pedido, branch, base, base_sha) if etapa == "codigo" and not briefs else ([], None)
+    rc, saida = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs, declarado=declarado, provas=provas)
+    for linha in previas + [linha for linha, _ in saida]:
         print(linha)
     return rc
+
+
+def declarado_da_forma_antiga(raiz, pedido, branch, base, base_sha):
+    """E1.1742 (X1, X5): ([linhas `brief:`], declarado ou None) da forma antiga: o brief selado mais recente da branch na etapa codigo,
+    só com `Base:` e `Base-sha:` iguais aos passados (outro, de uma branch recriada com o mesmo nome, não declara), unido só aos anteriores
+    com a mesma Base e Base-sha (X5, volta 1). Sem ele, None: o escopo fica `confira`. O pedido ilegível volta None, e o `linhas_de_entrega` o reprova com rc 2."""
+    caminho = caminho_do_pedido(raiz, pedido)
+    try:
+        texto = ler_pedido_do_selo(caminho)
+    except (OSError, ValueError):
+        return [], None
+    achado = brief_selado_da_entrega(raiz, caminho, texto, branch, "codigo")
+    if achado is None:
+        return [], None
+    if base_do_brief(achado[1]) != (base, base_sha):
+        return [f"brief: {caminho_impresso(achado[0])} selado com Base ou Base-sha diferente dos passados: não declara (X5)"], None
+    anteriores, declarado = declarado_da_entrega(raiz, caminho, texto, branch, "codigo", achado, sha_do_commit(raiz, branch), base_sha,
+                                                 mesma_base=(base, base_sha))
+    return ([f"brief: {caminho_impresso(achado[0])} sha256 {achado[2]} (selado)"]
+            + [f"brief: {caminho_impresso(a)} (selado, anterior da mesma branch: escopo unido)" for a in anteriores]), declarado
+
+
+def base_do_brief(texto):
+    """(Base, Base-sha) do cabeçalho do brief; None no campo que falta."""
+    cabecalho = cabecalho_do_brief(texto)
+    return grupo(CABECALHO_DE_BRIEF_CAMPOS["Base"], cabecalho), grupo(CABECALHO_DE_BRIEF_CAMPOS["Base-sha"], cabecalho)
+
+
+def declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base_sha, mesma_base=None):
+    """([anteriores], função nome -> rótulo ou None) do escopo declarado no brief selado `achado` (arquivo, texto, sha256): na etapa
+    codigo, unido ao dos briefs selados anteriores da branch (E23.17 b); mais o anexo do brief do portão (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO).
+    Usada pela conferência (`--pedido`) e pela forma antiga (E1.1742), que passa `mesma_base` (X5: só os anteriores com essa Base e Base-sha)."""
+    _, brief, sha_brief = achado
+    anteriores, do_autor = [], escopo_declarado(brief, branch, raiz, head, base_sha)
+    if etapa == "codigo":  # E23.17 (b)
+        anteriores, do_autor = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha, mesma_base)
+    pedido_id = id_do_pedido_no_texto(texto, caminho)
+    return anteriores, lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)
 
 
 def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs=(), declarado=None, ancoras=None, provas=None):
@@ -4304,7 +4410,8 @@ def linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, briefs
     if provas is not None:  # META85-ENTREGA-COM-MUTANTES: só a forma antiga (o PQ do autor); a conferência roda os PQ do brief
         linhas += provas_da_entrega(head, etapa, arquivos, provas, specs_da_branch(raiz, head, base_sha, base))
     if briefs:
-        linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, caminho) + sondas_no_corpus(raiz, head, briefs) + linhas
+        selos = set(selos_do_pedido(texto))
+        linhas = uniao_de_briefs(raiz, pedido_id, branch, base, base_sha, briefs, selos, caminho) + sondas_no_corpus(raiz, head, briefs, selos) + linhas
     saida += [(f"intervalo: {de}..{head}", False)] + linhas
     if not any(r for _, r in linhas) and branch.startswith(PREFIXO_DE_PARECER):  # M5, T-4: só com rc 0 e o sha do `rev-parse` (o head)
         saida.append((f"linha-final: parecer-conferido {head}", False))
@@ -4712,8 +4819,10 @@ def recusa_do_publicar(raiz, arquivo):
     if campos.get("parecer") == "riscos-aceitos" and not aceite_do_usuario(raiz, campos["pedido"], campos.get("commit"), sha):
         saida.append(f"{nome}: parecer: `riscos-aceitos` sem o aceite do dono no head com o mesmo `commit:` (M14.1, R-SEGURANCA)")
     hash_atual, papel = hashlib.sha256(texto.strip().encode()).hexdigest(), PAPEL_DO_PARECER[campos["tipo"]]
-    ultimo = [r for r in autorias(raiz) or [] if r.get("caminho") == rel_arq][-1:]  # o texto superado não volta a valer
-    if not ultimo or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel:
+    real = os.path.realpath(raiz)
+    ultimo = [r for r in autorias_do_publicar(raiz) if r.get("caminho") == rel_arq][-1:]  # o último entre todas as raízes (N6)
+    if (not ultimo or ultimo[0].get("raiz") != (real if clone_da_area(real) else None)  # C4 e N7: a `raiz` entra no casamento
+            or ultimo[0].get("sha256") != hash_atual or ultimo[0].get("papel") != papel):
         saida.append(f"{nome}: autoria: sem registro de que o papel `{papel}` gravou este texto (M9.1) como o último de `{rel_arq}`")
     return campos, texto, sha, saida
 
@@ -5134,16 +5243,20 @@ def sondas_do_parecer(texto):
     return sondas, erros, tem
 
 
-def sondas_no_corpus(raiz, head, briefs):
+def sondas_no_corpus(raiz, head, briefs, selos):
     """Linhas (texto, reprova) de cada `(sonda ...)` do `## Entregar` dos briefs da entrega (PAR-P1, C-2 a C-4, C-6): a entrada,
-    literal ou escapada em JSON (as fixtures de hook), precisa estar em `tests/` do head; o git que falha reprova, nunca vira "não achou"."""
+    literal ou escapada em JSON (as fixtures de hook), precisa estar em `tests/` do head; o git que falha reprova, nunca vira "não achou".
+    O brief fora de `selos` fica de fora (X3: a união de briefs já o reprova)."""
     linhas = []
     for brief in briefs:
-        arquivo, _ = caminho_de_brief(raiz, brief)
+        arquivo, rel = caminho_de_brief(raiz, brief)
         try:
-            texto = arquivo.read_text(encoding="utf-8")
+            bruto = arquivo.read_bytes()
+            texto = bruto.decode("utf-8")
         except (AttributeError, OSError, UnicodeDecodeError):
             continue  # a união de briefs já reprova o brief ilegível
+        if (rel, hashlib.sha256(bruto).hexdigest()) not in selos:
+            continue
         for linha in blocos_literais(texto).get("Entregar", []):
             m = SONDA_NO_ENTREGAR.match(linha)
             if not m and re.match(r"^- \(sonda\b", linha):  # C-6: a marca fora do formato reprova, nunca some
@@ -10721,6 +10834,7 @@ def avaliar_brief(raiz, brief, conteudo, texto, caminho_pedido, pedido_txt, dest
                             raiz=raiz, sondas=sondas)
     linhas += [(o, False) for o in (linha_de_origem(caminho_pedido), linha_de_origem(brief)) if o]
     linhas += aviso_de_base_sha(raiz, texto)
+    linhas += reprova_do_sobre(raiz, texto)
     linhas += caminhos_ausentes_do_pq(raiz, texto, secoes_por(texto, CABECALHO_BRIEF))
     linhas += estado_do_commit(raiz, texto)
     linhas += avisos_da_etapa(raiz, texto, pedido_id)
@@ -11220,6 +11334,42 @@ def aviso_de_base_sha(raiz, texto):
     if remota and not e_ancestral(raiz, sha, remota):
         return [(f"base: Base-sha {sha[:7]} não está em origin/{caminho_impresso(base)}; gere o brief de novo (BRIEF-BASE-ATUAL, P5)", True)]
     return []
+
+
+SOBRE_DO_CABECALHO = r"\bSobre:[ \t]*(\S*)"  # fora de CABECALHO_DE_BRIEF_CAMPOS: a `uniao_de_briefs` compararia um campo que o esperado não tem
+ETAPAS_COM_SOBRE = ("codigo",)  # lista positiva (C8): `Sobre:` em qualquer outra etapa, inclusive uma futura, reprova
+
+
+def reprova_do_sobre(raiz, texto):
+    """`sobre:` (reprova) com o `Sobre:` do cabeçalho inválido (GERADOR-BRIEF-SOBRE-BRANCH, S-1): duas ocorrências ou fora da linha da
+    `Branch:`, forma fora de `BRANCH_DO_ITEM`, igual à Branch, etapa fora de `ETAPAS_COM_SOBRE`, sem `origin/<Sobre>` ou já ancestral de
+    `origin/<base>`. Só reprova; offline, só com git de leitura."""
+    cabecalho = cabecalho_do_brief(texto)
+    valores = re.findall(SOBRE_DO_CABECALHO, cabecalho)
+    if not valores:
+        return []
+    sobre = valores[0]
+    impresso = caminho_impresso(sobre)
+    linha_da_branch = next((linha for linha in cabecalho.splitlines() if re.search(r"\bBranch:", linha)), "")
+    branch, base = (grupo(CABECALHO_DE_BRIEF_CAMPOS[campo], cabecalho) for campo in ("Branch", "Base"))
+    etapa = grupo(ETAPA_DO_CABECALHO, cabecalho)
+    if len(valores) > 1 or not re.search(SOBRE_DO_CABECALHO, linha_da_branch):
+        motivo = "aparece mais de uma vez ou fora da linha da Branch:"
+    elif not (re.fullmatch(BRANCH_DO_ITEM, sobre) and git(raiz, "check-ref-format", "--branch", sobre)[0] == 0):
+        motivo = f"{impresso} fora da forma melhoria/<slug>"
+    elif sobre == branch:
+        motivo = f"{impresso} é a própria Branch:"
+    elif etapa not in ETAPAS_COM_SOBRE:
+        motivo = f"só vale na etapa {', '.join(ETAPAS_COM_SOBRE)}, não em {caminho_impresso(str(etapa))}"
+    elif not (ponta := sha_do_commit(raiz, f"refs/remotes/origin/{sobre}")):
+        motivo = f"{impresso} sem refs/remotes/origin/{impresso} (busque ou envie a branch de baixo)"
+    elif not (remota := sha_do_commit(raiz, f"refs/remotes/origin/{base}")):
+        motivo = f"{impresso} sem origin/<Base:> para conferir se já entrou na base"
+    elif e_ancestral(raiz, ponta, remota):
+        motivo = f"{impresso} já está em origin/{caminho_impresso(base)}; tire o Sobre: do brief"
+    else:
+        return []
+    return [(f"sobre: Sobre: {motivo} (GERADOR-BRIEF-SOBRE-BRANCH, S-1)", True)]
 
 
 TETO_DO_GH_S = 10  # o `gerar` nunca espera mais que isto pela rede (P5)
@@ -12075,12 +12225,14 @@ def brief_selado_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa):
     return next(briefs_selados_da_entrega(raiz, caminho_pedido, pedido_txt, branch, etapa), None)
 
 
-def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None, base=None):
+def escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head=None, base=None, mesma_base=None):
     """E23.17 (b): o escopo declarado da etapa codigo numa branch com volta: o do brief mais recente unido ao de cada brief selado anterior
-    de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. ([arquivos], função)."""
+    de codigo da MESMA branch e do MESMO pedido (`Pedido:` do cabeçalho); a volta herda o escopo da entrega original. Com `mesma_base`
+    ((Base, Base-sha), só a forma antiga), o anterior de outra encarnação da branch não entra (X5). ([arquivos], função)."""
     pedido_id = id_do_pedido_no_texto(texto, caminho)
     anteriores = [(a, t) for a, t, s in briefs_selados_da_entrega(raiz, caminho, texto, branch, "codigo")
-                  if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)]
+                  if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS["Pedido"], cabecalho_do_brief(t)), pedido_id, caminho)
+                  and (mesma_base is None or base_do_brief(t) == mesma_base)]
     declarados = [escopo_declarado(t, branch, raiz, head, base) for t in [brief] + [t for _, t in anteriores]]
     return [a for a, _ in anteriores], lambda nome: next((r for d in declarados if (r := d(nome))), None)
 
@@ -12495,13 +12647,9 @@ def cmd_entrega_conferir(raiz, pedido, branch, etapa, worktree=None, gravar=True
     if revisar and revisar_vale_como_desde(raiz, revisar, head, valido):  # o `veredito_do_desde` reconfere X (selado, adiante do Base-sha)
         valido = revisar  # E1.632: o portão responde pelo que vem depois do código revisado (X); o que vem depois de X segue no escopo
     desde = valido or (base_sha if base_sha_como_desde(raiz, texto, base_sha, head, base_ref) else None)
-    declarado = escopo_declarado(brief, branch, raiz, head, base_sha)
-    if etapa == "codigo":  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
-        anteriores, declarado = escopo_das_voltas(raiz, caminho, texto, branch, brief, sha_brief, head, base_sha)
-        for anterior in anteriores:
-            print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
-    do_autor, pedido_id = declarado, id_do_pedido_no_texto(texto, caminho)  # ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO
-    declarado = lambda nome: do_autor(nome) or anexo_do_brief_do_portao(raiz, base_sha, head, nome, branch, pedido_id)  # noqa: E731
+    anteriores, declarado = declarado_da_entrega(raiz, caminho, texto, branch, etapa, achado, head, base_sha)
+    for anterior in anteriores:  # E23.17 (b): a volta na mesma branch herda o escopo dos briefs de codigo anteriores do pedido
+        print(f"brief: {caminho_impresso(anterior)} (selado, anterior da mesma branch: escopo unido)")
     rc, linhas = linhas_de_entrega(raiz, pedido, branch, base, base_sha, etapa, desde, declarado=declarado, ancoras=ancoras)
     if rc == 2:
         for linha, _ in linhas:

@@ -8,6 +8,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -18,6 +19,7 @@ AUTORES_DE_FALHA = ("jarvis", "destino", "conferente", "ferramenta")
 AUTOR_DA_RETRO, LIMIAR_DO_REPETIDO = "Autor: forge:agile-coach", 2  # a 2ª anotação da mesma classe desde o último conserto dela já é repetida
 agora = datetime.datetime.now  # o relógio do teto do fim da janela; os testes o fixam
 TETO, TETO_DO_HISTORICO = 1_000_000, 8_000_000  # bytes de um pedido ou de uma retro; o historico.md do quadro só cresce
+AVISO_DO_TETO = TETO * 9 // 10  # v049 E1.1975: acima de 90% do teto o pedido avisa, antes de a recusa travar a retro
 VERSAO = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 DATA_DA_LINHA = re.compile(r"- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}): ")
 # As marcas do v048 (E14.852), só abrindo o texto depois da hora ou uma frase (`. `, `; `, `(`, outra hora), sem `-` nem letra colada,
@@ -70,8 +72,10 @@ def erros_dos_pedidos(raiz):
         if arq.parent != pasta:  # o histórico arquivado (v051 E2.1): mesmo teto por arquivo, chave do pedido de origem
             pedido, onde = DO_ARQUIVO.sub("", pedido), f"arquivo/{onde}"
         if (texto := ler(arq)) is None:
-            motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes)")
+            motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes; se for o tamanho, arquive o Histórico)")
             continue
+        if (tamanho := len(texto.encode())) > AVISO_DO_TETO:
+            print(f"aviso: pedido {onde} perto do teto ({tamanho} de {TETO} bytes); arquive o Histórico", file=sys.stderr)
         secao = None
         for linha in texto.splitlines():
             secao = linha.strip() if linha.startswith("## ") else secao

@@ -1,0 +1,56 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "UDC-M23",
+      "guarda": "E1.1864 (S2): cota fora da faixa do float é pega na divisão de _cota_em_cpus, não sobe",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    except ArithmeticError:\n        return None  # E1.1864 (S2)",
+      "para": "    except ZeroDivisionError:\n        return None  # E1.1864 (S2)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_enorme_da_none_nas_duas_funcoes"
+      ]
+    },
+    {
+      "id": "UDC-M24",
+      "guarda": "E1.1864 (S2): cota fora da faixa do float é None, nunca uma cota",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # E1.1864 (S2)",
+      "para": "return 0.0  # E1.1864 (S2)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_cota_enorme_da_none_nas_duas_funcoes"
+      ]
+    },
+    {
+      "id": "UDC-M25",
+      "guarda": "E1.1864 (S1): razão que arredonda a 0.0 é None, não divide por zero depois",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return razao if razao != 0 else None",
+      "para": "return razao if True else None",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_periodo_enorme_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M26",
+      "guarda": "E1.1864 (S3): contador fora da faixa do float é pego na divisão final, não sobe",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "    except OverflowError:\n        return None  # E1.1864 (S3)",
+      "para": "    except ZeroDivisionError:\n        return None  # E1.1864 (S3)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_enorme_da_none"
+      ]
+    },
+    {
+      "id": "UDC-M27",
+      "guarda": "E1.1864 (S3): contador fora da faixa do float é None, nunca 0",
+      "arquivo": "bin/forge_apoio_testes.py",
+      "de": "return None  # E1.1864 (S3)",
+      "para": "return 0.0  # E1.1864 (S3)",
+      "testes": [
+        "tests.test_mutante_uso_da_cota.UsoDaCota.test_usage_enorme_da_none"
+      ]
+    }
+  ]
+}

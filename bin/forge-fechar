@@ -41,6 +41,10 @@
 # com a leitura (commit sem merge) ou o caminho: clone em ~/.forge-contrib/wt, o --limpar de outra cópia (que o apaga só limpo e mesclado, e
 # depois a remota); fora dela, trocar de branch e repetir o --limpar.
 # -h, --help: imprime este cabeçalho e sai com 0, sem log.
+# --esperar-pareceres (VEL-MERGE-AUTOMATICO, v049 E1.1888): no passo 1, se o `forge-check pr` só acusa parecer ausente do pedido, espera
+# (a cada FORGE_FECHAR_INTERVALO, até --espera); qualquer outra violação para na hora. O head do servidor só avança por commits de um pai
+# que mudam só docs/{reviews,qa,security,devops}/<pedido>.md ou /<branch sem o prefixo>.md, o nome real (A ou M, 100644), qualquer outra
+# mudança para; completos, segue o merge de sempre. Só na develop; não combina com --promover, --corte, --laco, --lote nem --limpar.
 # --sem-limpar: faz o merge e pula o passo 7: imprime os comandos da limpeza pendente (o `--limpar` primeiro, que confere o sha; worktree, branch local se existe e branch remota) e sai com
 # código 3 (fechado, limpeza pendente). Incompatível com --limpar (erro de uso). Serve a quem prefere limpar depois (ou fora do sandbox).
 # --esperar-rotulo: em vez de parar quando o PR pede o rótulo do dono e ele não está aplicado, repete a leitura dos checks e do rótulo
@@ -208,6 +212,7 @@ sha_1c="" arvore_1c=""  # FECHAR-1C-ANTES-DO-2B: o sha e o texto do 1c nascem va
 args_originais=("$@")  # H4: o recomeço da cadeia depois do merge da base (passo 2b) roda o mesmo comando com `--trazida`
 cartoes=() quadro="${HOME:-}/.forge-contrib" motivo_cartao="" cartao_pend=0 para_cartao=Pronto  # FECHAR-MOVE-CARTAO
 copia_principal=""  # FECHAR-BUSCA-PARECERES-CITADOS
+esperar_pareceres=0  # VEL-MERGE-AUTOMATICO
 trava="" trava_minha=""  # FECHAR-TRAVA-POR-PR: nascem vazias antes do trap; o fim() nunca apaga a trava pelo ambiente
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -220,6 +225,7 @@ while [ $# -gt 0 ]; do
     --medir) medir="${2-}"; shift 2 || die "--medir pede o número da execução do CI ou o arquivo do log" ;;
     --espera) espera="${2-}"; shift 2 || die "--espera pede os segundos" ;;
     --esperar-rotulo) esperar=1; shift ;;
+    --esperar-pareceres) esperar_pareceres=1; shift ;;
     --armar) die "--armar recusado: o merge automático é proibido pelo dono (FECHAR-SEM-AUTO-MERGE, decisão de 21/11); o forge-fechar espera os checks obrigatórios verdes e mescla direto, preso ao head. Rode sem ele: forge-fechar <pedido> --ref <branch>" ;;
     --cartao) cartoes+=("${2-}"); shift 2 || die "--cartao pede o ID do cartão" ;;
     --cartao-para) para_cartao="${2-}"; shift 2 || die "--cartao-para pede a coluna de destino do cartão" ;;
@@ -273,6 +279,9 @@ if [ "$corte" = 1 ]; then
     die "--corte recebe só --base, --espera, --espera-ci ou --dry-run (a versão vem do contador)"
   fi
   pedido=corte ref=corte  # só para as checagens de nome abaixo
+fi
+if [ "$esperar_pareceres" = 1 ] && { [ "$lote$laco$corte$limpar" != 0000 ] || [ -n "$promover_sha" ]; }; then
+  die "--esperar-pareceres é só do fechamento de um item na develop: não combina com --promover, --corte, --laco, --lote nem --limpar"
 fi
 [ -n "$pedido" ] || die "informe o pedido (forge-fechar <pedido> --ref <branch>)"
 if [ -n "$promover_sha" ]; then
@@ -630,10 +639,12 @@ dormir() {
 }
 # em_fundo <comando...>: o filho longo que roda com a trava por PR (FECHAR-TRAVA-ORFA-NO-FATAL: o forge-check do passo 1 e o recomeço do 2b)
 # roda em segundo plano e o script espera nele, como o dormir: em primeiro plano, TERM ou INT mandado só ao pid do script ficava pendente até
-# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho.
+# o filho acabar e a trava seguia presa. O `fim` mata o filho que sobrar e solta a trava; devolve o código do filho. Com `saida_em_fundo`
+# (um arquivo) na chamada, só o stdout do filho vai para ele: a redireção na chamada da função valeria também para o trap, e o `fim` fecharia
+# o arquivo em vez do log e esperaria o log para sempre.
 em_fundo() {
   local rc=0
-  "$@" &
+  if [ -n "${saida_em_fundo:-}" ]; then "$@" >"$saida_em_fundo" & else "$@" & fi
   dorme_pid=$!
   wait "$dorme_pid" || rc=$?
   dorme_pid=""
@@ -2132,6 +2143,27 @@ $(itens_com_rotulo "$v_hom")")" \
 # ci_do_item: o passo 8 do item que este script mesclou; o item de lote deixa o CI para o lote, e o head já na base não trouxe merge novo.
 ci_do_item() { if [ "$ja_mesclado" = 0 ] && [ "$item_de_lote" = 0 ]; then ci_no_merge "$pr_merge" "$pr_merge"; fi; }
 
+# avisar_controle <base> <ref> <o quê> [ressalva] (I-175, I-281): avisa os caminhos de controle que a catraca protege no diff de <ref> desde
+# o merge-base com <base> (base_efetiva, como ela mede), só com o git local; a lista vem da PROTEGIDOS da própria catraca (tests/catraca.py,
+# conferida), sem cópia aqui. Serve ao --dry-run da branch e ao --promover --dry-run (a leva develop→homolog); não muda o código de saída.
+avisar_controle() {
+  local controles
+  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
+pasta, raiz, base, ref = sys.argv[1:5]
+sys.path.insert(0, pasta)
+c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
+cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
+if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
+    sys.exit(1)
+for a in (x for x in saida.split("\0") if x):
+    if a.startswith(c.PROTEGIDOS):
+        print(a)' "$(dirname "$catraca")" "$PWD" "$1" "$2" "$blob_catraca" 2>/dev/null)"; then
+    echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
+  elif [ -n "$controles" ]; then
+    echo "aviso: $3 toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE)${4:-}: $(printf '%s' "$controles" | tr '\n' ' ')"
+  fi
+}
+
 if [ "$laco" = 1 ]; then fechar_laco; fi
 if [ "$corte" = 1 ]; then corte_da_versao; exit 0; fi
 if [ "$seco" = 0 ] && [ "$lote" = 1 ]; then fechar_lote; fi
@@ -2163,6 +2195,9 @@ if [ "$seco" = 1 ] && [ -n "$promover_sha" ]; then
   passo P4 "git push origin $promover_sha:refs/heads/promocao/<versão> (se já existe no mesmo sha, retoma)"
   passo P5 "$gh pr create --base homolog --head promocao/<versão> (reusa o aberto ou o MERGED)"
   passo P6 "check-runs obrigatórios de $promover_sha verdes (falha para; pendente espera até ${espera}s); $gh pr merge promocao/<versão> --merge --match-head-commit $promover_sha --subject 'chore(promoção): <versão> para a homolog (#<n>)' --body <corpo em português>; espera o MERGED até ${espera}s; apaga o ramo"
+  # I-175 e I-281: o aviso do --dry-run da branch, sobre a leva que a catraca do PR de promoção mede (desde o merge-base com a homolog).
+  avisar_controle "$homolog_dry" "$promover_sha" "a leva develop→homolog (${promover_sha:0:12})" \
+    ", salvo o já posto pelo dono no PR mesclado que mudou o arquivo, de mesmo blob (S-16)"
   exit 0
 fi
 if [ "$seco" = 1 ] && [ "$limpar" = 1 ]; then  # o --limpar roda só o passo 7 (sem 1c): a branch já pode ter sumido daqui e do origin
@@ -2219,21 +2254,7 @@ if [ "$seco" = 1 ]; then
   [ "$sem_limpar" = 0 ] || echo "--sem-limpar: o passo 7 é pulado; imprime os comandos da limpeza e sai com código 3 depois do merge."
   passo 7 "git worktree remove <worktree de $ref> (prune se o diretório já sumiu); git branch -D $ref (só com o sha mesclado); clones da branch em ~/.forge-contrib/wt (só limpos, com tudo na origem e mesclados); git push origin --delete $ref (até 3 tentativas, por último); sai com código 3 se algo ficar pendente"
   [ "$item_de_lote" = 1 ] || passo 8 "CI do push na $alvo no commit de merge, até o fim (até ${espera_ci}s); não verde sai com 5 (vermelho imprime a reversão)"
-  # Aviso: os caminhos de controle vêm da lista PROTEGIDOS da própria catraca (tests/catraca.py), sem cópia aqui.
-  if ! controles="$(python3 -I -c "$CARREGAR_CONFERIDO"'
-pasta, raiz, base, ref = sys.argv[1:5]
-sys.path.insert(0, pasta)
-c = carregar(pasta + "/catraca.py", sys.argv[5], "catraca")
-cod, saida = c.git(raiz, "diff", "--no-renames", "--name-only", "-z", c.base_efetiva(raiz, base, ref), ref)
-if cod:  # alterados() devolve lista vazia em erro; aqui o erro tem de aparecer
-    sys.exit(1)
-for a in (x for x in saida.split("\0") if x):
-    if a.startswith(c.PROTEGIDOS):
-        print(a)' "$(dirname "$catraca")" "$PWD" "$base" "refs/heads/$ref" "$blob_catraca" 2>/dev/null)"; then
-    echo "aviso: não consegui conferir se o diff toca caminho de controle da catraca (tests/catraca.py)."
-  elif [ -n "$controles" ]; then
-    echo "aviso: o diff de $ref toca caminho de controle que a catraca protege; o rótulo afrouxa-regra do dono vai ser pedido (R-CONFORMIDADE): $(printf '%s' "$controles" | tr '\n' ' ')"
-  fi
+  avisar_controle "$base" "refs/heads/$ref" "o diff de $ref"
   exit 0
 fi
 
@@ -2368,6 +2389,56 @@ head_atual() {
   if [ "$so_remota" = 1 ]; then remoto_exato "$ref"; else git rev-parse --verify -q "refs/heads/$ref^{commit}" 2>/dev/null; fi
 }
 
+# avancar_so_de_parecer <novo> (VEL-MERGE-AUTOMATICO, A1 e A2 do desenho E1.1887): o head do servidor mudou na espera dos pareceres. Aceita
+# só se o novo descende do conferido e cada commit entre os dois tem um pai e muda só docs/{reviews,qa,security,devops}/<pedido>.md ou
+# /<branch sem o prefixo>.md, o nome real do parecer (A ou M, 100644); senão para, sem merge. Aceito, o conferido avança como no 2b: só
+# remota, update-ref com o valor antigo ou worktree limpa (--ff-only).
+avancar_so_de_parecer() {
+  local alvo="$1" lista c pais arquivos meta caminho modo st nome_ref="${ref#*/}"
+  # Só na forma do pedido (a do --lote) e fora do que o `documentos` do forge-check pula (o README e os _*): com barra o nome cairia numa
+  # subpasta (a dos riscos aceitos), e _modelo ou README levariam o modelo de parecer sem review (A3 da segurança); senão, o do pedido.
+  { [[ "$nome_ref" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] && [ "$nome_ref" != README ]; } || nome_ref="$pedido"
+  local pare="parou na espera dos pareceres: o head de $ref mudou (conferido $sha_conferido, agora $alvo)"
+  git cat-file -e "$alvo^{commit}" 2>/dev/null || buscar_de origin "$alvo"
+  git merge-base --is-ancestor "$sha_conferido" "$alvo" 2>/dev/null || die "$pare e não descende do conferido; nada foi mesclado; rode de novo"
+  lista="$(git rev-list --parents "$sha_conferido..$alvo")" || die "$pare e não li os commits novos; nada foi mesclado"
+  while read -r c pais; do
+    [ "${pais// /}" = "$pais" ] || die "$pare com o commit de merge $c; nada foi mesclado; rode de novo"
+    arquivos="$(git diff-tree --no-commit-id --no-renames -r "$c")" || die "$pare e não li o commit $c; nada foi mesclado"
+    while IFS=$'\t' read -r meta caminho; do
+      read -r _ modo _ _ st <<<"$meta"
+      case "$st:$modo:$caminho" in
+        [AM]:100644:"docs/reviews/$pedido.md"|[AM]:100644:"docs/qa/$pedido.md"|[AM]:100644:"docs/security/$pedido.md"|[AM]:100644:"docs/devops/$pedido.md") ;;
+        [AM]:100644:"docs/reviews/$nome_ref.md"|[AM]:100644:"docs/qa/$nome_ref.md"|[AM]:100644:"docs/security/$nome_ref.md"|[AM]:100644:"docs/devops/$nome_ref.md") ;;
+        *) die "$pare com o commit $c fora de parecer do pedido ($st $modo $caminho); nada foi mesclado; rode de novo" ;;
+      esac
+    done <<<"$arquivos"
+  done <<<"$lista"
+  if [ "$so_remota" = 1 ]; then
+    ref_check="$alvo"
+  elif [ -z "$arvore_lock" ] || ! test -d "$arvore_lock"; then
+    git update-ref -m "forge-fechar: parecer novo" "refs/heads/$ref" "$alvo" "$sha_conferido" || die "$pare; não avancei a branch local $ref; nada foi mesclado"
+  else
+    [ -z "$(git -C "$arvore_lock" status --porcelain)" ] || die "$pare; a worktree de $ref ($arvore_lock) tem mudança não commitada; nada foi mesclado"
+    git -C "$arvore_lock" merge --ff-only --quiet "$alvo" || die "$pare; não avancei a worktree de $ref; nada foi mesclado"
+  fi
+  echo "registro: $ref avançou só com parecer do pedido ($sha_conferido -> $alvo); confiro de novo."
+  sha_conferido="$alvo"
+}
+
+# so_parecer_ausente <saída do forge-check pr>: 0 se cada linha não vazia é a de parecer ausente do pedido (`<pasta>: <tipo>: sem parecer
+# para o pedido` ou `sem parecer da branch ... para o pedido`, com o pedido exato) e há ao menos uma; qualquer outra violação dá 1.
+so_parecer_ausente() {
+  # shellcheck disable=SC2016  # as crases são o texto da linha do forge-check, não uma expansão
+  local linha n=0 re='^docs/[a-z]+: [a-z-]+: sem parecer (para o pedido|da branch .+ para o pedido) `([^`]+)`'
+  while IFS= read -r linha; do
+    [ -n "$linha" ] || continue
+    if ! [[ "$linha" =~ $re ]] || [ "${BASH_REMATCH[2]}" != "$pedido" ]; then return 1; fi
+    n=$((n + 1))
+  done <<<"$1"
+  [ "$n" -gt 0 ]
+}
+
 # Lock órfão (LOTE-0307-A): um `index.lock` na pasta git da worktree da branch (resto de envio que morreu com a tarefa) trava o avanço da branch
 # sem aviso. Só lê e avisa: nunca apaga o lock (quem apaga é o dono ou o Jarvis, depois de conferir que nenhum git está rodando).
 arvore_lock="$(git worktree list --porcelain | awk -v b="refs/heads/$ref" '$1=="worktree"{w=substr($0,10)} $1=="branch" && $2==b {print w}')"
@@ -2423,7 +2494,29 @@ if ! git rev-parse -q --verify refs/remotes/origin/homolog >/dev/null 2>&1; then
   git fetch -q origin homolog >/dev/null 2>&1 || echo "aviso: sem origin/homolog neste clone e a busca falhou; sigo para o forge-check pr." >&2
 fi
 # E3.80 (A1 do review): os checks do head ficam para os passos 4 e 6 (a espera e o merge direto preso ao head); o pr não grava o resultado para o hook.
-em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
+# Passo 1: com --esperar-pareceres (VEL-MERGE-AUTOMATICO), o head do servidor só avança por parecer do pedido e a saída que só acusa
+# parecer ausente espera até --espera; sem ele, ou com outra violação, uma conferência só, como sempre.
+inicio_p=$SECONDS
+while :; do
+  if [ "$esperar_pareceres" = 1 ]; then
+    srv="$(remoto_exato "$ref")" || srv=""
+    [ -n "$srv" ] || die "parou na espera dos pareceres: não li a branch $ref no origin; nada foi mesclado"
+    [ "$srv" = "$sha_conferido" ] || avancar_so_de_parecer "$srv"
+  fi
+  saida_p1="$(mktemp)" || die "parou no passo 1: não criei o arquivo da saída do forge-check pr; nada foi aberto nem mesclado"
+  rc_p1=0
+  saida_em_fundo="$saida_p1" em_fundo env FORGE_FECHAR_PASSO_1=1 "$check" pr "$pedido" --ref "$ref_check" --base "$base" || rc_p1=$?
+  violacoes_p1="$(cat "$saida_p1")"
+  rm -f "$saida_p1"
+  [ -z "$violacoes_p1" ] || printf '%s\n' "$violacoes_p1"
+  [ "$rc_p1" != 0 ] || break
+  if [ "$esperar_pareceres" != 1 ] || ! so_parecer_ausente "$violacoes_p1"; then
+    die "parou no passo 1: forge-check pr acusou violação (nada foi aberto nem mesclado)"
+  fi
+  [ $((SECONDS - inicio_p)) -lt "$espera" ] || die "parou no passo 1: os pareceres de $sha_conferido não ficaram completos em ${espera}s; nada foi mesclado; rode de novo"
+  echo "pareceres de ${sha_conferido:0:12} incompletos; espero ${intervalo}s."
+  dormir "$intervalo"
+done
 local_sha="$(head_atual || true)"
 [ "$local_sha" = "$sha_conferido" ] || die "parou no passo 1: o head de $ref mudou durante a conferência dos pareceres (conferido $sha_conferido, agora ${local_sha:-ausente}); os pareceres valem para o sha conferido; confira e rode de novo"
 passo "1c" "promovível: $promover --conferir-ref $sha_conferido (ou o merge dele com $base, se ela não está no head)"
@@ -2636,6 +2729,7 @@ print(next(n.value.value for n in arvore.body if isinstance(n, ast.Assign) and i
     if [ "$pre_rascunho" = true ]; then
       catraca_do_head 0
       catraca_antes="${catraca_lida%% *}"
+      echo "registro: o rascunho #$pr_n vira pronto (gh pr ready no head ${remoto_sha:0:12}, depois dos pareceres, checks e rótulo)"
       "$gh" pr ready "$ref" || reler_apos_ready
       [ -n "$mesclado_por" ] || esperar_catraca_do_pronto "${catraca_antes:-0}"
     fi

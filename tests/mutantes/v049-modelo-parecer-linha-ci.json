@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "LC1",
+      "guarda": "o modelo de review ensina a linha de prova do CI sozinha na linha (E1.2053: apagar a linha de um dos modelos)",
+      "arquivo": "templates/projeto/docs/reviews/_modelo.md",
+      "de": "\n- ci: <sha40> verde\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ModelosLinhaDoCI.test_linha_do_ci_sozinha_e_comentario_na_linha_de_baixo"
+      ]
+    },
+    {
+      "id": "LC2",
+      "guarda": "o modelo de QA ensina a linha de prova do CI sozinha na linha (E1.2087, cartão H2 da triagem E1.2082: apagar a linha do modelo de QA)",
+      "arquivo": "templates/projeto/docs/qa/_modelo.md",
+      "de": "\n- ci: <sha40> verde\n",
+      "para": "\n",
+      "testes": [
+        "tests.test_modelos_parecer_avisos_2.ModelosLinhaDoCI.test_linha_do_ci_sozinha_e_comentario_na_linha_de_baixo"
+      ]
+    }
+  ]
+}

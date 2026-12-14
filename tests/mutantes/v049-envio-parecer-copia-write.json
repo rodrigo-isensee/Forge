@@ -1,0 +1,17 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CW1",
+      "guarda": "o item 2 da receita de envio manda a cópia do publicar nascer pelo Write, nunca por cp, e em chamada própria (E1.2039)",
+      "arquivo": "skills/briefs-e-conferencia/envio-de-parecer.md",
+      "de": ", nunca por `cp`, que a M9.1 recusa, e em chamada própria, separada de qualquer outro Write (com 2 Write em lote, se um falha, a autoria da cópia não fica registrada e o `publicar` recusa), e rode",
+      "para": " e rode",
+      "testes": [
+        "tests.test_publicar_sonda_s1.ReceitaDaCopiaPorWrite.test_copia_nasce_pelo_write_nunca_por_cp",
+        "tests.test_publicar_sonda_s1.ReceitaDaCopiaPorWrite.test_copia_em_chamada_propria"
+      ]
+    }
+  ]
+}

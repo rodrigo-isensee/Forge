@@ -1,0 +1,73 @@
+{
+  "pedido": "v049-predicado-parecer",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.1807 A1: barra invertida no caminho não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if \"\\\\\" in caminho or any(p in",
+      "para": "    if any(p in",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ponto_ponto_e_segmento_vazio_nao_passam"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "E1.1807 A1: segmento .. não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "any(p in (\"\", \".\", \"..\") for p in partes)",
+      "para": "any(p in (\"\", \".\") for p in partes)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ponto_ponto_e_segmento_vazio_nao_passam"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "E1.1807 A1: segmento . não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "any(p in (\"\", \".\", \"..\") for p in partes)",
+      "para": "any(p in (\"\", \"..\") for p in partes)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ponto_ponto_e_segmento_vazio_nao_passam"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "E1.1807 A1: segmento vazio (barra dupla ou inicial) não é parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "any(p in (\"\", \".\", \"..\") for p in partes)",
+      "para": "any(p in (\".\", \"..\") for p in partes)",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_a1_ponto_ponto_e_segmento_vazio_nao_passam"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "E1.1807: só as quatro pastas de parecer (prefixo)",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": "    if not caminho.startswith(PASTAS_DE_PARECER) or",
+      "para": "    if False or",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_fora_das_pastas_nao_e_parecer"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "E1.1807: nome com _ no início é modelo, não parecer",
+      "arquivo": "bin/forge_pareceres.py",
+      "de": " or partes[-1].startswith(\"_\"):",
+      "para": " or False:",
+      "testes": [
+        "tests.test_predicado_parecer.Predicado.test_modelo_com_underline_nao_e_parecer"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "bin/forge-changelog",
+      "trecho": "caminho.startswith(PASTAS_DE_PARECER) and not Path(caminho)",
+      "motivo": "a cópia do predicado saiu do forge-changelog; as condições moram em bin/forge_pareceres.py (M1 a M13)"
+    }
+  ]
+}

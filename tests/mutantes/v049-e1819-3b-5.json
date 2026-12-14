@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M34",
+      "guarda": "a área do Forge vira a do projeto no hook (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    area = contrib() / \"wt\" if e_clone_do_forge(sessao) else",
+      "para": "    area = contrib() / \"wt\" if False else",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M35",
+      "guarda": "o cabeçalho de seção não fecha a seção origin (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if linha.startswith(\"[\"):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M36",
+      "guarda": "a url lida de qualquer seção (N5, caixa alta)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif dentro and linha.partition(\"=\")[0].strip().casefold() == \"url\":",
+      "para": "        elif linha.partition(\"=\")[0].strip().casefold() == \"url\":",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_origin_ambiguo_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M37",
+      "guarda": "toda chave da seção origin vira url (L2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        elif dentro and linha.partition(\"=\")[0].strip().casefold() == \"url\":",
+      "para": "        elif dentro:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M38",
+      "guarda": "a primeira de duas url aceita (N5)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return urls[0] if len(urls) == 1 else None",
+      "para": "    return urls[0] if len(urls) >= 1 else None",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_origin_ambiguo_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M39",
+      "guarda": "o projeto também perde o registro da principal (autoria do projeto)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if guarda.so_clone and not clone:",
+      "para": "        if not clone:",
+      "testes": [
+        "tests.test_conformidade_pareceres.AutoriaDoPublicar.test_autoria_registra_forge_pareceres"
+      ]
+    },
+    {
+      "id": "3B-M40",
+      "guarda": "a sessão do Forge registra fora do clone (P3) pela marca",
+      "arquivo": "hooks/conformidade.py",
+      "de": "        if guarda.so_clone and not clone:",
+      "para": "        if guarda.so_clone:",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M41",
+      "guarda": "a pasta .forge/wt fora da lista do espelho (N8)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "if real.parts[i:i + 2] == (\".forge\", \"wt\")]",
+      "para": "if False]",
+      "testes": [
+        "tests.test_autoria_clone.ParidadeDaArea.test_paridade_area_e_pasta_de_controle"
+      ]
+    }
+  ]
+}

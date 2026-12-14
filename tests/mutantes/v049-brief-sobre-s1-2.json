@@ -1,0 +1,36 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BS9",
+      "guarda": "o Sobre: sem origin/<Base:> deixa de reprovar pelo motivo próprio",
+      "arquivo": "bin/forge-check",
+      "de": "    elif not (remota := sha_do_commit(raiz, f\"refs/remotes/origin/{base}\")):",
+      "para": "    elif not (remota := sha_do_commit(raiz, f\"refs/remotes/origin/{base}\") or \"HEAD\"):",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_sobre_sem_origin_da_base_reprova"
+      ]
+    },
+    {
+      "id": "BS10",
+      "guarda": "o Sobre: já ancestral da base passa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif e_ancestral(raiz, ponta, remota):",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_sobre_ja_na_develop_reprova"
+      ]
+    },
+    {
+      "id": "BS11",
+      "guarda": "a linha da Branch: deixa de ser procurada e o Sobre: válido reprova",
+      "arquivo": "bin/forge-check",
+      "de": "next((linha for linha in cabecalho.splitlines() if re.search(r\"\\bBranch:\", linha)), \"\")",
+      "para": "next((linha for linha in cabecalho.splitlines() if True), \"\")",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_controle_sobre_valido_e_aceito"
+      ]
+    }
+  ]
+}

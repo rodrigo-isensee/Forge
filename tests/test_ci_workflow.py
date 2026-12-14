@@ -321,11 +321,15 @@ class PublicacoesDoPr(unittest.TestCase):
                       f"{RAIZ_API}/commits/{C_UM}/statuses": [[]], f"{RAIZ_API}/commits/{C_HEAD}/statuses": [[]],
                       f"{RAIZ_API}/issues/{PR_N}/comments": [[]]}
 
-    def rodar(self):
+    def env_git(self):
+        """Ambiente limpo do ponto único de git em teste (ambiente_git), com HOME e config global isolados."""
+        return sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+
+    def rodar(self, head=C_HEAD):
         (self.d / "mundo.json").write_text(json.dumps(self.mundo), encoding="utf-8")
         env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
                               "MUNDO": str(self.d / "mundo.json"), "MUNDO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
-                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": C_HEAD})
+                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": head})
         return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True, timeout=60)
 
     def publicacoes(self):
@@ -397,6 +401,86 @@ class PublicacoesDoPr(unittest.TestCase):
         r = self.rodar()
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def pr_grande(self, n, api_truncada=250):
+        """v049 E1.1965: repositório de verdade em self.d, com o commit de integração do PR (HEAD^1 = base, HEAD^2 = head) e `n` commits no PR;
+        a API (falsa) devolve só os `api_truncada` mais antigos, como a real. Devolve (shas do PR do mais antigo ao head, sha do head)."""
+        env = self.env_git()
+        g = ["git", "-c", "init.defaultBranch=main", "-c", "gc.auto=0"]
+        subprocess.run(g + ["init", "-q", str(self.d)], env=env, check=True)
+        fluxo = ["blob", "mark :1", "data 1", "x", "commit refs/heads/base", "mark :2", "committer a <a@a> 1 +0000", "data 1", "b",
+                 "M 100644 :1 f"]
+        for i in range(n):
+            fluxo += ["commit refs/heads/pr", f"mark :{10 + i}", "committer a <a@a> 1 +0000", "data 1", "c", f"from :{2 if i == 0 else 9 + i}"]
+        fluxo += ["commit refs/heads/integra", "mark :9999", "committer a <a@a> 1 +0000", "data 1", "m", "from :2", f"merge :{9 + n}", "done", ""]
+        subprocess.run(g + ["fast-import", "--quiet", "--done"], cwd=self.d, env=env, input="\n".join(fluxo), text=True, check=True)
+        git = lambda *a: subprocess.run(g + list(a), cwd=self.d, env=env, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+        git("checkout", "-q", "integra")
+        shas = git("rev-list", "--reverse", "HEAD^1..HEAD^2").split()
+        self.assertEqual(len(shas), n)
+        chave = f"{RAIZ_API}/pulls/{PR_N}/commits"
+        lida = [{"sha": c} for c in shas[:api_truncada]]
+        self.mundo[chave] = [lida[i:i + 100] for i in range(0, len(lida), 100)]
+        for c in shas:
+            self.mundo[f"{RAIZ_API}/commits/{c}/statuses"] = [[]]
+        return shas, shas[-1]
+
+    def test_e1965_pr_com_295_commits_le_a_lista_inteira_do_git_e_passa(self):
+        shas, head = self.pr_grande(295)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr[-300:])
+        pub = self.publicacoes()
+        self.assertEqual(pub["commits"], shas)
+        self.assertEqual(sorted(pub["statuses"]), sorted(shas))
+        self.assertIn("publicações: 295 commits", r.stdout)
+
+    def test_e1965_ataque_head_diferente_do_segundo_pai_derruba(self):
+        shas, _ = self.pr_grande(295)
+        r = self.rodar(shas[-2])
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_sem_repositorio_git_derruba(self):
+        antigos = [f"{n:040x}" for n in range(1, 250)] + [C_HEAD]
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": c} for c in antigos[i:i + 100]] for i in (0, 100, 200)]
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_git_com_menos_commits_que_a_api_derruba(self):
+        _, head = self.pr_grande(240, api_truncada=240)
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": f"{n:040x}"} for n in range(i, min(i + 100, 251))] for i in (1, 101, 201)]  # 250 na API (100, 100, 50: o que a API real devolve); o git tem 240
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_lista_do_git_acima_do_teto_derruba(self):
+        _, head = self.pr_grande(1001)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_git_que_falha_derruba(self):
+        shas, head = self.pr_grande(295)
+        subprocess.run(["git", "checkout", "-q", "--detach", shas[0]], cwd=self.d, env=self.env_git(), check=True)  # HEAD sem segundo pai
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_rev_list_que_falha_derruba_com_a_mensagem_da_lista(self):
+        """O segundo pai confere, mas `git rev-list` falha: o passo cai na guarda da lista (pipefail), não só na forma da lista."""
+        _, head = self.pr_grande(295)
+        real = shutil.which("git", path=os.environ["PATH"])
+        falso = self.d / "bin" / "git"
+        falso.write_text(f'#!/bin/sh\n[ "$1" = rev-list ] && exit 1\nexec {real} "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("lista de commits do git ilegível", r.stdout)
         self.assertFalse((self.d / "publicacoes.json").exists())
 
     def test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits(self):
@@ -498,6 +582,97 @@ class PassaPublicacoesSoSeOScriptDeclara(unittest.TestCase):
 
     def test_base_que_nao_declara_nao_recebe(self):
         self.assertNotIn("--publicacoes", self.rodar(False)[0])
+
+
+PASSO_UUTILS = "      - name: env com -a (uutils-coreutils do apt; prova viva de 20 formas do lançador)\n"
+FONTES_DO_UBUNTU = ["-o", "Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources", "-o", "Dir::Etc::sourceparts=/dev/null"]
+# sudo falso que só repassa e apt-get falso que grava os argumentos (um por linha, bloco por chamada) e sai com o código pedido
+SUDO_FALSO = '#!/bin/sh\nexec "$@"\n'
+APT_FALSO = ("#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$APT_LOG\"\necho -- >> \"$APT_LOG\"\n"
+             'case " $* " in *" update "*) exit "${APT_UPDATE_RC:-0}" ;; esac\nexit 0\n')
+
+
+def runs_do_uutils():
+    """O `run` de cada ocorrência do passo do uutils no ci.yml (job da suíte e job da instalação), sem a indentação do YAML."""
+    runs = []
+    for resto in CI.split(PASSO_UUTILS)[1:]:
+        linhas = []
+        for linha in resto.split("        run: |\n", 1)[1].splitlines():
+            if linha.strip() and not linha.startswith("          "):
+                break
+            linhas.append(linha[10:])
+        runs.append("\n".join(linhas) + "\n")
+    return runs
+
+
+class AptDoUutilsSoUbuntu(unittest.TestCase):
+    """v049 E1.1686 (CI-APT-MICROSOFT-403): o `apt-get update` do passo do uutils lê só as fontes do Ubuntu, nos dois jobs; um
+    repositório de terceiros do runner fora do ar (403 do packages.microsoft.com no run 48838207571) não derruba a parte. O `run` é
+    executado de verdade com `sudo` e `apt-get` falsos. Ataques: A1 a falha do update segue reprovando o passo; A2 as duas
+    ocorrências mudam juntas; A3 nenhum repositório novo nem URL de terceiros; A4 os dois pacotes e as conferências do env ficam."""
+
+    def rodar(self, run, update_rc=0):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            (d / "bin").mkdir()
+            for nome, corpo in (("sudo", SUDO_FALSO), ("apt-get", APT_FALSO)):
+                (d / "bin" / nome).write_text(corpo, encoding="utf-8")
+                (d / "bin" / nome).chmod(0o755)
+            env = {"PATH": f"{d / 'bin'}:/usr/bin:/bin", "HOME": str(d), "RUNNER_TEMP": str(d), "GITHUB_PATH": str(d / "gh_path"),
+                   "APT_LOG": str(d / "apt.log"), "APT_UPDATE_RC": str(update_rc)}
+            r = subprocess.run(["bash", "-c", run], cwd=d, env=env, capture_output=True, text=True, timeout=60)
+            log = (d / "apt.log").read_text(encoding="utf-8") if (d / "apt.log").exists() else ""
+        chamadas = [c.strip("\n").split("\n") for c in log.split("--\n") if c.strip()]
+        return r, chamadas
+
+    def test_duas_ocorrencias(self):
+        self.assertEqual(len(runs_do_uutils()), 2)
+
+    def test_update_le_so_as_fontes_do_ubuntu(self):
+        for i, run in enumerate(runs_do_uutils()):
+            with self.subTest(ocorrencia=i):
+                _, chamadas = self.rodar(run)
+                updates = [c for c in chamadas if "update" in c]
+                self.assertEqual(len(updates), 1, chamadas)
+                self.assertEqual(updates[0], ["update", "-qq", *FONTES_DO_UBUNTU])
+
+    def test_a1_update_que_falha_reprova_o_passo(self):
+        for i, run in enumerate(runs_do_uutils()):
+            with self.subTest(ocorrencia=i):
+                antes_do_update = run.split("apt-get update", 1)[0]
+                self.assertIn("set -euo pipefail\n", antes_do_update)
+                r, chamadas = self.rodar(run, update_rc=100)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertFalse([c for c in chamadas if "install" in c], chamadas)
+
+    def test_a2_as_duas_ocorrencias_iguais(self):
+        primeiro, segundo = runs_do_uutils()
+        self.assertEqual(primeiro, segundo)
+
+    def test_a3_sem_repositorio_novo_nem_url(self):
+        proibidos = re.compile(r"https?://|add-apt-repository|apt-key|signed-by|/etc/apt/(?!sources\.list\.d/ubuntu\.sources\b)|\.list(?![.\w])")
+        for i, run in enumerate(runs_do_uutils()):
+            with self.subTest(ocorrencia=i):
+                self.assertIsNone(proibidos.search(run), proibidos.search(run))
+
+    def test_a4_pacotes_e_conferencias_do_env(self):
+        for i, run in enumerate(runs_do_uutils()):
+            with self.subTest(ocorrencia=i):
+                _, chamadas = self.rodar(run)
+                installs = [c for c in chamadas if "install" in c]
+                self.assertEqual(len(installs), 1, chamadas)
+                self.assertTrue({"rust-coreutils", "gnu-coreutils"} <= set(installs[0]), installs)
+                for conferencia in ("env -a x true || {", "env --version | head -1"):
+                    self.assertIn(conferencia, run)
+
+
+class PareceresEnvTest(unittest.TestCase):
+    """E1.1755: toda variável de ambiente que o modo pareceres da catraca lê está no env do passo `pareceres` do ci.yml."""
+
+    def test_env_do_passo_pareceres_tem_as_variaveis_do_modo(self):
+        passo = CI.split("        id: pareceres\n", 1)[1].split("        run: |\n", 1)[0]
+        env = set(re.findall(r"^          ([A-Z_]+): ", passo.split("        env:\n", 1)[1], re.M))
+        self.assertTrue({"HEAD_REPO", "BASE_REPO", "PR_NUMBER", "HEAD_REF"} <= env, sorted(env))
 
 
 if __name__ == "__main__":

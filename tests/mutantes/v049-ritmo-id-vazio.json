@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-ritmo-id-vazio",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2098: id vazio não marca a duplicata de streaming; duas mensagens com id \"\" somam",
+      "arquivo": "bin/forge-ritmo",
+      "de": "if isinstance(ident, str) and ident else (arquivo, len(mensagens))",
+      "para": "if isinstance(ident, str) else (arquivo, len(mensagens))",
+      "testes": [
+        "tests.test_ritmo.AvisoLimiteConta.test_id_vazio_nao_e_duplicata"
+      ]
+    }
+  ]
+}

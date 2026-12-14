@@ -333,6 +333,7 @@ class ChecagensBaratasAntesDaTrava(Base):
 
     def test_changelog_com_outro_nome_reprova_antes_da_trava(self):  # o FragmentoTemONomeDaBranch que caía aos 20 min
         shutil.copy(RAIZ / "bin" / "forge-changelog", self.repo / "bin" / "forge-changelog")
+        shutil.copy(RAIZ / "bin" / "forge_pareceres.py", self.repo / "bin" / "forge_pareceres.py")  # E1.1807: o predicado
         (self.repo / ".claude-plugin").mkdir()
         (self.repo / ".claude-plugin" / "plugin.json").write_text('{"version": "1.0.0"}\n')
         (self.repo / "CHANGELOG.md").write_text("# Changelog\n\n## [Não publicado]\n")

@@ -60,5 +60,19 @@ class ReceitaDeEnvioSemFormaDeChave(unittest.TestCase):
             self.assertTrue(any(padrao.search(a) for a in amostras), padrao.pattern)
 
 
+class ModelosLinhaDoCI(unittest.TestCase):
+    """E1.2053 (F1 da triagem E1.2036): os modelos de review e de QA ensinam a linha de prova do CI na forma que o
+    `forge-check pr` lê (PROVA_DO_CI recusa texto depois de `verde`) e onde vai o comentário."""
+    MODELOS = ("templates/projeto/docs/reviews/_modelo.md", "templates/projeto/docs/qa/_modelo.md")
+    LINHA = re.compile(r"^- ci: <sha40> verde$", re.M)
+
+    def test_linha_do_ci_sozinha_e_comentario_na_linha_de_baixo(self):
+        self.assertEqual(len(self.MODELOS), 2)
+        for rel in self.MODELOS:
+            texto = ler(*rel.split("/"))
+            self.assertEqual(len(self.LINHA.findall(texto)), 1, rel)
+            self.assertIn("comentário na linha de baixo", texto, rel)
+
+
 if __name__ == "__main__":
     unittest.main()
