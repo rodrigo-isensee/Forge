@@ -321,6 +321,10 @@ class PublicacoesDoPr(unittest.TestCase):
                       f"{RAIZ_API}/commits/{C_UM}/statuses": [[]], f"{RAIZ_API}/commits/{C_HEAD}/statuses": [[]],
                       f"{RAIZ_API}/issues/{PR_N}/comments": [[]]}
 
+    def env_git(self):
+        """Ambiente limpo do ponto único de git em teste (ambiente_git), com HOME e config global isolados."""
+        return sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+
     def rodar(self, head=C_HEAD):
         (self.d / "mundo.json").write_text(json.dumps(self.mundo), encoding="utf-8")
         env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
@@ -402,15 +406,16 @@ class PublicacoesDoPr(unittest.TestCase):
     def pr_grande(self, n, api_truncada=250):
         """v049 E1.1965: repositório de verdade em self.d, com o commit de integração do PR (HEAD^1 = base, HEAD^2 = head) e `n` commits no PR;
         a API (falsa) devolve só os `api_truncada` mais antigos, como a real. Devolve (shas do PR do mais antigo ao head, sha do head)."""
+        env = self.env_git()
         g = ["git", "-c", "init.defaultBranch=main", "-c", "gc.auto=0"]
-        subprocess.run(g + ["init", "-q", str(self.d)], check=True)
+        subprocess.run(g + ["init", "-q", str(self.d)], env=env, check=True)
         fluxo = ["blob", "mark :1", "data 1", "x", "commit refs/heads/base", "mark :2", "committer a <a@a> 1 +0000", "data 1", "b",
                  "M 100644 :1 f"]
         for i in range(n):
             fluxo += ["commit refs/heads/pr", f"mark :{10 + i}", "committer a <a@a> 1 +0000", "data 1", "c", f"from :{2 if i == 0 else 9 + i}"]
         fluxo += ["commit refs/heads/integra", "mark :9999", "committer a <a@a> 1 +0000", "data 1", "m", "from :2", f"merge :{9 + n}", "done", ""]
-        subprocess.run(g + ["fast-import", "--quiet", "--done"], cwd=self.d, input="\n".join(fluxo), text=True, check=True)
-        git = lambda *a: subprocess.run(g + list(a), cwd=self.d, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+        subprocess.run(g + ["fast-import", "--quiet", "--done"], cwd=self.d, env=env, input="\n".join(fluxo), text=True, check=True)
+        git = lambda *a: subprocess.run(g + list(a), cwd=self.d, env=env, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
         git("checkout", "-q", "integra")
         shas = git("rev-list", "--reverse", "HEAD^1..HEAD^2").split()
         self.assertEqual(len(shas), n)
@@ -461,7 +466,7 @@ class PublicacoesDoPr(unittest.TestCase):
 
     def test_e1965_ataque_git_que_falha_derruba(self):
         shas, head = self.pr_grande(295)
-        subprocess.run(["git", "checkout", "-q", "--detach", shas[0]], cwd=self.d, check=True)  # HEAD sem segundo pai
+        subprocess.run(["git", "checkout", "-q", "--detach", shas[0]], cwd=self.d, env=self.env_git(), check=True)  # HEAD sem segundo pai
         r = self.rodar(head)
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertFalse((self.d / "publicacoes.json").exists())

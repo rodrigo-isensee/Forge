@@ -6,8 +6,8 @@
       "id": "PA-M1",
       "guarda": "A1: 250 commits ou mais é truncamento da API",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "-lt 250 ]",
-      "para": "-lt 2500 ]",
+      "de": "-ge 250 ]",
+      "para": "-ge 2500 ]",
       "testes": [
         "tests.test_ci_workflow.PublicacoesDoPr.test_a1_pr_com_300_commits_a_api_corta_em_250_e_derruba"
       ]
@@ -16,8 +16,8 @@
       "id": "PA-M2",
       "guarda": "A1: 250 commits ou mais é truncamento da API (limite 249 passa)",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "-lt 250 ]",
-      "para": "-lt 249 ]",
+      "de": "-ge 250 ]",
+      "para": "-ge 249 ]",
       "testes": [
         "tests.test_ci_workflow.PublicacoesDoPr.test_a1_com_249_commits_e_o_head_na_lista_passa"
       ]
@@ -41,6 +41,56 @@
       "para": "true",
       "testes": [
         "tests.test_ci_workflow.PublicacoesDoPr.test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits"
+      ]
+    },
+    {
+      "id": "PA-M5",
+      "guarda": "E1.1965 ci.yml:707: o segundo pai do checkout tem de ser o head do PR",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "[ \"$(git rev-parse HEAD^2 2> /dev/null)\" = \"$HEAD_SHA\" ]",
+      "para": "[ \"$(git rev-parse HEAD^2 2> /dev/null)\" != \"$HEAD_SHA\" ]",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_head_diferente_do_segundo_pai_derruba"
+      ]
+    },
+    {
+      "id": "PA-M6",
+      "guarda": "E1.1965 ci.yml:708: lista do git ilegível derruba",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"lista de commits do git ilegível\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_git_que_falha_derruba"
+      ]
+    },
+    {
+      "id": "PA-M7",
+      "guarda": "E1.1965 ci.yml:709: a lista do git não pode ser menor que a da API (250)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "and length >= 250 and",
+      "para": "and length >= 0 and",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_git_com_menos_commits_que_a_api_derruba"
+      ]
+    },
+    {
+      "id": "PA-M8",
+      "guarda": "E1.1965 ci.yml:709: a lista do git não passa de 1000",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "and length <= 1000'",
+      "para": "and length <= 100000'",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_lista_do_git_acima_do_teto_derruba"
+      ]
+    },
+    {
+      "id": "PA-M9",
+      "guarda": "E1.1965 ci.yml:709: sem repositório git a lista não existe (falha fechada)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "|| falha \"lista do git fora da forma, abaixo de 250 ou acima de 1000 commits\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_ci_workflow.PublicacoesDoPr.test_e1965_ataque_sem_repositorio_git_derruba"
       ]
     }
   ]

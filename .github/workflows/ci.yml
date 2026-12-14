@@ -719,7 +719,7 @@ jobs:
           ler "repos/$BASE_REPO/issues/$PR_NUMBER/comments" '[.[] | {id, html_url, body, user: {login: .user.login}}]' | jq -sc 'add' > "$tmp/comentarios.json" || falha "comentários do PR ilegíveis ou truncados"
           jq -n --slurpfile c "$tmp/commits.json" --slurpfile s "$tmp/statuses.json" --slurpfile m "$tmp/comentarios.json" '{commits: $c[0], statuses: $s[0], comentarios: $m[0]}' > "$saida.tmp" || falha "JSON não montado"
           mv "$saida.tmp" "$saida"
-          # A6 (medir): uma leitura de statuses por commit (no máximo 300, o teto das 3 páginas); o log guarda a conta para o PR-4 decidir se corta.
+          # A6 (medir): uma leitura de statuses por commit, até 1000 (o teto da lista do git; antes 300, o das 3 páginas da API). Perto do limite de 1000 chamadas por hora do token do job: se estourar, a leitura falha e o passo cai fechado (rate limit). O log guarda a conta para o PR-4 decidir se corta.
           echo "publicações: $(jq length <<<"$commits") commits, ${SECONDS}s"
       - name: Parecer de review (e de QA para a homolog) quando o PR toca código que governa os agentes
         # Roda o script da base (a introdução usa o do PR); promoções ficam fora do job (ADR 0008, seção 3).
