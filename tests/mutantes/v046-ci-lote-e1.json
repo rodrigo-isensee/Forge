@@ -167,13 +167,13 @@
   "isentas": [
     {
       "arquivo": ".github/workflows/ci.yml",
-      "trecho": "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'\n    runs-on: ubuntu-26.04\n    timeout-minutes: 5",
-      "motivo": "o `if` do job de lista e o do job de mutacao sao o mesmo texto; o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop os fixa, e o mutante cabe no teto de 16 da spec"
+      "trecho": "mutacao-lista:",
+      "motivo": "o id do job da lista das specs: renomear quebra o needs do agregador e o job() dos testes; sem vaga de mutante no teto de 16 da spec"
     },
     {
       "arquivo": ".github/workflows/ci.yml",
-      "trecho": "    needs: [mutacao-lista]\n    if: github.event_name",
-      "motivo": "a mesma regra do `if` no job mutacao, fixada pelo mesmo teste que compara os dois jobs; sem vaga de mutante na spec"
+      "trecho": "if: github.event_name != 'push'",
+      "motivo": "o `if` do job de lista e o do job de mutacao sao o mesmo texto, fixado pelo teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop; sem vaga de mutante no teto de 16 da spec"
     },
     {
       "arquivo": ".github/workflows/ci.yml",
@@ -182,7 +182,7 @@
     },
     {
       "arquivo": ".github/workflows/ci.yml",
-      "trecho": "MUTACAO_LISTA: ${{ needs.mutacao-lista.result }}",
+      "trecho": "MUTACAO_LISTA: ${{",
       "motivo": "o env do agregador e fixado pelo teste test_agregador_le_o_resultado_dos_dois_jobs; sem vaga de mutante na spec"
     },
     {
