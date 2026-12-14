@@ -74,7 +74,7 @@ def erros_dos_pedidos(raiz):
         if (texto := ler(arq)) is None:
             motivos.append(f"pedido {onde}: ilegível (link, pasta ou acima de {TETO} bytes; se for o tamanho, arquive o Histórico)")
             continue
-        if (tamanho := len(texto.encode())) > AVISO_DO_TETO:
+        if (tamanho := arq.stat().st_size) > AVISO_DO_TETO:
             print(f"aviso: pedido {onde} perto do teto ({tamanho} de {TETO} bytes); arquive o Histórico", file=sys.stderr)
         secao = None
         for linha in texto.splitlines():

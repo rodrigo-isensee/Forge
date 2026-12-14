@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-erros-aviso-bytes-reais",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2068 (G2): o aviso de tamanho mede o arquivo (st_size), não o texto recodificado",
+      "arquivo": "bin/forge_erros.py",
+      "de": "        if (tamanho := arq.stat().st_size) > AVISO_DO_TETO:",
+      "para": "        if (tamanho := len(texto.encode())) > AVISO_DO_TETO:",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_bytes_invalidos_avisam_o_tamanho_real_do_arquivo"
+      ]
+    }
+  ]
+}

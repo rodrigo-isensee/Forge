@@ -224,6 +224,14 @@ class AvisoDeTamanho(Base):
     def test_no_teto_avisa(self):
         self.assertNotEqual(self.tamanho(fe.TETO)[1], "")
 
+    def test_bytes_invalidos_avisam_o_tamanho_real_do_arquivo(self):
+        """v049 E1.2068 (G2): o aviso diz o tamanho do arquivo, não o do texto recodificado (cada byte inválido vira 3 no U+FFFD)."""
+        n = fe.AVISO_DO_TETO + 1
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_bytes(b"\xff" * n)
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            fe.erros_dos_pedidos(self.raiz)
+        self.assertEqual(err.getvalue(), f"aviso: pedido v049.md perto do teto ({n} de {fe.TETO} bytes); arquive o Histórico\n")
+
 
 class RetroDaPromocao(Base):
     def setUp(self):
