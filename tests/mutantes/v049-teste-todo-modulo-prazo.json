@@ -26,7 +26,7 @@
       "id": "TM3",
       "guarda": "todo módulo novo passa por biblioteca padrão e fica carregado",
       "arquivo": "tests/apoio_carga_dirigida.py",
-      "de": "\"    return origem in ('built-in', 'frozen') or os.path.realpath(origem).startswith(biblioteca)\\n\"",
+      "de": "\"    return origem in ('built-in', 'frozen') or (real.startswith(biblioteca) and not de_terceiro)\\n\"",
       "para": "\"    return True\\n\"",
       "testes": [
         "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"
@@ -36,7 +36,7 @@
       "id": "TM4",
       "guarda": "biblioteca padrão pelo nome: o módulo do projeto com nome da biblioteca fica carregado",
       "arquivo": "tests/apoio_carga_dirigida.py",
-      "de": "\"    return origem in ('built-in', 'frozen') or os.path.realpath(origem).startswith(biblioteca)\\n\"",
+      "de": "\"    return origem in ('built-in', 'frozen') or (real.startswith(biblioteca) and not de_terceiro)\\n\"",
       "para": "\"    return modulo.__name__.split('.')[0] in sys.stdlib_module_names\\n\"",
       "testes": [
         "tests.test_ambiente_git.ModoDirigido.test_modulo_que_so_carrega_pelo_anterior_reprova"

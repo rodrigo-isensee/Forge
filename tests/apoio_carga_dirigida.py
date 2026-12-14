@@ -7,8 +7,9 @@ import subprocess
 import sys
 
 # Carrega cada módulo do zero: caminho restaurado e todo módulo novo descartado, salvo os da biblioteca padrão (origem
-# embutida, congelada ou na pasta dela), que não dependem de tests/ e custavam ~90% do tempo ao serem recarregados a cada
-# módulo (TIMEOUT-FIXO-TODO-MODULO-CARREGA: 50 s com load1 9; 120 s estourados sob carga).
+# embutida, congelada ou na pasta dela, fora de site-packages/dist-packages, que são de terceiros), que não dependem de
+# tests/ e custavam ~90% do tempo ao serem recarregados a cada módulo (TIMEOUT-FIXO-TODO-MODULO-CARREGA: 50 s com load1
+# 9; 120 s estourados sob carga).
 CARREGA_UM_A_UM = ("import importlib, os, sys, sysconfig\n"
                    "pacote = sys.argv[1]\n"
                    "caminho, modulos = list(sys.path), set(sys.modules)\n"
@@ -17,7 +18,9 @@ CARREGA_UM_A_UM = ("import importlib, os, sys, sysconfig\n"
                    "                    for k in ('stdlib', 'platstdlib')})\n"
                    "def da_biblioteca(modulo):\n"
                    "    origem = getattr(getattr(modulo, '__spec__', None), 'origin', None) or ''\n"
-                   "    return origem in ('built-in', 'frozen') or os.path.realpath(origem).startswith(biblioteca)\n"
+                   "    real = os.path.realpath(origem)\n"
+                   "    de_terceiro = '/site-packages/' in real or '/dist-packages/' in real\n"
+                   "    return origem in ('built-in', 'frozen') or (real.startswith(biblioteca) and not de_terceiro)\n"
                    "for n in sys.argv[2:]:\n"
                    "    importlib.import_module(pacote + '.' + n)\n"
                    "    sys.path[:] = caminho\n"

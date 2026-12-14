@@ -97,8 +97,10 @@ Uso: forge-mutante SPEC [SPEC ...] [--rev REV] [--base SHA] [--ids M1,M2] [--pra
            (saída 1 com `<spec>: <id> · ...` por desencontro; 0 sem spec no diff; 2 entrada inválida).
   --conferir --todas  o `de` de cada mutante uma vez no arquivo do rev, em todas as specs de tests/mutantes/ do rev, com ou
            sem diff (AR-12: a spec envelhece quando outro commit muda a linha que ela muta; o CI roda, em
-           tests/test_forge_mutante.py); a `linha_base` das isentas fica com o --base. Saída 1 com `<spec>: <id> · ...` por
-           desencontro, 0 tudo no lugar, 2 entrada inválida ou nenhuma spec.
+           tests/test_forge_mutante.py); a `linha_base` das isentas fica com o --base. Também o teste declarado (E1.1953):
+           `<spec>: <id> · teste declarado não resolve: <teste> (<motivo>)` quando o módulo, a classe ou o método não
+           existe no rev (lidos por AST, sem importar; `load_tests` e base importada não reprovam). Saída 1 com
+           `<spec>: <id> · ...` por desencontro, 0 tudo no lugar, 2 entrada inválida ou nenhuma spec.
   --conferir ... --trecho PATCH  o trecho proposto ao dono para arquivo travado (MUTANTE-SPEC-ANTIGA-ANCORA-FORA-DA-FONTE),
            no formato dos `docs/engineering/*.patch` (o `git diff`, aplicável com `git apply`), aplicado numa cópia
            temporária dos arquivos que ele toca, lidos do rev ou da árvore; a árvore de trabalho não muda. A conferência
@@ -112,7 +114,8 @@ testes rodam: falha por asserção = morreu; tudo passa = sobreviveu. Erro (exce
 declarado sob o mutante, com o controle verde, também mata: sai `morreu · <arq>:<linha> · (erro) ...`. Erro de carga
 do módulo, erro de fixture de classe, teste que não rodou, sintaxe quebrada, estouro de prazo ou sinal não são
 "morreu": são inválido ou sem veredito (saída 2). Teste declarado pulado (o `skipTest`, também num subTest) sem
-morte é `sem veredito · <arq>:<linha> · teste declarado pulado: <ids>` (saída 2), nunca "sobreviveu"; o erro
+morte é `sem veredito · <arq>:<linha> · teste declarado pulado: <ids>` (saída 2), nunca "sobreviveu"; o teste
+que passa do `--prazo`, no controle ou no mutante, sai `sem veredito · <arq>[:<linha>] · prazo de N s estourado`; o erro
 também sem o mutante é controle vermelho (saída 2). No executor `unittest`, a asserção que falha não monta o diff do `difflib` (o `assertEqual` de texto ou sequência grande estourava o prazo):
 só o veredito conta, e ele não depende do diff.
 
@@ -172,6 +175,7 @@ ENTRADA, PESADA, contexto, outras = apoio.ENTRADA, apoio.PESADA, apoio.contexto,
 LOG = Path(".forge/run/testes.log")
 PRAZO_PADRAO = 600
 PRAZO_MAXIMO = 3600
+PRAZO_ESTOURADO = "prazo"  # rodar(..., estouro=PRAZO_ESTOURADO): o teste passou do --prazo (MUTANTE-PRAZO-SEM-MOTIVO)
 MAXIMO_DE_MUTANTES = 16  # o pedido de 2 a 3 itens num lote: 21 dos 23 pedidos com spec cabem em um arquivo
 MAXIMO_DA_SPEC = 65536
 MAXIMO_DO_TRECHO = 4000
@@ -316,8 +320,9 @@ def encerrar_todos():
                 pass
 
 
-def rodar(copia, ids, registro, prazo, cache=None):
-    """Roda os testes na cópia e devolve o registro por teste, ou None (prazo, sinal ou executor sem registro)."""
+def rodar(copia, ids, registro, prazo, cache=None, estouro=None):
+    """Roda os testes na cópia e devolve o registro por teste, `estouro` se passou do prazo, ou None (sinal ou executor
+    sem registro)."""
     with TRAVA_DOS_ATIVOS:
         if ABORTAR.is_set():
             return None
@@ -335,7 +340,7 @@ def rodar(copia, ids, registro, prazo, cache=None):
             pass
         processo.wait()
         if isinstance(erro, subprocess.TimeoutExpired):
-            return None
+            return estouro
         raise
     finally:
         with TRAVA_DOS_ATIVOS:
@@ -343,6 +348,11 @@ def rodar(copia, ids, registro, prazo, cache=None):
     if processo.returncode != 0 or not Path(registro).is_file():
         return None
     return [json.loads(linha) for linha in Path(registro).read_text(encoding="utf-8").splitlines()]
+
+
+def motivo_sem_registro(registro, prazo):
+    """' · prazo de N s estourado' quando o teste passou do --prazo; '' no sinal e no executor sem registro."""
+    return f" · prazo de {prazo} s estourado" if registro == PRAZO_ESTOURADO else ""
 
 
 def cobre(declarado, ident):
@@ -1143,6 +1153,89 @@ def desencontros_da_spec(dados, mb, rev):
                     if "linha_base" in i and not linha_base_bate(i, mb)]
 
 
+BASES_SEM_TESTE = {"TestCase", "IsolatedAsyncioTestCase", "object"}
+
+
+@functools.lru_cache(maxsize=None)
+def modulo_de_teste(sha, arquivo):
+    """A AST do módulo de teste no `sha` (ou na árvore, `sha` None), lida uma vez por rodada; None se ausente, o motivo
+    (texto) se não faz parse."""
+    try:
+        dados = ler(sha, arquivo)
+    except ValueError:  # ausente, ou link simbólico no caminho
+        return None
+    try:
+        return ast.parse(fonte(arquivo, dados))
+    except (SyntaxError, ValueError):
+        return f"{arquivo} não faz parse"
+
+
+def definidos(corpo):
+    """Nome -> nó do que o corpo (módulo ou classe) define, também dentro de if, try, with, for e match."""
+    nomes = {}
+    for no in corpo:
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            achados = {no.name: no}
+        elif isinstance(no, (ast.Assign, ast.AnnAssign)):
+            achados = {t.id: no for t in getattr(no, "targets", [getattr(no, "target", None)]) if isinstance(t, ast.Name)}
+        elif isinstance(no, (ast.Import, ast.ImportFrom)):
+            achados = {(a.asname or a.name).split(".")[0]: no for a in no.names}
+        else:
+            achados = definidos([f for f in ast.iter_child_nodes(no)
+                                 if isinstance(f, (ast.stmt, ast.excepthandler, ast.match_case))])
+        for nome, alvo in achados.items():
+            nomes.setdefault(nome, alvo)
+    return nomes
+
+
+def tem_membro(classe, nome, modulo, vistos=frozenset()):
+    """A classe define ou herda `nome`. Base que não é classe do módulo nem do unittest (importada, expressão) não se lê
+    aqui: conta como tendo, para não reprovar o que pode existir."""
+    if nome in definidos(classe.body):
+        return True
+    for base in classe.bases:
+        local = definidos(modulo.body).get(getattr(base, "id", None))
+        if isinstance(local, ast.ClassDef):
+            if local not in vistos and tem_membro(local, nome, modulo, vistos | {local}):
+                return True
+        elif getattr(base, "id", getattr(base, "attr", None)) not in BASES_SEM_TESTE:
+            return True
+    return False
+
+
+def por_que_o_teste_nao_resolve(teste, sha):
+    """None se o id `tests.<módulo>[.<Classe>[.<teste>]]` acha o módulo, a classe e o método no `sha`; senão o motivo.
+    Fica de fora, sem reprovar, o que só a execução decide: `load_tests`, base importada, nome que não é classe."""
+    partes = teste.split(".")
+    for k in range(len(partes), 1, -1):
+        for arquivo in ("/".join(partes[:k]) + ".py", "/".join(partes[:k]) + "/__init__.py"):
+            modulo = modulo_de_teste(sha, arquivo)
+            if modulo is None:
+                continue
+            if isinstance(modulo, str):
+                return modulo
+            nomes, resto = definidos(modulo.body), partes[k:]
+            if not resto or "load_tests" in nomes:
+                return None
+            if resto[0] not in nomes:
+                return f"{arquivo} sem {resto[0]}"
+            no = nomes[resto[0]]
+            for i, nome in enumerate(resto[1:], 1):
+                if not isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    return None  # importado, atribuído ou herdado: só a execução decide
+                if not isinstance(no, ast.ClassDef) or not tem_membro(no, nome, modulo):
+                    return f"{'.'.join(resto[:i])} sem {nome}"
+                no = definidos(no.body).get(nome)
+            return None
+    return "módulo ausente"
+
+
+def testes_que_nao_resolvem(dados, sha):
+    """`--todas` (E1.1953): o teste declarado que não existe deixa o controle vermelho na rodada, e a spec cai no diário."""
+    return [f"{m['id']} · teste declarado não resolve: {t} ({motivo})" for m in dados["mutantes"]
+            for t in m.get("testes", []) if (motivo := por_que_o_teste_nao_resolve(t, sha))]
+
+
 def nomes_do_numstat(saida):
     """Os caminhos do `git apply --numstat -z`: o terceiro campo de cada registro, inteiro (o nome pode ter tabulação)."""
     return [registro.split("\t", 2)[2] for registro in saida.split("\0") if registro]
@@ -1278,6 +1371,8 @@ def conferir(base, rev, todas=False, arvore=False, trecho=None):
             conferidas[spec] = dados
             isentas = [] if todas or spec in do_trecho and spec not in nomes_do_modo else dados.get("isentas", [])
             saida += [f"{spec}: {x}" for x in desencontros_da_spec({**dados, "isentas": isentas}, mb, lido)]
+            if todas:
+                saida += [f"{spec}: {x}" for x in testes_que_nao_resolvem(dados, lido)]
         if conferidas and not todas:  # o --base compara as specs do diff com as do rev (ou da árvore), fora do diff
             nomes = specs_na_arvore() if arvore else git("ls-tree", "-z", "--name-only", sha_rev, "--", "tests/mutantes/").split("\0")
         saida += ids_repetidos(conferidas, nomes, lido)
@@ -1462,7 +1557,9 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
 
     def controle():  # mesmo commit e mesmos testes: o controle dá o mesmo resultado
         registro = rodar(copia, m["testes"], trabalho / f"controle-{m['id']}.jsonl", prazo,
-                         trabalho / f"pyc-controle-{m['id']}")
+                         trabalho / f"pyc-controle-{m['id']}", estouro=PRAZO_ESTOURADO)
+        if registro == PRAZO_ESTOURADO:
+            return PRAZO_ESTOURADO
         resultado = None if registro is None else veredito(m["testes"], registro)
         if resultado is None:
             return "sem veredito"
@@ -1472,6 +1569,7 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     if estado != "ok":
         fora = [t for t in m["testes"] if not teste_no_commit(sha, t)] if estado == "vermelho" else []
         aviso = f" · teste fora do commit {sha[:12]}: {', '.join(fora)} (commite o teste e rode de novo)" if fora else ""
+        aviso += motivo_sem_registro(estado, prazo)
         return f"{m['id']} · {'controle vermelho' if estado == 'vermelho' else 'sem veredito'} · {m['arquivo']}{aviso}", 2, False
     linha, motivo = mutar(copia, m)
     if motivo:
@@ -1479,9 +1577,10 @@ def provar(m, sha, raiz, trabalho, prazo, controles):
     par = [de for de, _ in trocas(m)[1:]]
     onde = f"{m['arquivo']}:{linha}" + (par_com(ler_no_commit(sha, m["arquivo"]).decode("utf-8"), m["arquivo"], par)
                                         if par else "")
-    registro = rodar(copia, m["testes"], trabalho / f"mutante-{m['id']}.jsonl", prazo, trabalho / f"pyc-{m['id']}")
-    if registro is None:
-        return f"{m['id']} · sem veredito · {onde}", 2, False
+    registro = rodar(copia, m["testes"], trabalho / f"mutante-{m['id']}.jsonl", prazo, trabalho / f"pyc-{m['id']}",
+                     estouro=PRAZO_ESTOURADO)
+    if registro in (None, PRAZO_ESTOURADO):
+        return f"{m['id']} · sem veredito · {onde}{motivo_sem_registro(registro, prazo)}", 2, False
     classe, motivo = veredito(m["testes"], registro, erro_mata=True)  # o controle passou: erro agora é do mutante
     if classe == "sem veredito":  # o teste pulado não confirma o equivalente nem prova a sobrevivência
         return f"{m['id']} · sem veredito · {onde} · {motivo}", 2, True

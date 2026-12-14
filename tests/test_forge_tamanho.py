@@ -640,10 +640,18 @@ class PartesEmComum(unittest.TestCase):
         self.assertEqual(erros, ["partes: P1 <-> P4: bin/p1.py", "partes: P4 <-> P5: bin/x.py"])
 
     def test_glob_ou_pasta_recusa_sem_comparar(self):
-        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./"):
+        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./", ".", "bin/."):
             with self.subTest(item=item):
                 erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=f"bin/z.py {item}"))
                 self.assertEqual(erros, [f"partes: P5: {item} {self.VAGO}"])
+
+    def test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica(self):
+        # E1.2104: o ponto no fim depois de letra é pontuação; o `.` que é o item inteiro ou o último pedaço é a pasta.
+        casos = {"bin/x.py.": ["bin/x.py"], "`bin/x.py`.": ["bin/x.py"], ".": ["."], "bin/.": ["bin/."], "`bin/.`.": ["bin/."],
+                 "`skills/`.": ["skills/"]}
+        for linha, itens in casos.items():
+            with self.subTest(linha=linha):
+                self.assertEqual(tam().itens_da_linha(linha), itens)
 
     def test_absoluto_ou_com_ponto_ponto_recusa_sem_comparar(self):
         for item in ("/abs/bin/p1.py", "../x.py", "bin/../bin/p1.py", "//bin/p1.py"):
@@ -695,7 +703,7 @@ class PartesPontoSemRecusa(unittest.TestCase):
 
     def recusa(self, item):
         self.assertIsNone(tam().chave_do_item(item))
-        # Na linha `arquivos:`, o `itens_da_linha` já tira o ponto do fim: a parte segue recusada (pasta/ ou sem arquivos).
+        # Na linha `arquivos:`, o `itens_da_linha` mantém o ponto que é pasta (E1.2104): a parte segue recusada pelo item.
         erros, _ = tam().partes_com_arquivo_em_comum({"P1": self.ARQUIVO, "P2": item, "P3": "docs/x.md", "P4": "docs/y.md"})
         self.assertEqual([e for e in erros if not e.startswith("partes: P2: ")], [])
         self.assertTrue(erros)

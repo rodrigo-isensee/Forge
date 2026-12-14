@@ -198,5 +198,80 @@ class FecharPromoverP1Motivo(base.AmbienteFechar, unittest.TestCase):
         self.assertNotIn("parou no passo P1", r.stderr)
 
 
+AVISO = "toca caminho de controle que a catraca protege"
+NAO_CONFERI = "não consegui conferir se o diff toca caminho de controle"
+
+
+class FecharPromoverDryRunControle(base.AmbienteFechar, unittest.TestCase):
+    """I-175 e I-281 (v049 E1.1957): o `--promover --dry-run` avisa os caminhos de controle da catraca (PROTEGIDOS de tests/catraca.py) que
+    a leva develop→homolog toca, como o --dry-run da branch; o aviso não muda o rc nem o --promover real. A leva é a da catraca: o diff
+    desde o merge-base da marca com a origin/homolog local (base_efetiva), sem busca."""
+    fechar = base.Fechar.fechar
+
+    def marca(self, *protegidos):
+        for rel in protegidos:
+            (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.proj / rel).write_text("x\n", encoding="utf-8")
+            self.git("add", rel)
+        (self.proj / ".claude-plugin" / "plugin.json").write_text('{\n  "name": "forge",\n  "version": "0.9.0"\n}\n')
+        self.git("commit", "-q", "-am", "chore(release): 0.9.0")
+        self.git("push", "-q", "origin", "develop")
+        return self.git("rev-parse", "HEAD")
+
+    def promover(self, sha, *extra, **env):
+        return self.fechar("release-0.9.0", "--promover", sha, *extra, **env)
+
+    # Ataque 1: a leva muda um workflow e um hook protegido; antes, o ensaio saía com 0 sem aviso e o rótulo só aparecia no P6
+    def test_leva_com_controle_avisa_os_caminhos_e_sai_com_0(self):
+        r = self.promover(self.marca(".github/workflows/ci.yml", "hooks/conformidade.py"), "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        linha = next((l for l in r.stdout.splitlines() if AVISO in l), "")
+        self.assertIn("a leva develop→homolog", linha, r.stdout)
+        self.assertIn(".github/workflows/ci.yml", linha)
+        self.assertIn("hooks/conformidade.py", linha)
+        self.assertIn("afrouxa-regra", linha)
+        self.assertNotIn("plugin.json", linha)
+        self.assertEqual(self.chamadas(), [])
+
+    # Ataque 2: leva sem caminho de controle não avisa (aviso sempre presente vira ruído e deixa de ser lido)
+    def test_leva_sem_controle_nao_avisa(self):
+        r = self.promover(self.marca(), "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn(AVISO, r.stdout)
+        self.assertNotIn(NAO_CONFERI, r.stdout)
+
+    # Ataque 3: o controle que já está na origin/homolog local não é da leva (a catraca mede desde o merge-base com a homolog)
+    def test_controle_ja_na_homolog_nao_e_da_leva(self):
+        antes = self.marca(".githooks/pre-push")
+        self.git("update-ref", "refs/remotes/origin/homolog", antes)
+        (self.proj / "a").write_text("2\n")
+        self.git("commit", "-q", "-am", "feat: a")
+        r = self.promover(self.git("rev-parse", "HEAD"), "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertNotIn(AVISO, r.stdout)
+
+    # Ataque 4: catraca que não carrega (blob diferente do da develop conferida) avisa que não conferiu, em vez de calar
+    def test_catraca_que_nao_carrega_avisa_que_nao_conferiu(self):
+        del self.env["FORGE_FECHAR_COPIA_LIVRE"]
+        for rel, dados in (("bin/forge-fechar", base.SCRIPT.read_bytes()), ("tests/catraca.py", b"PROTEGIDOS = ()\n")):
+            (self.proj / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.proj / rel).write_bytes(dados)
+            self.git("add", rel)
+        self.git("commit", "-q", "-m", "chore: auxiliares")
+        r = self.promover(self.marca(), "--dry-run")
+        self.assertIn(NAO_CONFERI, r.stdout, r.stderr)
+        self.assertNotIn(AVISO, r.stdout)
+
+    # Ataque 5: o P2 que recusa para antes do aviso; o --promover real não ganha o aviso nem chamada nova
+    def test_p2_que_recusa_e_o_real_nao_avisam(self):
+        sha = self.marca(".github/workflows/ci.yml")
+        for extra in (("--dry-run",), ("--espera", "0")):
+            with self.subTest(extra=extra):
+                r = self.promover(sha, *extra, PROMOVER_RC="1")
+                self.assertEqual(r.returncode, 1, r.stderr + r.stdout)
+                self.assertNotIn(AVISO, r.stdout + r.stderr)
+                self.assertNotIn(NAO_CONFERI, r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

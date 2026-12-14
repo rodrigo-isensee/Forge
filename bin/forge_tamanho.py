@@ -201,9 +201,18 @@ SEPARADOR_DE_ARQUIVOS = re.compile(r"[,;\s]+")
 MARCAS_DE_GLOB = "*?["
 
 
+def sem_pontuacao_do_fim(item):
+    """O `item` sem a pontuação do fim; o ponto que é o item inteiro ou o último pedaço (`.`, `bin/.`) fica, que é a pasta e a
+    `chave_do_item` o recusa (E1.2104: sem isso o `.` sumia da linha e o `bin/.` virava `bin/`)."""
+    base = re.sub(r"[`'\".;]+$", "", item)
+    if item[len(base):].startswith(".") and (not base or base.endswith("/")):
+        return base + "."
+    return base
+
+
 def itens_da_linha(linha):
-    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases e pontuação do fim."""
-    itens = (re.sub(r"[`'\".;]+$", "", t.strip("`'\"")) for t in SEPARADOR_DE_ARQUIVOS.split(linha))
+    """Os caminhos da linha `arquivos:` de uma parte, sem aspas, crases e pontuação do fim (`sem_pontuacao_do_fim`)."""
+    itens = (sem_pontuacao_do_fim(t.strip("`'\"")) for t in SEPARADOR_DE_ARQUIVOS.split(linha))
     return [item for item in itens if item]
 
 

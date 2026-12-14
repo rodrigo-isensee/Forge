@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-erros-aviso-tamanho",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o limiar do aviso é 90% do teto: 900.000 não avisa, 900.001 avisa (E1.1975)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "(tamanho := len(texto.encode())) > AVISO_DO_TETO",
+      "para": "(tamanho := len(texto.encode())) >= AVISO_DO_TETO",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_limiar_de_90_por_cento_e_exclusivo"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o limiar não sobe para o teto inteiro: 950.000 ainda avisa (E1.1975)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "AVISO_DO_TETO = TETO * 9 // 10",
+      "para": "AVISO_DO_TETO = TETO",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_950_mil_bytes_avisa_e_ainda_le"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a recusa acima do teto manda arquivar o Histórico (E1.1975)",
+      "arquivo": "bin/forge_erros.py",
+      "de": "; se for o tamanho, arquive o Histórico)",
+      "para": ")",
+      "testes": [
+        "tests.test_forge_erros.AvisoDeTamanho.test_acima_do_teto_recusa_e_manda_arquivar"
+      ]
+    }
+  ]
+}
