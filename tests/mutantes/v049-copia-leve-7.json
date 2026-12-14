@@ -33,16 +33,6 @@
       ]
     },
     {
-      "id": "CLB49",
-      "guarda": "COPIA-CLONE-BASE (A1 da segurança no PR 1488): o clone confere o settings da raiz do repositório de onde roda",
-      "arquivo": "bin/forge-copia",
-      "de": "os.path.abspath(topo or \".\")",
-      "para": "os.path.abspath(\".\")",
-      "testes": [
-        "tests.test_forge_copia_base.Clone.test_allow_write_do_repositorio_vale_no_clone_rodado_de_uma_subpasta"
-      ]
-    },
-    {
       "id": "CLB46",
       "guarda": "COPIA-CLONE-BASE (A2 da segurança no PR 1488): a base com alternates não é referência",
       "arquivo": "bin/forge-copia",

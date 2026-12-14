@@ -976,8 +976,8 @@ def main(argv=None):
     if motivo:
         return recusa(motivo)
     real = os.path.abspath(os.path.expanduser(a.destino))  # FORGE-COPIA-CAMINHO-REAL: o clone fica no caminho pedido, conferido acima pelo real
-    topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()
-    base, sem = base_conferida(origem, os.path.abspath(topo or "."), *([a.origem] if os.path.isdir(a.origem) else []))
+    topo = ler(["/usr/bin/env", "-i", *AMBIENTE, "HOME=/dev/null", "git", *BLINDADO, "rev-parse", "--show-toplevel"])[1].strip()  # "": a pasta corrente
+    base, sem = base_conferida(origem, os.path.abspath(topo), *([a.origem] if os.path.isdir(a.origem) else []))
     if sem:
         print(f"forge-copia: aviso: clono sem a base de objetos ({sem}); o histórico vem todo do origin", file=sys.stderr)
     if git("clone", *SEM_GC, "--no-checkout", *(["--reference-if-able", base] if base else []), "--", origem, real):
