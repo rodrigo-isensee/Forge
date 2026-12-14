@@ -1,2 +1,0 @@
-### Alterado
-- forge-testes --afetados e --listar: diff que toca tests/*.py ou tests/mutantes/*.json leva ao plano (e ao corte acima do limite local) as classes de varredura estática test_ambiente_git.LeituraEstatica, test_reval_delta.Guarda, test_forge_mutante.SpecsDoForge e test_forge_mutante.ConferirTodas, que antes só o CI pegava; a classe roda pelo unittest depois dos módulos em paralelo; diff só de docs/ não as traz (v049 E1.1990).
