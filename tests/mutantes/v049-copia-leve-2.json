@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "COPIA-BASE-OBJETOS: pasta de estado que não se escreve recusa com 2",
+      "arquivo": "bin/forge-copia",
+      "de": "    except OSError as erro:\n        return recusa(f\"não consegui travar",
+      "para": "    except OSError as erro:\n        return 0; recusa(f\"não consegui travar",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_pasta_de_estado_que_nao_se_escreve_recusa"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "COPIA-BASE-OBJETOS: outra atualização na trava recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except OSError as erro:",
+      "para": "        pass\n    except OSError as erro:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_outra_atualizacao_rodando_recusa"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "COPIA-BASE-OBJETOS: base de outro origin recusa sem fetch",
+      "arquivo": "bin/forge-copia",
+      "de": "        if dela != url:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_base_de_outro_repositorio_recusa"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "COPIA-BASE-OBJETOS: a base nova grava a URL do origin, que a conferência de origin lê",
+      "arquivo": "bin/forge-copia",
+      "de": "        rc = rc or git_fora(\"--git-dir\", novo, \"config\", \"remote.origin.url\", url)",
+      "para": "        rc = rc",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "COPIA-BASE-OBJETOS: clone que falha apaga o .novo e não vira base",
+      "arquivo": "bin/forge-copia",
+      "de": "        if rc:\n            shutil.rmtree(novo",
+      "para": "        if False:\n            shutil.rmtree(novo",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "COPIA-BASE-OBJETOS: falha do git avisa e sai 1",
+      "arquivo": "bin/forge-copia",
+      "de": "    if rc:\n        print(f\"forge-copia: aviso",
+      "para": "    if False:\n        print(f\"forge-copia: aviso",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_fetch_que_falha_avisa_e_a_base_segue"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "COPIA-BASE-OBJETOS: o teto do git é falha",
+      "arquivo": "bin/forge-copia",
+      "de": "        return 124",
+      "para": "        return 0",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "COPIA-BASE-OBJETOS: --desligar apaga a base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if desligar:",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_desligar_apaga_a_base"
+      ]
+    }
+  ]
+}

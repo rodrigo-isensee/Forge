@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "COPIA-BASE-OBJETOS: o base pede um só de --atualizar e --desligar, e eles são só do base",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.atualizar + a.desligar != (a.modo == \"base\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Opcoes.test_base_pede_um_so_modo_e_nenhum_destino"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "COPIA-BASE-OBJETOS: o base não leva destino",
+      "arquivo": "bin/forge-copia",
+      "de": "    if (a.modo in (\"varrer\", \"base\")) == bool(a.destino):",
+      "para": "    if (a.modo == \"varrer\") == bool(a.destino):",
+      "testes": [
+        "tests.test_forge_copia_base.Opcoes.test_base_pede_um_so_modo_e_nenhum_destino"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "COPIA-BASE-OBJETOS: o modo base vai à base de objetos",
+      "arquivo": "bin/forge-copia",
+      "de": "    if a.modo == \"base\":\n        return base_de_objetos",
+      "para": "    if False:\n        return base_de_objetos",
+      "testes": [
+        "tests.test_forge_copia_base.Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "COPIA-BASE-OBJETOS: dentro do sandbox recusa antes de escrever",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\"):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_dentro_do_sandbox_recusa_sem_base_pela_metade"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "COPIA-BASE-OBJETOS: origin fora da lista positiva recusa sem rodar git",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not URL_DA_BASE.fullmatch(url):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_url_fora_da_lista_positiva_recusa_sem_rodar_git"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "COPIA-BASE-OBJETOS: a lista positiva casa a URL inteira, não o começo",
+      "arquivo": "bin/forge-copia",
+      "de": "    if not URL_DA_BASE.fullmatch(url):",
+      "para": "    if not URL_DA_BASE.match(url):",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_url_fora_da_lista_positiva_recusa_sem_rodar_git"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "COPIA-BASE-OBJETOS: pasta de estado no que o sandbox deixa escrever recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.path.commonpath([casa, livre]) == livre:",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_estado_dentro_do_allow_write_recusa_com_o_motivo"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "COPIA-BASE-OBJETOS: objetos, a base ou o .novo como link recusa",
+      "arquivo": "bin/forge-copia",
+      "de": "        if os.path.islink(p):",
+      "para": "        if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_link_na_base_em_objetos_ou_no_novo_recusa_sem_tocar_o_alvo"
+      ]
+    }
+  ]
+}
