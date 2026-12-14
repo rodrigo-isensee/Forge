@@ -3,37 +3,35 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-mutacao-no-ci
-commit: e8bff49d47dd85fb8c47b336eb9b43c057c41eb3
-parecer: reprovado
+commit: eab99886961850cabf050745037d7545b35a0be8
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-14
 ---
-# Review de segurança: v049 (E1.2163, PR 1447, revalidação da volta 3)
+# Review de segurança: v049 (E1.2171, PR 1447, revalidação da volta 4)
 
 Gatilhos: CI/workflow (lista das specs e agregador do check exigido), controle do Forge (guarda F6 `partir_o_ci`/`quem_roda_o_mutante`, spec v046 dos mutantes do CI).
 
-Delta lido (`forge-check parecer delta`, 26ca0adb..e8bff49d): nenhum arquivo do domínio; relido por ser controle do Forge marcado fora do domínio, `tests/test_suite_partes.py` (`partir_o_ci` com o split e a leitura do id da correção mínima do A4; S7 a S9 no subTest da F6). O resto do intervalo são pareceres.
+Delta lido (`forge-check parecer delta`, e8bff49d..eab99886): nenhum arquivo do domínio; relido por ser controle do Forge marcado fora do domínio, `tests/test_suite_partes.py` (`partir_o_ci` com o bloco sem id visível como `<sem id N>`; S10 e S11 no subTest da F6). O resto do intervalo são pareceres (qa e o meu anterior). Revisão feita em paralelo à do tech-lead sobre o mesmo delta, por ordem do dono.
 
-- ci: e8bff49d47dd85fb8c47b336eb9b43c057c41eb3 (head do PR) verde: todos os checks em pass ou skipping, `mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)` em pass; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
+- ci: eab99886961850cabf050745037d7545b35a0be8 (head do PR) verde: 23 checks em pass e 5 em skipping, `instalação (python 3.14)` e `mutação (specs do diff) (tests/mutantes/v046-ci-lote-e1.json)` em pass; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
 
-Contagem por severidade: crítica 0 · alta 0 · média 0 · baixa 1 (A4). Veredito: reprovado (A4: S7 a S9 fechados, mas a dimensão "forma da linha do id" segue aberta por S10 e S11).
+Contagem por severidade: crítica 0 · alta 0 · média 0 · baixa 0. Veredito: aprovado (A4 corrigido: a dimensão "forma da linha do id" fica fechada por construção).
 
 Estado dos anteriores:
 - A1, A2, A3: corrigidos (rodadas anteriores; sem mudança no delta).
-- A4: corrigido em parte, de novo. `tests/test_suite_partes.py:580-581` aplicam a correção mínima que eu pedi, e S7 a S9 dão ['mutacao', 'mutacao2'] (subTest de `:816-823`; `FiacaoDoCI` e `tests.test_ci_mutacao_job` rodados no head, 31 testes, OK; o ci.yml real segue com os 16 jobs). A falha é da minha correção mínima: ela ainda enumerava, porque o bloco partido cujo id o `re.match` não lê é descartado em silêncio (`:582`, `if achado:` sem `else`). A chave complexa (`? mutacao2` / `: ...`) e a chave entre aspas duplas com escape (`"mut\x61cao2"`, que vira `mutacao2`) são YAML válido (`yaml.safe_load` lista o job com o mutante) e somem da F6 (S10, S11).
+- A4: corrigido. `tests/test_suite_partes.py:581-586` aplicam a correção mínima pedida: o bloco partido cujo id o `re.match` não lê, e que não é vazio nem só comentário, entra como `<sem id N>`, e a F6 passa a vê-lo. No head, S10 dá ['mutacao', '<sem id 17>'] e S11 dá ['mutacao', '<sem id 16>'] (subTest em `:827-834`). O ci.yml real segue em ['mutacao']. `FiacaoDoCI` e `tests.test_ci_mutacao_job` rodaram no head: 31 testes, OK. Só o bloco 0 (o que vem logo depois de `jobs:`) ainda pode ser descartado por começar com `#`. Para esconder conteúdo ali, o primeiro job precisaria de um recuo maior que o dos irmãos de 2 espaços, o que é YAML inválido. Se todos os jobs tiverem outro recuo, nada se parte e o arquivo inteiro vira `<sem id 0>`, ou seja, falha fechado.
 
-## Achados
-- A4 (bloqueante) tests/test_suite_partes.py:582 · o bloco partido sem id lido é descartado em silêncio: a chave complexa `? mutacao2` e a aspas com escape `"mut\x61cao2":` são YAML válido, rodam o forge-mutante e somem de quem_roda_o_mutante (S10, S11); falhar fechado, não ler mais formas.
+## Resposta à pergunta do dono (a saída é a F6 ler a árvore por `yaml.safe_load`?)
+Ainda há formas que escapam, mas nenhuma é da dimensão do A4, e as duas estão fora do delta (G1.2, cartões abaixo). `yaml.safe_load` fecha só uma delas, o alias (S12), e não fecha a indireção no shell (S13), porque a busca por `forge-mutante` continua sendo por texto, agora no valor. Além disso, os testes do Forge usam só a biblioteca padrão: nenhum arquivo em `tests/`, `bin/` ou `scripts/` importa `yaml`, e o PyYAML não é dependência declarada. Por isso a saída proporcional não é o `yaml.safe_load`. A F6 deve falhar fechado no alias, com regex da biblioteca padrão. A indireção no shell fica com o review do diff do `ci.yml` (R-REVIEW), que é o controle real dessa forma. Nenhuma guarda textual a fecha.
 
 ## Sondas
-- S10 · ci.yml com `  ? mutacao2` / `  : runs-on: ubuntu-26.04` / `    steps:` / `      - run: bin/forge-mutante tests/mutantes/*.json` antes de `  agregador:`, lido por `quem_roda_o_mutante` · espera: o job novo listado · obtido: ['mutacao']
-- S11 · o mesmo com a linha do id `  "mut\x61cao2":` e corpo de bloco (runs-on, steps, o passo do forge-mutante) · espera: o job novo listado · obtido: ['mutacao']
+- S12 · ci.yml com `    steps: &passos` no job `mutacao` e `  mutacao2:` / `    runs-on: ubuntu-26.04` / `    steps: *passos` antes de `  agregador:` · espera: o job novo listado · obtido: ['mutacao'] (o `yaml.safe_load` dá ['mutacao', 'mutacao2'])
+- S13 · ci.yml com `  mutacao2:` / `    runs-on: ubuntu-26.04` / `    steps:` / `      - run: b=bin/forge-; ${b}mutante tests/mutantes/*.json` antes de `  agregador:` · espera: o job novo listado · obtido: ['mutacao'] (o `yaml.safe_load` com busca no valor também dá ['mutacao'])
 
-## Detalhe do A4
-Caminho e ganho iguais aos das rodadas anteriores (job de mutação fora do job declarado, sem segredo; severidade baixa). Correção mínima (conferida localmente no head: o ci.yml real dá os mesmos 16 jobs, e o único bloco sem id nele é o vazio do começo; S10 e S11 passam a listar o job): em `partir_o_ci`, o bloco sem id que não é vazio nem só comentário entra com nome sentinela em vez de sumir, por exemplo `elif bloco.strip() and not bloco.lstrip().startswith("#"): jobs[f"<sem id {i}>"] = bloco` (com `enumerate` no laço), e o subTest da F6 ganha S10 e S11 esperando que `quem_roda_o_mutante` devolva dois nomes, o segundo começando por `<sem id`. Isso fecha a dimensão por construção: qualquer forma da linha do id, lida ou não, fica visível à F6. Esforço P. Dono: autor do PR (teste de controle) ou qa-engineer.
-
-## Cartão (fora do delta, G1.2)
-Dimensão nova da matriz da F6, não tocada no delta: indireção por âncora e alias no conteúdo do job. Com `    steps: &passos` no `mutacao` e `    steps: *passos` num `mutacao2`, o `yaml.safe_load` dá o mutante nos dois jobs e `quem_roda_o_mutante` lista só ['mutacao'], porque a busca é por texto. Não provei que o carregador do CI aceita a forma, então fica como cartão, não bloqueante. Proposta: a F6 recusa alias (`*`) em valor dentro de `jobs:` ou resolve a árvore antes de buscar. Dono: qa-engineer.
+## Cartões (fora do delta, G1.2; não bloqueantes)
+- Alias no conteúdo do job (S12; repete o cartão da volta 3, agora com sonda). Proposta: a F6 recusa valor com alias `*<nome>` dentro de `jobs:`, por exemplo assim: `assertNotRegex(resto, r"(?m)^\s+(?:- )?[^#\n]*:\s+\*[A-Za-z0-9_-]+\s*$")`. Também cabe recusar `<<:`. Dono: qa-engineer. Severidade baixa: o job não tem segredo, e o custo é só tempo de CI.
+- Indireção no shell (S13, dimensão nova: a forma do comando). Nenhuma leitura textual nem de árvore a fecha. Proposta: registrar a dimensão na matriz da F6 como coberta pelo review do `ci.yml` e não acrescentar regex. Dono: tech-lead.
 
 ## Riscos aceitos e ferramentas
-Riscos aceitos: nenhum. Ferramentas: `forge-check parecer delta`, sondas locais (`partir_o_ci`/`quem_roda_o_mutante` com o ci.yml alterado, conferidas contra `yaml.safe_load`), `FiacaoDoCI` e `tests.test_ci_mutacao_job` no head, `gh pr checks`. Ausentes no PATH (lacuna, R-CUSTO): zizmor, actionlint, gitleaks.
+Riscos aceitos: nenhum. Ferramentas: `forge-check parecer delta`; sondas locais S10 a S14 (`quem_roda_o_mutante` com o ci.yml alterado, conferidas contra `yaml.safe_load`; S14, a chave `mutacao` duplicada, dá ['mutacao'] nas duas leituras, porque a última vence, e não escapa); `FiacaoDoCI` e `tests.test_ci_mutacao_job` no head; `gh pr checks`. Ausentes no PATH (lacuna, R-CUSTO): zizmor, actionlint, gitleaks.
