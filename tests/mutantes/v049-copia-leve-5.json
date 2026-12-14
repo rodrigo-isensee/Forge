@@ -71,6 +71,16 @@
       "testes": [
         "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
       ]
+    },
+    {
+      "id": "CLB35",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154): o clone que falha não passa pela conferência nem vira base",
+      "arquivo": "bin/forge-copia",
+      "de": "        rc = rc or conferir(g, novo)",
+      "para": "        rc = 0 or conferir(g, novo)",
+      "testes": [
+        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+      ]
     }
   ]
 }
