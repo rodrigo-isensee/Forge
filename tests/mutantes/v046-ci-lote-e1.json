@@ -155,12 +155,12 @@
     },
     {
       "id": "P6",
-      "guarda": "o nome do check exige o job mutacao em success",
+      "guarda": "a mutacao so espera a lista e roda nos mesmos eventos dela (so o push na develop pula)",
       "arquivo": ".github/workflows/ci.yml",
-      "de": "&& needs.mutacao.result == 'success') &&",
-      "para": ") &&",
+      "de": "    needs: [mutacao-lista]\n    if: github.event_name != 'push' || github.ref != 'refs/heads/develop'",
+      "para": "    needs: [mutacao-lista]\n    if: github.event_name != 'push'",
       "testes": [
-        "tests.test_ci_mutacao_job.MutacaoNoCi.test_agregador_le_o_resultado_dos_dois_jobs"
+        "tests.test_ci_mutacao_job.MutacaoNoCi.test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop"
       ]
     }
   ],
@@ -168,7 +168,7 @@
     {
       "arquivo": ".github/workflows/ci.yml",
       "trecho": "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'",
-      "motivo": "o `if` do job de lista e o do job de mutacao sao o mesmo texto, fixado pelo teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop; sem vaga de mutante no teto de 16 da spec"
+      "motivo": "o `if` do job de lista tem o mesmo texto do job mutacao (mutante P6) e o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop os fixa; sem vaga de mutante no teto de 16"
     },
     {
       "arquivo": ".github/workflows/ci.yml",
