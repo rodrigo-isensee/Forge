@@ -14,7 +14,8 @@ BIN = Path(__file__).resolve().parent.parent / "bin" / "forge-contador"
 AUTOR = ("-c", "user.name=t", "-c", "user.email=t@t")
 
 
-class JuncoesGitlab(unittest.TestCase):
+class RepoFalso(unittest.TestCase):
+    """Repositório git temporário com a develop, sem configuração global."""
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
@@ -50,6 +51,8 @@ class JuncoesGitlab(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
 
+
+class JuncoesGitlab(RepoFalso):
     def test_conta_os_dois_formatos_so_depois_da_marca(self):
         self.commit("chore: base")
         self.juntar("antes", "Merge branch 'antes' into 'develop'")
@@ -108,6 +111,39 @@ class JuncoesGitlab(unittest.TestCase):
         self.juntar("a", "Merge branch 'a' into 'develop'")
         self.commit("chore: direto")
         self.assertEqual(self.contar(), "1.2.1: 1 de 20 (develop local, sem origin)\n")
+
+
+class PorDiaGitlab(RepoFalso):
+    """CONTADOR-POR-DIA-GITLAB (v049 E1.1988): --por-dia conta a junção do GitLab no dia dela, como a contagem
+    principal, em vez de mandá-la para fora:."""
+    def setUp(self):
+        super().setUp()
+        self.env |= {"TZ": "UTC", "GIT_COMMITTER_DATE": "2026-12-12T12:00:00+00:00",
+                     "GIT_AUTHOR_DATE": "2026-12-12T12:00:00+00:00"}
+
+    def por_dia(self):
+        r = subprocess.run([sys.executable, "-I", str(BIN), "--raiz", str(self.raiz), "--por-dia"], cwd=self.dir,
+                           env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def test_juncao_gitlab_e_pr_github_no_mesmo_dia_contam_dois(self):
+        self.commit("chore: base")
+        self.git("tag", "v1.2.0")
+        self.juntar("a", "Merge branch 'a' into 'develop'")
+        self.juntar("b", "Merge pull request #3 from x/b")
+        linhas = self.por_dia()
+        self.assertIn("dia: 2026-12-12 itens=2 prs='a',#3", linhas)
+        self.assertEqual([x for x in linhas if x.startswith("fora:")], [])
+
+    def test_commit_de_um_pai_ou_juncao_para_outra_branch_segue_fora(self):
+        self.commit("chore: base")
+        self.git("tag", "v1.2.0")
+        self.commit("Merge branch 'f' into 'develop'")
+        self.juntar("m", "Merge branch 'm' into 'main'")
+        linhas = self.por_dia()
+        self.assertEqual([x for x in linhas if x.startswith("dia:")], [])
+        self.assertEqual(len([x for x in linhas if x.startswith("fora:")]), 2, linhas)
 
 
 if __name__ == "__main__":
