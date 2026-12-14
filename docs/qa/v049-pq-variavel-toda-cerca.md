@@ -3,57 +3,48 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pq-variavel-toda-cerca
-commit: bf6f21888e0c707794d96435da92103e2a77176c
-parecer: reprovado
-escopo: completo
+commit: a0df797bc7bd3ee9870398a14eebf474bfa275bf
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
-bugs_altos: 1
+bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-14
 ---
-# QA: v049 pq-variavel-toda-cerca (E1.2027), PR 1462
+# QA: v049 pq-variavel-toda-cerca (E1.2027), PR 1462, volta 1
 
-Contagem por severidade: 0 crítico, 1 alto, 0 médio, 0 baixo. Depois do head `bf6f2188` só entrou o commit de parecer do review (`2c07bc7b`, um arquivo em `docs/reviews/`); nenhum código novo.
+- ci: a0df797bc7bd3ee9870398a14eebf474bfa275bf verde
+
+Contagem por severidade: 0 crítico, 0 alto, 0 médio, 0 baixo. Revalidação só do delta `bf6f2188..a0df797b` (`tests/test_pq_sem_variavel_skills.py`); o head do origin (`61686514`) só soma o parecer de review.
 
 ## Achados
-- A1 (bloqueante) tests/test_pq_sem_variavel_skills.py:37 · confirmado com sonda própria: a regex de abertura exige a marca colada ao fim da linha; "```text exemplo", "```shell-session", recuo e 4 crases não casam, o fechamento vira abertura e o bash seguinte sai como prosa. Regressão contra a base abe1253d.
-- A2 (bloqueante) tests/test_pq_sem_variavel_skills.py:125 · nenhum teste cobre a classe do A1: o teste da cerca só usa marca colada e cerca única; o parse por abertura e fechamento (`_cercas`) não tem teste que caia com abertura com texto, recuo, 4 crases ou duas cercas seguidas. Falta teste que falhe antes da correção.
-- A3 (recomendado) tests/test_pq_sem_variavel_skills.py:37 · lacunas que a base também tinha, mas a guarda diz "toda cerca": "``` bash" (espaço), "```bash {attr}", "```zsh", "```Bash", cerca recuada sh ou sem linguagem e "~~~" passam sem leitura. Decidir ler ou declarar o limite no docstring.
-- A4 (recomendado) tests/mutantes/v049-pq-variavel-toda-cerca.json:1 · a spec muta só o texto da skill e só o teste de leitura da pasta; nada mata o mutante do parse (arquivo de teste não é mutável pelo `forge-mutante`). Aceito como prova manual para "volta a só bash" (abaixo), não para o parse.
+- A5 (recomendado) tests/test_pq_sem_variavel_skills.py:51 · o fechamento de `_cercas` (mesmo caractere, tamanho igual ou maior, sem texto) não tem teste: os mutantes "fecha sem comparar tamanho", "fecha por qualquer marca" e "fecha com texto" sobrevivem. Falso negativo só com cerca aninhada (4 crases com ```bash dentro); a base não lia isso. Vira cartão.
 
-## Sonda do A1 (A1 confirmado)
-Cada caso vira `skills/esperar-estado/novo.md` numa cópia, rodado pelo `recusas()` da base (abe1253d) e do head (bf6f2188) contra o hook real. Todos trazem um bloco bash com `$TMPDIR` que o hook recusa; "PEGA" é a guarda acusar.
-
-| Caso | base | head |
-|---|---|---|
-| "```text exemplo" e depois bloco bash | PEGA | passa (regressão) |
-| "```shell-session" e depois bloco bash | PEGA | passa (regressão) |
-| bash recuado em item de lista | PEGA | passa (regressão) |
-| 4 crases ("````bash") | PEGA | passa (regressão) |
-| bash simples (controle) | PEGA | PEGA |
-| json e depois bash (controle) | PEGA | PEGA |
-| "``` bash", zsh, sh recuado | passa | passa (A3) |
-
-Na função isolada: com "```text exemplo" antes de um bash, `_cercas` devolve uma cerca de corpo vazio e o bloco bash fica fora de `blocos()` e de `sem_blocos()`.
+## Achados da 1.ª rodada
+- A1: resolvido. `_cercas` lê abertura com recuo, texto e 3 ou mais crases ou til; o teste e cobre texto, shell-session, recuo, 4 crases, til e duas cercas seguidas.
+- A2: resolvido. `test_e` e `test_f` novos; vermelho abaixo.
+- A3: resolvido. "``` bash", "```bash {attr}", zsh, Bash, sh e sem linguagem recuados e "~~~" lidos (`test_f`); limite declarado no docstring (`{.bash}`, citação `> `, recuo de 4 ou mais).
+- A4: aceito. A spec do `forge-mutante` segue só no texto da skill; o parse foi provado por mutação manual (abaixo).
 
 ## Critério → teste → resultado
 | Critério (E1.2021) | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Nenhuma linha de comando da skill é recusada pelo hook | `test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook` | mínimo de 6 linhas lidas por `glob` | passou |
-| Arquivo novo com `$TMPDIR` ao lado do envio reprova, e só ele | `test_b_arquivo_novo_com_tmpdir_ao_lado_do_envio_reprova` | forma recusada no meio da frase | passou |
-| A forma boa segue liberada | `test_c_forma_literal_com_rc_entre_aspas_segue_liberada` | forma lida da SKILL.md | passou |
-| A guarda lê cerca sem linguagem, sh, shell e console, e não lê json | `test_d_cerca_sem_linguagem_ou_sh_com_tmpdir_reprova_e_json_nao` | marca vazia; json fora | passou, mas não cobre A1 (A2) |
-| A guarda não perde bloco bash ao lado de outras cercas | nenhum | cerca com texto na abertura, recuo, 4 crases | sem teste; falha na sonda (A1, A2) |
+| Nenhuma linha de comando da skill é recusada pelo hook | `test_a_…` | mínimo de 6 linhas por `glob` | passou |
+| Arquivo novo com `$TMPDIR` ao lado do envio reprova, e só ele | `test_b_…` | forma recusada no meio da frase | passou |
+| A forma boa segue liberada | `test_c_…` | forma lida da SKILL.md | passou |
+| Cerca sem linguagem, sh, shell, console lida; json não | `test_d_…` | marca vazia; json fora | passou |
+| Bash depois de outra cerca não vira prosa (A1) | `test_e_…` | texto na abertura, recuo, 4 crases, til, cercas seguidas | passou |
+| Formas de abertura extras lidas; text com texto não (A3) | `test_f_…` | espaço, atributo, caixa, zsh, recuo, til | passou |
 
 ## Execução
-- Local: `python3 -m unittest tests.test_pq_sem_variavel_skills` no head: 4 testes, OK.
-- Vermelho oficial: `bin/forge-testes --vermelho abe1253d --modulos test_pq_sem_variavel_skills` saiu 1: `vermelho: base=abe1253d929c head=bf6f21888e0c`; os 4 testes `H=ok · B=ok · não prova (passa na base)`; "nenhum teste prova a mudança". Esperado: o código da guarda mora no próprio arquivo de teste, que a ferramenta mantém no HEAD; o oficial não pode provar este item.
-- Vermelho manual (prova que basta para a classe "só bash"): em cópia, troquei `blocos` e `sem_blocos` pela leitura da base (só ```bash) e rodei o teste da cerca: `FAILED (failures=4)`, nas 4 marcas ("", sh, shell, console). Voltando ao parse novo, 4 testes OK. A prova manual basta para esse ponto; não basta para o parse (A2, A4).
-- Mutantes: `bin/forge-mutante tests/mutantes/v049-pq-variavel-toda-cerca.json` recusado duas vezes pela carga (`load1/nproc 1.00 no teto 0.75 ou acima`, "Nada foi executado"): sem veredito da ferramenta. À mão, em cópia, inseri cada um dos 3 blocos (sem linguagem, sh, console) em `skills/esperar-estado/envio-longo.md` e rodei o teste de leitura da pasta: os 3 deram `FAILED (failures=1)`, mortos. A rodada oficial segue pendente (a cobrir na volta, `--base bf6f2188` com a mesma spec mais os mutantes do A2).
-- Cobertura de guarda: o diff muda só código de teste e uma spec; nenhuma condição de `bin/`, `hooks/` ou `.githooks/`.
-- CI: o `gh pr checks 1462` ainda traz as 10 partes da suíte pendentes e `bateria (pareceres)` falhada; sem linha `ci:` neste parecer.
-- Janela de carga: `cpu.pressure` não lido (sandbox); a máquina esteve no teto de carga na hora dos mutantes.
+- Local no head: `python3 -m unittest tests.test_pq_sem_variavel_skills` → `Ran 6 tests ... OK`.
+- Vermelho (manual, em cópia; o `forge-testes --vermelho` não prova este item, pois a guarda mora no arquivo de teste): troquei `_cercas` pela versão de `bf6f2188` e rodei o módulo: `FAILED (failures=11)`, em `test_e` (6 casos) e `test_f` (5 casos). Com o parse novo, OK.
+- Mutação manual do parse (cópia, módulo inteiro): sem recuo → 2 falhas; só 3 crases exatas → 2; sem `lower()` → 1; sem zsh → 1; sem til → 2; todos mortos. Sobreviveram os 3 do fechamento (A5).
+- Mutantes da spec: `bin/forge-mutante tests/mutantes/v049-pq-variavel-toda-cerca.json --base bf6f2188` recusado de novo pela carga (`load1/nproc 1.00 no teto 0.75 ou acima`, "Nada foi executado"; `base=bf6f21888e0c707794d96435da92103e2a77176c mb=bf6f2188… rev=61686514…`): sem veredito, não contornado. À mão no head, os 3 blocos (sem linguagem, sh, console) no `envio-longo.md`: os 3 deram `FAILED (failures=1)`, mortos.
+- Cobertura de guarda: o delta é só código de teste; nenhuma condição de `bin/`, `hooks/` ou `.githooks/`.
+- CI de `a0df797b` (check-runs): todos `success` (suíte 1 a 10/10, bateria pareceres, passos, python 3.14, verificações longas, instalação, catraca, catraca (conferência), teto de pulados); o resto `skipped`.
+- Janela de carga: `cpu.pressure` inexistente no cgroup; `cpu.stat` lido (usage_usec 23196390466 ao fim); a máquina esteve no teto de carga na hora do `forge-mutante`.
 
 ## Parecer
-Reprovado no head bf6f2188: 2 bloqueantes (A1, A2), 2 recomendados (A3, A4). A prova manual do "volta a só bash" basta; o parse novo é o defeito. Corrige o autor (regex de abertura tolerante a texto depois da marca, recuo e 4 ou mais crases, fechamento pelo mesmo comprimento) e traz teste que falhe na versão atual e a rodada de mutantes.
+Aprovado no head a0df797b: A1 a A3 resolvidos com teste que falha antes, A4 aceito, A5 recomendado vira cartão.
