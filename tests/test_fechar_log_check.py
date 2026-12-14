@@ -98,9 +98,11 @@ class FecharLogCheck(unittest.TestCase):
 
     def test_o_chmod_da_pasta_do_log_age_sobre_a_pasta_ja_aberta_e_nao_sobre_o_caminho(self):
         # FECHAR-TOCTOU: entre a checagem do caminho e o chmod o caminho podia virar link; o chmod age sobre `.` depois de entrar na pasta
-        registro = self.tmp / "chmod.args"
+        # E1.2080: o registro e o alvo do check-lento têm espaço no nome, para o teste quebrar sem as aspas
+        # mesmo quando o TMPDIR do ambiente não tem espaço
+        registro = self.tmp / "chmod com espaço.args"
         falso = self.tmp / "bin" / "chmod"
-        falso.write_text(f'#!/usr/bin/env bash\necho "$@" >> {registro}\nexec /bin/chmod "$@"\n')
+        falso.write_text(f'#!/usr/bin/env bash\necho "$@" >> {shlex.quote(str(registro))}\nexec /bin/chmod "$@"\n')
         falso.chmod(0o755)
         pasta = self.tmp / "logs-toctou"
         pasta.mkdir()
@@ -157,7 +159,10 @@ class FecharLogCheck(unittest.TestCase):
 
     def check_lento(self):
         lento = self.tmp / "check-lento"
-        lento.write_text(f'#!/usr/bin/env bash\nsleep 1.2\nexec {self.tmp / "check"} "$@"\n')
+        alvo = self.tmp / "pasta com espaço" / "check"  # a pasta, e não o nome: `exec .../check com espaço` rodaria o check
+        alvo.parent.mkdir()
+        shutil.copy2(self.tmp / "check", alvo)
+        lento.write_text(f'#!/usr/bin/env bash\nsleep 1.2\nexec {shlex.quote(str(alvo))} "$@"\n')
         lento.chmod(0o755)
         return str(lento)
 
