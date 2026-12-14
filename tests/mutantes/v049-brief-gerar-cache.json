@@ -1,0 +1,88 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o K-166 recusa a etapa conferida lida do contexto",
+      "arquivo": "bin/forge-check",
+      "de": "if coberta and coberta in conferidas:  # K-166",
+      "para": "if coberta and False:  # K-166",
+      "testes": [
+        "tests.test_trilha_forge_check.ModeloDePedidoNoGerar.test_etapa_ja_conferida_recusa_a_delegacao_nova",
+        "tests.test_trilha_forge_check.CacheDoGerar.test_pedido_mudado_no_mesmo_contexto_recalcula"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "o montar usa o contexto da chamada, nao um novo",
+      "arquivo": "bin/forge-check",
+      "de": "conferidas = (contexto or modulo_do_bin(",
+      "para": "conferidas = (None or modulo_do_bin(",
+      "testes": [
+        "tests.test_trilha_forge_check.CacheDoGerar.test_lote_calcula_as_conferidas_uma_vez"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "a chave das conferidas leva o conteudo do pedido",
+      "arquivo": "bin/forge-check",
+      "de": "chave = (\"conferidas\", os.fspath(raiz), *modulo_do_bin(\"forge_check_brief_cache\").chave_do_pedido(caminho_pedido, pedido_txt.encode(\"utf-8\")))",
+      "para": "chave = (\"conferidas\", os.fspath(raiz), os.fspath(caminho_pedido))",
+      "testes": [
+        "tests.test_trilha_forge_check.CacheDoGerar.test_pedido_mudado_no_mesmo_contexto_recalcula"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "o frescor recusa o lote com etapa conferida no meio",
+      "arquivo": "bin/forge-check",
+      "de": "nada gravado (K-166)\")\n        return 1\n    rc_final = 0",
+      "para": "nada gravado (K-166)\")\n    rc_final = 0",
+      "testes": [
+        "tests.test_trilha_forge_check.FrescorDoGerar.test_conferida_gravada_entre_montar_e_gravar_recusa_sem_gravar",
+        "tests.test_trilha_forge_check.FrescorDoGerar.test_comeco_do_historico_mudado_recalcula_e_recusa"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "a linha entrega conferida nova muda o frescor",
+      "arquivo": "bin/forge-check",
+      "de": "lambda linha: ENTREGA_CONFERIDA.match(linha)):  # o selo",
+      "para": "lambda linha: None):  # o selo",
+      "testes": [
+        "tests.test_trilha_forge_check.FrescorDoGerar.test_conferida_gravada_entre_montar_e_gravar_recusa_sem_gravar"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "sem contexto, o montar cria um so seu",
+      "arquivo": "bin/forge-check",
+      "de": "modulo_do_bin(\"forge_check_brief_cache\").Contexto()).obter(  # BRIEF-GERAR-LENTO",
+      "para": "None).obter(  # BRIEF-GERAR-LENTO",
+      "testes": [
+        "tests.test_trilha_forge_check.ModeloDePedidoNoGerar.test_etapa_conferida_le_o_historico_do_pedido"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o pedido ilegivel no instantaneo do frescor deixa a recusa limpa ao montar",
+      "arquivo": "bin/forge-check",
+      "de": "    except (OSError, UnicodeDecodeError, PedidoFora):\n        return []\n\n\ndef cmd_brief_gerar",
+      "para": "    except ZeroDivisionError:\n        return []\n\n\ndef cmd_brief_gerar",
+      "testes": [
+        "tests.test_trilha_forge_check.PedidoIlegivelNoGerar.test_pedido_inexistente_recusa_limpo_com_rc_2"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "os modulos do forge-check ficam em PROTEGIDOS",
+      "arquivo": "tests/catraca.py",
+      "de": "\"bin/forge_tamanho.py\", \"bin/forge_check_\",",
+      "para": "\"bin/forge_tamanho.py\",",
+      "testes": [
+        "tests.test_catraca.PoliticaDeConformidade.test_modulo_do_forge_check_e_protegido"
+      ]
+    }
+  ]
+}

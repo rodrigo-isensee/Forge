@@ -47,7 +47,7 @@ CURINGA = re.compile(r"[*?\[\]\\]")  # pathspec do git casa curinga: caminho com
 REESCRITA = ("head_ref_force_pushed", "head_ref_deleted", "head_ref_restored")
 PROTEGIDOS = (".github/workflows/", ".github/rulesets/", ".github/CODEOWNERS", ".github/dependabot.yml", ".githooks/", "tests/catraca.py",
               "tests/neutralidade.py", "hooks/conformidade.py", "hooks/parecer.py", "hooks/_comum.py", "bin/forge-check",
-              "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py",
+              "bin/forge_pareceres.py", "bin/forge_autorizacao.py", "bin/forge_tamanho.py", "bin/forge_check_",
               ".github/pareceres-lista-fechada.json",  # a lista fechada (G2 R10): só por prefixo, que pega a pasta e o link no caminho
               "scripts/arvore-testada.py", "scripts/conferir-release.py")
 SENSIVEIS = ("hooks/", "bin/", "scripts/", "migrations/", ".github/workflows/", "tests/catraca.py")

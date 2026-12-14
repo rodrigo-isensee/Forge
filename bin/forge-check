@@ -11739,10 +11739,11 @@ def copia_sugerida(raiz, branch, papel, reusar=False):
     return livre
 
 
-def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, cobre=None, citar=None):
+def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, cobre=None, citar=None, contexto=None):
     """Blocos fixos do brief a partir do pedido e da branch; o que o Jarvis ainda decide fica em `PREENCHER`. Com `volta`
     (o namespace dos argumentos, com `--volta`), o brief da volta: `gerar_volta`. `cobre` (P2) é a etapa do pedido que o brief
-    delega: ela abre o Entregar e todas as outras vão ao Fora do escopo sem a marca (R-BRIEF)."""
+    delega: ela abre o Entregar e todas as outras vão ao Fora do escopo sem a marca (R-BRIEF). `contexto` (o `Contexto` de
+    `bin/forge_check_brief_cache.py`, de uma chamada do `brief gerar`): as conferidas do K-166 uma vez por conteúdo do pedido."""
     caminho_pedido = caminho_do_pedido(raiz, pedido)
     try:
         pedido_txt = caminho_pedido.read_text(encoding="utf-8")
@@ -11766,7 +11767,10 @@ def montar_brief(raiz, pedido, destino, branch, base, etapa=None, volta=None, co
         print(f"brief gerar: aviso: id do pedido fora da forma ({caminho_impresso(pedido_id)}): sai {PREENCHER} no lugar dele", file=sys.stderr)
         id_impresso = PREENCHER
     historico = secoes_por(pedido_txt, CABECALHO_PEDIDO).get("Histórico", [])
-    if coberta and coberta in etapas_conferidas(raiz, caminho_pedido, historico):  # K-166
+    chave = ("conferidas", os.fspath(raiz), *modulo_do_bin("forge_check_brief_cache").chave_do_pedido(caminho_pedido, pedido_txt.encode("utf-8")))
+    conferidas = (contexto or modulo_do_bin("forge_check_brief_cache").Contexto()).obter(  # BRIEF-GERAR-LENTO: o pedido mudado muda a chave
+        chave, lambda: frozenset(etapas_conferidas(raiz, caminho_pedido, historico)))
+    if coberta and coberta in conferidas:  # K-166
         return None, 1, [f"brief gerar: recusado: {coberta} já tem entrega conferida; uma etapa por delegação: a nova ganha "
                          "linha e número novos em ## Etapas (K-166)"]
     if etapa in ETAPAS_QUE_RECUSAM and not branch:
@@ -11933,10 +11937,22 @@ def gravar_brief(raiz_pedido, pedido_id, destino, texto, numero=None):
     return f"brief gravado: docs/briefs/{caminho_impresso(prefixo)}-{n}.md {len(conteudo)} sha256 {hashlib.sha256(conteudo).hexdigest()}", 0
 
 
+def historico_do_pedido(raiz, pedido):
+    """As linhas do `## Histórico` do pedido, ou [] se ele não se lê (o frescor então confere o Histórico relido inteiro)."""
+    try:
+        return secoes_por(caminho_do_pedido(raiz, pedido).read_text(encoding="utf-8"), CABECALHO_PEDIDO).get("Histórico", [])
+    except (OSError, UnicodeDecodeError, PedidoFora):
+        return []
+
+
 def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None, cobre=None, gravar=False, retomada=None, citar=None):
     """`brief gerar`: imprime o brief (um destino) ou, com `gravar` (P6), grava um arquivo por destino em docs/briefs/ e imprime
-    uma linha `brief gravado:` por arquivo. Recusa de qualquer destino: nada gravado. Com `retomada` (P4), os avisos `decisao:`."""
+    uma linha `brief gravado:` por arquivo. Recusa de qualquer destino: nada gravado. Com `retomada` (P4), os avisos `decisao:`.
+    BRIEF-GERAR-LENTO: um `Contexto` por chamada (nunca de módulo: os hooks importam este arquivo, T5) guarda as conferidas por
+    conteúdo do pedido; antes de gravar, o frescor relê o pedido, e uma etapa do lote conferida no meio recusa tudo (K-166, T6, T7)."""
     destinos = list(destinos) if destinos else [None]
+    cache = modulo_do_bin("forge_check_brief_cache")
+    contexto, antes = cache.Contexto(), historico_do_pedido(raiz, pedido)  # o instantâneo do frescor, antes de montar
     if retomada:
         caminho_pedido = caminho_do_pedido(raiz, pedido)
         if caminho_pedido.is_file():
@@ -11946,13 +11962,13 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
                 print(linha, file=sys.stderr)
     gerados = []
     for destino in destinos:
-        texto, rc, mensagens = montar_brief(raiz, pedido, destino, branch, base, etapa, volta, cobre, citar)
+        texto, rc, mensagens = montar_brief(raiz, pedido, destino, branch, base, etapa, volta, cobre, citar, contexto)
         if not rc and texto is not None and modulo_do_bin("forge_tamanho").aviso_de_caracteres(len(texto), TETO_DE_CARACTERES_DO_BRIEF):
             protegidas = ids_do_texto(" ".join([str(cobre), *secoes_por(texto, CABECALHO_BRIEF).get("Entregar", [])]))  # A2 do QA
             quantas, arquivo = arquivar_etapas_fechadas(raiz, caminho_do_pedido(raiz, pedido), protegidas)  # PEDIDO-ARQUIVA-SOZINHO
             if quantas:
                 print(f"brief gerar: {quantas} etapas fechadas arquivadas em docs/pedidos/{PASTA_DO_ARQUIVO}/{caminho_impresso(arquivo.name)} (PEDIDO-ARQUIVA-SOZINHO)", file=sys.stderr)
-                texto, rc, mensagens = montar_brief(raiz, pedido, destino, branch, base, etapa, volta, cobre, citar)
+                texto, rc, mensagens = montar_brief(raiz, pedido, destino, branch, base, etapa, volta, cobre, citar, contexto)
         if rc or texto is None:
             print("\n".join(mensagens))
             return rc or 1
@@ -11966,6 +11982,12 @@ def cmd_brief_gerar(raiz, pedido, destinos, branch, base, etapa=None, volta=None
     pedido_txt = caminho_pedido.read_text(encoding="utf-8")
     m = re.search(r"^id:\s*(\S+)", pedido_txt, re.M)
     pedido_id = m.group(1) if m else caminho_pedido.stem
+    cobres = {grupo(r"\bCobre:\s*(\S+)", cabecalho_do_brief(texto)) for _, texto in gerados} - {None}
+    if frescas := cache.conferidas_desde(cobres, antes, secoes_por(pedido_txt, CABECALHO_PEDIDO).get("Histórico", []),
+                                         lambda historico: etapas_conferidas(raiz, caminho_pedido, historico),
+                                         lambda linha: ENTREGA_CONFERIDA.match(linha)):  # o selo sozinho não confere
+        print(f"brief gerar: recusado: {sem_controle(', '.join(sorted(frescas)))} ganhou entrega conferida enquanto o lote era montado; nada gravado (K-166)")
+        return 1
     rc_final = 0
     for destino, texto in gerados:
         linha, rc = gravar_brief(raiz_do_pedido(raiz, caminho_pedido), pedido_id, destino, texto)
