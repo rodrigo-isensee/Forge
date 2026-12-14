@@ -49,7 +49,7 @@
       "de": "    if SPEC_DE_MUTANTES.fullmatch(caminho):",
       "para": "    if None:",
       "testes": [
-        "tests.test_testes_tocados.MapaDosNovos.test_spec_nova_leva_aos_modulos_do_campo_testes"
+        "tests.test_testes_tocados.MapaDosNovos.test_spec_nova_leva_aos_modulos_do_campo_testes_e_ao_test_forge_mutante"
       ]
     },
     {

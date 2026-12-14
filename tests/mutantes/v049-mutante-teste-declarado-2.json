@@ -1,0 +1,88 @@
+{
+  "pedido": "v049-mutante-teste-declarado",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "nome importado ou atribuído: não reprova",
+      "arquivo": "bin/forge-mutante",
+      "de": "                if not isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):\n                    return None",
+      "para": "                if False:\n                    return None",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "método com parte depois dele não resolve",
+      "arquivo": "bin/forge-mutante",
+      "de": "                if not isinstance(no, ast.ClassDef) or not tem_membro(no, nome, modulo):",
+      "para": "                if not tem_membro(no, nome, modulo):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "classe sem o método não resolve",
+      "arquivo": "bin/forge-mutante",
+      "de": "                if not isinstance(no, ast.ClassDef) or not tem_membro(no, nome, modulo):",
+      "para": "                if not isinstance(no, ast.ClassDef):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome",
+        "tests.test_forge_mutante.ConferirTodas.test_teste_renomeado_so_na_arvore_reprova_a_arvore_e_o_rev_head_le_o_commit"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "nenhum arquivo do id: módulo ausente",
+      "arquivo": "bin/forge-mutante",
+      "de": "    return \"módulo ausente\"",
+      "para": "    return None",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome",
+        "tests.test_forge_mutante.ConferirTodas.test_teste_renomeado_so_na_arvore_reprova_a_arvore_e_o_rev_head_le_o_commit"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "o método do corpo da classe conta",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if nome in definidos(classe.body):",
+      "para": "    if nome not in definidos(classe.body):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "base local se lê",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if isinstance(local, ast.ClassDef):\n            if local not in vistos",
+      "para": "        if False:\n            if local not in vistos",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "base em ciclo não se relê",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if local not in vistos and tem_membro(local, nome, modulo, vistos | {local}):",
+      "para": "            if tem_membro(local, nome, modulo, vistos | {local}):",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "base local sem o método não basta",
+      "arquivo": "bin/forge-mutante",
+      "de": "            if local not in vistos and tem_membro(local, nome, modulo, vistos | {local}):",
+      "para": "            if local not in vistos:",
+      "testes": [
+        "tests.test_forge_mutante.ConferirTodas.test_teste_declarado_que_nao_resolve_sai_1_com_spec_id_e_nome"
+      ]
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 """E14.856 e E14.1057, P1 e P2 do desenho docs/arquitetura/erros-pela-ferramenta.md: bin/forge_erros.py (regras 1 a 4). Cada teste
 monta a pasta de controle num diretório temporário (pedidos, retros, KANBAN.md e o historico.md do quadro) e, quando precisa de git,
 um repositório temporário; chama as funções do módulo e nada lê a pasta real."""
+import contextlib
 import datetime
 import hashlib
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -192,6 +194,37 @@ class PedidosArquivados(Base):
         self.assertEqual([e["chave"] for e in fe.erros_dos_pedidos(self.raiz)[0]], [chave("v049", linha)])
 
 
+class AvisoDeTamanho(Base):
+    """v049 E1.1975 (C2): o pedido entre 90% e 100% do teto avisa em stderr (sem mudar o retorno); acima do teto recusa e manda arquivar."""
+
+    def tamanho(self, n):
+        corpo = "## Histórico\n" + linha_de_erro("2026-11-10 10:00") + "\n"
+        (self.raiz / "docs" / "pedidos" / "v049.md").write_text(corpo + "x" * (n - len(corpo.encode())), encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            return fe.erros_dos_pedidos(self.raiz), err.getvalue()
+
+    def test_950_mil_bytes_avisa_e_ainda_le(self):
+        (erros, motivos), err = self.tamanho(950_000)
+        self.assertEqual((len(erros), motivos), (1, []))
+        self.assertEqual(err, "aviso: pedido v049.md perto do teto (950000 de 1000000 bytes); arquive o Histórico\n")
+
+    def test_acima_do_teto_recusa_e_manda_arquivar(self):
+        (erros, motivos), err = self.tamanho(1_000_001)
+        self.assertEqual((erros, err), ([], ""))
+        self.assertIn("ilegível", motivos[0])
+        self.assertIn("arquive o Histórico", motivos[0])
+
+    def test_pedido_pequeno_nao_avisa(self):
+        self.assertEqual(self.tamanho(100)[1], "")
+
+    def test_limiar_de_90_por_cento_e_exclusivo(self):
+        self.assertEqual(self.tamanho(900_000)[1], "")
+        self.assertNotEqual(self.tamanho(900_001)[1], "")
+
+    def test_no_teto_avisa(self):
+        self.assertNotEqual(self.tamanho(fe.TETO)[1], "")
+
+
 class RetroDaPromocao(Base):
     def setUp(self):
         super().setUp()
@@ -333,7 +366,7 @@ class LinhaDoPrMain(Base):
         self.assertEqual(fe.linha_do_pr_main(self.raiz, "../x"), (None, ["versão '../x' fora da forma <n>.<n>.<n>"]))
         self.retro("1.1.0", "2026-11-01 00:00 a 2026-11-02 23:59")
         (self.raiz / "docs" / "pedidos" / "p2.md").mkdir()
-        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0")[1], ["pedido p2.md: ilegível (link, pasta ou acima de 1000000 bytes)"])
+        self.assertEqual(fe.linha_do_pr_main(self.raiz, "1.1.0")[1], ["pedido p2.md: ilegível (link, pasta ou acima de 1000000 bytes; se for o tamanho, arquive o Histórico)"])
         os.rmdir(self.raiz / "docs" / "pedidos" / "p2.md")
         self.retro("1.2.0", "2026-11-03 00:00 a 2026-11-30 23:59")
         (self.raiz / "docs" / "retrospectivas" / "erros-1.1.0.md").write_text("sem autor\n", encoding="utf-8")

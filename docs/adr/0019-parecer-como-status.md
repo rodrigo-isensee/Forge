@@ -39,7 +39,7 @@ Hoje o parecer é um arquivo commitado na branch (`docs/reviews/`, `docs/qa/`, `
 |---|---|
 | Veredito, tipo e sha revisado | Status do commit (contexto, estado, sha), que fica no GitHub depois do merge |
 | Texto inteiro | Comentário do PR escrito pela ferramenta; o sha256 da descrição prende o texto ao status |
-| Quem escreveu (papel) | `autoria.jsonl` da cópia principal (sessão e worktree) ou, para o clone da área liberada com o `origin` da sessão, o da pasta de controle da máquina com a `raiz` do clone, conferido antes de publicar |
+| Quem escreveu (papel) | `autoria.jsonl` da cópia principal (sessão e worktree) ou, para o clone da área liberada com o `origin` da sessão e a worktree desse clone (#1443), o da pasta de controle da máquina com a `raiz` da cópia, conferido antes de publicar |
 | Histórico no git da `develop` | Uma linha por contexto no corpo do commit de squash, escrita pelo `forge-fechar` a partir da leitura: `Parecer: <contexto> <estado> <sha40> sha256 <64> <url do comentário>`; `forge-check metricas`, `voltas` e `forge-placar` passam a ler essas linhas |
 | Voltas e revalidações | A sequência de statuses do mesmo contexto nos heads da branch |
 | Aceite do usuário para `riscos-aceitos` | Sem mudança: `docs/security/aceites/<pedido>.md`, do dono |

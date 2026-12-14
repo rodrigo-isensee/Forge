@@ -455,6 +455,20 @@ class ModoDirigido(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0, r.stderr)
                 self.assertIn("m2", r.stderr)
 
+    def test_pacote_de_terceiro_sob_a_biblioteca_padrao_nao_fica_entre_modulos(self):
+        # m1 registra `terceiro` com origem em site-packages/dist-packages dentro da pasta da biblioteca padrão (como no
+        # Python instalado em /usr/local); m2 só o importaria se a carga o tomasse por biblioteca padrão e o mantivesse
+        for pasta in ("site-packages", "dist-packages"):
+            anterior = ("import importlib.machinery, os, sys, sysconfig, types\n"
+                        "t = types.ModuleType('terceiro')\n"
+                        f"origem = os.path.join(sysconfig.get_path('stdlib'), '{pasta}', 'terceiro.py')\n"
+                        "t.__spec__ = importlib.machinery.ModuleSpec('terceiro', None, origin=origem)\n"
+                        "sys.modules['terceiro'] = t\n")
+            with self.subTest(pasta=pasta), tempfile.TemporaryDirectory() as d:
+                r = self._pacote(d, {"m1.py": anterior, "m2.py": "import terceiro\n"})
+                self.assertNotEqual(r.returncode, 0, r.stderr)
+                self.assertIn("terceiro", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

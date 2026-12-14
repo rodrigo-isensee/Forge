@@ -1,0 +1,81 @@
+{
+  "pedido": "v049-promover-dryrun-controle",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "I-175/I-281: o --promover --dry-run chama o aviso de controle sobre a leva",
+      "arquivo": "bin/forge-fechar",
+      "de": "  avisar_controle \"$homolog_dry\" \"$promover_sha\"",
+      "para": "  true \"$homolog_dry\" \"$promover_sha\"",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_leva_com_controle_avisa_os_caminhos_e_sai_com_0",
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_catraca_que_nao_carrega_avisa_que_nao_conferiu"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "I-175/I-281: a leva e medida desde a origin/homolog local, nao desde a base do item",
+      "arquivo": "bin/forge-fechar",
+      "de": "  avisar_controle \"$homolog_dry\" \"$promover_sha\"",
+      "para": "  avisar_controle \"$base\" \"$promover_sha\"",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_leva_com_controle_avisa_os_caminhos_e_sai_com_0"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "avisar_controle: lista nao vazia de controles avisa",
+      "arquivo": "bin/forge-fechar",
+      "de": "  elif [ -n \"$controles\" ]; then",
+      "para": "  elif false; then",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_leva_com_controle_avisa_os_caminhos_e_sai_com_0",
+        "tests.test_fechar.Fechar.test_dry_run_avisa_quando_o_diff_toca_caminho_de_controle_da_catraca"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "avisar_controle: catraca que nao carrega ou diff que falha avisa que nao conferiu",
+      "arquivo": "bin/forge-fechar",
+      "de": "    echo \"aviso: não consegui conferir se o diff",
+      "para": "    : \"aviso: não consegui conferir se o diff",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_catraca_que_nao_carrega_avisa_que_nao_conferiu",
+        "tests.test_fechar.Fechar.test_dry_run_avisa_quando_nao_consegue_ler_o_diff"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "avisar_controle: so os caminhos da PROTEGIDOS entram no aviso",
+      "arquivo": "bin/forge-fechar",
+      "de": "    if a.startswith(c.PROTEGIDOS):",
+      "para": "    if True:",
+      "testes": [
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_leva_com_controle_avisa_os_caminhos_e_sai_com_0",
+        "tests.test_fechar_promover_dryrun.FecharPromoverDryRunControle.test_leva_sem_controle_nao_avisa"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "avisar_controle: diff que falha sai com erro em vez de lista vazia",
+      "arquivo": "bin/forge-fechar",
+      "de": "if cod:  # alterados() devolve lista vazia em erro",
+      "para": "if False:  # alterados() devolve lista vazia em erro",
+      "testes": [
+        "tests.test_fechar.Fechar.test_dry_run_avisa_quando_nao_consegue_ler_o_diff"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "o --dry-run da branch segue chamando o aviso de controle sobre o diff dela",
+      "arquivo": "bin/forge-fechar",
+      "de": "  avisar_controle \"$base\" \"refs/heads/$ref\" \"o diff de $ref\"",
+      "para": "  true \"$base\" \"refs/heads/$ref\" \"o diff de $ref\"",
+      "testes": [
+        "tests.test_fechar.Fechar.test_dry_run_avisa_quando_o_diff_toca_caminho_de_controle_da_catraca",
+        "tests.test_fechar.Fechar.test_dry_run_avisa_quando_nao_consegue_ler_o_diff"
+      ]
+    }
+  ]
+}
