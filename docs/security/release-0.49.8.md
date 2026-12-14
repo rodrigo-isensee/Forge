@@ -2,37 +2,36 @@
 tipo: revisao-seguranca
 contrato: 1
 pedido: release-0.49.8
-branch: melhoria/v049-release-0498b
-commit: cd68a8f9d9ff19f3a9733df8058f4947803cbd36
+branch: melhoria/v049-release-0498c
+commit: c5e93e88d725d684c525dd7fcc104a82a2c4f5e2
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-13
+data: 2026-12-14
 ---
-# Review de segurança: release-0.49.8 (E2.4)
+# Review de segurança: release-0.49.8 (E2.9, revalidação por delta)
 
-Leva da 0.49.8 contra a main: `origin/main..cd68a8f9` (junção da marca, PR 1449), 24 PRs e a marca. Cada item já passou pelo portão de segurança no próprio PR; aqui o conjunto: interações, regressões entre PRs e regras afrouxadas.
+Revalida o parecer da leva (E2.4, `commit: cd68a8f9`, branch `melhoria/v049-release-0498b`, commit `42f6ea05`; a rodada anterior está no git) no head novo da marca, `c5e93e88` (PR 1482), para a promoção refeita a partir da develop atual.
 
-Gatilhos: hook conformidade (autoria do clone, releitura das aspas), controle de portão (forge-check entrega/brief/publicar, catraca), merge automático na develop (forge-fechar --esperar-pareceres), workflows do CI, afrouxamentos rotulados.
+Gatilhos: workflow do CI (`ci.yml`, passo Publicações), controle de portão (forge-abrir-pr diante da catraca, forge-fechar --dry-run, forge-mutante --conferir --todas), afrouxamento rotulado (PR 1454).
 
-- ci: cd68a8f9d9ff19f3a9733df8058f4947803cbd36 verde
+- ci: c5e93e88d725d684c525dd7fcc104a82a2c4f5e2 verde
 
-## Conjunto lido
-- Código do domínio no diff: `hooks/conformidade.py`, `bin/forge-check`, `bin/forge-fechar`, `bin/forge_repo_codigo.py`, `bin/forge-contador`, `bin/forge_pareceres.py`, `bin/forge-changelog`, `bin/forge_tamanho.py`, `bin/forge_apoio_testes.py`, `.github/workflows/ci.yml` e `diario.yml`. Nada em `.githooks/`, `scripts/` nem `tests/catraca.py`.
-- Catraca: `git diff origin/main...cd68a8f9 -- tests/catraca.py` vazio. O PR 1432 (exigia a publicação) e a reversão 1444 se anulam; a catraca da versão fica como na main.
-- Autoria do clone (PR 1417 e 1443): o hook grava o registro do clone só na pasta de controle (`O_NOFOLLOW`, `dir_fd`, trava), com o clone filho direto da área e o `origin` lido do disco igual ao da sessão (`hooks/conformidade.py:4580`, `:4594`, `:4677`); o `publicar` lê só os registros da pasta de controle, recusa link e arquivo rastreado (`bin/forge-check`, `autorias_do_publicar`). Sem a 1432, esse registro ainda não é exigido: nada a menos que na 0.49.7.
-- Releitura das aspas (1441): só acrescenta uma segunda leitura da palavra com aspa literal; aperta, não afrouxa.
-- `--esperar-pareceres` (1446): base presa a `origin/develop` (`bin/forge-fechar:310-314`, outra base morre); incompatível com `--promover`, `--corte`, `--laco`, `--lote`, `--limpar`; o head só avança por commit de um pai que toca só o parecer do pedido (A/M, 100644, nome sem barra nem `README`/`_*`); passos 4 e 6 seguem presos aos checks do head. Não alcança `homolog` nem `main` (`R-MAIN`).
-- Entrega (1430, 1434) e brief (1440): o `escopo: ok (declarado no brief)` da forma antiga só vale com brief selado no `## Histórico` e com a mesma Base e Base-sha; brief fora dos selos reprova. Sem rótulo no PR 1430, mas a troca de `confira` por `ok` fica presa ao selo; a tabela do PR 1449 já a registra.
-- `forge_repo_codigo.py` (1437): `git -C <caminho> rev-parse` por lista, sem shell, sem `GIT_*` herdadas, com timeout; ainda sem ligação aos portões.
-- Workflows: `PR_NUMBER` entra por `env:` (número do evento, sem interpolação em `run:`); `PARTE` da matriz fixa `[1,2,3]` validada; ações fixadas por SHA sem mudança; `permissions` inalteradas; o `apt-get update` lê só as fontes do Ubuntu e o install segue falhando fechado.
-- `forge-contador` (1439): log separado por NUL, assunto sem controle no terminal (`CONTROLE` mantido); só conta.
-- Segredos: diff varrido pelas formas de token de forja, chave de nuvem, chave privada e token de chat; nenhuma ocorrência.
+## Delta lido
+- `forge-check parecer delta docs/security/release-0.49.8.md`: intervalo `cd68a8f9..c5e93e88`, sem o que veio da develop; "nenhum arquivo do domínio mudou · revalida: não". O commit próprio da marca (`c5e93e88`) só toca `CHANGELOG.md`.
+- Como a leva da promoção inclui os 24 PRs que entraram na develop desde `cd68a8f9` (#1450 a #1479), li também o código do domínio deles no diff `cd68a8f9..c5e93e88`: `.github/workflows/ci.yml`, `bin/forge-abrir-pr`, `bin/forge-fechar`, `bin/forge-mutante`, `bin/forge-testes`, `bin/forge-contador`, `bin/forge-ritmo`, `bin/forge_erros.py`, `bin/forge_tamanho.py`. Nada em `hooks/`, `.githooks/`, `scripts/`, `tests/catraca.py`, `tests/config.json`, `docs/regras/` nem `.claude-plugin/`.
+- `ci.yml:704-710` (PR 1454, rótulo `afrouxa-regra` por tocar arquivo protegido): com 250 commits ou mais, a lista vem de `HEAD^1..HEAD^2` do checkout, com o segundo pai igual ao `HEAD_SHA` do evento, forma de 40 hex e faixa 250 a 1000; fora disso, falha fechada. Evento `pull_request`, sem escrita; o consumidor (`conferir_publicacao`) não mudou. Revisado no parecer próprio (`docs/security/v049-pareceres-250-commits.md`, aprovado, "afrouxa: não"); confirmo: troca uma recusa por uma lista conferida, sem abrir caminho para parecer forjado.
+- `bin/forge-abrir-pr:83` (`so_falta_o_rotulo`): teste apagado ou renomeado, e a queda de contagem que ele explica, passam a abrir o PR em rascunho com aviso. Só local: a catraca do CI segue exigindo o rótulo do dono antes do merge; a mensagem é refeita pelo `_msg_afrouxado` da catraca, não casada solta.
+- `bin/forge-fechar:2149` (`avisar_controle`): o aviso de caminho protegido virou função e passou a rodar também no `--promover --dry-run`; só aviso, argumentos por argv ao `python3 -I`, catraca carregada conferida pelo blob. Não muda código de saída nem alcança `homolog`/`main` (`R-MAIN`).
+- `bin/forge-mutante:1206` (teste declarado que não resolve) e prazo estourado: lê a AST sem importar; só aperta a conferência (mais motivos de `sem veredito`/desencontro).
+- `bin/forge-testes:436` (`varreduras`): acrescenta classes ao plano local; subprocesso por lista, sem shell; o CI segue rodando a suíte inteira.
+- `forge-contador` (junção do GitLab no `--por-dia`, assunto passa por `visivel`), `forge-ritmo` (id vazio), `forge_erros.py` (aviso em stderr), `forge_tamanho.py` (pontuação do fim): só leitura e contagem, sem fronteira nova.
+- Segredos: diff do intervalo varrido pelas formas de token de forja, chave de nuvem, chave privada e token de chat; nenhuma ocorrência.
 
-## Regras afrouxadas
-Afrouxamento real só no 1417 (ADR 0019, pela decisão do dono de 2026-12-12 21:47, D-4, limitada às cópias da área liberada do mesmo repositório) e no 1444 (`R-CONFORMIDADE`, `R-QA`, pela decisão do dono de 2026-12-13 13:49, reversão do 1432; soma zero contra a main). Os demais rótulos da tabela do PR 1449 não tiram trava. Nenhuma interação entre os PRs abre caminho que cada um, sozinho, fechava.
+## Achados anteriores
+O parecer E2.4 não tinha achados; nada a carregar.
 
 ## Riscos aceitos e ferramentas
-Sem risco aceito novo além dos dois afrouxamentos com decisão do dono. Ferramentas: git e gh (leitura). A ferramenta de segredos, a de dependências, o SAST e os linters de workflow não estão no PATH (lacuna; os passos do CI cobrem). Suíte inteira: CI da develop no cd68a8f9 (run 49191669814, push, `completed`/`success`).
+Sem risco aceito novo; os afrouxamentos do E2.4 seguem com a decisão do dono, e o rótulo do PR 1454 cobre só o arquivo protegido. Ferramentas: git e gh (leitura). A ferramenta de segredos, a de dependências, o SAST e os linters de workflow não estão no PATH (lacuna; os passos do CI cobrem). Suíte inteira: CI do PR 1482 no `c5e93e88` (run 49300553260), verde fora do check que espera este parecer.
 
 ## Parecer
-Aprovado: a leva não traz regressão de segurança entre PRs, a catraca é a da main e os afrouxamentos têm a decisão do dono.
+Aprovado: o delta da marca está fora do domínio, e os PRs da develop que entram na leva não abrem regressão de segurança nem afrouxam portão além do que o dono já decidiu.
