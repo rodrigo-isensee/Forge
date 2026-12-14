@@ -36,6 +36,7 @@ exit 64
 PARECER = "---\ntipo: review\ncontrato: 1\npedido: {p}\nbranch: melhoria/{p}\ncommit: abc\nparecer: {v}\nrevisor: x\ndata: 2026-10-22\n---\n# R\n"
 QA = ("---\ntipo: qa\ncontrato: 1\npedido: {p}\nbranch: melhoria/{p}\ncommit: {c}\nparecer: aprovado\nescopo: completo\n"
       "bugs_criticos: 0\nbugs_altos: 0\nbugs_medios: 0\nbugs_baixos: 0\ndata: 2026-10-22\n---\n# Q\n")
+ANTIGO = "---\ntipo: review\ncontrato: 0\npedido: velho\n---\n# Documento anterior ao contrato\n"  # E1.1685
 CHANGELOG = "# Changelog\n\n## [Não publicado]\n{np}\n## [{v}] - 2026-10-22\n- x\n"
 MERGE = "gh pr " + "merge"  # montado: o texto do comando não aparece solto no arquivo
 AUTO = "--" + "auto"  # PROMOVER-SEM-AUTO-MERGE: o merge automático é proibido em qualquer PR (decisão do dono)
@@ -235,6 +236,51 @@ class Pareceres(Promover):
                 self.assertIn(f"{rel}: sem frontmatter", r.stderr)
                 (self.proj / rel).unlink()
                 self.avancar()
+
+    def test_contrato_zero_sem_parecer_e_documento_livre(self):
+        """E1.1685: o .md com `contrato: 0` no frontmatter e sem o campo `parecer` é documento anterior ao contrato (como o
+        `validar_documento` do forge-check): fica fora da conta e não para a promoção."""
+        self.pronta()
+        self.avancar(docs__reviews__antigo_md=ANTIGO)
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("fora da conta: docs/reviews/antigo.md", r.stdout)
+
+    def test_contrato_zero_com_parecer_nao_aprovado_segue_parando(self):
+        """E1.1685 A1: com o campo `parecer` (reprovado ou vazio), o `contrato: 0` não esconde o parecer."""
+        self.pronta()
+        for valor in ("reprovado", ""):
+            with self.subTest(valor=valor):
+                self.avancar(docs__devops__antigo_md=ANTIGO.replace("pedido: velho", f"pedido: velho\nparecer: {valor}"))
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn(f"docs/devops/antigo.md: parecer '{valor}'", r.stderr)
+
+    def test_contrato_zero_fora_do_frontmatter_ou_inexato_segue_parando(self):
+        """E1.1685 A2 e A3: `contrato: 0` só no corpo não vale; `00`, `0 x` e `Contrato: 0` não são o `0` exato."""
+        casos = {
+            "corpo": "---\ntipo: review\ncontrato: 1\n---\ncontrato: 0\n",
+            "00": ANTIGO.replace("contrato: 0", "contrato: 00"),
+            "0 x": ANTIGO.replace("contrato: 0", "contrato: 0 x"),
+            "maiuscula": ANTIGO.replace("contrato: 0", "Contrato: 0"),
+        }
+        self.pronta()
+        for nome, texto in casos.items():
+            with self.subTest(nome):
+                self.avancar(docs__reviews__antigo_md=texto)
+                r = self.roda("--dry-run")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("docs/reviews/antigo.md: parecer ''", r.stderr)
+
+    def test_contrato_zero_fora_dos_pareceres_fica_como_hoje(self):
+        """E1.1685 A4: o que não é `.md` ou começa com `_` segue ignorado, com ou sem `contrato: 0`."""
+        self.pronta()
+        reprovado = ANTIGO.replace("pedido: velho", "pedido: velho\nparecer: reprovado")
+        self.escrever("docs/reviews/velho.txt", reprovado)
+        self.avancar(docs__reviews___velho_md=reprovado)
+        r = self.roda("--dry-run")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("velho", r.stdout + r.stderr)
 
     def test_modelo_com_sublinhado_e_ignorado_e_parecer_antigo_nao_conta(self):
         self.escrever("docs/reviews/velho.md", PARECER.format(p="velho", v="reprovado"))
