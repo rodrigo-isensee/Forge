@@ -3,77 +3,65 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-h10-horas-por-entrega
-commit: 122a0aac866982044fe94bf9cac7d09e28508222
+commit: 7da0411d0db5a3d7f06da8ed42aa91853203d80b
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-14
 ---
-# QA: v049 H10, horas de uma entrega grande em partes (PR 1494, E1.2227)
+# QA: v049 H10, horas de uma entrega grande em partes (PR 1494, E1.2236, volta 1)
 
-- ci: 122a0aac866982044fe94bf9cac7d09e28508222 verde
-`gh pr checks 1494` no head: todos concluídos e verdes (suíte 10 partes, instalação, mutação das specs do diff, teto de pulados, catraca e conferência); só `bateria (espera parecer)` pendente, que espera este parecer.
-
-## Achados
-- A1 (recomendado) bin/forge_voltas.py:175 · o padrão `-p([1-9])` aceita `-p0` como parte e ignora `-p10`; nenhum teste fixa os dois (trocar `[1-9]` por `[0-9]` sobrevive). Um teste de `ENT-P0` e `ENT-P10` fixa o limite do desenho (n de 1 a 9); vira cartão.
+- ci: 7da0411d0db5a3d7f06da8ed42aa91853203d80b verde
+`gh pr checks 1494` no head: todos concluídos e verdes (suíte em 10 partes, instalação, teto de pulados, mutação das duas specs do diff, catraca e conferência); só `bateria (espera parecer)` pendente, que espera este parecer.
 
 ## Escopo testado
-Diff do PR contra a base: a função pura nova de horas da entrega, 13 testes, a spec de 16 mutantes e o fragmento do changelog. A ligação em `voltas --tempo` e o caso 10 do desenho (linha `tempo:` idêntica) ficam fora, declarados no próprio PR (outro item).
+Volta 1, só o delta `122a0aac..7da0411d`: a guarda nova de parte fora de 1..9 e a de parte só com a chegada em `bin/forge_voltas.py`, os testes S1 e S2, o caso 8 reescrito, a spec nova e o ajuste da spec antiga. O resto do PR segue valendo pelo parecer anterior (122a0aac, aprovado).
 
-## Critério → teste → resultado (casos do desenho)
-| Caso do desenho | Teste | Fronteira protegida | Resultado |
+## O achado anterior
+- A1 (recomendado, `-p0` e `-p10` sem teste, do parecer anterior): fechado. A guarda nova (`bin/forge_voltas.py:177-179`) derruba todos os campos com `nao-medido:parte-fora-do-padrao:<ID>` e o teste S1 fixa `ENT-P10`, `ENT-P0` e `ENT-P01`. Trocar `[1-9]` por `[0-9]` no padrão de parte agora cai.
+
+## Critério → teste → resultado (delta)
+| Obrigação | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| 1 parede até a última parte | test_1 | maior fim entre as partes | passou |
-| 2 parte antes da mãe abre | test_2 | início é o mínimo do grupo | passou |
-| 3 parte aberta | test_3 | todos os campos caem, nunca parcial | passou |
-| 4 sem partes e casamento exato | test_4 | `ENT-EXTRA`, `ENTX-P1`, `ENT-P1X` não contam | passou |
-| 5 espera do dono | test_5 | fase não visitada soma 0 | passou |
-| 6 fim na primeira chegada | test_6 | trecho depois da chegada fica fora | passou |
-| 7 linha de registro | test_7 | `-` não abre nem fecha | passou |
-| 8 início igual ao fim | test_8 | só a parede cai | passou |
-| 9 fase em uma só parte | test_9 | soma 12 min, outra parte soma 0 | passou |
-| 11 trecho do dono aberto na chegada | test_11 | fica fora | passou |
-| 12 lacuna e última parte invisível | test_12 (dois) | limite declarado | passou |
-| esforço sem tempo ativo | test_esforco_sem_tempo_ativo | cai sozinho, a parede segue | passou |
+| A1 anterior e sonda S1 da segurança: parte fora de 1..9 não some em silêncio | test_s1 (três subcasos) | `-p10`, `-p0`, `-p01` | passou; vermelho na base |
+| Sonda S2 da segurança: parte só com a chegada não soma esforço 0 | test_s2 | parte com um único movimento | passou; vermelho na base |
+| Caso 8 do desenho: início igual ao fim derruba parede e esforço | test_8 (novo nome) | `sem-intervalo` na parede e `sem-tempo-ativo:ENT-P1` no esforço, o autor segue 0 | passou; vermelho na base |
+| Casamento exato (caso 4) com a guarda nova | test_4 | `ENT-EXTRA`, `ENTX-P1` e `ENT-P1X` não são cara de parte | passou |
 
 ## Vermelho antes do verde
-`bin/forge-testes --vermelho 614739fadadf76fc2169927673932cd9be223e16 --modulos test_voltas_entrega`:
+`bin/forge-testes --vermelho 122a0aac866982044fe94bf9cac7d09e28508222 --modulos test_voltas_entrega`, saída resumida:
 ```
-vermelho: base=614739fadadf head=122a0aac8669 módulos=test_voltas_entrega (restrito por --modulos)
-revertidos à base: bin/forge_voltas.py, changelog.d/v049-h10-horas-por-entrega.md
-mantidos no HEAD: tests/mutantes/v049-h10-horas-por-entrega.json, tests/test_voltas_entrega.py
-contagem: prova (API ausente)=13
+vermelho: base=122a0aac8669 head=7da0411d0db5 módulos=test_voltas_entrega (restrito por --modulos)
+revertidos à base: bin/forge_voltas.py, docs/qa/..., docs/reviews/..., docs/security/...
+...test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco · H=ok · B=falha · prova (asserção)
+...test_s1_parte_fora_de_1_a_9_derruba_todos_os_campos · H=ok · B=falha · prova (asserção)
+...test_s2_parte_so_com_a_chegada_derruba_o_esforco · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=12; prova (asserção)=3
 ```
-Os 13 testes passam no head e caem na base com erro de API ausente (a função não existe), o único vermelho possível de função nova; o verde vem com as asserções de valor, provadas pelos mutantes abaixo. Os 13 testes à mão no head: o módulo `tests.test_voltas_entrega` pelo unittest (sem `-I`), 13 testes, OK.
+Os três testes novos ou mudados caem na base por asserção de valor e passam no head; os 12 que passam na base são os anteriores, sem mudança de obrigação. À mão, o módulo `tests.test_voltas_entrega` pelo unittest (sem `-I`): 15 testes, OK.
 
-## Cada nao-medido provado
-- `sem-partes`: test_4 (também por casamento exato).
-- `parte-aberta:<ID>`: test_3, com o conjunto de campos igual a `CAMPOS_DA_ENTREGA`.
-- `parte-sem-movimento:<ID>`: test_12 (lacuna); o limite da última parte invisível, no segundo test_12.
-- `sem-intervalo`: test_8, só a parede cai e `autor`, `esforco` ficam 0.
-- `sem-tempo-ativo:<ID>`: test_esforco, só o esforço cai.
-Nenhum caminho devolve 0 no lugar de dado ausente: provado pelos mutantes que trocam a guarda.
-
-## Mutantes (`bin/forge-mutante tests/mutantes/v049-h10-horas-por-entrega.json`, depois de recusa por carga, repetido até a máquina ter folga)
+## Mutantes
+`bin/forge-mutante --base 122a0aac866982044fe94bf9cac7d09e28508222 tests/mutantes/v049-h10-horas-por-entrega.json tests/mutantes/v049-h10-horas-por-entrega-2.json` (a primeira tentativa recusou por carga, a máquina estava acima do teto; repeti com folga: load1/nproc 0,00), e a rodada sem `--base`, mesma saída: `rev=7da0411d0db5`, 21 mutantes, 21 mortos, nenhum sobrevivente. A linha `base=` da rodada com base:
 ```
-forge-mutante: pedido=v049-h10-horas-por-entrega rev=122a0aac8669 spec=c98801cd2d1a8f772f941abc2daf03f6008c62b8ff534334bbdc0e291ac95f74
-forge_voltas.py:162, 173, 176, 177, 178 (guarda de lacuna), 179, 182, 183, 185, 190, 191, 192, 195, 196: morreu, por falha de asserção
-forge_voltas.py:193 · morreu · (erro) o teste declarado deu erro sob o mutante e passa sem ele
-forge_voltas.py:178 (guarda de sem-partes) · morreu · (erro) o teste declarado deu erro sob o mutante e passa sem ele
+base=122a0aac866982044fe94bf9cac7d09e28508222 mb=122a0aac866982044fe94bf9cac7d09e28508222 rev=7da0411d0db5a3d7f06da8ed42aa91853203d80b
 ```
-16 de 16 mortos, nenhum sobrevivente. `--cobertura --base 614739fa` lista toda linha de guarda do diff como coberta por mutante declarado.
+A spec nova, por guarda (todos mortos, por falha de asserção):
+- `bin/forge_voltas.py:177`, padrão de cara de parte `[0-9]+` trocado por `[1-9]`: morreu (teste S1).
+- `bin/forge_voltas.py:178`, condição "cara de parte que o padrão recusa" invertida: morreu (S1).
+- `bin/forge_voltas.py:178`, `fullmatch` trocado por `match` (prefixo no lugar de ID inteiro): morreu (test_4).
+- `bin/forge_voltas.py:179`, guarda de parte fora do padrão desligada: morreu (S1).
+- `bin/forge_voltas.py:194`, `len(cortada) > 1` virado `> 0` (parte só com a chegada volta a somar 0): morreu (S2 e test_8).
+A spec antiga mudou só o teste declarado da guarda do início igual ao fim (nome novo do caso 8): morreu. As duas mortes por erro da spec antiga (linhas 183 e 198) já foram julgadas no parecer anterior (defeito do mutante, refeitas à mão) e seguem iguais.
 
-Os dois que morrem por erro, julgados:
-- Linha 193 (fase não visitada vira `nao-medido`): o mutante divide a string por 60 e quebra com TypeError antes de devolver valor; o erro é defeito do mutante, não prova do teste. Refeito à mão com a troca fiel (`segundos[f]` se visitada, senão `nao-medido:...`), o mutante cai por falha de asserção em três testes (os de dono aberto na chegada, espera do dono e início igual ao fim). A guarda está protegida por asserção; aceito.
-- Linha 178 (tirar a guarda de `sem-partes`): sem a guarda o código só pode terminar em ValueError no `max` de um dicionário vazio, então não existe versão do mutante que devolva valor errado; o erro do teste é a única morte observável e é legítima (o comportamento muda de `nao-medido:sem-partes` para exceção, e o teste 4 a acusa). Aceito.
+Conferência da lista contra o diff: `bin/forge-mutante --cobertura --base 122a0aac866982044fe94bf9cac7d09e28508222` lista as linhas 178, 179 e 194 como cobertas pela spec nova (a 177 é a do padrão, coberta pela troca acima) e só aponta a spec antiga como editada; nenhuma linha de guarda do delta sem mutante.
 
-Mutantes extras à mão fora da spec, sobre o head, em cópia descartável: início como máximo (cai em 5 testes), esforço como máximo em vez de soma (cai), parede até a primeira parte (cai em 4), troca de `[1-9]` por `[0-9]` (sobrevive, A1). Dois equivalentes aceitos: contar partes pelo maior n em vez de `len` (com lacuna a entrega já saiu antes) e o `tempo_ativo` sobre os movimentos sem o corte (a função já descarta o que passa do fim).
+Dois mutantes extras à mão, em cópia descartável: `len(cortada) > 2` (cai em 4 testes) e a mensagem sem o ID da parte (cai em 3). Nenhum sobreviveu.
 
 ## Janela de carga
-Cgroup sem `cpu.pressure`; `cpu.stat` no início: usage_usec 116951100598, nr_throttled 170687; no fim: usage_usec 117494836307. O `forge-mutante` recusou por carga (teto 0,75) antes da rodada; a que valeu rodou com folga (load1/nproc 0,00).
+Cgroup sem `cpu.pressure`; `cpu.stat` no início: usage_usec 121521323248; no fim: usage_usec 121730453253. A rodada dos mutantes que valeu rodou com a máquina com folga (load1/nproc 0,00, 11,9 GB livres).
 
 ## Cenários e resultado real
-Função pura, sem E2E, API, tela ou permissão: acessibilidade e permissão não se aplicam. Entradas inválidas e bordas cobertas acima (vazio, lacuna, casamento exato, hora repetida); falha de dependência coberta pelo `tempo_ativo` falso. A suíte inteira ficou no CI do head, não rerrodada.
+Função pura, sem tela, API nem permissão: acessibilidade e permissão não se aplicam. Os nao-medido novos têm prova cada um: `parte-fora-do-padrao:<ID>` no teste S1 e `sem-tempo-ativo:<ID>` no S2 e no caso 8; nenhum devolve 0 no lugar de dado ausente. A suíte inteira ficou no CI do head, não rerrodada.
