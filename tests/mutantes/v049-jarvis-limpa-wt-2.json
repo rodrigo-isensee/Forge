@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-jarvis-limpa-wt-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "no laço do tmux a saída normal limpa",
+      "arquivo": "scripts/jarvis",
+      "de": "[ \"$rc\" = 130 ]; then fechar \"$rc\"; fi",
+      "para": "[ \"$rc\" = 130 ]; then exit \"$rc\"; fi",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_no_tmux_limpa_so_no_fim_e_recebe_o_opt_out_e_o_teto"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "no teto de quedas também limpa",
+      "arquivo": "scripts/jarvis",
+      "de": "|| true; fi\n    fechar \"$rc\"",
+      "para": "|| true; fi\n    exit \"$rc\"",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_no_teto_de_quedas_limpa_e_sai_com_o_codigo"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": ".forge/wt como link nunca é seguido",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -L .forge/wt ] || [ ! -d .forge/wt ]",
+      "para": "[ ! -d .forge/wt ]",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_so_limpa_num_projeto_com_forge_wt_pasta_de_verdade"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "a ferramenta roda isolada (python3 -I)",
+      "arquivo": "scripts/jarvis",
+      "de": "python3 -I \"$raiz/bin/forge-copia\"",
+      "para": "python3 \"$raiz/bin/forge-copia\"",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_ferramenta_roda_isolada_mesmo_com_pythonpath"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "limpeza cortada pelo teto diz que passou do teto",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ \"$rc\" = 124 ]; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "limpeza que falha dá uma linha de aviso",
+      "arquivo": "scripts/jarvis",
+      "de": "elif [ \"$rc\" != 0 ]; then",
+      "para": "elif false; then",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_limpeza_que_falha_avisa_e_nao_decide_a_saida"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "a falha da limpeza nunca vira o código da sessão (AR-6)",
+      "arquivo": "scripts/jarvis",
+      "de": "fechar() { limpar_ao_fechar || true; exit \"$1\"; }",
+      "para": "fechar() { limpar_ao_fechar; exit \"$1\"; }",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_plugin_apagado_durante_a_sessao_sai_com_o_codigo_do_claude"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "só num projeto: .forge/wt sem .forge/config.json não limpa (QA A1)",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ ! -f .forge/config.json ] || [ -e .claude-plugin ]",
+      "para": "if [ -e .claude-plugin ]",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_so_limpa_num_projeto_com_forge_wt_pasta_de_verdade"
+      ]
+    }
+  ]
+}

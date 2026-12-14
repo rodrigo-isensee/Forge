@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-jarvis-limpa-wt-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M17",
+      "guarda": ".forge inteiro como link nunca é seguido (security A2)",
+      "arquivo": "scripts/jarvis",
+      "de": "[ -L .forge ] || [ -L .forge/wt ]",
+      "para": "[ -L .forge/wt ]",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_so_limpa_num_projeto_com_forge_wt_pasta_de_verdade"
+      ]
+    },
+    {
+      "id": "M18",
+      "guarda": "só limpa na raiz do git: projeto numa subpasta de outro repositório não limpa (security A1, S1)",
+      "arquivo": "scripts/jarvis",
+      "de": "  if [ \"$(git rev-parse --show-toplevel 2>/dev/null)\" != \"$(pwd -P)\" ]; then return 0; fi\n",
+      "para": "",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_projeto_numa_subpasta_de_outro_git_nao_limpa"
+      ]
+    }
+  ]
+}

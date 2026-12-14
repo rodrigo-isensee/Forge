@@ -8,17 +8,29 @@
 # Antes de abrir o Claude, uma vez por abertura, atualiza o plugin do Forge (bin/forge-sempre-atual, ADR 0017): não
 # pergunta, não barra e nunca roda com a sessão do tmux do projeto já aberta (aí só reanexa). Instale com: scripts/instalar-atalho.sh
 # Abre na visão de foco (Focus view) se nenhum settings.json a decide; para desligar: "viewMode": "default" no ~/.claude/settings.json.
+# Ao fechar, limpa uma vez as cópias sem uso de <projeto>/.forge/wt (forge-copia varrer --apagar do plugin, teto FORGE_LIMPEZA_TETO,
+# 1 a 300 s, padrão 300; FORGE_LIMPEZA=0 desliga) e sai com o código do claude.
 set -euo pipefail
 sem_tmux=0
 posicionais=()
 for a in "$@"; do
   case "$a" in
     --sem-tmux) sem_tmux=1 ;;
-    -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "jarvis: opção desconhecida: $a (veja jarvis --help)" >&2; exit 2 ;;
     *) posicionais+=("$a") ;;
   esac
 done
+# LIMPEZA-CLONES-VELHOS (PR-10 de docs/arquitetura/limpeza-clones-velhos.md): recusa antes de abrir o claude, sem limpar
+limpeza="${FORGE_LIMPEZA:-1}"
+case "$limpeza" in
+  0|1) ;;
+  *) echo "jarvis: FORGE_LIMPEZA deve ser 0 (desliga a limpeza ao fechar) ou 1 (recebi '$limpeza'); nada foi feito." >&2; exit 2 ;;
+esac
+teto_limpeza="${FORGE_LIMPEZA_TETO:-300}"
+if ! [[ "$teto_limpeza" =~ ^[0-9]{1,3}$ ]] || [ "$teto_limpeza" -lt 1 ] || [ "$teto_limpeza" -gt 300 ]; then
+  echo "jarvis: FORGE_LIMPEZA_TETO deve ser um inteiro de 1 a 300 segundos (recebi '$teto_limpeza'); nada foi feito." >&2; exit 2
+fi
 if [ ${#posicionais[@]} -gt 0 ]; then cd "$HOME/${posicionais[0]}"; fi
 projeto="$(basename "$PWD")"
 sessao="jarvis-${projeto//[.:]/_}"
@@ -43,7 +55,7 @@ if [ -z "${FORGE_ABERTURA_FEITA:-}" ]; then
 fi
 if [ "$usa_tmux" = 1 ]; then
   eu="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 "$eu" ${posicionais[@]+"${posicionais[@]}"})"
+  exec tmux new-session -A -s "$sessao" -c "$PWD" "$(printf '%q ' env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA="$limpeza" FORGE_LIMPEZA_TETO="$teto_limpeza" "$eu" ${posicionais[@]+"${posicionais[@]}"})"
 fi
 # SESSAO-AUTOMATICA (diretriz 28): a sessão abre sempre em --permission-mode auto; o Jarvis confere o sandbox no primeiro comando.
 args=(--continue --permission-mode auto --remote-control "Jarvis - $projeto")
@@ -106,11 +118,34 @@ doutor="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/forge-doutor"
 if [ -n "$doutor" ] && ! "$doutor" --rapido && [ -t 0 ]; then
   read -r -p "Enter para abrir o Jarvis assim mesmo (ou Ctrl+C para consertar antes com: forge doutor) " _
 fi
+# A ferramenta é só a do plugin (a pasta deste script; nunca a do projeto nem a do PATH, nunca de um work tree), num
+# python3 -I, só num projeto (.forge/config.json, sem .claude-plugin: no Forge ela varreria ~/.forge-contrib/wt) com .forge e
+# .forge/wt pastas de verdade (link nunca), e só na raiz do git: a forge-copia escolhe a pasta pela raiz do git, e de uma
+# subpasta de outro repositório varreria a ~/.forge-contrib/wt. Ela mesma recusa cópia suja, com commit fora do remoto, de outro repositório ou de agente vigente.
+# A saída vai ao registro e a tela recebe uma linha, mais uma de aviso se falhou; a falha nunca vira o código da sessão.
+limpar_ao_fechar() {
+  local raiz estado registro rc=0
+  [ "$limpeza" = 1 ] || return 0
+  raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  if [ -e "$raiz/.git" ] || [ ! -x "$raiz/bin/forge-copia" ]; then return 0; fi
+  if [ ! -f .forge/config.json ] || [ -e .claude-plugin ] || [ -L .forge ] || [ -L .forge/wt ] || [ ! -d .forge/wt ]; then return 0; fi
+  if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then return 0; fi
+  estado="${XDG_STATE_HOME:-$HOME/.local/state}/forge"
+  registro="$estado/limpeza-ao-fechar-${projeto//[^A-Za-z0-9._-]/_}.log"
+  echo "jarvis: limpando as cópias sem uso de .forge/wt (forge-copia varrer --apagar, até $teto_limpeza s; FORGE_LIMPEZA=0 desliga); saída em $registro" >&2
+  { mkdir -p "$estado" && timeout "$teto_limpeza" python3 -I "$raiz/bin/forge-copia" varrer --apagar > "$registro" 2>&1; } || rc=$?
+  if [ "$rc" = 124 ]; then
+    echo "jarvis: aviso: a limpeza das cópias passou do teto de $teto_limpeza s e foi cortada; a próxima termina o que ficou." >&2
+  elif [ "$rc" != 0 ]; then
+    echo "jarvis: aviso: a limpeza das cópias saiu com $rc: $(tail -n 1 "$registro" 2>/dev/null || true)" >&2
+  fi
+}
+fechar() { limpar_ao_fechar || true; exit "$1"; }
 # LACO-SUPERVISOR (BP3 S1, D1 do dono): dentro do tmux (e sem --sem-tmux), o atalho segue vivo sob o claude. Saída por sinal
 # (128 ou mais, fora 129, terminal fechado, e 130, Ctrl+C) reabre com os mesmos argumentos (já com --continue) depois de
 # 10 s, até 3 reaberturas em 30 min; passou disso, para e deixa a janela com o aviso. Qualquer outra saída: fim, como hoje.
 # Cada queda vira uma linha em quedas.log (data, projeto, código, tentativa); nada da saída do claude.
-if [ -z "${TMUX:-}" ] || [ "$sem_tmux" = 1 ]; then exec claude "${args[@]}"; fi
+if [ -z "${TMUX:-}" ] || [ "$sem_tmux" = 1 ]; then rc=0; claude "${args[@]}" || rc=$?; fechar "$rc"; fi
 quedas="${XDG_STATE_HOME:-$HOME/.local/state}/forge/quedas.log"
 espera="${FORGE_JARVIS_ESPERA_TESTE:-10}"  # só os testes mudam; valor que não é número inteiro volta aos 10 s
 [[ "$espera" =~ ^[0-9]+$ ]] || espera=10
@@ -121,7 +156,7 @@ registrar_queda() {  # registro que falha (disco, permissão) não derruba o la�
 reaberturas=()
 while :; do
   rc=0; claude "${args[@]}" || rc=$?
-  if [ "$rc" -lt 128 ] || [ "$rc" = 129 ] || [ "$rc" = 130 ]; then exit "$rc"; fi
+  if [ "$rc" -lt 128 ] || [ "$rc" = 129 ] || [ "$rc" = 130 ]; then fechar "$rc"; fi
   agora="$(date +%s)"; recentes=()
   for t in ${reaberturas[@]+"${reaberturas[@]}"}; do
     if [ $((agora - t)) -lt 1800 ]; then recentes+=("$t"); fi
@@ -131,7 +166,7 @@ while :; do
     registrar_queda "$rc" teto
     echo "jarvis: o Jarvis caiu 3 vezes em 30 min; veja $quedas" >&2
     if [ -t 0 ]; then read -r -p "Enter para fechar a janela " _ || true; fi
-    exit "$rc"
+    fechar "$rc"
   fi
   reaberturas+=("$agora")
   registrar_queda "$rc" "${#reaberturas[@]}"
