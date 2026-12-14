@@ -3,37 +3,42 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-clone-base
-commit: 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982
-parecer: reprovado
+commit: 96ef72ad89a9c23339992f8189293161f931123c
+parecer: aprovado
 revisor: forge:security-engineer
 data: 2026-12-14
 ---
-# Review de segurança: v049 (PR 1488, C2 do COPIA-LEVE-DISCO), volta 1, E1.2197
+# Review de segurança: v049 (PR 1488, C2 do COPIA-LEVE-DISCO), volta 2, E1.2211
 
 Gatilhos: controle do Forge (forge-copia), integridade de objetos git entre agentes, sandbox (pasta de estado fora do allowWrite).
 
-Delta lido (`forge-check parecer delta`): `06413348..6db05c5a`, `bin/forge-copia` (cruza_o_sandbox, base_conferida, sombra, clone com `--no-checkout`), `tests/test_forge_copia_base.py` e os mutantes. A rodada anterior fica no git. CI do head 6db05c5a verde (suíte 10/10, mutação, instalação, catraca).
+Delta lido (`forge-check parecer delta`): `6db05c5a..96ef72ad`. No domínio está só `bin/forge-copia:859-860` (`base_conferida`). Os testes novos de `tests/test_forge_copia_base.py` e `tests/mutantes/v049-copia-leve-7.json` também foram lidos. A rodada anterior fica no git.
 
 ## Resumo
-O A2 está fechado. O A1 está fechado quando o clone roda de dentro do repositório do projeto, também de uma subpasta (S1). O topo novo (`:979`) sai da pasta corrente. Rodado de fora de um repositório, ou de dentro da cópia do próprio agente (que não tem o `settings.local.json`), com `--origem` https (o uso real), o clone não vê o allowWrite do projeto e segue com a base envenenada (S3, S4). O teste novo só cobre o `--origem` local.
+O A3 está fechado. Dentro do sandbox (`SANDBOX_RUNTIME`), `base_conferida` recusa a base quando o processo pode escrever na pasta de estado, em `objetos/` ou na base (`os.access` W_OK, `bin/forge-copia:859`). A recusa vale para qualquer pasta corrente e para qualquer settings que tenha dado o allowWrite. Rodei de novo S3 e S4 com o `os.access` real: a pasta de estado temporária é gravável neste sandbox, como quando um allowWrite a cobre. As duas sondas saem sem `--reference` e com o conteúdo do remoto.
 
 ## Achados
-- A3 (bloqueante) bin/forge-copia:979 · explorável: S3. O topo do cruzamento é o da pasta corrente: de fora do repositório ou da cópia do agente, com --origem https, o allowWrite do settings.local.json do projeto não é visto e o clone usa a base envenenada (A1 só fecha no repositório)
+- A4 (recomendado) bin/forge-copia:859 · não explorável: exige um allowWrite escrito à mão pelo usuário dentro de `objetos/<hash>.git` (o agente não grava o settings). O W_OK só olha a pasta de estado, `objetos/` e a base. Um bind gravável mais fundo (como `objects/`) passa, rodado de fora do repositório (S7)
 
 ## Sondas
-- S1 · com_base(); allowWrite [estado/forge/objetos] no settings.local.json do principal; base --atualizar; blob de f.txt trocado na base; clone de dentro do principal · espera: atualizar rc 2, clone sem --reference · obtido: atualizar rc 2; clone rc 0, ref None, f.txt 'do remoto', aviso se cruzam
-- S2 · com_base(); blob de f.txt só em mal/objects, trocado; base/objects/info/alternates = mal/objects; clone · espera: clone sem --reference · obtido: clone rc 0, ref None, f.txt 'do remoto', aviso alternates
-- S3 · como S1, mas os.chdir(home) (fora de repositório) e clone --origem https://github.com/<dono>/<repo> · espera: clone sem --reference e o aviso · obtido: clone rc 0, --reference-if-able da base, f.txt 'falso', sem aviso
-- S4 · como S3, mas os.chdir(<cópia do agente, clonada antes>) · espera: clone sem --reference e o aviso · obtido: clone rc 0, --reference-if-able da base, f.txt 'falso', sem aviso
 
 ## Detalhe dos achados
-**A1 (anterior, bloqueante): fechado no repositório, aberto fora dele (vira A3).** `cruza_o_sandbox` (`bin/forge-copia:795`) é a mesma conta do C1, chamada em `base_conferida` (`:855`), no clone (`:979-980`) e na sombra (`:670`, topo = o principal). Provas: S1 e S5 (subpasta com o `settings.local.json`, ref None) na sonda `sonda_c2v.py`, e o teste `test_pasta_de_estado_que_o_sandbox_escreve_nao_vale_no_clone_em_todo_settings` nos 4 settings.
+**A3 (anterior, bloqueante): fechado.** Evidência: `bin/forge-copia:859-860`. As provas estão em `/tmp/claude-0/s/319851714784/scratchpad/sondas3/sonda_c2v3.py` (herda a classe `Clone`, 23 testes OK; rodadas de novo nesta instância, mesmo resultado):
+- S3: `os.chdir(home)` e clone com `--origem https` e `SANDBOX_RUNTIME=1`. `os.access` real dá W_OK verdadeiro. Obtido: rc 0, ref None, f.txt 'do remoto', aviso "se cruzam".
+- S4: o mesmo S3, mas rodado de dentro da cópia do agente, que foi clonada antes e não tem o `settings.local.json`. Obtido: rc 0, ref None, f.txt 'do remoto', aviso "se cruzam".
 
-**A2 (anterior, recomendado): fechado.** `bin/forge-copia:860-861` recusa `objects/info/alternates` (por `lexists`) e `objects` como link. Prova: S2 e `test_base_com_alternates_ou_objects_como_link_nao_e_referencia`.
+Os testes que prendem a correção são `test_dentro_do_sandbox_a_base_que_ele_escreve_nao_vale_de_fora_do_repositorio_nem_de_outra_copia` (S3 e S4, com `os.access` simulado) e o controle `test_dentro_do_sandbox_a_base_que_ele_nao_escreve_vale`. Nesta estação, a pasta de estado real dá W_OK falso, por causa do bind somente leitura. Assim a base legítima continua valendo.
 
-**A3.** Evidência: `bin/forge-copia:979` usa `git rev-parse --show-toplevel` da pasta corrente (vazio fora de repositório vira a pasta corrente) e `:980` só soma o `--origem` quando ele é pasta local. O sandbox da sessão vem do projeto onde a sessão abriu, não da pasta corrente do comando. Caminho de ataque: a mesma precondição do A1 (um allowWrite do projeto, no `settings.local.json` não versionado, cobre a pasta de estado). O agente com escrita troca um objeto da base. O revisor ou o QA roda `cd <a própria cópia> && forge-copia clone ... --origem https://...` (as cópias nascem do remoto, sem o `settings.local.json`) ou roda de uma pasta fora de repositório, como `~/.forge-contrib/wt`. O cruzamento lê só o `settings.json` versionado da cópia, o do Forge e o do usuário. A cópia sai com o conteúdo falso (S3, S4). Severidade: alta (a mesma do A1). Correção mínima: dentro do sandbox (`SANDBOX_RUNTIME`), a base não vale se o próprio processo pode escrever nela, o que independe da pasta corrente e de qual settings deu o allowWrite. Em `base_conferida`, `os.access(p, os.W_OK)` verdadeiro para a pasta de estado, para `objetos/` ou para a base devolve (None, motivo) com "se cruzam". O bind somente leitura do sandbox faz o `access` dar falso, conferido nesta estação: falso para `~/.local/state/forge`, verdadeiro para `~/.forge-contrib`. Mantenha o cruzamento pelos settings para o processo fora do sandbox. Teste: S3 e S4 com o `os.access` simulado como verdadeiro sob `SANDBOX_RUNTIME=1`, cada um esperando ref None e o aviso. Esforço: P. Dono: o autor do PR (forge-copia).
+**A4 (recomendado, não explorável).** S7 sonda o mesmo caminho do S3, mas com o `os.access` simulado: falso para a pasta de estado, para `objetos/` e para a base, e real para `objects/`, que é gravável. Obtido: rc 0, `--reference-if-able` da base, f.txt 'falso'. Nesta estação, o sandbox faz isso de fato com um bind mais fundo: `os.access` dá falso em `/root` e em `/root/.npm` e verdadeiro em `/root/.npm/_logs`. Para isso acontecer, o usuário teria de escrever à mão um allowWrite que aponta para dentro da pasta com nome de hash da base. O agente não grava o settings (denyWithinAllow), e de dentro do repositório o `cruza_o_sandbox` pega o caso nas duas direções. Severidade: baixa. Correção mínima, opcional: estender o W_OK a `objects/`, `objects/pack`, `objects/info` e às 256 pastas de objetos soltos, ou percorrer a base com `os.walk` (o custo é baixo). Esforço: P. Dono: o autor do PR (forge-copia).
 
-**Clone `--no-checkout` (`:983`).** Sem efeito na segurança: a árvore só é gravada pelo `switch` do ponto pedido, já com os objetos lidos da base ou do origin.
+**Outros caminhos procurados:**
+- Fora do sandbox: S6 é o S3 sem `SANDBOX_RUNTIME`, e ainda clona da base envenenada. É o resíduo já registrado na volta 1, porque fora do sandbox só vale o cruzamento pelos settings. Os chamadores do `forge-copia clone` (o brief e o `forge-fechar`) rodam no agente, ou seja, dentro do sandbox.
+- Corrida entre a conferência e o `git clone --reference-if-able`: o agente que o sandbox não deixa escrever na base não consegue trocá-la no meio. Quem pode escrever nela é o processo de outro projeto com allowWrite, e isso é o resíduo já registrado. Trocar a pasta de estado por um link exige escrever em `~/.local/state`, que é somente leitura. `objetos/` e a base são conferidos com `islink` depois do `realpath` de `estado()`.
+- Variável de ambiente: o atacante é outro agente e não controla o ambiente de quem clona. Uma sessão sem sandbox já escreve direto nos executáveis, então está fora do modelo.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Os riscos residuais da rodada anterior continuam (o allowWrite de outro projeto e os pacotes do alternates da cópia na sombra). As sondas rodaram localmente na cópia de revisão, sobre o arnês de `tests/test_forge_copia_base.py`, sem rede: `/tmp/claude-0/s/319851714784/scratchpad/sondas2/sonda_c2v.py`, herdando a classe `Clone` (22 testes OK). As ferramentas de varredura (segredos, SAST, workflows) não estão no PATH, e isso fica registrado como lacuna. O diff não toca workflow nem dependência.
+Nenhum risco aceito. Continuam os riscos residuais da volta 1: o allowWrite de outro projeto, os pacotes do alternates da cópia na sombra, e o processo fora do sandbox rodado de fora do repositório.
+- ci: 96ef72ad89a9c23339992f8189293161f931123c verde
+- detalhe: run 49400619071 concluído com success depois de rodar de novo a parte 6/10 (a falha anterior era de tempo em `tests.test_semaforo_rodada`, fora do diff). As 10 partes da suíte, as mutações (com a `v049-copia-leve-7.json`), a instalação, a bateria e a árvore estão verdes.
+
+Ferramentas: leitura do diff, sondas locais sem rede sobre o arnês do teste e unittest dos dois módulos. As varreduras de segredo, SAST e workflow não estão no PATH, o que fica registrado como lacuna. O diff não toca workflow nem dependência.
