@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-init-sem-cascata",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE-INIT: cada valor entra no modelo uma vez, numa passada só; a volta à troca em cascata reescreve o marcador dentro do valor (C1, E1.2106)",
+      "arquivo": "bin/forge-init",
+      "de": "f.write(padrao.sub(lambda m: troca[m.group(0)], texto))",
+      "para": "f.write(__import__(\"functools\").reduce(lambda t, kv: t.replace(*kv), troca.items(), texto))",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_valor_com_outro_marcador_entra_como_digitado"
+      ]
+    }
+  ]
+}

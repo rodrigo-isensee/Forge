@@ -822,6 +822,15 @@ class ForgeInit(unittest.TestCase):
         self.assertTrue(settings["enabledPlugins"]["forge@forge"])
         self.assertRegex(claude_md, r"## Stack\n- Pacote do Forge: `node-react`")
 
+    def test_valor_com_outro_marcador_entra_como_digitado(self):
+        """C1 (E1.2106): cada valor entra uma vez, como texto; o marcador dentro dele não é trocado pela cascata."""
+        forge_init("--nome", "A{{DESCRICAO}}B", "--descricao", "XYZ", "--pronto", "a & b | c\\1",
+                   "--sem-sandbox", "--sem-versionar", str(self.tmp), cwd=self.tmp)
+        claude_md = (self.tmp / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertTrue(claude_md.startswith("# A{{DESCRICAO}}B\n"), claude_md[:80])
+        self.assertIn("XYZ", claude_md)
+        self.assertIn("`a & b | c\\1`", claude_md)
+
     def test_stack_padrao_define_o_pronto_sugerido(self):
         forge_init("--nome", "Demo", str(self.tmp), cwd=self.tmp)
         claude_md = (self.tmp / "CLAUDE.md").read_text(encoding="utf-8")
