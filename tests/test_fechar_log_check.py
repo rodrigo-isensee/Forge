@@ -3,6 +3,7 @@ FF-2 (E18): a linha `subida:` de cada passo no log.
 
 Reaproveita o ambiente de `test_fechar.Fechar` (repositório temporário, `gh` e `forge-check` falsos) sem herdar os testes dele.
 """
+import shlex
 import shutil
 import sys
 import unittest
@@ -64,8 +65,12 @@ class FecharLogCheck(unittest.TestCase):
         self.assertEqual(self.dicas(r), [f"para ler: XDG_CACHE_HOME='{escapada}' gh run view 12 --log-failed"])
         # sem TMPDIR o `mktemp` do passo 1 cairia em /tmp (só leitura no sandbox, e a dica sairia vazia por falha do ambiente);
         # o `mktemp` falso põe o TMPDIR só no processo dele, e o script segue sem a variável
+        # E1.2067: os dois caminhos vão por shlex.quote; o TMPDIR do falso é a `pasta` (espaço e aspa), para o teste
+        # quebrar sem as aspas mesmo quando o TMPDIR do ambiente não tem espaço
+        real = shutil.which("mktemp")
+        self.assertIsNotNone(real)
         falso = self.tmp / "bin" / "mktemp"
-        falso.write_text(f'#!/usr/bin/env bash\nTMPDIR={self.tmp} exec {shutil.which("mktemp")} "$@"\n')
+        falso.write_text(f'#!/usr/bin/env bash\nTMPDIR={shlex.quote(str(pasta))} exec {shlex.quote(real)} "$@"\n')
         falso.chmod(0o755)
         r = self.fechar_sem("p1", "--ref", "melhoria/x", remover=("TMPDIR",))
         self.assertEqual(r.returncode, 1, r.stderr)  # a parada é a do check vermelho, não a falha do ambiente
