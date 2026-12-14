@@ -825,7 +825,11 @@ jobs:
         run: |
           specs=""
           if [ "$EVENTO" = pull_request ] && [ "$BASE_REF" = develop ]; then
-            specs=$(git diff --name-only --no-renames --diff-filter=AM HEAD^1 HEAD -- ':(glob)tests/mutantes/*.json' | grep -E '^tests/mutantes/[A-Za-z0-9._-]+\.json$' || true)
+            todas=$(git diff --name-only --no-renames --diff-filter=AM HEAD^1 HEAD -- ':(glob)tests/mutantes/**/*.json')
+            specs=$(printf '%s\n' "$todas" | grep -E '^tests/mutantes/[A-Za-z0-9._-]+\.json$' || true)
+            # A3 (revisão de segurança do #1447): nome fora do padrão ou em subpasta reprova, não some em silêncio da matriz
+            descartadas=$(printf '%s\n' "$todas" | grep -vE '^$|^tests/mutantes/[A-Za-z0-9._-]+\.json$' || true)
+            if [ -n "$descartadas" ]; then echo "spec de mutação com nome fora de [A-Za-z0-9._-] ou em subpasta (renomeie ou mova):"; echo "$descartadas"; exit 1; fi
           fi
           matriz='{"spec":[""]}'
           [ -z "$specs" ] || matriz=$(printf '%s\n' "$specs" | python3 -c 'import json,sys; print(json.dumps({"spec": sys.stdin.read().split()}))')

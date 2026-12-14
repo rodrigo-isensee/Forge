@@ -42,12 +42,31 @@ def lista(evento, base_ref, arquivos):
 class MutacaoNoCi(unittest.TestCase):
     def test_sem_spec_matriz_vazia_que_passa(self):  # ataque 1
         self.assertEqual(lista("pull_request", "develop", ["a.txt"]), 'matriz={"spec":[""]}')
-        self.assertIn('if [ -z "$SPEC" ]; then', job("mutacao"))  # a perna vazia passa por dentro do passo; nunca é pulada
+        self.assertIn('if [ -z "$SPEC" ]; then echo "sem spec de mutação no diff: nada a provar"; exit 0; fi', job("mutacao"))  # a perna vazia passa por dentro do passo; nunca é pulada
 
     def test_uma_parte_por_spec_e_so_nome_valido(self):
-        out = lista("pull_request", "develop", ["tests/mutantes/v1.json", "tests/mutantes/v2-2.json", "tests/mutantes/b/x.json"])
+        out = lista("pull_request", "develop", ["tests/mutantes/v1.json", "tests/mutantes/v2-2.json"])
         self.assertEqual(out, 'matriz={"spec": ["tests/mutantes/v1.json", "tests/mutantes/v2-2.json"]}')
         self.assertEqual(lista("pull_request", "homolog", ["tests/mutantes/v1.json"]), 'matriz={"spec":[""]}')
+
+    def test_nome_descartado_reprova_em_vez_de_sumir(self):  # A3 da segurança do #1447: a perna vazia não pode esconder a spec
+        for arquivo in ("tests/mutantes/b/x.json", "tests/mutantes/a b.json", "tests/mutantes/v$1.json"):
+            with self.subTest(arquivo):
+                with self.assertRaises(subprocess.CalledProcessError) as c:
+                    lista("pull_request", "develop", ["tests/mutantes/v1.json", arquivo])
+                self.assertIn(arquivo.encode(), c.exception.stdout)
+
+    def test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop(self):
+        regra = "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'"
+        self.assertEqual(re.findall(r"(?m)^    if: (.*)$", job("mutacao-lista")), [regra[4:]])
+        self.assertIn("    needs: [mutacao-lista]\n    " + regra + "\n", job("mutacao"))
+
+    def test_agregador_le_o_resultado_dos_dois_jobs(self):
+        a = job("agregador")
+        self.assertIn("MUTACAO_LISTA: ${{ needs.mutacao-lista.result }}", a)
+        self.assertIn("MUTACAO: ${{ needs.mutacao.result }}", a)
+        nome = re.search(r"(?m)^    name: (.*)$", a).group(1)
+        self.assertIn("needs.mutacao-lista.result == 'success' && needs.mutacao.result == 'success')", nome)
 
     def test_sobrevivente_reprova_o_job_e_o_agregador(self):  # ataque 2
         j = job("mutacao")

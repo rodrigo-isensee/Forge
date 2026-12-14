@@ -575,10 +575,11 @@ def partir_o_ci(texto):
     """(topo, {id: bloco}): o topo é o que vem antes de `jobs:`; o id do job casa com letra, dígito, `_` e `-` (A2 do #1447)."""
     topo, resto = texto.split("\njobs:\n", 1)
     jobs = {}
-    for bloco in re.split(r"(?m)^(?=  [A-Za-z0-9_-]+:\n)", resto):
-        achado = re.match(r"  ([A-Za-z0-9_-]+):\n", bloco)
+    # forma da linha do id (A4 do #1447): aspas, espaço antes da quebra e comentário na linha também abrem o job
+    for bloco in re.split(r"(?m)^(?=  (?:[A-Za-z0-9_-]+|\"[A-Za-z0-9_-]+\"|'[A-Za-z0-9_-]+'):[ \t]*(?:#[^\n]*)?\n)", resto):
+        achado = re.match(r"  ([\"']?)([A-Za-z0-9_-]+)\1:[ \t]*(?:#[^\n]*)?\n", bloco)
         if achado:
-            jobs[achado.group(1)] = bloco
+            jobs[achado.group(2)] = bloco
     return topo, jobs
 
 
@@ -805,6 +806,12 @@ class FiacaoDoCI(unittest.TestCase):
         s2 = self.texto.replace("\n  agregador:\n", f"\n  mutacao2:\n    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
         self.assertNotEqual(s2, self.texto)
         self.assertEqual(quem_roda_o_mutante(s2), ["mutacao", "mutacao2"])
+        # S4 a S6 da segurança (A4): a forma da linha do id (comentário, aspas, espaço antes da quebra) não esconde o job
+        for forma in ("  mutacao2: # extra\n", '  "mutacao2":\n', "  mutacao2: \n"):
+            with self.subTest(forma):
+                s = self.texto.replace("\n  agregador:\n", f"\n{forma}    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
         s3 = self.texto.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell: \"bin/forge-mutante tests/mutantes/*.json; bash -e {0}\"\n\njobs:\n", 1)
         self.assertNotEqual(s3, self.texto)
         self.assertEqual(quem_roda_o_mutante(s3), ["<topo>", "mutacao"])
