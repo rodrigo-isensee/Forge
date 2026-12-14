@@ -3,35 +3,26 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-250-commits
-commit: b394e8cbafff3974f31eee0151e461cdc3a7c27f
-parecer: reprovado
+commit: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488
+parecer: aprovado
 revisor: forge:tech-lead
-data: 2026-12-13
+data: 2026-12-14
 ---
-# Review: v049 (PR 1454, Publicações do PR com 250 commits ou mais, E1.1966)
+# Review: v049 (PR 1454, Publicações do PR com 250 commits ou mais, revalidação da volta 1, E1.2129)
 
 ## Escopo lido
-- Base-sha a516d1eac3fcf0b31920be00b2ff52b142a59139; um commit sobre ela, b394e8cb `fix(ci): passo Publicações do PR lê além de 250 commits pelo git, falha fechada (v049 E1.1965)`.
-- Arquivos: `.github/workflows/ci.yml` (+7 -1, linhas 704 a 710), `tests/test_ci_workflow.py` (+69 -2, 6 testes novos e o `head` em `rodar`), `changelog.d/v049-pareceres-250-commits.md` (novo). Classe C (`forge-check pr`: protegido da catraca, `.github/workflows/ci.yml`).
+- Delta lido: `forge-check parecer delta docs/reviews/v049-pareceres-250-commits.md`, intervalo b394e8cb..a86c3525 sem o que veio da develop; no domínio só `.github/workflows/ci.yml` (comentário A6, linha 722), `tests/mutantes/v049-catraca-publicacoes-ci-a1.json` e `tests/test_ci_workflow.py`.
+- Head a86c3525 = a4d79f89 (código da volta 1) + pareceres de segurança, devops e QA + a junção da origin/develop b7dd7169 feita por mim. Conflito só em `docs/reviews/v049.md`: ficou a versão da develop, e o parecer da 1.ª rodada do PR 1454 veio para este arquivo. A junção não muda código, teste nem CI da branch (diff contra a develop: só os arquivos do item e os pareceres).
 
-## Conferência
-- Desenho certo: o job `bateria (pareceres)` faz checkout com `fetch-depth: 0` (ci.yml:110) do ref de integração do PR, e o passo seguinte já usa `HEAD^1` como base (ci.yml:737); `HEAD^1..HEAD^2` é o mesmo conjunto que a API de commits do PR lista. A falha fechada se mantém: segundo pai diferente do `HEAD_SHA` (707), `git` com erro (708, sob `pipefail`), forma, mínimo de 250 e teto de 1000 (709), e o head na lista (711). Abaixo de 250 o caminho da API não muda.
-- Testes afetados rodados na cópia do revisor: `python3 -m unittest tests.test_ci_workflow.PublicacoesDoPr`, 20 testes, OK (40,9 s). O de 295 commits cai sem a mudança (relato do autor; o mutante PA-M2 da spec abaixo é quem o deveria provar).
-- ci: b394e8cbafff3974f31eee0151e461cdc3a7c27f vermelho (`gh pr checks 1454`: `suíte (python 3.12, parte 5/10)` e `parte 6/10` em fail, parte 7 pendente na leitura). As duas falhas são deste diff e se reproduzem local (S1 e S2).
-- Guardas do diff: 706 (`if ... -ge 250`), 707, 708 e 709 (`|| falha`); nenhum mutante declarado para elas, e a spec que cobria a linha trocada ficou órfã (A2, A3).
-
-## Achados
-- A1 (bloqueante) tests/test_ci_workflow.py:464 · `subprocess.run(["git", "checkout", ...])` sem `env=` quebra a regra do ponto único de git em teste (test_ambiente_git.LeituraEstatica, CI parte 5/10 vermelha); use o ajudante do ponto único com ambiente limpo, como os demais testes, também nos git de `pr_grande`.
-- A2 (bloqueante) tests/mutantes/v049-catraca-publicacoes-ci-a1.json:16 · o mutante PA-M2 procura `-lt 250 ]`, que o diff tirou do ci.yml:704; test_forge_mutante.ConferirTodas reprova (CI parte 6/10 vermelha). Realinhe o `de` à linha nova (`-ge 250 ]`) com teste que o mate.
-- A3 (bloqueante) .github/workflows/ci.yml:707 · guardas novas em controle (classe C) sem mutante declarado: 706, 707, 708 e 709 pedem um mutante por linha na spec do item, cada um com o teste do ramo de falha que já existe (head diferente, 240 contra 300, 1001, sem repositório).
-- A4 (recomendado) .github/workflows/ci.yml:722 · o comentário A6 ainda diz "no máximo 300" leituras de statuses; com o teto novo são até 1000, perto do limite de 1000 chamadas por hora do token do job; diga o teto novo e o risco de rate limit (que cai fechado).
-
-## Sondas
-- S1 · python3 -m unittest tests.test_ambiente_git.LeituraEstatica.test_nenhum_modulo_roda_git_sem_o_ponto_unico · espera: OK · obtido: FAIL, test_ci_workflow.py:464 git sem env=
-- S2 · python3 -m unittest tests.test_forge_mutante.ConferirTodas.test_toda_spec_do_forge_confere_com_a_fonte_fora_as_pendentes · espera: OK · obtido: FAIL, tests/mutantes/v049-catraca-publicacoes-ci-a1.json PA-M2 fora da fonte
-
-## Contagem
-bloqueante: 3 · recomendado: 1
+## Conferência da volta
+- A1 resolvido: `env_git` dá ambiente limpo (`sem_manutencao`, HOME e config global isolados) a todo git de `pr_grande` e ao checkout de `test_e1965_ataque_git_que_falha_derruba`; a parte 5/10 do CI, antes vermelha, está verde.
+- A2 resolvido: as duas specs da guarda ci.yml:706 seguem `-ge 250 ]`; `test_forge_mutante` verde na parte 6/10.
+- A3 resolvido: `bin/forge-mutante --cobertura --base a516d1ea` dá como cobertas ci.yml:706 (2), 707, 708 e 709 (3), todas em `tests/mutantes/v049-catraca-publicacoes-ci-a1.json`, cada uma com teste do ramo de falha (head diferente do 2.º pai, `rev-list` que falha com a mensagem da lista, 240 contra 250 da API, acima de 1000). O teste novo de `rev-list` usa um git falso que só falha em `rev-list` e repassa o resto ao git real, mesma regra do passo.
+- A4 resolvido: o comentário A6 diz o teto 1000 e o risco de rate limit, que cai fechado.
+- O ajuste do teste de 240 commits (API com 100+100+50, o que a API real devolve) deixa a sonda fiel; o mutante da guarda do mínimo de 250 continua morto.
+- Mutação: cito o QA (`docs/qa/v049-pareceres-250-commits.md`), todos os mutantes da spec mortos em a4d79f89; minha rodada foi recusada pelo semáforo de carga (load1/nproc 1.00, teto 0.75), e o código não mudou desde então.
 
 ## Parecer
-Reprovado. A correção do ci.yml está certa e mantém a falha fechada, mas o CI do head está vermelho por duas falhas que o próprio diff causa (A1, A2) e as guardas novas de controle não têm mutante declarado (A3). A volta é só em teste e spec; o ci.yml não precisa mudar além do comentário (A4, recomendado).
+Aprovado. A volta corrige os três bloqueantes e o recomendado sem tocar a lógica do passo; a falha fechada se mantém, e a junção da develop só moveu o parecer comum para o arquivo da branch.
+- ci: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488 verde
+`gh pr checks 1454`: suíte 10/10, bateria (passos, pareceres, python 3.14, verificações longas), instalação, catraca (conferência) e teto de pulados verdes; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`.
