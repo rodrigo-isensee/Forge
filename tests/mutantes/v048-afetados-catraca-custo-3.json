@@ -36,8 +36,8 @@
       "id": "M20",
       "guarda": "sem modulo nao roda o unittest",
       "arquivo": "bin/forge-testes",
-      "de": "subprocess.run(comando).returncode if modo == \"completo\" or modulos else 0",
-      "para": "subprocess.run(comando).returncode if True else 0",
+      "de": "for grupo in grupos if grupo], detalhe",
+      "para": "for grupo in grupos if True], detalhe",
       "testes": [
         "tests.test_afetados_catraca_custo.PeloComando.test_sem_teste_afetado_a_catraca_roda_mesmo_assim"
       ]
@@ -66,8 +66,8 @@
       "id": "M23",
       "guarda": "a completa com -k roda a suite mesmo sem modulo",
       "arquivo": "bin/forge-testes",
-      "de": "returncode if modo == \"completo\" or modulos else 0",
-      "para": "returncode if modulos else 0",
+      "de": "comandos, modulos = [list(SUITE_COMPLETA)], []",
+      "para": "comandos, modulos = [], []",
       "testes": [
         "tests.test_testes_tocados.TravaDoForgeTestes.test_completa_com_k_segue_como_antes"
       ]

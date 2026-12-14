@@ -80,7 +80,7 @@ class Mapa(unittest.TestCase):
     def test_caminhos_conhecidos_rodam_so_os_modulos_do_mapa(self):
         casos = {
             "bin/forge-changelog": ["evals.test_erros_por_papel", "evals.test_regressao_forma", "test_changelog", "test_conferir_release", "test_forge",
-                                    "test_indice_forge", "test_pre_push_afetados"],
+                                    "test_indice_forge", "test_pre_push_afetados", "test_predicado_parecer"],
             "bin/forge-placar": ["evals.test_placar", "test_forge", "test_indice_forge", "test_json_raso", "test_placar_prometido"],  # 0.43.1, frente I; v0478 E44.1, E110.5
             ".devcontainer/devcontainer.json": ["test_ambiente_recriacao", "test_forge"],  # 0.43.1, frente A; v0478 E119.1: o teste lê o postStart
             "bin/forge-doutor": ["test_atualizar", "test_doutor", "test_doutor_branch_atrasada", "test_doutor_custo", "test_doutor_protecao_gh", "test_doutor_relogio",
@@ -948,6 +948,78 @@ class ExecucaoAfetados(Execucao):
         for opcao in (("--completa",), ("--vermelho",)):
             with self.subTest(opcao):
                 self.assertEqual(self.rodar("--afetados", *opcao).returncode, 2)
+
+
+VARREDURAS = {"test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
+              "test_forge_mutante.ConferirTodas"}
+
+
+class VarredurasNoPlano(unittest.TestCase):
+    """AFETADOS-ESCAPAM-VARREDURAS (v049 E1.1990): o diff de teste ou de spec de mutante leva ao plano (e ao corte) as
+    classes que varrem tests/ e as specs; só o CI as pegava (PR 1430, 1439, 1445). O diff só de docs/ não as traz."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.f = na_raiz(carregar())
+        cls.spec = "tests/mutantes/v049-afetados-varreduras.json"  # a spec deste item (sem varrer a pasta)
+
+    def planos(self, caminho):
+        return {"--listar": set(plano_na_raiz(self.f, caminho)[1]),
+                "--afetados": set(self.f.planejar_afetados([caminho], RAIZ)[0])}
+
+    def test_diff_de_spec_ou_de_teste_traz_as_quatro_varreduras(self):
+        for caminho in (self.spec, "tests/test_changelog.py"):
+            for opcao, plano in self.planos(caminho).items():
+                with self.subTest(caminho=caminho, opcao=opcao):
+                    rodam = {v for v in VARREDURAS if v in plano or v.split(".")[0] in plano}  # a classe ou o módulo
+                    self.assertEqual(rodam, VARREDURAS, sorted(plano))
+                    self.assertFalse({v for v in VARREDURAS & plano if v.split(".")[0] in plano})  # nem os dois
+        self.assertIn("test_ambiente_git.LeituraEstatica", self.planos(self.spec)["--listar"])
+
+    def test_diff_so_de_docs_nao_traz_as_varreduras(self):
+        for opcao, plano in self.planos("docs/economia-de-tokens.md").items():
+            with self.subTest(opcao=opcao):
+                self.assertFalse(VARREDURAS & plano)
+                self.assertNotIn("test_ambiente_git", plano)
+
+    def test_o_corte_do_plano_grande_mantem_as_varreduras(self):
+        plano = set(self.f.corte_local(["tests/test_testes_tocados.py"], (), RAIZ))
+        self.assertLessEqual(VARREDURAS, plano)
+        self.assertEqual(self.f.contar_testes(["test_reval_delta.Guarda"], RAIZ), 2)  # só os testes da classe
+
+
+class VarredurasNaExecucao(unittest.TestCase):
+    """A classe do plano roda depois dos módulos, no `unittest` (o suite-partes só aceita módulo), e só ela."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.dir = Path(self._t.name)
+        git(self.dir, "init", "-q", "-b", "develop")
+        (self.dir / "tests").mkdir()
+        (self.dir / "scripts").mkdir()
+        for origem in ("scripts/suite-paralela.py", "scripts/suite-partes.py", "tests/guarda_git.py", "tests/ambiente_git.py"):
+            (self.dir / origem).write_bytes((RAIZ / origem).read_bytes())
+        (self.dir / ".gitignore").write_text("__pycache__/\n/.forge\n", encoding="utf-8")
+        (self.dir / "tests" / "test_sugerir.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n", encoding="utf-8")
+        (self.dir / "tests" / "test_reval_delta.py").write_text(
+            "import unittest\nclass Guarda(unittest.TestCase):\n    def test_v(self):\n        self.fail('varredura')\n"
+            "class Outra(unittest.TestCase):\n    def test_o(self):\n        self.fail('outra')\n", encoding="utf-8")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-qm", "base")
+        git(self.dir, "switch", "-q", "-c", "melhoria/x")
+        (self.dir / "tests" / "test_sugerir.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n    def test_ok2(self):\n        pass\n", encoding="utf-8")
+
+    def test_a_classe_roda_depois_dos_modulos_e_reprova(self):
+        r = subprocess.run([sys.executable, "-I", str(FERRAMENTA), "--base", "develop", "--afetados"], cwd=self.dir,
+                           env=AMBIENTE, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("dirigido (test_reval_delta.Guarda, test_sugerir)", r.stdout)
+        self.assertIn("suite-partes: afetados: 1 testes em 1 módulos", r.stderr)  # o módulo segue em paralelo
+        self.assertIn("varredura", r.stdout + r.stderr)
+        self.assertNotIn("outra", r.stdout + r.stderr)  # a classe, não o módulo
 
 
 class NaoEPortao(unittest.TestCase):

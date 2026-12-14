@@ -7259,6 +7259,15 @@ class EntregasParalelas(RepoDeSeguranca):
         super().setUp()
         self.parecer_v2 = "---\ntipo: revisao-seguranca\ncontrato: 1\npedido: p1\n---\n# Parecer\nlinha nova\n"
 
+    def entrega(self, etapa, *extra, cwd=None):
+        """X3 (v049 E1.1775): a união só conta brief selado; estes casos tratam da união, então cada `--brief` que existe é selado antes."""
+        for anterior, valor in zip(extra, extra[1:]):
+            if anterior == "--brief" and (arq := self.repo / valor).is_file():
+                linha = f"- 2026-10-19 16:10: brief selado {valor} {hashlib.sha256(arq.read_bytes()).hexdigest()}\n"
+                texto = self.pedido.read_text(encoding="utf-8")
+                self.pedido.write_text(texto + ("" if "\n## Histórico\n" in texto else "\n## Histórico\n") + linha, encoding="utf-8")
+        return super().entrega(etapa, *extra, cwd=cwd)
+
     def revalidar_removendo(self, texto):
         (self.repo / "docs" / "security" / "p1.md").write_text(texto, encoding="utf-8")
         git("add", "-A", cwd=self.repo)
@@ -8145,6 +8154,15 @@ class TextosAQ3Arquiteto(unittest.TestCase):
     def test_toda_proposta_diz_se_afrouxa(self):
         self.assertIn("Toda proposta diz se afrouxa: tirar ou trocar texto de `docs/regras/`, de item de `tests/config.json`", self.texto)
         self.assertIn("e vai ao dono (`R-DECISAO`)", self.texto)
+
+    def test_desenho_citado_por_cartao_vai_para_pasta_duravel_no_passo_3_ou_4(self):
+        """E1.2058 (F4): o scratchpad some com a sessão; o desenho que o cartão cita fica em pasta durável."""
+        passos = self.texto.split("\n3. ", 1)[1].split("\n## ", 1)[0]
+        linhas = [l for l in passos.splitlines() if "scratchpad" in l]
+        self.assertEqual(len(linhas), 1, passos)
+        for trecho in ("Desenho, ataque ou parecer prévio que um cartão vai citar", "`docs/architecture/`",
+                       "pasta de controle do pedido", "antes de a etapa fechar"):
+            self.assertIn(trecho, linhas[0])
 
 
 class TextosAQ3AgileCoach(unittest.TestCase):

@@ -331,13 +331,11 @@ def linhas_nao_publicado(texto):
     return {l.strip() for l in (m.group(1) if m else "").splitlines() if l.strip().startswith("-")}
 
 
-PASTAS_DE_PARECER = ("docs/reviews/", "docs/qa/", "docs/security/", "docs/devops/")
-
-
-def e_parecer(caminho):
-    """Parecer de verdade: arquivo de docs/{reviews,qa,security,devops}/, fora modelos `_*` e docs/security/{ameacas,aceites}/ (como o gate do ci.yml)."""
-    return (caminho.startswith(PASTAS_DE_PARECER) and not Path(caminho).name.startswith("_")
-            and not caminho.startswith(("docs/security/ameacas/", "docs/security/aceites/")))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:  # predicado único do que é parecer (E1.1807), do módulo ao lado
+    from forge_pareceres import PASTAS_DE_PARECER, e_parecer  # noqa: E402
+finally:
+    sys.path.pop(0)
 
 
 def fragmentos_alterados(filtro, base):
@@ -383,7 +381,7 @@ def conferir(args):
         return
     for p in novos:  # fragmento presente é validado antes do atalho de parecer (regressão achada pelo QA)
         ler_fragmento(git("show", f"HEAD:{p}"), p)
-    if all(e_parecer(m) for m in mudou):
+    if all(e_parecer(m, Path.cwd()) for m in mudou):
         print(f"ok: PR só de parecer ({len(mudou)} arquivo(s) em docs/), sem fragmento novo (RELEASE-PR-SO-PARECER)")
         return
     if novos:

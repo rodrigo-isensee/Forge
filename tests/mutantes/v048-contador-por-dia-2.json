@@ -6,8 +6,8 @@
       "id": "M9",
       "guarda": "M2-REGISTRO-RITMO-DIA: sem marca, conta a ref inteira; com marca, corta nela",
       "arquivo": "bin/forge-contador",
-      "de": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if marca else []))",
-      "para": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if True else []))",
+      "de": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%P%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if marca else []))",
+      "para": "    log = git(raiz, \"log\", \"-z\", \"--first-parent\", \"--format=%H%x09%P%x09%cI%x09%s\", ref, *([f\"^{marca}\"] if True else []))",
       "testes": [
         "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
       ]
@@ -16,8 +16,8 @@
       "id": "M10",
       "guarda": "M2-REGISTRO-RITMO-DIA: o número vem do merge (#n do Merge pull request) ou do squash ((#n) no fim)",
       "arquivo": "bin/forge-contador",
-      "de": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] or m[2]}\")",
-      "para": "        dias.setdefault(dia.isoformat(), []).insert(0, f\"#{m[1] and m[2]}\")",
+      "de": "            item = f\"#{m[1] or m[2]}\"",
+      "para": "            item = f\"#{m[1] and m[2]}\"",
       "testes": [
         "tests.test_forge_contador.RitmoPorDia.test_dois_dias_dao_duas_linhas_com_os_prs"
       ]

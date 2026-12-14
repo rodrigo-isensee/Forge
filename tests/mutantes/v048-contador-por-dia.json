@@ -6,8 +6,8 @@
       "id": "M1",
       "guarda": "M2-REGISTRO-RITMO-DIA: merge sem #n no assunto vai para fora: e não conta",
       "arquivo": "bin/forge-contador",
-      "de": "        if m is None:",
-      "para": "        if m is not None:",
+      "de": "        if m:\n            item = f\"#{m[1] or m[2]}\"",
+      "para": "        if not m:\n            item = f\"#{m[1] or m[2]}\"",
       "testes": [
         "tests.test_forge_contador.RitmoPorDia.test_merge_sem_numero_sai_em_fora_e_nao_conta"
       ]

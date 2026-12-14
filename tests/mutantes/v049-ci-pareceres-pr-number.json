@@ -1,0 +1,14 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o passo pareceres passa PR_NUMBER no env (a catraca do PR-4 lê o número do PR dali)",
+      "arquivo": ".github/workflows/ci.yml",
+      "de": "          PR_NUMBER: ${{ github.event.pull_request.number }}\n        run: |\n          BASE=$(git rev-parse HEAD^1)\n          script=tests/catraca.py",
+      "para": "        run: |\n          BASE=$(git rev-parse HEAD^1)\n          script=tests/catraca.py",
+      "testes": ["tests.test_ci_workflow.PareceresEnvTest.test_env_do_passo_pareceres_tem_as_variaveis_do_modo"]
+    }
+  ]
+}

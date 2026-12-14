@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ no caminho também no modo `tests.<módulo>`
 from ambiente_git import CONFIGURACAO, remoto_sem_manutencao, sem_manutencao  # noqa: E402
+from apoio_carga_dirigida import carregar_um_a_um  # noqa: E402
 from modelo_git import copiar_modelo  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
@@ -430,19 +431,43 @@ class ModoDirigido(unittest.TestCase):
     def test_todo_modulo_de_tests_carrega_como_tests_modulo(self):
         nomes = sorted(m.stem for m in AQUI.glob("*.py"))
         self.assertGreaterEqual(len(nomes), 15)
-        # cada módulo carrega do zero: caminho e módulos de antes restaurados, para um não carregar pelo outro
-        codigo = ("import importlib, sys\n"
-                  "caminho, modulos = list(sys.path), set(sys.modules)\n"
-                  "assert not any(p.rstrip('/').endswith('tests') for p in caminho), caminho\n"
-                  "for n in sys.argv[1:]:\n"
-                  "    importlib.import_module('tests.' + n)\n"
-                  "    sys.path[:] = caminho\n"
-                  "    for m in set(sys.modules) - modulos:\n"
-                  "        del sys.modules[m]\n")
-        env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-        r = subprocess.run([sys.executable, "-c", codigo, *nomes], cwd=RAIZ, env=env, capture_output=True, text=True,
-                           timeout=120)
+        r = carregar_um_a_um(RAIZ, "tests", nomes)
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+
+    def _pacote(self, d, arquivos):
+        (Path(d) / "pac").mkdir()
+        for nome, texto in arquivos.items():
+            (Path(d) / "pac" / nome).write_text(texto, encoding="utf-8")
+        return carregar_um_a_um(d, "pac", sorted(Path(n).stem for n in arquivos if n.startswith("m")))
+
+    def test_modulo_que_nao_carrega_reprova(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = self._pacote(d, {"m1.py": "", "m2.py": "raise ImportError('quebrado')\n"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("quebrado", r.stderr)
+
+    def test_modulo_que_so_carrega_pelo_anterior_reprova(self):
+        # m1 põe pac/ no caminho e importa `ajuda` e `this` de pac/; m2 os importa sem caminho: só carregaria pelo m1
+        anterior = "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\nimport ajuda, this\n"
+        for m2 in ("import ajuda\n", "from this import MARCA\n"):
+            with self.subTest(m2=m2), tempfile.TemporaryDirectory() as d:
+                r = self._pacote(d, {"ajuda.py": "", "this.py": "MARCA = 1\n", "m1.py": anterior, "m2.py": m2})
+                self.assertNotEqual(r.returncode, 0, r.stderr)
+                self.assertIn("m2", r.stderr)
+
+    def test_pacote_de_terceiro_sob_a_biblioteca_padrao_nao_fica_entre_modulos(self):
+        # m1 registra `terceiro` com origem em site-packages/dist-packages dentro da pasta da biblioteca padrão (como no
+        # Python instalado em /usr/local); m2 só o importaria se a carga o tomasse por biblioteca padrão e o mantivesse
+        for pasta in ("site-packages", "dist-packages"):
+            anterior = ("import importlib.machinery, os, sys, sysconfig, types\n"
+                        "t = types.ModuleType('terceiro')\n"
+                        f"origem = os.path.join(sysconfig.get_path('stdlib'), '{pasta}', 'terceiro.py')\n"
+                        "t.__spec__ = importlib.machinery.ModuleSpec('terceiro', None, origin=origem)\n"
+                        "sys.modules['terceiro'] = t\n")
+            with self.subTest(pasta=pasta), tempfile.TemporaryDirectory() as d:
+                r = self._pacote(d, {"m1.py": anterior, "m2.py": "import terceiro\n"})
+                self.assertNotEqual(r.returncode, 0, r.stderr)
+                self.assertIn("terceiro", r.stderr)
 
 
 if __name__ == "__main__":

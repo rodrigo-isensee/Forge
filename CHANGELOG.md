@@ -4,6 +4,58 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões e
 
 ## [Não publicado]
 
+## [0.49.8] - 2026-12-13
+### Adicionado
+- skill checagem-do-brief: com o código do pedido num repositório diferente do que guarda o pedido e os briefs, o brief sai sem git push e sem forge-copia clone e usa a forma local; teste RegraRepoDeCodigoFora (v049 E1.1726, 1ª parte).
+- brief selar e brief reprovam o Sobre: inválido no cabeçalho (forma, igual à Branch, sem origin/<Sobre>, já na base, fora da etapa codigo ou repetido); só reprova (GERADOR-BRIEF-SOBRE-BRANCH S-1, v049 E1.1801)
+- O passo pareceres do CI passa PR_NUMBER no env, e um teste exige HEAD_REPO, BASE_REPO, PR_NUMBER e HEAD_REF nele, para a catraca do PR-4 ler o número do PR (v049 E1.1755)
+- forge-fechar --esperar-pareceres: espera os 3 pareceres no passo 1 (saída só de parecer ausente do pedido espera; outra violação para) e junta sozinho na develop preso ao head; o head só avança por commits de um pai que mudam só o parecer do pedido (VEL-MERGE-AUTOMATICO, v049 E1.1888).
+- Teste estrutural `test_mutantes_id_unico` reprova spec nova de `tests/mutantes/` que repita, no mesmo pedido (regra da spec dividida do `forge-mutante`), o id de outra spec; os ids que já repetiam ficam numa lista congelada que só encolhe.
+- forge_apoio_testes ganha `uso_da_cota_de_cpu`, medida pura do uso da cota de CPU do cgroup numa janela fixa de 3 s, com denominador min(cota, afinidade) e None quando não há medida; ainda sem uso (v049 E1.1797)
+- teste PqSemVariavelSkills: cada linha de comando de skills/esperar-estado/ (bloco bash e crase) passa pelo hook conformidade no clone do Forge e em projeto; arquivo novo na pasta com $TMPDIR ao lado do envio reprova. A sonda mediu 0 linhas recusadas: o texto da skill não muda (v049 E1.1821, parte de texto do BRIEF-PQ-SEM-VARIAVEL-NEM-RC).
+- forge_repo_codigo: resolver_repo diz qual é o repositório de código de um pedido, pelo --repo ou pela linha 'Repositório de código: <caminho>' do pedido, fora de bloco de código cercado ou com recuo de 4 espaços (rc 3 se não é repositório git; sem dado, 'não medido'); parte 1 do F-2, ainda sem ligar ao forge-check (v049 E1.1727)
+- O pedido acima de 90% do teto de 1.000.000 bytes avisa em stderr, sem mudar o rc, e a recusa acima do teto manda arquivar o Histórico (v049 E1.1975)
+- Mutante LC2 declarado em tests/mutantes/v049-modelo-parecer-linha-ci.json: apagar a linha da prova do CI do modelo de parecer de QA (templates/projeto/docs/qa/_modelo.md) é morto pelo teste ModelosLinhaDoCI, e o forge-mutante --conferir passa a cobrar essa guarda (v049 E1.2087).
+### Alterado
+- Portões (review, QA, segurança, devops) publicam o parecer com `forge-check parecer publicar` antes de commitá-lo (ADR 0019, emenda CA, item CA3).
+- forge-contador: sem changelog.d/, conta também as junções do GitLab ("Merge branch 'x' into 'develop'", sem #n, com dois pais) desde a última marca, além dos PRs do GitHub (CONTADOR-JUNCOES-GITLAB).
+- O job mutantes do CI diário vira matriz de 3 partes da fatia do dia (cada parte com um terço das specs, dentro dos 60 min), mantendo o exit 1 com mutante vivo e o ciclo de 30 dias (v049 E1.1769)
+- Predicado único do que é parecer em bin/forge_pareceres.py, adotado pelo forge-changelog; caminho com .., barra invertida ou ligação simbólica e subpasta ameacas ou aceites de docs/security com outra caixa ou sufixo deixam de contar como parecer (v049 E1.1807)
+- Catraca: o modo `pareceres` deixa de exigir a publicação da dona para o parecer que aprova (reversão do PR 1432, decisão do dono de 13/12), porque o `publicar` recusava sempre por autoria (M9.1) e nenhum PR juntava; a exigência volta depois do conserto do registro de autoria.
+- Jarvis: com portão de review, QA ou segurança no ar, não reinicia nem troca a sessão; se inevitável, avisa o dono antes e espera os pareceres publicados (v049 E1.1908)
+- forge-abrir-pr abre em rascunho, com aviso, o PR cuja única recusa da catraca local é teste apagado ou renomeado (com as quedas de contagem que ele explica), como já fazia com mudança em arquivo protegido: o rótulo afrouxa-regra do dono só existe com o PR e continua exigido pela catraca do CI para o merge; qualquer outra violação junto segue barrando (v049 E1.1974).
+- forge-testes --afetados e --listar: diff que toca tests/*.py ou tests/mutantes/*.json leva ao plano (e ao corte acima do limite local) as classes de varredura estática test_ambiente_git.LeituraEstatica, test_reval_delta.Guarda, test_forge_mutante.SpecsDoForge e test_forge_mutante.ConferirTodas, que antes só o CI pegava; a classe roda pelo unittest depois dos módulos em paralelo; diff só de docs/ não as traz (v049 E1.1990).
+- Arquiteto: desenho, ataque ou parecer prévio que um cartão vai citar fica em `docs/architecture/` (ou na pasta de controle do pedido) antes de a etapa fechar, porque o scratchpad some com a sessão (v049 E1.2058).
+- forge-contador --por-dia conta a junção do GitLab (Merge branch 'x' into 'develop', com dois pais) no dia dela, como a contagem principal, em vez de mandá-la para fora: (v049 E1.1988).
+- Docs: o guia do fechamento (`docs/fechamento-integrador.md`, item "Promoção pela marca") diz que o `--promover --dry-run` avisa quando a leva develop→homolog toca caminho de controle que a catraca protege, com o rótulo do dono a ser pedido (v049 E1.2038).
+- ADR 0019 e a receita de envio de parecer descrevem a autoria no clone da área e na worktree dele e o PR aberto que o publicar pede
+- Receita de envio de parecer: a cópia em `.forge/pareceres/` que o `forge-check parecer publicar` lê nasce pelo Write, nunca por `cp`, e em chamada própria, separada de qualquer outro Write (v049 E1.2039).
+- forge-fechar: no passo 6, quando o rascunho vira pronto, uma linha registro: com o número do PR antes do gh pr ready (v049 E1.2116)
+- Modelos de parecer de review e de QA trazem a linha de prova do CI na forma que o `forge-check pr` lê, sozinha na linha, com o comentário na linha de baixo (v049 E1.2053).
+- forge-fechar: o --promover --dry-run avisa os caminhos de controle da catraca que a leva develop→homolog toca, como o --dry-run da branch (I-175, I-281)
+- Skills engineering-practices e qa-testing mostram a linha inteira `- ci: <sha40> verde via <sha40>` e o comentário na linha de baixo (v049 E1.2034)
+### Corrigido
+- Autoria: o parecer gravado pelo papel na própria cópia, quando ela é worktree de um clone da área (forge-copia worktree), ganha o registro na pasta de controle e o forge-check parecer publicar deixa de recusar por M9.1 (v049 E1.1816).
+- O parecer gravado num clone da área liberada (~/.forge-contrib/wt/<c> ou <projeto>/.forge/wt/<c>) com o origin da sessão passa a ter autoria: o hook conformidade a registra na pasta de controle da máquina com a raiz do clone, e o forge-check parecer publicar de um clone só aceita esse registro, da mesma raiz e como o último do caminho; o publicar ignora o registro rastreado pelo git e o de outra cópia do Forge, e a âncora vem da casa do usuário (pwd), não do HOME (v049 E1.1612, ADR 0019 D-4)
+- CI: o `apt-get update` do passo do uutils lê só as fontes do Ubuntu do runner, nos dois jobs; um repositório de terceiros fora do ar (403) não derruba mais a parte (CI-APT-MICROSOFT-403)
+- O `forge-check entrega --brief` reprova o brief cujo par (docs/briefs/<nome>, sha256) não está selado no `## Histórico` do pedido (`escopo: brief não selado`) e o tira da união; a sonda dele não é conferida (E1.1775).
+- A forma antiga do `forge-check entrega` (sem `--brief`), na etapa `codigo`, acha o brief selado da branch com o Base e o Base-sha passados e confere o escopo pelo declarado: o arquivo fora reprova (`escopo: fora do declarado no brief`); o brief com outro Base-sha não declara (E1.1742).
+- hook conformidade: na releitura da palavra que estava entre aspas duplas, a aspa simples ou dupla (escapada) de fora das substituições vale como literal, como no bash, e deixa de esconder a substituição de comando que o bash roda (N1 do modelo hook-texto-nao-executado, ataque A2; teste test_hook_releitura_aspas) (v049 E1.1791, E1.1853).
+- tests/test_forge_mutante.py: os quatro pontos que rodam o forge-mutante montam o ambiente por lista positiva, com FORGE_MAQUINA privado em pasta temporária, e passam no sandbox; teste test_ambiente_do_filho_nao_herda_o_de_quem_roda_o_teste (v049 E1.1792).
+- forge_tamanho: o item das partes com ponto no fim (`.`, `bin/.`, `arquivo/.`) é recusado como pasta (falha fechada), em vez de virar a chave da pasta ou do arquivo depois do normpath (v049 E1.1684).
+- O teste que confere que todo módulo de tests/ carrega como tests.<módulo> deixa de recarregar a biblioteca padrão a cada módulo: de 50 s para 8 s com load1 entre 8 e 14, sem conferir menos (TIMEOUT-FIXO-TODO-MODULO-CARREGA).
+- Testes: a carga dirigida (`tests/apoio_carga_dirigida.py`) não toma pacote de terceiro em `site-packages` ou `dist-packages` sob a pasta da biblioteca padrão por módulo da biblioteca, e o descarta entre módulos (v049 E1.2000).
+- Guia do fechamento: a promoção pela marca diz que o aviso de controle do `--dry-run` usa a `PROTEGIDOS` inteira da catraca e qual aviso sai quando a leitura do diff falha; o teste confere as duas frases e a mensagem do `bin/forge-fechar` (v049 E1.2088).
+- Os falsos chmod e check-lento de tests/test_fechar_log_check.py põem o caminho do registro e o do check entre aspas (shlex.quote), e os dois caminhos têm espaço no nome; uma pasta temporária com espaço não quebra mais o teste (v049 E1.2080).
+- O mktemp falso de tests/test_fechar_log_check.py põe a pasta temporária e o caminho do mktemp real entre aspas (shlex.quote) e confere que o mktemp existe; um caminho com espaço ou aspa não quebra mais o teste (v049 E1.2067).
+- teste do log do fechamento sem TMPDIR deixa de depender do /tmp do ambiente (E1.2037)
+- forge-mutante: o mutante (ou o controle) cujo teste passa do --prazo sai com `sem veredito · <arq>[:<linha>] · prazo de N s estourado`; sinal e executor sem registro seguem sem a frase, e a saída continua 2 (v049 E1.2099).
+- forge-mutante --conferir --todas reprova a spec cujo teste declarado não resolve (módulo, classe ou método inexistente), com a spec, o id e o nome; D15 (heredoc-donos) e M5/M10 (v0457-testes-mapa) apontam o teste de hoje (v049 E1.1953)
+- ci: o passo Publicações do PR lê a lista inteira de commits pelo git em PR com 250 commits ou mais, em vez de falhar sempre; segue falhando fechado se o segundo pai não é o head ou a lista é menor que 250 ou maior que 1000 (v049 E1.1965)
+- forge ritmo: mensagem com id vazio deixa de contar como duplicata de streaming; duas mensagens de id vazio somam o uso das duas no limite da conta (v049 E1.2098)
+- Divisão em partes: o item `.` (a raiz) numa linha `arquivos:` com outro arquivo é recusado como pasta em vez de sumir, e `bin/.` aparece com esse nome na recusa; o ponto de frase depois de letra segue saindo (v049 E1.2104).
+- teste da trava do PR: a marca do gh falso é gravada num temporário e renomeada (corrida do arquivo vazio, E1.2006)
+
 ## [0.49.7] - 2026-12-12
 ### Adicionado
 - Atalho `jarvis`: dentro do tmux, o `claude` que cai (código 128 ou mais, fora 129 e 130) reabre sozinho com `--continue` depois de 10 s, até 3 vezes em 30 min, com uma linha por queda em `quedas.log` na pasta de estado do Forge (BP3 S1, v049 E1.1605).

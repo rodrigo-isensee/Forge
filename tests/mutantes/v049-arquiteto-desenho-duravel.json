@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-arquiteto-desenho-duravel",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "E1.2058 (F4): o passo 3 do arquiteto manda gravar em pasta durável o desenho que um cartão vai citar; o mutante apaga a linha",
+      "arquivo": "agents/software-architect.md",
+      "de": "relevante.\n   Desenho, ataque ou parecer prévio que um cartão vai citar fica em `docs/architecture/` (ou na pasta de controle do pedido) antes de a etapa fechar: o scratchpad some com a sessão.\n",
+      "para": "relevante.\n",
+      "testes": [
+        "tests.test_forge.TextosAQ3Arquiteto.test_desenho_citado_por_cartao_vai_para_pasta_duravel_no_passo_3_ou_4"
+      ]
+    }
+  ]
+}

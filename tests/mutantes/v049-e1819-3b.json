@@ -1,0 +1,113 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "3B-M1",
+      "guarda": "a área trocada por qualquer pasta (C1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    if real.parent != area or comum is None:",
+      "para": "    if comum is None:",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_clone_fora_da_area_nao_grava",
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_clone_aninhado_ou_worktree_alheia_nao_grava",
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_do_clone_posta_fora_da_area_nao_grava",
+        "tests.test_autoria_na_sessao.AutoriaNaCopiaDoPapel.test_worktree_do_clone_sob_a_casa_fora_da_area_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M2",
+      "guarda": "a comparação de origin removida (C2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))",
+      "para": "    return bool(meu) and True",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_clone_de_outro_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M3",
+      "guarda": "origin None aceito (C2, ilegível; a sessão sem origin)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))",
+      "para": "    return True and meu == origin_do_disco(diretorio_comum(sessao))",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaDoClone.test_autoria_sessao_e_clone_sem_origin_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M4",
+      "guarda": "a raiz fora do casamento (C4, N7)",
+      "arquivo": "bin/forge-check",
+      "de": "    if (not ultimo or ultimo[0].get(\"raiz\") != (real if clone_da_area(real) else None)  # C4 e N7",
+      "para": "    if (not ultimo  # C4 e N7",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_registro_de_outro_clone_recusa",
+        "tests.test_autoria_clone.PublicarDeVariasRaizes.test_publicar_principal_do_projeto_ignora_registro_de_clone"
+      ]
+    },
+    {
+      "id": "3B-M5",
+      "guarda": "a leitura do .forge/run do clone mantida (C5)",
+      "arquivo": "bin/forge-check",
+      "de": "        run = (area_do_forge().parent if real.parent == area_do_forge() else real.parents[2]) / \".forge\" / \"run\"",
+      "para": "        run = real / \".forge\" / \"run\"",
+      "testes": [
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_ignora_autoria_do_proprio_clone",
+        "tests.test_autoria_clone.PublicarDeClone.test_publicar_parecer_gravado_em_clone_passa"
+      ]
+    },
+    {
+      "id": "3B-M6",
+      "guarda": "O_NOFOLLOW removido do registro da pasta de controle (C7)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta)",
+      "para": "os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600, dir_fd=pasta)",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_pasta_de_controle_por_link_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M7",
+      "guarda": "agent_id removido de so_clone (P1)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "so_clone = bool(pos and e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"))",
+      "para": "so_clone = bool(pos and e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO)",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_sessao_do_forge_sem_agent_id_nao_grava"
+      ]
+    },
+    {
+      "id": "3B-M8",
+      "guarda": "FERRAMENTAS_DE_ARQUIVO removido de so_clone (P2)",
+      "arquivo": "hooks/conformidade.py",
+      "de": "so_clone = bool(pos and e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo(\"agent_id\"))",
+      "para": "so_clone = bool(pos and e_clone_do_forge(raiz) and hook.campo(\"agent_id\"))",
+      "testes": [
+        "tests.test_autoria_clone.AutoriaNaSessaoDoForge.test_autoria_sessao_do_forge_bash_nao_grava"
+      ]
+    }
+  ],
+  "isentas": [
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "base.is_dir()",
+      "motivo": "C6: sem ~/.forge-contrib não há pasta de controle a proteger nem registro que o publicar leia; a condição só evita recusar o cp para a casa em máquina sem a área. Equivalente nos testes, que montam a área"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "destino is None",
+      "motivo": "sem a pasta de controle, o os.open(None) levantaria TypeError, que o PostToolUse libera sem gravar: o mutante não muda o efeito, só põe uma linha no erros.log; o teste C1b (sem pasta de controle) prova o efeito"
+    },
+    {
+      "arquivo": "hooks/conformidade.py",
+      "trecho": "e_clone_do_forge(raiz) and ferramenta",
+      "motivo": "defesa em profundidade da marca so_clone: fora da sessão do Forge, clone_liberado ancora a área na cópia principal da sessão (.forge/wt), e nenhum clone de ~/.forge-contrib/wt casa; sem entrada que distinga"
+    },
+    {
+      "arquivo": "bin/forge-check",
+      "trecho": "autorias(raiz) or []",
+      "motivo": "a leitura do publicar passou a autorias_do_publicar, que devolve lista sempre; o `or []` mudou para lá (linha do return), com o mutante 3B-M28"
+    }
+  ]
+}

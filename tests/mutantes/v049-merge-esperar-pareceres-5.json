@@ -1,0 +1,76 @@
+{
+  "pedido": "v049-merge-esperar-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E32",
+      "guarda": "A1 (review, qa e segurança de 0deee7c3): o parecer pelo nome real, docs/<pasta>/<branch sem o prefixo>.md, avança a espera",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|",
+      "para": "",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E33",
+      "guarda": "A1 (v): pelo nome da branch, outro nome da pasta (y.md) para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|",
+      "para": "[AM]:100644:docs/reviews/*.md|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para"
+      ]
+    },
+    {
+      "id": "E34",
+      "guarda": "A1 (v): pelo nome da branch, modo diferente de 100644 (executável ou 120000) para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|",
+      "para": "[AM]:*:\"docs/reviews/$nome_ref.md\"|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para"
+      ]
+    },
+    {
+      "id": "E35",
+      "guarda": "A1 (v): pelo nome da branch, o parecer apagado para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$nome_ref.md\"|",
+      "para": "[AMD]:100644:\"docs/reviews/$nome_ref.md\"|D:*:\"docs/reviews/$nome_ref.md\"|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_apagado_para"
+      ]
+    },
+    {
+      "id": "E36",
+      "guarda": "o nome da branch com barra não abre subpasta (docs/security/aceites/): vale só o do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| nome_ref=\"$pedido\"",
+      "para": "|| true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_barra_no_nome_nao_abre_subpasta"
+      ]
+    },
+    {
+      "id": "E37",
+      "guarda": "A3 da segurança: o nome da branch fora da forma do pedido (_modelo, que o forge-check pula) vale só o do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "\"$nome_ref\" =~ ^[A-Za-z0-9]",
+      "para": "\"$nome_ref\" =~ ^[_A-Za-z0-9]",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo"
+      ]
+    },
+    {
+      "id": "E38",
+      "guarda": "A3 da segurança: a branch melhoria/README (README.md, que o forge-check pula) vale só o do pedido",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$nome_ref\" != README ]",
+      "para": "true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_branch_com_nome_que_o_forge_check_pula_nao_abre_o_modelo"
+      ]
+    }
+  ]
+}

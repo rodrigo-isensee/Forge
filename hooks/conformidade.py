@@ -670,6 +670,36 @@ def corpos_de_substituicao(texto):
     return corpos
 
 
+def aspas_de_fora_literais(palavra):
+    """N1 (v049 E1.1791, E1.1853): a palavra que o `shlex` já tirou das aspas, com cada `'` e `"` de fora dos `$(…)`
+    trocado por `_`. Lá toda aspa que sobrou é literal (`"'$(x)'"` vira `'$(x)'`, `"\\"$(x)\\""` vira `"$(x)"`, e o
+    bash roda o `x`); relida como shell, punha o `$(x)` entre aspas. Dentro do `$(…)` o texto fica como escrito, e o
+    fim dele se acha como o bash o acha: `)` entre aspas, depois de `\\` ou de um `(` de dentro não fecha. A palavra
+    já vem sem os corpos de heredoc (`tirar_heredocs`, na linha). Linear no tamanho da palavra."""
+    saida, pilha, i, n = [], [], 0, len(palavra)  # pilha: [aspas, parênteses abertos] de cada `$(…)` aberto
+    while i < n:
+        c, passo = palavra[i], 1
+        nivel = pilha[-1] if pilha else None
+        if palavra.startswith("$(", i) and (nivel is None or nivel[0] != "'"):
+            pilha.append([None, 0])
+            passo = 2
+        elif nivel is None:
+            c = "_" if c in "'\"" else c
+        elif nivel[0] == "'" or (nivel[0] == '"' and c == '"'):
+            nivel[0] = None if c == nivel[0] else nivel[0]
+        elif c == "\\":
+            passo = 2
+        elif nivel[0] is None and c in "'\"":
+            nivel[0] = c
+        elif nivel[0] is None and c in "()":
+            nivel[1] += 1 if c == "(" else -1
+            if nivel[1] < 0:
+                pilha.pop()
+        saida.append(c if passo == 1 else palavra[i:i + passo])
+        i += passo
+    return "".join(saida)
+
+
 def valor_atribuido(texto, inicio):
     """O valor da atribuição que começa em `inicio`, até o espaço ou separador fora de aspas e de parênteses."""
     fundo, aspa, j = 0, None, inicio
@@ -1840,6 +1870,7 @@ class Guarda:
         self._forge = None
         self.externo = None  # nome da sessão de outro projeto (prefixo `melhoria/<nome>-`), quando vem da raiz dela
         self.sessao_forge = False  # a raiz da sessão (`CLAUDE_PROJECT_DIR`) é um clone do Forge
+        self.so_clone = False  # PR-3b: o PostToolUse da sessão do Forge que só registra o parecer do clone da área
         self.ambiente = {}   # GH_REPO e GIT_DIR definidos antes, na mesma linha de comando
         self.conferidas, self.conferencias = {}, 0  # orçamento da linha (`bash`)
         self.em_curso = set()  # textos em conferência num nível de dentro (PROFUNDIDADE-BASH-C)
@@ -2162,6 +2193,10 @@ class Guarda:
         sob a pasta resolvida, em qualquer altura (`.forge/`, a raiz, `..`); a pasta `run/` ou `forge/` que não é a do
         registro, e a cópia ou a limpeza antes do primeiro registro, seguem livres (o `git clean -fdx` pergunta)."""
         registro = Path(os.path.realpath(self.h.run())) / "autoria.jsonl"
+        base = contrib()  # uma leitura só (E1.1645, CORPUS-CUSTO-CONTADOR)
+        controle = base / ".forge" / "run"  # C6 (PR-3b): a pasta de controle que o publicar do clone lê, mesmo sem o `run`
+        if base.is_dir() and Path(os.path.realpath(pasta)) in (controle, *controle.parents):
+            return autoria_a_mao(controle / "autoria.jsonl")
         return autoria_a_mao(registro) if registro.is_file() and Path(os.path.realpath(pasta)) in registro.parents else None
 
     def elo_do_registro(self, alvo):
@@ -2894,6 +2929,11 @@ class Guarda:
                     self.releituras -= 1
             elif "$(" in p.replace(OPACO["$"], ""):
                 self.bash(p, pasta, nivel + 1, so_substituicoes=True)
+                literal = aspas_de_fora_literais(p) if "'" in p or '"' in p else p  # N1 (E1.1791, E1.1853): a
+                # aspa que sobrou do shlex não esconde; sem aspa na palavra, nada muda e o corpus não paga a volta
+                # (CORPUS-CUSTO-CONTADOR)
+                if literal != p:
+                    self.bash(literal, pasta, nivel + 1, so_substituicoes=True)
         if not palavras:
             return pasta
         prog = Path(palavras[0].lstrip("`")).name
@@ -2967,6 +3007,8 @@ class Guarda:
                     self.checar_escrita(a, pasta, parecer_conta=prog == "mv" or prog not in REMOCAO)
                     if prog in REMOCAO:  # o destino do `mv` (o último) não sai
                         self.checar_remocao(a, pasta, sai=prog != "mv" or a is not args[-1])
+                    if prog == "mv" and a is args[-1]:  # C6 (PR-3b): o destino que recebe a pasta, como o do `cp -r`
+                        self.registro_abaixo(a, pasta)
         elif prog in ARQUIVO_ESPECIAL:  # toda palavra conta como alvo (a opção que cita o .git também recusa)
             for a in args:
                 self.especial_no_git(a, pasta)
@@ -4522,15 +4564,50 @@ def escrita_barrada(agent_type, caminho, raiz, ramo):
 
 
 def raiz_do_parecer(hook, p):
-    """Raiz da cópia de trabalho que contém `p`, ou None: a mais próxima (só pelo disco, `Guarda.raiz_git`), se for a
+    """(raiz, clone): a cópia de trabalho que contém `p`, ou None: a mais próxima (só pelo disco, `Guarda.raiz_git`), se for a
     da sessão ou uma worktree do mesmo repositório (mesmo diretório comum, `.git` conferido nos dois sentidos).
     Uma worktree dentro da raiz da sessão (`.claude/worktrees/<n>`) conta como ela mesma, não como a sessão."""
     raiz = Path(os.path.realpath(hook.raiz))
     topo = Guarda.raiz_git(p.parent)
     if topo is None or topo == raiz or topo in raiz.parents:
-        return raiz if raiz in p.parents else None
+        return (raiz if raiz in p.parents else None), False
     comum = diretorio_comum(topo)
-    return topo if comum and comum == diretorio_comum(raiz) else None
+    if comum and comum == diretorio_comum(raiz):
+        return topo, False
+    return (Path(os.path.realpath(topo)), True) if clone_liberado(hook, topo, comum) else (None, False)
+
+
+def clone_liberado(hook, topo, comum):
+    """PR-3b (N4; `clone` de `raiz_do_parecer`): o caminho real de `topo` é filho direto da área da sessão (Forge: `contrib()/wt`;
+    projeto: `<cópia principal>/.forge/wt`), o `.git` é pasta própria (não worktree) e o `origin` lido do disco é o da sessão.
+    E1.1816: a worktree de um clone liberado (o comum é o `.git` pasta de um filho direto da área: `forge-copia worktree`) também."""
+    real, sessao = Path(os.path.realpath(topo)), Path(os.path.realpath(hook.raiz))
+    area = contrib() / "wt" if e_clone_do_forge(sessao) else Path(os.path.realpath(hook.copia_principal())) / ".forge" / "wt"
+    if real.parent != area or comum is None:
+        return False
+    if comum.parent.parent != area or diretorio_comum(comum.parent) != comum:
+        return False
+    meu = origin_do_disco(comum)
+    return bool(meu) and meu == origin_do_disco(diretorio_comum(sessao))
+
+
+def origin_do_disco(comum):
+    """A `url` de `[remote "origin"]` do `config`, só pelo disco (N5, A4): sem git nem link, os primeiros 64 KiB, UTF-8; ilegível
+    ou sem uma `url` só (a seção repetida soma as duas): None (AR-2). Só a linha exata do cabeçalho abre a seção, e nada se segue
+    (`include`, `includeIf`, `insteadOf`, outra caixa, chave na linha do cabeçalho): o `origin` só por elas fica ausente. O valor
+    cru (aspas, `\\`, `;`, `#`) não é igual ao da sessão e recusa; a forma mista (uma `url` certa e outra por elas) fica com o C3."""
+    try:
+        with open(os.open(Path(comum) / "config", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+            linhas = f.read(65536).decode("utf-8").splitlines()
+    except (OSError, TypeError, ValueError):
+        return None
+    urls, dentro = [], False
+    for linha in (x.strip() for x in linhas):
+        if linha.startswith("["):
+            dentro = linha == '[remote "origin"]'
+        elif dentro and linha.partition("=")[0].strip().casefold() == "url":
+            urls.append(linha.partition("=")[2].strip())
+    return urls[0] if len(urls) == 1 else None
 
 
 def e_parecer(p):
@@ -4570,14 +4647,52 @@ def autoria(hook, guarda, alvos):
         if p.suffix != ".md" or not any(par in PASTAS_DE_AUTORIA for par in zip(p.parts, p.parts[1:])) or not p.is_file():
             continue  # só caminho de parecer dispara leitura
         sha = hashlib.sha256(p.read_text(encoding="utf-8").strip().encode()).hexdigest()  # antes de qualquer outra leitura
-        raiz = raiz_do_parecer(hook, p)
+        raiz, clone = raiz_do_parecer(hook, p)
+        if guarda.so_clone and not clone:
+            continue  # sessão do Forge: só o clone da área (PR-3b); a raiz e a worktree seguem sem registro
         rel = p.relative_to(raiz).as_posix() if raiz else ""
         if rel.startswith(("docs/reviews/", "docs/qa/", "docs/devops/", "docs/security/")) or PARECER_A_PUBLICAR.fullmatch(rel):
             registro = {"caminho": rel, "sha256": sha,
                         "agente": hook.entrada.get("agent_type") or "", "papel": guarda.papel,
                         "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
+            if clone:
+                gravar_no_controle(raiz, registro | {"raiz": str(raiz)})
+                continue
             with hook.trava(), open(hook.run() / "autoria.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+
+
+def pasta_de_controle_do_clone(real):
+    """PR-3b: espelho de `forge_pareceres.pasta_de_controle` (paridade por teste, N8) para o clone liberado: no Forge,
+    `contrib()/.forge/run`; no projeto, o `.forge/run` da cópia que contém `.forge/wt/`. `.forge` por link ou a pasta ausente: None
+    (o `run` por link, o `O_NOFOLLOW` de `gravar_no_controle` recusa)."""
+    real = Path(os.path.realpath(real))
+    wt = [i for i in range(len(real.parts) - 1) if real.parts[i:i + 2] == (".forge", "wt")]
+    forge = tem_manifesto_do_forge(real) and not (real / ".forge" / "versao").exists()  # o `e_o_forge` dele (E1.1645, N8)
+    base = contrib() if real.is_relative_to(contrib()) or forge else Path(*real.parts[:wt[0]]) if wt else real
+    run = base / ".forge" / "run"
+    return None if (base / ".forge").is_symlink() or not run.is_dir() else run
+
+
+def gravar_no_controle(raiz, registro):
+    """PR-3b (N9, A5): acrescenta o registro ao `autoria.jsonl` da pasta de controle do clone, sob a `.trava` dela; sem a pasta,
+    não a cria nem grava; a pasta ou o arquivo por link (`O_NOFOLLOW`, `dir_fd`): nada gravado."""
+    destino = pasta_de_controle_do_clone(raiz)
+    if destino is None:
+        return
+    import fcntl  # só aqui, como `Hook.trava`: sem ele (Windows nativo) o hook segue sem o registro do clone
+    try:
+        pasta = os.open(destino, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            with open(os.open(".trava", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta), "a") as trava:
+                fcntl.flock(trava, fcntl.LOCK_EX)
+                fd = os.open("autoria.jsonl", os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=pasta)
+                with open(fd, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(registro, ensure_ascii=False) + "\n")
+        finally:
+            os.close(pasta)
+    except OSError:
+        return  # o arquivo por link (ELOOP) ou a pasta trocada: nada gravado
 
 
 def alvos_de_escrita(comando):
@@ -5181,10 +5296,12 @@ def principal(hook):
     pol = politica()  # fora da falha fechada: o papel só se conhece depois dela (uma política malformada já falha fechado)
     papel = papel_de(pol, hook.campo("agent_type"))
     com_lista = papel in pol.get("escrita_permitida", {})
+    so_clone = False
     if externo is False:
         raiz = raiz_declarada()
+        pos = hook.campo("hook_event_name") == "PostToolUse"
         # Sessão do Forge com a pasta corrente fora de projeto: só o papel com lista de permissão é avaliado (ADR 0009, 6)
-        na_sessao_do_forge = bool(raiz and e_clone_do_forge(raiz) and hook.campo("hook_event_name") != "PostToolUse")
+        na_sessao_do_forge = bool(raiz and e_clone_do_forge(raiz) and not pos)
         if na_sessao_do_forge and ferramenta == "Bash" and not com_lista and isinstance(entrada.get("command"), str):
             guarda = Guarda(hook, pol, papel)  # R-CONTRIB: só o rótulo afrouxa-regra é conferido aqui
             guarda.sessao_forge = True
@@ -5204,13 +5321,14 @@ def principal(hook):
             if fora:
                 bloquear("R-CONFORMIDADE", f"{fora}: subagente grava só na própria cópia. Corrigir: use a sua "
                                            "(forge-copia clone --papel <papel>)", citacao(palavras_da_entrada(hook.entrada)))
-        if not (com_lista and na_sessao_do_forge):
+        so_clone = bool(pos and e_clone_do_forge(raiz) and ferramenta in FERRAMENTAS_DE_ARQUIVO and hook.campo("agent_id"))
+        if not ((com_lista and na_sessao_do_forge) or so_clone):
             prova_fora_de_projeto(hook, pol, papel, ferramenta, entrada, raiz, na_sessao_do_forge)
             return
         externo, hook.raiz = None, raiz
     try:
         guarda = Guarda(hook, pol, papel)
-        guarda.externo = externo
+        guarda.externo, guarda.so_clone = externo, so_clone
         guarda.sessao_forge = e_clone_do_forge(raiz_declarada())
         decidir(hook, guarda, ferramenta, entrada)
     except Exception as erro:  # noqa: BLE001 - papel com lista de permissão falha fechado (ADR 0009, seção 7)

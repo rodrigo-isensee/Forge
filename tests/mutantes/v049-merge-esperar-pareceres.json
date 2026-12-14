@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-merge-esperar-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E1",
+      "guarda": "a opção recusa --promover, --corte, --laco, --lote e --limpar",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar_pareceres\" = 1 ] && { [ \"$lote$laco$corte$limpar\" != 0000 ] || [ -n \"$promover_sha\" ]; }; then",
+      "para": "if false; then",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_nao_combina_com_promover_corte_laco_lote_limpar_nem_outra_base"
+      ]
+    },
+    {
+      "id": "E2",
+      "guarda": "A1 (iv): head novo que não descende do conferido para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare e não descende do conferido",
+      "para": "|| true \"$pare e não descende do conferido",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_iv_head_nao_descendente_para"
+      ]
+    },
+    {
+      "id": "E3",
+      "guarda": "A1 (iii): commit de merge (mais de um pai) entre o conferido e o novo para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"${pais// /}\" = \"$pais\" ] || die",
+      "para": "[ \"${pais// /}\" = \"$pais\" ] || true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_iii_merge_da_develop_na_espera_para"
+      ]
+    },
+    {
+      "id": "E4",
+      "guarda": "A1 (v): status D (parecer apagado) não é avanço só de parecer",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$pedido.md\"|",
+      "para": "[AMD]:100644:\"docs/reviews/$pedido.md\"|D:*:\"docs/reviews/$pedido.md\"|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_apagado_para"
+      ]
+    },
+    {
+      "id": "E5",
+      "guarda": "A1 (v): modo diferente de 100644 (executável) para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/reviews/$pedido.md\"|",
+      "para": "[AM]:*:\"docs/reviews/$pedido.md\"|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para"
+      ]
+    },
+    {
+      "id": "E6",
+      "guarda": "A1 (v): parecer de outro pedido ou em docs/security/aceites/ para",
+      "arquivo": "bin/forge-fechar",
+      "de": "[AM]:100644:\"docs/security/$pedido.md\"|",
+      "para": "[AM]:100644:docs/*|",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_v_parecer_fora_do_pedido_ou_em_subpasta_para"
+      ]
+    },
+    {
+      "id": "E7",
+      "guarda": "A1 (ii): arquivo de código no commit para (o ramo de falha do case)",
+      "arquivo": "bin/forge-fechar",
+      "de": "*) die \"$pare com o commit $c fora de parecer",
+      "para": "*) : \"$pare com o commit $c fora de parecer",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_ii_commit_de_codigo_na_espera_para"
+      ]
+    },
+    {
+      "id": "E8",
+      "guarda": "modo só remota: troca o ref_check, sem mexer em branch local",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$so_remota\" = 1 ]; then\n    ref_check=\"$alvo\"",
+      "para": "if false; then\n    ref_check=\"$alvo\"",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_branch_so_no_origin_avanca"
+      ]
+    }
+  ]
+}

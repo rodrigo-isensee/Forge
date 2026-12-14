@@ -33,12 +33,24 @@ class RascunhoDaEntrega(unittest.TestCase):
         self.assertEqual(self.criacoes(), [])
         chamadas = self.chamadas()
         self.assertEqual(self.prontos(), ["gh pr ready melhoria/x"])
+        # o registro diz que o rascunho virou pronto, com o número do PR (C3 da triagem coach-2105, v049 E1.2116)
+        self.assertRegex(r.stdout, r"(?m)^registro: o rascunho #9 vira pronto")
         iprd = chamadas.index("gh pr ready melhoria/x")
         self.assertLess(max(i for i, c in enumerate(chamadas) if c.startswith("gh pr checks 9")), iprd)
         # entre o pronto e o merge, só a leitura dos check-runs da catraca do pronto e a releitura do PR depois dela (FECHAR-READY-ANTES-DA-CATRACA,
         # v049 E1.347; A1 da segurança, PR 1207)
         depois = [c for c in chamadas[iprd + 1:] if "/check-runs?" not in c and not c.startswith("gh pr view ")]
         self.assertEqual(depois[0], f"gh pr merge melhoria/x --merge --match-head-commit {sha}")
+
+    def test_pr_aberto_sem_rascunho_nao_registra_o_pronto(self):
+        (self.estado / "aberto").write_text("9 develop\n")
+        (self.estado / "pre").write_text("develop false\n")
+        r = self.fechar("p1", "--ref", "melhoria/x")
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("PR #9 já aberto; reusado.", r.stdout)
+        self.assertEqual(self.prontos(), [])
+        self.assertNotIn("vira pronto", r.stdout + r.stderr)
+        self.assertEqual(len(self.merges()), 1)
 
     def test_rascunho_com_head_diferente_do_conferido_para_no_passo_3(self):
         (self.estado / "aberto").write_text("9 develop\n")
