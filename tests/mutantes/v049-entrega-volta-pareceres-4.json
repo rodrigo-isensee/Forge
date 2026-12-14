@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-entrega-volta-pareceres-4",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EV25",
+      "guarda": "o parecer sem frontmatter não ancora (nem quebra a leitura)",
+      "arquivo": "bin/forge-check",
+      "de": "    fm = ler_frontmatter(texto)[0] or {}\n    x = str(fm.get(\"commit\", \"\"))\n    if fm != (ler_frontmatter(bruto)",
+      "para": "    fm = ler_frontmatter(texto)[0] or None\n    x = str(fm.get(\"commit\", \"\"))\n    if fm != (ler_frontmatter(bruto)",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_sem_frontmatter_segue_fora"
+      ]
+    },
+    {
+      "id": "EV26",
+      "guarda": "a versão da pasta sem frontmatter não supera (nem quebra a leitura)",
+      "arquivo": "bin/forge-check",
+      "de": "        fm = ler_frontmatter(git(raiz, \"show\", versao)[1])[0] or {}\n        y = str(fm.get(\"commit\", \"\"))",
+      "para": "        fm = ler_frontmatter(git(raiz, \"show\", versao)[1])[0] or None\n        y = str(fm.get(\"commit\", \"\"))",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_versao_sem_frontmatter_nao_supera"
+      ]
+    }
+  ]
+}

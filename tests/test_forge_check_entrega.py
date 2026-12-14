@@ -564,6 +564,12 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
                                            "parecer: reprovado\n---\n# curto\n")
         self.assertTrue(self.guarda())
 
+    def test_versao_sem_frontmatter_nao_supera(self):
+        """O registro sem frontmatter que cita a branch (o de bug do QA) não supera nem quebra a leitura."""
+        self.volta("qa")
+        self.outro_arquivo("docs/qa/bugs/b1.md", f"# bug na melhoria/x\ncommit: {self.rodada_x3()}\n")
+        self.assertTrue(self.guarda())
+
     def test_commit_desconhecido_de_outra_versao_supera(self):
         """O `merge-base` que falha (o sha40 fora do repositório) conta como superado (falha fechada)."""
         self.volta("qa")
