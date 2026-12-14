@@ -761,6 +761,7 @@ class TesteApagadoDepoisDoPr(Repo):
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_a)", r.stdout)
+        self.assertNotIn("caíram de", r.stdout)  # sem queda aceita, o aviso fica igual (E1.2083)
         self.assertEqual(self.chamadas_do_gh(), ["pr create --draft --base develop --head melhoria/x --title feat: x "
                                                  "--body-file -"])
 
@@ -769,6 +770,7 @@ class TesteApagadoDepoisDoPr(Repo):
         r = self.abrir()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("só falta o rótulo `afrouxa-regra` do dono (tests/test_y.py::T.test_c)", r.stdout)
+        self.assertIn("caíram de", r.stdout)  # o aviso lista as quedas de contagem que o rótulo cobre (E1.2083)
         self.assertEqual(len(self.chamadas_do_gh()), 1)
 
     def test_a3_outra_violacao_junto_do_teste_apagado_barra_sem_gh(self):
