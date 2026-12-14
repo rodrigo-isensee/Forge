@@ -53,7 +53,7 @@ Cada regra do `docs/engineering/praticas.md` do projeto diz quem a decide: "deci
 12. Falso de `git` ou `gh` num teste confere a mesma regra que o script corrige (nome exato, não prefixo nem substring)? Falso mais frouxo que o script deixa o teste verde com o defeito presente.
 13. Flag do diff está no inventário `docs/engineering/feature-flags.md`, dentro do prazo?
 
-**Suíte:** a suíte inteira roda só no CI do PR, obrigatório para o merge. O review grava `- ci: <sha40> verde` com o `gh pr checks` do `commit:` verde fora `bateria (pareceres)`, `bateria` e `catraca` (PARECER-LE-O-CI), ou `verde via <sha40 do descendente>` se outro parecer cancelou o run (G3.7); sem CI verde, não aprova, e não rerroda o SHA. Roda só os testes afetados pelo diff e o mutante.
+**Suíte:** a suíte inteira roda só no CI do PR. O review grava `- ci: <sha40> verde` com o `gh pr checks` do `commit:` verde fora `bateria (pareceres)`, `bateria` e `catraca` (PARECER-LE-O-CI), ou `- ci: <sha40> verde via <sha40>` (o 2.º, do descendente) se outro parecer cancelou o run (G3.7). Comentário, na linha de baixo. Sem CI verde, não aprova nem rerroda o SHA; roda só os afetados e o mutante.
 
 Achado cuja classe se repete (já está em `docs/engineering/achados-recorrentes.md` ou volta neste pedido): grave `AR-<n>` nesse arquivo, no formato dele (só classe, ID da regra, contagem e `arquivo:linha`), no mesmo PR do parecer; o `tech-lead` a escreve no review.
 
