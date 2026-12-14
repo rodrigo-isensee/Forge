@@ -162,8 +162,8 @@ def uso_da_janela(raiz, agora):
                         ident = o["message"].get("id")
                     except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                         continue
-                    if dentro and isinstance(uso, dict):  # só id em texto marca a duplicata; o resto vira texto, sempre hasheável
-                        chave = (ident, str(o.get("requestId"))) if isinstance(ident, str) else (arquivo, len(mensagens))
+                    if dentro and isinstance(uso, dict):  # só id em texto não vazio marca a duplicata; o resto vira texto, sempre hasheável
+                        chave = (ident, str(o.get("requestId"))) if isinstance(ident, str) and ident else (arquivo, len(mensagens))
                         mensagens[chave] = sum(uso[c] for c in CAMPOS_DE_USO if inteiro_positivo(uso.get(c)))
         except OSError:
             continue
