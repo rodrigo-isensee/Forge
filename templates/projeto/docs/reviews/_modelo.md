@@ -30,3 +30,7 @@ Avisos (o pre-push e o `forge-check docs` barram): cite o ID da regra, sem copia
 
 ## Parecer
 Aprovado ou reprovado, com a síntese. Cada ajuste vai em `## Achados` (`bloqueante` = bloqueia), com a explicação aqui: arquivo:linha · problema · sugestão · severidade.
+
+Linha de prova do CI (no Forge, PARECER-LE-O-CI; fora dele, opcional): o `gh pr checks` do `commit:` verde, numa linha só, sem nada depois de `verde` (o `forge-check pr` a recusa); o comentário na linha de baixo.
+
+- ci: <sha40> verde
