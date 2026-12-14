@@ -8155,6 +8155,15 @@ class TextosAQ3Arquiteto(unittest.TestCase):
         self.assertIn("Toda proposta diz se afrouxa: tirar ou trocar texto de `docs/regras/`, de item de `tests/config.json`", self.texto)
         self.assertIn("e vai ao dono (`R-DECISAO`)", self.texto)
 
+    def test_desenho_citado_por_cartao_vai_para_pasta_duravel_no_passo_3_ou_4(self):
+        """E1.2058 (F4): o scratchpad some com a sessão; o desenho que o cartão cita fica em pasta durável."""
+        passos = self.texto.split("\n3. ", 1)[1].split("\n## ", 1)[0]
+        linhas = [l for l in passos.splitlines() if "scratchpad" in l]
+        self.assertEqual(len(linhas), 1, passos)
+        for trecho in ("Desenho, ataque ou parecer prévio que um cartão vai citar", "`docs/architecture/`",
+                       "pasta de controle do pedido", "antes de a etapa fechar"):
+            self.assertIn(trecho, linhas[0])
+
 
 class TextosAQ3AgileCoach(unittest.TestCase):
     """T4 (AQ3-TEXTO): o coach usa as marcas de `R-DECISAO`, separa propor de implementar e lê o git sem escrever."""
