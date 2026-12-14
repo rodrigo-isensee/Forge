@@ -321,11 +321,15 @@ class PublicacoesDoPr(unittest.TestCase):
                       f"{RAIZ_API}/commits/{C_UM}/statuses": [[]], f"{RAIZ_API}/commits/{C_HEAD}/statuses": [[]],
                       f"{RAIZ_API}/issues/{PR_N}/comments": [[]]}
 
-    def rodar(self):
+    def env_git(self):
+        """Ambiente limpo do ponto único de git em teste (ambiente_git), com HOME e config global isolados."""
+        return sem_manutencao({"PATH": os.environ["PATH"], "HOME": str(self.d), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+
+    def rodar(self, head=C_HEAD):
         (self.d / "mundo.json").write_text(json.dumps(self.mundo), encoding="utf-8")
         env = sem_manutencao({"PATH": f"{self.d / 'bin'}:{os.environ['PATH']}", "HOME": str(self.d), "RUNNER_TEMP": str(self.d),
                               "MUNDO": str(self.d / "mundo.json"), "MUNDO_LOG": str(self.d / "gh.log"), "GH_TOKEN": "x",
-                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": C_HEAD})
+                              "PR_NUMBER": str(PR_N), "BASE_REPO": "o/r", "HEAD_SHA": head})
         return subprocess.run(["bash", "-c", run_de(PASSO_PUBLICACOES)], cwd=self.d, env=env, capture_output=True, text=True, timeout=60)
 
     def publicacoes(self):
@@ -397,6 +401,86 @@ class PublicacoesDoPr(unittest.TestCase):
         r = self.rodar()
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def pr_grande(self, n, api_truncada=250):
+        """v049 E1.1965: repositório de verdade em self.d, com o commit de integração do PR (HEAD^1 = base, HEAD^2 = head) e `n` commits no PR;
+        a API (falsa) devolve só os `api_truncada` mais antigos, como a real. Devolve (shas do PR do mais antigo ao head, sha do head)."""
+        env = self.env_git()
+        g = ["git", "-c", "init.defaultBranch=main", "-c", "gc.auto=0"]
+        subprocess.run(g + ["init", "-q", str(self.d)], env=env, check=True)
+        fluxo = ["blob", "mark :1", "data 1", "x", "commit refs/heads/base", "mark :2", "committer a <a@a> 1 +0000", "data 1", "b",
+                 "M 100644 :1 f"]
+        for i in range(n):
+            fluxo += ["commit refs/heads/pr", f"mark :{10 + i}", "committer a <a@a> 1 +0000", "data 1", "c", f"from :{2 if i == 0 else 9 + i}"]
+        fluxo += ["commit refs/heads/integra", "mark :9999", "committer a <a@a> 1 +0000", "data 1", "m", "from :2", f"merge :{9 + n}", "done", ""]
+        subprocess.run(g + ["fast-import", "--quiet", "--done"], cwd=self.d, env=env, input="\n".join(fluxo), text=True, check=True)
+        git = lambda *a: subprocess.run(g + list(a), cwd=self.d, env=env, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+        git("checkout", "-q", "integra")
+        shas = git("rev-list", "--reverse", "HEAD^1..HEAD^2").split()
+        self.assertEqual(len(shas), n)
+        chave = f"{RAIZ_API}/pulls/{PR_N}/commits"
+        lida = [{"sha": c} for c in shas[:api_truncada]]
+        self.mundo[chave] = [lida[i:i + 100] for i in range(0, len(lida), 100)]
+        for c in shas:
+            self.mundo[f"{RAIZ_API}/commits/{c}/statuses"] = [[]]
+        return shas, shas[-1]
+
+    def test_e1965_pr_com_295_commits_le_a_lista_inteira_do_git_e_passa(self):
+        shas, head = self.pr_grande(295)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr[-300:])
+        pub = self.publicacoes()
+        self.assertEqual(pub["commits"], shas)
+        self.assertEqual(sorted(pub["statuses"]), sorted(shas))
+        self.assertIn("publicações: 295 commits", r.stdout)
+
+    def test_e1965_ataque_head_diferente_do_segundo_pai_derruba(self):
+        shas, _ = self.pr_grande(295)
+        r = self.rodar(shas[-2])
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_sem_repositorio_git_derruba(self):
+        antigos = [f"{n:040x}" for n in range(1, 250)] + [C_HEAD]
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": c} for c in antigos[i:i + 100]] for i in (0, 100, 200)]
+        r = self.rodar()
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_git_com_menos_commits_que_a_api_derruba(self):
+        _, head = self.pr_grande(240, api_truncada=240)
+        self.mundo[f"{RAIZ_API}/pulls/{PR_N}/commits"] = [[{"sha": f"{n:040x}"} for n in range(i, min(i + 100, 251))] for i in (1, 101, 201)]  # 250 na API (100, 100, 50: o que a API real devolve); o git tem 240
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_lista_do_git_acima_do_teto_derruba(self):
+        _, head = self.pr_grande(1001)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("falha fechada", r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_git_que_falha_derruba(self):
+        shas, head = self.pr_grande(295)
+        subprocess.run(["git", "checkout", "-q", "--detach", shas[0]], cwd=self.d, env=self.env_git(), check=True)  # HEAD sem segundo pai
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertFalse((self.d / "publicacoes.json").exists())
+
+    def test_e1965_ataque_rev_list_que_falha_derruba_com_a_mensagem_da_lista(self):
+        """O segundo pai confere, mas `git rev-list` falha: o passo cai na guarda da lista (pipefail), não só na forma da lista."""
+        _, head = self.pr_grande(295)
+        real = shutil.which("git", path=os.environ["PATH"])
+        falso = self.d / "bin" / "git"
+        falso.write_text(f'#!/bin/sh\n[ "$1" = rev-list ] && exit 1\nexec {real} "$@"\n', encoding="utf-8")
+        falso.chmod(0o755)
+        r = self.rodar(head)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("lista de commits do git ilegível", r.stdout)
         self.assertFalse((self.d / "publicacoes.json").exists())
 
     def test_a1_lista_sem_o_head_derruba_mesmo_com_poucos_commits(self):
