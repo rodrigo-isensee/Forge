@@ -63,8 +63,9 @@ class Base(unittest.TestCase):
         if URL in cmd and ("clone" in cmd or "fetch" in cmd):
             self.chamadas.append(list(cmd))
             if self.falha in cmd:
-                if "clone" in cmd:  # o clone interrompido deixa a pasta pela metade
-                    Path(cmd[-1]).mkdir(exist_ok=True)
+                if "clone" in cmd:  # o clone interrompido deixa um repositório nu pela metade, como o git faz
+                    REAL(["git", "init", "-q", "--bare", cmd[-1]], env=self.env, capture_output=True, check=True)
+                    remoto_sem_manutencao(cmd[-1])
                     (Path(cmd[-1]) / "metade").write_text("x")
                 if self.teto:
                     raise subprocess.TimeoutExpired(cmd, 1)
@@ -109,12 +110,14 @@ class Atualizar(Base):
         self.assertIn("fetch", self.chamadas[-1])
         self.assertEqual(self.na_base("rev-parse", "refs/heads/develop").stdout.strip(), c2)
 
-    def test_fetch_que_falha_avisa_e_a_base_segue(self):
+    def test_fetch_que_falha_ou_estoura_o_teto_avisa_e_a_base_segue(self):
         self.assertEqual(self.rodar("base", "--atualizar")[0], 0)
-        rc, err = self.rodar("base", "--atualizar", falha="fetch")
-        self.assertEqual(rc, 1, err)
-        self.assertIn("aviso", err)
-        self.assertEqual(self.na_base("cat-file", "-t", self.c1).stdout.strip(), "commit")
+        for teto in (False, True):
+            with self.subTest(teto=teto):
+                rc, err = self.rodar("base", "--atualizar", falha="fetch", teto=teto)
+                self.assertEqual(rc, 1, err)
+                self.assertIn("aviso", err)
+                self.assertEqual(self.na_base("cat-file", "-t", self.c1).stdout.strip(), "commit")
 
     def test_desligar_apaga_a_base(self):
         self.assertEqual(self.rodar("base", "--atualizar")[0], 0)

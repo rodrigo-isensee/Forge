@@ -59,7 +59,7 @@
       "de": "    if rc:\n        print(f\"forge-copia: aviso",
       "para": "    if False:\n        print(f\"forge-copia: aviso",
       "testes": [
-        "tests.test_forge_copia_base.Atualizar.test_fetch_que_falha_avisa_e_a_base_segue"
+        "tests.test_forge_copia_base.Atualizar.test_fetch_que_falha_ou_estoura_o_teto_avisa_e_a_base_segue"
       ]
     },
     {
@@ -69,7 +69,8 @@
       "de": "        return 124",
       "para": "        return 0",
       "testes": [
-        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo"
+        "tests.test_forge_copia_base.Ataques.test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo",
+        "tests.test_forge_copia_base.Atualizar.test_fetch_que_falha_ou_estoura_o_teto_avisa_e_a_base_segue"
       ]
     },
     {
