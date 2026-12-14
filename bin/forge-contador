@@ -7,7 +7,7 @@ na primeira linha desde a última marca vX.Y.Z, ou "sem contagem" se não der pa
 que o repositório já conhece (sem rede; o stdout não muda). Próxima versão: patch + 1 até 9; depois de X.Y.9, X.(Y+1).0.
 Teto: teto_versao no config.json do .forge (padrão 20).
 --por-dia (M2-REGISTRO-RITMO-DIA): itens que entraram na REF por dia (data do committer no fuso da máquina),
-com os PRs, desde a última marca ou --desde; merge sem #n no assunto sai em "fora:" e não conta."""
+com os PRs e as junções do GitLab (o ramo entre aspas), desde a última marca ou --desde; o resto sai em "fora:" e não conta."""
 import argparse, json, math, os, re, statistics, subprocess, sys
 import datetime as dt
 from pathlib import Path
@@ -114,10 +114,11 @@ def visivel(texto):
 def por_dia(raiz, ref, desde):
     """Linhas 'dia:' em ordem de data, as 'fora:' e a do ritmo, pelos merges de primeira linha da ref."""
     marca = None if desde else ultima_marca(raiz, ref)
-    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
+    log = git(raiz, "log", "-z", "--first-parent", "--format=%H%x09%P%x09%cI%x09%s", ref, *([f"^{marca}"] if marca else []))
     dias, fora = {}, []
     for linha in filter(None, log.split("\0")):  # NUL entre commits: CR ou LF no assunto não abre linha nova
         sha, _, resto = linha.partition("\t")
+        pais, _, resto = resto.partition("\t")
         quando, _, assunto = resto.partition("\t")
         try:
             dia = dt.datetime.fromisoformat(quando).astimezone().date()
@@ -126,10 +127,14 @@ def por_dia(raiz, ref, desde):
         if desde and dia < desde:
             continue
         m = PR.search(assunto)
-        if m is None:
+        if m:
+            item = f"#{m[1] or m[2]}"
+        elif len(pais.split()) >= 2 and JUNCAO_GITLAB.match(assunto):  # CONTADOR-POR-DIA-GITLAB: como entregues()
+            item = visivel(assunto.removeprefix("Merge branch ").removesuffix(" into 'develop'"))
+        else:
             fora.append(f"fora: {sha[:7]} {visivel(assunto)}")
             continue
-        dias.setdefault(dia.isoformat(), []).insert(0, f"#{m[1] or m[2]}")
+        dias.setdefault(dia.isoformat(), []).insert(0, item)
     linhas = [f"dia: {d} itens={len(prs)} prs={','.join(prs)}" for d, prs in sorted(dias.items())]
     contas = [len(prs) for prs in dias.values()]
     mediana = f"{statistics.median(contas):g}" if contas else "0"

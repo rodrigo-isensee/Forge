@@ -1,0 +1,26 @@
+{
+  "pedido": "v049-contador-por-dia-gitlab",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONTADOR-POR-DIA-GITLAB: --por-dia conta a junção do GitLab no dia dela, sem linha fora:",
+      "arquivo": "bin/forge-contador",
+      "de": "        elif len(pais.split()) >= 2 and JUNCAO_GITLAB.match(assunto):  # CONTADOR-POR-DIA-GITLAB: como entregues()",
+      "para": "        elif False:  # CONTADOR-POR-DIA-GITLAB: como entregues()",
+      "testes": [
+        "tests.test_contador_gitlab.PorDiaGitlab.test_juncao_gitlab_e_pr_github_no_mesmo_dia_contam_dois"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONTADOR-POR-DIA-GITLAB: só a junção de dois pais conta; commit comum com o assunto da junção segue fora:",
+      "arquivo": "bin/forge-contador",
+      "de": "        elif len(pais.split()) >= 2 and JUNCAO_GITLAB.match(assunto):  # CONTADOR-POR-DIA-GITLAB: como entregues()",
+      "para": "        elif JUNCAO_GITLAB.match(assunto):  # CONTADOR-POR-DIA-GITLAB: como entregues()",
+      "testes": [
+        "tests.test_contador_gitlab.PorDiaGitlab.test_commit_de_um_pai_ou_juncao_para_outra_branch_segue_fora"
+      ]
+    }
+  ]
+}
