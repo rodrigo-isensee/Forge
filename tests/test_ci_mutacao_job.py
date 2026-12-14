@@ -58,7 +58,8 @@ class MutacaoNoCi(unittest.TestCase):
 
     def test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop(self):
         regra = "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'"
-        self.assertEqual(re.findall(r"(?m)^    if: (.*)$", job("mutacao-lista")), [regra[4:]])
+        # a lista escreve os operandos na ordem inversa (mesmo valor): o texto distinto deixa a isenta da spec v046 achar so esta guarda
+        self.assertEqual(re.findall(r"(?m)^    if: (.*)$", job("mutacao-lista")), ["github.ref != 'refs/heads/develop' || github.event_name != 'push'"])
         self.assertIn("    needs: [mutacao-lista]\n    " + regra + "\n", job("mutacao"))
 
     def test_agregador_le_o_resultado_dos_dois_jobs(self):

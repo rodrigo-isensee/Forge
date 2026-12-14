@@ -167,7 +167,7 @@
   "isentas": [
     {
       "arquivo": ".github/workflows/ci.yml",
-      "trecho": "if: github.event_name != 'push' || github.ref != 'refs/heads/develop'",
+      "trecho": "if: github.ref != 'refs/heads/develop' || github.event_name != 'push'",
       "motivo": "o `if` do job de lista tem o mesmo texto do job mutacao (mutante P6) e o teste test_os_dois_jobs_de_mutacao_so_nao_rodam_no_push_da_develop os fixa; sem vaga de mutante no teto de 16"
     },
     {

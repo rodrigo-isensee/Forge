@@ -805,7 +805,7 @@ jobs:
     name: mutação (lista das specs)
     # VEL-MUTACAO-NO-CI (v049 E1.1907): as specs de tests/mutantes/ que o PR para a develop adiciona ou muda. Sem spec (ou fora de PR
     # para a develop) a matriz tem um item vazio, que o job `mutacao` passa sem rodar nada: nunca fica skipped, o agregador exige success.
-    if: github.event_name != 'push' || github.ref != 'refs/heads/develop'
+    if: github.ref != 'refs/heads/develop' || github.event_name != 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
