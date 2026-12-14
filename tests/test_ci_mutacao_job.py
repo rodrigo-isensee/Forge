@@ -36,7 +36,7 @@ def lista(evento, base_ref, arquivos):
         saida = Path(d) / "out"
         env = dict(env, EVENTO=evento, BASE_REF=base_ref, GITHUB_OUTPUT=str(saida))
         subprocess.run(["bash", "-ec", script], cwd=d, env=env, check=True, capture_output=True)
-        return saida.read_text().strip()
+        return saida.read_text().strip() if saida.exists() else ""  # script que sai sem escrever: a asserção reprova, em vez do erro de arquivo
 
 
 class MutacaoNoCi(unittest.TestCase):
