@@ -422,7 +422,7 @@ class EsperaPorPortaoETokens(unittest.TestCase):
         """v049 E1.2182 (I119): num repositório git, `arquivos_de_recusas` lista o log do diretório comum do git e o da raiz; fora
         dele, só o da raiz."""
         raiz = self.tmp.resolve()
-        subprocess.run(["git", "init", "-q", str(raiz)], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", str(raiz)], check=True, capture_output=True, env=sem_manutencao())
         comum = self.gravar(".git/forge/run/recusas.log", "x\n").resolve()
         copia = self.gravar(".forge/run/recusas.log", "x\n").resolve()
         self.assertEqual(G.arquivos_de_recusas(raiz), [comum, copia] if comum != copia else [comum])
