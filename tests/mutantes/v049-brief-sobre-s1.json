@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "BS1",
+      "guarda": "o brief com Sobre: deixa de ser conferido",
+      "arquivo": "bin/forge-check",
+      "de": "    if not valores:\n        return []\n    sobre = valores[0]",
+      "para": "    if True:\n        return []\n    sobre = valores[0]",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_forma_invalida_reprova"
+      ]
+    },
+    {
+      "id": "BS2",
+      "guarda": "duas ocorrências do Sobre: na linha passam",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(valores) > 1 or not re.search(SOBRE_DO_CABECALHO, linha_da_branch):",
+      "para": "    if not re.search(SOBRE_DO_CABECALHO, linha_da_branch):",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_c8_duas_ocorrencias_reprovam"
+      ]
+    },
+    {
+      "id": "BS3",
+      "guarda": "o Sobre: fora da linha da Branch: passa",
+      "arquivo": "bin/forge-check",
+      "de": "    if len(valores) > 1 or not re.search(SOBRE_DO_CABECALHO, linha_da_branch):",
+      "para": "    if len(valores) > 1:",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_c8_sobre_fora_da_linha_da_branch_reprova"
+      ]
+    },
+    {
+      "id": "BS4",
+      "guarda": "a forma fora de BRANCH_DO_ITEM passa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif not (re.fullmatch(BRANCH_DO_ITEM, sobre) and git(",
+      "para": "    elif not (True and git(",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_forma_reprova_pelo_ramo_da_forma"
+      ]
+    },
+    {
+      "id": "BS5",
+      "guarda": "o nome que o check-ref-format recusa passa",
+      "arquivo": "bin/forge-check",
+      "de": "and git(raiz, \"check-ref-format\", \"--branch\", sobre)[0] == 0):\n        motivo = f\"{impresso} fora",
+      "para": "):\n        motivo = f\"{impresso} fora",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_forma_reprova_pelo_ramo_da_forma"
+      ]
+    },
+    {
+      "id": "BS6",
+      "guarda": "o Sobre: igual à própria Branch: passa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif sobre == branch:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_forma_invalida_reprova"
+      ]
+    },
+    {
+      "id": "BS7",
+      "guarda": "o Sobre: fora da etapa codigo passa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif etapa not in ETAPAS_COM_SOBRE:",
+      "para": "    elif False:",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_c8_sobre_fora_da_etapa_codigo_reprova"
+      ]
+    },
+    {
+      "id": "BS8",
+      "guarda": "o Sobre: sem origin/<Sobre> passa",
+      "arquivo": "bin/forge-check",
+      "de": "    elif not (ponta := sha_do_commit(raiz, f\"refs/remotes/origin/{sobre}\")):",
+      "para": "    elif not (ponta := sha_do_commit(raiz, f\"refs/remotes/origin/{sobre}\") or \"HEAD\"):",
+      "testes": [
+        "tests.test_brief_sobre.S1ConferenciaDoSobre.test_sobre_inexistente_em_origin_reprova"
+      ]
+    }
+  ]
+}

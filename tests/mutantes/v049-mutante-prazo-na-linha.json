@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-mutante-prazo-na-linha",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "o teste que passa do --prazo volta como estouro, não como o None do sinal (E1.2099)",
+      "arquivo": "bin/forge-mutante",
+      "de": "            return estouro\n",
+      "para": "            return None\n",
+      "testes": ["tests.test_forge_mutante.Execucao.test_teste_que_estoura_o_prazo_sai_2_sem_veredito"]
+    },
+    {
+      "id": "M2",
+      "guarda": "o controle que passa do --prazo guarda o estouro como estado (E1.2099)",
+      "arquivo": "bin/forge-mutante",
+      "de": "        if registro == PRAZO_ESTOURADO:\n            return PRAZO_ESTOURADO\n",
+      "para": "        if False:\n            return PRAZO_ESTOURADO\n",
+      "testes": ["tests.test_forge_mutante.Execucao.test_teste_que_estoura_o_prazo_sai_2_sem_veredito"]
+    },
+    {
+      "id": "M3",
+      "guarda": "só o estouro do prazo ganha a frase do prazo na linha de sem veredito (E1.2099)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if registro == PRAZO_ESTOURADO else \"\"",
+      "para": "if False else \"\"",
+      "testes": ["tests.test_forge_mutante.Execucao.test_teste_que_estoura_o_prazo_sai_2_sem_veredito"]
+    },
+    {
+      "id": "M4",
+      "guarda": "o executor que cai sem registro não ganha a frase do prazo (E1.2099)",
+      "arquivo": "bin/forge-mutante",
+      "de": "if registro == PRAZO_ESTOURADO else \"\"",
+      "para": "if registro in (None, PRAZO_ESTOURADO) else \"\"",
+      "testes": ["tests.test_forge_mutante.Execucao.test_processo_que_cai_e_sem_veredito_nunca_morreu_e_os_outros_seguem"]
+    },
+    {
+      "id": "M5",
+      "guarda": "o mutante que passa do --prazo sai sem veredito com o prazo, não vai ao veredito (E1.2099)",
+      "arquivo": "bin/forge-mutante",
+      "de": "    if registro in (None, PRAZO_ESTOURADO):\n",
+      "para": "    if registro is None:\n",
+      "testes": ["tests.test_forge_mutante.Execucao.test_teste_que_estoura_o_prazo_sai_2_sem_veredito"]
+    }
+  ]
+}

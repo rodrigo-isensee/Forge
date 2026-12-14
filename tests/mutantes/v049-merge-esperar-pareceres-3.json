@@ -1,0 +1,89 @@
+{
+  "pedido": "v049-merge-esperar-pareceres",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "E14",
+      "guarda": "o completo verde (rc 0) sai da espera e segue o merge",
+      "arquivo": "bin/forge-fechar",
+      "de": "[ \"$rc_p1\" != 0 ] || break",
+      "para": "[ \"$rc_p1\" != 0 ] || true",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E17",
+      "guarda": "leitura do commit que falha para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare e não li o commit $c",
+      "para": "|| true \"$pare e não li o commit $c",
+      "equivalente": "inalcançável: o diff-tree recebe só sha listado pelo rev-list da mesma cópia; se falhasse, a saída vazia vira a linha vazia que o case recusa com die",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E18",
+      "guarda": "avanço da worktree recusado pelo git para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare; não avancei a worktree",
+      "para": "|| true \"$pare; não avancei a worktree",
+      "equivalente": "só uma corrida dispara: worktree limpa e novo descendente do conferido garantem o fast-forward; se falhasse, o head local relido depois do passo 1 difere do conferido e para",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E19",
+      "guarda": "compare-and-swap da branch local recusado para",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| die \"$pare; não avancei a branch local",
+      "para": "|| true \"$pare; não avancei a branch local",
+      "equivalente": "só uma corrida dispara (a branch local mudou entre a leitura e o update-ref); se falhasse, o head local relido depois do passo 1 difere do conferido e para",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E20",
+      "guarda": "controle: a opção sem combinação proibida roda e junta",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar_pareceres\" = 1 ] && { [ \"$lote$laco$corte$limpar\" != 0000 ] || [ -n \"$promover_sha\" ]; }; then",
+      "para": "if [ \"$esperar_pareceres\" = 1 ]; then",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_a1_i_pareceres_em_commits_avancam_e_juntam_no_head_novo"
+      ]
+    },
+    {
+      "id": "E21",
+      "guarda": "sem a opção, o ausente para na hora (o fechamento de sempre não espera)",
+      "arquivo": "bin/forge-fechar",
+      "de": "if [ \"$esperar_pareceres\" != 1 ] || ! so_parecer_ausente \"$violacoes_p1\"; then",
+      "para": "if ! so_parecer_ausente \"$violacoes_p1\"; then",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_sem_a_opcao_ausente_para_na_hora"
+      ]
+    },
+    {
+      "id": "E22",
+      "guarda": "a linha de ausente só vale com o pedido exato",
+      "arquivo": "bin/forge-fechar",
+      "de": "|| [ \"${BASH_REMATCH[2]}\" != \"$pedido\" ]; then return 1; fi",
+      "para": "|| false; then return 1; fi",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora"
+      ]
+    },
+    {
+      "id": "E23",
+      "guarda": "só a forma da linha de parecer ausente casa (outra violação do pedido não espera)",
+      "arquivo": "bin/forge-fechar",
+      "de": "sem parecer (para o pedido|da branch .+ para o pedido) `",
+      "para": ".* `",
+      "testes": [
+        "tests.test_fechar_esperar_pareceres.EsperarPareceres.test_violacao_que_nao_e_so_ausente_do_pedido_para_na_hora"
+      ]
+    }
+  ]
+}

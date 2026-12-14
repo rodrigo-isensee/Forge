@@ -27,8 +27,8 @@
       "id": "M3",
       "guarda": "E23.17 (b): brief anterior só do mesmo pedido (Pedido: do cabeçalho)",
       "arquivo": "bin/forge-check",
-      "de": "if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Pedido\"], cabecalho_do_brief(t)), pedido_id, caminho)]",
-      "para": "if s != sha_brief]",
+      "de": "if s != sha_brief and mesmo_pedido(grupo(CABECALHO_DE_BRIEF_CAMPOS[\"Pedido\"], cabecalho_do_brief(t)), pedido_id, caminho)",
+      "para": "if s != sha_brief",
       "testes": [
         "tests.test_selo_e_entrega.VoltaNaMesmaBranch.test_brief_de_outro_pedido_nao_entra_na_uniao"
       ]

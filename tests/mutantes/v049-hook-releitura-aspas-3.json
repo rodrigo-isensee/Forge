@@ -1,0 +1,26 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "RA25",
+      "guarda": "a palavra com `\"` (sem `'`) deixa de passar pela troca das aspas de fora",
+      "arquivo": "hooks/conformidade.py",
+      "de": "literal = aspas_de_fora_literais(p) if \"'\" in p or '\"' in p else p",
+      "para": "literal = aspas_de_fora_literais(p) if \"'\" in p or False else p",
+      "testes": [
+        "tests.test_hook_releitura_aspas.ReleituraAspas.test_aspas_simples_literais_nao_escondem_a_substituicao"
+      ]
+    },
+    {
+      "id": "RA26",
+      "guarda": "a troca de fora deixa de pegar a aspa simples",
+      "arquivo": "hooks/conformidade.py",
+      "de": "\"_\" if c in \"'\\\"\" else c",
+      "para": "\"_\" if c in \"\\\"\" else c",
+      "testes": [
+        "tests.test_hook_releitura_aspas.TrocaDasAspasDeFora.test_aspa_de_fora_vira_sublinhado_ate_o_ultimo_caractere"
+      ]
+    }
+  ]
+}

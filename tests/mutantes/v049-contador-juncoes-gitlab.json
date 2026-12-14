@@ -1,0 +1,57 @@
+{
+  "pedido": "v049-contador-juncoes-gitlab",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: sem changelog.d/, a junção do GitLab conta como item, além do PR do GitHub",
+      "arquivo": "bin/forge-contador",
+      "de": "    prs = sum(1 for pais, a in assuntos if PR.search(a) or (len(pais.split()) >= 2 and JUNCAO_GITLAB.match(a)))",
+      "para": "    prs = sum(1 for pais, a in assuntos if PR.search(a))",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_so_juncoes_do_gitlab_dao_numero_e_nao_sem_contagem",
+        "tests.test_contador_gitlab.JuncoesGitlab.test_conta_os_dois_formatos_so_depois_da_marca"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: junção para outra branch que não a develop não conta",
+      "arquivo": "bin/forge-contador",
+      "de": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "para": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into '.+'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_nao_conta_commit_comum_nem_juncao_para_outra_branch"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: o assunto inteiro é a junção (texto depois de 'develop' ou outra branch com o prefixo não conta)",
+      "arquivo": "bin/forge-contador",
+      "de": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop'$\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "para": "JUNCAO_GITLAB = re.compile(r\"^Merge branch '.+' into 'develop\")  # CONTADOR-JUNCOES-GITLAB: MR sem #n no assunto",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_nao_conta_commit_comum_nem_juncao_para_outra_branch"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: só a junção de dois pais conta; commit comum com o assunto da junção não",
+      "arquivo": "bin/forge-contador",
+      "de": "(len(pais.split()) >= 2 and JUNCAO_GITLAB.match(a))",
+      "para": "(JUNCAO_GITLAB.match(a))",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_commit_de_um_pai_com_o_assunto_da_juncao_nao_conta"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "CONTADOR-JUNCOES-GITLAB: NUL entre commits; separador de linha no assunto não parte o commit",
+      "arquivo": "bin/forge-contador",
+      "de": "for c in filter(None, log.split(\"\\0\"))]",
+      "para": "for c in filter(None, log.replace(\"\\0\", \"\\n\").splitlines())]",
+      "testes": [
+        "tests.test_contador_gitlab.JuncoesGitlab.test_lixo_depois_do_separador_nao_vira_juncao"
+      ]
+    }
+  ]
+}

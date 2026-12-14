@@ -107,7 +107,9 @@ jobs:
           # uutils, e o passo abaixo confere o `env --version` e o `-a` de qualquer jeito). Sem `-a` a prova viva do lançador cairia
           # de 20 formas para 2 (CI-ENV-ARGV0). Falha fechado: o passo reprova o job, sem tolerar falha.
           set -euo pipefail
-          sudo apt-get update -qq
+          # só as fontes do Ubuntu no update (CI-APT-MICROSOFT-403): um repositório de terceiros do runner fora do ar não derruba
+          # a parte; o install e as conferências abaixo seguem reprovando o passo se faltar pacote ou o `-a`
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null
           sudo apt-get install -y --no-install-recommends rust-coreutils gnu-coreutils
           alvo=/usr/lib/cargo/bin/coreutils/env
           [ -x "$alvo" ] || { echo "faltou $alvo depois da instalação"; exit 1; }
@@ -350,7 +352,9 @@ jobs:
           # uutils, e o passo abaixo confere o `env --version` e o `-a` de qualquer jeito). Sem `-a` a prova viva do lançador cairia
           # de 20 formas para 2 (CI-ENV-ARGV0). Falha fechado: o passo reprova o job, sem tolerar falha.
           set -euo pipefail
-          sudo apt-get update -qq
+          # só as fontes do Ubuntu no update (CI-APT-MICROSOFT-403): um repositório de terceiros do runner fora do ar não derruba
+          # a parte; o install e as conferências abaixo seguem reprovando o passo se faltar pacote ou o `-a`
+          sudo apt-get update -qq -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null
           sudo apt-get install -y --no-install-recommends rust-coreutils gnu-coreutils
           alvo=/usr/lib/cargo/bin/coreutils/env
           [ -x "$alvo" ] || { echo "faltou $alvo depois da instalação"; exit 1; }
@@ -722,6 +726,7 @@ jobs:
           BASE_REPO: ${{ github.repository }}
           BASE_REF: ${{ github.base_ref }}
           PR_AUTOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           BASE=$(git rev-parse HEAD^1)
           script=tests/catraca.py

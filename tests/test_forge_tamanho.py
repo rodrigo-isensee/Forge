@@ -640,10 +640,18 @@ class PartesEmComum(unittest.TestCase):
         self.assertEqual(erros, ["partes: P1 <-> P4: bin/p1.py", "partes: P4 <-> P5: bin/x.py"])
 
     def test_glob_ou_pasta_recusa_sem_comparar(self):
-        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./"):
+        for item in ("bin/*.py", "tests/test_?.py", "docs/[ab].md", "skills/", "./", ".", "bin/."):
             with self.subTest(item=item):
                 erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5=f"bin/z.py {item}"))
                 self.assertEqual(erros, [f"partes: P5: {item} {self.VAGO}"])
+
+    def test_ponto_de_frase_sai_e_o_ponto_que_e_pasta_fica(self):
+        # E1.2104: o ponto no fim depois de letra é pontuação; o `.` que é o item inteiro ou o último pedaço é a pasta.
+        casos = {"bin/x.py.": ["bin/x.py"], "`bin/x.py`.": ["bin/x.py"], ".": ["."], "bin/.": ["bin/."], "`bin/.`.": ["bin/."],
+                 "`skills/`.": ["skills/"]}
+        for linha, itens in casos.items():
+            with self.subTest(linha=linha):
+                self.assertEqual(tam().itens_da_linha(linha), itens)
 
     def test_absoluto_ou_com_ponto_ponto_recusa_sem_comparar(self):
         for item in ("/abs/bin/p1.py", "../x.py", "bin/../bin/p1.py", "//bin/p1.py"):
@@ -684,6 +692,46 @@ class PartesEmComum(unittest.TestCase):
     def test_nome_com_controle_sai_trocado(self):
         erros, _ = tam().partes_com_arquivo_em_comum(self.partes(4, P5="bin/p1\x1b.py bin/p1.py", P6="bin/p1\x1b.py"))
         self.assertIn("partes: P5 <-> P6: bin/p1?.py", erros)
+
+
+class PartesPontoSemRecusa(unittest.TestCase):
+    """PARTES-PONTO-SEM-RECUSA (v049 E1.1684, A1 do review do PR 1401): o item que é pasta depois do `normpath` (o `.` no fim do
+    caminho) não se compara sem a árvore e é recusado (falha fechada); o atacante que o passa esconde, numa parte, a pasta inteira
+    que contém o arquivo de outra parte, e o corte sai sem arquivo em comum. O arquivo de verdade escrito de outro jeito segue aceito."""
+
+    ARQUIVO = "bin/forge_tamanho.py"
+
+    def recusa(self, item):
+        self.assertIsNone(tam().chave_do_item(item))
+        # Na linha `arquivos:`, o `itens_da_linha` mantém o ponto que é pasta (E1.2104): a parte segue recusada pelo item.
+        erros, _ = tam().partes_com_arquivo_em_comum({"P1": self.ARQUIVO, "P2": item, "P3": "docs/x.md", "P4": "docs/y.md"})
+        self.assertEqual([e for e in erros if not e.startswith("partes: P2: ")], [])
+        self.assertTrue(erros)
+
+    def test_A1_ponto_esconde_a_raiz_inteira_em_comum(self):
+        self.recusa(".")
+
+    def test_A2_pasta_com_ponto_esconde_a_pasta_inteira_em_comum(self):
+        self.recusa("bin/.")
+
+    def test_A3_ponto_barra_ponto_esconde_a_raiz_inteira_em_comum(self):
+        self.recusa("./.")
+
+    def test_A4_pasta_com_ponto_barra_ponto_esconde_a_pasta_inteira_em_comum(self):
+        self.recusa("bin/./.")
+
+    def test_A5_arquivo_seguido_de_barra_ponto_esconde_o_arquivo_em_comum(self):
+        self.recusa(self.ARQUIVO + "/.")
+
+    def test_arquivo_de_verdade_escrito_de_outro_jeito_segue_aceito_com_a_mesma_chave(self):
+        chaves = {"./" + self.ARQUIVO: self.ARQUIVO, "bin//forge_tamanho.py": self.ARQUIVO, "bin/./forge_tamanho.py": self.ARQUIVO,
+                  "bin/x.": "bin/x.", "bin/.oculto": "bin/.oculto"}  # o ponto que não é o último componente inteiro passa
+        for item, chave in chaves.items():
+            with self.subTest(item=item):
+                self.assertEqual(tam().chave_do_item(item), chave)
+        erros, _ = tam().partes_com_arquivo_em_comum({"P1": self.ARQUIVO, "P2": "./" + self.ARQUIVO, "P3": "bin//forge_tamanho.py",
+                                                      "P4": "docs/y.md"})
+        self.assertEqual(erros, [f"partes: {a} <-> {b}: {self.ARQUIVO}" for a, b in (("P1", "P2"), ("P1", "P3"), ("P2", "P3"))])
 
 
 if __name__ == "__main__":

@@ -223,11 +223,22 @@ class ChecksForaDaLinhaDoCi(unittest.TestCase):
     def test_brief_esqueleto_e_skills_citam_a_forma_via(self):
         """G3.7 (v0481 E8.10): o run do `Revisar-sha` cancelado pelo envio de outro parecer; vale o do descendente só de pareceres."""
         textos = {"brief": fc.LINHA_LE_O_CI, "esqueleto": fc.NOTA_NO_ESQUELETO}
-        textos.update({s: [l for l in (RAIZ / "skills" / s / "SKILL.md").read_text(encoding="utf-8").splitlines()
-                           if "PARECER-LE-O-CI" in l][0] for s in ("engineering-practices", "qa-testing")})
         for onde, texto in textos.items():
             with self.subTest(onde=onde):
                 self.assertIn("verde via <sha40 do descendente", texto)
+
+    def test_as_skills_trazem_a_linha_via_inteira(self):
+        """E1.2034 (v049): a skill mostra a linha `- ci:` inteira nas duas formas, que as regexes do forge-check aceitam com os
+        sha40 trocados; quem copiava só o sufixo escrevia `- ci: verde via <sha>`, recusado. O comentário vai na linha de baixo."""
+        sha = "a" * 40
+        for s in ("engineering-practices", "qa-testing"):
+            linha = [l for l in (RAIZ / "skills" / s / "SKILL.md").read_text(encoding="utf-8").splitlines() if "PARECER-LE-O-CI" in l][0]
+            with self.subTest(skill=s):
+                formas = re.findall(r"`(- ci: [^`]*)`", linha)
+                self.assertEqual(formas, ["- ci: <sha40> verde", "- ci: <sha40> verde via <sha40>"])
+                self.assertTrue(fc.PROVA_DO_CI.fullmatch(formas[0].replace("<sha40>", sha)))
+                self.assertTrue(fc.PROVA_DO_CI_VIA.fullmatch(formas[1].replace("<sha40>", sha)))
+                self.assertIn("linha de baixo", linha)
 
     def test_cada_check_e_um_job_dos_workflows(self):
         ESPERA = re.compile(r"\$\{\{[^}]*outputs\.espera[^}]*\}\}$")  # E47.6: o sufixo é condicional

@@ -31,8 +31,8 @@ CHECK_SEGURA_NA = ('#!/usr/bin/env bash\necho "forge-check $*" >> "$REGISTRO"\n[
                    '[ "$(wc -l < "$ESTADO/prs")" -ge "$SEGURA_NA" ] || exit 0\ntouch "$ESTADO/segurando"\n'
                    'while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done\nexit 0\n')
 # gh embrulhado (formato da sonda S1 da segurança): o `pr merge` grava o pid de quem o chama em $ESTADO/merge_preso_ppid e fica preso até
-# $ESTADO/solta; o resto vai ao gh falso de sempre ($GH_REAL)
-GH_PRESO_NO_MERGE = ('#!/usr/bin/env bash\ncase "$*" in "pr merge"*) echo $PPID > "$ESTADO/merge_preso_ppid"; '
+# $ESTADO/solta (marca gravada num temporário e renomeada: quem espera o arquivo nunca o lê vazio); o resto vai ao gh falso ($GH_REAL)
+GH_PRESO_NO_MERGE = ('#!/usr/bin/env bash\ncase "$*" in "pr merge"*) echo $PPID > "$ESTADO/merge_preso_ppid.tmp"; mv "$ESTADO/merge_preso_ppid.tmp" "$ESTADO/merge_preso_ppid"; '
                      'while [ ! -f "$ESTADO/solta" ]; do sleep 0.05; done ;; esac\nexec "$GH_REAL" "$@"\n')
 # mv falso: só o da trava morta (destino *.morta.*) muda; "falha" sai com 1 sem mover, "troca" grava uma trava nova antes de mover
 MV_FALSO = r'''#!/usr/bin/env bash

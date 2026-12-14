@@ -1,4 +1,5 @@
 """RITMO (0.45.7, E3): `ritmo` no .forge/config.json, lido pelo hook `agentes` e gravado pelo `forge ritmo`."""
+import datetime
 import json
 import os
 import shutil
@@ -174,6 +175,124 @@ class ComandoRitmo(unittest.TestCase):
         r = self.forge("--help")
         self.assertEqual(r.returncode, 0)
         self.assertIn("forge ritmo <valor>", r.stdout)
+
+
+# SUG-AVISO-LIMITE-DA-CONTA, 1.ª parte (v049 E1.1696): `forge ritmo` sem valor mostra o uso da janela de 5 h contra o
+# `limite_conta` do .forge/config.json (tokens por janela, valor do dono) e avisa a 80%; sem limite ou sem uso lido, `não medido`.
+class AvisoLimiteConta(unittest.TestCase):
+    setUp = ComandoRitmo.setUp
+    forge = ComandoRitmo.forge
+
+    def sessao(self, mensagens):
+        """Grava uma transcrição do Claude Code na pasta de sessões do projeto (a casa do usuário é a pasta temporária)."""
+        nome = "".join(c if c.isalnum() else "-" for c in str(self.raiz.resolve()))
+        pasta = self.raiz / ".claude/projects" / nome / "s1/subagents"
+        pasta.mkdir(parents=True, exist_ok=True)
+        agora = datetime.datetime.now(datetime.timezone.utc)
+        linhas = [json.dumps({"type": "assistant", "requestId": f"r{mid}", "timestamp": (agora - datetime.timedelta(hours=horas)).isoformat(),
+                              "message": {"id": f"m{mid}", "usage": {"input_tokens": tokens, "output_tokens": 0}}})
+                  for mid, tokens, horas in mensagens]
+        estranha = json.dumps({"timestamp": agora.isoformat(), "message": {"id": "x", "usage": [1]}})  # usage fora de objeto: pulada
+        (pasta / "a.jsonl").write_text("\n".join(linhas + ["não é json", estranha]) + "\n", encoding="utf-8")
+
+    def linhas_cruas(self, *linhas):
+        """Acrescenta à sessão um arquivo só com as linhas dadas, além da mensagem de 300 tokens com id em texto."""
+        self.sessao([(1, 300, 1)])
+        pasta = next((self.raiz / ".claude/projects").rglob("a.jsonl")).parent
+        (pasta / "b.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+
+    def ler(self, limite):
+        self.config.write_text(json.dumps({"limite_conta": limite}), encoding="utf-8")
+        r = self.forge()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        return r.stdout
+
+    def test_79_por_cento_sem_aviso(self):
+        # a duplicata de streaming (mesmo id e requestId) vale uma vez, e a mensagem de 6 h atrás fica fora da janela
+        self.sessao([(1, 400, 1), (1, 400, 1), (2, 390, 0.5), (3, 5000, 6)])
+        saida = self.ler(1000)
+        self.assertIn("limite da conta: 79% de 1000", saida)
+        self.assertNotIn("aviso", saida)
+
+    def test_80_por_cento_com_aviso_de_uma_linha(self):
+        self.sessao([(1, 800, 1)])
+        saida = self.ler(1000)
+        self.assertIn("limite da conta: 80% de 1000", saida)
+        avisos = [linha for linha in saida.splitlines() if "aviso" in linha]
+        self.assertEqual(len(avisos), 1, saida)
+
+    def test_limite_ausente_nao_medido(self):
+        self.sessao([(1, 800, 1)])
+        self.config.write_text("{}", encoding="utf-8")
+        r = self.forge()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("limite da conta: não medido (sem `limite_conta`", r.stdout)
+
+    def test_limite_invalido_nao_medido_e_rc_0(self):
+        self.sessao([(1, 800, 1)])
+        for limite in ("1000", 0, -5, True, 1.5, None):
+            with self.subTest(limite=limite):
+                saida = self.ler(limite)
+                self.assertIn("limite da conta: não medido (", saida)
+                self.assertNotIn("%", saida)
+
+    def test_uso_sem_leitura_nao_medido(self):
+        for preparo in ("sem pasta", "só fora da janela", "arquivo velho", "link", "pasta link"):
+            with self.subTest(preparo=preparo):
+                shutil.rmtree(self.raiz / ".claude", True)  # cada caso parte de uma sessão nova, sem o link do caso anterior
+                self.sessao([(1, 800, 6 if preparo == "só fora da janela" else 1)])
+                arquivo = next((self.raiz / ".claude/projects").rglob("a.jsonl"))
+                if preparo == "sem pasta":
+                    shutil.rmtree(self.raiz / ".claude")
+                elif preparo == "arquivo velho":  # arquivo mais velho que a janela nem é aberto
+                    velho = (datetime.datetime.now() - datetime.timedelta(hours=6)).timestamp()
+                    os.utime(arquivo, (velho, velho))
+                elif preparo == "link":  # link não é seguido
+                    fora = pasta_temporaria(self) / "fora.jsonl"
+                    arquivo.rename(fora)
+                    arquivo.symlink_to(fora)
+                elif preparo == "pasta link":  # a pasta de sessões do projeto que é link não é seguida (A3)
+                    projeto = arquivo.parent.parent.parent
+                    fora = pasta_temporaria(self) / "sessoes"
+                    projeto.rename(fora)
+                    projeto.symlink_to(fora, target_is_directory=True)
+                saida = self.ler(1000)
+                self.assertIn("limite da conta: não medido (", saida)
+                self.assertNotIn("0%", saida)
+
+    def test_id_ou_request_id_fora_de_texto_nao_derruba(self):
+        # S1 (revisao-seguranca 2c600bd, A1): sessão com a linha `{"timestamp":"<agora>","message":{"id":[1],"usage":{"input_tokens":5}}}` e `limite_conta` 1000, `main([])`
+        agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        casos = {"id lista": {"timestamp": agora, "message": {"id": [1], "usage": {"input_tokens": 5}}},
+                 "requestId objeto": {"timestamp": agora, "requestId": {"a": 1}, "message": {"id": "m9", "usage": {"input_tokens": 5}}}}
+        for nome, linha in casos.items():
+            with self.subTest(caso=nome):
+                self.linhas_cruas(json.dumps(linha))
+                self.assertIn("limite da conta: 30% de 1000", self.ler(1000))  # 300 + 5: a linha estranha conta, sem queda
+
+    def test_id_vazio_nao_e_duplicata(self):
+        # RITMO-ID-VAZIO-NA-CHAVE (v049 E1.2098): duas mensagens com id "" (usos 100 e 200) somam 300; só id em texto não vazio marca a duplicata
+        agora = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        nome = "".join(c if c.isalnum() else "-" for c in str(self.raiz.resolve()))
+        pasta = self.raiz / ".claude/projects" / nome / "s1"
+        pasta.mkdir(parents=True)
+        linhas = [json.dumps({"timestamp": agora, "message": {"id": "", "usage": {"input_tokens": tokens}}}) for tokens in (100, 200)]
+        (pasta / "a.jsonl").write_text("\n".join(linhas) + "\n", encoding="utf-8")
+        self.assertIn("limite da conta: 30% de 1000", self.ler(1000))
+
+    def test_aninhamento_fundo_nao_derruba(self):
+        # S2 (revisao-seguranca 2c600bd, A2): sessão com a linha `"[" * 200000 + "]" * 200000` e `limite_conta` 1000, `main([])`
+        self.linhas_cruas("[" * 200000 + "]" * 200000)
+        self.assertIn("limite da conta: 30% de 1000", self.ler(1000))
+
+    def test_modo_que_grava_o_ritmo_fica_igual(self):
+        self.sessao([(1, 900, 1)])
+        self.config.write_text('{"limite_conta": 1000}', encoding="utf-8")
+        r = self.forge("acelerado")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, "Ritmo gravado: acelerado (mais trabalho em paralelo e modelo mais forte: entrega antes, gasta mais).\n")
+        self.assertEqual(json.loads(self.config.read_text(encoding="utf-8")), {"limite_conta": 1000, "ritmo": "acelerado"})
 
 
 # MEDIDA-TETOS-RETRO (v048 E14.431): `forge ritmo tetos --desde <ref>` lista, na retrospectiva, cada teto que subiu ou

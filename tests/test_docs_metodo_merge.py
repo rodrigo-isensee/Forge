@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+FALHA_DA_LEITURA = "não consegui conferir se o diff toca caminho de controle da catraca"
 
 
 def ler(rel):
@@ -34,6 +35,17 @@ class MetodoDeMergeNosGuias(unittest.TestCase):
         self.assertTrue(all("recusa" in f for f in frases), frases)
         flags = next(linha for linha in texto.splitlines() if "**Flags do merge na integração**" in linha)
         self.assertIn("o hook `parecer` recusa `--squash` e `--rebase` (`R-FLUXO`)", flags)
+
+    def test_promocao_pela_marca_diz_o_aviso_de_controle_do_dry_run(self):
+        # v049 E1.2038 e E1.2088: o --promover --dry-run avisa a leva develop→homolog que toca a PROTEGIDOS inteira da
+        # catraca (não só tests/catraca.py) e, se a leitura do diff falha, diz a mesma frase que o bin/forge-fechar imprime.
+        item = next(linha for linha in ler("docs/fechamento-integrador.md").splitlines()
+                    if linha.startswith("- **Promoção pela marca"))
+        self.assertIn("toca caminho de controle que a catraca protege", item)
+        self.assertIn("a `PROTEGIDOS` inteira da catraca", item)
+        self.assertNotIn("a catraca protege (`tests/catraca.py`)", item)
+        self.assertIn(FALHA_DA_LEITURA, item)
+        self.assertIn(f"aviso: {FALHA_DA_LEITURA}", ler("bin/forge-fechar"))
 
 
 if __name__ == "__main__":
