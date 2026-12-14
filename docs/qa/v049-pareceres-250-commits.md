@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-250-commits
-commit: a4d79f8976d4226bc0e60ccab84d5a544dd1d20f
+commit: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -33,6 +33,6 @@ Escopo incremental: o delta de b394e8cb (head revisado na 1.ª rodada) a a4d79f8
 - Vermelho: `bin/forge-testes --vermelho a516d1eac3fcf0b31920be00b2ff52b142a59139 --modulos test_ci_workflow` → `vermelho: [1/1] test_ci_workflow H 50.0 s, B 29.0 s`; contagem `não prova (passa na base)=45; prova (asserção)=2` (as duas: `test_e1965_pr_com_295_commits_...` e `test_e1965_ataque_rev_list_que_falha_...`); nenhum teste cai no head. Os testes de ataque "passa na base" são de falha fechada, que a base já cumpria por outro caminho; cada um é morto por um mutante acima.
 - Janela de carga: o `forge-mutante` recusou a 1.ª tentativa (`load1/nproc 1.00`, teto 0.75) e rodou na 2.ª (`load1/nproc 0.00`); `cpu.stat` do cgroup no fim: `usage_usec 2632716152`. Sem teste de velocidade ou E2E neste delta, a janela não decide o veredito.
 
-## Estado do CI (pendente, não aprovado por mim)
-- `ci: ausente`. O PR 1454 está `CONFLICTING`/`DIRTY` contra a `develop` (`b7dd7169`, que não é ancestral do head): o GitHub não dispara o CI de `pull_request`, e `gh run list` só tem runs do `50744dd6` (CI vermelho, o do review da 1.ª rodada). Portanto não há check-run `bateria` do head; não cito `.verde` local (I5). O brief dá a junção da `origin/develop` como feita; no head ela não está.
-- Para o merge: juntar a `develop` à branch (conflito dito só no arquivo de parecer), enviar, e o CI do novo head decide. A junção não toca `ci.yml` nem os testes deste delta; se tocar, o QA retesta o que o `forge-check parecer delta` listar.
+## Estado do CI
+- ci: a86c3525b0f81a6cd66d561ed034d3a0d3b1a488 verde via 3f064d8a8d48c7d3a72d93889fa126ded783701d
+- Republicação sem retestar (delta vazio): o tech-lead juntou a develop no a86c3525 (só arquivos de parecer). O forge-check parecer delta dá "nenhum arquivo do domínio mudou · revalida: não"; o parecer aprovado no a4d79f89 (commit be7d08fe) segue valendo. O CI do 3f064d8a (descendente, só parecer de review) está verde: bateria, bateria (pareceres), bateria (passos), bateria (python 3.14), bateria (verificações longas), teto de pulados, suíte 1 a 10 de 10, catraca (conferência). Resta o rótulo do dono (catraca, espera rótulo), fora do QA.
