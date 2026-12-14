@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-clone-base
-commit: 06413348c548e44523ec8342c9c57537a817888f
+commit: 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -16,12 +16,9 @@ data: 2026-12-14
 
 Head 06413348, base 77b03e77 (develop com o C1). O diff é de 39 linhas em `bin/forge-copia` (a função `base_conferida`, o `--reference-if-able` no clone, a base primeiro na sombra do `varrer`), a classe `Clone` em `tests/test_forge_copia_base.py` (12 testes), a spec `tests/mutantes/v049-copia-leve-6.json` (7 mutantes) e o realinhamento das linhas de quatro specs antigas. As obrigações são as 7 linhas "C2" da tabela "Ataques antes do código" de `docs/arquitetura/copia-leve-disco.md`.
 
-- ci: 06413348c548e44523ec8342c9c57537a817888f verde
+- ci: 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 verde
 
-Comentário: `gh pr checks 1488` no head (run 49373987525): as 10 partes da suíte, instalação, árvore já provada, teto de pulados, verificações longas, `catraca (conferência)` e `catraca` verdes; fica só a bateria que espera os pareceres. `gh pr view 1488` e `git ls-remote origin` dão o mesmo head, 06413348.
-
-## Achados
-- A1 (recomendado) bin/forge-copia:969 · o clone segue sem `--no-checkout`: a árvore da branch padrão do origin é gravada antes do `switch`; no projeto da medição C0b são 1241 MB transitórios por cópia. O desenho pede ao C2 clonar sem checkout ou escolher a branch; o review E1.2179 decide se bloqueia.
+Comentário: `gh pr checks 1488` no head 6db05c5a (run 49389423469, headSha conferido): as 10 partes da suíte, instalação, árvore já provada, teto de pulados, verificações longas, as 6 specs de mutação do diff, `catraca (conferência)` e `catraca` verdes; fica só a bateria que espera os pareceres. `git ls-remote origin` dá o mesmo head. Revalidação da volta 1 (E1.2196), delta 06413348..6db05c5a: seção ao fim.
 
 ## Critério → teste → resultado
 | Critério (linha C2 da tabela de ataques) | Teste (`tests.test_forge_copia_base.Clone`) | Fronteira protegida | Resultado |
@@ -49,3 +46,20 @@ Comentário: `gh pr checks 1488` no head (run 49373987525): as 10 partes da suí
 
 ## Bugs
 Nenhum bug aberto. Pedido de correção do review ou da segurança sobre o código de produção volta ao `tech-lead`, autor do PR.
+
+## Revalidação (volta 1, E1.2196): delta 06413348..6db05c5a
+O delta: `cruza_o_sandbox` passa a ser uma conta só (escrita da base do C1 e leitura no clone); `base_conferida(url, *topos)` recusa a pasta de estado que o sandbox escreve (S1) e a base com `alternates` ou `objects/` como atalho (S2); o `main` confere o settings da raiz do repositório e o da `--origem` local; o clone passa a `--no-checkout` (o A1 do parecer anterior, resolvido); a sombra do `varrer` passa o repositório da cópia. Nenhum achado novo.
+
+| Critério da volta | Teste (`tests.test_forge_copia_base.Clone`) | Fronteira protegida | Resultado |
+|---|---|---|---|
+| S1: allowWrite cobrindo a pasta de estado, em 4 settings, não vale no clone | `test_pasta_de_estado_que_o_sandbox_escreve_nao_vale_no_clone_em_todo_settings` | os 4 settings; blob trocado na base | passou |
+| S1: settings da `--origem` local, clone rodado de fora | `test_allow_write_da_origem_local_vale_no_clone_rodado_de_fora_dela` | cwd fora de repositório | passou |
+| S1: clone rodado de subpasta usa a raiz | `test_allow_write_do_repositorio_vale_no_clone_rodado_de_uma_subpasta` | subpasta | passou |
+| S2: base com `alternates` ou `objects/` atalho não é referência | `test_base_com_alternates_ou_objects_como_link_nao_e_referencia` | os dois casos, blob falso fora da base | passou |
+| clone sem checkout: só o switch grava a árvore | `test_o_clone_nao_grava_a_arvore_da_branch_padrao_antes_do_switch` | só `.git` após o clone; branch nova, padrão e `--d2` | passou |
+
+- **Vermelho antes do verde** (`R-QA`): `bin/forge-testes --vermelho 06413348c548e44523ec8342c9c57537a817888f --modulos test_forge_copia_base`, rc 0; contagem `não prova (passa na base)=34; prova (asserção)=5`. Os 5 que provam são os da tabela, todos `H=ok · B=falha`.
+- **Cobertura** (`bin/forge-mutante --cobertura --base 06413348`): as condições mudadas (`:823`, `:855`, `:860`, `:980`, `:983`) têm mutante (6 em `v049-copia-leve-7.json`); sem linha de guarda descoberta.
+- **Mutantes** (`bin/forge-mutante` nas specs `v049-copia-leve-7`, `-6`, `v048-forge-copia-origem-2`, `v0481-copia-base`, `v049-gc-auto-no-commit`, `--base 06413348c548e44523ec8342c9c57537a817888f --processos 2`): rc 0, todos morreram, sem sobrevivente; a linha `base=06413348c548e44523ec8342c9c57537a817888f mb=06413348c548e44523ec8342c9c57537a817888f rev=6db05c5ac863b36b36c4eb5dccb9c34d7dc17982` confere. A cauda da saída mostra `morreu` em todos os mutantes listados (guardas `:983`, `:980`, `:860`, `:858`, `:853`, `:864`, `:672`, `:970`, `:943` a `:956`, `:215`, `:208`, `:221`, `:203`, `:990`, `:992`); os dois primeiros da spec nova (`:823`, `:855`) ficam fora da cauda e valem pelo rc 0, que só sai com todos mortos. A 1.ª tentativa saiu rc 2 por carga acima do teto e foi repetida com folga.
+- **Janela de carga** (cgroup, `cpu.stat`, sem `cpu.pressure`): `usage_usec` 97003749734 no início e 97630005819 no fim da rodada de mutantes; a ferramenta só rodou com `load1/nproc` abaixo do teto 0.75.
+- **Suíte inteira:** não rodada à mão (PARECER-LE-O-CI); vale o run do head.
