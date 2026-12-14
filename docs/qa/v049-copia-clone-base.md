@@ -3,7 +3,7 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-clone-base
-commit: 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982
+commit: 96ef72ad89a9c23339992f8189293161f931123c
 parecer: aprovado
 escopo: incremental
 bugs_criticos: 0
@@ -16,9 +16,9 @@ data: 2026-12-14
 
 Head 06413348, base 77b03e77 (develop com o C1). O diff é de 39 linhas em `bin/forge-copia` (a função `base_conferida`, o `--reference-if-able` no clone, a base primeiro na sombra do `varrer`), a classe `Clone` em `tests/test_forge_copia_base.py` (12 testes), a spec `tests/mutantes/v049-copia-leve-6.json` (7 mutantes) e o realinhamento das linhas de quatro specs antigas. As obrigações são as 7 linhas "C2" da tabela "Ataques antes do código" de `docs/arquitetura/copia-leve-disco.md`.
 
-- ci: 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 verde
+- ci: 96ef72ad89a9c23339992f8189293161f931123c verde
 
-Comentário: `gh pr checks 1488` no head 6db05c5a (run 49389423469, headSha conferido): as 10 partes da suíte, instalação, árvore já provada, teto de pulados, verificações longas, as 6 specs de mutação do diff, `catraca (conferência)` e `catraca` verdes; fica só a bateria que espera os pareceres. `git ls-remote origin` dá o mesmo head. Revalidação da volta 1 (E1.2196), delta 06413348..6db05c5a: seção ao fim.
+Comentário: `gh pr checks 1488` no head 6db05c5a (run 49389423469, headSha conferido): as 10 partes da suíte, instalação, árvore já provada, teto de pulados, verificações longas, as 6 specs de mutação do diff, `catraca (conferência)` e `catraca` verdes; fica só a bateria que espera os pareceres. `git ls-remote origin` dá o mesmo head. Revalidação da volta 1 (E1.2196), delta 06413348..6db05c5a, e da volta 2 (E1.2213), delta 6db05c5a..96ef72ad: seções ao fim. O `ci:` acima vale para o head de código 96ef72ad (run 49400619071, tentativa 2, headSha conferido): as 10 partes da suíte, instalação, árvore já provada, verificações longas, as 6 specs de mutação do diff, `catraca (conferência)` e `catraca` verdes; a parte 6/10, que caíra num teste de tempo fora do diff, passou no novo rodar.
 
 ## Critério → teste → resultado
 | Critério (linha C2 da tabela de ataques) | Teste (`tests.test_forge_copia_base.Clone`) | Fronteira protegida | Resultado |
@@ -63,3 +63,19 @@ O delta: `cruza_o_sandbox` passa a ser uma conta só (escrita da base do C1 e le
 - **Mutantes** (`bin/forge-mutante` nas specs `v049-copia-leve-7`, `-6`, `v048-forge-copia-origem-2`, `v0481-copia-base`, `v049-gc-auto-no-commit`, `--base 06413348c548e44523ec8342c9c57537a817888f --processos 2`): rc 0, todos morreram, sem sobrevivente; a linha `base=06413348c548e44523ec8342c9c57537a817888f mb=06413348c548e44523ec8342c9c57537a817888f rev=6db05c5ac863b36b36c4eb5dccb9c34d7dc17982` confere. A cauda da saída mostra `morreu` em todos os mutantes listados (guardas `:983`, `:980`, `:860`, `:858`, `:853`, `:864`, `:672`, `:970`, `:943` a `:956`, `:215`, `:208`, `:221`, `:203`, `:990`, `:992`); os dois primeiros da spec nova (`:823`, `:855`) ficam fora da cauda e valem pelo rc 0, que só sai com todos mortos. A 1.ª tentativa saiu rc 2 por carga acima do teto e foi repetida com folga.
 - **Janela de carga** (cgroup, `cpu.stat`, sem `cpu.pressure`): `usage_usec` 97003749734 no início e 97630005819 no fim da rodada de mutantes; a ferramenta só rodou com `load1/nproc` abaixo do teto 0.75.
 - **Suíte inteira:** não rodada à mão (PARECER-LE-O-CI); vale o run do head.
+
+## Revalidação (volta 2, E1.2213): delta 6db05c5a..96ef72ad
+O delta de produção é uma linha em `base_conferida` (`bin/forge-copia:859`): dentro do sandbox (`SANDBOX_RUNTIME`), a base que o próprio processo pode escrever (`os.access` na pasta de estado real, em `objetos/` e na base) não vale como referência, de qualquer pasta corrente (A3 da segurança: S3, rodado de fora de repositório, e S4, rodado da cópia do agente). Mais 2 testes na classe `Clone` e 2 mutantes na spec `v049-copia-leve-7.json`. Nenhum achado novo.
+
+| Critério da volta | Teste (`tests.test_forge_copia_base.Clone`) | Fronteira protegida | Resultado |
+|---|---|---|---|
+| S3 e S4: dentro do sandbox, a base que o processo escreve não vale (de fora do repositório e da cópia do agente) | `test_dentro_do_sandbox_a_base_que_ele_escreve_nao_vale_de_fora_do_repositorio_nem_de_outra_copia` (dois subtestes) | cwd fora de repositório; cwd na cópia sem o settings do principal; blob falso na base | passou |
+| caso inverso: o bind somente leitura deixa a base valer | `test_dentro_do_sandbox_a_base_que_ele_nao_escreve_vale` | `os.access` falso nos 3 caminhos; sem aviso | passou |
+| fora do sandbox, a base gravável segue valendo (a guarda é só do sandbox) | `test_com_a_base_conferida_a_copia_le_os_objetos_dela` (já no diff anterior) | `SANDBOX_RUNTIME` ausente, base gravável | passou |
+
+- **Vermelho antes do verde** (`R-QA`): `bin/forge-testes --vermelho 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 --modulos test_forge_copia_base`, rc 0, contagem `não prova (passa na base)=40; prova (asserção)=1`. O que prova é o teste de S3 e S4 (`H=ok · B=falha`; os dois subtestes no mesmo teste). O caso inverso sai `B=ok · não prova`, e não podia sair diferente: é o controle que a guarda nova não pode quebrar, e a base, sem guarda, o deixa passar. Ele não é vermelho antes do código (o brief o dava como vermelho); quem o prova é o mutante da guarda sem a condição de gravação (abaixo), que o derruba.
+- **Cobertura** (`bin/forge-mutante --cobertura --base 6db05c5a`): a única condição mudada (`bin/forge-copia:859`) tem os dois mutantes da spec nova; a saída marca "declarado, não provado", que a rodada abaixo prova.
+- **Mutantes** (`bin/forge-mutante tests/mutantes/v049-copia-leve-7.json tests/mutantes/v049-copia-leve-6.json --base 6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 --processos 2`), rc 0: a linha `base=6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 mb=6db05c5ac863b36b36c4eb5dccb9c34d7dc17982 rev=96ef72ad89a9c23339992f8189293161f931123c` confere, e os 15 mutantes das duas specs morreram, sem sobrevivente, entre eles os dois da guarda nova (`bin/forge-copia:859`): o que tira a condição de gravação (só `SANDBOX_RUNTIME`) morreu pelo caso inverso, e o que tira a condição do sandbox (só `os.access`) morreu pelo teste do clone fora do sandbox. As 3 primeiras tentativas saíram rc 2 por carga da máquina acima do teto (`load1/nproc` 1.00 no teto 0.75), sem nada executado; a 4.ª, com folga lida pela ferramenta (`load1/nproc 0.00`, 12,1 GB livres), rodou.
+- **Janela de carga** (cgroup, sem `cpu.pressure`; `cpu.stat`): `usage_usec` 108048210635 antes da 1.ª tentativa e 109694491643 depois da rodada de mutantes; a rodada só correu com a folga lida pela ferramenta.
+- **CI**: o `ci:` do topo é do head de código 96ef72ad. O head atual do PR, f0081aca (só pareceres de review e de segurança depois dele), tem `teto de pulados (python 3.12)` e `bateria` vermelhos: o teste dos documentos que leem a regra de neutralidade de stack falha na linha 32 do parecer de segurança (nome de gerenciador de pacotes de uma stack no texto, que o teste proíbe no núcleo). Fora do diff do QA e do código; a correção é do dono desse parecer.
+- **Suíte inteira:** não rodada à mão (PARECER-LE-O-CI).
