@@ -144,10 +144,10 @@ class Autores(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "recusas.log").mkdir()
             codigo, mensagem = self.recusa_da_branch(Path(tmp))
-            _, referencia = self.recusa_da_branch(Path(tmp) / "inexistente")
+        hora = agentes.time.strftime("%H:%M", agentes.time.localtime(1_000_000.0 + 36000.0))
         self.assertEqual(codigo, 2)
-        self.assertEqual(mensagem.replace(f"{tmp}/agentes.json", "X"),
-                         referencia.replace(f"{tmp}/inexistente/agentes.json", "X"))
+        self.assertEqual(mensagem, "R-TETO: melhoria/a ocupada por Explore (uma delegação de escrita por branch): espere o "
+                                   f"`SubagentStop` ou a expiração às {hora}; registro em {tmp}/agentes.json\n")
 
     def test_inicio_sem_autor_nao_reserva_branch(self):
         """O SubagentStart de id fora de `autores` não ganha branch de escrita (só o retomado tardio a recupera)."""

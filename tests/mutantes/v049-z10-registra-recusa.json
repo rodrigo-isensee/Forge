@@ -31,6 +31,16 @@
       "testes": [
         "tests.test_hooks_agentes_autor.Autores.test_recusa_da_branch_ocupada_entra_no_recusas_log"
       ]
+    },
+    {
+      "id": "M4",
+      "guarda": "Z10 (A1 do QA): a falha de gravar a recusa fica calada, sem texto extra no stderr",
+      "arquivo": "hooks/agentes.py",
+      "de": "# noqa: BLE001 - registrar a recusa nunca a troca por liberação\n        pass",
+      "para": "# noqa: BLE001 - registrar a recusa nunca a troca por liberação\n        print(\"extra na falha\", file=sys.stderr)",
+      "testes": [
+        "tests.test_hooks_agentes_autor.Autores.test_falha_de_gravar_a_recusa_da_branch_fica_calada"
+      ]
     }
   ]
 }
