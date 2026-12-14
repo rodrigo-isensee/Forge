@@ -820,12 +820,15 @@ class Execucao(unittest.TestCase):
 
     def test_processo_que_cai_e_sem_veredito_nunca_morreu_e_os_outros_seguem(self):  # L33, T-33
         self.com_testes_de_pid("test_cai", corpo="__import__('os').kill(__import__('os').getpid(), 9)")
-        spec = self.spec(mutante("M1"), mutante("M2", testes=["tests.test_lib.T.test_cai"]), mutante("M3", para="x > 90"))
+        cai = mutante("M4", de="return 2", para="return __import__('os').kill(__import__('os').getpid(), 9)")
+        spec = self.spec(mutante("M1"), mutante("M2", testes=["tests.test_lib.T.test_cai"]), mutante("M3", para="x > 90"),
+                         cai)
         r = self.rodar(spec, "--processos", "3")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("M1 · morreu · lib.py:2", r.stdout)
         self.assertIn("M2 · sem veredito", r.stdout)
-        self.assertNotIn("prazo", r.stdout)  # o executor que cai sem registro não vira estouro de prazo
+        self.assertIn("M4 · sem veredito · lib.py:3\n", r.stdout)  # o executor do mutante cai sem registro
+        self.assertNotIn("prazo", r.stdout)  # sem registro não vira estouro de prazo (MUTANTE-PRAZO-SEM-MOTIVO)
         self.assertNotIn("M2 · morreu", r.stdout)
         self.assertIn("M3 · morreu · lib.py:2", r.stdout)
 
