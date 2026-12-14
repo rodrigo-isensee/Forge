@@ -831,9 +831,9 @@ def atualizar_base(g, url, comum, base, desligar):
         print(f"forge-copia: base de objetos de {url} desligada ({base} apagada)", file=sys.stderr)
         return 0
     if os.path.lexists(base):
-        dela = url_normal(ler([*g, "config", "--file", os.path.join(base, "config"), "--get", "remote.origin.url"])[1])
-        if dela != url:
-            return recusa(f"a base {base} é do origin {dela!r}, não de {url}; nada foi tocado")
+        da_base = url_normal(ler([*g, "config", "--file", os.path.join(base, "config"), "--get", "remote.origin.url"])[1])
+        if da_base != url:
+            return recusa(f"a base {base} é do origin {da_base!r}, não de {url}; nada foi tocado")
         rc = git_fora("--git-dir", base, "fetch", "-q", url, "+refs/heads/*:refs/heads/*")
     else:
         rc = git_fora("clone", *SEM_GC, "--bare", "-q", "--reference-if-able", comum, "--dissociate", "--", url, novo)

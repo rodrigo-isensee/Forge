@@ -16,8 +16,8 @@
       "id": "M18",
       "guarda": "COPIA-BASE-OBJETOS: a base que existe recebe fetch, não um clone novo",
       "arquivo": "bin/forge-copia",
-      "de": "    if os.path.lexists(base):\n        dela",
-      "para": "    if False:\n        dela",
+      "de": "    if os.path.lexists(base):\n        da_base",
+      "para": "    if False:\n        da_base",
       "testes": [
         "tests.test_forge_copia_base.Atualizar.test_de_novo_traz_o_commit_novo_do_origin"
       ]
