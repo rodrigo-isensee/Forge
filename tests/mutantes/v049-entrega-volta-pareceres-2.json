@@ -55,19 +55,19 @@
     },
     {
       "id": "EV14",
-      "guarda": "o parecer sem frontmatter não ancora (nem quebra a leitura)",
+      "guarda": "o frontmatter e o selo leem o texto normalizado (volta 1, segurança A2)",
       "arquivo": "bin/forge-check",
-      "de": "    fm = frontmatter_do_parecer(raiz, head, nome) or {}",
-      "para": "    fm = frontmatter_do_parecer(raiz, head, nome) or None",
+      "de": "    texto = pareceres.normalizar(bruto)",
+      "para": "    texto = bruto",
       "testes": [
-        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_publicado_sem_frontmatter_segue_fora"
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_crlf_publicado_normalizado_ancora"
       ]
     },
     {
       "id": "EV15",
       "guarda": "o frontmatter lido é o do parecer do head",
       "arquivo": "bin/forge-check",
-      "de": "    fm = frontmatter_do_parecer(raiz, head, nome) or {}",
+      "de": "    fm = ler_frontmatter(texto)[0] or {}",
       "para": "    fm = None or {}",
       "testes": [
         "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1473_sem_conferida_aceita_os_publicados"

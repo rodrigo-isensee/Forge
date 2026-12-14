@@ -124,7 +124,7 @@ vale como a branch inteira (`base: Base-sha do brief`, P-N1; `brief mensagem --e
 `codigo` sem `--brief`, com o brief selado mais recente da branch e da etapa com o Base e o Base-sha passados (linha `brief:`), o
 resto vale pelo declarado nele e nos anteriores da branch: `escopo: ok (declarado no brief: <item>)` ou `escopo: fora do declarado
 no brief` (reprova); com Base ou Base-sha diferente, não declara (E1.1742).
-`entrega --etapa` aceita `codigo`, `review`, `seguranca`, `qa`, `pr`, `merge-integracao` e `pedido-de-merge-ao-dono` (`--desde` vale em todas). `docs/security/aceites/` (do usuário) nunca sai `escopo: ok (parecer ...)`. Um parecer com autoria e linhas removidas sai `escopo: confira ... (anexo com remoção do parecer de <papel>: ...)`. Com o blob do último `parecer conferido` do Histórico que o altera, ancestral do head, sai `escopo: ok (parecer trazido <sha7> de <papel>)`, mesmo com remoção. Nas etapas de merge, o que o merge da base trouxe sai do escopo por conteúdo (o arquivo igual ao da `origin/<base>`). Em toda etapa, o arquivo igual ao do merge-base do head com a `<base>` lida por `git ls-remote origin` sai (`escopo: integração da base pelo remoto`), salvo o aceite do usuário, o ausente nos dois lados e o que a branch mudou até a conferida; com merge-base que não é um só ou fora da 1.a linha de pais da base remota, ou sem rede, nada sai (ENTREGA-MERGE-DA-DEVELOP). O merge de um `parecer conferido` que traz o parecer de outro portão (merge de pareceres) vale pelo blob do `parecer conferido` mais novo da história do outro pai que muda o arquivo, o mesmo no outro pai e no merge (ENTREGA-MERGE-DE-PARECER-ANINHADO). `--brief <brief>` (uma vez por entrega paralela) junta os Entregar só de briefs da mesma Branch, Base, Base-sha e pedido (`brief: <arquivo> sha256 <64>`; um diferente reprova com `escopo: união de briefs de entregas diferentes`). O arquivo aplicado pelo dono, declarado no `## Histórico` por `- <data> <hora>: patch do dono aplicado <arquivo> commit <sha40>` e citado (sha40 e caminho) por uma `DECISÃO DO DONO`, sai `escopo: ok (patch do dono <sha7>, DECISÃO DO DONO <pedido>:<linha>)` só com o blob e o modo desse commit no head. Na volta (Desde de conferida ou Revisar-sha), o parecer que o portão commitou ou mesclou na branch em qualquer ponto do intervalo sai `escopo: ok (anexo do portão: parecer de <papel> commitado na volta só com parecer)` com o frontmatter da pasta, da branch e do pedido, o `commit:` igual ao Desde (E50.5) e todo commit que muda o arquivo só da pasta do tipo (fora de `docs/security/aceites/`) ou merge sem resolução à mão (E50.1); o autor que o toca segue fora. O parecer do papel de um autor da volta (`Agente destino` de brief selado de codigo; sem nenhum, falha fechada) só vale com o blob do último `parecer conferido` do Histórico (E50.6). Na volta com o portão retomado, sem brief selado com o `Revisar-sha:` novo, o parecer com `commit:` X (sha40, adiante do Base-sha e ancestral do head) e o texto do head no registro do `parecer publicar` ancora como o selado; o do papel autor da volta, só com o parecer trazido (E1.2137). O registro de bug do QA (`docs/qa/bugs/`, sem frontmatter) commitado ou mesclado na volta sai `escopo: ok (anexo do portão: registro de bug de qa commitado na volta só com docs/qa)` com todo commit que o muda só de `docs/qa/` ou merge sem resolução à mão; com o qa-engineer autor da volta, ou sem autor lido, só com o blob do último `parecer conferido` (E62.1). Na forma `--pedido`, o arquivo numa subpasta da pasta de parecer do tipo do portão (fora dos aceites), declarado na linha `arquivos:` de um brief selado de portão da branch (sem a linha, nada) e mudado só por commits sem merge que trazem o parecer da raiz da pasta e só mudam ele e o declarado nessa linha, sai `escopo: ok (declarado no brief: <arquivo> (arquivos: do brief selado do portão de <papel>))` (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO).
+`entrega --etapa` aceita `codigo`, `review`, `seguranca`, `qa`, `pr`, `merge-integracao` e `pedido-de-merge-ao-dono` (`--desde` vale em todas). `docs/security/aceites/` (do usuário) nunca sai `escopo: ok (parecer ...)`. Um parecer com autoria e linhas removidas sai `escopo: confira ... (anexo com remoção do parecer de <papel>: ...)`. Com o blob do último `parecer conferido` do Histórico que o altera, ancestral do head, sai `escopo: ok (parecer trazido <sha7> de <papel>)`, mesmo com remoção. Nas etapas de merge, o que o merge da base trouxe sai do escopo por conteúdo (o arquivo igual ao da `origin/<base>`). Em toda etapa, o arquivo igual ao do merge-base do head com a `<base>` lida por `git ls-remote origin` sai (`escopo: integração da base pelo remoto`), salvo o aceite do usuário, o ausente nos dois lados e o que a branch mudou até a conferida; com merge-base que não é um só ou fora da 1.a linha de pais da base remota, ou sem rede, nada sai (ENTREGA-MERGE-DA-DEVELOP). O merge de um `parecer conferido` que traz o parecer de outro portão (merge de pareceres) vale pelo blob do `parecer conferido` mais novo da história do outro pai que muda o arquivo, o mesmo no outro pai e no merge (ENTREGA-MERGE-DE-PARECER-ANINHADO). `--brief <brief>` (uma vez por entrega paralela) junta os Entregar só de briefs da mesma Branch, Base, Base-sha e pedido (`brief: <arquivo> sha256 <64>`; um diferente reprova com `escopo: união de briefs de entregas diferentes`). O arquivo aplicado pelo dono, declarado no `## Histórico` por `- <data> <hora>: patch do dono aplicado <arquivo> commit <sha40>` e citado (sha40 e caminho) por uma `DECISÃO DO DONO`, sai `escopo: ok (patch do dono <sha7>, DECISÃO DO DONO <pedido>:<linha>)` só com o blob e o modo desse commit no head. Na volta (Desde de conferida ou Revisar-sha), o parecer que o portão commitou ou mesclou na branch em qualquer ponto do intervalo sai `escopo: ok (anexo do portão: parecer de <papel> commitado na volta só com parecer)` com o frontmatter da pasta, da branch e do pedido, o `commit:` igual ao Desde (E50.5) e todo commit que muda o arquivo só da pasta do tipo (fora de `docs/security/aceites/`) ou merge sem resolução à mão (E50.1); o autor que o toca segue fora. O parecer do papel de um autor da volta (`Agente destino` de brief selado de codigo; sem nenhum, falha fechada) só vale com o blob do último `parecer conferido` do Histórico (E50.6). Na volta com o portão retomado, sem brief selado com o `Revisar-sha:` novo, o parecer com `commit:` X (sha40, adiante do Base-sha e ancestral do head) e o texto do head no registro do `parecer publicar` ancora como o selado; o do papel autor da volta, só com o parecer trazido; o superado (outra versão da pasta com a mesma `branch:` cita um `commit:` de que X é ancestral) e o de frontmatter que o retorno de carro (CR) muda, não (E1.2137). O registro de bug do QA (`docs/qa/bugs/`, sem frontmatter) commitado ou mesclado na volta sai `escopo: ok (anexo do portão: registro de bug de qa commitado na volta só com docs/qa)` com todo commit que o muda só de `docs/qa/` ou merge sem resolução à mão; com o qa-engineer autor da volta, ou sem autor lido, só com o blob do último `parecer conferido` (E62.1). Na forma `--pedido`, o arquivo numa subpasta da pasta de parecer do tipo do portão (fora dos aceites), declarado na linha `arquivos:` de um brief selado de portão da branch (sem a linha, nada) e mudado só por commits sem merge que trazem o parecer da raiz da pasta e só mudam ele e o declarado nessa linha, sai `escopo: ok (declarado no brief: <arquivo> (arquivos: do brief selado do portão de <papel>))` (ENTREGA-ANEXO-ARQUIVOS-DO-PORTAO).
 `delta` (VV-2, M12; só leitura, nunca reprova) imprime `delta: <arquivo> +a -r` e `delta: <arquivo>:<ini>-<fim>` (lado novo
 de cada trecho de `git diff -U0`) do que mudou entre o commit (ou o `commit:` do parecer de `--parecer`) e o fim (padrão HEAD),
 fora de docs/reviews, qa, devops, security e do quadro; `delta: nenhum` sem mudança. Com `--classe` (EST-M4), também
@@ -3721,25 +3721,52 @@ def parecer_publicado_na_volta(raiz, base_sha, head, nome, tipo, branch, pedidos
     parecer do head com `commit: X` ancora como o selado quando X é trabalho da branch (`trabalho_da_branch`: sha40 ancestral do
     head, fora do Base-sha); o registro do `parecer publicar` (o selo do portão no lugar do `Revisar-sha:` do Jarvis) tem X, o
     contexto do `tipo` e o sha256 do texto do head; nenhuma versão da pasta troca o veredito de X; e o papel autor da volta (E50.6)
-    só vale com o parecer trazido. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
+    só vale com o parecer trazido; volta 1 (segurança A1 e A2): nem o superado (`superado_na_pasta`) nem o de frontmatter que o retorno de
+    carro (CR) muda. O resto segue o do selado (o `parecer_sobre_o_codigo` do M2). O git ou o registro que falha não
     vale."""
-    fm = frontmatter_do_parecer(raiz, head, nome) or {}
+    pareceres = modulo_do_bin("forge_pareceres")
+    bruto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1].decode("utf-8", "replace")  # o git que falha: "" não casa
+    texto = pareceres.normalizar(bruto)  # volta 1 (segurança A2): o frontmatter e o selo leem o mesmo texto
+    fm = ler_frontmatter(texto)[0] or {}
     x = str(fm.get("commit", ""))
+    if fm != (ler_frontmatter(bruto)[0] or {}):  # S2: o CR que muda o frontmatter lido do texto bruto não ancora
+        return False
     if fm.get("tipo") != tipo or fm.get("branch") != branch or fm.get("pedido") not in pedidos:
         return False
     if fm.get("parecer") not in ("aprovado", "reprovado") or x not in trabalho_da_branch(raiz, head, base_sha):
         return False
     if not parecer_trazido(raiz, ultimos, head, nome) and (not autores or PAPEL_DO_BRIEF_DO_PARECER[tipo] in autores):
         return False
-    pareceres = modulo_do_bin("forge_pareceres")
-    texto = git(raiz, "cat-file", "blob", f"{head}:{nome}", bruto=True)[1].decode("utf-8", "replace")  # o git que falha: "" não casa
-    selo = (x, pareceres.CONTEXTOS.get(tipo), hashlib.sha256(pareceres.normalizar(texto).encode()).hexdigest())
+    selo = (x, pareceres.CONTEXTOS.get(tipo), hashlib.sha256(texto.encode()).hexdigest())
     try:
         if selo not in {r[:3] for r in pareceres.publicados(raiz)}:
             return False
     except pareceres.Recusa:
         return False
+    if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):
+        return False
     return not veredito_trocado(raiz, base_sha, head, nome, x, fm["parecer"], branch, tipo)
+
+
+def superado_na_pasta(raiz, de, head, x, branch, tipo):
+    """Volta 1 (segurança A1, S1): o selo não amarra o nome nem a rodada, e o aprovado publicado de uma rodada copiado para outro
+    arquivo sairia como do portão. Superado: uma versão de parecer da pasta do `tipo` (as do `veredito_trocado`: em `de` ou em
+    `de..head`, com as subpastas), com `branch:` igual, cita um `commit:` sha40 de que `x` é ancestral próprio (o portão revisou
+    depois de `x`). O git que falha conta como superado (falha fechada)."""
+    pasta = f"{PASTA_E_REGRA[tipo][0]}/"
+    cod, shas = git(raiz, "rev-list", "--full-history", f"{de}..{head}", "--", pasta)
+    if cod:
+        return True
+    cod, citam = git(raiz, "grep", "-l", "-F", "-e", branch, de, *shas.split(), "--", pasta)  # só lê quem cita a branch
+    if cod > 1:
+        return True
+    depois = set()
+    for versao in citam.splitlines():
+        fm = ler_frontmatter(git(raiz, "show", versao)[1])[0] or {}
+        y = str(fm.get("commit", ""))
+        if fm.get("branch") == branch and y != x and SHA40.match(y):
+            depois.add(y)
+    return any(git(raiz, "merge-base", "--is-ancestor", x, y)[0] != 1 for y in sorted(depois))
 
 
 def reprovado_na_branch(raiz, base_sha, head, tipo, branch, aceitos):

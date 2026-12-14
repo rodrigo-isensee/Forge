@@ -520,6 +520,100 @@ class VoltaComPortaoRetomado(PareceresDepoisDoCodigo):
         self.volta("qa")
         self.assert_qa_fora()
 
+    def rodada_x3(self):
+        self.gravar("bin/app", "x\ny\nz\nw\n")
+        self.git("add", "bin/app")
+        return self.commit("fix: rodada X3")
+
+    def outro_arquivo(self, rel, texto):
+        self.gravar(rel, texto)
+        self.git("add", rel)
+        return self.commit("docs(qa): outro arquivo")
+
+    def guarda(self, nome="docs/qa/x.md"):
+        return fc.parecer_publicado_na_volta(self.proj, self.base, self.git("rev-parse", "HEAD"), nome, "qa", "melhoria/x",
+                                             ("exemplo", "x"), {"node-backend"}, {})
+
+    def test_s1_aprovado_superado_copiado_para_outro_arquivo_segue_fora(self):
+        """Volta 1 (segurança A1, S1): X2 aprovado publicado em x.md; código X3; reprovado publicado de X3 em x.md; o autor copia o
+        texto de X2 para y.md. O y.md fica fora (rc 1); o reprovado de X3 em x.md segue anexo do portão."""
+        self.volta("qa")
+        aprovado = (self.proj / "docs/qa/x.md").read_text(encoding="utf-8")
+        self.volta("qa", commit=self.rodada_x3(), veredito="reprovado")
+        self.outro_arquivo("docs/qa/y.md", aprovado)
+        rc, saida = self.conferir()
+        self.assertEqual(rc, 1, saida)
+        self.assertIn('escopo: fora do declarado no brief "docs/qa/y.md"', saida)
+        self.assertIn(ANEXO["qa"], saida)
+        self.assertFalse(self.guarda("docs/qa/y.md"))
+        self.assertTrue(self.guarda())
+
+    def test_versao_de_outra_branch_nao_supera(self):
+        """Só a versão com a mesma `branch:` supera: a de `melhoria/x2` (que cita a branch como substring) sobre X3 não tira o X2."""
+        self.volta("qa")
+        x3 = self.rodada_x3()
+        self.outro_arquivo("docs/qa/z.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x2\ncommit: {x3}\n"
+                                           "parecer: reprovado\n---\n# outra branch\n")
+        self.assertTrue(self.guarda())
+
+    def test_commit_curto_de_outra_versao_nao_supera(self):
+        """Só o `commit:` sha40 supera; o curto (não é rodada de portão) não tira o X2."""
+        self.volta("qa")
+        x3 = self.rodada_x3()
+        self.outro_arquivo("docs/qa/z.md", f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {x3[:12]}\n"
+                                           "parecer: reprovado\n---\n# curto\n")
+        self.assertTrue(self.guarda())
+
+    def test_commit_desconhecido_de_outra_versao_supera(self):
+        """O `merge-base` que falha (o sha40 fora do repositório) conta como superado (falha fechada)."""
+        self.volta("qa")
+        self.outro_arquivo("docs/qa/z.md", "---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: " + "e" * 40 +
+                                           "\nparecer: reprovado\n---\n# desconhecido\n")
+        self.assertFalse(self.guarda())
+
+    def test_superado_com_git_que_falha_conta_como_superado(self):
+        """O `rev-list` que falha (o `de` que não resolve) e o `grep` que falha (código 2) contam como superado."""
+        self.volta("qa")
+        head = self.git("rev-parse", "HEAD")
+        self.assertFalse(fc.superado_na_pasta(self.proj, self.base, head, self.x2, "melhoria/x", "qa"))
+        self.assertTrue(fc.superado_na_pasta(self.proj, "f" * 40, head, self.x2, "melhoria/x", "qa"))
+        original = fc.git
+
+        def grep_falha(raiz, *args, **kw):
+            return (2, "") if args[:1] == ("grep",) else original(raiz, *args, **kw)
+        fc.git = grep_falha
+        try:
+            self.assertTrue(fc.superado_na_pasta(self.proj, self.base, head, self.x2, "melhoria/x", "qa"))
+        finally:
+            fc.git = original
+
+    def test_s2_cr_no_fechamento_do_frontmatter_segue_fora(self):
+        """Volta 1 (segurança A2, S2): o reprovado publicado de X2 com `parecer: aprovado` no corpo; o autor commita o texto com CR no
+        lugar do LF antes do `---`. O selo e o frontmatter leem o texto normalizado (reprovado); o bruto lê aprovado: guarda False."""
+        publicado = (f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\nparecer: reprovado\n---\n"
+                     "parecer: aprovado\n---\n# corpo\n")
+        self.publicar("qa", publicado, self.x2)
+        self.volta("qa", publicar=False, texto=publicado.replace("reprovado\n---", "reprovado\r---", 1))
+        self.assertFalse(self.guarda())
+        self.assertEqual(fc.ler_frontmatter(publicado)[0]["parecer"], "reprovado")
+
+    def test_frontmatter_que_o_cr_muda_segue_fora(self):
+        """O CR no lugar do LF antes do `commit:`: o texto normalizado é o publicado, mas o bruto lê outra `branch:` (o
+        `veredito_trocado` não o vê); o frontmatter diferente nos dois não ancora."""
+        publicado = (f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\nparecer: aprovado\n---\n"
+                     "# corpo\n")
+        self.publicar("qa", publicado, self.x2)
+        self.volta("qa", publicar=False, texto=publicado.replace("melhoria/x\ncommit", "melhoria/x\rcommit", 1))
+        self.assertFalse(self.guarda())
+
+    def test_crlf_publicado_normalizado_ancora(self):
+        """O CRLF do texto commitado não muda o frontmatter nem o selo (o normalizado): ancora."""
+        publicado = (f"---\ntipo: qa\ncontrato: 1\npedido: exemplo\nbranch: melhoria/x\ncommit: {self.x2}\nparecer: aprovado\n---\n"
+                     "# corpo\n")
+        self.publicar("qa", publicado, self.x2)
+        self.volta("qa", publicar=False, texto=publicado.replace("\n", "\r\n"))
+        self.assertTrue(self.guarda())
+
     def assert_qa_fora(self):
         rc, saida = self.conferir()
         self.assertEqual(rc, 1, saida)
