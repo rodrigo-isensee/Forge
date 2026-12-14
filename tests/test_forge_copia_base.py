@@ -451,6 +451,7 @@ class Clone(Base):
     def test_base_corrompida_o_clone_traz_o_que_falta_do_origin(self):
         self.com_base()
         for pacote in (self.base / "objects" / "pack").glob("*.pack"):
+            pacote.chmod(0o644)  # o git grava o pacote só leitura: fora de root, o write sem isto dá PermissionError (CI)
             pacote.write_bytes(pacote.read_bytes()[:100])
         rc, err, destino = self.clonar()
         self.assertEqual(rc, 0, err)
