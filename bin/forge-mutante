@@ -350,6 +350,11 @@ def rodar(copia, ids, registro, prazo, cache=None, estouro=None):
     return [json.loads(linha) for linha in Path(registro).read_text(encoding="utf-8").splitlines()]
 
 
+def motivo_sem_registro(registro, prazo):
+    """' · prazo de N s estourado' quando o teste passou do --prazo; '' no sinal e no executor sem registro."""
+    return f" · prazo de {prazo} s estourado" if registro == PRAZO_ESTOURADO else ""
+
+
 def cobre(declarado, ident):
     return ident == declarado or ident.startswith(declarado + ".")
 
@@ -1540,11 +1545,6 @@ def teste_no_commit(sha, teste):
         if fim == len(partes) or re.search(rf"\b(def|class)\s+{re.escape(partes[-1])}\b", texto):
             return True
     return False
-
-
-def motivo_sem_registro(registro, prazo):
-    """' · prazo de N s estourado' quando o teste passou do --prazo; '' no sinal e no executor sem registro."""
-    return f" · prazo de {prazo} s estourado" if registro == PRAZO_ESTOURADO else ""
 
 
 def provar(m, sha, raiz, trabalho, prazo, controles):
