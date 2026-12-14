@@ -3,67 +3,58 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-copia-base-objetos
-commit: 1f75458474f3e49727858ac4cd7406f4f93db708
-parecer: reprovado
-escopo: completo
+commit: 7b3df60152aee0d93b91992b1abb006b256b2a7e
+parecer: aprovado
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
 bugs_baixos: 0
 data: 2026-12-14
 ---
-# QA: v049 (COPIA-BASE-OBJETOS, corte C1 do COPIA-LEVE-DISCO, PR 1487)
+# QA: v049 (COPIA-BASE-OBJETOS, corte C1 do COPIA-LEVE-DISCO, PR 1487), volta 1
 
-Plano a partir do desenho (`docs/arquitetura/copia-leve-disco.md`, tabela "Ataques antes do código", linhas C1) e do pedido E1.2151; testado o diff do head 1f754584 contra a base ac9fee9e (`bin/forge-copia`, `bin/forge-testes`, `tests/test_forge_copia_base.py`, 3 specs de mutantes, a spec de varrer-seco ajustada, changelog).
+Revalidação do head 7b3df601, só o delta desde 1f754584 (o que `forge-check parecer delta` lista: `bin/forge-copia`, `tests/test_forge_copia_base.py`, as specs de mutantes -1, -4 e -5, o changelog). Os 6 ataques do C1, a base pela metade e a recusa no sandbox, aprovados na 1.ª rodada, seguem cobertos pelos mesmos testes, que continuam verdes.
 
-- ci: 1f75458474f3e49727858ac4cd7406f4f93db708 verde
+- ci: 7b3df60152aee0d93b91992b1abb006b256b2a7e verde
 
-Comentário: `gh pr checks 1487` no head: todos os checks concluídos e verdes (10 partes da suíte, instalação, catraca (conferência), árvore já provada, teto de pulados, verificações longas); pendentes só `bateria (espera parecer)`, que espera os pareceres.
+Comentário: `gh pr checks 1487` no head (runs 49355135979 e 49355275215, ambos de 7b3df601): 10 partes da suíte, instalação, árvore já provada, teto de pulados, verificações longas e `catraca (conferência)` verdes; pendente só `bateria (espera parecer)`, que espera os pareceres.
 
-## Achados
-- A1 (bloqueante) bin/forge-copia:789 · o teto de tempo do git fora do sandbox não tem teste: tirar `timeout=TETO_BASE_S` deixa os 15 testes verdes (o falso troca o subprocess inteiro e levanta TimeoutExpired sem olhar o argumento). Teste: o falso afirma o `timeout` recebido igual a TETO_BASE_S.
-- A2 (recomendado) bin/forge-copia:803 · trocar `realpath` por `abspath` (aqui e em :782) sobrevive: nenhum teste põe XDG_STATE_HOME como link para dentro do que o sandbox deixa escrever; o ataque 1 só é provado com caminho direto. Teste com link.
-- A3 (recomendado) bin/forge-copia:779 · tirar o `settings.json` do Forge da lista (só o do repositório) sobrevive: o teste de allowWrite usa só o do repositório. Teste com o allowWrite no settings do Forge.
-- A4 (recomendado) bin/forge-copia:815 · tirar `O_NOFOLLOW` da trava sobrevive: os testes de link cobrem objetos, base e .novo, não o `.trava`. Acrescentar o `.trava` como link na lista do teste de link.
-- A5 (recomendado) bin/forge-copia:837 · `--prune` no fetch sobrevive, embora o texto do código e do desenho digam "sem prune". Sem efeito no disco (só ref some), mas a promessa não tem teste: afirmar a ausência de `--prune` no comando gravado.
+## Achados da 1.ª rodada, reteste
+- A1 (bloqueante, teto do git sem teste): resolvido. O falso agora afirma `timeout == TETO_BASE_S` no clone e no fetch; o mutante que tira o `timeout=` (`bin/forge-copia:792`) morre.
+- A2 (`realpath` por `abspath`): resolvido por `Cruzamento.test_link_vale_pelo_caminho_real` (XDG por link e allowWrite por link); os mutantes de `bin/forge-copia:806` e `:785` morrem.
+- A3 (settings do Forge fora da lista): resolvido por `test_allow_write_do_settings_do_forge_vale`; o mutante de `:781` morre. O código também lê `settings.local.json` e o do usuário (mutantes de `:781` e `:782` morrem).
+- A4 (`O_NOFOLLOW` da trava): resolvido por `test_trava_como_link_recusa_sem_tocar_o_alvo`; o mutante de `:818` morre.
+- A5 (`--prune`): resolvido por `assertNotIn("--prune", ...)` no teste do fetch; o mutante de `:854` morre.
 
-## Critério → teste → resultado
-Os "CA" do pedido E1.2151 são os 6 ataques do C1 no desenho, a base pela metade e a recusa dentro do sandbox.
-
+## Critério → teste → resultado (só o que o delta trouxe)
 | Critério | Teste | Fronteira protegida | Resultado |
 |---|---|---|---|
-| Ataque 1: estado dentro do allowWrite recusa com o motivo | `Ataques.test_estado_dentro_do_allow_write_recusa_com_o_motivo`, `test_allow_write_do_repositorio_vale_e_item_que_nao_e_texto_e_ignorado`; sondado no binário real com XDG no repositório e com link para o repositório: rc 2, nada criado | pasta do repositório, da `.forge-contrib`, allowWrite do repositório, item não textual; link: sem teste (A2) e settings do Forge sem teste (A3) | passou |
-| Ataque 2: URL fora da lista positiva (`ext::`, `file://`, `git@`, ssh, host parecido, `..`, http, espaço) | `Ataques.test_url_fora_da_lista_positiva_recusa_sem_rodar_git` | 10 URLs, `core.sshCommand` armado e não executado, nenhum git na URL; `fullmatch` guardado por mutante | passou |
-| Ataque 3: base de outro repositório | `Ataques.test_base_de_outro_repositorio_recusa` | `remote.origin.url` da base diferente: rc 2, nenhum fetch | passou |
-| Ataque 4: base, `objetos/` ou `.novo` como link | `Ataques.test_link_na_base_em_objetos_ou_no_novo_recusa_sem_tocar_o_alvo` (6 combinações, `--atualizar` e `--desligar`) | alvo do link intacto; `.trava` como link sem teste (A4) | passou |
-| Ataque 5: `--atualizar` dentro do sandbox | `Ataques.test_dentro_do_sandbox_recusa_sem_base_pela_metade`; sondado no binário real neste sandbox (rc 2, sem pasta de estado nova) | rc 2, pasta de estado não criada | passou |
-| Ataque 6: interrupção no primeiro clone | `Ataques.test_novo_de_uma_criacao_interrompida_sai_na_proxima`, `test_clone_que_falha_ou_estoura_o_teto_nao_deixa_base_nem_novo` | `.novo` apagado antes; clone que falha ou estoura o teto não deixa base nem `.novo`; o rename só no sucesso | passou |
-| Base pela metade | os dois testes do ataque 6 e `test_pasta_de_estado_que_nao_se_escreve_recusa`, `test_outra_atualizacao_rodando_recusa` | falha de trava, trava ocupada | passou |
-| Criar, atualizar e apagar | `Atualizar.test_cria_a_base_nua_com_os_objetos_do_origin_e_sem_gc`, `test_de_novo_traz_o_commit_novo_do_origin`, `test_fetch_que_falha_ou_estoura_o_teto_avisa_e_a_base_segue`, `test_desligar_apaga_a_base` | base nua, gc.auto 0, maintenance off, ambiente positivo, fetch que falha mantém a base; o argumento do teto não é conferido (A1) | passou |
-| Opções do modo `base` | `Opcoes.test_base_pede_um_so_modo_e_nenhum_destino` | nenhum, os dois, com destino, nos outros modos | passou |
+| E1.2154 (A1 da segurança): objeto trocado no principal não chega à base | `Veneno.test_objeto_trocado_no_principal_nao_chega_a_base` | blob falso no `.git/objects` do principal (sonda armada e conferida), clone por `file://` para o `--reference` valer: rc 1, "não confere com o hash", nem base nem `.novo` | passou |
+| `.novo` com alternates não vira base | `Veneno.test_novo_que_depende_do_principal_nao_vira_base` | alternates plantado depois do clone: rc 1, nem base nem `.novo` | passou |
+| Base sem a marca passa pelo fsck antes do fetch; com a marca não roda de novo | `Veneno.test_base_sem_a_marca_passa_pelo_fsck_antes_do_fetch`, `Atualizar.test_de_novo_traz_o_commit_novo_do_origin` (exatamente 1 fsck) | base com objeto que não confere: rc 1, mensagem manda `--desligar`, nenhum fetch, marca não regravada | passou |
+| Marca `forge.conferida` gravada na criação | `Atualizar.test_cria_a_base_nua_...` | config da base | passou |
+| allowWrite dentro da pasta de estado recusa (2.ª direção), em todo settings | `Cruzamento.test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings` (3 settings, subTest) | allowWrite dentro de `objetos/`: rc 2, "se cruzam", nenhum git | passou |
+| Settings do Forge, link, trava como link | os três testes de `Cruzamento` acima | `realpath` nos dois lados; trava como link nos dois modos | passou |
 
 ## Cenários e resultado real
-- Módulo à mão: `python3 -m unittest tests.test_forge_copia_base`: 15 testes, OK. A suíte inteira roda só no CI (verde no head, acima).
-- Vermelho antes do verde (`R-QA`), rodado por mim:
+- Módulo à mão: `python3 -m unittest tests.test_forge_copia_base`: 22 testes, OK. A suíte inteira, só no CI (verde no head, acima).
+- Vermelho antes do verde (`R-QA`), rodado por mim (rc 0):
 
 ```
-vermelho: base=ac9fee9e3e48 head=1f75458474f3 módulos=test_forge_copia_base (restrito por --modulos)
-revertidos à base: bin/forge-copia, bin/forge-testes, changelog.d/v049-copia-base-objetos.md
-contagem: prova (exceção)=15
+vermelho: base=ac9fee9e3e48 head=7b3df60152ae módulos=test_forge_copia_base (restrito por --modulos)
+contagem: prova (exceção)=22
 ```
-  Os 15 testes passam no head e caem na base (rc 0).
-- Mutantes declarados (3 specs, 19 mutantes), `bin/forge-mutante` com as três specs, rc 0, rev=1f75458474f3, todos "morreu" (inclusive as linhas 782, 811 e 833, mortas por erro do teste declarado com o controle verde):
+  Os 22 testes passam no head e caem na base.
+- Mutantes (`bin/forge-mutante` com as 3 specs, `--base 1f754584`, `base=1f75458474f3 rev=7b3df60152ae`): 24 mutantes, todos "morreu" (o de `bin/forge-copia:814` morto por erro do teste declarado com o controle verde):
 
 ```
-forge-mutante: pedido=v049 rev=1f75458474f3 spec=897794342363d8f6... spec=b0258cc9cd2647871d3a... spec=5007ce251550dad7...
-bin/forge-copia:874, 876, 878, 796, 801, 801, 805, 811, 817, 816, 835, 840, 841, 845, 791, 829, 782, 833, 840: morreu
-rc=0
+forge-mutante: pedido=v049 rev=7b3df60152ae spec=d858993a1382... spec=a26fc2c46c79... spec=3245a5a647c7...
+24 linhas, bin/forge-copia:781 a 896: morreu
 ```
-  `bin/forge-mutante --cobertura --base ac9fee9e3e48` lista todas as condições mudadas como cobertas, e o ajuste da spec varrer-seco-2 (a condição de destino agora aceita `base`) também.
-- Mutantes meus, fora da lista do autor, cada um numa cópia em `$TMPDIR` rodando o módulo (16 trocas): morreram o `.novo` sem apagar, o rename trocado por cópia, o `--bare`/`--dissociate` removidos, o ambiente sem `-i`, o protocolo sem https, o `raiz()` fora dos livres, o `rmtree` do `--desligar`. Sobreviveram: o teto (A1), `abspath` (A2), settings do Forge (A3), `O_NOFOLLOW` da trava (A4), `--prune` (A5). Equivalentes aceitos: o segundo `SEM_GC` do clone (o top-level já o põe; a config fica igual) e `--reference` no lugar de `--reference-if-able` (o principal sempre existe aqui).
-- Acessibilidade e E2E: não se aplicam (ferramenta de linha de comando; a stack não tem tela).
-- Janela de carga (cgroup, `cpu.stat`; sem `cpu.pressure`): início `nr_throttled` 91376, `throttled_usec` 10923464703; fim `nr_throttled` 91535, `throttled_usec` 10927370281. O forge-mutante mediu load1/nproc 0.00 (teto 0.75) e 13,2 GB livres: rodada sob folga.
-- Fora do que o teste cobre (de segurança, E1.2152): objetos vindos do repositório principal, que o agente escreve, copiados sem `fsck` para a base compartilhada.
+  `bin/forge-mutante --cobertura --base 1f754584`: as linhas mudadas (808, 831, 833, 836, 854, 858) saem "coberta", cada uma com mutante declarado. Sem linha de guarda do diff sem mutante.
+- Janela de carga (cgroup, `cpu.stat`; sem `cpu.pressure`): início `nr_throttled` 106820, `throttled_usec` 11735091932; fim `nr_throttled` 109055, `throttled_usec` 11797150845. A 1.ª tentativa de mutantes foi recusada por carga (load1/nproc 1.00, teto 0.75, nada rodou); a rodada que vale correu com 0.00 e 12,2 GB livres.
+- Acessibilidade e E2E: não se aplicam (ferramenta de linha de comando).
 
 ## Conclusão
-Os 6 ataques do C1, a base pela metade e a recusa dentro do sandbox estão provados por teste (vermelho na base, verde no head) e por 19 mutantes mortos. Reprovado só por A1: o teto de tempo do git fora do sandbox não tem teste, é uma linha de teste. A2 a A5 viram cartão depois do merge.
+A1 a A5 da 1.ª rodada estão fechados por teste, cada um com mutante que o mata, e o fsck antes de a base valer (E1.2154) tem teste de veneno real (blob trocado, alternates, base sem marca). Aprovado; sem achado aberto.
