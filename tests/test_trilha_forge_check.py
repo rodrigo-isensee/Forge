@@ -6,12 +6,15 @@ import shutil
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_pre_envio_brief import fc  # noqa: E402  (o bin/forge-check carregado como módulo)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bin"))
+import forge_check_brief_cache as cache  # noqa: E402
 
 PEDIDO = ("---\nid: trilha\n---\n# Pedido TRILHA\n\n## Escopo\n- E1. Fazer o recurso X · `confirmado`\n\n## Etapas\n"
           "- E1.1 (dev-exemplo): o recurso X em bin/forge-x e tests/test_x.py.\n- E1.2 (revisor-exemplo): review do recurso X.\n"
@@ -129,6 +132,104 @@ class DocsNoFluxoDeEntrega(Base):
                 self.assertEqual(fc.cmd_docs(self.tmp, [str(arq)]), [
                     f'{arq}: achados: linha do bloco ## Achados fora do formato (uma linha, sem caractere de controle; sem achados, '
                     'omita o bloco): "- Nenhum." (R-SEGURANCA)'])
+
+
+# BRIEF-GERAR-LENTO, PR-B (v049 E1.2185): o `brief gerar` usa o `Contexto` de `bin/forge_check_brief_cache.py`. As conferidas
+# (K-166) se calculam uma vez por pedido lido num processo, com a chave no conteúdo do pedido: o pedido mudado nunca recebe a conta
+# velha (T5, T7). Antes de gravar, a conferência de frescor relê o pedido: uma etapa do lote conferida entre montar e gravar recusa
+# o lote e nada é gravado (T6).
+PEDIDO_LOTE = ("---\nid: lote\n---\n# Pedido LOTE\n\n## Escopo\n- E1. Fazer o recurso X · `confirmado`\n\n## Etapas\n"
+          "- E1.1 (dev-exemplo): o recurso X em bin/forge-x e tests/test_x.py.\n- E1.2 (revisor-exemplo): review do recurso X.\n"
+          "\n## Histórico\n- 2026-01-01 10:00: nota\n")
+CONFERIDA = "- 2026-01-01 11:00: entrega conferida " + "a" * 40 + "\n"
+
+
+def conferidas_pelo_historico(raiz, caminho, historico, selados=None):
+    """O falso do `etapas_conferidas`: E1.1 conferida quando o Histórico lido traz a linha `entrega conferida`."""
+    return {"E1.1"} if any(fc.ENTREGA_CONFERIDA.match(linha) for linha in historico) else set()
+
+
+class BaseLote(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="forge-lote-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "docs" / "pedidos").mkdir(parents=True)
+        self.pedido = self.tmp / "docs" / "pedidos" / "lote.md"
+        self.pedido.write_text(PEDIDO_LOTE, encoding="utf-8")
+        for alvo, valor in (("RAIZES_DE_BRIEF", ()), ("e_o_forge", mock.Mock(return_value=False)),
+                            ("pareceres_da_etapa", mock.Mock(return_value=[])), ("portao_na_branch", mock.Mock(return_value=(None, None))),
+                            ("base_sha_real", mock.Mock(return_value=None))):
+            remendo = mock.patch.object(fc, alvo, valor)
+            remendo.start()
+            self.addCleanup(remendo.stop)
+        self.conferidas = mock.Mock(side_effect=conferidas_pelo_historico)
+        remendo = mock.patch.object(fc, "etapas_conferidas", self.conferidas)
+        remendo.start()
+        self.addCleanup(remendo.stop)
+
+    def gerar(self, destinos, gravar=False):
+        saida = io.StringIO()
+        with redirect_stdout(saida), redirect_stderr(io.StringIO()):
+            rc = fc.cmd_brief_gerar(self.tmp, "lote", destinos, None, "develop", "codigo", cobre="E1.1", gravar=gravar)
+        return rc, saida.getvalue()
+
+    def briefs_gravados(self):
+        pasta = self.tmp / "docs" / "briefs"
+        return sorted(p.name for p in pasta.iterdir()) if pasta.is_dir() else []
+
+    def mudar_depois_de_montar(self, novo_texto):
+        """Grava `novo_texto` no pedido logo depois do 1º `montar_brief`: o pedido muda entre montar e gravar."""
+        original = fc.montar_brief
+
+        def montar_e_mudar(*a, **k):
+            resultado = original(*a, **k)
+            self.pedido.write_text(novo_texto, encoding="utf-8")
+            return resultado
+        return mock.patch.object(fc, "montar_brief", montar_e_mudar)
+
+
+class CacheDoGerar(BaseLote):
+    def test_lote_calcula_as_conferidas_uma_vez(self):
+        rc, saida = self.gerar(["forge:dev-exemplo"] * 3)
+        self.assertEqual(rc, 0, saida)
+        self.assertIn("Cobre: E1.1", saida)
+        self.assertEqual(self.conferidas.call_count, 1)  # na base, uma conta por destino: 3
+
+    def test_pedido_mudado_no_mesmo_contexto_recalcula(self):  # T5: a chave é o conteúdo, nunca só o nome do pedido
+        contexto = cache.Contexto()
+        montar = lambda: fc.montar_brief(self.tmp, "lote", "forge:dev-exemplo", None, "develop", "codigo",  # noqa: E731
+                                         cobre="E1.1", contexto=contexto)
+        with redirect_stderr(io.StringIO()):
+            texto, rc, _ = montar()
+            self.assertEqual(rc, 0)
+            self.pedido.write_text(PEDIDO_LOTE + CONFERIDA, encoding="utf-8")
+            texto, rc, erros = montar()
+        self.assertEqual((texto, rc), (None, 1))
+        self.assertIn("(K-166)", erros[0])
+        self.assertEqual(self.conferidas.call_count, 2)
+
+
+class FrescorDoGerar(BaseLote):
+    def test_conferida_gravada_entre_montar_e_gravar_recusa_sem_gravar(self):  # T6
+        with self.mudar_depois_de_montar(PEDIDO_LOTE + CONFERIDA):
+            rc, saida = self.gerar(["forge:dev-exemplo"], gravar=True)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("E1.1", saida)
+        self.assertIn("(K-166)", saida)
+        self.assertEqual(self.briefs_gravados(), [])
+
+    def test_comeco_do_historico_mudado_recalcula_e_recusa(self):  # T7: o arquivamento reescreve o começo do Histórico
+        with self.mudar_depois_de_montar(PEDIDO_LOTE.replace("10:00: nota", "10:00: nota arquivada") + CONFERIDA):
+            rc, saida = self.gerar(["forge:dev-exemplo"], gravar=True)
+        self.assertEqual(rc, 1, saida)
+        self.assertEqual(self.briefs_gravados(), [])
+
+    def test_linha_nova_que_nao_confere_grava_sem_recalcular(self):
+        with self.mudar_depois_de_montar(PEDIDO_LOTE + "- 2026-01-01 11:00: outra nota\n"):
+            rc, saida = self.gerar(["forge:dev-exemplo"], gravar=True)
+        self.assertEqual(rc, 0, saida)
+        self.assertEqual(self.briefs_gravados(), ["lote-dev-exemplo-1.md"])
+        self.assertEqual(self.conferidas.call_count, 1)
 
 
 if __name__ == "__main__":
