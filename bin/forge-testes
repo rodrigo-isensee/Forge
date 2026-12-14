@@ -419,9 +419,25 @@ def planejar(caminhos, raiz=Path(".")):
     ausentes = sorted(m for m in modulos if not arquivo_do_modulo(m, raiz).is_file())
     if ausentes:
         return "completo", [f"módulo sem arquivo: {', '.join(ausentes)}"]
+    modulos |= varreduras(caminhos, modulos, raiz)
     if modulos:
         modulos.update(oraculos(raiz))
     return "dirigido", sorted(modulos)
+
+
+# AFETADOS-ESCAPAM-VARREDURAS (v049 E1.1990): as classes que varrem tests/ e as specs de mutante pelo texto entram no plano
+# do diff que toca tests/*.py ou tests/mutantes/*.json, e no corte (só o CI as pegava: PR 1430, 1439, 1445); a classe e
+# não o módulo inteiro, que o corte tiraria. O diff só de docs/ não as traz.
+VARREDURAS = ("test_ambiente_git.LeituraEstatica", "test_reval_delta.Guarda", "test_forge_mutante.SpecsDoForge",
+              "test_forge_mutante.ConferirTodas")
+TOCA_AS_VARREDURAS = re.compile(r"tests/([^/]+\.py|mutantes/[^/]+\.json)")
+
+
+def varreduras(caminhos, modulos, raiz=Path(".")):
+    """As VARREDURAS cujo módulo existe e não está inteiro em `modulos`, se o diff toca teste ou spec; senão, vazio."""
+    if not any(TOCA_AS_VARREDURAS.fullmatch(caminho) for caminho in caminhos):
+        return set()
+    return {v for v in VARREDURAS if v.split(".")[0] not in modulos and arquivo_do_modulo(v.split(".")[0], raiz).is_file()}
 
 
 def teste_do_indice(caminho, raiz=Path(".")):
@@ -703,6 +719,7 @@ def planejar_afetados(caminhos, raiz=Path(".")):
     if ausentes:
         notas.append(f"módulo do mapa sem arquivo (fica para o CI): {', '.join(ausentes)}")
     modulos -= set(ausentes)
+    modulos |= varreduras(caminhos, modulos, raiz)
     if modulos:
         modulos.update(oraculos(raiz))
     return sorted(modulos), notas
@@ -782,14 +799,17 @@ RODA_GIT = re.compile(r"""["']git["']|(?:^|[\s;&|(`])git\s+-*[a-zA-Z]""", re.M) 
 
 
 def contar_testes(modulos, raiz=Path(".")):
-    """Os testes do plano, contados sem importar (`def test*` no corpo de cada classe do módulo); ilegível conta 0."""
+    """Os testes do plano, contados sem importar (`def test*` no corpo de cada classe do módulo, ou só da classe de
+    `test_x.Classe`); ilegível conta 0."""
     total = 0
     for modulo in modulos:
+        so_a_classe = modulo.split(".")[-1] if CLASSE_NO_FIM.search(modulo) else None
         try:
-            arvore = ast.parse(arquivo_do_modulo(modulo, raiz).read_text(encoding="utf-8"))
+            arvore = ast.parse(arquivo_do_modulo(CLASSE_NO_FIM.sub("", modulo), raiz).read_text(encoding="utf-8"))
         except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
             continue
-        total += sum(1 for classe in ast.walk(arvore) if isinstance(classe, ast.ClassDef) for no in classe.body
+        total += sum(1 for classe in ast.walk(arvore) if isinstance(classe, ast.ClassDef)
+                     and so_a_classe in (None, classe.name) for no in classe.body
                      if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)) and no.name.startswith("test"))
     return total
 
@@ -837,6 +857,7 @@ def corte_local(caminhos, extra, raiz=Path(".")):
             total += n
     if any(roda_git(caminho, raiz) for caminho in caminhos):  # depois da regra: não lhe tira vaga (E1.983)
         plano.update(m for m in BARATOS_DO_GIT if arquivo_do_modulo(m, raiz).is_file())
+    plano |= varreduras(caminhos, plano, raiz)  # E1.1990: o corte as mantém (o módulo inteiro passaria do limite)
     return sorted(plano)
 
 
@@ -878,9 +899,10 @@ def desfecho(testes, catraca, saida, marca):
 
 def comando_dirigido(modulos, filtros, raiz=Path(".")):
     """Os módulos em paralelo (`scripts/suite-partes.py`, o mecanismo do suite-paralela) quando os dois scripts
-    existem e não há `-k`; senão, em série no `unittest`, como antes."""
+    existem, não há `-k` nem classe (o suite-partes só aceita módulo); senão, em série no `unittest`, como antes."""
     partes, paralela = raiz / "scripts" / "suite-partes.py", raiz / "scripts" / "suite-paralela.py"
-    if not filtros and all(p.is_file() and not p.is_symlink() for p in (partes, paralela)):
+    so_modulos = not any(map(CLASSE_NO_FIM.search, modulos))
+    if not filtros and so_modulos and all(p.is_file() and not p.is_symlink() for p in (partes, paralela)):
         return [sys.executable, "-I", str(partes), "--modulos", ",".join(modulos)]
     comando = [sys.executable, "-m", "unittest", "-q", *[f"tests.{m}" for m in modulos]]
     for filtro in filtros:
@@ -1640,10 +1662,12 @@ def main(argv=None):
 
     if modo == "completo":
         print(f"forge-testes: suíte completa ({'; '.join(detalhe)})")
-        comando, modulos = list(SUITE_COMPLETA), []
+        comandos, modulos = [list(SUITE_COMPLETA)], []
     else:
         print(f"forge-testes: dirigido ({', '.join(detalhe)}). O CI do PR roda a suíte inteira.")
-        comando, modulos = comando_dirigido(detalhe, args.filtros), detalhe
+        classes = [m for m in detalhe if CLASSE_NO_FIM.search(m)]  # E1.1990: as VARREDURAS, depois dos módulos
+        grupos = ([m for m in detalhe if m not in classes], classes)
+        comandos, modulos = [comando_dirigido(grupo, args.filtros) for grupo in grupos if grupo], detalhe
     # stderr: o stdout do plano é uma linha só, que o forge-mutante (modulos_listados) lê inteira
     if catraca:
         print(f"forge-testes: catraca no diff ({CATRACA} --base {args.base}): o diff toca hooks/, bin/, scripts/ ou"
@@ -1653,7 +1677,7 @@ def main(argv=None):
                   file=sys.stderr)
     if modo == "completo":
         for filtro in args.filtros:
-            comando += ["-k", filtro]
+            comandos[0] += ["-k", filtro]
     if args.listar:
         return 0
     if modo == "completo" and not args.filtros:
@@ -1662,7 +1686,8 @@ def main(argv=None):
         esperar_a_vez(Path(__file__).resolve().parent.parent)  # O7-SEMAFORO-PESADO (E14.1425)
     inicio = time.monotonic()
     sys.stdout.flush()
-    codigo = subprocess.run(comando).returncode if modo == "completo" or modulos else 0
+    codigos = [subprocess.run(comando).returncode for comando in comandos]  # nenhum no dirigido só com a catraca
+    codigo = next((c for c in codigos if c), 0)  # o primeiro vermelho; o sinal (negativo) também reprova
     if catraca:
         rodavel = catraca_rodavel()
         da_catraca = (subprocess.run([sys.executable, "-I", CATRACA, "--base", args.base], capture_output=True, text=True)
