@@ -1,7 +1,7 @@
 """BRIEF-PQ-SEM-VARIAVEL-NEM-RC (v049 E1.1821), parte de texto: nenhuma linha de comando das skills de espera e envio
 (skills/esperar-estado/*.md) manda variável de shell que o hook `conformidade` recusa.
 
-Linha de comando: o bloco ```bash inteiro, a crase que ocupa a linha toda (a forma que a skill manda copiar) e a crase
+Linha de comando: a cerca inteira sem linguagem ou de shell (formas lidas e limite: `_cercas`), a crase que ocupa a linha toda (a forma que a skill manda copiar) e a crase
 com `$` e espaço (comando com variável no meio da frase). A crase sem espaço (`${TMPDIR:-/tmp}`) é trecho, não comando.
 Os marcadores (`<envio>`, `<log>`, `<branch>`…) viram valores literais, como o agente faz, e cada linha roda pelo próprio
 hook (`test_hooks.Fixture` e `test_hooks.rodar`), no clone do Forge e em projeto, com o papel `tech-lead`: a lista de
@@ -31,16 +31,26 @@ CRASE = re.compile(r"`([^`\n]+)`")
 FORMA_RECUSADA = 'Lance `<envio> > $TMPDIR/envio.log 2>&1; echo "rc=$?" >> $TMPDIR/envio.log` em segundo plano.'
 
 
+LINGUAS_DE_COMANDO = ("", "bash", "sh", "shell", "console", "zsh", "shell-session", "shellsession")
+
+
 def _cercas(texto):
-    """(inicio, fim, comando|None) de cada cerca, lida da abertura ao fechamento: o fechamento nunca vira abertura."""
+    """(inicio, fim, comando|None) de cada cerca, lida da abertura ao fechamento: o fechamento nunca vira abertura.
+
+    Abre a linha de 3 ou mais crases ou til, com recuo e texto depois da marca (```text exemplo, ```bash {attr});
+    fecha a linha só da mesma marca, com ao menos o mesmo tamanho. Lê como comando a cerca sem linguagem ou de
+    shell (bash, sh, shell, console, zsh, shell-session, em qualquer caixa); json, text e as demais ficam de fora.
+    Limite declarado: a linguagem é a 1ª palavra da info string; `{.bash}` e a cerca dentro de citação (`> `)
+    ou de lista com recuo de 4 ou mais não são lidas."""
     cercas, aberta = [], None
-    for m in re.finditer(r"(?m)^```(\w*)\n?$", texto):
+    for m in re.finditer(r"(?m)^([ \t]*)(`{3,}|~{3,})[ \t]*([^\n]*)$", texto):
+        marca, info = m.group(2), m.group(3).strip()
         if aberta is None:
-            aberta = m
-        else:
-            lingua = aberta.group(1)
-            corpo = texto[aberta.end():m.start()] if lingua in ("", "bash", "sh", "shell", "console") else None
-            cercas.append((aberta.start(), m.end(), corpo))
+            aberta = (m, marca, info)
+        elif info == "" and marca[0] == aberta[1][0] and len(marca) >= len(aberta[1]):
+            lingua = (aberta[2].split() or [""])[0].lower()
+            corpo = texto[aberta[0].end() + 1:m.start()] if lingua in LINGUAS_DE_COMANDO else None
+            cercas.append((aberta[0].start(), m.end(), corpo))
             aberta = None
     return cercas
 
@@ -135,6 +145,25 @@ class PqSemVariavelSkills(unittest.TestCase):
         self.assertEqual(boas, ['<envio> > <log> 2>&1; echo "rc=$?" >> <log>'])
         copia = self.copia_com(f"`{boas[0]}`")
         self.assertEqual(recusas(copia), [])
+
+    def test_e_cerca_aberta_com_texto_recuo_ou_4_crases_nao_vira_prosa_o_bash_seguinte(self):
+        """Regressão de A1: o fechamento nunca vira abertura; o bash que vem depois segue lido (e acusado)."""
+        for nome, antes in (("texto", "```text exemplo\nsaida\n```"), ("shell-session", "```shell-session\nsaida\n```"),
+                            ("recuo", "  ```text\n  saida\n  ```"), ("4 crases", "````text\nsaida\n````"),
+                            ("til", "~~~text\nsaida\n~~~"), ("duas seguidas", "```\nx\n```\n```\ny\n```")):
+            with self.subTest(nome=nome):
+                achadas = recusas(self.copia_com(antes + "\n\n```bash\n<envio> > $TMPDIR/x\n```"))
+                self.assertEqual({a[0] for a in achadas}, {"novo.md"}, achadas)
+
+    def test_f_formas_de_shell_com_espaco_atributo_caixa_ou_recuo_sao_lidas(self):
+        for abertura in ("``` bash", "```bash {attr}", "```zsh", "```Bash", "  ```sh", "  ```", "~~~", "~~~bash", "````bash"):
+            with self.subTest(abertura=abertura):
+                fecha = abertura.strip()[:1] * 3 if abertura.strip()[:1] == "~" else "```"
+                if abertura.strip().startswith("````"):
+                    fecha = "````"
+                achadas = recusas(self.copia_com(f"{abertura}\n<envio> > $TMPDIR/x\n{fecha}"))
+                self.assertEqual({a[0] for a in achadas}, {"novo.md"}, achadas)
+        self.assertEqual(recusas(self.copia_com('```text exemplo\n<envio> > $TMPDIR/x\n```')), [])
 
 if __name__ == "__main__":
     unittest.main()
