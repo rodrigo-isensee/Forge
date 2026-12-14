@@ -482,6 +482,14 @@ class Clone(Base):
         os.chdir(self.home)
         self.assertClonaSemBase("se cruzam")
 
+    def test_allow_write_do_repositorio_vale_no_clone_rodado_de_uma_subpasta(self):
+        """A1 da segurança (PR 1488): de uma subpasta, o settings que conta é o da raiz do repositório de onde o clone roda."""
+        self.com_base()
+        self.allow(self.principal / ".claude" / "settings.json", self.estado)
+        (self.principal / "sub").mkdir()
+        os.chdir(self.principal / "sub")
+        self.assertClonaSemBase("se cruzam", origem=URL)
+
     def test_base_com_alternates_ou_objects_como_link_nao_e_referencia(self):
         """S2 da segurança (PR 1488, A2): o blob de f.txt sai da base e vai trocado para mal/objects, que o alternates da base lista;
         a base que depende de outra pasta de objetos não vale, como no conferir do C1."""
