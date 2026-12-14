@@ -40,7 +40,8 @@
       "arquivo": "bin/forge-check",
       "de": "if etapa in ETAPAS_DE_MERGE and base_ref and not e_ancestral(raiz, head, base_ref):",
       "para": "if False and base_ref and not e_ancestral(raiz, head, base_ref):",
-      "testes": ["tests.test_volta_por_delta.Entrega.test_merge_da_base_dentro_do_intervalo_do_pr_nao_traz_o_que_veio_da_base"]
+      "testes": ["tests.test_volta_por_delta.Entrega.test_merge_da_base_dentro_do_intervalo_do_pr_nao_traz_o_que_veio_da_base",
+        "tests.test_volta_por_delta.Entrega.test_arquivo_que_a_base_ja_tem_igual_sai_so_nas_etapas_de_merge"]
     },
     {
       "id": "C6",
