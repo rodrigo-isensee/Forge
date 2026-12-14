@@ -575,11 +575,12 @@ def partir_o_ci(texto):
     """(topo, {id: bloco}): o topo é o que vem antes de `jobs:`; o id do job casa com letra, dígito, `_` e `-` (A2 do #1447)."""
     topo, resto = texto.split("\njobs:\n", 1)
     jobs = {}
-    # forma da linha do id (A4 do #1447): aspas, espaço antes da quebra e comentário na linha também abrem o job
-    for bloco in re.split(r"(?m)^(?=  (?:[A-Za-z0-9_-]+|\"[A-Za-z0-9_-]+\"|'[A-Za-z0-9_-]+'):[ \t]*(?:#[^\n]*)?\n)", resto):
-        achado = re.match(r"  ([\"']?)([A-Za-z0-9_-]+)\1:[ \t]*(?:#[^\n]*)?\n", bloco)
+    # A4 do #1447: a dimensão é a linha do id, qualquer forma (aspas, espaço antes do `:`, âncora, comentário, estilo de fluxo);
+    # parte em toda linha de dois espaços que não seja comentário e lê o id com aspas opcionais
+    for bloco in re.split(r"(?m)^(?=  [^\s#])", resto):
+        achado = re.match(r"  [\"']?([A-Za-z0-9_-]+)[\"']?\s*:", bloco)
         if achado:
-            jobs[achado.group(2)] = bloco
+            jobs[achado.group(1)] = bloco
     return topo, jobs
 
 
@@ -810,6 +811,14 @@ class FiacaoDoCI(unittest.TestCase):
         for forma in ("  mutacao2: # extra\n", '  "mutacao2":\n', "  mutacao2: \n"):
             with self.subTest(forma):
                 s = self.texto.replace("\n  agregador:\n", f"\n{forma}    runs-on: ubuntu-26.04\n    steps:\n{passo}\n  agregador:\n", 1)
+                self.assertNotEqual(s, self.texto)
+                self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
+        # S7 a S9 da segurança (A4, dimensão fechada): estilo de fluxo, espaço antes do `:` e âncora na linha do id
+        fluxo = "  mutacao2: {runs-on: ubuntu-26.04, steps: [{run: bin/forge-mutante tests/mutantes/x.json}]}\n"
+        corpo = f"    runs-on: ubuntu-26.04\n    steps:\n{passo}"
+        for nome, bloco in (("S7 fluxo", fluxo), ("S8 espaço antes do :", f"  mutacao2 :\n{corpo}"), ("S9 âncora", f"  mutacao2: &m\n{corpo}")):
+            with self.subTest(nome):
+                s = self.texto.replace("\n  agregador:\n", f"\n{bloco}\n  agregador:\n", 1)
                 self.assertNotEqual(s, self.texto)
                 self.assertEqual(quem_roda_o_mutante(s), ["mutacao", "mutacao2"])
         s3 = self.texto.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell: \"bin/forge-mutante tests/mutantes/*.json; bash -e {0}\"\n\njobs:\n", 1)
