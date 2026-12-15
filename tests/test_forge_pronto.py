@@ -470,6 +470,22 @@ class ProvaDoCi(unittest.TestCase):
         self.assertIn("(exigido, fora de pass)", ruins(sem + [dict(pernas[0], bucket="skipping"), pernas[1]]))
         self.assertIn("(exigido, ausente)", ruins(sem + [{"name": f"{familia} extra", "bucket": "pass", "workflow": "CI"}]))
 
+    def test_perna_sem_sufixo_da_matriz_vazia_conta_e_segue_o_criterio(self):  # v049 E1.2311, PRs 1506 e 1507
+        """Sem spec no diff, a matriz do `mutacao-lista` tem a spec vazia e o check sai `mutação (specs do diff)`, sem sufixo: em pass
+        conta como a perna; em fail ou pendente barra; nome que só começa com a base, ou de outro workflow, não conta."""
+        familia = "mutação (specs do diff)"
+        sem = [c for c in VERDES if not c["name"].startswith(familia)]
+        perna = {"name": familia, "bucket": "pass", "workflow": "CI"}
+        ruins = lambda checks: self.prova(checks=checks, exigidos=())[0][0][0]
+        self.assertFalse(self.prova(checks=sem + [perna], exigidos=())[0][0][1])
+        for bucket in ("fail", "pending"):
+            with self.subTest(bucket=bucket):
+                self.assertIn("CI/mutação (specs do diff) (*) (exigido, fora de pass)", ruins(sem + [dict(perna, bucket=bucket)]))
+        for parecido in (f"{familia}x", f"{familia}(x)", f"{familia} extra"):
+            with self.subTest(nome=parecido):
+                self.assertIn("CI/mutação (specs do diff) (*) (exigido, ausente)", ruins(sem + [dict(perna, name=parecido)]))
+        self.assertIn("CI/mutação (specs do diff) (*) (exigido, ausente)", ruins(sem + [dict(perna, workflow="Outro")]))
+
     def test_titulo_do_brief_reprova_e_o_de_conventional_commits_passa(self):  # PR-TITULO-DO-BRIEF no caminho do CI (E28.6)
         linhas, chamadas = self.prova(titulo=TITULO_DO_BRIEF)
         self.assertTrue(linhas[0][1], linhas)

@@ -1809,7 +1809,9 @@ def checks_ruins(raiz, pr, fora=(), mais=()):
         if nome in fora:
             continue
         base = nome[:-4] if nome.endswith(" (*)") else None  # família de matriz: a perna leva ` (<valor>)` (JOBS_DO_AGREGADOR)
-        dele = [c for c in lidos if (c.get("name") == nome or (base is not None and str(c.get("name")).startswith(base + " ("))) and wf in ("*", c.get("workflow"))]
+        # E1.2311 (v049): a perna da matriz de valor vazio sai com o nome da base, sem sufixo (o `mutacao-lista` sem spec no diff)
+        perna = lambda c: base is not None and (c.get("name") == base or str(c.get("name")).startswith(base + " ("))
+        dele = [c for c in lidos if (c.get("name") == nome or perna(c)) and wf in ("*", c.get("workflow"))]
         if not dele or any(c.get("bucket") != "pass" for c in dele):
             ruins.append(f"{par} (exigido, {'ausente' if not dele else 'fora de pass'})")
     return lidos, ruins
