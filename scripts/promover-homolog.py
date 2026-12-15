@@ -62,19 +62,22 @@ def parar(msg, codigo=1):
     sys.exit(codigo)
 
 
-def git(*args, ok_vazio=False):
+def git(*args, ok_vazio=False, cru=False):
+    """`cru`: a saída sem a troca de CR e CRLF por LF do modo texto (o arquivo como o git o guarda; E1.2436)."""
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=True, timeout=120)
+        r = subprocess.run(["git", *args], capture_output=True, text=not cru, timeout=120)
     except subprocess.TimeoutExpired:
         parar(f"git {' '.join(args)} passou de 120 s")
+    if cru:
+        r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
     if r.returncode and not ok_vazio:
         parar(f"git {' '.join(args)}: {r.stderr.strip() or r.stdout.strip()}")
     return r
 
 
-def mostrar(ref, caminho):
+def mostrar(ref, caminho, cru=False):
     """Texto do arquivo na ref; None se não existe lá."""
-    r = git("show", f"{ref}:{caminho}", ok_vazio=True)
+    r = git("show", f"{ref}:{caminho}", ok_vazio=True, cru=cru)
     return r.stdout if r.returncode == 0 else None
 
 
@@ -93,15 +96,18 @@ def frontmatter(texto):
 
 
 def frontmatter_limpo(texto):
-    """Sem erro pelo critério do forge-check: cada linha é `chave: valor` em coluna 0 e minúscula, sem chave repetida."""
+    """Sem erro pelo critério do forge-check (ler_frontmatter): cada linha, cortada só no LF, é `chave: valor` em coluna 0 e
+    minúscula, sem chave repetida nem lista malformada; outro separador de linha (CR solto, FF, U+2028...) é erro (E1.2436)."""
     vistas = set()
-    for linha in texto.splitlines()[1:]:
+    for linha in texto.split("\n")[1:]:
+        if len(linha.splitlines()) > 1:
+            return False
         if linha.strip() == "---":
             return True
         if not linha.strip():
             continue
         m = CHAVE.match(linha)
-        if not m or m.group(1) in vistas:
+        if not m or m.group(1) in vistas or m.group(2).strip().startswith("[") != m.group(2).strip().endswith("]"):
             return False
         vistas.add(m.group(1))
     return False
@@ -142,7 +148,7 @@ def conferir_pareceres(ref, base):
                 and str(Path(n).parent) in PASTAS_DE_PARECER]
     problemas, outros = [], []
     for arquivo in sorted(arquivos):
-        texto = mostrar(ref, arquivo) or ""
+        texto = mostrar(ref, arquivo, cru=True) or ""  # o CR solto chega ao frontmatter_limpo (E1.2436)
         campos = frontmatter(texto)
         if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)

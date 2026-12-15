@@ -26,8 +26,8 @@
       "id": "F3",
       "guarda": "chave repetida é erro",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "if not m or m.group(1) in vistas:",
-      "para": "if not m:",
+      "de": "if not m or m.group(1) in vistas or",
+      "para": "if not m or",
       "testes": [
         "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
       ]
@@ -66,10 +66,20 @@
       "id": "F7",
       "guarda": "linha fora da forma chave: valor é erro (indentada ou com maiúscula)",
       "arquivo": "scripts/promover-homolog.py",
-      "de": "if not m or m.group(1) in vistas:",
-      "para": "if False or m.group(1) in vistas:",
+      "de": "if not m or m.group(1) in vistas",
+      "para": "if False or m.group(1) in vistas",
       "testes": [
         "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_frontmatter_com_erro_segue_parando"
+      ]
+    },
+    {
+      "id": "F8",
+      "guarda": "linha com outro separador (CR solto, FF, U+2028...) é erro (S1)",
+      "arquivo": "scripts/promover-homolog.py",
+      "de": "        if len(linha.splitlines()) > 1:\n            return False",
+      "para": "        if False:\n            return False",
+      "testes": [
+        "tests.test_promover_homolog.Pareceres.test_contrato_zero_com_separador_que_nao_e_lf_segue_parando"
       ]
     }
   ]
