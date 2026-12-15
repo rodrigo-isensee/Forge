@@ -3,9 +3,9 @@ tipo: qa
 contrato: 1
 pedido: v049
 branch: melhoria/v049-testes-sem-mapa
-commit: 4b12c2200bb1075d6da369baa36f3da6ede54873
+commit: 7b498d228af5beed58d5d4fa27f8b38cfa14797b
 parecer: aprovado
-escopo: completo
+escopo: incremental
 bugs_criticos: 0
 bugs_altos: 0
 bugs_medios: 0
@@ -14,7 +14,36 @@ data: 2026-12-14
 ---
 # QA: v049 (PR 1496, FORGE-TESTES-SEM-MAPA, E1.2240)
 
-- ci: 4b12c2200bb1075d6da369baa36f3da6ede54873 verde
+- ci: 7b498d228af5beed58d5d4fa27f8b38cfa14797b verde
+
+## Revalidação da volta 1 (delta 4b12c220..7b498d22, E1.2249)
+
+O delta do domínio do QA é a guarda nova em `bin/forge-testes:419` (a pasta pedida sem regra no mapa segue na suíte completa, achado A1 da segurança), o teste de `Mapa`, o de `Execucao` (herdado por `ExecucaoAfetados`) e a segunda spec de mutantes. O CI do `7b498d22` está todo verde (`gh run list` na branch: CI, Catraca e Obsoletas com sucesso); o CI do descendente `127f13bb` (diff só em `docs/reviews/` e `docs/security/`) também, fora `bateria` e `bateria (pareceres)`, que esperam este parecer. A suíte inteira não foi rerrodada (PARECER-LE-O-CI).
+
+Vermelho antes do verde, rodado por mim contra a base do delta (`bin/forge-testes --vermelho 4b12c220 --modulos test_testes_tocados`, rc=0, 175 s; o `revertidos à base` inclui o que veio da develop no merge, e entre eles `bin/forge-testes`, a guarda):
+```
+vermelho: base=4b12c2200bb1 head=127f13bb0502 módulos=test_testes_tocados (restrito por --modulos)
+tests.test_testes_tocados.Execucao.test_diretorio_pedido_segue_na_completa · H=ok · B=falha · prova (asserção)
+tests.test_testes_tocados.ExecucaoAfetados.test_diretorio_pedido_segue_na_completa · H=ok · B=falha · prova (asserção)
+tests.test_testes_tocados.Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa · H=ok · B=falha · prova (asserção)
+contagem: não prova (passa na base)=237; prova (asserção)=3; pulado=1
+```
+Nenhum teste cai no head. Carga da rodada: cgroup sem `cpu.pressure`; `cpu.stat` com usage 136073233119 us e throttled 17400116498 us no início de uma rodada, e 137274195606 e 17401101080 no fim da outra (throttled quase parado: a máquina teve folga).
+
+Os subtestes do diretório pedido ficam vermelhos antes, cada um por si (`subTest`): `bin`, `.` e `tests` no `Mapa`; `bin`, `bin/` e `.` no `Execucao` (com `--listar`, a saída `suíte completa (<pasta> sem mapa)` e nenhum aviso de "sem teste no mapa"). Na base do delta, a pasta ia para a lista de sem mapa (diff de `planejar`), e os três testes caem lá, como o vermelho acima mostra. O `Execucao` confere ainda que `bin/forge-testes bin` (sem `--listar`) sai com rc 2 (a completa recusada, nunca rc 0 sem teste), sem a mensagem "nada a rodar" e sem criar `.forge` na pasta do teste. A pasta que casa com o mapa (`skills/qa-testing`) segue o plano dirigido, sem cair na completa, e confirmei à mão: `--listar skills/qa-testing` devolve `dirigido (...)`; `--listar bin`, `bin/`, `.` e `tests` devolvem `suíte completa (<pasta> sem mapa)`, rc=0.
+
+Mutantes do delta, `bin/forge-mutante tests/mutantes/v049-testes-sem-mapa-2.json --base 4b12c220` (rc=0; o semáforo da máquina saiu 3 e a rodada seguiu pela folga que o próprio forge-mutante mediu):
+```
+base=4b12c2200bb1075d6da369baa36f3da6ede54873 mb=4b12c2200bb1075d6da369baa36f3da6ede54873 rev=127f13bb05020a7988d8c3e04f24be592ac3912d
+forge-mutante: pedido=v049-testes-sem-mapa rev=127f13bb0502 spec=fd6c6992bd6fefd8d94a3c185bb66735aa008ba06793c845411e6dd3ea7267ba
+morreu · bin/forge-testes:419   (a guarda da pasta pedida desligada: a pasta cai na lista de sem mapa)
+morreu · bin/forge-testes:419   (a guarda sempre ligada: a pasta que casa com o mapa cai na completa)
+```
+Os dois morreram, nenhum sobrevivente. A única condição Python nova do delta (linha 419) tem os dois mutantes, um para cada sentido; nenhuma linha de guarda mudada ficou sem mutante.
+
+Observação de processo: ao sondar à mão `bin/forge-testes bin` na minha cópia, a suíte completa começou a rodar localmente (o plano completo não recusou na hora, fora do sandbox de teste) e não consegui encerrá-la; ela só escreve em `.forge/` da minha cópia descartável e não entra na prova. O rc 2 da execução com `bin` está provado pelo teste de `Execucao`, no ambiente isolado dele.
+
+## Rodada anterior (head 4b12c220)
 
 O código testado é o de `4b12c220`; os dois commits seguintes (`426cfb54` e `00a9e98d`) só trazem `docs/reviews/` e `docs/security/`. No `4b12c220` os checks de suíte (10 partes), mutação (lista e specs do diff), instalação, verificações longas, passos, teto de pulados e a bateria de pareceres estão verdes; `catraca` e `catraca (conferência)` têm uma execução vermelha e uma verde no mesmo sha, e ficam fora da conta pelo brief (esperam o parecer). A suíte inteira não foi rerrodada aqui (PARECER-LE-O-CI).
 
@@ -32,6 +61,7 @@ Obrigação: não há `CA-n` numerado; a obrigação é o cartão FORGE-TESTES-S
 | Plano do diff (sem caminho pedido) segue na completa | `Execucao.test_diff_sem_caminho_pedido_segue_na_completa`; `Mapa.test_caminho_sem_mapa_cai_na_completa` (herdado, sem mudança) | `planejar` sem a lista devolve o mesmo que antes | passou; também passa na base (controle) |
 | Teste apagado segue na completa mesmo com a lista | `Mapa.test_com_a_lista_sem_mapa_o_caminho_vai_para_ela_e_nao_para_a_completa` (última asserção) | módulo de teste inexistente + arquivo sem mapa | passou |
 | Caminho com mapa não avisa | `Execucao.test_caminho_com_mapa_nao_avisa` | falso positivo do aviso | passou |
+| Pasta pedida sem regra no mapa segue na completa (volta 1, achado A1 da segurança) | `Mapa.test_com_a_lista_sem_mapa_o_diretorio_pedido_segue_na_completa`; `Execucao.test_diretorio_pedido_segue_na_completa` | pasta `bin`, `bin/`, `.`, `tests`; pasta que casa com o mapa segue dirigida; rc 2 sem `--listar` | passou; caem na base do delta |
 
 ## Cenários e resultado real
 
