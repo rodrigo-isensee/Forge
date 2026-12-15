@@ -4981,7 +4981,24 @@ def documento_sem_parecer(raiz, commit, nome):
     return bool(cod) or not blob.startswith(b"---")
 
 
-def cmd_parecer_delta(raiz, arquivo, ate=None, base="develop"):
+def repo_de_codigo(prefixo, raiz, pedido, repo=None):
+    """REPO-CODIGO-SEGUNDO-REPO-FERRAMENTAS C1 (E1.2372): a raiz do repositório de código pelo `resolver_repo`
+    (bin/forge_repo_codigo.py): (0, raiz do git), do `repo` dado ou da linha `Repositório de código:` do pedido; sem os dois, a
+    própria `raiz`, como antes. Recusa impressa e (rc dela, None): 3, não é repositório git; 2, pedido ilegível ou linhas divergentes."""
+    modulo = modulo_do_bin("forge_repo_codigo")
+    try:
+        caminho = caminho_do_pedido(raiz, pedido)
+    except PedidoFora:  # o `pedido:` do parecer aponta para fora de docs/pedidos/: sem declaração, como antes
+        caminho = None
+    try:
+        achado = modulo.resolver_repo(str(caminho) if caminho and arquivo_existe(caminho) else None, repo=repo)
+    except modulo.RecusaRepo as e:
+        print(f"{prefixo}: {sem_controle(str(e))}")
+        return e.rc, None
+    return 0, raiz if achado == modulo.NAO_MEDIDO else Path(achado)
+
+
+def cmd_parecer_delta(raiz, arquivo, ate=None, base="develop", repo=None):
     """PARECER-CONTEUDO: o diff desde o `commit:` do parecer até `ate` (padrão HEAD), só nos arquivos do domínio do tipo dele, para a
     revalidação ler só o que mudou, sem o que veio da `base` por merge na branch (FC-DELTA-APOS-MERGE-BASE). Lista também o que mudou
     fora do domínio e os testes do QA aprovado (review). Só leitura, salvo o `git fetch origin <base>` da base local atrasada
@@ -4990,10 +5007,10 @@ def cmd_parecer_delta(raiz, arquivo, ate=None, base="develop"):
     if base not in BASES_DO_DELTA:
         print(f"parecer delta: --base {nome_seguro(base)}: use {' ou '.join(BASES_DO_DELTA)}")
         return 2
-    return sem_git_que_falha("parecer delta", lambda: parecer_delta(raiz, arquivo, ate, base))
+    return sem_git_que_falha("parecer delta", lambda: parecer_delta(raiz, arquivo, ate, base, repo))
 
 
-def parecer_delta(raiz, arquivo, ate, base):
+def parecer_delta(raiz, arquivo, ate, base, repo=None):
     """O corpo do `cmd_parecer_delta`: toda falha do git sai com rc 2, nunca com `nenhum arquivo do domínio mudou`."""
     caminho = dentro_da_raiz(raiz, arquivo, PASTAS_DE_PARECER)
     if caminho is None:
@@ -5009,6 +5026,9 @@ def parecer_delta(raiz, arquivo, ate, base):
     if tipo not in DOMINIO_DO_PARECER:
         print(f"parecer delta: {caminho_impresso(rel)}: tipo {nome_seguro(tipo or '')} não é review, qa, revisao-devops nem revisao-seguranca")
         return 2
+    recusa, raiz = repo_de_codigo("parecer delta", raiz, campos.get("pedido", ""), repo)  # E1.2372: o parecer veio da --raiz;
+    if recusa:  # commits, diff e branch, do repositório de código
+        return recusa
     inicio, fim = sha_do_commit(raiz, campos.get("commit", "")), sha_do_commit(raiz, ate or "HEAD")
     if not inicio or not fim:
         print(f"parecer delta: commit {nome_seguro(campos.get('commit', '') if not inicio else ate or 'HEAD')} não existe")
@@ -13260,6 +13280,8 @@ def main():
     pd.add_argument("arquivo", help="o parecer (docs/reviews, qa, devops ou security)")
     pd.add_argument("--ate", help="o fim do intervalo (padrão HEAD)")
     pd.add_argument("--base", default="develop", help="develop (padrão) ou homolog: o que veio dela por merge na branch sai do delta (FC-DELTA-APOS-MERGE-BASE)")
+    pd.add_argument("--repo", metavar="CLONE", help="o repositório do código (vence a linha `Repositório de código:` do pedido); "
+                    "commits, diff e branch são lidos nele; não é repositório git: rc 3 (E1.2372)")
     pp = psub.add_parser("publicar", parents=[comum], help="publica o parecer local como comentário do PR e status do commit (G2.1, ADR 0019)")
     pp.add_argument("arquivo", help=".forge/pareceres/<pedido>/<tipo>.md")
     pg = psub.add_parser("agregar", parents=[comum], help="grava no head do PR só o agregado `pareceres` do status vigente de cada "
@@ -13539,7 +13561,7 @@ def executar(a, raiz):
     if a.cmd == "parecer" and a.acao == "pedido":
         return cmd_parecer_pedido(raiz, a.branch)
     if a.cmd == "parecer" and a.acao == "delta":
-        return cmd_parecer_delta(raiz, a.arquivo, a.ate, a.base)
+        return cmd_parecer_delta(raiz, a.arquivo, a.ate, a.base, a.repo)
     if a.cmd == "pronto":
         return cmd_pronto(raiz, a.base, a.corpo)
     if a.cmd == "classe":

@@ -1,0 +1,2 @@
+### Adicionado
+- forge-check parecer delta --repo <clone>: com o código em outro repositório, o parecer segue lido da --raiz e os commits, o diff e a branch são lidos no --repo ou, sem ele, no repositório da linha 'Repositório de código:' do pedido (resolver_repo de bin/forge_repo_codigo.py); caminho que não é repositório git sai com rc 3; sem --repo e sem a linha, nada muda (v049 E1.2372, issues 1518 e 1521, corte C1 do REPO-CODIGO-SEGUNDO-REPO-FERRAMENTAS; proximo e entrega seguem em PRs próprios)
