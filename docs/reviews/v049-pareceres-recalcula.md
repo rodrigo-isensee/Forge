@@ -3,44 +3,40 @@ tipo: review
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-recalcula
-commit: 28d1f8e3d34600f620e6297ec65b69969f367485
-parecer: reprovado
+commit: d43cc36bee3680e7f5a586bdd5fa995d443c9b64
+parecer: aprovado
 revisor: forge:tech-lead
 data: 2026-12-15
 ---
-# Review: v049 (E1.2272, PR 1501: pareceres.yml reexecuta o job de pareceres no evento status)
+# Review: v049 (E1.2301, PR 1501: revalidação só do delta da volta E1.2290)
 
 ## Escopo lido
-Diff `8790562b..28d1f8e3` (4 arquivos): `.github/workflows/pareceres.yml` (59 linhas, um comportamento, dentro do H1), `tests/test_pareceres_recalcula.py`, `tests/mutantes/v049-pareceres-recalcula.json` e `changelog.d/v049-pareceres-recalcula.md`. Lido junto o job `pareceres` de `ci.yml:641-772`. Pareceres citados, não refeitos: segurança aprovada (`docs/security/v049-pareceres-recalcula.md`) e devops reprovado (`docs/devops/v049-pareceres-recalcula.md`).
+Revalidação (`R-REVIEW`). Li só a saída de `forge-check parecer delta docs/reviews/v049-pareceres-recalcula.md`, com o intervalo `28d1f8e3..d43cc36b` (`revalida: sim`). No domínio estão `.github/workflows/pareceres.yml`, `changelog.d/v049-pareceres-recalcula.md`, `tests/mutantes/v049-pareceres-recalcula.json`, `tests/mutantes/v049-pareceres-recalcula-2.json`, `tests/test_pareceres_recalcula.py` e `tests/test_pareceres_recalcula_jq.py`. O último é o teste do QA, lido só como cobertura. O parecer anterior (E1.2272, no `28d1f8e3`) foi reprovado com A1 e A2 bloqueantes e A3 recomendado. Fora do delta, não reli nada. A volta tem um commit de código, `d43cc36b`, com uns 10 linhas de código no workflow, dentro do H1.
 
 ## Verificação
-- `gh pr checks` do `commit:`: run 49449095479 concluído em success; suíte 10/10, instalação, verificações longas, mutação das specs do diff, teto de pulados e `bateria (pareceres)` verdes; só os jobs de push na develop pulados.
-- Teste novo: `python3 -m unittest tests.test_pareceres_recalcula` com 8 testes, OK. `shellcheck -s bash` no `run:` extraído, sem aviso.
-- `bin/forge-mutante --cobertura --base 8790562b`: 6 condições cobertas, rc 0. `bin/forge-mutante --conferir --base 8790562b`: rc 1, `id de mutante repetido` nos 6 mutantes da spec (A2).
+- `gh pr checks 1501` no head `d43cc36b`: o run 49465531630 concluiu verde, com a suíte 10/10, a instalação, as verificações longas, a mutação das duas specs do diff, a lista das specs, o teto de pulados e `bateria (pareceres)`. Só ficam de fora `bateria`, `catraca` e os jobs de push na develop, que foram pulados.
+- Testes do item: `python3 -m unittest tests.test_pareceres_recalcula tests.test_pareceres_recalcula_jq` rodou 17 testes, OK.
+- `shellcheck -s bash` no `run:` extraído do workflow: rc 0, sem aviso.
+- `bin/forge-mutante --conferir --base 8790562b`: rc 0, com "o trecho de cada spec do diff está no lugar".
+- `bin/forge-mutante --cobertura --base 28d1f8e3`: rc 0. As guardas novas ou mudadas de `pareceres.yml:58`, `:59`, `:60` e `:63` estão cobertas pelas duas specs.
+- Sonda na API real, com o filtro do PR extraído do workflow: `gh api repos/<repo>/commits/28d1f8e3…/pulls` devolveu `d43cc36b`, o head do PR 1501. A busca do run por esse head achou o run 49465531630, que é o run atual. O caso do A1, com o status no `Revisar-sha` ancestral, agora acha o run do head.
 
 ## Leitura
-1. **A1 do devops confirmado, com a prova do caso que motivou o item.** No #1438, o `parecer-review` foi publicado às 18:57 de 13/12 em `40f42137`, o commit de código. O head era `b2e984b2`, e o run 49129095584 do head foi reexecutado à mão (tentativa 3). Com o `pareceres.yml`, a busca por `head_sha=40f42137` devolve o run 49115066946, que é o velho. O `FILTRO_JOB` sobre esse run devolve o id 151083362225: o fluxo reexecutaria o run errado e deixaria o do head parado (sonda S1). No próprio PR 1501, o `parecer-devops` chegou em `28d1f8e3` quando o head já era `d87447b3`. O status cai no `Revisar-sha` (ADR 0019), e o `Revisar-sha` é ancestral do head sempre que outro portão já commitou. É o caso comum, não a borda. A correção proposta pelo devops (resolver o PR pelo `sha` e buscar o run por `pull.head.sha`) é a certa. O job do `ci.yml` já lê os statuses de todos os commits do PR (`ci.yml:715-720`).
-2. **O teste fixa o defeito.** `tests/test_pareceres_recalcula.py:63` exige `head_sha=<sha do status>`, e o `gh` falso responde a qualquer `head_sha`. Esse falso é mais frouxo que a plataforma (checklist, item 12). A correção do A1 precisa do caso com o par ancestral/head (A3).
-3. **Recomendados do devops e da segurança, conferidos.**
-   - A2 (janela do rerun em andamento): procede.
-   - A3 (concurrency): procede. Com `cancel-in-progress: false`, o pendente é cancelado por um mais novo, então o comentário de `pareceres.yml:17` está errado.
-   - A5 (`if:` sempre verdadeiro no evento `status`): procede.
-   - A6 (sem `actionlint` e `zizmor`): conferido aqui (`command -v` sem os dois).
-   - A4 do devops, com A1 e A2 da segurança: procedem. O `gh` falso ignora o `--jq`. Rodei o `FILTRO_JOB` com `jq` real sobre os jobs de 4 runs reais e ele escolhe o job de pareceres, mas nenhum teste o roda.
-   - Não repito esses achados abaixo; os cartões saem dos pareceres de origem.
-4. **Mutantes.** A cobertura das guardas está completa pela ferramenta. A spec, porém, repete os 6 ids de outras specs do mesmo pedido, e a rodada única do pedido recusa id repetido (`bin/forge-mutante --help`, `--conferir`). O CI não pegou: a mutação das specs do diff passou.
-5. **Desenho, permissões e custo:** sem objeção além das de cima, e alinhado com a segurança e com o devops: `actions: write` só no job, sem checkout, entradas por `env:`, e um POST. Commits em Conventional Commits em português; fragmento de changelog presente.
+1. **A1, resolvido.** O PR sai de `commits/<sha>/pulls`. O filtro exige um PR aberto, com `head.repo` e `base.repo` iguais ao repositório, e o run é buscado pelo `head.sha` desse PR, nunca pelo sha do status (`pareceres.yml:57-61`). Sem PR, a saída é limpa, sem chamar a busca do run. Com o `head.repo` nulo (fork apagado), o filtro não devolve nada; o jq real confirma.
+2. **A2, resolvido.** Os mutantes ganharam ids com prefixo próprio, e a spec nova cobre as 4 guardas da volta. O `--conferir` sai com rc 0.
+3. **A3, resolvido.** O `gh` falso agora casa o valor exato: `commits/$SHA/pulls ` e `head_sha=$HEAD -f`, com espaço. Uma busca pelo sha ancestral não acha run, o que segue a mesma regra da plataforma (checklist, item 12). Há teste do par ancestral/head, que afirma que nenhuma chamada leva `head_sha=<sha do status>`. Há também os testes do ramo sem PR (uma chamada só) e da falha da API de pulls. O filtro do PR roda com jq real sobre os casos fechado, fork, fork apagado, outra base, nome parecido e lista vazia.
+4. **Recomendados da volta:**
+   - O aviso `::warning::` no run em andamento tem teste.
+   - O comentário da concurrency agora está correto: 1 em curso, 1 pendente, e o mais novo substitui o pendente.
+   - O comentário do `if:` explica que a defesa de fork está nos filtros.
+   - O changelog foi atualizado.
+   - O commit está em Conventional Commits em português.
+5. **Nada novo bloqueia no delta.** Fica um recomendado, abaixo.
 
 ## Achados
-- A1 (bloqueante) .github/workflows/pareceres.yml:51 · confirma o A1 do devops: o run sai do head_sha do status (o Revisar-sha, ancestral do head); no #1438 a busca por 40f42137 acha o run velho 49115066946 e reexecutaria ele, não o 49129095584 do head (S1). Buscar o PR pelo sha e o run pelo head do PR.
-- A2 (bloqueante) tests/mutantes/v049-pareceres-recalcula.json:6 · `bin/forge-mutante --conferir --base 8790562b` sai 1: os 6 ids da spec repetem os de outras specs do pedido v049 (apoio-cpu-periodo-zero, brief-cache-modulo, brief-gerar-cache); a rodada única do pedido recusa. Renomear com prefixo próprio.
-- A3 (recomendado) tests/test_pareceres_recalcula.py:63 · o teste exige head_sha igual ao sha do status, e o gh falso aceita qualquer head_sha: ele fixa o defeito do A1. Na correção, o caso com status no ancestral e run só no head.
-
-## Sondas
-- S1 · gh api -X GET repos/<repo>/actions/workflows/ci.yml/runs -f head_sha=40f42137… -f event=pull_request -f per_page=1, e o FILTRO_JOB nos jobs do run achado · espera: run 49129095584 (head b2e984b2 do #1438) · obtido: run 49115066946, job 151083362225
-- S2 · bin/forge-mutante --conferir --base 8790562bdc5ed1c806bba4ffb844e6499a2cd4a9 · espera: rc 0 · obtido: rc 1, id de mutante repetido nos 6 mutantes da spec
+- A1 (recomendado) tests/test_pareceres_recalcula.py:134 · o jq do filtro do PR roda com PATH fixo /usr/bin:/bin, mas o setUp procura o jq no PATH do ambiente; com jq em /usr/local/bin o teste dá erro confuso em vez da mensagem. Use o PATH do ambiente, como faz o test_pareceres_recalcula_jq.
 
 ## Parecer
-Reprovado. A1 é defeito provado no caso que motivou o item: o fluxo reexecuta o run do commit revisado, não o do head do PR. A2 é a saída da ferramenta de mutantes, com correção trivial. A3 vai junto com a correção do A1. Os recomendados do devops e da segurança ficam como estão nos pareceres de origem. Arquivo protegido em `.github/workflows/`: o rótulo `afrouxa-regra` continua do dono depois do último push.
+Aprovado. Os dois bloqueantes do parecer anterior estão corrigidos e provados: o A1 por teste com o falso estrito e por sonda na API real, e o A2 pelo `--conferir` com rc 0. O recomendado anterior (A3) também foi atendido. O A1 recomendado desta rodada vira cartão depois do merge. Arquivo protegido em `.github/workflows/`: o rótulo `afrouxa-regra` é do dono, depois das revisões.
 
-- ci: 28d1f8e3d34600f620e6297ec65b69969f367485 verde
+- ci: d43cc36bee3680e7f5a586bdd5fa995d443c9b64 verde
