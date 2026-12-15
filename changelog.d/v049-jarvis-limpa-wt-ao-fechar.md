@@ -1,2 +1,0 @@
-### Adicionado
-- jarvis (atalho dos projetos): ao fechar a sessão, limpa uma vez as cópias sem uso de <projeto>/.forge/wt (forge-copia varrer --apagar do próprio plugin, num python3 -I, só num projeto com .forge/wt pasta de verdade, teto FORGE_LIMPEZA_TETO de 1 a 300 s, aviso de uma linha, FORGE_LIMPEZA=0 desliga); a sessão sai com o código do claude (LIMPEZA-CLONES-VELHOS, PR-10; corte C11 do COPIA-LEVE-DISCO)
