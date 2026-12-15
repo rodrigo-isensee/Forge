@@ -311,9 +311,10 @@ MAPA = [
 # Sem regra (de propósito), por exemplo: .github/, .githooks/, tests/config.json, tests/catraca.py e os outros
 # arquivos de apoio de tests/ (inclui tests/hooks/, tests/migracoes/, tests/transcricoes/ e fixtures), LICENSE,
 # CLAUDE.md, .claude/ e .gitignore. O que não casa com uma regra acima não roda a suíte completa (decisão do dono de
-# 10/12 18:45, FORGE-TESTES-SEM-MAPA) quando o caminho é pedido na linha de comando: o `main` avisa em stderr e roda só
-# o que os outros caminhos pedidos acham; o plano do diff (sem caminho pedido, o do scripts/conferir-reversao.py) segue
-# na completa (decisão 7 do dono sobre a opção C da M8). O hook leva também a quem o importa (`quem_importa`, E1.253).
+# 10/12 18:45, FORGE-TESTES-SEM-MAPA) quando o caminho é pedido na linha de comando e é arquivo no disco: o `main`
+# avisa em stderr e roda só o que os outros caminhos pedidos acham; o plano do diff (sem caminho pedido, o do
+# scripts/conferir-reversao.py) segue na completa (decisão 7 do dono sobre a opção C da M8). O hook leva também a
+# quem o importa (`quem_importa`, E1.253).
 # O próprio script entra na suíte completa: ver ALTERA_O_MAPA.
 # Módulo de teste no diff (AFETADOS-LOCAIS, ordem do dono de 27/11, no lugar da opção C da M8): roda ele, quem o importa
 # pelo fecho, JUNTO_DO_MODULO e quem varre tests/ (`modulos_do_teste`); o apagado cai na suíte completa.
@@ -401,7 +402,8 @@ def caminhos_pedidos(pedidos, origem, raiz):
 
 def planejar(caminhos, raiz=Path("."), sem_mapa=None):
     """Devolve ("dirigido", [módulos]) ou ("completo", [motivo]). Com a lista `sem_mapa` (FORGE-TESTES-SEM-MAPA), o
-    caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e a pasta seguem na completa."""
+    caminho sem mapa entra nela em vez de levar à suíte completa; o módulo de teste apagado e o que não é arquivo no
+    disco (pasta, apagado, inexistente) seguem na completa."""
     modulos = set()
     for caminho in caminhos:
         if caminho in ALTERA_O_MAPA:
@@ -416,7 +418,8 @@ def planejar(caminhos, raiz=Path("."), sem_mapa=None):
         casou = casou or modulos_do_workflow(caminho, raiz)  # E14.789: o workflow do CI, pelos testes que o leem
         if casou is None and (sem_mapa is None or SUBMODULO_DE_TESTE.fullmatch(caminho)):  # o teste apagado também
             return "completo", [f"{caminho} sem mapa"]
-        if casou is None and (raiz / caminho).is_dir():  # a pasta pedida (bin, .) segue na completa (segurança A1)
+        # o pedido que não é arquivo no disco (pasta, bin, ., apagado, inexistente) segue na completa (segurança A1, A3)
+        if casou is None and not (raiz / caminho).is_file():
             return "completo", [f"{caminho} sem mapa"]
         if casou is None:
             sem_mapa.append(caminho)
