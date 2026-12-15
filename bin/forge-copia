@@ -463,7 +463,8 @@ def instalar(copia):
             detecta, comandos, por_lockfile = spec["detecta"], spec["comandos"], spec.get("por_lockfile", {})
             ok = argvs(comandos) and isinstance(por_lockfile, dict) and all(argvs(c) for c in por_lockfile.values())
             ok = ok and isinstance(detecta, list) and all(isinstance(f, str) and f and "/" not in f for f in detecta)
-            ok = ok and ("modelo" not in spec or modelo_valido(spec["modelo"]))  # C6a
+            if "modelo" in spec and not modelo_valido(spec["modelo"]):  # C6a
+                ok = False
         except (OSError, ValueError, KeyError, TypeError):
             ok = False
         if not ok:

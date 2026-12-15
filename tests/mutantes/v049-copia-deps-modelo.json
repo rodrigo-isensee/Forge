@@ -54,32 +54,22 @@
     },
     {
       "id": "M6",
-      "guarda": "spec invalida segue invalida com modelo",
-      "arquivo": "bin/forge-copia",
-      "de": "ok = ok and (\"modelo\" not in spec or modelo_valido(spec[\"modelo\"]))",
-      "para": "ok = (\"modelo\" not in spec or modelo_valido(spec[\"modelo\"]))",
-      "testes": [
-        "tests.test_forge_copia.Instalar.test_spec_invalida_sai_1"
-      ]
-    },
-    {
-      "id": "M7",
       "guarda": "stack sem modelo segue valida",
       "arquivo": "bin/forge-copia",
-      "de": "ok = ok and (\"modelo\" not in spec or modelo_valido(spec[\"modelo\"]))",
-      "para": "ok = ok and (modelo_valido(spec[\"modelo\"]))",
+      "de": "if \"modelo\" in spec and not modelo_valido(spec[\"modelo\"]):",
+      "para": "if not modelo_valido(spec[\"modelo\"]):",
       "testes": [
         "tests.test_forge_copia.Instalar.test_roda_o_comando_declarado_dentro_da_copia"
       ]
     },
     {
-      "id": "M8",
+      "id": "M7",
       "guarda": "modelo invalido no instalar.json sai 1",
       "arquivo": "bin/forge-copia",
-      "de": "ok = ok and (\"modelo\" not in spec or modelo_valido(spec[\"modelo\"]))",
-      "para": "ok = ok and (\"modelo\" not in spec)",
+      "de": "if \"modelo\" in spec and not modelo_valido(spec[\"modelo\"]):",
+      "para": "if \"modelo\" in spec:",
       "testes": [
-        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+        "tests.test_forge_copia_deps.Modelo.test_clona_o_modelo_conferido_com_reflink_obrigatorio"
       ]
     }
   ]
