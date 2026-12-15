@@ -114,6 +114,7 @@ class ComOCodigoFora(Base):
         self.assertEqual(rc, 0, codigo + erro)
         self.assertIn("forge-copia clone", codigo)
         self.assertIn("git ls-remote origin refs/heads/melhoria/x", codigo)
+        self.assertIn("Base-sha: PREENCHER", codigo)  # o controle sem origin: a base não se resolve
         rc, parecer, erro = self.gerar("revisor-exemplo", "review", "E1.2")
         self.assertEqual(rc, 0, parecer + erro)
         self.assertIn("git push origin melhoria/x", parecer)
