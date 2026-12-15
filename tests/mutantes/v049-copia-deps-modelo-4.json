@@ -57,8 +57,8 @@
       "id": "M30",
       "guarda": "pasta de dependencias ja na copia nao e misturada",
       "arquivo": "bin/forge-copia",
-      "de": "elif os.path.lexists(alvo) or os.path.lexists(alvo + \".novo\"):",
-      "para": "elif os.path.lexists(alvo + \".novo\"):",
+      "de": "elif os.path.lexists(alvo) or not sem_sobra(topo, alvo + \".novo\"):",
+      "para": "elif not sem_sobra(topo, alvo + \".novo\"):",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_pasta_de_dependencias_ja_versionada_instala_a_propria"
       ]
@@ -67,7 +67,7 @@
       "id": "M31",
       "guarda": ".novo ja na copia nao e seguido",
       "arquivo": "bin/forge-copia",
-      "de": "elif os.path.lexists(alvo) or os.path.lexists(alvo + \".novo\"):",
+      "de": "elif os.path.lexists(alvo) or not sem_sobra(topo, alvo + \".novo\"):",
       "para": "elif os.path.lexists(alvo):",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_novo_ja_na_copia_nao_e_seguido"

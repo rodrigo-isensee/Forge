@@ -126,7 +126,8 @@ class Modelo(tfc.Base):
         for i, (altera, motivo) in enumerate(((lambda dm: (dm / "pacote.js").write_text("trocad\n"), bate),  # mesmo tamanho
                                               (lambda dm: (dm / "a-mais.js").write_text("x"), bate),
                                               (lambda dm: os.mkfifo(dm / "fila"), "tipo de arquivo inesperado"),
-                                              (lambda dm: ((dm / "pacote.js").unlink(), os.symlink("/etc/passwd", dm / "pacote.js")), bate))):
+                                              (lambda dm: ((dm / "pacote.js").unlink(), os.symlink("/etc/passwd", dm / "pacote.js")), bate),
+                                              (lambda dm: (dm / "pacote.js").chmod(0o755), bate))):  # A1 do QA: só o modo
             dm, ancora = self.modelo(chave)
             st = (dm / "pacote.js").stat()
             altera(dm)
@@ -136,6 +137,35 @@ class Modelo(tfc.Base):
             self.instalou_a_propria(d, self.roda(d, "--instalar"), motivo)
             shutil.rmtree(dm.parent)
             ancora.unlink()
+
+    def test_arquivo_maior_que_um_bloco_alterado_no_fim_instala_a_propria(self):
+        """A4 do review: o sha256 em blocos cobre o arquivo inteiro, não só o primeiro bloco."""
+        chave = self.chave()
+        dm = self.pasta / "deps" / chave / "dm"
+        dm.mkdir(parents=True)
+        (dm / "grande.bin").write_bytes(b"a" * (1 << 20) + b"fim")
+        ancora = self.fora / "estado" / "forge" / "deps" / f"{chave}.manifesto"
+        ancora.parent.mkdir(parents=True, exist_ok=True)
+        ancora.write_text(json.dumps(MOD.manifesto(str(dm))))
+        st = (dm / "grande.bin").stat()
+        (dm / "grande.bin").write_bytes(b"a" * (1 << 20) + b"FIM")
+        os.utime(dm / "grande.bin", ns=(st.st_atime_ns, st.st_mtime_ns))
+        d = self.wt / "b9"
+        self.instalou_a_propria(d, self.roda(d, "--instalar"), "não bate com a âncora")
+
+    def test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele(self):
+        """A1 do review e da segurança: no `importers:` do pnpm-lock, o `link:` vale a partir do importador; o `file:` e o que fica
+        fora do bloco valem a partir do lockfile. Uma pasta `nucleo` na raiz não pode ficar no lugar de `pacotes/nucleo`."""
+        self.escreve("nucleo/index.js", "raiz\n")
+        for i, lock in enumerate(("importers:\n  .:\n    x: 1\n  pacotes:\n    nucleo: link:nucleo\npackages:\n  y: 1\n",
+                                  "importers:\n  'pacotes/web':\n    nucleo: link:../nucleo\n",
+                                  "importers:\n  pacotes:\n    nucleo: file:pacotes/nucleo\n",
+                                  "outro:\n  grupo:\n    nucleo: link:pacotes/nucleo\n")):
+            with self.subTest(lock=lock):
+                self.escreve("marca.lock", lock)
+                chave = self.chave(f"p{i}a")
+                self.escreve("pacotes/nucleo/index.js", f"{i}\n")
+                self.assertNotEqual(self.chave(f"p{i}b"), chave)
 
     def test_pacote_local_mudado_sem_mudar_o_lockfile_muda_a_chave(self):
         chave = self.chave()
@@ -215,6 +245,30 @@ class Modelo(tfc.Base):
         self.assertFalse((self.fora / "alvo").exists(), "escreveu pelo link")
         self.assertTrue((d / "dm.novo").is_symlink())
 
+    def test_novo_que_sobrou_de_um_forge_copia_morto_e_apagado(self):
+        """A2 do QA: o .novo de verdade, fora do git, que um forge-copia morto no meio do clone deixou, sai e o modelo entra; o
+        .novo que é link fica, sem apagar o alvo; o versionado fica e a cópia instala a própria."""
+        chave = self.chave()
+        self.modelo(chave)
+        d = self.wt / "n1"
+        self.assertEqual(self.roda(d).returncode, 0)
+        (d / "dm.novo" / "parcial").mkdir(parents=True)
+        (self.fora / "alvo-n").mkdir()
+        (self.fora / "alvo-n" / "f").write_text("x")
+        for sobra, usa in ((lambda: None, True), (lambda: os.symlink(self.fora / "alvo-n", d / "dm.novo"), False)):
+            shutil.rmtree(d / "dm", ignore_errors=True)
+            sobra()
+            err = io.StringIO()
+            with mock.patch.dict(os.environ, self.env), redirect_stderr(err):
+                self.assertEqual(MOD.do_modelo(str(d), str(d), "marca.lock", SPEC["modelo"], SPEC["comandos"]), usa, err.getvalue())
+            self.assertEqual((d / "dm" / "pacote.js").exists(), usa, err.getvalue())
+        self.assertIn("já existe", err.getvalue())
+        self.assertTrue((self.fora / "alvo-n" / "f").exists(), "apagou pelo link")
+        self.escreve("dm.novo/versionado.js", "v\n")
+        d, r = self.wt / "n2", self.roda(self.wt / "n2", "--instalar")
+        self.assertIn("já existe", r.stderr)
+        self.assertEqual((d / "dm.novo" / "versionado.js").read_text(), "v\n", "apagou o .novo versionado")
+
     def test_pasta_de_dependencias_ja_versionada_instala_a_propria(self):
         self.modelo(self.chave())
         self.escreve("dm/versionado.js", "v\n")
@@ -267,7 +321,8 @@ class Modelo(tfc.Base):
     def test_modelo_invalido_no_instalar_json_e_recusado(self):
         for i, modelo in enumerate(({"pasta": "a/b", "versao": ["x"], "config": []}, {"pasta": "dm", "versao": "x", "config": []},
                                     {"pasta": "..", "versao": ["x"], "config": []}, {"pasta": "dm", "versao": ["x"], "config": ["a/b"]},
-                                    {"pasta": "dm", "versao": ["x"], "config": "ab"}, "x")):
+                                    {"pasta": "dm", "versao": ["x"], "config": "ab"}, "x",
+                                    {"pasta": "dm", "versao": ["x"], "config": [".."]})):  # A3 do review
             shutil.rmtree(self.fora / "raiz")
             self.pacote({**SPEC, "modelo": modelo})
             r = self.roda(self.wt / f"v{i}", "--instalar")

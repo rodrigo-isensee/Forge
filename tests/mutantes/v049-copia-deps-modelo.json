@@ -46,7 +46,7 @@
       "id": "M5",
       "guarda": "config do modelo so com nomes simples",
       "arquivo": "bin/forge-copia",
-      "de": " and all(nome.fullmatch(f) for f in m[\"config\"]))",
+      "de": " and all(nome.fullmatch(f) and f not in (\".\", \"..\") for f in m[\"config\"]))",
       "para": ")",
       "testes": [
         "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"

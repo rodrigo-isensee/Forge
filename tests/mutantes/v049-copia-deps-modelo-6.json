@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-copia-deps-modelo-6",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M36",
+      "guarda": "modo do arquivo entra no manifesto (A1 do QA)",
+      "arquivo": "bin/forge-copia",
+      "de": "itens.append([rel, \"f\", stat.S_IMODE(s.st_mode), s.st_size",
+      "para": "itens.append([rel, \"f\", 0, s.st_size",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_alterado_depois_da_ancora_instala_a_propria"
+      ]
+    },
+    {
+      "id": "M37",
+      "guarda": "config do modelo nao e . nem .. (A3 do review)",
+      "arquivo": "bin/forge-copia",
+      "de": " and f not in (\".\", \"..\") for f in m[\"config\"]",
+      "para": " for f in m[\"config\"]",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_modelo_invalido_no_instalar_json_e_recusado"
+      ]
+    },
+    {
+      "id": "M38",
+      "guarda": "importers do pnpm-lock abre o bloco dos importadores (A1 do review e da seguranca)",
+      "arquivo": "bin/forge-copia",
+      "de": "imp = \".\" if linha.rstrip() == \"importers:\" else None",
+      "para": "imp = None",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
+    },
+    {
+      "id": "M39",
+      "guarda": "so o bloco importers troca a pasta do importador",
+      "arquivo": "bin/forge-copia",
+      "de": "elif imp is not None and (m := re.fullmatch(",
+      "para": "elif (m := re.fullmatch(",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
+    },
+    {
+      "id": "M40",
+      "guarda": "file: do importador segue relativo ao lockfile",
+      "arquivo": "bin/forge-copia",
+      "de": "os.path.join(imp if t == \"link\" and imp else \".\", c)",
+      "para": "os.path.join(imp if imp else \".\", c)",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_link_do_importador_do_pnpm_e_relativo_a_pasta_dele"
+      ]
+    },
+    {
+      "id": "M41",
+      "guarda": ".novo versionado nao e apagado",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.lexists(novo) and ler([\"git\", \"-C\", topo, \"ls-files\", \"--\", novo]) == (0, \"\"):",
+      "para": "if os.path.lexists(novo):",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_que_sobrou_de_um_forge_copia_morto_e_apagado"
+      ]
+    },
+    {
+      "id": "M42",
+      "guarda": ".novo que sobrou de um forge-copia morto e apagado (A2 do QA)",
+      "arquivo": "bin/forge-copia",
+      "de": "if os.path.lexists(novo) and ler([\"git\", \"-C\", topo, \"ls-files\", \"--\", novo]) == (0, \"\"):",
+      "para": "if False:",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_que_sobrou_de_um_forge_copia_morto_e_apagado"
+      ]
+    },
+    {
+      "id": "M43",
+      "guarda": ".novo que ficou (link ou versionado) recusa o modelo",
+      "arquivo": "bin/forge-copia",
+      "de": "    return not os.path.lexists(novo)\n",
+      "para": "    return True\n",
+      "testes": [
+        "tests.test_forge_copia_deps.Modelo.test_novo_que_sobrou_de_um_forge_copia_morto_e_apagado"
+      ]
+    }
+  ]
+}

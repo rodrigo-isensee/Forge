@@ -1,2 +1,3 @@
 ### Adicionado
 - forge-copia --instalar: a stack com `modelo` no instalar.json (node-react: node_modules) clona por blocos o modelo de dependências da chave (lockfile, config, versão maior, plataforma, argv e árvore git de cada dependência local) e confere o resultado contra a âncora antes de usá-lo; qualquer falha apaga o `.novo` e instala a própria (COPIA-LEVE-DISCO, C6a).
+- forge-init: `.forge/deps/` (modelos de dependências) e `.forge/wt/` (cópias de trabalho) entram nos ignorados do projeto (`.gitignore` ou `info/exclude`); o `--instalar` apaga o `.novo` fora do git que um forge-copia morto deixou e lê o `link:` do importador do pnpm-lock a partir da pasta dele (COPIA-LEVE-DISCO, C6a).
