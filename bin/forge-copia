@@ -342,7 +342,7 @@ def resumo(caminho):
 
 def locais(copia, pasta, texto):
     """C6a: as dependências locais do lockfile (`link:` e `file:` no texto; `link: true` no JSON), relativas à cópia pelo caminho
-    real; None se alguma leva para fora dela. No bloco `importers:` do pnpm-lock, o `link:` é relativo à pasta do importador."""
+    real; None se alguma leva para fora dela. No bloco `importers:` do lockfile, o `link:` é relativo à pasta do importador."""
     achados, imp = set(), None
     for linha in texto.splitlines():
         importador = re.fullmatch(r"  ['\"]?([^\s'\"]+?)['\"]?:\s*", linha)  # a pasta de um importador
