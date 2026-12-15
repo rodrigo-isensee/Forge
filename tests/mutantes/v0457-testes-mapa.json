@@ -79,7 +79,8 @@
       "de": "    if not achados or None in achados:",
       "para": "    if None in achados:",
       "testes": [
-        "tests.test_testes_tocados.MapaDosNovos.test_spec_ilegivel_sem_teste_ou_com_teste_de_fora_segue_na_completa"
+        "tests.test_testes_tocados.MapaDosNovos.test_spec_ilegivel_sem_teste_ou_com_teste_de_fora_segue_na_completa",
+        "tests.test_testes_tocados.MapaDosNovos.test_spec_sem_nenhum_teste_declarado_nao_tem_modulo_nenhum"
       ]
     }
   ]

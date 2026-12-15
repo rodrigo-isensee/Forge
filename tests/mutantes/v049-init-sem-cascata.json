@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-init-sem-cascata",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE-INIT: cada valor entra no modelo uma vez, numa passada só; a volta à troca em cascata reescreve o marcador dentro do valor (C1, E1.2106)",
+      "arquivo": "bin/forge-init",
+      "de": "f.write(padrao.sub(lambda m: troca[m.group(0)], texto))",
+      "para": "f.write(__import__(\"functools\").reduce(lambda t, kv: t.replace(*kv), troca.items(), texto))",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_valor_com_outro_marcador_entra_como_digitado"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FORGE-INIT: o arquivo do modelo passa pelo preenchimento; a cópia crua deixa o marcador no projeto (C1, E1.2106)",
+      "arquivo": "bin/forge-init",
+      "de": "  preencher \"$arq\" \"$alvo\"",
+      "para": "  cp \"$arq\" \"$alvo\"",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_valor_com_outro_marcador_entra_como_digitado"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "FORGE-INIT: o valor entra em bytes sem perda; a codificação ASCII que ignora o resto apaga acento e CJK (qa 16252c7 A1, E1.2106)",
+      "arquivo": "bin/forge-init",
+      "de": "os.fsencode(v)",
+      "para": "v.encode(\"ascii\",\"ignore\")",
+      "testes": [
+        "tests.test_forge.ForgeInit.test_valor_nao_ascii_entra_como_digitado"
+      ]
+    }
+  ]
+}

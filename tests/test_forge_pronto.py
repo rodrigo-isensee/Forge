@@ -344,7 +344,12 @@ class ProvaDoPronto(unittest.TestCase):
 
 
 HEAD = "a" * 40
-AGREGADOS = [{"name": par.split("/", 1)[1], "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
+def perna(par):
+    """O nome que o GitHub dá ao check: a família de matriz (`... (*)`) vira a perna com o valor da matriz anexado (A1 do #1447)."""
+    return par.split("/", 1)[1].replace(" (*)", " (tests/mutantes/v046-ci-lote-e1.json)")
+
+
+AGREGADOS = [{"name": perna(par), "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
 VERDES = AGREGADOS + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"}, {"name": "shellcheck", "bucket": "skipping", "workflow": "CI"},
           {"name": "bateria", "bucket": "pending", "workflow": "CI"}, {"name": "bateria (pareceres)", "bucket": "fail", "workflow": "CI"},
           {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}]
@@ -444,13 +449,26 @@ class ProvaDoCi(unittest.TestCase):
 
     def test_job_do_agregador_ausente_ou_pulado_reprova(self):  # A1 da segurança do #923 (v0481 E28.6)
         for job in fc.JOBS_DO_AGREGADOR:
-            nome = job.split("/", 1)[1]
+            nome = perna(job)
             for bucket in (None, "skipping"):
                 with self.subTest(job=job, bucket=bucket):
                     outros = [c for c in VERDES if c["name"] != nome]
                     linhas, _ = self.prova(checks=outros + ([{"name": nome, "bucket": bucket, "workflow": "CI"}] if bucket else []))
                     self.assertTrue(linhas[0][1], linhas)
                     self.assertIn(f"{job} (exigido, {'ausente' if bucket is None else 'fora de pass'})", linhas[0][0])
+
+    def test_s1_pernas_da_matriz_da_mutacao_do_1447(self):  # sonda S1 (review, segurança) e A1 do qa e do devops, #1447 head 27c9c9ef
+        """O check vivo é `mutação (specs do diff) (<spec>)`: com a perna em pass não há ruim de mutação; uma perna fora de pass, ou
+        nenhuma perna, reprova; o job vizinho `mutação (lista das specs)` não substitui a família."""
+        familia = "mutação (specs do diff)"
+        sem = [c for c in VERDES if not c["name"].startswith(familia)]
+        pernas = [{"name": f"{familia} (tests/mutantes/{n}.json)", "bucket": "pass", "workflow": "CI"} for n in ("a", "b")]
+        ruins = lambda checks: self.prova(checks=checks, exigidos=())[0][0][0]
+        self.assertFalse(self.prova(checks=sem + pernas, exigidos=())[0][0][1])
+        self.assertIn("CI/mutação (specs do diff) (*) (exigido, ausente)", ruins(sem))
+        self.assertIn("(exigido, fora de pass)", ruins(sem + [dict(pernas[0]), dict(pernas[1], bucket="fail")]))
+        self.assertIn("(exigido, fora de pass)", ruins(sem + [dict(pernas[0], bucket="skipping"), pernas[1]]))
+        self.assertIn("(exigido, ausente)", ruins(sem + [{"name": f"{familia} extra", "bucket": "pass", "workflow": "CI"}]))
 
     def test_titulo_do_brief_reprova_e_o_de_conventional_commits_passa(self):  # PR-TITULO-DO-BRIEF no caminho do CI (E28.6)
         linhas, chamadas = self.prova(titulo=TITULO_DO_BRIEF)
@@ -473,6 +491,8 @@ class ProvaDoCi(unittest.TestCase):
                 jobs[atual] = {}
             elif atual and linha.startswith("    name: "):
                 jobs[atual]["name"] = linha.split("name:", 1)[1].strip()
+            elif atual and linha.startswith("      matrix:"):
+                jobs[atual]["matriz"] = True
             elif atual and linha.startswith("    needs: ["):
                 jobs[atual]["needs"] = [n.strip() for n in linha.split("[", 1)[1].split("]")[0].split(",")]
         # E47.1/E47.6: o nome do agregador leva o sufixo da espera (`${{ (...) && needs.pareceres.outputs.espera || '' }}`), vazio sem espera
@@ -482,6 +502,6 @@ class ProvaDoCi(unittest.TestCase):
             nome = jobs[job]["name"]
             if nome in fc.CHECKS_FORA_DA_LINHA_DO_CI:
                 continue
-            esperados |= {f"CI/{nome.replace('${{ matrix.parte }}', str(n))}" for n in range(1, 11)} if "matrix.parte" in nome else {f"CI/{nome}"}
+            esperados |= {f"CI/{nome.replace('${{ matrix.parte }}', str(n))}" for n in range(1, 11)} if "matrix.parte" in nome else {f"CI/{nome} (*)" if jobs[job].get("matriz") and "matrix." not in nome else f"CI/{nome}"}
         self.assertGreaterEqual(len(esperados), 8)
         self.assertEqual(set(fc.JOBS_DO_AGREGADOR), esperados)

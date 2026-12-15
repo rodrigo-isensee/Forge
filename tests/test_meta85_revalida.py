@@ -104,6 +104,11 @@ class RevalidaSoQuemBarrou(Repositorio):
         self.assertEqual(rc, 0, saida)
         self.assertIn("revalida: não (não barrou e o domínio não mudou; o parecer segue valendo)", saida.splitlines(), saida)
 
+    def test_base_sem_flag_com_a_ref_em_sha_acha_a_branch_pelo_head(self):  # A1 E34.10 (M35): a ref em sha, sem branch passada
+        raiz = str(self.repo)
+        self.assertEqual(fc.base_sem_flag_do_pr(raiz, self.head()), "refs/heads/develop")  # o sha da melhoria/x: simula a base
+        self.assertIsNone(fc.base_sem_flag_do_pr(raiz, self.head("develop")))  # o da develop não é de trabalho: o diff literal
+
     def test_veredito_com_commit_ilegivel_nao_consulta_o_git(self):  # o `commit:` fora da forma já é violação do `validar_documento`
         campos = {"tipo": "review", "pedido": "p1", "parecer": "aprovado", "commit": "zzz"}
         veredito = getattr(fc, "veredito_do_parecer", None)  # na base, falha (não dá erro)

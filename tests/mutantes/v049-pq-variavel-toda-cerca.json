@@ -1,0 +1,36 @@
+{
+  "pedido": "v049-pq-variavel-toda-cerca",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "cerca sem linguagem com $TMPDIR em skill existente é acusada (BLOCO só bash a deixaria passar)",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "# O envio longo e o CI longo: detalhe\n",
+      "para": "# O envio longo e o CI longo: detalhe\n\n```\n<envio> > $TMPDIR/x\n```\n",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "cerca sh com $TMPDIR em skill existente é acusada (BLOCO só bash a deixaria passar)",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "# O envio longo e o CI longo: detalhe\n",
+      "para": "# O envio longo e o CI longo: detalhe\n\n```sh\n<envio> > $TMPDIR/x\n```\n",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "cerca console com $TMPDIR em skill existente é acusada (BLOCO só bash a deixaria passar)",
+      "arquivo": "skills/esperar-estado/envio-longo.md",
+      "de": "# O envio longo e o CI longo: detalhe\n",
+      "para": "# O envio longo e o CI longo: detalhe\n\n```console\n<envio> > $TMPDIR/x\n```\n",
+      "testes": [
+        "tests.test_pq_sem_variavel_skills.PqSemVariavelSkills.test_a_nenhuma_linha_de_comando_da_skill_e_recusada_pelo_hook"
+      ]
+    }
+  ]
+}

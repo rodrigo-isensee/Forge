@@ -150,6 +150,57 @@ def linha_do_tempo(nome, movimentos, rodadas, ctx):
             + f" razao_processo={razao}")
 
 
+# ---- H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): as horas de uma entrega grande cortada em partes `<MAE>-P<n>` (n de 1 a 9) ----
+CAMPOS_DA_ENTREGA = ("partes", "parede", "esforco", "autor", *FASES_DO_PROCESSO, "dono", "ultima")
+
+
+def _fases_fechadas(movimentos, ctx):
+    """{fase: segundos} só dos trechos fechados (o último, aberto na chegada à develop, fica fora da janela da parte)."""
+    _sem_acento, tipo_da_espera = ctx["_sem_acento"], ctx["tipo_da_espera"]
+    segundos = {}
+    for (hora, _de, para, motivo), seguinte in zip(movimentos, movimentos[1:]):
+        fase = FASE_DA_COLUNA.get(_sem_acento(para).strip()) if tipo_da_espera(para, motivo) != "dono" else "dono"
+        segundos[fase] = segundos.get(fase, 0.0) + (seguinte[0] - hora).total_seconds()
+    return segundos
+
+
+def horas_da_entrega(por_cartao, mae, ctx):
+    """Minutos da entrega `mae` pelas partes `<mae>-P<n>` (casamento exato) de {cartão: [(hora, de, para, motivo)]}: `parede` do primeiro
+    movimento da mãe ou de uma parte até a última parte na develop (`ultima`), `esforco` (soma do `tempo_ativo` de cada parte) e as fases
+    somadas. Cada parte vale até a sua primeira chegada a COLUNAS_NA_DEVELOP; fase que ela não visitou soma 0 (opção a). Sem dado, o campo
+    sai `nao-medido:<motivo>`, nunca 0: sem parte, parte aberta, lacuna na numeração ou `<mae>-P<dígitos>` fora de 1..9 derrubam todos;
+    `sem-intervalo`, só a parede; parte só com a chegada, só o esforço."""
+    _sem_acento, na_develop, tempo_ativo = ctx["_sem_acento"], ctx["COLUNAS_NA_DEVELOP"], ctx["tempo_ativo"]
+    movs = {c.casefold(): sorted((m for m in ms if _sem_acento(m[2]).strip() not in NAO_MOVIMENTO), key=lambda m: m[0])
+            for c, ms in por_cartao.items()}
+    padrao = re.compile(re.escape(mae.casefold()) + r"-p([1-9])")
+    cara_de_parte = re.compile(re.escape(mae.casefold()) + r"-p([0-9]+)")  # P0, P01, P10: cara de parte fora de 1..9 (A1)
+    fora = next((m.group(1) for c in sorted(movs) if (m := cara_de_parte.fullmatch(c)) and not padrao.fullmatch(c)), None)
+    if fora is not None:
+        return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:parte-fora-do-padrao:{mae}-P{fora}")
+    partes = {int(m.group(1)): c for c in movs if (m := padrao.fullmatch(c))}
+    falta = next((k for k in range(1, max(partes, default=0)) if k not in partes), None)
+    if not partes or falta:
+        return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:" + (f"parte-sem-movimento:{mae}-P{falta}" if falta else "sem-partes"))
+    fins, segundos, ativos = {}, {}, {}
+    for n, chave in sorted(partes.items()):
+        chegada = next((i for i, m in enumerate(movs[chave]) if _sem_acento(m[2]).strip() in na_develop), None)
+        if chegada is None:
+            return dict.fromkeys(CAMPOS_DA_ENTREGA, f"{NAO_MEDIDO}:parte-aberta:{mae}-P{n}")
+        cortada = movs[chave][:chegada + 1]
+        fins[n] = cortada[-1][0]
+        for fase, s in _fases_fechadas(cortada, ctx).items():
+            segundos[fase] = segundos.get(fase, 0.0) + s
+        ativos[n] = tempo_ativo(cortada, fins[n], ctx) if len(cortada) > 1 else None  # só a chegada: sem intervalo (A2)
+    inicio = min(movs[c][0][0] for c in (mae.casefold(), *partes.values()) if movs.get(c))
+    ultima = max(fins, key=fins.get)
+    sem_ativo = next((n for n, a in ativos.items() if a is None), None)
+    medida = {f: round(segundos.get(f, 0.0) / 60, 1) for f in ("autor", *FASES_DO_PROCESSO, "dono")}
+    return medida | {"partes": len(partes), "ultima": f"{mae}-P{ultima}",
+                     "parede": ctx["_minutos"](inicio, fins[ultima]) if fins[ultima] > inicio else f"{NAO_MEDIDO}:sem-intervalo",
+                     "esforco": f"{NAO_MEDIDO}:sem-tempo-ativo:{mae}-P{sem_ativo}" if sem_ativo else round(sum(ativos.values()), 1)}
+
+
 # ---- VOLTAS-NAO-MEDIDO-NO-V049: as voltas do pedido pelos briefs de volta selados e provados no `## Histórico` (só leitura) ----
 SELO = re.compile(r"^-\s+\d{4}-\d{2}-\d{2} \d{2}:\d{2}: brief selado (docs/briefs/[A-Za-z0-9][A-Za-z0-9._-]*\.md) ([0-9a-f]{64})\s*$")  # = BRIEF_SELADO do forge-check
 VOLTA_DE = re.compile(r"^Volta-de:\s*(\S+)\s+sha256\s+([0-9a-f]{64})\s*$", re.M)  # = VOLTA_DE do forge-check (o teste acusa a deriva)

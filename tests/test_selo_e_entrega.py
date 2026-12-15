@@ -484,7 +484,7 @@ class Entrega(Repositorio):
         self.assertIn(f"pendente: CI do PR #7 no head {head[:12]} não concluído e verde: CI/bateria (python 3.14) (fail)", saida)
         self.assertIn("resultado: não cumpriu", saida)
         self.assertEqual(fc.entregas_conferidas(self.pedido()), [])
-        agregados = [{"name": par.split("/", 1)[1], "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
+        agregados = [{"name": par.split("/", 1)[1].replace(" (*)", " (tests/mutantes/x.json)"), "bucket": "pass", "workflow": "CI"} for par in fc.JOBS_DO_AGREGADOR]
         self.gh_falso(head, agregados + [{"name": "bateria (python 3.14)", "bucket": "pass", "workflow": "CI"},
                                          {"name": "catraca", "bucket": "fail", "workflow": "Catraca"}])
         self.enviar()
