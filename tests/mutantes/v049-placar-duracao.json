@@ -1,0 +1,66 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "PDU-M1",
+      "guarda": "o fim da rodada é lido no relógio monotônico, não no de parede",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "max(0.0, time.monotonic() - inicio)",
+      "para": "max(0.0, time.time() - inicio)",
+      "testes": [
+        "tests.test_placar_duracao.RelogioControlado.test_relogio_para_tras_da_zero"
+      ]
+    },
+    {
+      "id": "PDU-M2",
+      "guarda": "o relógio que anda para trás dá 0, nunca negativo",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "gasto = max(0.0, time.monotonic() - inicio)",
+      "para": "gasto = time.monotonic() - inicio",
+      "testes": [
+        "tests.test_placar_duracao.RelogioControlado.test_relogio_para_tras_da_zero"
+      ]
+    },
+    {
+      "id": "PDU-M3",
+      "guarda": "a duração arredonda para cima",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "return math.ceil(gasto)",
+      "para": "return math.floor(gasto)",
+      "testes": [
+        "tests.test_placar_duracao.RelogioControlado.test_fracao_arredonda_para_cima"
+      ]
+    },
+    {
+      "id": "PDU-M4",
+      "guarda": "a linha do total sai no fim",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "    print(f\"duracao: total {segundos(gasto_total)} s specs={len(amostra)}\", file=sys.stderr)\n",
+      "para": "",
+      "testes": [
+        "tests.test_placar_duracao.Duracao.test_duracao_por_spec_e_total_no_stderr"
+      ]
+    },
+    {
+      "id": "PDU-M5",
+      "guarda": "a duração vai ao stderr, sem mudar o stdout",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "else \"\"), file=sys.stderr)",
+      "para": "else \"\"))",
+      "testes": [
+        "tests.test_placar_duracao.Duracao.test_stdout_igual_ao_de_antes"
+      ]
+    },
+    {
+      "id": "PDU-M6",
+      "guarda": "a spec recusada sem rodar sai marcada recusada",
+      "arquivo": "scripts/placar-mutacao.py",
+      "de": "(\" recusada\" if causa is not None else \"\")",
+      "para": "(\" recusada\" if causa is None else \"\")",
+      "testes": [
+        "tests.test_placar_duracao.Duracao.test_recusada_ganha_a_linha_marcada"
+      ]
+    }
+  ]
+}
