@@ -90,15 +90,12 @@ class RecomendadoComCaminhoDeBriefs(vv2.BriefDeVolta):  # SELO-ESCRITA-RECOMENDA
         self.assertEqual(rc, 0, saida)
         self.assertNotIn(BARRADA_BRIEFS, saida)
 
-    def test_caminho_na_decisao_segue_barrado(self):
-        self.barrado(self.texto.replace(self.linha, self.linha + " em `docs/briefs`"))
-
-    def test_recomendado_com_texto_alterado_ou_sem_separador_nao_barra_a_escrita(self):  # E1.2383: só citado, pelo formato
-        casos = {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "sem o separador": self.linha.replace(ENTRA, " entra")}
+    def test_recomendado_com_texto_alterado_ou_caminho_na_decisao_segue_barrado(self):  # E1.2413: o achado só sai pareado
+        casos = {"texto": self.linha.replace("qualquer caminho", "todo caminho"), "decisão": self.linha + " em `docs/briefs`",
+                 "sem o separador": self.linha.replace(ENTRA, " entra")}
         for nome, para in casos.items():
             with self.subTest(nome):
-                rc, saida = self.conferir(self.texto.replace(self.linha, para))
-                self.assertNotIn(BARRADA_BRIEFS, saida)
+                self.barrado(self.texto.replace(self.linha, para))
 
     def test_caminho_fora_da_linha_do_achado_segue_barrado(self):
         self.barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `docs/briefs`"))

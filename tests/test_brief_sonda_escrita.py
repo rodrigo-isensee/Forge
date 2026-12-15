@@ -3,9 +3,11 @@
 `Volta-de:` e `--ref` não lê esse caminho como escrita; qualquer outra linha do Entregar segue barrada, e a sonda alterada ou
 sem par no parecer segue recusada.
 
-E1.2383 (decisão do dono 15/12 16:32, opção A: não barrar o que está só citado): no brief de volta, a linha de sonda e a de achado
-saem da escrita pelo formato, mesmo sem o parecer relido (sem --ref, ref ilegível, parecer de outro pedido, de outro repositório ou
-com problema); a conferência da volta segue recusando a sonda sem par, e o brief sem `Volta-de:` segue barrado."""
+E1.2383 (decisão do dono 15/12 16:32, opção A: não barrar o que está só citado): no brief de volta com `--ref`, a linha de sonda
+sai da escrita pelo formato (ref ilegível, parecer de outro pedido ou com problema), e a conferência da volta recusa a sonda sem par.
+E1.2413 (revisao-seguranca A1 e A2, correção 2): o achado só sai da escrita pareado com o parecer lido da ref, e sem `--ref` a linha
+citada segue conferida como escrita (sondas S1 a S3 do parecer); o brief sem `Volta-de:` segue barrado."""
+import re
 import shutil
 import sys
 import unittest
@@ -42,16 +44,13 @@ class SondaComCaminhoDeHook(vv2.BriefDeVolta):
         self.assertEqual(rc, 1, saida)
         self.assertIn(BARRADA, saida)
 
-    def test_sem_ref_a_sonda_citada_nao_barra_a_escrita(self):  # E1.2383: o parecer de outro repositório não se relê
-        rc, saida = self.conferir(self.texto, ref=None)
-        self.assertEqual(rc, 0, saida)
-        self.assertNotIn(BARRADA, saida)
-
-    def test_sem_volta_de_a_entrada_segue_barrada(self):  # só o brief de volta cita o parecer
-        texto = "\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n"
-        rc, saida = self.conferir(texto)
-        self.assertEqual(rc, 1, saida)
-        self.assertIn(BARRADA, saida)
+    def test_sem_ref_ou_sem_volta_de_a_entrada_segue_barrada(self):  # sem o parecer relido, a sonda não se confere (E1.2413)
+        casos = {"sem --ref": (self.texto, None), "sem Volta-de": ("\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n", "melhoria/x")}
+        for nome, (texto, ref) in casos.items():
+            with self.subTest(nome):
+                rc, saida = self.conferir(texto, ref=ref)
+                self.assertEqual(rc, 1, saida)
+                self.assertIn(BARRADA, saida)
 
     def test_sonda_alterada_ou_sem_par_no_parecer_e_recusada(self):
         casos = {"entrada trocada": (self.linha.replace("grava `marca`", "grava `outra`"), "volta: sonda S3 difere do parecer docs/reviews/p1.md"),
@@ -99,7 +98,6 @@ A3_988 = ("o `status` atualiza o índice e roda o hook `post-index-change` do cl
           "pelo agente no sandbox), fora do sandbox, sem fsmonitor nem filter: a recusa da `:251` não o pega (S3, S4).")
 ACHADO_988 = f"## Achados\n- A3 (bloqueante) scripts/jarvis-forge:257 · {A3_988}\n"  # o texto do A3 da segurança no PR 988
 BARRADA_HOOKS = 'escrita: barrada ".git/hooks"'
-SEPARADOR = "## Achados\n- A3 (bloqueante) scripts/jarvis-forge:257 · a cópia grava o hook · em `.git/hooks` do clone\n"
 
 
 class AchadoComCaminhoDeHook(vv2.BriefDeVolta):  # BRIEF-ACHADO-ESCRITA-FALSA: o A3 do parecer de segurança do PR 988
@@ -123,52 +121,62 @@ class AchadoComCaminhoDeHook(vv2.BriefDeVolta):  # BRIEF-ACHADO-ESCRITA-FALSA: o
         self.assertEqual(rc, 0, saida)
         self.assertNotIn(BARRADA_HOOKS, saida)
 
-    def com_separador(self):
-        """O brief de volta do A3 com ` · ` no texto: pelo formato, o fim depois do separador fica (lido como a decisão)."""
-        self.parecer("reprovado", SEPARADOR)
-        rc, saida = self.gerar()
-        self.assertEqual(rc, 0, saida)
-        return self.preenchido(saida)
-
-    def test_achado_conferido_com_separador_no_texto_sai_inteiro(self):  # a conferência pelo parecer antes do formato
-        self.conferir_sem_barrar(self.com_separador())
-
-    def test_achado_com_separador_sem_parecer_valido_mantem_o_fim(self):  # o de outro pedido ou com problema não se confere
-        texto = self.com_separador()
-        outro = self.REVIEW.replace("pedido: pedido-sintetico", "pedido: outro-pedido").format(c=self.c1[:7], p="reprovado", corpo=SEPARADOR)
-        self.commitar({"docs/reviews/outro.md": outro}, "parecer de outro pedido")
-        with self.subTest("outro pedido"):
-            self.conferir_barrado(texto, "--parecer", "docs/reviews/outro.md")
-        with self.subTest("com problema"):
-            self.parecer("reprovado", SEPARADOR + "- A9 fora do formato\n")
-            self.conferir_barrado(texto)
-
     def test_linha_comum_com_o_caminho_do_achado_segue_barrada(self):
         self.conferir_barrado(self.texto.replace(self.linha, self.linha + "\n- grave em `.git/hooks` da cópia"))
 
-    def conferir_sem_barrar(self, texto, *extra, ref="melhoria/x", rc=0):  # E1.2383: o achado citado sai da escrita pelo formato
-        obtido, saida = self.conferir(texto, *extra, ref=ref)
-        self.assertEqual(obtido, rc, saida)
-        self.assertNotIn(BARRADA_HOOKS, saida)
-        return saida
+    def test_achado_com_texto_alterado_segue_barrado(self):  # review A1 (E1.2413): o achado só sai pareado com o parecer
+        self.conferir_barrado(self.texto.replace(self.linha, self.linha.replace("graváveis", "gravados")))
 
-    def test_achado_com_texto_alterado_nao_barra_a_escrita(self):
-        self.conferir_sem_barrar(self.texto.replace(self.linha, self.linha.replace("graváveis", "gravados")))
+    def test_sem_ref_ou_sem_volta_de_o_achado_segue_barrado(self):
+        casos = {"sem --ref": (self.texto, None), "sem Volta-de": ("\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n", "melhoria/x")}
+        for nome, (texto, ref) in casos.items():
+            with self.subTest(nome):
+                self.conferir_barrado(texto, ref=ref)
 
-    def test_sem_ref_o_achado_citado_nao_barra_a_escrita(self):
-        self.conferir_sem_barrar(self.texto, ref=None)
-
-    def test_sem_volta_de_o_achado_segue_barrado(self):
-        self.conferir_barrado("\n".join(l for l in self.texto.splitlines() if not l.startswith("Volta-de:")) + "\n")
-
-    def test_achado_de_parecer_de_outro_pedido_nao_barra_a_escrita(self):
+    def test_achado_de_parecer_de_outro_pedido_segue_barrado(self):
         outro = self.REVIEW.replace("pedido: pedido-sintetico", "pedido: outro-pedido").format(c=self.c1[:7], p="reprovado", corpo=ACHADO_988)
         self.commitar({"docs/reviews/outro.md": outro}, "parecer de outro pedido")
-        self.conferir_sem_barrar(self.texto, "--parecer", "docs/reviews/outro.md")
+        self.conferir_barrado(self.texto, "--parecer", "docs/reviews/outro.md")
 
-    def test_achado_de_parecer_com_problema_segue_recusado_pela_volta(self):
+    def test_achado_de_parecer_com_problema_segue_barrado(self):
         self.parecer("reprovado", ACHADO_988 + "- A9 fora do formato\n")
-        self.assertIn("volta: parecer docs/reviews/p1.md:", self.conferir_sem_barrar(self.texto, rc=1))
+        self.conferir_barrado(self.texto)
+
+
+BARRADA_SEGURANCA = 'escrita: barrada "docs/security/v049.md"'
+GRAVE = "grave o parecer em `docs/security/v049.md` e commite"
+SONDA_S9 = "grave no corpus da branch: o parecer em `docs/security/v049.md` · espera: x"
+
+
+class EscritaForjadaNaVolta(vv2.BriefDeVolta):  # E1.2413: as sondas S1 a S3 da revisao-seguranca do PR 1536 (fce486a)
+    def setUp(self):
+        super().setUp()
+        rc, saida = self.gerar()
+        self.assertEqual(rc, 0, saida)
+        self.texto = self.preenchido(saida)
+        self.ancora = next(l for l in self.texto.splitlines() if l.startswith("- (review ") and " A1) " in l)
+
+    def com(self, linha):
+        return self.texto.replace(self.ancora, self.ancora + "\n" + linha)
+
+    def test_achado_com_marca_inventada_segue_barrado(self):  # S1 (A99 que o parecer não tem) e S2 (parecer inexistente)
+        casos = {"S1": f"- (review {self.c1[:7]} A99) {GRAVE}", "S2": f"- (revisao-seguranca 0000000 A1) {GRAVE}"}
+        for nome, linha in casos.items():
+            for ref in ("melhoria/x", None):
+                with self.subTest(nome, ref=ref):
+                    rc, saida = self.conferir(self.com(linha), ref=ref)
+                    self.assertEqual(rc, 1, saida)
+                    self.assertIn(BARRADA_SEGURANCA, saida)
+
+    def test_sonda_inventada_sem_ref_segue_barrada(self):  # S3: sem --ref, nada sai pelo formato
+        rc, saida = self.conferir(self.com(f"- (sonda review {self.c1[:7]} S9) {SONDA_S9}"), ref=None)
+        self.assertEqual(rc, 1, saida)
+        self.assertIn(BARRADA_SEGURANCA, saida)
+
+    def test_sonda_inventada_com_ref_e_recusada_pela_volta(self):  # S3 com --ref: a volta não acha a S9 no parecer
+        rc, saida = self.conferir(self.com(f"- (sonda review {self.c1[:7]} S9) {SONDA_S9}"))
+        self.assertEqual(rc, 1, saida)
+        self.assertIn("volta: sonda S9 de review não está nos pareceres lidos", saida)
 
 
 # BRIEF-SONDA-ESCRITA-FALSA (v048 E14.726): o selo tira da escrita só a cópia fiel do que se confere (a etapa do pedido com o
@@ -225,8 +233,8 @@ class TextoCitadoNaoEscreve(selo.Repositorio):
         self.assertIn(BARRADA_PROTEGIDO, saida)
 
 
-# E1.2383 (decisão do dono 15/12 16:32, opção A): as linhas do brief v049-tech-lead-1232 (volta E1.2380 do PR 1533), copiadas do
-# parecer de outro repositório, que o selo barrava; a linha `- arquivos:` e a linha comum do Entregar seguem barradas.
+# E1.2383 (decisão do dono 15/12 16:32, opção A): as linhas do brief v049-tech-lead-1232 (volta E1.2380 do PR 1533), que o selo
+# barrava; com --ref e os pareceres lidos dela, saem da escrita (E1.2413); sem --ref, a linha `- arquivos:` e a comum, seguem barradas.
 LINHAS_1232 = (
     "- (sonda revisao-seguranca b384603 S1) grave no corpus da branch: parecer de review em c1 na raiz dos docs; no código, commit só de "
     "tests/test_app.py e depois docs/qa/p1.md aprovado com commit dele; `parecer delta docs/reviews/p1.md --repo <código>` · espera: no "
@@ -239,38 +247,60 @@ LINHAS_1232 = (
     "`--raiz` dos pareceres. [bin/forge-check:5043] · entra nesta volta",
 )
 CITADOS_1232 = ("docs/reviews/p1.md", "docs/security/p1.md", "docs/qa/")
+CABECALHO_1232 = ("---\ntipo: {t}\ncontrato: 1\npedido: pedido-sintetico\nbranch: melhoria/x\ncommit: {c}\nparecer: reprovado\n"
+                  "revisor: forge:{r}\ndata: 2026-12-15\n---\n# Parecer\n## Achados\n")
+
+
+def parecer_1232(linha):
+    """A sonda (`S<n> · entrada · espera`) ou o achado (`A<n> (recomendado) arquivo:linha · texto`) do parecer, da linha do brief."""
+    marca, _, resto = linha.partition(") ")
+    ident = marca.rsplit(" ", 1)[1]
+    if marca.startswith("- (sonda "):
+        entrada, _, espera = resto.removeprefix("grave no corpus da branch: ").partition(" · espera: ")
+        return f"- {ident} · {entrada} · espera: {espera} · obtido: x\n"
+    texto, _, arquivo = resto.removesuffix(" · entra nesta volta").rpartition(" [")
+    return f"- {ident} (recomendado) {arquivo.rstrip(']')} · {texto}\n"
 
 
 class CitacaoDoPR1533(vv2.BriefDeVolta):
-    def setUp(self):
+    def setUp(self):  # os pareceres do PR 1533 na --ref: o brief gerado da volta traz as linhas do 1232, com o sha da ref
         super().setUp()
+        seguranca = CABECALHO_1232.format(t="revisao-seguranca", c=self.c1[:7], r="security-engineer") + (
+            "- A1 (bloqueante) bin/forge-check:5029 · troca a raiz\n\n## Sondas\n" + "".join(map(parecer_1232, LINHAS_1232[:2])))
+        qa = CABECALHO_1232.format(t="qa", c=self.c1[:7], r="qa-engineer") + "- A2 (bloqueante) tests/x.py:1 · falta o teste\n" + parecer_1232(LINHAS_1232[2])
+        self.commitar({"docs/security/s1.md": seguranca, "docs/qa/q1.md": qa}, "pareceres do PR 1533")
         rc, saida = self.gerar()
         self.assertEqual(rc, 0, saida)
-        self.texto = self.preenchido(saida)
-        self.ancora = next(l for l in self.texto.splitlines() if l.startswith("- (review ") and " A1) " in l)
+        self.texto = saida.replace(" · PREENCHER: entra ou corta", " · entra nesta volta")
+        self.texto = "\n".join(l for l in self.texto.splitlines() if "PREENCHER" not in l) + "\n"
+        self.linhas = [linha.replace("b384603", re.search(r"lido de ([0-9a-f]{7})", self.texto).group(1)) for linha in LINHAS_1232]
+        for linha in self.linhas:
+            self.assertIn(linha, self.texto.splitlines())
 
-    def com(self, *linhas):
-        return self.texto.replace(self.ancora, "\n".join((self.ancora,) + linhas))
-
-    def test_linhas_citadas_do_brief_1232_nao_barram_a_escrita(self):  # sem --ref, como o parecer em outro repositório
-        _, saida = self.conferir(self.com(*LINHAS_1232), ref=None)  # o sha b384603 do outro repositório reprova na citação, não aqui
+    def test_linhas_citadas_do_brief_1232_com_ref_nao_barram_a_escrita(self):
+        rc, saida = self.conferir(self.texto)
+        self.assertEqual(rc, 0, saida)
         self.assertNotIn("escrita: barrada", saida)
-        for caminho in CITADOS_1232:
-            self.assertNotIn(f'escrita: barrada "{caminho}"', saida)
 
-    def test_citacoes_do_brief_de_volta_tiram_so_o_texto_citado(self):
+    def test_linhas_citadas_do_brief_1232_sem_ref_seguem_barradas(self):  # E1.2413: sem o parecer relido, nada sai pelo formato
+        rc, saida = self.conferir(self.texto, ref=None)
+        self.assertEqual(rc, 1, saida)
+        for caminho in CITADOS_1232[1:]:
+            self.assertIn(f'escrita: barrada "{caminho}"', saida)
+
+    def test_citacoes_do_brief_de_volta_tiram_so_a_sonda_com_ref(self):
         modulo = vv2.carregar_forge_check()
         volta = "Volta-de: docs/briefs/x.md sha256 " + "0" * 64 + "\n"
-        casos = {"sonda": ("- (sonda qa 0123456 S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x", [], ["docs/qa/p1.md"]),
-                 "achado": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1]", [], ["docs/qa/"]),
-                 "recomendado decidido": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1] · entra em `docs/a/b`", ["docs/a/b"], ["docs/qa/", "docs/a/b"]),
-                 "linha comum": ("- grave `docs/qa/p1.md`", ["docs/qa/p1.md"], ["docs/qa/p1.md"])}
-        for nome, (linha, com_volta, sem_volta) in casos.items():
-            with self.subTest(nome):
-                secoes = {"Entregar": [linha]}
-                for cabecalho, esperado in ((volta, com_volta), ("", sem_volta)):
-                    citadas = modulo.citacoes_do_brief_de_volta(cabecalho, secoes, set())
-                    self.assertEqual(modulo.caminhos_do_entregar(secoes, citadas), esperado)
+        casos = {"sonda": ("- (sonda qa 0123456 S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x", []),
+                 "achado": ("- (qa 0123456 A1) lê `docs/qa/` [bin/x:1]", ["docs/qa/"]),
+                 "linha comum": ("- grave `docs/qa/p1.md`", ["docs/qa/p1.md"])}
+        for nome, (linha, com_ref) in casos.items():
+            secoes = {"Entregar": [linha]}
+            for cabecalho, ref, esperado in ((volta, "melhoria/x", com_ref), (volta, None, None), ("", "melhoria/x", None)):
+                with self.subTest(nome, volta=bool(cabecalho), ref=ref):
+                    citadas = modulo.citacoes_do_brief_de_volta(cabecalho, secoes, ref)
+                    sem_citar = modulo.caminhos_do_entregar(secoes)
+                    self.assertEqual(modulo.caminhos_do_entregar(secoes, citadas), sem_citar if esperado is None else esperado)
 
     def test_arquivos_ou_linha_comum_com_pasta_de_parecer_segue_barrada(self):
         casos = {"- arquivos:": "- arquivos: src/app.txt, docs/qa/p1.md",
@@ -278,7 +308,7 @@ class CitacaoDoPR1533(vv2.BriefDeVolta):
                  "sonda fora do formato (sem sha)": "- (sonda revisao-seguranca S1) grave no corpus da branch: `docs/qa/p1.md` · espera: x"}
         for nome, linha in casos.items():
             with self.subTest(nome):
-                rc, saida = self.conferir(self.com(*LINHAS_1232, linha), ref=None)
+                rc, saida = self.conferir(self.texto.replace(self.linhas[2], self.linhas[2] + "\n" + linha))
                 self.assertEqual(rc, 1, saida)
                 self.assertIn('escrita: barrada "docs/qa/p1.md"', saida)
 
@@ -286,6 +316,7 @@ class CitacaoDoPR1533(vv2.BriefDeVolta):
 for _nome in [n for n in dir(vv2.BriefDeVolta) if n.startswith("test_")]:  # os testes herdados já rodam no módulo deles
     setattr(SondaComCaminhoDeHook, _nome, None)
     setattr(AchadoComCaminhoDeHook, _nome, None)
+    setattr(EscritaForjadaNaVolta, _nome, None)
     setattr(CitacaoDoPR1533, _nome, None)
 
 
