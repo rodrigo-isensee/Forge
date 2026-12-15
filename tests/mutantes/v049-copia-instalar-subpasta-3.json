@@ -19,7 +19,7 @@
       "de": "return isinstance(lista, list) and all(",
       "para": "return True and all(",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_spec_invalida_do_c5_sai_1"
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
       ]
     },
     {

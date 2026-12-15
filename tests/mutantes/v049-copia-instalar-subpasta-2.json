@@ -9,7 +9,7 @@
       "de": "por_lockfile.get(lockfile, comandos):",
       "para": "comandos:",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_comando_do_lockfile_proprio"
+        "tests.test_forge_copia.Subpasta.test_comando_do_lockfile_proprio"
       ]
     },
     {
@@ -19,7 +19,7 @@
       "de": "cwd=pasta, env=",
       "para": "cwd=copia, env=",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_lockfile_em_subpasta_instala_nela"
+        "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
       ]
     },
     {
@@ -29,7 +29,7 @@
       "de": "if os.path.isfile(os.path.join(pasta, f)) and os.path.realpath",
       "para": "if os.path.realpath",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_lockfile_em_subpasta_instala_nela"
+        "tests.test_forge_copia.Subpasta.test_lockfile_em_subpasta_instala_nela"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "para": "        if False:\n            print(f\"forge-copia: instalar.json",
       "testes": [
         "tests.test_forge_copia.Instalar.test_spec_invalida_sai_1",
-        "tests.test_forge_copia_instalar.Subpasta.test_spec_invalida_do_c5_sai_1"
+        "tests.test_forge_copia.Subpasta.test_spec_invalida_do_c5_sai_1"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "de": "\"detecta\": [\"pnpm-lock.yaml\", \"package-lock.json\"]",
       "para": "\"detecta\": [\"package-lock.json\", \"pnpm-lock.yaml\"]",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci"
+        "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci"
       ]
     },
     {
@@ -60,7 +60,7 @@
       "de": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"ci\"]]}",
       "para": "\"por_lockfile\": {\"package-lock.json\": [[\"npm\", \"install\"]]}",
       "testes": [
-        "tests.test_forge_copia_instalar.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci",
+        "tests.test_forge_copia.Subpasta.test_node_react_instala_o_package_lock_com_npm_ci",
         "tests.test_forge_copia.Instalar.test_todo_instalar_json_usa_modo_congelado_ou_hash_e_detecta_o_lockfile"
       ]
     }
