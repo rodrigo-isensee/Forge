@@ -3,7 +3,7 @@
   "executor": "unittest",
   "mutantes": [
     {
-      "id": "M1",
+      "id": "PRC1",
       "guarda": "so status verde reexecuta o job",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "[ \"$ESTADO\" = success ] ||",
@@ -11,7 +11,7 @@
       "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_status_que_nao_e_parecer_ou_nao_e_verde_nao_chama_nem_a_api"]
     },
     {
-      "id": "M2",
+      "id": "PRC2",
       "guarda": "so os quatro contextos de parecer reexecutam (nao qualquer status)",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "parecer-review|parecer-qa|parecer-seguranca|parecer-devops) ;;",
@@ -19,7 +19,7 @@
       "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_status_que_nao_e_parecer_ou_nao_e_verde_nao_chama_nem_a_api"]
     },
     {
-      "id": "M3",
+      "id": "PRC3",
       "guarda": "run em andamento nao recebe rerun",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "[ \"${run#* }\" = completed ] ||",
@@ -27,7 +27,7 @@
       "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_sem_run_run_em_andamento_ou_sem_job_a_reexecutar_nao_posta"]
     },
     {
-      "id": "M4",
+      "id": "PRC4",
       "guarda": "o id do job so passa com digitos (entrada de API nunca vai ao POST sem forma)",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "echo \"id do job fora da forma\"; exit 1",
@@ -35,7 +35,7 @@
       "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaRoda.test_falha_da_api_ou_id_fora_da_forma_sai_vermelho_sem_postar"]
     },
     {
-      "id": "M5",
+      "id": "PRC5",
       "guarda": "so run do proprio repositorio",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "if: github.event.repository.full_name == github.repository &&",
@@ -43,7 +43,7 @@
       "testes": ["tests.test_pareceres_recalcula.PareceresRecalculaEstatico.test_so_repositorio_proprio_e_um_job_por_head_sem_cancelar"]
     },
     {
-      "id": "M6",
+      "id": "PRC6",
       "guarda": "o gatilho e o evento status",
       "arquivo": ".github/workflows/pareceres.yml",
       "de": "on:\n  status:\n",

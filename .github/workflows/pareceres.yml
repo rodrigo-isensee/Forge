@@ -4,17 +4,21 @@ name: Pareceres
 # (`parecer-review`, `parecer-qa`, `parecer-seguranca`, `parecer-devops`), e status não dispara o ci.yml. O job `bateria (pareceres)`
 # lia os pareceres no começo do run e ficava em "falta parecer" até alguém reexecutá-lo à mão (#1438). Este workflow dispara pelo
 # evento `status`: com um status de parecer verde, reexecuta só o job `bateria (pareceres)` do último run de CI de PR do head (a API
-# reexecuta junto o agregador `bateria`, que depende dele), e o job relê os pareceres. Um comportamento só; não decide nada: o veredito
+# reexecuta junto o agregador `bateria`, que depende dele), e o job relê os pareceres. O status vai no commit revisado (`Revisar-sha`),
+# que pode ser ancestral do head do PR (ADR 0019): o PR sai de `commits/<sha>/pulls` e o run, do `head.sha` desse PR, nunca do sha do
+# status (A1 dos pareceres do PR 1501: o sha ancestral achava o run velho). Um comportamento só; não decide nada: o veredito
 # segue sendo do script do job (autoria e head conferidos lá), e um status forjado só custa uma releitura barata.
 # Só reexecuta quando o run terminou e o job está parado em espera (agregador "bateria (suíte verde, falta parecer)" verde) ou vermelho;
-# run em andamento não aceita rerun, e esse caso segue como antes (limite conhecido, sem laço de espera: ESPERA-NAO-SEGURA-MAQUINA).
+# run em andamento não aceita rerun: o caso sai com `::warning::` pedindo o rerun à mão (limite conhecido, sem laço de espera:
+# ESPERA-NAO-SEGURA-MAQUINA).
 # Fica fora do ci.yml de propósito (o actions: write não divide arquivo com o código do PR; o ci.yml segue sem escrita, como o obsoletas.yml).
 # Limite: o evento `status` só roda o arquivo da branch padrão (main); até a release chegar lá o rerun à mão segue valendo.
 # Sem checkout, sem código do PR; a leitura e o único POST usam o token do próprio run. Repositório público, sem custo (R-CUSTO).
 on:
   status:
 
-# Um por head: vários pareceres em seguida entram em fila, nenhum é cancelado.
+# Um grupo por sha do status: com cancel-in-progress false fica 1 em curso e 1 pendente, e um mais novo substitui o pendente (o
+# último basta, porque cada execução relê o run e os jobs).
 concurrency:
   group: pareceres-${{ github.event.sha }}
   cancel-in-progress: false
@@ -25,6 +29,8 @@ permissions:
 jobs:
   recalcula:
     name: pareceres recalcula
+    # o full_name é sempre igual no evento status (o status é sempre deste repositório); a defesa de fork real são as guardas do
+    # head.repo e do base.repo no filtro do PR e a do head_repository no filtro do run, no script abaixo
     if: github.event.repository.full_name == github.repository && github.event.state == 'success' && startsWith(github.event.context, 'parecer-')
     runs-on: ubuntu-26.04
     timeout-minutes: 3
@@ -48,10 +54,13 @@ jobs:
             parecer-review|parecer-qa|parecer-seguranca|parecer-devops) ;;
             *) echo "status que não é parecer: nada a fazer"; exit 0 ;;
           esac
-          run=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$SHA" -f event=pull_request -f per_page=1 \
+          head=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq 'map(select(.state == "open" and .head.repo.full_name == env.REPO and .base.repo.full_name == env.REPO)) | first | select(. != null) | .head.sha')
+          [ -n "$head" ] || { echo "sem PR aberto deste repositório com o commit $SHA: nada a fazer"; exit 0; }
+          run=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$head" -f event=pull_request -f per_page=1 \
             --jq '.workflow_runs[0] | select(. != null and .head_repository.full_name == env.REPO) | "\(.id) \(.status)"')
           [ -n "$run" ] || { echo "sem run de CI de PR neste head: nada a fazer"; exit 0; }
-          [ "${run#* }" = completed ] || { echo "run ${run% *} ainda não terminou (${run#* }): não aceita rerun"; exit 0; }
+          [ "${run#* }" = completed ] || { echo "::warning::run ${run% *} do head $head ainda não terminou (${run#* }): não aceita rerun; se o parecer não entrar, reexecute o job bateria (pareceres) à mão"; exit 0; }
           job=$(gh api "repos/$REPO/actions/runs/${run% *}/jobs?per_page=100" \
             --jq "$FILTRO_JOB")
           [ -n "$job" ] || { echo "o job de pareceres não está em espera nem vermelho: nada a fazer"; exit 0; }
