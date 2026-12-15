@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-entrega-volta-pareceres-3",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "EV17",
+      "guarda": "o frontmatter que o CR muda do bruto para o normalizado não ancora (volta 1, segurança A2, S2)",
+      "arquivo": "bin/forge-check",
+      "de": "    if fm != (ler_frontmatter(bruto)[0] or {}):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_frontmatter_que_o_cr_muda_segue_fora"
+      ]
+    },
+    {
+      "id": "EV18",
+      "guarda": "o parecer superado por outra versão da pasta não ancora (volta 1, segurança A1, S1)",
+      "arquivo": "bin/forge-check",
+      "de": "    if superado_na_pasta(raiz, base_sha, head, x, branch, tipo):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_s1_aprovado_superado_copiado_para_outro_arquivo_segue_fora"
+      ]
+    },
+    {
+      "id": "EV19",
+      "guarda": "o rev-list que falha conta como superado",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", branch,",
+      "para": "    if False:\n        return True\n    cod, citam = git(raiz, \"grep\", \"-l\", \"-F\", \"-e\", branch,",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_superado_com_git_que_falha_conta_como_superado"
+      ]
+    },
+    {
+      "id": "EV20",
+      "guarda": "o grep que falha conta como superado",
+      "arquivo": "bin/forge-check",
+      "de": "    if cod > 1:\n        return True\n    depois = set()",
+      "para": "    if False:\n        return True\n    depois = set()",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_superado_com_git_que_falha_conta_como_superado"
+      ]
+    },
+    {
+      "id": "EV21",
+      "guarda": "só a versão com a mesma branch supera",
+      "arquivo": "bin/forge-check",
+      "de": "        if fm.get(\"branch\") == branch and y != x and SHA40.match(y):",
+      "para": "        if y != x and SHA40.match(y):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_versao_de_outra_branch_nao_supera"
+      ]
+    },
+    {
+      "id": "EV22",
+      "guarda": "a versão com o próprio X não o supera",
+      "arquivo": "bin/forge-check",
+      "de": "        if fm.get(\"branch\") == branch and y != x and SHA40.match(y):",
+      "para": "        if fm.get(\"branch\") == branch and SHA40.match(y):",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_pr_1473_sem_conferida_aceita_os_publicados"
+      ]
+    },
+    {
+      "id": "EV23",
+      "guarda": "só o commit: sha40 supera",
+      "arquivo": "bin/forge-check",
+      "de": "        if fm.get(\"branch\") == branch and y != x and SHA40.match(y):",
+      "para": "        if fm.get(\"branch\") == branch and y != x:",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_commit_curto_de_outra_versao_nao_supera"
+      ]
+    },
+    {
+      "id": "EV24",
+      "guarda": "o merge-base que falha conta como superado (falha fechada)",
+      "arquivo": "bin/forge-check",
+      "de": "    return any(git(raiz, \"merge-base\", \"--is-ancestor\", x, y)[0] != 1 for y in sorted(depois))",
+      "para": "    return any(git(raiz, \"merge-base\", \"--is-ancestor\", x, y)[0] == 0 for y in sorted(depois))",
+      "testes": [
+        "tests.test_forge_check_entrega.VoltaComPortaoRetomado.test_commit_desconhecido_de_outra_versao_supera"
+      ]
+    }
+  ]
+}

@@ -26,8 +26,8 @@
       "id": "M3",
       "guarda": "forge-init: o marcador {{INSTALAR}} é trocado pelo comando da stack",
       "arquivo": "bin/forge-init",
-      "de": " -e \"s|{{INSTALAR}}|$i_esc|g\" \"$arq\"",
-      "para": " \"$arq\"",
+      "de": "\"DETECCAO\", \"INSTALAR\")",
+      "para": "\"DETECCAO\")",
       "testes": [
         "tests.test_prepush_k152.ForgeInitGravaOComandoDeInstalar.test_cada_stack_grava_o_comando_do_instalar_json"
       ]

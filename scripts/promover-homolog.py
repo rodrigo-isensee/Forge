@@ -130,6 +130,8 @@ def conferir_pareceres(ref, base):
         campos = frontmatter(texto)
         if str(Path(arquivo).parent) in PASTAS_LIVRES and not texto.startswith("---"):  # documento livre (forge-check)
             outros.append(arquivo)
+        elif campos is not None and campos.get("contrato") == "0" and "parecer" not in campos:  # anterior ao contrato (E1.1685)
+            outros.append(arquivo)
         elif campos is None:
             problemas.append(f"{arquivo}: sem frontmatter")
         elif campos.get("parecer") != "aprovado":

@@ -328,6 +328,18 @@ class Entrega(Repositorio):
                 self.assertIn('confira "e.txt"', saida)
                 self.assertNotIn("so_da_base.txt", saida)
 
+    def test_arquivo_que_a_base_ja_tem_igual_sai_so_nas_etapas_de_merge(self):  # E4 (C5): o filtro por conteúdo vale só no merge
+        self.tres_delegacoes()
+        self.gravar_pedido([self.c3])
+        self.commitar({"e.txt": "5\n"}, "e.txt da branch")
+        git("switch", "-q", "develop", cwd=self.repo)
+        self.commitar({"e.txt": "5\n"}, "a base ganhou o mesmo e.txt")
+        git("switch", "-q", "melhoria/x", cwd=self.repo)
+        for etapa in ("merge-integracao", "pedido-de-merge-ao-dono"):
+            with self.subTest(etapa):
+                self.assertNotIn("e.txt", self.entrega(desde=self.c3, etapa=etapa)[1])
+        self.assertIn('confira "e.txt" +1 -0', self.entrega(desde=self.c3, etapa="codigo")[1])  # fora do merge, o nome fica à vista
+
     def test_desde_do_pr_segue_a_mesma_conferencia_do_historico(self):  # C1
         self.tres_delegacoes()
         self.gravar_pedido([self.c2])

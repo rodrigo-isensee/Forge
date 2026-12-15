@@ -19,6 +19,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 import sys
 import time
 import unittest
@@ -112,6 +113,41 @@ class Autores(unittest.TestCase):
         longa = agentes.time.strftime("%H:%M", agentes.time.localtime(desde + 36000.0))
         self.assertIn(f"expiração às {curta}", erro.getvalue())
         self.assertNotEqual(curta, longa)
+
+    def recusa_da_branch(self, pasta):
+        """Z10 com uma reserva vigente em `melhoria/a` e o estado em `pasta`: devolve o código e o stderr da recusa."""
+        class Falso:
+            nome = "agentes"
+            expira_s = staticmethod(lambda: 36000.0)
+            run = staticmethod(lambda: pasta)
+        reserva = {"id": A, "tipo": "Explore", "desde": 1_000_000.0, "escrita": ["melhoria/a"]}
+        erro = io.StringIO()
+        with redirect_stderr(erro), self.assertRaises(SystemExit) as saida:
+            agentes.recusar_branch_ocupada(Falso(), [reserva, {"id": B, "desde": 1.0}], ["melhoria/a"])
+        return saida.exception.code, erro.getvalue()
+
+    def test_recusa_da_branch_ocupada_entra_no_recusas_log(self):
+        """Z10-SEM-REGISTRAR-RECUSA (E1.2117, RN-6): a recusa da branch ocupada deixa uma linha do R-TETO com motivo=branch, sem
+        o nome da branch, e sai como antes (rc 2, a mesma mensagem)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            codigo, mensagem = self.recusa_da_branch(Path(tmp))
+            linhas = (Path(tmp) / "recusas.log").read_text(encoding="ascii").splitlines()
+        self.assertEqual(codigo, 2)
+        self.assertIn("R-TETO", mensagem)
+        self.assertIn("melhoria/a ocupada por Explore (uma delegação de escrita por branch)", mensagem)
+        self.assertEqual(len(linhas), 1)
+        self.assertRegex(linhas[0], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d agentes R-TETO mem_gb=- nproc=- ativos=2 motivo=branch$")
+        self.assertNotIn("melhoria", linhas[0])
+
+    def test_falha_de_gravar_a_recusa_da_branch_fica_calada(self):
+        """Z10: sem poder gravar o `recusas.log` (o nome é uma pasta), a recusa sai igual e nada vai ao stderr além dela."""
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "recusas.log").mkdir()
+            codigo, mensagem = self.recusa_da_branch(Path(tmp))
+        hora = agentes.time.strftime("%H:%M", agentes.time.localtime(1_000_000.0 + 36000.0))
+        self.assertEqual(codigo, 2)
+        self.assertEqual(mensagem, "R-TETO: melhoria/a ocupada por Explore (uma delegação de escrita por branch): espere o "
+                                   f"`SubagentStop` ou a expiração às {hora}; registro em {tmp}/agentes.json\n")
 
     def test_inicio_sem_autor_nao_reserva_branch(self):
         """O SubagentStart de id fora de `autores` não ganha branch de escrita (só o retomado tardio a recupera)."""

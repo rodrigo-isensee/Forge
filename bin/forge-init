@@ -71,9 +71,20 @@ print(" && ".join(shlex.join(c) for c in json.load(open(sys.argv[1], encoding="u
   "$raiz_forge/stacks/$stack/instalar.json" 2>/dev/null)" || instalar=""
 case "$instalar" in *"'"*) instalar="" ;; esac
 
-escapar() { printf '%s' "$1" | sed -e 's/[\/&|]/\\&/g'; }
-n_esc="$(escapar "$nome")"; d_esc="$(escapar "$descricao")"; p_esc="$(escapar "$pronto")"; s_esc="$(escapar "$stack")"
-r_esc="$(escapar "$rapido")"; t_esc="$(escapar "$deteccao")"; i_esc="$(escapar "$instalar")"
+# C1 (E1.2106): cada valor entra no modelo como texto, numa passada só; um valor com outro marcador sai como digitado.
+preencher() {
+  python3 -I - "$1" "$2" "$nome" "$descricao" "$stack" "$pronto" "$rapido" "$deteccao" "$instalar" <<'PY'
+import os, re, sys
+origem, alvo, *valores = sys.argv[1:]
+chaves = ("PROJETO", "DESCRICAO", "STACK", "COMANDO_PRONTO", "PRONTO_RAPIDO", "DETECCAO", "INSTALAR")
+troca = {b"{{%s}}" % c.encode(): os.fsencode(v) for c, v in zip(chaves, valores)}
+padrao = re.compile(b"|".join(re.escape(k) for k in troca))
+with open(origem, "rb") as f:
+    texto = f.read()
+with open(alvo, "wb") as f:
+    f.write(padrao.sub(lambda m: troca[m.group(0)], texto))
+PY
+}
 
 # .claude/settings.json existente (o próprio `claude plugin install --scope project` cria um): mescla em vez de pular.
 # Une as chaves do modelo ao arquivo (dicionário por chave, lista sem repetir, valor do projeto fica); não apaga nada.
@@ -167,8 +178,7 @@ while IFS= read -r -d '' arq; do
     echo "  mantido  $rel"; mantidos=$((mantidos + 1)); continue
   fi
   mkdir -p "$(dirname "$alvo")"
-  sed -e "s|{{PROJETO}}|$n_esc|g" -e "s|{{DESCRICAO}}|$d_esc|g" -e "s|{{STACK}}|$s_esc|g" -e "s|{{COMANDO_PRONTO}}|$p_esc|g" \
-    -e "s|{{PRONTO_RAPIDO}}|$r_esc|g" -e "s|{{DETECCAO}}|$t_esc|g" -e "s|{{INSTALAR}}|$i_esc|g" "$arq" > "$alvo"
+  preencher "$arq" "$alvo"
   [ -x "$arq" ] && chmod +x "$alvo"
   if [ "$rel" = ".claude/settings.json" ] && [ "$sandbox_ok" -eq 0 ]; then  # B3: sem bwrap ou credencial, o modelo sai sem sandbox
     sandbox_oferta=1

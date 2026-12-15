@@ -32,8 +32,9 @@ de escrita (`Etapa:` fora de review, seguranca e qa; sem `Etapa:`, escrita); a s
 reserva vigente escreve é recusada até o SubagentStop dela (ou o prazo). Só passa o brief que traz no próprio arquivo
 `paralelo na mesma branch: <motivo>` (10 caracteres ou mais). Registro antigo, sem `escrita`, ocupa todas as `branches` dele.
 AG-1a (E10): a reserva grava em `branches` as `Branch:` do cabeçalho dos briefs citados no prompt (só registro, sem recusa).
-RN-6 (0.43.3): cada recusa do R-TETO (memória, teto, duplicado) deixa uma linha em `recusas.log`, na pasta do estado
-(`registrar_recusa`, que o hook `pesado` também pode chamar); o `forge-check metricas` mede por ela a espera por portão.
+RN-6 (0.43.3): cada recusa do R-TETO (memória, teto, duplicado e, desde a v049 E1.2117, a branch ocupada da Z10, `motivo=branch`,
+sem o nome da branch) deixa uma linha em `recusas.log`, na pasta do estado (`registrar_recusa`, que o hook `pesado` também pode
+chamar); o `forge-check metricas` mede por ela a espera por portão.
 RITMO (0.45.7, E3): `ritmo` em .forge/config.json (`forge ritmo <valor>`). `econômico` limita o teto a 1 agente por vez;
 `equilibrado` (padrão, também para valor ausente ou inválido) e `acelerado` ficam no teto de sempre. Nenhum ritmo afrouxa
 o piso de memória, o duplicado nem a trava `pesado` (tarefa pesada segue uma por vez em qualquer ritmo).
@@ -1316,6 +1317,7 @@ def recusar_branch_ocupada(hook, agentes, branches):
                 except (OverflowError, ValueError, OSError, TypeError):  # `desde` absurdo: a recusa sai do mesmo jeito
                     hora = "?"
                 tipo = sem_controle(a.get("tipo"))[:CORTE_DO_NOME]
+                registrar_recusa(hook, "branch", {"ativos": len(agentes)})
                 bloquear("R-TETO", f"{sem_controle(branch)[:CORTE_DO_NOME]} ocupada por {tipo} (uma delegação de escrita por branch): "
                                    f"espere o `SubagentStop` ou a expiração às {hora}",
                          cauda=f"; registro em {sem_controle(hook.run() / 'agentes.json')}")
@@ -1461,7 +1463,7 @@ def avisar(textos_do_aviso):
         print(json.dumps({"systemMessage": " ".join(linhas)}, ensure_ascii=False))
 
 
-MOTIVOS_DA_RECUSA = frozenset({"memoria", "teto", "duplicado", "pesado"})  # conjunto fechado: nunca texto do disparo
+MOTIVOS_DA_RECUSA = frozenset({"memoria", "teto", "duplicado", "pesado", "branch"})  # conjunto fechado: nunca texto do disparo
 
 
 def numero_da_recusa(valor, forma):

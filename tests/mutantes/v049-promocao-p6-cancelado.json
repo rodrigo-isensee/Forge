@@ -76,8 +76,8 @@
       "id": "M8",
       "guarda": "PROMOCAO-P6-CANCELADO: o P3 cancelado liga o p3_cancelado",
       "arquivo": "bin/forge-fechar",
-      "de": "cancelado) p3_cancelado=1; echo",
-      "para": "cancelado) echo",
+      "de": "sem_execucao) p3_cancelado=1; echo",
+      "para": "sem_execucao) echo",
       "testes": [
         "tests.test_promover_homolog.PromocaoP6Cancelado.test_push_cancelado_da_marca_superado_pelo_skipped_do_pr_promove"
       ]

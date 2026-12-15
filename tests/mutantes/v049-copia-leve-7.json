@@ -1,0 +1,86 @@
+{
+  "pedido": "v049",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "CLB43",
+      "guarda": "COPIA-BASE-OBJETOS (E1.2154, A2): a escrita da base recusa a pasta de estado que cruza o sandbox, pela conta única",
+      "arquivo": "bin/forge-copia",
+      "de": "    if livre := cruza_o_sandbox(topo):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Cruzamento.test_allow_write_dentro_da_pasta_de_estado_recusa_em_todo_settings"
+      ]
+    },
+    {
+      "id": "CLB44",
+      "guarda": "COPIA-CLONE-BASE (A1 da segurança no PR 1488): a base com a pasta de estado que o sandbox escreve não é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if livre := cruza_o_sandbox(*topos):",
+      "para": "    if False:",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_pasta_de_estado_que_o_sandbox_escreve_nao_vale_no_clone_em_todo_settings"
+      ]
+    },
+    {
+      "id": "CLB45",
+      "guarda": "COPIA-CLONE-BASE (A1 da segurança no PR 1488): o clone confere também o settings da --origem local",
+      "arquivo": "bin/forge-copia",
+      "de": "*([a.origem] if os.path.isdir(a.origem) else [])",
+      "para": "*([a.origem] if False else [])",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_allow_write_da_origem_local_vale_no_clone_rodado_de_fora_dela"
+      ]
+    },
+    {
+      "id": "CLB46",
+      "guarda": "COPIA-CLONE-BASE (A2 da segurança no PR 1488): a base com alternates não é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.lexists(os.path.join(base, \"objects\", \"info\", \"alternates\")) or os.path.islink(os.path.join(base, \"objects\")):",
+      "para": "    if os.path.islink(os.path.join(base, \"objects\")):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_base_com_alternates_ou_objects_como_link_nao_e_referencia"
+      ]
+    },
+    {
+      "id": "CLB47",
+      "guarda": "COPIA-CLONE-BASE (A2 da segurança no PR 1488): a base com objects/ como link não é referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.path.lexists(os.path.join(base, \"objects\", \"info\", \"alternates\")) or os.path.islink(os.path.join(base, \"objects\")):",
+      "para": "    if os.path.lexists(os.path.join(base, \"objects\", \"info\", \"alternates\")):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_base_com_alternates_ou_objects_como_link_nao_e_referencia"
+      ]
+    },
+    {
+      "id": "CLB48",
+      "guarda": "COPIA-CLONE-BASE (A1 do review no PR 1488): o clone sai sem checkout; só o switch grava a árvore do ponto",
+      "arquivo": "bin/forge-copia",
+      "de": "    if git(\"clone\", *SEM_GC, \"--no-checkout\", *([\"--reference-if-able\", base] if base else []), \"--\", origem, real):",
+      "para": "    if git(\"clone\", *SEM_GC, *([\"--reference-if-able\", base] if base else []), \"--\", origem, real):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_o_clone_nao_grava_a_arvore_da_branch_padrao_antes_do_switch"
+      ]
+    },
+    {
+      "id": "CLB49",
+      "guarda": "COPIA-CLONE-BASE (A3 da segurança no PR 1488): dentro do sandbox, só a base que o processo escreve deixa de ser referência",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "para": "    if os.environ.get(\"SANDBOX_RUNTIME\"):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_dentro_do_sandbox_a_base_que_ele_nao_escreve_vale"
+      ]
+    },
+    {
+      "id": "CLB50",
+      "guarda": "COPIA-CLONE-BASE (A3 da segurança no PR 1488): a base que o processo escreve deixa de ser referência só dentro do sandbox",
+      "arquivo": "bin/forge-copia",
+      "de": "    if os.environ.get(\"SANDBOX_RUNTIME\") and any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "para": "    if any(os.access(p, os.W_OK) for p in (os.path.realpath(estado()), objetos, base)):",
+      "testes": [
+        "tests.test_forge_copia_base.Clone.test_com_a_base_conferida_a_copia_le_os_objetos_dela"
+      ]
+    }
+  ]
+}

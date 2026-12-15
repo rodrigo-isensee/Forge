@@ -276,6 +276,14 @@ class PorPapel(Placar):
         self.assertIn("papel qa-engineer: atual 50.00% (1/2) · anterior - (0/0) · evals 1 travados, 1 backlog, 1 sem ferramenta", saida)
         self.assertTrue(saida.splitlines()[-1].startswith("resumo: "))
 
+    def test_papel_do_brief_so_entra_pela_entrega(self):
+        """v049 E1.2182 (I100): o papel do brief de um veredito que não é de entrega, e aprovado, não ganha linha de taxa."""
+        self.gravar("docs/kanban/conferencias.md", CAB_CONF
+                    + self.linha("2026-11-10", "p-qa-engineer-1", "brief", "aprovado", "jarvis")
+                    + self.linha("2026-11-10", "p-tech-lead-1", "entrega", "cumpriu", "destino"))
+        rc, dados = self.json("--ate", "2026-11-14", "--evals", str(self.raiz / "nada"))
+        self.assertEqual(sorted(dados["papeis"]["atual"]), ["jarvis", "tech-lead"])
+
     def test_evals_do_forge_tem_casos_por_papel(self):
         rc, dados = self.json("--ate", "2026-11-14")
         evals = dados["papeis"]["evals"]

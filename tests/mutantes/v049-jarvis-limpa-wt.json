@@ -1,0 +1,86 @@
+{
+  "pedido": "v049-jarvis-limpa-wt",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "FORGE_LIMPEZA fora de 0 e 1 recusa com rc 2 antes de abrir",
+      "arquivo": "scripts/jarvis",
+      "de": "nada foi feito.\" >&2; exit 2 ;;\nesac\nteto_limpeza",
+      "para": "nada foi feito.\" >&2 ;;\nesac\nteto_limpeza",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_forge_limpeza_0_desliga_e_valor_estranho_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "FORGE_LIMPEZA_TETO fora de 1 a 300 recusa",
+      "arquivo": "scripts/jarvis",
+      "de": "|| [ \"$teto_limpeza\" -gt 300 ]; then",
+      "para": "; then",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_forge_limpeza_0_desliga_e_valor_estranho_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "o opt-out e o teto chegam à sessão do tmux",
+      "arquivo": "scripts/jarvis",
+      "de": "env FORGE_ABERTURA_FEITA=1 FORGE_LIMPEZA=\"$limpeza\" FORGE_LIMPEZA_TETO=\"$teto_limpeza\" \"$eu\"",
+      "para": "env FORGE_ABERTURA_FEITA=1 \"$eu\"",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_no_tmux_limpa_so_no_fim_e_recebe_o_opt_out_e_o_teto"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "FORGE_LIMPEZA=0 desliga a limpeza ao fechar",
+      "arquivo": "scripts/jarvis",
+      "de": "[ \"$limpeza\" = 1 ] || return 0",
+      "para": "[ -n \"$limpeza\" ] || return 0",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_forge_limpeza_0_desliga_e_valor_estranho_recusa_antes_de_abrir"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "ferramenta só do plugin instalado: work tree e plugin sem forge-copia não limpam",
+      "arquivo": "scripts/jarvis",
+      "de": "if [ -e \"$raiz/.git\" ] || [ ! -x \"$raiz/bin/forge-copia\" ]; then return 0; fi",
+      "para": "if [ -e \"$raiz/.git\" ]; then return 0; fi",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_ferramenta_so_do_plugin_instalado"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "só num projeto: o Forge (.claude-plugin) não limpa",
+      "arquivo": "scripts/jarvis",
+      "de": "[ ! -f .forge/config.json ] || [ -e .claude-plugin ] ||",
+      "para": "[ ! -f .forge/config.json ] ||",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_so_limpa_num_projeto_com_forge_wt_pasta_de_verdade"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "teto da limpeza (timeout)",
+      "arquivo": "scripts/jarvis",
+      "de": "timeout \"$teto_limpeza\" python3 -I",
+      "para": "python3 -I",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_limpeza_que_passa_do_teto_e_cortada_e_avisa"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "sem exec fora do tmux: o claude sai, limpa e sai com o código dele",
+      "arquivo": "scripts/jarvis",
+      "de": "then rc=0; claude \"${args[@]}\" || rc=$?; fechar \"$rc\"; fi",
+      "para": "then exec claude \"${args[@]}\"; fi",
+      "testes": [
+        "tests.test_jarvis_limpa_wt.LimpaAoFechar.test_fechar_limpa_uma_vez_na_raiz_do_projeto_e_preserva_o_rc"
+      ]
+    }
+  ]
+}

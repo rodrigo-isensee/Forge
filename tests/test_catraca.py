@@ -2491,6 +2491,13 @@ class PoliticaDeConformidade(Base):
         self.repo.commit()
         self.assertTrue(any("mudança em hooks/conformidade.py" in v for v in self.repo.violacoes()))
 
+    def test_modulo_do_forge_check_e_protegido(self):
+        """v049 E1.2185 (A2 do review): o K-166 do `brief gerar` decide em `bin/forge_check_brief_cache.py`; mudá-lo pede o rótulo."""
+        rel = "bin/forge_check_brief_cache.py"
+        self.repo.escreve(rel, "x = 1\n")
+        self.repo.commit()
+        self.assertTrue(any(f"mudança em {rel}" in v for v in self.repo.violacoes()), self.repo.violacoes())
+
     def test_hooks_e_validador_que_decidem_o_bloqueio_sao_protegidos(self):
         """Review #57: `parecer.py` (e_clone_do_forge), `_comum.py` (falhar_fechado, executar) e o `forge-check`
         (validade do parecer que o hook `parecer` e o modo `pareceres` consultam) decidem o bloqueio."""
@@ -4632,8 +4639,9 @@ class Workflows(unittest.TestCase):
         # das 5 partes 15 min (medida de 2:30 a 5:00, a proposta ci-rapido), o teto de pulados 5 min e o agregador de prova
         # ("checagem rápida", SP4) 5 min; no PR: cobertura 45 min; o job prévio da árvore (M2) 5 min; cada parte da suíte (3.12) 20 min;
         # instalação no 3.14 15 min; o teto de pulados (T3, 0.43.2) 5 min; o agregador da bateria 5 min; passos da bateria 20 min;
-        # pareceres (v047 E1.18, J9) 5 min; verificações longas (shellcheck, Provas, e2e; #493) 20 min; o agregador do PR 5 min.
-        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "5", "20", "15", "5", "5", "20", "5", "20", "5"])
+        # pareceres (v047 E1.18, J9) 5 min; verificações longas (shellcheck, Provas, e2e; #493) 20 min; a lista das specs de mutação 5 min e a mutação
+        # por spec 20 min (v049 E1.1907); o agregador do PR 5 min.
+        self.assertEqual(re.findall(r"timeout-minutes: (\d+)", ci), ["5", "15", "5", "5", "45", "5", "20", "15", "5", "5", "20", "5", "20", "5", "20", "5"])
 
     def test_gate_do_ci_nao_deixa_codigo_escapar_nem_forjar_o_verde(self):
         """Review independente: renomeação, testes de pareceres, check forjado, cancelamento e promoção."""

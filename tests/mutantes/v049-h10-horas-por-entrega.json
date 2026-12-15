@@ -1,0 +1,171 @@
+{
+  "pedido": "v049-h10-horas-por-entrega",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): espera do dono na parte vira a fase dono",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if tipo_da_espera(para, motivo) != \"dono\" else \"dono\"",
+      "para": "if tipo_da_espera(para, motivo) != \"credencial\" else \"dono\"",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_5_espera_do_dono_de_uma_parte_soma_e_a_outra_soma_zero"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): linha de registro não abre nem fecha",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "sorted((m for m in ms if _sem_acento(m[2]).strip() not in NAO_MOVIMENTO)",
+      "para": "sorted((m for m in ms if _sem_acento(m[2]).strip() != \"\")",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_7_linha_de_registro_nao_abre_nem_fecha"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): casamento exato do ID da parte (desenho: exato -> prefixo)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if (m := padrao.fullmatch(c))}",
+      "para": "if (m := padrao.match(c))}",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_4_sem_partes_e_casamento_exato"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): lacuna na numeração é a parte que falta",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if k not in partes), None)",
+      "para": "if k in partes), None)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_12_lacuna_na_numeracao_derruba",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_1_parede_vai_ate_a_ultima_parte_em_pronto"
+      ]
+    },
+    {
+      "id": "M5",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): lacuna na numeração derruba a entrega",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not partes or falta:\n",
+      "para": "    if not partes:\n",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_12_lacuna_na_numeracao_derruba"
+      ]
+    },
+    {
+      "id": "M6",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): o motivo da lacuna nomeia a parte",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "(f\"parte-sem-movimento:{mae}-P{falta}\" if falta else \"sem-partes\")",
+      "para": "(f\"parte-sem-movimento:{mae}-P{falta}\" if falta is None else \"sem-partes\")",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_12_lacuna_na_numeracao_derruba"
+      ]
+    },
+    {
+      "id": "M7",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): fim da parte é a primeira chegada a COLUNAS_NA_DEVELOP",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if _sem_acento(m[2]).strip() in na_develop), None)",
+      "para": "if _sem_acento(m[2]).strip() == \"pronto\"), None)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_6_fim_da_parte_e_a_primeira_chegada_a_develop",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_11_trecho_do_dono_aberto_na_chegada_fica_fora"
+      ]
+    },
+    {
+      "id": "M8",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): parte aberta derruba todos os campos, nunca o parcial (desenho: nao-medido -> 0; a guarda invertida)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "        if chegada is None:\n            return dict.fromkeys(CAMPOS_DA_ENTREGA, f\"{NAO_MEDIDO}:parte-aberta:{mae}-P{n}\")\n",
+      "para": "        if chegada is not None:\n            return dict.fromkeys(CAMPOS_DA_ENTREGA, f\"{NAO_MEDIDO}:parte-aberta:{mae}-P{n}\")\n",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_3_parte_aberta_derruba_todos_os_campos"
+      ]
+    },
+    {
+      "id": "M9",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): parte cortada na primeira chegada (desenho: sem o corte)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "cortada = movs[chave][:chegada + 1]",
+      "para": "cortada = movs[chave]",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_6_fim_da_parte_e_a_primeira_chegada_a_develop",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_11_trecho_do_dono_aberto_na_chegada_fica_fora"
+      ]
+    },
+    {
+      "id": "M10",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): o primeiro movimento da mãe conta no início (o corte feito nela)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "for c in (mae.casefold(), *partes.values()) if movs.get(c))",
+      "para": "for c in (mae.casefold(), *partes.values()) if c != mae.casefold())",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_1_parede_vai_ate_a_ultima_parte_em_pronto"
+      ]
+    },
+    {
+      "id": "M11",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): fim da entrega é o maior fim de parte (desenho: max -> min)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "ultima = max(fins, key=fins.get)",
+      "para": "ultima = min(fins, key=fins.get)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_1_parede_vai_ate_a_ultima_parte_em_pronto"
+      ]
+    },
+    {
+      "id": "M12",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): parte sem tempo ativo é a que derruba o esforco",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if a is None), None)",
+      "para": "if a is not None), None)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_esforco_sem_tempo_ativo_cai_sozinho"
+      ]
+    },
+    {
+      "id": "M13",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): fase não visitada por nenhuma parte soma 0 (desenho: não visitada -> nao-medido)",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "round(segundos.get(f, 0.0) / 60, 1)",
+      "para": "round(segundos.get(f, NAO_MEDIDO) / 60, 1)",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_5_espera_do_dono_de_uma_parte_soma_e_a_outra_soma_zero",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_9_fase_nao_visitada_numa_parte_soma_zero"
+      ]
+    },
+    {
+      "id": "M14",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): hora repetida início = fim não mede a parede",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if fins[ultima] > inicio else",
+      "para": "if fins[ultima] >= inicio else",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_8_inicio_igual_ao_fim_derruba_a_parede_e_o_esforco"
+      ]
+    },
+    {
+      "id": "M15",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): esforco sai nao-medido só com parte sem tempo ativo, e a soma sem ela",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "if sem_ativo else round(sum(ativos.values()), 1)}",
+      "para": "if not sem_ativo else round(sum(ativos.values()), 1)}",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_esforco_sem_tempo_ativo_cai_sozinho",
+        "tests.test_voltas_entrega.HorasDaEntrega.test_5_espera_do_dono_de_uma_parte_soma_e_a_outra_soma_zero"
+      ]
+    },
+    {
+      "id": "M16",
+      "guarda": "H10-ENTREGA-GRANDE-EM-PARTES (v049 E1.2218): sem parte sai nao-medido:sem-partes",
+      "arquivo": "bin/forge_voltas.py",
+      "de": "    if not partes or falta:\n",
+      "para": "    if falta:\n",
+      "testes": [
+        "tests.test_voltas_entrega.HorasDaEntrega.test_4_sem_partes_e_casamento_exato"
+      ]
+    }
+  ]
+}

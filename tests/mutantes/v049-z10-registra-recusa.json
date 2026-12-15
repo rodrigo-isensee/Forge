@@ -1,0 +1,46 @@
+{
+  "pedido": "v049-z10-registra-recusa",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M1",
+      "guarda": "Z10-SEM-REGISTRAR-RECUSA (E1.2117, RN-6): a recusa da branch ocupada grava a linha no recusas.log antes de sair",
+      "arquivo": "hooks/agentes.py",
+      "de": "                registrar_recusa(hook, \"branch\", {\"ativos\": len(agentes)})\n                bloquear(\"R-TETO\",",
+      "para": "                bloquear(\"R-TETO\",",
+      "testes": [
+        "tests.test_hooks_agentes_autor.Autores.test_recusa_da_branch_ocupada_entra_no_recusas_log"
+      ]
+    },
+    {
+      "id": "M2",
+      "guarda": "Z10-SEM-REGISTRAR-RECUSA (E1.2117, RN-6): branch entra no conjunto fechado de motivos",
+      "arquivo": "hooks/agentes.py",
+      "de": "MOTIVOS_DA_RECUSA = frozenset({\"memoria\", \"teto\", \"duplicado\", \"pesado\", \"branch\"})",
+      "para": "MOTIVOS_DA_RECUSA = frozenset({\"memoria\", \"teto\", \"duplicado\", \"pesado\"})",
+      "testes": [
+        "tests.test_hooks_agentes_autor.Autores.test_recusa_da_branch_ocupada_entra_no_recusas_log"
+      ]
+    },
+    {
+      "id": "M3",
+      "guarda": "Z10-SEM-REGISTRAR-RECUSA (E1.2117, RN-6): o número de reservas vigentes vai em ativos=",
+      "arquivo": "hooks/agentes.py",
+      "de": "registrar_recusa(hook, \"branch\", {\"ativos\": len(agentes)})",
+      "para": "registrar_recusa(hook, \"branch\", {})",
+      "testes": [
+        "tests.test_hooks_agentes_autor.Autores.test_recusa_da_branch_ocupada_entra_no_recusas_log"
+      ]
+    },
+    {
+      "id": "M4",
+      "guarda": "Z10 (A1 do QA): a falha de gravar a recusa fica calada, sem texto extra no stderr",
+      "arquivo": "hooks/agentes.py",
+      "de": "# noqa: BLE001 - registrar a recusa nunca a troca por liberação\n        pass",
+      "para": "# noqa: BLE001 - registrar a recusa nunca a troca por liberação\n        print(\"extra na falha\", file=sys.stderr)",
+      "testes": [
+        "tests.test_hooks_agentes_autor.Autores.test_falha_de_gravar_a_recusa_da_branch_fica_calada"
+      ]
+    }
+  ]
+}
