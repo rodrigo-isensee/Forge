@@ -1,0 +1,2 @@
+### Corrigido
+- Hook conformidade: no projeto, a ajuda de forge atualizar e de forge voltar-versao (só --help ou -h, sem mais nada, também pelos binários forge-atualizar e forge-voltar-versao) deixa de ser recusada, porque o binário imprime o uso e sai antes de agir; a atualização, a volta de versão e a ajuda misturada com outra opção seguem com a pessoa, no terminal (v049 E1.2381, padrão P6 da medição E1.2364)

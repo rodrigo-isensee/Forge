@@ -1210,6 +1210,17 @@ def guardar_exato(linha):
 
 BINARIOS_DE_ATUALIZACAO = {"forge-atualizar", "forge-voltar-versao", "forge-sugerir"}
 SUBCOMANDOS_DE_ATUALIZACAO = {"atualizar", "voltar-versao", "sugerir"}
+AJUDA_DA_ATUALIZACAO = (["--help"], ["-h"])  # P6 (v049 E1.2381): só a ajuda, sem mais nada na chamada
+
+
+def so_ajuda_da_atualizacao(palavras):
+    """`forge atualizar --help`, `forge voltar-versao -h` e os binários com só a ajuda: o binário imprime o uso e sai antes
+    de agir (`main` de `bin/forge-atualizar` e de `bin/forge-voltar-versao`). Outra opção junto, o `sugerir` ou o `forge -h`
+    antes do subcomando seguem com a recusa."""
+    nome = nome_do_caminho(palavras[0])
+    if nome == "forge" and palavras[1:2] in (["atualizar"], ["voltar-versao"]):
+        return palavras[2:] in AJUDA_DA_ATUALIZACAO
+    return nome in ("forge-atualizar", "forge-voltar-versao") and palavras[1:] in AJUDA_DA_ATUALIZACAO
 ENVOLVEDORES = {"env", "script", "nohup", "sudo", "command", "exec", "time", "timeout", "setsid", "stdbuf", "unbuffer", "xargs",
                 "nice", "ionice", "busybox", "expect", "socat"}
 SUGESTAO = "se deveria valer, registre como sugestão ao Forge"
@@ -4235,6 +4246,8 @@ class Guarda:
         `env`, `script` (terminal falso), interpretador ou aspas: o agente não roda (R-CONFORMIDADE); a pessoa roda no terminal."""
         todas = [w.strip("'\"`;()") for p in palavras for w in p.split()]
         direto = nome_do_caminho(palavras[0]) in ("forge", *BINARIOS_DE_ATUALIZACAO)  # só o comando em si, não o texto que ele recebe
+        if so_ajuda_da_atualizacao(palavras):  # P6: a ajuda não troca nada; com envolvedor (env, nohup) na frente, a varredura segue
+            return
         for i, palavra in enumerate(todas[:1] if direto else todas):
             nome = nome_do_caminho(palavra)
             sub = next((x for x in todas[i + 1:] if not x.startswith("-")), "")
