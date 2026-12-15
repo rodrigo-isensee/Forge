@@ -3,44 +3,31 @@ tipo: revisao-seguranca
 contrato: 1
 pedido: v049
 branch: melhoria/v049-pareceres-recalcula
-commit: 28d1f8e3d34600f620e6297ec65b69969f367485
+commit: d43cc36bee3680e7f5a586bdd5fa995d443c9b64
 parecer: aprovado
 revisor: forge:security-engineer
-data: 2026-12-14
+data: 2026-12-15
 ---
-# Review de segurança: v049 (E1.2270, PR 1501: pareceres.yml reexecuta o job de pareceres no evento status)
+# Review de segurança: v049 (E1.2303, PR 1501: revalidação do delta da volta E1.2290)
 
 ## Gatilhos
 Gatilhos: workflow de CI com permissão de escrita (`actions: write`), controle do Forge (portão de pareceres).
 
 ## Escopo e verificação
-- ci: 28d1f8e3d34600f620e6297ec65b69969f367485 verde (suíte 10/10, instalação, verificações longas, mutação das specs do diff, teto de pulados e `bateria (pareceres)` verdes; pendentes só `bateria (espera parecer)` e `catraca (espera rótulo)`, que esperam o parecer e o rótulo).
-- Diff `develop...28d1f8e3` lido inteiro: `.github/workflows/pareceres.yml` (59 linhas), o teste novo, a spec de mutantes e o fragmento do changelog. Lido junto o job `pareceres` do `.github/workflows/ci.yml:641-772`, que é o que a reexecução roda.
-- Teste novo rodado na cópia de revisão: 8 testes, 19 subtestes, OK.
+- ci: d43cc36bee3680e7f5a586bdd5fa995d443c9b64 verde (run 49465531630, `pull_request`, concluído com sucesso; o head 49312fdb só acrescenta `docs/reviews/`, e o run dele também está verde fora `bateria (espera parecer)` e `catraca (espera rótulo)`).
+- Delta lido (`forge-check parecer delta`, intervalo `28d1f8e3..49312fdb`): `.github/workflows/pareceres.yml`, `tests/test_pareceres_recalcula.py`, `tests/test_pareceres_recalcula_jq.py` (novo) e as duas specs de `tests/mutantes/`. A rodada anterior (E1.2270, commit 28d1f8e3) fica no git e não é recopiada.
+- Testes do diff rodados na cópia de revisão: 17 testes, OK.
 
-## Leitura
-1. **Quem dispara o evento `status`.** Só quem grava status no repositório base: colaborador com escrita ou app com `statuses: write`. Um fork não grava status no repositório base, e o token de um run de PR de fork é só leitura; status criado pelo token do próprio Actions não dispara workflow. No fork, o evento roda o arquivo do fork sobre o fork e nada alcança no base. Além disso, o evento `status` roda só o arquivo da branch padrão (`pareceres.yml:12`): um PR não altera o fluxo que o dispara.
-2. **Nome de status forjado.** O `if:` (`pareceres.yml:28`) só filtra por prefixo, e o `case` (`pareceres.yml:47-50`) aceita os quatro contextos exatos; `parecer-review-x`, `parecer-outro` e estado não verde saem sem chamar a API (teste `test_status_que_nao_e_parecer_ou_nao_e_verde_nao_chama_nem_a_api`). Quem forjar um status precisa de escrita e só obtém uma releitura: o veredito é do script da base no job (`ci.yml:726-768`), que lê os status de parecer de cada commit com o autor (`ci.yml:715`) e confere a autoria. Forjar o status não forja parecer verde.
-3. **Run de outro head ou de outra branch.** O run vem de `head_sha` igual ao `sha` do evento, `event=pull_request`, e `head_repository` igual ao repositório (`pareceres.yml:51-52`): run de fork nunca é reexecutado. O `sha` é validado pela plataforma ao criar o status. O mesmo `sha` em dois PRs do repositório leva ao run mais novo desse `sha`, e o job relê os pareceres desse mesmo commit. Reexecução reaproveita o evento, o `GITHUB_SHA` e as permissões do autor original, e não as do bot: não há escalada. O id do job só segue com dígitos (`pareceres.yml:58`).
-4. **Vazamento da permissão.** Um job só. O `permissions:` do job substitui o do topo, e `actions: write` fica restrito a ele (`pareceres.yml:31-32`). Não há checkout, ação de terceiros nem segredo. O `ci.yml` segue sem escrita. Toda entrada do evento (`sha`, `context`, `state`) entra por `env:` e nunca no `run:` (`pareceres.yml:36-43`). No `concurrency.group`, o `sha` só forma a chave.
-5. **Sondas do filtro (jq local, entrada do teste):** um nome com espaço a mais, `bateria (pareceres) `, não é escolhido. Dois jobs com o nome levam ao primeiro. Um id `1;x` passa pelo filtro, mas o `case` da linha 58 o barra (`exit 1`). O pareceres verde com o agregador `bateria` verde não gera nada. Run de fork e lista vazia dão saída vazia.
-6. **Mutação dos guardas (sondas na cópia de rascunho):** sem a condição `head_repository` da linha 52, os 8 testes seguem verdes. Com `$p.id` trocado por `.[0].id` na linha 43, que reexecutaria o primeiro job do run, também. Motivo: o `gh` falso do teste ignora o `--jq` e devolve run e job já filtrados. Os dois filtros que sustentam "só o run do repositório" e "só o job de pareceres" ficaram sem teste que os rode (A1, A2).
+## Leitura do delta
+1. **Guarda de fork agora testada.** O filtro do run (`pareceres.yml:61`) e o `FILTRO_JOB` (`pareceres.yml:49`) rodam com o jq real em `tests/test_pareceres_recalcula_jq.py`, extraídos do próprio arquivo: run de fork, `head_repository` nulo, nome parecido (`o/r2`) e lista vazia não dão nada; o job só sai com pareceres vermelho ou o agregador de espera verde. O filtro novo do PR (`pareceres.yml:58`) roda com o jq real em `FiltroDoPrComJq`: PR fechado, de fork, de fork apagado, de outra base, de nome parecido e lista vazia não dão head. Mutações manuais na cópia de rascunho: remover a condição de `head_repository` derruba 3 testes; trocar `$p.id` por `.[0].id` derruba 1; remover a condição de `base.repo` derruba 1. As guardas de estado aberto e de `head.repo` têm mutante na spec `tests/mutantes/v049-pareceres-recalcula-2.json`, morto no CI.
+2. **Sha em vários PRs.** O `first` (`pareceres.yml:58`) escolhe um PR só, aberto e com head e base deste repositório; PR de fork nunca dá o head, então um fork não desvia a reexecução. Dois PRs abertos do próprio repositório com o mesmo commit (PR empilhado) fazem o bot reexecutar o job de um deles. O ganho é nulo: o job relê os pareceres e decide pelo script da base (`ci.yml`), e o outro PR fica no rerun à mão. É vivacidade, não segurança, e só quem tem escrita monta o caso.
+3. **Corrida do head.** Entre a leitura do PR e a do run, o head pode avançar: o run do head novo em andamento sai com `::warning::` e sem POST (`pareceres.yml:63`); o run já terminado do head novo é reexecutado, e o job confere o head e a cobertura do parecer pelo ADR 0019 (só commits de parecer depois do revisado). A reexecução não muda o veredito, só o relê. Duas execuções do grupo de concorrência por sha (`pareceres.yml:22-24`) em shas diferentes do mesmo PR podem coincidir; a segunda vê o run em andamento e sai sem POST, ou o POST falha e o job fica vermelho, sem efeito no portão.
+4. **Injeção em `run:`.** O bloco `run:` (`pareceres.yml:50-68`) não tem nenhuma expressão do contexto; o `sha`, o `context` e o `state` do evento entram por `env:` (`pareceres.yml:41-46`). O head novo vem da API, de um PR do próprio repositório, e vai entre aspas no `-f head_sha` e no `echo`; não há `eval`. O texto do `::warning::` leva o sha do head e o id e o estado do run, valores da plataforma sem quebra de linha, então não injeta comando de workflow. O id do job segue só com dígitos (`pareceres.yml:67`).
+5. **`actions: write` com o evento `status`.** O `permissions:` do job segue só `actions: write` (`pareceres.yml:37-38`), sem checkout, ação de terceiros nem segredo; a chamada nova (`commits/<sha>/pulls`) é leitura de dado público num repositório público. O evento `status` só roda o arquivo da branch padrão, e quem grava status precisa de escrita no repositório base; forjar o status só custa uma releitura. A guarda do `if:` (`pareceres.yml:34`) ficou documentada como redundante no evento `status` (`pareceres.yml:32-33`), e a defesa de fork passou para os filtros do PR e do run, ambos testados.
 
-## Achados
-- A1 (recomendado) .github/workflows/pareceres.yml:52 · o guarda de fork (`head_repository.full_name == env.REPO`) não tem teste que o rode: o gh falso ignora o --jq, e removê-lo deixa os 8 testes verdes; rodar o filtro sobre um run de fork e acrescentar o mutante que o remove
-- A2 (recomendado) .github/workflows/pareceres.yml:43 · o FILTRO_JOB não roda em teste nenhum (o gh falso devolve o id pronto), e trocar `$p.id` por `.[0].id` deixa os 8 testes verdes; rodar o filtro sobre uma lista de jobs (espera, falha, verde pronto, nome parecido) e acrescentar o mutante
-
-## Sondas
-
-## Detalhe dos achados
-- **A1.** Evidência: `pareceres.yml:52`; `tests/test_pareceres_recalcula.py:20-25`, onde o `gh` falso imprime `$RUN` sem aplicar o `--jq`. Caminho: hoje nenhum, porque o guarda está lá. O risco é a regressão silenciosa. Sem ele, um status de parecer posto pela dona no `sha` de um PR de fork faria o bot reexecutar o run de fork, que fica fora do desenho. Severidade: baixa. Correção mínima: no teste, o `gh` falso passa a aplicar o filtro do `--jq` (o jq do runner) sobre um JSON de runs com `head_repository` de fork e do próprio repositório. Na spec `tests/mutantes/v049-pareceres-recalcula.json`, entra um mutante que remove `and .head_repository.full_name == env.REPO`. Esforço: P. Dono: autor do PR, com o `qa-engineer`.
-- **A2.** Evidência: `pareceres.yml:43`; `tests/test_pareceres_recalcula.py:20-25`. O estático só conta a ocorrência de `select(.name == "bateria (pareceres)")` (`:117`). Caminho: regressão que reexecuta outro job do run (por exemplo, uma parte da suíte), contra o "só o job de pareceres" do desenho. Severidade: baixa. Correção mínima: rodar `FILTRO_JOB` com o jq sobre listas de jobs com quatro casos:
-  - pareceres verde com o agregador em espera: devolve o id;
-  - pareceres vermelho: devolve o id;
-  - pareceres verde com o agregador pronto: saída vazia;
-  - nome parecido com espaço a mais: saída vazia.
-
-  Mais um mutante na linha 43. Esforço: P. Dono: autor do PR, com o `qa-engineer`.
+## Achados anteriores
+- A1 (recomendado, guarda de fork sem teste): corrigido. O filtro do run roda com o jq real sobre run de fork, e remover a condição derruba 3 testes.
+- A2 (recomendado, `FILTRO_JOB` sem teste): corrigido. O filtro roda sobre listas de jobs nos quatro casos pedidos e em mais quatro, e trocar o id do job escolhido derruba 1 teste.
 
 ## Riscos aceitos e ferramentas
-Nenhum risco aceito. Faltam no PATH desta estação as ferramentas de varredura de workflow, de lint de workflow e de segredos (lacuna registrada). A leitura do diff foi manual e as sondas usaram o jq local. O diff não traz segredo nem dependência nova.
+Nenhum risco aceito, nenhum achado novo. Faltam no PATH desta estação as ferramentas de varredura de workflow, de lint de workflow e de segredos (lacuna registrada). A leitura do delta foi manual, e as mutações usaram o jq local. O delta não traz segredo nem dependência nova.
