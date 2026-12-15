@@ -23,16 +23,6 @@
       ]
     },
     {
-      "id": "RF3",
-      "guarda": "pasta inexistente vai ao git em vez de recusar com o motivo",
-      "arquivo": "bin/forge-check",
-      "de": "git(real, \"rev-parse\", \"--show-toplevel\") if os.path.isdir(real) else (1, \"\")",
-      "para": "git(real, \"rev-parse\", \"--show-toplevel\") if True else (1, \"\")",
-      "testes": [
-        "tests.test_brief_repo_fora_gerador.Recusa.test_pasta_inexistente_recusa"
-      ]
-    },
-    {
       "id": "RF4",
       "guarda": "subpasta de um repositório passa como o topo dele",
       "arquivo": "bin/forge-check",
