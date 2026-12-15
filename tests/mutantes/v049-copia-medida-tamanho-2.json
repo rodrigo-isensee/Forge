@@ -1,0 +1,16 @@
+{
+  "pedido": "v049-copia-medida-tamanho-2",
+  "executor": "unittest",
+  "mutantes": [
+    {
+      "id": "M9",
+      "guarda": "guarda: a varredura percorre a fila de pastas (ataque 6)",
+      "arquivo": "bin/forge_disco.py",
+      "de": "    while pendentes:",
+      "para": "    while False:",
+      "testes": [
+        "tests.test_forge_disco_tamanho.IgualAoDu.test_nomes_estranhos_somam_como_o_du"
+      ]
+    }
+  ]
+}
